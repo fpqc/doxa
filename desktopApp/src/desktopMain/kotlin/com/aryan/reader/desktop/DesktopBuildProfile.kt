@@ -54,9 +54,9 @@ internal fun desktopBuildProfileForFlavor(rawFlavor: String?): DesktopBuildProfi
         else -> DesktopBuildProfile(
             flavor = DesktopFlavorStandard,
             appName = EpistemeDesktopStandardAppName,
-            buildLabel = "Standard edition",
-            featurePolicy = SharedFeaturePolicy.Standard,
-            legalProfile = SharedLegalProfile.STANDARD
+            buildLabel = "OSS edition",
+            featurePolicy = SharedFeaturePolicy.OssOnline,
+            legalProfile = SharedLegalProfile.OSS
         )
     }
 }

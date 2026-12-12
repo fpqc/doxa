@@ -10,20 +10,20 @@ import kotlin.test.assertTrue
 
 class DesktopBuildProfileTest {
     @Test
-    fun `standard desktop flavor keeps online features available`() {
+    fun `standard desktop flavor offers online OSS features without paid services`() {
         val profile = desktopBuildProfileForFlavor("standard")
 
         assertEquals(DesktopFlavorStandard, profile.flavor)
         assertEquals(EpistemeDesktopStandardAppName, profile.appName)
-        assertEquals("Standard edition", profile.buildLabel)
-        assertEquals(SharedFeaturePolicy.Standard, profile.featurePolicy)
-        assertTrue(profile.legalLinks.privacyPolicyUrl.endsWith("/privacy-policy.html"))
-        assertTrue(profile.legalLinks.termsUrl.endsWith("/terms-and-conditions.html"))
+        assertEquals("OSS edition", profile.buildLabel)
+        assertEquals(SharedFeaturePolicy.OssOnline, profile.featurePolicy)
+        assertTrue(profile.legalLinks.privacyPolicyUrl.endsWith("/oss-privacy-policy.html"))
+        assertTrue(profile.legalLinks.termsUrl.endsWith("/oss-terms-of-service.html"))
         assertTrue(profile.featurePolicy.networkAccess)
-        assertFalse(profile.featurePolicy.byokAi)
-        assertFalse(profile.byokAiAvailable)
-        assertTrue(profile.aiKeySettingsAvailable)
-        assertTrue(profile.creditBackedCloudTtsControlsAvailable)
+        assertTrue(profile.featurePolicy.byokAi)
+        assertTrue(profile.byokAiAvailable)
+        assertFalse(profile.aiKeySettingsAvailable)
+        assertFalse(profile.creditBackedCloudTtsControlsAvailable)
     }
 
     @Test

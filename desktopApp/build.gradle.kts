@@ -334,26 +334,6 @@ abstract class SignDesktopMsixTask @Inject constructor(
     }
 }
 
-@DisableCachingByDefault(because = "Generates local desktop service config for native packages.")
-abstract class GenerateDesktopCloudConfigTask : DefaultTask() {
-    @get:Input
-    abstract val configValues: MapProperty<String, String>
-
-    @get:OutputFile
-    abstract val outputFile: RegularFileProperty
-
-    @TaskAction
-    fun generate() {
-        val file = outputFile.get().asFile
-        file.parentFile.mkdirs()
-        file.writeText(
-            configValues.get().entries.joinToString(separator = "\n", postfix = "\n") { (key, value) ->
-                "$key=${value.replace("\\", "\\\\").replace("\n", "")}"
-            }
-        )
-    }
-}
-
 @DisableCachingByDefault(because = "Verification task has no outputs.")
 abstract class VerifyDesktopNativePackagingTask : DefaultTask() {
     @get:Input
@@ -365,9 +345,6 @@ abstract class VerifyDesktopNativePackagingTask : DefaultTask() {
     @get:Input
     abstract val hostArchId: Property<String>
 
-    @get:Input
-    abstract val missingStandardServiceConfig: ListProperty<String>
-
     @TaskAction
     fun verify() {
         if (!supportedHost.get()) {
@@ -376,16 +353,7 @@ abstract class VerifyDesktopNativePackagingTask : DefaultTask() {
                     "Current host: ${hostOsId.get()} ${hostArchId.get()}."
             )
         }
-        val missing = missingStandardServiceConfig.get()
-        if (missing.isNotEmpty()) {
-            throw GradleException(
-                "Standard desktop packages require account/sync service config. Missing: " +
-                    missing.joinToString(", ") + ". " +
-                    "Set DESKTOP_FIREBASE_WEB_API_KEY and DESKTOP_GOOGLE_OAUTH_CLIENT_ID, " +
-                    "use -PdesktopFlavor=oss for the offline build, or set " +
-                    "-PdesktopAllowUnconfiguredStandardServices=true for a local non-GA package."
-            )
-        }
+
     }
 }
 
@@ -1471,38 +1439,7 @@ val desktopSwtVersion = "3.133.0"
 val desktopSwtDependency = desktopSwtArtifactId(desktopOsName, desktopOsArch)
     ?.let { artifactId -> "org.eclipse.platform:$artifactId:$desktopSwtVersion" }
 val generatedDesktopResourcesDir = layout.buildDirectory.dir("generated/desktopAppResources")
-val generatedDesktopCloudConfigFile = layout.buildDirectory.file("generated/desktopCloudConfig/desktop-cloud.properties")
 val generatedDesktopStringResourcesDir = layout.buildDirectory.dir("generated/desktopStringResources")
-val rootLocalProperties = Properties()
-val rootLocalPropertiesFile = rootProject.file("local.properties")
-if (rootLocalPropertiesFile.exists()) {
-    rootLocalPropertiesFile.inputStream().use(rootLocalProperties::load)
-}
-fun desktopConfigValue(vararg keys: String): String {
-    return keys.firstNotNullOfOrNull { key ->
-        providers.gradleProperty(key).orNull
-            ?: rootLocalProperties.getProperty(key)
-            ?: System.getenv(key)
-    }?.trim().orEmpty()
-}
-val desktopCloudConfig = mapOf(
-    "AI_WORKER_URL" to desktopConfigValue("DESKTOP_AI_WORKER_URL", "AI_WORKER_URL"),
-    "TTS_WORKER_URL" to desktopConfigValue("DESKTOP_TTS_WORKER_URL", "TTS_WORKER_URL"),
-    "FIREBASE_WEB_API_KEY" to desktopConfigValue("DESKTOP_FIREBASE_WEB_API_KEY", "FIREBASE_WEB_API_KEY", "GOOGLE_API_KEY"),
-    "FIREBASE_PROJECT_ID" to desktopConfigValue("DESKTOP_FIREBASE_PROJECT_ID", "FIREBASE_PROJECT_ID").ifBlank { "reader-9fc469d7" },
-    "GOOGLE_OAUTH_CLIENT_ID" to desktopConfigValue("DESKTOP_GOOGLE_OAUTH_CLIENT_ID", "GOOGLE_OAUTH_CLIENT_ID", "GOOGLE_WEB_CLIENT_ID", "DEFAULT_WEB_CLIENT_ID"),
-    "GOOGLE_OAUTH_CLIENT_SECRET" to desktopConfigValue("DESKTOP_GOOGLE_OAUTH_CLIENT_SECRET", "GOOGLE_OAUTH_CLIENT_SECRET", "GOOGLE_WEB_CLIENT_SECRET", "DEFAULT_WEB_CLIENT_SECRET")
-)
-val desktopAllowUnconfiguredStandardServices = providers.gradleProperty("desktopAllowUnconfiguredStandardServices")
-    .map { it.equals("true", ignoreCase = true) }
-    .orElse(false)
-    .get()
-val desktopMissingStandardServiceConfig = if (isOssOfflineDesktop || desktopAllowUnconfiguredStandardServices) {
-    emptyList()
-} else {
-    listOf("FIREBASE_WEB_API_KEY", "GOOGLE_OAUTH_CLIENT_ID")
-        .filter { key -> desktopCloudConfig[key].isNullOrBlank() }
-}
 val bundledPdfiumDir = layout.projectDirectory.dir(
     "../third_party/pdfium/${desktopPdfiumDirectoryName(desktopOsName, desktopOsArch)}"
 )
@@ -1539,18 +1476,10 @@ val checkBundledPdfiumRuntime by tasks.registering(CheckBundledPdfiumRuntimeTask
     libraryPath.set(bundledPdfiumLibraryPath)
 }
 
-val generateDesktopCloudConfig by tasks.registering(GenerateDesktopCloudConfigTask::class) {
-    configValues.set(desktopCloudConfig)
-    outputFile.set(generatedDesktopCloudConfigFile)
-}
-
 val prepareBundledDesktopResources by tasks.registering(Sync::class) {
-    dependsOn(checkBundledPdfiumRuntime, generateDesktopCloudConfig)
+    dependsOn(checkBundledPdfiumRuntime)
     from(bundledPdfiumDir) {
         into("common/third_party/pdfium/${desktopPdfiumDirectoryName(desktopOsName, desktopOsArch)}")
-    }
-    into("common") {
-        from(generatedDesktopCloudConfigFile)
     }
     into(generatedDesktopResourcesDir)
 }
@@ -1573,7 +1502,6 @@ val verifyDesktopNativePackaging by tasks.registering(VerifyDesktopNativePackagi
     supportedHost.set(desktopNativePackageSupportedHost)
     hostOsId.set(desktopOsId(desktopOsName))
     hostArchId.set(desktopArchId(desktopOsArch))
-    missingStandardServiceConfig.set(desktopMissingStandardServiceConfig)
 }
 
 val desktopDistributableAppDir = layout.buildDirectory.dir("compose/binaries/main/app/$desktopPackageName")
