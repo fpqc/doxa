@@ -172,6 +172,7 @@ internal fun PaginatedReaderContent(
     uiState: PaginatedReaderUiState,
     pagerState: PagerState,
     isPageTurnAnimationEnabled: Boolean,
+    captureOverviewPage: @Composable (Int) -> Modifier = { Modifier },
     bookmarkCorner: @Composable (Int) -> Unit = {},
     onOverviewPageSelected: ((Int) -> Unit)? = null,
     overviewAnimationMillis: Int = 220,
@@ -2034,6 +2035,7 @@ internal fun PaginatedReaderContent(
                                 }
                             }
                         },
+                        captureOverviewPage = captureOverviewPage,
                         bookmarkCorner = bookmarkCorner,
                         onSelect = onOverviewPageSelected,
                         animationMillis = overviewAnimationMillis,

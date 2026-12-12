@@ -634,6 +634,9 @@ fun EpubReaderBottomBar(
  */
 @Composable
 fun EpubReaderPageSlider(
+    returnPage: Int? = null,
+    returnImage: androidx.compose.ui.graphics.ImageBitmap? = null,
+    onOverviewBookmark: ((Int) -> Unit)? = null,
     bookmarkPages: List<Int> = emptyList(),
     showBookPageCount: Boolean,
     onOpenChapters: () -> Unit,
@@ -676,6 +679,9 @@ fun EpubReaderPageSlider(
         modifier = modifier
     ) {
         SharedMobileEpubSlider(
+            returnPage = returnPage,
+            returnImage = returnImage,
+            onBookmarkSelected = onOverviewBookmark ?: { page -> onJumpToPage(stepForBookPage(page)) },
             bookmarkPages = bookmarkPages,
             showBookPageCount = showBookPageCount,
             leadingContent = {

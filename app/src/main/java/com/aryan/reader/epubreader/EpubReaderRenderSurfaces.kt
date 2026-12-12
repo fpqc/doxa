@@ -411,6 +411,7 @@ internal fun EpubReaderRenderSurfaces(
     paginatedJumpLocatorForPageFn: (Int, Locator?, Int?, Boolean) -> SharedReaderLocator?,
     recordEpubJumpFn: (SharedReaderLocator?, SharedReaderLocator?) -> Unit,
     bottomToolbarEmpty: Boolean,
+    captureOverviewPage: @Composable (Int) -> Modifier = { Modifier },
     bookmarkCorner: @Composable (Int) -> Unit = {},
     onOverviewPageSelected: ((Int) -> Unit)?,
     startTtsFromSelectionPaginatedFn: (String, Int, Int?) -> Unit,
@@ -1962,6 +1963,7 @@ internal fun EpubReaderRenderSurfaces(
                                 .testTag("ReaderContainer")
                         ) {
                             PaginatedReaderScreen(
+                                captureOverviewPage = captureOverviewPage,
                                 bookmarkCorner = bookmarkCorner,
                                 onOverviewPageSelected = onOverviewPageSelected,
                                 overviewAnimationMillis = motionPolicy.durationMillis(220),

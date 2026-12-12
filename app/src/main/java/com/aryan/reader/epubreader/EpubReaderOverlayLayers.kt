@@ -286,6 +286,9 @@ internal fun EpubFootnoteNavigationSheet(
 
 @Composable
 internal fun EpubReaderPageSliderLayer(
+    returnPage: Int? = null,
+    returnImage: androidx.compose.ui.graphics.ImageBitmap? = null,
+    onOverviewBookmark: ((Int) -> Unit)? = null,
     bookmarkPages: List<Int> = emptyList(),
     onOpenChapters: () -> Unit,
     overviewOpen: Boolean,
@@ -321,6 +324,9 @@ internal fun EpubReaderPageSliderLayer(
     // re-key the widget's internal value every frame and make the thumb stutter.
     var scrubStep by remember { mutableStateOf<Int?>(null) }
     EpubReaderPageSlider(
+        returnPage = returnPage,
+        returnImage = returnImage,
+        onOverviewBookmark = onOverviewBookmark.takeIf { overviewOpen },
         bookmarkPages = bookmarkPages,
         showBookPageCount = (currentRenderMode == RenderMode.PAGINATED && totalBookPageCount > 0) ||
             (isNativeVerticalMode && nativeVerticalTotalPages > 0),

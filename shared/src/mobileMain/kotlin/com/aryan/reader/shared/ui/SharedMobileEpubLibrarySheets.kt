@@ -2,6 +2,7 @@ package com.aryan.reader.shared.ui
 
 import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.absoluteOffset
+import androidx.compose.foundation.border
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
@@ -129,6 +130,9 @@ fun SharedMobileEpubSlider(
     onPageSelected: (Int) -> Unit,
     modifier: Modifier = Modifier,
     showBookPageCount: Boolean = false,
+    returnPage: Int? = null,
+    returnImage: ImageBitmap? = null,
+    onBookmarkSelected: (Int) -> Unit = onPageSelected,
     bookmarkPages: List<Int> = emptyList(),
     leadingContent: @Composable () -> Unit = {},
     onScrubPositionChange: (Int?) -> Unit = {},
@@ -167,8 +171,23 @@ fun SharedMobileEpubSlider(
             horizontalArrangement = Arrangement.spacedBy(8.dp)
         ) {
             leadingContent()
-            BoxWithConstraints(
-                Modifier.weight(1f).height(if (bookmarkPages.isEmpty()) 32.dp else 56.dp),
+            Column(Modifier.weight(1f)) {
+                if (returnPage != null) {
+                    BoxWithConstraints(Modifier.fillMaxWidth().height(38.dp)) {
+                        val step = ReaderSpreadMath.sliderPositionForPage(returnPage, pageCount, isTwoPageSpread) - 1
+                        if (returnImage != null && step != sliderValue.roundToInt()) {
+                            val width = minOf(maxWidth, 36.dp * (returnImage.width.toFloat() / returnImage.height))
+                            val left = (maxWidth * (step.toFloat() / lastSliderPosition.coerceAtLeast(1)) - width / 2)
+                                .coerceIn(0.dp, maxWidth - width)
+                            Image(returnImage, readerString("return_to_page", "Return to page") + " " + (returnPage + 1),
+                                Modifier.align(AbsoluteAlignment.TopLeft).absoluteOffset(x = left).size(width, 36.dp)
+                                    .border(1.dp, MaterialTheme.colorScheme.primary)
+                                    .clickable { onBookmarkSelected(returnPage) })
+                        }
+                    }
+                }
+                BoxWithConstraints(
+                Modifier.fillMaxWidth().height(if (bookmarkPages.isEmpty()) 32.dp else 56.dp),
                 contentAlignment = Alignment.Center,
             ) {
                 ReaderMinimalSlider(
@@ -222,7 +241,7 @@ fun SharedMobileEpubSlider(
                         previous = left
                         val edge = if (below[i]) AbsoluteAlignment.BottomLeft else AbsoluteAlignment.TopLeft
                         Box(Modifier.align(edge).absoluteOffset(x = left).size(cell, 22.dp)
-                            .clickable { onPageSelected(page) }, contentAlignment = Alignment.Center) {
+                            .clickable { onBookmarkSelected(page) }, contentAlignment = Alignment.Center) {
                             Icon(Icons.Filled.Bookmark,
                                 contentDescription = readerString("content_desc_bookmark", "Bookmark") + " " + (page + 1),
                                 tint = MaterialTheme.colorScheme.primary,
@@ -231,6 +250,7 @@ fun SharedMobileEpubSlider(
                         }
                     }
                 }
+            }
             }
             if (showBookPageCount) {
                 val bookPage = ReaderSpreadMath.pageNumberForSliderPosition(
