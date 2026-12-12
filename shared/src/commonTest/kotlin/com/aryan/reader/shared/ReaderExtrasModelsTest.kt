@@ -350,6 +350,34 @@ class ReaderExtrasModelsTest {
     }
 
     @Test
+    fun `short capitalized words keep the following name in the sentence`() {
+        for (title in listOf("J.", "Mr.", "Ms.", "Dr.", "St.", "Mrs.", "Prof.", "Messrs.", "Lieut.")) {
+            val phrase = "$title Smith left."
+            assertEquals(
+                listOf("They waited.", phrase),
+                splitReaderTextIntoTtsChunks("They waited. $phrase", maxLength = 20)
+            )
+        }
+        for (ending in listOf("Alice.", "road.", "iProf.", "Stop!", "Who?")) {
+            assertEquals(listOf(ending, "Next."), "$ending Next.".split(readerTtsSentenceBoundary))
+        }
+    }
+
+    @Test
+    fun `lowercase continuations suppress only same-line period breaks`() {
+        for (phrase in listOf("Thurs. morning", "etc.  before noon", "et al.\tagree", "etc.\u00a0écrit")) {
+            assertEquals(listOf(phrase), phrase.split(readerTtsSentenceBoundary))
+        }
+        for (gap in listOf(" ", "\n", "\r\n")) {
+            val next = if (gap == " ") "Then we left." else "then we left."
+            assertEquals(listOf("blankets, etc.", next), "blankets, etc.$gap$next".split(readerTtsSentenceBoundary))
+        }
+        for (ending in listOf("Really?", "Wait!")) {
+            assertEquals(listOf(ending, "yes"), "$ending yes".split(readerTtsSentenceBoundary))
+        }
+    }
+
+    @Test
     fun `shared cloud tts chunking keeps android sentence behavior`() {
         val chunks = splitReaderTextIntoTtsChunks(
             "First sentence. Second sentence? Third sentence!",

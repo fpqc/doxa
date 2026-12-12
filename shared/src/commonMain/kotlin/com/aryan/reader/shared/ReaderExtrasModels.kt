@@ -401,14 +401,20 @@ fun formatReaderTtsBytes(bytes: Long): String {
     return "${(value * 10).toInt() / 10.0} ${units[unitIndex]}"
 }
 
+// After a period, keep initials and titles with the name and same-line lowercase continuations
+// with the preceding text. A lowercase start on the next line is weaker evidence.
+val readerTtsSentenceBoundary = Regex(
+    """(?<!\w\.\w.)(?<!\b[A-Z][a-z]{0,3}\.)(?<!\bMessrs\.)(?<!\bLieut\.)""" +
+        """(?:(?<=\.)(?![\t\p{Zs}]+\p{Ll})|(?<=[?!\n]))\s+"""
+)
+
 fun splitReaderTextIntoTtsChunks(
     text: String,
     maxLength: Int = READER_TTS_CHUNK_MAX_LENGTH
 ): List<String> {
     if (text.isBlank()) return emptyList()
-    val sentenceBoundaryRegex = Regex("""(?<!\w\.\w.)(?<![A-Z][a-z]\.)(?<=[.?!\n])\s+""")
     val sentences = text.trim()
-        .split(sentenceBoundaryRegex)
+        .split(readerTtsSentenceBoundary)
         .map { it.trim() }
         .filter { it.isNotBlank() }
     if (sentences.isEmpty()) return emptyList()
@@ -1265,10 +1271,9 @@ object ReaderTtsPlanner {
     }
 
     private fun androidStyleSentenceRanges(source: String, sourceOffset: Int): List<ReaderTtsTextRange> {
-        val sentenceBoundaryRegex = Regex("""(?<!\w\.\w.)(?<![A-Z][a-z]\.)(?<=[.?!\n])\s+""")
         val ranges = mutableListOf<ReaderTtsTextRange>()
         var start = 0
-        sentenceBoundaryRegex.findAll(source).forEach { match ->
+        readerTtsSentenceBoundary.findAll(source).forEach { match ->
             val end = match.range.first
             if (end > start) {
                 source.substring(start, end)
