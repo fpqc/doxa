@@ -2,8 +2,15 @@ package com.aryan.reader.paginatedreader
 
 import androidx.compose.foundation.gestures.ScrollScope
 import androidx.compose.foundation.gestures.TargetedFlingBehavior
+import androidx.compose.foundation.gestures.awaitEachGesture
+import androidx.compose.foundation.gestures.awaitFirstDown
 import androidx.compose.foundation.pager.PagerState
 import androidx.compose.runtime.withFrameNanos
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.input.pointer.PointerEventPass
+import androidx.compose.ui.input.pointer.pointerInput
+import kotlinx.coroutines.coroutineScope
+import kotlinx.coroutines.launch
 import kotlin.math.abs
 import kotlin.math.floor
 import kotlin.math.pow
@@ -11,25 +18,32 @@ import kotlin.math.sign
 
 /** Release-to-rest trajectory in preview widths. The knots are median Pixel measurements
  * sampled every tenth of the time required to cover 95% of the coast. */
+internal interface OverviewMotion {
+    val target: Double
+    val duration: Double
+    fun position(seconds: Double): Double
+}
+
 internal class OverviewFlight(
     private val release: Double,
     speed: Double,
     private val lastPage: Int,
-) {
+    settlePage: Double? = null,
+) : OverviewMotion {
     private val natural = .0634 * abs(speed).coerceAtMost(24.34).pow(1.735)
     private val freeCoast = abs(speed) >= 14
     private val bias = if (abs(speed) > .15 && !freeCoast) .24 else 0.0
-    private val landing = if (abs(speed) > 0 && abs(speed) <= .10) {
+    private val landing = settlePage ?: if (abs(speed) > 0 && abs(speed) <= .10) {
         release
     } else {
         floor(release + sign(speed) * (natural + bias) + .5)
     }
-    val target = landing.coerceIn(0.0, lastPage.toDouble())
+    override val target = landing.coerceIn(0.0, lastPage.toDouble())
     private val distance = if (freeCoast) sign(speed) * natural else landing - release
     private val time95 = .40 * abs(distance).pow(.423)
-    val duration = (if (freeCoast) 1.47 else 1.5) * time95
+    override val duration = (if (freeCoast) 1.47 else 1.5) * time95
 
-    fun position(seconds: Double): Double {
+    override fun position(seconds: Double): Double {
         if (seconds >= duration) return target
         val knot = (seconds.coerceAtLeast(0.0) / time95 * 10).coerceIn(0.0, 15.0)
         val i = knot.toInt().coerceAtMost(14)
@@ -43,7 +57,84 @@ internal class OverviewFlight(
     }
 }
 
+/** A tap catches the nearest page while the old coast runs on briefly before returning. */
+internal class OverviewTapStop(
+    private val previous: OverviewMotion,
+    private val elapsed: Double,
+    caughtAt: Double,
+    lastPage: Int,
+) : OverviewMotion {
+    private val coast = .30
+    private val settle = OverviewFlight(previous.position(elapsed + coast), 0.0, lastPage,
+        settlePage = floor(caughtAt + .5))
+    override val target = settle.target
+    override val duration = coast + settle.duration
+    override fun position(seconds: Double) = if (seconds < coast) previous.position(elapsed + seconds)
+        else settle.position(seconds - coast)
+}
+
+internal fun Modifier.observeOverviewTouches(behavior: OverviewFlingBehavior): Modifier = pointerInput(behavior) {
+    coroutineScope {
+        awaitEachGesture {
+            val down = awaitFirstDown(requireUnconsumed = false, pass = PointerEventPass.Initial)
+            val caught = behavior.onPress() ?: return@awaitEachGesture
+            val coast = launch { behavior.coastUnderFinger(caught) }
+            try {
+                do {
+                    val event = awaitPointerEvent(PointerEventPass.Initial)
+                    val finger = event.changes.firstOrNull { it.id == down.id } ?: break
+                    if ((finger.position - down.position).getDistance() > viewConfiguration.touchSlop ||
+                        event.changes.size > 1) {
+                        behavior.discardTap()
+                        break
+                    }
+                    if (!finger.pressed && finger.uptimeMillis - down.uptimeMillis > 100) {
+                        behavior.holdPosition()
+                    }
+                } while (finger.pressed)
+            } finally {
+                coast.cancel()
+            }
+        }
+    }
+}
+
 internal class OverviewFlingBehavior(private val pager: PagerState) : TargetedFlingBehavior {
+    private var active: OverviewMotion? = null
+    private var elapsed = 0.0
+    private var tap: OverviewMotion? = null
+    private var pressSeconds = 0.0
+
+    fun onPress(): OverviewMotion? {
+        pressSeconds = 0.0
+        tap = active?.let { OverviewTapStop(it, elapsed,
+            pager.currentPage.toDouble() + pager.currentPageOffsetFraction, pager.pageCount - 1) }
+        return tap
+    }
+
+    fun discardTap() { tap = null }
+
+    fun holdPosition() {
+        pressSeconds = 0.0
+        val current = pager.currentPage.toDouble() + pager.currentPageOffsetFraction
+        tap = OverviewFlight(current, 0.0, pager.pageCount - 1, settlePage = current)
+    }
+
+    suspend fun coastUnderFinger(caught: OverviewMotion) {
+        val stride = pager.layoutInfo.pageSize + pager.layoutInfo.pageSpacing
+        val start = withFrameNanos { it }
+        var previous = caught.position(0.0)
+        do {
+            val seconds = withFrameNanos { (it - start) / 1e9 }
+            pressSeconds = seconds.coerceAtMost(.10)
+            val next = caught.position(pressSeconds)
+            // Scrollable owns the gesture mutation until UP. Advance just its residual
+            // coast without stealing the mutation from a finger that starts dragging.
+            pager.dispatchRawDelta(((next - previous) * stride).toFloat())
+            previous = next
+        } while (seconds < .10)
+    }
+
     override suspend fun ScrollScope.performFling(
         initialVelocity: Float,
         onRemainingDistanceUpdated: (Float) -> Unit,
@@ -56,21 +147,31 @@ internal class OverviewFlingBehavior(private val pager: PagerState) : TargetedFl
         val referenceStride = info.viewportSize.width * (986.0 / 1344)
         if (referenceStride <= 0) return initialVelocity
         val lastPage = pager.pageCount - 1
-        val flight = OverviewFlight(release, initialVelocity / referenceStride, lastPage)
+        val stopped = tap?.takeIf { initialVelocity == 0f }
+        val flight = stopped ?: OverviewFlight(release, initialVelocity / referenceStride, lastPage)
+        val resumeAt = if (stopped == null) 0.0 else pressSeconds
+        tap = null
+        active = flight
+        elapsed = 0.0
         var position = release
-        onRemainingDistanceUpdated(((flight.target - release) * stride).toFloat())
-        val start = withFrameNanos { it }
-        do {
-            val seconds = withFrameNanos { (it - start) / 1e9 }
-            val next = flight.position(seconds)
-            val delta = ((next - position) * stride).toFloat()
-            val consumed = scrollBy(delta)
-            position += consumed / stride.toDouble()
-            onRemainingDistanceUpdated(((flight.target - position) * stride).toFloat())
-            val atBoundary = next == flight.target && (next == 0.0 || next == lastPage.toDouble())
-            if (abs(delta - consumed) > 1f || atBoundary) break
-        } while (seconds < flight.duration)
-        onRemainingDistanceUpdated(0f)
-        return 0f
+        try {
+            onRemainingDistanceUpdated(((flight.target - release) * stride).toFloat())
+            val start = withFrameNanos { it }
+            do {
+                val seconds = withFrameNanos { resumeAt + (it - start) / 1e9 }
+                elapsed = seconds
+                val next = flight.position(seconds)
+                val delta = ((next - position) * stride).toFloat()
+                val consumed = scrollBy(delta)
+                position += consumed / stride.toDouble()
+                onRemainingDistanceUpdated(((flight.target - position) * stride).toFloat())
+                val atBoundary = next == flight.target && (next == 0.0 || next == lastPage.toDouble())
+                if (abs(delta - consumed) > 1f || atBoundary) break
+            } while (seconds < flight.duration)
+            onRemainingDistanceUpdated(0f)
+            return 0f
+        } finally {
+            active = null
+        }
     }
 }

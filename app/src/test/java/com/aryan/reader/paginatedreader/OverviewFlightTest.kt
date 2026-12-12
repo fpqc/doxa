@@ -44,4 +44,14 @@ class OverviewFlightTest {
             assertEquals(50.0 + sign * 13, flight.position(2.0), .00001)
         }
     }
+
+    @Test fun tapDuringCoastReturnsToTheCaughtPage() {
+        val flight = OverviewFlight(.98, 7.302, 100)
+        val caught = OverviewTapStop(flight, .20, 2.17, 100)
+        // Forward stop trial, measured from the tap at about 200 ms after release.
+        for ((seconds, page) in listOf(.10 to 2.50, .30 to 2.86, .40 to 2.51, .60 to 2.11, .85 to 2.0)) {
+            assertEquals(page, caught.position(seconds), .07)
+        }
+        assertEquals(2.0, caught.target, .00001)
+    }
 }
