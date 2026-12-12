@@ -222,6 +222,48 @@ class EpubReaderScreenTest {
         }
     }
 
+    private fun launchPaginatedFixture() {
+        targetContext.getSharedPreferences("reader_user_prefs", Context.MODE_PRIVATE)
+            .edit().putString("render_mode", RenderMode.PAGINATED.name).commit()
+        launchFixtureReader()
+        waitForReader()
+        waitForRecentFile(30_000) { it?.lastChapterIndex == 0 && it.locatorBlockIndex != null }
+    }
+
+    @Test
+    fun readingRibbonTogglesPersistedBookmark() {
+        launchPaginatedFixture()
+        clickContentDescription(text(R.string.menu_bookmark_this_page))
+        waitForFixtureBookmarks(10_000) { parseBookmarksJson(it).size == 1 }
+        clickContentDescription(text(R.string.menu_remove_bookmark))
+        waitForFixtureBookmarks(10_000) { parseBookmarksJson(it).isEmpty() }
+    }
+
+    @Test
+    fun chapterJumpReturnsToOriginalPage() {
+        launchPaginatedFixture()
+        clickReaderControl(text(R.string.content_desc_chapters_menu))
+        clickText("Chapter Two")
+        returnToFirstFixturePage()
+    }
+
+    @Test
+    fun searchJumpReturnsToOriginalPage() {
+        launchPaginatedFixture()
+        navigateToFixtureSearchResult("SEARCH_TARGET_DELTA", expectedChapterIndex = 1)
+        returnToFirstFixturePage()
+    }
+
+    private fun returnToFirstFixturePage() {
+        waitForRecentFile(30_000) { it?.lastChapterIndex == 1 }
+        if (hasContentDescription(text(R.string.tooltip_close_search))) {
+            clickContentDescription(text(R.string.tooltip_close_search))
+        }
+        showReaderChrome()
+        clickContentDescription("Return to page 1")
+        waitForRecentFile(30_000) { it?.lastChapterIndex == 0 && it.locatorBlockIndex == 0 }
+    }
+
     @Test
     fun fixtureEpub_addsCurrentPageBookmarkPersistsAndDeletes() {
         launchFixtureReader()
