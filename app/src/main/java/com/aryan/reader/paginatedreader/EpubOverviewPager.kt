@@ -14,6 +14,7 @@ import androidx.compose.foundation.pager.PagerSnapDistance
 import androidx.compose.foundation.pager.PagerState
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.remember
 import androidx.compose.runtime.key
 import androidx.compose.ui.AbsoluteAlignment
 import androidx.compose.runtime.getValue
@@ -49,11 +50,15 @@ internal fun EpubOverviewPager(
             pageSpacing = 8.dp * progress,
             beyondViewportPageCount = 1,
             reverseLayout = reverseLayout,
-            flingBehavior = if (onSelect == null) PagerDefaults.flingBehavior(state) else PagerDefaults.flingBehavior(
-                state = state,
-                pagerSnapDistance = PagerSnapDistance.atMost(8),
-                snapAnimationSpec = tween(if (animationMillis == 0) 0 else 310, easing = androidx.compose.animation.core.EaseOutCubic)
-            )
+            flingBehavior = when {
+                onSelect == null -> PagerDefaults.flingBehavior(state)
+                animationMillis == 0 -> PagerDefaults.flingBehavior(
+                    state = state,
+                    pagerSnapDistance = PagerSnapDistance.atMost(8),
+                    snapAnimationSpec = tween(0, easing = androidx.compose.animation.core.EaseOutCubic)
+                )
+                else -> remember(state) { OverviewFlingBehavior(state) }
+            }
         ) { index ->
             if (progress == 0f && onSelect == null) {
                 page(index)
