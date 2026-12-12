@@ -1,5 +1,8 @@
 package com.aryan.reader.paginatedreader
 
+import android.hardware.SensorManager
+import android.view.ViewConfiguration
+import androidx.compose.animation.core.CubicBezierEasing
 import androidx.compose.foundation.gestures.ScrollScope
 import androidx.compose.foundation.gestures.TargetedFlingBehavior
 import androidx.compose.foundation.gestures.awaitEachGesture
@@ -13,11 +16,39 @@ import kotlinx.coroutines.coroutineScope
 import kotlinx.coroutines.launch
 import kotlin.math.abs
 import kotlin.math.floor
+import kotlin.math.ln
 import kotlin.math.pow
 import kotlin.math.sign
 
-/** Release-to-rest trajectory in preview widths. The knots are median Pixel measurements
- * sampled every tenth of the time required to cover 95% of the coast. */
+private const val ReferenceStrideDp = 986.0 / 3.0
+
+/** Android's OverScroller.SplineOverScroller equations, in portrait reference strides.
+ * The Pixel recordings put overview friction at 1.515 times the system scroll friction.
+ */
+internal class OverviewSpline(scrollFriction: Double = .015, maxVelocityDp: Double = 8000.0) {
+    private val maxSpeed = maxVelocityDp / ReferenceStrideDp
+    private val deceleration = 1.515 * scrollFriction *
+        (SensorManager.GRAVITY_EARTH * 39.37 * 160 * .84 / ReferenceStrideDp)
+
+    fun distance(speed: Double): Double =
+        deceleration * (Inflexion * abs(speed).coerceAtMost(maxSpeed) / deceleration).pow(rate / (rate - 1))
+
+    // Eliminate velocity between Android's distance and duration equations. This also
+    // gives the duration of a spline whose distance has been adjusted to land on a page.
+    fun duration(distance: Double): Double = (abs(distance) / deceleration).pow(1 / rate)
+
+    companion object {
+        private const val Inflexion = .35
+        private val rate = ln(.78) / ln(.9)
+        val curve = CubicBezierEasing(.175f, .5f, .35f, 1f)
+        // Swapping the x and y controls gives the time at 95% of the spline distance.
+        val timeAt95 = CubicBezierEasing(.5f, .175f, 1f, .35f).transform(.95f).toDouble()
+        // OverScroller interpolates velocity across the enclosing hundredth of its spline.
+        private val sample = floor(timeAt95 * 100).toInt()
+        val slopeAt95 = 100.0 * (curve.transform((sample + 1) / 100f) - curve.transform(sample / 100f))
+    }
+}
+
 internal interface OverviewMotion {
     val target: Double
     val duration: Double
@@ -30,8 +61,9 @@ internal class OverviewFlight(
     private val lastPage: Int,
     settlePage: Double? = null,
     referenceStridesPerPage: Double = 1.0,
+    spline: OverviewSpline = OverviewSpline(),
 ) : OverviewMotion {
-    private val natural = .0634 * abs(speed).coerceAtMost(24.34).pow(1.735) / referenceStridesPerPage
+    private val natural = spline.distance(speed) / referenceStridesPerPage
     private val freeCoast = abs(speed) >= 14
     private val bias = if (abs(speed) > .15 && !freeCoast) .24 else 0.0
     private val landing = settlePage ?: if (abs(speed) > 0 && abs(speed) <= .10) {
@@ -41,18 +73,17 @@ internal class OverviewFlight(
     }
     override val target = landing.coerceIn(0.0, lastPage.toDouble())
     private val travel = landing - release
-    // Stop the measured coast at or before the landing. Ease any remaining
+    // Stop the spline coast at or before the landing. Ease any remaining
     // fraction into the last part of the flight so rounding never moves a frame.
     private val distance = if (freeCoast) sign(travel) * minOf(natural, abs(travel)) else travel
-    private val time95 = .40 * (abs(distance) * referenceStridesPerPage).pow(.423)
+    private val coastDuration = spline.duration(distance * referenceStridesPerPage)
+    private val time95 = coastDuration * OverviewSpline.timeAt95
     private val extendTail = abs(travel) > abs(distance)
-    // At the 95% knot, estimate speed from its two neighboring measurements.
-    // Constant deceleration covers the remaining distance in twice distance / speed.
-    private val tailDistance = travel - distance * progress[10]
+    private val tailDistance = travel - distance * .95
     override val duration = if (extendTail) {
-        val speedAt95 = distance * (progress[11] - progress[9]) / (.2 * time95)
+        val speedAt95 = distance * OverviewSpline.slopeAt95 / coastDuration
         time95 + 2 * tailDistance / speedAt95
-    } else 1.5 * time95
+    } else coastDuration
 
     override fun position(seconds: Double): Double {
         if (seconds >= duration) return target
@@ -60,15 +91,8 @@ internal class OverviewFlight(
             val timeLeft = (duration - seconds) / (duration - time95)
             return (landing - tailDistance * timeLeft * timeLeft).coerceIn(0.0, lastPage.toDouble())
         }
-        val knot = (seconds.coerceAtLeast(0.0) / time95 * 10).coerceAtMost(15.0)
-        val i = knot.toInt().coerceAtMost(14)
-        val fraction = progress[i] + (progress[i + 1] - progress[i]) * (knot - i)
-        return (release + distance * fraction).coerceIn(0.0, lastPage.toDouble())
-    }
-
-    private companion object {
-        val progress = doubleArrayOf(0.0, .1921, .3621, .5041, .6183, .7097, .7827, .8407,
-            .8865, .9223, .95, .9706, .9851, .9943, .999, 1.0)
+        val time = (seconds / coastDuration).coerceIn(0.0, 1.0).toFloat()
+        return (release + distance * OverviewSpline.curve.transform(time)).coerceIn(0.0, lastPage.toDouble())
     }
 }
 
@@ -78,10 +102,11 @@ internal class OverviewTapStop(
     private val elapsed: Double,
     caughtAt: Double,
     lastPage: Int,
+    spline: OverviewSpline = OverviewSpline(),
 ) : OverviewMotion {
     private val coast = .30
     private val settle = OverviewFlight(previous.position(elapsed + coast), 0.0, lastPage,
-        settlePage = floor(caughtAt + .5))
+        settlePage = floor(caughtAt + .5), spline = spline)
     override val target = settle.target
     override val duration = coast + settle.duration
     override fun position(seconds: Double) = if (seconds < coast) previous.position(elapsed + seconds)
@@ -117,10 +142,13 @@ internal fun Modifier.observeOverviewTouches(behavior: OverviewFlingBehavior): M
 internal class OverviewFlingBehavior(
     private val pager: PagerState,
     density: Float,
+    maxVelocityPx: Float,
 ) : TargetedFlingBehavior {
     // The portrait reference stride was 986 px at 480 dpi. Equal-speed swipes
     // cover comparable physical distances after rotation, across different strides.
-    private val referenceStridePx = density * (986.0 / 3.0)
+    private val referenceStridePx = density * ReferenceStrideDp
+    private val spline = OverviewSpline(ViewConfiguration.getScrollFriction().toDouble(),
+        maxVelocityPx.toDouble() / density)
     private var active: OverviewMotion? = null
     private var elapsed = 0.0
     private var tap: OverviewMotion? = null
@@ -129,7 +157,7 @@ internal class OverviewFlingBehavior(
     fun onPress(): OverviewMotion? {
         pressSeconds = 0.0
         tap = active?.let { OverviewTapStop(it, elapsed,
-            pager.currentPage.toDouble() + pager.currentPageOffsetFraction, pager.pageCount - 1) }
+            pager.currentPage.toDouble() + pager.currentPageOffsetFraction, pager.pageCount - 1, spline) }
         return tap
     }
 
@@ -138,7 +166,7 @@ internal class OverviewFlingBehavior(
     fun holdPosition() {
         pressSeconds = 0.0
         val current = pager.currentPage.toDouble() + pager.currentPageOffsetFraction
-        tap = OverviewFlight(current, 0.0, pager.pageCount - 1, settlePage = current)
+        tap = OverviewFlight(current, 0.0, pager.pageCount - 1, settlePage = current, spline = spline)
     }
 
     suspend fun coastUnderFinger(caught: OverviewMotion) {
@@ -167,7 +195,7 @@ internal class OverviewFlingBehavior(
         val lastPage = pager.pageCount - 1
         val stopped = tap?.takeIf { initialVelocity == 0f }
         val flight = stopped ?: OverviewFlight(release, initialVelocity / referenceStridePx, lastPage,
-            referenceStridesPerPage = stride / referenceStridePx)
+            referenceStridesPerPage = stride / referenceStridePx, spline = spline)
         val resumeAt = if (stopped == null) 0.0 else pressSeconds
         tap = null
         active = flight
