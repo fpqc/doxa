@@ -32,6 +32,7 @@ import androidx.compose.ui.window.rememberWindowState
 import com.aryan.reader.shared.AnnotationExportFormat
 import com.aryan.reader.shared.AnnotationExportFormatter
 import com.aryan.reader.shared.AppAction
+import com.aryan.reader.shared.ReaderTabKind
 import com.aryan.reader.shared.AppFontPreference
 import com.aryan.reader.shared.BannerMessage
 import com.aryan.reader.shared.BookItem
@@ -1343,7 +1344,7 @@ internal fun EpistemeDesktopApp(
             "close_window_removed windowId=${closing.id.logPreview(80)} bookId=${closing.bookId.logPreview(80)} " +
                 "remainingWindows=${readerWindows.size}"
         )
-        updateState(state.reduce(AppAction.BookTabClosed(closing.bookId)))
+        updateState(state.reduce(AppAction.BookTabClosed(ReaderTabKind.DEFAULT, closing.bookId)))
         if (shouldStopTts) {
             scope.launch { desktopTtsAdapter.stop() }
         }
@@ -1370,7 +1371,7 @@ internal fun EpistemeDesktopApp(
         if (closingBookIds.isNotEmpty()) {
             var nextState = state
             closingBookIds.forEach { bookId ->
-                nextState = nextState.reduce(AppAction.BookTabClosed(bookId))
+                nextState = nextState.reduce(AppAction.BookTabClosed(ReaderTabKind.DEFAULT, bookId))
             }
             updateState(nextState)
         }
@@ -1395,7 +1396,7 @@ internal fun EpistemeDesktopApp(
         if (desktopFeatureNoticeState?.placement?.readerWindowId != null) {
             dismissDesktopFeatureNotice()
         }
-        updateState(state.reduce(AppAction.AllTabsClosed))
+        updateState(state.reduce(AppAction.BookTabsClosed(ReaderTabKind.DEFAULT)))
         if (shouldStopTts) {
             scope.launch { desktopTtsAdapter.stop() }
         }
@@ -3336,7 +3337,7 @@ internal fun EpistemeDesktopApp(
     fun recordBookOpened(bookId: String) {
         val now = System.currentTimeMillis()
         val next = SharedLibraryEditor.markBookOpened(state, bookId, now)
-        val openedState = next.reduce(AppAction.BookTabOpened(bookId))
+        val openedState = next.reduce(AppAction.BookTabOpened(ReaderTabKind.DEFAULT, bookId))
         updateState(openedState, persistDebounceMillis = DesktopLibraryOpenPersistDebounceMillis)
         openedState.rawLibraryBooks.firstOrNull { it.id == bookId }?.let { book ->
             syncBookSidecars(book, debounceMillis = DesktopLibraryOpenPersistDebounceMillis)
@@ -3892,7 +3893,7 @@ internal fun EpistemeDesktopApp(
     fun closeReaderTab(book: BookItem) {
         readerWindows.firstOrNull { it.bookId == book.id }?.let { window ->
             closeReaderWindow(window.id)
-        } ?: updateState(state.reduce(AppAction.BookTabClosed(book.id)))
+        } ?: updateState(state.reduce(AppAction.BookTabClosed(ReaderTabKind.DEFAULT, book.id)))
     }
 
     fun closeAllReaderTabs() {
@@ -4321,7 +4322,7 @@ internal fun EpistemeDesktopApp(
                                     SharedSettingsAction.AI_SETTINGS -> if (desktopAiKeySettingsAvailable) showAiByokSettingsDialog = true
                                     SharedSettingsAction.SIGN_IN -> signInDesktopAccount()
                                     SharedSettingsAction.SIGN_OUT -> signOutDesktopAccount()
-                                    SharedSettingsAction.HIDE_READER_AI -> Unit
+                                    SharedSettingsAction.STARTUP_BEHAVIOR, SharedSettingsAction.HIDE_READER_AI -> Unit
                                     SharedSettingsAction.CUSTOM_FONTS -> selectAppTab(SharedAppTab.CUSTOM_FONTS)
                                     SharedSettingsAction.HELP_FEEDBACK -> selectAppTab(SharedAppTab.FEEDBACK)
                                     SharedSettingsAction.SUPPORT -> selectAppTab(SharedAppTab.SUPPORT)
