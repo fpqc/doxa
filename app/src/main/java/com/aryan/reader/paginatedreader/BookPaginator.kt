@@ -2002,28 +2002,14 @@ class BookPaginator(
         return null
     }
 
+    suspend fun resolveChapterPage(locator: Locator): Int? {
+        val pages = ensureChapterPaginated(locator.chapterIndex) ?: return null
+        return findPageInChapterForLocator(locator, pages)
+    }
+
     suspend fun findPageForLocator(locator: Locator): Int? {
-        val targetChapterIndex = locator.chapterIndex
-        Timber.tag("POS_DIAG").d("findPageForLocator: Searching for $locator")
-
-        val chapterPages = ensureChapterPaginated(targetChapterIndex)
-        val chapterStartPage = chapterStartPageIndices[targetChapterIndex] ?: 0
-
-        Timber.tag("POS_DIAG").d("findPageForLocator: targetChapterIndex=$targetChapterIndex, chapterStartPage=$chapterStartPage, chapterPages.size=${chapterPages?.size}")
-
-        if (chapterPages.isNullOrEmpty()) {
-            Timber.e("Locator navigation failed: Could not paginate target chapter $targetChapterIndex.")
-            return null
-        }
-
-        val pageInChapter = findPageInChapterForLocator(locator, chapterPages) ?: run {
-            Timber.tag("POS_DIAG").e("findPageForLocator: FAILED to resolve locator in chapter $targetChapterIndex")
-            return null
-        }
-
-        val finalPageIndex = chapterStartPage + pageInChapter
-        Timber.tag("POS_DIAG").i("findPageForLocator: FOUND absolute page $finalPageIndex")
-        return finalPageIndex
+        val page = resolveChapterPage(locator) ?: return null
+        return (chapterStartPageIndices[locator.chapterIndex] ?: 0) + page
     }
 
     fun getLocatorForPage(pageIndex: Int): Locator? {
