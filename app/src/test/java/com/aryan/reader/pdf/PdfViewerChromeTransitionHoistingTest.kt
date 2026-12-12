@@ -37,7 +37,7 @@ class PdfViewerChromeTransitionHoistingTest {
 
     @Test
     fun `notices use hoisted transitions instead of allocating them per recomposition`() {
-        val source = sourceFile().readText()
+        val source = sourceFile().readLines().joinToString("\n")
         val body = musicianAndIndicatorsBody(source)
 
         // The transitions captured nothing from composition, so they must not be built in the body.

@@ -207,6 +207,14 @@ androidComponents {
         val versionName = variant.outputs.single().versionName
         val taskName = "copy${variant.name.replaceFirstChar { it.uppercase() }}Apk"
 
+        val mergedManifest = variant.artifacts.get(SingleArtifact.MERGED_MANIFEST)
+        tasks.withType<Test>().configureEach {
+            if (name == "test${variant.name.replaceFirstChar { it.uppercase() }}UnitTest") {
+                inputs.file(mergedManifest)
+                systemProperty("doxa.test.mergedManifest", mergedManifest.get().asFile.absolutePath)
+            }
+        }
+
         val copyApk = tasks.register<Copy>(taskName) {
             from(variant.artifacts.get(SingleArtifact.APK))
             include("*.apk")
