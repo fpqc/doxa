@@ -911,8 +911,8 @@
     <string name="menu_volume_button_scrolling">Volume Button Scrolling</string>
     <string name="menu_volume_button_page_turn">Volume Button Page Turn</string>
     <string name="page_turn_style">Page turn style</string>
-    <string name="page_turn_style_ibooks">iBooks Style</string>
-    <string name="page_turn_style_play_books">Play Books Style</string>
+    <string name="page_turn_style_ibooks">Classic Curl</string>
+    <string name="page_turn_style_play_books">Rolling Curl</string>
     <string name="menu_realistic_page_turns">Realistic Page Turns</string>
     <string name="menu_keep_screen_on">Keep Screen On</string>
     <string name="menu_visual_options">Visual Options</string>

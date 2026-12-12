@@ -242,8 +242,8 @@ private fun PageTurnStyleOptions() {
     val preference = LocalPageTurnStyle.current ?: return
     Text(readerString("page_turn_style", "Page turn style"), style = MaterialTheme.typography.titleMedium)
     Spacer(Modifier.height(12.dp))
-    val iBooksLabel = readerString("page_turn_style_ibooks", "iBooks Style")
-    val playBooksLabel = readerString("page_turn_style_play_books", "Play Books Style")
+    val iBooksLabel = readerString("page_turn_style_ibooks", "Classic Curl")
+    val playBooksLabel = readerString("page_turn_style_play_books", "Rolling Curl")
     SharedReaderOptionSegmentedControl(PageTurnStyle.entries, preference.style, preference.onChange) {
         when (it) {
             PageTurnStyle.IBOOKS -> iBooksLabel
