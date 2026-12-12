@@ -5,6 +5,9 @@ import android.content.Intent
 import android.net.Uri
 import androidx.compose.ui.test.assertIsDisplayed
 import androidx.compose.ui.test.assertTextContains
+import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.test.swipeLeft
+import androidx.compose.ui.test.swipeRight
 import androidx.compose.ui.test.click
 import androidx.compose.ui.test.hasSetTextAction
 import androidx.compose.ui.test.isDisplayed
@@ -236,6 +239,18 @@ class EpubReaderScreenTest {
         launchPaginatedFixture()
         tapReadingCorner(R.string.menu_bookmark_this_page)
         waitForFixtureBookmarks(10_000) { parseBookmarksJson(it).size == 1 }
+        composeTestRule.onRoot().performTouchInput {
+            down(center)
+            moveBy(Offset(-width * 0.25f, 0f), delayMillis = 200)
+            moveTo(center, delayMillis = 200)
+            cancel()
+        }
+        waitForVisiblePassage("Chapter One: Stable Opening")
+        visibleReadingCorner(R.string.menu_remove_bookmark)
+        composeTestRule.onRoot().performTouchInput { swipeLeft() }
+        visibleReadingCorner(R.string.menu_bookmark_this_page)
+        composeTestRule.onRoot().performTouchInput { swipeRight() }
+        waitForVisiblePassage("Chapter One: Stable Opening")
         tapReadingCorner(R.string.menu_remove_bookmark)
         waitForFixtureBookmarks(10_000) { parseBookmarksJson(it).isEmpty() }
     }
@@ -247,11 +262,15 @@ class EpubReaderScreenTest {
         }
     }
 
-    private fun tapReadingCorner(label: Int) {
+    private fun visibleReadingCorner(label: Int): androidx.compose.ui.test.SemanticsNodeInteraction {
         val corners = composeTestRule.onAllNodesWithContentDescription(text(label))
         composeTestRule.waitUntil(10_000) { corners.fetchSemanticsNodes().indices.any { corners[it].isDisplayed() } }
         val corner = corners.fetchSemanticsNodes().indices.first { corners[it].isDisplayed() }
-        corners[corner].performTouchInput { click(center) }
+        return corners[corner]
+    }
+
+    private fun tapReadingCorner(label: Int) {
+        visibleReadingCorner(label).performTouchInput { click(center) }
     }
 
     @Test
