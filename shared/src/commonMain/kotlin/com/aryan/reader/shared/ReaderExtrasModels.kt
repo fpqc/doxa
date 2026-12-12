@@ -401,8 +401,12 @@ fun formatReaderTtsBytes(bytes: Long): String {
     return "${(value * 10).toInt() / 10.0} ${units[unitIndex]}"
 }
 
-// A short capitalized word before a period is often a title or initial in prose.
-val readerTtsSentenceBoundary = Regex("""(?<!\w\.\w.)(?<!\b[A-Z][a-z]{0,3}\.)(?<=[.?!\n])\s+""")
+// After a period, keep initials and titles with the name and same-line lowercase continuations
+// with the preceding text. A lowercase start on the next line is weaker evidence.
+val readerTtsSentenceBoundary = Regex(
+    """(?<!\w\.\w.)(?<!\b[A-Z][a-z]{0,3}\.)(?<!\bMessrs\.)(?<!\bLieut\.)""" +
+        """(?:(?<=\.)(?![\t\p{Zs}]+\p{Ll})|(?<=[?!\n]))\s+"""
+)
 
 fun splitReaderTextIntoTtsChunks(
     text: String,
