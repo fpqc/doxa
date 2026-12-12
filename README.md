@@ -5,7 +5,7 @@
 </div>
 
 ## Doxa? What's that?
-A configurable ebook reader for people who like to keep reading on the treadmill or the can. That's what text-to-speech is for.
+A configurable Android ebook reader for people who like to keep reading on the treadmill or the can. That's what text-to-speech is for.
 
 ## A Fork? How bold.
 [Aryan Raj](https://github.com/Aryan-Raj3112) created [Episteme Reader](https://github.com/Aryan-Raj3112/episteme), the app Doxa is built on. The reading engine, library, and most of the features below are his and the upstream contributors’ work.
@@ -81,17 +81,9 @@ Android installs `io.github.fpqc.doxa` beside `com.oss.doxa`. Keep the old insta
 3. For books added individually, re-import the original files. Importing a book alone restores its text. Progress and bookmarks require the matching metadata, or manual recreation from the old reader.
 4. Reapply global settings from the old app, including toolbar layout, speech settings and page-turn style. Reimport custom fonts. Folder sync does not export these private preferences.
 
-### Desktop release
-
-Package the desktop app for the current operating system. Add `-PdesktopFlavor=oss` for the offline edition.
-
-```bash
-./gradlew :desktopApp:packageReleaseDistributionForCurrentOS
-```
-
 ## Open Source Libraries
 
-Powered by the Kotlin, Android, and desktop OSS ecosystem:
+Doxa uses these open source libraries.
 
 * **Core and UI:** Kotlin Multiplatform, Compose Multiplatform, AndroidX, Jetpack Compose, Kotlinx Serialization
 * **Document engines:** PdfiumAndroidKt, PDFium, libmobi

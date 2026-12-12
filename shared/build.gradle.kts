@@ -18,18 +18,7 @@ compose.resources {
     generateResClass = always
 }
 
-fun isDesktopOnlyBuild(): Boolean {
-    providers.gradleProperty("desktopOnly").orNull
-        ?.let { return it.equals("true", ignoreCase = true) }
-
-    val requestedTasks = gradle.startParameter.taskNames
-    return requestedTasks.isNotEmpty() && requestedTasks.all { taskName ->
-        val normalized = taskName.removePrefix(":")
-        normalized.startsWith("desktopApp:")
-    }
-}
-
-val desktopOnlyBuild = isDesktopOnlyBuild()
+val desktopOnlyBuild = providers.gradleProperty("desktopOnly").orNull.toBoolean()
 
 if (!desktopOnlyBuild) {
     apply(plugin = "com.android.kotlin.multiplatform.library")
@@ -57,7 +46,7 @@ kotlin {
         iosArm64()
         iosSimulatorArm64()
     }
-    jvm("desktop")
+    if (desktopOnlyBuild) jvm("desktop")
     jvmToolchain(21)
 
     targets.withType<org.jetbrains.kotlin.gradle.plugin.mpp.KotlinNativeTarget>().configureEach {
@@ -281,7 +270,6 @@ kotlin {
 
     sourceSets {
         val commonMain by getting
-        val desktopMain by getting
         // Skia-backed image decoding shared by iOS and desktop. Kept in its own
         // intermediate source set because commonMain cannot import org.jetbrains.skia.
         val coverSkiaMain by creating {
@@ -353,8 +341,12 @@ kotlin {
                 dependsOn(iosTest)
             }
         }
-        desktopMain.dependsOn(readerJvmMain)
-        desktopMain.dependsOn(coverSkiaMain)
+        if (desktopOnlyBuild) {
+            named("desktopMain") {
+                dependsOn(readerJvmMain)
+                dependsOn(coverSkiaMain)
+            }
+        }
 
         commonMain.dependencies {
             implementation(compose.foundation)
@@ -376,7 +368,7 @@ kotlin {
             implementation(kotlin("test"))
             implementation(libs.kotlinx.coroutines.test)
         }
-        val desktopTest by getting {
+        if (desktopOnlyBuild) named("desktopTest") {
             dependencies {
                 runtimeOnly(compose.desktop.currentOs)
             }

@@ -1,13 +1,15 @@
 # Desktop package builds
 
+Desktop releases are on hold. For local desktop work, pass `-PdesktopOnly=true` to Gradle. To restore the manual release workflow, move `desktop-release.yml` from this directory back to `.github/workflows/`. Before publishing, address the first-run import failure in `Launcher.kt` and verify that the app launches and can retry after a failed import.
+
 Build Linux packages on the matching distro VM when testing manually:
 
 ```bash
 cd ~/Reader
-./gradlew :desktopApp:packageDeb -x test
-./gradlew :desktopApp:packageRpm -x test
-./gradlew :desktopApp:packageAur -x test
-./gradlew :desktopApp:packageFlatpak -x test
+./gradlew -PdesktopOnly=true :desktopApp:packageDeb -x test
+./gradlew -PdesktopOnly=true :desktopApp:packageRpm -x test
+./gradlew -PdesktopOnly=true :desktopApp:packageAur -x test
+./gradlew -PdesktopOnly=true :desktopApp:packageFlatpak -x test
 ```
 
 Build a Windows MSIX locally on Windows with the Windows SDK installed:
@@ -63,19 +65,12 @@ Local signing is optional and separate:
 
 Recommended VM split:
 
-- Ubuntu: `./gradlew :desktopApp:packageDeb -x test`
-- Ubuntu with Flatpak tooling: `./gradlew :desktopApp:packageFlatpak -x test`
-- Fedora: `./gradlew :desktopApp:packageRpm -x test`
-- Arch: `./gradlew :desktopApp:packageAur -x test`
+- Ubuntu: `./gradlew -PdesktopOnly=true :desktopApp:packageDeb -x test`
+- Ubuntu with Flatpak tooling: `./gradlew -PdesktopOnly=true :desktopApp:packageFlatpak -x test`
+- Fedora: `./gradlew -PdesktopOnly=true :desktopApp:packageRpm -x test`
+- Arch: `./gradlew -PdesktopOnly=true :desktopApp:packageAur -x test`
 
-Desktop-only Gradle invocations automatically skip the Android app module and the
-Android target in `:shared`, so desktop packaging does not require `sdk.dir`,
-Android SDK installation, or Android release signing values. You can force that
-mode for unusual command shapes with:
-
-```bash
-./gradlew -PdesktopOnly=true :desktopApp:packageDeb -x test
-```
+The desktop-only configuration omits the Android app and Android SDK requirements.
 
 Desktop release values are centralized in `gradle.properties`:
 
@@ -102,7 +97,7 @@ episteme
 For the OSS/offline flavor:
 
 ```bash
-./gradlew :desktopApp:packageAur -PdesktopFlavor=oss -x test
+./gradlew -PdesktopOnly=true :desktopApp:packageAur -PdesktopFlavor=oss -x test
 sudo pacman -U ~/Reader/desktopApp/build/aur/episteme-oss-bin/*.pkg.tar.zst
 episteme-oss
 ```
@@ -110,7 +105,7 @@ episteme-oss
 To inspect the AUR recipe manually instead:
 
 ```bash
-./gradlew :desktopApp:prepareAurPackage -x test
+./gradlew -PdesktopOnly=true :desktopApp:prepareAurPackage -x test
 cd ~/Reader/desktopApp/build/aur/episteme-bin
 makepkg -si
 ```
@@ -118,7 +113,7 @@ makepkg -si
 For publish-ready AUR metadata, pass the release tarball URL:
 
 ```bash
-./gradlew :desktopApp:prepareAurPackage \
+./gradlew -PdesktopOnly=true :desktopApp:prepareAurPackage \
   -PdesktopAurSourceUrl=https://example.com/releases/episteme-1.0.1-linux-x64.tar.gz \
   -x test
 ```
