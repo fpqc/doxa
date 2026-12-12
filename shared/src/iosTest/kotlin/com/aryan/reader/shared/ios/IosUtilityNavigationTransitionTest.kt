@@ -27,6 +27,6 @@ class IosUtilityNavigationTransitionTest {
     @Test
     fun `sibling utility screens keep the forward motion`() {
         assertTrue(iosUtilitySwapForwards(IosUtilityScreen.SETTINGS, IosUtilityScreen.FONTS))
-        assertTrue(iosUtilitySwapForwards(IosUtilityScreen.ACCOUNT, IosUtilityScreen.PRO))
+        assertTrue(iosUtilitySwapForwards(IosUtilityScreen.FEEDBACK, IosUtilityScreen.ABOUT))
     }
 }
