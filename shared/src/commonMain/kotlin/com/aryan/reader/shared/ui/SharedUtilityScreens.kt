@@ -666,7 +666,7 @@ private fun SharedFontListItem(
 @Composable
 fun SharedHelpFeedbackScreen(
     onOpenGitHubIssues: () -> Unit,
-    onEmailSupport: () -> Unit,
+    onNewIssue: () -> Unit,
     modifier: Modifier = Modifier
 ) {
     SharedScreenScaffold(
@@ -677,7 +677,7 @@ fun SharedHelpFeedbackScreen(
         SharedUtilityHeader(
             icon = { Icon(Icons.Default.Feedback, contentDescription = null, modifier = Modifier.size(52.dp)) },
             title = readerString("get_in_touch", "Get in touch"),
-            body = readerString("desktop_get_in_touch_desc", "Found a bug, have a feature request, or just want to say hi? Let us know on GitHub or email us.")
+            body = readerString("github_issues_desc", "Report bugs, request features, and track development progress.")
         )
         SharedUtilityOptionCard(
             title = readerString("github_issues", "GitHub Issues"),
@@ -686,10 +686,10 @@ fun SharedHelpFeedbackScreen(
             onClick = onOpenGitHubIssues
         )
         SharedUtilityOptionCard(
-            title = readerString("email_support", "Email support"),
-            body = readerString("desktop_email_support_desc", "Contact us directly via email for any other inquiries."),
+            title = readerString("doxa_new_issue", "Open a new issue"),
+            body = readerString("doxa_new_issue_desc", "Send feedback or ask for help on the Doxa issue tracker."),
             icon = { Icon(Icons.Default.Email, contentDescription = null, modifier = Modifier.size(28.dp)) },
-            onClick = onEmailSupport
+            onClick = onNewIssue
         )
     }
 }

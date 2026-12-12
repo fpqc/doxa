@@ -9208,8 +9208,8 @@ private fun ReaderIosApp(
                                 onOpenGitHubIssues = {
                                     openSharedMobileExternalUrl("https://github.com/fpqc/doxa/issues")
                                 },
-                                onEmailSupport = {
-                                    openSharedMobileExternalUrl("mailto:epistemereader@gmail.com?subject=Doxa%20iOS%20feedback")
+                                onNewIssue = {
+                                    openSharedMobileExternalUrl("https://github.com/fpqc/doxa/issues/new")
                                 },
                                 modifier = Modifier.fillMaxSize(),
                             )

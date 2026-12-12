@@ -26,13 +26,8 @@ internal const val EpistemeSourceUrl = "https://github.com/fpqc/doxa/tree/Doxa"
 internal const val EpistemeIssuesUrl = "https://github.com/fpqc/doxa/issues"
 internal const val EpistemeGitHubSponsorsUrl = "https://github.com/sponsors/Aryan-Raj3112"
 internal const val EpistemePatreonUrl = "https://www.patreon.com/c/epistemereader"
-internal const val EpistemeSupportEmail = "epistemereader@gmail.com"
 
 private const val ExternalLinkLogTag = "EpistemeExternalLink"
-
-internal fun desktopFeedbackSubject(profile: DesktopBuildProfile): String {
-    return "Feedback: ${profile.appName}"
-}
 
 internal fun desktopAppVersionName(): String {
     val version = System.getProperty(DesktopVersionProperty)

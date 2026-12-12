@@ -2914,4 +2914,6 @@
     <string name="read_aloud_unavailable_listening_desc">Stop the audiobook to read this book aloud</string>
     <string name="content_desc_read_aloud_blocked">Read aloud unavailable while listening</string>
     <string name="epub_read_search_result">Read from this search result</string>
+    <string name="doxa_new_issue">Open a new issue</string>
+    <string name="doxa_new_issue_desc">Send feedback or ask for help on the Doxa issue tracker.</string>
 </resources>

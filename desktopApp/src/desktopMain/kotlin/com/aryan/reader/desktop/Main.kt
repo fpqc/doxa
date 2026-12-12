@@ -4536,10 +4536,7 @@ internal fun EpistemeDesktopApp(
 
                         SharedAppTab.FEEDBACK -> SharedHelpFeedbackScreen(
                             onOpenGitHubIssues = { openExternalUrl(EpistemeIssuesUrl) },
-                            onEmailSupport = {
-                                val subject = desktopFeedbackSubject(desktopBuildProfile).urlEncode()
-                                openExternalUrl("mailto:$EpistemeSupportEmail?subject=$subject")
-                            }
+                            onNewIssue = { openExternalUrl("$EpistemeIssuesUrl/new") }
                         )
 
                         SharedAppTab.SUPPORT -> SharedSupportProjectScreen(
