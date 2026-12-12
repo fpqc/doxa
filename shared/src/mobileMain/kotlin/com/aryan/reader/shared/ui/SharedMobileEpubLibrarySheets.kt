@@ -146,12 +146,12 @@ fun SharedMobileEpubSlider(
                 .toFloat()
         )
     }
-    val bookmarkFractions = remember(bookmarkPages, pageCount, isTwoPageSpread) {
-        bookmarkPages.map { page ->
-            (ReaderSpreadMath.sliderPositionForPage(page, pageCount, isTwoPageSpread) - 1).toFloat() /
-                lastSliderPosition.coerceAtLeast(1)
-        }
-    }
+    fun sliderStep(page: Int) = ReaderSpreadMath.sliderPositionForPage(page, pageCount, isTwoPageSpread) - 1
+    val returnStep = returnPage?.let(::sliderStep)
+    val showReturn = returnImage != null && returnStep != null && returnStep != sliderValue.roundToInt()
+    val visibleBookmarks = bookmarkPages.filter { !showReturn || sliderStep(it) != returnStep }
+    val bookmarkFractions = visibleBookmarks.map { sliderStep(it).toFloat() / lastSliderPosition.coerceAtLeast(1) }
+    val returnFraction = if (showReturn) returnStep!!.toFloat() / lastSliderPosition.coerceAtLeast(1) else null
     Box(
         modifier = modifier
             .fillMaxWidth()
@@ -171,25 +171,19 @@ fun SharedMobileEpubSlider(
             horizontalArrangement = Arrangement.spacedBy(8.dp)
         ) {
             leadingContent()
-            Column(Modifier.weight(1f)) {
-                if (returnPage != null) {
-                    BoxWithConstraints(Modifier.fillMaxWidth().height(38.dp)) {
-                        val step = ReaderSpreadMath.sliderPositionForPage(returnPage, pageCount, isTwoPageSpread) - 1
-                        if (returnImage != null && step != sliderValue.roundToInt()) {
-                            val width = minOf(maxWidth, 36.dp * (returnImage.width.toFloat() / returnImage.height))
-                            val left = (maxWidth * (step.toFloat() / lastSliderPosition.coerceAtLeast(1)) - width / 2)
-                                .coerceIn(0.dp, maxWidth - width)
-                            Image(returnImage, readerString("return_to_page", "Return to page") + " " + (returnPage + 1),
-                                Modifier.align(AbsoluteAlignment.TopLeft).absoluteOffset(x = left).size(width, 36.dp)
-                                    .border(1.dp, MaterialTheme.colorScheme.primary)
-                                    .clickable { onBookmarkSelected(returnPage) })
-                        }
-                    }
-                }
-                BoxWithConstraints(
-                Modifier.fillMaxWidth().height(if (bookmarkPages.isEmpty()) 32.dp else 56.dp),
+            BoxWithConstraints(
+                Modifier.weight(1f).height(when {
+                    returnPage != null -> 68.dp
+                    bookmarkPages.isNotEmpty() -> 56.dp
+                    else -> 32.dp
+                }),
                 contentAlignment = Alignment.Center,
             ) {
+                // Leave enough room to center even an endpoint thumbnail over its track dot.
+                val thumbnailWidth = if (returnImage == null) 0.dp else
+                    minOf(28.dp, 28.dp * (returnImage.width.toFloat() / returnImage.height), maxWidth / 2)
+                val inset = thumbnailWidth / 2
+                val trackWidth = maxWidth - thumbnailWidth
                 ReaderMinimalSlider(
                     value = sliderValue.coerceIn(0f, lastSliderPosition.coerceAtLeast(1).toFloat()),
                     onValueChange = {
@@ -217,12 +211,13 @@ fun SharedMobileEpubSlider(
                     activeColor = activeColor,
                     inactiveColor = inactiveColor,
                     thumbColor = activeColor,
-                    dotFractions = bookmarkFractions,
-                    modifier = Modifier.fillMaxWidth().height(32.dp),
+                    dotFractions = if (returnFraction == null) bookmarkFractions else (bookmarkFractions + returnFraction).distinct(),
+                    modifier = Modifier.width(trackWidth).height(32.dp),
                 )
-                if (bookmarkPages.isNotEmpty()) {
-                    val cell = minOf(28.dp, maxWidth / bookmarkPages.size)
-                    val anchors = bookmarkFractions.map { maxWidth * it }
+                val returnX = returnFraction?.let { inset + trackWidth * it }
+                if (visibleBookmarks.isNotEmpty()) {
+                    val cell = minOf(28.dp, maxWidth / visibleBookmarks.size)
+                    val anchors = bookmarkFractions.map { inset + trackWidth * it }
                     // Alternate sides only within a cluster. Keep the icon centers in page order
                     // even at either end of the track, where they may need to shift inwards.
                     val below = BooleanArray(anchors.size)
@@ -230,16 +225,17 @@ fun SharedMobileEpubSlider(
                         below[i] = !below[i - 1] && anchors[i] - anchors[i - 1] < cell
                     }
                     val gaps = anchors.indices.map { i ->
-                        if (i == 0) 0.dp else if (below[i] == below[i - 1]) cell else cell / 2
+                        if (i == 0) 0.dp else if (returnX != null || below[i] == below[i - 1]) cell else cell / 2
                     }
                     var remaining = gaps.fold(0.dp) { sum, gap -> sum + gap }
                     var previous = 0.dp
-                    bookmarkPages.forEachIndexed { i, page ->
+                    visibleBookmarks.forEachIndexed { i, page ->
                         remaining -= gaps[i]
                         val minimum = previous + gaps[i]
                         val left = (anchors[i] - cell / 2).coerceIn(minimum, maxOf(minimum, maxWidth - cell - remaining))
                         previous = left
-                        val edge = if (below[i]) AbsoluteAlignment.BottomLeft else AbsoluteAlignment.TopLeft
+                        val underThumbnail = returnX != null && left < returnX + inset && left + cell > returnX - inset
+                        val edge = if (below[i] || underThumbnail) AbsoluteAlignment.BottomLeft else AbsoluteAlignment.TopLeft
                         Box(Modifier.align(edge).absoluteOffset(x = left).size(cell, 22.dp)
                             .clickable { onBookmarkSelected(page) }, contentAlignment = Alignment.Center) {
                             Icon(Icons.Filled.Bookmark,
@@ -250,7 +246,15 @@ fun SharedMobileEpubSlider(
                         }
                     }
                 }
-            }
+                if (returnX != null && returnImage != null && returnPage != null) {
+                    Image(
+                        returnImage,
+                        readerString("return_to_page", "Return to page") + " " + (returnPage + 1),
+                        Modifier.align(AbsoluteAlignment.TopLeft).absoluteOffset(x = returnX - inset)
+                            .size(thumbnailWidth, 28.dp).border(1.dp, MaterialTheme.colorScheme.primary)
+                            .clickable { onBookmarkSelected(returnPage) },
+                    )
+                }
             }
             if (showBookPageCount) {
                 val bookPage = ReaderSpreadMath.pageNumberForSliderPosition(
