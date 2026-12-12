@@ -4200,7 +4200,7 @@ internal fun EpistemeDesktopApp(
                 featurePolicy = featurePolicy,
                 currentUser = if (desktopAccountAvailable()) state.currentUser else null,
                 accountAvailable = desktopAccountAvailable(),
-                isOssBuild = desktopBuildProfile.isOssOffline,
+                isOssBuild = true,
                 isProUser = state.isProUser,
                 isSyncEnabled = state.isSyncEnabled,
                 syncAvailable = desktopCloudSyncAvailable(),
