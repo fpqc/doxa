@@ -100,14 +100,14 @@ class ChapterWebViewBridgeTest {
         try {
             val bridge = TtsJsBridge(
                 scope = bridgeScope,
-                ttsStructuredTextHandler = { json ->
+                ttsStructuredTextHandler = { json, _ ->
                     receivedJson = json
                     latch.countDown()
                 }
             )
             val jsonPayload = "[{\"text\":\"Hello world\",\"cfi\":\"/4/2\"}]"
 
-            bridge.onStructuredTextExtracted(jsonPayload)
+            bridge.onStructuredTextExtracted(jsonPayload, com.aryan.reader.tts.ReaderSpeechRequests.next().toString())
 
             assertThat(latch.await(5, TimeUnit.SECONDS)).isTrue()
             assertThat(receivedJson).isEqualTo(jsonPayload)
@@ -124,14 +124,14 @@ class ChapterWebViewBridgeTest {
         try {
             val bridge = TtsJsBridge(
                 scope = bridgeScope,
-                ttsStructuredTextHandler = { json ->
+                ttsStructuredTextHandler = { json, _ ->
                     receivedJson = json
                     latch.countDown()
                 }
             )
             val jsonPayload = ""
 
-            bridge.onStructuredTextExtracted(jsonPayload)
+            bridge.onStructuredTextExtracted(jsonPayload, com.aryan.reader.tts.ReaderSpeechRequests.next().toString())
 
             assertThat(latch.await(5, TimeUnit.SECONDS)).isTrue()
             assertThat(receivedJson).isEqualTo("[]")
