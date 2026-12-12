@@ -656,6 +656,7 @@ fun EpubReaderBottomBar(
  */
 @Composable
 fun EpubReaderPageSlider(
+    bookmarkPages: List<Int> = emptyList(),
     showBookPageCount: Boolean,
     onOpenChapters: () -> Unit,
     isVisible: Boolean,
@@ -697,6 +698,7 @@ fun EpubReaderPageSlider(
         modifier = modifier
     ) {
         SharedMobileEpubSlider(
+            bookmarkPages = bookmarkPages,
             showBookPageCount = showBookPageCount,
             leadingContent = {
                 IconButton(onClick = onOpenChapters, modifier = Modifier.size(40.dp)) {

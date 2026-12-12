@@ -139,6 +139,7 @@ object EpubAnnotationSerializer {
     private fun EpubBookmark.toJsonObject(): JsonObject {
         return JsonObject(
             buildMap {
+                if (createdAtMillis > 0L) put("createdAtMillis", JsonPrimitive(createdAtMillis))
                 put("cfi", JsonPrimitive(cfi))
                 put("chapterTitle", JsonPrimitive(chapterTitle))
                 put("label", label.asJson())
@@ -157,6 +158,7 @@ object EpubAnnotationSerializer {
         val chapterIndex = int("chapterIndex")
             ?: chapterTitles.indexOfFirst { it == chapterTitle }.coerceAtLeast(0)
         return EpubBookmark(
+            createdAtMillis = this["createdAtMillis"]?.contentOrNull()?.toLongOrNull() ?: 0L,
             cfi = cfi,
             chapterTitle = chapterTitle,
             label = string("label"),

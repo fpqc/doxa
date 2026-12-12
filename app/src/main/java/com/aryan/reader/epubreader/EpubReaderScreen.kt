@@ -1048,8 +1048,8 @@ fun EpubReaderHost(
     val imageToLoadState = remember { mutableStateOf<EpubReaderImageReference?>(null) }
     var imageToLoad by imageToLoadState
     var isInitialCfiLoad by remember(initialLocator) { mutableStateOf(initialLocator != null) }
-    var bookmarkPageMap by remember { mutableStateOf<Map<String, Int>>(emptyMap()) }
-    var bookmarkLocatorMap by remember { mutableStateOf<Map<String, Locator>>(emptyMap()) }
+    var bookmarkPageMap by remember(readerCacheBookId, paginator, paginator?.totalPageCount) { mutableStateOf<Map<String, Int>>(emptyMap()) }
+    var bookmarkLocatorMap by remember(readerCacheBookId) { mutableStateOf<Map<String, Locator>>(emptyMap()) }
 
     LaunchedEffect(Unit) {
         Timber.tag("POS_DIAG").d("Reader Opening: initialLocator=$initialLocator, initialCfi=$initialCfi")
@@ -3437,7 +3437,51 @@ fun EpubReaderHost(
         )
     }
 
-    LaunchedEffect(bookmarks, paginator) {
+    fun bookmarkOnSpread(spread: Int): Bookmark? {
+        val pages = EpubPageSpread.visibleBookPages(spread, totalBookPageCount(), isTwoPageSpread)
+        return bookmarks.firstOrNull { bookmarkPageMap[it.locationKey] in pages }
+    }
+
+    fun toggleSpreadBookmark(spread: Int) {
+        val existing = bookmarkOnSpread(spread)
+        if (existing != null) {
+            updateBookmarks(bookmarks - existing)
+            bookmarkPageMap = bookmarkPageMap - existing.locationKey
+            return
+        }
+        val page = spreadToBookPage(spread)
+        val bookPaginator = paginator as? BookPaginator ?: return
+        val chapter = bookPaginator.findChapterIndexForPage(page) ?: return
+        val blocks = bookPaginator.getPageContent(page)?.content ?: return
+        val block = blocks.firstOrNull { it is TextContentBlock && it.cfi != null }
+            ?: blocks.firstOrNull { it.cfi != null } ?: return
+        val offset = when (block) {
+            is ParagraphBlock -> block.startCharOffsetInSource
+            is HeaderBlock -> block.startCharOffsetInSource
+            is QuoteBlock -> block.startCharOffsetInSource
+            is ListItemBlock -> block.startCharOffsetInSource
+            else -> 0
+        }
+        val baseCfi = block.cfi ?: return
+        val cfi = if (offset > 0) "$baseCfi:$offset" else baseCfi
+        val bookmark = Bookmark(
+            cfi = cfi,
+            chapterTitle = epubBook.chapters.getOrNull(chapter)?.title ?: context.getString(R.string.unknown_chapter),
+            snippet = (block as? TextContentBlock)?.content?.text.orEmpty().take(150),
+            pageInChapter = bookPaginator.chapterStartPageIndices[chapter]?.let { page - it + 1 },
+            totalPagesInChapter = bookPaginator.chapterPageCounts[chapter],
+            chapterIndex = chapter,
+            createdAtMillis = System.currentTimeMillis(),
+        )
+        bookmarkPageMap = bookmarkPageMap + (bookmark.locationKey to page)
+        updateBookmarks(bookmarks + bookmark)
+    }
+
+    val recentBookmarkPages = remember(bookmarks, bookmarkPageMap) {
+        recentEpubBookmarkPages(bookmarks, bookmarkPageMap)
+    }
+
+    LaunchedEffect(bookmarks, paginator, paginator?.totalPageCount) {
         paginator ?: return@LaunchedEffect
         val bookPaginator = paginator as? BookPaginator
         if (bookPaginator == null) {
@@ -3445,15 +3489,15 @@ fun EpubReaderHost(
             return@LaunchedEffect
         }
         Timber.d("Paginator or bookmarks changed. Re-calculating bookmark page map for ${bookmarks.size} bookmarks.")
-        val activeBookmarkCfis = bookmarks.map { it.cfi }.toSet()
-        val newMap = bookmarkPageMap.filterKeys { it in activeBookmarkCfis }.toMutableMap()
-        val newLocatorMap = bookmarkLocatorMap.filterKeys { it in activeBookmarkCfis }.toMutableMap()
+        val activeBookmarkKeys = bookmarks.map { it.locationKey }.toSet()
+        val newMap = bookmarkPageMap.filterKeys { it in activeBookmarkKeys }.toMutableMap()
+        val newLocatorMap = bookmarkLocatorMap.filterKeys { it in activeBookmarkKeys }.toMutableMap()
 
         bookmarks.forEach { bookmark ->
-            if (newMap.containsKey(bookmark.cfi) && newLocatorMap.containsKey(bookmark.cfi)) return@forEach
+            if (newMap.containsKey(bookmark.locationKey) && newLocatorMap.containsKey(bookmark.locationKey)) return@forEach
 
-            scope.launch {
-                val locator = androidLocatorCfiToLocator(bookmark.cfi)
+            launch {
+                val locator = newLocatorMap[bookmark.locationKey] ?: androidLocatorCfiToLocator(bookmark.cfi)
                     ?: locatorConverter.getLocatorFromCfi(
                         book = epubBook,
                         chapterIndex = bookmark.chapterIndex,
@@ -3462,12 +3506,12 @@ fun EpubReaderHost(
 
                 if (locator != null) {
                     Timber.d("Bookmark map: Converted CFI '${bookmark.cfi}' to Locator: $locator")
-                    newLocatorMap[bookmark.cfi] = locator
+                    newLocatorMap[bookmark.locationKey] = locator
                     bookmarkLocatorMap = newLocatorMap.toMap()
                     val pageIndex = bookPaginator.findPageForLocator(locator)
                     if (pageIndex != null) {
                         Timber.d("Bookmark map: Found page $pageIndex for locator.")
-                        newMap[bookmark.cfi] = pageIndex
+                        newMap[bookmark.locationKey] = pageIndex
                         bookmarkPageMap = newMap.toMap()
                     } else {
                         Timber.w("Bookmark map: Could not find page for locator: $locator.")
@@ -4794,6 +4838,11 @@ fun EpubReaderHost(
                 if (syncSpeechOnTurn) applySync(SyncEvent.Start(visibleSpeechPosition()))
                 ReaderSpeechRequests.next()
             },
+            bookmarkCorner = { spread ->
+                EpubBookmarkRibbon(bookmarkOnSpread(spread) != null, motionPolicy.reduceMotion) {
+                    toggleSpreadBookmark(spread)
+                }
+            },
             onOverviewPageSelected = if (pageOverviewOpen) { spread ->
                 scope.launch {
                     paginatedPagerState.scrollToPage(spread)
@@ -5217,8 +5266,8 @@ fun EpubReaderHost(
                 },
                 onDeleteBookmark = { bookmarkToDelete ->
                     updateBookmarks(bookmarks - bookmarkToDelete)
-                    bookmarkPageMap = bookmarkPageMap - bookmarkToDelete.cfi
-                    bookmarkLocatorMap = bookmarkLocatorMap - bookmarkToDelete.cfi
+                    bookmarkPageMap = bookmarkPageMap - bookmarkToDelete.locationKey
+                    bookmarkLocatorMap = bookmarkLocatorMap - bookmarkToDelete.locationKey
                 },
                 onRenameBookmark = { bookmark, newLabel ->
                     updateBookmarks(
@@ -5800,7 +5849,7 @@ fun EpubReaderHost(
                                         EpubBlockPosition(locator.chapterIndex, locator.blockIndex, locator.charOffset)
                                     },
                                     currentPage = nativeVerticalCurrentPage,
-                                    cfi = { it.cfi },
+                                    cfi = { it.locationKey },
                                     positionForCfi = { cfi ->
                                         bookmarkLocatorMap[cfi]?.let { locator ->
                                             EpubBlockPosition(locator.chapterIndex, locator.blockIndex, locator.charOffset)
@@ -5815,8 +5864,8 @@ fun EpubReaderHost(
                                 if (isBookmarked) {
                                     bookmarkedOnPage?.let { bookmarkToRemove ->
                                         updateBookmarks(bookmarks - bookmarkToRemove)
-                                        bookmarkPageMap = bookmarkPageMap - bookmarkToRemove.cfi
-                                        bookmarkLocatorMap = bookmarkLocatorMap - bookmarkToRemove.cfi
+                                        bookmarkPageMap = bookmarkPageMap - bookmarkToRemove.locationKey
+                                        bookmarkLocatorMap = bookmarkLocatorMap - bookmarkToRemove.locationKey
                                         Timber.d("Native vertical click: Removing bookmark: $bookmarkToRemove")
                                     }
                                 } else {
@@ -5848,6 +5897,7 @@ fun EpubReaderHost(
                                                 nativeVerticalCurrentPage - it + 1
                                             }
                                             val newBookmark = Bookmark(
+                                                createdAtMillis = System.currentTimeMillis(),
                                                 cfi = finalCfi,
                                                 chapterTitle = chapterTitle,
                                                 label = null,
@@ -5857,8 +5907,8 @@ fun EpubReaderHost(
                                                 chapterIndex = locator.chapterIndex
                                             )
                                             updateBookmarks(bookmarks + newBookmark)
-                                            bookmarkPageMap = bookmarkPageMap + (finalCfi to nativeVerticalCurrentPage)
-                                            bookmarkLocatorMap = bookmarkLocatorMap + (finalCfi to locator)
+                                            bookmarkPageMap = bookmarkPageMap + (newBookmark.locationKey to nativeVerticalCurrentPage)
+                                            bookmarkLocatorMap = bookmarkLocatorMap + (newBookmark.locationKey to locator)
                                             Timber.d("Native vertical click: Adding bookmark: $newBookmark")
                                         }
                                     }
@@ -5933,83 +5983,13 @@ fun EpubReaderHost(
                         }
                     }
                     RenderMode.PAGINATED -> {
-                        val pageContent = remember(currentSpreadFirstBookPage(), paginator) {
-                            paginator?.getPageContent(currentSpreadFirstBookPage())
-                        }
-                        val blocksOnPage = remember(pageContent) {
-                            pageContent?.content ?: emptyList()
-                        }
-                        val bookPaginator = paginator as? BookPaginator
-
-                        val bookmarkedOnPage = remember(currentSpreadFirstBookPage(), bookmarkPageMap, bookmarks) {
-                            bookmarks.find { bookmark ->
-                                bookmarkPageMap[bookmark.cfi] in currentSpreadBookPages()
-                            }
-                        }
-
-                        isBookmarked = bookmarkedOnPage != null
-
-                        onBookmarkClick = {
-                            if (isBookmarked) {
-                                bookmarkedOnPage.let { bookmarkToRemove ->
-                                    updateBookmarks(bookmarks - bookmarkToRemove)
-                                    Timber.d("Paginated click: Removing bookmark: $bookmarkToRemove")
-                                }
-                            } else {
-                                val firstTextBlockOnPage = blocksOnPage.firstOrNull { it is TextContentBlock && it.cfi != null }
-                                val targetBlockForBookmark = firstTextBlockOnPage ?: blocksOnPage.firstOrNull { it.cfi != null }
-
-                                if (targetBlockForBookmark != null) {
-                                    val baseCfi = targetBlockForBookmark.cfi!!
-                                    val offset = when (targetBlockForBookmark) {
-                                        is ParagraphBlock -> targetBlockForBookmark.startCharOffsetInSource
-                                        is HeaderBlock -> targetBlockForBookmark.startCharOffsetInSource
-                                        is QuoteBlock -> targetBlockForBookmark.startCharOffsetInSource
-                                        is ListItemBlock -> targetBlockForBookmark.startCharOffsetInSource
-                                        else -> 0
-                                    }
-
-                                    val finalCfi = if (offset > 0) "$baseCfi:$offset" else baseCfi
-
-                                    val chapterIndex = paginator?.findChapterIndexForPage(currentSpreadFirstBookPage())
-                                    val chapterTitle = chapterIndex?.let { epubBook.chapters.getOrNull(it)?.title } ?: context.getString(R.string.unknown_chapter)
-                                    val snippet = (targetBlockForBookmark as? TextContentBlock)?.content?.text?.take(150) ?: ""
-
-                                    val pageInChapter: Int?
-                                    val totalPages: Int?
-                                    if (bookPaginator != null && chapterIndex != null) {
-                                        val chapterStartPage = bookPaginator.chapterStartPageIndices[chapterIndex]
-                                        totalPages = bookPaginator.chapterPageCounts[chapterIndex]
-                                        pageInChapter = if (chapterStartPage != null) {
-                                            currentSpreadFirstBookPage() - chapterStartPage + 1
-                                        } else {
-                                            null
-                                        }
-                                    } else {
-                                        pageInChapter = null
-                                        totalPages = null
-                                    }
-
-                                    if (chapterIndex != null) {
-                                        val newBookmark = Bookmark(
-                                            cfi = finalCfi,
-                                            chapterTitle = chapterTitle,
-                                            label = null,
-                                            snippet = snippet,
-                                            pageInChapter = pageInChapter,
-                                            totalPagesInChapter = totalPages,
-                                            chapterIndex = chapterIndex
-                                        )
-                                        updateBookmarks(bookmarks + newBookmark)
-                                        Timber.d("Paginated click: Adding bookmark: $newBookmark")
-                                    }
-                                }
-                            }
-                        }
+                        val spread = paginatedPagerState.currentPage
+                        isBookmarked = bookmarkOnSpread(spread) != null
+                        onBookmarkClick = { toggleSpreadBookmark(spread) }
                     }
                 }
 
-                com.aryan.reader.shared.ui.SharedReaderBookmarkButton(
+                if (currentRenderMode == RenderMode.VERTICAL_SCROLL) com.aryan.reader.shared.ui.SharedReaderBookmarkButton(
                     isBookmarked = isBookmarked,
                     onClick = onBookmarkClick,
                     modifier = Modifier
@@ -6566,7 +6546,9 @@ fun EpubReaderHost(
 
                 val ttsOverlayPadding = rememberAnimatedDpState(
                     targetValue = if (showBars) bottomChromePadding + 16.dp +
-                        (if (pageOverviewOpen && epubSliderChromeVisible) 52.dp else 0.dp) +
+                        (if (pageOverviewOpen && epubSliderChromeVisible) {
+                            if (recentBookmarkPages.isEmpty()) 52.dp else 68.dp
+                        } else 0.dp) +
                         (if (pageOverviewOpen && isEpubJumpHistoryVisible) 40.dp else 0.dp) +
                         (if (pageOverviewOpen && isPageInfoVisible && prefs.pageInfoPosition == PageInfoPosition.BOTTOM) pageInfoBarHeight else 0.dp)
                     else 32.dp,
@@ -7133,6 +7115,7 @@ fun EpubReaderHost(
                 )
 
                 EpubReaderPageSliderLayer(
+                    bookmarkPages = if (currentRenderMode == RenderMode.PAGINATED) recentBookmarkPages else emptyList(),
                     onOpenChapters = openChapters,
                     navigation = navigation,
                     scope = scope,

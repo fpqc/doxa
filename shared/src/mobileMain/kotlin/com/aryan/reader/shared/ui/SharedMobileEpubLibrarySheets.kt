@@ -1,5 +1,9 @@
 package com.aryan.reader.shared.ui
 
+import androidx.compose.foundation.Canvas
+import androidx.compose.foundation.layout.BoxWithConstraints
+import androidx.compose.foundation.layout.absoluteOffset
+import androidx.compose.ui.geometry.Offset
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
@@ -128,6 +132,7 @@ fun SharedMobileEpubSlider(
     onPageSelected: (Int) -> Unit,
     modifier: Modifier = Modifier,
     showBookPageCount: Boolean = false,
+    bookmarkPages: List<Int> = emptyList(),
     leadingContent: @Composable () -> Unit = {},
     onScrubPositionChange: (Int?) -> Unit = {},
 ) {
@@ -174,37 +179,42 @@ fun SharedMobileEpubSlider(
                     tint = contentColor.copy(alpha = if (pageIndex > 0) 0.9f else 0.32f)
                 )
             }
-            ReaderMinimalSlider(
-                value = sliderValue.coerceIn(0f, lastSliderPosition.coerceAtLeast(1).toFloat()),
-                onValueChange = {
-                    sliderValue = it
-                    onScrubPositionChange(
-                        ReaderSpreadMath.pageNumberForSliderPosition(
-                            it.roundToInt().coerceIn(0, lastSliderPosition) + 1,
-                            pageCount,
-                            isTwoPageSpread
-                        ) - 1
-                    )
-                },
-                onValueChangeFinished = {
-                    onScrubPositionChange(null)
-                    onPageSelected(
-                        ReaderSpreadMath.pageNumberForSliderPosition(
-                            sliderValue.roundToInt().coerceIn(0, lastSliderPosition) + 1,
-                            pageCount,
-                            isTwoPageSpread
-                        ) - 1
-                    )
-                },
-                valueRange = 0f..lastSliderPosition.coerceAtLeast(1).toFloat(),
-                enabled = sliderStepCount > 1,
-                activeColor = activeColor,
-                inactiveColor = inactiveColor,
-                thumbColor = activeColor,
-                modifier = Modifier
-                    .weight(1f)
-                    .height(32.dp)
-            )
+            Column(Modifier.weight(1f)) {
+                if (bookmarkPages.isNotEmpty()) {
+                    EpubSliderBookmarkMarkers(bookmarkPages, pageCount, isTwoPageSpread, onPageSelected)
+                }
+                ReaderMinimalSlider(
+                    value = sliderValue.coerceIn(0f, lastSliderPosition.coerceAtLeast(1).toFloat()),
+                    onValueChange = {
+                        sliderValue = it
+                        onScrubPositionChange(
+                            ReaderSpreadMath.pageNumberForSliderPosition(
+                                it.roundToInt().coerceIn(0, lastSliderPosition) + 1,
+                                pageCount,
+                                isTwoPageSpread
+                            ) - 1
+                        )
+                    },
+                    onValueChangeFinished = {
+                        onScrubPositionChange(null)
+                        onPageSelected(
+                            ReaderSpreadMath.pageNumberForSliderPosition(
+                                sliderValue.roundToInt().coerceIn(0, lastSliderPosition) + 1,
+                                pageCount,
+                                isTwoPageSpread
+                            ) - 1
+                        )
+                    },
+                    valueRange = 0f..lastSliderPosition.coerceAtLeast(1).toFloat(),
+                    enabled = sliderStepCount > 1,
+                    activeColor = activeColor,
+                    inactiveColor = inactiveColor,
+                    thumbColor = activeColor,
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .height(32.dp)
+                )
+            }
             IconButton(
                 onClick = { onPageSelected((pageIndex + 1).coerceAtMost((pageCount - 1).coerceAtLeast(0))) },
                 enabled = pageIndex < pageCount - 1,
@@ -223,6 +233,44 @@ fun SharedMobileEpubSlider(
                     isTwoPageSpread,
                 )
                 Text("$bookPage/$pageCount", style = MaterialTheme.typography.labelMedium, color = contentColor)
+            }
+        }
+    }
+}
+
+// Keep close bookmarks individually tappable. The short leader points to the exact
+// track position when neighboring icons have to move apart.
+@Composable
+private fun EpubSliderBookmarkMarkers(
+    pages: List<Int>,
+    pageCount: Int,
+    twoPage: Boolean,
+    onPageSelected: (Int) -> Unit,
+) {
+    val tint = MaterialTheme.colorScheme.primary
+    val last = (ReaderSpreadMath.sliderStepCount(pageCount, twoPage) - 1).coerceAtLeast(1)
+    BoxWithConstraints(Modifier.fillMaxWidth().height(24.dp)) {
+        val width = minOf(24.dp, maxWidth / pages.size)
+        val anchors = pages.map {
+            maxWidth * ((ReaderSpreadMath.sliderPositionForPage(it, pageCount, twoPage) - 1).toFloat() / last)
+        }
+        var previous = -width
+        pages.forEachIndexed { i, page ->
+            val minimumLeft = previous + width
+            val remainingWidth = width * (pages.size - i)
+            val left = (anchors[i] - width / 2).coerceIn(minimumLeft, maxOf(minimumLeft, maxWidth - remainingWidth))
+            previous = left
+            Canvas(Modifier.fillMaxSize()) {
+                val anchorX = anchors[i].toPx()
+                val tip = Offset(anchorX, size.height + 13.dp.toPx())
+                drawLine(tint, Offset((left + width / 2).toPx(), 18.dp.toPx()), tip, strokeWidth = 1.dp.toPx())
+                drawCircle(tint, 2.dp.toPx(), tip)
+            }
+            Box(Modifier.align(androidx.compose.ui.AbsoluteAlignment.TopLeft).absoluteOffset(x = left)
+                .size(width, 24.dp).clickable { onPageSelected(page) }, contentAlignment = Alignment.TopCenter) {
+                Icon(Icons.Filled.Bookmark,
+                    contentDescription = readerString("content_desc_bookmark", "Bookmark") + " " + (page + 1),
+                    tint = tint, modifier = Modifier.size(minOf(width, 18.dp)))
             }
         }
     }
