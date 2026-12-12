@@ -7,6 +7,7 @@ import androidx.compose.ui.test.assertIsDisplayed
 import androidx.compose.ui.test.assertTextContains
 import androidx.compose.ui.test.click
 import androidx.compose.ui.test.hasSetTextAction
+import androidx.compose.ui.test.isDisplayed
 import androidx.compose.ui.test.isEnabled
 // Aliased because this class already has a `hasContentDescription` predicate of its own; the plain
 // import would be shadowed by it and silently type the matcher as a Boolean.
@@ -227,16 +228,30 @@ class EpubReaderScreenTest {
             .edit().putString("render_mode", RenderMode.PAGINATED.name).commit()
         launchFixtureReader { uri -> seedFixtureRecentFile(uri.toString(), 0, 0, 0, 0f) }
         waitForReader()
-        composeTestRule.waitUntil(30_000) { hasContentDescription(text(R.string.menu_bookmark_this_page)) }
+        waitForVisiblePassage("Chapter One: Stable Opening")
     }
 
     @Test
     fun readingRibbonTogglesPersistedBookmark() {
         launchPaginatedFixture()
-        clickContentDescription(text(R.string.menu_bookmark_this_page))
+        tapReadingCorner(R.string.menu_bookmark_this_page)
         waitForFixtureBookmarks(10_000) { parseBookmarksJson(it).size == 1 }
-        clickContentDescription(text(R.string.menu_remove_bookmark))
+        tapReadingCorner(R.string.menu_remove_bookmark)
         waitForFixtureBookmarks(10_000) { parseBookmarksJson(it).isEmpty() }
+    }
+
+    private fun waitForVisiblePassage(passage: String) {
+        val matches = composeTestRule.onAllNodesWithText(passage, substring = true, useUnmergedTree = true)
+        composeTestRule.waitUntil(30_000) {
+            matches.fetchSemanticsNodes().indices.any { matches[it].isDisplayed() }
+        }
+    }
+
+    private fun tapReadingCorner(label: Int) {
+        val corners = composeTestRule.onAllNodesWithContentDescription(text(label))
+        composeTestRule.waitUntil(10_000) { corners.fetchSemanticsNodes().indices.any { corners[it].isDisplayed() } }
+        val corner = corners.fetchSemanticsNodes().indices.first { corners[it].isDisplayed() }
+        corners[corner].performTouchInput { click(center) }
     }
 
     @Test
@@ -255,13 +270,13 @@ class EpubReaderScreenTest {
     }
 
     private fun returnToFirstFixturePage() {
-        waitForRecentFile(30_000) { it?.lastChapterIndex == 1 }
+        waitForVisiblePassage("Chapter Two: Search And Bookmarks")
         if (hasContentDescription(text(R.string.tooltip_close_search))) {
             clickContentDescription(text(R.string.tooltip_close_search))
         }
         showReaderChrome()
         clickContentDescription("Return to page 1")
-        waitForRecentFile(30_000) { it?.lastChapterIndex == 0 && it.locatorBlockIndex == 0 }
+        waitForVisiblePassage("Chapter One: Stable Opening")
     }
 
     @Test
