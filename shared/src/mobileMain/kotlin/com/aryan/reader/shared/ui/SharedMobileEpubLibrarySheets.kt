@@ -1,9 +1,7 @@
 package com.aryan.reader.shared.ui
 
-import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.absoluteOffset
-import androidx.compose.ui.geometry.Offset
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
@@ -30,8 +28,6 @@ import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.KeyboardArrowRight
-import androidx.compose.material.icons.automirrored.filled.NavigateBefore
-import androidx.compose.material.icons.automirrored.filled.NavigateNext
 import androidx.compose.material.icons.filled.Bookmark
 import androidx.compose.material.icons.filled.MoreVert
 import androidx.compose.material.icons.filled.Search
@@ -67,6 +63,7 @@ import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
+import androidx.compose.ui.AbsoluteAlignment
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.semantics.contentDescription
@@ -145,10 +142,12 @@ fun SharedMobileEpubSlider(
                 .toFloat()
         )
     }
-    // Android parity (EpubReaderPageSlider): bare bottom-chrome bar with
-    // prev/next steppers flanking a ReaderMinimalSlider — no card surface,
-    // optional book page count. Outer stacking padding stays caller-owned so the
-    // bar sits above the jump bar exactly like the benchmark.
+    val bookmarkFractions = remember(bookmarkPages, pageCount, isTwoPageSpread) {
+        bookmarkPages.map { page ->
+            (ReaderSpreadMath.sliderPositionForPage(page, pageCount, isTwoPageSpread) - 1).toFloat() /
+                lastSliderPosition.coerceAtLeast(1)
+        }
+    }
     Box(
         modifier = modifier
             .fillMaxWidth()
@@ -168,21 +167,10 @@ fun SharedMobileEpubSlider(
             horizontalArrangement = Arrangement.spacedBy(8.dp)
         ) {
             leadingContent()
-            IconButton(
-                onClick = { onPageSelected((pageIndex - 1).coerceAtLeast(0)) },
-                enabled = pageIndex > 0,
-                modifier = Modifier.size(40.dp)
+            BoxWithConstraints(
+                Modifier.weight(1f).height(if (bookmarkPages.isEmpty()) 32.dp else 56.dp),
+                contentAlignment = Alignment.Center,
             ) {
-                Icon(
-                    Icons.AutoMirrored.Filled.NavigateBefore,
-                    contentDescription = readerString("desktop_previous_page", "Previous page"),
-                    tint = contentColor.copy(alpha = if (pageIndex > 0) 0.9f else 0.32f)
-                )
-            }
-            Column(Modifier.weight(1f)) {
-                if (bookmarkPages.isNotEmpty()) {
-                    EpubSliderBookmarkMarkers(bookmarkPages, pageCount, isTwoPageSpread, onPageSelected)
-                }
                 ReaderMinimalSlider(
                     value = sliderValue.coerceIn(0f, lastSliderPosition.coerceAtLeast(1).toFloat()),
                     onValueChange = {
@@ -210,21 +198,39 @@ fun SharedMobileEpubSlider(
                     activeColor = activeColor,
                     inactiveColor = inactiveColor,
                     thumbColor = activeColor,
-                    modifier = Modifier
-                        .fillMaxWidth()
-                        .height(32.dp)
+                    dotFractions = bookmarkFractions,
+                    modifier = Modifier.fillMaxWidth().height(32.dp),
                 )
-            }
-            IconButton(
-                onClick = { onPageSelected((pageIndex + 1).coerceAtMost((pageCount - 1).coerceAtLeast(0))) },
-                enabled = pageIndex < pageCount - 1,
-                modifier = Modifier.size(40.dp)
-            ) {
-                Icon(
-                    Icons.AutoMirrored.Filled.NavigateNext,
-                    contentDescription = readerString("desktop_next_page", "Next page"),
-                    tint = contentColor.copy(alpha = if (pageIndex < pageCount - 1) 0.9f else 0.32f)
-                )
+                if (bookmarkPages.isNotEmpty()) {
+                    val cell = minOf(28.dp, maxWidth / bookmarkPages.size)
+                    val anchors = bookmarkFractions.map { maxWidth * it }
+                    // Alternate sides only within a cluster. Keep the icon centers in page order
+                    // even at either end of the track, where they may need to shift inwards.
+                    val below = BooleanArray(anchors.size)
+                    for (i in 1 until anchors.size) {
+                        below[i] = !below[i - 1] && anchors[i] - anchors[i - 1] < cell
+                    }
+                    val gaps = anchors.indices.map { i ->
+                        if (i == 0) 0.dp else if (below[i] == below[i - 1]) cell else cell / 2
+                    }
+                    var remaining = gaps.fold(0.dp) { sum, gap -> sum + gap }
+                    var previous = 0.dp
+                    bookmarkPages.forEachIndexed { i, page ->
+                        remaining -= gaps[i]
+                        val minimum = previous + gaps[i]
+                        val left = (anchors[i] - cell / 2).coerceIn(minimum, maxOf(minimum, maxWidth - cell - remaining))
+                        previous = left
+                        val edge = if (below[i]) AbsoluteAlignment.BottomLeft else AbsoluteAlignment.TopLeft
+                        Box(Modifier.align(edge).absoluteOffset(x = left).size(cell, 22.dp)
+                            .clickable { onPageSelected(page) }, contentAlignment = Alignment.Center) {
+                            Icon(Icons.Filled.Bookmark,
+                                contentDescription = readerString("content_desc_bookmark", "Bookmark") + " " + (page + 1),
+                                tint = MaterialTheme.colorScheme.primary,
+                                modifier = Modifier.size(minOf(cell, 22.dp)),
+                            )
+                        }
+                    }
+                }
             }
             if (showBookPageCount) {
                 val bookPage = ReaderSpreadMath.pageNumberForSliderPosition(
@@ -233,44 +239,6 @@ fun SharedMobileEpubSlider(
                     isTwoPageSpread,
                 )
                 Text("$bookPage/$pageCount", style = MaterialTheme.typography.labelMedium, color = contentColor)
-            }
-        }
-    }
-}
-
-// Keep close bookmarks individually tappable. The short leader points to the exact
-// track position when neighboring icons have to move apart.
-@Composable
-private fun EpubSliderBookmarkMarkers(
-    pages: List<Int>,
-    pageCount: Int,
-    twoPage: Boolean,
-    onPageSelected: (Int) -> Unit,
-) {
-    val tint = MaterialTheme.colorScheme.primary
-    val last = (ReaderSpreadMath.sliderStepCount(pageCount, twoPage) - 1).coerceAtLeast(1)
-    BoxWithConstraints(Modifier.fillMaxWidth().height(24.dp)) {
-        val width = minOf(24.dp, maxWidth / pages.size)
-        val anchors = pages.map {
-            maxWidth * ((ReaderSpreadMath.sliderPositionForPage(it, pageCount, twoPage) - 1).toFloat() / last)
-        }
-        var previous = -width
-        pages.forEachIndexed { i, page ->
-            val minimumLeft = previous + width
-            val remainingWidth = width * (pages.size - i)
-            val left = (anchors[i] - width / 2).coerceIn(minimumLeft, maxOf(minimumLeft, maxWidth - remainingWidth))
-            previous = left
-            Canvas(Modifier.fillMaxSize()) {
-                val anchorX = anchors[i].toPx()
-                val tip = Offset(anchorX, size.height + 13.dp.toPx())
-                drawLine(tint, Offset((left + width / 2).toPx(), 18.dp.toPx()), tip, strokeWidth = 1.dp.toPx())
-                drawCircle(tint, 2.dp.toPx(), tip)
-            }
-            Box(Modifier.align(androidx.compose.ui.AbsoluteAlignment.TopLeft).absoluteOffset(x = left)
-                .size(width, 24.dp).clickable { onPageSelected(page) }, contentAlignment = Alignment.TopCenter) {
-                Icon(Icons.Filled.Bookmark,
-                    contentDescription = readerString("content_desc_bookmark", "Bookmark") + " " + (page + 1),
-                    tint = tint, modifier = Modifier.size(minOf(width, 18.dp)))
             }
         }
     }
