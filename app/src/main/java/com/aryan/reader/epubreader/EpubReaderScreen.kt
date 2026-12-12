@@ -6707,51 +6707,13 @@ fun EpubReaderHost(
                     )
                 }
 
-                // The narration bar. Same animation as the read-aloud overlay, and shown only
-                // while a narration session is loaded, so an idle reader is unchanged. Gated on
-                // `showBars` so it goes down with the bottom app bar rather than hanging on its own
-                // over the text, which is what iOS already does.
-                val mediaOverlayClipCount = mediaOverlaySession?.clipCount ?: 0
-                val mediaOverlayClipIndex = mediaOverlayPlaybackState.clipIndex
-                val mediaOverlayBarSubtitle = listOfNotNull(
-                    mediaOverlayPlaybackState.narrator?.takeIf { it.isNotBlank() },
-                    if (mediaOverlayClipCount > 0) "${mediaOverlayClipIndex + 1} / $mediaOverlayClipCount" else null
-                ).joinToString(" · ")
-                AnimatedVisibility(
-                    visible = mediaOverlayPlaybackState.hasBook && showBars,
-                    enter = if (motionPolicy.reduceMotion) {
-                        androidx.compose.animation.EnterTransition.None
-                    } else {
-                        slideInVertically(animationSpec = tween(200)) { it } + fadeIn(animationSpec = tween(200))
-                    },
-                    exit = if (motionPolicy.reduceMotion) {
-                        androidx.compose.animation.ExitTransition.None
-                    } else {
-                        slideOutVertically(animationSpec = tween(200)) { it } + fadeOut(animationSpec = tween(200))
-                    },
-                    modifier = Modifier
-                        .align(BiasAlignment(1f, 1f))
+                EpubNarrationBar(
+                    mediaOverlaySession, mediaOverlayPlaybackState, epubBook.mediaOverlays.narrator,
+                    showBars, motionPolicy.reduceMotion,
+                    Modifier.align(BiasAlignment(1f, 1f))
                         .animatedPadding(bottom = mediaOverlayBottomPadding)
                         .padding(horizontal = 16.dp)
-                ) {
-                    SharedMobileEpubMediaOverlayBar(
-                        title = epubBook.mediaOverlays.narrator
-                            ?.takeIf { it.isNotBlank() }
-                            ?: context.getString(R.string.media_overlay_title),
-                        subtitle = mediaOverlayBarSubtitle,
-                        isPlaying = mediaOverlayPlaybackState.isPlaying,
-                        isLoading = mediaOverlayPlaybackState.isLoading,
-                        speed = mediaOverlayPlaybackState.speed,
-                        canSkipPrevious = mediaOverlayClipIndex > 0,
-                        canSkipNext = mediaOverlayClipCount > 0 && mediaOverlayClipIndex < mediaOverlayClipCount - 1,
-                        onTogglePlayPause = { mediaOverlaySession?.togglePlayPause() },
-                        onPreviousClip = { mediaOverlaySession?.previousClip() },
-                        onNextClip = { mediaOverlaySession?.nextClip() },
-                        onSpeedSelected = { mediaOverlaySession?.setSpeed(it) },
-                        onStop = { mediaOverlaySession?.stop() },
-                        modifier = Modifier.fillMaxWidth()
-                    )
-                }
+                )
 
                 val isAutoScrollControlsVisible = isAutoScrollModeActive
 
@@ -7573,5 +7535,54 @@ fun EpubReaderHost(
                 }
             )
         }
+    }
+}
+
+
+@Composable
+private fun EpubNarrationBar(
+    mediaOverlaySession: com.aryan.reader.shared.reader.SharedMediaOverlaySession?,
+    mediaOverlayPlaybackState: com.aryan.reader.shared.reader.SharedMediaOverlayPlaybackState,
+    narrator: String?,
+    showBars: Boolean,
+    reduceMotion: Boolean,
+    modifier: Modifier,
+) {
+    val session = mediaOverlaySession ?: return
+    val mediaOverlayClipCount = session.clipCount
+    val mediaOverlayClipIndex = mediaOverlayPlaybackState.clipIndex
+    val mediaOverlayBarSubtitle = listOfNotNull(
+        mediaOverlayPlaybackState.narrator?.takeIf { it.isNotBlank() },
+        if (mediaOverlayClipCount > 0) "${mediaOverlayClipIndex + 1} / $mediaOverlayClipCount" else null
+    ).joinToString(" · ")
+    AnimatedVisibility(
+        visible = mediaOverlayPlaybackState.hasBook && showBars,
+        enter = if (reduceMotion) {
+            androidx.compose.animation.EnterTransition.None
+        } else {
+            slideInVertically(animationSpec = tween(200)) { it } + fadeIn(animationSpec = tween(200))
+        },
+        exit = if (reduceMotion) {
+            androidx.compose.animation.ExitTransition.None
+        } else {
+            slideOutVertically(animationSpec = tween(200)) { it } + fadeOut(animationSpec = tween(200))
+        },
+        modifier = modifier
+    ) {
+        SharedMobileEpubMediaOverlayBar(
+            title = narrator?.takeIf { it.isNotBlank() } ?: stringResource(R.string.media_overlay_title),
+            subtitle = mediaOverlayBarSubtitle,
+            isPlaying = mediaOverlayPlaybackState.isPlaying,
+            isLoading = mediaOverlayPlaybackState.isLoading,
+            speed = mediaOverlayPlaybackState.speed,
+            canSkipPrevious = mediaOverlayClipIndex > 0,
+            canSkipNext = mediaOverlayClipCount > 0 && mediaOverlayClipIndex < mediaOverlayClipCount - 1,
+            onTogglePlayPause = { session.togglePlayPause() },
+            onPreviousClip = { session.previousClip() },
+            onNextClip = { session.nextClip() },
+            onSpeedSelected = { session.setSpeed(it) },
+            onStop = { session.stop() },
+            modifier = Modifier.fillMaxWidth()
+        )
     }
 }
