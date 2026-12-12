@@ -42,24 +42,31 @@ internal fun EpubOverviewPager(
         val pageWidth = constraints.maxWidth
         val pageHeight = constraints.maxHeight
         val inset = maxWidth * (0.15f * progress)
+        val overviewFling = if (onSelect != null && animationMillis != 0) {
+            remember(state) { OverviewFlingBehavior(state) }
+        } else null
         HorizontalPager(
             state = state,
             modifier = modifier.background(MaterialTheme.colorScheme.surfaceContainer).then(
-                if (progress == 0f && onSelect == null && !state.isScrollInProgress)
-                    captureOverviewPage(state.settledPage) else Modifier
+                when {
+                    overviewFling != null -> Modifier.observeOverviewTouches(overviewFling)
+                    progress == 0f && onSelect == null && !state.isScrollInProgress ->
+                        captureOverviewPage(state.settledPage)
+                    else -> Modifier
+                }
             ),
             contentPadding = PaddingValues(horizontal = inset),
             pageSpacing = 8.dp * progress,
             beyondViewportPageCount = 1,
             reverseLayout = reverseLayout,
             flingBehavior = when {
+                overviewFling != null -> overviewFling
                 onSelect == null -> PagerDefaults.flingBehavior(state)
-                animationMillis == 0 -> PagerDefaults.flingBehavior(
+                else -> PagerDefaults.flingBehavior(
                     state = state,
                     pagerSnapDistance = PagerSnapDistance.atMost(8),
                     snapAnimationSpec = tween(0, easing = androidx.compose.animation.core.EaseOutCubic)
                 )
-                else -> remember(state) { OverviewFlingBehavior(state) }
             }
         ) { index ->
             if (progress == 0f && onSelect == null) {
