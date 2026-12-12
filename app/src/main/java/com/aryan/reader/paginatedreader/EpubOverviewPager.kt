@@ -14,6 +14,8 @@ import androidx.compose.foundation.pager.PagerSnapDistance
 import androidx.compose.foundation.pager.PagerState
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.key
+import androidx.compose.ui.AbsoluteAlignment
 import androidx.compose.runtime.getValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -52,10 +54,7 @@ internal fun EpubOverviewPager(
             )
         ) { index ->
             if (progress == 0f && onSelect == null) {
-                Box(Modifier.fillMaxSize()) {
-                    page(index)
-                    Box(Modifier.align(androidx.compose.ui.AbsoluteAlignment.TopRight)) { bookmarkCorner(index) }
-                }
+                page(index)
                 return@HorizontalPager
             }
             // Measure at reading size so the thumbnail keeps the same lines and page breaks.
@@ -75,7 +74,14 @@ internal fun EpubOverviewPager(
                 if (onSelect != null) {
                     Box(Modifier.matchParentSize().clickable { onSelect(index) })
                 }
-                Box(Modifier.align(androidx.compose.ui.AbsoluteAlignment.TopRight)) { bookmarkCorner(index) }
+                Box(Modifier.align(AbsoluteAlignment.TopRight)) { bookmarkCorner(index) }
+            }
+        }
+        // Curl pages depend on being direct pager children for their z-order.
+        // In reading mode the settled page owns the corner above that entire stack.
+        if (onSelect == null && progress == 0f && !state.isScrollInProgress) {
+            key(state.currentPage) {
+                Box(Modifier.align(AbsoluteAlignment.TopRight)) { bookmarkCorner(state.currentPage) }
             }
         }
     }
