@@ -3060,6 +3060,7 @@
 
                 if (typeof TtsBridge !== "undefined" && TtsBridge.onStructuredTextExtracted) {
                     TtsBridge.onStructuredTextExtracted(structuredTextJson, request);
+                    return true;
                 } else {
                     console.log("TTS_CHAPTER_CHANGE_DIAG: [" + traceId + "] Bridge missing!");
                 }
@@ -3067,6 +3068,7 @@
                 console.log("TTS_CHAPTER_CHANGE_DIAG: [" + traceId + "] Error: " + e.message);
                 if (typeof TtsBridge !== "undefined" && TtsBridge.onStructuredTextExtracted) {
                     TtsBridge.onStructuredTextExtracted("[]", request);
+                    return true;
                 }
             }
         },
@@ -3075,10 +3077,12 @@
                 const structuredTextJson = window.extractTextWithCfiFromSelection();
                 if (typeof TtsBridge !== "undefined" && TtsBridge.onStructuredTextExtracted) {
                     TtsBridge.onStructuredTextExtracted(structuredTextJson, request);
+                    return true;
                 }
             } catch (e) {
                 if (typeof TtsBridge !== "undefined" && TtsBridge.onStructuredTextExtracted) {
                     TtsBridge.onStructuredTextExtracted("[]", request);
+                    return true;
                 }
             }
         }

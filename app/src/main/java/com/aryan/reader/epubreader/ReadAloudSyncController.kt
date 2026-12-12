@@ -52,6 +52,45 @@ internal class ReadAloudSyncController {
     var state = ReadAloudSyncState()
         private set
 
+    private var detachedHold: Pair<Long, SpeechPosition>? = null
+
+    fun detach(generation: Long) {
+        val held = state.phase as? SyncPhase.Held
+        dispatch(SyncEvent.Detach)
+        if (held?.resumeOnClose == true) detachedHold = generation to held.origin
+    }
+
+    fun restoreHold(generation: Long, samePausedSession: Boolean) {
+        val hold = detachedHold
+        detachedHold = null
+        if (samePausedSession && hold?.first == generation && state.phase == SyncPhase.Inactive) {
+            state = state.copy(phase = SyncPhase.Held(hold.second, true, null))
+        }
+    }
+
+    private var loadingRequest: Long? = null
+    private var loadingTransition = 0L
+
+    fun trackStart(request: Long) {
+        loadingRequest = request
+        loadingTransition = state.request
+    }
+
+    inline fun prepareStart(request: Long, prepare: () -> Boolean) {
+        var submitted = false
+        try {
+            submitted = prepare()
+        } finally {
+            if (!submitted) abandonStart(request)
+        }
+    }
+
+    fun abandonStart(request: Long) {
+        if (request == loadingRequest && state.request == loadingTransition && state.phase is SyncPhase.Starting) {
+            dispatch(SyncEvent.Stop)
+        }
+    }
+
     val suppressPlayback: Boolean get() = state.interrupted || when (val phase = state.phase) {
         is SyncPhase.Held, is SyncPhase.Turning, SyncPhase.Paused -> true
         is SyncPhase.Starting -> !phase.playWhenReady
@@ -68,6 +107,7 @@ internal class ReadAloudSyncController {
             state = state.copy(interrupted = false, deferred = null)
             return listOfNotNull(deferred)
         }
+        detachedHold = null
         val actions = transition(event)
         if (!state.interrupted) return actions
         val deferred = actions.firstOrNull { it is SyncAction.Load || it == SyncAction.Resume }

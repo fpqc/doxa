@@ -943,6 +943,7 @@ fun ChapterWebView(
     initialImageOrdinal: Int = 0,
     onTtsTextReady: suspend (String, Long) -> Unit,
     onSelectionSpeechStart: () -> Long,
+    onSpeechStartAbandoned: (Long) -> Unit,
     isProUser: Boolean,
     isOss: Boolean = false,
     onShowDictionaryUpsellDialog: () -> Unit,
@@ -1992,10 +1993,12 @@ fun ChapterWebView(
                                 },
                                 onHighlight = null,
                                 onTts = {
-                                    localWebViewRef?.evaluateJavascript(
-                                        "javascript:window.TtsBridgeHelper.extractAndRelayTextFromSelection('${onSelectionSpeechStart()}');",
-                                        null
-                                    )
+                                    localWebViewRef?.let { view ->
+                                        val request = onSelectionSpeechStart()
+                                        view.evaluateJavascript("window.TtsBridgeHelper?.extractAndRelayTextFromSelection('$request')") {
+                                            if (it != "true") onSpeechStartAbandoned(request)
+                                        }
+                                    }
                                     state.finishActionModeCallback()
                                     localWebViewRef?.clearFocus()
                                     localWebViewRef?.evaluateJavascript(

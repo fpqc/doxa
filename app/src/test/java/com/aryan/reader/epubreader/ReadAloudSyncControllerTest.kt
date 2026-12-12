@@ -14,6 +14,54 @@ class ReadAloudSyncControllerTest {
         send(SyncEvent.Open(position))
     }
 
+    @Test fun emptyOrSupersededStartOnlyAbandonsItsOwnTransition() {
+        send(SyncEvent.Start(origin))
+        sync.trackStart(12)
+        send(SyncEvent.Start(next))
+        sync.trackStart(13)
+        sync.abandonStart(12)
+        assertEquals(SyncPhase.Starting(next, true), sync.state.phase)
+        sync.abandonStart(13)
+        assertEquals(SyncPhase.Inactive, sync.state.phase)
+    }
+
+    @Test fun restoringAnArmedHoldResumesWithoutReplayingTheDetachedLoad() {
+        send(SyncEvent.Start(next))
+        send(SyncEvent.Open(origin))
+        val stale = sync.state.request
+        sync.detach(20)
+        sync.restoreHold(20, samePausedSession = true)
+        send(SyncEvent.Adopt(false))
+        send(SyncEvent.Open(next))
+        send(SyncEvent.Ready(stale))
+        assertEquals(listOf(SyncAction.Resume), send(SyncEvent.Close(origin)))
+    }
+
+    @Test fun explicitTransportWhileDetachedDisarmsTheHold() {
+        open()
+        sync.detach(20)
+        sync.restoreHold(21, samePausedSession = true)
+        open(false)
+        assertTrue(send(SyncEvent.Close(origin)).isEmpty())
+    }
+
+    @Test fun permissionContinuationSurvivesOnlyItsOwnDetachAndRunsOnce() {
+        val permission = PendingSpeechPermission()
+        var selectedOffset = 0
+        permission.queue { selectedOffset += 17 }
+        val old = ReaderSpeechRequests.current()
+        permission.onDetach(old, ReaderSpeechRequests.next())
+        permission.complete()
+        permission.complete()
+        assertEquals(17, selectedOffset)
+        permission.queue { selectedOffset++ }
+        ReaderSpeechRequests.stop(null)
+        val stopped = ReaderSpeechRequests.current()
+        permission.onDetach(stopped, ReaderSpeechRequests.next())
+        permission.complete()
+        assertEquals(17, selectedOffset)
+    }
+
     @Test fun enablingDuringPlaybackClosesControlsWithoutRestartingSpeech() {
         assertEquals(listOf(SyncAction.CloseControls), send(SyncEvent.Enable(active = true, playing = true)))
         assertEquals(SyncPhase.Playing, sync.state.phase)

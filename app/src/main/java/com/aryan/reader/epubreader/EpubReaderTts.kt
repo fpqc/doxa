@@ -80,12 +80,16 @@ fun initiateTtsPlayback(
     renderMode: RenderMode,
     webView: WebView?,
     request: Long,
+    onAbandoned: () -> Unit = {},
     onPaginatedStart: () -> Unit
 ) {
     when (renderMode) {
         RenderMode.VERTICAL_SCROLL -> {
             Timber.d("Vertical: requesting text extraction via JS.")
-            webView?.evaluateJavascript("javascript:TtsBridgeHelper.extractAndRelayText('$request');", null)
+            if (webView == null) onAbandoned()
+            else webView.evaluateJavascript("window.TtsBridgeHelper?.extractAndRelayText('$request')") {
+                if (it != "true") onAbandoned()
+            }
         }
         RenderMode.PAGINATED -> {
             onPaginatedStart()

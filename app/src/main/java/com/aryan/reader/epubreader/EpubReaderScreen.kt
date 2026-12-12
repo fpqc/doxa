@@ -25,6 +25,7 @@
 package com.aryan.reader.epubreader
 
 import com.aryan.reader.isModBuild
+import androidx.lifecycle.withResumed
 import com.aryan.reader.tts.ReaderSpeechRequests
 import kotlinx.serialization.ExperimentalSerializationApi
 
@@ -2019,9 +2020,9 @@ fun EpubReaderHost(
         }
     }
 
-    suspend fun startPaginatedSpeech(request: Long, destinationPage: Int? = null, startPaused: Boolean = false, wholeVisibleChunk: Boolean = false) {
+    suspend fun startPaginatedSpeech(request: Long, destinationPage: Int? = null, startPaused: Boolean = false, wholeVisibleChunk: Boolean = false) = syncController.prepareStart(request) {
         val token = viewModel.getAuthToken()
-        val bookPaginator = paginator as? BookPaginator ?: return
+        val bookPaginator = paginator as? BookPaginator ?: return@prepareStart false
         val nativeStartLocator = if (isNativeVerticalMode) currentNativeVerticalLocator() else null
         val currentPage = destinationPage ?: nativeStartLocator
             ?.let { locator -> bookPaginator.findStablePageForLocator(locator) }
@@ -2077,12 +2078,12 @@ fun EpubReaderHost(
             val startChunkIndex = findTtsChunkStartIndex(allTtsChunks.orEmpty(), firstChunkOnPage) ?: 0
 
             // The user can stop playback while pagination or authentication is suspended.
-            if (!ReaderSpeechRequests.valid(request) || listenUi.readAloudBlocked) return
+            if (!ReaderSpeechRequests.valid(request) || listenUi.readAloudBlocked) return@prepareStart false
 
             if (!allTtsChunks.isNullOrEmpty() && firstChunkOnPage != null) {
                 val chapterTitle = chapters.getOrNull(chapterIndex)?.title
                 val coverUriString = coverImagePath?.let { Uri.fromFile(File(it)).toString() }
-                if (!ReaderSpeechRequests.valid(request)) return
+                if (!ReaderSpeechRequests.valid(request)) return@prepareStart false
                 ttsChapterIndex = chapterIndex
                 ttsController.start(
                     readerRequest = request,
@@ -2100,8 +2101,10 @@ fun EpubReaderHost(
                     playbackSource = "READER",
                     authToken = token
                 )
+                return@prepareStart true
             }
         }
+        false
     }
 
     fun startTts() {
@@ -2121,10 +2124,12 @@ fun EpubReaderHost(
 
         val request = ReaderSpeechRequests.next()
         if (syncSpeechOnTurn) syncController.dispatch(SyncEvent.Start(visibleSpeechPosition()))
+        syncController.trackStart(request)
         initiateTtsPlayback(
             request = request,
             renderMode = if (isNativeVerticalMode) RenderMode.PAGINATED else currentRenderMode,
             webView = if (isNativeVerticalMode) null else webViewRefForTts,
+            onAbandoned = { syncController.abandonStart(request) },
             onPaginatedStart = {
                 scope.launch { startPaginatedSpeech(request) }
             }
@@ -2218,12 +2223,25 @@ fun EpubReaderHost(
         }
     }
 
-    val permissionLauncher = rememberLauncherForActivityResult(
-        contract = ActivityResultContracts.RequestPermission(),
-        onResult = { _ ->
-            startTts()
+    val permissionStart = remember(bookId) { PendingSpeechPermission() }
+    fun completePermissionStart() {
+        scope.launch {
+            syncLifecycle.withResumed { permissionStart.complete() }
         }
-    )
+    }
+    val permissionLauncher = rememberLauncherForActivityResult(ActivityResultContracts.RequestPermission()) {
+        completePermissionStart()
+    }
+    fun requestSpeechPermission(start: () -> Unit) {
+        if (ContextCompat.checkSelfPermission(context, Manifest.permission.POST_NOTIFICATIONS) == PackageManager.PERMISSION_GRANTED) {
+            start()
+        } else {
+            permissionStart.queue(start)
+            if (activity?.shouldShowRequestPermissionRationale(Manifest.permission.POST_NOTIFICATIONS) == true)
+                showPermissionRationaleDialog = true
+            else permissionLauncher.launch(Manifest.permission.POST_NOTIFICATIONS)
+        }
+    }
 
     fun startTtsFromSelectionPaginated(
         baseCfi: String,
@@ -2241,36 +2259,38 @@ fun EpubReaderHost(
             return
         }
 
-        val request = ReaderSpeechRequests.next()
-        if (syncSpeechOnTurn) {
-            enterSyncedReading()
-            val target = SpeechPosition.Passage(chapterIndexOverride ?: currentChapterInPaginatedMode ?: currentChapterIndex,
-                baseCfi, startOffset, wholeChunk)
-            syncController.dispatch(SyncEvent.Start(target))
-        }
-        val action = {
+        requestSpeechPermission {
+            val request = ReaderSpeechRequests.next()
+            if (syncSpeechOnTurn) {
+                enterSyncedReading()
+                val target = SpeechPosition.Passage(chapterIndexOverride ?: currentChapterInPaginatedMode ?: currentChapterIndex,
+                    baseCfi, startOffset, wholeChunk)
+                syncController.dispatch(SyncEvent.Start(target))
+            }
+            syncController.trackStart(request)
             scope.launch {
-                val token = viewModel.getAuthToken()
-                val bookPaginator = paginator as? BookPaginator
-                val chapterIndex = if (wholeChunk) {
-                    chapterIndexOverride ?: return@launch
-                } else if (isNativeVerticalMode) {
-                    chapterIndexOverride ?: currentChapterIndex
-                } else {
-                    chapterIndexOverride ?: currentChapterInPaginatedMode ?: return@launch
-                }
-                val chunks = webChunks ?: bookPaginator?.getTtsChunksForChapter(chapterIndex) ?: return@launch
-                if (webRequestValid?.invoke() == false) return@launch
-                val foundIdx = webChunkIndex ?: findTtsChunkStartIndex(
-                    chunks = chunks,
-                    target = TtsChunk(
-                        text = "",
-                        sourceCfi = baseCfi,
-                        startOffsetInSource = startOffset
-                    )
-                ) ?: -1
+                syncController.prepareStart(request) {
+                    val token = viewModel.getAuthToken()
+                    val bookPaginator = paginator as? BookPaginator
+                    val chapterIndex = if (wholeChunk) {
+                        chapterIndexOverride ?: return@prepareStart false
+                    } else if (isNativeVerticalMode) {
+                        chapterIndexOverride ?: currentChapterIndex
+                    } else {
+                        chapterIndexOverride ?: currentChapterInPaginatedMode ?: return@prepareStart false
+                    }
+                    val chunks = webChunks ?: bookPaginator?.getTtsChunksForChapter(chapterIndex) ?: return@prepareStart false
+                    if (webRequestValid?.invoke() == false) return@prepareStart false
+                    val foundIdx = webChunkIndex ?: findTtsChunkStartIndex(
+                        chunks = chunks,
+                        target = TtsChunk(
+                            text = "",
+                            sourceCfi = baseCfi,
+                            startOffsetInSource = startOffset
+                        )
+                    ) ?: -1
 
-                if (foundIdx != -1) {
+                    if (foundIdx !in chunks.indices) return@prepareStart false
                     val target = chunks[foundIdx]
                     val relativeOffset = startOffset - target.startOffsetInSource
                     val safeRelativeOffset = relativeOffset.coerceIn(0, target.text.length)
@@ -2282,32 +2302,31 @@ fun EpubReaderHost(
                     )
 
                     if (wholeChunk && (!isActiveReaderTtsForCurrentBook() ||
-                            ttsState.sessionEndedByStop || ttsState.sessionFinished)) return@launch
+                            ttsState.sessionEndedByStop || ttsState.sessionFinished)) return@prepareStart false
                     val sessionChunks = if (wholeChunk) chunks else chunks.toMutableList().also {
                         it[foundIdx] = newChunk
                     }
 
-                    if (sessionChunks.isNotEmpty()) {
-                        ttsShouldStartOnChapterLoad = false
-                        ttsChapterIndex = chapterIndex
-                        val chapterTitle = chapters.getOrNull(chapterIndex)?.title
-                        val coverUriString = coverImagePath?.let { Uri.fromFile(File(it)).toString() }
-                        if (!ReaderSpeechRequests.valid(request)) return@launch
-                        ttsController.start(
-                            readerRequest = request,
-                            chunks = sessionChunks.withTtsReplacements(ttsReplacementPreferences, bookId),
-                            bookTitle = epubBook.title,
-                            chapterTitle = chapterTitle,
-                            coverImageUri = coverUriString,
-                            bookId = bookId,
-                            chapterIndex = chapterIndex,
-                            totalChapters = chapters.size,
-                            startChunkIndex = foundIdx,
-                            ttsMode = prefs.currentTtsMode,
-                            playbackSource = "READER",
-                            authToken = token
-                        )
-                    }
+                    if (!ReaderSpeechRequests.valid(request) || listenUi.readAloudBlocked) return@prepareStart false
+                    ttsShouldStartOnChapterLoad = false
+                    ttsChapterIndex = chapterIndex
+                    val chapterTitle = chapters.getOrNull(chapterIndex)?.title
+                    val coverUriString = coverImagePath?.let { Uri.fromFile(File(it)).toString() }
+                    ttsController.start(
+                        readerRequest = request,
+                        chunks = sessionChunks.withTtsReplacements(ttsReplacementPreferences, bookId),
+                        bookTitle = epubBook.title,
+                        chapterTitle = chapterTitle,
+                        coverImageUri = coverUriString,
+                        bookId = bookId,
+                        chapterIndex = chapterIndex,
+                        totalChapters = chapters.size,
+                        startChunkIndex = foundIdx,
+                        ttsMode = prefs.currentTtsMode,
+                        playbackSource = "READER",
+                        authToken = token
+                    )
+                    true
                 }
             }
         }
@@ -2315,14 +2334,6 @@ fun EpubReaderHost(
         if (isAutoScrollModeActive) {
             isAutoScrollModeActive = false
             isAutoScrollPlaying = false
-        }
-
-        if (ContextCompat.checkSelfPermission(context, Manifest.permission.POST_NOTIFICATIONS) == PackageManager.PERMISSION_GRANTED) {
-            action()
-        } else if (activity?.shouldShowRequestPermissionRationale(Manifest.permission.POST_NOTIFICATIONS) == true) {
-            showPermissionRationaleDialog = true
-        } else {
-            permissionLauncher.launch(Manifest.permission.POST_NOTIFICATIONS)
         }
     }
 
@@ -2343,6 +2354,7 @@ fun EpubReaderHost(
             SyncAction.CloseControls -> enterSyncedReading()
             is SyncAction.Load -> {
                 val request = ReaderSpeechRequests.next()
+                syncController.trackStart(request)
                 when (val position = action.position) {
                     is SpeechPosition.Passage -> scope.launch {
                         val chunks = if (currentRenderMode == RenderMode.VERTICAL_SCROLL && !isNativeVerticalMode)
@@ -2351,6 +2363,7 @@ fun EpubReaderHost(
                             startTtsFromSelectionPaginated(position.cfi, position.offset, position.chapter, position.wholeChunk,
                                 webChunks = chunks)
                         }
+                        syncController.abandonStart(request)
                     }
                     is SpeechPosition.Page -> scope.launch { startPaginatedSpeech(request, position.bookPage, !action.play) }
                     is SpeechPosition.Vertical -> if (isNativeVerticalMode) {
@@ -2358,21 +2371,23 @@ fun EpubReaderHost(
                     } else {
                         scope.launch {
                             val chunks = locatorConverter.getTtsChunksForChapter(epubBook, position.chapter, bookId).orEmpty()
+                            if (chunks.isEmpty()) return@launch syncController.abandonStart(request)
                             val document = snapshotFlow {
                                 (webViewRefForTts as? InteractiveWebView)?.takeIf { it.speechDocumentChapter == position.chapter }
                             }
                             val (view, generation) = kotlinx.coroutines.flow.combine(document, ReaderSpeechRequests.generation) {
                                 candidate, epoch -> candidate to epoch
                             }.first { (candidate, epoch) -> candidate != null || epoch != request }
-                            if (generation != request || view == null || chunks.isEmpty()) return@launch
+                            if (generation != request || view == null) return@launch syncController.abandonStart(request)
                             val descriptors = speechChunkDescriptors(chunks)
                             view.evaluateJavascript("window.readerSpeechChunkAt?.(null, null, $descriptors)") { result ->
-                                val index = result.toIntOrNull() ?: return@evaluateJavascript
-                                val chunk = chunks.getOrNull(index) ?: return@evaluateJavascript
+                                val index = result.toIntOrNull() ?: return@evaluateJavascript syncController.abandonStart(request)
+                                val chunk = chunks.getOrNull(index) ?: return@evaluateJavascript syncController.abandonStart(request)
                                 if (ReaderSpeechRequests.valid(request) && view === webViewRefForTts) {
                                     startTtsFromSelectionPaginated(chunk.sourceCfi, chunk.startOffsetInSource, position.chapter,
                                         wholeChunk = true, webChunks = chunks, webChunkIndex = index)
                                 }
+                                syncController.abandonStart(request)
                             }
                         }
                     }
@@ -2407,18 +2422,24 @@ fun EpubReaderHost(
         fun detach() {
             if (ReaderSpeechRequests.visible === binding) {
                 ReaderSpeechRequests.visible = null
-                if (syncSpeechOnTurn) ReaderSpeechRequests.invalidate()
-                latestApplySync(SyncEvent.Detach)
+                val previous = ReaderSpeechRequests.current()
+                val detachedRequest = ReaderSpeechRequests.next()
+                permissionStart.onDetach(previous, detachedRequest)
+                syncController.detach(detachedRequest)
             }
         }
         fun attach() {
             if (!syncSpeechOnTurn || !latestReaderVisible()) return
             ReaderSpeechRequests.visible = binding
             if (ReaderSpeechRequests.interruptedBook == readerBook) binding.interruption(true)
-            if (isActiveReaderTtsForCurrentBook() && !ttsState.sessionEndedByStop && !ttsState.sessionFinished) {
-                val playback = ttsController.ttsState.value
+            val playback = ttsController.ttsState.value
+            val sameSession = playback.playbackSource == "READER" && playback.bookId == readerBook &&
+                !playback.sessionEndedByStop && !playback.sessionFinished
+            syncController.restoreHold(ReaderSpeechRequests.current(), sameSession && !playback.isPlaying)
+            if (sameSession) {
                 latestApplySync(SyncEvent.Adopt(playback.isPlaying || playback.isLoading))
                 if (controlsVisible()) latestApplySync(SyncEvent.Open(latestVisiblePosition()))
+                else latestApplySync(SyncEvent.Close(latestVisiblePosition()))
             }
         }
         val observer = LifecycleEventObserver { _, event ->
@@ -2433,6 +2454,8 @@ fun EpubReaderHost(
         onDispose {
             syncLifecycle.removeObserver(observer)
             detach()
+            if (syncSpeechOnTurn) syncController.dispatch(SyncEvent.Detach)
+            permissionStart.clear()
         }
     }
 
@@ -4746,15 +4769,7 @@ fun EpubReaderHost(
             // Muted and inert while a listen session owns the audio: the chrome already says why,
             // and the listen bar's stop button is how the reader frees read-aloud.
         } else {
-            when {
-                ContextCompat.checkSelfPermission(
-                    context,
-                    Manifest.permission.POST_NOTIFICATIONS
-                ) == PackageManager.PERMISSION_GRANTED -> startTts()
-                activity?.shouldShowRequestPermissionRationale(Manifest.permission.POST_NOTIFICATIONS) == true ->
-                    showPermissionRationaleDialog = true
-                else -> permissionLauncher.launch(Manifest.permission.POST_NOTIFICATIONS)
-            }
+            requestSpeechPermission(::startTts)
         }
     }
 
@@ -4878,10 +4893,11 @@ fun EpubReaderHost(
             paginatedJumpLocatorForPageFn = ::paginatedJumpLocatorForPage,
             recordEpubJumpFn = ::recordEpubJump,
             bottomToolbarEmpty = bottomBarTools.isEmpty(),
+            onSpeechStartAbandoned = syncController::abandonStart,
             onSelectionSpeechStart = {
                 enterSyncedReading()
                 if (syncSpeechOnTurn) applySync(SyncEvent.Start(visibleSpeechPosition()))
-                ReaderSpeechRequests.next()
+                ReaderSpeechRequests.next().also(syncController::trackStart)
             },
             captureOverviewPage = { spread ->
                 val page = when {
@@ -7042,7 +7058,7 @@ fun EpubReaderHost(
 
                 if (showPermissionRationaleDialog) {
                     AlertDialog(
-                        onDismissRequest = { showPermissionRationaleDialog = false },
+                        onDismissRequest = { showPermissionRationaleDialog = false; permissionStart.clear() },
                         title = { Text(stringResource(R.string.dialog_permission_required)) },
                         text = { Text(stringResource(R.string.dialog_permission_notification_desc)) },
                         confirmButton = {
@@ -7059,7 +7075,7 @@ fun EpubReaderHost(
                             TextButton(
                                 onClick = {
                                     showPermissionRationaleDialog = false
-                                    startTts()
+                                    completePermissionStart()
                                 }
                             ) {
                                 Text(stringResource(R.string.action_not_now))

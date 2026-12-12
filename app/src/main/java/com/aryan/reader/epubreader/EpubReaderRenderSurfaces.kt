@@ -416,6 +416,7 @@ internal fun EpubRenderState.EpubReaderRenderSurfaces(
     paginatedJumpLocatorForPageFn: (Int, Locator?, Int?, Boolean) -> SharedReaderLocator?,
     recordEpubJumpFn: (SharedReaderLocator?, SharedReaderLocator?) -> Unit,
     bottomToolbarEmpty: Boolean,
+    onSpeechStartAbandoned: (Long) -> Unit,
     onSelectionSpeechStart: () -> Long,
     captureOverviewPage: @Composable (Int) -> Modifier = { Modifier },
     bookmarkCorner: @Composable (Int) -> Unit = {},
@@ -1562,6 +1563,7 @@ internal fun EpubRenderState.EpubReaderRenderSurfaces(
                                             },
                                             ttsScope = scope,
                                             onSelectionSpeechStart = onSelectionSpeechStart,
+                                            onSpeechStartAbandoned = onSpeechStartAbandoned,
                                             onTtsTextReady = { jsonString, request ->
                                                 scope.launch {
                                                     val token = viewModel.getAuthToken()
@@ -1607,14 +1609,14 @@ internal fun EpubRenderState.EpubReaderRenderSurfaces(
                                                             "chunkCount=${ttsChunks.size} visibleChapter=$currentChapterIndex"
                                                     )
 
-                                                    if (!ReaderSpeechRequests.valid(request) || !isCurrentRenderedChapter()) return@launch
+                                                    if (!ReaderSpeechRequests.valid(request) || !isCurrentRenderedChapter()) return@launch onSpeechStartAbandoned(request)
                                                     if (ttsChunks.isNotEmpty()) {
                                                         logTtsChapterDiag("Vertical TTS extraction produced ${ttsChunks.size} chunks for chapter $targetChapterIndex")
                                                         // BYOK TTS never spends credits, so it bypasses the balance gate.
                                                         if (BuildConfig.FLAVOR != "oss" && prefs.currentTtsMode == TtsPlaybackManager.TtsMode.CLOUD && !hasSpendableBalance(credits, walletMicros) && !isByokTtsReady(context)) {
                                                             navigation.showInsufficientCreditsDialog = true
                                                             ttsShouldStartOnChapterLoad = false
-                                                            return@launch
+                                                            return@launch onSpeechStartAbandoned(request)
                                                         }
 
                                                         ttsShouldStartOnChapterLoad = false
@@ -1637,7 +1639,7 @@ internal fun EpubRenderState.EpubReaderRenderSurfaces(
                                                         }
                                                         val startChunkIndex = nativeStartChunkIndex ?: 0
 
-                                                        if (!ReaderSpeechRequests.valid(request) || !isCurrentRenderedChapter()) return@launch
+                                                        if (!ReaderSpeechRequests.valid(request) || !isCurrentRenderedChapter()) return@launch onSpeechStartAbandoned(request)
                                                         ttsController.start(
                                                             readerRequest = request,
                                                             chunks = sessionChunks.withTtsReplacements(ttsReplacementPreferences, bookId),
@@ -1653,6 +1655,7 @@ internal fun EpubRenderState.EpubReaderRenderSurfaces(
                                                             authToken = token
                                                         )
                                                     } else {
+                                                        onSpeechStartAbandoned(request)
                                                         Timber.w("No TTS chunks were created from JSON, not starting TTS.")
                                                         logTtsChapterDiag("Vertical TTS extraction produced 0 chunks for chapter $targetChapterIndex")
                                                         if (ttsShouldStartOnChapterLoad) {

@@ -285,7 +285,7 @@ class EpubReaderBridgeAndControlsTest {
         initiateTtsPlayback(RenderMode.VERTICAL_SCROLL, webView, 12L) { paginatedStarts++ }
         initiateTtsPlayback(RenderMode.PAGINATED, webView, 12L) { paginatedStarts++ }
 
-        verify { webView.evaluateJavascript("javascript:TtsBridgeHelper.extractAndRelayText('12');", null) }
+        verify { webView.evaluateJavascript("window.TtsBridgeHelper?.extractAndRelayText('12')", any()) }
         assertEquals(1, paginatedStarts)
     }
 
