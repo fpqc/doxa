@@ -350,6 +350,20 @@ class ReaderExtrasModelsTest {
     }
 
     @Test
+    fun `short capitalized words keep the following name in the sentence`() {
+        for (title in listOf("J.", "Mr.", "Ms.", "Dr.", "St.", "Mrs.", "Prof.")) {
+            val phrase = "$title Smith left."
+            assertEquals(
+                listOf("They waited.", phrase),
+                splitReaderTextIntoTtsChunks("They waited. $phrase", maxLength = 18)
+            )
+        }
+        for (ending in listOf("Alice.", "road.", "iProf.", "Stop!", "Who?")) {
+            assertEquals(listOf(ending, "Next."), "$ending Next.".split(readerTtsSentenceBoundary))
+        }
+    }
+
+    @Test
     fun `shared cloud tts chunking keeps android sentence behavior`() {
         val chunks = splitReaderTextIntoTtsChunks(
             "First sentence. Second sentence? Third sentence!",

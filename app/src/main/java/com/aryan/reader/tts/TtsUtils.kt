@@ -30,6 +30,7 @@ import androidx.media3.common.util.UnstableApi
 import com.aryan.reader.BuildConfig
 import com.aryan.reader.R
 import com.aryan.reader.shared.ui.sanitizeSharedMobileTtsSampleText
+import com.aryan.reader.shared.readerTtsSentenceBoundary
 import com.aryan.reader.shared.compareByNatural
 import com.aryan.reader.shared.patchReaderTtsWavHeader
 import com.aryan.reader.shared.createReaderTtsWavHeaderUnknownLength
@@ -375,12 +376,6 @@ fun patchWavHeader(file: File, pcmDataLength: Int) {
 }
 
 /**
- * Whitespace that ends a sentence. A newline counts, because the readers' block text keeps the line
- * breaks a `<br>` produced, and a line break is as good a place to stop as a full stop.
- */
-private val sentenceBoundaryRegex = Regex("""(?<!\w\.\w.)(?<![A-Z][a-z]\.)(?<=[.?!\n])\s+""")
-
-/**
  * One spoken chunk together with where its text starts in the string it was split from.
  *
  * [splitTextIntoChunks] trims the whitespace that separated two chunks, so a chunk's position in
@@ -420,7 +415,7 @@ fun splitTextIntoChunksWithSourceOffsets(
         }
     }
 
-    for (sentence in text.trim().split(sentenceBoundaryRegex).filter { it.isNotBlank() }) {
+    for (sentence in text.trim().split(readerTtsSentenceBoundary).filter { it.isNotBlank() }) {
         for (part in splitLongTtsSentence(sentence, maxLengthPerChunk)) {
             val partStart = if (part.isEmpty()) {
                 searchCursor
