@@ -35,13 +35,13 @@ jobs:
           mkdir -p release-assets
           docker pull "$FDROID_BUILDSERVER_IMAGE"
           docker run --rm \
-            --volume "$GITHUB_WORKSPACE:/home/vagrant/build/com.aryan.reader.oss" \
+            --volume "$GITHUB_WORKSPACE:/home/vagrant/build/com.oss.doxa" \
             --volume "$GITHUB_WORKSPACE/release-assets:/release-assets" \
             "$FDROID_BUILDSERVER_IMAGE" \
             bash -lc '
               set -euo pipefail
               source /etc/profile.d/bsenv.sh
-              cd /home/vagrant/build/com.aryan.reader.oss
+              cd /home/vagrant/build/com.oss.doxa
 
               # The F-Droid buildserver image ships no C compiler either, and cargo
               # compiles every proc-macro/build script (proc-macro2, serde, quote, …)

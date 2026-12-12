@@ -72,7 +72,7 @@ android {
     ndkVersion = androidNdkVersion
 
     defaultConfig {
-        applicationId = "com.aryan.reader"
+        applicationId = "com.oss.doxa"
         minSdk = 26
         targetSdk = 36
         versionCode = 67
@@ -92,7 +92,6 @@ android {
     productFlavors {
         create("oss") {
             dimension = "version"
-            applicationIdSuffix = ".oss"
             versionNameSuffix = "-oss"
             buildConfigField("String", "AI_WORKER_URL", "\"\"")
             buildConfigField("String", "VERIFIER_WORKER_URL", "\"\"")
