@@ -45,7 +45,7 @@ class EpubReaderPreferencesAndAnnotationsTest {
         assertEquals(ReaderFont.ORIGINAL, format.font)
         assertEquals(ReaderTextAlign.DEFAULT, format.textAlign)
         assertNull(format.customPath)
-        assertFalse(loadNativeVerticalRenderer(context))
+        assertTrue(loadNativeVerticalRenderer(context))
         assertEquals(ReaderPageSpreadMode.SINGLE, loadPageSpreadMode(context))
         assertEquals(DEFAULT_SPREAD_GAP_DP_VAL, loadSpreadGapDp(context), 0.0001f)
     }
@@ -165,7 +165,7 @@ class EpubReaderPreferencesAndAnnotationsTest {
         saveRemoveEdgePadding(context, true)
         saveHideImages(context, true)
         saveFormatIsLocal(context, "book", true)
-        saveNativeVerticalRenderer(context, true)
+        saveNativeVerticalRenderer(context, false)
         savePageSpreadMode(context, ReaderPageSpreadMode.TWO_PAGE)
 
         assertEquals(1.35f, loadTtsSpeechRate(context), 0.0001f)
@@ -181,7 +181,7 @@ class EpubReaderPreferencesAndAnnotationsTest {
         assertTrue(loadRemoveEdgePadding(context))
         assertTrue(loadHideImages(context))
         assertTrue(loadFormatIsLocal(context, "book"))
-        assertTrue(loadNativeVerticalRenderer(context))
+        assertFalse(loadNativeVerticalRenderer(context))
         assertEquals(ReaderPageSpreadMode.TWO_PAGE, loadPageSpreadMode(context))
         assertEquals(0f, loadHorizontalMargin(context), 0.0001f)
     }

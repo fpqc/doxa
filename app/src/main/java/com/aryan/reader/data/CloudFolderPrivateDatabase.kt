@@ -263,7 +263,10 @@ internal fun CloudFolderMigrationRecoveryEntity.toModel(): CloudFolderMigrationR
  * skipped instead of being queried and failing on every process start.
  */
 internal object CloudFolderPrivateStateMigrator {
-    fun importLegacyState(context: Context) {
+    fun importLegacyState(
+        context: Context,
+        openPrivateDatabase: (Context) -> CloudFolderPrivateDatabase = { CloudFolderPrivateDatabase.getDatabase(it) },
+    ) {
         val databaseFile = context.applicationContext.getDatabasePath(AppDatabase.DATABASE_NAME)
         if (!databaseFile.isFile) return
 
@@ -282,7 +285,7 @@ internal object CloudFolderPrivateStateMigrator {
             val hasOutboxSources = hasColumn(legacy, "cloud_folder_outbox", "sourceUri")
             if (!hasBindingUris && !hasOutboxSources) return
 
-            val privateDatabase = CloudFolderPrivateDatabase.getDatabase(context)
+            val privateDatabase = openPrivateDatabase(context)
             val target = privateDatabase.openHelper.writableDatabase
             target.beginTransaction()
             try {

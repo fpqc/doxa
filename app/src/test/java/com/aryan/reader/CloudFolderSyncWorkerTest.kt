@@ -27,6 +27,11 @@ import org.junit.Assert.assertTrue
 import org.junit.runner.RunWith
 import org.junit.Test
 import org.robolectric.RobolectricTestRunner
+import org.robolectric.annotation.Config
+import org.robolectric.annotation.Implementation
+import org.robolectric.annotation.Implements
+import org.robolectric.shadow.api.Shadow
+import org.robolectric.util.ReflectionHelpers.ClassParameter
 import org.robolectric.RuntimeEnvironment
 import io.mockk.every
 import io.mockk.mockk
@@ -290,6 +295,7 @@ class CloudFolderSyncWorkerTest {
     }
 
     @Test
+    @Config(shadows = [HostFileUriShadow::class])
     fun appManagedFileResolverKeepsFileUrisInsideTheActiveAccountRoot() {
         val context = RuntimeEnvironment.getApplication()
         val accountId = "resolver-account-${System.nanoTime()}"
@@ -346,6 +352,7 @@ class CloudFolderSyncWorkerTest {
     }
 
     @Test
+    @Config(shadows = [HostFileUriShadow::class])
     fun appManagedRootAndScanUseCanonicalReaderFileUris() {
         val context = RuntimeEnvironment.getApplication()
         val accountId = "canonical-account-${System.nanoTime()}"
@@ -385,6 +392,7 @@ class CloudFolderSyncWorkerTest {
     }
 
     @Test
+    @Config(shadows = [HostFileUriShadow::class])
     fun cloudIndexTargetResolvesBothFileUriSpellingsToTheRegisteredRoot() {
         val context = RuntimeEnvironment.getApplication()
         val accountId = "index-account-${System.nanoTime()}"
@@ -973,4 +981,20 @@ class CloudFolderSyncWorkerTest {
         modifiedByDeviceId = "pixel",
         contentObjectId = objectId,
     )
+}
+
+// Android's Uri.fromFile assumes absolute paths start with '/'. Give the Android
+// implementation a URI-style path when Robolectric supplies a Windows drive path.
+@Implements(Uri::class)
+class HostFileUriShadow {
+    companion object {
+        @JvmStatic
+        @Implementation
+        fun fromFile(file: File): Uri {
+            val androidFile = if (File.separatorChar == '/') file else object : File(file.path) {
+                override fun getAbsolutePath() = "/" + file.absolutePath.replace(File.separatorChar, '/')
+            }
+            return Shadow.directlyOn(Uri::class.java, "fromFile", ClassParameter.from(File::class.java, androidFile))
+        }
+    }
 }

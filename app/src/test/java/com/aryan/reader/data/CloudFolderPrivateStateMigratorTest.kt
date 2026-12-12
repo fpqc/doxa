@@ -15,7 +15,6 @@ import org.junit.Test
 import org.junit.runner.RunWith
 import org.robolectric.RobolectricTestRunner
 import org.robolectric.RuntimeEnvironment
-import java.io.File
 import timber.log.Timber
 
 /**
@@ -28,12 +27,13 @@ import timber.log.Timber
 class CloudFolderPrivateStateMigratorTest {
     private val context: Context = RuntimeEnvironment.getApplication()
     private val publicDatabaseName = AppDatabase.DATABASE_NAME
+    private val privateDatabaseName = "private-test.db"
     private val errors = mutableListOf<String>()
 
     @Before
     fun setUp() {
         context.deleteDatabase(publicDatabaseName)
-        privateDatabaseFile().delete()
+        context.deleteDatabase(privateDatabaseName)
         Timber.plant(
             object : Timber.Tree() {
                 override fun log(priority: Int, tag: String?, message: String, t: Throwable?) {
@@ -47,32 +47,42 @@ class CloudFolderPrivateStateMigratorTest {
     fun tearDown() {
         Timber.uprootAll()
         context.deleteDatabase(publicDatabaseName)
-        privateDatabaseFile().delete()
+        context.deleteDatabase(privateDatabaseName)
     }
 
     @Test
     fun `imports URI values from a public database that still carries them`() = runTest {
         writeLegacyPublicDatabase()
 
-        CloudFolderPrivateStateMigrator.importLegacyState(context)
+        val target = openPrivateDatabase()
+        try {
+            CloudFolderPrivateStateMigrator.importLegacyState(context) { target }
+        } finally {
+            target.close()
+        }
 
-        val dao = CloudFolderPrivateDatabase.getDatabase(context).cloudFolderPrivateDao()
-        assertEquals(
-            "content://tree/scoped",
-            dao.getBindingUri("account-1", "root-1", "device-1")?.localUri,
-        )
-        assertEquals(
-            listOf("content://doc/operation-1"),
-            dao.getOutboxSources("account-1").map { it.sourceUri },
-        )
+        val reopened = openPrivateDatabase()
+        try {
+            val dao = reopened.cloudFolderPrivateDao()
+            assertEquals(
+                "content://tree/scoped",
+                dao.getBindingUri("account-1", "root-1", "device-1")?.localUri,
+            )
+            assertEquals(
+                listOf("content://doc/operation-1"),
+                dao.getOutboxSources("account-1").map { it.sourceUri },
+            )
 
-        // Rows that predate account scoping cannot be assigned to an account,
-        // so they are quarantined for an explicit rebind instead.
-        assertNull(dao.getBindingUri("", "legacy-root", "legacy-device"))
-        val recovery = dao.getPendingRecovery().single()
-        assertEquals("legacy-root", recovery.legacyRootId)
-        assertEquals("Legacy", recovery.displayName)
-        assertEquals("content://tree/legacy", recovery.localUri)
+            // Rows that predate account scoping cannot be assigned to an account,
+            // so they are quarantined for an explicit rebind instead.
+            assertNull(dao.getBindingUri("", "legacy-root", "legacy-device"))
+            val recovery = dao.getPendingRecovery().single()
+            assertEquals("legacy-root", recovery.legacyRootId)
+            assertEquals("Legacy", recovery.displayName)
+            assertEquals("content://tree/legacy", recovery.localUri)
+        } finally {
+            reopened.close()
+        }
     }
 
     @Test
@@ -120,8 +130,9 @@ class CloudFolderPrivateStateMigratorTest {
         }
     }
 
-    private fun privateDatabaseFile(): File =
-        File(context.applicationContext.noBackupFilesDir, CloudFolderPrivateDatabase.DATABASE_FILE_NAME)
+    private fun openPrivateDatabase() =
+        Room.databaseBuilder(context, CloudFolderPrivateDatabase::class.java, privateDatabaseName).build()
+
 
     private class LegacyPublicSchema : SupportSQLiteOpenHelper.Callback(PRE_URI_REMOVAL_VERSION) {
         override fun onCreate(db: SupportSQLiteDatabase) = error("legacy database must already exist")

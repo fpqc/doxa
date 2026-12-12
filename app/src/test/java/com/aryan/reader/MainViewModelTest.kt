@@ -11,6 +11,7 @@ import androidx.compose.ui.graphics.toArgb
 import androidx.credentials.CredentialManager
 import androidx.lifecycle.ViewModel
 import androidx.work.WorkManager
+import com.aryan.reader.shared.DoxaThemeSeed
 import com.aryan.reader.data.*
 import com.aryan.reader.paginatedreader.Locator
 import com.aryan.reader.paginatedreader.data.BookCacheDao
@@ -1498,11 +1499,11 @@ class MainViewModelTest {
 
         viewModel.deleteCustomAppTheme(theme.id)
         val deletedState = viewModel.uiState.first {
-            it.customAppThemes.isEmpty() && it.appSeedColor == null
+            it.customAppThemes.isEmpty() && it.appSeedColor == DoxaThemeSeed
         }
         assertTrue(deletedState.customAppThemes.isEmpty())
-        assertEquals(null, deletedState.appSeedColor)
-        verify { mockEditor.remove("app_seed_color") }
+        assertEquals(DoxaThemeSeed, deletedState.appSeedColor)
+        verify { mockEditor.putInt("app_seed_color", DoxaThemeSeed.toArgb()) }
     }
 
     @Test

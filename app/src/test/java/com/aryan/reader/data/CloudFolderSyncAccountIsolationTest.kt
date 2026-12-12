@@ -40,6 +40,9 @@ import org.robolectric.RuntimeEnvironment
 @RunWith(RobolectricTestRunner::class)
 class CloudFolderSyncAccountIsolationTest {
     private val context: Context = RuntimeEnvironment.getApplication()
+    private val privateDatabase = Room.inMemoryDatabaseBuilder(context, CloudFolderPrivateDatabase::class.java)
+        .allowMainThreadQueries()
+        .build()
     private val accountA = "cloud-folder-account-a"
     private val accountB = "cloud-folder-account-b"
 
@@ -51,6 +54,7 @@ class CloudFolderSyncAccountIsolationTest {
 
     @After
     fun tearDown() {
+        privateDatabase.close()
         CloudFolderSyncPrefs.clear(context, accountA)
         CloudFolderSyncPrefs.clear(context, accountB)
     }
@@ -66,12 +70,14 @@ class CloudFolderSyncAccountIsolationTest {
                 context = context,
                 accountId = accountA,
                 database = database,
+                privateDatabase = privateDatabase,
                 deviceId = "shared-device",
             )
             val repositoryB = CloudFolderSyncRepository(
                 context = context,
                 accountId = accountB,
                 database = database,
+                privateDatabase = privateDatabase,
                 deviceId = "shared-device",
             )
             val binding = CloudFolderDeviceBinding(
@@ -219,6 +225,7 @@ class CloudFolderSyncAccountIsolationTest {
                 context = context,
                 accountId = accountA,
                 database = database,
+                privateDatabase = privateDatabase,
                 deviceId = "device-a",
             )
             val binding = repository.registerLocalFolder(
@@ -246,12 +253,14 @@ class CloudFolderSyncAccountIsolationTest {
                 context = context,
                 accountId = accountA,
                 database = database,
+                privateDatabase = privateDatabase,
                 deviceId = "device-a",
             )
             val repositoryB = CloudFolderSyncRepository(
                 context = context,
                 accountId = accountB,
                 database = database,
+                privateDatabase = privateDatabase,
                 deviceId = "device-b",
             )
             val original = CloudFolderNode(
@@ -314,7 +323,7 @@ class CloudFolderSyncAccountIsolationTest {
 
     @Test
     fun `29 to 30 migration quarantines legacy rows and deduplicates local bindings`() = runTest {
-        val databaseName = "cloud-folder-account-migration-test.db"
+        val databaseName = "v29.db"
         context.deleteDatabase(databaseName)
         val current = Room.databaseBuilder(context, AppDatabase::class.java, databaseName)
             .allowMainThreadQueries()

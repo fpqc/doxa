@@ -139,15 +139,14 @@ class AppLanguageOptionsTest {
     }
 
     @Test
-    fun `pro manifest does not declare reserved Play installer check activity`() {
-        val reservedActivity = readProAndroidManifest()
+    fun `merged app manifest does not declare reserved Play installer check activity`() {
+        val activities = readMergedAndroidManifest()
             .getElementsByTagName("activity")
             .asElements()
-            .singleOrNull {
-                it.androidAttribute("name") == "com.pairip.licensecheck.LicenseActivity"
-            }
 
-        assertEquals(null, reservedActivity)
+        assertTrue(activities.none {
+            it.androidAttribute("name") == "com.pairip.licensecheck.LicenseActivity"
+        })
     }
 
     private fun readLocaleConfigTags(): List<String> {
@@ -173,11 +172,8 @@ class AppLanguageOptionsTest {
         }
     }
 
-    private fun readProAndroidManifest(): org.w3c.dom.Document {
-        val manifest = listOf(
-            File("src/pro/AndroidManifest.xml"),
-            File("app/src/pro/AndroidManifest.xml")
-        ).first { it.isFile }
+    private fun readMergedAndroidManifest(): org.w3c.dom.Document {
+        val manifest = File(requireNotNull(System.getProperty("doxa.test.mergedManifest")))
         return DocumentBuilderFactory.newInstance()
             .apply { isNamespaceAware = true }
             .newDocumentBuilder()

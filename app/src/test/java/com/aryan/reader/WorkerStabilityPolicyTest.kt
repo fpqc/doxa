@@ -74,6 +74,6 @@ class WorkerStabilityPolicyTest {
         return listOf(
             File("src/main/java/com/aryan/reader/$relativePath"),
             File("app/src/main/java/com/aryan/reader/$relativePath")
-        ).first { it.isFile }.readText()
+        ).first { it.isFile }.readLines().joinToString("\n")
     }
 }
