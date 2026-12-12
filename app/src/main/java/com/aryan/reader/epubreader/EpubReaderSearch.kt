@@ -19,6 +19,13 @@
  */
 package com.aryan.reader.epubreader
 
+import androidx.compose.foundation.layout.Column
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.filled.Check
+import androidx.compose.material3.FilledTonalIconButton
+import androidx.compose.material3.Icon
+import androidx.compose.ui.res.stringResource
+import com.aryan.reader.R
 import timber.log.Timber
 import android.webkit.WebView
 import androidx.compose.animation.AnimatedVisibility
@@ -411,6 +418,7 @@ fun EpubReaderSearchEffects(
 fun EpubReaderSearchOverlay(
     searchState: SearchState,
     onNavigateResult: (Int) -> Unit,
+    onConfirmResult: (Int) -> Unit,
     bottomChromePadding: Dp,
 ) {
     val keyboardController = LocalSoftwareKeyboardController.current
@@ -449,10 +457,16 @@ fun EpubReaderSearchOverlay(
                 .align(Alignment.BottomEnd)
                 .padding(bottom = bottomChromePadding + 16.dp, end = 16.dp)
         ) {
-            SearchNavigationControls(
-                searchState = searchState,
-                onNavigate = { index -> onNavigateResult(index) }
-            )
+            Column(horizontalAlignment = Alignment.End) {
+                val index = searchState.currentSearchResultIndex
+                FilledTonalIconButton(
+                    enabled = index in searchState.searchResults.indices,
+                    onClick = { onConfirmResult(index) }
+                ) {
+                    Icon(Icons.Default.Check, stringResource(R.string.epub_read_search_result))
+                }
+                SearchNavigationControls(searchState = searchState, onNavigate = onNavigateResult)
+            }
         }
     }
 }

@@ -1260,11 +1260,27 @@ fun EpubReaderHost(
         val chapter = book.findChapterIndexForPage(page) ?: return null
         return OverviewPagePosition(chapter, page - (book.chapterStartPageIndices[chapter] ?: return null))
     }
-    LaunchedEffect(pageOverviewOpen, paginator, isPagerInitialized, readerCacheBookId, isTwoPageSpread) {
+    var lastJumpUsesSlider by remember(readerCacheBookId) { mutableStateOf(false) }
+    fun setSliderJumpOrigin(origin: EpubOverviewReturn) {
+        lastJumpUsesSlider = true
+        overviewReturn = origin
+    }
+    val useSliderReturn = isPageSliderVisible && currentRenderMode == RenderMode.PAGINATED
+    val settledPosition = if (useSliderReturn && isPagerInitialized) overviewPosition(paginatedPagerState.settledPage) else null
+    val visiblePageReturn = remember(readerCacheBookId, paginator, settledPosition) {
+        settledPosition?.let(::EpubOverviewReturn)
+    }
+    val searchOrigin = remember(searchState.isSearchActive, readerCacheBookId) {
+        visiblePageReturn.takeIf { searchState.isSearchActive }
+    }
+    LaunchedEffect(pageOverviewOpen, overviewReturn, searchState.isSearchActive, paginator, isPagerInitialized, readerCacheBookId, isTwoPageSpread) {
+        if (searchState.isSearchActive) return@LaunchedEffect
         if (!isPagerInitialized) return@LaunchedEffect
         if (pageOverviewOpen) {
             if (overviewReturn == null) {
-                overviewPosition(paginatedPagerState.currentPage)?.let { overviewReturn = EpubOverviewReturn(it) }
+                overviewPosition(paginatedPagerState.currentPage)?.let { position ->
+                    overviewReturn = visiblePageReturn?.takeIf { it.position == position } ?: EpubOverviewReturn(position)
+                }
             }
         } else if (overviewReturn != null) {
             val exitPosition = overviewPosition(paginatedPagerState.currentPage)
@@ -3559,6 +3575,7 @@ fun EpubReaderHost(
         target: SharedReaderLocator?,
         currentLocator: SharedReaderLocator? = currentEpubJumpLocator()
     ) {
+        lastJumpUsesSlider = false
         epubJumpHistory = epubJumpHistory.record(
             currentLocator = currentLocator,
             targetLocator = target,
@@ -4040,12 +4057,24 @@ fun EpubReaderHost(
         navigateToEpubJumpLocator(target)
     }
 
-    fun navigateToSearchResult(index: Int, recordHistory: Boolean = true) {
+    val searchJumpOrigin = remember(searchState.isSearchActive, bookId) {
+        if (searchState.isSearchActive) currentEpubJumpLocator() else null
+    }
+    fun finishSearchJump() {
+        searchState.isSearchActive = false
+        searchState.onQueryChange("")
+        keyboardController?.hide()
+        focusManager.clearFocus()
+        showBars = false
+    }
+    var searchNavigationJob by remember(bookId) { mutableStateOf<Job?>(null) }
+    fun navigateToSearchResult(index: Int, recordHistory: Boolean = true, confirm: Boolean = false) {
+        searchNavigationJob?.cancel()
         Timber.tag("NavDiag").d("navigateToSearchResult index: $index")
         val targetResult = searchState.searchResults.getOrNull(index)
         if (targetResult != null && currentRenderMode == RenderMode.VERTICAL_SCROLL) {
             if (isNativeVerticalMode) {
-                scope.launch {
+                searchNavigationJob = scope.launch {
                     searchState.currentSearchResultIndex = index
                     val bookPaginator = paginator as? BookPaginator ?: return@launch
                     val exactLocator = bookPaginator.findStableLocatorForSearchResult(targetResult)
@@ -4066,7 +4095,8 @@ fun EpubReaderHost(
                     if (recordHistory) {
                         recordEpubJump(
                             scrollLocator.toEpubJumpLocator(pageIndex = pageIdx)
-                                .copy(textQuote = targetResult.recordedJumpQuote())
+                                .copy(textQuote = targetResult.recordedJumpQuote()),
+                            currentLocator = if (confirm) searchJumpOrigin else currentEpubJumpLocator()
                         )
                     }
                     requestNativeVerticalLocatorScroll(
@@ -4075,7 +4105,7 @@ fun EpubReaderHost(
                         fallbackChapterIndex = targetResult.locationInSource
                     )
                     searchHighlightTarget = targetResult
-                    if (showBars) showBars = false
+                    if (confirm) finishSearchJump() else if (showBars) showBars = false
                 }
                 return
             }
@@ -4085,12 +4115,13 @@ fun EpubReaderHost(
                         chapterIndex = targetResult.locationInSource,
                         cfi = "android-search:${targetResult.chunkIndex}:${targetResult.occurrenceIndexInLocation}",
                         textQuote = targetResult.recordedJumpQuote()
-                    )
+                    ),
+                    currentLocator = if (confirm) searchJumpOrigin else currentEpubJumpLocator()
                 )
             }
         }
         if (targetResult != null && currentRenderMode == RenderMode.PAGINATED) {
-            scope.launch {
+            searchNavigationJob = scope.launch {
                 searchState.currentSearchResultIndex = index
                 navigation.isNavigatingToPosition = true
                 try {
@@ -4098,12 +4129,15 @@ fun EpubReaderHost(
                     val pageIdx = bookPaginator.findStablePageForSearchResult(targetResult) ?: return@launch
                     Timber.tag("NavDiag").d("onPaginatedScrollToPage pageIdx=$pageIdx")
                     val targetLocator = bookPaginator.getLocatorForPage(pageIdx)
-                    if (recordHistory) {
+                    if (recordHistory && !useSliderReturn) {
                         paginatedJumpLocatorForPage(pageIdx, targetLocator)
                             ?.copy(textQuote = targetResult.recordedJumpQuote())
-                            ?.let { recordEpubJump(it) }
+                            ?.let { recordEpubJump(it, if (confirm) searchJumpOrigin else currentEpubJumpLocator()) }
                     }
-                    scrollPaginatedToJumpPage(pageIdx, targetLocator)
+                    if (scrollPaginatedToJumpPage(pageIdx, targetLocator) && confirm) {
+                        if (useSliderReturn && searchOrigin != null) setSliderJumpOrigin(searchOrigin)
+                        finishSearchJump()
+                    }
                 } finally {
                     navigation.isNavigatingToPosition = false
                 }
@@ -4159,6 +4193,7 @@ fun EpubReaderHost(
                 scrollPaginatedToJumpPage(pageIdx, targetLocator)
             }
         )
+        if (confirm) finishSearchJump()
     }
 
     // Library inside-files deep-link: the book already opened at the hit's
@@ -4330,6 +4365,7 @@ fun EpubReaderHost(
      */
     suspend fun jumpToTocTarget(chapterIndex: Int, fragmentId: String?, targetPath: String): Boolean {
         val origin = currentEpubJumpLocator()
+        val returnPage = visiblePageReturn
         when (currentRenderMode) {
             RenderMode.VERTICAL_SCROLL -> {
                 if (isNativeVerticalMode) {
@@ -4387,7 +4423,7 @@ fun EpubReaderHost(
                         fallbackToChapterStart = fragmentId == null
                     )
                     if (!scrolled) return false
-                    recordEpubJump(
+                    if (returnPage != null) setSliderJumpOrigin(returnPage) else recordEpubJump(
                         fragmentJumpLocator(chapterIndex, fragmentId, targetPath).copy(pageIndex = targetPage),
                         currentLocator = origin
                     )
@@ -4598,7 +4634,8 @@ fun EpubReaderHost(
                                         try {
                                             val targetPage = bookPaginator.findStableChapterStartPage(index)
                                             if (targetPage != null) {
-                                                recordEpubJump(chapterStartJumpLocator(index).copy(pageIndex = targetPage))
+                                                if (visiblePageReturn != null) setSliderJumpOrigin(visiblePageReturn)
+                                                else recordEpubJump(chapterStartJumpLocator(index).copy(pageIndex = targetPage))
                                                 Timber.tag(TAG_LINK_NAV)
                                                     .d("[CHAPTER-NAV] source=SIDEBAR_CHAPTER_PAGINATED, from=$currentFromPager, to=$index, page=$targetPage")
                                                 scrollPaginatedToJumpPage(targetPage, Locator(index, 0, 0), fallbackToChapterStart = true)
@@ -5241,7 +5278,8 @@ fun EpubReaderHost(
 
             val epubJumpBackLabel = epubJumpHistory.backLocator?.epubJumpLabel()
             val epubJumpForwardLabel = epubJumpHistory.forwardLocator?.epubJumpLabel()
-            val isEpubJumpHistoryVisible = showBars && !searchState.isSearchActive && (epubJumpBackLabel != null || epubJumpForwardLabel != null)
+            val showJumpHistoryBars = showBars && !(useSliderReturn && lastJumpUsesSlider)
+            val isEpubJumpHistoryVisible = showJumpHistoryBars && !searchState.isSearchActive && (epubJumpBackLabel != null || epubJumpForwardLabel != null)
             val keyboardLineScrollPx = with(density) {
                 (configuration.screenHeightDp.dp.toPx() * 0.16f).roundToInt().coerceAtLeast(96)
             }
@@ -5522,9 +5560,12 @@ fun EpubReaderHost(
                     recordEpubJumpFn = ::recordEpubJump,
                     bottomToolbarEmpty = bottomBarTools.isEmpty(),
                     captureOverviewPage = { spread ->
-                        if (pageOverviewOpen && returnBookPage != null && spread == bookPageToSpread(returnBookPage)) {
-                            overviewReturn?.capture() ?: Modifier
-                        } else Modifier
+                        val page = when {
+                            visiblePageReturn != null && spread == paginatedPagerState.settledPage -> visiblePageReturn
+                            pageOverviewOpen && returnBookPage != null && spread == bookPageToSpread(returnBookPage) -> overviewReturn
+                            else -> null
+                        }
+                        androidx.compose.runtime.key(page) { page?.capture() ?: Modifier }
                     },
                     bookmarkCorner = { spread ->
                         EpubBookmarkRibbon(bookmarkOnSpread(spread) != null, motionPolicy.reduceMotion) {
@@ -5957,6 +5998,7 @@ fun EpubReaderHost(
                     EpubReaderSearchOverlay(
                         searchState = searchState,
                         onNavigateResult = { index -> navigateToSearchResult(index) },
+                        onConfirmResult = { index -> navigateToSearchResult(index, confirm = true) },
                         bottomChromePadding = bottomChromePadding,
                     )
                 }
@@ -6558,7 +6600,7 @@ fun EpubReaderHost(
                     modifier = Modifier
                         .align(Alignment.BottomCenter)
                         .padding(bottom = bottomChromePadding),
-                    showStandardBars = showBars,
+                    showStandardBars = showJumpHistoryBars,
                     searchStateActive = searchState.isSearchActive,
                     backLabel = epubJumpBackLabel,
                     forwardLabel = epubJumpForwardLabel,

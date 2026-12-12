@@ -44,7 +44,10 @@ internal fun EpubOverviewPager(
         val inset = maxWidth * (0.15f * progress)
         HorizontalPager(
             state = state,
-            modifier = modifier.background(MaterialTheme.colorScheme.surfaceContainer),
+            modifier = modifier.background(MaterialTheme.colorScheme.surfaceContainer).then(
+                if (progress == 0f && onSelect == null && !state.isScrollInProgress)
+                    captureOverviewPage(state.settledPage) else Modifier
+            ),
             contentPadding = PaddingValues(horizontal = inset),
             pageSpacing = 8.dp * progress,
             beyondViewportPageCount = 1,

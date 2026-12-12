@@ -2904,4 +2904,5 @@
     <string name="read_aloud_unavailable_listening">Read aloud unavailable while listening</string>
     <string name="read_aloud_unavailable_listening_desc">Stop the audiobook to read this book aloud</string>
     <string name="content_desc_read_aloud_blocked">Read aloud unavailable while listening</string>
+    <string name="epub_read_search_result">Read from this search result</string>
 </resources>
