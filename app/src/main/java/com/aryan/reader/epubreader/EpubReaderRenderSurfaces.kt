@@ -411,6 +411,7 @@ internal fun EpubReaderRenderSurfaces(
     paginatedJumpLocatorForPageFn: (Int, Locator?, Int?, Boolean) -> SharedReaderLocator?,
     recordEpubJumpFn: (SharedReaderLocator?, SharedReaderLocator?) -> Unit,
     bottomToolbarEmpty: Boolean,
+    bookmarkCorner: @Composable (Int) -> Unit = {},
     onOverviewPageSelected: ((Int) -> Unit)?,
     startTtsFromSelectionPaginatedFn: (String, Int, Int?) -> Unit,
     onSearchLookupFn: (String)->Unit,
@@ -1857,6 +1858,7 @@ internal fun EpubReaderRenderSurfaces(
                                                     epubBook.chapters.getOrNull(currentChapterIndex)?.title
                                                         ?: context.getString(R.string.unknown_chapter)
                                                 val newBookmark = Bookmark(
+                                                    createdAtMillis = System.currentTimeMillis(),
                                                     cfi = cfi,
                                                     chapterTitle = chapterTitle,
                                                     label = null,
@@ -1960,6 +1962,7 @@ internal fun EpubReaderRenderSurfaces(
                                 .testTag("ReaderContainer")
                         ) {
                             PaginatedReaderScreen(
+                                bookmarkCorner = bookmarkCorner,
                                 onOverviewPageSelected = onOverviewPageSelected,
                                 overviewAnimationMillis = motionPolicy.durationMillis(220),
                                 book = epubBook,

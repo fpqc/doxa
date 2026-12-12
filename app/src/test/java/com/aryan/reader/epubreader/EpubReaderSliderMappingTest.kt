@@ -11,6 +11,19 @@ import org.junit.Test
  * spread helper clamps to whatever page count it is handed.
  */
 class EpubReaderSliderMappingTest {
+    @Test
+    fun recentBookmarkAnchorsSurviveReloadAndKeepOlderBookmarks() {
+        val marks = (0..11).map { i ->
+            Bookmark("/4/2", "Chapter", null, "Page $i", null, null, i,
+                createdAtMillis = if (i < 4) 0 else (20L - i))
+        }
+        val restored = com.aryan.reader.shared.EpubAnnotationSerializer.parseBookmarksJson(bookmarksToJson(marks))
+        val pages = marks.mapIndexed { page, mark -> mark.locationKey to page }.toMap()
+        assertEquals(12, restored.size)
+        assertEquals((2..11).toList(), recentEpubBookmarkPages(restored, pages))
+        assertEquals((1..10).toList(), recentEpubBookmarkPages(restored - marks.last(), pages))
+    }
+
 
     @Test
     fun `single page mode maps steps straight to book pages`() {

@@ -172,6 +172,7 @@ internal fun PaginatedReaderContent(
     uiState: PaginatedReaderUiState,
     pagerState: PagerState,
     isPageTurnAnimationEnabled: Boolean,
+    bookmarkCorner: @Composable (Int) -> Unit = {},
     onOverviewPageSelected: ((Int) -> Unit)? = null,
     overviewAnimationMillis: Int = 220,
     isRightToLeftPagination: Boolean = false,
@@ -2033,6 +2034,7 @@ internal fun PaginatedReaderContent(
                                 }
                             }
                         },
+                        bookmarkCorner = bookmarkCorner,
                         onSelect = onOverviewPageSelected,
                         animationMillis = overviewAnimationMillis,
                         reverseLayout = isRightToLeftPagination

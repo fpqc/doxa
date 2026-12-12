@@ -18,7 +18,8 @@ data class EpubBookmark(
         cfi = cfi,
         pageIndex = pageInChapter?.minus(1),
         textQuote = snippet
-    )
+    ),
+    val createdAtMillis: Long = 0L
 )
 
 enum class HighlightColor(val id: String, val color: Color, val cssClass: String) {

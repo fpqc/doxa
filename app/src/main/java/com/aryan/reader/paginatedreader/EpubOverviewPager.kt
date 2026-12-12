@@ -27,6 +27,7 @@ internal fun EpubOverviewPager(
     state: PagerState,
     modifier: Modifier,
     reverseLayout: Boolean,
+    bookmarkCorner: @Composable (Int) -> Unit,
     onSelect: ((Int) -> Unit)?,
     animationMillis: Int,
     page: @Composable (Int) -> Unit,
@@ -51,7 +52,10 @@ internal fun EpubOverviewPager(
             )
         ) { index ->
             if (progress == 0f && onSelect == null) {
-                page(index)
+                Box(Modifier.fillMaxSize()) {
+                    page(index)
+                    Box(Modifier.align(androidx.compose.ui.AbsoluteAlignment.TopRight)) { bookmarkCorner(index) }
+                }
                 return@HorizontalPager
             }
             // Measure at reading size so the thumbnail keeps the same lines and page breaks.
@@ -71,6 +75,7 @@ internal fun EpubOverviewPager(
                 if (onSelect != null) {
                     Box(Modifier.matchParentSize().clickable { onSelect(index) })
                 }
+                Box(Modifier.align(androidx.compose.ui.AbsoluteAlignment.TopRight)) { bookmarkCorner(index) }
             }
         }
     }

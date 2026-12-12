@@ -59,3 +59,11 @@ internal fun epubSliderStepForBookPage(
         bookPage + 1
     }
 }
+
+/** EPUB fragment paths can repeat in different chapters. */
+internal val Bookmark.locationKey: String get() = "$chapterIndex:$cfi"
+
+/** Legacy bookmarks have no timestamp. Use their saved order to break ties. */
+internal fun recentEpubBookmarkPages(bookmarks: Set<Bookmark>, pageByLocation: Map<String, Int>): List<Int> =
+    bookmarks.toList().asReversed().sortedByDescending { it.createdAtMillis }
+        .take(10).mapNotNull { pageByLocation[it.locationKey] }.distinct().sorted()
