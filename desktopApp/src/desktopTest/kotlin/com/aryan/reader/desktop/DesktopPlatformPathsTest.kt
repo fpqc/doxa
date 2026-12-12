@@ -5,6 +5,36 @@ import kotlin.test.assertEquals
 
 class DesktopPlatformPathsTest {
     @Test
+    fun firstRunCopiesManagedBooksOnceAndPreservesOriginals() {
+        val parent = java.nio.file.Files.createTempDirectory("doxa-import-test").toFile()
+        try {
+            val legacy = parent.resolve("Episteme")
+            val target = parent.resolve("Doxa")
+            val book = legacy.resolve("books/test.epub")
+            book.parentFile.mkdirs()
+            book.writeText("book contents")
+            val path = kotlinx.serialization.json.JsonPrimitive(book.absolutePath)
+            val db = """{"books":[{"path":$path,"description":$path}]}"""
+            legacy.resolve("library.json").writeText(db)
+            legacy.resolve("auth.properties").writeText("old session")
+
+            importEpistemeDesktopData(target, target, target)
+            val copied = target.resolve("books/test.epub")
+            assertEquals("book contents", copied.readText())
+            val newPath = kotlinx.serialization.json.JsonPrimitive(copied.absolutePath)
+            assertEquals("""{"books":[{"path":$newPath,"description":$path}]}""", target.resolve("library.json").readText())
+            assertEquals(false, target.resolve("auth.properties").exists())
+            copied.writeText("Doxa edit")
+            importEpistemeDesktopData(target, target, target)
+            assertEquals("Doxa edit", copied.readText())
+            assertEquals("book contents", book.readText())
+            assertEquals(db, legacy.resolve("library.json").readText())
+        } finally {
+            parent.deleteRecursively()
+        }
+    }
+
+    @Test
     fun `linux file dialogs use swing fallback`() {
         val linux = DesktopPlatform(DesktopOperatingSystem.LINUX, DesktopArchitecture.X64)
         val windows = DesktopPlatform(DesktopOperatingSystem.WINDOWS, DesktopArchitecture.X64)
