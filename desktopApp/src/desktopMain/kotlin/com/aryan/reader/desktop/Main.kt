@@ -3401,7 +3401,7 @@ internal fun EpistemeDesktopApp(
     fun selectAppTab(tab: SharedAppTab) {
         val nextTab = when {
             tab == SharedAppTab.CATALOGS && !featurePolicy.opdsCatalogs -> SharedAppTab.LIBRARY
-            tab == SharedAppTab.PRO && !desktopAccountAvailable() -> SharedAppTab.LIBRARY
+            tab == SharedAppTab.PRO -> SharedAppTab.LIBRARY
             tab == SharedAppTab.SHELVES -> {
                 selectedLibraryTab = NonReaderLibraryTab.SHELVES
                 SharedAppTab.LIBRARY
@@ -4354,25 +4354,7 @@ internal fun EpistemeDesktopApp(
                             }
                         )
 
-                        SharedAppTab.PRO -> DesktopProScreen(
-                            user = state.currentUser,
-                            isProUser = state.isProUser,
-                            credits = state.credits,
-                            authConfigured = desktopCloudConfig.isAuthConfigured,
-                            isBusy = accountBusy,
-                            statusMessage = accountStatusMessage,
-                            onSignIn = ::signInDesktopAccount,
-                            onSignOut = ::signOutDesktopAccount,
-                            onRefresh = {
-                                scope.launch {
-                                    accountBusy = true
-                                    refreshDesktopAccountProfile(showBanner = true)
-                                    accountBusy = false
-                                }
-                            }
-                        )
-
-                        SharedAppTab.LIBRARY -> LibraryScreen(
+                        SharedAppTab.PRO, SharedAppTab.LIBRARY -> LibraryScreen(
                             state = state,
                             selectedLibraryTab = selectedLibraryTab,
                             onLibraryTabChange = { selectedLibraryTab = it },
