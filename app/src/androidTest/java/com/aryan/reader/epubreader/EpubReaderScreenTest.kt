@@ -225,9 +225,9 @@ class EpubReaderScreenTest {
     private fun launchPaginatedFixture() {
         targetContext.getSharedPreferences("reader_user_prefs", Context.MODE_PRIVATE)
             .edit().putString("render_mode", RenderMode.PAGINATED.name).commit()
-        launchFixtureReader()
+        launchFixtureReader { uri -> seedFixtureRecentFile(uri.toString(), 0, 0, 0, 0f) }
         waitForReader()
-        waitForRecentFile(30_000) { it?.lastChapterIndex == 0 && it.locatorBlockIndex != null }
+        composeTestRule.waitUntil(30_000) { hasContentDescription(text(R.string.menu_bookmark_this_page)) }
     }
 
     @Test
