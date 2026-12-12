@@ -7,13 +7,7 @@
 	objects = {
 
 /* Begin PBXBuildFile section */
-		92166C5A306AA0CA00A2A559 /* FirebaseAppCheck in Frameworks */ = {isa = PBXBuildFile; productRef = A11CE10C2FFE500000000001 /* FirebaseAppCheck */; };
-		92E8A9AF306C3E4F0001FE67 /* CloudKit.framework in Frameworks */ = {isa = PBXBuildFile; fileRef = 92E8A9AE306C3E4F0001FE67 /* CloudKit.framework */; };
 		A11CE0062FFE500000000006 /* ../third_party/pdfium/ios/PDFium.xcframework in Embed Frameworks */ = {isa = PBXBuildFile; fileRef = A11CE1102FFE500000000001 /* ../third_party/pdfium/ios/PDFium.xcframework */; settings = {ATTRIBUTES = (CodeSignOnCopy, RemoveHeadersOnCopy, ); }; };
-		A11CE1012FFE500000000001 /* FirebaseAuth in Frameworks */ = {isa = PBXBuildFile; productRef = A11CE1052FFE500000000001 /* FirebaseAuth */; };
-		A11CE1022FFE500000000001 /* GoogleSignIn in Frameworks */ = {isa = PBXBuildFile; productRef = A11CE1062FFE500000000001 /* GoogleSignIn */; };
-		A11CE1072FFE500000000001 /* FirebaseFirestore in Frameworks */ = {isa = PBXBuildFile; productRef = A11CE1082FFE500000000001 /* FirebaseFirestore */; };
-		A11CE10A2FFE500000000001 /* FirebaseCrashlytics in Frameworks */ = {isa = PBXBuildFile; productRef = A11CE1092FFE500000000001 /* FirebaseCrashlytics */; };
 		A11CE1112FFE500000000001 /* ../third_party/pdfium/ios/PDFium.xcframework in Frameworks */ = {isa = PBXBuildFile; fileRef = A11CE1102FFE500000000001 /* ../third_party/pdfium/ios/PDFium.xcframework */; settings = {ATTRIBUTES = (CodeSignOnCopy, RemoveHeadersOnCopy, ); }; };
 /* End PBXBuildFile section */
 
@@ -33,7 +27,6 @@
 
 /* Begin PBXFileReference section */
 		9284F59D2FFE342F0088D5CA /* Reader.app */ = {isa = PBXFileReference; explicitFileType = wrapper.application; includeInIndex = 0; path = Reader.app; sourceTree = BUILT_PRODUCTS_DIR; };
-		92E8A9AE306C3E4F0001FE67 /* CloudKit.framework */ = {isa = PBXFileReference; lastKnownFileType = wrapper.framework; name = CloudKit.framework; path = System/Library/Frameworks/CloudKit.framework; sourceTree = SDKROOT; };
 		A11CE1102FFE500000000001 /* ../third_party/pdfium/ios/PDFium.xcframework */ = {isa = PBXFileReference; lastKnownFileType = wrapper.xcframework; path = ../third_party/pdfium/ios/PDFium.xcframework; sourceTree = SOURCE_ROOT; };
 /* End PBXFileReference section */
 
@@ -50,12 +43,6 @@
 			isa = PBXFrameworksBuildPhase;
 			buildActionMask = 2147483647;
 			files = (
-				92E8A9AF306C3E4F0001FE67 /* CloudKit.framework in Frameworks */,
-				92166C5A306AA0CA00A2A559 /* FirebaseAppCheck in Frameworks */,
-				A11CE1012FFE500000000001 /* FirebaseAuth in Frameworks */,
-				A11CE1022FFE500000000001 /* GoogleSignIn in Frameworks */,
-				A11CE1072FFE500000000001 /* FirebaseFirestore in Frameworks */,
-				A11CE10A2FFE500000000001 /* FirebaseCrashlytics in Frameworks */,
 				A11CE1112FFE500000000001 /* ../third_party/pdfium/ios/PDFium.xcframework in Frameworks */,
 			);
 			runOnlyForDeploymentPostprocessing = 0;
@@ -84,7 +71,6 @@
 		92E8A9AD306C3E4F0001FE67 /* Frameworks */ = {
 			isa = PBXGroup;
 			children = (
-				92E8A9AE306C3E4F0001FE67 /* CloudKit.framework */,
 			);
 			name = Frameworks;
 			sourceTree = "<group>";
@@ -102,7 +88,6 @@
 				9284F59B2FFE342F0088D5CA /* Resources */,
 				A11CE0052FFE500000000005 /* Embed Frameworks */,
 				A11CE0042FFE500000000004 /* Validate Embedded Frameworks */,
-				A11CE10B2FFE500000000001 /* Upload Crashlytics dSYMs */,
 			);
 			buildRules = (
 			);
@@ -113,11 +98,6 @@
 			);
 			name = Reader;
 			packageProductDependencies = (
-				A11CE1052FFE500000000001 /* FirebaseAuth */,
-				A11CE1062FFE500000000001 /* GoogleSignIn */,
-				A11CE1082FFE500000000001 /* FirebaseFirestore */,
-				A11CE1092FFE500000000001 /* FirebaseCrashlytics */,
-				A11CE10C2FFE500000000001 /* FirebaseAppCheck */,
 			);
 			productName = Reader;
 			productReference = 9284F59D2FFE342F0088D5CA /* Reader.app */;
@@ -135,20 +115,6 @@
 				TargetAttributes = {
 					9284F59C2FFE342F0088D5CA = {
 						CreatedOnToolsVersion = 26.6;
-						SystemCapabilities = {
-							com.apple.InAppPurchase = {
-								enabled = 1;
-							};
-							com.apple.Push = {
-								enabled = 1;
-							};
-							com.apple.SignInWithApple = {
-								enabled = 1;
-							};
-							com.apple.iCloud = {
-								enabled = 1;
-							};
-						};
 					};
 				};
 			};
@@ -162,8 +128,6 @@
 			mainGroup = 9284F5942FFE342F0088D5CA;
 			minimizedProjectReferenceProxies = 1;
 			packageReferences = (
-				A11CE1032FFE500000000001 /* XCRemoteSwiftPackageReference "firebase-ios-sdk" */,
-				A11CE1042FFE500000000001 /* XCRemoteSwiftPackageReference "GoogleSignIn-iOS" */,
 			);
 			preferredProjectObjectVersion = 77;
 			productRefGroup = 9284F59E2FFE342F0088D5CA /* Products */;
@@ -223,29 +187,6 @@
 			runOnlyForDeploymentPostprocessing = 0;
 			shellPath = /bin/sh;
 			shellScript = "set -eu\n# App Store Connect rejects loose .dylib files inside Frameworks (ITMS-90426).\n# Native libs must be statically linked or embedded as .framework bundles.\nFRAMEWORKS_DIR=\"${TARGET_BUILD_DIR}/${FRAMEWORKS_FOLDER_PATH}\"\nif [ ! -f \"$FRAMEWORKS_DIR/Pdfium.framework/Pdfium\" ]; then\n  echo \"error: Pdfium.framework was not embedded in $FRAMEWORKS_DIR\" >&2\n  exit 1\nfi\nLOOSE_DYLIBS=\"$(find \"$FRAMEWORKS_DIR\" -maxdepth 1 -name '*.dylib' -print)\"\nif [ -n \"$LOOSE_DYLIBS\" ]; then\n  echo \"error: Loose .dylib files must not be embedded in Frameworks: $LOOSE_DYLIBS\" >&2\n  exit 1\nfi\n# App Store Connect requires CFBundleShortVersionString to be at most three\n# dot-separated integers (server error 90060); fail fast instead of at upload.\nPDFIUM_VERSION=\"$(/usr/libexec/PlistBuddy -c 'Print CFBundleShortVersionString' \"$FRAMEWORKS_DIR/Pdfium.framework/Info.plist\")\"\nif ! printf '%s' \"$PDFIUM_VERSION\" | grep -Eq '^[0-9]+(\\.[0-9]+){0,2}$'; then\n  echo \"error: Pdfium.framework CFBundleShortVersionString '$PDFIUM_VERSION' must be at most three dot-separated integers\" >&2\n  exit 1\nfi\n# The framework's MinimumOSVersion must match its binary LC_BUILD_VERSION\n# minos, otherwise App Store Connect rejects it with ITMS-90208.\nPDFIUM_MINOS_PLIST=\"$(/usr/libexec/PlistBuddy -c 'Print MinimumOSVersion' \"$FRAMEWORKS_DIR/Pdfium.framework/Info.plist\")\"\nPDFIUM_MINOS_BINARY=\"$(otool -l \"$FRAMEWORKS_DIR/Pdfium.framework/Pdfium\" | awk '/minos/ {print $2; exit}')\"\nif [ \"$PDFIUM_MINOS_PLIST\" != \"$PDFIUM_MINOS_BINARY\" ]; then\n  echo \"error: Pdfium.framework MinimumOSVersion '$PDFIUM_MINOS_PLIST' does not match binary minos '$PDFIUM_MINOS_BINARY'\" >&2\n  exit 1\nfi\n";
-		};
-		A11CE10B2FFE500000000001 /* Upload Crashlytics dSYMs */ = {
-			isa = PBXShellScriptBuildPhase;
-			buildActionMask = 2147483647;
-			files = (
-			);
-			inputFileListPaths = (
-			);
-			inputPaths = (
-				"${DWARF_DSYM_FOLDER_PATH}/${DWARF_DSYM_FILE_NAME}",
-				"${DWARF_DSYM_FOLDER_PATH}/${DWARF_DSYM_FILE_NAME}/Contents/Resources/DWARF/${PRODUCT_NAME}",
-				"${DWARF_DSYM_FOLDER_PATH}/${DWARF_DSYM_FILE_NAME}/Contents/Info.plist",
-				"$(TARGET_BUILD_DIR)/$(UNLOCALIZED_RESOURCES_FOLDER_PATH)/GoogleService-Info.plist",
-				"$(TARGET_BUILD_DIR)/$(EXECUTABLE_PATH)",
-			);
-			name = "Upload Crashlytics dSYMs";
-			outputFileListPaths = (
-			);
-			outputPaths = (
-			);
-			runOnlyForDeploymentPostprocessing = 0;
-			shellPath = /bin/sh;
-			shellScript = "\"${BUILD_DIR%/Build/*}/SourcePackages/checkouts/firebase-ios-sdk/Crashlytics/run\"\n";
 		};
 /* End PBXShellScriptBuildPhase section */
 
@@ -508,52 +449,7 @@
 		};
 /* End XCConfigurationList section */
 
-/* Begin XCRemoteSwiftPackageReference section */
-		A11CE1032FFE500000000001 /* XCRemoteSwiftPackageReference "firebase-ios-sdk" */ = {
-			isa = XCRemoteSwiftPackageReference;
-			repositoryURL = "https://github.com/firebase/firebase-ios-sdk";
-			requirement = {
-				kind = upToNextMajorVersion;
-				minimumVersion = 12.14.0;
-			};
-		};
-		A11CE1042FFE500000000001 /* XCRemoteSwiftPackageReference "GoogleSignIn-iOS" */ = {
-			isa = XCRemoteSwiftPackageReference;
-			repositoryURL = "https://github.com/google/GoogleSignIn-iOS";
-			requirement = {
-				kind = upToNextMajorVersion;
-				minimumVersion = 9.0.0;
-			};
-		};
-/* End XCRemoteSwiftPackageReference section */
 
-/* Begin XCSwiftPackageProductDependency section */
-		A11CE1052FFE500000000001 /* FirebaseAuth */ = {
-			isa = XCSwiftPackageProductDependency;
-			package = A11CE1032FFE500000000001 /* XCRemoteSwiftPackageReference "firebase-ios-sdk" */;
-			productName = FirebaseAuth;
-		};
-		A11CE1062FFE500000000001 /* GoogleSignIn */ = {
-			isa = XCSwiftPackageProductDependency;
-			package = A11CE1042FFE500000000001 /* XCRemoteSwiftPackageReference "GoogleSignIn-iOS" */;
-			productName = GoogleSignIn;
-		};
-		A11CE1082FFE500000000001 /* FirebaseFirestore */ = {
-			isa = XCSwiftPackageProductDependency;
-			package = A11CE1032FFE500000000001 /* XCRemoteSwiftPackageReference "firebase-ios-sdk" */;
-			productName = FirebaseFirestore;
-		};
-		A11CE1092FFE500000000001 /* FirebaseCrashlytics */ = {
-			isa = XCSwiftPackageProductDependency;
-			package = A11CE1032FFE500000000001 /* XCRemoteSwiftPackageReference "firebase-ios-sdk" */;
-			productName = FirebaseCrashlytics;
-		};
-		A11CE10C2FFE500000000001 /* FirebaseAppCheck */ = {
-			isa = XCSwiftPackageProductDependency;
-			package = A11CE1032FFE500000000001 /* XCRemoteSwiftPackageReference "firebase-ios-sdk" */;
-			productName = FirebaseAppCheck;
-		};
-/* End XCSwiftPackageProductDependency section */
 	};
 	rootObject = 9284F5952FFE342F0088D5CA /* Project object */;
 }
