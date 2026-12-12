@@ -1252,6 +1252,31 @@ fun EpubReaderHost(
     }
     val pageOverviewOpen = currentRenderMode == RenderMode.PAGINATED && showBars &&
         !searchState.isSearchActive && !navigation.showFormatAdjustmentBars
+    var overviewReturn by remember(readerCacheBookId, paginator, isTwoPageSpread) {
+        mutableStateOf<EpubOverviewReturn?>(null)
+    }
+    fun overviewPosition(spread: Int): OverviewPagePosition? {
+        val book = paginator as? BookPaginator ?: return null
+        val page = spreadToBookPage(spread)
+        val chapter = book.findChapterIndexForPage(page) ?: return null
+        return OverviewPagePosition(chapter, page - (book.chapterStartPageIndices[chapter] ?: return null))
+    }
+    LaunchedEffect(pageOverviewOpen, paginator, isPagerInitialized, readerCacheBookId, isTwoPageSpread) {
+        if (!isPagerInitialized) return@LaunchedEffect
+        if (pageOverviewOpen) {
+            if (overviewReturn == null) {
+                overviewPosition(paginatedPagerState.currentPage)?.let { overviewReturn = EpubOverviewReturn(it) }
+            }
+        } else if (overviewReturn != null) {
+            val exitPosition = overviewPosition(paginatedPagerState.currentPage)
+            snapshotFlow { overviewPosition(paginatedPagerState.settledPage) }
+                .first { it != null && it != exitPosition }
+            overviewReturn = null
+        }
+    }
+    val returnBookPage = overviewReturn?.position?.let { position ->
+        (paginator as? BookPaginator)?.chapterStartPageIndices?.get(position.chapter)?.plus(position.offset)
+    }
     val epubSliderChromeVisible = shouldRenderReaderSlider(
         isToggledOn = isPageSliderVisible,
         isBottomChromeVisible = showBars,
@@ -4838,6 +4863,11 @@ fun EpubReaderHost(
                 if (syncSpeechOnTurn) applySync(SyncEvent.Start(visibleSpeechPosition()))
                 ReaderSpeechRequests.next()
             },
+            captureOverviewPage = { spread ->
+                if (pageOverviewOpen && returnBookPage != null && spread == bookPageToSpread(returnBookPage)) {
+                    overviewReturn?.capture() ?: Modifier
+                } else Modifier
+            },
             bookmarkCorner = { spread ->
                 EpubBookmarkRibbon(bookmarkOnSpread(spread) != null, motionPolicy.reduceMotion) {
                     toggleSpreadBookmark(spread)
@@ -6547,7 +6577,8 @@ fun EpubReaderHost(
                 val ttsOverlayPadding = rememberAnimatedDpState(
                     targetValue = if (showBars) bottomChromePadding + 16.dp +
                         (if (pageOverviewOpen && epubSliderChromeVisible) {
-                            if (recentBookmarkPages.isEmpty()) 52.dp else 68.dp
+                            (if (recentBookmarkPages.isEmpty()) 52.dp else 68.dp) +
+                                (if (returnBookPage != null) 38.dp else 0.dp)
                         } else 0.dp) +
                         (if (pageOverviewOpen && isEpubJumpHistoryVisible) 40.dp else 0.dp) +
                         (if (pageOverviewOpen && isPageInfoVisible && prefs.pageInfoPosition == PageInfoPosition.BOTTOM) pageInfoBarHeight else 0.dp)
@@ -7115,6 +7146,11 @@ fun EpubReaderHost(
                 )
 
                 EpubReaderPageSliderLayer(
+                    returnPage = returnBookPage.takeIf { pageOverviewOpen },
+                    returnImage = overviewReturn?.thumbnail,
+                    onOverviewBookmark = { page ->
+                        scope.launch { paginatedPagerState.jumpToOverviewBookmark(bookPageToSpread(page), motionPolicy.reduceMotion) }
+                    },
                     bookmarkPages = if (currentRenderMode == RenderMode.PAGINATED) recentBookmarkPages else emptyList(),
                     onOpenChapters = openChapters,
                     navigation = navigation,

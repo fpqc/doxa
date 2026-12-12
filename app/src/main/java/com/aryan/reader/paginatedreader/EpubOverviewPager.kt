@@ -29,6 +29,7 @@ internal fun EpubOverviewPager(
     state: PagerState,
     modifier: Modifier,
     reverseLayout: Boolean,
+    captureOverviewPage: @Composable (Int) -> Modifier = { Modifier },
     bookmarkCorner: @Composable (Int) -> Unit,
     onSelect: ((Int) -> Unit)?,
     animationMillis: Int,
@@ -48,9 +49,10 @@ internal fun EpubOverviewPager(
             pageSpacing = 8.dp * progress,
             beyondViewportPageCount = 1,
             reverseLayout = reverseLayout,
-            flingBehavior = PagerDefaults.flingBehavior(
+            flingBehavior = if (onSelect == null) PagerDefaults.flingBehavior(state) else PagerDefaults.flingBehavior(
                 state = state,
-                pagerSnapDistance = PagerSnapDistance.atMost(if (onSelect == null) 1 else 8)
+                pagerSnapDistance = PagerSnapDistance.atMost(8),
+                snapAnimationSpec = tween(if (animationMillis == 0) 0 else 310, easing = androidx.compose.animation.core.EaseOutCubic)
             )
         ) { index ->
             if (progress == 0f && onSelect == null) {
@@ -69,7 +71,7 @@ internal fun EpubOverviewPager(
                         clip = true
                     }
                 }
-            }) {
+            }.then(captureOverviewPage(index))) {
                 page(index)
                 if (onSelect != null) {
                     Box(Modifier.matchParentSize().clickable { onSelect(index) })
