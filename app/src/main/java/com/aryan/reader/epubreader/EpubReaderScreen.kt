@@ -1280,7 +1280,7 @@ fun EpubReaderHost(
         isToggledOn = isPageSliderVisible,
         isBottomChromeVisible = showBars,
         isSearchActive = searchState.isSearchActive
-    ) && isEpubSliderReady
+    ) && isEpubSliderReady && !navigation.showFormatAdjustmentBars
     val speakerPlayer = remember(context, scope) {
         SpeakerSamplePlayer(context, scope, getAuthToken = { viewModel.getAuthToken() })
     }
@@ -6240,8 +6240,6 @@ fun EpubReaderHost(
                         navigation.showFormatAdjustmentBars = !navigation.showFormatAdjustmentBars
                         if (navigation.showFormatAdjustmentBars) {
                             searchState.showSearchResultsPanel = false
-                            resetEpubSliderBookmark()
-                            isPageSliderVisible = false
                         }
                     },
                     onToggleSearch = {
@@ -6284,8 +6282,11 @@ fun EpubReaderHost(
                 val ttsOverlayPadding = rememberAnimatedDpState(
                     targetValue = if (showBars) bottomChromePadding + 16.dp +
                         (if (pageOverviewOpen && epubSliderChromeVisible) {
-                            (if (recentBookmarkPages.isEmpty()) 52.dp else 68.dp) +
-                                (if (returnBookPage != null) 38.dp else 0.dp)
+                            when {
+                                returnBookPage != null -> 80.dp
+                                recentBookmarkPages.isNotEmpty() -> 68.dp
+                                else -> 52.dp
+                            }
                         } else 0.dp) +
                         (if (pageOverviewOpen && isEpubJumpHistoryVisible) 40.dp else 0.dp) +
                         (if (pageOverviewOpen && isPageInfoVisible && prefs.pageInfoPosition == PageInfoPosition.BOTTOM) pageInfoBarHeight else 0.dp)
@@ -6606,8 +6607,6 @@ fun EpubReaderHost(
                         navigation.showFormatAdjustmentBars = !navigation.showFormatAdjustmentBars
                         if (navigation.showFormatAdjustmentBars) {
                             searchState.showSearchResultsPanel = false
-                            resetEpubSliderBookmark()
-                            isPageSliderVisible = false
                         }
                     },
                     onToggleSearch = {
