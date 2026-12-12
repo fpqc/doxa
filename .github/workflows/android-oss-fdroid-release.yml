@@ -20,10 +20,10 @@ jobs:
     name: Build OSS APKs in F-Droid buildserver
     runs-on: ubuntu-24.04
     steps:
-      - name: Check out main
+      - name: Check out Doxa
         uses: actions/checkout@v4
         with:
-          ref: main
+          ref: Doxa
           fetch-depth: 0
 
       - name: Build OSS releases
@@ -88,8 +88,8 @@ jobs:
           if ! gh release view "$DRAFT_TAG" >/dev/null 2>&1; then
             gh release create "$DRAFT_TAG" \
               --draft \
-              --target main \
+              --target Doxa \
               --title "F-Droid OSS build" \
-              --notes "Manually built from main in the F-Droid buildserver image."
+              --notes "Manually built from Doxa in the F-Droid buildserver image."
           fi
           gh release upload "$DRAFT_TAG" release-assets/*.apk --clobber
