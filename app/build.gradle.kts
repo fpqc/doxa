@@ -72,7 +72,7 @@ android {
     ndkVersion = androidNdkVersion
 
     defaultConfig {
-        applicationId = "com.oss.doxa"
+        applicationId = "io.github.fpqc.doxa"
         minSdk = 26
         targetSdk = 36
         versionCode = 67
