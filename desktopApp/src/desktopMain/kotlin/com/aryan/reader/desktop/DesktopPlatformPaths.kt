@@ -84,10 +84,10 @@ internal fun desktopUserDataRoot(
     userHome: String = System.getProperty("user.home").orEmpty()
 ): File {
     return when (platform.os) {
-        DesktopOperatingSystem.WINDOWS -> File(windowsRoamingBase(env, userHome), "Episteme")
-        DesktopOperatingSystem.LINUX -> File(xdgBase("XDG_DATA_HOME", ".local/share", env, userHome), "episteme")
-        DesktopOperatingSystem.MACOS -> File(userHome, "Library/Application Support/Episteme")
-        DesktopOperatingSystem.OTHER -> File(userHome, ".episteme")
+        DesktopOperatingSystem.WINDOWS -> File(windowsRoamingBase(env, userHome), "Doxa")
+        DesktopOperatingSystem.LINUX -> File(xdgBase("XDG_DATA_HOME", ".local/share", env, userHome), "doxa")
+        DesktopOperatingSystem.MACOS -> File(userHome, "Library/Application Support/Doxa")
+        DesktopOperatingSystem.OTHER -> File(userHome, ".doxa")
     }
 }
 
@@ -97,10 +97,10 @@ internal fun desktopUserConfigRoot(
     userHome: String = System.getProperty("user.home").orEmpty()
 ): File {
     return when (platform.os) {
-        DesktopOperatingSystem.WINDOWS -> File(windowsRoamingBase(env, userHome), "Episteme")
-        DesktopOperatingSystem.LINUX -> File(xdgBase("XDG_CONFIG_HOME", ".config", env, userHome), "episteme")
-        DesktopOperatingSystem.MACOS -> File(userHome, "Library/Application Support/Episteme")
-        DesktopOperatingSystem.OTHER -> File(userHome, ".episteme")
+        DesktopOperatingSystem.WINDOWS -> File(windowsRoamingBase(env, userHome), "Doxa")
+        DesktopOperatingSystem.LINUX -> File(xdgBase("XDG_CONFIG_HOME", ".config", env, userHome), "doxa")
+        DesktopOperatingSystem.MACOS -> File(userHome, "Library/Application Support/Doxa")
+        DesktopOperatingSystem.OTHER -> File(userHome, ".doxa")
     }
 }
 
@@ -110,10 +110,10 @@ internal fun desktopUserCacheRoot(
     userHome: String = System.getProperty("user.home").orEmpty()
 ): File {
     return when (platform.os) {
-        DesktopOperatingSystem.WINDOWS -> File(windowsRoamingBase(env, userHome), "Episteme")
-        DesktopOperatingSystem.LINUX -> File(xdgBase("XDG_CACHE_HOME", ".cache", env, userHome), "episteme")
-        DesktopOperatingSystem.MACOS -> File(userHome, "Library/Caches/Episteme")
-        DesktopOperatingSystem.OTHER -> File(userHome, ".episteme/cache")
+        DesktopOperatingSystem.WINDOWS -> File(windowsRoamingBase(env, userHome), "Doxa")
+        DesktopOperatingSystem.LINUX -> File(xdgBase("XDG_CACHE_HOME", ".cache", env, userHome), "doxa")
+        DesktopOperatingSystem.MACOS -> File(userHome, "Library/Caches/Doxa")
+        DesktopOperatingSystem.OTHER -> File(userHome, ".doxa/cache")
     }
 }
 

@@ -1511,9 +1511,9 @@ val desktopWindowsIconFile = layout.projectDirectory.file("src/desktopMain/resou
 val desktopLinuxIconFile = layout.projectDirectory.file("src/desktopMain/resources/doxa-512.png")
 val desktopMacIconFile = layout.projectDirectory.file("src/desktopMain/resources/doxa.icns")
 val desktopWindowsUpgradeUuid = if (isOssOfflineDesktop) {
-    "ca13b201-940a-420a-8a3f-16e7d83d12a8"
+    "5eb32b2a-3b10-406c-a1e9-934334bf65f9"
 } else {
-    "c04c5823-b25a-4f38-a1cf-0da7b02ac397"
+    "e726f764-2e38-450e-ada7-c1563d3af361"
 }
 val desktopPackagingJavaHome = findDesktopPackagingJavaHome(
     explicitCandidates = listOfNotNull(

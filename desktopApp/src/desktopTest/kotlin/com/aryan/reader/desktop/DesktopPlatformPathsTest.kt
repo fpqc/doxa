@@ -56,9 +56,9 @@ class DesktopPlatformPathsTest {
             "XDG_CACHE_HOME" to "/tmp/xdg-cache"
         )
 
-        assertEquals("/tmp/xdg-data/episteme", desktopUserDataRoot(platform, env::get, "/home/reader").portablePath())
-        assertEquals("/tmp/xdg-config/episteme", desktopUserConfigRoot(platform, env::get, "/home/reader").portablePath())
-        assertEquals("/tmp/xdg-cache/episteme", desktopUserCacheRoot(platform, env::get, "/home/reader").portablePath())
+        assertEquals("/tmp/xdg-data/doxa", desktopUserDataRoot(platform, env::get, "/home/reader").portablePath())
+        assertEquals("/tmp/xdg-config/doxa", desktopUserConfigRoot(platform, env::get, "/home/reader").portablePath())
+        assertEquals("/tmp/xdg-cache/doxa", desktopUserCacheRoot(platform, env::get, "/home/reader").portablePath())
     }
 
     @Test
@@ -70,9 +70,9 @@ class DesktopPlatformPathsTest {
             "XDG_CACHE_HOME" to "relative-cache"
         )
 
-        assertEquals("/home/reader/.local/share/episteme", desktopUserDataRoot(platform, env::get, "/home/reader").portablePath())
-        assertEquals("/home/reader/.config/episteme", desktopUserConfigRoot(platform, env::get, "/home/reader").portablePath())
-        assertEquals("/home/reader/.cache/episteme", desktopUserCacheRoot(platform, env::get, "/home/reader").portablePath())
+        assertEquals("/home/reader/.local/share/doxa", desktopUserDataRoot(platform, env::get, "/home/reader").portablePath())
+        assertEquals("/home/reader/.config/doxa", desktopUserConfigRoot(platform, env::get, "/home/reader").portablePath())
+        assertEquals("/home/reader/.cache/doxa", desktopUserCacheRoot(platform, env::get, "/home/reader").portablePath())
     }
 
     @Test
@@ -80,9 +80,9 @@ class DesktopPlatformPathsTest {
         val platform = DesktopPlatform(DesktopOperatingSystem.WINDOWS, DesktopArchitecture.X64)
         val env = mapOf("APPDATA" to "C:/Users/reader/AppData/Roaming")
 
-        assertEquals("C:/Users/reader/AppData/Roaming/Episteme", desktopUserDataRoot(platform, env::get, "C:/Users/reader").portablePath())
-        assertEquals("C:/Users/reader/AppData/Roaming/Episteme", desktopUserConfigRoot(platform, env::get, "C:/Users/reader").portablePath())
-        assertEquals("C:/Users/reader/AppData/Roaming/Episteme", desktopUserCacheRoot(platform, env::get, "C:/Users/reader").portablePath())
+        assertEquals("C:/Users/reader/AppData/Roaming/Doxa", desktopUserDataRoot(platform, env::get, "C:/Users/reader").portablePath())
+        assertEquals("C:/Users/reader/AppData/Roaming/Doxa", desktopUserConfigRoot(platform, env::get, "C:/Users/reader").portablePath())
+        assertEquals("C:/Users/reader/AppData/Roaming/Doxa", desktopUserCacheRoot(platform, env::get, "C:/Users/reader").portablePath())
     }
 }
 
