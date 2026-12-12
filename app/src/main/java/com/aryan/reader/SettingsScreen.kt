@@ -141,7 +141,6 @@ fun SettingsScreen(
     var showLanguageDialog by remember { mutableStateOf(false) }
     var showAboutDialog by remember { mutableStateOf(false) }
     var showSignOutConfirmDialog by remember { mutableStateOf(false) }
-    var showUpgradeDialog by remember { mutableStateOf(false) }
     var showCloudFolderSyncDialog by remember { mutableStateOf(false) }
     var showTtsSettingsSheet by remember { mutableStateOf(false) }
     var hideReaderAi by remember { mutableStateOf(loadHideReaderAiFeatures(context)) }
@@ -412,13 +411,7 @@ fun SettingsScreen(
                     // iOS-only for now: the shared model never emits this on
                     // Android (includeAccountDeletion defaults to false).
                     SharedSettingsAction.DELETE_ACCOUNT -> Unit
-                    SharedSettingsAction.CLOUD_SYNC -> {
-                        if (uiState.isProUser) {
-                            viewModel.setSyncEnabled(!uiState.isSyncEnabled)
-                        } else {
-                            showUpgradeDialog = true
-                        }
-                    }
+                    SharedSettingsAction.CLOUD_SYNC -> Unit
                     SharedSettingsAction.FOLDER_SYNC -> {
                         cloudFolderSelection = viewModel.cloudFolderSyncSelection()
                         showCloudFolderSyncDialog = true
@@ -557,16 +550,6 @@ fun SettingsScreen(
                 showSignOutConfirmDialog = false
             },
             onDismiss = { showSignOutConfirmDialog = false }
-        )
-    }
-
-    if (showUpgradeDialog) {
-        UpgradeDialog(
-            onConfirm = {
-                showUpgradeDialog = false
-                navController.navigateIfReady(com.aryan.reader.shared.ui.SharedMobileAppDestination.PRO)
-            },
-            onDismiss = { showUpgradeDialog = false }
         )
     }
 

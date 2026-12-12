@@ -27,7 +27,6 @@ class EpubTestActivity : ComponentActivity() {
                 onNavigateBack = {},
                 onSavePosition = { _, _, _ -> },
                 onBookmarksChanged = {},
-                onNavigateToPro = {},
                 coverImagePath = null,
                 onRenderModeChange = {},
                 customFonts = TODO(),

@@ -441,7 +441,6 @@ fun PdfViewerScreen(
     onNavigateBack: () -> Unit,
     onSavePosition: suspend (uri: Uri, page: Int, totalPages: Int) -> Unit,
     onBookmarksChanged: (bookmarksJson: String) -> Unit,
-    onNavigateToPro: () -> Unit,
     viewModel: MainViewModel,
     pane: PdfViewerPane? = null,
     isPaneFocused: Boolean = true,
@@ -712,7 +711,6 @@ fun PdfViewerScreen(
             ocrLanguage = pdfViewerMutableValue({ ocrLanguage }, { ocrLanguage = it }),
             onBookmarksChanged = onBookmarksChanged,
             onNavigateBack = onNavigateBack,
-            onNavigateToPro = onNavigateToPro,
             onOpenSplit = onOpenSplit,
             onSavePosition = onSavePosition,
             onUpdateBottomTools = onUpdateBottomTools,
@@ -800,7 +798,6 @@ private class PdfViewerScreenContentInputs(
     val ocrLanguage: PdfViewerMutableValue<OcrLanguage>,
     val onBookmarksChanged: (bookmarksJson: String) -> Unit,
     val onNavigateBack: () -> Unit,
-    val onNavigateToPro: () -> Unit,
     val onOpenSplit: (() -> Unit)?,
     val onSavePosition: suspend (uri: Uri, page: Int, totalPages: Int) -> Unit,
     val onUpdateBottomTools: (Set<String>) -> Unit,
@@ -1007,7 +1004,6 @@ private fun PdfViewerScreenContent(
     var ocrLanguage by inputs.ocrLanguage
     val onBookmarksChanged = inputs.onBookmarksChanged
     val onNavigateBack = inputs.onNavigateBack
-    val onNavigateToPro = inputs.onNavigateToPro
     val onOpenSplit = inputs.onOpenSplit
     val onSavePosition = inputs.onSavePosition
     val onUpdateBottomTools = inputs.onUpdateBottomTools
@@ -4648,7 +4644,6 @@ private fun PdfViewerScreenContent(
         surfaceState.pendingPaginationSpreadRestorePage = pdfViewerMutableValue({ pendingPaginationSpreadRestorePage }, { pendingPaginationSpreadRestorePage = it })
         surfaceState.requestNotificationPermission = { permissionLauncher.launch(Manifest.permission.POST_NOTIFICATIONS) }
         surfaceState.startTtsForOverlay = { startTts() }
-        surfaceState.onNavigateToPro = onNavigateToPro
         surfaceState.clipboardManager = clipboardManager
         surfaceState.screenOrientationMode = pdfViewerMutableValue({ screenOrientationMode }, { screenOrientationMode = it })
         surfaceState.selectedTextForAi = pdfViewerMutableValue({ selectedTextForAi }, { selectedTextForAi = it })
@@ -4802,7 +4797,6 @@ private fun PdfViewerScreenOverlays(surfaceState: PdfViewerSurfaceState) {
     val requestNotificationPermission = surfaceState.requestNotificationPermission
     val startTtsForOverlay = surfaceState.startTtsForOverlay
     val navigateToPdfPage = surfaceState.navigateToPdfPage
-    val onNavigateToPro = surfaceState.onNavigateToPro
     val clipboardManager = surfaceState.clipboardManager
     var screenOrientationMode by surfaceState.screenOrientationMode
     val selectedBookIdForPane = surfaceState.selectedBookIdForPane
@@ -5040,38 +5034,6 @@ private fun PdfViewerScreenOverlays(surfaceState: PdfViewerSurfaceState) {
             },
         )
     }
-    if (showSummarizationUpsellDialog) {
-        SharedMobileInfoConfirmationDialog(
-            title = stringResource(R.string.dialog_unlock_page_summarization),
-            body = stringResource(R.string.dialog_unlock_page_summarization_desc),
-            confirmLabel = stringResource(R.string.action_learn_more),
-            dismissLabel = stringResource(R.string.action_not_now),
-            icon = {
-                Icon(painterResource(id = R.drawable.summarize), contentDescription = null)
-            },
-            onConfirm = {
-                showSummarizationUpsellDialog = false
-                onNavigateToPro()
-            },
-            onDismiss = { showSummarizationUpsellDialog = false },
-        )
-    }
-
-    if (showInsufficientCreditsDialog) {
-        SharedMobileInfoConfirmationDialog(
-            title = stringResource(R.string.dialog_out_of_credits_title),
-            body = stringResource(R.string.dialog_out_of_credits_desc),
-            confirmLabel = stringResource(R.string.action_get_pro_or_add_credits),
-            dismissLabel = stringResource(R.string.action_cancel),
-            icon = { Icon(painterResource(id = R.drawable.crown), contentDescription = null) },
-            onConfirm = {
-                showInsufficientCreditsDialog = false
-                onNavigateToPro()
-            },
-            onDismiss = { showInsufficientCreditsDialog = false },
-        )
-    }
-
     if (surfaceState.spendNotice?.first == "DAILY_SPEND_LIMIT") {
         val retryAfter = surfaceState.spendNotice?.second ?: 0
         SharedMobileInfoConfirmationDialog(
@@ -5271,21 +5233,6 @@ private fun PdfViewerScreenOverlays(surfaceState: PdfViewerSurfaceState) {
             getAuthToken = { viewModel.getAuthToken() }
         )
     }
-    if (showDictionaryUpsellDialog) {
-        SharedMobileInfoConfirmationDialog(
-            title = stringResource(R.string.ai_unlock_smart_dict),
-            body = stringResource(R.string.ai_unlock_smart_dict_desc),
-            confirmLabel = stringResource(R.string.action_learn_more),
-            dismissLabel = stringResource(R.string.action_not_now),
-            icon = { Icon(painterResource(id = R.drawable.ai), contentDescription = null) },
-            onConfirm = {
-                showDictionaryUpsellDialog = false
-                onNavigateToPro()
-            },
-            onDismiss = { showDictionaryUpsellDialog = false },
-        )
-    }
-
     showReindexDialog?.let { newLanguage ->
         if (BuildConfig.IS_PRO) {
             SharedMobileInfoConfirmationDialog(
@@ -7421,7 +7368,6 @@ private class PdfViewerSurfaceState {
     lateinit var readerBrightnessSettings: PdfViewerMutableValue<com.aryan.reader.ReaderBrightnessSettings>
     lateinit var requestNotificationPermission: () -> Unit
     lateinit var startTtsForOverlay: () -> Unit
-    lateinit var onNavigateToPro: () -> Unit
     lateinit var clipboardManager: androidx.compose.ui.platform.ClipboardManager
     var paneInitialPage: Int? = null
     var effectiveInitialPage: Int? = null

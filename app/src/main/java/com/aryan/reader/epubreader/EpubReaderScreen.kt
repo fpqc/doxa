@@ -356,7 +356,6 @@ fun EpubReaderScreen(
     onNavigateBack: () -> Unit,
     onSavePosition: (locator: Locator, cfiForWebView: String?, progress: Float) -> Unit,
     onBookmarksChanged: (bookmarksJson: String) -> Unit,
-    onNavigateToPro: () -> Unit,
     coverImagePath: String?,
     onRenderModeChange: (RenderMode) -> Unit,
     customFonts: List<CustomFontEntity>,
@@ -467,7 +466,6 @@ fun EpubReaderScreen(
                 viewModel.saveHighlights(id, json)
             }
         },
-        onNavigateToPro = onNavigateToPro,
         coverImagePath = coverImagePath,
         onRenderModeChange = onRenderModeChange,
         customFonts = customFonts,
@@ -509,7 +507,6 @@ fun EpubReaderHost(
     onSavePosition: (locator: Locator, cfiForWebView: String?, progress: Float) -> Unit,
     onBookmarksChanged: (bookmarksJson: String) -> Unit,
     onHighlightsChanged: (highlightsJson: String) -> Unit,
-    onNavigateToPro: () -> Unit,
     coverImagePath: String?,
     onRenderModeChange: (RenderMode) -> Unit,
     customFonts: List<CustomFontEntity>,
@@ -7058,7 +7055,6 @@ fun EpubReaderHost(
                     },
                     showDictionaryUpsellDialog = showDictionaryUpsellDialog,
                     onDismissDictionaryUpsell = { showDictionaryUpsellDialog = false },
-                    onNavigateToPro = onNavigateToPro,
                     isTtsSessionActive = isTtsSessionActive,
                     onOpenExternalDictionary = { text ->
                         if (!dictTools.selectedDictPackage.isNullOrEmpty()) {
@@ -7541,27 +7537,7 @@ fun EpubReaderHost(
             )
         }
 
-        if (navigation.showInsufficientCreditsDialog) {
-            AlertDialog(
-                onDismissRequest = { navigation.showInsufficientCreditsDialog = false },
-                icon = { Icon(painterResource(id = R.drawable.crown), contentDescription = null) },
-                title = { Text(stringResource(R.string.dialog_out_of_credits_title)) },
-                text = { Text(stringResource(R.string.dialog_out_of_credits_desc)) },
-                confirmButton = {
-                    TextButton(onClick = {
-                        navigation.showInsufficientCreditsDialog = false
-                        onNavigateToPro()
-                    }) { Text(stringResource(R.string.action_get_pro_or_add_credits)) }
-                },
-                dismissButton = {
-                    TextButton(onClick = { navigation.showInsufficientCreditsDialog = false }) {
-                        Text(stringResource(R.string.action_cancel))
-                    }
-                }
-            )
-        }
-
-        if (navigation.aiSpendNotice?.first == "DAILY_SPEND_LIMIT") {
+            if (navigation.aiSpendNotice?.first == "DAILY_SPEND_LIMIT") {
             val retryAfter = navigation.aiSpendNotice?.second ?: 0
             AlertDialog(
                 onDismissRequest = { navigation.aiSpendNotice = null },

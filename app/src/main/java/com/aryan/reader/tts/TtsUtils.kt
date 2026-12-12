@@ -561,27 +561,6 @@ class SpeakerSamplePlayer(
         withContext(Dispatchers.IO) {
             val cacheFile = File(context.cacheDir, "sample_$speakerId.wav")
             try {
-                if (!cacheFile.exists()) {
-                    val bucketName = "reader-9fc469d7.firebasestorage.app"
-                    val sampleUrl = "https://firebasestorage.googleapis.com/v0/b/$bucketName/o/samples%2Fsample_${speakerId}.wav?alt=media"
-
-                    val request = okhttp3.Request.Builder()
-                        .url(sampleUrl)
-                        .build()
-
-                    val response = httpClient.newCall(request).execute()
-                    if (response.isSuccessful) {
-                        response.body?.byteStream()?.use { input ->
-                            cacheFile.outputStream().use { output ->
-                                input.copyTo(output)
-                            }
-                        }
-                    } else {
-                        Timber.e("Failed to download sample for $speakerId. HTTP ${response.code}")
-                        throw Exception("Failed to cache sample")
-                    }
-                }
-
                 if (cacheFile.exists()) {
                     withContext(Dispatchers.Main) {
                         if (!cachedSpeakers.contains(speakerId)) cachedSpeakers.add(speakerId)

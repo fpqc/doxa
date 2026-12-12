@@ -413,9 +413,7 @@ fun AppNavigation(
                                     expectedSessionId = sessionId,
                                 )
                             },
-                            onNavigateToPro = {
-                                navController.navigateIfReady(SharedMobileAppDestination.PRO, popUpToStart = true)
-                            },
+
                         )
                     } else {
                         PdfViewerScreen(
@@ -439,9 +437,7 @@ fun AppNavigation(
                                     Timber.w("Could not find bookId to save PDF bookmarks for URI: ${uiState.selectedPdfUri}")
                                 }
                             },
-                            onNavigateToPro = {
-                                navController.navigateIfReady(SharedMobileAppDestination.PRO, popUpToStart = true)
-                            },
+
                             viewModel = viewModel,
                             onOpenSplit = { showPdfSplitPicker = true },
                         )
@@ -549,9 +545,7 @@ fun AppNavigation(
                                         Timber.w("Could not find bookId to save bookmarks for URI: ${uiState.selectedEpubUri}")
                                     }
                                 },
-                                onNavigateToPro = {
-                                    navController.navigateIfReady(SharedMobileAppDestination.PRO, popUpToStart = true)
-                                },
+
                                 onRenderModeChange = viewModel::setRenderMode,
                                 customFonts = customFonts,
                                 onImportFonts = viewModel::importFonts,
@@ -607,13 +601,6 @@ fun AppNavigation(
                 }
             }
         }
-        composable(route = SharedMobileAppDestination.PRO.route) {
-            ProScreen(
-                viewModel = viewModel,
-                onNavigateBack = { navController.popBackStackIfReady() }
-            )
-        }
-
         composable(route = SharedMobileAppDestination.FEEDBACK.route) {
             FeedbackScreen(
                 onNavigateBack = { navController.popBackStackIfReady() }

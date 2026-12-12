@@ -251,7 +251,6 @@ fun UnifiedLibraryScreen(
     var showLibraryControls by rememberSaveable { mutableStateOf(false) }
     var showAdvancedFilters by rememberSaveable { mutableStateOf(false) }
     var showThemeSheet by rememberSaveable { mutableStateOf(false) }
-    var showSignOutConfirmation by rememberSaveable { mutableStateOf(false) }
     var showAboutDialog by rememberSaveable { mutableStateOf(false) }
     var showPermanentDeleteConfirmation by rememberSaveable { mutableStateOf(false) }
     var showSelectedBookInfo by rememberSaveable { mutableStateOf(false) }
@@ -559,24 +558,7 @@ fun UnifiedLibraryScreen(
             drawerState = accountDrawerState,
             drawerContent = {
                 CompositionLocalProvider(LocalLayoutDirection provides LayoutDirection.Ltr) {
-                    val accountContext = LocalContext.current
                     AppDrawerContent(
-                        uiState = uiState,
-                        onSignInClick = {
-                            accountContext.findActivity()?.let(viewModel::signIn)
-                                ?: viewModel.showBanner("Unable to start sign in on this screen.", isError = true)
-                            scope.launch { accountDrawerState.close() }
-                        },
-                        onSignOutClick = { showSignOutConfirmation = true },
-                        onSyncToggle = viewModel::setSyncEnabled,
-                        onUpgradeClick = {
-                            scope.launch { accountDrawerState.close() }
-                            navController.navigateIfReady(com.aryan.reader.shared.ui.SharedMobileAppDestination.PRO)
-                        },
-                        onSyncUpsellClick = {
-                            scope.launch { accountDrawerState.close() }
-                            navController.navigateIfReady(com.aryan.reader.shared.ui.SharedMobileAppDestination.PRO)
-                        },
                         onFontsClick = {
                             scope.launch { accountDrawerState.close() }
                             navController.navigateIfReady(com.aryan.reader.shared.ui.SharedMobileAppDestination.FONTS)
@@ -590,19 +572,12 @@ fun UnifiedLibraryScreen(
                             navController.navigateIfReady(com.aryan.reader.shared.ui.SharedMobileAppDestination.SETTINGS)
                         },
                         navController = navController,
-                        onFolderSyncSettingsClick = {
-                            scope.launch {
-                                accountDrawerState.close()
-                                navController.navigateIfReady(com.aryan.reader.shared.ui.SharedMobileAppDestination.FOLDER_SYNC_SETTINGS)
-                            }
-                        },
                         onAboutClick = {
                             scope.launch { accountDrawerState.close() }
                             showAboutDialog = true
                         },
                         showFonts = false,
                         showAiSettings = false,
-                        showSupportProject = true
                     )
                 }
             }
@@ -1153,15 +1128,6 @@ fun UnifiedLibraryScreen(
             onCustomThemeAdded = viewModel::addCustomAppTheme,
             onCustomThemeDeleted = viewModel::deleteCustomAppTheme,
             onDismiss = { showThemeSheet = false }
-        )
-    }
-    if (showSignOutConfirmation) {
-        SignOutConfirmationDialog(
-            onConfirm = {
-                showSignOutConfirmation = false
-                viewModel.signOut()
-            },
-            onDismiss = { showSignOutConfirmation = false }
         )
     }
     if (showAboutDialog) {

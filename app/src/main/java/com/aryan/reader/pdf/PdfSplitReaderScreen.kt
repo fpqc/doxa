@@ -125,7 +125,6 @@ fun PdfSplitReaderScreen(
     onSwapPanes: () -> Unit,
     onDividerChange: (Float, PdfSplitOrientation, Long) -> Unit,
     onOpenDocument: (String, PdfSplitPane, Long?, Long) -> Unit,
-    onNavigateToPro: () -> Unit,
 ) {
     var showDocumentPicker by rememberSaveable { mutableStateOf(false) }
     var pickerTarget by rememberSaveable { mutableStateOf(PdfSplitPane.SECONDARY) }
@@ -219,7 +218,6 @@ fun PdfSplitReaderScreen(
                     ttsController = ttsController,
                     onFocus = { pane, sessionId -> focusPane(pane, sessionId) },
                     onClose = { pane, sessionId -> closePane(pane, sessionId) },
-                    onNavigateToPro = onNavigateToPro,
                     modifier = Modifier.fillMaxSize(),
                 )
             } else {
@@ -241,7 +239,6 @@ fun PdfSplitReaderScreen(
                             ttsController = ttsController,
                             onFocus = { pane, sessionId -> focusPane(pane, sessionId) },
                             onClose = { pane, sessionId -> closePane(pane, sessionId) },
-                            onNavigateToPro = onNavigateToPro,
                             modifier = Modifier.fillMaxSize(),
                         )
                     },
@@ -257,7 +254,6 @@ fun PdfSplitReaderScreen(
                             ttsController = ttsController,
                             onFocus = { pane, sessionId -> focusPane(pane, sessionId) },
                             onClose = { pane, sessionId -> closePane(pane, sessionId) },
-                            onNavigateToPro = onNavigateToPro,
                             modifier = Modifier.fillMaxSize(),
                         )
                     },
@@ -825,7 +821,6 @@ private fun PdfSplitDocumentPane(
     ttsController: TtsController,
     onFocus: (PdfSplitPane, Long) -> Unit,
     onClose: (PdfSplitPane, Long) -> Unit,
-    onNavigateToPro: () -> Unit,
     modifier: Modifier,
 ) {
     val item = remember(availablePdfs, document.bookId, document.uriString) {
@@ -905,7 +900,6 @@ private fun PdfSplitDocumentPane(
                             documentUri = resolvedPdfUri,
                         )
                     },
-                    onNavigateToPro = onNavigateToPro,
                     viewModel = viewModel,
                     ttsControllerOverride = ttsController,
                     isPaneAppActive = isAppActive,

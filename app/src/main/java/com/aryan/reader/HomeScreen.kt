@@ -172,59 +172,32 @@ fun RecentFileCard(
 
 @Composable
 internal fun AppDrawerContent(
-    uiState: ReaderScreenState,
-    onSignInClick: () -> Unit,
-    onSignOutClick: () -> Unit,
-    onSyncToggle: (Boolean) -> Unit,
-    onUpgradeClick: () -> Unit,
-    onSyncUpsellClick: () -> Unit,
     onFontsClick: () -> Unit,
     onAiSettingsClick: () -> Unit,
     onSettingsClick: () -> Unit,
     navController: NavHostController,
-    onFolderSyncSettingsClick: () -> Unit,
     onAboutClick: (() -> Unit)? = null,
     showFonts: Boolean = true,
     showAiSettings: Boolean = true,
-    showSupportProject: Boolean = false,
     onAppThemeClick: (() -> Unit)? = null,
 ) {
-    val isOss = BuildConfig.FLAVOR == "oss"
-    val user = uiState.currentUser
     val uriHandler = LocalUriHandler.current
 
     ModalDrawerSheet {
         SharedDrawerLayout(
             header = {
-                if (!isOss && user != null) {
-                    SharedDrawerHeader(
-                        title = user.displayName ?: user.email ?: stringResource(R.string.desktop_signed_in),
-                        // Only repeat the address when it is not already the title.
-                        subtitle = user.email.takeIf { user.displayName != null },
-                        leading = {
-                            AndroidAccountAvatar(
-                                user = user,
-                                modifier = Modifier.size(44.dp),
-                                contentDescription = stringResource(R.string.content_desc_profile_picture),
-                            )
-                        },
-                    )
-                } else {
-                    SharedDrawerHeader(
-                        title = stringResource(if (isOss) R.string.app_name_oss else R.string.app_name),
-                        subtitle = if (!isOss && user == null) {
-                            stringResource(R.string.unified_library_drawer_title)
-                        } else null,
-                        leading = {
-                            AppIcon(
-                                contentDescription = stringResource(R.string.content_desc_app_icon),
-                                size = 44.dp,
-                                shape = RoundedCornerShape(14.dp),
-                                plateColor = MaterialTheme.colorScheme.secondaryContainer,
-                            )
-                        },
-                    )
-                }
+                SharedDrawerHeader(
+                    title = stringResource(R.string.app_name_oss),
+                    subtitle = null,
+                    leading = {
+                        AppIcon(
+                            contentDescription = stringResource(R.string.content_desc_app_icon),
+                            size = 44.dp,
+                            shape = RoundedCornerShape(14.dp),
+                            plateColor = MaterialTheme.colorScheme.secondaryContainer,
+                        )
+                    },
+                )
             },
             footer = {
                 SharedDrawerLegalLinks(
@@ -234,108 +207,6 @@ internal fun AppDrawerContent(
                 )
             },
         ) {
-            if (!isOss) {
-                item { SharedDrawerSectionLabel(stringResource(R.string.account_title)) }
-                if (user == null) {
-                    item {
-                        SharedDrawerItem(
-                            icon = { Icon(Icons.Outlined.AccountCircle, contentDescription = null) },
-                            label = stringResource(R.string.drawer_sign_in),
-                            onClick = onSignInClick,
-                            modifier = Modifier.testTag("MobileDrawerSignIn"),
-                        )
-                    }
-                    item {
-                        LegalText(
-                            prefixText = stringResource(R.string.drawer_by_signing_in),
-                            modifier = Modifier.padding(horizontal = 28.dp, vertical = SharedSpacing.Sm),
-                            textAlign = TextAlign.Start,
-                        )
-                    }
-                } else {
-                    item {
-                        SharedDrawerItem(
-                            icon = { Icon(Icons.Default.VerifiedUser, contentDescription = null) },
-                            label = if (uiState.isProUser) {
-                                stringResource(R.string.drawer_pro_unlocked)
-                            } else {
-                                stringResource(R.string.drawer_upgrade_pro)
-                            },
-                            onClick = onUpgradeClick,
-                            trailing = if (BuildConfig.FLAVOR == "pro") {
-                                {
-                                    Surface(
-                                        color = MaterialTheme.colorScheme.tertiaryContainer,
-                                        contentColor = MaterialTheme.colorScheme.onTertiaryContainer,
-                                        shape = CircleShape,
-                                    ) {
-                                        Row(
-                                            modifier = Modifier.padding(horizontal = 10.dp, vertical = 4.dp),
-                                            verticalAlignment = Alignment.CenterVertically,
-                                            horizontalArrangement = Arrangement.spacedBy(4.dp),
-                                        ) {
-                                            Icon(
-                                                imageVector = Icons.Default.FormatListNumbered,
-                                                contentDescription = null,
-                                                modifier = Modifier.size(14.dp),
-                                            )
-                                            Text(
-                                                text = safeStringResource(
-                                                    R.string.wallet_balance,
-                                                    formatMicrosUsd(uiState.walletMicros),
-                                                ),
-                                                style = MaterialTheme.typography.labelMedium,
-                                            )
-                                        }
-                                    }
-                                }
-                            } else null,
-                        )
-                    }
-                    // Sync is a setting, so it is a whole-row switch while Pro is on, and an upsell
-                    // row while Pro is off: a disabled switch would swallow the way to fix it.
-                    item {
-                        if (uiState.isProUser) {
-                            SharedDrawerSwitchRow(
-                                icon = { Icon(Icons.Default.Sync, contentDescription = null) },
-                                label = stringResource(R.string.drawer_sync_library),
-                                supporting = if (uiState.isSyncEnabled) {
-                                    stringResource(R.string.drawer_folder_sync_desc)
-                                } else {
-                                    stringResource(R.string.folder_sync_library_sync_off)
-                                },
-                                checked = uiState.isSyncEnabled,
-                                onCheckedChange = onSyncToggle,
-                                modifier = Modifier.testTag("MobileDrawerSync"),
-                            )
-                        } else {
-                            SharedDrawerItem(
-                                icon = { Icon(Icons.Default.Sync, contentDescription = null) },
-                                label = stringResource(R.string.drawer_sync_library),
-                                supporting = stringResource(R.string.content_desc_pro_feature),
-                                onClick = onSyncUpsellClick,
-                                modifier = Modifier.testTag("MobileDrawerSync"),
-                            )
-                        }
-                    }
-                    if (uiState.canUseCloudFolderSync()) {
-                        item {
-                            SharedDrawerItem(
-                                icon = { Icon(Icons.Default.FolderSpecial, contentDescription = null) },
-                                label = stringResource(R.string.drawer_folder_sync),
-                                supporting = if (uiState.isSyncEnabled) {
-                                    stringResource(R.string.drawer_folder_sync_desc)
-                                } else {
-                                    stringResource(R.string.folder_sync_library_sync_off)
-                                },
-                                onClick = onFolderSyncSettingsClick,
-                                modifier = Modifier.testTag("MobileDrawerFolderSyncSettings"),
-                            )
-                        }
-                    }
-                }
-            }
-
             // Settings, fonts, AI and theme are all app-level: "Appearance" would be a stretch for
             // Settings, and this drawer carries no reader appearance rows of its own.
             item { SharedDrawerSectionLabel(readerString("drawer_section_app", "App")) }
@@ -385,14 +256,12 @@ internal fun AppDrawerContent(
                     )
                 }
             }
-            if (isOss || showSupportProject) {
-                item {
-                    SharedDrawerItem(
-                        icon = { Icon(Icons.Outlined.FavoriteBorder, contentDescription = null) },
-                        label = stringResource(R.string.drawer_support_project),
-                        onClick = { navController.navigateIfReady(SharedMobileAppDestination.SUPPORT_PROJECT) },
-                    )
-                }
+            item {
+                SharedDrawerItem(
+                    icon = { Icon(Icons.Outlined.FavoriteBorder, contentDescription = null) },
+                    label = stringResource(R.string.drawer_support_project),
+                    onClick = { navController.navigateIfReady(SharedMobileAppDestination.SUPPORT_PROJECT) },
+                )
             }
             item {
                 SharedDrawerItem(
@@ -402,30 +271,6 @@ internal fun AppDrawerContent(
                 )
             }
 
-            if (!isOss && user != null) {
-                item { SharedDrawerGroupDivider() }
-                item {
-                    // Last row in the sheet, and the only destructive one.
-                    NavigationDrawerItem(
-                        icon = {
-                            Icon(
-                                painterResource(R.drawable.logout),
-                                contentDescription = null,
-                                tint = MaterialTheme.colorScheme.error,
-                            )
-                        },
-                        label = {
-                            Text(
-                                text = stringResource(R.string.drawer_sign_out),
-                                color = MaterialTheme.colorScheme.error,
-                            )
-                        },
-                        selected = false,
-                        onClick = onSignOutClick,
-                        modifier = Modifier.padding(horizontal = SharedSpacing.Md, vertical = SharedSpacing.Xxs),
-                    )
-                }
-            }
         }
     }
 }

@@ -413,7 +413,6 @@ fun EpubReaderAiOverlays(
     onDismissAiDefinition: () -> Unit,
     showDictionaryUpsellDialog: Boolean,
     onDismissDictionaryUpsell: () -> Unit,
-    onNavigateToPro: () -> Unit,
     isTtsSessionActive: Boolean,
     onOpenExternalDictionary: (String) -> Unit,
     getAuthToken: suspend () -> String?,
@@ -446,34 +445,6 @@ fun EpubReaderAiOverlays(
         )
     }
 
-    if (showSummarizationUpsellDialog) {
-        AlertDialog(
-            onDismissRequest = onDismissSummarizationUpsell,
-            icon = { Icon(painter = painterResource(id = R.drawable.summarize), contentDescription = null) },
-            title = {
-                Text(
-                    text = stringResource(R.string.ai_unlock_summarization),
-                    modifier = Modifier.fillMaxWidth(),
-                    textAlign = TextAlign.Center
-                )
-            },
-            text = {
-                Text(
-                    text = stringResource(R.string.ai_unlock_summarization_desc),
-                )
-            },
-            confirmButton = {
-                TextButton(onClick = {
-                    onDismissSummarizationUpsell()
-                    onNavigateToPro()
-                }) { Text(stringResource(R.string.action_learn_more)) }
-            },
-            dismissButton = {
-                TextButton(onClick = onDismissSummarizationUpsell) { Text(stringResource(R.string.action_not_now)) }
-            }
-        )
-    }
-
     if (showAiDefinitionPopup) {
         AiDefinitionPopup(
             word = selectedTextForAi,
@@ -488,21 +459,4 @@ fun EpubReaderAiOverlays(
         )
     }
 
-    if (showDictionaryUpsellDialog) {
-        AlertDialog(
-            onDismissRequest = onDismissDictionaryUpsell,
-            icon = { Icon(painter = painterResource(id = R.drawable.ai), contentDescription = null) },
-            title = { Text(stringResource(R.string.ai_unlock_smart_dict)) },
-            text = { Text(stringResource(R.string.ai_unlock_smart_dict_desc)) },
-            confirmButton = {
-                TextButton(onClick = {
-                    onDismissDictionaryUpsell()
-                    onNavigateToPro()
-                }) { Text(stringResource(R.string.action_learn_more)) }
-            },
-            dismissButton = {
-                TextButton(onClick = onDismissDictionaryUpsell) { Text(stringResource(R.string.action_not_now)) }
-            }
-        )
-    }
 }
