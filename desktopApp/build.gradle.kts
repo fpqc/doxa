@@ -1388,7 +1388,7 @@ val desktopPackageDescription = if (isOssOfflineDesktop) {
 } else {
     "Doxa desktop reader"
 }
-val desktopVendor = providers.gradleProperty("desktopVendor").orElse("Aryan")
+val desktopVendor = providers.gradleProperty("desktopVendor").orElse("fpqc")
 val desktopVendorName = desktopVendor.get()
 val desktopProjectUrl = providers.gradleProperty("desktopProjectUrl")
     .orElse("https://github.com/fpqc/doxa")
@@ -1402,7 +1402,7 @@ val desktopAurPackageRelease = providers.gradleProperty("desktopAurPackageReleas
 val desktopAurSourceUrl = providers.gradleProperty("desktopAurSourceUrl")
     .orElse("")
 val desktopFlatpakAppId = providers.gradleProperty("desktopFlatpakAppId")
-    .orElse(if (isOssOfflineDesktop) "io.github.Aryan_Raj3112.episteme_oss" else "io.github.Aryan_Raj3112.episteme")
+    .orElse(if (isOssOfflineDesktop) "io.github.fpqc.doxa_oss" else "io.github.fpqc.doxa")
 val desktopFlatpakRuntimeVersion = providers.gradleProperty("desktopFlatpakRuntimeVersion")
     .orElse("25.08")
 val desktopPackageTargetFormats = providers.gradleProperty("desktopPackageFormats")
@@ -1410,7 +1410,7 @@ val desktopPackageTargetFormats = providers.gradleProperty("desktopPackageFormat
     .map { normalizeDesktopPackageFormats(it, desktopOsName) }
     .get()
 val desktopMsixIdentityName = providers.gradleProperty("desktopMsixIdentityName")
-    .orElse(if (isOssOfflineDesktop) "Aryan.EpistemeOss" else "Aryan.Episteme")
+    .orElse(if (isOssOfflineDesktop) "fpqc.DoxaOss" else "fpqc.Doxa")
     .map(::normalizeDesktopMsixIdentityName)
     .get()
 val desktopMsixPublisher = providers.gradleProperty("desktopMsixPublisher")
@@ -1755,7 +1755,7 @@ compose.desktop {
             linux {
                 iconFile.set(desktopLinuxIconFile)
                 packageName = desktopLinuxPackageName
-                debMaintainer = "epistemereader@gmail.com"
+                debMaintainer = "fpqc@users.noreply.github.com"
                 menuGroup = "Office"
                 appCategory = "Office"
             }

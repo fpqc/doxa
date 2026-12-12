@@ -170,22 +170,22 @@ Install and run it in the Ubuntu VM:
 
 ```bash
 flatpak install --user -y desktopApp/build/compose/binaries/main/flatpak/episteme-1.0.1-linux-x64.flatpak
-flatpak run io.github.Aryan_Raj3112.episteme
+flatpak run io.github.fpqc.doxa
 ```
 
 For the OSS/offline flavor:
 
 ```bash
 flatpak install --user -y desktopApp/build/compose/binaries/main/flatpak/episteme-oss-1.0.1-linux-x64.flatpak
-flatpak run io.github.Aryan_Raj3112.episteme_oss
+flatpak run io.github.fpqc.doxa_oss
 ```
 
 Useful local validation commands after `prepareFlatpakPackage`:
 
 ```bash
 ./gradlew -PdesktopOnly=true :desktopApp:prepareFlatpakPackage -x test
-flatpak-builder --show-manifest desktopApp/build/flatpak/io.github.Aryan_Raj3112.episteme/io.github.Aryan_Raj3112.episteme.yml
-flatpak-builder-lint manifest desktopApp/build/flatpak/io.github.Aryan_Raj3112.episteme/io.github.Aryan_Raj3112.episteme.yml
+flatpak-builder --show-manifest desktopApp/build/flatpak/io.github.fpqc.doxa/io.github.fpqc.doxa.yml
+flatpak-builder-lint manifest desktopApp/build/flatpak/io.github.fpqc.doxa/io.github.fpqc.doxa.yml
 ```
 
 The generated manifest currently grants `--filesystem=home` because Episteme can
@@ -203,11 +203,11 @@ add the Flathub remote once, then install apps with `flatpak install flathub
 
 To get Episteme onto Flathub:
 
-1. Keep the app ID stable. The generated IDs are `io.github.Aryan_Raj3112.episteme`
-   and `io.github.Aryan_Raj3112.episteme_oss`; Flathub requires code-hosting IDs
+1. Keep the app ID stable. The generated IDs are `io.github.fpqc.doxa`
+   and `io.github.fpqc.doxa_oss`; Flathub requires code-hosting IDs
    for GitHub-hosted projects to use the `io.github.` prefix.
 2. Prepare a source-buildable Flathub manifest named after the app ID, for
-   example `io.github.Aryan_Raj3112.episteme.yml`. The local bundle manifest in
+   example `io.github.fpqc.doxa.yml`. The local bundle manifest in
    `build/flatpak/...` is useful as a starting point, but Flathub normally wants
    sources and dependencies declared in the manifest rather than prebuilt local
    binaries.
@@ -217,7 +217,7 @@ To get Episteme onto Flathub:
    `flatpak-builder-lint`.
 4. Fork `flathub/flathub`, branch from `new-pr`, add the required manifest and
    supporting files at the repository root, then open a pull request against the
-   `new-pr` branch titled `Add io.github.Aryan_Raj3112.episteme`.
+   `new-pr` branch titled `Add io.github.fpqc.doxa`.
 5. Respond to reviewer feedback. After approval, Flathub creates the app repo
    under the Flathub GitHub organization and future updates happen there instead
    of through the initial submission flow.
