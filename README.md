@@ -72,6 +72,15 @@ MYAPP_RELEASE_KEY_PASSWORD=your-key-password
 
 Verify the APK with `apksigner verify --print-certs <signed.apk>` from Android SDK Build Tools. Install it with `adb install -r <signed.apk>`, then open an EPUB to check the optimized reader.
 
+### Moving from the original Doxa Android install
+
+Android installs `io.github.fpqc.doxa` beside `com.oss.doxa`. Keep the old installation until you have checked the new library.
+
+1. In the old app, run **Sync metadata** for each linked local folder and wait for it to finish. Keep a copy of the book files and their `EpistemeSyncData` directory together. The per-book metadata includes chapter, position, progress and bookmarks.
+2. In the new app, grant access to the copied folder using the system folder picker and let Doxa scan it. Check a known bookmark and the last-read passage before editing either library. Using a copy keeps later metadata writes independent.
+3. For books added individually, re-import the original files. Importing a book alone restores its text. Progress and bookmarks require the matching metadata, or manual recreation from the old reader.
+4. Reapply global settings from the old app, including toolbar layout, speech settings and page-turn style. Reimport custom fonts. Folder sync does not export these private preferences.
+
 ### Desktop release
 
 Package the desktop app for the current operating system. Add `-PdesktopFlavor=oss` for the offline edition.
