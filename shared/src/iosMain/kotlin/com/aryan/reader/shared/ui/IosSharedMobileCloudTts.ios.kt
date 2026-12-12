@@ -560,8 +560,7 @@ internal class IosSharedMobileCloudTts : SharedMobileEpubCloudTts {
     private suspend fun resolveGeminiSampleFile(voiceId: String): String? {
         val file = sampleFile(voiceId)
         if (fileManager.fileExistsAtPath(file)) return file
-        val url = NSURL(string = "https://firebasestorage.googleapis.com/v0/b/reader-9fc469d7.firebasestorage.app/o/samples%2Fsample_${voiceId}.wav?alt=media")
-        return if (downloadUrlToFile(url, file)) file else null
+        return null
     }
 
     /**
@@ -955,7 +954,7 @@ internal class IosSharedMobileCloudTts : SharedMobileEpubCloudTts {
         val url = if (byok) {
             "https://api.fish.audio/v1/tts"
         } else {
-            IOS_TTS_WORKER_URL.removeSuffix("/") + "/v2/tts"
+            return null
         }
         val headers = if (byok) {
             mapOf(

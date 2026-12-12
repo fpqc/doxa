@@ -15,17 +15,17 @@ import kotlin.test.assertTrue
 class IosFeatureGatingTest {
 
     @Test
-    fun `ios shows cloudkit sync and hides google plus the destructive clear`() {
+    fun `ios disables account and paid service capabilities`() {
         assertFalse(IosFeatureGating.SHOW_GOOGLE_SIGN_IN)
-        assertTrue(IosFeatureGating.SHOW_CLOUD_SYNC)
+        assertFalse(IosFeatureGating.SHOW_CLOUD_SYNC)
         // CloudKit authenticates with iCloud; Google/Drive must not gate sync.
         assertFalse(IosFeatureGating.REQUIRES_GOOGLE_DRIVE_FOR_SYNC)
         // Folder sync is CloudKit-backed too, so it must never reintroduce a
         // Google requirement.
-        assertTrue(IosFeatureGating.SHOW_FOLDER_SYNC)
+        assertFalse(IosFeatureGating.SHOW_FOLDER_SYNC)
         assertFalse(IosFeatureGating.SHOW_CLOUD_DATA_CLEAR)
-        assertTrue(IosFeatureGating.SHOW_WALLET_TOPUP)
-        assertTrue(IosFeatureGating.SHOW_CLOUD_TTS)
+        assertFalse(IosFeatureGating.SHOW_WALLET_TOPUP)
+        assertFalse(IosFeatureGating.SHOW_CLOUD_TTS)
     }
 
 
@@ -91,7 +91,7 @@ class IosFeatureGatingTest {
     }
 
     @Test
-    fun `library and folder sync rows show while the destructive clear stays hidden`() {
+    fun `paid sync rows are hidden`() {
         val model = sharedSettingsHubModel(
             SharedSettingsHubInput(
                 platform = SharedSettingsPlatform.IOS,
@@ -113,8 +113,8 @@ class IosFeatureGatingTest {
             model.page(category.destination).items.map { it.action }
         }
 
-        assertTrue(SharedSettingsAction.CLOUD_SYNC in actions)
-        assertTrue(SharedSettingsAction.FOLDER_SYNC in actions)
+        assertFalse(SharedSettingsAction.CLOUD_SYNC in actions)
+        assertFalse(SharedSettingsAction.FOLDER_SYNC in actions)
         assertFalse(SharedSettingsAction.CLEAR_CLOUD_LOCAL_DATA in actions)
         assertTrue(SharedSettingsAction.SIGN_OUT in actions)
     }

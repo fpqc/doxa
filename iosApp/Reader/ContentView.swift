@@ -25,9 +25,6 @@ struct ContentView: View {
     private let bridge = ReaderIosBridge()
     private let audiobookPlayer = AudiobookPlayerController()
     private let mediaOverlayPlayer = MediaOverlayPlayerController()
-    private let cloudFolderSync = LocalCloudFolderSyncController()
-    @StateObject private var localStoreKit = LocalStoreKitController()
-    @StateObject private var localAccount = LocalAccountController()
     @Environment(\.scenePhase) private var scenePhase
     @State private var isImportPickerPresented = false
     @State private var importKind: ImportKind = .books
@@ -216,9 +213,7 @@ struct ContentView: View {
             }
         }
         .onOpenURL { url in
-            if !localAccount.handleOpenURL(url) {
-                handleExternalURL(url)
-            }
+            handleExternalURL(url)
         }
         .task {
 #if DEBUG
@@ -229,14 +224,6 @@ struct ContentView: View {
             // runs in Kotlin startup state; this covers crash-orphaned temp
             // staging that has no owner record.
             sweepStaleTemporaryFiles()
-            localStoreKit.attach(to: bridge)
-            localAccount.attach(to: bridge)
-            // Pure-CloudKit library sync is Pro-gated. Forward StoreKit truth;
-            // sync data plane itself needs no login (iCloud identity only).
-            localAccount.setProSyncEnabled(localStoreKit.proSyncEnabled)
-            localAccount.setLocalCloudDataClearHandler {
-                bridge.clearLocalCloudData()
-            }
             let legacyPaths = bridge.importedFilePathsMissingContentId()
             let legacyContentIds = legacyPaths.map {
                 sha256FileId(URL(fileURLWithPath: $0)) ?? ""
@@ -404,100 +391,9 @@ struct ContentView: View {
             // bookmark is re-verified (resolve, scope, root) at export time, so
             // one export answers whether the link itself is broken.
             bridge.setFolderDiagnosticsProvider { captureImportedFolderDiagnostics() }
-            // Folder-transfer executor (P0 #4): Swift owns the Drive/Firestore
-            // orchestration; Kotlin owns selection/prefs/Compose state. The
-            // controller publishes executor state back through the bridge
-            // after every pass.
-            cloudFolderSync.localAccount = localAccount
-            cloudFolderSync.bridgeProvider = { [bridge] in bridge }
-            bridge.setCloudFolderSyncRequestHandler { [cloudFolderSync] direction, rootId, replace in
-                switch direction {
-                case "pull":
-                    if let rootId {
-                        cloudFolderSync.requestSyncRoot(rootId, direction: .pull, replace: replace.boolValue)
-                    } else {
-                        cloudFolderSync.requestSyncAllPull(replace: replace.boolValue)
-                    }
-                case "push":
-                    if let rootId {
-                        cloudFolderSync.requestSyncRoot(rootId, direction: .push, replace: replace.boolValue)
-                    }
-                default:
-                    if let rootId {
-                        cloudFolderSync.requestSyncRoot(rootId, direction: .sync, replace: replace.boolValue)
-                    } else {
-                        cloudFolderSync.requestSyncAll(replace: replace.boolValue)
-                    }
-                }
-            }
-            bridge.setCloudFolderBindHandler { [cloudFolderSync, localAccount] rootId, folderName in
-                cloudFolderSync.ensureLocalFolderBinding(
-                    folderName: folderName,
-                    rootId: rootId,
-                    deviceId: localAccount.folderSyncDeviceID()
-                )
-            }
-            bridge.setCloudFolderMaterializationHandler { [cloudFolderSync] rootId, modeRaw, revision in
-                // Kotlin function-type parameters box `Long`.
-                cloudFolderSync.ensureMaterializationBinding(
-                    rootId: rootId, modeRaw: modeRaw, revision: revision.int64Value
-                )
-            }
-            bridge.setCloudFolderConflictResolveHandler { [cloudFolderSync, localAccount] rootId, conflictId, resolution in
-                guard let uid = localAccount.folderSyncAccountID() else { return }
-                cloudFolderSync.resolveConflict(uid: uid, rootId: rootId, conflictId: conflictId, resolutionRaw: resolution)
-            }
-            bridge.setCloudFolderDeleteHandler { [cloudFolderSync, localAccount] rootId, deleteEverywhere in
-                guard let uid = localAccount.folderSyncAccountID() else { return }
-                if deleteEverywhere.boolValue {
-                    Task { await cloudFolderSync.deleteRootEverywhere(uid: uid, rootId: rootId) }
-                } else {
-                    cloudFolderSync.removeBindingOnly(uid: uid, rootId: rootId)
-                }
-            }
-            // P0 #1: BG task bodies run the same foreground-only reconciliation
-            // Android does (outbox retry + StoreKit re-query, no background
-            // purchase queue). The shared retry math lives in
-            // SharedBackgroundSyncPolicy; Swift only owns scheduling.
-            IosBackgroundSync.refreshHandler = { [localAccount, localStoreKit] in
-                await localAccount.handleBackgroundRefresh()
-                await localStoreKit.handleBackgroundRefresh()
-            }
-            IosBackgroundSync.processingHandler = { [localAccount, cloudFolderSync] in
-                await localAccount.handleBackgroundRefresh()
-                cloudFolderSync.requestSyncAll(replace: false)
-                await cloudFolderSync.awaitIdle()
-            }
-            // CloudKit silent push accelerates sync; it is never required for it.
-            // A notification that launches the app fires before this closure
-            // exists, so IosPushNotifications completes those with .noData and
-            // the BGTaskScheduler/foreground paths handle the work instead.
-            // Same pull-only entry point the BG task uses, so the push path
-            // cannot diverge from the scheduled one.
-            // A zone-change push can come from either CloudKit zone, so the
-            // wake drives both: the library outbox and the folder executor.
-            // Folder requests coalesce by key, so a burst of pushes still
-            // costs one pass.
-            IosPushNotifications.pullHandler = { [localAccount, cloudFolderSync] in
-                await localAccount.handleBackgroundRefresh()
-                cloudFolderSync.requestSyncAll(replace: false)
-                await cloudFolderSync.awaitIdle()
-            }
-            #if DEBUG
-            // Verifies the push -> pull -> completion chain on a simulator,
-            // where APNs is never delivered. Opt in with the
-            // -episteme.simulate-cloudkit-push launch argument.
-            if ProcessInfo.processInfo.arguments.contains(IosPushNotifications.simulatePushLaunchArgument) {
-                IosPushNotifications.simulateCloudKitPushAfterStartup()
-            }
-            #endif
-        }
-        .onChange(of: localStoreKit.proSyncEnabled) { _, isPro in
-            localAccount.setProSyncEnabled(isPro)
         }
         .onChange(of: scenePhase, perform: { phase in
             if phase == .active {
-                IosBackgroundSync.endGrace()
                 bridge.updateAppActive(active: true)
                 // `scenePhase` becomes `.active` on every app switch and
                 // notification dismissal, not only on a cold start, so the scan
@@ -506,20 +402,8 @@ struct ContentView: View {
                 if bridge.shouldRescanFoldersOnForeground() {
                     refreshImportedFolders(bridge: bridge)
                 }
-                // Android parity: Billing re-queries on every foreground/auth
-                // emission (no Worker). Reconcile StoreKit + re-arm the cloud
-                // outbox on every foreground transition.
-                Task { @MainActor in
-                    await localStoreKit.handleForegroundResume()
-                    localAccount.handleForegroundResume()
-                }
             } else {
                 bridge.updateAppActive(active: false)
-                // Give in-flight cloud sync a grace period to finish, mirroring
-                // WorkManager continuing after the activity stops. Sync work
-                // is idempotent so expiration mid-pass is safe to retry.
-                IosBackgroundSync.beginGrace()
-                IosBackgroundSync.scheduleRefresh()
             }
         })
     }

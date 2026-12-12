@@ -497,7 +497,7 @@ private val IOS_NATIVE_READER_FILE_TYPES = setOf(
     FileType.PPTX,
 )
 
-private val IosLegalLinks = sharedLegalLinksForProfile(SharedLegalProfile.STANDARD)
+private val IosLegalLinks = sharedLegalLinksForProfile(SharedLegalProfile.OSS)
 
 /** Mirrors Android's banner_device_removed string. */
 private const val IosDeviceRemovedMessage = "This device was removed from your account."
@@ -5745,7 +5745,7 @@ private fun ReaderIosApp(
                 // StoreKit catalog availability is transient service state,
                 // not an edition signal. Keep edition unknown until the
                 // host exposes a real build-time capability.
-                edition = null,
+                edition = com.aryan.reader.shared.ui.MobileAppEdition.OPEN_SOURCE,
                 signInLabel = readerString(
                     "account_sign_in",
                     // Intentional temporary iOS scope: Apple-only copy.
@@ -8725,11 +8725,12 @@ private fun ReaderIosApp(
                                 sharedSettingsHubModel(
                                 SharedSettingsHubInput(
                                     platform = SharedSettingsPlatform.IOS,
+                                    featurePolicy = com.aryan.reader.shared.SharedFeaturePolicy.OssOnline,
                                     isDebugBuild = bridge.isDebugBuild,
                                     isSignedIn = bridge.accountState.uid != null,
                                     isProUser = state.isProUser,
-                                    accountAvailable = true,
-                                    includeAccountAuthActions = true,
+                                    accountAvailable = false,
+                                    includeAccountAuthActions = false,
                                     // Library sync is exposed on the CloudKit
                                     // backend; Android benchmark inputs are
                                     // unchanged.
@@ -8751,7 +8752,7 @@ private fun ReaderIosApp(
                                     // Account deletion is always available on iOS
                                     // (Apple review requirement); sync rows above
                                     // use their own backend flags.
-                                    includeAccountDeletion = true,
+                                    includeAccountDeletion = false,
                                     includeDiagnosticLogExport = true,
                                     includeFpsOverlayToggle = bridge.isDebugBuild,
                                     fpsOverlayEnabled = fpsOverlayEnabled,

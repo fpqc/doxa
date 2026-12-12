@@ -117,9 +117,9 @@ import platform.Security.kSecValueData
  * native boundary is kept here so the reader host can inject auth/billing
  * state without putting Keychain or NSURLSession details in shared UI.
  */
-internal const val IOS_READER_AI_WORKER_URL = "https://reader-ai.aryanrajttps.workers.dev"
+internal const val IOS_READER_AI_WORKER_URL = ""
 // Fish Cloud TTS worker (same deployment the Android app uses as TTS_WORKER_URL).
-internal const val IOS_TTS_WORKER_URL = "https://reader-tts-proxy.aryanrajivyms.workers.dev"
+internal const val IOS_TTS_WORKER_URL = ""
 
 private fun String.toNSData(): NSData {
     val bytes = encodeToByteArray()

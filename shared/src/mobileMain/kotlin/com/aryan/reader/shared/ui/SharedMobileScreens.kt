@@ -130,14 +130,14 @@ fun SharedMobileAppDrawerContent(
         SharedDrawerLayout(
             header = {
                 SharedDrawerHeader(
-                    title = if (currentUser != null) {
+                    title = if (edition == MobileAppEdition.OPEN_SOURCE) "Doxa" else if (currentUser != null) {
                         currentUser.displayName
                             ?: currentUser.email
                             ?: readerString("desktop_signed_in", "Signed in")
                     } else {
                         readerString("account_signed_out_title", "Not signed in")
                     },
-                    subtitle = if (currentUser != null) {
+                    subtitle = if (edition == MobileAppEdition.OPEN_SOURCE) null else if (currentUser != null) {
                         currentUser.email.takeIf { currentUser.displayName != null }
                     } else {
                         signInLabel
@@ -164,113 +164,115 @@ fun SharedMobileAppDrawerContent(
                 )
             },
         ) {
-            item { SharedDrawerSectionLabel(readerString("account_title", "Account")) }
+            if (edition != MobileAppEdition.OPEN_SOURCE) {
+                item { SharedDrawerSectionLabel(readerString("account_title", "Account")) }
 
-            if (currentUser == null) {
-                item {
-                    SharedDrawerItem(
-                        icon = { Icon(Icons.Default.AccountCircle, contentDescription = null) },
-                        label = signInLabel,
-                        onClick = onSignInClick,
-                        modifier = Modifier.testTag("MobileDrawerSignIn"),
-                    )
-                }
-                account.signedOutDescription?.let { description ->
+                if (currentUser == null) {
                     item {
-                        Text(
-                            text = description,
-                            style = MaterialTheme.typography.bodySmall,
-                            color = MaterialTheme.colorScheme.onSurfaceVariant,
-                            modifier = Modifier.padding(horizontal = 28.dp, vertical = SharedSpacing.Xs),
+                        SharedDrawerItem(
+                            icon = { Icon(Icons.Default.AccountCircle, contentDescription = null) },
+                            label = signInLabel,
+                            onClick = onSignInClick,
+                            modifier = Modifier.testTag("MobileDrawerSignIn"),
                         )
                     }
-                }
-                account.legalDisclosure?.let { disclosure ->
-                    item { SharedDrawerLegalDisclosure(disclosure, onTermsClick, onPrivacyPolicyClick) }
-                }
-            } else {
-                item {
-                    SharedDrawerItem(
-                        icon = { Icon(Icons.Default.VerifiedUser, contentDescription = null) },
-                        label = when {
-                            edition == MobileAppEdition.STANDARD ->
-                                readerString("drawer_standard_version", "Standard version")
-                            isProUser -> readerString("drawer_pro_unlocked", "Doxa Pro and Credits")
-                            else -> readerString("drawer_upgrade_pro", "Doxa Pro and Credits")
-                        },
-                        onClick = onProClick,
-                        trailing = if (edition != MobileAppEdition.STANDARD && showCreditsBalance) {
-                            {
-                                Surface(
-                                    color = MaterialTheme.colorScheme.tertiaryContainer,
-                                    contentColor = MaterialTheme.colorScheme.onTertiaryContainer,
-                                    shape = CircleShape,
-                                ) {
-                                    Row(
-                                        modifier = Modifier.padding(horizontal = 10.dp, vertical = 4.dp),
-                                        verticalAlignment = Alignment.CenterVertically,
-                                        horizontalArrangement = Arrangement.spacedBy(SharedSpacing.Xs),
+                    account.signedOutDescription?.let { description ->
+                        item {
+                            Text(
+                                text = description,
+                                style = MaterialTheme.typography.bodySmall,
+                                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                                modifier = Modifier.padding(horizontal = 28.dp, vertical = SharedSpacing.Xs),
+                            )
+                        }
+                    }
+                    account.legalDisclosure?.let { disclosure ->
+                        item { SharedDrawerLegalDisclosure(disclosure, onTermsClick, onPrivacyPolicyClick) }
+                    }
+                } else {
+                    item {
+                        SharedDrawerItem(
+                            icon = { Icon(Icons.Default.VerifiedUser, contentDescription = null) },
+                            label = when {
+                                edition == MobileAppEdition.STANDARD ->
+                                    readerString("drawer_standard_version", "Standard version")
+                                isProUser -> readerString("drawer_pro_unlocked", "Doxa Pro and Credits")
+                                else -> readerString("drawer_upgrade_pro", "Doxa Pro and Credits")
+                            },
+                            onClick = onProClick,
+                            trailing = if (edition != MobileAppEdition.STANDARD && showCreditsBalance) {
+                                {
+                                    Surface(
+                                        color = MaterialTheme.colorScheme.tertiaryContainer,
+                                        contentColor = MaterialTheme.colorScheme.onTertiaryContainer,
+                                        shape = CircleShape,
                                     ) {
-                                        Icon(
-                                            imageVector = Icons.Default.VerifiedUser,
-                                            contentDescription = null,
-                                            modifier = Modifier.size(14.dp),
-                                        )
-                                        Text(
-                                            text = com.aryan.reader.shared.spendableDisplayText(
-                                                credits,
-                                                walletMicros,
-                                                walletMigrated,
-                                            ),
-                                            style = MaterialTheme.typography.labelMedium,
-                                        )
+                                        Row(
+                                            modifier = Modifier.padding(horizontal = 10.dp, vertical = 4.dp),
+                                            verticalAlignment = Alignment.CenterVertically,
+                                            horizontalArrangement = Arrangement.spacedBy(SharedSpacing.Xs),
+                                        ) {
+                                            Icon(
+                                                imageVector = Icons.Default.VerifiedUser,
+                                                contentDescription = null,
+                                                modifier = Modifier.size(14.dp),
+                                            )
+                                            Text(
+                                                text = com.aryan.reader.shared.spendableDisplayText(
+                                                    credits,
+                                                    walletMicros,
+                                                    walletMigrated,
+                                                ),
+                                                style = MaterialTheme.typography.labelMedium,
+                                            )
+                                        }
                                     }
                                 }
+                            } else null,
+                            modifier = Modifier.testTag("MobileDrawerPro"),
+                        )
+                    }
+                    if (showSyncControls) {
+                        item {
+                            if (isProUser && !isCloudSyncing) {
+                                SharedDrawerSwitchRow(
+                                    icon = { Icon(Icons.Default.Sync, contentDescription = null) },
+                                    label = readerString("drawer_sync_library", "Sync library"),
+                                    supporting = readerString("drawer_sync_desc", "Keep your library in the cloud."),
+                                    checked = isSyncEnabled,
+                                    onCheckedChange = onSyncToggle,
+                                    modifier = Modifier.testTag("MobileDrawerSync"),
+                                )
+                            } else {
+                                SharedDrawerItem(
+                                    icon = { Icon(Icons.Default.Sync, contentDescription = null) },
+                                    label = readerString("drawer_sync_library", "Sync library"),
+                                    supporting = if (isCloudSyncing) {
+                                        readerString("drawer_syncing", "Syncing…")
+                                    } else {
+                                        readerString("content_desc_pro_feature", "Pro feature")
+                                    },
+                                    onClick = { if (isProUser) onSyncToggle(!isSyncEnabled) else onProClick() },
+                                    modifier = Modifier.testTag("MobileDrawerSync"),
+                                )
                             }
-                        } else null,
-                        modifier = Modifier.testTag("MobileDrawerPro"),
-                    )
-                }
-                if (showSyncControls) {
-                    item {
-                        if (isProUser && !isCloudSyncing) {
+                        }
+                    }
+                    if (isSyncEnabled && showFolderSyncControls) {
+                        item {
                             SharedDrawerSwitchRow(
-                                icon = { Icon(Icons.Default.Sync, contentDescription = null) },
-                                label = readerString("drawer_sync_library", "Sync library"),
-                                supporting = readerString("drawer_sync_desc", "Keep your library in the cloud."),
-                                checked = isSyncEnabled,
-                                onCheckedChange = onSyncToggle,
-                                modifier = Modifier.testTag("MobileDrawerSync"),
-                            )
-                        } else {
-                            SharedDrawerItem(
-                                icon = { Icon(Icons.Default.Sync, contentDescription = null) },
-                                label = readerString("drawer_sync_library", "Sync library"),
-                                supporting = if (isCloudSyncing) {
-                                    readerString("drawer_syncing", "Syncing…")
-                                } else {
-                                    readerString("content_desc_pro_feature", "Pro feature")
-                                },
-                                onClick = { if (isProUser) onSyncToggle(!isSyncEnabled) else onProClick() },
-                                modifier = Modifier.testTag("MobileDrawerSync"),
+                                icon = { Icon(Icons.Default.FolderSpecial, contentDescription = null) },
+                                label = readerString("drawer_backup_local_folders", "Backup local folders"),
+                                supporting = readerString("drawer_backup_desc", "Keep folder metadata synced."),
+                                checked = isFolderSyncEnabled,
+                                onCheckedChange = onFolderSyncToggle,
+                                modifier = Modifier.testTag("MobileDrawerFolderSync"),
                             )
                         }
                     }
                 }
-                if (isSyncEnabled && showFolderSyncControls) {
-                    item {
-                        SharedDrawerSwitchRow(
-                            icon = { Icon(Icons.Default.FolderSpecial, contentDescription = null) },
-                            label = readerString("drawer_backup_local_folders", "Backup local folders"),
-                            supporting = readerString("drawer_backup_desc", "Keep folder metadata synced."),
-                            checked = isFolderSyncEnabled,
-                            onCheckedChange = onFolderSyncToggle,
-                            modifier = Modifier.testTag("MobileDrawerFolderSync"),
-                        )
-                    }
-                }
-            }
 
+            }
             item { SharedDrawerGroupDivider() }
             item { SharedDrawerSectionLabel(readerString("unified_library_appearance", "Appearance")) }
             drawerItems.filter { it.isAppearance() }.forEach { item ->
@@ -347,7 +349,7 @@ fun SharedMobileAppDrawerContent(
                 }
             }
 
-            if (currentUser != null) {
+            if (edition != MobileAppEdition.OPEN_SOURCE && currentUser != null) {
                 item { SharedDrawerGroupDivider() }
                 item {
                     SharedDrawerItem(
