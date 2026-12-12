@@ -382,6 +382,13 @@ class BookPaginator(
                 }
 
                 isLoading = false
+                // Complete this layout's page count without delaying the opening chapter.
+                // A navigation request can promote any of these queued chapters.
+                for (chapter in chapters.indices) {
+                    if (chapter != startChapter && chapter !in finalizedChapterCounts) {
+                        triggerPagination(chapter, PRIORITY_LOW)
+                    }
+                }
                 Timber.i("Paginator initialized. UI is ready.")
             }
         }
