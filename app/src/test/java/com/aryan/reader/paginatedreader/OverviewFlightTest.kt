@@ -6,6 +6,47 @@ import org.junit.Test
 import kotlin.math.abs
 
 class OverviewFlightTest {
+    @Test fun matchedSwipesCoverComparablePhysicalDistancesAcrossPageSizes() {
+        // Pixel 8 Pro: 750 px / 56 ms, with a 739.5 px reference unit at 360 dpi.
+        val reference = 739.5
+        val speed = 750.0 / .056 / reference
+        val coastPx = mutableListOf<Double>()
+        for ((stride, observed) in listOf(755.0 to 11, 934.0 to 9)) {
+            val release = 50 + 750.0 / stride
+            val flight = OverviewFlight(release, speed, 100, referenceStridesPerPage = stride / reference)
+            // Input injection and the release frame can change the rounded landing by one.
+            assertEquals(observed.toDouble(), flight.target - 50, 1.0)
+            coastPx += (flight.position(.25) - release) * stride
+        }
+        assertTrue(coastPx.max() - coastPx.min() < 120.0)
+    }
+
+    @Test fun hardFlingsGlideContinuouslyIntoTheLandingPage() {
+        for (page in listOf(1, 50, 99)) {
+            for (offset in 0..20) {
+                val release = page + offset / 20.0
+                for (quarterSpeed in 48..112) {
+                    for (direction in listOf(-1, 1)) {
+                        val speed = direction * quarterSpeed / 4.0
+                        val flight = OverviewFlight(release, speed, 100)
+                        var previous = flight.position(flight.duration - .12)
+                        var previousStep = .035
+                        for (frame in 1..8) {
+                            val current = flight.position(flight.duration - .12 + frame / 60.0)
+                            val step = (current - previous) * direction
+                            assertTrue("release=$release speed=$speed frame=$frame step=$step",
+                                step in -1e-9..(previousStep + 1e-9))
+                            previous = current
+                            previousStep = step
+                        }
+                        assertEquals(flight.target, previous, 1e-9)
+                        assertEquals(flight.target, flight.position(flight.duration - 1e-8), 1e-6)
+                    }
+                }
+            }
+        }
+    }
+
     @Test fun followsRecordedPixelTracesInBothDirections() {
         val traces = checkNotNull(javaClass.getResourceAsStream("/overview-fling-pixel.csv"))
         traces.bufferedReader().useLines { lines ->

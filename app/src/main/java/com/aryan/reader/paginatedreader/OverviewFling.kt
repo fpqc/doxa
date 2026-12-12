@@ -29,8 +29,9 @@ internal class OverviewFlight(
     speed: Double,
     private val lastPage: Int,
     settlePage: Double? = null,
+    referenceStridesPerPage: Double = 1.0,
 ) : OverviewMotion {
-    private val natural = .0634 * abs(speed).coerceAtMost(24.34).pow(1.735)
+    private val natural = .0634 * abs(speed).coerceAtMost(24.34).pow(1.735) / referenceStridesPerPage
     private val freeCoast = abs(speed) >= 14
     private val bias = if (abs(speed) > .15 && !freeCoast) .24 else 0.0
     private val landing = settlePage ?: if (abs(speed) > 0 && abs(speed) <= .10) {
@@ -39,13 +40,27 @@ internal class OverviewFlight(
         floor(release + sign(speed) * (natural + bias) + .5)
     }
     override val target = landing.coerceIn(0.0, lastPage.toDouble())
-    private val distance = if (freeCoast) sign(speed) * natural else landing - release
-    private val time95 = .40 * abs(distance).pow(.423)
-    override val duration = (if (freeCoast) 1.47 else 1.5) * time95
+    private val travel = landing - release
+    // Stop the measured coast at or before the landing. Ease any remaining
+    // fraction into the last part of the flight so rounding never moves a frame.
+    private val distance = if (freeCoast) sign(travel) * minOf(natural, abs(travel)) else travel
+    private val time95 = .40 * (abs(distance) * referenceStridesPerPage).pow(.423)
+    private val extendTail = abs(travel) > abs(distance)
+    // At the 95% knot, estimate speed from its two neighboring measurements.
+    // Constant deceleration covers the remaining distance in twice distance / speed.
+    private val tailDistance = travel - distance * progress[10]
+    override val duration = if (extendTail) {
+        val speedAt95 = distance * (progress[11] - progress[9]) / (.2 * time95)
+        time95 + 2 * tailDistance / speedAt95
+    } else 1.5 * time95
 
     override fun position(seconds: Double): Double {
         if (seconds >= duration) return target
-        val knot = (seconds.coerceAtLeast(0.0) / time95 * 10).coerceIn(0.0, 15.0)
+        if (extendTail && seconds >= time95) {
+            val timeLeft = (duration - seconds) / (duration - time95)
+            return (landing - tailDistance * timeLeft * timeLeft).coerceIn(0.0, lastPage.toDouble())
+        }
+        val knot = (seconds.coerceAtLeast(0.0) / time95 * 10).coerceAtMost(15.0)
         val i = knot.toInt().coerceAtMost(14)
         val fraction = progress[i] + (progress[i + 1] - progress[i]) * (knot - i)
         return (release + distance * fraction).coerceIn(0.0, lastPage.toDouble())
@@ -99,7 +114,13 @@ internal fun Modifier.observeOverviewTouches(behavior: OverviewFlingBehavior): M
     }
 }
 
-internal class OverviewFlingBehavior(private val pager: PagerState) : TargetedFlingBehavior {
+internal class OverviewFlingBehavior(
+    private val pager: PagerState,
+    density: Float,
+) : TargetedFlingBehavior {
+    // The portrait reference stride was 986 px at 480 dpi. Equal-speed swipes
+    // cover comparable physical distances after rotation, across different strides.
+    private val referenceStridePx = density * (986.0 / 3.0)
     private var active: OverviewMotion? = null
     private var elapsed = 0.0
     private var tap: OverviewMotion? = null
@@ -143,12 +164,10 @@ internal class OverviewFlingBehavior(private val pager: PagerState) : TargetedFl
         val stride = info.pageSize + info.pageSpacing
         if (stride <= 0 || pager.pageCount == 0) return initialVelocity
         val release = pager.currentPage.toDouble() + pager.currentPageOffsetFraction
-        // The reference overview's 986 px stride on a 1344 px viewport sets the speed unit.
-        val referenceStride = info.viewportSize.width * (986.0 / 1344)
-        if (referenceStride <= 0) return initialVelocity
         val lastPage = pager.pageCount - 1
         val stopped = tap?.takeIf { initialVelocity == 0f }
-        val flight = stopped ?: OverviewFlight(release, initialVelocity / referenceStride, lastPage)
+        val flight = stopped ?: OverviewFlight(release, initialVelocity / referenceStridePx, lastPage,
+            referenceStridesPerPage = stride / referenceStridePx)
         val resumeAt = if (stopped == null) 0.0 else pressSeconds
         tap = null
         active = flight
