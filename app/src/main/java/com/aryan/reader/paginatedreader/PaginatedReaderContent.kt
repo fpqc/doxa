@@ -376,7 +376,8 @@ internal fun PaginatedReaderContent(
     fun SpreadBookPage(
         bookPageIndex: Int,
         spreadPageModifier: Modifier,
-        containerModifier: Modifier
+        containerModifier: Modifier,
+        readingBookmarkSpread: Int?
     ) {
         // Keyed by book page (not generation): pager slots are recycled
         // across page turns, so the key must change with the page to avoid
@@ -1985,6 +1986,11 @@ internal fun PaginatedReaderContent(
                     }
                 }
             }
+            if (readingBookmarkSpread != null) {
+                Box(Modifier.align(androidx.compose.ui.AbsoluteAlignment.TopRight)) {
+                    bookmarkCorner(readingBookmarkSpread)
+                }
+            }
         }
     }
 
@@ -2040,7 +2046,7 @@ internal fun PaginatedReaderContent(
                         onSelect = onOverviewPageSelected,
                         animationMillis = overviewAnimationMillis,
                         reverseLayout = isRightToLeftPagination
-                    ) { spreadIndex ->
+                    ) { spreadIndex, reading ->
                         val spreadOffset =
                             (spreadIndex - pagerState.currentPage) - pagerState.currentPageOffsetFraction
                         val spreadZIndex = -spreadOffset
@@ -2075,7 +2081,8 @@ internal fun PaginatedReaderContent(
                             SpreadBookPage(
                                 bookPageIndex = spreadIndex,
                                 spreadPageModifier = spreadPageModifier,
-                                containerModifier = Modifier.fillMaxSize()
+                                containerModifier = Modifier.fillMaxSize(),
+                                readingBookmarkSpread = spreadIndex.takeIf { reading }
                             )
                         } else {
                             Row(
@@ -2086,12 +2093,14 @@ internal fun PaginatedReaderContent(
                                 ),
                                 verticalAlignment = Alignment.CenterVertically
                             ) {
+                                val rightPage = if (LocalLayoutDirection.current == LayoutDirection.Rtl) spreadBookPages.firstOrNull() else spreadBookPages.lastOrNull()
                                 spreadBookPages.forEach { bookPage ->
                                     key(bookPage) {
                                         SpreadBookPage(
                                             bookPageIndex = bookPage,
                                             spreadPageModifier = Modifier,
-                                            containerModifier = Modifier.weight(1f).fillMaxHeight()
+                                            containerModifier = Modifier.weight(1f).fillMaxHeight(),
+                                            readingBookmarkSpread = spreadIndex.takeIf { reading && bookPage == rightPage }
                                         )
                                     }
                                 }
