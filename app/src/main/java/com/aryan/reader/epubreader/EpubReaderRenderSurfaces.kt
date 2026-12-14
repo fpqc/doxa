@@ -2015,8 +2015,12 @@ internal fun EpubRenderState.EpubReaderRenderSurfaces(
                                 ttsHighlightInfo = activePlaybackFragment,
                                 activeTextureId = activeTextureId,
                                 activeTextureAlpha = activeTextureAlpha,
-                                initialChapterIndexInBook = lastKnownLocator?.chapterIndex,
-                                fallbackLocatorForReconfiguration = navigation.paginatedReconfigurationAnchor ?: lastKnownLocator,
+                                initialChapterIndexInBook = remember(lastKnownLocatorState) {
+                                    derivedStateOf { lastKnownLocator?.chapterIndex }
+                                }.value,
+                                fallbackLocatorForReconfiguration = {
+                                    navigation.paginatedReconfigurationAnchor ?: lastKnownLocator
+                                },
                                 explicitNavigationAnchor = paginatedExplicitNavigationAnchor,
                                 explicitNavigationEpoch = paginatedExplicitNavigationEpoch,
                                 isExternalNavigationInProgress = navigation.isNavigatingToPosition || navigation.isNavigatingByToc,

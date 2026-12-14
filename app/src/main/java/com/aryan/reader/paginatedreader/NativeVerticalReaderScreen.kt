@@ -2631,11 +2631,18 @@ internal fun TextWithEmphasis(
     themeBackgroundColor: Color,
     themeTextColor: Color,
     pageContentBoundsProvider: (() -> AndroidEpubPageContentBounds?)? = null,
+    isPreview: Boolean = false,
     cutoffDiagnosticsEnabled: Boolean = true,
     cutoffDiagnosticsContext: String = "",
     onRegisterLayout: ((TextLayoutResult, LayoutCoordinates) -> Unit)? = null
 ) {
-    var textLayoutResult by remember { mutableStateOf<TextLayoutResult?>(null) }
+    // Keep the layout available for hit testing on exit. Plain previews need no
+    // second composition after measurement, only decorated text needs its geometry.
+    val latestTextLayoutResult = remember { mutableStateOf<TextLayoutResult?>(null) }
+    val textLayoutResult = if (isPreview && activeSelection == null &&
+        highlightRanges.isEmpty() && noteBadgeEndOffsets.isEmpty() && block.rubies.isEmpty() &&
+        text.getStringAnnotations(0, text.length).isEmpty()
+    ) null else latestTextLayoutResult.value
     var lastCutoffLogSignature by remember { mutableStateOf<String?>(null) }
     var lastWrapLogSignature by remember { mutableStateOf<String?>(null) }
     val viewConfiguration = LocalViewConfiguration.current
@@ -2656,7 +2663,6 @@ internal fun TextWithEmphasis(
     val highlightPaintKey = remember(highlightRanges, highlightById) {
         paginatedHighlightPaintKey(highlightRanges, highlightById)
     }
-    val latestTextLayoutResult = rememberUpdatedState(textLayoutResult)
     val latestOnSelectionChange = rememberUpdatedState(onSelectionChange)
     val latestOnLinkClick = rememberUpdatedState(onLinkClick)
     val latestOnGeneralTap = rememberUpdatedState(onGeneralTap)
@@ -3105,7 +3111,7 @@ internal fun TextWithEmphasis(
     fun logCutoffIfNeeded(
         layout: TextLayoutResult?,
         coordinates: LayoutCoordinates?,
-        pageContentBounds: AndroidEpubPageContentBounds? = pageContentBoundsProvider?.invoke()
+        pageContentBounds: AndroidEpubPageContentBounds? = if (cutoffDiagnosticsEnabled) pageContentBoundsProvider?.invoke() else null
     ) {
         if (!cutoffDiagnosticsEnabled) return
         if (layout == null || coordinates == null || !coordinates.isAttached) return
@@ -3129,21 +3135,25 @@ internal fun TextWithEmphasis(
         )
     }
 
-    val currentPageContentBounds = pageContentBoundsProvider?.invoke()
-    LaunchedEffect(textLayoutResult, layoutCoordinates, currentPageContentBounds) {
-        logCutoffIfNeeded(textLayoutResult, layoutCoordinates, currentPageContentBounds)
+    if (cutoffDiagnosticsEnabled) {
+        val bounds = pageContentBoundsProvider?.invoke()
+        LaunchedEffect(textLayoutResult, layoutCoordinates, bounds) {
+            logCutoffIfNeeded(textLayoutResult, layoutCoordinates, bounds)
+        }
     }
 
+    // The overview owns input. Reattach the registration callback on exit so
+    // selection and links get the current coordinates even without a remeasure.
+    val registration = if (isPreview && !cutoffDiagnosticsEnabled) Modifier else Modifier.onGloballyPositioned {
+        layoutCoordinates = it
+        val layout = latestTextLayoutResult.value
+        logCutoffIfNeeded(layout, it)
+        if (layout != null && block.cfi != null) onRegisterLayout?.invoke(layout, it)
+    }
     Box(modifier = modifier) {
         Text(text = shapingDisplayText, style = style, modifier = Modifier
         .fillMaxWidth()
-        .onGloballyPositioned {
-            layoutCoordinates = it
-            logCutoffIfNeeded(textLayoutResult, it)
-            if (textLayoutResult != null && block.cfi != null) {
-                onRegisterLayout?.invoke(textLayoutResult!!, it)
-            }
-        }
+        .then(registration)
         .then(customDrawer)
         .then(noteBadgeDrawer)
         .pointerInput(displayText, viewConfiguration.touchSlop) {
@@ -3252,7 +3262,7 @@ internal fun TextWithEmphasis(
                 }
             )
         }, onTextLayout = {
-        textLayoutResult = it
+        latestTextLayoutResult.value = it
         if (READER_LINK_DIAGNOSTICS_ENABLED && displayText.getStringAnnotations("URL", 0, displayText.length).isNotEmpty()) {
             Timber.tag(TAG_PAGINATED_LINK_DIAG).d(
                 "layout_text source=TextWithEmphasis page=$pageIndex block=${block.blockIndex} " +
@@ -3260,7 +3270,7 @@ internal fun TextWithEmphasis(
                     displayText.readerAnnotatedLinkDiagSummary()
             )
         }
-        if (layoutCoordinates != null && block.cfi != null) {
+        if (!isPreview && layoutCoordinates != null && block.cfi != null) {
             onRegisterLayout?.invoke(it, layoutCoordinates!!)
         }
         logCutoffIfNeeded(it, layoutCoordinates)

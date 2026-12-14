@@ -185,7 +185,7 @@ fun PaginatedReaderScreen(
     bookReplacementFileId: String? = bookId,
     ttsHighlightInfo: SharedPlaybackFragment?,
     initialChapterIndexInBook: Int?,
-    fallbackLocatorForReconfiguration: Locator? = null,
+    fallbackLocatorForReconfiguration: () -> Locator? = { null },
     explicitNavigationAnchor: Locator? = null,
     explicitNavigationEpoch: Long = 0L,
     isExternalNavigationInProgress: Boolean = false,
@@ -283,7 +283,7 @@ fun PaginatedReaderScreen(
             val bookPage = EpubPageSpread.spreadToBookPage(currentPage, totalBookPages, isTwoPageSpread)
             val locator = resolvePaginatedReconfigurationAnchor(
                 currentPageLocator = (activePaginator as? BookPaginator)?.getLocatorForPage(bookPage),
-                fallbackLocator = fallbackLocatorForReconfiguration
+                fallbackLocator = fallbackLocatorForReconfiguration()
             )
             anchorLocatorForReconfig = locator
 
@@ -309,7 +309,7 @@ fun PaginatedReaderScreen(
             val bookPage = EpubPageSpread.spreadToBookPage(oldSpread, totalBookPages, previousTwoPageSpread)
             val locator = resolvePaginatedReconfigurationAnchor(
                 currentPageLocator = (activePaginator as? BookPaginator)?.getLocatorForPage(bookPage),
-                fallbackLocator = fallbackLocatorForReconfiguration
+                fallbackLocator = fallbackLocatorForReconfiguration()
             )
             anchorLocatorForReconfig = locator
 
@@ -393,7 +393,7 @@ fun PaginatedReaderScreen(
                 val bookPage = EpubPageSpread.spreadToBookPage(currentPage, totalBookPages, isTwoPageSpread)
                 val locator = resolvePaginatedReconfigurationAnchor(
                     currentPageLocator = (activePaginator as? BookPaginator)?.getLocatorForPage(bookPage),
-                    fallbackLocator = fallbackLocatorForReconfiguration
+                    fallbackLocator = fallbackLocatorForReconfiguration()
                 )
                 if (locator != null) {
                     anchorLocatorForReconfig = locator
@@ -724,7 +724,7 @@ fun PaginatedReaderScreen(
                     else -> "explicit_link_recent"
                 }
                 val currentPageLocator = bookPaginator?.getLocatorForPage(currentPageBeforeShift)
-                val fallbackLocator = latestFallbackLocatorForReconfiguration
+                val fallbackLocator = latestFallbackLocatorForReconfiguration()
                 var anchorSource = "none"
                 val anchor = when {
                     anchorLocatorForReconfig != null -> {

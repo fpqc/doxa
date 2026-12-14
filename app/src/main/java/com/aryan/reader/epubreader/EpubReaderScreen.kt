@@ -76,6 +76,7 @@ import androidx.compose.foundation.layout.safeDrawing
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.statusBars
 import androidx.compose.foundation.layout.windowInsetsPadding
+import androidx.compose.foundation.pager.PagerState
 import androidx.compose.foundation.pager.rememberPagerState
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Info
@@ -270,6 +271,7 @@ import com.aryan.reader.shared.ui.SharedMobileEpubMediaOverlayBar
 import com.aryan.reader.shared.reader.mobileEpubChapterScrollFraction
 import com.aryan.reader.shared.reader.mobileEpubCharacterProgress
 import com.aryan.reader.shared.reader.mobileEpubCharacterDisplayProgress
+import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.delay
@@ -2877,7 +2879,7 @@ fun EpubReaderHost(
         nativeVerticalCurrentPage,
         nativeVerticalTotalPages,
         currentChapterIndex,
-        lastKnownLocator,
+        if (isNativeVerticalMode) lastKnownLocator else null,
         paginator
     ) {
         if (!isNativeVerticalMode) {
@@ -2952,7 +2954,7 @@ fun EpubReaderHost(
         }
     }
 
-    LaunchedEffect(isPageSliderVisible, epubSliderChromeVisible, currentRenderMode, currentPageInChapter, nativeVerticalCurrentPage, paginatedPagerState.currentPage, navigation.isFastScrubbing) {
+    PagerPageEffect(paginatedPagerState, isPageSliderVisible, epubSliderChromeVisible, currentRenderMode, currentPageInChapter, nativeVerticalCurrentPage, navigation.isFastScrubbing) {
         if (isPageSliderVisible && !epubSliderChromeVisible) {
             resetEpubSliderBookmark()
         } else if (epubSliderChromeVisible && !navigation.isFastScrubbing) {
@@ -3429,8 +3431,8 @@ fun EpubReaderHost(
                 }
             }
     }
-    LaunchedEffect(
-        paginatedPagerState.currentPage,
+    PagerPageEffect(
+        paginatedPagerState,
         paginator,
         navigation.isPaginatedReconfigurationRestoring,
         isPagerInitialized,
@@ -3451,7 +3453,7 @@ fun EpubReaderHost(
                 "save_skip_initial page=$pageAtLaunch mode=$currentRenderMode hasPaginator=${paginator != null} " +
                     "initialized=$isPagerInitialized restoring=$navigation.isPaginatedReconfigurationRestoring pageCount=${paginatedPagerState.pageCount}"
             )
-            return@LaunchedEffect
+            return@PagerPageEffect
         }
 
         delay(1500L)
@@ -3470,14 +3472,14 @@ fun EpubReaderHost(
                     "hasPaginator=${paginator != null} initialized=$isPagerInitialized restoring=$navigation.isPaginatedReconfigurationRestoring " +
                     "pageCount=${paginatedPagerState.pageCount}"
             )
-            return@LaunchedEffect
+            return@PagerPageEffect
         }
 
         if (pageToSave != pageAtLaunch) {
             Timber.tag(TAG_EPUB_PAGINATED_OPEN_DIAG).d(
                 "save_skip_page_changed launchPage=$pageAtLaunch currentPage=$pageToSave"
             )
-            return@LaunchedEffect
+            return@PagerPageEffect
         }
 
         savePaginatedPositionAt(pageToSave, paginatedPagerState.pageCount)
@@ -3573,7 +3575,7 @@ fun EpubReaderHost(
         }
     }
 
-    LaunchedEffect(paginatedPagerState.currentPage, paginator, currentRenderMode) {
+    PagerPageEffect(paginatedPagerState, paginator, currentRenderMode) {
         if (currentRenderMode == RenderMode.PAGINATED && paginator != null && isPagerInitialized) {
             val chapterIndex = (paginator as? BookPaginator)?.findChapterIndexForPage(currentSpreadFirstBookPage())
             if (chapterIndex != null) {
@@ -4470,7 +4472,7 @@ fun EpubReaderHost(
         if (match != null) navigateToSearchResult(match, recordHistory = false)
     }
 
-    LaunchedEffect(paginatedPagerState.currentPage, currentRenderMode) {
+    PagerPageEffect(paginatedPagerState, currentRenderMode) {
         if (currentRenderMode == RenderMode.PAGINATED && prefs.volumeScrollEnabled) {
             delay(200)
             containerFocusRequester.requestFocus()
@@ -7541,6 +7543,17 @@ fun EpubReaderHost(
     }
 }
 
+
+// Read the rapidly changing page in a restartable scope of its own. Keying
+// effects directly in EpubReaderHost recomposes the whole reader for every preview.
+@Composable
+private fun PagerPageEffect(
+    pager: PagerState,
+    vararg keys: Any?,
+    block: suspend CoroutineScope.() -> Unit
+) {
+    LaunchedEffect(pager.currentPage, *keys, block = block)
+}
 
 @Composable
 private fun EpubNarrationBar(

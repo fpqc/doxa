@@ -123,6 +123,7 @@ import coil.ImageLoader
 import coil.compose.AsyncImage
 import coil.imageLoader
 import coil.request.ImageRequest.Builder
+import com.aryan.reader.BuildConfig
 import com.aryan.reader.R
 import com.aryan.reader.countWords
 import com.aryan.reader.shouldOfferSmartDictionaryUpsell
@@ -662,7 +663,8 @@ internal fun PaginatedReaderContent(
         val renderedBlockBounds = remember(bookPageIndex, uiState.generation) {
             mutableStateMapOf<Int, AndroidEpubRenderedBlockBounds>()
         }
-        val cutoffDiagnosticsEnabled = !uiState.isLoading
+        // Window bounds move on every fling frame. Only debug builds consume these logs.
+        val cutoffDiagnosticsEnabled = BuildConfig.DEBUG && !uiState.isLoading
         // Only built while diagnostics are enabled: this ran on every
         // recomposition of every page slot otherwise, and was the sampled
         // allocation in a GC-pressure ANR.
@@ -841,7 +843,7 @@ internal fun PaginatedReaderContent(
                                         )
                                         .then(if (block.style.visibility == "hidden") Modifier.graphicsLayer(alpha = 0f) else Modifier)
 
-                                val diagnosticModifier =
+                                val diagnosticModifier = if (!BuildConfig.DEBUG) Modifier else
                                     Modifier.onGloballyPositioned { coordinates ->
                                         val actualHeight =
                                             coordinates.size.height
@@ -1025,10 +1027,10 @@ internal fun PaginatedReaderContent(
                                                 tolerance = 2
                                             )
                                         }
-                                    }.then(marginModifier).then(styleModifier)
+                                    }
 
                                 Box(
-                                    modifier = diagnosticModifier
+                                    modifier = diagnosticModifier.then(marginModifier).then(styleModifier)
                                         .androidEpubNaturalHeight()
                                         .readerRelativeOffset(block.style)
                                 ) {
@@ -1108,6 +1110,7 @@ internal fun PaginatedReaderContent(
                                                 themeBackgroundColor = effectiveBg,
                                                 themeTextColor = effectiveText,
                                                 pageContentBoundsProvider = pageContentBoundsProvider,
+                                                isPreview = onOverviewPageSelected != null,
                                                 cutoffDiagnosticsEnabled = cutoffDiagnosticsEnabled,
                                                 cutoffDiagnosticsContext = cutoffDiagnosticsContext,
                                                 onRegisterLayout = { layout, coords ->
@@ -1163,6 +1166,7 @@ internal fun PaginatedReaderContent(
                                                 themeBackgroundColor = effectiveBg,
                                                 themeTextColor = effectiveText,
                                                 pageContentBoundsProvider = pageContentBoundsProvider,
+                                                isPreview = onOverviewPageSelected != null,
                                                 cutoffDiagnosticsEnabled = cutoffDiagnosticsEnabled,
                                                 cutoffDiagnosticsContext = cutoffDiagnosticsContext,
                                                 onRegisterLayout = { layout, coords ->
@@ -1217,6 +1221,7 @@ internal fun PaginatedReaderContent(
                                                 themeBackgroundColor = effectiveBg,
                                                 themeTextColor = effectiveText,
                                                 pageContentBoundsProvider = pageContentBoundsProvider,
+                                                isPreview = onOverviewPageSelected != null,
                                                 cutoffDiagnosticsEnabled = cutoffDiagnosticsEnabled,
                                                 cutoffDiagnosticsContext = cutoffDiagnosticsContext,
                                                 onRegisterLayout = { layout, coords ->
@@ -1304,6 +1309,7 @@ internal fun PaginatedReaderContent(
                                                     themeBackgroundColor = effectiveBg,
                                                     themeTextColor = effectiveText,
                                                     pageContentBoundsProvider = pageContentBoundsProvider,
+                                                    isPreview = onOverviewPageSelected != null,
                                                     cutoffDiagnosticsEnabled = cutoffDiagnosticsEnabled,
                                                     cutoffDiagnosticsContext = cutoffDiagnosticsContext,
                                                     onRegisterLayout = { layout, coords ->
