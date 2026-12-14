@@ -813,6 +813,7 @@ fun PaginatedReaderScreen(
             hideImages = debouncedHideImages,
             horizontalPadding = horizontalPadding,
             verticalPadding = verticalPadding,
+            onGetCachedPage = paginator::cachedPage,
             onGetPage = { pageIndex ->
                 val startTime = System.currentTimeMillis()
                 val result = paginator.getPageContent(pageIndex)

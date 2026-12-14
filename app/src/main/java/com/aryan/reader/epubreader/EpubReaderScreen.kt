@@ -6056,9 +6056,11 @@ fun EpubReaderHost(
                         }
                     }
                     RenderMode.PAGINATED -> {
-                        val spread = paginatedPagerState.currentPage
-                        isBookmarked = bookmarkOnSpread(spread) != null
-                        onBookmarkClick = { toggleSpreadBookmark(spread) }
+                        // The scaffold only needs to change when the icon changes.
+                        isBookmarked = remember(paginatedPagerState, bookmarkPageMap, isTwoPageSpread) {
+                            derivedStateOf { bookmarks.isNotEmpty() && bookmarkOnSpread(paginatedPagerState.currentPage) != null }
+                        }.value
+                        onBookmarkClick = { toggleSpreadBookmark(paginatedPagerState.currentPage) }
                     }
                 }
 

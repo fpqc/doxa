@@ -1341,6 +1341,15 @@ class BookPaginator(
         return lastFoundAnchor
     }
 
+    // Lazy precomposition may be cancelled. Only consult the bounded memory
+    // cache here, leaving pagination requests and chapter prefetch to getPageContent.
+    internal fun cachedPage(pageIndex: Int): Page? {
+        if (isDisposed()) return null
+        val chapter = findChapterIndexForPage(pageIndex) ?: return null
+        val start = chapterStartPageIndices[chapter] ?: return null
+        return pageCache[chapter]?.getOrNull(pageIndex - start)
+    }
+
     override fun getPageContent(pageIndex: Int): Page? {
         if (isDisposed()) return null
         Timber.v("getPageContent requested for pageIndex $pageIndex")
