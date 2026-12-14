@@ -125,3 +125,5 @@ No attribution, acknowledgment, or permission is requested.
 That said, if you find anything here worth stealing, I’d be chuffed to hear about it. Let me know if you feel like it.
 
 This dedication does not affect the rights of upstream authors or third parties. Doxa as a combined work remains licensed under AGPL-3.0-only.
+
+We require the same CC0 dedication for new contributors’ original work. See the [contribution terms](CONTRIBUTING.md#contribution-terms) before submitting a patch or pull request. There’s no separate CLA to sign.
