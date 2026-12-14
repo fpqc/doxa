@@ -184,7 +184,7 @@ fun PaginatedReaderScreen(
     bookReplacementPreferences: ReaderBookReplacementPreferences = ReaderBookReplacementPreferences(),
     bookReplacementFileId: String? = bookId,
     ttsHighlightInfo: SharedPlaybackFragment?,
-    initialChapterIndexInBook: Int?,
+    initialChapterIndexInBook: () -> Int?,
     fallbackLocatorForReconfiguration: () -> Locator? = { null },
     explicitNavigationAnchor: Locator? = null,
     explicitNavigationEpoch: Long = 0L,
@@ -482,11 +482,6 @@ fun PaginatedReaderScreen(
             }
         }
 
-        val effectiveInitialChapter =
-            remember(initialChapterIndexInBook, anchorLocatorForReconfig) {
-                anchorLocatorForReconfig?.chapterIndex ?: initialChapterIndexInBook ?: 0
-            }
-
         LaunchedEffect(anchorLocatorForReconfig) {
             anchorLocatorForReconfig?.let { locator ->
                 onReconfigurationAnchorCaptured(locator)
@@ -548,6 +543,7 @@ fun PaginatedReaderScreen(
 
             val uniqueBookId = bookId ?: if (book.fileName.length > 20) book.fileName else book.title
 
+            val effectiveInitialChapter = anchorLocatorForReconfig?.chapterIndex ?: initialChapterIndexInBook() ?: 0
             Timber.d("Recreating BookPaginator for ID: $uniqueBookId. TextAlign: " + typography.textAlign)
             Timber.tag("ReflowPaginationDiag").d("PaginatedReaderScreen: Instantiating BookPaginator. book.chaptersForPagination.size=${book.chaptersForPagination.size}, initialChapter=$effectiveInitialChapter")
 
@@ -813,7 +809,7 @@ fun PaginatedReaderScreen(
             hideImages = debouncedHideImages,
             horizontalPadding = horizontalPadding,
             verticalPadding = verticalPadding,
-            onGetCachedPage = paginator::cachedPage,
+            onGetCachedPage = remember(paginator) { paginator::cachedPage },
             onGetPage = { pageIndex ->
                 val startTime = System.currentTimeMillis()
                 val result = paginator.getPageContent(pageIndex)

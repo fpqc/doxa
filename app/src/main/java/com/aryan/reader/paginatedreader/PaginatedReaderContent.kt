@@ -167,6 +167,45 @@ internal fun imageColorFilterFor(invert: Boolean, eInkFilter: ColorFilter?): Col
     else -> null
 }
 
+// The cache lookup is bound to one paginator. A reflow can replace it with a
+// different paginator at the same generation, even at the same page index.
+// Within a paginator, generation changes refresh the existing slot in place.
+@Composable
+internal fun rememberPaginatedPage(
+    bookPageIndex: Int,
+    generation: Int,
+    preview: Boolean,
+    onGetCachedPage: (Int) -> Page?,
+    onGetPage: (Int) -> Page?
+): Page? {
+    // A cache hit lets lazy precomposition measure real text. Keep the normal
+    // request after composition for misses, revalidation and chapter prefetch.
+    var pageContent by remember(onGetCachedPage, bookPageIndex) {
+        mutableStateOf(if (preview) onGetCachedPage(bookPageIndex) else null)
+    }
+    LaunchedEffect(onGetCachedPage, bookPageIndex, generation) {
+        if (DEBUG_PAGE_TURN_DIAG) {
+            Timber.tag("PageTurnDiag").d("Page $bookPageIndex: Starting content fetch")
+        }
+        val fetchStartTime = if (DEBUG_PAGE_TURN_DIAG) System.currentTimeMillis() else 0L
+
+        val fetchBlinkStart = System.currentTimeMillis()
+        val freshPage = onGetPage(bookPageIndex)
+        Timber.tag(EpubSpreadBlinkTag).d(
+            "page_fetch book=$bookPageIndex gen=$generation " +
+                "null=${freshPage == null} blocks=${freshPage?.content?.size ?: -1} " +
+                "ms=${System.currentTimeMillis() - fetchBlinkStart}"
+        )
+        pageContent = freshPage
+
+        if (DEBUG_PAGE_TURN_DIAG) {
+            val fetchDuration = System.currentTimeMillis() - fetchStartTime
+            Timber.tag("PageTurnDiag").d("Page $bookPageIndex: Content fetched in ${fetchDuration}ms")
+        }
+    }
+    return pageContent
+}
+
 @Suppress("unused")
 @SuppressLint("UnusedBoxWithConstraintsScope", "BinaryOperationInTimber")
 @OptIn(ExperimentalFoundationApi::class, ExperimentalLayoutApi::class)
@@ -381,18 +420,10 @@ internal fun PaginatedReaderContent(
         containerModifier: Modifier,
         readingBookmarkSpread: Int?
     ) {
-        // Keyed by book page (not generation): pager slots are recycled
-        // across page turns, so the key must change with the page to avoid
-        // flashing the previous page's content. Generation is deliberately
-        // excluded — background pagination bumps it per chapter, and resetting
-        // here would blank every visible page to the loading placeholder each
-        // time. The fetch below refreshes stale content without blanking.
-        // Let HorizontalPager precompose the real preview on a cache hit.
-        // The effect below still handles misses, changes and chapter prefetch.
-        var pageContent by remember(bookPageIndex) {
-            mutableStateOf(if (onOverviewPageSelected != null) onGetCachedPage(bookPageIndex) else null)
-        }
-        val currentChapterPath = remember(bookPageIndex, uiState.generation) {
+        val pageContent = rememberPaginatedPage(
+            bookPageIndex, uiState.generation, onOverviewPageSelected != null, onGetCachedPage, onGetPage
+        )
+        val currentChapterPath = remember(onGetCachedPage, bookPageIndex, uiState.generation) {
             onGetChapterPath(bookPageIndex)
         }
         var pageLayoutCoordinates by remember { mutableStateOf<LayoutCoordinates?>(null) }
@@ -443,27 +474,6 @@ internal fun PaginatedReaderContent(
             Timber.tag(EpubSpreadBlinkTag).d(
                 "page_shown book=$bookPageIndex hasContent=${themedPageContent != null} gen=${uiState.generation}"
             )
-        }
-
-        LaunchedEffect(bookPageIndex, uiState.generation) {
-            if (DEBUG_PAGE_TURN_DIAG) {
-                Timber.tag("PageTurnDiag").d("Page $bookPageIndex: Starting content fetch")
-            }
-            val fetchStartTime = if (DEBUG_PAGE_TURN_DIAG) System.currentTimeMillis() else 0L
-
-            val fetchBlinkStart = System.currentTimeMillis()
-            val freshPage = onGetPage(bookPageIndex)
-            Timber.tag(EpubSpreadBlinkTag).d(
-                "page_fetch book=$bookPageIndex gen=${uiState.generation} " +
-                    "null=${freshPage == null} blocks=${freshPage?.content?.size ?: -1} " +
-                    "ms=${System.currentTimeMillis() - fetchBlinkStart}"
-            )
-            pageContent = freshPage
-
-            if (DEBUG_PAGE_TURN_DIAG) {
-                val fetchDuration = System.currentTimeMillis() - fetchStartTime
-                Timber.tag("PageTurnDiag").d("Page $bookPageIndex: Content fetched in ${fetchDuration}ms")
-            }
         }
 
         LaunchedEffect(bookPageIndex, pageChapterIndex, currentChapterPath, themedPageContent) {

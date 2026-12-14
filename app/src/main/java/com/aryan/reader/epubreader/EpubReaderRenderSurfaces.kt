@@ -390,7 +390,7 @@ internal fun EpubRenderState.EpubReaderRenderSurfaces(
     onSavePosition: (Locator, String?, Float) -> Unit,
     onRenderModeChange: (RenderMode) -> Unit,
     onNavigateBack: () -> Unit,
-    currentChapterInPaginatedMode: Int?,
+    currentChapterInPaginatedMode: () -> Int?,
     latestChapterIndex: Int,
     ttsState: TtsPlaybackManager.TtsState,
     /**
@@ -2015,9 +2015,7 @@ internal fun EpubRenderState.EpubReaderRenderSurfaces(
                                 ttsHighlightInfo = activePlaybackFragment,
                                 activeTextureId = activeTextureId,
                                 activeTextureAlpha = activeTextureAlpha,
-                                initialChapterIndexInBook = remember(lastKnownLocatorState) {
-                                    derivedStateOf { lastKnownLocator?.chapterIndex }
-                                }.value,
+                                initialChapterIndexInBook = { lastKnownLocator?.chapterIndex },
                                 fallbackLocatorForReconfiguration = {
                                     navigation.paginatedReconfigurationAnchor ?: lastKnownLocator
                                 },
@@ -2116,11 +2114,11 @@ internal fun EpubRenderState.EpubReaderRenderSurfaces(
                                     startTtsFromSelectionPaginated(cfi, offset)
                                 },
                                 userHighlights = userHighlights.filter { highlight ->
-                                    val currentChapter = currentChapterInPaginatedMode ?: return@filter false
+                                    val currentChapter = currentChapterInPaginatedMode() ?: return@filter false
                                     highlight.chapterIndex in (currentChapter - 1)..(currentChapter + 1)
                                 },
                                 onHighlightCreated = { cfi, text, colorId, locator, style ->
-                                    val chapterIndex = locator.chapterIndex ?: currentChapterInPaginatedMode ?: 0
+                                    val chapterIndex = locator.chapterIndex ?: currentChapterInPaginatedMode() ?: 0
                                     Timber.tag(TAG_PAGINATED_HIGHLIGHT_DIAG).d(
                                         "persist_request cfi=$cfi colorId=$colorId chapter=$chapterIndex " +
                                             "existingCount=${userHighlights.size} textLen=${text.length} " +

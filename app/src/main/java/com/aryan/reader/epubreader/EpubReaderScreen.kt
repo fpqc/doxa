@@ -1279,12 +1279,18 @@ fun EpubReaderHost(
         overviewReturn = origin
     }
     val useSliderReturn = isPageSliderVisible && currentRenderMode == RenderMode.PAGINATED
-    val settledPosition = if (useSliderReturn && isPagerInitialized) overviewPosition(paginatedPagerState.settledPage) else null
-    val visiblePageReturn = remember(readerCacheBookId, paginator, settledPosition) {
-        settledPosition?.let(::EpubOverviewReturn)
+    // A touch interrupting a fling updates settledPage. Only thumbnail and jump
+    // consumers need that position, so keep the read out of the reader host.
+    val visiblePageReturn by remember(
+        readerCacheBookId, paginator, paginatedPagerState, isTwoPageSpread, useSliderReturn, isPagerInitialized
+    ) {
+        val position = derivedStateOf {
+            if (useSliderReturn && isPagerInitialized) overviewPosition(paginatedPagerState.settledPage) else null
+        }
+        derivedStateOf { position.value?.let(::EpubOverviewReturn) }
     }
     val searchOrigin = remember(searchState.isSearchActive, readerCacheBookId) {
-        visiblePageReturn.takeIf { searchState.isSearchActive }
+        if (searchState.isSearchActive) visiblePageReturn else null
     }
     LaunchedEffect(pageOverviewOpen, overviewReturn, searchState.isSearchActive, paginator, isPagerInitialized, readerCacheBookId, isTwoPageSpread) {
         if (searchState.isSearchActive) return@LaunchedEffect
@@ -4876,7 +4882,7 @@ fun EpubReaderHost(
             onSavePosition = { locator, cfi, progress -> emitReadingPosition(locator, cfi, progress) },
             onRenderModeChange = onRenderModeChange,
             onNavigateBack = onNavigateBack,
-            currentChapterInPaginatedMode = currentChapterInPaginatedMode,
+            currentChapterInPaginatedMode = { currentChapterInPaginatedMode },
             latestChapterIndex = latestChapterIndex,
             ttsState = ttsState,
             mediaOverlayFragment = mediaOverlayProjection?.fragment,
@@ -4903,7 +4909,7 @@ fun EpubReaderHost(
             },
             captureOverviewPage = { spread ->
                 val page = when {
-                    visiblePageReturn != null && spread == paginatedPagerState.settledPage -> visiblePageReturn
+                    !paginatedPagerState.isScrollInProgress && spread == paginatedPagerState.settledPage && visiblePageReturn != null -> visiblePageReturn
                     pageOverviewOpen && returnBookPage != null && spread == bookPageToSpread(returnBookPage) -> overviewReturn
                     else -> null
                 }
@@ -4952,7 +4958,9 @@ fun EpubReaderHost(
                 bookmarks = bookmarks,
                 userHighlights = userHighlights,
                 currentChapterIndex = currentChapterIndex,
-                currentChapterInPaginatedMode = currentChapterInPaginatedMode,
+                currentChapterInPaginatedMode = if (drawerState.isOpen || drawerState.targetValue == DrawerValue.Open) {
+                    currentChapterInPaginatedMode
+                } else null,
                 renderMode = currentRenderMode,
                 readerMotionPolicy = motionPolicy,
                 activeHighlightPalette = currentHighlightPalette,
@@ -5075,7 +5083,7 @@ fun EpubReaderHost(
                                         try {
                                             val targetPage = bookPaginator.findStableChapterStartPage(index)
                                             if (targetPage != null) {
-                                                if (visiblePageReturn != null) setSliderJumpOrigin(visiblePageReturn)
+                                                visiblePageReturn?.let(::setSliderJumpOrigin)
                                                 else recordEpubJump(chapterStartJumpLocator(index).copy(pageIndex = targetPage))
                                                 Timber.tag(TAG_LINK_NAV)
                                                     .d("[CHAPTER-NAV] source=SIDEBAR_CHAPTER_PAGINATED, from=$currentFromPager, to=$index, page=$targetPage")
@@ -6994,7 +7002,7 @@ fun EpubReaderHost(
                     onClose = { navigation.showFormatAdjustmentBars = false }
                 )
 
-                val effectiveCurrentChapterIndex = if (currentRenderMode == RenderMode.PAGINATED) {
+                val effectiveCurrentChapterIndex = if (showAiHubSheet && currentRenderMode == RenderMode.PAGINATED) {
                     currentChapterInPaginatedMode ?: currentChapterIndex
                 } else {
                     currentChapterIndex

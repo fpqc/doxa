@@ -1,5 +1,6 @@
 package com.aryan.reader.paginatedreader
 
+import androidx.compose.runtime.SideEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
@@ -17,6 +18,43 @@ import org.junit.Test
 
 class OverviewTextLayoutTest {
     @get:Rule val compose = createComposeRule()
+
+    @Test
+    fun cachedPreviewRefreshesAcrossReflowAndBackgroundPagination() {
+        fun page(label: String) = Page(listOf(ParagraphBlock(AnnotatedString(label), blockIndex = 0)))
+        val original = page("original")
+        val resized = page("larger text")
+        val updated = page("after pagination")
+        var generation by mutableStateOf(1)
+        var lookup by mutableStateOf<(Int) -> Page?>({ original })
+        var fresh = original
+        val frames = mutableListOf<Page?>()
+        var fetches = 0
+        compose.setContent {
+            val displayed = rememberPaginatedPage(3, generation, true, lookup) {
+                fetches++
+                fresh
+            }
+            SideEffect { frames.add(displayed) }
+        }
+        compose.runOnIdle {
+            assertEquals(original, frames.first())
+            frames.clear()
+            fresh = resized
+            lookup = { resized } // New paginator, same page and generation.
+        }
+        compose.runOnIdle {
+            assertEquals(resized, frames.first())
+            assertEquals(2, fetches)
+            fresh = updated
+            generation++
+        }
+        compose.runOnIdle {
+            assertEquals(updated, frames.last())
+            assertTrue(frames.none { it == null || it == original })
+            assertEquals(3, fetches)
+        }
+    }
 
     @Test
     fun previewSkipsRegistrationAndRestoresHitTestingAtUnchangedSize() {
