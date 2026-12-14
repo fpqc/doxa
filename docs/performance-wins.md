@@ -9,6 +9,17 @@ Numbers are desktop-JVM measurements unless stated otherwise. The benchmark host
 Android device; the Android results below come from the arm64 emulator and are labelled as such. See
 [Measurement setup](#measurement-setup).
 
+## Future optimization agenda
+
+- [ ] **EPUB overview during initial pagination** (optional). Profile contention
+  between background pagination and rapid flings immediately after opening a
+  large, uncached book. On a Pixel 8 Pro at 120 Hz, one recorded cold run of
+  the 0.9.1 candidate showed 4.25% janky frames and a 25 ms p99. Four runs
+  after pagination settled showed 0.04% jank overall and a median p99 of 11 ms.
+  Repeat both conditions on the same EPUB and track time to finish pagination,
+  preview availability, frame times and memory. Preserve lazy eviction and
+  prefetching. Treat this brief settling period as acceptable for the Alpha.
+
 ## Implemented in this branch
 
 1. **Baseline profile shipped.** Captured an ART profile from the installed app, converted it to
