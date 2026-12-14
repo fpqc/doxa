@@ -5083,7 +5083,8 @@ fun EpubReaderHost(
                                         try {
                                             val targetPage = bookPaginator.findStableChapterStartPage(index)
                                             if (targetPage != null) {
-                                                visiblePageReturn?.let(::setSliderJumpOrigin)
+                                                val origin = visiblePageReturn
+                                                if (origin != null) setSliderJumpOrigin(origin)
                                                 else recordEpubJump(chapterStartJumpLocator(index).copy(pageIndex = targetPage))
                                                 Timber.tag(TAG_LINK_NAV)
                                                     .d("[CHAPTER-NAV] source=SIDEBAR_CHAPTER_PAGINATED, from=$currentFromPager, to=$index, page=$targetPage")
