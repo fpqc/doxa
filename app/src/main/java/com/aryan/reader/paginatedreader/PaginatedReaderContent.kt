@@ -2042,17 +2042,18 @@ internal fun PaginatedReaderContent(
                             }
                         },
                         captureOverviewPage = captureOverviewPage,
+                        readingPageModifier = { index ->
+                            if (isPageTurnAnimationEnabled) {
+                                Modifier.zIndex(pagerState.currentPage - index + pagerState.currentPageOffsetFraction)
+                            } else Modifier
+                        },
                         bookmarkCorner = bookmarkCorner,
                         onSelect = onOverviewPageSelected,
                         animationMillis = overviewAnimationMillis,
                         reverseLayout = isRightToLeftPagination
                     ) { spreadIndex, reading ->
-                        val spreadOffset =
-                            (spreadIndex - pagerState.currentPage) - pagerState.currentPageOffsetFraction
-                        val spreadZIndex = -spreadOffset
-
                         val spreadPageModifier = if (isPageTurnAnimationEnabled) {
-                            Modifier.zIndex(spreadZIndex).realisticBookPage(
+                            Modifier.realisticBookPage(
                                 pagerState,
                                 spreadIndex,
                                 effectiveBg,

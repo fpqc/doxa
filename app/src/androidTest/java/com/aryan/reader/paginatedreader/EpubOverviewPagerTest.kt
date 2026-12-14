@@ -1,0 +1,70 @@
+package com.aryan.reader.paginatedreader
+
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.pager.PagerState
+import androidx.compose.foundation.pager.rememberPagerState
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.SideEffect
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.test.junit4.createComposeRule
+import kotlinx.coroutines.runBlocking
+import org.junit.Assert.assertEquals
+import org.junit.Assert.assertTrue
+import org.junit.Rule
+import org.junit.Test
+
+class EpubOverviewPagerTest {
+    @get:Rule val compose = createComposeRule()
+
+    @Test
+    fun loadedPageNeverShowsPlaceholderOnEntryOrEitherExit() {
+        var overview by mutableStateOf(false)
+        lateinit var pager: PagerState
+        val loaded = mutableSetOf<Int>()
+        val regressions = mutableListOf<Int>()
+        val modes = mutableMapOf<Int, Boolean>()
+        compose.setContent {
+            pager = rememberPagerState { 1000 }
+            EpubOverviewPager(
+                state = pager,
+                modifier = Modifier.fillMaxSize(),
+                reverseLayout = false,
+                bookmarkCorner = {},
+                onSelect = if (overview) ({ _: Int -> overview = false }) else null,
+                animationMillis = 200
+            ) { index, reading ->
+                var content by remember(index) { mutableStateOf(false) }
+                LaunchedEffect(index) { content = true }
+                val placeholder = !content
+                // Observe every committed frame, even if the replacement loads before idle.
+                SideEffect {
+                    if (!placeholder) loaded.add(index)
+                    if (placeholder && index in loaded && index == pager.currentPage) {
+                        regressions.add(index)
+                    }
+                    modes[index] = reading
+                }
+                Box(Modifier.fillMaxSize())
+            }
+        }
+        fun checkPage(index: Int, reading: Boolean) = compose.runOnIdle {
+            assertTrue(index in loaded)
+            assertEquals(reading, modes[index])
+            assertTrue("Placeholder returned on $regressions", regressions.isEmpty())
+        }
+        checkPage(0, true)
+        for (target in 0..1) {
+            compose.runOnIdle { overview = true }
+            checkPage(0, false)
+            if (target != 0) compose.runOnIdle { runBlocking { pager.scrollToPage(target) } }
+            checkPage(target, false)
+            compose.runOnIdle { overview = false }
+            checkPage(target, true)
+        }
+    }
+}
