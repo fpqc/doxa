@@ -42,6 +42,13 @@ In this [16-second demo with sound](docs/demos/read-aloud-sync.mp4?raw=1), a lon
 
 ## Building from Source
 
+### Doxa 0.9.0 Alpha for Android
+
+The [Alpha release](https://github.com/fpqc/doxa/releases/tag/v0.9.0-alpha) starts a new signing history for `io.github.fpqc.doxa`. If you installed an earlier debug-signed build of this package, back up your books and metadata before uninstalling it. Uninstalling erases private app data. Future official updates will use the same release key.
+
+The official signing certificate's SHA-256 fingerprint is
+`93824c7ae883f7ddbf5ad059da4399fb5888db9de382d237431cfe29bb33857d`.
+
 The fork now lives at [fpqc/doxa](https://github.com/fpqc/doxa). Cloning it checks out `Doxa`, the default branch.
 
 ```bash
