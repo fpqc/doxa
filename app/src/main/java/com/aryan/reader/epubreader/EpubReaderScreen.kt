@@ -1526,7 +1526,7 @@ fun EpubReaderHost(
         Color(outR, outG, outB)
     }
 
-    val currentChapterInPaginatedMode by remember {
+    val currentChapterInPaginatedMode by remember(isTwoPageSpread, currentRenderModeState, paginatorState, paginatedPagerState) {
         derivedStateOf {
             if (currentRenderMode == RenderMode.PAGINATED) {
                 (paginator as? BookPaginator)?.findChapterIndexForPage(currentSpreadFirstBookPage())
