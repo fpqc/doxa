@@ -16,7 +16,7 @@ The name Doxa refers to the opinions and beliefs of the unsophisticated masses d
 
 ## Doxa in motion
 
-Both demos were recorded in the Android reader on a Pixel 11 Pro XL using *Notes from the Bindery*, a short EPUB written for the recordings.
+Both demos were recorded on a Pixel 8 Pro running [Doxa 0.9.1 Alpha](https://github.com/fpqc/doxa/releases/tag/v0.9.1-alpha) with *Notes from the Bindery*, a short EPUB written for the recordings.
 
 | Paginated EPUB overview | Rolling Curl page turn |
 | --- | --- |
