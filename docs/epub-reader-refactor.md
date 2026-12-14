@@ -1,0 +1,517 @@
+# Doxa EPUB reader host refactoring guide
+
+**Deferred · No work in progress.** Start only when the user explicitly resumes this project. The instructions in the project brief apply then. Routine reader work does not activate this plan.
+
+## Project tracker
+
+Update this section at each checkpoint. Link evidence and commits so the next agent can resume from the last validated change.
+
+- [ ] **Investigation** — Map dependencies, state owners, lifetimes and renderer boundaries. Record architectural problems and risks with evidence.
+- [ ] **Baseline** — Capture the current revision, optimized APK, tests, existing failures and reproducible Pixel 8 Pro measurements. Use [prior performance findings](performance-wins.md) as context.
+- [ ] **Planned extractions** — Order candidates after investigation. Record the invariant, owner and validation plan for each.
+- [ ] **Implementation** — Validate each extraction using sections 9–11 before moving to the next.
+- [ ] **Closeout** — Compare against baseline and deliver the assessment in section 14.
+
+| Handoff | Current record |
+| --- | --- |
+| Current work | None. On resumption read [agent instructions](../AGENTS.md) and begin section 2. |
+| Confirmed problems | Awaiting investigation |
+| Planned extraction order | Undecided |
+| Validated changes and evidence | None |
+| Open risks and blockers | Unassessed |
+
+## Original project brief
+
+I want to undertake a dedicated architectural refactoring project focused on `EpubReaderScreen.kt`, particularly `EpubReaderHost`, and its closely related components.
+
+The existing EPUB reader host is an enormous, tightly coupled piece of inherited architecture and is probably one of the most fragile parts of Doxa. Now that our major interaction improvements are working well and we have achieved excellent interactive performance on physical hardware, I want to improve the architectural foundations before accumulating substantially more features.
+
+This is not an instruction to rewrite the application, mechanically split a large file, or impose a fashionable architectural pattern. It is a request to exercise engineering judgment and make Doxa meaningfully easier to maintain, extend, debug, and test.
+
+## 1. Project philosophy and upstream relationship
+
+Doxa is an independent fork of Episteme with a distinct product philosophy, not merely a distribution of downstream patches.
+
+Our priorities are:
+
+- Exceptional interactive responsiveness.
+- Thoughtful, polished interaction design.
+- Sensible defaults without sacrificing configurability.
+- Reliable and intuitive Read Aloud functionality.
+- Efficient native rendering.
+- Long-term architectural maintainability.
+- Preservation of useful upstream engineering work where practical.
+
+Doxa's architectural quality, correctness, performance, and maintainability take precedence over automatic merge compatibility with Episteme.
+
+Do not preserve problematic inherited architecture solely to make future Git merges easier. It is acceptable for this refactoring project to make automatic integration of upstream reader-host changes substantially more difficult or impractical.
+
+However, there is an important distinction between the reader's application-level orchestration and its underlying rendering engines.
+
+Episteme's native paginated and native vertical renderers are relatively young, actively developing alternatives to the older WebView-based renderer. We stand to benefit considerably from upstream improvements in these areas. Independently maintaining an entire native HTML/CSS rendering engine would be a substantial and potentially unnecessary undertaking.
+
+Therefore:
+
+- Treat upstream HTML/CSS processing, semantic document processing, text layout, pagination, and native rendering machinery as valuable shared infrastructure.
+- Refactor Doxa-specific orchestration and interaction logic freely where justified.
+- Prefer establishing clear boundaries between Doxa's interaction layer and the underlying renderer implementations.
+- Avoid unnecessary divergence in renderer internals that are unrelated to our objectives.
+- Where Doxa requires changes to renderer behavior, prefer narrow, meaningful extension points where practical.
+- Preserve upstream Git ancestry, attribution, and licensing.
+- Document substantial architectural divergences so future agents can locate the Doxa equivalents of upstream functionality.
+
+Future upstream improvements may be selectively adapted, backported, or reimplemented against Doxa's architecture rather than merged or cherry-picked verbatim. Relevant upstream regression tests should also be considered for adaptation.
+
+Automatic mergeability of reader-host code is expendable. Practical portability of valuable renderer improvements is not.
+
+Read the existing `AGENTS.md` and follow its development conventions where applicable. Where its upstream-maintenance requirements conflict with this new direction, these instructions take precedence. Update the relevant project documentation to reflect the revised policy.
+
+Do not unnecessarily reconstruct the existing feature-branch graph or rewrite historical commits. Preserve an intelligible record of the project's development.
+
+## 2. Investigation before implementation
+
+Before making substantial changes, study the actual current source tree and understand how the reader works.
+
+Investigate `EpubReaderScreen.kt`, `EpubReaderHost`, and their relationships with:
+
+- Native paginated rendering.
+- Native vertical rendering.
+- Legacy WebView rendering.
+- EPUB parsing and semantic content.
+- Pagination, caching, and prefetching.
+- Navigation and source locators.
+- Page-turn animations.
+- Page overview.
+- Slider and chapter navigation.
+- Read Aloud playback and synchronization.
+- Bookmarks, annotations, highlights, and search.
+- Footnotes, internal links, and jump history.
+- Reader chrome, overlays, and toolbars.
+- Typography, formatting, and layout preferences.
+- Reading-position persistence and restoration.
+- Android lifecycle and configuration changes.
+
+Identify the existing state owners, sources of truth, side effects, coroutine lifetimes, asynchronous operations, rendering dependencies, and cross-subsystem interactions.
+
+Pay particular attention to:
+
+- Large collections of unrelated mutable state.
+- Excessively broad callback interfaces.
+- Implicit dependencies between unrelated features.
+- Duplicated sources of truth.
+- Temporal coupling and implicit execution ordering.
+- Lifecycle-sensitive behavior.
+- Frequently changing state read at unnecessarily broad composition scopes.
+- Workarounds introduced to accommodate the size or complexity of the existing reader host.
+
+Distinguish inherited architectural problems from problems introduced by Doxa. Do not assume that every unusual-looking implementation is accidental; some may address real performance, compiler, lifecycle, or compatibility constraints.
+
+Investigate which portions of the current native renderers are likely to benefit from continued upstream development, and identify appropriate boundaries between those portions and Doxa-specific functionality.
+
+Prepare a concise architectural assessment, dependency map, risk assessment, and proposed extraction order before beginning substantial implementation.
+
+Maintain these as working documentation, revising them when investigation reveals that an initial assumption was incorrect. Do not turn planning into an unnecessarily elaborate documentation project.
+
+## 3. Establish a baseline
+
+Before refactoring, establish a known-good baseline of the current application.
+
+Build the application, run the relevant existing test suites, and install an appropriate optimized build on the attached Pixel 8 Pro.
+
+Record representative measurements and behavior for the important reader interactions, particularly those that have already received substantial optimization work.
+
+Retain enough information about the baseline commit, build configuration, test documents, device conditions, interaction sequences, and measurement methodology to make later comparisons meaningful.
+
+Keep a readily installable baseline APK available for comparison if practical.
+
+Identify existing test failures or known defects before beginning. Do not subsequently misattribute inherited failures to the refactoring, or dismiss newly introduced failures as inherited without evidence.
+
+## 4. Architectural objectives
+
+The objective is to reduce actual architectural complexity, not merely the number of lines in a particular file.
+
+Prefer extracting coherent responsibilities with clear ownership and narrow interfaces.
+
+Potential candidates include:
+
+- Reader navigation and location management.
+- Read Aloud session coordination and synchronization.
+- Reader chrome and overlay coordination.
+- Page overview integration.
+- Bookmark and annotation coordination.
+- Reading-position persistence and restoration.
+- Renderer lifecycle and coordination.
+- Input and gesture routing.
+- Search and internal document navigation.
+
+These are investigation candidates, not a prescribed class hierarchy. Determine the appropriate boundaries from the actual implementation.
+
+An extraction should accomplish at least one meaningful improvement:
+
+- Establish clearer ownership over related state.
+- Reduce the number of dependencies that callers need to understand.
+- Enforce an important invariant.
+- Eliminate duplicated or unnecessary coordination logic.
+- Isolate asynchronous operations and their cancellation semantics.
+- Make important behavior independently testable.
+- Reduce the scope of observable state dependencies.
+- Separate Doxa-specific interaction policy from reusable rendering machinery.
+
+Do not merely move dozens of mutable state references and callbacks into another file or parameter object and call that an architectural improvement.
+
+In particular, investigate existing broad state containers such as `EpubRenderState`. Bundling unrelated mutable state together may solve a practical implementation problem, but it does not necessarily establish meaningful state ownership. Determine why these containers exist before attempting to replace them.
+
+Where appropriate, extract pure logic into independently testable functions or small controllers. Keep Compose-specific presentation, state lifetime, and lifecycle concerns in appropriate composables.
+
+Prefer direct, comprehensible code over unnecessary abstraction.
+
+Do not introduce generic event buses, elaborate reducer hierarchies, dependency injection frameworks, unnecessary repositories, speculative extension frameworks, or additional layers of indirection merely to satisfy an architectural pattern.
+
+Do not impose MVVM, MVI, Clean Architecture, or any other architectural methodology indiscriminately. Use patterns where they solve demonstrated problems.
+
+Do not pursue arbitrary limits on file length, function length, class count, or parameter count. A smaller and more comprehensible reader host should emerge naturally from improved separation of concerns.
+
+## 5. Renderer separation
+
+An important secondary objective of this project is to improve the separation between Doxa's application-level interaction logic and the evolving native rendering engines.
+
+Conceptually, Doxa's reader orchestration should own such concerns as:
+
+- Navigation intent and interaction policy.
+- Reader chrome and overlays.
+- Overview behavior.
+- Page-turn interaction policy.
+- Read Aloud coordination.
+- User preferences.
+- Bookmarks and reading-position management.
+
+The underlying rendering machinery should primarily own such concerns as:
+
+- Semantic document representation.
+- HTML and CSS processing.
+- Text measurement and layout.
+- Pagination and content fragmentation.
+- Page and block rendering.
+- Source-location mapping.
+- Resource loading and renderer-specific caches.
+
+This is a conceptual distinction, not an instruction to introduce a particular module structure or formal renderer abstraction.
+
+Investigate whether existing interfaces and abstractions can be improved or reused. Do not create a new generic renderer framework merely for hypothetical future portability.
+
+The native paginated renderer, native vertical renderer, and WebView renderer have legitimately different capabilities and implementation requirements. Do not force them into an artificial uniform interface that obscures useful differences or introduces substantial overhead.
+
+Where shared behavior genuinely exists, centralize it appropriately. Where renderer-specific behavior is necessary, keep it explicit.
+
+The desired outcome is that future improvements to Episteme's native rendering engines can be investigated and selectively integrated without requiring substantial rewrites of Doxa's distinctive reader experience.
+
+Conversely, future changes to Doxa's reader interaction design should not unnecessarily require modifying the underlying document layout engine.
+
+Do not rewrite the renderers themselves as part of this project unless a narrowly scoped change is genuinely necessary to establish a sound boundary.
+
+## 6. Strict behavior-preservation requirements
+
+This is an architectural refactor, not a redesign or feature-development project.
+
+Preserve current user-visible behavior, defaults, settings, animations, gestures, navigation semantics, and supported rendering modes.
+
+In particular, preserve:
+
+### Page overview
+
+- Existing entry and exit animations.
+- Continuous transitions between ordinary reading and overview.
+- Fling physics and settling behavior.
+- Interruption and reversal behavior.
+- Live page previews during rapid, long-distance flings.
+- Slider integration.
+- Page selection and navigation.
+- Existing page composition identity across transitions.
+- Lazy composition, eviction, caching, and prefetching.
+- Bounded memory consumption as book length increases.
+
+Do not reintroduce the previously fixed overview transition flicker.
+
+Do not replace live rendering with screenshots or degrade preview quality or throughput to simplify the architecture.
+
+### Page turning
+
+- Existing page-curl geometry and visual appearance.
+- Animation timing and easing.
+- Gesture tracking and interruption behavior.
+- Correct drawing and stacking order between neighboring pages.
+- Right-to-left navigation and supported spread configurations.
+- Existing alternative page-turn styles and animation preferences.
+
+Be particularly careful when moving modifiers or introducing composable boundaries. Drawing order, composition identity, and state lifetime can change even when the apparent business logic remains identical.
+
+### Read Aloud
+
+- Existing synchronization semantics and modal behavior.
+- Correct handling of manual navigation when synchronization is enabled or disabled.
+- Locate-current-chunk behavior.
+- Playback start, pause, resume, and stop.
+- Chapter transitions.
+- Playback-session ownership.
+- Cancellation of obsolete operations.
+- Protection against stale asynchronous callbacks.
+- Speech highlighting and source offsets.
+- Correct behavior during interactions with overview and other navigation controls.
+
+Preserve the distinction between semantic speech chunking and visual pagination. Changing page layout must not unnecessarily change speech segmentation.
+
+Do not reintroduce bugs involving synchronization detachment, obsolete playback requests, repeated chunks, skipped text, or incorrect chapter transitions.
+
+### Document navigation and persistence
+
+Preserve bookmarks, annotations, search, internal links, footnotes, jump history, chapter navigation, slider behavior, reading-position persistence, layout changes, and restoration.
+
+Preserve existing preferences and persisted data. Do not introduce unnecessary database migrations, cache invalidations, preference resets, or application identity changes.
+
+Preserve Android lifecycle behavior and configuration-change handling.
+
+If investigation reveals an existing unrelated defect, document it rather than silently changing behavior during the refactor. If correcting it is genuinely necessary, isolate the correction in a separate, clearly identified commit.
+
+## 7. Performance is a hard regression constraint
+
+Doxa is an ebook reader. It should be exceptionally responsive on a Pixel 8 Pro, which is a three-year-old flagship device, not contemporary high-end hardware.
+
+We have already invested substantial effort in achieving excellent interactive performance, particularly during page overview and rapid navigation.
+
+Do not sacrifice this work in exchange for cleaner-looking source code.
+
+Preserve the existing optimizations involving:
+
+- Narrow Compose recomposition scopes.
+- Deferred reads of frequently changing state.
+- Composition identity.
+- Cache-only page lookup during speculative composition.
+- Lazy page composition and eviction.
+- Existing pagination-cache ownership.
+- Paginator replacement and generation invalidation.
+- Animation continuity.
+- Rendering throughput during rapid navigation.
+
+Moving state into a controller or another composable does not automatically improve performance. Understand the resulting observable-state dependency graph and verify that state reads have not moved into broader invalidation scopes.
+
+Do not introduce additional page retention, unbounded caches, duplicated page representations, unnecessary allocations on hot paths, or redundant synchronization mechanisms.
+
+Do not introduce architectural layers that cause unnecessary work during each animation frame.
+
+The previously achieved settled-pagination performance, including the extremely low measured jank rate during overview navigation, is an important baseline. Preserve it within reasonable measurement variability.
+
+Do not game performance measurements by restricting interactions, reducing preview throughput, shortening fling distances, lowering display refresh rate, removing animations, or otherwise doing less useful work.
+
+## 8. Explicit exclusion: pagination optimization
+
+Do not optimize the paginator as part of this project.
+
+Pagination has previously been profiled. It temporarily consumes substantial CPU and RAM, but completes within a few seconds for reasonable EPUBs and took approximately twenty seconds in a particularly demanding torture test.
+
+This is an accepted trade-off at present.
+
+We know that interactive performance is somewhat worse while initial pagination is actively competing for system resources. This is not currently a sufficient reason to modify the overview or other interaction features.
+
+If we eventually decide that concurrent pagination performance is unacceptable, the appropriate first investigation will be into the pagination workload, resource scheduling, memory behavior, and related engine internals.
+
+It is not appropriate to compromise an otherwise performant overview implementation to compensate for a transient workload originating in another subsystem.
+
+Preserve pagination throughput, existing cache behavior, and pagination correctness during this refactor.
+
+You may document opportunities for future paginator improvements, but do not pursue them as part of the current project.
+
+Do distinguish the existing cold-pagination performance characteristics from newly introduced performance regressions. The former are accepted; the latter are not.
+
+## 9. Incremental implementation strategy
+
+Perform this refactor incrementally.
+
+Do not undertake an enormous simultaneous rewrite of the reader host and all of its dependent subsystems.
+
+Use small, coherent, independently reviewable commits.
+
+For each meaningful extraction:
+
+1. Identify the responsibility and its existing dependencies.
+2. Determine the intended state ownership and interface.
+3. Identify behavior and performance risks.
+4. Establish or strengthen relevant behavioral regression tests.
+5. Perform the smallest coherent extraction or restructuring.
+6. Build the application and run relevant tests.
+7. Exercise affected behavior on the attached physical device.
+8. Verify that important performance characteristics remain intact.
+9. Commit the validated change before proceeding.
+
+Separate mechanical code movement from substantive changes to state ownership, control flow, or lifecycle semantics whenever practical.
+
+Make it possible for a future reviewer to distinguish straightforward relocation from architectural changes.
+
+Do not rewrite working subsystems simply because an alternative implementation would be aesthetically cleaner.
+
+If an extraction exposes a deeper architectural problem, investigate it before introducing compensating abstractions or workarounds.
+
+If a proposed refactoring direction proves unproductive, revert or revise it. Do not persist with a bad architectural decision merely because substantial effort has already been invested.
+
+Keep the repository in a usable state at meaningful checkpoints.
+
+## 10. Automated regression testing
+
+Use existing tests extensively, and add new tests where refactoring makes important behavior independently testable.
+
+Prioritize behavioral tests and meaningful invariants rather than superficial source-code structure tests.
+
+Where appropriate, test:
+
+- State-transition behavior.
+- State ownership.
+- Asynchronous cancellation.
+- Stale-result rejection.
+- Playback-session replacement.
+- Navigation intent and resolution.
+- Reading-position restoration.
+- Renderer lifecycle transitions.
+- Cache invalidation and replacement.
+- Interactions between independently extracted subsystems.
+
+Do not weaken existing assertions merely to make a refactored implementation pass.
+
+Do not remove valuable regression coverage simply because a test needs adaptation to a new architecture.
+
+Avoid tests that depend on incidental function names, exact source-code strings, or arbitrary implementation details when runtime behavior can be tested instead.
+
+Do not create redundant tests solely to increase a test-count metric.
+
+Successful compilation and passing unit tests are necessary but not sufficient. This application has important interactive properties that must be evaluated on physical hardware.
+
+## 11. Physical-device validation
+
+You have persistent ADB access to the dedicated Pixel 8 Pro. Use it extensively.
+
+Treat the device as a permanent interactive testing and performance reference platform, not merely as a destination for installing completed builds.
+
+Use the existing device-testing infrastructure and develop small, reusable interaction scripts where useful.
+
+Exercise both ordinary and adversarial interaction patterns, including:
+
+- Rapid consecutive page turns.
+- Long-distance overview flings.
+- Repeated flings in opposing directions.
+- Interrupting animations midway through execution.
+- Rapidly entering and exiting overview.
+- Selecting pages while navigating through overview.
+- Slider scrubbing.
+- Chapter navigation.
+- Bookmark creation, removal, and navigation.
+- Search-result navigation.
+- Internal links and footnotes.
+- Read Aloud playback and synchronization.
+- Playback interruptions and session replacement.
+- Chapter boundaries during playback.
+- Navigation while Read Aloud is active.
+- Changes to typography, viewport dimensions, and layout.
+- Leaving and reopening books.
+- Android lifecycle and configuration changes.
+
+Test combinations of these operations. Many of the most important bugs arise from subsystem interactions rather than isolated feature behavior.
+
+Continue doing the equivalent of repeatedly flinging, wringing, interrupting, reversing, and stressing the application to discover behavior that would be difficult to identify through source inspection alone.
+
+Use screenshots, recordings, logs, frame timing, memory measurements, and Perfetto traces where appropriate.
+
+Do not assume that ADB input sequences perfectly represent every human gesture. Use instrumentation or other established testing mechanisms where more precise gesture timing or input control is required.
+
+Compare against the established baseline under comparable conditions.
+
+Account for display refresh rate, thermal state, background activity, build optimization, cache state, and measurement variability when interpreting performance results.
+
+Use repeated measurements where appropriate rather than declaring a regression or improvement on the basis of a single noisy run.
+
+Preserve the previously achieved settled-pagination performance. If a refactoring produces reproducible jank, increased memory consumption, reduced preview throughput, flicker, or other interaction regressions, investigate and correct it before continuing.
+
+Do not spend time optimizing unrelated existing cold-pagination contention.
+
+## 12. Maintainability and future agent development
+
+The resulting architecture should be easier for both human maintainers and future AI coding agents to understand.
+
+A future agent investigating a Read Aloud defect should not need to comprehend the entirety of the reader host, all toolbar behavior, and unrelated renderer configuration merely to understand the relevant state transitions.
+
+Similarly, a future agent adapting an upstream CSS or pagination fix should not need to reconstruct Doxa's overview or navigation policy.
+
+Where necessary, document:
+
+- Major subsystem responsibilities.
+- State ownership.
+- Important invariants.
+- Renderer boundaries.
+- Lifecycle and cancellation assumptions.
+- Performance-sensitive state reads.
+- Significant divergence from upstream.
+- Non-obvious interactions between subsystems.
+
+Comments should explain why an important constraint exists, particularly where an apparently simpler implementation would reintroduce a previously fixed bug or performance regression.
+
+Avoid excessive comments that merely restate the code.
+
+Update `AGENTS.md` to capture durable architectural and performance constraints discovered during the refactoring.
+
+Where a constraint can be mechanically enforced through a meaningful test or existing tooling, prefer that over relying exclusively on prose instructions.
+
+## 13. Progress reporting and autonomy
+
+Maintain a concise, visible progress checklist throughout the project.
+
+The checklist should show:
+
+- Investigation and baseline status.
+- Identified architectural problems.
+- Planned extractions.
+- Current work.
+- Completed and validated changes.
+- Outstanding risks or unresolved issues.
+
+Provide meaningful progress updates rather than merely exposing long shell commands or raw build output.
+
+Proceed autonomously through investigation, implementation, testing, and validation. You have access to the repository, build environment, and physical testing device.
+
+Exercise judgment about the appropriate scope and extraction order. Do not require approval for routine architectural decisions that fall within these instructions.
+
+Escalate genuinely consequential uncertainties, such as a proposed change that would substantially alter user-visible behavior, require a major renderer rewrite, jeopardize persisted data, or compromise an important existing capability.
+
+If an unexpected obstacle makes a particular extraction inadvisable, document why and continue with other worthwhile work rather than repeatedly attempting the same failing approach.
+
+## 14. Completion criteria
+
+The project is successful when:
+
+- Major reader responsibilities have clearer boundaries and identifiable owners.
+- The reader host has fewer direct dependencies and less internal cross-subsystem coordination.
+- Important state transitions can be understood and tested without instantiating the entire reader screen.
+- Unnecessary shared mutable state and implicit coupling have been reduced.
+- Doxa-specific interaction logic is better separated from reusable rendering machinery.
+- Future upstream renderer improvements remain practically adaptable.
+- Current user-visible behavior and persisted data are preserved.
+- Existing regression coverage remains meaningful.
+- There are no reproducible interactive performance regressions on the Pixel 8 Pro.
+- Future maintenance and feature development are materially easier.
+
+At completion, provide:
+
+- A before-and-after architectural summary.
+- A description of the resulting subsystem boundaries and state ownership.
+- A summary of the important changes and their rationale.
+- Build and automated test results.
+- Physical-device validation results.
+- Baseline-versus-final performance comparisons.
+- Known remaining architectural weaknesses.
+- Significant divergences from upstream.
+- Trade-offs made during implementation.
+- Recommended future work that was deliberately excluded from this project.
+
+Do not measure success primarily by the number of lines removed from `EpubReaderScreen.kt`, number of files created, number of classes introduced, number of commits, or number of tests added.
+
+Exercise engineering judgment about when to stop. If further decomposition would introduce more indirection than it removes complexity, leave that portion alone.
+
+The objective is a faster-to-understand, safer-to-modify, equally performant reader with sound architectural foundations.
+
+We are not trying to make Doxa conform to an architectural textbook. We are trying to make an already good application substantially less fragile without sacrificing the qualities that make it good.
