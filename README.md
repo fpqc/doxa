@@ -115,3 +115,13 @@ Doxa uses these open source libraries.
 ## License
 
 Licensed under the GNU Affero General Public License v3.0 only (AGPL-3.0-only). See the [LICENSE](LICENSE) file.
+
+### Doxa-specific contributions
+
+To the extent that I (fpqc) hold any copyright or related rights in my original contributions to Doxa, I dedicate those contributions to the public domain under [CC0 1.0 Universal](LICENSE-CC0).
+
+No attribution, acknowledgment, or permission is requested.
+
+That said, if you find anything here worth stealing, I’d be chuffed to hear about it. Let me know if you feel like it.
+
+This dedication does not affect the rights of upstream authors or third parties. Doxa as a combined work remains licensed under AGPL-3.0-only.
