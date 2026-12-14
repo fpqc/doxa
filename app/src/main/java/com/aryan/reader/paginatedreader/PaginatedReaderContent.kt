@@ -193,6 +193,7 @@ internal fun PaginatedReaderContent(
     hideImages: Boolean = false,
     horizontalPadding: Dp,
     verticalPadding: Dp,
+    onGetCachedPage: (Int) -> Page?,
     onGetPage: (Int) -> Page?,
     onGetChapterIndex: (Int) -> Int?,
     onGetChapterPath: (Int) -> String?,
@@ -386,8 +387,14 @@ internal fun PaginatedReaderContent(
         // excluded — background pagination bumps it per chapter, and resetting
         // here would blank every visible page to the loading placeholder each
         // time. The fetch below refreshes stale content without blanking.
-        var pageContent by remember(bookPageIndex) { mutableStateOf<Page?>(null) }
-        var currentChapterPath by remember { mutableStateOf<String?>(null) }
+        // Let HorizontalPager precompose the real preview on a cache hit.
+        // The effect below still handles misses, changes and chapter prefetch.
+        var pageContent by remember(bookPageIndex) {
+            mutableStateOf(if (onOverviewPageSelected != null) onGetCachedPage(bookPageIndex) else null)
+        }
+        val currentChapterPath = remember(bookPageIndex, uiState.generation) {
+            onGetChapterPath(bookPageIndex)
+        }
         var pageLayoutCoordinates by remember { mutableStateOf<LayoutCoordinates?>(null) }
         val pageChapterIndex = onGetChapterIndex(bookPageIndex)
         // Page char range derived from the fetched blocks. Unknown until content
@@ -457,8 +464,6 @@ internal fun PaginatedReaderContent(
                 val fetchDuration = System.currentTimeMillis() - fetchStartTime
                 Timber.tag("PageTurnDiag").d("Page $bookPageIndex: Content fetched in ${fetchDuration}ms")
             }
-
-            onGetChapterPath(bookPageIndex)?.let { currentChapterPath = it }
         }
 
         LaunchedEffect(bookPageIndex, pageChapterIndex, currentChapterPath, themedPageContent) {
