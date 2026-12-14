@@ -31,6 +31,7 @@ internal fun EpubOverviewPager(
     state: PagerState,
     modifier: Modifier,
     reverseLayout: Boolean,
+    readingPageModifier: (Int) -> Modifier = { Modifier },
     captureOverviewPage: @Composable (Int) -> Modifier = { Modifier },
     bookmarkCorner: @Composable (Int) -> Unit,
     onSelect: ((Int) -> Unit)?,
@@ -73,28 +74,33 @@ internal fun EpubOverviewPager(
                 )
             }
         ) { index ->
-            if (progress == 0f && onSelect == null) {
-                page(index, true)
-                return@HorizontalPager
-            }
-            // Measure at reading size so the thumbnail keeps the same lines and page breaks.
-            Box(Modifier.layout { measurable, slot ->
-                val child = measurable.measure(Constraints.fixed(pageWidth, pageHeight))
-                val scale = slot.maxWidth.toFloat() / pageWidth.coerceAtLeast(1)
-                layout(slot.maxWidth, (pageHeight * scale).toInt()) {
-                    child.placeWithLayer(0, 0) {
-                        transformOrigin = TransformOrigin(0f, 0f)
-                        scaleX = scale
-                        scaleY = scale
-                        clip = true
+            val reading = progress == 0f && onSelect == null
+            // Keep one composition per lazy item. Curl z-order belongs on this outer Box.
+            val frame = if (reading) {
+                readingPageModifier(index)
+            } else {
+                // Measure at reading size so the thumbnail keeps the same lines and page breaks.
+                Modifier.layout { measurable, slot ->
+                    val child = measurable.measure(Constraints.fixed(pageWidth, pageHeight))
+                    val scale = slot.maxWidth.toFloat() / pageWidth.coerceAtLeast(1)
+                    layout(slot.maxWidth, (pageHeight * scale).toInt()) {
+                        child.placeWithLayer(0, 0) {
+                            transformOrigin = TransformOrigin(0f, 0f)
+                            scaleX = scale
+                            scaleY = scale
+                            clip = true
+                        }
                     }
-                }
-            }.then(captureOverviewPage(index))) {
-                page(index, false)
+                }.then(captureOverviewPage(index))
+            }
+            Box(frame) {
+                page(index, reading)
                 if (onSelect != null) {
                     Box(Modifier.matchParentSize().clickable { onSelect(index) })
                 }
-                Box(Modifier.align(AbsoluteAlignment.TopRight)) { bookmarkCorner(index) }
+                if (!reading) {
+                    Box(Modifier.align(AbsoluteAlignment.TopRight)) { bookmarkCorner(index) }
+                }
             }
         }
     }
