@@ -19,19 +19,19 @@ import androidx.compose.ui.graphics.drawscope.withTransform
 import androidx.compose.ui.graphics.layer.drawLayer
 import androidx.compose.ui.graphics.rememberGraphicsLayer
 
-private const val CurlStrips = 24
-
 /** A rolling sheet with live page content and a soft shadow on the page underneath. */
 @Composable
 fun Modifier.rollingPageCurl(
     pageOffsetProvider: () -> Float,
-    touchYProvider: () -> Float?,
     paperColor: Color,
     textureBitmap: ImageBitmap? = null,
     textureAlpha: Float = 0f,
-    rightToLeft: Boolean = false
+    rightToLeft: Boolean = false,
+    spread: Boolean = false,
+    backwardProvider: () -> Boolean = { false }
 ): Modifier {
     val pageLayer = rememberGraphicsLayer()
+    val sheet = remember { RollingPageGeometry() }
     val matrix = remember { Matrix() }
 
     val darkPaper = sharedReaderPaperIsDark(paperColor)
@@ -47,72 +47,90 @@ fun Modifier.rollingPageCurl(
             }
         }
 
-        val progress = -pageOffsetProvider()
+        val offset = pageOffsetProvider()
         val width = size.width
         val height = size.height
-        if (progress <= 0.001f || progress >= 1f || width <= 0f || height <= 0f) {
+        if (offset == 0f || offset <= -1f || offset >= 1f || width <= 0f || height <= 0f ||
+            (!spread && offset > 0f)
+        ) {
             drawPaper()
             drawContent()
             return@drawWithContent
         }
 
-        val curl = RollingPageGeometry(width, height, progress, touchYProvider())
-        fun screenX(x: Float) = if (rightToLeft) width - x else x
-
-        val bendX = screenX(curl.projectedX(0f))
-        val edgeX = screenX(curl.edge)
-        val direction = if (rightToLeft) -1f else 1f
-        val shadowEnd = (edgeX + direction * width * 0.13f).coerceIn(0f, width)
-        val shadowWidth = kotlin.math.abs(shadowEnd - edgeX)
-        if (shadowWidth > 0f) {
-            val opacity = minOf(progress * 30f, (1f - progress) * 18f, 1f)
-            val rim = if (darkPaper) Color.White else Color.Black
-            drawRect(
-                brush = Brush.horizontalGradient(
-                    0f to rim.copy(alpha = (if (darkPaper) 0.12f else 0.28f) * opacity),
-                    0.15f to rim.copy(alpha = (if (darkPaper) 0.11f else 0.22f) * opacity),
-                    0.55f to rim.copy(alpha = (if (darkPaper) 0.045f else 0.08f) * opacity),
-                    1f to Color.Transparent,
-                    startX = edgeX,
-                    endX = edgeX + direction * width * 0.13f
-                ),
-                topLeft = Offset(minOf(edgeX, shadowEnd), 0f),
-                size = Size(shadowWidth, height)
-            )
+        // Both spread slots independently sample the same sheet. Each slot owns
+        // one stationary half and one face, so no cross-slot bitmap capture is needed.
+        val backward = spread && backwardProvider()
+        val front = (offset < 0f) != backward
+        val scene = if (offset < 0f) -offset else 1f - offset
+        val progress = when {
+            backward -> 1f - scene
+            spread -> scene
+            else -> scene * 0.5f // The entire leaf exits a single viewport by half-turn.
         }
+        sheet.project(progress, spread, width)
+        val mirror = rightToLeft != backward
+        fun screen(x: Float) = if (mirror) width - x else x
+        val binding = sheet.x[0]
+        val fold = sheet.x[sheet.fold]
+        val tip = sheet.x[100]
+        val faceStart = if (front) sheet.fold else 0
+        val faceEnd = if (front) 100 else sheet.fold
+        val visibleStart = if (front) fold else tip
+        val visibleEnd = if (front) tip else binding
 
-        // Record once per frame. Each strip reuses the display list, including images and highlights.
         pageLayer.clip = true
         pageLayer.record {
             drawPaper()
             this@drawWithContent.drawContent()
         }
 
-        var sourceX = screenX(curl.sourceX(0f))
-        var projectedX = bendX
-        var scale = curl.heightScale(0f)
-        for (strip in 1..CurlStrips) {
-            val fraction = strip.toFloat() / CurlStrips
-            val nextSourceX = screenX(curl.sourceX(fraction))
-            val nextProjectedX = screenX(curl.projectedX(fraction))
-            val nextScale = curl.heightScale(fraction)
-            val left = minOf(projectedX, nextProjectedX)
-            val right = maxOf(projectedX, nextProjectedX)
-            if (right > left && nextSourceX != sourceX) {
-                setCurlStripTransform(
-                    matrix, curl.pivotY, sourceX, nextSourceX, projectedX, nextProjectedX, scale, nextScale
-                )
-                withTransform({
-                    clipRect(left = left, right = right)
-                    transform(matrix)
-                }) {
-                    drawLayer(pageLayer)
-                }
-            }
+        if (spread) {
+            val a = screen(if (front) 0f else maxOf(binding, tip))
+            val b = screen(if (front) fold else width)
+            clipRect(left = minOf(a, b), right = maxOf(a, b)) { drawLayer(pageLayer) }
+        }
 
-            sourceX = nextSourceX
-            projectedX = nextProjectedX
-            scale = nextScale
+        val strength = minOf(1f, progress * 16f, (1f - progress) * 16f)
+        val shade = if (darkPaper) Color.White else Color.Black
+        fun shadow(edge: Float, extent: Float) {
+            val a = screen(edge)
+            val b = screen(edge + extent)
+            drawRect(
+                Brush.horizontalGradient(
+                    0f to shade.copy(alpha = strength * if (darkPaper) 0.11f else 0.26f),
+                    0.35f to shade.copy(alpha = strength * 0.08f),
+                    1f to Color.Transparent, startX = a, endX = b
+                ),
+                topLeft = Offset(minOf(a, b), 0f),
+                size = Size(kotlin.math.abs(extent), height)
+            )
+        }
+        if (front && spread) shadow(fold, -width * 0.055f)
+        if ((!spread || !front) && tip >= binding) shadow(tip, width * if (spread) 0.065f else 0.13f)
+
+        // The outer part occludes the returning face up to the tip. Clip the
+        // hidden portion explicitly so either pager draw order gives the same leaf.
+        if (visibleEnd <= maxOf(0f, visibleStart)) return@drawWithContent
+        val span = (width - binding) * if (front) 1f else -1f
+        for (i in faceStart until faceEnd) {
+            val x0 = sheet.x[i]
+            val x1 = sheet.x[i + 1]
+            val start = maxOf(0f, visibleStart, minOf(x0, x1))
+            val end = minOf(width, visibleEnd, maxOf(x0, x1))
+            if (end <= start) continue
+            val a = screen(start)
+            val b = screen(end)
+            setCurlStripTransform(
+                matrix, height * 0.5f,
+                screen(binding + span * (i * 0.01f)), screen(binding + span * ((i + 1) * 0.01f)),
+                screen(x0), screen(x1), sheet.scale[i], sheet.scale[i + 1]
+            )
+            clipRect(left = minOf(a, b), right = maxOf(a, b)) {
+                withTransform({ transform(matrix) }) { drawLayer(pageLayer) }
+                val compression = 1f - (end - start) * 100f / kotlin.math.abs(span)
+                if (compression > 0f) drawRect(shade, alpha = compression * strength * 0.18f)
+            }
         }
     }
 }

@@ -31,6 +31,19 @@ fun isDesktopOnlyBuild(): Boolean {
 
 val desktopOnlyBuild = isDesktopOnlyBuild()
 
+val rollingPageGenerator = layout.projectDirectory.file("src/buildTools/java/GenerateRollingPageSamples.java")
+val rollingPageSources = layout.buildDirectory.dir("generated/rollingPageSamples/kotlin")
+val generateRollingPageSamples by tasks.registering(JavaExec::class) {
+    description = "Generates the reader's rolling curl samples from its fitted model."
+    javaLauncher.set(project.extensions.getByType<JavaToolchainService>().launcherFor {
+        languageVersion.set(JavaLanguageVersion.of(21))
+    })
+    inputs.file(rollingPageGenerator).withPathSensitivity(PathSensitivity.RELATIVE)
+    outputs.dir(rollingPageSources)
+    mainClass.set(rollingPageGenerator.asFile.absolutePath)
+    args(rollingPageSources.get().asFile.absolutePath)
+}
+
 if (!desktopOnlyBuild) {
     apply(plugin = "com.android.kotlin.multiplatform.library")
 } else {
@@ -281,6 +294,7 @@ kotlin {
 
     sourceSets {
         val commonMain by getting
+        commonMain.kotlin.srcDir(generateRollingPageSamples)
         val desktopMain by getting
         // Skia-backed image decoding shared by iOS and desktop. Kept in its own
         // intermediate source set because commonMain cannot import org.jetbrains.skia.
