@@ -1,28 +1,46 @@
 # Doxa EPUB reader host refactoring guide
 
-**Deferred · No work in progress.** Start only when the user explicitly resumes this project. The instructions in the project brief apply then. Routine reader work does not activate this plan.
+**Active.** Resume from the last validated checkpoint and Git history. Validate each extraction against baseline before committing it. Record evidence and reconsider the plan after each commit. Continue independently within the agreed scope.
 
 ## Project tracker
 
 Update this section at each checkpoint. Link evidence and commits so the next agent can resume from the last validated change.
 
-- [ ] **Investigation** — Map dependencies, state owners, lifetimes and renderer boundaries. Record architectural problems and risks with evidence.
+- [x] **Investigation** — Map dependencies, state owners, lifetimes and renderer boundaries. Record architectural problems and risks with evidence.
 - [ ] **Baseline** — Capture the current revision, optimized APK, tests, existing failures and reproducible Pixel 8 Pro measurements. Use [prior performance findings](performance-wins.md) as context.
-- [ ] **Planned extractions** — Order candidates after investigation. Record the invariant, owner and validation plan for each.
+- [x] **Planned extractions** — Order candidates after investigation. Record the invariant, owner and validation plan for each.
 - [ ] **Implementation** — Validate each extraction using sections 9–11 before moving to the next.
 - [ ] **Closeout** — Compare against baseline and deliver the assessment in section 14.
 
 | Handoff | Current record |
 | --- | --- |
-| Current work | None. On resumption read [agent instructions](../AGENTS.md) and begin section 2. |
-| Confirmed problems | Awaiting investigation |
-| Planned extraction order | Undecided |
-| Validated changes and evidence | None |
-| Open risks and blockers | Unassessed |
+| Current work | Establish automated and physical baseline at `3fd89f4d`. No application edits yet. |
+| Confirmed problems | Duplicate origin selection and destination lookup, scattered scrub cancellation, repeated progress calculations, intertwined Sync effects and renderer callbacks. |
+| Planned extraction order | Jump locations, slider cancellation, position calculations, then reassess speech effects and renderer wiring. See below. |
+| Validated changes and evidence | None yet. |
+| Open risks and blockers | Optimized verifier, pager identity, obsolete callbacks, late CFI writes and cross-profile app updates. |
 
-## Planning notes for resumption
+## Architecture at 3fd89f4d
 
-Prepared against Doxa `0b3cd89e`. This is a proposed route, not a completed investigation or a measured baseline. Start with section 2 when resumed. Recheck the symbols below in [EpubReaderScreen.kt](../app/src/main/java/com/aryan/reader/epubreader/EpubReaderScreen.kt) at the actual starting revision.
+The [Android host](../app/src/main/java/com/aryan/reader/epubreader/EpubReaderScreen.kt) runs inside `AppNavigation`’s `key(selectedBookId)`. Switching tabs destroys the old composition and its coroutine scope. Chapter, scroll and page fields can survive recreation via `rememberSaveable`. They are distinct from the durable position. Keep this outer boundary.
+
+| Interaction | Ownership and flow | Constraint |
+| --- | --- | --- |
+| Book open and reflow | The screen checks extraction readiness. The host chooses preferences and format, owns the pager and receives the paginator from `EpubReaderRenderSurfaces`. Restoration waits for chapter counts. | The host suppresses observed page updates during reconfiguration. Explicit jumps publish an epoch and anchor before scrolling. Avoid saving temporary page zero. |
+| Rendering | Semantic parsing, text measurement, page fragments and navigation indices belong to the engine. `BookPaginator` owns caches and generation. `PaginatedReader` passes cachedPage for speculative reads. Native vertical uses locator and progress requests with independent counters. WebView loads chapter chunks and resolves CFI through JavaScript. | Keep mode differences explicit. Preserve renderSurfaces outside the Scaffold lambda and the current EpubRenderState boundary for ART verification. Avoid reading rapidly changing pager values higher in Compose. |
+| Controls and overview | Bars, format and search determine overview visibility. A derived settled position supplies the return thumbnail. The pager owns motion and the renderer owns live previews and curl drawing. Toolbar, volume and keyboard callbacks dispatch navigation. | Preserve page identity, modifier order, RTL and spread mapping. The current slider preference stays functional. Possible future removal is a separate product decision. |
+| Search, annotations and history | Search owns results. Host cancels the previous search job and remembers origins. TOC, drawer, images, notes, links and footnotes resolve destinations differently. ReaderJumpHistory records semantic Back/Forward. Slider returns use a separate chapter-relative origin. Bookmark and highlight state reloads and saves per book. | Capture before navigation. Search preview and confirmation differ. Do not treat a visible preview, a jump entry and a saved location as interchangeable. |
+| Persistence | Page observation updates lastKnownLocator. Pause, stop and disposal flush synchronously. Exact saves may follow from active speech or WebView. Tab changes await live capture and pending writes through MainViewModel. | Retained CFI must belong to the same chapter. The 1.5 s vertical debounce waits for restore completion. Preserve page-based end detection separately from character offsets. |
+| Speech and lifecycle | ReadAloudSyncController decides phase and actions. Host applySync couples transport to permission, paginated start and WebView lookup. ReaderSpeechRequests invalidates stale work. TtsSessionObserver and TtsHighlightHandler follow service state. Media overlays and Listen have separate ownership. | Opening controls holds eligible playback. Play resumes the passage, selection may start at the new visible words. Keep request identity, view identity and chapter checks across suspension and disposal. A page break must not resegment speech. |
+
+### Decisions after investigation
+
+Comparison with upstream `a52badd6` shows the jump helpers and persistence duplication are inherited. Doxa adds overview return state and Sync coordination. The existing navigation holder also mixes jobs, slider values, formatting, footnotes and AI notices. Extract only proven responsibilities.
+
+1. Consolidate jump origin and target resolution in EpubJumpHistory. The host currently picks the authoritative page twice for one origin. A slider locator miss can repeat a lookup that falls through to page content. Preserve explicit locator priority, native vertical indices, WebView pixel offsets, and opt-in synthetic page fallback. Keep scroll and history writes outside. Exercise all modes and test missing and partial pages.
+2. Scope the 200 ms pending scrub and its origin to one owner. Today the overlay manipulates a job, generation and nullable origin in navigation. Characterize rapid replacement, delayed cleanup, explicit jump, finish and overview bypass before changing it. Avoid creating a separate slider-off architecture.
+3. Share bounded progress calculation where exact, in-memory and paginated saves agree. Preserve distinct offset sources, timeouts, write ordering and end conditions. Test reopening, tab switch and reflow.
+4. Reassess whether separating WebView speech readiness from action dispatch reduces dependencies. Keep the existing controller authoritative. Require stale-result and interruption tests before moving effects. Revisit chrome and renderer wiring only when a concrete invariant justifies it.
 
 ### Trace one trip through the reader
 
@@ -32,9 +50,9 @@ Start speech, open overview, scrub across a chapter boundary, then try two endin
 - Which passage is held or playing, who paused it, and which request may still complete?
 - Which component writes each value, what observes it, and what cancels the work on book, layout, session or lifecycle changes?
 
-Trace both directions from UI callbacks through effects to renderer or service feedback. Add interrupted gestures and a delayed result after session replacement. Compare the vertical modes using manual scroll and Locate. Use the same ownership map for search, links, footnotes, annotations, bookmarks, chrome and preferences. Mark inherited constraints separately from Doxa additions. Confirm the order below only after this map and the baseline.
+Trace both directions from UI callbacks through effects to renderer or service feedback. Add interrupted gestures and a delayed result after session replacement. Compare the vertical modes using manual scroll and Locate. Use the same ownership map for search, links, footnotes, annotations, bookmarks, chrome and preferences. Mark inherited constraints separately from Doxa additions. Revisit the order after each measured change.
 
-### Candidate sequence
+### Validation reference
 
 | Step | Proposed boundary | Evidence to collect before moving on |
 | --- | --- | --- |

@@ -12,7 +12,7 @@ Ask the user before creating any branch, including temporary branches and branch
 
 Follow Doxa’s own interaction design and architecture. Keep useful upstream HTML, CSS, layout, pagination and renderer improvements practical to adapt. Review related tests when bringing over a fix. Preserve attribution, licensing and Git ancestry.
 
-The [EPUB reader host refactor](docs/epub-reader-refactor.md) remains paused until the user explicitly resumes it. Once active, update the tracker at each checkpoint.
+The [EPUB reader host refactor](docs/epub-reader-refactor.md) is active. Read the tracker and committed history when resuming. Validate one responsibility at a time, commit it, update the tracker and reconsider the remaining plan before continuing autonomously.
 
 ## Android testing
 
