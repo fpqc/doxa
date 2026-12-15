@@ -73,6 +73,10 @@ class RollingPageGeometryTest {
         assertTrue(abs(sheet.x[100] - 340f) < 1f)
         val earlier = motion.progress(0.77f, backward = true, spread = false, dragging = true)
         sheet.project(earlier, false, 1008f)
+        // At 23% travel the tip is already visible. At 20% it is still offscreen.
+        assertTrue(abs(sheet.x[100] - 41f) < 1f)
+        val hidden = motion.progress(0.80f, backward = true, spread = false, dragging = true)
+        sheet.project(hidden, false, 1008f)
         assertTrue(sheet.x[100] <= 0f)
     }
 
