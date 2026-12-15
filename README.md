@@ -44,9 +44,11 @@ In this [16-second demo with sound](docs/demos/read-aloud-sync.mp4?raw=1), a lon
 
 ## Building from Source
 
-### Doxa 0.9.1 Alpha for Android
+### Doxa 0.9.2 Alpha for Android
 
-[0.9.1 Alpha](https://github.com/fpqc/doxa/releases/tag/v0.9.1-alpha) uses the same release key as 0.9.0 Alpha. Install it over 0.9.0 Alpha to keep your library and settings. If you installed an earlier debug-signed build of `io.github.fpqc.doxa`, back up your books and metadata before uninstalling it. Uninstalling erases private app data.
+[0.9.2 Alpha](https://github.com/fpqc/doxa/releases/tag/v0.9.2-alpha) updates the Play Books page turn style for single pages and two-page spreads. On Android 13 and later, a GPU shader bends the page as you drag. In a spread, the next page appears on the back of the turning sheet.
+
+Install this release over 0.9.0 Alpha or 0.9.1 Alpha to keep your library and settings. If you installed an earlier debug-signed build of `io.github.fpqc.doxa`, back up your books and metadata before uninstalling it. Uninstalling erases private app data.
 
 The official signing certificate's SHA-256 fingerprint is
 `93824c7ae883f7ddbf5ad059da4399fb5888db9de382d237431cfe29bb33857d`.
