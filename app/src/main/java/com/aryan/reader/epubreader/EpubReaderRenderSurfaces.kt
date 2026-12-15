@@ -165,7 +165,6 @@ import com.aryan.reader.epub.EpubBook
 import com.aryan.reader.epub.EpubChapter
 import com.aryan.reader.epub.EpubFragmentLookup
 import com.aryan.reader.epub.hasReadableExtractedContent
-import com.aryan.reader.epub.plainTextCharacterCount
 import com.aryan.reader.fetchAiDefinition
 import com.aryan.reader.isByokCloudTtsAvailable
 import com.aryan.reader.isByokTtsReady
@@ -237,8 +236,6 @@ import com.aryan.reader.shared.reader.MobileEpubReaderBackAction
 import com.aryan.reader.shared.reader.ReaderJumpHistory
 import com.aryan.reader.shared.reader.SharedPlaybackFragment
 import com.aryan.reader.shared.reader.mobileEpubChapterScrollFraction
-import com.aryan.reader.shared.reader.mobileEpubCharacterDisplayProgress
-import com.aryan.reader.shared.reader.mobileEpubCharacterProgress
 import com.aryan.reader.shared.reader.selectMobileEpubReaderBackAction
 import com.aryan.reader.shared.ui.SharedMobileReaderDrawer
 import com.aryan.reader.shared.ui.SharedMobileReaderRecoveryGate
@@ -369,7 +366,7 @@ internal fun EpubRenderState.EpubReaderRenderSurfaces(
     readerCacheBookId: String,
     scope: CoroutineScope,
     summaryCacheManager: SummaryCacheManager,
-    totalBookLengthChars: Long,
+    bookProgress: EpubBookProgress,
     verticalScrollRequests: EpubReaderVerticalScrollRequests,
     window: Window?,
     motionPolicy: ReaderMotionPolicy,
@@ -1765,20 +1762,11 @@ internal fun EpubRenderState.EpubReaderRenderSurfaces(
                                                         Timber.tag("PosSaveDiag").d("✅ Converted CFI to Locator successfully: chapter=${locator.chapterIndex}, block=${locator.blockIndex}, charOffset=${locator.charOffset}")
                                                         lastKnownLocator = locator
 
-                                                        val progressWithinChapter = mobileEpubChapterScrollFraction(
-                                                            scrollY = currentScrollYPosition,
-                                                            scrollHeight = currentScrollHeightValue,
-                                                            clientHeight = currentClientHeightValue
-                                                        )
-
-                                                        val currentChapterLengthChars =
-                                                            chapters.getOrNull(
-                                                                latestChapterIndex
-                                                            )?.plainTextCharacterCount()?.toLong()
-                                                                ?: 0L
-
-                                                        // Handle Recap Request INTERCEPTION
                                                         if (isRequestingRecapCfi) {
+                                                            val currentChapterLengthChars = bookProgress.length(latestChapterIndex)
+                                                            val progressWithinChapter = mobileEpubChapterScrollFraction(
+                                                                currentScrollYPosition, currentScrollHeightValue, currentClientHeightValue
+                                                            )
                                                             Timber.d("Vertical Mode: Received CFI: $cfi")
 
                                                             isRequestingRecapCfi = false
@@ -1800,28 +1788,10 @@ internal fun EpubRenderState.EpubReaderRenderSurfaces(
                                                             return@launch
                                                         }
 
-                                                        // Continue with Save Logic
-                                                        val progress = if (totalBookLengthChars > 0) {
-                                                            val completedCharsInPreviousChapters =
-                                                                chapters.take(latestChapterIndex)
-                                                                    .sumOf { it.plainTextCharacterCount().toLong() }
-
-                                                            val charsScrolledInCurrentChapter =
-                                                                (progressWithinChapter * currentChapterLengthChars).toLong()
-                                                            val isLastChapter =
-                                                                latestChapterIndex == chapters.size - 1
-                                                            val isAtEndOfBook =
-                                                                isLastChapter && (currentScrollYPosition + currentClientHeightValue) >= (currentScrollHeightValue - 2)
-                                                            mobileEpubCharacterProgress(
-                                                                totalBookCharacters = totalBookLengthChars,
-                                                                completedChapterCharacters = completedCharsInPreviousChapters,
-                                                                currentChapterOffset = charsScrolledInCurrentChapter,
-                                                                isAtEndOfBook = isAtEndOfBook
-                                                            )
-
-                                                        } else {
-                                                            0f
-                                                        }
+                                                        val progress = bookProgress.web(
+                                                            latestChapterIndex, currentScrollYPosition,
+                                                            currentScrollHeightValue, currentClientHeightValue
+                                                        )
                                                         Timber.tag("POS_DIAG").i("Saving Position: Chapter=$latestChapterIndex, CFI=$cfi, Progress=$progress%")
                                                         onSavePosition(locator, cfi, progress)
                                                     } else {

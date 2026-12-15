@@ -202,7 +202,6 @@ import com.aryan.reader.shared.ui.sharedAnnotationExportFormatOptions
 import com.aryan.reader.data.CustomFontEntity
 import com.aryan.reader.epub.EpubBook
 import com.aryan.reader.epub.hasReadableExtractedContent
-import com.aryan.reader.epub.plainTextCharacterCount
 import com.aryan.reader.fetchAiDefinition
 import com.aryan.reader.loadCustomThemes
 import com.aryan.reader.loadGlobalTextureTransparency
@@ -270,9 +269,6 @@ import com.aryan.reader.shared.reader.ReaderJumpHistory
 import com.aryan.reader.shared.reader.SharedMediaOverlayProjection
 import com.aryan.reader.shared.ui.SharedMobileAutoScrollChapterAdvance
 import com.aryan.reader.shared.ui.SharedMobileEpubMediaOverlayBar
-import com.aryan.reader.shared.reader.mobileEpubChapterScrollFraction
-import com.aryan.reader.shared.reader.mobileEpubCharacterProgress
-import com.aryan.reader.shared.reader.mobileEpubCharacterDisplayProgress
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.Job
@@ -1003,9 +999,8 @@ fun EpubReaderHost(
     val ttsController = viewModel.ttsController
     val ttsState by ttsController.ttsState.collectAsStateWithLifecycle()
 
-    val totalBookLengthChars = remember(chapters) {
-        chapters.sumOf { it.plainTextCharacterCount().toLong() }
-    }
+    val bookProgress = remember(chapters) { EpubBookProgress(chapters) }
+    val totalBookLengthChars = bookProgress.total
 
     val topVisibleChunkIndexState = remember { mutableIntStateOf(0) }
     var topVisibleChunkIndex by topVisibleChunkIndexState
@@ -1145,7 +1140,7 @@ fun EpubReaderHost(
         currentScrollYPosition,
         currentScrollHeightValue,
         currentClientHeightValue,
-        totalBookLengthChars,
+        bookProgress,
         isNativeVerticalMode,
         nativeVerticalProgress
     ) {
@@ -1153,31 +1148,7 @@ fun EpubReaderHost(
             if (isNativeVerticalMode) {
                 return@derivedStateOf nativeVerticalProgress.coerceIn(0f, 100f)
             }
-            if (totalBookLengthChars > 0) {
-                val completedCharsInPreviousChapters =
-                    chapters.take(currentChapterIndex)
-                        .sumOf { it.plainTextCharacterCount().toLong() }
-
-                val progressWithinChapter = mobileEpubChapterScrollFraction(
-                    scrollY = currentScrollYPosition,
-                    scrollHeight = currentScrollHeightValue,
-                    clientHeight = currentClientHeightValue
-                )
-
-                val currentChapterLengthChars =
-                    chapters.getOrNull(currentChapterIndex)?.plainTextCharacterCount()?.toLong() ?: 0L
-                val charsScrolledInCurrentChapter = (progressWithinChapter * currentChapterLengthChars).toLong()
-                val isLastChapter = currentChapterIndex == chapters.size - 1
-                val isAtEndOfBook = isLastChapter && (currentScrollYPosition + currentClientHeightValue) >= (currentScrollHeightValue - 2)
-                mobileEpubCharacterProgress(
-                    totalBookCharacters = totalBookLengthChars,
-                    completedChapterCharacters = completedCharsInPreviousChapters,
-                    currentChapterOffset = charsScrolledInCurrentChapter,
-                    isAtEndOfBook = isAtEndOfBook
-                )
-            } else {
-                0f
-            }
+            bookProgress.web(currentChapterIndex, currentScrollYPosition, currentScrollHeightValue, currentClientHeightValue)
         }
     }
 
@@ -1604,18 +1575,8 @@ fun EpubReaderHost(
     suspend fun saveResolvedLocatorPosition(locator: Locator, cfiForWebView: String?) {
         lastKnownLocator = locator
 
-        val chapterLengthChars = chapters.getOrNull(locator.chapterIndex)?.plainTextCharacterCount()?.toLong() ?: 0L
-        val exactOffset = locatorConverter.getTextOffset(epubBook, locator)?.coerceAtLeast(0) ?: 0
-        val boundedOffset = exactOffset.coerceAtMost(chapterLengthChars.toInt()).toLong()
-
-        val completedCharsInPreviousChapters =
-            chapters.take(locator.chapterIndex).sumOf { it.plainTextCharacterCount().toLong() }
-        val progress = mobileEpubCharacterProgress(
-            totalBookCharacters = totalBookLengthChars,
-            completedChapterCharacters = completedCharsInPreviousChapters,
-            currentChapterOffset = boundedOffset,
-            isAtEndOfBook = locator.chapterIndex == chapters.lastIndex && chapterLengthChars > 0 && boundedOffset >= chapterLengthChars
-        )
+        val exactOffset = locatorConverter.getTextOffset(epubBook, locator) ?: 0
+        val progress = bookProgress.locator(locator.chapterIndex, exactOffset)
 
         Timber.tag("TTS_LOCATE")
             .d("Saving resolved locator position. chapter=${locator.chapterIndex}, block=${locator.blockIndex}, progress=$progress")
@@ -1640,20 +1601,7 @@ fun EpubReaderHost(
             return
         }
 
-        val chapterLengthChars = chapters.getOrNull(locator.chapterIndex)?.plainTextCharacterCount()?.toLong() ?: 0L
-        val boundedOffset = locator.charOffset.toLong().coerceIn(0L, chapterLengthChars)
-        val completedCharsInPreviousChapters =
-            chapters.take(locator.chapterIndex).sumOf { it.plainTextCharacterCount().toLong() }
-        val progress = if (totalBookLengthChars > 0) {
-            mobileEpubCharacterProgress(
-                totalBookCharacters = totalBookLengthChars,
-                completedChapterCharacters = completedCharsInPreviousChapters,
-                currentChapterOffset = boundedOffset,
-                isAtEndOfBook = locator.chapterIndex == chapters.lastIndex && chapterLengthChars > 0 && boundedOffset >= chapterLengthChars
-            )
-        } else {
-            0f
-        }
+        val progress = bookProgress.locator(locator.chapterIndex, locator.charOffset)
         // Only reuse a retained CFI when it was resolved for this same chapter; a CFI from another
         // chapter would resolve against the wrong document and drop the next open to chapter start.
         val cfiForFlushedLocator = lastPersistedCfi.takeIf { lastPersistedCfiChapter == locator.chapterIndex }
@@ -1683,17 +1631,11 @@ fun EpubReaderHost(
         }
         lastKnownLocator = locator
         val progress = if (totalBookLengthChars > 0) {
-            val completedCharsInPreviousChapters =
-                chapters.take(chapterIndex).sumOf { it.plainTextCharacterCount().toLong() }
-            val currentPageInChapter =
-                (bookPaginator.chapterStartPageIndices[chapterIndex] ?: 0).let { bookPage - it }
-            val charsScrolledInCurrentChapter =
-                bookPaginator.getCharactersScrolledInChapter(chapterIndex, currentPageInChapter)
-            mobileEpubCharacterProgress(
-                totalBookCharacters = totalBookLengthChars,
-                completedChapterCharacters = completedCharsInPreviousChapters,
-                currentChapterOffset = charsScrolledInCurrentChapter,
-                isAtEndOfBook = spreadIndex == spreadPageCount - 1,
+            val chapterPage = bookPage - (bookPaginator.chapterStartPageIndices[chapterIndex] ?: 0)
+            bookProgress.page(
+                chapterIndex,
+                bookPaginator.getCharactersScrolledInChapter(chapterIndex, chapterPage),
+                atEnd = spreadIndex == spreadPageCount - 1
             )
         } else {
             0f
@@ -2909,10 +2851,7 @@ fun EpubReaderHost(
                 val locatorForChapter = locationLocator
                     ?.takeIf { it.chapterIndex == chapterIndex }
                     ?: lastKnownLocator?.takeIf { it.chapterIndex == chapterIndex }
-                val chapterLengthChars = chapters
-                    .getOrNull(chapterIndex)
-                    ?.plainTextCharacterCount()
-                    ?: 0
+                val chapterLengthChars = bookProgress.length(chapterIndex).toInt()
 
                 nativeVerticalChapterPageInfo(
                     chapterCharOffset = locatorForChapter?.charOffset,
@@ -3623,31 +3562,12 @@ fun EpubReaderHost(
                                     onNavigateBack()
                                     return@launch
                                 } else if (totalBookLengthChars > 0) {
-                                    val completedCharsInPreviousChapters =
-                                        chapters.take(chapterIndex).sumOf { it.plainTextCharacterCount().toLong() }
-                                    val chapterStartPage = bookPaginator.chapterStartPageIndices[chapterIndex] ?: 0
-                                    val currentPageInChapter = pageToSave - chapterStartPage
-                                    val pageCharsScrolledInCurrentChapter =
-                                        bookPaginator.getCharactersScrolledInChapter(chapterIndex, currentPageInChapter)
-                                    val chapterChars =
-                                        chapters.getOrNull(chapterIndex)?.plainTextCharacterCount()?.toLong()
-                                            ?: Long.MAX_VALUE
-                                    val locatorCharsScrolledInCurrentChapter = locator
-                                        .takeIf { it.chapterIndex == chapterIndex }
-                                        ?.charOffset
-                                        ?.toLong()
-                                        ?.coerceAtLeast(0L)
-                                        ?.coerceAtMost(chapterChars)
-                                    val charsScrolledInCurrentChapter =
-                                        locatorCharsScrolledInCurrentChapter
-                                            ?.coerceAtLeast(pageCharsScrolledInCurrentChapter)
-                                            ?: pageCharsScrolledInCurrentChapter
-                                    val isLastPageOfBook = pageToSave == nativeVerticalTotalPages - 1
-                                    mobileEpubCharacterProgress(
-                                        totalBookCharacters = totalBookLengthChars,
-                                        completedChapterCharacters = completedCharsInPreviousChapters,
-                                        currentChapterOffset = charsScrolledInCurrentChapter,
-                                        isAtEndOfBook = isLastPageOfBook
+                                    val chapterPage = pageToSave - (bookPaginator.chapterStartPageIndices[chapterIndex] ?: 0)
+                                    bookProgress.nativePage(
+                                        chapterIndex,
+                                        bookPaginator.getCharactersScrolledInChapter(chapterIndex, chapterPage),
+                                        locator.charOffset,
+                                        lastPage = pageToSave == nativeVerticalTotalPages - 1
                                     )
                                 } else {
                                     nativeVerticalProgress
@@ -3688,17 +3608,12 @@ fun EpubReaderHost(
                                 onNavigateBack()
                                 return@launch
                             } else if (totalBookLengthChars > 0 && bookPaginator != null) {
-                                val completedCharsInPreviousChapters = chapters.take(chapterIndex).sumOf { it.plainTextCharacterCount().toLong() }
-                                val currentPageInChapter = (bookPaginator.chapterStartPageIndices[chapterIndex] ?: 0).let { pageToSave - it }
-                                val charsScrolledInCurrentChapter = bookPaginator.getCharactersScrolledInChapter(chapterIndex, currentPageInChapter)
-                                val isLastPageOfBook = isLastSpread
-                                mobileEpubCharacterProgress(
-                                    totalBookCharacters = totalBookLengthChars,
-                                    completedChapterCharacters = completedCharsInPreviousChapters,
-                                    currentChapterOffset = charsScrolledInCurrentChapter,
-                                    isAtEndOfBook = isLastPageOfBook
+                                val chapterPage = pageToSave - (bookPaginator.chapterStartPageIndices[chapterIndex] ?: 0)
+                                bookProgress.page(
+                                    chapterIndex,
+                                    bookPaginator.getCharactersScrolledInChapter(chapterIndex, chapterPage),
+                                    atEnd = isLastSpread
                                 )
-
                             } else {
                                 0f
                             }
@@ -4790,7 +4705,7 @@ fun EpubReaderHost(
             readerCacheBookId = readerCacheBookId,
             scope = scope,
             summaryCacheManager = summaryCacheManager,
-            totalBookLengthChars = totalBookLengthChars,
+            bookProgress = bookProgress,
             verticalScrollRequests = verticalScrollRequests,
             window = window,
             motionPolicy = motionPolicy,
@@ -6181,9 +6096,6 @@ fun EpubReaderHost(
                         // Right-aligned Percentage
                         val progressText = if (paginatedPagerState.pageCount > 0) {
                             if (totalBookLengthChars > 0 && bookPaginator != null && chapterIndex != null) {
-                                val completedCharsInPreviousChapters = remember(chapters, chapterIndex) {
-                                    chapters.take(chapterIndex).sumOf { it.plainTextCharacterCount().toLong() }
-                                }
                                 val chapterStartPage = bookPaginator.chapterStartPageIndices[chapterIndex]
                                 val currentPageInChapter = if (chapterStartPage != null) {
                                     currentSpreadFirstBookPage() - chapterStartPage
@@ -6192,11 +6104,8 @@ fun EpubReaderHost(
                                 }
                                 val charsScrolledInCurrentChapter = bookPaginator.getCharactersScrolledInChapter(chapterIndex, currentPageInChapter)
                                 val isLastPageOfBook = paginatedPagerState.currentPage == paginatedPagerState.pageCount - 1
-                                val displayProgress = mobileEpubCharacterDisplayProgress(
-                                    totalBookCharacters = totalBookLengthChars,
-                                    completedChapterCharacters = completedCharsInPreviousChapters,
-                                    currentChapterOffset = charsScrolledInCurrentChapter,
-                                    isLastPageOfBook = isLastPageOfBook
+                                val displayProgress = bookProgress.display(
+                                    chapterIndex, charsScrolledInCurrentChapter, isLastPageOfBook
                                 )
 
                                 "%.1f%%".format(displayProgress)
