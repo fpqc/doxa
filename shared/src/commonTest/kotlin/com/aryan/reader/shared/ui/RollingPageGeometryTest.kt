@@ -43,19 +43,37 @@ class RollingPageGeometryTest {
                 val expected = when {
                     spread && backward -> 0.25f
                     spread -> 0.7f
-                    backward -> 0.25f
+                    backward -> 0.45f
                     else -> 0.15f
                 }
                 val drag = motion.progress(scene, backward, spread, true)
                 assertTrue(abs(expected - drag) < 0.00001f)
                 assertTrue(drag == motion.progress(scene, backward, spread, false))
                 val flat = if (spread && backward) 1f else 0f
-                val turned = if (!spread) 0.5f else 1f - flat
+                val turned = when {
+                    spread -> 1f - flat
+                    backward -> 0.6f
+                    else -> 0.5f
+                }
                 assertTrue(abs(motion.progress(0f, backward, spread, false) - flat) < 0.00001f)
                 assertTrue(abs(motion.progress(1f, backward, spread, false) - turned) < 0.00001f)
                 motion.reset()
             }
         }
+    }
+
+    @Test
+    fun reverseSinglePageUsesOffsetBeforeReversal() {
+        val motion = RollingPageMotion()
+        val sheet = RollingPageGeometry()
+        // Pixel 8 Pro, 44% rightward drag less the initial 2% touch slop.
+        val pose = motion.progress(0.58f, backward = true, spread = false, dragging = true)
+        assertTrue(abs(pose - 0.348f) < 0.00001f)
+        sheet.project(pose, false, 1008f)
+        assertTrue(abs(sheet.x[100] - 340f) < 1f)
+        val earlier = motion.progress(0.77f, backward = true, spread = false, dragging = true)
+        sheet.project(earlier, false, 1008f)
+        assertTrue(sheet.x[100] <= 0f)
     }
 
     @Test

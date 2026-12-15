@@ -55,7 +55,9 @@ internal class RollingPageMotion {
 
     fun progress(scene: Float, backward: Boolean, spread: Boolean, dragging: Boolean): Float {
         val distance = if (backward) 1f - scene else scene
-        val start = if (!spread && backward) 0.5f else 0f
+        // Apply the single-page grab offset in travel space before reversing the pose.
+        val grab = if (!spread && backward) 0.4f else 0f
+        val start = if (!spread && backward) 1f - grab else 0f
         val end = when {
             spread -> 1f
             backward -> 0f
@@ -69,8 +71,7 @@ internal class RollingPageMotion {
             val finish = ((distance - 0.9f) * 10f).coerceIn(0f, 1f)
             val drag = when {
                 spread -> scaled
-                // Ease the reverse grab offset in from offscreen at the first contact.
-                backward -> (start - minOf(distance, 0.1f) - scaled).coerceAtLeast(0f)
+                backward -> 1f - (grab + scaled).coerceAtMost(1f)
                 else -> scaled.coerceAtMost(end)
             }
             anchor = distance
