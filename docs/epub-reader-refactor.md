@@ -7,18 +7,27 @@
 Update this section at each checkpoint. Link evidence and commits so the next agent can resume from the last validated change.
 
 - [x] **Investigation** â€” Map dependencies, state owners, lifetimes and renderer boundaries. Record architectural problems and risks with evidence.
-- [ ] **Baseline** â€” Capture the current revision, optimized APK, tests, existing failures and reproducible Pixel 8 Pro measurements. Use [prior performance findings](performance-wins.md) as context.
+- [x] **Baseline** â€” Capture the current revision, optimized APK, tests, existing failures and reproducible Pixel 8 Pro measurements. Use [prior performance findings](performance-wins.md) as context.
 - [x] **Planned extractions** â€” Order candidates after investigation. Record the invariant, owner and validation plan for each.
 - [ ] **Implementation** â€” Validate each extraction using sections 9â€“11 before moving to the next.
 - [ ] **Closeout** â€” Compare against baseline and deliver the assessment in section 14.
 
 | Handoff | Current record |
 | --- | --- |
-| Current work | Establish automated and physical baseline at `3fd89f4d`. No application edits yet. |
+| Current work | First extraction planned. Consolidate jump origin and target resolution. |
 | Confirmed problems | Duplicate origin selection and destination lookup, scattered scrub cancellation, repeated progress calculations, intertwined Sync effects and renderer callbacks. |
 | Planned extraction order | Jump locations, slider cancellation, position calculations, then reassess speech effects and renderer wiring. See below. |
-| Validated changes and evidence | None yet. |
+| Validated changes and evidence | Baseline below. Host assessment committed in `5a9ab594`. |
 | Open risks and blockers | Optimized verifier, pager identity, obsolete callbacks, late CFI writes and cross-profile app updates. |
+
+## Reproducible baseline
+
+App sources at `3fd89f4d`, identical to the planning commit. Local evidence under `build/reader-checks/{baseline,warm}` includes 80 XML reports, APK, screenshots, frame stats and memory. Use the external workspace helper `local-tools/reader-check.gradle` with `-I` for an optimized OSS release signed with the debug key under the isolated `io.github.fpqc.doxa.readercheck` ID. Baseline SHA-256 `4a758c00cb0e0ca0bff4ad3c24181b4a757b47a314a4321054b89fb5b883572a`. Keep the installed official app unchanged across profiles.
+
+- Offline `:app:testOssDebugUnitTest` filtered to `com.aryan.reader` packages `epubreader.*`, `paginatedreader.*`, `tts.*` and `ReadingPositionFlushCadenceTest`. **527 passed, one inherited failure** in `PaginatedTtsChunksTest.manualTurnSlicesFirstChunkAndPreservesNextChunk`. The fixture expects a break at “continues. another” but the shared boundary regex excludes a period followed by lowercase text. Compare exact failures and offsets. Do not weaken the test.
+- Pixel 8 Pro Test, 1008×2244 portrait at 120 Hz. Open Peace.epub (1,802,784 bytes) using the file picker. Wait for the default single-page layout to settle at 2,098 pages. Enter overview from the cover. Initial run showed a changing total and 47 janky frames in its first forward pass. Keep cold runs separate.
+- Warm workload via `local-tools/reader-check.py warm wake measure`. Four sets of 20 flings alternating forward/back by set, x=816 to 190 at y=1100 over 48 ms with 320 ms between gestures. Reset gfxinfo before each set. Record the first aggregate frame stats, PSS, thermal status and landing screenshot. Four extra reverse flings after each reverse set reset to cover. Thermal status 0, battery 24.7 °C. **28/4,797 janky (0.58%)**, p99 15/15/14/15 ms, PSS 218–296 MiB. First pass reached page 136. Compare to this book and build, not historical results from another fixture.
+- Tap slider (508,2007), verify 1064/2098 at 50.6%, tap preview, verify chapter VII 2/5. Reopen overview, tap (168,2007), then tap the return thumbnail (150,1960) and select cover. Check live neighboring pages, text, counts and return to 0.0%.
 
 ## Architecture at 3fd89f4d
 
