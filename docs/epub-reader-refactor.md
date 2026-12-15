@@ -14,7 +14,7 @@ Update this section at each checkpoint. Link evidence and commits so the next ag
 
 | Handoff | Current record |
 | --- | --- |
-| Current work | Consolidate position calculations. Keep save timing, persistence and restore effects unchanged. |
+| Current work | Investigate isolating WebView speech readiness and response ownership, leaving Sync phase handling in place. |
 | Confirmed problems | Duplicate origin selection and destination lookup, scattered scrub cancellation, repeated progress calculations, intertwined Sync effects and renderer callbacks. |
 | Planned extraction order | Jump locations, slider cancellation, position calculations, then reassess speech effects and renderer wiring. See below. |
 | Validated changes and evidence | See validated checkpoints and baseline. Host assessment committed in `5a9ab594`. |
@@ -29,6 +29,10 @@ EpubJumpPages samples one paginator per jump. Locator decoding is shared with bo
 ### Slider state · `96926e43`
 
 EpubSliderState owns the delayed job and origin in the existing reader scope. Immediate overview bypass, live thumb, and rendering remain local. Removed the unused start-page copy and unified vertical scroll dispatch. Four virtual-time tests passed. Of 537 tests only the baseline failure remains. Optimized build opened Peace. Warm 25/4,969 janky, p99 15 ms all four runs, PSS 149-169 MiB. First fling set reached 139. Settled native 840/1545 matched baseline2. Selected text, return, native Back, WebView jump/Back and restored cover matched baseline below status bar. See build/reader-checks/slider. Further slider work offers little value until product requirements change.
+
+### Book progress · `602ba6e9`
+
+One immutable LongArray per book holds chapter starts and the total. Existing shared formulas retain full precision for saves and round only the footer. No change to CFI retention, emit ordering or lifecycle. The five new tests passed with only the known failure among 542 tests. Optimized aligned APK, evidence build/reader-checks/progress. Warm 25/4,959 janky, p99 15/14/16/16 ms, PSS 146-171 MiB. Slider selection, both vertical return paths and cover matched the original. Library exit and reopen recovered chapter VII 2/5 at 50.6% as on the preceding build. Further changes to save lifetimes would add risk without a demonstrated need.
 
 ## Reproducible baseline
 
