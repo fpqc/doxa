@@ -104,4 +104,47 @@ class RollingPageGeometryTest {
             assertTrue(total < 50050)
         }
     }
+
+    @Test
+    fun committedSpreadKeepsBothFacesDuringSnap() {
+        for (backward in listOf(false, true)) {
+            val lower = RollingPageMotion()
+            val upper = RollingPageMotion()
+            fun draw(travel: Float, dragging: Boolean): Float {
+                val scene = if (backward) 1f - travel else travel
+                // settledPage changes at release, even though the offsets have not.
+                val hint = if (dragging) backward else !backward
+                val a = lower.frame(-scene, hint, true, dragging)
+                val b = upper.frame(1f - scene, hint, true, dragging)
+                assertTrue(lower.reverseSpread == backward && upper.reverseSpread == backward)
+                assertTrue(lower.front != backward && upper.front == backward)
+                assertTrue(abs(a - b) < 0.00001f)
+                return a
+            }
+            draw(0.2f, true)
+            val held = draw(0.59f, true)
+            assertTrue(abs(held - draw(0.59f, false)) < 0.00001f)
+            var previous = held
+            for (step in 60..99) {
+                val next = draw(step / 100f, false)
+                assertTrue(next > previous)
+                previous = next
+            }
+        }
+    }
+
+    @Test
+    fun cancelledAndReversedTurnsReleaseTheDirection() {
+        val slot = RollingPageMotion()
+        slot.frame(-0.34f, false, true, true)
+        assertTrue(abs(slot.frame(-0.1f, false, true, false) - 0.1f) < 0.00001f)
+        // The next drag crosses the origin between two frames.
+        slot.frame(0.03f, true, true, true)
+        assertTrue(slot.front && slot.reverseSpread)
+        slot.reset()
+        // The same slot is now the next spread, underneath a forward turn.
+        val next = slot.frame(0.8f, false, true, false)
+        assertTrue(!slot.front && !slot.reverseSpread)
+        assertTrue(abs(next - 0.2f) < 0.00001f)
+    }
 }

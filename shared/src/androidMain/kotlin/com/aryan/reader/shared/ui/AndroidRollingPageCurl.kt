@@ -169,10 +169,9 @@ private class CurlEffect(private val spread: Boolean, private val rtl: Boolean) 
 
     fun frame(width: Float, height: Float, offset: Float, backward: Boolean, dragging: Boolean, dark: Boolean):
         androidx.compose.ui.graphics.RenderEffect {
-        val front = (offset < 0f) != (spread && backward)
-        val mirror = rtl != (spread && backward)
-        val scene = if (offset < 0f) -offset else 1f - offset
-        val progress = motion.progress(scene, backward, spread, dragging)
+        val progress = motion.frame(offset, backward, spread, dragging)
+        val front = motion.front
+        val mirror = rtl != motion.reverseSpread
         // One fold boundary per face. No viewport-sized lookup or page bitmap.
         sheet.project(progress, spread, 1f)
         shader.setFloatUniform("viewport", width, height)

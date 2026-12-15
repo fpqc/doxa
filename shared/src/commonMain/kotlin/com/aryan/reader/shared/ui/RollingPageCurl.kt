@@ -63,13 +63,10 @@ fun Modifier.rollingPageCurl(
 
         // Both spread slots independently sample the same sheet. Each slot owns
         // one stationary half and one face, so no cross-slot bitmap capture is needed.
-        val backward = backwardProvider()
-        val reverseSpread = spread && backward
-        val front = (offset < 0f) != reverseSpread
-        val scene = if (offset < 0f) -offset else 1f - offset
-        val progress = motion.progress(scene, backward, spread, draggingProvider())
+        val progress = motion.frame(offset, backwardProvider(), spread, draggingProvider())
+        val front = motion.front
         sheet.project(progress, spread, width)
-        val mirror = rightToLeft != reverseSpread
+        val mirror = rightToLeft != motion.reverseSpread
         fun screen(x: Float) = if (mirror) width - x else x
         val binding = sheet.x[0]
         val fold = sheet.x[sheet.fold]

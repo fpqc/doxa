@@ -52,6 +52,30 @@ internal class RollingPageGeometry {
 internal class RollingPageMotion {
     private var anchor = 0f
     private var pose = 0f
+    private var slotSide = 0
+    private var backward = false
+    var reverseSpread = false
+        private set
+    var front = true
+        private set
+
+    /**
+     * The pager can report the destination as settled between drag and snap.
+     * Keep the direction of this leaf until it lies flat. Crossing the origin
+     * changes the adjacent slot even if no frame was drawn at exactly zero.
+     */
+    fun frame(offset: Float, backwardHint: Boolean, spread: Boolean, dragging: Boolean): Float {
+        val side = if (offset < 0f) -1 else 1
+        if (side != slotSide) {
+            anchor = 0f
+            slotSide = side
+            backward = backwardHint
+        }
+        reverseSpread = spread && backward
+        front = (offset < 0f) != reverseSpread
+        val scene = if (offset < 0f) -offset else 1f - offset
+        return progress(scene, backward, spread, dragging)
+    }
 
     fun progress(scene: Float, backward: Boolean, spread: Boolean, dragging: Boolean): Float {
         val distance = if (backward) 1f - scene else scene
@@ -87,6 +111,7 @@ internal class RollingPageMotion {
     }
 
     fun reset() {
+        slotSide = 0
         anchor = 0f
     }
 }
