@@ -14,11 +14,17 @@ Update this section at each checkpoint. Link evidence and commits so the next ag
 
 | Handoff | Current record |
 | --- | --- |
-| Current work | First extraction planned. Consolidate jump origin and target resolution. |
+| Current work | Isolate pending slider work. Retain immediate overview and explicit jump semantics. |
 | Confirmed problems | Duplicate origin selection and destination lookup, scattered scrub cancellation, repeated progress calculations, intertwined Sync effects and renderer callbacks. |
 | Planned extraction order | Jump locations, slider cancellation, position calculations, then reassess speech effects and renderer wiring. See below. |
-| Validated changes and evidence | Baseline below. Host assessment committed in `5a9ab594`. |
+| Validated changes and evidence | See validated checkpoints and baseline. Host assessment committed in `5a9ab594`. |
 | Open risks and blockers | Optimized verifier, pager identity, obsolete callbacks, late CFI writes and cross-profile app updates. |
+
+## Validated checkpoints
+
+### Jump locations · `d17766d1`
+
+EpubJumpPages samples one paginator per jump. Locator decoding is shared with bookmarks. No new state in composition. Evidence in build/reader-checks/jump and jump2. All 528 baseline outcomes matched including the one existing failure. Five new tests passed. Optimized APK aligned, opened Peace and returned to cover. Warm 20/4,743 janky, p99 14/14/15/15 ms, PSS 150–167 MiB, first landing 135. Selection, return, native Back and WebView jump/back matched baseline pixels below status bar. Initial native drag was not comparable during reflow. After 12 s on both builds, identical ADB drag reached 54.3% vs 54.1% with identical Back. Native scrolling still uses the original progress calculation independently of history. Keep renderer motion untouched. Next isolate pending scrub lifetime since history still relies on correct origin across cancelled jobs.
 
 ## Reproducible baseline
 
