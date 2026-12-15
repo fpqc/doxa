@@ -3516,15 +3516,6 @@ fun EpubReaderHost(
         )
     }
 
-    fun androidLocatorCfiToLocator(cfi: String): Locator? {
-        val parts = cfi.takeIf { it.startsWith("android-locator:") }?.split(':') ?: return null
-        return Locator(
-            chapterIndex = parts.getOrNull(1)?.toIntOrNull() ?: return null,
-            blockIndex = parts.getOrNull(2)?.toIntOrNull() ?: return null,
-            charOffset = parts.getOrNull(3)?.toIntOrNull() ?: return null
-        )
-    }
-
     fun bookmarkOnSpread(spread: Int): Bookmark? {
         val pages = EpubPageSpread.visibleBookPages(spread, totalBookPageCount(), isTwoPageSpread)
         return bookmarks.firstOrNull { bookmarkPageMap[it.locationKey] in pages }
@@ -3736,25 +3727,12 @@ fun EpubReaderHost(
         }
     }
 
-    fun SharedReaderLocator.toAndroidLocatorOrNull(): Locator? {
-        val chapter = chapterIndex
-        val block = blockIndex
-        val offset = charOffset
-        if (chapter != null && block != null && offset != null) {
-            return Locator(
-                chapterIndex = chapter,
-                blockIndex = block,
-                charOffset = offset
-            )
-        }
-        val parts = cfi
-            ?.takeIf { it.startsWith("android-locator:") }
-            ?.split(':')
-            ?: return null
-        return Locator(
-            chapterIndex = parts.getOrNull(1)?.toIntOrNull() ?: return null,
-            blockIndex = parts.getOrNull(2)?.toIntOrNull() ?: return null,
-            charOffset = parts.getOrNull(3)?.toIntOrNull() ?: return null
+    fun jumpPages(): EpubJumpPages {
+        val book = paginator as? BookPaginator
+        return EpubJumpPages(
+            pageCount = book?.totalPageCount ?: 0,
+            locatorForPage = { book?.getLocatorForPage(it) },
+            chapterForPage = { book?.findChapterIndexForPage(it) }
         )
     }
 
@@ -3773,20 +3751,11 @@ fun EpubReaderHost(
                 }
             }
             RenderMode.PAGINATED -> {
-                val bookPaginator = paginator as? BookPaginator
-                val currentPageIndex = authoritativePaginatedPageIndex(
-                    currentPageIndex = currentSpreadFirstBookPage(),
-                    settledPageIndex = spreadToBookPage(paginatedPagerState.settledPage),
-                    isScrollInProgress = paginatedPagerState.isScrollInProgress
-                )
-                val currentChapterIndex = currentPageIndex?.let { bookPaginator?.findChapterIndexForPage(it) }
-                paginatedEpubJumpLocator(
+                jumpPages().origin(
                     currentPageIndex = currentSpreadFirstBookPage(),
                     settledPageIndex = spreadToBookPage(paginatedPagerState.settledPage),
                     isScrollInProgress = paginatedPagerState.isScrollInProgress,
-                    locatorForPage = { pageIndex -> bookPaginator?.getLocatorForPage(pageIndex) },
-                    fallbackLocator = lastKnownLocator,
-                    fallbackChapterIndex = currentChapterIndex
+                    fallbackLocator = lastKnownLocator
                 )
             }
         }
@@ -3834,60 +3803,14 @@ fun EpubReaderHost(
         fallbackChapterIndex: Int? = null,
         allowPageFallback: Boolean = false
     ): SharedReaderLocator? {
-        val safePageIndex = when {
-            pageIndex < 0 -> return null
-            totalBookPageCount() > 0 -> pageIndex.coerceIn(0, totalBookPageCount() - 1)
-            else -> pageIndex
-        }
-        val bookPaginator = paginator as? BookPaginator
-        val resolvedLocator = targetLocator ?: bookPaginator?.getLocatorForPage(safePageIndex)
-        if (resolvedLocator != null) {
-            return resolvedLocator.toEpubJumpLocator(pageIndex = safePageIndex)
-        }
-        if (!allowPageFallback) return null
-        val chapterIndex = fallbackChapterIndex ?: bookPaginator?.findChapterIndexForPage(safePageIndex)
-        return SharedReaderLocator(
-            chapterIndex = chapterIndex,
-            pageIndex = safePageIndex,
-            cfi = "android-page:$safePageIndex"
-        )
+        return jumpPages().target(pageIndex, targetLocator, fallbackChapterIndex, allowPageFallback)
     }
 
-    fun sliderJumpTargetForPage(page: Int): SharedReaderLocator? {
-        val requestedIndex = (page - 1).takeIf { it >= 0 } ?: return null
-        // The slider counts spreads in split view (shared ReaderSpreadLayout
-        // sliderStepCount semantics); resolve to the spread's first book page.
-        val pageIndex = if (currentRenderMode == RenderMode.PAGINATED) {
-            spreadToBookPage(requestedIndex)
-        } else {
-            requestedIndex
-        }
-        return when {
-            isNativeVerticalMode -> {
-                val bookPaginator = paginator as? BookPaginator
-                val targetLocator = bookPaginator?.getLocatorForPage(pageIndex)
-                targetLocator?.toEpubJumpLocator(pageIndex = pageIndex)
-                    ?: SharedReaderLocator(
-                        chapterIndex = bookPaginator?.findChapterIndexForPage(pageIndex),
-                        pageIndex = pageIndex,
-                        cfi = "android-page:$pageIndex"
-                    )
-            }
-            currentRenderMode == RenderMode.VERTICAL_SCROLL -> {
-                SharedReaderLocator(
-                    chapterIndex = currentChapterIndex,
-                    cfi = "android-scroll:${(page - 1) * currentClientHeightValue}"
-                )
-            }
-            else -> {
-                val targetLocator = (paginator as? BookPaginator)?.getLocatorForPage(pageIndex)
-                paginatedJumpLocatorForPage(
-                    pageIndex = pageIndex,
-                    targetLocator = targetLocator,
-                    allowPageFallback = true
-                )
-            }
-        }
+    fun sliderJumpTargetForPage(page: Int): SharedReaderLocator? = when {
+        isNativeVerticalMode -> jumpPages().nativeStep(page)
+        currentRenderMode == RenderMode.VERTICAL_SCROLL ->
+            webViewSliderJump(page, currentChapterIndex, currentClientHeightValue)
+        else -> jumpPages().spreadStep(page, isTwoPageSpread)
     }
 
     /** Scrolls the pager to [pageIndex]; false when the paginator has no pages to land on yet. */

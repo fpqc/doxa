@@ -1,5 +1,6 @@
 package com.aryan.reader.epubreader
 
+import com.aryan.reader.paginatedreader.EpubPageSpread
 import com.aryan.reader.paginatedreader.Locator
 import com.aryan.reader.shared.ReaderLocator
 
@@ -22,23 +23,85 @@ internal fun authoritativePaginatedPageIndex(
     }
 }
 
-internal fun paginatedEpubJumpLocator(
-    currentPageIndex: Int,
-    settledPageIndex: Int,
-    isScrollInProgress: Boolean,
-    locatorForPage: (Int) -> Locator?,
-    fallbackLocator: Locator?,
-    fallbackChapterIndex: Int? = null
-): ReaderLocator? {
-    val pageIndex = authoritativePaginatedPageIndex(
-        currentPageIndex = currentPageIndex,
-        settledPageIndex = settledPageIndex,
-        isScrollInProgress = isScrollInProgress
-    ) ?: return null
-    return locatorForPage(pageIndex)?.toEpubJumpLocator(pageIndex = pageIndex)
-        ?: fallbackLocator
-            ?.takeIf { fallbackChapterIndex == null || it.chapterIndex == fallbackChapterIndex }
-            ?.toEpubJumpLocator(pageIndex = pageIndex)
+/** A single jump's view of the current paginator. Never cache it across reflow. */
+internal class EpubJumpPages(
+    private val pageCount: Int,
+    private val locatorForPage: (Int) -> Locator?,
+    private val chapterForPage: (Int) -> Int?,
+) {
+    fun origin(
+        currentPageIndex: Int,
+        settledPageIndex: Int,
+        isScrollInProgress: Boolean,
+        fallbackLocator: Locator?,
+    ): ReaderLocator? {
+        val page = authoritativePaginatedPageIndex(currentPageIndex, settledPageIndex, isScrollInProgress)
+            ?: return null
+        locatorForPage(page)?.let { return it.toEpubJumpLocator(page) }
+        val fallback = fallbackLocator ?: return null
+        val chapter = chapterForPage(page)
+        if (chapter != null && chapter != fallback.chapterIndex) return null
+        return fallback.toEpubJumpLocator(page)
+    }
+
+    fun target(
+        pageIndex: Int,
+        targetLocator: Locator? = null,
+        fallbackChapterIndex: Int? = null,
+        allowPageFallback: Boolean = false,
+    ): ReaderLocator? {
+        if (pageIndex < 0) return null
+        val page = if (pageCount > 0) pageIndex.coerceAtMost(pageCount - 1) else pageIndex
+        return resolve(page, targetLocator, fallbackChapterIndex, allowPageFallback)
+    }
+
+    fun spreadStep(step: Int, twoPage: Boolean): ReaderLocator? {
+        if (step < 1) return null
+        val page = EpubPageSpread.spreadToBookPage(step - 1, pageCount, twoPage)
+        return target(page, allowPageFallback = true)
+    }
+
+    // Native vertical has its own page count even while book pagination is incomplete.
+    fun nativeStep(step: Int): ReaderLocator? =
+        if (step < 1) null else resolve(step - 1, null, null, allowPageFallback = true)
+
+    private fun resolve(
+        page: Int,
+        explicit: Locator?,
+        chapter: Int?,
+        allowPageFallback: Boolean,
+    ): ReaderLocator? {
+        val locator = explicit ?: locatorForPage(page)
+        if (locator != null) return locator.toEpubJumpLocator(page)
+        if (!allowPageFallback) return null
+        return ReaderLocator(
+            chapterIndex = chapter ?: chapterForPage(page),
+            pageIndex = page,
+            cfi = "android-page:$page"
+        )
+    }
+}
+
+internal fun webViewSliderJump(step: Int, chapter: Int, clientHeight: Int): ReaderLocator? {
+    if (step < 1) return null
+    return ReaderLocator(chapterIndex = chapter, cfi = "android-scroll:${(step - 1) * clientHeight}")
+}
+
+internal fun androidLocatorCfiToLocator(cfi: String): Locator? {
+    val parts = cfi.takeIf { it.startsWith("android-locator:") }?.split(':') ?: return null
+    return Locator(
+        chapterIndex = parts.getOrNull(1)?.toIntOrNull() ?: return null,
+        blockIndex = parts.getOrNull(2)?.toIntOrNull() ?: return null,
+        charOffset = parts.getOrNull(3)?.toIntOrNull() ?: return null
+    )
+}
+
+internal fun ReaderLocator.toAndroidLocatorOrNull(): Locator? {
+    val chapter = chapterIndex
+    val block = blockIndex
+    val offset = charOffset
+    if (chapter != null && block != null && offset != null) return Locator(chapter, block, offset)
+    return cfi?.let(::androidLocatorCfiToLocator)
 }
 
 internal fun Locator.toEpubJumpLocator(
