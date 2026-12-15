@@ -49,6 +49,8 @@ import androidx.compose.animation.AnimatedContent
 import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.animation.core.tween
+import com.aryan.reader.shared.ui.LocalPageTurnStyle
+import com.aryan.reader.shared.ui.PageTurnStyle
 import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
 import androidx.compose.animation.slideInVertically
@@ -2498,12 +2500,17 @@ fun EpubReaderHost(
         }
     }
 
+    val turnDuration = when {
+        LocalPageTurnStyle.current?.style != PageTurnStyle.PLAY_BOOKS -> 700
+        isTwoPageSpread -> 250
+        else -> 400
+    }
     val turnReaderPage: suspend (Int) -> Unit = turn@{ target ->
         if (target == paginatedPagerState.currentPage) return@turn
         val sequence = beginSpeechTurn()
         try {
             if (motionPolicy.shouldAnimate(prefs.isPageTurnAnimationEnabled)) {
-                paginatedPagerState.animateScrollToPage(target, animationSpec = tween(700))
+                paginatedPagerState.animateScrollToPage(target, animationSpec = tween(turnDuration))
             } else paginatedPagerState.scrollToPage(target)
         } finally {
             finishSpeechTurn(sequence)

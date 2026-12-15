@@ -357,6 +357,7 @@ import com.aryan.reader.shared.reader.ReaderSettings
 import com.aryan.reader.shared.ui.ReaderMinimalSlider
 import com.aryan.reader.shared.ui.LocalPageTurnStyle
 import com.aryan.reader.shared.ui.PageTurnStyle
+import com.aryan.reader.shared.ui.androidRollingPageCurl
 import com.aryan.reader.shared.ui.realisticPageCurl
 import com.aryan.reader.shared.ui.sharedPaginatedCurlTranslationX
 import com.aryan.reader.shared.ui.sharedPaginatedPagerRightToLeft
@@ -11789,7 +11790,16 @@ private fun PdfViewerPaginationPage(
         Modifier
     }
     val playBooks = LocalPageTurnStyle.current?.style == PageTurnStyle.PLAY_BOOKS
-    val turnSheetModifier = if (realisticPageTurnActive) {
+    val curlSpread = realisticPageTurnActive && playBooks &&
+        PdfSpreadLayout.isTwoPageSpreadEnabled(pdfSpreadSettings)
+    val turnSheetModifier = if (realisticPageTurnActive && playBooks && !curlSpread) {
+        Modifier.androidRollingPageCurl(
+            pageOffsetProvider = { turnPageOffset },
+            paperColor = pagePaperColor,
+            rightToLeft = pagerRightToLeft,
+            backwardProvider = { pagerState.settledPage > pagerPageIndex - turnPageOffset }
+        )
+    } else if (realisticPageTurnActive && !curlSpread) {
         Modifier
             .graphicsLayer {
                 if (!playBooks && turnPageOffset != 0f) {
@@ -11812,6 +11822,15 @@ private fun PdfViewerPaginationPage(
             .then(turnSlotModifier)
             .fillMaxSize()
             .clipToBounds()
+            .then(
+                if (curlSpread) Modifier.androidRollingPageCurl(
+                    pageOffsetProvider = { turnPageOffset },
+                    paperColor = pagePaperColor,
+                    spread = true,
+                    rightToLeft = pagerRightToLeft,
+                    backwardProvider = { pagerState.settledPage > pagerPageIndex - turnPageOffset }
+                ) else Modifier
+            )
             .then(
                 if (useSharedSpreadZoom) {
                     Modifier

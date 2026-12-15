@@ -55,7 +55,8 @@ data class SharedPaginatedPageTurnSpec(
      * Right-to-left pagination mirrors the curl: the free edge is on the left,
      * so a leaf lifts at x = 0 and sweeps right (see [spreadPageCurlFold]).
      */
-    val rightToLeft: Boolean = false
+    val rightToLeft: Boolean = false,
+    val backward: Boolean = false
 )
 
 /**
@@ -399,7 +400,9 @@ internal fun Modifier.sharedRealisticBookPage(
     paperColor: Color,
     textureBitmap: ImageBitmap? = null,
     textureAlpha: Float = 0f,
-    rightToLeftPagination: Boolean = false
+    rightToLeftPagination: Boolean = false,
+    spread: Boolean = false,
+    backward: Boolean = false
 ): Modifier {
     val playBooks = LocalPageTurnStyle.current?.style == PageTurnStyle.PLAY_BOOKS
     return this
@@ -426,7 +429,9 @@ internal fun Modifier.sharedRealisticBookPage(
             paperColor = paperColor,
             textureBitmap = textureBitmap,
             textureAlpha = textureAlpha,
-            rightToLeft = rightToLeftPagination
+            rightToLeft = rightToLeftPagination,
+            spineCreaseEnabled = spread,
+            backwardProvider = { backward }
         )
 }
 
@@ -455,10 +460,11 @@ fun Modifier.realisticPageCurl(
     textureAlpha: Float = 0f,
     spineCreaseEnabled: Boolean = false,
     spreadGutterPx: Float = 0f,
-    rightToLeft: Boolean = false
+    rightToLeft: Boolean = false,
+    backwardProvider: () -> Boolean = { false }
 ): Modifier {
     if (LocalPageTurnStyle.current?.style == PageTurnStyle.PLAY_BOOKS) {
-        return rollingPageCurl(pageOffsetProvider, paperColor, textureBitmap, textureAlpha, rightToLeft)
+        return rollingPageCurl(pageOffsetProvider, paperColor, textureBitmap, textureAlpha, rightToLeft, spineCreaseEnabled, backwardProvider)
     }
     val isDarkPaper = sharedReaderPaperIsDark(paperColor)
     val frontPath = remember { Path() }

@@ -8,6 +8,28 @@ internal class RollingPageGeometry {
     var fold = 0
         private set
 
+    /**
+     * Merge columns only when one homography reproduces every interior sample.
+     * Interpolate homogeneous x and w before dividing, just like the draw matrix.
+     * The vertical error is greatest at the top and bottom of the sheet.
+     */
+    fun stripEnd(first: Int, limit: Int, height: Float): Int {
+        val w0 = 1f / scale[first]
+        val x0 = x[first] * w0
+        for (last in first + 2..limit) {
+            val w1 = 1f / scale[last]
+            val dw = (w1 - w0) / (last - first)
+            val dx = (x[last] * w1 - x0) / (last - first)
+            for (i in first + 1 until last) {
+                val invW = 1f / (w0 + dw * (i - first))
+                val errorX = (x0 + dx * (i - first)) * invW - x[i]
+                val errorY = (invW - scale[i]) * height * 0.5f
+                if (errorX * errorX + errorY * errorY > 0.5625f) return last - 1
+            }
+        }
+        return limit
+    }
+
     fun project(progress: Float, spread: Boolean, width: Float) {
         RollingPageProfiles.writeProfile(progress, profile)
         fold = 0
@@ -19,5 +41,51 @@ internal class RollingPageGeometry {
             x[i] = width * (0.5f + offset / w)
             if (x[i] < x[fold]) fold = i
         }
+    }
+}
+
+/**
+ * Pager displacement is already relative to the touch origin, minus touch slop,
+ * and normalized to a slot. Remember the last drag sample so snapping or
+ * cancelling can continue from that pose without reapplying finger resistance.
+ */
+internal class RollingPageMotion {
+    private var anchor = 0f
+    private var pose = 0f
+
+    fun progress(scene: Float, backward: Boolean, spread: Boolean, dragging: Boolean): Float {
+        val distance = if (backward) 1f - scene else scene
+        val start = if (!spread && backward) 0.5f else 0f
+        val end = when {
+            spread -> 1f
+            backward -> 0f
+            else -> 0.5f
+        }
+        if (dragging) {
+            val raw = distance * if (spread) 1f else 0.6f
+            val scaled = if (!backward && raw > 0.5f) 0.5f + (raw - 0.5f) * 0.8f else raw
+            // At a full slot the pager swaps owners, so close the remaining
+            // spread gap smoothly over the last tenth of a full-width drag.
+            val finish = ((distance - 0.9f) * 10f).coerceIn(0f, 1f)
+            val drag = when {
+                spread -> scaled
+                // Ease the reverse grab offset in from offscreen at the first contact.
+                backward -> (start - minOf(distance, 0.1f) - scaled).coerceAtLeast(0f)
+                else -> scaled.coerceAtMost(end)
+            }
+            anchor = distance
+            pose = drag + (end - drag) * finish
+            return pose
+        }
+        if (anchor <= 0f || anchor >= 1f) return start + (end - start) * distance
+        return if (distance < anchor) {
+            start + (pose - start) * (distance / anchor)
+        } else {
+            pose + (end - pose) * ((distance - anchor) / (1f - anchor))
+        }
+    }
+
+    fun reset() {
+        anchor = 0f
     }
 }

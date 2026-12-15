@@ -2782,6 +2782,7 @@ fun SharedMobileEpubReaderScreen(
                                         )
                                     },
                                     touchY = turn.touchY,
+                                    backward = turn.direction < 0,
                                     rightToLeft = settings.rightToLeftPagination
                                 )
                             }
@@ -2796,6 +2797,7 @@ fun SharedMobileEpubReaderScreen(
                                         )
                                     },
                                     touchY = turn.touchY,
+                                    backward = turn.direction < 0,
                                     rightToLeft = settings.rightToLeftPagination
                                 )
                             }
@@ -2826,6 +2828,7 @@ fun SharedMobileEpubReaderScreen(
                                     },
                                     touchY = pageTurnTouchY,
                                     curlEnabled = dragCurlEnabled,
+                                    backward = dragDirection < 0,
                                     rightToLeft = settings.rightToLeftPagination
                                 )
                             } else {
@@ -2843,6 +2846,7 @@ fun SharedMobileEpubReaderScreen(
                                     },
                                     touchY = pageTurnTouchY,
                                     curlEnabled = dragCurlEnabled,
+                                    backward = dragDirection < 0,
                                     rightToLeft = settings.rightToLeftPagination
                                 )
                             } else {

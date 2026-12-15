@@ -689,7 +689,9 @@ internal fun SharedNativePaginatedPagesContent(
                                 pageOffsetProvider = { turnSpec.offsetForSlot(0) },
                                 touchYProvider = { turnSpec.touchY },
                                 paperColor = renderPlan.background,
-                                rightToLeftPagination = turnSpec.rightToLeft
+                                rightToLeftPagination = turnSpec.rightToLeft,
+                                spread = true,
+                                backward = turnSpec.backward
                             )
                         } else {
                             Modifier

@@ -28,9 +28,11 @@ fun Modifier.rollingPageCurl(
     textureAlpha: Float = 0f,
     rightToLeft: Boolean = false,
     spread: Boolean = false,
-    backwardProvider: () -> Boolean = { false }
+    backwardProvider: () -> Boolean = { false },
+    draggingProvider: () -> Boolean = { false }
 ): Modifier {
     val pageLayer = rememberGraphicsLayer()
+    val motion = remember(spread, rightToLeft) { RollingPageMotion() }
     val sheet = remember { RollingPageGeometry() }
     val matrix = remember { Matrix() }
 
@@ -53,6 +55,7 @@ fun Modifier.rollingPageCurl(
         if (offset == 0f || offset <= -1f || offset >= 1f || width <= 0f || height <= 0f ||
             (!spread && offset > 0f)
         ) {
+            motion.reset()
             drawPaper()
             drawContent()
             return@drawWithContent
@@ -60,16 +63,13 @@ fun Modifier.rollingPageCurl(
 
         // Both spread slots independently sample the same sheet. Each slot owns
         // one stationary half and one face, so no cross-slot bitmap capture is needed.
-        val backward = spread && backwardProvider()
-        val front = (offset < 0f) != backward
+        val backward = backwardProvider()
+        val reverseSpread = spread && backward
+        val front = (offset < 0f) != reverseSpread
         val scene = if (offset < 0f) -offset else 1f - offset
-        val progress = when {
-            backward -> 1f - scene
-            spread -> scene
-            else -> scene * 0.5f // The entire leaf exits a single viewport by half-turn.
-        }
+        val progress = motion.progress(scene, backward, spread, draggingProvider())
         sheet.project(progress, spread, width)
-        val mirror = rightToLeft != backward
+        val mirror = rightToLeft != reverseSpread
         fun screen(x: Float) = if (mirror) width - x else x
         val binding = sheet.x[0]
         val fold = sheet.x[sheet.fold]
@@ -113,9 +113,12 @@ fun Modifier.rollingPageCurl(
         // hidden portion explicitly so either pager draw order gives the same leaf.
         if (visibleEnd <= maxOf(0f, visibleStart)) return@drawWithContent
         val span = (width - binding) * if (front) 1f else -1f
-        for (i in faceStart until faceEnd) {
+        var column = faceStart
+        while (column < faceEnd) {
+            val i = column
+            column = sheet.stripEnd(i, faceEnd, height)
             val x0 = sheet.x[i]
-            val x1 = sheet.x[i + 1]
+            val x1 = sheet.x[column]
             val start = maxOf(0f, visibleStart, minOf(x0, x1))
             val end = minOf(width, visibleEnd, maxOf(x0, x1))
             if (end <= start) continue
@@ -123,12 +126,12 @@ fun Modifier.rollingPageCurl(
             val b = screen(end)
             setCurlStripTransform(
                 matrix, height * 0.5f,
-                screen(binding + span * (i * 0.01f)), screen(binding + span * ((i + 1) * 0.01f)),
-                screen(x0), screen(x1), sheet.scale[i], sheet.scale[i + 1]
+                screen(binding + span * (i * 0.01f)), screen(binding + span * (column * 0.01f)),
+                screen(x0), screen(x1), sheet.scale[i], sheet.scale[column]
             )
             clipRect(left = minOf(a, b), right = maxOf(a, b)) {
                 withTransform({ transform(matrix) }) { drawLayer(pageLayer) }
-                val compression = 1f - (end - start) * 100f / kotlin.math.abs(span)
+                val compression = 1f - kotlin.math.abs(x1 - x0) * 100f / (kotlin.math.abs(span) * (column - i))
                 if (compression > 0f) drawRect(shade, alpha = compression * strength * 0.18f)
             }
         }

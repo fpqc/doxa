@@ -37,6 +37,7 @@ import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.layout.wrapContentHeight
 import androidx.compose.foundation.magnifier
+import androidx.compose.foundation.interaction.collectIsDraggedAsState
 import androidx.compose.foundation.pager.PagerState
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.CircularProgressIndicator
@@ -137,7 +138,7 @@ import com.aryan.reader.shared.ui.drawSharedSpreadSpineCrease
 import com.aryan.reader.shared.ui.sharedNativeCssBox
 import com.aryan.reader.shared.ui.LocalPageTurnStyle
 import com.aryan.reader.shared.ui.PageTurnStyle
-import com.aryan.reader.shared.ui.rollingPageCurl
+import com.aryan.reader.shared.ui.androidRollingPageCurl
 import com.aryan.reader.shared.ui.sharedPaginatedCurlTranslationX
 import com.aryan.reader.shared.ui.sharedPaginatedPagerRightToLeft
 import com.aryan.reader.shared.ui.spreadPageCurlFold
@@ -2073,7 +2074,7 @@ internal fun PaginatedReaderContent(
                         animationMillis = overviewAnimationMillis,
                         reverseLayout = isRightToLeftPagination
                     ) { spreadIndex, reading ->
-                        val spreadPageModifier = if (isPageTurnAnimationEnabled) {
+                        val spreadPageModifier = if (reading && isPageTurnAnimationEnabled) {
                             Modifier.realisticBookPage(
                                 pagerState,
                                 spreadIndex,
@@ -3194,13 +3195,19 @@ internal fun Modifier.realisticBookPage(
 ): Modifier = composed {
 
     if (LocalPageTurnStyle.current?.style == PageTurnStyle.PLAY_BOOKS) {
+        val dragging = pagerState.interactionSource.collectIsDraggedAsState()
         val offset = { (pageIndex - pagerState.currentPage) - pagerState.currentPageOffsetFraction }
         return@composed this.graphicsLayer {
             val position = offset()
             if (position > -1f && position <= 1f) {
                 translationX = sharedPaginatedCurlTranslationX(position, size.width, pagerRightToLeft)
             }
-        }.rollingPageCurl(offset, paperColor, textureBitmap, textureAlpha, pagerRightToLeft)
+        }.androidRollingPageCurl(
+            offset, paperColor, textureBitmap, textureAlpha, pagerRightToLeft,
+            spread = spineCreaseEnabled,
+            backwardProvider = { pagerState.settledPage > pageIndex - offset() },
+            draggingProvider = { dragging.value }
+        )
     }
 
     val frontPath = remember { Path() }
