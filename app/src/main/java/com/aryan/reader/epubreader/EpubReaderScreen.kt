@@ -564,6 +564,7 @@ fun EpubReaderHost(
     val searchFocusRequester = remember { FocusRequester() }
     val containerFocusRequester = remember { FocusRequester() }
     val navigation = rememberEpubReaderNavigationState()
+    val slider = remember { EpubSliderState() }
 
     val snackbarHostState = remember { SnackbarHostState() }
 
@@ -2937,8 +2938,7 @@ fun EpubReaderHost(
 
     fun resetEpubSliderBookmark() {
         val position = readerSliderBookmarkPosition(currentEpubSliderPage())
-        navigation.sliderStartPage = position.startPage
-        navigation.sliderCurrentPage = position.currentPage
+        slider.currentPage = position.currentPage
     }
 
     LaunchedEffect(bookId, isPageSliderVisible) {
@@ -2958,8 +2958,7 @@ fun EpubReaderHost(
             isCurrentlyToggledOn = isPageSliderVisible,
             currentPage = currentEpubSliderPage()
         )
-        navigation.sliderStartPage = nextState.bookmarkPosition.startPage
-        navigation.sliderCurrentPage = nextState.bookmarkPosition.currentPage
+        slider.currentPage = nextState.bookmarkPosition.currentPage
         isPageSliderVisible = nextState.isToggledOn
         showBars = true
         if (nextState.isToggledOn) {
@@ -2967,11 +2966,11 @@ fun EpubReaderHost(
         }
     }
 
-    PagerPageEffect(paginatedPagerState, isPageSliderVisible, epubSliderChromeVisible, currentRenderMode, currentPageInChapter, nativeVerticalCurrentPage, navigation.isFastScrubbing) {
+    PagerPageEffect(paginatedPagerState, isPageSliderVisible, epubSliderChromeVisible, currentRenderMode, currentPageInChapter, nativeVerticalCurrentPage, slider.isScrubbing) {
         if (isPageSliderVisible && !epubSliderChromeVisible) {
             resetEpubSliderBookmark()
-        } else if (epubSliderChromeVisible && !navigation.isFastScrubbing) {
-            navigation.sliderCurrentPage = currentEpubSliderPage().toFloat()
+        } else if (epubSliderChromeVisible && !slider.isScrubbing) {
+            slider.currentPage = currentEpubSliderPage().toFloat()
         }
     }
 
@@ -7098,7 +7097,7 @@ fun EpubReaderHost(
                     },
                     bookmarkPages = if (currentRenderMode == RenderMode.PAGINATED) recentBookmarkPages else emptyList(),
                     onOpenChapters = openChapters,
-                    navigation = navigation,
+                    slider = slider,
                     scope = scope,
                     isVisible = epubSliderChromeVisible,
                     overviewOpen = pageOverviewOpen,

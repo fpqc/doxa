@@ -292,7 +292,7 @@ internal fun EpubReaderPageSliderLayer(
     bookmarkPages: List<Int> = emptyList(),
     onOpenChapters: () -> Unit,
     overviewOpen: Boolean,
-    navigation: EpubReaderNavigationState,
+    slider: EpubSliderState,
     scope: CoroutineScope,
     isVisible: Boolean,
     totalPages: Int,
@@ -318,6 +318,20 @@ internal fun EpubReaderPageSliderLayer(
     paginatedJumpLocatorForPage: (Int) -> Locator?,
     jumpPaginatedToPage: suspend (Int, Locator?) -> Unit
 ) {
+    fun scrollVertical(page: Int): Boolean {
+        when {
+            isNativeVerticalMode -> scrollNativeProgress(
+                nativeVerticalProgressForCompatPage(pageIndex = page - 1, totalPageCount = nativeVerticalTotalPages)
+            )
+            currentRenderMode == RenderMode.VERTICAL_SCROLL -> {
+                val scrollY = (page - 1) * clientHeightPx
+                webViewRefForTts?.evaluateJavascript("window.scrollTo(0, $scrollY);", null)
+            }
+            else -> return false
+        }
+        return true
+    }
+
     // The shared slider owns its own thumb, so this is the *scrub* position only: `sliderCurrentPage`
     // stays the committed step (written by `onJumpToPage` and the host's page-change effect) and is
     // what feeds the widget's `pageIndex`. Writing the live scrub value back into `pageIndex` would
@@ -333,51 +347,20 @@ internal fun EpubReaderPageSliderLayer(
         onOpenChapters = onOpenChapters,
         isVisible = isVisible,
         totalPages = totalPages,
-        sliderCurrentPage = navigation.sliderCurrentPage,
+        sliderCurrentPage = slider.currentPage,
         isTwoPageSpread = isTwoPageSpread,
         totalBookPageCount = totalBookPageCount,
         onScrub = { newValue ->
             if (overviewOpen) {
-                navigation.isFastScrubbing = true
+                slider.beginPreview()
                 scrollToPaginatedPage(newValue.roundToInt() - 1)
                 return@EpubReaderPageSlider
             }
-            scrubStep = newValue.roundToInt()
-            navigation.isFastScrubbing = true
-            val scrubOrigin = navigation.pendingSliderJumpOrigin ?: currentJumpLocator().also {
-                navigation.pendingSliderJumpOrigin = it
-            }
-            val scrubGeneration = navigation.sliderJumpGeneration + 1
-            navigation.sliderJumpGeneration = scrubGeneration
-            navigation.scrubDebounceJob?.cancel()
-            navigation.scrubDebounceJob = scope.launch {
-                try {
-                    delay(200)
-                    if (isActive) {
-                        val targetPage = newValue.roundToInt()
-                        jumpTargetForPage(targetPage)?.let {
-                            recordJump(it, scrubOrigin)
-                        }
-                        if (isNativeVerticalMode) {
-                            scrollNativeProgress(
-                                nativeVerticalProgressForCompatPage(
-                                    pageIndex = targetPage - 1,
-                                    totalPageCount = nativeVerticalTotalPages
-                                )
-                            )
-                        } else if (currentRenderMode == RenderMode.VERTICAL_SCROLL) {
-                            val scrollY = (targetPage - 1) * clientHeightPx
-                            webViewRefForTts?.evaluateJavascript("window.scrollTo(0, $scrollY);", null)
-                        } else {
-                            scrollToPaginatedPage(targetPage - 1)
-                        }
-                        navigation.isFastScrubbing = false
-                    }
-                } finally {
-                    if (navigation.sliderJumpGeneration == scrubGeneration) {
-                        navigation.pendingSliderJumpOrigin = null
-                    }
-                }
+            val step = newValue.roundToInt()
+            scrubStep = step
+            slider.scrub(scope, step, currentJumpLocator) { page, origin ->
+                jumpTargetForPage(page)?.let { recordJump(it, origin) }
+                if (!scrollVertical(page)) scrollToPaginatedPage(page - 1)
             }
         },
         onJumpToPage = { page ->
@@ -386,35 +369,18 @@ internal fun EpubReaderPageSliderLayer(
                 return@EpubReaderPageSlider
             }
             scope.launch {
-                navigation.scrubDebounceJob?.cancel()
-                navigation.sliderJumpGeneration += 1
-                navigation.pendingSliderJumpOrigin = null
-                val currentLocator = currentJumpLocator()
-                jumpTargetForPage(page)?.let {
-                    recordJump(it, currentLocator)
-                }
-                if (isNativeVerticalMode) {
-                    navigation.sliderCurrentPage = page.toFloat()
-                    scrollNativeProgress(
-                        nativeVerticalProgressForCompatPage(
-                            pageIndex = page - 1,
-                            totalPageCount = nativeVerticalTotalPages
-                        )
-                    )
-                } else if (currentRenderMode == RenderMode.VERTICAL_SCROLL) {
-                    navigation.sliderCurrentPage = page.toFloat()
-                    val scrollY = (page - 1) * clientHeightPx
-                    webViewRefForTts?.evaluateJavascript("window.scrollTo(0, $scrollY);", null)
-                } else {
-                    navigation.sliderCurrentPage = page.toFloat()
-                    val targetLocator = paginatedJumpLocatorForPage(page - 1)
-                    jumpPaginatedToPage(page - 1, targetLocator)
+                slider.cancelPendingJump()
+                val origin = currentJumpLocator()
+                jumpTargetForPage(page)?.let { recordJump(it, origin) }
+                slider.currentPage = page.toFloat()
+                if (!scrollVertical(page)) {
+                    jumpPaginatedToPage(page - 1, paginatedJumpLocatorForPage(page - 1))
                 }
             }
         },
         onScrubFinished = {
             scrubStep = null
-            navigation.isFastScrubbing = false
+            slider.finishScrub()
         },
         modifier = modifier
             .padding(
@@ -431,9 +397,9 @@ internal fun EpubReaderPageSliderLayer(
         readerMotionPolicy = motionPolicy
     )
 
-    if (isVisible && !overviewOpen && navigation.isFastScrubbing) {
+    if (isVisible && !overviewOpen && slider.isScrubbing) {
         PageScrubbingAnimation(
-            currentPage = scrubStep ?: navigation.sliderCurrentPage.roundToInt(),
+            currentPage = scrubStep ?: slider.currentPage.roundToInt(),
             totalPages = totalPages
         )
     }
