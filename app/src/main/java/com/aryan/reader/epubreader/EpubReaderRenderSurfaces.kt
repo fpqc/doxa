@@ -1627,26 +1627,19 @@ internal fun EpubRenderState.EpubReaderRenderSurfaces(
                                                         val nativeChapterChunks = locatorConverter
                                                             .getTtsChunksForChapter(epubBook, targetChapterIndex, bookId)
                                                             .orEmpty()
-                                                        val extractedStartChunk = ttsChunks.firstOrNull()
-                                                        val nativeStartChunkIndex = findTtsChunkStartIndex(nativeChapterChunks, extractedStartChunk)
-                                                        val sessionChunks = if (nativeChapterChunks.isNotEmpty() && nativeStartChunkIndex != null) {
-                                                            nativeChapterChunks.withInitialChunkOverride(nativeStartChunkIndex, extractedStartChunk)
-                                                        } else {
-                                                            ttsChunks
-                                                        }
-                                                        val startChunkIndex = nativeStartChunkIndex ?: 0
+                                                        val start = webSpeechStart(nativeChapterChunks, ttsChunks)
 
                                                         if (!ReaderSpeechRequests.valid(request) || !isCurrentRenderedChapter()) return@launch onSpeechStartAbandoned(request)
                                                         ttsController.start(
                                                             readerRequest = request,
-                                                            chunks = sessionChunks.withTtsReplacements(ttsReplacementPreferences, bookId),
+                                                            chunks = start.chunks.withTtsReplacements(ttsReplacementPreferences, bookId),
                                                             bookTitle = epubBook.title,
                                                             chapterTitle = chapterTitle,
                                                             coverImageUri = coverUriString,
                                                             bookId = bookId,
                                                             chapterIndex = targetChapterIndex,
                                                             totalChapters = chapters.size,
-                                                            startChunkIndex = startChunkIndex,
+                                                            startChunkIndex = start.index,
                                                             ttsMode = prefs.currentTtsMode,
                                                             playbackSource = "READER",
                                                             authToken = token

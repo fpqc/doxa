@@ -1993,33 +1993,7 @@ fun EpubReaderHost(
             val allTtsChunks = bookPaginator.getTtsChunksForChapter(chapterIndex)
             val firstChunkOnPage = if (nativeStartLocator != null && !allTtsChunks.isNullOrEmpty()) {
                 val sourceCfi = locatorConverter.getCfiFromLocator(epubBook, nativeStartLocator, bookId)
-                val target = TtsChunk(
-                    text = "",
-                    sourceCfi = sourceCfi?.substringBefore(':').orEmpty(),
-                    startOffsetInSource = nativeStartLocator.charOffset
-                )
-                val nativeStartChunkIndex = findTtsChunkStartIndex(allTtsChunks, target)
-                    ?: allTtsChunks.indexOfFirst { chunk ->
-                        nativeStartLocator.charOffset >= chunk.startOffsetInSource &&
-                            nativeStartLocator.charOffset < chunk.startOffsetInSource + chunk.text.length
-                    }.takeIf { it >= 0 }
-                val nativeStartChunk = nativeStartChunkIndex?.let { allTtsChunks.getOrNull(it) }
-                if (nativeStartChunk != null) {
-                    val relativeOffset = nativeStartLocator.charOffset - nativeStartChunk.startOffsetInSource
-                    val safeRelativeOffset = relativeOffset.coerceIn(0, nativeStartChunk.text.length)
-                    if (safeRelativeOffset > 0 && !wholeVisibleChunk) {
-                        val slicedText = nativeStartChunk.text.substring(safeRelativeOffset)
-                        nativeStartChunk.copy(
-                            text = slicedText,
-                            startOffsetInSource = nativeStartLocator.charOffset,
-                            spokenText = slicedText
-                        )
-                    } else {
-                        nativeStartChunk
-                    }
-                } else {
-                    null
-                }
+                nativeSpeechChunk(allTtsChunks, sourceCfi, nativeStartLocator.charOffset, wholeVisibleChunk)
             } else if (pageInChapter > 0) {
                 bookPaginator.getTtsChunksForChapter(
                     chapterIndex = chapterIndex,
@@ -2028,34 +2002,31 @@ fun EpubReaderHost(
             } else {
                 allTtsChunks?.firstOrNull()
             }
-            val startChunkIndex = findTtsChunkStartIndex(allTtsChunks.orEmpty(), firstChunkOnPage) ?: 0
 
             // The user can stop playback while pagination or authentication is suspended.
             if (!ReaderSpeechRequests.valid(request) || listenUi.readAloudBlocked) return@prepareStart false
 
-            if (!allTtsChunks.isNullOrEmpty() && firstChunkOnPage != null) {
-                val chapterTitle = chapters.getOrNull(chapterIndex)?.title
-                val coverUriString = coverImagePath?.let { Uri.fromFile(File(it)).toString() }
-                if (!ReaderSpeechRequests.valid(request)) return@prepareStart false
-                ttsChapterIndex = chapterIndex
-                ttsController.start(
-                    readerRequest = request,
-                    startPaused = startPaused,
-                    chunks = allTtsChunks.withInitialChunkOverride(startChunkIndex, firstChunkOnPage)
-                        .withTtsReplacements(ttsReplacementPreferences, bookId),
-                    bookTitle = epubBook.title,
-                    chapterTitle = chapterTitle,
-                    coverImageUri = coverUriString,
-                    bookId = bookId,
-                    chapterIndex = chapterIndex,
-                    totalChapters = chapters.size,
-                    startChunkIndex = startChunkIndex,
-                    ttsMode = prefs.currentTtsMode,
-                    playbackSource = "READER",
-                    authToken = token
-                )
-                return@prepareStart true
-            }
+            val start = pageSpeechStart(allTtsChunks.orEmpty(), firstChunkOnPage) ?: return@prepareStart false
+            val chapterTitle = chapters.getOrNull(chapterIndex)?.title
+            val coverUriString = coverImagePath?.let { Uri.fromFile(File(it)).toString() }
+            if (!ReaderSpeechRequests.valid(request)) return@prepareStart false
+            ttsChapterIndex = chapterIndex
+            ttsController.start(
+                readerRequest = request,
+                startPaused = startPaused,
+                chunks = start.chunks.withTtsReplacements(ttsReplacementPreferences, bookId),
+                bookTitle = epubBook.title,
+                chapterTitle = chapterTitle,
+                coverImageUri = coverUriString,
+                bookId = bookId,
+                chapterIndex = chapterIndex,
+                totalChapters = chapters.size,
+                startChunkIndex = start.index,
+                ttsMode = prefs.currentTtsMode,
+                playbackSource = "READER",
+                authToken = token
+            )
+            return@prepareStart true
         }
         false
     }
@@ -2234,32 +2205,10 @@ fun EpubReaderHost(
                     }
                     val chunks = webChunks ?: bookPaginator?.getTtsChunksForChapter(chapterIndex) ?: return@prepareStart false
                     if (webRequestValid?.invoke() == false) return@prepareStart false
-                    val foundIdx = webChunkIndex ?: findTtsChunkStartIndex(
-                        chunks = chunks,
-                        target = TtsChunk(
-                            text = "",
-                            sourceCfi = baseCfi,
-                            startOffsetInSource = startOffset
-                        )
-                    ) ?: -1
-
-                    if (foundIdx !in chunks.indices) return@prepareStart false
-                    val target = chunks[foundIdx]
-                    val relativeOffset = startOffset - target.startOffsetInSource
-                    val safeRelativeOffset = relativeOffset.coerceIn(0, target.text.length)
-                    val slicedText = target.text.substring(safeRelativeOffset)
-                    val newChunk = target.copy(
-                        text = slicedText,
-                        startOffsetInSource = startOffset,
-                        spokenText = slicedText,
-                    )
-
+                    val start = selectionSpeechStart(chunks, baseCfi, startOffset, wholeChunk, webChunkIndex)
+                        ?: return@prepareStart false
                     if (wholeChunk && (!isActiveReaderTtsForCurrentBook() ||
                             ttsState.sessionEndedByStop || ttsState.sessionFinished)) return@prepareStart false
-                    val sessionChunks = if (wholeChunk) chunks else chunks.toMutableList().also {
-                        it[foundIdx] = newChunk
-                    }
-
                     if (!ReaderSpeechRequests.valid(request) || listenUi.readAloudBlocked) return@prepareStart false
                     ttsShouldStartOnChapterLoad = false
                     ttsChapterIndex = chapterIndex
@@ -2267,14 +2216,14 @@ fun EpubReaderHost(
                     val coverUriString = coverImagePath?.let { Uri.fromFile(File(it)).toString() }
                     ttsController.start(
                         readerRequest = request,
-                        chunks = sessionChunks.withTtsReplacements(ttsReplacementPreferences, bookId),
+                        chunks = start.chunks.withTtsReplacements(ttsReplacementPreferences, bookId),
                         bookTitle = epubBook.title,
                         chapterTitle = chapterTitle,
                         coverImageUri = coverUriString,
                         bookId = bookId,
                         chapterIndex = chapterIndex,
                         totalChapters = chapters.size,
-                        startChunkIndex = foundIdx,
+                        startChunkIndex = start.index,
                         ttsMode = prefs.currentTtsMode,
                         playbackSource = "READER",
                         authToken = token

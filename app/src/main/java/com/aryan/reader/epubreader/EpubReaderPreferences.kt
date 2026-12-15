@@ -25,7 +25,6 @@ import androidx.compose.ui.unit.Dp
 import androidx.core.content.edit
 import androidx.media3.common.util.UnstableApi
 import com.aryan.reader.BuildConfig
-import com.aryan.reader.paginatedreader.TtsChunk
 import com.aryan.reader.shared.loadAndroidReaderLookupUsesAiDictionary
 import com.aryan.reader.shared.saveAndroidReaderLookupUsesAiDictionary
 import kotlinx.coroutines.flow.filter
@@ -68,25 +67,6 @@ internal fun epubHighlightDiagSnippet(text: String, maxLength: Int = 80): String
         .replace('\r', ' ')
         .replace('\t', ' ')
         .take(maxLength)
-}
-
-internal fun List<TtsChunk>.withInitialChunkOverride(
-    startChunkIndex: Int,
-    initialChunk: TtsChunk?
-): List<TtsChunk> {
-    if (initialChunk == null || startChunkIndex !in indices) return this
-    val existing = this[startChunkIndex]
-    if (
-        existing.text == initialChunk.text &&
-        existing.sourceCfi == initialChunk.sourceCfi &&
-        existing.startOffsetInSource == initialChunk.startOffsetInSource
-    ) {
-        return this
-    }
-
-    return toMutableList().also { chunks ->
-        chunks[startChunkIndex] = initialChunk
-    }
 }
 
 internal fun View.bottomRoundedCornerRadiusPx(): Int {
