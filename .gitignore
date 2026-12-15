@@ -10,6 +10,14 @@
 /.idea/assetWizardSettings.xml
 .DS_Store
 build/
+# Local Android builds and device measurements
+*.apk
+*.apk.idsig
+*.apk.sha256
+*.aab
+*.pftrace
+/matched-flings/
+/overview-measurements/
 /captures
 .externalNativeBuild
 .cxx

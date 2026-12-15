@@ -10,7 +10,7 @@ A configurable Android ebook reader for people who like to keep reading on the t
 ## A Fork? How bold.
 [Aryan Raj](https://github.com/Aryan-Raj3112) created [Episteme Reader](https://github.com/Aryan-Raj3112/episteme), the app Doxa is built on. The reading engine, library, and most of the features below are his and the upstream contributors’ work.
 
-We sent upstream some patches and pull requests but were gutted to find out that it is currently not accepting pull requests or code contributions. Ergo, we have made this downstream fork to integrate our fixes, improvements, and crucially, our opinions. We keep our fixes on separate feature branches so they’re ready to submit if upstream reopens contributions.
+Doxa takes its own approach to navigation, page turns and Read Aloud. We follow Episteme’s work on the rendering engines and bring over improvements that fit Doxa.
 
 The name Doxa refers to the opinions and beliefs of the unsophisticated masses dismissed by Plato. He liked Episteme, that is to say, true knowledge, a lot better. Frankly though, we think Plato was useless and don't care about his terrible books.
 

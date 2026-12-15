@@ -20,6 +20,36 @@ Update this section at each checkpoint. Link evidence and commits so the next ag
 | Validated changes and evidence | None |
 | Open risks and blockers | Unassessed |
 
+## Planning notes for resumption
+
+Prepared against Doxa `0b3cd89e`. This is a proposed route, not a completed investigation or a measured baseline. Start with section 2 when resumed. Recheck the symbols below in [EpubReaderScreen.kt](../app/src/main/java/com/aryan/reader/epubreader/EpubReaderScreen.kt) at the actual starting revision.
+
+### Trace one trip through the reader
+
+Start speech, open overview, scrub across a chapter boundary, then try two endings from the same starting point. Press Play to resume the held passage. In the other run, select a different preview while Sync is on and overview entry paused playback. Check speech against the first visible words. Repeat with Sync off and record existing behavior. Reopen the book after each run. Capture these independently at each step.
+
+- Which destination was requested, which page is visible, and which location would be restored?
+- Which passage is held or playing, who paused it, and which request may still complete?
+- Which component writes each value, what observes it, and what cancels the work on book, layout, session or lifecycle changes?
+
+Trace both directions from UI callbacks through effects to renderer or service feedback. Add interrupted gestures and a delayed result after session replacement. Compare the vertical modes using manual scroll and Locate. Use the same ownership map for search, links, footnotes, annotations, bookmarks, chrome and preferences. Mark inherited constraints separately from Doxa additions. Confirm the order below only after this map and the baseline.
+
+### Candidate sequence
+
+| Step | Proposed boundary | Evidence to collect before moving on |
+| --- | --- | --- |
+| 1. Resolve a slider destination | Start at `sliderJumpTargetForPage` and `paginatedJumpLocatorForPage`. Separate the index and fallback decisions from scrolling and history writes. Reuse existing spread mapping. Keep locator lookup with the renderer. | Extend `EpubReaderSliderMappingTest` and `EpubJumpHistoryCaptureTest` where needed. Check one-based input, invalid input, the final partial spread, missing locators and chapter-relative WebView offsets. Verify Back after a real jump. |
+| 2. Follow navigation through completion | Trace `recordEpubJump`, `navigateToEpubJumpLocator`, search and TOC callers. Identify who owns the pending jump and when history changes. Share only proven common rules. Keep pager, native scroll and WebView readiness separate. | Test a second jump before the first resolves, Back and Forward, and a layout change while resolving. Compare targets and history with baseline. |
+| 3. Separate position capture from saving | Trace `captureLiveReadingPosition`, `saveActiveTtsPosition`, `flushInMemoryReadingPosition` and `triggerSaveAndExit`. Pin down which source wins on pause, exit and restoration before moving any writes. | Start with `ReadingPositionCaptureTest` and `EpubReaderPositionDurabilityTest`. Reopen after browsing, speech, reflow and backgrounding. Check the passage, including when page numbers change. Preserve storage formats and flush timing. |
+| 4. Isolate speech effects | Follow `applySync` from existing `ReadAloudSyncController` decisions to `ReaderSpeechRequests`, playback and renderer callbacks. Keep one authority for each decision. Trace request identity through suspension, permission prompts and JavaScript callbacks. | Use `ReadAloudSyncControllerTest` and `PaginatedTtsChunksTest`. Replace a session mid-start and deliver the old result last. Repeat the two overview endings above, a cancelled turn and a sentence crossing a page. |
+| 5. Reassess the remaining host | Review chrome, overlays and renderer wiring after the earlier changes. Keep composition and lifecycle work local. Narrow `EpubRenderState` only where ownership has become clear. Preserve the separate render callback that avoided an optimized-build verification failure. | Check `OverviewFlightTest`, `PaginatedReaderCompositionStabilityTest` and device `EpubOverviewPagerTest`. Inspect page identity, draw order, hot state reads, cache-only speculative lookup, eviction and paginator replacement. Leave working boundaries intact where moving them adds no benefit. |
+
+### Checkpoint record
+
+Before code changes, archive the optimized APK and record revision, build settings, test results and existing failures. On the Pixel 8 Pro verify the secondary Test profile is active, record the original position and preferences, and restore them after testing. Keep the book, layout, gesture sequence, refresh rate and thermal conditions comparable. Repeat settled flings and reversals separately from cold pagination. Record frame counts, jank, p99, memory, distance travelled, live preview availability and pagination time. The historical 0.04% settled jank and 11 ms median p99 in [performance wins](performance-wins.md) are context only.
+
+For each change, record the old and new owner, invariant, cancellation rule, tests, optimized EPUB open, device scenario, comparison and evidence links in the tracker. Separate relocation from behavior-sensitive changes. Investigate or back out reproducible regressions before committing the extraction. At closeout repeat the full baseline and map upstream entry points to their Doxa equivalents.
+
 ## Original project brief
 
 I want to undertake a dedicated architectural refactoring project focused on `EpubReaderScreen.kt`, particularly `EpubReaderHost`, and its closely related components.
@@ -64,9 +94,7 @@ Future upstream improvements may be selectively adapted, backported, or reimplem
 
 Automatic mergeability of reader-host code is expendable. Practical portability of valuable renderer improvements is not.
 
-Read the existing `AGENTS.md` and follow its development conventions where applicable. Where its upstream-maintenance requirements conflict with this new direction, these instructions take precedence. Update the relevant project documentation to reflect the revised policy.
-
-Do not unnecessarily reconstruct the existing feature-branch graph or rewrite historical commits. Preserve an intelligible record of the project's development.
+Follow [the repository workflow](../AGENTS.md). Keep the development history intelligible and ask for approval before creating any branch.
 
 ## 2. Investigation before implementation
 
@@ -385,7 +413,7 @@ Successful compilation and passing unit tests are necessary but not sufficient. 
 
 ## 11. Physical-device validation
 
-You have persistent ADB access to the dedicated Pixel 8 Pro. Use it extensively.
+Use the dedicated Pixel 8 Pro extensively. Verify that the secondary Test profile is active before every test session. Keep all device testing in that profile and leave it active afterward.
 
 Treat the device as a permanent interactive testing and performance reference platform, not merely as a destination for installing completed builds.
 
