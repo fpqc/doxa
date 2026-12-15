@@ -3200,7 +3200,7 @@ internal fun Modifier.realisticBookPage(
             if (position > -1f && position <= 1f) {
                 translationX = sharedPaginatedCurlTranslationX(position, size.width, pagerRightToLeft)
             }
-        }.rollingPageCurl(offset, { touchY }, paperColor, textureBitmap, textureAlpha, pagerRightToLeft)
+        }.rollingPageCurl(offset, paperColor, textureBitmap, textureAlpha, pagerRightToLeft)
     }
 
     val frontPath = remember { Path() }

@@ -458,7 +458,7 @@ fun Modifier.realisticPageCurl(
     rightToLeft: Boolean = false
 ): Modifier {
     if (LocalPageTurnStyle.current?.style == PageTurnStyle.PLAY_BOOKS) {
-        return rollingPageCurl(pageOffsetProvider, touchYProvider, paperColor, textureBitmap, textureAlpha, rightToLeft)
+        return rollingPageCurl(pageOffsetProvider, paperColor, textureBitmap, textureAlpha, rightToLeft)
     }
     val isDarkPaper = sharedReaderPaperIsDark(paperColor)
     val frontPath = remember { Path() }
