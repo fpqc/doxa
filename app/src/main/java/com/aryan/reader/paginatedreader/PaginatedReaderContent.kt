@@ -693,9 +693,10 @@ internal fun PaginatedReaderContent(
 
         Box(
             modifier = containerModifier
+                // Keep the paper inside the curl so the flat pager slot cannot cover the next page.
+                .then(spreadPageModifier)
                 .background(effectiveBg)
                 .then(pageTextureModifier)
-                .then(spreadPageModifier)
                 .onGloballyPositioned { coordinates ->
                     pageLayoutCoordinates = coordinates
                     if (cutoffDiagnosticsEnabled) {

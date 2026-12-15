@@ -46,7 +46,7 @@ In this [16-second demo with sound](docs/demos/read-aloud-sync.mp4?raw=1), a lon
 
 ### Doxa 0.9.3 Alpha for Android
 
-[0.9.3 Alpha](https://github.com/fpqc/doxa/releases/tag/v0.9.3-alpha) fixes a jump in Rolling Curl when you lift your finger partway through a two-page turn. The sheet now keeps moving in the same direction until it settles, whether you turn forward or backward.
+[0.9.3 Alpha](https://github.com/fpqc/doxa/releases/tag/v0.9.3-alpha) fixes a jump in Rolling Curl when you lift your finger partway through a two-page turn. The sheet now keeps moving in the same direction until it settles, whether you turn forward or backward. The updated APK (version code 72) also fixes a single-page turn where the background covered part of the next page after the halfway point.
 
 Install this release over the official 0.9.0, 0.9.1 or 0.9.2 Alpha to keep your library and settings. If you installed an earlier debug-signed build of `io.github.fpqc.doxa`, back up your books and metadata before uninstalling it. Uninstalling erases private app data.
 
