@@ -14,7 +14,7 @@ Update this section at each checkpoint. Link evidence and commits so the next ag
 
 | Handoff | Current record |
 | --- | --- |
-| Current work | Investigate isolating WebView speech readiness and response ownership, leaving Sync phase handling in place. |
+| Current work | Separate WebView speech document readiness and stale-response handling, then reassess remaining boundaries. |
 | Confirmed problems | Duplicate origin selection and destination lookup, scattered scrub cancellation, repeated progress calculations, intertwined Sync effects and renderer callbacks. |
 | Planned extraction order | Jump locations, slider cancellation, position calculations, then reassess speech effects and renderer wiring. See below. |
 | Validated changes and evidence | See validated checkpoints and baseline. Host assessment committed in `5a9ab594`. |
@@ -33,6 +33,10 @@ EpubSliderState owns the delayed job and origin in the existing reader scope. Im
 ### Book progress · `602ba6e9`
 
 One immutable LongArray per book holds chapter starts and the total. Existing shared formulas retain full precision for saves and round only the footer. No change to CFI retention, emit ordering or lifecycle. The five new tests passed with only the known failure among 542 tests. Optimized aligned APK, evidence build/reader-checks/progress. Warm 25/4,959 janky, p99 15/14/16/16 ms, PSS 146-171 MiB. Slider selection, both vertical return paths and cover matched the original. Library exit and reopen recovered chapter VII 2/5 at 50.6% as on the preceding build. Further changes to save lifetimes would add risk without a demonstrated need.
+
+### Speech start · `d2377452`
+
+The queue and its initial index now travel together. Preserved the distinct page, explicit-selection, native and WebView fallback rules. Five new tests, 547 total, only inherited failure. Evidence build/reader-checks/speech. Pixel media metadata and highlight on 1064 matched the first visible words. Holding a paragraph played its chunk. Browsing to 1065 paused on that text, selecting resumed on the continuation. Native and WebView started at chapter XIII, WebView scroll resumed the top partially visible chunk. Warm 20/4,962 janky, p99 14/14/13/14 ms, PSS 229-316 MiB after speech. Changing modes retained the old return marker, so the fixed cover coordinate missed it. Reopening from cover and repeating restored page 1 (return2, cover2). Next isolate document readiness from playback without moving the request counter or Compose lifecycle.
 
 ## Reproducible baseline
 
