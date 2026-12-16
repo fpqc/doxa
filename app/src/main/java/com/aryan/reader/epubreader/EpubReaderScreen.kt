@@ -307,7 +307,6 @@ import com.aryan.reader.shared.reader.MobileEpubTocChapterRef
 import com.aryan.reader.shared.reader.mobileEpubTocFallbackRows
 import com.aryan.reader.shared.reader.resolveMobileEpubTocChapterIndex
 import com.aryan.reader.shared.reader.selectMobileEpubReaderBackAction
-import org.json.JSONArray
 import org.json.JSONObject
 import org.json.JSONTokener
 import timber.log.Timber
@@ -2239,12 +2238,6 @@ fun EpubReaderHost(
         }
     }
 
-    fun speechChunkDescriptors(chunks: List<TtsChunk>): String {
-        val descriptors = JSONArray()
-        chunks.forEach { descriptors.put(JSONArray().put(it.sourceCfi).put(it.startOffsetInSource).put(it.text)) }
-        return descriptors.toString()
-    }
-
     fun applySync(event: SyncEvent) {
         val actions = syncController.dispatch(event)
         for (action in actions) when (action) {
@@ -2273,19 +2266,9 @@ fun EpubReaderHost(
                     } else {
                         scope.launch {
                             val chunks = locatorConverter.getTtsChunksForChapter(epubBook, position.chapter, bookId).orEmpty()
-                            if (chunks.isEmpty()) return@launch syncController.abandonStart(request)
-                            val document = snapshotFlow {
-                                (webViewRefForTts as? InteractiveWebView)?.takeIf { it.speechDocumentChapter == position.chapter }
-                            }
-                            val (view, generation) = kotlinx.coroutines.flow.combine(document, ReaderSpeechRequests.generation) {
-                                candidate, epoch -> candidate to epoch
-                            }.first { (candidate, epoch) -> candidate != null || epoch != request }
-                            if (generation != request || view == null) return@launch syncController.abandonStart(request)
-                            val descriptors = speechChunkDescriptors(chunks)
-                            view.evaluateJavascript("window.readerSpeechChunkAt?.(null, null, $descriptors)") { result ->
-                                val index = result.toIntOrNull() ?: return@evaluateJavascript syncController.abandonStart(request)
-                                val chunk = chunks.getOrNull(index) ?: return@evaluateJavascript syncController.abandonStart(request)
-                                if (ReaderSpeechRequests.valid(request) && view === webViewRefForTts) {
+                            requestWebSpeechChunk(position.chapter, request, chunks, { webViewRefForTts as? InteractiveWebView }) { index ->
+                                if (index != null) {
+                                    val chunk = chunks[index]
                                     startTtsFromSelectionPaginated(chunk.sourceCfi, chunk.startOffsetInSource, position.chapter,
                                         wholeChunk = true, webChunks = chunks, webChunkIndex = index)
                                 }
@@ -4517,27 +4500,15 @@ fun EpubReaderHost(
         val view = webSyncView ?: return@LaunchedEffect
         val chapter = currentChapterIndex
         val chunks = locatorConverter.getTtsChunksForChapter(epubBook, chapter, bookId).orEmpty()
-        if (chunks.isEmpty()) return@LaunchedEffect
-        val descriptors = speechChunkDescriptors(chunks)
-        var generation = 0
-        try {
-            view.setSpeechSync(descriptors) { index, held ->
-                val chunk = chunks.getOrNull(index)
-                if (chunk != null && (held || (!controlsVisible() && webSyncPlaying))) {
-                    val request = ++generation
-                    startTtsFromSelectionPaginated(
-                        chunk.sourceCfi, chunk.startOffsetInSource, chapter, wholeChunk = true,
-                        webChunks = chunks, webChunkIndex = index
-                    ) {
-                        request == generation && currentChapterIndex == chapter && view === webViewRefForTts &&
-                            (held || webSyncPlaying)
-                    }
-                }
+        view.trackSpeechGestures(chunks, accept = { held -> held || (!controlsVisible() && webSyncPlaying) }) { index, held, isCurrent ->
+            val chunk = chunks[index]
+            startTtsFromSelectionPaginated(
+                chunk.sourceCfi, chunk.startOffsetInSource, chapter, wholeChunk = true,
+                webChunks = chunks, webChunkIndex = index
+            ) {
+                isCurrent() && currentChapterIndex == chapter && view === webViewRefForTts &&
+                    (held || webSyncPlaying)
             }
-            kotlinx.coroutines.awaitCancellation()
-        } finally {
-            generation++
-            view.setSpeechSync(null, null)
         }
     }
     val changePageSync: (Boolean) -> Unit = { enabled ->
