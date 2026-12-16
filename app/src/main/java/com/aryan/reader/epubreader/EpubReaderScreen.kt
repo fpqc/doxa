@@ -3158,13 +3158,9 @@ fun EpubReaderHost(
                 Timber.tag(TAG_EPUB_PAGINATED_OPEN_DIAG).d(
                     "restore_wait chapter=$targetChapterIndex currentCount=${bookPaginator.chapterPageCounts[targetChapterIndex]} total=${bookPaginator.totalPageCount}"
                 )
-                val countReady = withTimeoutOrNull(5000L) {
-                    snapshotFlow { bookPaginator.chapterPageCounts[targetChapterIndex] }
-                        .filter { it != null && it > 0 }
-                        .first()
-                }
+                val layoutReady = awaitRestoreLayout { bookPaginator.isLoading }
                 Timber.tag(TAG_EPUB_PAGINATED_OPEN_DIAG).d(
-                    "restore_wait_done chapter=$targetChapterIndex count=$countReady total=${bookPaginator.totalPageCount}"
+                    "restore_wait_done chapter=$targetChapterIndex ready=$layoutReady total=${bookPaginator.totalPageCount}"
                 )
             }
 
