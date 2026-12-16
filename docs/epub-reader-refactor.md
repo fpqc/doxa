@@ -18,7 +18,7 @@ Update this section at each checkpoint. Link evidence and commits so the next ag
 | Confirmed problems | Duplicate origin selection and destination lookup, scattered scrub cancellation, repeated progress calculations, intertwined Sync effects and renderer callbacks. |
 | Original extraction order | Jump locations, slider cancellation, position calculations, then reassess speech effects and renderer wiring. See below. |
 | Validated changes and evidence | See validated checkpoints and baseline. Host assessment committed in `5a9ab594`. |
-| Remaining risks | Inherited speech boundary failure, WebView long press, incomplete hardware matrix, and sensitivity to Compose and ART changes. |
+| Remaining risks | WebView long press, incomplete hardware matrix, and sensitivity to Compose and ART changes. |
 
 ## Assessment
 
@@ -39,7 +39,11 @@ Previously the screen and overlays chose jump origins, managed delayed jobs, rec
 - Normal offline OSS release assembled successfully. Unsigned archive integrity and 16 KB alignment passed. Both ARM Office bridge libraries matched Doxa 0.9.3 alpha. Device checks used the separate optimized Test package, SHA-256 `403f32e9ca27258fd67850abfb82a30afa1a886f73f5fcf6b4c4b568891ed86c`. The official installation was untouched.
 - Reader suite went from 527/528 to 554/555 passing. All original outcomes matched, including the exact inherited assertion. The separate EPUB, TTS, OverviewFlightTest and flush cadence run passed 345/345. Local evidence is ignored and can be lost on clean.
 - Warm Pixel 8 Pro, same book, layout and 80 gestures after warm-up. Janky frames went from 0.58% to 0.29%, median p99 from 15 to 14 ms, first landing from 136 to 139. Thermal status stayed at zero. PSS varied from 218-296 MiB at baseline to 145-235 MiB in the final sample and reached 316 MiB after speech in an earlier run. No repeatable regression observed. These samples do not establish a speed or memory improvement. Selected page, return and both vertical Back screenshots matched below the status bar.
-- Automated input cannot confirm every gesture or intermediate animation frame. Separate follow-ups include reproducing the WebView hold with manual input and resolving the sentence boundary fixture against intended behavior. Remaining hardware coverage includes search, bookmarks, footnotes, tab switching, Sync off, typography, rotation, spreads and extended cross-chapter playback. Cold pagination timing and per-frame preview availability were not quantified. Keep any change to the slider preference separate from behavior-preserving work.
+- Automated input cannot confirm every gesture or intermediate animation frame. Reproduce the WebView hold with manual input as a separate follow-up. Remaining hardware coverage includes search, bookmarks, footnotes, tab switching, Sync off, typography, rotation, spreads and extended cross-chapter playback. Cold pagination timing and per-frame preview availability were not quantified. Keep any change to the slider preference separate from behavior-preserving work.
+
+### Follow-up on the inherited speech test
+
+**556/556 reader tests passed** after correcting the page-turn fixture. The earlier counts below reflect the original baseline. Commit `731a0fde` intentionally keeps same-line lowercase continuations together after a period. The original lowercase example now has its own regression test for one intact chunk and the resumed offset. The two-sentence test uses an uppercase start and checks that even when the remaining text fits within the grouping target, a manual turn preserves the full next chunk. No playback code changed.
 
 ## Validated checkpoints
 

@@ -24,13 +24,33 @@ class PaginatedTtsChunksTest {
     fun manualTurnSlicesFirstChunkAndPreservesNextChunk() {
         val first = "A sentence begins"
         val tail = "and continues."
-        val second = "another ".repeat(29) + "sentence."
+        // Together these exceed the 250-character grouping target. After trimming to
+        // page two they would fit, so re-splitting the visible text would merge them.
+        val second = "Another " + "another ".repeat(27) + "sentence."
         val source = "$first $tail $second"
         val pages = listOf(page(first, 0), page("$tail $second", first.length + 1))
         val blocks = page(source, 0).content
-        assertEquals(paginatedTtsChunks(blocks, listOf(Page(blocks))), paginatedTtsChunks(blocks, pages))
+        val original = paginatedTtsChunks(blocks, listOf(Page(blocks)))
+        assertEquals(listOf("$first $tail", second), original.map { it.text })
+        assertEquals(original, paginatedTtsChunks(blocks, pages))
         val resumed = paginatedTtsChunks(blocks, pages, 1)
         assertEquals(listOf(tail, second), resumed.map { it.text })
         assertEquals(listOf(source.indexOf(tail), source.indexOf(second)), resumed.map { it.startOffsetInSource })
+        assertEquals(original.last(), resumed.last())
+    }
+
+    @Test
+    fun manualTurnKeepsSameLineLowercaseContinuationTogether() {
+        val first = "A sentence begins"
+        val visible = "and continues. " + "another ".repeat(29) + "sentence."
+        val source = "$first $visible"
+        val blocks = page(source, 0).content
+        val start = first.length + 1
+        val pages = listOf(page(first, 0), page(visible, start))
+
+        assertEquals(source, paginatedTtsChunks(blocks, pages).single().text)
+        val resumed = paginatedTtsChunks(blocks, pages, 1).single()
+        assertEquals(visible, resumed.text)
+        assertEquals(start, resumed.startOffsetInSource)
     }
 }
