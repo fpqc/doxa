@@ -964,6 +964,9 @@ fun EpubReaderHost(
             currentRenderMode == RenderMode.PAGINATED
         EpubPageSpread.spreadCount((paginator as? BookPaginator)?.totalPageCount ?: 0, twoPage)
     })
+    val paginatedJump = remember(paginatedPagerState, readerCacheBookId, isTwoPageSpread, motionPolicy.animationsEnabled) {
+        PaginatedJump(paginatedPagerState, motionPolicy.animationsEnabled)
+    }
     fun totalBookPageCount(): Int = (paginator as? BookPaginator)?.totalPageCount ?: 0
     fun spreadToBookPage(spreadIndex: Int): Int =
         EpubPageSpread.spreadToBookPage(spreadIndex, totalBookPageCount(), isTwoPageSpread)
@@ -3539,7 +3542,8 @@ fun EpubReaderHost(
             "external_scroll_request requestedPage=$pageIndex targetPage=$targetPageIndex anchor=$resolvedLocator fallbackToChapterStart=$fallbackToChapterStart pageCount=${paginatedPagerState.pageCount} epoch=$navigationEpoch"
         )
         bookPaginator?.onUserScrolledTo(targetPageIndex)
-        paginatedPagerState.scrollToPage(bookPageToSpread(targetPageIndex))
+        val spread = bookPageToSpread(targetPageIndex)
+        paginatedJump.toSpread(spread)
         Timber.tag(TAG_STABLE_PAGE_NAV).d(
             "external_scroll_complete targetPage=$targetPageIndex currentPage=${paginatedPagerState.currentPage} anchor=$resolvedLocator epoch=$navigationEpoch"
         )
@@ -4457,6 +4461,7 @@ fun EpubReaderHost(
                 if (syncSpeechOnTurn) applySync(SyncEvent.Start(visibleSpeechPosition()))
                 ReaderSpeechRequests.next().also(syncController::trackStart)
             },
+            paginatedJump = paginatedJump,
             captureOverviewPage = { spread ->
                 val page = when {
                     !paginatedPagerState.isScrollInProgress && spread == paginatedPagerState.settledPage && visiblePageReturn != null -> visiblePageReturn
@@ -4472,7 +4477,7 @@ fun EpubReaderHost(
             },
             onOverviewPageSelected = if (pageOverviewOpen) { spread ->
                 scope.launch {
-                    paginatedPagerState.scrollToPage(spread)
+                    paginatedJump.toSpread(spread)
                     if (!showBars) return@launch
                     showBars = false
                     if (syncSpeechOnTurn && readerVisible()) {
@@ -6694,7 +6699,7 @@ fun EpubReaderHost(
                     currentChapterIndex = currentChapterIndex,
                     currentRenderMode = currentRenderMode,
                     isNativeVerticalMode = isNativeVerticalMode,
-                    paginatedPagerState = paginatedPagerState,
+                    jumpToBookPage = { page, locator -> scrollPaginatedToJumpPage(page, locator) },
                     effectiveBg = effectiveBg,
                     effectiveText = effectiveText,
                     currentJumpLocator = { currentEpubJumpLocator() },
@@ -6718,7 +6723,7 @@ fun EpubReaderHost(
                     returnPage = returnBookPage.takeIf { pageOverviewOpen },
                     returnImage = overviewReturn?.thumbnail,
                     onOverviewBookmark = { page ->
-                        scope.launch { paginatedPagerState.jumpToOverviewBookmark(bookPageToSpread(page), motionPolicy.reduceMotion) }
+                        scope.launch { paginatedJump.toSpread(bookPageToSpread(page)) }
                     },
                     bookmarkPages = if (currentRenderMode == RenderMode.PAGINATED) recentBookmarkPages else emptyList(),
                     onOpenChapters = openChapters,
@@ -6749,6 +6754,7 @@ fun EpubReaderHost(
                     recordJump = { target, origin -> recordEpubJump(target, origin) },
                     jumpTargetForPage = { page -> sliderJumpTargetForPage(page) },
                     scrollNativeProgress = { progress -> requestNativeVerticalProgressScroll(progress) },
+                    jumpToOverviewSpread = { spread -> scope.launch { paginatedJump.toSpread(spread) } },
                     scrollToPaginatedPage = { page ->
                         if (pageOverviewOpen) paginatedPagerState.requestScrollToPage(page)
                         else scope.launch { paginatedPagerState.scrollToPage(page) }

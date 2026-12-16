@@ -38,7 +38,6 @@ import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.windowInsetsBottomHeight
 import androidx.compose.foundation.layout.windowInsetsEndWidth
 import androidx.compose.foundation.layout.windowInsetsStartWidth
-import androidx.compose.foundation.pager.PagerState
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.ArrowDownward
@@ -218,7 +217,7 @@ internal fun EpubFootnoteNavigationSheet(
     currentChapterIndex: Int,
     currentRenderMode: RenderMode,
     isNativeVerticalMode: Boolean,
-    paginatedPagerState: PagerState,
+    jumpToBookPage: suspend (Int, Locator?) -> Unit,
     effectiveBg: Color,
     effectiveText: Color,
     currentJumpLocator: () -> SharedReaderLocator?,
@@ -276,7 +275,7 @@ internal fun EpubFootnoteNavigationSheet(
                             onSelectChapter(targetChapter)
                         }
                     }
-                    targetPage != null -> paginatedPagerState.scrollToPage(targetPage)
+                    targetPage != null -> jumpToBookPage(targetPage, destination)
                 }
             }
         },
@@ -314,6 +313,7 @@ internal fun EpubReaderPageSliderLayer(
     recordJump: (SharedReaderLocator?, SharedReaderLocator?) -> Unit,
     jumpTargetForPage: (Int) -> SharedReaderLocator?,
     scrollNativeProgress: (Float) -> Unit,
+    jumpToOverviewSpread: (Int) -> Unit,
     scrollToPaginatedPage: (Int) -> Unit,
     paginatedJumpLocatorForPage: (Int) -> Locator?,
     jumpPaginatedToPage: suspend (Int, Locator?) -> Unit
@@ -352,8 +352,11 @@ internal fun EpubReaderPageSliderLayer(
         totalBookPageCount = totalBookPageCount,
         onScrub = { newValue ->
             if (overviewOpen) {
+                // The track reports a value on down, even for a tap. Follow only real drags.
+                val step = newValue.roundToInt()
+                if (slider.isScrubbing && step != scrubStep) scrollToPaginatedPage(step - 1)
+                scrubStep = step
                 slider.beginPreview()
-                scrollToPaginatedPage(newValue.roundToInt() - 1)
                 return@EpubReaderPageSlider
             }
             val step = newValue.roundToInt()
@@ -365,7 +368,7 @@ internal fun EpubReaderPageSliderLayer(
         },
         onJumpToPage = { page ->
             if (overviewOpen) {
-                scrollToPaginatedPage(page - 1)
+                jumpToOverviewSpread(page - 1)
                 return@EpubReaderPageSlider
             }
             scope.launch {

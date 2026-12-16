@@ -1,10 +1,5 @@
 package com.aryan.reader.epubreader
 
-import androidx.compose.animation.core.EaseInQuad
-import androidx.compose.animation.core.EaseOutQuad
-import androidx.compose.animation.core.EaseInOutSine
-import androidx.compose.animation.core.tween
-import androidx.compose.foundation.pager.PagerState
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
@@ -19,7 +14,6 @@ import androidx.compose.ui.graphics.drawscope.scale
 import androidx.compose.ui.graphics.rememberGraphicsLayer
 import androidx.compose.ui.unit.IntSize
 import kotlinx.coroutines.CompletableDeferred
-import kotlin.math.abs
 import kotlin.math.roundToInt
 
 /** The chapter-relative page survives corrections to earlier chapter lengths. */
@@ -48,21 +42,5 @@ internal class EpubOverviewReturn(val position: OverviewPagePosition) {
             }
             drawContent()
         }
-    }
-}
-
-internal suspend fun PagerState.jumpToOverviewBookmark(target: Int, reduceMotion: Boolean) {
-    if (target !in 0 until pageCount) return
-    val start = currentPage
-    val distance = abs(target - start)
-    if (reduceMotion || distance == 0) {
-        scrollToPage(target)
-    } else if (distance <= 4) {
-        animateScrollToPage(target, animationSpec = tween(320 + 55 * distance, easing = EaseInOutSine))
-    } else {
-        val direction = if (target > start) 1 else -1
-        animateScrollToPage(start + 2 * direction, animationSpec = tween(230, easing = EaseInQuad))
-        scrollToPage(target - 2 * direction)
-        animateScrollToPage(target, animationSpec = tween(310, easing = EaseOutQuad))
     }
 }

@@ -9,6 +9,7 @@ import android.content.Intent
 import android.os.Build
 import android.util.Log
 import android.widget.Toast
+import com.aryan.reader.epubreader.PaginatedJump
 import com.aryan.reader.copyPlainTextToClipboard
 import androidx.compose.ui.unit.isSpecified
 import androidx.annotation.RequiresApi
@@ -216,6 +217,7 @@ internal fun PaginatedReaderContent(
     uiState: PaginatedReaderUiState,
     pagerState: PagerState,
     isPageTurnAnimationEnabled: Boolean,
+    paginatedJump: PaginatedJump,
     captureOverviewPage: @Composable (Int) -> Modifier = { Modifier },
     bookmarkCorner: @Composable (Int) -> Unit = {},
     onOverviewPageSelected: ((Int) -> Unit)? = null,
@@ -650,7 +652,7 @@ internal fun PaginatedReaderContent(
                             Timber.tag(READER_UI_STABLE_PAGE_NAV_TAG).d(
                                 "link_scroll targetPage=$targetPageIndex currentPage=${pagerState.currentPage}"
                             )
-                            pagerState.scrollToPage(
+                            paginatedJump.toSpread(
                                 EpubPageSpread.bookPageToSpread(
                                     targetPageIndex,
                                     totalBookPageCount,
@@ -2058,6 +2060,7 @@ internal fun PaginatedReaderContent(
                                 }
                             }
                         },
+                        pageForSlot = paginatedJump.pageForSlot,
                         captureOverviewPage = captureOverviewPage,
                         readingPageModifier = { index ->
                             if (isPageTurnAnimationEnabled) {
@@ -2069,7 +2072,7 @@ internal fun PaginatedReaderContent(
                         animationMillis = overviewAnimationMillis,
                         reverseLayout = isRightToLeftPagination
                     ) { spreadIndex, reading ->
-                        val spreadPageModifier = if (reading && isPageTurnAnimationEnabled) {
+                        val spreadPageModifier = if (reading && paginatedJump.pageForSlot == null && isPageTurnAnimationEnabled) {
                             Modifier.realisticBookPage(
                                 pagerState,
                                 spreadIndex,

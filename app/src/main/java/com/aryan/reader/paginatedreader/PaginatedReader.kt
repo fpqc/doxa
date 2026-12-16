@@ -4,6 +4,7 @@
 package com.aryan.reader.paginatedreader
 
 import android.os.Build
+import com.aryan.reader.epubreader.PaginatedJump
 import com.aryan.reader.shared.reader.readerParagraphTypographyLayer
 import com.aryan.reader.shared.toSharedReaderTextAlign
 import androidx.compose.ui.unit.isSpecified
@@ -162,6 +163,7 @@ fun PaginatedReaderScreen(
     effectiveText: Color,
     pagerState: PagerState,
     isPageTurnAnimationEnabled: Boolean,
+    paginatedJump: PaginatedJump,
     captureOverviewPage: @Composable (Int) -> Modifier = { Modifier },
     bookmarkCorner: @Composable (Int) -> Unit = {},
     onOverviewPageSelected: ((Int) -> Unit)? = null,
@@ -793,6 +795,7 @@ fun PaginatedReaderScreen(
             uiState = uiState,
             pagerState = pagerState,
             isPageTurnAnimationEnabled = isPageTurnAnimationEnabled && onOverviewPageSelected == null,
+            paginatedJump = paginatedJump,
             captureOverviewPage = captureOverviewPage,
             bookmarkCorner = bookmarkCorner,
             onOverviewPageSelected = onOverviewPageSelected,

@@ -32,6 +32,7 @@ internal fun EpubOverviewPager(
     modifier: Modifier,
     reverseLayout: Boolean,
     readingPageModifier: (Int) -> Modifier = { Modifier },
+    pageForSlot: ((Int) -> Int)? = null,
     captureOverviewPage: @Composable (Int) -> Modifier = { Modifier },
     bookmarkCorner: @Composable (Int) -> Unit,
     onSelect: ((Int) -> Unit)?,
@@ -73,7 +74,8 @@ internal fun EpubOverviewPager(
                     snapAnimationSpec = tween(0, easing = androidx.compose.animation.core.EaseOutCubic)
                 )
             }
-        ) { index ->
+        ) { slot ->
+            val index = pageForSlot?.invoke(slot) ?: slot
             val reading = progress == 0f && onSelect == null
             // Keep one composition per lazy item. Curl z-order belongs on this outer Box.
             val frame = if (reading) {
