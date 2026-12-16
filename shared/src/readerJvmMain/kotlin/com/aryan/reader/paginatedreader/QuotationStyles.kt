@@ -11,8 +11,33 @@ internal fun defaultQuoteStyle(pseudo: String) = when (pseudo) {
     else -> emptyPseudoStyle
 }
 
-internal fun CssStyle.quotePairs(legacy: Boolean): CssQuotationPairs =
-    if (legacy) CssQuotationPairs.english else quotes ?: CssQuotationPairs.auto
+/** Only consulted for generated content. Cache resolved ancestor languages per document. */
+internal class QuoteLanguages(private val legacy: Boolean, language: String) {
+    private val fallback = CssQuotationPairs.language(language)
+    private val resolved = java.util.IdentityHashMap<org.jsoup.nodes.Element, CssQuotationPairs>()
+
+    fun pairs(style: CssStyle, element: org.jsoup.nodes.Element): CssQuotationPairs {
+        if (legacy) return CssQuotationPairs.english
+        style.quotes?.let { if (it !== CssQuotationPairs.auto) return it }
+        resolved[element]?.let { return it }
+        var node: org.jsoup.nodes.Element? = element
+        while (node != null) {
+            val value = resolved[node] ?: when {
+                node.hasAttr("xml:lang") -> CssQuotationPairs.language(node.attr("xml:lang"))
+                node.hasAttr("lang") -> CssQuotationPairs.language(node.attr("lang"))
+                else -> null
+            }
+            if (value != null) {
+                resolved[node] = value
+                resolved[element] = value
+                return value
+            }
+            node = node.parent()
+        }
+        resolved[element] = fallback
+        return fallback
+    }
+}
 
 internal fun CssStyle.resolveQuoteKeyword(parent: CssStyle): CssStyle =
     if (cascadeDeclarations["quotes"] == null) this else copy(

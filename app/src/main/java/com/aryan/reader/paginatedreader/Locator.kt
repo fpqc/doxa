@@ -132,7 +132,7 @@ class LocatorConverter(
                     )
 
                     val semanticBlocks = androidHtmlToSemanticBlocks(
-                        html = htmlToParse,
+                        html = htmlToParse, bookLanguage = book.language,
                         cssRules = parsingCssRules,
                         textStyle = TextStyle(),
                         chapterAbsPath = chapter.absPath,

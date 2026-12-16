@@ -88,7 +88,8 @@ data class BookProcessingInput(
     @ProtoNumber(8) val fontFaces: List<FontFaceInfo> = emptyList(),
     @ProtoNumber(9) val styleConfigHash: Int = 0,
     @ProtoNumber(10) val bookReplacementPreferencesJson: String = "",
-    @ProtoNumber(11) val bookReplacementFileId: String = ""
+    @ProtoNumber(11) val bookReplacementFileId: String = "",
+    @ProtoNumber(12) val bookLanguage: String = ""
 )
 
 @OptIn(ExperimentalSerializationApi::class)
@@ -361,7 +362,7 @@ class BookProcessingWorker(
 
 
                             val semanticBlocks = androidHtmlToSemanticBlocks(
-                                html = processedHtml,
+                                html = processedHtml, bookLanguage = input.bookLanguage,
                                 cssRules = lightThemeCssRules,
                                 textStyle = textStyle,
                                 chapterAbsPath = chapter.absPath,

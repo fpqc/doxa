@@ -11,6 +11,17 @@ class CssQuotationPairs private constructor(private val marks: List<String>) {
     companion object {
         internal val english = CssQuotationPairs(listOf("“", "”", "‘", "’"))
         internal val auto = english
+        private val french = CssQuotationPairs(listOf("«\u00a0", "\u00a0»", "“", "”"))
+        private val german = CssQuotationPairs(listOf("„", "“", "‚", "‘"))
+        private val japanese = CssQuotationPairs(listOf("「", "」", "『", "』"))
+
+        internal fun language(tag: String): CssQuotationPairs =
+            when (tag.trim().substringBefore('-').substringBefore('_').lowercase()) {
+                "fr" -> french
+                "de" -> german
+                "ja" -> japanese
+                else -> english
+            }
         private val none = CssQuotationPairs(emptyList())
 
         internal fun parse(value: String): CssQuotationPairs? {

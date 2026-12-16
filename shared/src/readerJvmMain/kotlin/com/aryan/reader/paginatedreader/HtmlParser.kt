@@ -188,7 +188,7 @@ fun htmlToSemanticBlocks(
     mathSvgCache: Map<String, String> = emptyMap(),
     resourceResolver: HtmlResourceResolver = NoOpHtmlResourceResolver,
     fontFamilyLoader: HtmlFontFamilyLoader = NoOpHtmlFontFamilyLoader,
-    adaptThemeColors: Boolean = false, legacyQuotes: Boolean = false
+    adaptThemeColors: Boolean = false, legacyQuotes: Boolean = false, bookLanguage: String = ""
 ): List<SemanticBlock> {
     return SemanticHtmlParser(
         cssRules,
@@ -202,7 +202,7 @@ fun htmlToSemanticBlocks(
         mathSvgCache,
         resourceResolver,
         fontFamilyLoader,
-        adaptThemeColors, legacyQuotes
+        adaptThemeColors, legacyQuotes, bookLanguage
     ).parse(html)
 }
 
@@ -302,7 +302,7 @@ private class SemanticHtmlParser(
     private val mathSvgCache: Map<String, String>,
     private val resourceResolver: HtmlResourceResolver,
     private val fontFamilyLoader: HtmlFontFamilyLoader,
-    private val adaptThemeColors: Boolean, private val legacyQuotes: Boolean
+    private val adaptThemeColors: Boolean, private val legacyQuotes: Boolean, bookLanguage: String
 ) {
     private val semanticBlockDescendantCache = IdentityHashMap<Element, Boolean>()
     private val matchedRulesCache = IdentityHashMap<Element, MutableMap<String, List<CssRule>>>()
@@ -313,6 +313,7 @@ private class SemanticHtmlParser(
     private var sortedRuleBuckets: SortedCssRuleBuckets = cssRules.sortedForMatching()
     private val currentFontFamilyMap: MutableMap<String, FontFamily> = fontFamilyMap.toMutableMap()
     private val quoteDepth = CssQuoteDepth()
+    private val languages = QuoteLanguages(legacyQuotes, bookLanguage)
     private var nextBlockIndex = 0
 
     fun parse(html: String): List<SemanticBlock> {
@@ -991,8 +992,8 @@ private class SemanticHtmlParser(
 
     /** Materializes the text of a block-level pseudo-element at its position in document order. */
     private fun generatedPseudoText(element: Element, pseudoStyle: CssStyle): String? {
-        if (pseudoStyle.display == "none") return null
-        val raw = materializeCssGeneratedContent(pseudoStyle.content, quoteDepth, pseudoStyle.quotePairs(legacyQuotes)) { attribute ->
+        if (pseudoStyle.content == null || pseudoStyle.display == "none") return null
+        val raw = materializeCssGeneratedContent(pseudoStyle.content, quoteDepth, languages.pairs(pseudoStyle, element)) { attribute ->
             element.attr(attribute).ifBlank { null }
         } ?: return null
         val collapsed = when (pseudoStyle.whiteSpace) {
@@ -1385,8 +1386,8 @@ private class SemanticHtmlParser(
 
         fun appendGeneratedContent(element: Element, inheritedStyle: CssStyle, pseudoElement: String) {
             val generatedStyle = getPseudoElementStyle(element, pseudoElement, inheritedStyle)
-            if (generatedStyle.display == "none") return
-            val text = materializeCssGeneratedContent(generatedStyle.content, quoteDepth, generatedStyle.quotePairs(legacyQuotes)) { attribute ->
+            if (generatedStyle.content == null || generatedStyle.display == "none") return
+            val text = materializeCssGeneratedContent(generatedStyle.content, quoteDepth, languages.pairs(generatedStyle, element)) { attribute ->
                 element.attr(attribute).ifBlank { null }
             } ?: return
             val start = textBuilder.length

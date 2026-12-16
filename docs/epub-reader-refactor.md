@@ -20,6 +20,12 @@ Processing 39 passes parsed pairs through block, inline and pseudo styles to the
 
 655 selected app tests plus local workload, shared tests, architecture and optimized APK checks passed. Pixel Test 82–84 reopened in 1.73/1.75/1.70 seconds, then 20/4961 janky, p99 15/14/15/15 ms. Page 17 and original 1475 matched exactly. Alternating warm legacy/current parses in ms for White Heat, Arc 7, Accel, SAO and the depth fixture measured 27.7/23.5, 1.6/1.6, 12.0/12.2, 12.9/12.2 and 3.5/3.6. Within-run allocated bytes rounded to identical tenths of MB.
 
+## Quotation step 4 · automatic language
+
+Processing 40 uses the nearest xml:lang or lang, then package language, then English fallback. French uses nonbreaking inner spaces, German uses low opening marks and Japanese uses corner brackets. Explicit pairs win. Language tables are shared and lookup results are cached per parse. The worker, locator read, migration and both native readers receive the book language. Only generated text needs language resolution.
+
+657 selected tests and a local comparison, shared Android tests, architecture and optimized APK checks passed. The paired run on the same five samples recorded 20.7/19.8, 1.9/1.7, 11.8/11.8, 12.8/12.8 and 3.7/3.6 ms median parser time with equivalent allocation at 0.1 MB resolution. Pixel Test 85–87 opened in 1.78/1.69/0.97 seconds. Warm 23/4910 janky with p99 14/14/15/15 ms, returning to page 1475 exactly. The remaining change is a WebView speech range fallback scoped to generated marks.
+
 ## Ebook script policy · f3f47bee
 
 Book scripts are disabled. Keep the policy before publication markup, including the chapter head. Android injects reader helpers through the host. Shared HTML authorizes only the generated reader bootstrap and runtime with a fresh nonce. Never authorize scripts by modifying assembled book HTML. MathML and TeX are passed as quoted data. Reader WebViews intercept navigation so an untrusted document cannot replace the protected page. Keep any future interactive-book viewer isolated from reader bridges.

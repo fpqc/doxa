@@ -142,7 +142,7 @@ class PaginatedReaderViewModel : ViewModel() {
                 proto = proto,
                 initialChapterToPaginate = initialChapterToPaginate ?: 0,
                 bookCss = book.css,
-                userAgentStylesheet = userAgentStylesheet,
+                userAgentStylesheet = userAgentStylesheet, bookLanguage = book.language,
                 allFontFaces = allFontFaces,
                 context = context.applicationContext,
                 mathMLRenderer = mathMLRenderer,

@@ -464,7 +464,7 @@ fun NativeVerticalReaderScreen(
                 proto = proto,
                 initialChapterToPaginate = initialChapter,
                 bookCss = book.css,
-                userAgentStylesheet = userAgentStylesheet,
+                userAgentStylesheet = userAgentStylesheet, bookLanguage = book.language,
                 allFontFaces = allFontFaces,
                 context = context.applicationContext,
                 mathMLRenderer = mathMLRenderer,

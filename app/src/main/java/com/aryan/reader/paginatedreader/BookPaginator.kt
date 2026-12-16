@@ -225,7 +225,8 @@ class BookPaginator(
     private val hideImages: Boolean = false,
     private val verticalMarginMultiplier: Float,
     private val bookReplacementPreferences: ReaderBookReplacementPreferences = ReaderBookReplacementPreferences(),
-    private val bookReplacementFileId: String? = null
+    private val bookReplacementFileId: String? = null,
+    private val bookLanguage: String = ""
 ) : IPaginator {
     override var totalPageCount by mutableIntStateOf(0)
         private set
@@ -437,6 +438,7 @@ class BookPaginator(
                 "processingVersion" to LATEST_PROCESSING_VERSION,
                 "pageCacheVersion" to LATEST_PAGE_CACHE_VERSION,
                 "userAgentCss" to userAgentStylesheet.hashCode(),
+                "bookLanguage" to bookLanguage,
                 "bookCss" to bookCss.hashCode(),
                 "fonts" to sharedPaginationFontSignature(expandedAllFontFaces) { source ->
                     val file = java.io.File(source).let { if (it.isAbsolute) it else java.io.File(extractionBasePath, source) }
@@ -942,7 +944,7 @@ class BookPaginator(
 
         val input = BookProcessingInput(
             chapters = serializableChapters,
-            userAgentStylesheet = userAgentStylesheet,
+            userAgentStylesheet = userAgentStylesheet, bookLanguage = bookLanguage,
             bookCss = bookCss,
             baseFontSizeSp = textStyle.fontSize.value,
             density = density.density,
@@ -1118,7 +1120,7 @@ class BookPaginator(
             )
 
             val semanticBlocks = androidHtmlToSemanticBlocks(
-                html = processedHtml,
+                html = processedHtml, bookLanguage = bookLanguage,
                 cssRules = parsingCssRules,
                 textStyle = textStyle.copy(color = Color.Black),
                 chapterAbsPath = chapter.absPath,

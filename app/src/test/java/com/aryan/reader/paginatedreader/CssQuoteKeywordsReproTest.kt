@@ -137,11 +137,31 @@ class CssQuoteKeywordsReproTest {
         )
     }
 
+    @Test fun languageInheritsAcrossBlocksAndChangesWithinQuotes() {
+        assertPageAndSpeechText(
+            """<div lang="fr-CA"><p><q>Un <q lang="ja">Deux</q></q></p>
+               <p xml:lang="de"><q>Haus <q>Baum</q></q></p>
+               <p lang="ja-JP"><q>外<q>内</q></q></p>
+               <p lang="zz"><q>Fallback</q></p></div>""",
+            "",
+            listOf("«\u00a0Un 『Deux』\u00a0»", "„Haus ‚Baum‘“", "「外『内』」", "“Fallback”")
+        )
+    }
+
+    @Test fun explicitPairsBeatBookLanguageAndAutoRestoresIt() {
+        assertPageAndSpeechText(
+            """<p><q>Test</q> <q class="auto">Book</q></p>""",
+            """p { quotes: "[" "]" } q.auto { quotes: auto }""",
+            listOf("[Test] 「Book」"), language = "ja"
+        )
+    }
+
     private fun assertPageAndSpeechText(
         html: String,
         css: String,
         expected: List<String>,
-        expectedSpeech: List<String> = expected
+        expectedSpeech: List<String> = expected,
+        language: String = ""
     ) {
         val size = Constraints(maxWidth = 400, maxHeight = 800)
         val style = TextStyle(fontSize = 16.sp)
@@ -150,7 +170,7 @@ class CssQuoteKeywordsReproTest {
         val blocks = androidHtmlToSemanticBlocks(
             html,
             rules(UserAgentStylesheet.default).merge(rules(css)),
-            style, "chapter.xhtml", "", density, emptyMap(), size
+            style, "chapter.xhtml", "", density, emptyMap(), size, bookLanguage = language
         )
         val styler = ContentStyler(
             style, emptyMap(), density, false, Color.White, Color.Black,

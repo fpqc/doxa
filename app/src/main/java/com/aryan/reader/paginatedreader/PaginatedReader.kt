@@ -566,7 +566,7 @@ fun PaginatedReaderScreen(
                 proto = proto,
                 initialChapterToPaginate = effectiveInitialChapter,
                 bookCss = book.css,
-                userAgentStylesheet = userAgentStylesheet,
+                userAgentStylesheet = userAgentStylesheet, bookLanguage = book.language,
                 allFontFaces = allFontFaces,
                 context = context.applicationContext,
                 mathMLRenderer = mathMLRenderer,

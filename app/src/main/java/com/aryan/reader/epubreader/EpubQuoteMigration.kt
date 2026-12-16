@@ -69,7 +69,7 @@ class EpubQuoteMigration(
         }
         fun layout(legacy: Boolean) = androidHtmlToSemanticBlocks(
             source, rules, TextStyle(fontSize = 16.sp), chapter.absPath, book.extractionBasePath,
-            density, emptyMap(), size, legacyQuotes = legacy
+            density, emptyMap(), size, legacyQuotes = legacy, bookLanguage = book.language
         )
         return QuotationOffsets.between(layout(true), layout(false))
     }
