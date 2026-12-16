@@ -1,5 +1,12 @@
 # Doxa EPUB reader host refactoring guide
 
+## Phase seven · WebView chapter turns
+
+Baseline 7803f597, 614 reader tests. Four callbacks in EpubReaderRenderSurfaces request an unowned CFI save through the shared bridge, delay for 20 or 50 ms, then increment or decrement the live chapter. A second release can also queue during that interval. The bridge can convert a late reply against another chapter or treat it as an exit or recap.
+
+- [ ] Give both pull and seamless turns one book-scoped coordinator. Capture the source, reject duplicate or out-of-range turns and save only an exact position from the same live view. Keep chapter entry, speech detachment and bars with the UI. Bound the wait and preserve navigation on a miss.
+- [ ] Exercise rapid turns, cancellation, late replies and replaced views in isolation. Validate adjacent chapter gestures on Pixel Test, then the optimized baseline. Reassess the bridge users separately.
+
 ## Phase six · Renderer memory and chapter lifetime
 
 Baseline aebe7d4b. The optimized phase five readercheck on Pixel Test alternated page 17 between paginated and WebView four times in one process. App PSS started at 124 MiB, reached 192–203 MiB in WebView, and settled at 176, 182, 183 and 181 MiB ten seconds after returning. Zero WebViews at each settled sample. This measures app residency only. Native and graphics memory remained above cold levels. No evidence of unbounded growth from these cycles.
