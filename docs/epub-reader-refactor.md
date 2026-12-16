@@ -1,5 +1,13 @@
 # Doxa EPUB reader host refactoring guide
 
+## Phase five · WebView position capture
+
+**Active.** Baseline 0965dd04, 601 reader tests. WebView to paginated sets a shared flag that the next CfiBridge callback consumes after conversion. Debounced saves, exit and recap use the same callback. An unrelated response can satisfy a switch. Tab capture and WebView to native already query directly but duplicate conversion and stale checks.
+
+- [x] Trace each request from trigger through JavaScript, location conversion and host side effects.
+- [ ] Give each live read its own response and deadline. Distinguish misses from a replaced view or chapter. Keep progress calculations and tab flush policy with callers. Test overlapping and cancelled requests, replacement during conversion, malformed replies, timeout and a late callback. Preserve native and paginated entry paths.
+- [ ] Validate the optimized workload, real scroll and stationary round trips, then reassess the remaining legacy callbacks. Leave search and speech separate.
+
 ## Phase four · Input routing
 
 **Renderer fix · `07369ad0`.** From page 1064 the old native round trip reached 1459, and WebView → native → WebView returned to 1456. Native must consume a text location without a competing page number. WebView virtualization lifts large single wrappers, so translate between DOM and document paths for reading positions. Preserve the starting character while stationary. Clear the retired paginator on return. At a paragraph end, a continuation wins over an earlier range ending there. A terminal caret can still match the preceding page before any block fallback.
