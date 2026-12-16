@@ -1,6 +1,6 @@
 # Doxa EPUB reader host refactoring guide
 
-**Completed through `884b1530`.** The six implementation commits below were validated independently. The original brief and investigation remain for reference.
+**Completed through `a898197b`.** The six implementation commits below were validated independently. The original brief and investigation remain for reference.
 
 ## Project tracker
 
@@ -17,7 +17,7 @@ Update this section at each checkpoint. Link evidence and commits so the next ag
 | Current work | Complete. See assessment and open issues below. |
 | Confirmed problems | Duplicate origin selection and destination lookup, scattered scrub cancellation, repeated progress calculations, intertwined Sync effects and renderer callbacks. |
 | Original extraction order | Jump locations, slider cancellation, position calculations, then reassess speech effects and renderer wiring. See below. |
-| Validated changes and evidence | See validated checkpoints and baseline. Host assessment committed in `5a9ab594`. |
+| Validated changes and evidence | See validated checkpoints and baseline. Host assessment committed in `a8d82869`. |
 | Remaining risks | WebView long press, incomplete hardware matrix, and sensitivity to Compose and ART changes. |
 
 ## Assessment
@@ -43,44 +43,44 @@ Previously the screen and overlays chose jump origins, managed delayed jobs, rec
 
 ### Follow-up on the inherited speech test
 
-**556/556 reader tests passed** after correcting the page-turn fixture. The earlier counts below reflect the original baseline. Commit `731a0fde` intentionally keeps same-line lowercase continuations together after a period. The original lowercase example now has its own regression test for one intact chunk and the resumed offset. The two-sentence test uses an uppercase start and checks that even when the remaining text fits within the grouping target, a manual turn preserves the full next chunk. No playback code changed.
+**556/556 reader tests passed** after correcting the page-turn fixture in `067fface`. The earlier counts below reflect the original baseline. Commit `731a0fde` intentionally keeps same-line lowercase continuations together after a period. The original lowercase example now has its own regression test for one intact chunk and the resumed offset. The two-sentence test uses an uppercase start and checks that even when the remaining text fits within the grouping target, a manual turn preserves the full next chunk. No playback code changed.
 
 ## Validated checkpoints
 
-### Jump locations · `d17766d1`
+### Jump locations · `4f574f8d`
 
 EpubJumpPages samples one paginator per jump. Locator decoding is shared with bookmarks. No new state in composition. Evidence in build/reader-checks/jump and jump2. All 528 baseline outcomes matched including the one existing failure. Five new tests passed. Optimized APK aligned, opened Peace and returned to cover. Warm 20/4,743 janky, p99 14/14/15/15 ms, PSS 150–167 MiB, first landing 135. Selection, return, native Back and WebView jump/back matched baseline pixels below status bar. Initial native drag was not comparable during reflow. After 12 s on both builds, identical ADB drag reached 54.3% vs 54.1% with identical Back. Native scrolling still uses the original progress calculation independently of history. Keep renderer motion untouched. Next isolate pending scrub lifetime since history still relies on correct origin across cancelled jobs.
 
-### Slider state · `96926e43`
+### Slider state · `cfff6e83`
 
 EpubSliderState owns the delayed job and origin in the existing reader scope. Immediate overview bypass, live thumb, and rendering remain local. Removed the unused start-page copy and unified vertical scroll dispatch. Four virtual-time tests passed. Of 537 tests only the baseline failure remains. Optimized build opened Peace. Warm 25/4,969 janky, p99 15 ms all four runs, PSS 149-169 MiB. First fling set reached 139. Settled native 840/1545 matched baseline2. Selected text, return, native Back, WebView jump/Back and restored cover matched baseline below status bar. See build/reader-checks/slider. Further slider work offers little value until product requirements change.
 
-### Book progress · `602ba6e9`
+### Book progress · `38c300d3`
 
 One immutable LongArray per book holds chapter starts and the total. Existing shared formulas retain full precision for saves and round only the footer. No change to CFI retention, emit ordering or lifecycle. The five new tests passed with only the known failure among 542 tests. Optimized aligned APK, evidence build/reader-checks/progress. Warm 25/4,959 janky, p99 15/14/16/16 ms, PSS 146-171 MiB. Slider selection, both vertical return paths and cover matched the original. Library exit and reopen recovered chapter VII 2/5 at 50.6% as on the preceding build. Further changes to save lifetimes would add risk without a demonstrated need.
 
-### Speech start · `d2377452`
+### Speech start · `86971bff`
 
 The queue and its initial index now travel together. Preserved the distinct page, explicit-selection, native and WebView fallback rules. Five new tests, 547 total, only inherited failure. Evidence build/reader-checks/speech. Pixel media metadata and highlight on 1064 matched the first visible words. Holding a paragraph played its chunk. Browsing to 1065 paused on that text, selecting resumed on the continuation. Native and WebView started at chapter XIII, WebView scroll resumed the top partially visible chunk. Warm 20/4,962 janky, p99 14/14/13/14 ms, PSS 229-316 MiB after speech. Changing modes retained the old return marker, so the fixed cover coordinate missed it. Reopening from cover and repeating restored page 1 (return2, cover2). Next isolate document readiness from playback without moving the request counter or Compose lifecycle.
 
-### WebView speech · `da183783`
+### WebView speech · `30a3680e`
 
 The document binding owns descriptor encoding, readiness, request and view checks, gesture ordering and detachment. The host retains effect keys and playback policy. Four new tests passed. 551 tests with the same inherited failure. Optimized APK aligned. All eight navigation images match baseline below the status bar. Reopen restored VII 2/5. Warm first landing 138, p99 15/15/14/14 ms, PSS 144-166 MiB. One aggregate counter covered only 329 frames, so compare the three full sets separately (18/3742 janky). Page selection, held playback, continuation, native and WebView start and scroll Sync verified. ADB long press after WebView scroll left speech paused on both this and the previous build. No claim of successful WebView long press. Evidence in build/reader-checks/web and previous. Save lifecycle stays in the host, but three independent mutable fields still encode a single untested chapter retention rule.
 
-### Position writes · `884b1530`
+### Position writes · `a898197b`
 
 EpubPositionWrites owns the last emitted locator and the last exact chapter anchor. Exact replies can refine an earlier fallback. The host retains callback order, lifecycle timing and cancellation. Four tests passed, 555 total with only the inherited failure. The optimized build restored identical pixels after backgrounding and reopening VII 3/5. Both WebView runs showed a small scroll offset difference before exit, then identical pixels at 50.7% on reopening. Compare build/reader-checks/previous (speech build) and writes. Warm first landing 139, 14/4912 janky, p99 14/14/14/13 ms, PSS 145-235 MiB. Reversals and rapid turns left navigation responsive. Chapter drawer jumped from 1065 to 28 and the return thumbnail restored 1065. Reset paginated cover at 0.0%. No further split justified without changing renderer or lifecycle contracts.
 
 ## Reproducible baseline
 
-App sources at `3fd89f4d`, identical to the planning commit. Local evidence under `build/reader-checks/{baseline,warm}` includes 80 XML reports, APK, screenshots, frame stats and memory. Use the external workspace helper `local-tools/reader-check.gradle` with `-I` for an optimized OSS release signed with the debug key under the isolated `io.github.fpqc.doxa.readercheck` ID. Baseline SHA-256 `4a758c00cb0e0ca0bff4ad3c24181b4a757b47a314a4321054b89fb5b883572a`. Keep the installed official app unchanged across profiles.
+The corresponding baseline in the current history is `ecdfd1dd` (measurement notes in `af49fdee`). The recorded APK hashes and Pixel measurements belong to the original runs before the history rewrite. They do not certify a rebuild of 0.9.4. Local evidence under `build/reader-checks/{baseline,warm}` includes 80 XML reports, APK, screenshots, frame stats and memory. Use the external workspace helper `local-tools/reader-check.gradle` with `-I` for an optimized OSS release signed with the debug key under the isolated `io.github.fpqc.doxa.readercheck` ID. Baseline SHA-256 `4a758c00cb0e0ca0bff4ad3c24181b4a757b47a314a4321054b89fb5b883572a`. Keep the installed official app unchanged across profiles.
 
 - Offline `:app:testOssDebugUnitTest` filtered to `com.aryan.reader` packages `epubreader.*`, `paginatedreader.*`, `tts.*` and `ReadingPositionFlushCadenceTest`. **527 passed, one inherited failure** in `PaginatedTtsChunksTest.manualTurnSlicesFirstChunkAndPreservesNextChunk`. The fixture expects a break at “continues. another” but the shared boundary regex excludes a period followed by lowercase text. Compare exact failures and offsets. Do not weaken the test.
 - Pixel 8 Pro Test, 1008×2244 portrait at 120 Hz. Open Peace.epub (1,802,784 bytes) using the file picker. Wait for the default single-page layout to settle at 2,098 pages. Enter overview from the cover. Initial run showed a changing total and 47 janky frames in its first forward pass. Keep cold runs separate.
 - Warm workload via `local-tools/reader-check.py warm wake measure`. Four sets of 20 flings alternating forward/back by set, x=816 to 190 at y=1100 over 48 ms with 320 ms between gestures. Reset gfxinfo before each set. Record the first aggregate frame stats, PSS, thermal status and landing screenshot. Four extra reverse flings after each reverse set reset to cover. Thermal status 0, battery 24.7 °C. **28/4,797 janky (0.58%)**, p99 15/15/14/15 ms, PSS 218–296 MiB. First pass reached page 136. Compare to this book and build, not historical results from another fixture.
 - Tap slider (508,2007), verify 1064/2098 at 50.6%, tap preview, verify chapter VII 2/5. Reopen overview, tap (168,2007), then tap the return thumbnail (150,1960) and select cover. Check live neighboring pages, text, counts and return to 0.0%.
 
-## Architecture at 3fd89f4d
+## Architecture at ecdfd1dd
 
 The [Android host](../app/src/main/java/com/aryan/reader/epubreader/EpubReaderScreen.kt) runs inside `AppNavigation`’s `key(selectedBookId)`. Switching tabs destroys the old composition and its coroutine scope. Chapter, scroll and page fields can survive recreation via `rememberSaveable`. They are distinct from the durable position. Keep this outer boundary.
 
