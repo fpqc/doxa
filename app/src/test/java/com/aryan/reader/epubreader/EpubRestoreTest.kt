@@ -2,13 +2,21 @@ package com.aryan.reader.epubreader
 
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.snapshots.Snapshot
+import com.aryan.reader.paginatedreader.BookPaginator
+import com.aryan.reader.paginatedreader.Locator
+import io.mockk.coEvery
+import io.mockk.coVerify
+import io.mockk.every
+import io.mockk.mockk
 import kotlinx.coroutines.CoroutineStart
 import kotlinx.coroutines.async
+import kotlinx.coroutines.awaitCancellation
 import kotlinx.coroutines.cancelAndJoin
 import kotlinx.coroutines.test.runTest
 import org.junit.Assert.*
 import org.junit.Test
 
+@OptIn(kotlinx.coroutines.ExperimentalCoroutinesApi::class)
 class EpubRestoreTest {
     private val loading = mutableStateOf(true)
 
@@ -58,5 +66,84 @@ class EpubRestoreTest {
     fun unavailableLayoutRetainsBoundedFallback() = runTest {
         assertFalse(ready())
         assertEquals(5_000L, testScheduler.currentTime)
+    }
+
+    private fun paginator(total: Int = 2098) = mockk<BookPaginator> {
+        every { isLoading } answers { loading.value }
+        every { totalPageCount } returns total
+    }
+
+    @Test
+    fun latestLocatorWinsAfterStartupAndResolvesToContainingSpread() = runTest {
+        val book = paginator()
+        val saved = Locator(12, 4, 2)
+        var current: Locator? = null
+        coEvery { book.findStablePageForLocator(saved) } returns 1063
+        val result = async(start = CoroutineStart.UNDISPATCHED) {
+            book.resolveRestoreDestination({ current }, { error("unexpected fallback") }, 2, true) { 1049 }
+        }
+        current = saved
+        publishLayout()
+        assertEquals(RestoreDestination(1063, 531), result.await())
+    }
+
+    @Test
+    fun unresolvedLocationFallsBackToSwitchChapterBeforeInitialChapter() = runTest {
+        publishLayout()
+        val book = paginator()
+        val saved = Locator(12, 4, 2)
+        coEvery { book.findStablePageForLocator(saved) } returns null
+        coEvery { book.findStableChapterStartPage(8) } returns 51
+        assertEquals(RestoreDestination(51, 51),
+            book.resolveRestoreDestination({ saved }, { 8 }, 2, false) { 100 })
+    }
+
+    @Test
+    fun waitForTheRequestedIndexBeforeClamping() = runTest {
+        publishLayout()
+        val book = paginator()
+        coEvery { book.findStableChapterStartPage(3) } returns 42
+        val count = mutableStateOf(42)
+        val result = async(start = CoroutineStart.UNDISPATCHED) {
+            book.resolveRestoreDestination({ null }, { null }, 3, false) { count.value }
+        }
+        assertFalse(result.isCompleted)
+        count.value = 43
+        Snapshot.sendApplyNotifications()
+        assertEquals(RestoreDestination(42, 42), result.await())
+        assertEquals(0L, testScheduler.currentTime)
+    }
+
+    @Test
+    fun stalledPagerClampsOnlyTheScrollTarget() = runTest {
+        publishLayout()
+        val book = paginator()
+        coEvery { book.findStableChapterStartPage(0) } returns 42
+        assertEquals(RestoreDestination(42, 6),
+            book.resolveRestoreDestination({ null }, { null }, null, false) { 7 })
+        assertEquals(2_000L, testScheduler.currentTime)
+    }
+
+    @Test
+    fun missingChapterAndEmptyPagerKeepCoverFallback() = runTest {
+        publishLayout()
+        val book = paginator(0)
+        coEvery { book.findStableChapterStartPage(2) } returns null
+        assertEquals(RestoreDestination(0, 0),
+            book.resolveRestoreDestination({ null }, { null }, 2, true) { 0 })
+    }
+
+    @Test
+    fun cancellingLocatorLookupNeverStartsFallbackOnTheOldBook() = runTest {
+        publishLayout()
+        val book = paginator()
+        val saved = Locator(12, 4, 2)
+        coEvery { book.findStablePageForLocator(saved) } coAnswers { awaitCancellation() }
+        val result = async(start = CoroutineStart.UNDISPATCHED) {
+            book.resolveRestoreDestination({ saved }, { null }, 2, false) { 100 }
+        }
+        result.cancelAndJoin()
+        coVerify(exactly = 1) { book.findStablePageForLocator(saved) }
+        coVerify(exactly = 0) { book.findStableChapterStartPage(any()) }
     }
 }

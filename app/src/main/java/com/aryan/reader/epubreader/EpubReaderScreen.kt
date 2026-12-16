@@ -274,7 +274,6 @@ import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.collectLatest
-import kotlinx.coroutines.flow.filter
 import kotlinx.coroutines.flow.filterIsInstance
 import kotlinx.coroutines.flow.filterNotNull
 import kotlinx.coroutines.flow.first
@@ -3149,70 +3148,16 @@ fun EpubReaderHost(
         )
         if (currentRenderMode == RenderMode.PAGINATED && paginator != null && !isPagerInitialized) {
             val bookPaginator = paginator as? BookPaginator
-            val targetChapterIndex = lastKnownLocator?.chapterIndex
-                ?: navigation.chapterToLoadOnSwitch
-                ?: initialLocator?.chapterIndex
-                ?: 0
-
-            if (bookPaginator != null) {
-                Timber.tag(TAG_EPUB_PAGINATED_OPEN_DIAG).d(
-                    "restore_wait chapter=$targetChapterIndex currentCount=${bookPaginator.chapterPageCounts[targetChapterIndex]} total=${bookPaginator.totalPageCount}"
-                )
-                val layoutReady = awaitRestoreLayout { bookPaginator.isLoading }
-                Timber.tag(TAG_EPUB_PAGINATED_OPEN_DIAG).d(
-                    "restore_wait_done chapter=$targetChapterIndex ready=$layoutReady total=${bookPaginator.totalPageCount}"
-                )
-            }
-
-            val restoreLocator = lastKnownLocator
-            val pageToScrollTo = restoreLocator?.let { locator ->
-                Timber.d("Paginator ready. Finding page for locator: $locator")
-                Timber.tag(TAG_EPUB_PAGINATED_OPEN_DIAG).d("restore_resolve_stable_locator locator=$locator")
-                (paginator as? BookPaginator)?.findStablePageForLocator(locator)
-            } ?: run {
-                Timber.d("Paginator ready, but no locator. Falling back to chapter start.")
-                val chapterToLoad = navigation.chapterToLoadOnSwitch ?: initialLocator?.chapterIndex ?: 0
-                val fallbackPage = (paginator as? BookPaginator)?.findStableChapterStartPage(chapterToLoad) ?: 0
-                Timber.tag(TAG_EPUB_PAGINATED_OPEN_DIAG).d(
-                    "restore_resolve_stable_fallback chapter=$chapterToLoad page=$fallbackPage"
-                )
-                fallbackPage
-            }
-
-            @Suppress("SENSELESS_COMPARISON")
-            if (pageToScrollTo != null) {
-                val rawTargetSpread = EpubPageSpread.rawBookPageToSpread(pageToScrollTo, isTwoPageSpread)
-            val readyPageCount = if (paginatedPagerState.pageCount <= rawTargetSpread) {
-                    Timber.tag(TAG_EPUB_PAGINATED_OPEN_DIAG).d(
-                        "restore_wait_page_count rawPage=$pageToScrollTo targetSpread=$rawTargetSpread currentPageCount=${paginatedPagerState.pageCount} paginatorTotal=${bookPaginator?.totalPageCount}"
-                    )
-                    withTimeoutOrNull(2000L) {
-                        snapshotFlow { paginatedPagerState.pageCount }
-                            .filter { it > rawTargetSpread }
-                            .first()
-                    } ?: paginatedPagerState.pageCount
-                } else {
-                    paginatedPagerState.pageCount
-                }
-                val targetPage = EpubPageSpread.normalizeSpreadIndex(rawTargetSpread, totalBookPageCount(), isTwoPageSpread)
-                    .coerceIn(0, (readyPageCount - 1).coerceAtLeast(0))
-                Timber.tag(EpubSpreadBlinkTag).d(
-                    "open_restore rawBook=$pageToScrollTo rawSpread=$rawTargetSpread spread=$targetPage " +
-                        "spreadCount=$readyPageCount totalBook=${totalBookPageCount()} twoPage=$isTwoPageSpread"
-                )
-                Timber.d("Scrolling to page: $targetPage")
-                Timber.tag(TAG_EPUB_PAGINATED_OPEN_DIAG).d(
-                    "restore_scroll page=$targetPage rawPage=$pageToScrollTo pageCount=$readyPageCount locator=$restoreLocator"
-                )
-                delay(16)
-                bookPaginator?.onUserScrolledTo(pageToScrollTo)
-                paginatedPagerState.scrollToPage(targetPage)
-            } else {
-                Timber.w("Could not determine a page to scroll to.")
-                Timber.tag(TAG_EPUB_PAGINATED_OPEN_DIAG).w(
-                    "restore_failed targetChapter=$targetChapterIndex locator=$restoreLocator pageCount=${paginatedPagerState.pageCount}"
-                )
-            }
+            val destination = bookPaginator.resolveRestoreDestination(
+                currentLocator = { lastKnownLocator },
+                switchChapter = { navigation.chapterToLoadOnSwitch },
+                initialChapter = initialLocator?.chapterIndex,
+                twoPage = isTwoPageSpread,
+                spreadCount = { paginatedPagerState.pageCount },
+            )
+            delay(16)
+            bookPaginator?.onUserScrolledTo(destination.bookPage)
+            paginatedPagerState.scrollToPage(destination.spread)
 
             delay(100)
             isPagerInitialized = true

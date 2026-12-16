@@ -1,8 +1,13 @@
 package com.aryan.reader.epubreader
 
 import androidx.compose.runtime.snapshotFlow
+import com.aryan.reader.paginatedreader.BookPaginator
+import com.aryan.reader.paginatedreader.EpubPageSpread
+import com.aryan.reader.paginatedreader.EpubSpreadBlinkTag
+import com.aryan.reader.paginatedreader.Locator
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.withTimeoutOrNull
+import timber.log.Timber
 
 // Estimated chapter counts are positive before cached chapter starts are applied.
 // Only the observable loading flag tells us when the startup layout is available.
@@ -11,3 +16,44 @@ internal suspend fun awaitRestoreLayout(isLoading: () -> Boolean): Boolean =
         snapshotFlow { isLoading() }.first { !it }
         true
     } ?: false
+
+internal data class RestoreDestination(val bookPage: Int, val spread: Int)
+
+/** Resolve within one paginator lifetime. The caller owns scrolling and when saves resume. */
+internal suspend fun BookPaginator?.resolveRestoreDestination(
+    currentLocator: () -> Locator?,
+    switchChapter: () -> Int?,
+    initialChapter: Int?,
+    twoPage: Boolean,
+    spreadCount: () -> Int,
+): RestoreDestination {
+    if (this != null) {
+        val ready = awaitRestoreLayout { isLoading }
+        Timber.tag(TAG_EPUB_PAGINATED_OPEN_DIAG).d("restore_wait_done ready=$ready total=$totalPageCount")
+    }
+
+    // A renderer switch can supply a more precise location during startup.
+    val locator = currentLocator()
+    val page = locator?.let { this?.findStablePageForLocator(it) } ?: run {
+        val chapter = switchChapter() ?: initialChapter ?: 0
+        val start = this?.findStableChapterStartPage(chapter) ?: 0
+        Timber.tag(TAG_EPUB_PAGINATED_OPEN_DIAG).d("restore_resolve_stable_fallback chapter=$chapter page=$start")
+        start
+    }
+
+    // Clamping before the pager catches up would lose the intended spread.
+    val raw = EpubPageSpread.rawBookPageToSpread(page, twoPage)
+    val available = spreadCount()
+    val count = if (available > raw) available else {
+        Timber.tag(TAG_EPUB_PAGINATED_OPEN_DIAG).d("restore_wait_page_count rawPage=$page targetSpread=$raw currentPageCount=$available")
+        withTimeoutOrNull(2_000L) { snapshotFlow { spreadCount() }.first { it > raw } } ?: spreadCount()
+    }
+    val total = this?.totalPageCount ?: 0
+    val spread = EpubPageSpread.normalizeSpreadIndex(raw, total, twoPage)
+        .coerceAtMost((count - 1).coerceAtLeast(0))
+    Timber.tag(EpubSpreadBlinkTag).d(
+        "open_restore rawBook=$page rawSpread=$raw spread=$spread spreadCount=$count totalBook=$total twoPage=$twoPage"
+    )
+    Timber.tag(TAG_EPUB_PAGINATED_OPEN_DIAG).d("restore_scroll page=$spread rawPage=$page pageCount=$count locator=$locator")
+    return RestoreDestination(page, spread)
+}
