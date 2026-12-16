@@ -2040,4 +2040,9 @@
     <string name="content_desc_resume_listening">Reprendre l’écoute</string>
     <string name="content_desc_stop_listening">Arrêter l’écoute</string>
     <string name="content_desc_read_aloud_blocked">La lecture à voix haute est indisponible pendant l’écoute</string>
+    <string name="epub_query_failed">Impossible de lancer la recherche dans ce livre. Réessayez.</string>
+    <string name="epub_query_empty">Aucun résultat dans ce livre</string>
+    <plurals name="epub_query_ordinal">
+        <item quantity="other">Résultat %1$d sur %2$d</item>
+    </plurals>
 </resources>

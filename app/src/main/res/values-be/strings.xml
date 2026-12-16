@@ -2047,4 +2047,9 @@
     <string name="content_desc_resume_listening">Працягнуць праслухоўванне</string>
     <string name="content_desc_stop_listening">Спыніць праслухоўванне</string>
     <string name="content_desc_read_aloud_blocked">Чытанне ўголас недаступнае падчас праслухоўвання</string>
+    <string name="epub_query_failed">Не ўдалося выканаць пошук у кнізе. Паўтарыце спробу.</string>
+    <string name="epub_query_empty">У гэтай кнізе нічога не знойдзена</string>
+    <plurals name="epub_query_ordinal">
+        <item quantity="other">Супадзенне %1$d з %2$d</item>
+    </plurals>
 </resources>

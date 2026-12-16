@@ -2047,4 +2047,9 @@
     <string name="content_desc_resume_listening">Dinlemeyi sürdür</string>
     <string name="content_desc_stop_listening">Dinlemeyi durdur</string>
     <string name="content_desc_read_aloud_blocked">Dinleme sırasında sesli okuma kullanılamaz</string>
+    <string name="epub_query_failed">Bu kitapta arama yapılamadı. Tekrar deneyin.</string>
+    <string name="epub_query_empty">Bu kitapta sonuç bulunamadı</string>
+    <plurals name="epub_query_ordinal">
+        <item quantity="other">Sonuç %1$d/%2$d</item>
+    </plurals>
 </resources>

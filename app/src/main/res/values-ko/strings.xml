@@ -2045,4 +2045,9 @@
     <string name="content_desc_resume_listening">듣기 재개</string>
     <string name="content_desc_stop_listening">듣기 중지</string>
     <string name="content_desc_read_aloud_blocked">듣기 중에는 읽어주기를 사용할 수 없습니다</string>
+    <string name="epub_query_failed">이 책을 검색할 수 없습니다. 다시 시도하세요.</string>
+    <string name="epub_query_empty">이 책에 검색 결과가 없습니다</string>
+    <plurals name="epub_query_ordinal">
+        <item quantity="other">%2$d개 중 %1$d번째</item>
+    </plurals>
 </resources>

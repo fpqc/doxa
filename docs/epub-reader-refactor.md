@@ -46,6 +46,14 @@ The old coast and fling waited for one callback to start a clock and another to 
 
 Sessions 103–104 showed continuous release motion in nine repeated forward interruptions and nine mixed interruptions including reversal. Occasional uneven drag samples remain before UP. Session 105 settled after 80 warm-ups, 20/5009 janky frames, p99 14/14/15/15 ms and thermal status zero. Page 17 and 1475 screenshots restored exactly. 660 selected app tests, shared Android tests, architecture and optimized APK checks passed.
 
+## Search 1 · session and controls
+
+One session per reader owns the draft, submission generation, results, list position, selected index, origin and jobs. The shared search state supplies committed data to existing renderer adapters. PDF keeps its debounce. Opening search leaves the cards in place. Submit explicitly, select a row, then use the bottom controls. Only confirmation records the excursion. Capture search callbacks and the tab strip outside the large Scaffold. The first optimized version failed ART verification even though the unit tests passed. Verify opening a real book on every optimized checkpoint.
+
+663 selected app tests, shared Android host tests, architecture, optimized assembly, alignment and ABI checks passed. Pixel Test 126–128, War and Peace 1649, smoldering, page 1567 then 1808. Done kept 1808 and the thumbnail restored 1649 exactly. Session 109 established two baseline hits. AAPT2 compiled all twenty updated resource sets. CI localization baseline reported no new issues.
+
+Next separate occurrence navigation from the host. Match the now confirmed two-stage Back from a distant hit, distinguish collapse, and limit native and WebView paint to the selected range. Keep the project open until the remaining acceptance matrix in the search spec is exercised.
+
 ## Ebook script policy · f3f47bee
 
 Book scripts are disabled. Keep the policy before publication markup, including the chapter head. Android injects reader helpers through the host. Shared HTML authorizes only the generated reader bootstrap and runtime with a fresh nonce. Never authorize scripts by modifying assembled book HTML. MathML and TeX are passed as quoted data. Reader WebViews intercept navigation so an untrusted document cannot replace the protected page. Keep any future interactive-book viewer isolated from reader bridges.
@@ -154,6 +162,10 @@ The isolated optimized build switchend passed 593 reader tests, architecture, AP
 **Completed · `1c32827d`.** EpubPageTap owns the physical quarter boundaries, logical direction and valid destination. Renderer callbacks retain focus, controls, coroutine scope and live pager reads. Empty and shrinking pagers reject invalid targets. Keep selection and link hit testing in the content layer. The next independent candidate is WebView capture ownership. The shared CFI bridge still serves saves, recap and paginated switching. Characterize simultaneous requests and late responses before separating those operations.
 
 Optimized taprules build passed 601 reader tests, architecture, archive and alignment. On Pixel Test the same one-pixel boundaries held. RTL left advanced from 3–4 to 5–6 and right returned to 3–4. Restored LTR, single page, 17/2098. Warm 17/4955 janky (0.34%), p99 13/15/13/13 ms, PSS 153–174 MiB, landing 137. Peak PSS was about 7 MiB over the original baseline after a spread layout change. One sample does not establish a memory trend. Selected, slider, return and final page matched baseline below the status bar. Hardware coverage was portrait on one Pixel and one book. No changes to release signing or branch rules.
+
+## Design goal
+
+Give Play Books readers the same step up in capability that Notepad++ gives Notepad users. Keep everyday actions familiar, make more advanced controls available when needed and aim to be faster on comparable workloads. For search, measure submission to readable results and selection to a readable passage separately from the intended animation time.
 
 ## Reader backlog
 

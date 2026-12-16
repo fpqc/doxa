@@ -19,41 +19,21 @@
  */
 package com.aryan.reader.epubreader
 
-import androidx.compose.foundation.layout.Column
-import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.filled.Check
-import androidx.compose.material3.FilledTonalIconButton
-import androidx.compose.material3.Icon
-import androidx.compose.ui.res.stringResource
 import com.aryan.reader.R
 import timber.log.Timber
 import android.webkit.WebView
-import androidx.compose.animation.AnimatedVisibility
-import androidx.compose.animation.fadeIn
-import androidx.compose.animation.fadeOut
-import androidx.compose.animation.slideInVertically
-import androidx.compose.animation.slideOutVertically
-import androidx.compose.foundation.layout.fillMaxSize
-import androidx.compose.foundation.layout.padding
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
-import androidx.compose.ui.Alignment
-import androidx.compose.ui.Modifier
 import androidx.compose.ui.focus.FocusRequester
-import androidx.compose.ui.platform.LocalSoftwareKeyboardController
 import androidx.compose.ui.text.SpanStyle
 import androidx.compose.ui.text.buildAnnotatedString
 import androidx.compose.ui.text.font.FontWeight
-import androidx.compose.ui.unit.Dp
-import androidx.compose.ui.unit.dp
 import com.aryan.reader.RenderMode
-import com.aryan.reader.SearchNavigationControls
 import com.aryan.reader.applyBookReplacementsToHtmlDocument
 import com.aryan.reader.shared.READER_SEARCH_BLOCK_BOUNDARY_TAGS
 import com.aryan.reader.shared.READER_SEARCH_SKIPPED_TAGS
 import com.aryan.reader.shared.ReaderBookReplacementPreferences
 import com.aryan.reader.shared.SearchResult
-import com.aryan.reader.SearchResultsPanel
 import com.aryan.reader.shared.ReaderSearchState as SearchState
 import com.aryan.reader.epub.EpubBook
 import com.aryan.reader.epub.contentFilePath
@@ -63,6 +43,8 @@ import com.aryan.reader.shared.readerSearchMatchQuote
 import com.aryan.reader.shared.readerWordStartMatchOffsets
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.currentCoroutineContext
+import kotlinx.coroutines.ensureActive
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
@@ -105,7 +87,9 @@ fun createEpubSearcher(
         val hasQuoteRules = nativeText != null && epubBook.css.values.any {
             it.contains("open-quote", true) || it.contains("close-quote", true)
         }
+        var incomplete = false
         epubBook.chapters.forEachIndexed { chapterIndex, chapter ->
+            currentCoroutineContext().ensureActive()
             try {
                 val htmlFile = File(epubBook.extractionBasePath, chapter.contentFilePath())
                 if (!htmlFile.exists()) return@forEachIndexed
@@ -156,11 +140,14 @@ fun createEpubSearcher(
             } catch (cancelled: kotlinx.coroutines.CancellationException) {
                 throw cancelled
             } catch (e: Exception) {
+                incomplete = true
                 Timber.e(e, "Failed to search in chapter $chapterIndex")
             } catch (e: OutOfMemoryError) {
+                incomplete = true
                 Timber.e(e, "Skipping search in chapter $chapterIndex after running out of memory")
             }
         }
+        check(!incomplete) { "Could not search every chapter" }
         results
     }
 }
@@ -432,63 +419,6 @@ fun EpubReaderSearchEffects(
             }
         } else {
             webViewRef?.evaluateJavascript("javascript:window.clearSearchHighlights();", null)
-        }
-    }
-}
-
-@Composable
-fun EpubReaderSearchOverlay(
-    searchState: SearchState,
-    onNavigateResult: (Int) -> Unit,
-    onConfirmResult: (Int) -> Unit,
-    bottomChromePadding: Dp,
-) {
-    val keyboardController = LocalSoftwareKeyboardController.current
-
-    androidx.compose.foundation.layout.Box(modifier = Modifier.fillMaxSize()) {
-
-        // Search Results Panel
-        AnimatedVisibility(
-            visible = searchState.isSearchActive && searchState.showSearchResultsPanel,
-            enter = slideInVertically { -it } + fadeIn(),
-            exit = slideOutVertically { -it } + fadeOut(),
-        ) {
-            SearchResultsPanel(
-                results = searchState.searchResults,
-                isSearching = searchState.isSearchInProgress,
-                onResultClick = { result ->
-                    val resultIndex = searchState.searchResults.indexOf(result)
-                    if (resultIndex != -1) {
-                        onNavigateResult(resultIndex)
-                    }
-                    searchState.showSearchResultsPanel = false
-                    keyboardController?.hide()
-                },
-                // The drop-down hangs off the tool row's top edge (the host layer
-                // already sits at the reader's chrome origin, same as the top bar),
-                // so the fixed offset needs no inset of its own.
-                modifier = Modifier.padding(top = 50.dp)
-            )
-        }
-
-        AnimatedVisibility(
-            visible = searchState.isSearchActive && !searchState.showSearchResultsPanel && searchState.hasResults,
-            enter = fadeIn(),
-            exit = fadeOut(),
-            modifier = Modifier
-                .align(Alignment.BottomEnd)
-                .padding(bottom = bottomChromePadding + 16.dp, end = 16.dp)
-        ) {
-            Column(horizontalAlignment = Alignment.End) {
-                val index = searchState.currentSearchResultIndex
-                FilledTonalIconButton(
-                    enabled = index in searchState.searchResults.indices,
-                    onClick = { onConfirmResult(index) }
-                ) {
-                    Icon(Icons.Default.Check, stringResource(R.string.epub_read_search_result))
-                }
-                SearchNavigationControls(searchState = searchState, onNavigate = onNavigateResult)
-            }
         }
     }
 }

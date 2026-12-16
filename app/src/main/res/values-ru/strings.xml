@@ -2427,4 +2427,9 @@
     <string name="content_desc_resume_listening">Возобновить прослушивание</string>
     <string name="content_desc_stop_listening">Остановить прослушивание</string>
     <string name="content_desc_read_aloud_blocked">Во время прослушивания чтение вслух недоступно</string>
+    <string name="epub_query_failed">Не удалось выполнить поиск по книге. Повторите попытку.</string>
+    <string name="epub_query_empty">В этой книге ничего не найдено</string>
+    <plurals name="epub_query_ordinal">
+        <item quantity="other">Совпадение %1$d из %2$d</item>
+    </plurals>
 </resources>

@@ -2048,4 +2048,9 @@
     <string name="content_desc_resume_listening">Wiedergabe fortsetzen</string>
     <string name="content_desc_stop_listening">Wiedergabe stoppen</string>
     <string name="content_desc_read_aloud_blocked">Vorlesen ist während der Wiedergabe nicht verfügbar</string>
+    <string name="epub_query_failed">Das Buch konnte nicht durchsucht werden. Versuche es erneut.</string>
+    <string name="epub_query_empty">Keine Treffer in diesem Buch</string>
+    <plurals name="epub_query_ordinal">
+        <item quantity="other">Treffer %1$d von %2$d</item>
+    </plurals>
 </resources>

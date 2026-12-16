@@ -362,6 +362,7 @@ fun EpubReaderTopBar(
     readerMotionPolicy: ReaderMotionPolicy = ReaderMotionPolicy(),
     /** The reflow reader's tab strip, painted as a second band of this same chrome. */
     tabStrip: (@Composable () -> Unit)? = null,
+    bookSearch: (@Composable () -> Unit)? = null,
 ) {
     val context = LocalContext.current
     // The popup's own state: Android has always owned it inside the bar (there is no screen-level
@@ -489,7 +490,7 @@ fun EpubReaderTopBar(
                 isSliderActive = isSliderActive,
                 isSearchActive = searchState.isSearchActive,
                 searchContent = {
-                    SearchTopBar(
+                    if (bookSearch != null) bookSearch() else SearchTopBar(
                         searchState = searchState,
                         focusRequester = searchFocusRequester,
                         onCloseSearch = onCloseSearch

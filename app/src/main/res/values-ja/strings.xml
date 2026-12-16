@@ -2045,4 +2045,9 @@
     <string name="content_desc_resume_listening">再生を再開</string>
     <string name="content_desc_stop_listening">再生を停止</string>
     <string name="content_desc_read_aloud_blocked">再生中は読み上げを利用できません</string>
+    <string name="epub_query_failed">この本を検索できませんでした。もう一度お試しください。</string>
+    <string name="epub_query_empty">この本に一致する箇所はありません</string>
+    <plurals name="epub_query_ordinal">
+        <item quantity="other">%2$d 件中 %1$d 件目</item>
+    </plurals>
 </resources>

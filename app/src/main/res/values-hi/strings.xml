@@ -2044,4 +2044,9 @@
     <string name="content_desc_resume_listening">सुनना जारी रखें</string>
     <string name="content_desc_stop_listening">सुनना बंद करें</string>
     <string name="content_desc_read_aloud_blocked">सुनते समय पढ़कर सुनाने की सुविधा उपलब्ध नहीं है</string>
+    <string name="epub_query_failed">इस किताब में खोज नहीं हो सकी। फिर से कोशिश करें।</string>
+    <string name="epub_query_empty">इस किताब में कोई नतीजा नहीं मिला</string>
+    <plurals name="epub_query_ordinal">
+        <item quantity="other">%2$d में से %1$d</item>
+    </plurals>
 </resources>

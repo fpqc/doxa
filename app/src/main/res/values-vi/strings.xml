@@ -2045,4 +2045,9 @@
     <string name="content_desc_resume_listening">Tiếp tục nghe</string>
     <string name="content_desc_stop_listening">Dừng nghe</string>
     <string name="content_desc_read_aloud_blocked">Không thể đọc to trong khi đang nghe</string>
+    <string name="epub_query_failed">Không thể tìm kiếm trong sách này. Hãy thử lại.</string>
+    <string name="epub_query_empty">Không có kết quả trong sách này</string>
+    <plurals name="epub_query_ordinal">
+        <item quantity="other">Kết quả %1$d/%2$d</item>
+    </plurals>
 </resources>

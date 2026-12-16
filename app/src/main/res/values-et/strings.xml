@@ -2049,4 +2049,9 @@
     <string name="content_desc_resume_listening">Jätka kuulamist</string>
     <string name="content_desc_stop_listening">Lõpeta kuulamine</string>
     <string name="content_desc_read_aloud_blocked">Kuulamise ajal ei saa ettelugemist kasutada</string>
+    <string name="epub_query_failed">Raamatust otsimine nurjus. Proovi uuesti.</string>
+    <string name="epub_query_empty">Selles raamatus pole tulemusi</string>
+    <plurals name="epub_query_ordinal">
+        <item quantity="other">Vaste %1$d/%2$d</item>
+    </plurals>
 </resources>

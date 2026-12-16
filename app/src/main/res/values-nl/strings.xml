@@ -2046,4 +2046,9 @@
     <string name="content_desc_resume_listening">Luisteren hervatten</string>
     <string name="content_desc_stop_listening">Luisteren stoppen</string>
     <string name="content_desc_read_aloud_blocked">Voorlezen is niet beschikbaar tijdens het luisteren</string>
+    <string name="epub_query_failed">Zoeken in dit boek is mislukt. Probeer het opnieuw.</string>
+    <string name="epub_query_empty">Geen resultaten in dit boek</string>
+    <plurals name="epub_query_ordinal">
+        <item quantity="other">Resultaat %1$d van %2$d</item>
+    </plurals>
 </resources>

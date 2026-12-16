@@ -2044,4 +2044,9 @@
     <string name="content_desc_resume_listening">Retomar a reprodução</string>
     <string name="content_desc_stop_listening">Parar a reprodução</string>
     <string name="content_desc_read_aloud_blocked">A leitura em voz alta fica indisponível durante a reprodução</string>
+    <string name="epub_query_failed">Não foi possível pesquisar neste livro. Tente novamente.</string>
+    <string name="epub_query_empty">Nenhum resultado neste livro</string>
+    <plurals name="epub_query_ordinal">
+        <item quantity="other">Resultado %1$d de %2$d</item>
+    </plurals>
 </resources>

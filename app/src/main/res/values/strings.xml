@@ -2958,4 +2958,10 @@
     <string name="settings_folder_sync_delete_icloud">Delete from iCloud</string>
     <string name="settings_folder_sync_now">Sync now</string>
     <string name="settings_folder_sync_remote_icloud">Available in iCloud</string>
+    <string name="epub_query_failed">Could not search this book. Try again.</string>
+    <string name="epub_query_empty">No results in this book</string>
+    <plurals name="epub_query_ordinal">
+        <item quantity="one">%1$d of %2$d match</item>
+        <item quantity="other">%1$d of %2$d matches</item>
+    </plurals>
 </resources>

@@ -2046,4 +2046,9 @@ Pengguna Pro mendapat 10 ringkasan gratis per hari.</string>
     <string name="content_desc_resume_listening">Lanjutkan pemutaran</string>
     <string name="content_desc_stop_listening">Hentikan pemutaran</string>
     <string name="content_desc_read_aloud_blocked">Baca nyaring tidak tersedia selama pemutaran audio</string>
+    <string name="epub_query_failed">Tidak dapat menelusuri buku ini. Coba lagi.</string>
+    <string name="epub_query_empty">Tidak ada hasil di buku ini</string>
+    <plurals name="epub_query_ordinal">
+        <item quantity="other">Hasil %1$d dari %2$d</item>
+    </plurals>
 </resources>

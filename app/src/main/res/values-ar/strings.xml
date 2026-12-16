@@ -2134,4 +2134,9 @@
     <string name="content_desc_resume_listening">استئناف الاستماع</string>
     <string name="content_desc_stop_listening">إيقاف الاستماع</string>
     <string name="content_desc_read_aloud_blocked">القراءة الجهرية غير متاحة أثناء الاستماع</string>
+    <string name="epub_query_failed">تعذّر البحث في هذا الكتاب. حاول مرة أخرى.</string>
+    <string name="epub_query_empty">لا توجد نتائج في هذا الكتاب</string>
+    <plurals name="epub_query_ordinal">
+        <item quantity="other">النتيجة %1$d من %2$d</item>
+    </plurals>
 </resources>

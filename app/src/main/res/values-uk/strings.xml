@@ -2047,4 +2047,9 @@
     <string name="content_desc_resume_listening">Продовжити прослуховування</string>
     <string name="content_desc_stop_listening">Зупинити прослуховування</string>
     <string name="content_desc_read_aloud_blocked">Читання вголос недоступне під час прослуховування</string>
+    <string name="epub_query_failed">Не вдалося виконати пошук у книзі. Спробуйте ще раз.</string>
+    <string name="epub_query_empty">У цій книзі нічого не знайдено</string>
+    <plurals name="epub_query_ordinal">
+        <item quantity="other">Збіг %1$d з %2$d</item>
+    </plurals>
 </resources>

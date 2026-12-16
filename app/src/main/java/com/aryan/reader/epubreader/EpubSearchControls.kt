@@ -1,0 +1,224 @@
+package com.aryan.reader.epubreader
+
+import androidx.compose.foundation.clickable
+import androidx.compose.foundation.layout.*
+import androidx.compose.foundation.lazy.LazyColumn
+import androidx.compose.foundation.lazy.itemsIndexed
+import androidx.compose.foundation.text.BasicTextField
+import androidx.compose.foundation.text.KeyboardActions
+import androidx.compose.foundation.text.KeyboardOptions
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.automirrored.filled.ArrowBack
+import androidx.compose.material.icons.automirrored.filled.ArrowForward
+import androidx.compose.material.icons.filled.Close
+import androidx.compose.material.icons.filled.MoreVert
+import androidx.compose.material.icons.filled.Search
+import androidx.compose.material3.*
+import androidx.compose.runtime.*
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.focus.FocusRequester
+import androidx.compose.ui.focus.focusRequester
+import androidx.compose.ui.graphics.SolidColor
+import androidx.compose.ui.input.key.*
+import androidx.compose.ui.platform.LocalFocusManager
+import androidx.compose.ui.platform.LocalSoftwareKeyboardController
+import androidx.compose.ui.res.pluralStringResource
+import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.semantics.*
+import androidx.compose.ui.text.SpanStyle
+import androidx.compose.ui.text.buildAnnotatedString
+import androidx.compose.ui.text.input.ImeAction
+import androidx.compose.ui.unit.dp
+import com.aryan.reader.R
+import com.aryan.reader.paginatedreader.BookPaginator
+import com.aryan.reader.shared.SearchResult
+import com.aryan.reader.shared.ui.SharedReaderEpubTopBarHeight
+
+@Composable
+internal fun EpubSearchField(
+    session: EpubSearchSession,
+    focus: FocusRequester,
+    collapse: () -> Unit,
+) {
+    val keyboard = LocalSoftwareKeyboardController.current
+    val manager = LocalFocusManager.current
+    fun submit() {
+        if (session.draft.isBlank()) return
+        keyboard?.hide()
+        manager.clearFocus()
+        session.submit()
+    }
+    val colors = MaterialTheme.colorScheme
+    val hint = stringResource(R.string.reader_search_hint)
+    Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
+        IconButton(onClick = collapse) {
+            Icon(Icons.AutoMirrored.Filled.ArrowBack, stringResource(R.string.content_desc_close_search))
+        }
+        BasicTextField(
+            value = session.draft,
+            onValueChange = { session.draft = it },
+            singleLine = true,
+            textStyle = MaterialTheme.typography.titleMedium.copy(color = colors.onSurface),
+            cursorBrush = SolidColor(colors.primary),
+            keyboardOptions = KeyboardOptions(imeAction = ImeAction.Search),
+            keyboardActions = KeyboardActions(onSearch = { submit() }),
+            modifier = Modifier.weight(1f).padding(start = 8.dp).focusRequester(focus)
+                .semantics { contentDescription = hint }.onPreviewKeyEvent {
+                    if (it.key != Key.Enter && it.key != Key.NumPadEnter) false
+                    else {
+                        if (it.type == KeyEventType.KeyUp) submit()
+                        true
+                    }
+                },
+            decorationBox = { field ->
+                Box(Modifier.heightIn(min = 48.dp), contentAlignment = Alignment.CenterStart) {
+                    if (session.draft.isEmpty()) Text(hint, color = colors.onSurfaceVariant)
+                    field()
+                }
+            }
+        )
+        if (session.draft.isNotEmpty()) IconButton(onClick = {
+            session.draft = ""
+            focus.requestFocus()
+            keyboard?.show()
+        }) {
+            Icon(Icons.Default.Close, stringResource(R.string.reader_search_clear))
+        }
+        var menu by remember { mutableStateOf(false) }
+        Box {
+            IconButton(onClick = { menu = true }) {
+                Icon(Icons.Default.MoreVert, stringResource(R.string.content_desc_more_options))
+            }
+            DropdownMenu(expanded = menu, onDismissRequest = { menu = false }) {
+                DropdownMenuItem(text = { Text(stringResource(R.string.content_desc_close_search)) },
+                    onClick = { menu = false; collapse() })
+            }
+        }
+    }
+}
+
+@Composable
+private fun SearchLocation(hit: SearchResult, book: BookPaginator?): String {
+    val page by produceState<Int?>(null, book, hit) {
+        value = book?.findStablePageForSearchResult(hit)
+    }
+    return page?.let { stringResource(R.string.library_content_search_page, it + 1) }
+        ?: stringResource(R.string.library_content_search_chapter, hit.locationInSource + 1)
+}
+
+@Composable
+internal fun EpubReaderSearchOverlay(
+    session: EpubSearchSession,
+    book: BookPaginator?,
+    onNavigateResult: (Int) -> Unit,
+    onDone: (Int) -> Unit,
+    bottomInset: androidx.compose.ui.unit.Dp,
+) {
+    val state = session.state
+    if (!state.isSearchActive) return
+    val hits = state.searchResults
+    val index = state.currentSearchResultIndex
+    val focus = LocalFocusManager.current
+    val keyboard = LocalSoftwareKeyboardController.current
+    fun choose(i: Int) {
+        keyboard?.hide()
+        focus.clearFocus()
+        onNavigateResult(i)
+    }
+    if (state.showSearchResultsPanel) {
+        Surface(Modifier.padding(top = SharedReaderEpubTopBarHeight).fillMaxSize()) {
+            Column(Modifier.padding(bottom = bottomInset)) {
+                Row(Modifier.fillMaxWidth().heightIn(min = 48.dp).padding(horizontal = 24.dp)
+                    .semantics { liveRegion = LiveRegionMode.Polite },
+                    verticalAlignment = Alignment.CenterVertically) {
+                    if (state.isSearchInProgress) {
+                        Spacer(Modifier.weight(1f))
+                        CircularProgressIndicator(Modifier.size(24.dp))
+                    } else if (!session.failed) {
+                        Text(pluralStringResource(R.plurals.library_content_search_match_count, hits.size, hits.size))
+                    }
+                }
+                if (hits.isEmpty() && !state.isSearchInProgress) {
+                    Column(Modifier.fillMaxWidth().padding(32.dp), horizontalAlignment = Alignment.CenterHorizontally) {
+                        Icon(Icons.Default.Search, null, Modifier.size(72.dp), tint = MaterialTheme.colorScheme.primary)
+                        Spacer(Modifier.height(16.dp))
+                        Text(stringResource(if (session.failed) R.string.epub_query_failed else R.string.epub_query_empty))
+                    }
+                }
+                LazyColumn(state = session.list) {
+                    itemsIndexed(hits, key = { _, hit -> "${hit.locationInSource}:${hit.occurrenceIndexInLocation}" }) { i, hit ->
+                        val requester = remember { FocusRequester() }
+                        val mark = MaterialTheme.colorScheme.primaryContainer
+                        val ink = MaterialTheme.colorScheme.onPrimaryContainer
+                        val snippet = remember(hit, mark, ink) {
+                            buildAnnotatedString {
+                                append(hit.snippet)
+                                for (range in hit.snippet.spanStyles) {
+                                    addStyle(SpanStyle(color = ink, background = mark), range.start, range.end)
+                                }
+                            }
+                        }
+                        Row(Modifier.fillMaxWidth().focusRequester(requester).clickable { choose(i) }
+                            .padding(start = 20.dp, end = 24.dp, top = 16.dp, bottom = 16.dp)) {
+                            Icon(Icons.Default.Search, null, Modifier.size(24.dp))
+                            Spacer(Modifier.width(20.dp))
+                            Column {
+                                Text(hit.locationTitle, style = MaterialTheme.typography.titleMedium)
+                                Text(SearchLocation(hit, book), style = MaterialTheme.typography.bodySmall,
+                                    color = MaterialTheme.colorScheme.onSurfaceVariant)
+                                Spacer(Modifier.height(12.dp))
+                                Text(snippet, style = MaterialTheme.typography.bodyLarge)
+                            }
+                        }
+                        LaunchedEffect(session.returnFocus) {
+                            if (session.returnFocus == i) requester.requestFocus()
+                        }
+                    }
+                }
+            }
+        }
+    } else if (index in hits.indices) {
+        val hit = hits[index]
+        Box(Modifier.fillMaxSize()) {
+            Surface(Modifier.fillMaxWidth().align(Alignment.BottomCenter)) {
+                Column(Modifier.padding(bottom = bottomInset).semantics { liveRegion = LiveRegionMode.Polite },
+                    horizontalAlignment = Alignment.CenterHorizontally) {
+                    Text(listOf(hit.locationTitle, SearchLocation(hit, book)).filter { it.isNotBlank() }
+                        .joinToString("  \u00b7  "), Modifier.padding(horizontal = 16.dp, vertical = 8.dp),
+                        style = MaterialTheme.typography.bodyMedium, maxLines = 2)
+                    val ordinal = pluralStringResource(R.plurals.epub_query_ordinal, hits.size, index + 1, hits.size)
+                    BoxWithConstraints(Modifier.fillMaxWidth().padding(horizontal = 8.dp)) {
+                        val width = maxWidth
+                        val stacked = width < 340.dp || androidx.compose.ui.platform.LocalDensity.current.fontScale > 1.25f
+                        Column(horizontalAlignment = Alignment.CenterHorizontally) {
+                            if (stacked) Text(ordinal)
+                            Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
+                                Box(Modifier.weight(1f)) {
+                                    TextButton(onClick = { onDone(index) }) { Text(stringResource(R.string.action_done)) }
+                                }
+                                if (!stacked) Text(ordinal, Modifier.widthIn(max = width - 192.dp))
+                                Row(Modifier.weight(1f), horizontalArrangement = Arrangement.End) {
+                                    IconButton(onClick = { choose(index - 1) }, enabled = index > 0) {
+                                        Icon(Icons.AutoMirrored.Filled.ArrowBack, stringResource(R.string.reader_search_previous_result))
+                                    }
+                                    IconButton(onClick = { choose(index + 1) }, enabled = index < hits.lastIndex) {
+                                        Icon(Icons.AutoMirrored.Filled.ArrowForward, stringResource(R.string.reader_search_next_result))
+                                    }
+                                }
+                            }
+                        }
+                    }
+                }
+            }
+        }
+    }
+}
+
+/** Construct before Scaffold so the large overlay captures one set of UI callbacks. */
+internal class EpubSearchActions(
+    val open: () -> Unit,
+    val collapse: () -> Unit,
+    val preview: (Int) -> Unit,
+    val done: (Int) -> Unit,
+)

@@ -238,7 +238,6 @@ import com.aryan.reader.paginatedreader.locatorForPersistence
 import com.aryan.reader.paginatedreader.nativeVerticalChapterPageInfo
 import com.aryan.reader.paginatedreader.nativeVerticalProgressForCompatPage
 import com.aryan.reader.paginatedreader.semanticBlockModule
-import com.aryan.reader.rememberSearchState
 import com.aryan.reader.saveCustomThemes
 import com.aryan.reader.saveGlobalTextureTransparency
 import com.aryan.reader.saveBookReplacementPreferences
@@ -1228,7 +1227,9 @@ fun EpubReaderHost(
         )
     }
 
-    val searchState = rememberSearchState(scope = scope, searcher = epubSearcher)
+    val search = remember(readerCacheBookId, epubSearcher) { EpubSearchSession(scope, epubSearcher) }
+    val searchState = search.state
+    DisposableEffect(search) { onDispose { search.close() } }
     // Deep-links must not steal field focus (no keyboard on open); manual
     // search opens set this back to true (see onToggleSearch call sites).
     var searchAutoFocusEnabled by remember(bookId) { mutableStateOf(true) }
@@ -1238,7 +1239,7 @@ fun EpubReaderHost(
         else -> paginatedPagerState.pageCount > 0
     }
     val pageOverviewOpen = currentRenderMode == RenderMode.PAGINATED && showBars &&
-        !searchState.isSearchActive && !navigation.showFormatAdjustmentBars
+        !navigation.showFormatAdjustmentBars
     var overviewReturn by remember(readerCacheBookId, paginator, isTwoPageSpread) {
         mutableStateOf<EpubOverviewReturn?>(null)
     }
@@ -1263,9 +1264,6 @@ fun EpubReaderHost(
             if (useSliderReturn && isPagerInitialized) overviewPosition(paginatedPagerState.settledPage) else null
         }
         derivedStateOf { position.value?.let(::EpubOverviewReturn) }
-    }
-    val searchOrigin = remember(searchState.isSearchActive, readerCacheBookId) {
-        if (searchState.isSearchActive) visiblePageReturn else null
     }
     LaunchedEffect(pageOverviewOpen, overviewReturn, searchState.isSearchActive, paginator, isPagerInitialized, readerCacheBookId, isTwoPageSpread) {
         if (searchState.isSearchActive) return@LaunchedEffect
@@ -1951,7 +1949,7 @@ fun EpubReaderHost(
         if (syncSpeechOnTurn) {
             showBars = false
             navigation.showFormatAdjustmentBars = false
-            searchState.isSearchActive = false
+            search.close()
         }
     }
 
@@ -3716,7 +3714,7 @@ fun EpubReaderHost(
         }
     }
 
-    fun navigateToEpubJumpLocator(locator: SharedReaderLocator) {
+    fun navigateToEpubJumpLocator(locator: SharedReaderLocator, keepOverview: Boolean = false) =
         scope.launch {
             val jump = EpubHistoryJump(locator, chapters.lastIndex, paginator as? BookPaginator) { chapter, cfi ->
                 locatorConverter.getLocatorFromCfi(epubBook, chapter, cfi)
@@ -3732,7 +3730,7 @@ fun EpubReaderHost(
                             fallbackPage = landing.page,
                             fallbackChapterIndex = chapterIndex
                         )
-                        if (showBars) showBars = false
+                        if (!keepOverview && showBars) showBars = false
                         return@launch
                     }
                     when (val anchor = jump.anchor) {
@@ -3835,9 +3833,8 @@ fun EpubReaderHost(
                     }
                 }
             }
-            if (showBars) showBars = false
+            if (!keepOverview && showBars) showBars = false
         }
-    }
 
     fun goBackInEpubJumpHistory() {
         val refreshedHistory = epubJumpHistory.updateCurrentLocation(
@@ -3859,24 +3856,40 @@ fun EpubReaderHost(
         navigateToEpubJumpLocator(target)
     }
 
-    val searchJumpOrigin = remember(searchState.isSearchActive, bookId) {
-        if (searchState.isSearchActive) currentEpubJumpLocator() else null
+    fun openBookSearch() {
+        searchAutoFocusEnabled = true
+        search.open(currentEpubJumpLocator(), visiblePageReturn)
+        showBars = true
+        navigation.showFormatAdjustmentBars = false
     }
+
     fun finishSearchJump() {
-        searchState.isSearchActive = false
-        searchState.onQueryChange("")
+        search.close()
+        searchHighlightTarget = null
         keyboardController?.hide()
         focusManager.clearFocus()
-        showBars = false
+        showBars = true
     }
-    var searchNavigationJob by remember(bookId) { mutableStateOf<Job?>(null) }
-    fun navigateToSearchResult(index: Int, recordHistory: Boolean = true, confirm: Boolean = false) {
-        searchNavigationJob?.cancel()
-        Timber.tag("NavDiag").d("navigateToSearchResult index: $index")
-        val targetResult = searchState.searchResults.getOrNull(index)
-        if (targetResult != null && currentRenderMode == RenderMode.VERTICAL_SCROLL) {
+
+    fun leaveSearch(collapse: Boolean) {
+        keyboardController?.hide()
+        focusManager.clearFocus()
+        val origin = search.origin
+        val returnToList = !collapse && searchState.currentSearchResultIndex >= 0
+        val restore = search.previewed
+        searchHighlightTarget = null
+        if (returnToList) search.results() else finishSearchJump()
+        if (restore && origin != null) search.navigation = navigateToEpubJumpLocator(origin, keepOverview = true)
+    }
+
+    fun navigateToSearchResult(index: Int, confirm: Boolean = false) {
+        val targetResult = search.select(index) ?: return
+        val recordHistory = confirm
+        val searchJumpOrigin = search.origin
+        val searchOrigin = search.thumbnail
+        if (currentRenderMode == RenderMode.VERTICAL_SCROLL) {
             if (isNativeVerticalMode) {
-                searchNavigationJob = scope.launch {
+                search.navigation = scope.launch {
                     searchState.currentSearchResultIndex = index
                     val bookPaginator = paginator as? BookPaginator ?: return@launch
                     val exactLocator = bookPaginator.findStableLocatorForSearchResult(targetResult)
@@ -3898,7 +3911,7 @@ fun EpubReaderHost(
                         recordEpubJump(
                             scrollLocator.toEpubJumpLocator(pageIndex = pageIdx)
                                 .copy(textQuote = targetResult.recordedJumpQuote()),
-                            currentLocator = if (confirm) searchJumpOrigin else currentEpubJumpLocator()
+                            currentLocator = searchJumpOrigin
                         )
                     }
                     requestNativeVerticalLocatorScroll(
@@ -3907,7 +3920,7 @@ fun EpubReaderHost(
                         fallbackChapterIndex = targetResult.locationInSource
                     )
                     searchHighlightTarget = targetResult
-                    if (confirm) finishSearchJump() else if (showBars) showBars = false
+                    if (confirm) finishSearchJump()
                 }
                 return
             }
@@ -3918,12 +3931,12 @@ fun EpubReaderHost(
                         cfi = "android-search:${targetResult.chunkIndex}:${targetResult.occurrenceIndexInLocation}",
                         textQuote = targetResult.recordedJumpQuote()
                     ),
-                    currentLocator = if (confirm) searchJumpOrigin else currentEpubJumpLocator()
+                    currentLocator = searchJumpOrigin
                 )
             }
         }
-        if (targetResult != null && currentRenderMode == RenderMode.PAGINATED) {
-            searchNavigationJob = scope.launch {
+        if (currentRenderMode == RenderMode.PAGINATED) {
+            search.navigation = scope.launch {
                 searchState.currentSearchResultIndex = index
                 navigation.isNavigatingToPosition = true
                 try {
@@ -3934,7 +3947,7 @@ fun EpubReaderHost(
                     if (recordHistory && !useSliderReturn) {
                         paginatedJumpLocatorForPage(pageIdx, targetLocator)
                             ?.copy(textQuote = targetResult.recordedJumpQuote())
-                            ?.let { recordEpubJump(it, if (confirm) searchJumpOrigin else currentEpubJumpLocator()) }
+                            ?.let { recordEpubJump(it, searchJumpOrigin) }
                     }
                     if (scrollPaginatedToJumpPage(pageIdx, targetLocator) && confirm) {
                         if (useSliderReturn && searchOrigin != null) setSliderJumpOrigin(searchOrigin)
@@ -4024,9 +4037,9 @@ fun EpubReaderHost(
         // so the deep-link lands in the real reader search UI — except field
         // focus: popping the keyboard unprompted on open is wrong.
         searchAutoFocusEnabled = false
-        searchState.onQueryChange(deepLink.query)
-        searchState.isSearchActive = true
-        searchState.showSearchResultsPanel = true
+        search.open(currentEpubJumpLocator(), visiblePageReturn)
+        search.draft = deepLink.query
+        search.submit()
         showBars = true
         viewModel.consumeLibrarySearchDeepLink()
     }
@@ -4039,7 +4052,7 @@ fun EpubReaderHost(
         librarySearchAutoStepDone = true
         val match = bestReaderResultForLibraryHit(quote, results.map { it.snippet.text })
             ?: results.indexOfFirst { it.locationInSource == pendingLibraryChapter }.takeIf { it >= 0 }
-        if (match != null) navigateToSearchResult(match, recordHistory = false)
+        if (match != null) navigateToSearchResult(match)
     }
 
     PagerPageEffect(paginatedPagerState, currentRenderMode) {
@@ -4062,8 +4075,7 @@ fun EpubReaderHost(
                 showBars = true
             }
             MobileEpubReaderBackAction.CLOSE_SEARCH -> {
-                searchState.isSearchActive = false
-                searchState.onQueryChange("")
+                leaveSearch(collapse = false)
             }
             MobileEpubReaderBackAction.SAVE_AND_EXIT -> {
                 Timber.d("Back pressed: Navigating back. Position will be saved first.")
@@ -4468,7 +4480,10 @@ fun EpubReaderHost(
                 }
             },
             onOverviewPageSelected = if (pageOverviewOpen) { spread ->
-                scope.launch {
+                if (searchState.isSearchActive) {
+                    keyboardController?.hide()
+                    focusManager.clearFocus()
+                } else scope.launch {
                     paginatedJump.toSpread(spread)
                     if (!showBars) return@launch
                     showBars = false
@@ -5241,6 +5256,51 @@ fun EpubReaderHost(
             }
         }
 
+        val searchActions = EpubSearchActions(
+            open = ::openBookSearch,
+            collapse = { leaveSearch(collapse = true) },
+            preview = { navigateToSearchResult(it) },
+            done = { navigateToSearchResult(it, confirm = true) },
+        )
+        // Only the reflow reader's own tab set, and never for a reflow view (see reflowSession).
+        val textTabStrip: (@Composable () -> Unit)? = if (
+            uiState.isTabsEnabled && uiState.textOpenTabs.isNotEmpty() && !reflowSession
+        ) {
+            {
+                com.aryan.reader.shared.ui.SharedReaderTabStrip(
+                    tabs = remember(uiState.textOpenTabs, uiState.usePdfFileNameAsDisplayName) {
+                        uiState.textOpenTabs.map { tab ->
+                            com.aryan.reader.shared.ui.SharedReaderTab(
+                                bookId = tab.bookId,
+                                title = tab.cardTitle(uiState.usePdfFileNameAsDisplayName),
+                            )
+                        }
+                    },
+                    activeBookId = uiState.activeTextTabBookId,
+                    onSelect = { tabBookId ->
+                        if (tabBookId != uiState.selectedBookId) {
+                            scope.launch {
+                                // Capture first, then reopen: the WebView's live position is
+                                // the only record of where this tab was left, and the reopen
+                                // resolves it from the stored row, so the write has to win
+                                // that race rather than meet it.
+                                captureLiveReadingPosition("tab_switch")
+                                viewModel.switchTab(tabBookId)
+                            }
+                        }
+                    },
+                    onClose = { tabBookId -> viewModel.closeTab(tabBookId) },
+                    onNewTab = { showNewTabSheet = true },
+                    // The bar already paints the chrome surface; a second fill would stack.
+                    onSurface = true,
+                    newTabContentDescription = stringResource(R.string.content_desc_new_tab),
+                    closeTabContentDescription = stringResource(R.string.close_tab),
+                )
+            }
+        } else {
+            null
+        }
+
         SharedMobileReaderScaffold(
             snackbarHost = { SnackbarHost(snackbarHostState) },
             contentWindowInsets = WindowInsets.statusBars,
@@ -5844,57 +5904,19 @@ fun EpubReaderHost(
 
                 Box(modifier = Modifier.fillMaxSize()) {
                     EpubReaderSearchOverlay(
-                        searchState = searchState,
-                        onNavigateResult = { index -> navigateToSearchResult(index) },
-                        onConfirmResult = { index -> navigateToSearchResult(index, confirm = true) },
-                        bottomChromePadding = bottomChromePadding,
+                        session = search,
+                        book = paginator as? BookPaginator,
+                        onNavigateResult = searchActions.preview,
+                        onDone = searchActions.done,
+                        bottomInset = bottomPadding,
                     )
                 }
 
                 EpubReaderNavBarScrims(MaterialTheme.colorScheme.surface)
 
-                // Only the reflow reader's own tab set, and never for a reflow view (see reflowSession).
-                val textTabStrip: (@Composable () -> Unit)? = if (
-                    uiState.isTabsEnabled && uiState.textOpenTabs.isNotEmpty() && !reflowSession
-                ) {
-                    {
-                        com.aryan.reader.shared.ui.SharedReaderTabStrip(
-                            tabs = remember(uiState.textOpenTabs, uiState.usePdfFileNameAsDisplayName) {
-                                uiState.textOpenTabs.map { tab ->
-                                    com.aryan.reader.shared.ui.SharedReaderTab(
-                                        bookId = tab.bookId,
-                                        title = tab.cardTitle(uiState.usePdfFileNameAsDisplayName),
-                                    )
-                                }
-                            },
-                            activeBookId = uiState.activeTextTabBookId,
-                            onSelect = { tabBookId ->
-                                if (tabBookId != uiState.selectedBookId) {
-                                    scope.launch {
-                                        // Capture first, then reopen: the WebView's live position is
-                                        // the only record of where this tab was left, and the reopen
-                                        // resolves it from the stored row, so the write has to win
-                                        // that race rather than meet it.
-                                        captureLiveReadingPosition("tab_switch")
-                                        viewModel.switchTab(tabBookId)
-                                    }
-                                }
-                            },
-                            onClose = { tabBookId -> viewModel.closeTab(tabBookId) },
-                            onNewTab = { showNewTabSheet = true },
-                            // The bar already paints the chrome surface; a second fill would stack.
-                            onSurface = true,
-                            newTabContentDescription = stringResource(R.string.content_desc_new_tab),
-                            closeTabContentDescription = stringResource(R.string.close_tab),
-                        )
-                    }
-                } else {
-                    null
-                }
-
                 // Animated Top Bar
                 EpubReaderTopBar(
-                    isVisible = showBars,
+                    isVisible = showBars || searchState.isSearchActive,
                     searchState = searchState,
                     bookTitle = epubBook.title,
                     currentRenderMode = currentRenderMode,
@@ -5968,16 +5990,8 @@ fun EpubReaderHost(
                         isKeepScreenOn = enabled
                         saveKeepScreenOn(context, enabled)
                     },
-                    onCloseSearch = {
-                        searchState.isSearchActive = false
-                        searchState.onQueryChange("")
-                        keyboardController?.hide()
-                        focusManager.clearFocus()
-                        containerFocusRequester.requestFocus()
-                        if (!isNativeVerticalMode) {
-                            webViewRefForTts?.evaluateJavascript("javascript:window.clearSearchHighlights();", null)
-                        }
-                    },
+                    onCloseSearch = searchActions.collapse,
+                    bookSearch = { EpubSearchField(search, searchFocusRequester, searchActions.collapse) },
                     onUseNativeVerticalRendererChange = { enabled ->
                         rendererSwitchJob?.cancel()
                         if (currentRenderMode != RenderMode.VERTICAL_SCROLL) {
@@ -6141,13 +6155,7 @@ fun EpubReaderHost(
                             searchState.showSearchResultsPanel = false
                         }
                     },
-                    onToggleSearch = {
-                        searchAutoFocusEnabled = true
-                        searchState.isSearchActive = true
-                        searchState.showSearchResultsPanel = true
-                        showBars = true
-                        navigation.showFormatAdjustmentBars = false
-                    },
+                    onToggleSearch = searchActions.open,
                     readAloudAvailability = readAloudAvailability,
                     onToggleTts = onToggleReadAloud,
                     onOpenFileInfo = { navigation.showFileInfoDialog = true },
@@ -6164,7 +6172,7 @@ fun EpubReaderHost(
                     onDeleteReflow = onDeleteReflow,
                     onExportAnnotations = { showAnnotationExportDialog = true },
                     readerMotionPolicy = motionPolicy,
-                    tabStrip = textTabStrip,
+                    tabStrip = if (searchState.isSearchActive) null else textTabStrip,
                 )
 
                 val autoScrollPadding = rememberAnimatedDpState(
@@ -6462,7 +6470,7 @@ fun EpubReaderHost(
 
                 // Animated Bottom Bar
                 EpubReaderBottomBar(
-                    isVisible = showBars,
+                    isVisible = showBars && !searchState.isSearchActive,
                     isTtsSessionActive = isTtsSessionActive,
                     tools = bottomBarTools,
                     isSliderActive = isPageSliderVisible,
@@ -6481,13 +6489,7 @@ fun EpubReaderHost(
                             searchState.showSearchResultsPanel = false
                         }
                     },
-                    onToggleSearch = {
-                        searchAutoFocusEnabled = true
-                        searchState.isSearchActive = true
-                        searchState.showSearchResultsPanel = true
-                        showBars = true
-                        navigation.showFormatAdjustmentBars = false
-                    },
+                    onToggleSearch = searchActions.open,
                     readAloudAvailability = readAloudAvailability,
                     onToggleTts = onToggleReadAloud,
                     // Paint the navigation-bar strip inside the toolbar surface so
