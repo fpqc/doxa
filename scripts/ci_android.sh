@@ -6,7 +6,7 @@ set -euo pipefail
 ndk_version=$(sed -n 's/^val androidNdkVersion = "\([0-9.]*\)".*/\1/p' app/build.gradle.kts)
 test -n "$ndk_version"
 "$ANDROID_HOME/cmdline-tools/latest/bin/sdkmanager" --install \
-  "platforms;android-36" "platforms;android-37" "cmake;3.22.1" "ndk;$ndk_version"
+  "platforms;android-36" "platforms;android-37.0" "cmake;3.22.1" "ndk;$ndk_version"
 echo "ANDROID_NDK_HOME=$ANDROID_HOME/ndk/$ndk_version" >> "$GITHUB_ENV"
 export PATH="$HOME/.cargo/bin:$PATH"
 (cd rust/office-oxide-bridge && cargo --version)
