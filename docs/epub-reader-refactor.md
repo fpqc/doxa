@@ -6,8 +6,10 @@
 
 The isolated optimized build switchend passed 593 reader tests, architecture, APK integrity and alignment. Pixel Test, Peace.epub, 2098 pages. Both round trips returned to 1064. A forward WebView scroll returned to 1065 and a native scroll to 1066. Restored page 17. Temporary JS and Android diagnostics were removed. Verify additional publisher structures separately, particularly nested highlights and older flat addresses.
 
-- [ ] Correct tap coordinates on two-page spreads. Capture the existing pager input without consuming it. Keep single-page taps, selection, links and gesture priority intact.
+- [x] Correct tap coordinates on two-page spreads. Capture the existing pager input without consuming it. Keep single-page taps, selection, links and gesture priority intact.
 - [ ] Then isolate tap navigation policy from the renderer callback. Test outer quarters, center, direction, boundaries and empty state independently. Compare on-device behavior and warm workload. Reassess renderer switching callbacks independently from gesture routing.
+
+**Spread coordinates · `92c3c5f7`.** The previous build opened the controls at x=918 on a 1008 px spread. The existing pager observer supplies the physical position to recognized two-page taps. The gesture handlers still decide links and selection. Single pages keep their local input. Pixel Test in portrait, Chapter I. Right taps at 918, 764 and 757 advanced, 748 and 756 opened controls, 251 went back and 252 opened controls. The optimized spreadtap build passed architecture, alignment, integrity and 596 reader tests. Next consolidate the two direction branches and repeated controls handling while keeping focus and pager reads in the callback.
 
 ## Reader backlog
 
