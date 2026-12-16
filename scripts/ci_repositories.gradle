@@ -1,0 +1,11 @@
+// GitHub-hosted runners share Maven Central's IP rate limit. Keep the existing
+// repository order and content filters, changing only the Central endpoint.
+settingsEvaluated { settings ->
+    [settings.pluginManagement.repositories, settings.dependencyResolutionManagement.repositories].each { repos ->
+        repos.withType(MavenArtifactRepository).each { repo ->
+            if (repo.url.host == 'repo.maven.apache.org') {
+                repo.url = new URI('https://maven-central.storage-download.googleapis.com/maven2/')
+            }
+        }
+    }
+}
