@@ -306,7 +306,7 @@ internal class EpubRenderState(
     val isPagerInitializedState: MutableState<Boolean>,
     val isRecapLoadingState: MutableState<Boolean>,
     val isRequestingRecapCfiState: MutableState<Boolean>,
-    val isSavingAndExitingState: MutableState<Boolean>,
+    val readerExit: EpubReaderExit,
     val isSummarizationLoadingState: MutableState<Boolean>,
     val isVerticalRestoreSettledState: MutableState<Boolean>,
     val lastHighlightClickTimeState: MutableState<Long>,
@@ -381,7 +381,6 @@ internal fun EpubRenderState.EpubReaderRenderSurfaces(
     coverImagePath: String?,
     onSavePosition: (Locator, String?, Float) -> Unit,
     onRenderModeChange: (RenderMode) -> Unit,
-    onNavigateBack: () -> Unit,
     currentChapterInPaginatedMode: () -> Int?,
     captureWebChapterPosition: suspend () -> EpubWebPosition,
     ttsState: TtsPlaybackManager.TtsState,
@@ -464,7 +463,6 @@ internal fun EpubRenderState.EpubReaderRenderSurfaces(
     var eInkScrollBucket by remember(eInkProfile.enabled) { mutableIntStateOf(0) }
     var isRecapLoading by isRecapLoadingState
     var isRequestingRecapCfi by isRequestingRecapCfiState
-    var isSavingAndExiting by isSavingAndExitingState
     var isSummarizationLoading by isSummarizationLoadingState
     var isVerticalRestoreSettled by isVerticalRestoreSettledState
     var lastHighlightClickTime by lastHighlightClickTimeState
@@ -1020,7 +1018,7 @@ internal fun EpubRenderState.EpubReaderRenderSurfaces(
                                             scope.launch {
                                                 navigation.webChapterTurns.turn(
                                                     targetChapterIndex, chapters.size, direction, pull,
-                                                    current = { ownsView(view) && !isSavingAndExiting },
+                                                    current = { ownsView(view) && !readerExit.started },
                                                     prepare = {
                                                         clearPendingTtsRelocationState(reason)
                                                         if (pull && isActiveReaderTtsForCurrentBook()) {
@@ -1691,14 +1689,10 @@ internal fun EpubRenderState.EpubReaderRenderSurfaces(
                                             },
                                             onCfiGenerated = { cfi ->
                                                 val source = chapterView ?: return@ChapterWebView
-                                                if (!ownsView(source)) return@ChapterWebView
+                                                if (readerExit.started || !ownsView(source)) return@ChapterWebView
                                                 Timber.tag("PosSaveDiag").d("JS generated CFI string: '$cfi'")
 
                                                 if (cfi.isBlank() || !cfi.startsWith('/')) {
-                                                    if (isSavingAndExiting) {
-                                                        isSavingAndExiting = false
-                                                        onNavigateBack()
-                                                    }
                                                     return@ChapterWebView
                                                 }
 
@@ -1710,7 +1704,7 @@ internal fun EpubRenderState.EpubReaderRenderSurfaces(
                                                             cfi
                                                         )
 
-                                                    if (!ownsView(source)) return@launch
+                                                    if (readerExit.started || !ownsView(source)) return@launch
                                                     if (locator != null) {
                                                         Timber.tag("PosSaveDiag").d("✅ Converted CFI to Locator successfully: chapter=${locator.chapterIndex}, block=${locator.blockIndex}, charOffset=${locator.charOffset}")
                                                         lastKnownLocator = locator
@@ -1737,7 +1731,7 @@ internal fun EpubRenderState.EpubReaderRenderSurfaces(
 
                                                             Timber.d("Vertical Mode: Final CharLimit: $charLimit (Total Chapter Chars: $currentChapterLengthChars)")
 
-                                                            if (ownsView(source)) runRecap(targetChapterIndex, charLimit)
+                                                            if (!readerExit.started && ownsView(source)) runRecap(targetChapterIndex, charLimit)
                                                             return@launch
                                                         }
 
@@ -1752,11 +1746,6 @@ internal fun EpubRenderState.EpubReaderRenderSurfaces(
                                                         )
                                                     }
 
-                                                    if (isSavingAndExiting) {
-                                                        Timber.d("Save attempt complete, now navigating back.")
-                                                        isSavingAndExiting = false
-                                                        onNavigateBack()
-                                                    }
                                                 }
                                             },
                                             onBookmarkCfiGenerated = { cfi ->
