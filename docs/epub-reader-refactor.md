@@ -1,5 +1,14 @@
 # Doxa EPUB reader host refactoring guide
 
+## Phase four · Input routing
+
+**Renderer fix · `07369ad0`.** From page 1064 the old native round trip reached 1459, and WebView → native → WebView returned to 1456. Native must consume a text location without a competing page number. WebView virtualization lifts large single wrappers, so translate between DOM and document paths for reading positions. Preserve the starting character while stationary. Clear the retired paginator on return. At a paragraph end, a continuation wins over an earlier range ending there. A terminal caret can still match the preceding page before any block fallback.
+
+The isolated optimized build switchend passed 593 reader tests, architecture, APK integrity and alignment. Pixel Test, Peace.epub, 2098 pages. Both round trips returned to 1064. A forward WebView scroll returned to 1065 and a native scroll to 1066. Restored page 17. Temporary JS and Android diagnostics were removed. Verify additional publisher structures separately, particularly nested highlights and older flat addresses.
+
+- [ ] Correct tap coordinates on two-page spreads. Capture the existing pager input without consuming it. Keep single-page taps, selection, links and gesture priority intact.
+- [ ] Then isolate tap navigation policy from the renderer callback. Test outer quarters, center, direction, boundaries and empty state independently. Compare on-device behavior and warm workload. Reassess renderer switching callbacks independently from gesture routing.
+
 ## Reader backlog
 
 - [ ] Implement CSS generated quotations throughout EPUB processing. Replace fixed English pairs with language-sensitive defaults for `quotes: auto`, including French and Japanese, resolving inherited language and inline language changes. Implement cascaded and inherited `quotes`, explicit string pairs, `none`, nested and repeated deepest pairs, plus all four depth-changing content keywords. Cover underflow, hidden marks, literal strings and generated content across element boundaries. Verify visible text, selection offsets and Read Aloud against native and WebView fixtures. Address cache invalidation when processed output changes.
