@@ -86,8 +86,14 @@ class EpubQuoteMigration(
     }
 
     suspend fun highlights(items: List<UserHighlight>, saving: Boolean) = items.map { item ->
-        val next = convert(item.chapterIndex, item.cfi, item.locator, saving)
-        if (next?.cfi == null) item else item.copy(cfi = requireNotNull(next.cfi), locator = next)
+        val fallback = item.locator.textQuote.isNullOrBlank()
+        val locator = if (fallback) item.locator.copy(textQuote = item.text) else item.locator
+        val next = convert(item.chapterIndex, item.cfi, locator, saving)
+        if (next?.cfi == null) item else item.copy(
+            cfi = requireNotNull(next.cfi),
+            locator = if (fallback) next.copy(textQuote = item.locator.textQuote) else next,
+            text = if (fallback) next.textQuote ?: item.text else item.text
+        )
     }
 
     suspend fun bookmarks(items: Set<Bookmark>, saving: Boolean) = items.map { item ->

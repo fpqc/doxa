@@ -31,7 +31,29 @@ class QuotationOffsets private constructor(private val from: Layout, private val
         }
     }
 
-    private class Layout(val pieces: List<Piece>) {
+    private class Layout(val pieces: List<Piece>, val generated: List<Pair<Int, String>>) {
+        // The anchor resolver checks the selected words too. Retain only generated
+        // fragments, and never remove a mark based on its punctuation alone.
+        fun rewrite(text: String, start: Int, end: Int, remove: Boolean): String? {
+            if (remove && text.length != end - start) return null
+            val result = StringBuilder(text)
+            val runs = if (remove) generated.asReversed() else generated
+            for ((offset, mark) in runs) {
+                val left = maxOf(start, offset)
+                val right = minOf(end, offset + mark.length)
+                if (right <= left) continue
+                val local = left - start
+                val part = mark.substring(left - offset, right - offset)
+                if (local > result.length) return null
+                if (remove) {
+                    if (!result.startsWith(part, local)) return null
+                    result.deleteRange(local, local + part.length)
+                } else result.insert(local, part)
+            }
+            if (!remove && result.length != end - start) return null
+            return result.toString()
+        }
+
         val byPath = pieces.groupBy { it.path }
         val byIndex = pieces.associateBy { it.index }
     }
@@ -88,13 +110,25 @@ class QuotationOffsets private constructor(private val from: Layout, private val
         val first = start?.let { it.piece.chapterStart + it.local }
         val last = finish?.let { it.piece.chapterStart + it.local }
         if (first != null && last != null && first > last) return null
+        val text = locator.textQuote?.let { quote ->
+            if (first == null || last == null) return@let quote
+            val source = from.rewrite(quote, requireNotNull(locator.startOffset),
+                requireNotNull(locator.endOffset), remove = true) ?: return@let quote
+            // Keep an explicitly selected outer mark as a match hint when the
+            // older representation cannot express that boundary.
+            if (source.isEmpty() || from.generated.any { (offset, mark) ->
+                    requireNotNull(locator.startOffset) in offset until offset + mark.length ||
+                        requireNotNull(locator.endOffset) in (offset + 1)..(offset + mark.length)
+                }) return@let quote
+            to.rewrite(source, first, last, remove = false) ?: quote
+        }
         val index = locator.blockIndex
         val char = locator.charOffset
         val point = if (start == null && index != null && char != null) {
             position(ReaderNavigationTarget(locator.chapterIndex ?: 0, index, char)) ?: return null
         } else null
         return locator.copy(
-            cfi = path, startOffset = first, endOffset = last,
+            textQuote = text, cfi = path, startOffset = first, endOffset = last,
             blockIndex = if (index == null) null else start?.piece?.index ?: point?.blockIndex ?: index,
             charOffset = if (char == null) null else first ?: point?.charOffset ?: char
         )
@@ -103,6 +137,7 @@ class QuotationOffsets private constructor(private val from: Layout, private val
     companion object {
         private fun layout(blocks: List<SemanticBlock>, text: StringBuilder): Layout {
             var absolute = 0
+            val generated = mutableListOf<Pair<Int, String>>()
             val pieces = blocks.flatMap { it.flattenToTextBlocks() }.map { block ->
                 val marks = block.spans.filter { it.tag == "::before" || it.tag == "::after" }
                     .map { it.start until it.end }.filterNot { it.isEmpty() }.sortedBy { it.first }
@@ -111,6 +146,7 @@ class QuotationOffsets private constructor(private val from: Layout, private val
                 var cursor = 0
                 for (mark in marks) {
                     require(mark.first >= cursor && mark.last < block.text.length)
+                    generated += (absolute + mark.first) to block.text.substring(mark)
                     text.append(block.text, cursor, mark.first)
                     cursor = mark.last + 1
                 }
@@ -118,7 +154,7 @@ class QuotationOffsets private constructor(private val from: Layout, private val
                 absolute += block.text.length + 1 // EpubChapterTextIndex separator
                 piece
             }
-            return Layout(pieces)
+            return Layout(pieces, generated)
         }
 
         fun between(old: List<SemanticBlock>, current: List<SemanticBlock>): QuotationOffsets? {

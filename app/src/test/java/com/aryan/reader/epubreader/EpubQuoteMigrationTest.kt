@@ -69,12 +69,20 @@ class EpubQuoteMigrationTest {
             assertEquals(6, target?.charOffsetInSource)
         }
         val saved = ReaderLocator(chapterIndex = 0, blockIndex = 0, startOffset = 5,
-            endOffset = 16, charOffset = 5, cfi = "${paragraph.cfi}:5")
+            endOffset = 16, textQuote = "Alpha. Next", charOffset = 5, cfi = "${paragraph.cfi}:5")
         val item = UserHighlight("h", requireNotNull(saved.cfi), "Alpha. Next", HighlightColor.YELLOW, 0, locator = saved)
         val converter = EpubQuoteMigration(book, context, "test")
         val active = converter.highlights(listOf(item), saving = false)
         assertEquals(6, active.single().locator.startOffset)
         assertEquals(18, active.single().locator.endOffset)
+        assertEquals(query, active.single().locator.textQuote)
+        val restored = requireNotNull(index.anchorFor(active.single()))
+        assertEquals(6, restored.absoluteStart)
+        assertEquals(18, restored.absoluteEnd)
+        val legacy = item.copy(locator = saved.copy(textQuote = null))
+        val translated = converter.highlights(listOf(legacy), saving = false)
+        assertEquals(query, translated.single().text)
+        assertEquals(listOf(legacy), converter.highlights(translated, saving = true))
         assertEquals(listOf(item), converter.highlights(active, saving = true))
     }
 }

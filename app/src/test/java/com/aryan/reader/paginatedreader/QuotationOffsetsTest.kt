@@ -32,8 +32,8 @@ class QuotationOffsetsTest {
         val last = paragraph("End", index = 1, path = "/4/4")
         val changed = paragraph("« End »", 0..1, 5..6, index = 1, path = "/4/4")
         val offsets = requireNotNull(QuotationOffsets.between(listOf(old, last), listOf(current, changed)))
-        val saved = ReaderLocator(startOffset = 5, endOffset = old.text.length + 4, cfi = "/4/2:5|/4/4:3")
-        val live = saved.copy(startOffset = 6, endOffset = old.text.length + 8, cfi = "/4/2:6|/4/4:5")
+        val saved = ReaderLocator(textQuote = "Alpha. Next word.\nEnd", startOffset = 5, endOffset = old.text.length + 4, cfi = "/4/2:5|/4/4:3")
+        val live = saved.copy(textQuote = "Alpha\u201d. Next word.\n\u00ab End", startOffset = 6, endOffset = old.text.length + 8, cfi = "/4/2:6|/4/4:5")
         assertEquals(live, offsets.annotation(saved))
         assertEquals(saved, offsets.reversed().annotation(live))
     }
@@ -45,6 +45,13 @@ class QuotationOffsetsTest {
         ))
         assertEquals(Locator(1, 1, 5), offsets.position(Locator(1, 0, 4)))
         assertEquals(Locator(1, 0, 1), offsets.position(Locator(1, 0, 1)))
+    }
+
+    @Test fun keepExplicitOuterMarksAndUnverifiedTextForQuoteFallback() {
+        val live = ReaderLocator(startOffset = 5, endOffset = 12, textQuote = "\u201cAlpha\u201d")
+        assertEquals(live.textQuote, mapping.reversed().annotation(live)?.textQuote)
+        val stale = live.copy(startOffset = 6, endOffset = 18, textQuote = "Alpha!. Next")
+        assertEquals(stale.textQuote, mapping.reversed().annotation(stale)?.textQuote)
     }
 
     @Test fun mismatchedTextAndUnknownPathsAreNotGuessed() {

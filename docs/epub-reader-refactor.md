@@ -32,6 +32,14 @@ Try the exact DOM range first. On a miss, account for generated marks at the cor
 
 All 657 selected tests, 3220 shared Android host tests, architecture, optimized assembly and APK integrity passed. Run `node --test scripts/epub_quote_ranges.test.cjs` for the three behavioral groups. Seven headless Chromium DOM fixtures passed, including real CSS pseudo-elements, nesting and literal punctuation. Pixel Test sessions 88–90 verified readercheck 767db0bf487f1281d82e8fc8d26049024ec12f14a27e87bf14fe6c35e61c2a4e, identical WebView close/reopen and paginated restoration. No audio was recorded. Review stored text validation in the highlight resolver before closing migration.
 
+## Quotation validation · highlight restoration
+
+The anchor resolver validates selected words as well as endpoints. Translate textQuote and older text-only highlights using the tagged fragments inside the selection. Preserve unverified text and explicit outer marks for matching. Test the resolver and the reverse conversion across a closing mark and multiple blocks. No change to layout or the cache generation.
+
+658 selected app tests including all 556 baseline tests, 3,220 shared Android host tests, architecture, three Node groups and optimized 0.9.4 assembly, ABI and alignment checks passed. Pixel Test sessions 91–97 verified the isolated APK and restored War and Peace page 1475. Repeated library tap to matching screenshot after process restart took 1.809/1.779/1.770 seconds on booksafe and 1.792/1.895/1.780 on qanchor. Warm reopens took 1.753/1.756 and 0.930/1.639. These include capture overhead. Quote selection and speech matching were exercised in fixtures, with no live narrated quote test on the phone.
+
+Follow up on overview motion independently. Twenty scripted swipes in about 9.38 seconds put each new touch about 470 ms apart. Compare page displacement at touch-down and on release with a single uninterrupted fling before changing physics. Frame timing alone cannot detect a stationary page drawn on time.
+
 ## Ebook script policy · f3f47bee
 
 Book scripts are disabled. Keep the policy before publication markup, including the chapter head. Android injects reader helpers through the host. Shared HTML authorizes only the generated reader bootstrap and runtime with a fresh nonce. Never authorize scripts by modifying assembled book HTML. MathML and TeX are passed as quoted data. Reader WebViews intercept navigation so an untrusted document cannot replace the protected page. Keep any future interactive-book viewer isolated from reader bridges.
@@ -40,7 +48,7 @@ All 644 selected app tests and 3220 shared Android host tests passed along with 
 
 ## Generated quotation audit · step 1
 
-**Stop before changing bare q.** In `CssQuoteKeywordsReproTest.generatedMarksMoveSemanticCfiAndSpeechOffsetsWithinTheSameParagraph`, the same HTML `Read <q>Alpha</q>. Next word.` has one block and one CFI path in both layouts. With marks hidden, Alpha begins at 5 and Next at 12. With the existing keyword rules they begin at 6 and 14. A saved offset of 12 now lands on punctuation. This also happens with entirely valid short paragraphs. Clamping to the new length cannot repair it.
+**Original migration finding, addressed in the steps above.** In `CssQuoteKeywordsReproTest.generatedMarksMoveSemanticCfiAndSpeechOffsetsWithinTheSameParagraph`, the same HTML `Read <q>Alpha</q>. Next word.` has one block and one CFI path in both layouts. With marks hidden, Alpha begins at 5 and Next at 12. With the existing keyword rules they begin at 6 and 14. A saved offset of 12 now lands on punctuation. This also happens with entirely valid short paragraphs. Clamping to the new length cannot repair it.
 
 ### Where the numbers come from
 
@@ -143,7 +151,7 @@ Optimized taprules build passed 601 reader tests, architecture, archive and alig
 
 ## Reader backlog
 
-- [ ] Implement CSS generated quotations throughout EPUB processing. Replace fixed English pairs with language-sensitive defaults for `quotes: auto`, including French and Japanese, resolving inherited language and inline language changes. Implement cascaded and inherited `quotes`, explicit string pairs, `none`, nested and repeated deepest pairs, plus all four depth-changing content keywords. Cover underflow, hidden marks, literal strings and generated content across element boundaries. Verify visible text, selection offsets and Read Aloud against native and WebView fixtures. Address cache invalidation when processed output changes.
+- [x] Implement CSS generated quotations throughout EPUB processing. Replace fixed English pairs with language-sensitive defaults for `quotes: auto`, including French and Japanese, resolving inherited language and inline language changes. Implement cascaded and inherited `quotes`, explicit string pairs, `none`, nested and repeated deepest pairs, plus all four depth-changing content keywords. Cover underflow, hidden marks, literal strings and generated content across element boundaries. Verify visible text, selection offsets and Read Aloud against native and WebView fixtures. Address cache invalidation when processed output changes.
   - Compare before and after on the same warmed and cold workloads, including long books with no quotes and deeply nested multilingual samples. Check parser time, allocations, pagination, first readable page, memory and settled frame times. Cache resolved pairs outside hot loops. Investigate and eliminate repeatable regressions before shipping.
 
 - [ ] Extract search from `EpubReaderHost` and implement the [in-book search flow](in-book-search.md) in the same change. The checkpoint includes the redesigned controls, book-scoped session, cancellation and history tests, and on-device acceptance checks. Reuse the existing search engine. Keep previews separate from confirmed jumps.
