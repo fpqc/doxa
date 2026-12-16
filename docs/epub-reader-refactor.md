@@ -1,6 +1,6 @@
 # Doxa EPUB reader host refactoring guide
 
-**Active.** Resume from the last validated checkpoint and Git history. Validate each extraction against baseline before committing it. Record evidence and reconsider the plan after each commit. Continue independently within the agreed scope.
+**Completed through `884b1530`.** The six implementation commits below were validated independently. The original brief and investigation remain for reference.
 
 ## Project tracker
 
@@ -9,16 +9,37 @@ Update this section at each checkpoint. Link evidence and commits so the next ag
 - [x] **Investigation** — Map dependencies, state owners, lifetimes and renderer boundaries. Record architectural problems and risks with evidence.
 - [x] **Baseline** — Capture the current revision, optimized APK, tests, existing failures and reproducible Pixel 8 Pro measurements. Use [prior performance findings](performance-wins.md) as context.
 - [x] **Planned extractions** — Order candidates after investigation. Record the invariant, owner and validation plan for each.
-- [ ] **Implementation** — Validate each extraction using sections 9–11 before moving to the next.
-- [ ] **Closeout** — Compare against baseline and deliver the assessment in section 14.
+- [x] **Implementation** — Validate each extraction using sections 9–11 before moving to the next.
+- [x] **Closeout** — Compare against baseline and deliver the assessment in section 14.
 
 | Handoff | Current record |
 | --- | --- |
-| Current work | Close out the reader host refactor. |
+| Current work | Complete. See assessment and open issues below. |
 | Confirmed problems | Duplicate origin selection and destination lookup, scattered scrub cancellation, repeated progress calculations, intertwined Sync effects and renderer callbacks. |
-| Planned extraction order | Jump locations, slider cancellation, position calculations, then reassess speech effects and renderer wiring. See below. |
+| Original extraction order | Jump locations, slider cancellation, position calculations, then reassess speech effects and renderer wiring. See below. |
 | Validated changes and evidence | See validated checkpoints and baseline. Host assessment committed in `5a9ab594`. |
-| Open risks and blockers | Optimized verifier, pager identity, obsolete callbacks, late CFI writes and cross-profile app updates. |
+| Remaining risks | Inherited speech boundary failure, WebView long press, incomplete hardware matrix, and sensitivity to Compose and ART changes. |
+
+## Assessment
+
+Previously the screen and overlays chose jump origins, managed delayed jobs, recalculated chapter offsets and assembled speech requests inline. The host now coordinates the following paths. Each row names the place to start debugging.
+
+| Path | Doxa owner | Boundary |
+| --- | --- | --- |
+| Slider or drawer to page | EpubSliderState for delayed scrubs, EpubJumpPages for locator resolution | The widget owns the live thumb. The pager owns motion. Shared ReaderJumpHistory retains semantic Back and Forward. The overview thumbnail has a separate pager lifetime. |
+| Visible text to speech | ReadAloudSyncController for decisions, EpubSpeechStart for the queue, EpubWebSpeech for document queries and gestures | The host starts effects and handles permissions. ReaderSpeechRequests invalidates pending service work. |
+| Page or scroll to saved position | EpubBookProgress for offsets, EpubPositionWrites for duplicate fallback saves and chapter-safe CFI reuse | Capture, debounce and lifecycle events stay in the host. MainViewModel still orders writes and tab changes. |
+
+**Upstream adaptation.** Compare parser, CSS and text layout changes in shared directly against upstream main. BookPaginator and PaginatedReader remain the page generation and rendering entry points. No shared engine or paginator sources changed in these checkpoints. For upstream edits to EpubReaderScreen or EpubReaderRenderSurfaces, trace the corresponding path above before porting. Doxa owns overview, slider return and Sync policy. Preserve cached speculative reads, stable page identity and the existing render callback boundary.
+
+**Stopping point.** The host is still large. Search, drawers, formatting, permissions and renderer switching have different cancellation and restore lifetimes. Moving that wiring behind another object would pass the same state and callbacks through an extra layer. The new owners isolate decisions that can be tested separately. The cost of cached chapter offsets is one Long per chapter plus the total. The write record assumes the existing UI thread and book-keyed composition. It records dispatch, not storage acknowledgement.
+
+### Final verification
+
+- Normal offline OSS release assembled successfully. Unsigned archive integrity and 16 KB alignment passed. Both ARM Office bridge libraries matched Doxa 0.9.3 alpha. Device checks used the separate optimized Test package, SHA-256 `403f32e9ca27258fd67850abfb82a30afa1a886f73f5fcf6b4c4b568891ed86c`. The official installation was untouched.
+- Reader suite went from 527/528 to 554/555 passing. All original outcomes matched, including the exact inherited assertion. The separate EPUB, TTS, OverviewFlightTest and flush cadence run passed 345/345. Local evidence is ignored and can be lost on clean.
+- Warm Pixel 8 Pro, same book, layout and 80 gestures after warm-up. Janky frames went from 0.58% to 0.29%, median p99 from 15 to 14 ms, first landing from 136 to 139. Thermal status stayed at zero. PSS varied from 218-296 MiB at baseline to 145-235 MiB in the final sample and reached 316 MiB after speech in an earlier run. No repeatable regression observed. These samples do not establish a speed or memory improvement. Selected page, return and both vertical Back screenshots matched below the status bar.
+- Automated input cannot confirm every gesture or intermediate animation frame. Separate follow-ups include reproducing the WebView hold with manual input and resolving the sentence boundary fixture against intended behavior. Remaining hardware coverage includes search, bookmarks, footnotes, tab switching, Sync off, typography, rotation, spreads and extended cross-chapter playback. Cold pagination timing and per-frame preview availability were not quantified. Keep any change to the slider preference separate from behavior-preserving work.
 
 ## Validated checkpoints
 
