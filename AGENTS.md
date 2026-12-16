@@ -20,31 +20,23 @@ See the [reader architecture and validation record](docs/epub-reader-refactor.md
 
 ## Shared ADB queue
 
-On the shared Windows host, use the canonical workspace wrapper for every ADB session, including status probes, installs, screenshots, profiling and scripts that call ADB. All checkouts use the same path. Run this in PowerShell.
+On the shared Windows host every agent and worktree must use this one runner, including for setup, diagnostics and failure recovery. **Never call ADB directly**, start a separate server, run legacy recording helpers, copy the runner, delete queue files or override the device fence. Use 64-bit Python from PowerShell with permissions for localhost, Windows jobs and process identity checks.
 
 ```powershell
-$workspace = 'Y:\gpt\episteme-mod'
-$session = Join-Path $workspace 'local-tools\Invoke-AdbSession.ps1'
-& $session -Status
-& $session -Label reader-check -TimeoutSeconds 900 -Action {
-    $adb = Join-Path $workspace '.portable-android\sdk\platform-tools\adb.exe'
-    & $adb devices -l
-    $serial = '38150DLJG001B5'
-    if (!((& $adb -s $serial shell pm list users) -match 'UserInfo\{11:Test:') -or
-        (& $adb -s $serial shell am get-current-user) -ne '11' -or
-        (& $adb -s $serial shell am get-started-user-state 11) -ne 'RUNNING_UNLOCKED') {
-        throw 'Pixel 8 Pro Test profile unavailable'
-    }
-    # Run the entire interaction and restore state here. Check native command exit codes.
-}
+$q = 'Y:\gpt\episteme-mod\local-tools\adb_session.py'
+python $q status
+python $q probe
+python $q run books-search .\my_measurement.py
 ```
 
-Choose a short unique label such as `reader-memory` or `books-search`. Status lists tickets in order by number, process ID and label. The first ticket has priority. The timeout limits waiting only. A running session keeps exclusive access until its block exits. Retry later after a timeout. Never delete tickets, stop the ADB server, nest sessions or bypass the queue.
+Status shows the last observed connectivity with its timestamp, owner, heartbeat, FIFO and recent events. Probe queues a fresh check. The default serial is the Pixel 8 Pro. The runner verifies that Test is active and unlocked. Use a short label and a foreground Python script. See `Y:\gpt\episteme-mod\local-tools\ADB.md` for the API, timeouts and recovery.
 
-Prepare builds and analyze results outside the lock. Keep one uninterrupted measurement and its cleanup in the same block. Await all child processes, stop recording, restore settings and position, and leave Test active. Release between independent runs so queued agents get a turn. Raw ADB calls bypass this cooperative lock.
+Always establish and check the starting app, profile, UI and book before calling `phone.ready()`. Use only `phone.shell(...)` and `phone.screenshot()` for device access. Keep one measurement and its cleanup together. No detached processes or background commands. Restore state and leave Test active. Release between independent measurements. Build and analyze outside the queue.
+
+Only accept a zero exit **and** a matching SUCCESSFUL request. Discard incomplete, FAILED or INTERRUPTED samples. An interrupted session leaves unknown device state. The supervisor fences expired jobs and checks for the intended device automatically. After an interruption, rerun from a verified starting state. Never bypass the queue to fix a timeout.
 
 ## Android testing
 
-On the Pixel 8 Pro, run every test in the secondary Test profile. Confirm its ID with `adb shell pm list users` and verify it is active with `adb shell am get-current-user` before any test interaction. Use explicit user targeting where supported. If the profile is unavailable, stop device testing. Keep the primary profile untouched. Restore the test profile’s reader preferences and reading position afterward. Leave Test active between sessions without signing out or returning to the primary profile.
+On the Pixel 8 Pro, run every test in the secondary Test profile. Use the runner’s profile preflight before any test interaction. Use explicit user targeting where supported. If the profile is unavailable, stop device testing. Keep the primary profile untouched. Restore the test profile’s reader preferences and reading position afterward. Leave Test active between sessions without signing out or returning to the primary profile.
 
 Follow the [build guide](README.md#android-release). Validate optimized releases by opening an actual EPUB. Check affected interactions on hardware as well as running relevant automated tests.
