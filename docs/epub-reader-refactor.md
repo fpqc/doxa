@@ -4,8 +4,14 @@
 
 Baseline 7803f597, 614 reader tests. Four callbacks in EpubReaderRenderSurfaces request an unowned CFI save through the shared bridge, delay for 20 or 50 ms, then increment or decrement the live chapter. A second release can also queue during that interval. The bridge can convert a late reply against another chapter or treat it as an exit or recap.
 
-- [ ] Give both pull and seamless turns one book-scoped coordinator. Capture the source, reject duplicate or out-of-range turns and save only an exact position from the same live view. Keep chapter entry, speech detachment and bars with the UI. Bound the wait and preserve navigation on a miss.
-- [ ] Exercise rapid turns, cancellation, late replies and replaced views in isolation. Validate adjacent chapter gestures on Pixel Test, then the optimized baseline. Reassess the bridge users separately.
+- [x] Give both pull and seamless turns one book-scoped coordinator. Capture the source, reject duplicate or out-of-range turns and save only an exact position from the same live view. Keep chapter entry, speech detachment and bars with the UI. Bound the wait and preserve navigation on a miss.
+- [x] Exercise rapid turns, cancellation, late replies and replaced views in isolation. Validate adjacent chapter gestures on Pixel Test, then the optimized baseline. Reassess the bridge users separately.
+
+**Completed · cad1a682.** EpubWebChapterTurns admits one adjacent turn per book at a time. The dedicated position read runs during the original 20 or 50 ms delay with a 250 ms timeout. A miss leaves the previous saved position alone and allows navigation. A replaced view or changed chapter cancels the turn. The screen still owns speech, focus and position writes. The remaining bridge checks view identity before using converted positions.
+
+**Validation.** Optimized readercheck SHA-256 01ec31bba700fe90949d2892ea4e21aaa687661acd8bcab7c5a33d7ffec6abfb. All 621 reader tests including the 614 prior tests passed, plus architecture, archive and alignment checks. Pixel Test session 23 moved from Chapter I to Book One (1805) and back, returning to page 16/2098 in paginated mode. Restored page 17. Session 26 independently verified page 17 before 80 warmup and 80 measured flings. Warm 23/4966 janky (0.46%), p99 15/15/15/13 ms, PSS 218–306 MiB. Slider, selection, return and page 17 matched the baseline below the status bar. Left Test asleep before releasing the queue. The phone covered the default pull gesture. Seamless cooldown, double release, stale reads and cancellation were tested automatically. No live speech or recap test.
+
+**Next decision.** Separate exit completion from periodic and lifecycle saves first. Check missing views, a missing JavaScript reply, a replaced view and repeated Back. A turn can be abandoned when superseded, while exit must complete at most once and avoid stranding the reader. Leave recap independent until its text limit and cancellation have dedicated tests.
 
 ## Phase six · Renderer memory and chapter lifetime
 
