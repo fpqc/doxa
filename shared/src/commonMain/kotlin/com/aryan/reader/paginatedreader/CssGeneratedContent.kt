@@ -91,9 +91,9 @@ internal fun decodeCssStringToken(raw: String): String {
 internal class CssQuoteDepth {
     private var depth = 0
 
-    fun consume(keyword: String): String? = when (keyword) {
+    fun consume(keyword: String, pairs: CssQuotationPairs = CssQuotationPairs.english): String? = when (keyword) {
         "open-quote", "no-open-quote" -> {
-            val opening = if (depth == 0) "“" else "‘"
+            val opening = pairs.at(depth, close = false)
             depth++
             if (keyword == "open-quote") opening else ""
         }
@@ -104,8 +104,7 @@ internal class CssQuoteDepth {
                 depth--
                 when {
                     keyword == "no-close-quote" -> ""
-                    depth == 0 -> "”"
-                    else -> "’"
+                    else -> pairs.at(depth, close = true)
                 }
             }
         }
@@ -116,6 +115,7 @@ internal class CssQuoteDepth {
 internal fun materializeCssGeneratedContent(
     rawContent: String?,
     quoteDepth: CssQuoteDepth = CssQuoteDepth(),
+    pairs: CssQuotationPairs = CssQuotationPairs.english,
     attributeReader: (String) -> String?
 ): String? {
     if (rawContent.isNullOrBlank()) return null
@@ -166,7 +166,7 @@ internal fun materializeCssGeneratedContent(
                 val start = cursor
                 while (cursor < content.length && (content[cursor].isLetterOrDigit() || content[cursor] in "-_")) cursor++
                 val name = content.substring(start, cursor).lowercase()
-                val mark = if (content.getOrNull(cursor) == '(') null else quoteDepth.consume(name)
+                val mark = if (content.getOrNull(cursor) == '(') null else quoteDepth.consume(name, pairs)
                 if (mark != null) {
                     result.append(mark)
                     matchedToken = true

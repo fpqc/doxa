@@ -14,6 +14,12 @@ Processing 38 enables bare q at user-agent priority. The host builds an off-main
 
 Discard wall timings taken alongside R8. Alternating legacy and current in one idle JVM, 10 warm median parse/paginate ms for White Heat 27/41 to 20/39, Arc 7 1.7/3.6 to 1.8/3.5, Accel World 11/16 to 12/17, SAO 12/23 to 12/19, explicit nested fixture 3.7/2.1 to 3.5/1.8. Corresponding parser allocations were stable within 0.1 MB. Next extend the existing depth tracker with cascaded pairs and rerun the same cases.
 
+## Quotation step 3 · CSS pairs
+
+Processing 39 passes parsed pairs through block, inline and pseudo styles to the existing depth counter. Empty pairs suppress marks while preserving depth. The deepest supplied pair repeats. Tests exposed and now cover root to paragraph inheritance, explicit inheritance, auto, none and mixed levels. The next checkpoint can resolve auto only at generated content, keeping the normal text walk free of language lookups.
+
+655 selected app tests plus local workload, shared tests, architecture and optimized APK checks passed. Pixel Test 82–84 reopened in 1.73/1.75/1.70 seconds, then 20/4961 janky, p99 15/14/15/15 ms. Page 17 and original 1475 matched exactly. Alternating warm legacy/current parses in ms for White Heat, Arc 7, Accel, SAO and the depth fixture measured 27.7/23.5, 1.6/1.6, 12.0/12.2, 12.9/12.2 and 3.5/3.6. Within-run allocated bytes rounded to identical tenths of MB.
+
 ## Ebook script policy · f3f47bee
 
 Book scripts are disabled. Keep the policy before publication markup, including the chapter head. Android injects reader helpers through the host. Shared HTML authorizes only the generated reader bootstrap and runtime with a fresh nonce. Never authorize scripts by modifying assembled book HTML. MathML and TeX are passed as quoted data. Reader WebViews intercept navigation so an untrusted document cannot replace the protected page. Keep any future interactive-book viewer isolated from reader bridges.

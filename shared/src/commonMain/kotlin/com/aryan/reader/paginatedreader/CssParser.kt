@@ -894,6 +894,7 @@ object CssParser {
         var float: String? = null
         var clear: String? = null
         var content: String? = null
+        var quotes: CssQuotationPairs? = null
         var position: String? = null
         var left: Dp = Dp.Unspecified
         var top: Dp = Dp.Unspecified
@@ -996,9 +997,7 @@ object CssParser {
                 val value = resolveCssVariables(rawValue, customProperties)
                 val valueLower = value.trim().lowercase()
 
-                // Record keyword/ordinary declarations for the properties the
-                // resolver understands, then skip parsing: `inherit` is not a
-                // length and must not be read as 0.
+                // Resolve CSS-wide keywords against the parent during the element walk.
                 val wideKeyword = CssWideKeywords.keywordOrNull(valueLower)
                 val propertyKey = if (key == "-webkit-text-fill-color") "color" else key
                 if (propertyKey in CssWideKeywords.properties) {
@@ -1401,6 +1400,7 @@ object CssParser {
                     "filter" -> filter = valueLower
                     "box-sizing" -> boxSizing = valueLower
                     "content" -> content = value
+                    "quotes" -> CssQuotationPairs.parse(value)?.let { quotes = it }
                     "position" -> position = valueLower
                     "left" -> left = parseCssSizeToDp(value, baseFontSizeSp, density, containerWidthPx)
                     "right" -> right = parseCssSizeToDp(value, baseFontSizeSp, density, containerWidthPx)
@@ -1593,7 +1593,7 @@ object CssParser {
             spanStyle, clampedReaderParagraphStyle(paragraphStyle, padding, baseFontSizeSp, density), blockStyle, fontFamilies, display, fontSize, textTransform, boxSizing, content, hyphens, fontVariantNumeric, textEmphasis,
             wordSpacing, textDecorationStyle, textDecorationColor, textUnderlineOffset, whiteSpace, verticalAlign, customProperties,
             writingMode, textCombine, wordBreak,
-            cascadeDeclarations = cascadeDeclarations ?: emptyMap()
+            cascadeDeclarations = cascadeDeclarations ?: emptyMap(), quotes = quotes
         )
     }
 

@@ -351,7 +351,7 @@ private class SemanticHtmlParser(
         inheritedLineHeight = textStyle.lineHeight
         return parseContainer(
             body,
-            getElementStyle(body)
+            getElementStyle(body).withRootQuotes { getElementStyle(document.child(0)) }
                 .resolveFontSizeAgainst(CssStyle(fontSize = textStyle.fontSize))
                 .withResolvedFontFamily()
         )
@@ -526,6 +526,7 @@ private class SemanticHtmlParser(
             // and paginate/render as horizontal fallbacks.
             writingMode = elementOwnStyle.writingMode ?: inheritedStyle.writingMode,
             wordBreak = elementOwnStyle.wordBreak ?: inheritedStyle.wordBreak,
+            quotes = elementOwnStyle.quotes ?: inheritedStyle.quotes,
             wordSpacing = if (elementOwnStyle.wordSpacing.isSpecified) {
                 elementOwnStyle.wordSpacing
             } else {
@@ -991,7 +992,7 @@ private class SemanticHtmlParser(
     /** Materializes the text of a block-level pseudo-element at its position in document order. */
     private fun generatedPseudoText(element: Element, pseudoStyle: CssStyle): String? {
         if (pseudoStyle.display == "none") return null
-        val raw = materializeCssGeneratedContent(pseudoStyle.content, quoteDepth) { attribute ->
+        val raw = materializeCssGeneratedContent(pseudoStyle.content, quoteDepth, pseudoStyle.quotePairs(legacyQuotes)) { attribute ->
             element.attr(attribute).ifBlank { null }
         } ?: return null
         val collapsed = when (pseudoStyle.whiteSpace) {
@@ -1385,7 +1386,7 @@ private class SemanticHtmlParser(
         fun appendGeneratedContent(element: Element, inheritedStyle: CssStyle, pseudoElement: String) {
             val generatedStyle = getPseudoElementStyle(element, pseudoElement, inheritedStyle)
             if (generatedStyle.display == "none") return
-            val text = materializeCssGeneratedContent(generatedStyle.content, quoteDepth) { attribute ->
+            val text = materializeCssGeneratedContent(generatedStyle.content, quoteDepth, generatedStyle.quotePairs(legacyQuotes)) { attribute ->
                 element.attr(attribute).ifBlank { null }
             } ?: return
             val start = textBuilder.length
@@ -1489,7 +1490,7 @@ private class SemanticHtmlParser(
                         processRubyFn(node, inheritedStyle)
                         return
                     }
-                    val currentElementStyle = getElementStyle(node, inheritedStyle.customProperties)
+                    val currentElementStyle = getElementStyle(node, inheritedStyle.customProperties).resolveQuoteKeyword(inheritedStyle)
                     val newStyle = inheritedStyle.merge(currentElementStyle)
                         .resolveFontSizeAgainst(inheritedStyle)
                         .withResolvedFontFamily()

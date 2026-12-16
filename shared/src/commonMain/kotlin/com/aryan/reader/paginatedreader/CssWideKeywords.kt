@@ -28,6 +28,7 @@ fun CssStyle.resolveCssWideKeywords(parent: CssStyle): CssStyle {
         if (keyword == null) return@forEach
         val fromParent = keyword.resolvesToParent(property in CssWideKeywords.inheritedProperties)
         resolved = when (property) {
+            "quotes" -> resolved.copy(quotes = if (fromParent) parent.quotes else CssQuotationPairs.auto)
             "color" -> resolved.copy(
                 spanStyle = resolved.spanStyle.copy(
                     color = if (fromParent) parent.spanStyle.color else Color.Unspecified
@@ -305,7 +306,7 @@ object CssWideKeywords {
         "font-variant", "line-height", "letter-spacing", "word-spacing",
         "text-align", "text-indent", "text-transform", "text-decoration",
         "white-space", "hyphens", "visibility", "list-style-type",
-        "list-style-image", "writing-mode"
+        "list-style-image", "writing-mode", "quotes"
     )
 
     /** Every property the resolver handles, including shorthands. */

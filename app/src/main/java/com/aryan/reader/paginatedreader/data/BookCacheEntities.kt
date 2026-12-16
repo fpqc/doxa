@@ -26,7 +26,7 @@ import androidx.room.Index
 import androidx.room.PrimaryKey
 
 // EPUB 3 fragment targets can split a spine document into new logical chapters.
-const val LATEST_PROCESSING_VERSION = 38
+const val LATEST_PROCESSING_VERSION = 39
 const val LATEST_PAGE_CACHE_VERSION = 16
 
 @Entity(tableName = "processed_books")

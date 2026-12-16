@@ -469,7 +469,8 @@ data class CssStyle(
      * walked. The cascade also needs concrete declarations of the same property
      * to cancel an earlier keyword, hence the null entries.
      */
-    @Transient val cascadeDeclarations: Map<String, String?> = emptyMap()
+    @Transient val cascadeDeclarations: Map<String, String?> = emptyMap(),
+    @Transient val quotes: CssQuotationPairs? = null
 ) {
     fun merge(other: CssStyle): CssStyle {
         return CssStyle(
@@ -495,6 +496,7 @@ data class CssStyle(
             writingMode = other.writingMode ?: this.writingMode,
             textCombine = other.textCombine ?: this.textCombine,
             wordBreak = other.wordBreak ?: this.wordBreak,
+            quotes = other.quotes ?: quotes,
             cascadeDeclarations = when {
                 other.cascadeDeclarations.isEmpty() -> this.cascadeDeclarations
                 this.cascadeDeclarations.isEmpty() -> other.cascadeDeclarations

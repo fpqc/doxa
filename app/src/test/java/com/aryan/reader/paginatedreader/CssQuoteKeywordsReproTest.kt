@@ -116,6 +116,27 @@ class CssQuoteKeywordsReproTest {
         )
     }
 
+    @Test fun inheritedPairsRepeatAndNoneStillChangesDepth() {
+        assertPageAndSpeechText(
+            """<p><q>One <q>Two <q>Three</q></q></q> <q class="off">Hidden <q class="on">Inside</q></q></p>""",
+            """html { quotes: "[" "]" "(" ")" }
+               .off { quotes: none }
+               .on { quotes: "A" "B" "C" "D" }""",
+            listOf("[One (Two (Three))] Hidden CInsideD")
+        )
+    }
+
+    @Test fun autoAndExplicitInheritanceOverrideEarlierPairs() {
+        assertPageAndSpeechText(
+            """<p><q class="plain">A</q> <q class="override">B</q> <q>C</q></p>""",
+            """p { quotes: "[" "]" }
+               q { quotes: "(" ")" }
+               q.plain { quotes: auto }
+               q.override { quotes: inherit }""",
+            listOf("“A” [B] (C)")
+        )
+    }
+
     private fun assertPageAndSpeechText(
         html: String,
         css: String,
