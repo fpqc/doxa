@@ -14,7 +14,7 @@ Update this section at each checkpoint. Link evidence and commits so the next ag
 
 | Handoff | Current record |
 | --- | --- |
-| Current work | Separate WebView speech document readiness and stale-response handling, then reassess remaining boundaries. |
+| Current work | Isolate position deduplication and retained CFI ownership while preserving save timing, then close out. |
 | Confirmed problems | Duplicate origin selection and destination lookup, scattered scrub cancellation, repeated progress calculations, intertwined Sync effects and renderer callbacks. |
 | Planned extraction order | Jump locations, slider cancellation, position calculations, then reassess speech effects and renderer wiring. See below. |
 | Validated changes and evidence | See validated checkpoints and baseline. Host assessment committed in `5a9ab594`. |
@@ -37,6 +37,10 @@ One immutable LongArray per book holds chapter starts and the total. Existing sh
 ### Speech start · `d2377452`
 
 The queue and its initial index now travel together. Preserved the distinct page, explicit-selection, native and WebView fallback rules. Five new tests, 547 total, only inherited failure. Evidence build/reader-checks/speech. Pixel media metadata and highlight on 1064 matched the first visible words. Holding a paragraph played its chunk. Browsing to 1065 paused on that text, selecting resumed on the continuation. Native and WebView started at chapter XIII, WebView scroll resumed the top partially visible chunk. Warm 20/4,962 janky, p99 14/14/13/14 ms, PSS 229-316 MiB after speech. Changing modes retained the old return marker, so the fixed cover coordinate missed it. Reopening from cover and repeating restored page 1 (return2, cover2). Next isolate document readiness from playback without moving the request counter or Compose lifecycle.
+
+### WebView speech · `da183783`
+
+The document binding owns descriptor encoding, readiness, request and view checks, gesture ordering and detachment. The host retains effect keys and playback policy. Four new tests passed. 551 tests with the same inherited failure. Optimized APK aligned. All eight navigation images match baseline below the status bar. Reopen restored VII 2/5. Warm first landing 138, p99 15/15/14/14 ms, PSS 144-166 MiB. One aggregate counter covered only 329 frames, so compare the three full sets separately (18/3742 janky). Page selection, held playback, continuation, native and WebView start and scroll Sync verified. ADB long press after WebView scroll left speech paused on both this and the previous build. No claim of successful WebView long press. Evidence in build/reader-checks/web and previous. Save lifecycle stays in the host, but three independent mutable fields still encode a single untested chapter retention rule.
 
 ## Reproducible baseline
 
