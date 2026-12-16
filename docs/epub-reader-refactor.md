@@ -7,8 +7,14 @@
 Optimized readercheck at restore in the local evidence directory passed 579 reader tests, architecture, archive, alignment and six Pixel Test trials. Each trial selected page 1064 from the cover, exited and reopened the book. Every screenshot below the status bar matched the original page. Baseline missed once in six. This sample cannot rule out every race.
 
 - [x] Trace initial load, both mode switch entry paths and the save guard. Keep the book-keyed effect, pager, initialization flag and reconfiguration suppression in Compose.
-- [ ] Extract paginated destination resolution. Preserve the live locator after readiness, switch chapter before initial chapter for fallback, raw book page before clamping, the two-second spread wait and cancellation. Test with a delayed pager and verify on the same optimized workload.
-- [ ] Reassess remaining mode handoffs after measuring. Avoid combining WebView JavaScript callbacks with native scrolling or changing pagination.
+- [x] Extract paginated destination resolution. Preserve the live locator after readiness, switch chapter before initial chapter for fallback, raw book page before clamping, the two-second spread wait and cancellation. Test with a delayed pager and verify on the same optimized workload.
+- [x] Reassess remaining mode handoffs after measuring. Avoid combining WebView JavaScript callbacks with native scrolling or changing pagination.
+
+**Completed · `15162f57`.** EpubRestore resolves the book page and pager spread in one paginator lifetime. EpubReaderScreen owns cancellation through its effect keys, scrolling and when position writes resume. Six additional tests cover late locator delivery, fallback order, delayed and stalled pager counts, missing locations and cancellation during lookup. All 585 reader tests passed, including the 556 baseline tests. Architecture, optimized APK, integrity and 16 KB alignment passed. Local evidence p3final, SHA-256 `61f459ca92d47f4ab66a8e2706efb2bc16dbc57d8f2f6ba9e42c6c511f78e7b4`.
+
+Pixel Test repeated the same 1064 reopen three times with exact matches. Measured 22/4792 janky frames (0.46%), p99 14/13/16/15 ms, PSS 147–169 MiB, first landing 138. Warm results are within the previous range. Slider selection and return matched baseline. Native vertical jumped to 836/1545 and Back returned to chapter I. WebView jump and Back matched baseline. Switching to paginated landed on 16, Back reached 17, Forward reached 16 and Back restored 17. The precise native offset and mode-switch landing varied across runs as in phase two. This is distinct from reopening a saved paginated book.
+
+**Reassessment.** Preserve the separate native locator and asynchronous WebView CFI handoffs. Before touching those callbacks, compare source offsets across the mode switch with history disabled and enabled. WebView may report a different top line when controls change the viewport. Search preview cancellation and confirmation are another independent candidate. Neither requires a common renderer interface. Device coverage here is a warmed single-page book. Spread and stalled startup cases have automated coverage only.
 
 ## Phase two · Reader coordination
 
