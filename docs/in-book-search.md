@@ -68,6 +68,14 @@ For a long jump show the first eight and last eight spreads in travel order. The
 
 Query edits and response swaps have no horizontal travel. The recorded keyboard transition took roughly 270 ms. Follow Android IME insets instead of imposing that duration. Remove the inherited full-height vertical results slide. Reduced motion and e-ink skip the page animation. Direct drags remain attached to the pointer. Use the same Material primary color along the full slider track.
 
+### Repeated destinations during a jump
+
+A new track tap replaces the destination immediately. Continue from the currently visible fractional spread and start a fresh bounded route toward the new target. A reversal should change direction promptly. Keep the thumb and counter on the newest choice while cards pass underneath. Reserve the width of the full page count so the track and return marker stay put when the digit count changes. A drag takes control once it crosses horizontal touch slop.
+
+Check a second forward tap, an early and a late reversal, and three alternating taps. Step through the recording around each release. A single frame showing a superseded target is a failure. For search, apply the same rule to the selected occurrence and discard stale highlights. Verify search separately when its controls are implemented.
+
+In Pixel Test session 59, the numbered Play Books fixture responded to each tap before the previous animation finished. Early and late reversals traveled about two card widths in the first tenth of a second after the thumb changed. These observations support retargeting without adding a velocity carryover model. They measure visible slider behavior only.
+
 ### Continuous vertical reading
 
 For discrete jumps in native and WebView continuous reading, aim for a quick macOS-style movement. Use **one symmetric ease-in/ease-out lasting about 250 ms total**, regardless of distance. Accelerate from rest, reach peak speed halfway through, then decelerate to rest. At 125 ms the reader should be halfway to the target. Include any chapter handoff in the same interval. Continuous text exposes a skipped section, so avoid the paginated 8+8 cut. Leave direct scrolling and gesture flings unchanged.

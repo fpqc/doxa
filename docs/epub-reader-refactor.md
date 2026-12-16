@@ -1,5 +1,11 @@
 # Doxa EPUB reader host refactoring guide
 
+## Slider correction after phase seven · 879ebcad
+
+The paginated jump controller now publishes the newest destination before waiting for pager ownership. Only that request can release it. Keep direct drags independent and preserve the existing page animation. The [search specification](in-book-search.md#repeated-destinations-during-a-jump) records how repeated destinations should behave.
+
+Before the fix a tap from page 1475 to 311 displayed 1472, 314 and 312 along the way. An initial fix passed single taps but briefly reverted to 429 after selecting 1756 in session 64. The final optimized readercheck in Pixel Test session 66 passed single, forward, early and late reversal, four triple-tap sequences and a drag. Every recorded triple produced three distinct thumb transitions. Restored page 1475 with an identical reading crop. Hardware coverage was portrait and single-page. All 635 selected app tests and 3219 shared Android host tests passed, along with architecture, optimized assembly, archive and alignment checks.
+
 ## Phase seven · WebView chapter turns
 
 Baseline 7803f597, 614 reader tests. Four callbacks in EpubReaderRenderSurfaces request an unowned CFI save through the shared bridge, delay for 20 or 50 ms, then increment or decrement the live chapter. A second release can also queue during that interval. The bridge can convert a late reply against another chapter or treat it as an exit or recap.
