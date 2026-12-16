@@ -889,8 +889,8 @@
     <string name="desc_toggle_smart_comic_zoom">Включить/выключить умный масштаб комикса</string>
     <string name="drawer_support_project">Помочь проекту</string>
     <string name="support_project_title">Помочь проекту</string>
-    <string name="support_project_heading">Помогите Episteme продолжать свою работу</string>
-    <string name="support_project_desc">Ваша поддержка помогает мне продолжать поддерживать и улучшать Episteme для всех!!!</string>
+    <string name="support_project_heading">Поддержите исходный проект Episteme</string>
+    <string name="support_project_desc">По этим ссылкам можно поддержать разработчика оригинальной версии Episteme.</string>
     <string name="support_github_sponsor">Спонсировать на GitHub</string>
     <string name="support_github_sponsor_desc">Поддержите разработку напрямую через GitHub Sponsors. В знак благодарности вы получите упоминание в файле README репозитория проекта.</string>
     <string name="support_patreon">Присоединяйтесь на Patreon</string>
@@ -992,7 +992,7 @@
     <string name="ai_settings_summaries_desc">Используется для краткого содержания EPUB и страниц PDF. Для краткого содержания PDF/изображений нужна Gemini.</string>
     <string name="ai_settings_recaps">Пересказы</string>
     <string name="ai_settings_recaps_desc">Используется для генерации пересказа сюжета.</string>
-    <string name="ai_settings_cloud_tts_desc">Использует сохраненный ключ Gemini. Пока поддерживается только %1$s.</string>
+    <string name="ai_settings_cloud_tts_desc">Используется сохранённый ключ Gemini или Fish Audio. Gemini предлагает специальные модели синтеза речи, а Fish Audio использует ваши голоса.</string>
     <string name="dialog_save_provider_key">Сохранить ключ %1$s?</string>
     <string name="dialog_save_key_desc">После сохранения будут видны только первые 3 и последние 3 символа. Чтобы изменить его позже, замените или удалите его.</string>
     <string name="dialog_delete_provider_key">Удалить ключ %1$s?</string>
@@ -1216,9 +1216,9 @@
     <string name="desktop_source_code_desc">Просмотр исходного кода проекта на GitHub.</string>
     <string name="desktop_stop_reading_change_voices">Остановите чтение, чтобы сменить голос.</string>
     <string name="desktop_support">Поддержка</string>
-    <string name="desktop_support_episteme">Поддержать Episteme</string>
-    <string name="desktop_support_episteme_desc">Пожертвования помогают развивать приложение на Android и ПК.</string>
-    <string name="desktop_support_project_desc">Способы поддержать разработку Episteme</string>
+    <string name="desktop_support_episteme">Поддержите исходный проект Episteme</string>
+    <string name="desktop_support_episteme_desc">Взносы поддерживают разработчика оригинальной версии.</string>
+    <string name="desktop_support_project_desc">Как поддержать исходный проект</string>
     <string name="desktop_sync_folders">Синхронизировать папки</string>
     <string name="desktop_sync_metadata">Синхронизировать метаданные</string>
     <string name="desktop_tag_name">Название тега</string>
@@ -1634,7 +1634,7 @@
 
     <string name="audiobooks_add">Добавить аудиокнигу</string>
 
-    <string name="audiobooks_add_preview_desc">Выберите файл аудиокниги. Книги из нескольких файлов и папки будут добавлены позже.</string>
+    <string name="audiobooks_add_preview_desc">Выберите файлы аудиокниг или импортируйте папку.</string>
 
     <string name="audiobooks_coming_later">Группировка нескольких файлов появится в следующем обновлении.</string>
 
@@ -2330,4 +2330,101 @@
     <string name="settings_device_status_revoked">Устройство отозвано.</string>
 
     <string name="settings_device_status_unavailable">Управление устройствами недоступно.</string>
+
+    <string name="page_turn_style">Стиль перелистывания</string>
+    <string name="page_turn_style_ibooks">Классический загиб</string>
+    <string name="page_turn_style_play_books">Плавный загиб</string>
+    <string name="show_book_pages">Показывать номера страниц книги</string>
+    <string name="show_chapter_pages">Показывать номера страниц главы</string>
+    <string name="tts_sync_pages">Синхронизация</string>
+    <string name="tts_sync_enabled">Синхронизация включена. Перелистните страницу или нажмите и удерживайте текст, чтобы читать с этого места.</string>
+    <string name="tts_sync_scroll_enabled">Синхронизация включена. Прокрутите страницу или нажмите и удерживайте текст, чтобы читать с этого места.</string>
+    <string name="tts_sync_disabled">Синхронизация выключена</string>
+    <string name="tts_toggle_page_sync">Переключить синхронизацию чтения вслух со страницей</string>
+    <string name="tts_locate_chunk">Перейти к текущему фрагменту</string>
+    <string name="epub_read_search_result">Читать вслух с этого результата</string>
+    <string name="doxa_new_issue">Создать новое обращение</string>
+    <string name="doxa_new_issue_desc">Оставьте отзыв или попросите помощи в системе отслеживания обращений Doxa.</string>
+    <string name="return_to_page">Вернуться на страницу %1$d</string>
+    <string name="account_signed_out_title">Вход не выполнен</string>
+    <string name="audiobooks_add_files">Выберите файлы аудиокниг</string>
+    <string name="audiobooks_add_files_desc">Выберите один или несколько файлов. Главы одной книги будут объединены.</string>
+    <string name="audiobooks_no_files_found">В этой папке не найдено аудиокниг.</string>
+    <string name="audiobooks_listening_to_audiobook">Прослушивание аудиокниги</string>
+    <string name="audiobooks_listening_with_narration">Прослушивание озвучки</string>
+    <string name="audiobooks_no_chapters">В этой аудиокниге нет глав</string>
+    <string name="drawer_section_support">Поддержка</string>
+    <string name="drawer_sync_desc">Храните свою библиотеку в облаке.</string>
+    <string name="drawer_syncing">Синхронизация…</string>
+    <string name="listen_source_narration">Озвучка</string>
+    <string name="listen_source_narration_by">Озвучка · %1$s</string>
+    <string name="listen_overlay_transcript">Озвучка издателя — расшифровки нет</string>
+    <string name="listen_overlay_transcript_by">Озвучка издателя, читает %1$s</string>
+    <string name="settings_folder_sync_add">Добавить папку</string>
+    <string name="settings_folder_sync_delete_icloud">Удалить из iCloud</string>
+    <string name="settings_folder_sync_now">Синхронизировать сейчас</string>
+    <string name="settings_folder_sync_remote_icloud">Доступно в iCloud</string>
+    <string name="eink_appearance">Внешний вид</string>
+    <string name="eink_appearance_ink">Чернила</string>
+    <string name="eink_appearance_paper">Бумага</string>
+    <string name="eink_display_mode">Экран с электронными чернилами</string>
+    <string name="eink_display_mode_summary">Монохромная палитра, рамки вместо теней и без анимации.</string>
+    <string name="eink_fixed_notes">В этом режиме анимация отключена, страницы перелистываются мгновенно, а текст отображается чистым чёрным или белым. После выключения вернутся ваша тема и настройки чтения.</string>
+    <string name="eink_full_refresh">Полное обновление</string>
+    <string name="eink_panel_color">Цветной</string>
+    <string name="eink_panel_monochrome">Монохромный</string>
+    <string name="eink_panel_summary">В монохромном режиме все изображения и цвета страниц отображаются в оттенках серого. Чтобы сохранить цвета, выберите цветной режим на цветном экране с электронными чернилами.</string>
+    <string name="eink_panel_type">Тип экрана</string>
+    <string name="eink_refresh_now">Обновить сейчас</string>
+    <string name="eink_refresh_off">Выключено</string>
+    <string name="eink_refresh_pages">Каждые %1$d стр.</string>
+    <string name="eink_refresh_summary">Полное обновление убирает серые следы, которые накапливаются при перелистывании.</string>
+    <string name="listen_badge_narration">Озвучка</string>
+    <string name="listen_badge_narration_by">Озвучка · %1$s</string>
+    <string name="epub_book_pages">[%1$s/%2$d]</string>
+    <string name="epub_estimated_book_pages">[≈ %1$s/%2$d]</string>
+
+    <string name="content_desc_listen_skip_back">Предыдущая глава</string>
+    <string name="content_desc_listen_skip_forward">Следующая глава</string>
+    <string name="desktop_style_underline">Подчеркнутый</string>
+    <string name="dialog_external_link_message">Вы нажали на ссылку, ведущую за пределы приложения:\n\n%1$s\n\nХотите продолжить?</string>
+    <string name="home_tabs_chapter">Глава %1$d</string>
+    <string name="home_tabs_page">Стр. %1$d</string>
+    <string name="home_tabs_percent">%1$d%%</string>
+    <string name="home_tabs_title">Вкладки</string>
+    <string name="library_content_search_chapter">Глава %1$d</string>
+    <string name="library_content_search_page">Стр. %1$d</string>
+    <string name="media_overlay_title">Озвучка</string>
+    <string name="perception_lines_color">Цвет</string>
+    <string name="settings_hub_detail_format_summary">Шрифт, размер, интервалы, поля, выравнивание и режим чтения</string>
+    <string name="settings_hub_detail_format_title">Настройки формата</string>
+    <string name="settings_hub_detail_pdf_summary">Темы PDF и комиксов там, где поддерживается фиксированная верстка</string>
+    <string name="settings_hub_detail_pdf_title">Темы PDF</string>
+    <string name="settings_hub_detail_theme_title">Тема и текстура EPUB</string>
+    <string name="settings_hub_detail_toolbar_summary">Видимые инструменты, действия нижней панели и дополнительные инструменты чтения</string>
+    <string name="settings_hub_detail_toolbar_title">Панели инструментов чтения</string>
+    <string name="settings_hub_detail_tts_summary">Слова и фразы, заменяемые только при озвучивании</string>
+    <string name="settings_hub_detail_tts_title">Глобальные замены TTS</string>
+    <string name="settings_hub_detail_visual_title">Визуальные настройки</string>
+    <string name="settings_hub_epub_reader_note_title">Настройки отдельных книг</string>
+    <string name="settings_hub_language_title">Язык</string>
+    <string name="settings_hub_section_account">Аккаунт</string>
+    <string name="settings_hub_section_appearance">Внешний вид</string>
+    <string name="settings_hub_section_reader_tools">Инструменты чтения</string>
+    <string name="settings_hub_section_text">Текст</string>
+    <string name="settings_hub_tts_summary_android">Выбор облачных или локальных голосов и параметров речи</string>
+    <string name="settings_hub_tts_summary_ios">Выбор голоса iOS, скорости и высоты речи</string>
+
+    <string name="startup_behavior_title">При запуске</string>
+    <string name="startup_behavior_open_last">Снова открыть последнюю книгу</string>
+    <string name="startup_behavior_open_last_desc">Книга, которую вы читали, откроется автоматически при запуске приложения</string>
+    <string name="startup_behavior_home">Открывать библиотеку</string>
+    <string name="startup_behavior_home_desc">Приложение всегда открывает библиотеку, чтобы вы могли выбрать книгу</string>
+    <string name="content_desc_open_tabs">Показать открытые вкладки</string>
+    <string name="home_tabs_close_all">Закрыть все вкладки</string>
+    <string name="home_tabs_open_count">Открыто: %1$d</string>
+    <string name="content_desc_pause_listening">Приостановить прослушивание</string>
+    <string name="content_desc_resume_listening">Возобновить прослушивание</string>
+    <string name="content_desc_stop_listening">Остановить прослушивание</string>
+    <string name="content_desc_read_aloud_blocked">Во время прослушивания чтение вслух недоступно</string>
 </resources>

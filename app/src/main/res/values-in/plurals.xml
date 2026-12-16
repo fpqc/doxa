@@ -146,4 +146,8 @@
         <item quantity="one">%1$d item</item>
         <item quantity="other">%1$d item</item>
     </plurals>
+
+    <plurals name="library_delete_selected_books">
+        <item quantity="other">Hapus permanen %1$d buku yang dipilih?</item>
+    </plurals>
 </resources>

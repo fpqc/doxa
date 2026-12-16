@@ -223,4 +223,11 @@
         <item quantity="many">%1$d elementów</item>
         <item quantity="other">%1$d elementu</item>
     </plurals>
+
+    <plurals name="library_delete_selected_books">
+        <item quantity="one">Trwale usunąć %1$d wybraną książkę?</item>
+        <item quantity="few">Trwale usunąć %1$d wybrane książki?</item>
+        <item quantity="many">Trwale usunąć %1$d wybranych książek?</item>
+        <item quantity="other">Trwale usunąć %1$d wybranych książek?</item>
+    </plurals>
 </resources>

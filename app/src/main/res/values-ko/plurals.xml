@@ -145,4 +145,8 @@
     <plurals name="listen_item_count">
         <item quantity="other">항목 %1$d개</item>
     </plurals>
+
+    <plurals name="library_delete_selected_books">
+        <item quantity="other">선택한 책 %1$d권을 영구적으로 삭제할까요?</item>
+    </plurals>
 </resources>

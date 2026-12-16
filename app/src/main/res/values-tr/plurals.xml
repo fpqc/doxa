@@ -147,4 +147,9 @@
     <plurals name="listen_item_count">
         <item quantity="other">%1$d öğe</item>
     </plurals>
+
+    <plurals name="library_delete_selected_books">
+        <item quantity="one">Seçili %1$d kitap kalıcı olarak silinsin mi?</item>
+        <item quantity="other">Seçili %1$d kitap kalıcı olarak silinsin mi?</item>
+    </plurals>
 </resources>

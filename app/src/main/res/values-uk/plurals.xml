@@ -223,4 +223,11 @@
         <item quantity="many">%1$d елементів</item>
         <item quantity="other">%1$d елементу</item>
     </plurals>
+
+    <plurals name="library_delete_selected_books">
+        <item quantity="one">Видалити назавжди %1$d вибрану книгу?</item>
+        <item quantity="few">Видалити назавжди %1$d вибрані книги?</item>
+        <item quantity="many">Видалити назавжди %1$d вибраних книг?</item>
+        <item quantity="other">Видалити назавжди %1$d вибраних книг?</item>
+    </plurals>
 </resources>

@@ -249,7 +249,7 @@ fun SharedMobileEpubSlider(
                 if (returnX != null && returnImage != null && returnPage != null) {
                     Image(
                         returnImage,
-                        readerString("return_to_page", "Return to page") + " " + (returnPage + 1),
+                        readerString("return_to_page", "Return to page %1\$d", returnPage + 1),
                         Modifier.align(AbsoluteAlignment.TopLeft).absoluteOffset(x = returnX - inset)
                             .size(thumbnailWidth, 28.dp).border(1.dp, MaterialTheme.colorScheme.primary)
                             .clickable { onBookmarkSelected(returnPage) },

@@ -150,4 +150,9 @@
         <item quantity="one">%1$d üksus</item>
         <item quantity="other">%1$d üksust</item>
     </plurals>
+
+    <plurals name="library_delete_selected_books">
+        <item quantity="one">Kas kustutada jäädavalt %1$d valitud raamat?</item>
+        <item quantity="other">Kas kustutada jäädavalt %1$d valitud raamatut?</item>
+    </plurals>
 </resources>

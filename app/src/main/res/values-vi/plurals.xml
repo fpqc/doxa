@@ -145,4 +145,8 @@
     <plurals name="listen_item_count">
         <item quantity="other">%1$d mục nghe</item>
     </plurals>
+
+    <plurals name="library_delete_selected_books">
+        <item quantity="other">Xóa vĩnh viễn %1$d sách đã chọn?</item>
+    </plurals>
 </resources>

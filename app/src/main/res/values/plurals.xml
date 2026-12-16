@@ -214,4 +214,10 @@
         <item quantity="one">%1$d result</item>
         <item quantity="other">%1$d results</item>
     </plurals>
+
+    <!-- Confirmation title for permanent deletion. %1$d is the number of selected books. -->
+    <plurals name="library_delete_selected_books">
+        <item quantity="one">Permanently delete %1$d selected book?</item>
+        <item quantity="other">Permanently delete %1$d selected books?</item>
+    </plurals>
 </resources>

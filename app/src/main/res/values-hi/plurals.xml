@@ -146,4 +146,9 @@
         <item quantity="one">%1$d आइटम</item>
         <item quantity="other">%1$d आइटम</item>
     </plurals>
+
+    <plurals name="library_delete_selected_books">
+        <item quantity="one">चुनी गई %1$d किताब हमेशा के लिए हटाएँ?</item>
+        <item quantity="other">चुनी गई %1$d किताबें हमेशा के लिए हटाएँ?</item>
+    </plurals>
 </resources>

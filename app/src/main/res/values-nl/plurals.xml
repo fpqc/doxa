@@ -147,4 +147,9 @@
         <item quantity="one">%1$d item</item>
         <item quantity="other">%1$d items</item>
     </plurals>
+
+    <plurals name="library_delete_selected_books">
+        <item quantity="one">%1$d geselecteerd boek definitief verwijderen?</item>
+        <item quantity="other">%1$d geselecteerde boeken definitief verwijderen?</item>
+    </plurals>
 </resources>

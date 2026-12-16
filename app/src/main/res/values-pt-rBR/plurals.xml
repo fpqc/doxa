@@ -147,4 +147,9 @@
         <item quantity="one">%1$d item</item>
         <item quantity="other">%1$d itens</item>
     </plurals>
+
+    <plurals name="library_delete_selected_books">
+        <item quantity="one">Excluir permanentemente %1$d livro selecionado?</item>
+        <item quantity="other">Excluir permanentemente %1$d livros selecionados?</item>
+    </plurals>
 </resources>

@@ -216,4 +216,11 @@
         <item quantity="many">%1$d результатов</item>
         <item quantity="other">%1$d результатов</item>
     </plurals>
+
+    <plurals name="library_delete_selected_books">
+        <item quantity="one">Удалить навсегда %1$d выбранную книгу?</item>
+        <item quantity="few">Удалить навсегда %1$d выбранные книги?</item>
+        <item quantity="many">Удалить навсегда %1$d выбранных книг?</item>
+        <item quantity="other">Удалить навсегда %1$d выбранных книг?</item>
+    </plurals>
 </resources>

@@ -294,4 +294,13 @@
         <item quantity="many">%1$d عنصراً</item>
         <item quantity="other">%1$d عنصراً</item>
     </plurals>
+
+    <plurals name="library_delete_selected_books">
+        <item quantity="zero">هل تريد حذف الكتب المحددة نهائيًا (%1$d)؟</item>
+        <item quantity="one">هل تريد حذف الكتاب المحدد نهائيًا (%1$d)؟</item>
+        <item quantity="two">هل تريد حذف الكتابين المحددين نهائيًا (%1$d)؟</item>
+        <item quantity="few">هل تريد حذف %1$d كتب محددة نهائيًا؟</item>
+        <item quantity="many">هل تريد حذف %1$d كتابًا محددًا نهائيًا؟</item>
+        <item quantity="other">هل تريد حذف %1$d كتاب محدد نهائيًا؟</item>
+    </plurals>
 </resources>

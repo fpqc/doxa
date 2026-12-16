@@ -526,7 +526,7 @@ fun SharedEInkDisplayControls(
                         if (it == 0) {
                             readerString("eink_refresh_off", "Off")
                         } else {
-                            readerString("eink_refresh_pages", "%d pages", it)
+                            readerString("eink_refresh_pages", "Every %1\$d pages", it)
                         }
                     },
                     onValueSelected = { eInkSettings.onFullRefreshIntervalChange(it) }

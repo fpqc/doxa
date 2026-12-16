@@ -180,4 +180,9 @@
         <item quantity="many">%1$d résultats</item>
         <item quantity="other">%1$d résultats</item>
     </plurals>
+
+    <plurals name="library_delete_selected_books">
+        <item quantity="one">Supprimer définitivement %1$d livre sélectionné ?</item>
+        <item quantity="other">Supprimer définitivement %1$d livres sélectionnés ?</item>
+    </plurals>
 </resources>

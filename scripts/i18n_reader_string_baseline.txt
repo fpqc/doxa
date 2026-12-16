@@ -15,12 +15,9 @@
 # Frozen 136 entries on 2026-10-11.
 
 account_drawer_by_signing_in
-account_icloud_sync_available
 account_sign_in
-action_clear_search
 action_delete_account
 action_insert_text_box
-action_restore_purchases
 action_share_original_file
 ai_settings_key_saved
 ai_settings_title_no_cloud_tts
@@ -99,7 +96,6 @@ pdf_pan_mode
 pdf_show_top_tab_strip
 pdf_stylus_only_mode
 pdf_text_select_mode
-pro_sale_off
 provider_gemini
 provider_groq
 reader_chapter
@@ -113,7 +109,6 @@ selected_count
 settings_folder_sync_bind_folder
 settings_folder_sync_cloud_only
 settings_folder_sync_conflicts
-settings_folder_sync_delete_drive
 settings_folder_sync_device_only
 settings_folder_sync_download_all
 settings_folder_sync_empty
@@ -125,7 +120,6 @@ settings_folder_sync_keep_remote
 settings_folder_sync_manage
 settings_folder_sync_manage_desc
 settings_folder_sync_pro_required
-settings_folder_sync_remote
 settings_folder_sync_remove_device
 settings_folder_sync_scanning
 settings_folder_sync_selected_count
@@ -133,8 +127,6 @@ settings_folder_sync_sync_off
 settings_folder_sync_syncing
 settings_folder_sync_title
 source_local_folder
-storekit_purchase_legal
-tabs
 text_annotation_dock_title
 theme_color_hex
 theme_preview_author

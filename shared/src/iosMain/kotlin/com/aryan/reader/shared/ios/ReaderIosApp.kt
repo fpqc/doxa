@@ -8973,7 +8973,7 @@ private fun ReaderIosApp(
                                 cloudTts = readerString("credits_cloud_tts_title", "Cloud TTS"),
                                 cloudTtsDescription = readerString(
                                     "ai_settings_cloud_tts_desc",
-                                    "Natural reading aloud via the wallet when signed in, or your own Gemini/Fish key.",
+                                    "Uses your saved Gemini or Fish Audio key. Gemini offers proper text-to-speech models; Fish Audio uses your own voices.",
                                 ),
                                 modelLabel = readerString("label_model", "Model"),
                                 noModelSelected = readerString("ai_settings_no_model_selected", "No model selected"),

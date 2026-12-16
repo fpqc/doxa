@@ -694,7 +694,7 @@
     <!-- Debug/developer message. -->
     <string name="error_sign_in_device_management">Please sign in to test device management.</string>
     <!-- "Doxa Pro" is the product tier name — do not translate "Doxa". -->
-    <string name="error_sync_pro_feature">Sync is an Doxa Pro feature.</string>
+    <string name="error_sync_pro_feature">Sync is a Doxa Pro feature.</string>
     <string name="error_not_signed_in_sync">Not signed in, cannot sync.</string>
     <string name="banner_cloud_sync_checking">Cloud Sync: Checking for updates…</string>
     <string name="banner_cloud_sync_complete">Cloud Sync: Complete.</string>
@@ -2916,4 +2916,46 @@
     <string name="epub_read_search_result">Read from this search result</string>
     <string name="doxa_new_issue">Open a new issue</string>
     <string name="doxa_new_issue_desc">Send feedback or ask for help on the Doxa issue tracker.</string>
+
+    <string name="account_signed_out_title">Not signed in</string>
+    <string name="audiobooks_listening_to_audiobook">Listening to Audiobook</string>
+    <string name="audiobooks_listening_with_narration">Listening with Narration</string>
+    <string name="audiobooks_no_chapters">This audiobook contains no chapters</string>
+    <string name="drawer_section_support">Support</string>
+    <string name="drawer_sync_desc">Keep your library in the cloud.</string>
+    <string name="drawer_syncing">Syncing…</string>
+    <string name="eink_appearance">Appearance</string>
+    <string name="eink_appearance_ink">Ink</string>
+    <string name="eink_appearance_paper">Paper</string>
+    <string name="eink_display_mode">E-ink display</string>
+    <string name="eink_display_mode_summary">Monochrome palette, borders instead of shadows, and no animation.</string>
+    <!-- Explanation under the E-ink display switch. The user’s regular theme and reading settings return when the mode is turned off. -->
+    <string name="eink_fixed_notes">Animations are off, page turns are instant, and text uses full black or white while this is on. Your own theme and reading settings return when you switch it off.</string>
+    <string name="eink_full_refresh">Full refresh</string>
+    <string name="eink_panel_color">Colour</string>
+    <string name="eink_panel_monochrome">Monochrome</string>
+    <!-- Explanation of the physical E-ink panel setting. Choosing a colour panel lets the app preserve image and page colours. -->
+    <string name="eink_panel_summary">Monochrome greys every image and page colour. Choose Colour on a colour e-ink panel to keep them.</string>
+    <string name="eink_panel_type">Panel</string>
+    <string name="eink_refresh_now">Refresh now</string>
+    <string name="eink_refresh_off">Off</string>
+    <!-- Full E-ink screen refresh interval. %1$d is the number of page turns between refreshes. -->
+    <string name="eink_refresh_pages">Every %1$d pages</string>
+    <!-- Explains that a full screen refresh clears E-ink ghosting. -->
+    <string name="eink_refresh_summary">A full refresh clears the grey shadow that builds up as pages turn.</string>
+    <string name="listen_badge_narration">Narration</string>
+    <!-- Badge for publisher-provided EPUB audio. %1$s is the narrator’s name. -->
+    <string name="listen_badge_narration_by">Narration · %1$s</string>
+    <string name="listen_overlay_transcript">Publisher narration — no text transcript</string>
+    <!-- Shown during publisher-provided EPUB audio. %1$s is the narrator’s name. -->
+    <string name="listen_overlay_transcript_by">Publisher narration by %1$s</string>
+    <string name="listen_source_narration">Narration</string>
+    <!-- Source selector for publisher-provided EPUB audio. %1$s is the narrator’s name. -->
+    <string name="listen_source_narration_by">Narration · %1$s</string>
+    <!-- Accessibility label for the thumbnail that returns the reader to where they started. %1$d is the page number. -->
+    <string name="return_to_page">Return to page %1$d</string>
+    <string name="settings_folder_sync_add">Add folder</string>
+    <string name="settings_folder_sync_delete_icloud">Delete from iCloud</string>
+    <string name="settings_folder_sync_now">Sync now</string>
+    <string name="settings_folder_sync_remote_icloud">Available in iCloud</string>
 </resources>
