@@ -2,11 +2,19 @@
 
 ## Phase five · WebView position capture
 
-**Active.** Baseline 0965dd04, 601 reader tests. WebView to paginated sets a shared flag that the next CfiBridge callback consumes after conversion. Debounced saves, exit and recap use the same callback. An unrelated response can satisfy a switch. Tab capture and WebView to native already query directly but duplicate conversion and stale checks.
+**Completed · `1af9944a`.** At baseline 0965dd04, 601 reader tests passed. Switching from WebView to paginated mode set a shared flag that the next CfiBridge callback consumed after conversion. Debounced saves, exit and recap used the same callback. An unrelated response could satisfy a switch. Tab capture and WebView to native already queried directly but duplicated conversion and stale checks.
 
 - [x] Trace each request from trigger through JavaScript, location conversion and host side effects.
-- [ ] Give each live read its own response and deadline. Distinguish misses from a replaced view or chapter. Keep progress calculations and tab flush policy with callers. Test overlapping and cancelled requests, replacement during conversion, malformed replies, timeout and a late callback. Preserve native and paginated entry paths.
-- [ ] Validate the optimized workload, real scroll and stationary round trips, then reassess the remaining legacy callbacks. Leave search and speech separate.
+- [x] Give each live read its own response and deadline. Distinguish misses from a replaced view or chapter. Keep progress calculations and tab flush policy with callers. Test overlapping and cancelled requests, replacement during conversion, malformed replies, timeout and a late callback. Preserve native and paginated entry paths.
+- [x] Validate the optimized workload, real scroll and stationary round trips, then reassess the remaining legacy callbacks. Leave search and speech separate.
+
+EpubWebPosition gives each renderer or tab capture its own callback and 1200 ms JavaScript timeout. The host checks book-scoped view identity, mode and chapter before and after conversion. A replaced request has no effect. A miss permits the existing tab flush or a same-chapter fallback for switching. The paginated switch no longer waits on a shared flag. UI effects, progress and tab write ordering remain with their callers.
+
+**Evidence.** Optimized readercheck SHA-256 `d3e460f1b28fcc42f6ee0fa4136ff86fab0ad851db812167dd0a4b77fbd5ae8c`. All 608 reader tests, architecture, archive integrity and alignment passed. Pixel Test returned to 1064 after WebView → native → WebView → paginated and 1065 after a deliberate swipe. WebView exit to library and reopen matched below the status bar. Returned to 1065, then restored 17 and left Test asleep. Tab ordering and overlapping requests have automated coverage. No live two-book or recap test.
+
+**Memory investigation.** Local p5fresh paginated run after reinstall, 23/4937 janky (0.47%), p99 15/15/15/14 ms, PSS 144–166 MiB. One ADB start returned an error, then focus and screenshot confirmed the reader was open before measurement. With the mode switches and WebView reopen first, p5capture measured 23/4932 (0.47%), p99 13/16/15/14 ms, PSS 227–313 MiB. Replaying that sequence on the phase four APK in p4web measured 21/5002 (0.42%), p99 15/15/15/14 ms, PSS 232–328 MiB. The higher post-WebView footprint occurs on both builds. Compare repeated cycles and settled memory after collection before inferring retained resources or a leak.
+
+**Next boundaries.** Chapter changes deliberately request a save before leaving the chapter. Exit and recap have their own completion effects. Test these distinct lifetimes before migrating further bridge operations. Keep the scope separate from search preview cancellation, annotation navigation and overlay coordination. Avoid changes to the rendering engine for UI policy.
 
 ## Phase four · Input routing
 
