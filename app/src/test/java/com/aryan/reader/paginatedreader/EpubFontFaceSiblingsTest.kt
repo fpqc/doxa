@@ -145,12 +145,14 @@ class EpubFontFaceSiblingsTest {
         // ChapterWebView re-injects combined CSS via JS when it arrives.
         val screenSource = sourceFile("com/aryan/reader/epubreader/EpubReaderScreen.kt").readText()
         val bookCssBody = screenSource.substringAfter("val epubFontFaceCss by produceState")
-            .substringBefore("val isChapterParsingState")
+            .substringBefore("val cfiToLoadState")
+        assertTrue(bookCssBody.contains("if (chapterConsumer != EpubChapterConsumer.WEB)"))
+        assertTrue(bookCssBody.contains("return@produceState"))
         assertTrue(bookCssBody.contains("withContext(Dispatchers.IO)"))
         assertTrue(bookCssBody.contains("buildEpubFontFaceCss(fontFaces, epubBook.extractionBasePath)"))
         assertTrue(
             "book CSS must start empty so first render never blocks on font I/O",
-            screenSource.contains("val epubFontFaceCss by produceState(\"\", epubBook.css, epubBook.extractionBasePath)")
+            screenSource.contains("val epubFontFaceCss by produceState(\"\", epubBook.css, epubBook.extractionBasePath, chapterConsumer)")
         )
 
         val surfacesSource =
@@ -176,7 +178,7 @@ class EpubFontFaceSiblingsTest {
         val initialHtmlBody = surfacesSource.substringAfter("val initialHtml = remember(")
             .substringBefore("val chapterFontFaceCss by produceState")
         assertTrue(initialHtmlBody.contains("initialContentToLoad"))
-        assertTrue(initialHtmlBody.contains("chapterHead"))
+        assertTrue(initialHtmlBody.substringBefore(") {").contains("chapterContent.head"))
         assertTrue(initialHtmlBody.contains("isDarkTheme"))
         assertTrue(initialHtmlBody.contains("effectiveBg"))
         assertTrue(initialHtmlBody.contains("effectiveText"))

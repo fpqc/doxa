@@ -992,20 +992,23 @@ fun EpubReaderHost(
     val loadUpToChunkIndexState = remember(currentChapterIndex) { mutableIntStateOf(0) }
     var loadUpToChunkIndex by loadUpToChunkIndexState
 
-    val chapterChunksState = remember(currentChapterIndex) { mutableStateOf<List<String>>(emptyList()) }
-    var chapterChunks by chapterChunksState
-    val chapterChunkElementStartIndicesState = remember(currentChapterIndex) { mutableStateOf<List<Int>>(emptyList()) }
-    var chapterChunkElementStartIndices by chapterChunkElementStartIndicesState
-    val chapterChunkElementCountsState = remember(currentChapterIndex) { mutableStateOf<List<Int>>(emptyList()) }
-    var chapterChunkElementCounts by chapterChunkElementCountsState
-    val chapterHeadState = remember(currentChapterIndex) { mutableStateOf("") }
-    var chapterHead by chapterHeadState
+    val chapterConsumer = when {
+        currentRenderMode == RenderMode.PAGINATED -> EpubChapterConsumer.PAGED
+        isNativeVerticalMode -> EpubChapterConsumer.NATIVE
+        else -> EpubChapterConsumer.WEB
+    }
+    val chapterContent = remember(currentChapterIndex, chapterConsumer) { EpubChapterState(chapterConsumer) }
+    DisposableEffect(chapterContent) { onDispose { chapterContent.clear() } }
     // Font sibling expansion stats font directories on disk (File.isFile/listFiles) and
     // parses every stylesheet; on books with huge font dirs or slow storage that blocks the
     // main thread and ANRs (see docs/crashlytics-triage.md#5). Build it on IO with an empty
     // initial value — ChapterWebView re-injects combined CSS via JS when it arrives, so the
     // only cost is custom fonts popping in late instead of an ANR.
-    val epubFontFaceCss by produceState("", epubBook.css, epubBook.extractionBasePath) {
+    val epubFontFaceCss by produceState("", epubBook.css, epubBook.extractionBasePath, chapterConsumer) {
+        if (chapterConsumer != EpubChapterConsumer.WEB) {
+            value = ""
+            return@produceState
+        }
         value = withContext(Dispatchers.IO) {
             val fontFaces = epubBook.css.flatMap { (path, content) ->
                 CssParser.parseFontFaces(
@@ -1019,8 +1022,6 @@ fun EpubReaderHost(
             buildEpubFontFaceCss(fontFaces, epubBook.extractionBasePath)
         }
     }
-    val isChapterParsingState = remember(currentChapterIndex) { mutableStateOf(true) }
-    var isChapterParsing by isChapterParsingState
 
     val cfiToLoadState = remember { mutableStateOf(initialCfi) }
     var cfiToLoad by cfiToLoadState
@@ -1705,7 +1706,7 @@ fun EpubReaderHost(
         if (targetChunk >= loadedChunkCount) {
             val chunksToInject = loadedChunkCount..targetChunk
             chunksToInject.forEach { idx ->
-                val content = chapterChunks.getOrNull(idx) ?: return@forEach
+                val content = chapterContent.chunks.getOrNull(idx) ?: return@forEach
                 webViewRefForTts?.evaluateJavascript(
                     "javascript:window.virtualization.appendChunk($idx, '${escapeJsString(content)}');",
                     null
@@ -1714,7 +1715,7 @@ fun EpubReaderHost(
             loadUpToChunkIndex = targetChunk
             loadedChunkCount = max(loadedChunkCount, targetChunk + 1)
         } else {
-            chapterChunks.getOrNull(targetChunk)?.let { content ->
+            chapterContent.chunks.getOrNull(targetChunk)?.let { content ->
                 webViewRefForTts?.evaluateJavascript(
                     "javascript:window.virtualization.appendChunk($targetChunk, '${escapeJsString(content)}');",
                     null
@@ -2332,7 +2333,7 @@ fun EpubReaderHost(
         coverImagePath = coverImagePath,
         webViewRef = webViewRefForTts,
         loadedChunkCount = loadedChunkCount,
-        totalChunksInChapter = chapterChunks.size,
+        totalChunksInChapter = chapterContent.count,
         paginator = paginator,
         pagerState = paginatedPagerState,
         ttsChapterIndex = ttsChapterIndex,
@@ -2784,7 +2785,7 @@ fun EpubReaderHost(
         ttsChapterIndex,
         ttsState.sourceCfi,
         loadedChunkCount,
-        chapterChunks.size,
+        chapterContent.count,
         isDetachedFromVerticalTts
     ) {
         if (!pendingTtsLocateRequest) return@LaunchedEffect
@@ -2961,10 +2962,6 @@ fun EpubReaderHost(
             Timber.d("Disposing reader. Last known chapter was ${latestChapterIndex}. Position saved periodically.")
             flushInMemoryReadingPosition("reader_dispose")
             webViewRefForTts = null
-            chapterHead = ""
-            chapterChunks = emptyList()
-            chapterChunkElementStartIndices = emptyList()
-            chapterChunkElementCounts = emptyList()
             autoScrollResumeJob.value?.cancel()
             autoScrollResumeJob.value = null
         }
@@ -3059,7 +3056,6 @@ fun EpubReaderHost(
     }
 
     LaunchedEffect(currentChapterIndex, bookReplacementSignature) {
-        isChapterParsing = true
         isChapterReadyForBookmarkCheck = false
         navigation.activeFragmentId = null
 
@@ -3072,35 +3068,31 @@ fun EpubReaderHost(
             )
         }
 
-        val result = loadChapterContent(
-            context = context,
-            epubBook = epubBook,
-            chapterIndex = currentChapterIndex,
-            chunkTargetOverride = navigation.chunkTargetOverride,
-            isInitialCfiLoad = isInitialCfiLoad,
-            cfiToLoad = cfiToLoad,
-            locatorConverter = locatorConverter,
-            bookReplacementPreferences = bookReplacementPreferences,
-            bookReplacementFileId = bookId
-        )
+    }
 
-        chapterHead = result.head
-        chapterChunks = result.chunks
-        chapterChunkElementStartIndices = result.chunkElementStartIndices
-        chapterChunkElementCounts = result.chunkElementCounts
-        isChapterParsing = false
-
-        if (initialScrollTargetForChapter == ChapterScrollPosition.END) {
-            loadUpToChunkIndex = max(0, result.chunks.size - 1)
-            loadedChunkCount = initialReaderLoadedChunkCount(result.chunks.size, loadUpToChunkIndex)
-            topVisibleChunkIndex = loadUpToChunkIndex
-        } else {
-            loadUpToChunkIndex = result.startChunkIndex
-            loadedChunkCount = initialReaderLoadedChunkCount(result.chunks.size, result.startChunkIndex)
-            topVisibleChunkIndex = 0
+    LaunchedEffect(chapterContent, bookReplacementSignature) {
+        if (chapterConsumer == EpubChapterConsumer.PAGED) return@LaunchedEffect
+        if (chapterConsumer == EpubChapterConsumer.WEB) {
+            // The departing renderer has already supplied its locator and disposed its paginator.
+            paginator = null
+            isChapterReadyForBookmarkCheck = false
         }
-
-        Timber.tag("ReflowPaginationDiag").d("EpubReaderScreen: loadChapterContent finished. chapterChunks.size=${chapterChunks.size}, isChapterParsing=$isChapterParsing")
+        chapterContent.prepare(initialScrollTargetForChapter == ChapterScrollPosition.END) {
+            loadChapterContent(
+                context = context,
+                epubBook = epubBook,
+                chapterIndex = currentChapterIndex,
+                chunkTargetOverride = navigation.chunkTargetOverride,
+                isInitialCfiLoad = isInitialCfiLoad,
+                cfiToLoad = cfiToLoad,
+                locatorConverter = locatorConverter,
+                bookReplacementPreferences = bookReplacementPreferences,
+                bookReplacementFileId = bookId
+            )
+        }
+        loadUpToChunkIndex = chapterContent.target
+        loadedChunkCount = chapterContent.loaded
+        topVisibleChunkIndex = chapterContent.top
 
         if (navigation.chunkTargetOverride != null) {
             navigation.chunkTargetOverride = null
@@ -3571,7 +3563,7 @@ fun EpubReaderHost(
     fun injectVerticalChunksThrough(targetChunk: Int) {
         if (targetChunk < loadedChunkCount) return
         (loadedChunkCount..targetChunk).forEach { idx ->
-            val content = chapterChunks.getOrNull(idx)
+            val content = chapterContent.chunks.getOrNull(idx)
             if (content != null) {
                 val escaped = escapeJsString(content)
                 webViewRefForTts?.evaluateJavascript(
@@ -3981,7 +3973,7 @@ fun EpubReaderHost(
                 if (targetChunk >= loadedChunkCount) {
                     val chunksToInject = (loadedChunkCount..targetChunk)
                     chunksToInject.forEach { idx ->
-                        val content = chapterChunks.getOrNull(idx)
+                        val content = chapterContent.chunks.getOrNull(idx)
                         if (content != null) {
                             val escaped = escapeJsString(content)
                             webViewRefForTts?.evaluateJavascript(
@@ -4131,7 +4123,7 @@ fun EpubReaderHost(
             if (chunkIdx >= 0) {
                 if (chunkIdx >= loadedChunkCount) {
                     (loadedChunkCount..chunkIdx).forEach { idx ->
-                        val content = chapterChunks.getOrNull(idx)
+                        val content = chapterContent.chunks.getOrNull(idx)
                         if (content != null) {
                             webView.evaluateJavascript(
                                 "javascript:window.virtualization.appendChunk($idx, '${escapeJsString(content)}');",
@@ -4349,10 +4341,7 @@ fun EpubReaderHost(
         bookReplacementPreferencesState = bookReplacementPreferencesState,
         bookmarksState = bookmarksState,
         cfiToLoadState = cfiToLoadState,
-        chapterChunkElementCountsState = chapterChunkElementCountsState,
-        chapterChunkElementStartIndicesState = chapterChunkElementStartIndicesState,
-        chapterChunksState = chapterChunksState,
-        chapterHeadState = chapterHeadState,
+        chapterContent = chapterContent,
         currentChapterIndexState = currentChapterIndexState,
         currentClientHeightValueState = currentClientHeightValueState,
         currentHighlightPaletteState = currentHighlightPaletteState,
@@ -4364,7 +4353,6 @@ fun EpubReaderHost(
         initialScrollTargetForChapterState = initialScrollTargetForChapterState,
         isAutoScrollModeActiveState = isAutoScrollModeActiveState,
         isAutoScrollPlayingState = isAutoScrollPlayingState,
-        isChapterParsingState = isChapterParsingState,
         isChapterReadyForBookmarkCheckState = isChapterReadyForBookmarkCheckState,
         webViewContentRevisionState = webViewContentRevisionState,
         isMusicianModeState = isMusicianModeState,
@@ -4714,7 +4702,7 @@ fun EpubReaderHost(
 
                                             val chunksToInject = (loadedChunkCount..targetChunk)
                                             chunksToInject.forEach { idx ->
-                                                val content = chapterChunks.getOrNull(idx)
+                                                val content = chapterContent.chunks.getOrNull(idx)
                                                 if (content != null) {
                                                     val escaped = escapeJsString(content)
                                                     webViewRefForTts?.evaluateJavascript(
@@ -4726,7 +4714,7 @@ fun EpubReaderHost(
                                             loadUpToChunkIndex = targetChunk
                                             loadedChunkCount = max(loadedChunkCount, targetChunk + 1)
                                         } else {
-                                            val content = chapterChunks.getOrNull(targetChunk)
+                                            val content = chapterContent.chunks.getOrNull(targetChunk)
                                             if (content != null) {
                                                 val escaped = escapeJsString(content)
                                                 webViewRefForTts?.evaluateJavascript(
@@ -4836,7 +4824,7 @@ fun EpubReaderHost(
                                         if (targetChunk >= loadedChunkCount) {
                                             val chunksToInject = (loadedChunkCount..targetChunk)
                                             chunksToInject.forEach { idx ->
-                                                val content = chapterChunks.getOrNull(idx)
+                                                val content = chapterContent.chunks.getOrNull(idx)
                                                 if (content != null) {
                                                     val escaped = escapeJsString(content)
                                                     webViewRefForTts?.evaluateJavascript(
@@ -4848,7 +4836,7 @@ fun EpubReaderHost(
                                             loadUpToChunkIndex = targetChunk
                                             loadedChunkCount = max(loadedChunkCount, targetChunk + 1)
                                         } else {
-                                            val content = chapterChunks.getOrNull(targetChunk)
+                                            val content = chapterContent.chunks.getOrNull(targetChunk)
                                             if (content != null) {
                                                 val escaped = escapeJsString(content)
                                                 webViewRefForTts?.evaluateJavascript(
@@ -5708,12 +5696,12 @@ fun EpubReaderHost(
                         val displayPageInfo = when {
                             isNativeVerticalMode && nativeVerticalDisplayPageInfo != null ->
                                 " (${nativeVerticalDisplayPageInfo.currentPage}/${nativeVerticalDisplayPageInfo.totalPages})"
-                            currentScrollHeightValue <= 0 || isChapterParsing -> ""
+                            currentScrollHeightValue <= 0 || chapterContent.parsing -> ""
                             else -> " ($currentPageInChapter/$totalPagesInCurrentChapter)"
                         }
 
                         val progressText =
-                            if (totalBookLengthChars > 0 && currentScrollHeightValue > 0 && (!isChapterParsing || isNativeVerticalMode)) {
+                            if (totalBookLengthChars > 0 && currentScrollHeightValue > 0 && (!chapterContent.parsing || isNativeVerticalMode)) {
                                 "%.1f%%".format(currentBookProgress)
                             } else {
                                 null
@@ -5723,7 +5711,7 @@ fun EpubReaderHost(
                             !showingBookPages -> "$chapterTitle$displayPageInfo"
                             isNativeVerticalMode && nativeVerticalTotalPages > 0 ->
                                 stringResource(R.string.epub_book_pages, (nativeVerticalCurrentPage + 1).toString(), nativeVerticalTotalPages)
-                            !isNativeVerticalMode && !isChapterParsing && currentScrollHeightValue > 0 && currentClientHeightValue > 0 ->
+                            !isNativeVerticalMode && !chapterContent.parsing && currentScrollHeightValue > 0 && currentClientHeightValue > 0 ->
                                 webBookPageLabel(chapters, currentChapterIndex, currentPageInChapter, totalPagesInCurrentChapter,
                                     configuration.screenWidthDp, currentClientHeightValue, format.currentFontSizeEm, format.currentLineHeight)
                             else -> "—"
@@ -6021,6 +6009,7 @@ fun EpubReaderHost(
                                     currentScrollHeightValue = 0
                                     currentChapterIndex = locator?.chapterIndex ?: chapter
                                     cfiToLoad = cfi
+                                    isInitialCfiLoad = cfi != null
                                 }
                                 useNativeVerticalRenderer = enabled
                             }

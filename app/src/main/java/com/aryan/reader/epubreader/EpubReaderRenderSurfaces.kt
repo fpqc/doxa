@@ -288,10 +288,7 @@ internal class EpubRenderState(
     val bookReplacementPreferencesState: MutableState<ReaderBookReplacementPreferences>,
     val bookmarksState: MutableState<Set<Bookmark>>,
     val cfiToLoadState: MutableState<String?>,
-    val chapterChunkElementCountsState: MutableState<List<Int>>,
-    val chapterChunkElementStartIndicesState: MutableState<List<Int>>,
-    val chapterChunksState: MutableState<List<String>>,
-    val chapterHeadState: MutableState<String>,
+    val chapterContent: EpubChapterState,
     val currentChapterIndexState: MutableState<Int>,
     val currentClientHeightValueState: MutableState<Int>,
     val currentHighlightPaletteState: MutableState<List<Int>>,
@@ -303,7 +300,6 @@ internal class EpubRenderState(
     val initialScrollTargetForChapterState: MutableState<ChapterScrollPosition?>,
     val isAutoScrollModeActiveState: MutableState<Boolean>,
     val isAutoScrollPlayingState: MutableState<Boolean>,
-    val isChapterParsingState: MutableState<Boolean>,
     val isChapterReadyForBookmarkCheckState: MutableState<Boolean>,
     val webViewContentRevisionState: MutableIntState,
     val isMusicianModeState: MutableState<Boolean>,
@@ -433,10 +429,6 @@ internal fun EpubRenderState.EpubReaderRenderSurfaces(
     var bookReplacementPreferences by bookReplacementPreferencesState
     var bookmarks by bookmarksState
     var cfiToLoad by cfiToLoadState
-    var chapterChunkElementCounts by chapterChunkElementCountsState
-    var chapterChunkElementStartIndices by chapterChunkElementStartIndicesState
-    var chapterChunks by chapterChunksState
-    var chapterHead by chapterHeadState
     var currentChapterIndex by currentChapterIndexState
     var currentClientHeightValue by currentClientHeightValueState
     var currentHighlightPalette by currentHighlightPaletteState
@@ -448,7 +440,6 @@ internal fun EpubRenderState.EpubReaderRenderSurfaces(
     var initialScrollTargetForChapter by initialScrollTargetForChapterState
     var isAutoScrollModeActive by isAutoScrollModeActiveState
     var isAutoScrollPlaying by isAutoScrollPlayingState
-    var isChapterParsing by isChapterParsingState
     var isChapterReadyForBookmarkCheck by isChapterReadyForBookmarkCheckState
     var isMusicianMode by isMusicianModeState
     var isPagerInitialized by isPagerInitializedState
@@ -616,7 +607,6 @@ internal fun EpubRenderState.EpubReaderRenderSurfaces(
                             } else if (isNativeVerticalMode) {
                                 LaunchedEffect(currentChapterIndex, isNativeVerticalMode) {
                                     webViewRefForTts = null
-                                    isChapterParsing = false
                                     isChapterReadyForBookmarkCheck = true
                                 }
                                 NativeVerticalReaderScreen(
@@ -831,42 +821,42 @@ internal fun EpubRenderState.EpubReaderRenderSurfaces(
                                     // replacement book has supplied a shorter chapter list.
                                     val chapterToRender = chapters.getOrNull(targetChapterIndex)
                                         ?: return@AnimatedContent
-                                    if (isChapterParsing) {
+                                    if (chapterContent.parsing) {
                                         Box(
                                             modifier = Modifier.fillMaxSize(),
                                             contentAlignment = Alignment.Center
                                         ) {
                                             CircularProgressIndicator()
                                         }
-                                    } else if (chapterChunks.isNotEmpty()) {
+                                    } else if (chapterContent.chunks.isNotEmpty()) {
                                         var hasRequestedExtractionForThisChapter by remember(targetChapterIndex) { mutableStateOf(false) }
 
-                                        val chapterChunkImageCounts = remember(chapterChunks) {
-                                            chapterChunks.map { chunk ->
+                                        val chapterChunkImageCounts = remember(chapterContent.chunks) {
+                                            chapterContent.chunks.map { chunk ->
                                                 IMAGE_TAG_COUNT_REGEX.findAll(chunk).count()
                                             }
                                         }
                                         val initialContentToLoad = remember(
                                             loadUpToChunkIndex,
-                                            chapterChunks,
-                                            chapterChunkElementStartIndices,
-                                            chapterChunkElementCounts,
+                                            chapterContent.chunks,
+                                            chapterContent.starts,
+                                            chapterContent.counts,
                                             chapterChunkImageCounts
                                         ) {
                                             val targetIdx = loadUpToChunkIndex
 
-                                            chapterChunks.indices.joinToString(separator = "\n") { index ->
+                                            chapterContent.chunks.indices.joinToString(separator = "\n") { index ->
                                                 val attributes = readerChunkContainerAttributes(
                                                     index,
-                                                    chapterChunkElementStartIndices,
-                                                    chapterChunkElementCounts
+                                                    chapterContent.starts,
+                                                    chapterContent.counts
                                                 )
-                                                if (shouldInlineInitialReaderChunk(index, chapterChunks.size, targetIdx)) {
-                                                    "<div class='chunk-container' $attributes>${chapterChunks[index]}</div>"
+                                                if (shouldInlineInitialReaderChunk(index, chapterContent.chunks.size, targetIdx)) {
+                                                    "<div class='chunk-container' $attributes>${chapterContent.chunks[index]}</div>"
                                                 } else {
                                                     val placeholderHeightPx = readerChunkPlaceholderHeightPx(
                                                         index,
-                                                        chapterChunkElementCounts,
+                                                        chapterContent.counts,
                                                         chapterChunkImageCounts
                                                     )
                                                     "<div class='chunk-container' $attributes style='height: ${placeholderHeightPx}px'></div>"
@@ -888,7 +878,7 @@ internal fun EpubRenderState.EpubReaderRenderSurfaces(
                                         // inputs the template reads; output is identical.
                                         val initialHtml = remember(
                                             initialContentToLoad,
-                                            chapterHead,
+                                            chapterContent.head,
                                             isDarkTheme,
                                             effectiveBg,
                                             effectiveText,
@@ -908,7 +898,7 @@ internal fun EpubRenderState.EpubReaderRenderSurfaces(
                                             <!DOCTYPE html>
                                             <html class="$initialThemeClass${if (eInk) " reader-eink" else ""}">
                                             <head>
-                                                $chapterHead
+                                                ${chapterContent.head}
                                                 <style id="readerThemeStyle">
                                                     :root{--reader-bg:$initialBgHex;--reader-text:$initialTextHex;--reader-fg:$initialTextHex;--reader-highlight:${eInkHighlightCssColor(isDarkTheme)};}
                                                     html.$initialThemeClass,html.$initialThemeClass body{background-color:$initialBgHex!important;color:$initialTextHex!important;}
@@ -931,12 +921,12 @@ internal fun EpubRenderState.EpubReaderRenderSurfaces(
                                         // build on IO, inject late via the runtime applier.
                                         val chapterFontFaceCss by produceState(
                                             "",
-                                            chapterHead,
+                                            chapterContent.head,
                                             chapterToRender.absPath,
                                             epubBook.extractionBasePath
                                         ) {
                                             value = withContext(Dispatchers.IO) {
-                                                val fontFaces = Jsoup.parse("<head>$chapterHead</head>")
+                                                val fontFaces = Jsoup.parse("<head>${chapterContent.head}</head>")
                                                     .head()
                                                     .getElementsByTag("style")
                                                     .flatMap { styleElement ->
@@ -1479,7 +1469,7 @@ internal fun EpubRenderState.EpubReaderRenderSurfaces(
                                                                         if (chunkIdx >= loadedChunkCount) {
                                                                             val chunksToInject = (loadedChunkCount..chunkIdx)
                                                                             chunksToInject.forEach { idx ->
-                                                                                val content = chapterChunks.getOrNull(idx)
+                                                                                val content = chapterContent.chunks.getOrNull(idx)
                                                                                 if (content != null) {
                                                                                     val escaped = escapeJsString(content)
                                                                                     webViewRefForTts?.evaluateJavascript(
@@ -1854,7 +1844,7 @@ internal fun EpubRenderState.EpubReaderRenderSurfaces(
                                             },
                                             initialHtmlContent = initialHtml,
                                             baseUrl = baseUrl,
-                                            totalChunks = chapterChunks.size,
+                                            totalChunks = chapterContent.chunks.size,
                                             initialChunkIndex = loadUpToChunkIndex,
                                             onChunkRequested = { index ->
                                                 if (!isCurrentRenderedChapter()) {
@@ -1862,7 +1852,7 @@ internal fun EpubRenderState.EpubReaderRenderSurfaces(
                                                         "ignored stale chunkRequest rendered=$targetChapterIndex current=$currentChapterIndex chunk=$index chapter='${chapterToRender.title}'"
                                                     )
                                                 } else {
-                                                    val chunkContent = chapterChunks.getOrNull(index)
+                                                    val chunkContent = chapterContent.chunks.getOrNull(index)
                                                     if (chunkContent != null) {
                                                         loadedChunkCount =
                                                             max(loadedChunkCount, index + 1)
