@@ -60,6 +60,14 @@ The session now owns exact native resolution, selection, cancellation, and the d
 
 665 selected tests, Android host tests, architecture, optimized APK checks and seven browser DOM fixtures passed. Pixel Test sessions 129–131 verified the two Back actions, query replacement and collapse, and 294 Anna hits. The first two highlighted distinct words on page 16 with no page movement, the third moved to 17. Restored 1649. The navigation loading layer still blocks another touch during a long preview. Next remove that blocker, test rapid retargeting, interruption and early Done, and preserve return identity across reflow.
 
+## Search 3 · interruption and return after reflow
+
+Keep preview controls reachable while moving. A drag cancels the active preview. Done waits for the latest navigation job and checks its identity and submission before committing. Resolve the search origin again against the current paginator. Formatting also changes settledPage, so a search marker survives that change until used or replaced. Ordinary overview markers still expire on reading movement.
+
+666 selected app tests including the full 556-test baseline, shared Android host suite, architecture, optimized assembly, ARM libraries and alignment passed. Pixel Test 133–136 verified retargeting, drag, early Done, empty replacement and return in War and Peace. Sessions 145–151 checked Pride and Prejudice, 316 Bingley matches, 73 Netherfield matches and one warmest gratitude match. A formatting change exposed a lost marker. After the fix, sessions 153–161 verified that the same Chapter XXII passage on 138/386 was reachable on 163/460 after resizing. Restored font size and War and Peace 1649/2098. Screen recordings lack a precise touch timestamp, so no latency comparison is claimed.
+
+Next validate native vertical and Android WebView movement separately before changing their jump adapters. Cover two-page, RTL, large text, accessibility and e-ink, and measure submit-to-result and first motion with synchronized input timestamps. Keep the acceptance matrix in docs/in-book-search.md open.
+
 ## Ebook script policy · f3f47bee
 
 Book scripts are disabled. Keep the policy before publication markup, including the chapter head. Android injects reader helpers through the host. Shared HTML authorizes only the generated reader bootstrap and runtime with a fresh nonce. Never authorize scripts by modifying assembled book HTML. MathML and TeX are passed as quoted data. Reader WebViews intercept navigation so an untrusted document cannot replace the protected page. Keep any future interactive-book viewer isolated from reader bridges.

@@ -118,4 +118,38 @@ class EpubSearchSessionTest {
         assertEquals(0..3, mark.range(4, 9, 10))
         assertEquals(2..2, mark.copy(length = 1).range(4, 5, 8))
     }
+
+    @Test fun earlyDoneWaitsAndRetargetOrDragInvalidatesIt() = runTest {
+        val session = EpubSearchSession(this) { listOf(hit(it, 0), hit(it, 1)) }
+        session.open(null, null)
+        session.draft = "anna"
+        session.submit()
+        testScheduler.advanceUntilIdle()
+        var commits = 0
+        session.select(0)
+        session.navigation = launch { CompletableDeferred<Unit>().await() }
+        session.whenSettled(0) { commits++ }
+        testScheduler.runCurrent()
+        assertEquals(0, commits)
+        session.select(1)
+        session.select(0)
+        testScheduler.advanceUntilIdle()
+        assertEquals(0, commits)
+        session.navigation = launch { CompletableDeferred<Unit>().await() }
+        session.whenSettled(0) { commits++ }
+        session.interrupt()
+        testScheduler.advanceUntilIdle()
+        assertTrue(session.dragged)
+        assertNull(session.mark)
+        assertEquals(0, commits)
+        val gate = CompletableDeferred<Unit>()
+        session.select(1)
+        session.navigation = launch { gate.await() }
+        session.whenSettled(1) { commits++ }
+        testScheduler.runCurrent()
+        assertEquals(0, commits)
+        gate.complete(Unit)
+        testScheduler.advanceUntilIdle()
+        assertEquals(1, commits)
+    }
 }

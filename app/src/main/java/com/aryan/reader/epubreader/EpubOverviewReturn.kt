@@ -20,6 +20,7 @@ import kotlin.math.roundToInt
 internal data class OverviewPagePosition(val chapter: Int, val offset: Int)
 
 internal class EpubOverviewReturn(val position: OverviewPagePosition) {
+    var anchor: com.aryan.reader.paginatedreader.Locator? = null
     var thumbnail by mutableStateOf<ImageBitmap?>(null)
         private set
 

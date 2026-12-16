@@ -49,6 +49,8 @@ internal class EpubSearchSession(
         private set
     var previewed = false
         private set
+    var dragged by mutableStateOf(false)
+        private set
     private var request = 0L
     private var queryJob: Job? = null
 
@@ -68,6 +70,7 @@ internal class EpubSearchSession(
         navigation = null
         mark = null
         landing = null
+        dragged = false
         atOrigin = false
         failed = false
         returnFocus = -1
@@ -96,6 +99,7 @@ internal class EpubSearchSession(
         navigation = null
         mark = null
         landing = null
+        dragged = false
         atOrigin = false
         previewed = true
         state.currentSearchResultIndex = index
@@ -108,6 +112,7 @@ internal class EpubSearchSession(
         navigation = null
         mark = null
         landing = null
+        dragged = false
         atOrigin = false
         returnFocus = state.currentSearchResultIndex
         state.currentSearchResultIndex = -1
@@ -128,6 +133,28 @@ internal class EpubSearchSession(
         landing = null
         atOrigin = true
         previewed = false
+    }
+
+    fun interrupt() {
+        if (!state.isSearchActive || state.currentSearchResultIndex < 0) return
+        navigation = null
+        mark = null
+        landing = null
+        atOrigin = false
+        previewed = true
+        dragged = true
+    }
+
+    // Done can arrive before the first page is resolved. Commit only that
+    // exact request, even if a later retarget selects the same ordinal.
+    fun whenSettled(index: Int, commit: () -> Unit) {
+        val job = navigation
+        val ticket = request
+        scope.launch {
+            job?.join()
+            if (request == ticket && state.isSearchActive && navigation === job &&
+                state.currentSearchResultIndex == index) commit()
+        }
     }
 
     fun webLanding(hit: SearchResult) {
@@ -163,6 +190,7 @@ internal class EpubSearchSession(
         navigation = null
         mark = null
         landing = null
+        dragged = false
         atOrigin = false
         state.isSearchActive = false
         state.isSearchInProgress = false
