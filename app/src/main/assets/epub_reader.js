@@ -1927,6 +1927,7 @@
     window.CURRENT_SEARCH_QUERY = "";
 
     window.clearSearchHighlights = function () {
+        window.activeReaderMatch = null;
         window.CURRENT_SEARCH_QUERY = "";
         document.querySelectorAll("mark.search-highlight").forEach(function (el) {
             var parent = el.parentNode;
@@ -2111,8 +2112,10 @@
         var starts = readerSearchMatchOffsets(index, query);
         if (!starts.length) return { painted: 0, target: null };
 
+        var ordinal = readerSearchTargetOrdinal(starts, index.text, quote, fallbackOrdinal);
         var covered = [];
-        starts.forEach(function (start, ordinal) {
+        starts.forEach(function (start, candidate) {
+            if (fallbackOrdinal >= 0 && candidate !== ordinal) return;
             var end = start + query.trim().length;
             var groups = [];
             for (var i = start; i < end && i < index.nodes.length; i++) {
@@ -2127,7 +2130,7 @@
             }
             // A match that starts or ends on an inserted boundary space has no
             // paintable run; it also keeps its own ordinal.
-            if (groups.length) covered.push({ ordinal: ordinal, groups: groups });
+            if (groups.length) covered.push({ ordinal: candidate, groups: groups });
         });
 
         var byNode = new Map();
@@ -2161,7 +2164,6 @@
             }
         });
 
-        var ordinal = readerSearchTargetOrdinal(starts, index.text, quote, fallbackOrdinal);
         var target = ordinal >= 0 ? root.querySelector('[data-reader-search-match="' + ordinal + '"]') : null;
         return { painted: painted, target: target };
     }
@@ -2184,7 +2186,15 @@
         return "JS: Highlighted " + painted + " occurrences.";
     };
 
+    function repaintActiveReaderMatch() {
+        var hit = window.activeReaderMatch;
+        if (!hit) return window.highlightAllOccurrences(window.CURRENT_SEARCH_QUERY);
+        var root = document.querySelector('.chunk-container[data-chunk-index="' + hit.chunk + '"]');
+        if (root) readerSearchPaintRoot(root, window.CURRENT_SEARCH_QUERY, hit.quote, hit.index);
+    }
+
     window.scrollToChunkOccurrence = function (chunkIndex, relativeIndex, quote) {
+        window.activeReaderMatch = { chunk: chunkIndex, index: relativeIndex, quote: quote || "" };
         console.log("NavDiag: scrollToChunkOccurrence chunk=" + chunkIndex + ", relativeIdx=" + relativeIndex);
         var chunkDiv = document.querySelector(`.chunk-container[data-chunk-index='${chunkIndex}']`);
 
@@ -4173,7 +4183,7 @@
                                     window.HighlightBridgeHelper.restoreHighlights(window.CURRENT_HIGHLIGHTS);
                                 }
                                 if (window.CURRENT_SEARCH_QUERY) {
-                                    window.highlightAllOccurrences(window.CURRENT_SEARCH_QUERY);
+                                    repaintActiveReaderMatch();
                                 }
                             }
                         } else {
@@ -4271,7 +4281,7 @@
                 }
 
                 if (window.CURRENT_SEARCH_QUERY) {
-                    window.highlightAllOccurrences(window.CURRENT_SEARCH_QUERY);
+                    repaintActiveReaderMatch();
                 }
             }
 

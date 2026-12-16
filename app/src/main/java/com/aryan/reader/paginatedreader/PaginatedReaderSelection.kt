@@ -1288,28 +1288,6 @@ internal object CfiUtils {
         readerCfiPathStrictlyBetween(candidate, start, end)
 }
 
-internal fun highlightQueryInText(
-    text: AnnotatedString, query: String, highlightColor: Color
-): AnnotatedString {
-    if (query.length < 3) return text
-
-    return buildAnnotatedString {
-        append(text)
-        val textString = text.text
-        var startIndex = 0
-        while (startIndex < textString.length) {
-            val index = textString.indexOf(query, startIndex, ignoreCase = true)
-            if (index == -1) break
-            addStyle(
-                style = SpanStyle(background = highlightColor),
-                start = index,
-                end = index + query.length
-            )
-            startIndex = index + query.length
-        }
-    }
-}
-
 internal fun AnnotatedString.readerUrlAnnotationAtOffset(offset: Int): String? {
     if (length == 0) return null
 
@@ -1825,7 +1803,7 @@ internal fun WrappingContentLayout(
     imageSizeMultiplier: Float,
     hideImages: Boolean = false,
     modifier: Modifier = Modifier,
-    searchQuery: String,
+    searchMark: EpubSearchMark?,
     ttsHighlightInfo: SharedPlaybackFragment?,
     searchHighlightColor: Color,
     ttsHighlightColor: Color,
@@ -1836,11 +1814,11 @@ internal fun WrappingContentLayout(
     onGeneralTap: (Offset) -> Unit
 ) {
     val textMeasurer = rememberTextMeasurer()
-    val fullText = remember(block.paragraphsToWrap, searchQuery, ttsHighlightInfo) {
+    val fullText = remember(block.paragraphsToWrap, searchMark, ttsHighlightInfo) {
         buildAnnotatedString {
             block.paragraphsToWrap.forEachIndexed { index, p ->
                 val searchHighlighted =
-                    highlightQueryInText(p.content, searchQuery, searchHighlightColor)
+                    highlightSearchMatch(p, searchMark, searchHighlightColor)
                 val finalContent = searchHighlighted.withPlaybackFragmentBackground(
                     fragment = ttsHighlightInfo,
                     blockCfi = p.cfi,

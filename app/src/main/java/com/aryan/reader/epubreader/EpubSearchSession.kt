@@ -4,6 +4,10 @@ import androidx.compose.foundation.lazy.LazyListState
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
+import com.aryan.reader.paginatedreader.BookPaginator
+import com.aryan.reader.paginatedreader.EpubSearchMark
+import com.aryan.reader.paginatedreader.Locator
+import com.aryan.reader.shared.recordedJumpQuote
 import com.aryan.reader.shared.ReaderLocator
 import com.aryan.reader.shared.ReaderSearchState
 import com.aryan.reader.shared.SearchResult
@@ -11,6 +15,8 @@ import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.launch
+import kotlinx.coroutines.currentCoroutineContext
+import kotlinx.coroutines.ensureActive
 
 /** One book and one excursion. Shared chrome reads committed results only.
  * Typing never enters the shared PDF debounce path. */
@@ -35,6 +41,12 @@ internal class EpubSearchSession(
         }
     var returnFocus by mutableStateOf(-1)
         private set
+    var mark by mutableStateOf<EpubSearchMark?>(null)
+        private set
+    var atOrigin by mutableStateOf(false)
+        private set
+    var landing by mutableStateOf<ReaderLocator?>(null)
+        private set
     var previewed = false
         private set
     private var request = 0L
@@ -54,6 +66,9 @@ internal class EpubSearchSession(
         val ticket = ++request
         queryJob?.cancel()
         navigation = null
+        mark = null
+        landing = null
+        atOrigin = false
         failed = false
         returnFocus = -1
         list = LazyListState()
@@ -79,6 +94,9 @@ internal class EpubSearchSession(
     fun select(index: Int): SearchResult? {
         val hit = state.searchResults.getOrNull(index) ?: return null
         navigation = null
+        mark = null
+        landing = null
+        atOrigin = false
         previewed = true
         state.currentSearchResultIndex = index
         state.showSearchResultsPanel = false
@@ -88,9 +106,54 @@ internal class EpubSearchSession(
 
     fun results() {
         navigation = null
+        mark = null
+        landing = null
+        atOrigin = false
         returnFocus = state.currentSearchResultIndex
         state.currentSearchResultIndex = -1
         state.showSearchResultsPanel = true
+    }
+
+    enum class Exit { REWIND, LIST, CLOSE }
+
+    fun exit(collapse: Boolean, moved: Boolean): Exit = when {
+        state.currentSearchResultIndex < 0 -> Exit.CLOSE
+        !collapse && !atOrigin && moved && origin != null -> Exit.REWIND
+        else -> Exit.LIST
+    }
+
+    fun rewind() {
+        navigation = null
+        mark = null
+        landing = null
+        atOrigin = true
+        previewed = false
+    }
+
+    fun webLanding(hit: SearchResult) {
+        landing = ReaderLocator(
+            chapterIndex = hit.locationInSource,
+            cfi = "android-search:${hit.chunkIndex}:${hit.occurrenceIndexInLocation}",
+            textQuote = hit.recordedJumpQuote()
+        )
+    }
+
+    fun previewNative(
+        hit: SearchResult,
+        book: BookPaginator,
+        move: suspend (Int, Locator) -> Unit,
+    ) {
+        navigation = scope.launch {
+            val exact = book.findStableLocatorForSearchResult(hit)
+            val page = exact?.let { book.findStablePageForLocator(it) }
+                ?: book.findStableChapterStartPage(hit.locationInSource) ?: return@launch
+            val target = exact ?: book.getLocatorForPage(page) ?: Locator(hit.locationInSource, 0, 0)
+            currentCoroutineContext().ensureActive()
+            move(page, target)
+            currentCoroutineContext().ensureActive()
+            landing = target.toEpubJumpLocator(page).copy(textQuote = hit.recordedJumpQuote())
+            mark = exact?.let { EpubSearchMark(it, hit.query.trim().length) }
+        }
     }
 
     fun close() {
@@ -98,6 +161,9 @@ internal class EpubSearchSession(
         queryJob?.cancel()
         queryJob = null
         navigation = null
+        mark = null
+        landing = null
+        atOrigin = false
         state.isSearchActive = false
         state.isSearchInProgress = false
         state.showSearchResultsPanel = false

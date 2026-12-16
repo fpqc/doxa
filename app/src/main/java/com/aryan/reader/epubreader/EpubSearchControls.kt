@@ -184,7 +184,11 @@ internal fun EpubReaderSearchOverlay(
             Surface(Modifier.fillMaxWidth().align(Alignment.BottomCenter)) {
                 Column(Modifier.padding(bottom = bottomInset).semantics { liveRegion = LiveRegionMode.Polite },
                     horizontalAlignment = Alignment.CenterHorizontally) {
-                    Text(listOf(hit.locationTitle, SearchLocation(hit, book)).filter { it.isNotBlank() }
+                    val location = if (session.atOrigin) {
+                        session.origin?.pageIndex?.let { stringResource(R.string.library_content_search_page, it + 1) }
+                            ?: stringResource(R.string.library_content_search_chapter, (session.origin?.chapterIndex ?: 0) + 1)
+                    } else SearchLocation(hit, book)
+                    Text(listOf(if (session.atOrigin) "" else hit.locationTitle, location).filter { it.isNotBlank() }
                         .joinToString("  \u00b7  "), Modifier.padding(horizontal = 16.dp, vertical = 8.dp),
                         style = MaterialTheme.typography.bodyMedium, maxLines = 2)
                     val ordinal = pluralStringResource(R.plurals.epub_query_ordinal, hits.size, index + 1, hits.size)

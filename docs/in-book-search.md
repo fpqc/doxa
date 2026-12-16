@@ -43,7 +43,7 @@ The reference showed two complete long snippets and part of a third. A single nu
 
 The reference has two different X controls. The top one clears text. The bottom one ends the match session. Give them separate accessibility labels.
 
-In the numbered fixture, selecting 0018 from 0001 showed **1 of 1 match**. Refocusing retained the highlight. First Back hid the keyboard. Second Back showed the cards moving toward the origin. The third capture after another Back showed the results. Collapse left the ordinary overview on 0001. The intermediate capture was in motion, so the exact boundary between the second and third Back actions remains uncertain.
+Pixel Test sessions 116–125, numbered fixture. With the keyboard hidden on 0018, one Back followed by four seconds at rest restored 0001 with the ordinal and match controls. A second Back restored the list. The top arrow from 0018 went directly to the list. Leaving that list in the reference once showed 0002 with a marker for 0001. Doxa should restore the actual origin reliably.
 
 ### Back behavior to reproduce
 
@@ -54,7 +54,7 @@ In the numbered fixture, selecting 0018 from 0001 showed **1 of 1 match**. Refoc
 
 ### Open reference checks
 
-Check one Back press from a settled match with the keyboard hidden, then wait for all motion to stop before issuing another input. Record which screen is showing, the selected occurrence and the list offset. Repeat with the collapse arrow, after manual page movement, and after changing queries. Verify tapping a highlighted card, stepping across two hits on a single spread, the last item in a multi-hit list, and whether the count stays pinned while scrolling. These details remain unconfirmed. Do not add another confirmation step or an extra Back step to fill the gaps.
+Repeat the settled Back and collapse checks after manual page movement and after changing queries. Verify tapping a highlighted card, stepping across two hits on a single spread, the last item in a multi-hit list, and whether the count stays pinned while scrolling. These details remain unconfirmed. Do not add another confirmation step or an extra Back step to fill the gaps.
 
 ## Motion
 
@@ -109,4 +109,4 @@ Use the measured timing for deliberate movement only. Let the renderer finish ea
 5. From rest near the beginning, search **warmest gratitude** in the last narrative paragraph. Compare the motion with a far slider tap and a return jump. Test both directions, rapid retargeting and a mid-flight drag.
 6. Confirm disabled motion, e-ink, large text, two-page layouts and RTL. Open a second book while a query is pending and confirm the first book cannot change the second.
 
-The paginated motion controller and uniform track are already in Doxa. The new session and controls remain planned. The reference measurements cover portrait Android. The shared workspace keeps the illustrated original in `local-tools/play-books-search-flow.md` and detailed observations in `local-tools/play-books-search-spec.md`.
+The paginated motion controller and uniform track are already in Doxa. The session, controls and selected-occurrence painting are implemented. See the reader tracker for outstanding checks. The reference measurements cover portrait Android. The shared workspace keeps the illustrated original in `local-tools/play-books-search-flow.md` and detailed observations in `local-tools/play-books-search-spec.md`.

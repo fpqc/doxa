@@ -288,7 +288,8 @@ class EpubReaderSearchTest {
 
         val script = epubSearchHighlightAndScrollScript(results, quoted)
 
-        assertTrue(script.contains("highlightAllOccurrences(window.CURRENT_SEARCH_QUERY)"))
+        assertTrue(script.contains("clearSearchHighlights()"))
+        assertTrue(!script.contains("highlightAllOccurrences"))
         assertTrue(script.contains("scrollToChunkOccurrence(2, 0, 'gamma needle delta')"))
     }
 

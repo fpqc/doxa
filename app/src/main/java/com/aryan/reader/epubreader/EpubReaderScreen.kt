@@ -2656,6 +2656,7 @@ fun EpubReaderHost(
         currentChapterIndex = currentChapterIndex,
         focusRequester = searchFocusRequester,
         autoFocus = searchAutoFocusEnabled,
+        atOrigin = search.atOrigin,
     )
 
     val totalPagesInCurrentChapter = remember(currentScrollHeightValue, currentClientHeightValue) {
@@ -3874,141 +3875,71 @@ fun EpubReaderHost(
     fun leaveSearch(collapse: Boolean) {
         keyboardController?.hide()
         focusManager.clearFocus()
-        val origin = search.origin
-        val returnToList = !collapse && searchState.currentSearchResultIndex >= 0
-        val restore = search.previewed
         searchHighlightTarget = null
-        if (returnToList) search.results() else finishSearchJump()
+        val origin = search.origin
+        val moved = currentRenderMode != RenderMode.PAGINATED || origin?.pageIndex?.let {
+            paginatedPagerState.isScrollInProgress || bookPageToSpread(it) != paginatedPagerState.currentPage
+        } ?: search.previewed
+        val restore = search.previewed && moved
+        when (search.exit(collapse, moved)) {
+            EpubSearchSession.Exit.REWIND -> search.rewind()
+            EpubSearchSession.Exit.LIST -> search.results()
+            EpubSearchSession.Exit.CLOSE -> finishSearchJump()
+        }
         if (restore && origin != null) search.navigation = navigateToEpubJumpLocator(origin, keepOverview = true)
     }
 
-    fun navigateToSearchResult(index: Int, confirm: Boolean = false) {
-        val targetResult = search.select(index) ?: return
-        val recordHistory = confirm
-        val searchJumpOrigin = search.origin
-        val searchOrigin = search.thumbnail
-        if (currentRenderMode == RenderMode.VERTICAL_SCROLL) {
-            if (isNativeVerticalMode) {
-                search.navigation = scope.launch {
-                    searchState.currentSearchResultIndex = index
-                    val bookPaginator = paginator as? BookPaginator ?: return@launch
-                    val exactLocator = bookPaginator.findStableLocatorForSearchResult(targetResult)
-                    val pageIdx = exactLocator?.let { bookPaginator.findStablePageForLocator(it) }
-                        ?: bookPaginator.findStablePageForSearchResult(targetResult)
-                        ?: bookPaginator.findStablePageForLocator(
-                            Locator(
-                                targetResult.locationInSource,
-                                targetResult.chunkIndex.coerceAtLeast(0) * 20,
-                                0
-                            )
-                        )
-                        ?: bookPaginator.findStableChapterStartPage(targetResult.locationInSource)
-                        ?: return@launch
-                    val scrollLocator = exactLocator
-                        ?: bookPaginator.getLocatorForPage(pageIdx)
-                        ?: Locator(targetResult.locationInSource, targetResult.chunkIndex.coerceAtLeast(0) * 20, 0)
-                    if (recordHistory) {
-                        recordEpubJump(
-                            scrollLocator.toEpubJumpLocator(pageIndex = pageIdx)
-                                .copy(textQuote = targetResult.recordedJumpQuote()),
-                            currentLocator = searchJumpOrigin
-                        )
-                    }
-                    requestNativeVerticalLocatorScroll(
-                        locator = scrollLocator,
-                        fallbackPage = pageIdx,
-                        fallbackChapterIndex = targetResult.locationInSource
-                    )
-                    searchHighlightTarget = targetResult
-                    if (confirm) finishSearchJump()
-                }
-                return
-            }
-            if (recordHistory) {
-                recordEpubJump(
-                    SharedReaderLocator(
-                        chapterIndex = targetResult.locationInSource,
-                        cfi = "android-search:${targetResult.chunkIndex}:${targetResult.occurrenceIndexInLocation}",
-                        textQuote = targetResult.recordedJumpQuote()
-                    ),
-                    currentLocator = searchJumpOrigin
-                )
+    fun keepSearchResult(index: Int) {
+        if (searchState.currentSearchResultIndex != index) return
+        val origin = search.origin
+        val marker = search.thumbnail
+        if (!search.atOrigin) {
+            if (useSliderReturn && marker != null) {
+                if (marker.position != overviewPosition(paginatedPagerState.currentPage)) setSliderJumpOrigin(marker)
+            } else {
+                recordEpubJump(search.landing ?: currentEpubJumpLocator(), origin)
             }
         }
-        if (currentRenderMode == RenderMode.PAGINATED) {
-            search.navigation = scope.launch {
-                searchState.currentSearchResultIndex = index
-                navigation.isNavigatingToPosition = true
-                try {
-                    val bookPaginator = paginator as? BookPaginator ?: return@launch
-                    val pageIdx = bookPaginator.findStablePageForSearchResult(targetResult) ?: return@launch
-                    Timber.tag("NavDiag").d("onPaginatedScrollToPage pageIdx=$pageIdx")
-                    val targetLocator = bookPaginator.getLocatorForPage(pageIdx)
-                    if (recordHistory && !useSliderReturn) {
-                        paginatedJumpLocatorForPage(pageIdx, targetLocator)
-                            ?.copy(textQuote = targetResult.recordedJumpQuote())
-                            ?.let { recordEpubJump(it, searchJumpOrigin) }
+        finishSearchJump()
+    }
+
+    fun navigateToSearchResult(index: Int) {
+        val hit = search.select(index) ?: return
+        searchHighlightTarget = null
+        if (currentRenderMode == RenderMode.PAGINATED || isNativeVerticalMode) {
+            val book = paginator as? BookPaginator ?: return
+            search.previewNative(hit, book) { page, locator ->
+                if (currentRenderMode == RenderMode.PAGINATED) {
+                    val spread = bookPageToSpread(page)
+                    if (paginatedPagerState.currentPage != spread || paginatedPagerState.isScrollInProgress) {
+                        navigation.isNavigatingToPosition = true
+                        try {
+                            scrollPaginatedToJumpPage(page, locator)
+                        } finally {
+                            navigation.isNavigatingToPosition = false
+                        }
                     }
-                    if (scrollPaginatedToJumpPage(pageIdx, targetLocator) && confirm) {
-                        if (useSliderReturn && searchOrigin != null) setSliderJumpOrigin(searchOrigin)
-                        finishSearchJump()
-                    }
-                } finally {
-                    navigation.isNavigatingToPosition = false
+                } else {
+                    requestNativeVerticalLocatorScroll(locator, page, hit.locationInSource)
                 }
             }
             return
         }
+        search.webLanding(hit)
         performSearchResultNavigation(
-            index = index,
-            searchState = searchState,
-            renderMode = currentRenderMode,
-            currentChapterIndex = currentChapterIndex,
-            loadedChunkCount = loadedChunkCount,
-            webView = webViewRefForTts,
-            paginator = paginator,
-            coroutineScope = scope,
-            onVerticalChapterChange = { chapterIdx, chunkIdx, result ->
-                Timber.tag("NavDiag").d("onVerticalChapterChange chapterIdx=$chapterIdx, chunkIdx=$chunkIdx, query=${result.query}")
+            index, searchState, currentRenderMode, currentChapterIndex, loadedChunkCount,
+            webViewRefForTts, paginator, scope,
+            onVerticalChapterChange = { chapter, chunk, result ->
                 initialScrollTargetForChapter = null
-                navigation.chunkTargetOverride = chunkIdx
+                navigation.chunkTargetOverride = chunk
                 currentScrollYPosition = 0
                 currentScrollHeightValue = 0
-                currentChapterIndex = chapterIdx
+                currentChapterIndex = chapter
                 searchHighlightTarget = result
             },
-            onVerticalScrollToResult = { result ->
-                Timber.tag("NavDiag").d("onVerticalScrollToResult query=${result.query}, chunk=${result.chunkIndex}")
-                val targetChunk = result.chunkIndex
-                if (targetChunk >= loadedChunkCount) {
-                    val chunksToInject = (loadedChunkCount..targetChunk)
-                    chunksToInject.forEach { idx ->
-                        val content = chapterContent.chunks.getOrNull(idx)
-                        if (content != null) {
-                            val escaped = escapeJsString(content)
-                            webViewRefForTts?.evaluateJavascript(
-                                "javascript:window.virtualization.appendChunk($idx, '$escaped');",
-                                null
-                            )
-                        }
-                    }
-                    loadUpToChunkIndex = targetChunk
-                    loadedChunkCount = max(loadedChunkCount, targetChunk + 1)
-                }
-                searchHighlightTarget = result
-            },
-            onPaginatedScrollToPage = { pageIdx ->
-                Timber.tag("NavDiag").d("onPaginatedScrollToPage pageIdx=$pageIdx")
-                val targetLocator = (paginator as? BookPaginator)?.getLocatorForPage(pageIdx)
-                if (recordHistory) {
-                    paginatedJumpLocatorForPage(pageIdx, targetLocator)
-                        ?.copy(textQuote = searchState.searchResults.getOrNull(index)?.snippet?.text)
-                        ?.let { recordEpubJump(it) }
-                }
-                scrollPaginatedToJumpPage(pageIdx, targetLocator)
-            }
+            onVerticalScrollToResult = {},
+            onPaginatedScrollToPage = {}
         )
-        if (confirm) finishSearchJump()
     }
 
     // Library inside-files deep-link: the book already opened at the hit's
@@ -4425,7 +4356,7 @@ fun EpubReaderHost(
             window = window,
             motionPolicy = motionPolicy,
             navigation = navigation,
-            searchState = searchState,
+            searchSession = search,
             locatorConverter = locatorConverter,
             paginatedPagerState = paginatedPagerState,
             userHighlights = userHighlights,
@@ -5260,7 +5191,7 @@ fun EpubReaderHost(
             open = ::openBookSearch,
             collapse = { leaveSearch(collapse = true) },
             preview = { navigateToSearchResult(it) },
-            done = { navigateToSearchResult(it, confirm = true) },
+            done = ::keepSearchResult,
         )
         // Only the reflow reader's own tab set, and never for a reflow view (see reflowSession).
         val textTabStrip: (@Composable () -> Unit)? = if (

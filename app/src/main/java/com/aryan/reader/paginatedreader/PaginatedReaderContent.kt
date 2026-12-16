@@ -228,7 +228,7 @@ internal fun PaginatedReaderContent(
     spreadGutterDp: Float = EpubPageSpread.SpreadGutterDp.toFloat(),
     effectiveBg: Color,
     effectiveText: Color,
-    searchQuery: String,
+    selectedMark: EpubSearchMark?,
     ttsHighlightInfo: SharedPlaybackFragment?,
     textStyle: TextStyle,
     imageSizeMultiplier: Float,
@@ -432,6 +432,7 @@ internal fun PaginatedReaderContent(
         }
         var pageLayoutCoordinates by remember { mutableStateOf<LayoutCoordinates?>(null) }
         val pageChapterIndex = onGetChapterIndex(bookPageIndex)
+        val searchMark = selectedMark?.inChapter(pageChapterIndex)
         // Page char range derived from the fetched blocks. Unknown until content
         // arrives; the scope filter then falls back to chapter-only behavior.
         val pageTextBlocks = remember(pageContent) {
@@ -781,7 +782,7 @@ internal fun PaginatedReaderContent(
                                     contentWidthPx = constraints.maxWidth.coerceAtLeast(1).toFloat(),
                                     imageSizeMultiplier = imageSizeMultiplier,
                                     hideImages = hideImages,
-                                    searchQuery = searchQuery,
+                                    searchMark = searchMark,
                                     searchHighlightColor = searchHighlightColor,
                                     ttsHighlightInfo = ttsHighlightInfo,
                                     ttsHighlightColor = ttsHighlightColor,
@@ -1087,11 +1088,7 @@ internal fun PaginatedReaderContent(
                                                     ?: textStyle.textAlign
                                             )
                                             val searchHighlighted =
-                                                highlightQueryInText(
-                                                    block.content,
-                                                    searchQuery,
-                                                    searchHighlightColor
-                                                )
+                                                highlightSearchMatch(block, searchMark, searchHighlightColor)
                                             val finalContent = searchHighlighted.withPlaybackFragmentBackground(
                                                 fragment = ttsHighlightInfo,
                                                 blockCfi = block.cfi,
@@ -1142,11 +1139,7 @@ internal fun PaginatedReaderContent(
                                                 textAlign = block.textAlign
                                             )
                                             val searchHighlighted =
-                                                highlightQueryInText(
-                                                    block.content,
-                                                    searchQuery,
-                                                    searchHighlightColor
-                                                )
+                                                highlightSearchMatch(block, searchMark, searchHighlightColor)
                                                 val finalContent = searchHighlighted.withPlaybackFragmentBackground(
                                                     fragment = ttsHighlightInfo,
                                                     blockCfi = block.cfi,
@@ -1199,11 +1192,7 @@ internal fun PaginatedReaderContent(
                                             val quoteModifier =
                                                 paddingModifier.padding(start = 16.dp)
                                             val searchHighlighted =
-                                                highlightQueryInText(
-                                                    block.content,
-                                                    searchQuery,
-                                                    searchHighlightColor
-                                                )
+                                                highlightSearchMatch(block, searchMark, searchHighlightColor)
                                                 val finalContent = searchHighlighted.withPlaybackFragmentBackground(
                                                     fragment = ttsHighlightInfo,
                                                     blockCfi = block.cfi,
@@ -1287,11 +1276,7 @@ internal fun PaginatedReaderContent(
                                                     )
                                                 }
                                                 val searchHighlighted =
-                                                    highlightQueryInText(
-                                                        block.content,
-                                                        searchQuery,
-                                                        searchHighlightColor
-                                                    )
+                                                    highlightSearchMatch(block, searchMark, searchHighlightColor)
                                                     val finalContent = searchHighlighted.withPlaybackFragmentBackground(
                                                         fragment = ttsHighlightInfo,
                                                         blockCfi = block.cfi,
@@ -1342,7 +1327,7 @@ internal fun PaginatedReaderContent(
                                                 imageSizeMultiplier = imageSizeMultiplier,
                                                 hideImages = hideImages,
                                                 modifier = paddingModifier,
-                                                searchQuery = searchQuery,
+                                                searchMark = searchMark,
                                                 ttsHighlightInfo = ttsHighlightInfo,
                                                 searchHighlightColor = searchHighlightColor,
                                                 ttsHighlightColor = ttsHighlightColor,
@@ -1380,7 +1365,7 @@ internal fun PaginatedReaderContent(
                                                             textStyle = textStyle,
                                                             imageSizeMultiplier = imageSizeMultiplier,
                                                             hideImages = hideImages,
-                                                            searchQuery = searchQuery,
+                                                            searchMark = searchMark,
                                                             searchHighlightColor = searchHighlightColor,
                                                             ttsHighlightInfo = ttsHighlightInfo,
                                                             ttsHighlightColor = ttsHighlightColor,
@@ -2785,7 +2770,7 @@ internal fun RenderFlexChildBlock(
     textStyle: TextStyle,
     imageSizeMultiplier: Float,
     hideImages: Boolean = false,
-    searchQuery: String,
+    searchMark: EpubSearchMark?,
     searchHighlightColor: Color,
     ttsHighlightInfo: SharedPlaybackFragment?,
     ttsHighlightColor: Color,
@@ -2816,7 +2801,7 @@ internal fun RenderFlexChildBlock(
     @Composable
     fun renderTextBlock(block: TextContentBlock) {
         val searchHighlighted =
-            highlightQueryInText(block.content, searchQuery, searchHighlightColor)
+            highlightSearchMatch(block, searchMark, searchHighlightColor)
         val finalContent = searchHighlighted.withPlaybackFragmentBackground(
             fragment = ttsHighlightInfo,
             blockCfi = block.cfi,
@@ -3128,7 +3113,7 @@ internal fun RenderFlexChildBlock(
                         textStyle = textStyle,
                         imageSizeMultiplier = imageSizeMultiplier,
                         hideImages = hideImages,
-                        searchQuery = searchQuery,
+                        searchMark = searchMark,
                         searchHighlightColor = searchHighlightColor,
                         ttsHighlightInfo = ttsHighlightInfo,
                         ttsHighlightColor = ttsHighlightColor,

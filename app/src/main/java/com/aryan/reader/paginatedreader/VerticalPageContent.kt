@@ -63,7 +63,7 @@ internal fun VerticalPageContent(
     density: Density = LocalDensity.current,
     imageSizeMultiplier: Float,
     hideImages: Boolean,
-    searchQuery: String,
+    searchMark: EpubSearchMark?,
     searchHighlightColor: Color,
     ttsHighlightInfo: SharedPlaybackFragment?,
     ttsHighlightColor: Color,
@@ -103,7 +103,7 @@ internal fun VerticalPageContent(
                                 pageHeightPx = pageHeightPx,
                                 density = density,
                                 spaceBeforePx = spaceBeforePx,
-                                searchQuery = searchQuery,
+                                searchMark = searchMark,
                                 searchHighlightColor = searchHighlightColor,
                                 ttsHighlightInfo = ttsHighlightInfo,
                                 ttsHighlightColor = ttsHighlightColor,
@@ -155,7 +155,7 @@ private fun VerticalPageTextBlock(
     pageHeightPx: Int,
     density: Density,
     spaceBeforePx: Float,
-    searchQuery: String,
+    searchMark: EpubSearchMark?,
     searchHighlightColor: Color,
     ttsHighlightInfo: SharedPlaybackFragment?,
     ttsHighlightColor: Color,
@@ -231,12 +231,12 @@ private fun VerticalPageTextBlock(
             val resolved = layout
             if (resolved != null) {
                 val overlayRects = remember(
-                    resolved, block, searchQuery, ttsHighlightInfo, highlightRanges, highlightById
+                    resolved, block, searchMark, ttsHighlightInfo, highlightRanges, highlightById
                 ) {
                     verticalOverlayRects(
                         layout = resolved,
                         block = block,
-                        searchQuery = searchQuery,
+                        searchMark = searchMark,
                         searchHighlightColor = searchHighlightColor,
                         ttsHighlightInfo = ttsHighlightInfo,
                         ttsHighlightColor = ttsHighlightColor,
@@ -293,7 +293,7 @@ private fun VerticalPageTextBlock(
 private fun verticalOverlayRects(
     layout: VerticalParagraphLayout,
     block: TextContentBlock,
-    searchQuery: String,
+    searchMark: EpubSearchMark?,
     searchHighlightColor: Color,
     ttsHighlightInfo: SharedPlaybackFragment?,
     ttsHighlightColor: Color,
@@ -301,11 +301,9 @@ private fun verticalOverlayRects(
     highlightById: Map<String, UserHighlight>
 ): List<Pair<Rect, Color>> {
     val out = mutableListOf<Pair<Rect, Color>>()
-    if (searchQuery.length >= 3) {
-        for (range in findVerticalQueryRanges(block.content.text, searchQuery)) {
-            for (rect in layout.rectsForRange(range.first, range.last + 1)) {
-                out.add(rect to searchHighlightColor)
-            }
+    searchMark?.range(block)?.let { range ->
+        for (rect in layout.rectsForRange(range.first, range.last + 1)) {
+            out.add(rect to searchHighlightColor)
         }
     }
     val fragmentRange = sharedPlaybackFragmentRangeInBlock(
@@ -328,19 +326,6 @@ private fun verticalOverlayRects(
         }
     }
     return out
-}
-
-private fun findVerticalQueryRanges(text: String, query: String): List<IntRange> {
-    if (query.isEmpty() || text.isEmpty()) return emptyList()
-    val ranges = mutableListOf<IntRange>()
-    var startIndex = 0
-    while (startIndex < text.length) {
-        val index = text.indexOf(query, startIndex, ignoreCase = true)
-        if (index == -1) break
-        ranges.add(index..(index + query.length - 1))
-        startIndex = index + query.length
-    }
-    return ranges
 }
 
 @Composable

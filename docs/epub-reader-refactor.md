@@ -54,6 +54,12 @@ One session per reader owns the draft, submission generation, results, list posi
 
 Next separate occurrence navigation from the host. Match the now confirmed two-stage Back from a distant hit, distinguish collapse, and limit native and WebView paint to the selected range. Keep the project open until the remaining acceptance matrix in the search spec is exercised.
 
+## Search 2 · resolved occurrence and navigation
+
+The session now owns exact native resolution, selection, cancellation, and the decision to rewind, show the list or exit. The host supplies live pager, chapter and history operations. Done consumes the landing already displayed. Native painters intersect the active chapter, source block and UTF-16 range with each displayed fragment. WebView paints the chosen ordinal only and preserves it across chunk restoration.
+
+665 selected tests, Android host tests, architecture, optimized APK checks and seven browser DOM fixtures passed. Pixel Test sessions 129–131 verified the two Back actions, query replacement and collapse, and 294 Anna hits. The first two highlighted distinct words on page 16 with no page movement, the third moved to 17. Restored 1649. The navigation loading layer still blocks another touch during a long preview. Next remove that blocker, test rapid retargeting, interruption and early Done, and preserve return identity across reflow.
+
 ## Ebook script policy · f3f47bee
 
 Book scripts are disabled. Keep the policy before publication markup, including the chapter head. Android injects reader helpers through the host. Shared HTML authorizes only the generated reader bootstrap and runtime with a fresh nonce. Never authorize scripts by modifying assembled book HTML. MathML and TeX are passed as quoted data. Reader WebViews intercept navigation so an untrusted document cannot replace the protected page. Keep any future interactive-book viewer isolated from reader bridges.

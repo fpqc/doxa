@@ -366,7 +366,7 @@ internal fun EpubRenderState.EpubReaderRenderSurfaces(
     window: Window?,
     motionPolicy: ReaderMotionPolicy,
     navigation: EpubReaderNavigationState,
-    searchState: SearchState,
+    searchSession: EpubSearchSession,
     locatorConverter: LocatorConverter,
     paginatedPagerState: PagerState,
     userHighlights: SnapshotStateList<UserHighlight>,
@@ -480,6 +480,7 @@ internal fun EpubRenderState.EpubReaderRenderSurfaces(
     var pullToNextProgress by pullToNextProgressState
     var pullToPrevProgress by pullToPrevProgressState
     var recapResult by recapResultState
+    val searchState = searchSession.state
     var searchHighlightTarget by searchHighlightTargetState
     var showAiHubSheet by showAiHubSheetState
     var showBars by showBarsState
@@ -616,7 +617,7 @@ internal fun EpubRenderState.EpubReaderRenderSurfaces(
                                     isDarkTheme = isDarkTheme,
                                     effectiveBg = effectiveBg,
                                     effectiveText = effectiveText,
-                                    searchQuery = searchState.searchQuery,
+                                    searchMark = searchSession.mark,
                                     fontSizeMultiplier = format.currentFontSizeEm,
                                     lineHeightMultiplier = format.currentLineHeight,
                                     paragraphGapMultiplier = format.currentParagraphGap,
@@ -978,9 +979,10 @@ internal fun EpubRenderState.EpubReaderRenderSurfaces(
                                             val target = searchHighlightTarget
                                             Timber.tag("NavDiag").d("Effect(isWebViewReady=$isWebViewReady, target=$target) triggered for chapter $targetChapterIndex.")
 
-                                            if (isWebViewReady && target != null && target.locationInSource == targetChapterIndex) {
+                                            if (isWebViewReady && target != null && target.locationInSource == targetChapterIndex &&
+                                                (!searchState.isSearchActive || (!searchSession.atOrigin &&
+                                                    target == searchState.searchResults.getOrNull(searchState.currentSearchResultIndex)))) {
                                                 Timber.tag("NavDiag").d("Highlighting condition met. Highlighting now.")
-                                                delay(200)
                                                 val webView = webViewRefForTts
                                                 if (webView != null) {
                                                     // Chunk-scoped paint + quote-anchored scroll: the
@@ -1898,7 +1900,7 @@ internal fun EpubRenderState.EpubReaderRenderSurfaces(
                                 isRightToLeftPagination = prefs.rightToLeftPagination,
                                 isTwoPageSpread = prefs.pageSpreadMode == ReaderPageSpreadMode.TWO_PAGE,
                                 pageSpreadGutterDp = format.currentSpreadGapDp,
-                                searchQuery = searchState.searchQuery,
+                                searchMark = searchSession.mark,
                                 fontSizeMultiplier = format.currentFontSizeEm,
                                 lineHeightMultiplier = format.currentLineHeight,
                                 paragraphGapMultiplier = format.currentParagraphGap,

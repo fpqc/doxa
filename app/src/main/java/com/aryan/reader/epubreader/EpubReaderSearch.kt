@@ -19,7 +19,6 @@
  */
 package com.aryan.reader.epubreader
 
-import com.aryan.reader.R
 import timber.log.Timber
 import android.webkit.WebView
 import androidx.compose.runtime.Composable
@@ -316,9 +315,9 @@ internal fun epubSearchHighlightAndScrollScript(
         .coerceAtLeast(0)
 
     return buildString {
-        append("javascript:window.CURRENT_SEARCH_QUERY = '")
+        append("javascript:window.clearSearchHighlights(); window.CURRENT_SEARCH_QUERY = '")
         append(escapeJsString(result.query))
-        append("'; window.highlightAllOccurrences(window.CURRENT_SEARCH_QUERY); ")
+        append("'; ")
         append("window.scrollToChunkOccurrence(")
         append(result.chunkIndex)
         append(", ")
@@ -387,24 +386,11 @@ fun EpubReaderSearchEffects(
     currentChapterIndex: Int,
     focusRequester: FocusRequester,
     autoFocus: Boolean = true,
+    atOrigin: Boolean = false,
 ) {
-    // 1. Auto-Highlight in WebView
-    LaunchedEffect(searchState.searchResults, currentChapterIndex) {
-        val query = searchState.searchQuery
-        if (query.isBlank()) {
-            webViewRef?.evaluateJavascript("javascript:window.clearSearchHighlights();", null)
-            return@LaunchedEffect
-        }
-
-        val resultsInCurrentChapter = searchState.searchResults.any { it.locationInSource == currentChapterIndex }
-        if (resultsInCurrentChapter) {
-            webViewRef?.let { webView ->
-                val escapedQuery = escapeJsString(query)
-                val js = "javascript:window.highlightAllOccurrences('${escapedQuery}');"
-                Timber.d("Highligting: $js")
-                webView.evaluateJavascript(js, null)
-            }
-        } else {
+    LaunchedEffect(webViewRef, searchState.currentSearchResultIndex, currentChapterIndex, atOrigin) {
+        val hit = searchState.searchResults.getOrNull(searchState.currentSearchResultIndex)
+        if (atOrigin || hit?.locationInSource != currentChapterIndex) {
             webViewRef?.evaluateJavascript("javascript:window.clearSearchHighlights();", null)
         }
     }

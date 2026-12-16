@@ -1,6 +1,8 @@
 package com.aryan.reader.epubreader
 
 import androidx.compose.ui.text.AnnotatedString
+import com.aryan.reader.paginatedreader.EpubSearchMark
+import com.aryan.reader.paginatedreader.Locator
 import com.aryan.reader.shared.ReaderLocator
 import com.aryan.reader.shared.SearchResult
 import kotlinx.coroutines.CompletableDeferred
@@ -87,5 +89,33 @@ class EpubSearchSessionTest {
             assertFalse(session.state.isSearchInProgress)
             assertTrue(session.state.showSearchResultsPanel)
         }
+    }
+
+    @Test fun backRewindsOnceAndCollapseShowsResultsDirectly() = runTest {
+        val session = EpubSearchSession(this) { listOf(hit(it, 0)) }
+        session.open(ReaderLocator(chapterIndex = 0, pageIndex = 0), null)
+        session.draft = "0018"
+        session.submit()
+        testScheduler.advanceUntilIdle()
+        session.select(0)
+        assertEquals(EpubSearchSession.Exit.LIST, session.exit(collapse = true, moved = true))
+        assertEquals(EpubSearchSession.Exit.LIST, session.exit(collapse = false, moved = false))
+        assertEquals(EpubSearchSession.Exit.REWIND, session.exit(collapse = false, moved = true))
+        session.rewind()
+        assertEquals(0, session.state.currentSearchResultIndex)
+        assertEquals(EpubSearchSession.Exit.LIST, session.exit(collapse = false, moved = true))
+        session.results()
+        assertEquals(EpubSearchSession.Exit.CLOSE, session.exit(collapse = false, moved = false))
+    }
+
+    @Test fun onlySelectedOccurrencePaintsIncludingSplitAndSingleCharacterHits() {
+        val mark = EpubSearchMark(Locator(1, 4, 7), 6)
+        assertNull(mark.inChapter(2))
+        assertNull(mark.range(3, 0, 20))
+        assertNull(mark.range(4, 0, 7))
+        assertEquals(7..12, mark.range(4, 0, 22))
+        assertEquals(7..8, mark.range(4, 0, 9))
+        assertEquals(0..3, mark.range(4, 9, 10))
+        assertEquals(2..2, mark.copy(length = 1).range(4, 5, 8))
     }
 }
