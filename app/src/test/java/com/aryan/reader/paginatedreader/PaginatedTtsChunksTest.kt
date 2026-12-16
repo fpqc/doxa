@@ -51,6 +51,6 @@ class PaginatedTtsChunksTest {
         assertEquals(source, paginatedTtsChunks(blocks, pages).single().text)
         val resumed = paginatedTtsChunks(blocks, pages, 1).single()
         assertEquals(visible, resumed.text)
-        assertEquals(start + 1, resumed.startOffsetInSource) // Intentional CI failure probe
+        assertEquals(start, resumed.startOffsetInSource)
     }
 }
