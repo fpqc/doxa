@@ -1,5 +1,11 @@
 # Doxa EPUB reader host refactoring guide
 
+## Quotation migration · boundary mapping
+
+Generation 37 is the durable coordinate space. QuotationOffsets maps two semantic layouts through their common source text, counting only parser-tagged generated spans and chapter separators. Starts follow inserted marks and exclusive ends precede them. Keep unknown paths and mismatched text out of migration. LocatorConverter rejects a known incompatible generation even before the paginator resets the cache. No output change yet.
+
+All 650 selected app tests and shared Android host suite, architecture, optimized assembly, ABI and alignment passed. Pixel Test session 76 opened chapter XVI at 70.5%. Session 75 established the previous release's cold-process and warm reopen reference. The isolated host workload samples White Heat, Arc 7, Accel World 28, SAO 29 and nested French/Japanese markup. The next checkpoint wires the adapter to book open and serialized saves together with the first changed layout.
+
 ## Ebook script policy · f3f47bee
 
 Book scripts are disabled. Keep the policy before publication markup, including the chapter head. Android injects reader helpers through the host. Shared HTML authorizes only the generated reader bootstrap and runtime with a fresh nonce. Never authorize scripts by modifying assembled book HTML. MathML and TeX are passed as quoted data. Reader WebViews intercept navigation so an untrusted document cannot replace the protected page. Keep any future interactive-book viewer isolated from reader bridges.
