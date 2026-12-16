@@ -38,16 +38,41 @@ internal class OverviewRoute(val start: Int, val target: Int) {
     }
 }
 
+/** Publish a new target before waiting for the pager to cancel its previous scroll. */
+internal class SliderJumpTarget {
+    private class Request(val spread: Int)
+    private var latest by mutableStateOf<Request?>(null)
+    val spread get() = latest?.spread
+
+    suspend fun during(target: Int, scroll: suspend () -> Unit) {
+        val request = Request(target)
+        latest = request
+        try {
+            scroll()
+        } finally {
+            if (latest === request) latest = null
+        }
+    }
+}
+
 /** One controller per reader. All discrete navigation resolves a spread before entering here. */
 class PaginatedJump internal constructor(
     private val pager: PagerState,
     private val animationsEnabled: Boolean,
 ) {
+    // The route skips the middle of a long jump. Those frames are previews, not slider input.
+    private val targetState = SliderJumpTarget()
+    internal val sliderTarget get() = targetState.spread
+
     internal var pageForSlot by mutableStateOf<((Int) -> Int)?>(null)
         private set
 
     internal suspend fun toSpread(target: Int) = with(pager) {
         if (target !in 0 until pageCount) return@with
+        targetState.during(target) { move(target) }
+    }
+
+    private suspend fun move(target: Int) = with(pager) {
         if (!animationsEnabled || target == currentPage) {
             scrollToPage(target)
             return@with

@@ -368,6 +368,7 @@ internal fun EpubReaderPageSliderLayer(
         },
         onJumpToPage = { page ->
             if (overviewOpen) {
+                slider.currentPage = page.toFloat()
                 jumpToOverviewSpread(page - 1)
                 return@EpubReaderPageSlider
             }

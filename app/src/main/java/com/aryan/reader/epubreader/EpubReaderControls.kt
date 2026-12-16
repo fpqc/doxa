@@ -701,6 +701,7 @@ fun EpubReaderPageSlider(
         modifier = modifier
     ) {
         SharedMobileEpubSlider(
+            useTouchSlop = onOverviewBookmark != null,
             returnPage = returnPage,
             returnImage = returnImage,
             onBookmarkSelected = onOverviewBookmark ?: { page -> onJumpToPage(stepForBookPage(page)) },

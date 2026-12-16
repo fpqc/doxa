@@ -67,6 +67,8 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.AbsoluteAlignment
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.semantics.clearAndSetSemantics
+import androidx.compose.ui.draw.alpha
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.ImageBitmap
@@ -136,16 +138,14 @@ fun SharedMobileEpubSlider(
     bookmarkPages: List<Int> = emptyList(),
     leadingContent: @Composable () -> Unit = {},
     onScrubPositionChange: (Int?) -> Unit = {},
+    useTouchSlop: Boolean = false,
 ) {
     val sliderStepCount = ReaderSpreadMath.sliderStepCount(pageCount, isTwoPageSpread)
     val lastSliderPosition = (sliderStepCount - 1).coerceAtLeast(0)
-    var sliderValue by remember(pageIndex, pageCount, isTwoPageSpread) {
-        mutableStateOf(
-            (ReaderSpreadMath.sliderPositionForPage(pageIndex, pageCount, isTwoPageSpread) - 1)
-                .coerceIn(0, lastSliderPosition)
-                .toFloat()
-        )
-    }
+    // Keep a live gesture independent of page updates from an interrupted jump.
+    var scrubValue by remember(pageCount, isTwoPageSpread) { mutableStateOf<Float?>(null) }
+    val sliderValue = scrubValue ?: (ReaderSpreadMath.sliderPositionForPage(pageIndex, pageCount, isTwoPageSpread) - 1)
+        .coerceIn(0, lastSliderPosition).toFloat()
     fun sliderStep(page: Int) = ReaderSpreadMath.sliderPositionForPage(page, pageCount, isTwoPageSpread) - 1
     val returnStep = returnPage?.let(::sliderStep)
     val showReturn = returnImage != null && returnStep != null && returnStep != sliderValue.roundToInt()
@@ -187,7 +187,7 @@ fun SharedMobileEpubSlider(
                 ReaderMinimalSlider(
                     value = sliderValue.coerceIn(0f, lastSliderPosition.coerceAtLeast(1).toFloat()),
                     onValueChange = {
-                        sliderValue = it
+                        scrubValue = it
                         onScrubPositionChange(
                             ReaderSpreadMath.pageNumberForSliderPosition(
                                 it.roundToInt().coerceIn(0, lastSliderPosition) + 1,
@@ -196,11 +196,14 @@ fun SharedMobileEpubSlider(
                             ) - 1
                         )
                     },
+                    useTouchSlop = useTouchSlop,
                     onValueChangeFinished = {
+                        val released = scrubValue
+                        scrubValue = null
                         onScrubPositionChange(null)
-                        onPageSelected(
+                        if (released != null) onPageSelected(
                             ReaderSpreadMath.pageNumberForSliderPosition(
-                                sliderValue.roundToInt().coerceIn(0, lastSliderPosition) + 1,
+                                released.roundToInt().coerceIn(0, lastSliderPosition) + 1,
                                 pageCount,
                                 isTwoPageSpread
                             ) - 1
@@ -262,7 +265,13 @@ fun SharedMobileEpubSlider(
                     pageCount,
                     isTwoPageSpread,
                 )
-                Text("$bookPage/$pageCount", style = MaterialTheme.typography.labelMedium, color = contentColor)
+                // Reserve the widest page number so changing digit counts cannot move the track.
+                val countStyle = MaterialTheme.typography.labelMedium.copy(fontFeatureSettings = "tnum")
+                Box(contentAlignment = Alignment.CenterEnd) {
+                    Text("$pageCount/$pageCount", Modifier.alpha(0f).clearAndSetSemantics {},
+                        style = countStyle, maxLines = 1)
+                    Text("$bookPage/$pageCount", style = countStyle, color = contentColor, maxLines = 1)
+                }
             }
         }
     }

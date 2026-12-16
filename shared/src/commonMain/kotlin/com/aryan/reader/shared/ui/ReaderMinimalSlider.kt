@@ -38,6 +38,7 @@ fun ReaderMinimalSlider(
     markerValue: Float? = null,
     markerColor: Color? = null,
     dotFractions: List<Float> = emptyList(),
+    useTouchSlop: Boolean = false,
 ) {
     var widthPx by remember { mutableFloatStateOf(0f) }
     var dragValue by remember { mutableStateOf<Float?>(null) }
@@ -51,10 +52,11 @@ fun ReaderMinimalSlider(
     }
 
     val inputModifier = if (enabled) {
-        Modifier.pointerInput(rangeStart, rangeEnd) {
+        Modifier.pointerInput(rangeStart, rangeEnd, useTouchSlop) {
             awaitEachGesture {
                 val down = awaitFirstDown(requireUnconsumed = false)
                 var gestureStarted = false
+                var dragging = !useTouchSlop
 
                 fun updateValue(offsetX: Float) {
                     val nextValue = valueForOffset(offsetX)
@@ -72,7 +74,10 @@ fun ReaderMinimalSlider(
                         val event = awaitPointerEvent(PointerEventPass.Initial)
                         val change = event.changes.firstOrNull { it.id == down.id }
                         if (change == null || !change.pressed) break
-                        updateValue(change.position.x)
+                        if (!dragging && kotlin.math.abs(change.position.x - down.position.x) > viewConfiguration.touchSlop) {
+                            dragging = true
+                        }
+                        if (dragging) updateValue(change.position.x)
                         change.consume()
                     }
                 } finally {

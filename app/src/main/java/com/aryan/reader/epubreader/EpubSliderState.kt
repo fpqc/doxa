@@ -19,6 +19,11 @@ internal class EpubSliderState {
     private var pending: Job? = null
     private var origin: ReaderLocator? = null
 
+    fun syncPage(currentStep: Int, jumpTargetSpread: Int?) {
+        if (isScrubbing) return
+        currentPage = (jumpTargetSpread?.plus(1) ?: currentStep).toFloat()
+    }
+
     fun beginPreview() {
         isScrubbing = true
     }

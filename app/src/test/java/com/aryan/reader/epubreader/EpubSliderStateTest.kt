@@ -1,6 +1,10 @@
 package com.aryan.reader.epubreader
 
 import com.aryan.reader.shared.ReaderLocator
+import kotlinx.coroutines.CoroutineStart
+import kotlinx.coroutines.awaitCancellation
+import kotlinx.coroutines.cancelAndJoin
+import kotlinx.coroutines.launch
 import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.cancel
 import kotlinx.coroutines.test.advanceTimeBy
@@ -72,5 +76,50 @@ class EpubSliderStateTest {
         backgroundScope.cancel()
         advanceTimeBy(500)
         assertEquals(3f, slider.currentPage, 0f)
+    }
+
+    @Test
+    fun longForwardAndBackwardJumpsHoldTheChosenStepUntilSettled() {
+        val slider = EpubSliderState()
+        for (route in listOf(OverviewRoute(1474, 310), OverviewRoute(310, 1474))) {
+            for (frame in 0..route.steps) {
+                slider.syncPage(route.page(frame) + 1, route.target)
+                assertEquals(route.target + 1f, slider.currentPage, 0f)
+            }
+            slider.syncPage(route.target + 1, null)
+            assertEquals(route.target + 1f, slider.currentPage, 0f)
+        }
+    }
+
+    @Test
+    fun interruptedJumpFollowsNewTargetThenYieldsToDraggingAndCancellation() {
+        val slider = EpubSliderState()
+        slider.syncPage(17, 1400)
+        slider.syncPage(18, 505)
+        assertEquals(506f, slider.currentPage, 0f)
+        slider.beginPreview()
+        slider.syncPage(20, 508)
+        slider.syncPage(21, null)
+        assertEquals(506f, slider.currentPage, 0f)
+        slider.finishScrub()
+        slider.syncPage(22, null)
+        assertEquals(22f, slider.currentPage, 0f)
+    }
+
+    @Test
+    fun earlierAnimationCleanupCannotReleaseTheLatestThumbEvenOnRepeatTaps() = runTest {
+        val target = SliderJumpTarget()
+        fun jump(page: Int) = launch(start = CoroutineStart.UNDISPATCHED) {
+            target.during(page) { awaitCancellation() }
+        }
+        val first = jump(1755)
+        val reverse = jump(428)
+        val third = jump(1755)
+        assertEquals(1755, target.spread)
+        first.cancelAndJoin()
+        reverse.cancelAndJoin()
+        assertEquals(1755, target.spread)
+        third.cancelAndJoin()
+        assertEquals(null, target.spread)
     }
 }

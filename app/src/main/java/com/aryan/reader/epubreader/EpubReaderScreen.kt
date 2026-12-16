@@ -270,6 +270,7 @@ import com.aryan.reader.shared.reader.SharedMediaOverlayProjection
 import com.aryan.reader.shared.ui.SharedMobileAutoScrollChapterAdvance
 import com.aryan.reader.shared.ui.SharedMobileEpubMediaOverlayBar
 import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.CoroutineStart
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.delay
@@ -2758,11 +2759,11 @@ fun EpubReaderHost(
         }
     }
 
-    PagerPageEffect(paginatedPagerState, isPageSliderVisible, epubSliderChromeVisible, currentRenderMode, currentPageInChapter, nativeVerticalCurrentPage, slider.isScrubbing) {
+    PagerPageEffect(paginatedPagerState, isPageSliderVisible, epubSliderChromeVisible, currentRenderMode, currentPageInChapter, nativeVerticalCurrentPage, slider.isScrubbing, paginatedJump.sliderTarget) {
         if (isPageSliderVisible && !epubSliderChromeVisible) {
             resetEpubSliderBookmark()
-        } else if (epubSliderChromeVisible && !slider.isScrubbing) {
-            slider.currentPage = currentEpubSliderPage().toFloat()
+        } else if (epubSliderChromeVisible) {
+            slider.syncPage(currentEpubSliderPage(), paginatedJump.sliderTarget.takeIf { pageOverviewOpen })
         }
     }
 
@@ -6723,7 +6724,7 @@ fun EpubReaderHost(
                     returnPage = returnBookPage.takeIf { pageOverviewOpen },
                     returnImage = overviewReturn?.thumbnail,
                     onOverviewBookmark = { page ->
-                        scope.launch { paginatedJump.toSpread(bookPageToSpread(page)) }
+                        scope.launch(start = CoroutineStart.UNDISPATCHED) { paginatedJump.toSpread(bookPageToSpread(page)) }
                     },
                     bookmarkPages = if (currentRenderMode == RenderMode.PAGINATED) recentBookmarkPages else emptyList(),
                     onOpenChapters = openChapters,
@@ -6754,7 +6755,9 @@ fun EpubReaderHost(
                     recordJump = { target, origin -> recordEpubJump(target, origin) },
                     jumpTargetForPage = { page -> sliderJumpTargetForPage(page) },
                     scrollNativeProgress = { progress -> requestNativeVerticalProgressScroll(progress) },
-                    jumpToOverviewSpread = { spread -> scope.launch { paginatedJump.toSpread(spread) } },
+                    jumpToOverviewSpread = { spread ->
+                        scope.launch(start = CoroutineStart.UNDISPATCHED) { paginatedJump.toSpread(spread) }
+                    },
                     scrollToPaginatedPage = { page ->
                         if (pageOverviewOpen) paginatedPagerState.requestScrollToPage(page)
                         else scope.launch { paginatedPagerState.scrollToPage(page) }
