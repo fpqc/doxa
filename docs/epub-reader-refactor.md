@@ -1,5 +1,10 @@
 # Doxa EPUB reader host refactoring guide
 
+## Reader backlog
+
+- [ ] Implement CSS generated quotations throughout EPUB processing. Replace fixed English pairs with language-sensitive defaults for `quotes: auto`, including French and Japanese, resolving inherited language and inline language changes. Implement cascaded and inherited `quotes`, explicit string pairs, `none`, nested and repeated deepest pairs, plus all four depth-changing content keywords. Cover underflow, hidden marks, literal strings and generated content across element boundaries. Verify visible text, selection offsets and Read Aloud against native and WebView fixtures. Address cache invalidation when processed output changes.
+  - Compare before and after on the same warmed and cold workloads, including long books with no quotes and deeply nested multilingual samples. Check parser time, allocations, pagination, first readable page, memory and settled frame times. Cache resolved pairs outside hot loops. Investigate and eliminate repeatable regressions before shipping.
+
 ## Phase three · Paginated restoration
 
 **Bug fix first · `6be42b7a`.** Publishing BookPaginator precedes startup completion. Seeded counts can be positive before cached starts replace estimates. A ConcurrentHashMap read alone also leaves snapshotFlow without an observable wakeup. A deterministic reproduction of the previous predicate failed 4/5 tests, including a simulated lookup of index 1203 instead of 1063. Observe isLoading until startup has applied available measurements. Retain the five-second fallback for stalled initialization. Full cold pagination remains asynchronous. The original Pixel miss was observed visually, without a trace proving the exact timing.
