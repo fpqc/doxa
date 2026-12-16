@@ -9,6 +9,7 @@ Usage:
     python3 scripts/i18n_check.py --lang values-de --lang values-ar
     python3 scripts/i18n_check.py --skip-coverage # structural checks only
     python3 scripts/i18n_check.py --skip-json     # skip JSON catalog sync
+    python3 scripts/i18n_check.py --baseline scripts/i18n_ci_baseline.json
     python3 scripts/i18n_check.py --strict        # warnings are errors
     python3 scripts/i18n_check.py --self-test     # run built-in self test
 
@@ -93,8 +94,12 @@ class Report:
     errors: list[str] = field(default_factory=list)
     warnings: list[str] = field(default_factory=list)
 
-    def error(self, msg: str) -> None:
+    # Keep compact diagnostics for humans, but compare every key in grouped errors.
+    issues: list[str] = field(default_factory=list)
+
+    def error(self, msg: str, *, issues: list[str] | None = None) -> None:
         self.errors.append(msg)
+        self.issues.extend(issues or [msg])
 
     def warn(self, msg: str) -> None:
         self.warnings.append(msg)
@@ -400,7 +405,8 @@ def check_json_sync(
             rep.error(
                 f"json: {len(unbaselined)} readerString keys cannot be translated anywhere "
                 f"(no values/strings.xml entry, or translatable=\"false\") and are not in "
-                f"{UNKEYED_READER_STRING_BASELINE.name}: {sorted(unbaselined)[:MAX_EXAMPLES]}"
+                f"{UNKEYED_READER_STRING_BASELINE.name}: {sorted(unbaselined)[:MAX_EXAMPLES]}",
+                issues=[f"unkeyed readerString {key}" for key in sorted(unbaselined)],
             )
         if baselined:
             rep.warn(
@@ -471,13 +477,15 @@ def check_language(
             if missing_strings:
                 rep.error(
                     f"coverage: {len(missing_strings)} base strings missing, "
-                    f"e.g. {sorted(missing_strings)[:MAX_EXAMPLES]}"
+                    f"e.g. {sorted(missing_strings)[:MAX_EXAMPLES]}",
+                    issues=[f"missing string {key}" for key in sorted(missing_strings)],
                 )
             missing_plurals = set(base_plurals) - set(xml_plurals)
             if missing_plurals:
                 rep.error(
                     f"coverage: {len(missing_plurals)} base plurals missing: "
-                    f"{sorted(missing_plurals)[:MAX_EXAMPLES]}"
+                    f"{sorted(missing_plurals)[:MAX_EXAMPLES]}",
+                    issues=[f"missing plural {key}" for key in sorted(missing_plurals)],
                 )
 
     if not skip_json:
@@ -651,6 +659,7 @@ def main(argv: list[str] | None = None) -> int:
     parser.add_argument("--lang", action="append", help="check only this folder (e.g. values-de); repeatable")
     parser.add_argument("--skip-coverage", action="store_true", help="skip base-key coverage checks")
     parser.add_argument("--skip-json", action="store_true", help="skip JSON catalog sync checks")
+    parser.add_argument("--baseline", type=Path, help="allow only recorded issue and locale pairs")
     parser.add_argument("--strict", action="store_true", help="treat warnings as errors")
     parser.add_argument("--quiet", action="store_true", help="only print per-language summary")
     parser.add_argument("--self-test", action="store_true", help="run built-in self test and exit")
@@ -730,6 +739,18 @@ def main(argv: list[str] | None = None) -> int:
         f"\nTotal: {total_errors} errors, {total_warnings} warnings "
         f"across {len(reports)} catalogs" + (" [strict]" if args.strict else "")
     )
+    if args.baseline:
+        baseline = json.loads(args.baseline.read_text(encoding="utf-8"))
+        new = [
+            (report.lang, issue)
+            for report in reports
+            for issue in report.issues
+            if report.lang not in baseline.get(issue, [])
+        ]
+        for lang, issue in new:
+            print(f"NEW {lang}: {issue}")
+        print(f"New localization issues: {len(new)}")
+        return int(bool(new or (args.strict and any(r.warnings for r in reports))))
     return 1 if total_errors else 0
 
 

@@ -1,6 +1,11 @@
 package com.aryan.reader.shared.ui
 
+import androidx.compose.runtime.AbstractApplier
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.Composition
+import androidx.compose.runtime.Recomposer
 import androidx.compose.ui.graphics.BlendMode
+import kotlin.coroutines.EmptyCoroutineContext
 import androidx.compose.ui.graphics.Color
 import com.aryan.reader.shared.ReaderTheme
 import com.aryan.reader.shared.pdf.PdfReverseColorMode
@@ -23,8 +28,27 @@ class SharedMobilePdfThumbnailThemeAndroidTest {
         assertEquals(Color(0xFF121212), sharedMobilePdfPageBackground(dark))
     }
 
+    // The filter reads the e-ink composition local. No UI nodes or frames are needed.
+    private fun inComposition(content: @Composable () -> Unit) {
+        val applier = object : AbstractApplier<Unit>(Unit) {
+            override fun insertTopDown(index: Int, instance: Unit) = Unit
+            override fun insertBottomUp(index: Int, instance: Unit) = Unit
+            override fun remove(index: Int, count: Int) = Unit
+            override fun move(from: Int, to: Int, count: Int) = Unit
+            override fun onClear() = Unit
+        }
+        val recomposer = Recomposer(EmptyCoroutineContext)
+        val composition = Composition(applier, recomposer)
+        try {
+            composition.setContent(content)
+        } finally {
+            composition.dispose()
+            recomposer.cancel()
+        }
+    }
+
     @Test
-    fun `thumbnail applies selected theme filter unless bitmap already baked`() {
+    fun `thumbnail applies selected theme filter unless bitmap already baked`() = inComposition {
         // no_theme never tints, regardless of phone dark mode.
         assertNull(sharedMobilePdfThumbnailColorFilter(noTheme))
         assertNull(
