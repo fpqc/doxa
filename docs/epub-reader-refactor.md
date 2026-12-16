@@ -2,14 +2,14 @@
 
 ## Phase two · Reader coordination
 
-**Active.** Use the latest checkpoint here and the Doxa history. Phase one evidence below predates the new curl generator. Phase two starts from 0.9.4 (586cd882), with documentation correction 5ca3b881. Build in an isolated snapshot when another agent is working in the checkout.
+**Completed.** Use the latest checkpoint here and the Doxa history. Phase one evidence below predates the new curl generator. Phase two starts from 0.9.4 (586cd882), with documentation correction 5ca3b881. Build in an isolated snapshot when another agent is working in the checkout.
 
 - [x] Reinspect the host, existing sync controller, service request registry, navigation and renderer contracts.
 - [x] Capture optimized 0.9.4, tests and Pixel measurements.
 - [x] Resolve saved jumps. The host decodes the same synthetic location differently in three branches. Decode once, then preserve the native and paginated lookup order and the WebView chunk and scroll distinctions. Test malformed locations, missing targets and suspension. Keep the navigation epoch, history writes, Compose reads and actual scrolling with their current owners.
 - [x] Isolate speech attachment. The host currently binds the visible reader, handles service callbacks, transfers pending permission requests and restores a held passage. Test replacement, stale Ready, focus, background and disposal. Preserve effect keys and latest callbacks.
 - [x] Reassess Sync load routing. The controller decides what to do. Only move the handling of its effects if the destination, request and cancellation contracts can be exercised independently.
-- [ ] Close out with performance and remaining risks.
+- [x] Close out with performance and remaining risks.
 
 Do not merge search previews with confirmed jumps. Search cancels its own pending job and confirms against an earlier origin. Keep paginated and vertical renderer readiness independent. No changes to slider availability, generated curl geometry, speech boundaries or saved formats. Test the reader suites, architecture rule and isolated optimized release after each change. Compare the same settled book and gestures, and exercise the affected paths before committing.
 
@@ -24,6 +24,14 @@ Do not merge search previews with confirmed jumps. Search cancels its own pendin
 **Service binding · `fa715dd0`**. EpubSpeechBinding owns visible reader registration, matching a service session, held playback and permission transfer. Lifecycle registration, latest callbacks and disposal remain in Compose. Seven new tests (569 total), architecture, optimized APK, alignment and EPUB open passed. p2binding warm 25/4929 janky, p99 15/16/14/14 ms, PSS 147-170 MiB, landing 139. Slider, selected text, return and resumed speech matched baseline. The slider track shifts with a return thumbnail. An initial run selected across X to XI, then a run from cover matched 1064 to 1065. Paused audio stayed paused on return to the app. With overview holding playback, Home and resume preserved the passage and closing controls resumed that text. Restored 17. Next isolate ordered transport effects and load dispatch. Do not move permission UI, queue submission, renderer readiness or lifecycle keys.
 
 **Sync loads · `559e0fca`**. EpubSyncLoad registers requests before dispatch, routes page, passage and vertical targets, and checks for replacement after lookup. Compose still handles transport, permissions and rendering. Five new tests (574 total), architecture, optimized build, archive, alignment and EPUB open passed. p2load warm 22/4980 janky (0.44%), p99 15/14/14/15 ms, PSS 147-169 MiB, landing 139. Slider selection, return and resumed page 1065 matched baseline screenshots below the status bar. Verified chapter turnover, paused reattachment, overview hold across Home and resume on close, native vertical and WebView speech starts. WebView resumed the first partly visible sentence after scrolling during playback and after browsing with controls open. Stopped speech and returned to paginated page 17. Leave direct transport calls in the host. They depend on live UI state and lack a separate decision to test.
+
+### Phase two conclusion
+
+All three checkpoints preserved the original 556 test cases and added 18. Measured warm jank ranged from 0.40% to 0.51% across four builds. The last build was within 1 ms of baseline p99 in every batch. These short runs show no clear slowdown. They cannot establish a speedup or measure cold pagination.
+
+To repeat locally, use the workspace reader-check Gradle init script for the isolated optimized package and run `:app:assembleOssRelease`, `:verifyCodebaseArchitecture` and `:app:testOssDebugUnitTest` with filters for com.aryan.reader packages epubreader.*, paginatedreader.*, tts.* and class ReadingPositionFlushCadenceTest. Keep local device evidence outside Git. Reproduce the cover start, profile, viewport and warm-up above before comparing results.
+
+**Next investigation.** Trace the saved locator, estimated and cached chapter counts, loading flag and resolved spread on a missed reopen. PaginatedReader can publish its paginator before loading completes. EpubReaderScreen waits up to five seconds for a positive chapter count via snapshotFlow over a ConcurrentHashMap. A positive estimate can pass early and map writes alone do not invalidate Compose snapshots. This is a possible explanation, still unconfirmed. Reproduce with delayed cache loading and cancellation before changing readiness or fallback timing. Keep this behavior fix separate from the completed extractions.
 
 ## Phase one
 
