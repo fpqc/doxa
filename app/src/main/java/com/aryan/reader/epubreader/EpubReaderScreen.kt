@@ -2269,61 +2269,29 @@ fun EpubReaderHost(
     val latestApplySync by rememberUpdatedState(::applySync)
     val latestVisiblePosition by rememberUpdatedState(::visibleSpeechPosition)
     val latestReaderVisible by rememberUpdatedState(::readerVisible)
-    val readerBook = bookId
     DisposableEffect(syncLifecycle, bookId, syncSpeechOnTurn) {
-        val binding = object : ReaderSpeechRequests.VisibleReader {
-            override val bookId = readerBook
-            override val suppressPlayback get() = syncSpeechOnTurn && latestReaderVisible() && (controlsVisible() || syncController.suppressPlayback)
-            override fun externalPlay(): Boolean {
-                if (!syncSpeechOnTurn || !latestReaderVisible()) return false
-                if (controlsVisible()) latestApplySync(SyncEvent.Open(latestVisiblePosition()))
-                val held = syncController.state.phase is SyncPhase.Held
-                latestApplySync(SyncEvent.ExternalPlay)
-                return held
-            }
-            override fun pause() = latestApplySync(SyncEvent.Pause)
-            override fun stop() = latestApplySync(SyncEvent.Stop)
-            override fun interruption(active: Boolean) =
-                latestApplySync(if (active) SyncEvent.Interrupted else SyncEvent.FocusReturned)
-            override fun ready(request: Long) {
-                if (ReaderSpeechRequests.valid(request)) latestApplySync(SyncEvent.Ready(syncController.state.request))
-            }
-        }
-        fun detach() {
-            if (ReaderSpeechRequests.visible === binding) {
-                ReaderSpeechRequests.visible = null
-                val previous = ReaderSpeechRequests.current()
-                val detachedRequest = ReaderSpeechRequests.next()
-                permissionStart.onDetach(previous, detachedRequest)
-                syncController.detach(detachedRequest)
-            }
-        }
-        fun attach() {
-            if (!syncSpeechOnTurn || !latestReaderVisible()) return
-            ReaderSpeechRequests.visible = binding
-            if (ReaderSpeechRequests.interruptedBook == readerBook) binding.interruption(true)
-            val playback = ttsController.ttsState.value
-            val sameSession = playback.playbackSource == "READER" && playback.bookId == readerBook &&
-                !playback.sessionEndedByStop && !playback.sessionFinished
-            syncController.restoreHold(ReaderSpeechRequests.current(), sameSession && !playback.isPlaying)
-            if (sameSession) {
-                latestApplySync(SyncEvent.Adopt(playback.isPlaying || playback.isLoading))
-                if (controlsVisible()) latestApplySync(SyncEvent.Open(latestVisiblePosition()))
-                else latestApplySync(SyncEvent.Close(latestVisiblePosition()))
-            }
-        }
+        val binding = EpubSpeechBinding(
+            bookId = bookId,
+            controller = syncController,
+            permission = permissionStart,
+            active = { syncSpeechOnTurn && latestReaderVisible() },
+            controlsVisible = ::controlsVisible,
+            position = { latestVisiblePosition() },
+            playback = { ttsController.ttsState.value },
+            send = { latestApplySync(it) },
+        )
         val observer = LifecycleEventObserver { _, event ->
             when (event) {
-                Lifecycle.Event.ON_RESUME -> attach()
-                Lifecycle.Event.ON_PAUSE, Lifecycle.Event.ON_STOP -> detach()
+                Lifecycle.Event.ON_RESUME -> binding.attach()
+                Lifecycle.Event.ON_PAUSE, Lifecycle.Event.ON_STOP -> binding.detach()
                 else -> Unit
             }
         }
         syncLifecycle.addObserver(observer)
-        attach()
+        binding.attach()
         onDispose {
             syncLifecycle.removeObserver(observer)
-            detach()
+            binding.detach()
             if (syncSpeechOnTurn) syncController.dispatch(SyncEvent.Detach)
             permissionStart.clear()
         }
