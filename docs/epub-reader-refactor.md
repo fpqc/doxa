@@ -4,8 +4,12 @@
 
 Baseline 4dc29839 with 635 selected tests. The shared WebView callback can mistake a periodic save for the exit reply. The independent 1.5 second timer can also navigate before a late callback navigates again.
 
-- [ ] Route Back and toolbar exit through one per-book request. Preserve native and paginated saves, the WebView progress calculation and the existing outer deadline. Keep lifecycle flushes and recap independent.
-- [ ] Check missing, stale and late replies, repeated requests, cancellation and ordered writes. Verify the optimized build on Pixel Test with WebView close and reopen and the settled overview workload.
+- [x] Route Back and toolbar exit through one per-book request. Preserve native and paginated saves, the WebView progress calculation and the existing outer deadline. Keep lifecycle flushes and recap independent.
+- [x] Check missing, stale and late replies, repeated requests, cancellation and ordered writes. Verify the optimized build on Pixel Test with WebView close and reopen and the settled overview workload.
+
+**Completed · 7f87d60e.** The exit coordinator admits one request and owns navigation. Only its own live WebView result can refine the final position. Disposal retains the existing fallback. All 642 selected tests passed with architecture, optimized assembly, archive and alignment checks. Pixel Test sessions 68–71 used readercheck 0020a8a09ccb3f5f02c577588e1c5d586e04148d11a6923e50bd42728bac4454. Chapter XVI before Back and after reopen matched pixel for pixel below the status bar. After 80 warmup and 80 measured overview flings, 21/4898 frames were janky (0.43%), p99 13/15/14/13 ms, PSS 226–242 MiB. Selected page 1142 and returned to 17, then restored 1475 exactly. Repeated Back and timing failures were exercised in unit tests.
+
+**Next decision.** Block publication scripts before further bridge work. Recap still shares a callback with background saves. Give it its own bounded request, test exact and fallback text limits and reject stale results before starting a recap.
 
 ## Slider correction after phase seven · 879ebcad
 
