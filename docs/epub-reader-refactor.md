@@ -6,6 +6,28 @@ Book scripts are disabled. Keep the policy before publication markup, including 
 
 All 644 selected app tests and 3220 shared Android host tests passed along with architecture, optimized assembly, archive and alignment checks. A local Edge control exercised inline head and body scripts, an external file, load and SVG handlers, and a dynamically inserted handler. Both policies blocked book code and only the shared policy ran the authorized script. This fixture tested browser policy separately from the phone. Pixel Test session 72 stopped at an unexpected library screen after installation. Session 73 verified that screen and opened War and Peace, switched to WebView, closed, reopened and restored paginated page 1475. All four reading crops matched phase eight. Session 74 verified SHA-256 2627062d1e4b998e6e839d1a0fd05482c53d7c85d9e0cbdf132791fdcf4b4aa4.
 
+## Generated quotation audit · step 1
+
+**Stop before changing bare q.** In `CssQuoteKeywordsReproTest.generatedMarksMoveSemanticCfiAndSpeechOffsetsWithinTheSameParagraph`, the same HTML `Read <q>Alpha</q>. Next word.` has one block and one CFI path in both layouts. With marks hidden, Alpha begins at 5 and Next at 12. With the existing keyword rules they begin at 6 and 14. A saved offset of 12 now lands on punctuation. This also happens with entirely valid short paragraphs. Clamping to the new length cannot repair it.
+
+### Where the numbers come from
+
+- `93038c1d` is already in Doxa. Keep `CssQuoteDepth`, its document-order use, literal strings, suppressed marks, underflow and speech expectations. There is no language resolver in this path. The old bare-q expectation is a separate missing [HTML default rule](https://html.spec.whatwg.org/multipage/rendering.html#phrasing-content-3).
+- In shared `readerJvmMain/…/HtmlParser.kt`, inline `appendGeneratedContent` writes into the paragraph builder and labels pseudo spans. Chunk starts advance by the full builder length in UTF-16 units. Block pseudo content can create a separate paragraph. Adding text can change chunk boundaries and block numbers as well as offsets. A pseudo span alone does not identify the source boundary for every possible break.
+- `BookPaginator` indexes page fragments using `startCharOffsetInSource` plus displayed length. `PaginatedReaderSelection` and `PaginatedHighlightPageScope` use element-relative ranges. `NativeVerticalReaderScreen` consumes these block offsets too. `paginatedTtsChunks` anchors speech to the original styled block, including generated characters, before page splitting.
+- `EpubReaderSearch` visits extracted DOM nodes after replacements. Generated characters are absent there. WebView text nodes also omit them. `readerTtsRangeForText` retries only for q and removes literal keyword names. It cannot reconcile actual generated characters. Keep the WebView matching change last and preserve literal punctuation.
+- `LocatorConverter.getLocatorFromCfi` adds the parsed local offset to the block start. `semanticCfiForBlock` subtracts it. Neither operation translates generated runs. `RecentFilesRepository` persists chapter, block and offset with an optional WebView CFI in `ReadingProgressEntity`. Highlights have a CFI and selected text. These records live outside the disposable page cache. An old native CFI can already include synthetic marks.
+
+### Cache and migration boundary
+
+`BookCacheEntities.kt` currently uses processing generation 37 and page format 16. `BookProcessingWorker` records the generation. `BookPaginator` clears stale book cache entries and checks both versions for rendered pages. `LocatorConverter.getProcessedChapterSafely` can read chapter data through `BookCacheDao.getProcessedChapter` without its own generation check. Guard that early read as part of migration. The extraction cache holds source HTML and has a separate version. No output changed in this audit. Bump processing generation with each change to persisted semantic output, even if the page serialization format stays unchanged.
+
+**Required prerequisite.** Before step 2, retain a versioned conversion between source and displayed ranges shared by both native renderers, selection, search and speech. Reconstruct legacy boundaries from the old parse before replacing caches, including cold opens without cached blocks. Map both annotation endpoints and reading anchors via a stable source position, with explicit affinity at inserted marks. Keep old data intact if conversion is ambiguous. Verify a reopen after migration and a second reopen without a second conversion. A stylesheet-only change would silently reinterpret existing data. This exceeds the requested default-rule step, so no rendering or stored data changes are included here.
+
+Resume with bare q and nesting, then inherited CSS pairs, then language defaults, then minimal WebView speech matching. Gate each behavior change on the quote and no-quote corpus, both native surfaces, cross-boundary selection/search/speech and the cold and warm measurements in the backlog.
+
+**Validation.** All 645 selected app tests, 3220 shared Android host tests and architecture checks passed. Optimized assembly produced the identical APK verified in Test session 74. No production changes, cache bump or quotation performance results in this step. The live device check covered ordinary reading, not quote-boundary interactions.
+
 ## Phase eight · Reader exit
 
 Baseline 4dc29839 with 635 selected tests. The shared WebView callback can mistake a periodic save for the exit reply. The independent 1.5 second timer can also navigate before a late callback navigates again.

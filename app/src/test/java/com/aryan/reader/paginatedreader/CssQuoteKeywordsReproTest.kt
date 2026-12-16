@@ -65,6 +65,49 @@ class CssQuoteKeywordsReproTest {
         )
     }
 
+    @Test
+    fun generatedMarksMoveSemanticCfiAndSpeechOffsetsWithinTheSameParagraph() {
+        val size = Constraints(maxWidth = 400, maxHeight = 800)
+        val style = TextStyle(fontSize = 16.sp)
+        val density = Density(1f)
+        val html = """<p>Read <q>Alpha</q>. Next word.</p>"""
+
+        fun render(before: String, after: String): Pair<SemanticTextBlock, List<TtsChunk>> {
+            fun rules(css: String) = CssParser.parse(css, null, 16f, 1f, size, false).rules
+            val css = "q::before { content: $before; } q::after { content: $after; }"
+            val blocks = androidHtmlToSemanticBlocks(
+                html, rules(UserAgentStylesheet.default).merge(rules(css)),
+                style, "chapter.xhtml", "", density, emptyMap(), size
+            )
+            val styled = ContentStyler(
+                style, emptyMap(), density, false, Color.White, Color.Black,
+                "chapter.xhtml", "", ReaderTypographyLayer()
+            ).style(blocks)
+            return blocks.filterIsInstance<SemanticTextBlock>().single() to paginatedTtsChunks(styled, emptyList())
+        }
+
+        // Force both layouts so the audit remains meaningful when bare q defaults change.
+        val (plain, plainSpeech) = render("none", "none")
+        val (marked, markedSpeech) = render("open-quote", "close-quote")
+        assertEquals(plain.blockIndex, marked.blockIndex)
+        assertEquals(requireNotNull(plain.cfi), marked.cfi)
+        for ((word, shift) in listOf("Alpha" to 1, "Next" to 2)) {
+            fun offset(block: SemanticTextBlock): Int {
+                val index = block.text.indexOf(word)
+                require(index >= 0)
+                val point = semanticCfiForBlock(block, block.startCharOffsetInSource + index)
+                return parseSemanticCfi(requireNotNull(point)).charOffset
+            }
+            fun speechOffset(chunks: List<TtsChunk>): Int {
+                val chunk = chunks.single { word in it.text }
+                return chunk.startOffsetInSource + chunk.text.indexOf(word)
+            }
+            assertEquals(offset(plain) + shift, offset(marked))
+            assertEquals(offset(plain), speechOffset(plainSpeech))
+            assertEquals(offset(marked), speechOffset(markedSpeech))
+        }
+    }
+
     private fun assertPageAndSpeechText(
         html: String,
         css: String,
