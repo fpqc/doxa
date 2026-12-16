@@ -1,5 +1,24 @@
 # Doxa EPUB reader host refactoring guide
 
+## Phase two · Reader coordination
+
+**Active.** Use the latest checkpoint here and the Doxa history. Phase one evidence below predates the new curl generator. Phase two starts from 0.9.4 (586cd882), with documentation correction 5ca3b881. Build in an isolated snapshot when another agent is working in the checkout.
+
+- [x] Reinspect the host, existing sync controller, service request registry, navigation and renderer contracts.
+- [x] Capture optimized 0.9.4, tests and Pixel measurements.
+- [ ] Resolve saved jumps. The host decodes the same synthetic location differently in three branches. Decode once, then preserve the native and paginated lookup order and the WebView chunk and scroll distinctions. Test malformed locations, missing targets and suspension. Keep the navigation epoch, history writes, Compose reads and actual scrolling with their current owners.
+- [ ] Isolate speech attachment. The host currently binds the visible reader, handles service callbacks, transfers pending permission requests and restores a held passage. Test replacement, stale Ready, focus, background and disposal. Preserve effect keys and latest callbacks.
+- [ ] Reassess Sync load routing. The controller decides what to do. Only move the handling of its effects if the destination, request and cancellation contracts can be exercised independently.
+- [ ] Close out with performance and remaining risks.
+
+Do not merge search previews with confirmed jumps. Search cancels its own pending job and confirms against an earlier origin. Keep paginated and vertical renderer readiness independent. No changes to slider availability, generated curl geometry, speech boundaries or saved formats. Test the reader suites, architecture rule and isolated optimized release after each change. Compare the same settled book and gestures, and exercise the affected paths before committing.
+
+### Phase two evidence
+
+**0.9.4 baseline** in the workspace at p2-reader/build/reader-checks/p2base. The isolated readercheck build uses the same optimization as release, with a different app ID and debug certificate. APK SHA-256 `7dc60c2508575c9c5b3134855f3aa2336361c1fda859002b24de54440d67d767`. Gradle architecture check, 556 reader tests, archive integrity and 16 KB alignment passed. Pixel 8 Pro Test, 1008x2244, Peace.epub, 2098 pages, paginated single. Start at 17, reset to cover in overview, warm with 80 flings and measure the next 80 as in phase one. Thermal 0, battery 24.9-25.1 C. Janky 19/4779 (0.40%), p99 14/14/14/15 ms, PSS 148-167 MiB, first landing 137. Slider to 1064 and return to 17. Native jumped to 840/1545, both vertical Back paths returned to chapter I. Returning to paginated left a history bar that shifted the next slider tap. Repeat reopen from cover with empty history for comparison. Reopen returned to VII 2/5 at 50.6%. Selection, overview hold, resume on 1065 and background/foreground while paused verified with media metadata. Stopped and restored page 17.
+
+## Phase one
+
 **Completed through `a898197b`.** The six implementation commits below were validated independently. The original brief and investigation remain for reference.
 
 ## Project tracker
