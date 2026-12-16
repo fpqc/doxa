@@ -116,7 +116,10 @@ import com.aryan.reader.shared.ui.SharedSelectionMenuViewport
 import com.aryan.reader.shared.ui.SharedReaderHighlightPaletteSpectrumButton
 import com.aryan.reader.shared.ui.sharedSelectionMenuPlacement
 import com.aryan.reader.paginatedreader.resolveEpubNoteHtml
+import androidx.compose.runtime.rememberCoroutineScope
+import com.aryan.reader.BuildConfig
 import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
 import org.json.JSONObject
 import timber.log.Timber
@@ -129,20 +132,6 @@ private const val TAG_LINK_NAV = "LINK_NAV"
 private const val TAG_VERTICAL_JITTER = "EpubVerticalJitter"
 private const val TAG_ANDROID_HIGHLIGHT_RENDER_DIAG = "AndroidHighlightRenderDiag"
 private const val TAG_BLANK_PAGE_DIAG = "EpubBlankDiag"
-private val READER_WEB_VIEW_JS_INTERFACES = arrayOf(
-    "PageInfoReporter",
-    "ProgressReporter",
-    "ContentBridge",
-    "HighlightBridge",
-    "AutoScrollBridge",
-    "CfiBridge",
-    "SnippetBridge",
-    "TtsBridge",
-    "AiBridge",
-    "FootnoteBridge",
-    "LinkNavBridge"
-)
-
 private class WebViewRuntimeApplierState {
     var fontCss: String? = null
     var styleSignature: String? = null
@@ -202,21 +191,6 @@ private class WebViewRuntimeApplierState {
             pendingUpdateCount = 0
             lastPendingUpdateLogAt = now
         }
-    }
-}
-
-private fun WebView.releaseReaderResources() {
-    try {
-        stopLoading()
-        READER_WEB_VIEW_JS_INTERFACES.forEach { removeJavascriptInterface(it) }
-        webChromeClient = null
-        webViewClient = WebViewClient()
-        loadDataWithBaseURL(null, "", "text/html", "UTF-8", null)
-        clearHistory()
-        removeAllViews()
-        destroy()
-    } catch (e: Exception) {
-        Timber.w(e, "Failed to fully release EPUB WebView resources")
     }
 }
 
@@ -973,6 +947,7 @@ fun ChapterWebView(
     var showExternalLinkDialog by remember { mutableStateOf<String?>(null) }
     val context = LocalContext.current
     val density = LocalDensity.current
+    val diagnosticsScope = rememberCoroutineScope()
     var localWebViewRef by remember { mutableStateOf<WebView?>(null) }
 
     // This WebView builds its own document shell, so the panel class and the desaturation
@@ -1396,12 +1371,14 @@ fun ChapterWebView(
                             Timber.d(
                                 "onPageFinished. Injecting CSS and Font: ${currentFontFamily.fontFamilyName}"
                             )
-                            view?.let { webView ->
+                            if (BuildConfig.DEBUG && view != null) {
                                 listOf(600L, 3_000L).forEach { delayMillis ->
-                                    webView.postDelayed(
-                                        { dumpReaderLayoutDiagnostics(webView, "pageFinished+${delayMillis}ms") },
-                                        delayMillis
-                                    )
+                                    diagnosticsScope.launch {
+                                        delay(delayMillis)
+                                        if (localWebViewRef === view) {
+                                            dumpReaderLayoutDiagnostics(view, "pageFinished+${delayMillis}ms")
+                                        }
+                                    }
                                 }
                             }
 
@@ -1701,10 +1678,12 @@ fun ChapterWebView(
                 if (localWebViewRef === releasedWebView) {
                     localWebViewRef = null
                 }
-                customMenuState?.finishActionModeCallback?.invoke()
+                val finishMenu = customMenuState?.finishActionModeCallback
                 customMenuState = null
-                onWebViewDisposed(releasedWebView)
-                releasedWebView.releaseReaderResources()
+                releasedWebView.releaseReaderResources(
+                    finishMenu = { finishMenu?.invoke() },
+                    detach = { onWebViewDisposed(releasedWebView) }
+                )
             },
             update = { webView ->
                 localWebViewRef = webView

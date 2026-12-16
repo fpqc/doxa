@@ -633,9 +633,13 @@ class InteractiveWebView(
     }
 
     override fun destroy() {
-        clearPendingSelectionWork()
-        finishLocalSelectionActionMode()
-        super.destroy()
+        try {
+            removeCallbacks(finishSpeechScroll)
+            clearPendingSelectionWork()
+            finishLocalSelectionActionMode()
+        } finally {
+            super.destroy()
+        }
     }
 
     private class LocalSelectionActionMode(
