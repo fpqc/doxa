@@ -1,5 +1,15 @@
 # Doxa EPUB reader host refactoring guide
 
+## Phase three · Paginated restoration
+
+**Bug fix first · `6be42b7a`.** Publishing BookPaginator precedes startup completion. Seeded counts can be positive before cached starts replace estimates. A ConcurrentHashMap read alone also leaves snapshotFlow without an observable wakeup. A deterministic reproduction of the previous predicate failed 4/5 tests, including a simulated lookup of index 1203 instead of 1063. Observe isLoading until startup has applied available measurements. Retain the five-second fallback for stalled initialization. Full cold pagination remains asynchronous. The original Pixel miss was observed visually, without a trace proving the exact timing.
+
+Optimized readercheck at restore in the local evidence directory passed 579 reader tests, architecture, archive, alignment and six Pixel Test trials. Each trial selected page 1064 from the cover, exited and reopened the book. Every screenshot below the status bar matched the original page. Baseline missed once in six. This sample cannot rule out every race.
+
+- [x] Trace initial load, both mode switch entry paths and the save guard. Keep the book-keyed effect, pager, initialization flag and reconfiguration suppression in Compose.
+- [ ] Extract paginated destination resolution. Preserve the live locator after readiness, switch chapter before initial chapter for fallback, raw book page before clamping, the two-second spread wait and cancellation. Test with a delayed pager and verify on the same optimized workload.
+- [ ] Reassess remaining mode handoffs after measuring. Avoid combining WebView JavaScript callbacks with native scrolling or changing pagination.
+
 ## Phase two · Reader coordination
 
 **Completed.** Use the latest checkpoint here and the Doxa history. Phase one evidence below predates the new curl generator. Phase two starts from 0.9.4 (586cd882), with documentation correction 5ca3b881. Build in an isolated snapshot when another agent is working in the checkout.
@@ -31,7 +41,7 @@ All three checkpoints preserved the original 556 test cases and added 18. Measur
 
 To repeat locally, use the workspace reader-check Gradle init script for the isolated optimized package and run `:app:assembleOssRelease`, `:verifyCodebaseArchitecture` and `:app:testOssDebugUnitTest` with filters for com.aryan.reader packages epubreader.*, paginatedreader.*, tts.* and class ReadingPositionFlushCadenceTest. Keep local device evidence outside Git. Reproduce the cover start, profile, viewport and warm-up above before comparing results.
 
-**Next investigation.** Trace the saved locator, estimated and cached chapter counts, loading flag and resolved spread on a missed reopen. PaginatedReader can publish its paginator before loading completes. EpubReaderScreen waits up to five seconds for a positive chapter count via snapshotFlow over a ConcurrentHashMap. A positive estimate can pass early and map writes alone do not invalidate Compose snapshots. This is a possible explanation, still unconfirmed. Reproduce with delayed cache loading and cancellation before changing readiness or fallback timing. Keep this behavior fix separate from the completed extractions.
+**Investigation at phase two close (see phase three for the fix).** Trace the saved locator, estimated and cached chapter counts, loading flag and resolved spread on a missed reopen. PaginatedReader can publish its paginator before loading completes. EpubReaderScreen waits up to five seconds for a positive chapter count via snapshotFlow over a ConcurrentHashMap. A positive estimate can pass early and map writes alone do not invalidate Compose snapshots. This is a possible explanation, still unconfirmed. Reproduce with delayed cache loading and cancellation before changing readiness or fallback timing. Keep this behavior fix separate from the completed extractions.
 
 ## Phase one
 
