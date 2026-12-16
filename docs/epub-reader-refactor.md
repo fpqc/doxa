@@ -1,5 +1,12 @@
 # Doxa EPUB reader host refactoring guide
 
+## Phase eight · Reader exit
+
+Baseline 4dc29839 with 635 selected tests. The shared WebView callback can mistake a periodic save for the exit reply. The independent 1.5 second timer can also navigate before a late callback navigates again.
+
+- [ ] Route Back and toolbar exit through one per-book request. Preserve native and paginated saves, the WebView progress calculation and the existing outer deadline. Keep lifecycle flushes and recap independent.
+- [ ] Check missing, stale and late replies, repeated requests, cancellation and ordered writes. Verify the optimized build on Pixel Test with WebView close and reopen and the settled overview workload.
+
 ## Slider correction after phase seven · 879ebcad
 
 The paginated jump controller now publishes the newest destination before waiting for pager ownership. Only that request can release it. Keep direct drags independent and preserve the existing page animation. The [search specification](in-book-search.md#repeated-destinations-during-a-jump) records how repeated destinations should behave.
