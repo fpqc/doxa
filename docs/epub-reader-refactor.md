@@ -6,6 +6,14 @@ Generation 37 is the durable coordinate space. QuotationOffsets maps two semanti
 
 All 650 selected app tests and shared Android host suite, architecture, optimized assembly, ABI and alignment passed. Pixel Test session 76 opened chapter XVI at 70.5%. Session 75 established the previous release's cold-process and warm reopen reference. The isolated host workload samples White Heat, Arc 7, Accel World 28, SAO 29 and nested French/Japanese markup. The next checkpoint wires the adapter to book open and serialized saves together with the first changed layout.
 
+## Quotation step 2 · native defaults and persistence
+
+Processing 38 enables bare q at user-agent priority. The host builds an off-main-thread map only for candidate chapters as saved anchors are needed. It reads and writes generation 37 coordinates so synced records keep the same meaning across upgrades. Both layouts use the same HTML, replacement rules and CSS. The per-book cache holds boundaries, not paragraph text. DOM-only paths and unmappable anchors remain unchanged. The native searcher consults displayed blocks for affected chapters. The integration tests cover two opens, saved range round-trip, author suppression and selection, search and speech crossing an inserted mark. No WebView engine changes.
+
+653 selected app tests plus one local workload, shared host tests, architecture, optimized assembly, ABI and alignment passed. Pixel Test 77–79 opened and restored 1475 exactly. Process-cold and two warm page sightings were 1.74/1.74/1.93 seconds vs 1.33/2.14/1.90 in session 75, including capture time. The 80 warmup and 80 measured flings produced 23/4827 janky frames (p99 13/15/14/15 ms), vs 45/4898 (18/16/17/16 ms) on the prior APK in 80–81. A hitch near repeated touch entry remains under investigation. Both versions wait two frame callbacks before the first fling delta. Check motion separately from presentation deadlines.
+
+Discard wall timings taken alongside R8. Alternating legacy and current in one idle JVM, 10 warm median parse/paginate ms for White Heat 27/41 to 20/39, Arc 7 1.7/3.6 to 1.8/3.5, Accel World 11/16 to 12/17, SAO 12/23 to 12/19, explicit nested fixture 3.7/2.1 to 3.5/1.8. Corresponding parser allocations were stable within 0.1 MB. Next extend the existing depth tracker with cascaded pairs and rerun the same cases.
+
 ## Ebook script policy · f3f47bee
 
 Book scripts are disabled. Keep the policy before publication markup, including the chapter head. Android injects reader helpers through the host. Shared HTML authorizes only the generated reader bootstrap and runtime with a fresh nonce. Never authorize scripts by modifying assembled book HTML. MathML and TeX are passed as quoted data. Reader WebViews intercept navigation so an untrusted document cannot replace the protected page. Keep any future interactive-book viewer isolated from reader bridges.

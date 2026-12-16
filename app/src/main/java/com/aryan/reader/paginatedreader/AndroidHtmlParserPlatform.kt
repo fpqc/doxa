@@ -66,7 +66,8 @@ fun androidHtmlToSemanticBlocks(
     constraints: androidx.compose.ui.unit.Constraints,
     imageDimensionsCache: Map<String, Pair<Float, Float>> = emptyMap(),
     mathSvgCache: Map<String, String> = emptyMap(),
-    adaptThemeColors: Boolean = false
+    adaptThemeColors: Boolean = false,
+    legacyQuotes: Boolean = false
 ): List<SemanticBlock> {
     return htmlToSemanticBlocks(
         html = html,
@@ -81,6 +82,6 @@ fun androidHtmlToSemanticBlocks(
         mathSvgCache = mathSvgCache,
         resourceResolver = AndroidHtmlResourceResolver,
         fontFamilyLoader = AndroidHtmlFontFamilyLoader,
-        adaptThemeColors = adaptThemeColors
+        adaptThemeColors = adaptThemeColors, legacyQuotes = legacyQuotes
     )
 }

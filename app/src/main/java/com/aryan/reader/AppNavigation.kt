@@ -516,7 +516,11 @@ fun AppNavigation(
                         val customFonts by viewModel.customFonts.collectAsStateWithLifecycle()
 
                         Box(modifier = Modifier.fillMaxSize()) {
+                            val quoteMigration = androidx.compose.runtime.remember(epubBook) {
+                                com.aryan.reader.epubreader.EpubQuoteMigration(epubBook, context, uiState.selectedBookId)
+                            }
                             EpubReaderScreen(
+                                quoteMigration = quoteMigration,
                                 epubBook = epubBook,
                                 renderMode = renderMode,
                                 initialLocator = initialLocator,
@@ -531,7 +535,7 @@ fun AppNavigation(
                                 onSavePosition = { locator, cfiForWebView, progress ->
                                     Timber.d("Auto-saving EPUB position: Locator $locator, Progress $progress%")
                                     epubUri?.let { uri ->
-                                        viewModel.saveEpubReadingPosition(uri, locator, cfiForWebView, progress)
+                                        viewModel.saveEpubReadingPosition(uri, locator, cfiForWebView, progress, quoteMigration::store)
                                     }
                                 },
                                 onBookmarksChanged = { bookmarksJson ->

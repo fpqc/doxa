@@ -28,7 +28,7 @@ class CssQuoteKeywordsReproTest {
             }
         }
         val expected = listOf(
-            "Bare: Alpha.",
+            "Bare: “Alpha”.",
             "Keyword: “Bravo”.",
             "Nested: “Outer ‘Inner’ end”.",
             "Literal: open-quoteDeltaclose-quote."
@@ -106,6 +106,14 @@ class CssQuoteKeywordsReproTest {
             assertEquals(offset(plain), speechOffset(plainSpeech))
             assertEquals(offset(marked), speechOffset(markedSpeech))
         }
+    }
+
+    @Test fun bareQuotesNestAndAuthorContentStillWins() {
+        assertPageAndSpeechText(
+            """<p><q>Outer <q>Inner</q></q> <q class="plain">Plain</q></p>""",
+            "q.plain::before, q.plain::after { content: none; }",
+            listOf("“Outer ‘Inner’” Plain")
+        )
     }
 
     private fun assertPageAndSpeechText(

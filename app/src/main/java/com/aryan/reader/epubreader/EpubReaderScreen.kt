@@ -345,6 +345,7 @@ private const val TAG_PAGINATED_HIGHLIGHT_DIAG = "PaginatedHighlightDiag"
 
 @Composable
 fun EpubReaderScreen(
+    quoteMigration: EpubQuoteMigration,
     epubBook: EpubBook,
     renderMode: RenderMode,
     initialLocator: Locator?,
@@ -446,9 +447,10 @@ fun EpubReaderScreen(
     }
 
     EpubReaderHost(
+        quoteMigration = quoteMigration,
         epubBook = epubBook,
         renderMode = renderMode,
-        initialLocator = initialLocator,
+        storedLocator = initialLocator,
         initialCfi = initialCfi,
         initialBookmarksJson = initialBookmarksJson,
         initialHighlightsJson = uiState.initialHighlightsJson,
@@ -491,9 +493,10 @@ fun EpubReaderScreen(
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
 fun EpubReaderHost(
+    quoteMigration: EpubQuoteMigration,
     epubBook: EpubBook,
     renderMode: RenderMode,
-    initialLocator: Locator?,
+    storedLocator: Locator?,
     initialCfi: String?,
     initialBookmarksJson: String?,
     initialHighlightsJson: String?,
@@ -584,16 +587,26 @@ fun EpubReaderHost(
         )
     }
 
+    // Resolve the saved chapter before creating pager or scroll state. Late
+    // annotation snapshots still use the same book-scoped mapping below.
+    val opening by produceState<QuoteOpening?>(null, quoteMigration, storedLocator) {
+        val storedHighlights = initialHighlightsJson?.let { parseHighlightsJson(it) }
+            ?: loadHighlightsFromPrefs(context, epubBook.title)
+        val storedBookmarks = loadBookmarks(context, epubBook.title, epubBook.chapters, initialBookmarksJson)
+        value = QuoteOpening(
+            storedLocator?.let { quoteMigration.restore(it) },
+            quoteMigration.highlights(storedHighlights, saving = false),
+            quoteMigration.bookmarks(storedBookmarks, saving = false),
+            initialBookmarksJson
+        )
+    }
+    val restored = opening ?: return
+    val initialLocator = restored.position
+
     // Keyed on the stable book id, not the title: two books can share a title,
     // and a title-keyed remember would leak one book's highlights into another.
     val userHighlights = remember(readerCacheBookId) {
-        mutableStateListOf<UserHighlight>().apply {
-            if (initialHighlightsJson != null) {
-                addAll(parseHighlightsJson(initialHighlightsJson))
-            } else {
-                addAll(loadHighlightsFromPrefs(context, epubBook.title))
-            }
-        }
+        mutableStateListOf<UserHighlight>().apply { addAll(restored.highlights) }
     }
     // Authoritative-state flag for this session: true once a non-empty snapshot
     // loaded or the reader ever held non-empty local highlights. It separates
@@ -612,7 +625,8 @@ fun EpubReaderHost(
     LaunchedEffect(initialHighlightsJson, readerCacheBookId) {
         val snapshotJson = initialHighlightsJson ?: return@LaunchedEffect
         if (highlightsHaveLocalState || userHighlights.isNotEmpty()) return@LaunchedEffect
-        val parsed = parseHighlightsJson(snapshotJson)
+        val parsed = quoteMigration.highlights(parseHighlightsJson(snapshotJson), saving = false)
+        if (highlightsHaveLocalState || userHighlights.isNotEmpty()) return@LaunchedEffect
         if (shouldApplyAnnotationSnapshot(
                 hasLocalEdits = false,
                 localCount = userHighlights.size,
@@ -634,7 +648,7 @@ fun EpubReaderHost(
         if (shouldSkipEmptyAnnotationSave(highlightsHaveLocalState, userHighlights.size)) {
             return@LaunchedEffect
         }
-        val json = highlightsToJson(userHighlights)
+        val json = highlightsToJson(quoteMigration.highlights(userHighlights.toList(), saving = true))
         onHighlightsChanged(json)
 
         if (initialHighlightsJson == null && userHighlights.isNotEmpty()) {
@@ -761,19 +775,13 @@ fun EpubReaderHost(
 
     // Keyed on the stable book id, not the title: two books can share a title,
     // and a title-keyed remember would leak one book's bookmarks into another.
-    val bookmarksState = remember(readerCacheBookId) {
-        mutableStateOf(
-            loadBookmarks(context, epubBook.title, epubBook.chapters, initialBookmarksJson).also {
-                Timber.d("Initial load for '${epubBook.title}': ${it.size} bookmarks loaded -> $it")
-            }
-        )
-    }
+    val bookmarksState = remember(readerCacheBookId) { mutableStateOf(restored.bookmarks) }
     var bookmarks by bookmarksState
     // User edits are authoritative for this session. The initial save-back below
     // must not persist a prefs-fallback empty set over the DB before the async
     // `initialBookmarksJson` snapshot arrives.
     var bookmarksDirty by remember(readerCacheBookId) { mutableStateOf(false) }
-    var lastAppliedBookmarksJson by remember(readerCacheBookId) { mutableStateOf(initialBookmarksJson) }
+    var lastAppliedBookmarksJson by remember(readerCacheBookId) { mutableStateOf(restored.bookmarkSnapshot) }
     fun updateBookmarks(next: Set<Bookmark>) {
         bookmarksDirty = true
         bookmarks = next
@@ -787,7 +795,8 @@ fun EpubReaderHost(
         val snapshotJson = initialBookmarksJson ?: return@LaunchedEffect
         if (snapshotJson == lastAppliedBookmarksJson) return@LaunchedEffect
         lastAppliedBookmarksJson = snapshotJson
-        val parsed = loadBookmarks(context, epubBook.title, epubBook.chapters, snapshotJson)
+        val parsed = quoteMigration.bookmarks(loadBookmarks(context, epubBook.title, epubBook.chapters, snapshotJson), saving = false)
+        if (bookmarksDirty) return@LaunchedEffect
         if (shouldApplyAnnotationSnapshot(
                 hasLocalEdits = false,
                 localCount = bookmarks.size,
@@ -804,7 +813,7 @@ fun EpubReaderHost(
         // persisting the prefs-fallback empty set here is what wiped bookmarks.
         if (initialBookmarksJson == null && !bookmarksDirty) return@LaunchedEffect
         Timber.d("Bookmarks changed, saving...")
-        val json = bookmarksToJson(bookmarks)
+        val json = bookmarksToJson(quoteMigration.bookmarks(bookmarks, saving = true))
         // Explicit user edits bypass the stale-snapshot wipe guard so that
         // delete-all persists; anything else stays on the protected path.
         val editingBookId = uiState.selectedBookId ?: stableBookId
@@ -902,14 +911,6 @@ fun EpubReaderHost(
     // after a replaced phrase points at a neighbouring hit.
     val bookReplacementPreferencesState = remember { mutableStateOf(loadBookReplacementPreferences(context)) }
     var bookReplacementPreferences by bookReplacementPreferencesState
-    val epubSearcher = remember(epubBook) {
-        createEpubSearcher(
-            epubBook = epubBook,
-            replacementPreferences = { bookReplacementPreferences },
-            replacementFileId = bookId,
-        )
-    }
-
     val drawerState = rememberDrawerState(initialValue = DrawerValue.Closed)
     val openChapters: () -> Unit = {
         scope.launch {
@@ -1212,6 +1213,19 @@ fun EpubReaderHost(
             )
             navigation.aiSpendNotice = null
         }
+    }
+
+    val epubSearcher = remember(epubBook) {
+        createEpubSearcher(
+            epubBook = epubBook,
+            replacementPreferences = { bookReplacementPreferences },
+            replacementFileId = bookId,
+            nativeText = { index ->
+                if (currentRenderMode == RenderMode.PAGINATED || useNativeVerticalRenderer) {
+                    paginator?.getChapterTextBlocks(index)?.map { it.content.text }
+                } else null
+            },
+        )
     }
 
     val searchState = rememberSearchState(scope = scope, searcher = epubSearcher)

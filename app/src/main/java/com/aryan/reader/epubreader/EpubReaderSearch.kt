@@ -93,6 +93,7 @@ fun createEpubSearcher(
     epubBook: EpubBook,
     replacementPreferences: () -> ReaderBookReplacementPreferences = { ReaderBookReplacementPreferences() },
     replacementFileId: String? = null,
+    nativeText: (suspend (Int) -> List<String>?)? = null,
 ): suspend (String) -> List<SearchResult> = { query ->
     withContext(Dispatchers.Default) {
         val searchQuery = query.trim()
@@ -101,6 +102,9 @@ fun createEpubSearcher(
         }
 
         val results = mutableListOf<SearchResult>()
+        val hasQuoteRules = nativeText != null && epubBook.css.values.any {
+            it.contains("open-quote", true) || it.contains("close-quote", true)
+        }
         epubBook.chapters.forEachIndexed { chapterIndex, chapter ->
             try {
                 val htmlFile = File(epubBook.extractionBasePath, chapter.contentFilePath())
@@ -112,6 +116,22 @@ fun createEpubSearcher(
                 // The skipped tags themselves contribute no text (see
                 // EpubSearchWindow.visit), so they stay for chunk parity.
                 doc.select("script").remove()
+                // Native paragraphs already contain generated text. Use their exact
+                // characters for quote-bearing chapters, including ordinal and context.
+                if (nativeText != null && (hasQuoteRules || doc.getElementsByTag("q").isNotEmpty() ||
+                        doc.select("style").any { it.data().contains("-quote", true) })) {
+                    val paragraphs = nativeText(chapterIndex)
+                    if (!paragraphs.isNullOrEmpty()) {
+                        var ordinal = 0
+                        for (text in paragraphs) {
+                            val window = EpubSearchWindow(searchQuery, chapterIndex, chapter.title, 0, ordinal, results)
+                            window.visit(TextNode(text))
+                            window.finish()
+                            ordinal = window.occurrenceIndex
+                        }
+                        return@forEachIndexed
+                    }
+                }
                 // The reader renders replacements, so search must see the same
                 // text; otherwise every hit after a replaced phrase is offset.
                 applyBookReplacementsToHtmlDocument(
@@ -133,6 +153,8 @@ fun createEpubSearcher(
                         results = results
                     )
                 }
+            } catch (cancelled: kotlinx.coroutines.CancellationException) {
+                throw cancelled
             } catch (e: Exception) {
                 Timber.e(e, "Failed to search in chapter $chapterIndex")
             } catch (e: OutOfMemoryError) {

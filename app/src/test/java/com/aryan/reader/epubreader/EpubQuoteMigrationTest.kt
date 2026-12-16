@@ -1,0 +1,80 @@
+package com.aryan.reader.epubreader
+
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.text.TextStyle
+import androidx.compose.ui.unit.Constraints
+import androidx.compose.ui.unit.Density
+import androidx.compose.ui.unit.sp
+import com.aryan.reader.epub.EpubBook
+import com.aryan.reader.epub.EpubChapter
+import com.aryan.reader.paginatedreader.*
+import com.aryan.reader.shared.ReaderLocator
+import com.aryan.reader.shared.reader.ReaderTypographyLayer
+import kotlinx.coroutines.runBlocking
+import org.junit.Assert.*
+import org.junit.Test
+import org.junit.runner.RunWith
+import org.robolectric.RobolectricTestRunner
+import org.robolectric.RuntimeEnvironment
+import org.robolectric.annotation.Config
+import java.io.File
+
+@RunWith(RobolectricTestRunner::class)
+@Config(sdk = [35])
+class EpubQuoteMigrationTest {
+    private val context = RuntimeEnvironment.getApplication()
+    private val html = "<p>Read <q>Alpha</q>. Next word.</p>"
+    private val book = EpubBook(
+        fileName = "test.epub", title = "Test", author = "", language = "en", coverImage = null,
+        chapters = listOf(EpubChapter(
+            chapterId = "c", absPath = "test.xhtml", title = "Test", htmlFilePath = "test.xhtml",
+            plainTextContent = "", htmlContent = html
+        )),
+        extractionBasePath = context.cacheDir.path
+    )
+
+    @Test fun coldOpenAndSecondReopenKeepTheSameWord() = runBlocking {
+        val old = Locator(0, 0, 12)
+        val expected = Locator(0, 0, 14)
+        val first = EpubQuoteMigration(book, context, "test")
+        assertEquals(expected, first.restore(old))
+        val stored = first.store(expected)
+        assertEquals(old, stored)
+        assertEquals(expected, EpubQuoteMigration(book, context, "test").restore(stored))
+    }
+
+    @Test fun nativeParagraphKeepsSearchSelectionAndSpeechTogetherAcrossClosingMark() = runBlocking {
+        val size = Constraints(maxWidth = 400, maxHeight = 800)
+        val style = TextStyle(fontSize = 16.sp)
+        val blocks = androidHtmlToSemanticBlocks(
+            html, CssParser.parse(UserAgentStylesheet.default, null, 16f, 1f, size, false).rules,
+            style, "test.xhtml", "", Density(1f), emptyMap(), size
+        )
+        val styled = ContentStyler(style, emptyMap(), Density(1f), false, Color.White, Color.Black,
+            "test.xhtml", "", ReaderTypographyLayer()).style(blocks)
+        val paragraph = styled.filterIsInstance<ParagraphBlock>().single()
+        val text = paragraph.content.text
+        assertEquals("Read “Alpha”. Next word.", text)
+        val index = requireNotNull(EpubChapterTextIndex.of(0, blocks))
+        val anchor = requireNotNull(index.anchorForSelection(
+            paragraph.blockIndex, paragraph.cfi, 0, 6, paragraph.blockIndex, paragraph.cfi, 0, 18))
+        val query = "Alpha”. Next"
+        assertEquals(query, text.substring(anchor.absoluteStart, anchor.absoluteEnd))
+        val speech = paginatedTtsChunks(styled, emptyList())
+        assertEquals(14, speech.last().startOffsetInSource + speech.last().text.indexOf("Next"))
+        File(context.cacheDir, "test.xhtml").writeText(html)
+        val hit = createEpubSearcher(book, nativeText = { listOf(text) })(query).single()
+        for (runs in listOf(readerSearchTextBlocks(styled), readerSearchTextBlocksFromSemanticBlocks(blocks))) {
+            val target = readerSearchTarget(runs, query, hit.occurrenceIndexInLocation, hit.matchQuote)
+            assertEquals(6, target?.charOffsetInSource)
+        }
+        val saved = ReaderLocator(chapterIndex = 0, blockIndex = 0, startOffset = 5,
+            endOffset = 16, charOffset = 5, cfi = "${paragraph.cfi}:5")
+        val item = UserHighlight("h", requireNotNull(saved.cfi), "Alpha. Next", HighlightColor.YELLOW, 0, locator = saved)
+        val converter = EpubQuoteMigration(book, context, "test")
+        val active = converter.highlights(listOf(item), saving = false)
+        assertEquals(6, active.single().locator.startOffset)
+        assertEquals(18, active.single().locator.endOffset)
+        assertEquals(listOf(item), converter.highlights(active, saving = true))
+    }
+}

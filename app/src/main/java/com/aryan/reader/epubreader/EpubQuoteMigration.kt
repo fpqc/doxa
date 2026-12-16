@@ -1,0 +1,104 @@
+package com.aryan.reader.epubreader
+
+import android.content.Context
+import androidx.compose.ui.text.TextStyle
+import androidx.compose.ui.unit.Constraints
+import androidx.compose.ui.unit.Density
+import androidx.compose.ui.unit.sp
+import com.aryan.reader.applyBookReplacementsToHtmlDocument
+import com.aryan.reader.epub.EpubBook
+import com.aryan.reader.epub.contentFilePath
+import com.aryan.reader.loadBookReplacementPreferences
+import com.aryan.reader.paginatedreader.*
+import com.aryan.reader.shared.ReaderLocator
+import java.io.File
+import kotlinx.coroutines.CancellationException
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.sync.Mutex
+import kotlinx.coroutines.sync.withLock
+import kotlinx.coroutines.withContext
+import org.jsoup.Jsoup
+import timber.log.Timber
+
+/** One per open book. Keep generation 37 on disk and in sync snapshots. Rebuild
+ * both views from the same HTML, independent of page cache lifetime or eviction. */
+class EpubQuoteMigration(
+    private val book: EpubBook,
+    context: Context,
+    private val bookId: String?,
+) {
+    private val app = context.applicationContext
+    private val lock = Mutex()
+    private val chapters = mutableMapOf<Int, QuotationOffsets?>()
+    private val cssQuotes by lazy { book.css.values.any { it.contains("open-quote", true) || it.contains("close-quote", true) } }
+
+    private suspend fun chapter(index: Int): QuotationOffsets? = lock.withLock {
+        if (index in chapters) return chapters[index]
+        val offsets = withContext(Dispatchers.Default) {
+            try {
+                build(index)
+            } catch (e: CancellationException) {
+                throw e
+            } catch (e: Exception) {
+                Timber.w(e, "Keeping original quotation anchors for chapter %d", index)
+                null
+            }
+        }
+        chapters[index] = offsets
+        offsets
+    }
+
+    private fun build(index: Int): QuotationOffsets? {
+        val chapter = book.chapters.getOrNull(index) ?: return null
+        val html = chapter.htmlContent.ifBlank {
+            File(book.extractionBasePath, chapter.contentFilePath()).readText()
+        }
+        if (!html.contains("<q", true) && !cssQuotes &&
+            !html.contains("open-quote", true) && !html.contains("close-quote", true)) return null
+
+        val document = Jsoup.parse(html)
+        applyBookReplacementsToHtmlDocument(document, loadBookReplacementPreferences(app), bookId)
+        val source = document.outerHtml()
+        val metrics = app.resources.displayMetrics
+        val size = Constraints(maxWidth = metrics.widthPixels, maxHeight = metrics.heightPixels)
+        val density = Density(app)
+        fun parse(css: String, path: String?) =
+            CssParser.parse(css, path, 16f, density.density, size, false, adaptThemeColors = false).rules
+        val rules = book.css.entries.fold(parse(UserAgentStylesheet.default, null)) { acc, (path, css) ->
+            acc.merge(parse(css, path))
+        }
+        fun layout(legacy: Boolean) = androidHtmlToSemanticBlocks(
+            source, rules, TextStyle(fontSize = 16.sp), chapter.absPath, book.extractionBasePath,
+            density, emptyMap(), size, legacyQuotes = legacy
+        )
+        return QuotationOffsets.between(layout(true), layout(false))
+    }
+
+    suspend fun restore(point: Locator): Locator =
+        chapter(point.chapterIndex)?.position(point) ?: point
+
+    suspend fun store(point: Locator): Locator =
+        chapter(point.chapterIndex)?.reversed()?.position(point) ?: point
+
+    private suspend fun convert(index: Int, raw: String, locator: ReaderLocator, saving: Boolean): ReaderLocator? {
+        val offsets = chapter(index) ?: return null
+        return (if (saving) offsets.reversed() else offsets).annotation(locator.copy(cfi = raw))
+    }
+
+    suspend fun highlights(items: List<UserHighlight>, saving: Boolean) = items.map { item ->
+        val next = convert(item.chapterIndex, item.cfi, item.locator, saving)
+        if (next?.cfi == null) item else item.copy(cfi = requireNotNull(next.cfi), locator = next)
+    }
+
+    suspend fun bookmarks(items: Set<Bookmark>, saving: Boolean) = items.map { item ->
+        val next = convert(item.chapterIndex, item.cfi, item.locator, saving)
+        if (next?.cfi == null) item else item.copy(cfi = requireNotNull(next.cfi), locator = next)
+    }.toSet()
+}
+
+internal data class QuoteOpening(
+    val position: Locator?,
+    val highlights: List<UserHighlight>,
+    val bookmarks: Set<Bookmark>,
+    val bookmarkSnapshot: String?,
+)

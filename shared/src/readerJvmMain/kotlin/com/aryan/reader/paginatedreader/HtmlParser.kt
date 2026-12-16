@@ -188,7 +188,7 @@ fun htmlToSemanticBlocks(
     mathSvgCache: Map<String, String> = emptyMap(),
     resourceResolver: HtmlResourceResolver = NoOpHtmlResourceResolver,
     fontFamilyLoader: HtmlFontFamilyLoader = NoOpHtmlFontFamilyLoader,
-    adaptThemeColors: Boolean = false
+    adaptThemeColors: Boolean = false, legacyQuotes: Boolean = false
 ): List<SemanticBlock> {
     return SemanticHtmlParser(
         cssRules,
@@ -202,7 +202,7 @@ fun htmlToSemanticBlocks(
         mathSvgCache,
         resourceResolver,
         fontFamilyLoader,
-        adaptThemeColors
+        adaptThemeColors, legacyQuotes
     ).parse(html)
 }
 
@@ -302,7 +302,7 @@ private class SemanticHtmlParser(
     private val mathSvgCache: Map<String, String>,
     private val resourceResolver: HtmlResourceResolver,
     private val fontFamilyLoader: HtmlFontFamilyLoader,
-    private val adaptThemeColors: Boolean
+    private val adaptThemeColors: Boolean, private val legacyQuotes: Boolean
 ) {
     private val semanticBlockDescendantCache = IdentityHashMap<Element, Boolean>()
     private val matchedRulesCache = IdentityHashMap<Element, MutableMap<String, List<CssRule>>>()
@@ -636,7 +636,8 @@ private class SemanticHtmlParser(
         pseudoElement: String,
         inheritedStyle: CssStyle
     ): CssStyle {
-        val pseudoStyle = rulesForElement(element, pseudoElement).fold(CssStyle()) { acc, rule ->
+        val defaults = if (!legacyQuotes && element.normalName() == "q") defaultQuoteStyle(pseudoElement) else emptyPseudoStyle
+        val pseudoStyle = rulesForElement(element, pseudoElement).fold(defaults) { acc, rule ->
             acc.merge(rule.style)
         }
         return inheritedStyle.pseudoInheritedBase().merge(pseudoStyle)
@@ -1457,10 +1458,7 @@ private class SemanticHtmlParser(
             }
         }
 
-        // Local functions cannot forward-reference each other, so the ruby
-        // branch below is reached through this reference (assigned after both
-        // declarations); the ruby parser itself recurses via ::processNode,
-        // which is a legal backward reference from its position.
+        // Local mutual recursion needs one forward declaration.
         lateinit var processRubyFn: (Element, CssStyle) -> Unit
 
         fun processNode(node: Node, inheritedStyle: CssStyle) {

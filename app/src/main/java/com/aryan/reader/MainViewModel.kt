@@ -8623,9 +8623,9 @@ open class MainViewModel(application: Application) : AndroidViewModel(applicatio
     }
 
     fun saveEpubReadingPosition(
-        uri: Uri, locator: Locator, cfiForWebView: String?, progress: Float
+        uri: Uri, locator: Locator, cfiForWebView: String?, progress: Float,
+        toStoredPosition: suspend (Locator) -> Locator = { it }
     ) {
-        Timber.d("Saving EPUB position locally: URI=$uri, Locator=$locator")
         enqueueReaderStateSave(uri.toString()) {
             // Resolve only the primary key: the old full 33-column read existed solely to log
             // book metadata that this hot, per-page-turn path never used.
@@ -8646,7 +8646,7 @@ open class MainViewModel(application: Application) : AndroidViewModel(applicatio
                 )
                 val positionWritten = bookStore.updateEpubReadingPosition(
                     bookId = it,
-                    locator = locator,
+                    locator = toStoredPosition(locator),
                     cfiForWebView = cfiForWebView,
                     progress = progress
                 )

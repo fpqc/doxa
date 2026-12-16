@@ -18,6 +18,7 @@ class EpubTestActivity : ComponentActivity() {
 
         setContent {
             EpubReaderScreen(
+                quoteMigration = androidx.compose.runtime.remember(book) { EpubQuoteMigration(book, this, null) },
                 epubBook = book,
                 renderMode = RenderMode.VERTICAL_SCROLL,
                 initialLocator = null,
