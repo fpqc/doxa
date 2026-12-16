@@ -279,10 +279,8 @@ import kotlinx.coroutines.flow.filterNotNull
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.isActive
 import kotlinx.coroutines.launch
-import kotlinx.coroutines.suspendCancellableCoroutine
 import kotlinx.coroutines.withContext
 import kotlinx.coroutines.withTimeoutOrNull
-import kotlin.coroutines.resume
 import kotlinx.serialization.protobuf.ProtoBuf
 import org.jsoup.Jsoup
 import com.aryan.reader.shared.ui.SharedMobileReaderDrawer
@@ -827,8 +825,6 @@ fun EpubReaderHost(
     val webViewContentRevisionState = remember { mutableIntStateOf(0) }
     val webViewContentRevision by webViewContentRevisionState
     var lastBookmarkCheckTime by remember { mutableLongStateOf(0L) }
-    val isSwitchingToPaginatedState = remember { mutableStateOf(false) }
-    var isSwitchingToPaginated by isSwitchingToPaginatedState
 
     val initialIsAppearanceLightStatusBars = remember(window, view) {
         window?.let {
@@ -1632,21 +1628,18 @@ fun EpubReaderHost(
         return true
     }
 
-    suspend fun readVisibleCfi(webView: WebView): String? {
-        val rawResponse = withTimeoutOrNull(CAPTURE_LIVE_POSITION_TIMEOUT_MS) {
-            suspendCancellableCoroutine { continuation ->
-                // A teardown can destroy the WebView between the tap and this call; the
-                // flush fallback is the right answer then, not a crash.
-                runCatching {
-                    webView.evaluateJavascript(
-                        "javascript:window.getCurrentCfi();",
-                    ) { result -> continuation.resume(result) }
-                }.onFailure {
-                    if (continuation.isActive) continuation.resume(null)
-                }
-            }
-        }
-        return readingPositionCfiFromJavascriptResult(rawResponse)
+    suspend fun currentWebPosition(): EpubWebPosition {
+        val view = webViewRefForTts ?: return EpubWebPosition.Unavailable
+        val chapter = currentChapterIndex
+        return captureWebPosition(
+            settled = isVerticalRestoreSettled,
+            current = {
+                view === webViewRefForTts && currentChapterIndex == chapter &&
+                    currentRenderMode == RenderMode.VERTICAL_SCROLL && !useNativeVerticalRenderer
+            },
+            query = { reply -> view.evaluateJavascript("javascript:window.getCurrentCfi();") { reply(it) } },
+            resolve = { locatorConverter.getLocatorFromCfi(epubBook, chapter, it) },
+        )
     }
 
     /**
@@ -1694,35 +1687,16 @@ fun EpubReaderHost(
                 return true
             }
 
-            else -> {
-                val webView = webViewRefForTts
-                if (webView == null) {
+            else -> when (val position = currentWebPosition()) {
+                EpubWebPosition.Replaced -> return false
+                EpubWebPosition.Unavailable -> {
                     flushInMemoryReadingPosition(reason)
                     return false
                 }
-                // A settled restore must not be re-saved from a half-laid-out page: getCurrentCfi
-                // answers from whatever is currently under the viewport, so a page still restoring
-                // would answer with its target, not where the user is.
-                if (!isVerticalRestoreSettled) {
-                    flushInMemoryReadingPosition(reason)
-                    return false
+                is EpubWebPosition.Exact -> {
+                    saveResolvedLocatorPosition(position.locator, position.cfi)
+                    return true
                 }
-                val chapter = currentChapterIndex
-                val cfi = readVisibleCfi(webView)
-                val locator = cfi?.let { locatorConverter.getLocatorFromCfi(epubBook, chapter, it) }
-                if (webView !== webViewRefForTts || currentChapterIndex != chapter) return false
-                if (locator == null) {
-                    Timber.tag(TAG_EPUB_VERTICAL_OPEN_DIAG).d(
-                        "capture_live_miss reason=$reason cfi=${cfi?.take(48) ?: "timeout"}"
-                    )
-                    flushInMemoryReadingPosition(reason)
-                    return false
-                }
-                Timber.tag(TAG_EPUB_VERTICAL_OPEN_DIAG).d(
-                    "capture_live reason=$reason locator=$locator cfi=${cfi?.take(48)}"
-                )
-                saveResolvedLocatorPosition(locator, cfi)
-                return true
             }
         }
     }
@@ -4399,7 +4373,6 @@ fun EpubReaderHost(
         isRequestingRecapCfiState = isRequestingRecapCfiState,
         isSavingAndExitingState = isSavingAndExitingState,
         isSummarizationLoadingState = isSummarizationLoadingState,
-        isSwitchingToPaginatedState = isSwitchingToPaginatedState,
         isVerticalRestoreSettledState = isVerticalRestoreSettledState,
         lastHighlightClickTimeState = lastHighlightClickTimeState,
         lastKnownLocatorState = lastKnownLocatorState,
@@ -6029,12 +6002,10 @@ fun EpubReaderHost(
                             rendererSwitchJob = scope.launch {
                                 val chapter = currentChapterIndex
                                 if (enabled) {
-                                    val view = webViewRefForTts
-                                    val cfi = if (view != null && isVerticalRestoreSettled) readVisibleCfi(view) else null
-                                    val live = cfi?.let { locatorConverter.getLocatorFromCfi(epubBook, chapter, it) }
-                                    if (view !== webViewRefForTts || currentChapterIndex != chapter) return@launch
+                                    val position = currentWebPosition()
+                                    if (position == EpubWebPosition.Replaced) return@launch
                                     lastKnownLocator = verticalScrollRequests.prepareNativeEntry(
-                                        chapter, live, lastKnownLocator
+                                        chapter, (position as? EpubWebPosition.Exact)?.locator, lastKnownLocator
                                     )
                                     webViewRefForTts = null
                                     isAutoScrollModeActive = false
@@ -6060,21 +6031,28 @@ fun EpubReaderHost(
                         if (newMode != currentRenderMode) {
                             rendererSwitchJob?.cancel()
                             if (newMode == RenderMode.PAGINATED) {
-                                isSwitchingToPaginated = true
-                                if (isNativeVerticalMode) {
-                                    isSwitchingToPaginated = false
-                                    val locator = verticalScrollRequests.nativeEntry?.position
-                                        ?: currentNativeVerticalLocator() ?: lastKnownLocator
-                                    if (locator != null) {
-                                        lastKnownLocator = locator
-                                        navigation.chapterToLoadOnSwitch = locator.chapterIndex
+                                rendererSwitchJob = scope.launch {
+                                    val chapter = currentChapterIndex
+                                    val locator = if (isNativeVerticalMode) {
+                                        verticalScrollRequests.nativeEntry?.position
+                                            ?: currentNativeVerticalLocator() ?: lastKnownLocator
+                                    } else when (val position = currentWebPosition()) {
+                                        EpubWebPosition.Replaced -> return@launch
+                                        EpubWebPosition.Unavailable -> lastKnownLocator?.takeIf { it.chapterIndex == chapter }
+                                        is EpubWebPosition.Exact -> {
+                                            val progress = bookProgress.web(
+                                                chapter, currentScrollYPosition, currentScrollHeightValue, currentClientHeightValue
+                                            )
+                                            emitReadingPosition(position.locator, position.cfi, progress)
+                                            position.locator
+                                        }
                                     }
+                                    lastKnownLocator = locator
+                                    navigation.chapterToLoadOnSwitch = locator?.chapterIndex ?: chapter
                                     paginator = null
                                     isPagerInitialized = false
                                     currentRenderMode = RenderMode.PAGINATED
                                     onRenderModeChange(RenderMode.PAGINATED)
-                                } else {
-                                    webViewRefForTts?.evaluateJavascript("javascript:CfiBridge.onCfiExtracted(window.getCurrentCfi());", null)
                                 }
                             } else {
                                 rendererSwitchJob = scope.launch {

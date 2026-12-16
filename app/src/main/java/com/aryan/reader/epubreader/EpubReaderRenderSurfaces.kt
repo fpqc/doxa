@@ -312,7 +312,6 @@ internal class EpubRenderState(
     val isRequestingRecapCfiState: MutableState<Boolean>,
     val isSavingAndExitingState: MutableState<Boolean>,
     val isSummarizationLoadingState: MutableState<Boolean>,
-    val isSwitchingToPaginatedState: MutableState<Boolean>,
     val isVerticalRestoreSettledState: MutableState<Boolean>,
     val lastHighlightClickTimeState: MutableState<Long>,
     val lastKnownLocatorState: MutableState<Locator?>,
@@ -475,7 +474,6 @@ internal fun EpubRenderState.EpubReaderRenderSurfaces(
     var isRequestingRecapCfi by isRequestingRecapCfiState
     var isSavingAndExiting by isSavingAndExitingState
     var isSummarizationLoading by isSummarizationLoadingState
-    var isSwitchingToPaginated by isSwitchingToPaginatedState
     var isVerticalRestoreSettled by isVerticalRestoreSettledState
     var lastHighlightClickTime by lastHighlightClickTimeState
     var lastKnownLocator by lastKnownLocatorState
@@ -1752,6 +1750,7 @@ internal fun EpubRenderState.EpubReaderRenderSurfaces(
                                                             cfi
                                                         )
 
+                                                    if (currentRenderMode != RenderMode.VERTICAL_SCROLL) return@launch
                                                     if (locator != null) {
                                                         Timber.tag("PosSaveDiag").d("✅ Converted CFI to Locator successfully: chapter=${locator.chapterIndex}, block=${locator.blockIndex}, charOffset=${locator.charOffset}")
                                                         lastKnownLocator = locator
@@ -1791,16 +1790,6 @@ internal fun EpubRenderState.EpubReaderRenderSurfaces(
                                                     } else {
                                                         Timber.w("Failed to convert CFI to Locator: $cfi."
                                                         )
-                                                    }
-
-                                                    if (isSwitchingToPaginated) {
-                                                        isSwitchingToPaginated = false
-                                                        paginator = null
-                                                        navigation.chapterToLoadOnSwitch = latestChapterIndex
-                                                        isPagerInitialized = false
-                                                        Timber.d("Switching to paginated mode for chapter $latestChapterIndex")
-                                                        currentRenderMode = RenderMode.PAGINATED
-                                                        onRenderModeChange(RenderMode.PAGINATED)
                                                     }
 
                                                     if (isSavingAndExiting) {
