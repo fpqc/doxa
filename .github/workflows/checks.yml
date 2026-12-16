@@ -31,6 +31,9 @@ jobs:
       - name: Prepare Android SDK
         run: bash scripts/ci_android.sh
       - name: App unit tests and shared Android host tests
+        env:
+          # Robolectric downloads Android runtime jars outside Gradle's resolver.
+          JAVA_TOOL_OPTIONS: -Drobolectric.dependency.repo.url=https://maven-central.storage-download.googleapis.com/maven2
         run: ./gradlew --continue --max-workers=2 :app:testOssDebugUnitTest :shared:testAndroidHostTest
       - &reports
         name: Upload failure reports
