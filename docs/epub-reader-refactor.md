@@ -14,7 +14,7 @@ Update this section at each checkpoint. Link evidence and commits so the next ag
 
 | Handoff | Current record |
 | --- | --- |
-| Current work | Isolate position deduplication and retained CFI ownership while preserving save timing, then close out. |
+| Current work | Close out the reader host refactor. |
 | Confirmed problems | Duplicate origin selection and destination lookup, scattered scrub cancellation, repeated progress calculations, intertwined Sync effects and renderer callbacks. |
 | Planned extraction order | Jump locations, slider cancellation, position calculations, then reassess speech effects and renderer wiring. See below. |
 | Validated changes and evidence | See validated checkpoints and baseline. Host assessment committed in `5a9ab594`. |
@@ -41,6 +41,10 @@ The queue and its initial index now travel together. Preserved the distinct page
 ### WebView speech · `da183783`
 
 The document binding owns descriptor encoding, readiness, request and view checks, gesture ordering and detachment. The host retains effect keys and playback policy. Four new tests passed. 551 tests with the same inherited failure. Optimized APK aligned. All eight navigation images match baseline below the status bar. Reopen restored VII 2/5. Warm first landing 138, p99 15/15/14/14 ms, PSS 144-166 MiB. One aggregate counter covered only 329 frames, so compare the three full sets separately (18/3742 janky). Page selection, held playback, continuation, native and WebView start and scroll Sync verified. ADB long press after WebView scroll left speech paused on both this and the previous build. No claim of successful WebView long press. Evidence in build/reader-checks/web and previous. Save lifecycle stays in the host, but three independent mutable fields still encode a single untested chapter retention rule.
+
+### Position writes · `884b1530`
+
+EpubPositionWrites owns the last emitted locator and the last exact chapter anchor. Exact replies can refine an earlier fallback. The host retains callback order, lifecycle timing and cancellation. Four tests passed, 555 total with only the inherited failure. The optimized build restored identical pixels after backgrounding and reopening VII 3/5. Both WebView runs showed a small scroll offset difference before exit, then identical pixels at 50.7% on reopening. Compare build/reader-checks/previous (speech build) and writes. Warm first landing 139, 14/4912 janky, p99 14/14/14/13 ms, PSS 145-235 MiB. Reversals and rapid turns left navigation responsive. Chapter drawer jumped from 1065 to 28 and the return thumbnail restored 1065. Reset paginated cover at 0.0%. No further split justified without changing renderer or lifecycle contracts.
 
 ## Reproducible baseline
 
