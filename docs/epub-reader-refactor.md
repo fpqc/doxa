@@ -4,9 +4,13 @@
 
 Baseline aebe7d4b. The optimized phase five readercheck on Pixel Test alternated page 17 between paginated and WebView four times in one process. App PSS started at 124 MiB, reached 192–203 MiB in WebView, and settled at 176, 182, 183 and 181 MiB ten seconds after returning. Zero WebViews at each settled sample. This measures app residency only. Native and graphics memory remained above cold levels. No evidence of unbounded growth from these cycles.
 
-- [ ] Bound layout diagnostics and callbacks to the view lifetime and protect destruction against cleanup failures. Repeat the switch workload.
+- [x] Bound layout diagnostics and callbacks to the view lifetime and protect destruction against cleanup failures. Repeat the switch workload.
 - [ ] Separate WebView chapter preparation from host navigation. Check how native, paginated, bookmarks and speech use chunk data before narrowing ownership. Validate real position round trips and the warm overview workload.
 - [ ] Reassess outstanding capture operations separately. Keep process-wide caches, renderer internals and GC policy untouched.
+
+**Teardown · 3ccfc8e1.** Release steps are independent, including the selection bridge, speech scroll callback and destruction. Avoid blank navigation and shipping delayed layout probes in optimized builds. The p6teardown build passed 610 reader tests, architecture, optimized assembly, APK integrity and alignment. Pixel Test queued session 11 completed four page 17 round trips. The six-second samples counted zero WebViews each time, previously one each time. At ten seconds PSS was 177, 178, 180 and 181 MiB. Both builds ended with the same settled footprint. The queue adds shell overhead. These samples establish neither exact collection latency nor an overall PSS reduction. Restored page 17 and left Test asleep.
+
+**Decision.** The vertical speech handoff still compares chunk counts in native mode. Retain its count while dropping HTML after preparation. Skip the HTML loader entirely for pagination. Keep bookmark readiness and position capture under host control. On WebView entry retire the previous paginator after position conversion. Highlight backfill must remain available when pagination returns.
 
 ## Phase five · WebView position capture
 
