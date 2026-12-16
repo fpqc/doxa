@@ -382,6 +382,7 @@ internal fun PaginatedReaderContent(
     // spread_turn lines) and corrupt the cross-page selection anchor.
     val latestTotalBookPages = rememberUpdatedState(totalBookPageCount)
     val latestTwoPageSpread = rememberUpdatedState(isTwoPageSpread)
+    val spreadTap = remember { SpreadTapPosition() }
     LaunchedEffect(pagerState) {
         var previousSpread = pagerState.currentPage
         snapshotFlow { pagerState.currentPage }.collect { newSpread ->
@@ -619,12 +620,12 @@ internal fun PaginatedReaderContent(
         }
 
         val onGeneralTapCallback: (Offset) -> Unit = { offset ->
-            Timber.tag(TAG_PAGINATED_LINK_DIAG).d(
-                "page_general_tap source=content page=$bookPageIndex x=${offset.x.roundToInt()} y=${offset.y.roundToInt()}"
-            )
+            val tap = spreadTap.resolve(offset, latestTwoPageSpread.value)
+            Timber.tag(TAG_PAGINATED_LINK_DIAG).d("page_general_tap page=$bookPageIndex position=$tap")
             activeSelection = null
-            onTap(offset)
+            onTap(tap)
         }
+        val latestGeneralTap = rememberUpdatedState(onGeneralTapCallback)
         val onLinkClickCallback: (String) -> Unit = { href ->
             Timber.tag(TAG_PAGINATED_LINK_DIAG).d(
                 "link_click_callback page=$bookPageIndex currentPagerPage=${pagerState.currentPage} " +
@@ -747,15 +748,7 @@ internal fun PaginatedReaderContent(
         ) {
             Box(modifier = Modifier.fillMaxSize()) {
                 Box(modifier = Modifier.fillMaxSize().pointerInput(Unit) {
-                    detectTapGestures(
-                        onTap = { offset ->
-                            Timber.tag(TAG_PAGINATED_LINK_DIAG).d(
-                                "page_general_tap source=background page=$bookPageIndex " +
-                                    "x=${offset.x.roundToInt()} y=${offset.y.roundToInt()}"
-                            )
-                            activeSelection = null
-                            onTap(offset)
-                        })
+                    detectTapGestures(onTap = { latestGeneralTap.value(it) })
                 })
                 Box(modifier = Modifier.fillMaxSize().padding(
                     horizontal = horizontalPadding,
@@ -2059,6 +2052,7 @@ internal fun PaginatedReaderContent(
                                     val event = awaitPointerEvent(PointerEventPass.Initial)
                                     val down = event.changes.firstOrNull { it.pressed }
                                     if (down != null) {
+                                        if (latestTwoPageSpread.value) spreadTap.record(down.position)
                                         pageTurnTouchY = down.position.y
                                     }
                                 }
