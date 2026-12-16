@@ -880,21 +880,9 @@ fun EpubReaderHost(
     var isVerticalRestoreSettled by isVerticalRestoreSettledState
     var verticalRestoreStartedAtMillis by remember { mutableLongStateOf(0L) }
 
-    // Last position handed to the persistence layer. The locator doubles as the dedupe key for
-    // the background flush so lifecycle events never re-write a position already stored, and the
-    // CFI is retained separately because the vertical surface restores from it: writing a position
-    // without one would fall the next open back to a chapter-start restore.
-    val lastPersistedLocatorState = remember { mutableStateOf(initialLocator) }
-    var lastPersistedLocator by lastPersistedLocatorState
-    val lastPersistedCfiState = remember { mutableStateOf(initialCfi) }
-    var lastPersistedCfi by lastPersistedCfiState
-    var lastPersistedCfiChapter by remember { mutableIntStateOf(initialLocator?.chapterIndex ?: -1) }
+    val positionWrites = remember { EpubPositionWrites(initialLocator, initialCfi) }
     val emitReadingPosition by rememberUpdatedState<(Locator, String?, Float) -> Unit>({ locator, cfi, progress ->
-        lastPersistedLocator = locator
-        if (!cfi.isNullOrBlank()) {
-            lastPersistedCfi = cfi
-            lastPersistedCfiChapter = locator.chapterIndex
-        }
+        positionWrites.record(locator, cfi)
         onSavePosition(locator, cfi, progress)
     })
 
@@ -1593,22 +1581,19 @@ fun EpubReaderHost(
      */
     fun flushInMemoryReadingPosition(reason: String) {
         val locator = if (isNativeVerticalMode) currentNativeVerticalLocator() else lastKnownLocator
-        if (locator == null || locator == lastPersistedLocator) {
+        val pending = positionWrites.pendingFlush(locator)
+        if (pending == null) {
             Timber.tag(TAG_EPUB_VERTICAL_OPEN_DIAG).d(
-                "flush_skip reason=$reason locator=${locator ?: "none"} persisted=${lastPersistedLocator ?: "none"}"
+                "flush_skip reason=$reason locator=${locator ?: "none"} persisted=${positionWrites.lastLocator ?: "none"}"
             )
             return
         }
 
-        val progress = bookProgress.locator(locator.chapterIndex, locator.charOffset)
-        // Only reuse a retained CFI when it was resolved for this same chapter; a CFI from another
-        // chapter would resolve against the wrong document and drop the next open to chapter start.
-        val cfiForFlushedLocator = lastPersistedCfi.takeIf { lastPersistedCfiChapter == locator.chapterIndex }
-
+        val progress = bookProgress.locator(pending.locator.chapterIndex, pending.locator.charOffset)
         Timber.tag(TAG_EPUB_VERTICAL_OPEN_DIAG).d(
             "flush reason=$reason locator=$locator progress=$progress"
         )
-        emitReadingPosition(locator, cfiForFlushedLocator, progress)
+        emitReadingPosition(pending.locator, pending.cfi, progress)
     }
 
     /**
