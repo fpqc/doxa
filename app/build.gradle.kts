@@ -75,8 +75,8 @@ android {
         applicationId = "io.github.fpqc.doxa"
         minSdk = 26
         targetSdk = 36
-        versionCode = 72
-        versionName = "0.9.3-alpha"
+        versionCode = 73
+        versionName = "0.9.4"
 
         testInstrumentationRunner = "androidx.test.runner.AndroidJUnitRunner"
         externalNativeBuild {

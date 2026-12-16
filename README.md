@@ -44,11 +44,11 @@ In this [16-second demo with sound](docs/demos/read-aloud-sync.mp4?raw=1), a lon
 
 ## Building from Source
 
-### Doxa 0.9.3 Alpha for Android
+### Doxa 0.9.4 for Android
 
-[0.9.3 Alpha](https://github.com/fpqc/doxa/releases/tag/v0.9.3-alpha) fixes a jump in Rolling Curl when you lift your finger partway through a two-page turn. The sheet now keeps moving in the same direction until it settles, whether you turn forward or backward. The updated APK (version code 72) also fixes a single-page turn where the background covered part of the next page after the halfway point.
+[Doxa 0.9.4](https://github.com/fpqc/doxa/releases/tag/v0.9.4) generates Rolling Curl geometry from a spline model at build time and updates the Android and iOS translations. The Android APK uses version code 73.
 
-Install this release over the official 0.9.0, 0.9.1 or 0.9.2 Alpha to keep your library and settings. If you installed an earlier debug-signed build of `io.github.fpqc.doxa`, back up your books and metadata before uninstalling it. Uninstalling erases private app data.
+Install this release over an official Doxa 0.9.x release to keep your library and settings. If you installed an earlier debug-signed build of `io.github.fpqc.doxa`, back up your books and metadata before uninstalling it. Uninstalling erases private app data.
 
 The official signing certificate's SHA-256 fingerprint is
 `93824c7ae883f7ddbf5ad059da4399fb5888db9de382d237431cfe29bb33857d`.
@@ -71,6 +71,8 @@ Build either optimized release from the repository root. Both use R8 and resourc
 | OSS release | `./gradlew :app:assembleOssRelease` | `app/build/outputs/renamed-apk/ossRelease/` |
 | OSS offline release | `./gradlew :app:assembleOssReleaseOffline` | `app/build/outputs/renamed-apk/ossReleaseOffline/` |
 | OSS debug | `./gradlew :app:assembleOssDebug` | `app/build/outputs/renamed-apk/ossDebug/` |
+
+The [Rolling Curl spline model](shared/src/buildTools/java/GenerateRollingPageSamples.java) is the source of truth for its geometry. Gradle samples the model into `shared/build/generated/rollingPageSamples/` for the reader and shader. Edit the model when changing the curl.
 
 **Signing.** By default the release APK is unsigned. To produce an installable release, put the following entries in the root `local.properties`, substitute your own values, and run the release command above. Keep this file and your keystore private. Use the same signing key for future updates to that installation.
 
