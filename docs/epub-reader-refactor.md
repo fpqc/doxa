@@ -157,6 +157,8 @@ Optimized taprules build passed 601 reader tests, architecture, archive and alig
 
 ## Reader backlog
 
+- [ ] Evaluate replacing the custom OverScroller equations in `OverviewSpline` with Compose spline decay. Calibrate the decay privately for the measured 1.515 friction factor. Compare travel, snapped duration, recorded Pixel traces and interrupted swipes against `8154db9e`. Preserve the immediate release step, tap stop, bounded eight-plus-eight jump route and latest slider destination. Adopt only if it simplifies the code and matches existing motion.
+
 - [x] Implement CSS generated quotations throughout EPUB processing. Replace fixed English pairs with language-sensitive defaults for `quotes: auto`, including French and Japanese, resolving inherited language and inline language changes. Implement cascaded and inherited `quotes`, explicit string pairs, `none`, nested and repeated deepest pairs, plus all four depth-changing content keywords. Cover underflow, hidden marks, literal strings and generated content across element boundaries. Verify visible text, selection offsets and Read Aloud against native and WebView fixtures. Address cache invalidation when processed output changes.
   - Compare before and after on the same warmed and cold workloads, including long books with no quotes and deeply nested multilingual samples. Check parser time, allocations, pagination, first readable page, memory and settled frame times. Cache resolved pairs outside hot loops. Investigate and eliminate repeatable regressions before shipping.
 
