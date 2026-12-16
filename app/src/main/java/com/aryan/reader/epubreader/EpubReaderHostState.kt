@@ -277,6 +277,7 @@ internal fun rememberEpubReaderNavigationState(): EpubReaderNavigationState = re
  * Extracted from [EpubReaderHost] for ART verifier-size reasons.
  */
 internal class EpubReaderVerticalScrollRequests {
+    var nativeEntry: NativeEntry? = null
     var nativeVerticalScrollRequest by mutableStateOf<Int?>(null)
     var nativeVerticalLocatorScrollRequest by mutableStateOf<Locator?>(null)
     var nativeVerticalLocatorScrollRequestId by mutableLongStateOf(0L)

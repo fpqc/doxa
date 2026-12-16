@@ -166,13 +166,6 @@ private fun String.normalizedImageSourceForNavigation(): String {
         .lowercase()
 }
 
-private data class TextRangeIndex(
-    val pageInChapter: Int,
-    val blockIndex: Int,
-    val startOffset: Int,
-    val endOffset: Int
-)
-
 private data class PageNavigationEntry(
     val pageInChapter: Int,
     val firstBlockIndex: Int,
@@ -1945,16 +1938,7 @@ class BookPaginator(
 
     private fun findPageInChapterForLocator(locator: Locator, chapterPages: List<Page>): Int? {
         val targetChapterIndex = locator.chapterIndex
-        chapterTextRangeIndex[targetChapterIndex]
-            ?.firstOrNull { range ->
-                range.blockIndex == locator.blockIndex &&
-                    (locator.charOffset in range.startOffset..<range.endOffset ||
-                        (range.startOffset == range.endOffset && locator.charOffset == range.startOffset))
-            }
-            ?.let { range ->
-                Timber.tag("POS_DIAG").i("findPageInChapterForLocator: FOUND via runtime index on pageInChapter ${range.pageInChapter}")
-                return range.pageInChapter
-            }
+        chapterTextRangeIndex[targetChapterIndex]?.pageForTextPosition(locator)?.let { return it }
 
         chapterPageNavigationIndex[targetChapterIndex]
             ?.firstOrNull { locator.blockIndex in it.firstBlockIndex..it.lastBlockIndex }

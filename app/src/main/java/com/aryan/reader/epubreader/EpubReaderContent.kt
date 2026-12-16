@@ -71,7 +71,8 @@ data class ChapterLoadingResult(
 internal data class ReaderHtmlChunk(
     val html: String,
     val elementStartIndex: Int,
-    val elementCount: Int
+    val elementCount: Int,
+    val liftedFromWrapper: Boolean
 )
 
 internal fun splitBodyNodesIntoReaderChunks(
@@ -82,7 +83,9 @@ internal fun splitBodyNodesIntoReaderChunks(
         ReaderHtmlChunk(
             html = chunk.readerChunkHtml(),
             elementStartIndex = chunk.elementStartIndex,
-            elementCount = chunk.elementCount
+            elementCount = chunk.elementCount,
+            // A lifted wrapper was the only element child, hence CFI step /2.
+            liftedFromWrapper = chunk.nodes.first().parent() !== bodyNodes.first().parent()
         )
     }
 
@@ -402,7 +405,9 @@ suspend fun loadChapterContent(
                 )
             } else {
                 ChapterHtmlPayload(
-                    head = head,
+                    head = if (htmlChunks.first().liftedFromWrapper) {
+                        "<meta name='doxa-chunk-root' content='/4/2'>" + head
+                    } else head,
                     chunks = htmlChunks.map { it.html },
                     chunkElementStartIndices = htmlChunks.map { it.elementStartIndex },
                     chunkElementCounts = htmlChunks.map { it.elementCount }

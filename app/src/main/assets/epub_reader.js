@@ -3558,7 +3558,22 @@
         }
     };
 
+    // Chunking may lift a lone section out of the document. Only reading positions
+    // cross the native boundary here. Selection and highlight paths stay DOM-local.
+    function positionCfi(cfi, toDocument) {
+        const marker = document.head.querySelector('meta[name="doxa-chunk-root"]');
+        if (!marker || marker.content !== '/4/2' || !cfi.startsWith('/4/')) return cfi;
+        if (toDocument) return marker.content + cfi.slice(2);
+        return cfi.startsWith(marker.content + '/') ? '/4' + cfi.slice(marker.content.length) : cfi;
+    }
+
+    // A caret at the viewport edge can precede the requested character after reflow.
+    let restoredPosition = null;
     window.getCurrentCfi = function() {
+        if (restoredPosition && window.scrollY === restoredPosition.y) {
+            return JSON.stringify({ cfi: restoredPosition.cfi, log: [] });
+        }
+        restoredPosition = null;
         const debugLog =[];
         let finalCfi = "/4/2";
 
@@ -3617,7 +3632,7 @@
             }
 
             const cfiResult = window.getCfiPathForElement(nodeForCfi, offsetForCfi);
-            finalCfi = cfiResult.cfi;
+            finalCfi = positionCfi(cfiResult.cfi, true);
             if (cfiResult.log) debugLog.push(...cfiResult.log);
 
         } catch (e) {
@@ -3753,6 +3768,9 @@
             cleanCfi = cfi.substring(cfi.indexOf('@') + 1);
         }
 
+        restoredPosition = null;
+        const documentCfi = cleanCfi;
+        cleanCfi = positionCfi(cleanCfi, false);
         console.log("NavDiag: JS scrollToCfi called with cleanCfi=" + cleanCfi);
         window._requestedChunksForCfi = {}; // Reset the requested cache
 
@@ -3848,6 +3866,7 @@
                     if (stabilizingFrames < maxStabilizingFrames) {
                         setTimeout(attemptScroll, 100);
                     } else {
+                        restoredPosition = { cfi: documentCfi, y: window.scrollY };
                         setTimeout(() => {
                             window.reportScrollState();
                             if (window.CfiBridge && window.CfiBridge.onScrollFinished) {

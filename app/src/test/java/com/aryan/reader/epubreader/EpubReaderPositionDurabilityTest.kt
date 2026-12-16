@@ -66,8 +66,10 @@ class EpubReaderPositionDurabilityTest {
         val capture = source.substringAfter("suspend fun captureLiveReadingPosition")
             .substringBefore("fun ensureVerticalChunksLoaded")
 
-        assertTrue(capture.contains("withTimeoutOrNull(CAPTURE_LIVE_POSITION_TIMEOUT_MS)"))
-        assertTrue(capture.contains("readingPositionCfiFromJavascriptResult"))
+        assertTrue(capture.contains("readVisibleCfi(webView)"))
+        val query = source.substringAfter("suspend fun readVisibleCfi").substringBefore("suspend fun captureLiveReadingPosition")
+        assertTrue(query.contains("withTimeoutOrNull(CAPTURE_LIVE_POSITION_TIMEOUT_MS)"))
+        assertTrue(query.contains("readingPositionCfiFromJavascriptResult"))
         assertTrue(capture.contains("flushInMemoryReadingPosition(reason)"))
         assertTrue(capture.contains("saveResolvedLocatorPosition"))
     }

@@ -743,6 +743,7 @@ fun EpubReaderHost(
 
     val currentRenderModeState = remember(renderMode) { mutableStateOf(renderMode) }
     var currentRenderMode by currentRenderModeState
+    var rendererSwitchJob by remember { mutableStateOf<Job?>(null) }
     var useNativeVerticalRenderer by remember { mutableStateOf(loadNativeVerticalRenderer(context)) }
     val isNativeVerticalMode = currentRenderMode == RenderMode.VERTICAL_SCROLL && useNativeVerticalRenderer
     var epubJumpHistory by remember(readerCacheBookId) { mutableStateOf(ReaderJumpHistory()) }
@@ -1631,6 +1632,23 @@ fun EpubReaderHost(
         return true
     }
 
+    suspend fun readVisibleCfi(webView: WebView): String? {
+        val rawResponse = withTimeoutOrNull(CAPTURE_LIVE_POSITION_TIMEOUT_MS) {
+            suspendCancellableCoroutine { continuation ->
+                // A teardown can destroy the WebView between the tap and this call; the
+                // flush fallback is the right answer then, not a crash.
+                runCatching {
+                    webView.evaluateJavascript(
+                        "javascript:window.getCurrentCfi();",
+                    ) { result -> continuation.resume(result) }
+                }.onFailure {
+                    if (continuation.isActive) continuation.resume(null)
+                }
+            }
+        }
+        return readingPositionCfiFromJavascriptResult(rawResponse)
+    }
+
     /**
      * Persists the *live* reading position, the one a tab switch must not lose.
      *
@@ -1689,21 +1707,10 @@ fun EpubReaderHost(
                     flushInMemoryReadingPosition(reason)
                     return false
                 }
-                val rawResponse = withTimeoutOrNull(CAPTURE_LIVE_POSITION_TIMEOUT_MS) {
-                    suspendCancellableCoroutine { continuation ->
-                        // A teardown can destroy the WebView between the tap and this call; the
-                        // flush fallback is the right answer then, not a crash.
-                        runCatching {
-                            webView.evaluateJavascript(
-                                "javascript:window.getCurrentCfi();",
-                            ) { result -> continuation.resume(result) }
-                        }.onFailure {
-                            if (continuation.isActive) continuation.resume(null)
-                        }
-                    }
-                }
-                val cfi = readingPositionCfiFromJavascriptResult(rawResponse)
-                val locator = cfi?.let { locatorConverter.getLocatorFromCfi(epubBook, currentChapterIndex, it) }
+                val chapter = currentChapterIndex
+                val cfi = readVisibleCfi(webView)
+                val locator = cfi?.let { locatorConverter.getLocatorFromCfi(epubBook, chapter, it) }
+                if (webView !== webViewRefForTts || currentChapterIndex != chapter) return false
                 if (locator == null) {
                     Timber.tag(TAG_EPUB_VERTICAL_OPEN_DIAG).d(
                         "capture_live_miss reason=$reason cfi=${cfi?.take(48) ?: "timeout"}"
@@ -6014,55 +6021,55 @@ fun EpubReaderHost(
                         }
                     },
                     onUseNativeVerticalRendererChange = { enabled ->
-                        val wasNativeVertical = isNativeVerticalMode
-                        val nativeLocator = if (wasNativeVertical) {
-                            currentNativeVerticalLocator() ?: lastKnownLocator
-                        } else {
-                            null
-                        }
-                        useNativeVerticalRenderer = enabled
-                        if (enabled) {
-                            if (currentRenderMode == RenderMode.VERTICAL_SCROLL && !wasNativeVertical) {
-                                val bookPaginator = paginator as? BookPaginator
-                                val chapterStartPage = bookPaginator?.chapterStartPageIndices?.get(currentChapterIndex)
-                                val chapterPageCount = bookPaginator?.chapterPageCounts?.get(currentChapterIndex)
-                                if (chapterStartPage != null && chapterPageCount != null && chapterPageCount > 0) {
-                                    val pageRatio = if (totalPagesInCurrentChapter > 1) {
-                                        (currentPageInChapter - 1).toFloat() / (totalPagesInCurrentChapter - 1).toFloat()
-                                    } else {
-                                        0f
-                                    }
-                                    verticalScrollRequests.nativeVerticalScrollRequest =
-                                        chapterStartPage + (pageRatio * (chapterPageCount - 1)).roundToInt()
+                        rendererSwitchJob?.cancel()
+                        if (currentRenderMode != RenderMode.VERTICAL_SCROLL) {
+                            // The menu calls onChangeRenderMode next.
+                            useNativeVerticalRenderer = enabled
+                        } else if (enabled != useNativeVerticalRenderer) {
+                            rendererSwitchJob = scope.launch {
+                                val chapter = currentChapterIndex
+                                if (enabled) {
+                                    val view = webViewRefForTts
+                                    val cfi = if (view != null && isVerticalRestoreSettled) readVisibleCfi(view) else null
+                                    val live = cfi?.let { locatorConverter.getLocatorFromCfi(epubBook, chapter, it) }
+                                    if (view !== webViewRefForTts || currentChapterIndex != chapter) return@launch
+                                    lastKnownLocator = verticalScrollRequests.prepareNativeEntry(
+                                        chapter, live, lastKnownLocator
+                                    )
+                                    webViewRefForTts = null
+                                    isAutoScrollModeActive = false
+                                    isAutoScrollPlaying = false
+                                } else {
+                                    val locator = verticalScrollRequests.nativeEntry?.position
+                                        ?: currentNativeVerticalLocator() ?: lastKnownLocator
+                                    val cfi = locator?.let { locatorConverter.getCfiFromLocator(epubBook, it) }
+                                    if (currentChapterIndex != chapter) return@launch
+                                    lastKnownLocator = locator
+                                    initialScrollTargetForChapter = null
+                                    currentScrollYPosition = 0
+                                    currentScrollHeightValue = 0
+                                    currentChapterIndex = locator?.chapterIndex ?: chapter
+                                    cfiToLoad = cfi
                                 }
-                            }
-                            webViewRefForTts = null
-                            isAutoScrollModeActive = false
-                            isAutoScrollPlaying = false
-                        } else if (wasNativeVertical && nativeLocator != null) {
-                            lastKnownLocator = nativeLocator
-                            initialScrollTargetForChapter = null
-                            currentScrollYPosition = 0
-                            currentScrollHeightValue = 0
-                            currentChapterIndex = nativeLocator.chapterIndex
-                            scope.launch {
-                                val cfi = locatorConverter.getCfiFromLocator(epubBook, nativeLocator)
-                                cfiToLoad = cfi
+                                useNativeVerticalRenderer = enabled
                             }
                         }
                     },
                     onChangeRenderMode = { newMode ->
                         Timber.tag("NavDiag").d("onChangeRenderMode to $newMode")
                         if (newMode != currentRenderMode) {
+                            rendererSwitchJob?.cancel()
                             if (newMode == RenderMode.PAGINATED) {
                                 isSwitchingToPaginated = true
                                 if (isNativeVerticalMode) {
                                     isSwitchingToPaginated = false
-                                    val locator = currentNativeVerticalLocator() ?: lastKnownLocator
+                                    val locator = verticalScrollRequests.nativeEntry?.position
+                                        ?: currentNativeVerticalLocator() ?: lastKnownLocator
                                     if (locator != null) {
                                         lastKnownLocator = locator
                                         navigation.chapterToLoadOnSwitch = locator.chapterIndex
                                     }
+                                    paginator = null
                                     isPagerInitialized = false
                                     currentRenderMode = RenderMode.PAGINATED
                                     onRenderModeChange(RenderMode.PAGINATED)
@@ -6070,21 +6077,25 @@ fun EpubReaderHost(
                                     webViewRefForTts?.evaluateJavascript("javascript:CfiBridge.onCfiExtracted(window.getCurrentCfi());", null)
                                 }
                             } else {
-                                scope.launch {
-                                    Timber.tag("NavDiag").d("Mode changing to VERTICAL. lastKnownLocator=$lastKnownLocator")
+                                rendererSwitchJob = scope.launch {
+                                    val book = paginator as? BookPaginator
+                                    val page = currentSpreadFirstBookPage()
+                                    val position = book?.getLocatorForPage(page)
                                     if (useNativeVerticalRenderer) {
-                                        val locator = (paginator as? BookPaginator)?.getLocatorForPage(currentSpreadFirstBookPage())
-                                            ?: lastKnownLocator
-                                        if (locator != null) {
-                                            lastKnownLocator = locator
-                                        }
-                                        verticalScrollRequests.nativeVerticalScrollRequest = currentSpreadFirstBookPage()
+                                        val chapter = position?.chapterIndex ?: book?.findChapterIndexForPage(page)
+                                            ?: lastKnownLocator?.chapterIndex ?: currentChapterIndex
+                                        lastKnownLocator = verticalScrollRequests.prepareNativeEntry(
+                                            chapter, position, lastKnownLocator
+                                        )
+                                        isAutoScrollModeActive = false
+                                        isAutoScrollPlaying = false
                                         webViewRefForTts = null
                                         currentRenderMode = RenderMode.VERTICAL_SCROLL
                                         onRenderModeChange(RenderMode.VERTICAL_SCROLL)
                                         return@launch
                                     }
-                                    lastKnownLocator?.let { locator ->
+                                    (position ?: lastKnownLocator)?.let { locator ->
+                                        lastKnownLocator = locator
                                         val cfi = locatorConverter.getCfiFromLocator(epubBook, locator)
                                         Timber.tag("NavDiag").d("Converted locator to CFI: $cfi")
                                         if (cfi != null) {

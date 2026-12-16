@@ -694,6 +694,7 @@ internal fun EpubRenderState.EpubReaderRenderSurfaces(
                                         currentScrollHeightValue = totalPages.coerceAtLeast(1)
                                     },
                                     onLocationChanged = { location ->
+                                        verticalScrollRequests.observeNativeViewport(location)
                                         nativeVerticalLocation = location
                                         location.locatorForPersistence()?.let { lastKnownLocator = it }
                                     },
@@ -1794,17 +1795,16 @@ internal fun EpubRenderState.EpubReaderRenderSurfaces(
 
                                                     if (isSwitchingToPaginated) {
                                                         isSwitchingToPaginated = false
+                                                        paginator = null
                                                         navigation.chapterToLoadOnSwitch = latestChapterIndex
                                                         isPagerInitialized = false
-                                                        Timber.d("V->P: Locator generated (success=${locator != null}). Switching to paginated mode for chapter $navigation.chapterToLoadOnSwitch."
-                                                        )
+                                                        Timber.d("Switching to paginated mode for chapter $latestChapterIndex")
                                                         currentRenderMode = RenderMode.PAGINATED
                                                         onRenderModeChange(RenderMode.PAGINATED)
                                                     }
 
                                                     if (isSavingAndExiting) {
-                                                        Timber.d("Save attempt complete, now navigating back."
-                                                        )
+                                                        Timber.d("Save attempt complete, now navigating back.")
                                                         isSavingAndExiting = false
                                                         onNavigateBack()
                                                     }
