@@ -5,12 +5,20 @@
 Baseline aebe7d4b. The optimized phase five readercheck on Pixel Test alternated page 17 between paginated and WebView four times in one process. App PSS started at 124 MiB, reached 192–203 MiB in WebView, and settled at 176, 182, 183 and 181 MiB ten seconds after returning. Zero WebViews at each settled sample. This measures app residency only. Native and graphics memory remained above cold levels. No evidence of unbounded growth from these cycles.
 
 - [x] Bound layout diagnostics and callbacks to the view lifetime and protect destruction against cleanup failures. Repeat the switch workload.
-- [ ] Separate WebView chapter preparation from host navigation. Check how native, paginated, bookmarks and speech use chunk data before narrowing ownership. Validate real position round trips and the warm overview workload.
-- [ ] Reassess outstanding capture operations separately. Keep process-wide caches, renderer internals and GC policy untouched.
+- [x] Separate WebView chapter preparation from host navigation. Check how native, paginated, bookmarks and speech use chunk data before narrowing ownership. Validate real position round trips and the warm overview workload.
+- [x] Reassess outstanding capture operations separately. Keep process-wide caches, renderer internals and GC policy untouched.
 
 **Teardown · 3ccfc8e1.** Release steps are independent, including the selection bridge, speech scroll callback and destruction. Avoid blank navigation and shipping delayed layout probes in optimized builds. The p6teardown build passed 610 reader tests, architecture, optimized assembly, APK integrity and alignment. Pixel Test queued session 11 completed four page 17 round trips. The six-second samples counted zero WebViews each time, previously one each time. At ten seconds PSS was 177, 178, 180 and 181 MiB. Both builds ended with the same settled footprint. The queue adds shell overhead. These samples establish neither exact collection latency nor an overall PSS reduction. Restored page 17 and left Test asleep.
 
 **Decision.** The vertical speech handoff still compares chunk counts in native mode. Retain its count while dropping HTML after preparation. Skip the HTML loader entirely for pagination. Keep bookmark readiness and position capture under host control. On WebView entry retire the previous paginator after position conversion. Highlight backfill must remain available when pagination returns.
+
+**Chapter preparation · 5a6c4727.** EpubChapterState groups the chunk payload and initial window by renderer and chapter. Paginated mode skips HTML preparation. Native keeps counts and start indices for speech without retaining the markup. Only WebView builds embedded font CSS and retains HTML. WebView entry releases the previous paginator reference after position conversion. Keep the original HTML memoization and font IO constraints. Two source tests now inspect the new keys.
+
+Optimized p6chapter SHA-256 4b264eae5ac5742fb4e10f127519cb14e2018b7ece4364fe25b159028778d569. All 614 reader tests, architecture, archive and alignment passed. Pixel Test session 12 completed in 7m43s. Verified page 17 before starting. Stationary WebView → native → WebView → paginated returned to 1064. A deliberate WebView scroll advanced to 1065 and a library reopen matched below the status bar. After 80 warmup flings, 21/4842 janky frames (0.43%), p99 14/16/14/14 ms. Slider, selection, return and restored page 17 matched the baseline below the status bar. Left Test asleep.
+
+App PSS 240–314 MiB after WebView, zero WebViews in every frame batch. The peak included 113 MiB Java PSS with only 26 MiB Dalvik heap allocated. No demonstrated reduction in peak residency. Future memory work should distinguish heap occupancy from resident pages and inspect native/graphics allocations separately. These measurements cover the app process only. No device speech or annotation exercise in this phase.
+
+**Next boundaries.** Keep save-before-chapter-change separate from exit completion and recap. First characterize interrupted saves on rapid consecutive jumps. Avoid changes to the WebView engine based only on app PSS. Retain the native speech counts until the continuation logic has independent coverage for chapter-length documents.
 
 ## Phase five · WebView position capture
 
