@@ -18,6 +18,31 @@ See the [reader architecture and validation record](docs/epub-reader-refactor.md
 - Keep hot pager and thumb reads local. Preserve cached preview lookups, page identity and the separate render callback outside Scaffold. An optimized build once failed ART verification on EPUB open.
 - Preserve request, view and chapter checks across speech suspension and disposal. The Sync controller decides playback policy. Renderer adapters resolve visible text.
 
+## Shared ADB queue
+
+On the shared Windows host, use the canonical workspace wrapper for every ADB session, including status probes, installs, screenshots, profiling and scripts that call ADB. All checkouts use the same path. Run this in PowerShell.
+
+```powershell
+$workspace = 'Y:\gpt\episteme-mod'
+$session = Join-Path $workspace 'local-tools\Invoke-AdbSession.ps1'
+& $session -Status
+& $session -Label reader-check -TimeoutSeconds 900 -Action {
+    $adb = Join-Path $workspace '.portable-android\sdk\platform-tools\adb.exe'
+    & $adb devices -l
+    $serial = '38150DLJG001B5'
+    if (!((& $adb -s $serial shell pm list users) -match 'UserInfo\{11:Test:') -or
+        (& $adb -s $serial shell am get-current-user) -ne '11' -or
+        (& $adb -s $serial shell am get-started-user-state 11) -ne 'RUNNING_UNLOCKED') {
+        throw 'Pixel 8 Pro Test profile unavailable'
+    }
+    # Run the entire interaction and restore state here. Check native command exit codes.
+}
+```
+
+Choose a short unique label such as `reader-memory` or `books-search`. Status lists tickets in order by number, process ID and label. The first ticket has priority. The timeout limits waiting only. A running session keeps exclusive access until its block exits. Retry later after a timeout. Never delete tickets, stop the ADB server, nest sessions or bypass the queue.
+
+Prepare builds and analyze results outside the lock. Keep one uninterrupted measurement and its cleanup in the same block. Await all child processes, stop recording, restore settings and position, and leave Test active. Release between independent runs so queued agents get a turn. Raw ADB calls bypass this cooperative lock.
+
 ## Android testing
 
 On the Pixel 8 Pro, run every test in the secondary Test profile. Confirm its ID with `adb shell pm list users` and verify it is active with `adb shell am get-current-user` before any test interaction. Use explicit user targeting where supported. If the profile is unavailable, stop device testing. Keep the primary profile untouched. Restore the test profile’s reader preferences and reading position afterward. Leave Test active between sessions without signing out or returning to the primary profile.
