@@ -2232,37 +2232,21 @@ fun EpubReaderHost(
             }
             SyncAction.Resume -> ttsController.syncTransport(bookId, play = true)
             SyncAction.CloseControls -> enterSyncedReading()
-            is SyncAction.Load -> {
-                val request = ReaderSpeechRequests.next()
-                syncController.trackStart(request)
-                when (val position = action.position) {
-                    is SpeechPosition.Passage -> scope.launch {
-                        val chunks = if (currentRenderMode == RenderMode.VERTICAL_SCROLL && !isNativeVerticalMode)
-                            locatorConverter.getTtsChunksForChapter(epubBook, position.chapter, bookId) else null
-                        if (ReaderSpeechRequests.valid(request)) {
-                            startTtsFromSelectionPaginated(position.cfi, position.offset, position.chapter, position.wholeChunk,
-                                webChunks = chunks)
-                        }
-                        syncController.abandonStart(request)
-                    }
-                    is SpeechPosition.Page -> scope.launch { startPaginatedSpeech(request, position.bookPage, !action.play) }
-                    is SpeechPosition.Vertical -> if (isNativeVerticalMode) {
-                        scope.launch { startPaginatedSpeech(request, startPaused = !action.play, wholeVisibleChunk = true) }
-                    } else {
-                        scope.launch {
-                            val chunks = locatorConverter.getTtsChunksForChapter(epubBook, position.chapter, bookId).orEmpty()
-                            requestWebSpeechChunk(position.chapter, request, chunks, { webViewRefForTts as? InteractiveWebView }) { index ->
-                                if (index != null) {
-                                    val chunk = chunks[index]
-                                    startTtsFromSelectionPaginated(chunk.sourceCfi, chunk.startOffsetInSource, position.chapter,
-                                        wholeChunk = true, webChunks = chunks, webChunkIndex = index)
-                                }
-                                syncController.abandonStart(request)
-                            }
-                        }
-                    }
+            is SyncAction.Load -> syncController.loadForReader(
+                action = action,
+                scope = scope,
+                nativeVertical = isNativeVerticalMode,
+                isWebView = { currentRenderMode == RenderMode.VERTICAL_SCROLL && !isNativeVerticalMode },
+                chunksForChapter = { locatorConverter.getTtsChunksForChapter(epubBook, it, bookId) },
+                currentView = { webViewRefForTts as? InteractiveWebView },
+                startPage = ::startPaginatedSpeech,
+                startPassage = { passage, chunks, index ->
+                    startTtsFromSelectionPaginated(
+                        passage.cfi, passage.offset, passage.chapter, passage.wholeChunk,
+                        webChunks = chunks, webChunkIndex = index
+                    )
                 }
-            }
+            )
         }
     }
 
