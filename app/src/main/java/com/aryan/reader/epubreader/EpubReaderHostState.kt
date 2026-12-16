@@ -254,7 +254,7 @@ internal class EpubReaderNavigationState {
     var chunkTargetOverride by mutableStateOf<Int?>(null)
 
     var isNavigatingToPosition by mutableStateOf(false)
-    var isSeamlessTransitioning by mutableStateOf(false)
+    val webChapterTurns = EpubWebChapterTurns()
     var showInsufficientCreditsDialog by mutableStateOf(false)
     // Spend-guard notice from workers: ("RATE_LIMITED"|"DAILY_SPEND_LIMIT", retryAfterSeconds).
     var aiSpendNotice by mutableStateOf<Pair<String, Int>?>(null)

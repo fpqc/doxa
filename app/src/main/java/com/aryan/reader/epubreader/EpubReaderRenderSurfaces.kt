@@ -383,7 +383,7 @@ internal fun EpubRenderState.EpubReaderRenderSurfaces(
     onRenderModeChange: (RenderMode) -> Unit,
     onNavigateBack: () -> Unit,
     currentChapterInPaginatedMode: () -> Int?,
-    latestChapterIndex: Int,
+    captureWebChapterPosition: suspend () -> EpubWebPosition,
     ttsState: TtsPlaybackManager.TtsState,
     /**
      * The fragment media overlay narration is currently speaking, when a narrated book is playing.
@@ -1003,6 +1003,50 @@ internal fun EpubRenderState.EpubReaderRenderSurfaces(
                                             }
                                         }
 
+                                        var chapterView by remember(chapterKeyForWebView) { mutableStateOf<WebView?>(null) }
+                                        fun ownsView(view: WebView): Boolean =
+                                            isCurrentRenderedChapter() && currentRenderMode == RenderMode.VERTICAL_SCROLL &&
+                                                chapterView === view && webViewRefForTts === view
+
+                                        fun turnChapter(direction: WebChapterDirection, pull: Boolean) {
+                                            val view = chapterView ?: return
+                                            val previous = direction == WebChapterDirection.PREVIOUS
+                                            val reason = if (pull) {
+                                                if (previous) "pull_to_turn_prev" else "pull_to_turn_next"
+                                            } else {
+                                                if (previous) "overscroll_top_seamless" else "overscroll_bottom_seamless"
+                                            }
+                                            scope.launch {
+                                                navigation.webChapterTurns.turn(
+                                                    targetChapterIndex, chapters.size, direction, pull,
+                                                    current = { ownsView(view) && !isSavingAndExiting },
+                                                    prepare = {
+                                                        clearPendingTtsRelocationState(reason)
+                                                        if (pull && isActiveReaderTtsForCurrentBook()) {
+                                                            detachVerticalReaderFromTts(reason)
+                                                        }
+                                                    },
+                                                    capture = captureWebChapterPosition,
+                                                    save = { position ->
+                                                        val progress = bookProgress.web(
+                                                            targetChapterIndex, currentScrollYPosition,
+                                                            currentScrollHeightValue, currentClientHeightValue
+                                                        )
+                                                        lastKnownLocator = position.locator
+                                                        onSavePosition(position.locator, position.cfi, progress)
+                                                    },
+                                                    move = { target, landing ->
+                                                        initialScrollTargetForChapter = landing
+                                                        currentScrollYPosition = 0
+                                                        currentScrollHeightValue = 0
+                                                        currentChapterIndex = target
+                                                        logTtsChapterDiag("$reason moved from $targetChapterIndex to $target")
+                                                        if (showBars) showBars = false
+                                                    }
+                                                )
+                                            }
+                                        }
+
                                         val currentChapterTocFragments = remember(epubBook.tableOfContents, targetChapterIndex) {
                                             val chapterPath = chapters.getOrNull(targetChapterIndex)?.absPath
                                             epubBook.tableOfContents
@@ -1197,106 +1241,27 @@ internal fun EpubRenderState.EpubReaderRenderSurfaces(
                                             },
                                             onOverScrollTop = { dragAmount ->
                                                 if (prefs.pullToTurnEnabled) {
-                                                    if (targetChapterIndex > 0) {
-                                                        pullToPrevProgress = dragAmount / dragThresholdPx
-                                                    }
-                                                } else {
-                                                    if (targetChapterIndex > 0 && dragAmount > 20f && !navigation.isSeamlessTransitioning) {
-                                                        navigation.isSeamlessTransitioning = true
-                                                        webViewRefForTts?.evaluateJavascript("javascript:CfiBridge.onCfiExtracted(window.getCurrentCfi());", null)
-                                                        scope.launch {
-                                                            clearPendingTtsRelocationState("overscroll_top_seamless")
-                                                            delay(20)
-                                                            initialScrollTargetForChapter = ChapterScrollPosition.END
-                                                            currentScrollYPosition = 0
-                                                            currentScrollHeightValue = 0
-                                                            Timber.tag(TAG_LINK_NAV)
-                                                                .d("[CHAPTER-NAV] source=OVERSCROLL_TOP_SEAMLESS, from=$targetChapterIndex, to=${targetChapterIndex - 1}")
-                                                            currentChapterIndex--
-                                                            logTtsChapterDiag("Seamless overscroll moved to previous chapter. newChapter=$currentChapterIndex")
-                                                            if (showBars) showBars = false
-                                                            delay(300)
-                                                            navigation.isSeamlessTransitioning = false
-                                                        }
-                                                    }
+                                                    if (targetChapterIndex > 0) pullToPrevProgress = dragAmount / dragThresholdPx
+                                                } else if (dragAmount > 20f) {
+                                                    turnChapter(WebChapterDirection.PREVIOUS, pull = false)
                                                 }
                                             },
                                             onOverScrollBottom = { dragAmount ->
                                                 if (prefs.pullToTurnEnabled) {
-                                                    if (targetChapterIndex < chapters.size - 1) {
-                                                        pullToNextProgress = dragAmount / dragThresholdPx
-                                                    }
-                                                } else {
-                                                    if (targetChapterIndex < chapters.size - 1 && dragAmount > 20f && !navigation.isSeamlessTransitioning) {
-                                                        navigation.isSeamlessTransitioning = true
-                                                        webViewRefForTts?.evaluateJavascript("javascript:CfiBridge.onCfiExtracted(window.getCurrentCfi());", null)
-                                                        scope.launch {
-                                                            clearPendingTtsRelocationState("overscroll_bottom_seamless")
-                                                            delay(20)
-                                                            initialScrollTargetForChapter = ChapterScrollPosition.START
-                                                            currentScrollYPosition = 0
-                                                            currentScrollHeightValue = 0
-                                                            Timber.tag(TAG_LINK_NAV)
-                                                                .d("[CHAPTER-NAV] source=OVERSCROLL_BOTTOM_SEAMLESS, from=$targetChapterIndex, to=${targetChapterIndex + 1}")
-                                                            currentChapterIndex++
-                                                            logTtsChapterDiag("Seamless overscroll moved to next chapter. newChapter=$currentChapterIndex")
-                                                            if (showBars) showBars = false
-                                                            delay(300)
-                                                            navigation.isSeamlessTransitioning = false
-                                                        }
-                                                    }
+                                                    if (targetChapterIndex < chapters.lastIndex) pullToNextProgress = dragAmount / dragThresholdPx
+                                                } else if (dragAmount > 20f) {
+                                                    turnChapter(WebChapterDirection.NEXT, pull = false)
                                                 }
                                             },
                                             onReleaseOverScrollTop = {
-                                                if (prefs.pullToTurnEnabled && targetChapterIndex > 0 && pullToPrevProgress >= 1.0f) {
-                                                    Timber.d("Swipe-up triggered. Saving position before changing to previous chapter."
-                                                    )
-                                                    webViewRefForTts?.evaluateJavascript(
-                                                        "javascript:CfiBridge.onCfiExtracted(window.getCurrentCfi());",
-                                                        null
-                                                    )
-                                                    scope.launch {
-                                                        clearPendingTtsRelocationState("pull_to_turn_prev")
-                                                        if (isActiveReaderTtsForCurrentBook()) {
-                                                            detachVerticalReaderFromTts("pull_to_turn_prev")
-                                                        }
-                                                        delay(50)
-                                                        initialScrollTargetForChapter = ChapterScrollPosition.END
-                                                        currentScrollYPosition = 0
-                                                        currentScrollHeightValue = 0
-                                                        Timber.tag(TAG_LINK_NAV)
-                                                            .d("[CHAPTER-NAV] source=PULL_TO_TURN_PREV, from=$targetChapterIndex, to=${targetChapterIndex - 1}")
-                                                        currentChapterIndex--
-                                                        logTtsChapterDiag("Pull-to-turn moved to previous chapter. newChapter=$currentChapterIndex")
-                                                        if (showBars) showBars = false
-                                                        Timber.d("Changed to previous chapter: $currentChapterIndex, will scroll to END")
-                                                    }
+                                                if (prefs.pullToTurnEnabled && pullToPrevProgress >= 1f) {
+                                                    turnChapter(WebChapterDirection.PREVIOUS, pull = true)
                                                 }
                                                 pullToPrevProgress = 0f
                                             },
                                             onReleaseOverScrollBottom = {
-                                                if (prefs.pullToTurnEnabled && targetChapterIndex < chapters.size - 1 && pullToNextProgress >= 1.0f) {
-                                                    Timber.d("Swipe-down triggered. Saving position before changing to next chapter."
-                                                    )
-                                                    webViewRefForTts?.evaluateJavascript(
-                                                        "javascript:CfiBridge.onCfiExtracted(window.getCurrentCfi());",
-                                                        null
-                                                    )
-                                                    scope.launch {
-                                                        clearPendingTtsRelocationState("pull_to_turn_next")
-                                                        if (isActiveReaderTtsForCurrentBook()) {
-                                                            detachVerticalReaderFromTts("pull_to_turn_next")
-                                                        }
-                                                        delay(50)
-                                                        initialScrollTargetForChapter = ChapterScrollPosition.START
-                                                        currentScrollYPosition = 0
-                                                        currentScrollHeightValue = 0
-                                                        Timber.tag(TAG_LINK_NAV)
-                                                            .d("[CHAPTER-NAV] source=PULL_TO_TURN_NEXT, from=$targetChapterIndex, to=${targetChapterIndex + 1}")
-                                                        currentChapterIndex++
-                                                        logTtsChapterDiag("Pull-to-turn moved to next chapter. newChapter=$currentChapterIndex")
-                                                        if (showBars) showBars = false
-                                                    }
+                                                if (prefs.pullToTurnEnabled && pullToNextProgress >= 1f) {
+                                                    turnChapter(WebChapterDirection.NEXT, pull = true)
                                                 }
                                                 pullToNextProgress = 0f
                                             },
@@ -1521,6 +1486,7 @@ internal fun EpubRenderState.EpubReaderRenderSurfaces(
                                             },
                                             onWebViewInstanceCreated = { webView ->
                                                 if (isCurrentRenderedChapter()) {
+                                                    chapterView = webView
                                                     webViewRefForTts = webView
                                                 } else {
                                                     Timber.tag(TAG_VERTICAL_JITTER).d(
@@ -1533,6 +1499,7 @@ internal fun EpubRenderState.EpubReaderRenderSurfaces(
                                                 )
                                             },
                                             onWebViewDisposed = { webView ->
+                                                if (chapterView === webView) chapterView = null
                                                 if (webViewRefForTts === webView) {
                                                     webViewRefForTts = null
                                                 }
@@ -1722,6 +1689,8 @@ internal fun EpubRenderState.EpubReaderRenderSurfaces(
                                                 showDictionaryUpsellDialog = true
                                             },
                                             onCfiGenerated = { cfi ->
+                                                val source = chapterView ?: return@ChapterWebView
+                                                if (!ownsView(source)) return@ChapterWebView
                                                 Timber.tag("PosSaveDiag").d("JS generated CFI string: '$cfi'")
 
                                                 if (cfi.isBlank() || !cfi.startsWith('/')) {
@@ -1736,17 +1705,17 @@ internal fun EpubRenderState.EpubReaderRenderSurfaces(
                                                     val locator =
                                                         locatorConverter.getLocatorFromCfi(
                                                             epubBook,
-                                                            latestChapterIndex,
+                                                            targetChapterIndex,
                                                             cfi
                                                         )
 
-                                                    if (currentRenderMode != RenderMode.VERTICAL_SCROLL) return@launch
+                                                    if (!ownsView(source)) return@launch
                                                     if (locator != null) {
                                                         Timber.tag("PosSaveDiag").d("✅ Converted CFI to Locator successfully: chapter=${locator.chapterIndex}, block=${locator.blockIndex}, charOffset=${locator.charOffset}")
                                                         lastKnownLocator = locator
 
                                                         if (isRequestingRecapCfi) {
-                                                            val currentChapterLengthChars = bookProgress.length(latestChapterIndex)
+                                                            val currentChapterLengthChars = bookProgress.length(targetChapterIndex)
                                                             val progressWithinChapter = mobileEpubChapterScrollFraction(
                                                                 currentScrollYPosition, currentScrollHeightValue, currentClientHeightValue
                                                             )
@@ -1767,15 +1736,15 @@ internal fun EpubRenderState.EpubReaderRenderSurfaces(
 
                                                             Timber.d("Vertical Mode: Final CharLimit: $charLimit (Total Chapter Chars: $currentChapterLengthChars)")
 
-                                                            runRecap(latestChapterIndex, charLimit)
+                                                            if (ownsView(source)) runRecap(targetChapterIndex, charLimit)
                                                             return@launch
                                                         }
 
                                                         val progress = bookProgress.web(
-                                                            latestChapterIndex, currentScrollYPosition,
+                                                            targetChapterIndex, currentScrollYPosition,
                                                             currentScrollHeightValue, currentClientHeightValue
                                                         )
-                                                        Timber.tag("POS_DIAG").i("Saving Position: Chapter=$latestChapterIndex, CFI=$cfi, Progress=$progress%")
+                                                        Timber.tag("POS_DIAG").i("Saving Position: Chapter=$targetChapterIndex, CFI=$cfi, Progress=$progress%")
                                                         onSavePosition(locator, cfi, progress)
                                                     } else {
                                                         Timber.w("Failed to convert CFI to Locator: $cfi."

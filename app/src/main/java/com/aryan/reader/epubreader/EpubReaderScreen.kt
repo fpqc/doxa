@@ -4433,7 +4433,7 @@ fun EpubReaderHost(
             onRenderModeChange = onRenderModeChange,
             onNavigateBack = onNavigateBack,
             currentChapterInPaginatedMode = { currentChapterInPaginatedMode },
-            latestChapterIndex = latestChapterIndex,
+            captureWebChapterPosition = ::currentWebPosition,
             ttsState = ttsState,
             mediaOverlayFragment = mediaOverlayProjection?.fragment,
             ttsController = ttsController,
