@@ -26,6 +26,12 @@ Processing 40 uses the nearest xml:lang or lang, then package language, then Eng
 
 657 selected tests and a local comparison, shared Android tests, architecture and optimized APK checks passed. The paired run on the same five samples recorded 20.7/19.8, 1.9/1.7, 11.8/11.8, 12.8/12.8 and 3.7/3.6 ms median parser time with equivalent allocation at 0.1 MB resolution. Pixel Test 85–87 opened in 1.78/1.69/0.97 seconds. Warm 23/4910 janky with p99 14/14/15/15 ms, returning to page 1475 exactly. The remaining change is a WebView speech range fallback scoped to generated marks.
 
+## Quotation step 5 · WebView speech
+
+Try the exact DOM range first. On a miss, account for generated marks at the corresponding element edges without changing the text nodes. At a shared edge the preceding quotation closes first. The fallback handles computed author pairs and multilingual punctuation. Keep it local to speech matching for the remaining life of WebView.
+
+All 657 selected tests, 3220 shared Android host tests, architecture, optimized assembly and APK integrity passed. Run `node --test scripts/epub_quote_ranges.test.cjs` for the three behavioral groups. Seven headless Chromium DOM fixtures passed, including real CSS pseudo-elements, nesting and literal punctuation. Pixel Test sessions 88–90 verified readercheck 767db0bf487f1281d82e8fc8d26049024ec12f14a27e87bf14fe6c35e61c2a4e, identical WebView close/reopen and paginated restoration. No audio was recorded. Review stored text validation in the highlight resolver before closing migration.
+
 ## Ebook script policy · f3f47bee
 
 Book scripts are disabled. Keep the policy before publication markup, including the chapter head. Android injects reader helpers through the host. Shared HTML authorizes only the generated reader bootstrap and runtime with a fresh nonce. Never authorize scripts by modifying assembled book HTML. MathML and TeX are passed as quoted data. Reader WebViews intercept navigation so an untrusted document cannot replace the protected page. Keep any future interactive-book viewer isolated from reader bridges.

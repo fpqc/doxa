@@ -2291,11 +2291,65 @@
             if (best && hintOffset < 0) break;
             from = found + 1;
         }
-        // CSS-generated quotation marks can be serialized as speech tokens by
-        // the paginator. They have no corresponding characters in a <q> text node.
-        if (!best && (root.closest('q') || root.querySelector('q'))) {
-            const withoutQuotes = text.replace(/(?:open|close)-quote/g, '');
-            if (withoutQuotes !== text) return readerTtsRangeForText(root, withoutQuotes, hintOffset);
+        if (best) return best;
+
+        // Speech includes generated marks. Text nodes do not. Retry only at
+        // pseudo-element boundaries, keeping every literal DOM character.
+        const edges = new Map();
+        const bounds = new Map();
+        for (let i = 0; i < positions.length;) {
+            let next = i + 1;
+            while (next < positions.length && positions[next].node === positions[i].node) next++;
+            for (let el = positions[i].node.parentElement; el; el = el.parentElement) {
+                if (!bounds.has(el)) bounds.set(el, [i, next]);
+                else bounds.get(el)[1] = next;
+                if (el === root) break;
+            }
+            i = next;
+        }
+        for (const [el, [first, last]] of bounds) {
+            for (const [pseudo, at] of [['::before', first], ['::after', last]]) {
+                const style = getComputedStyle(el, pseudo);
+                const content = style.content || '';
+                if (style.quotes === 'none') continue;
+                const open = /(?:^|\s)open-quote(?:$|\s)/.test(content);
+                const close = /(?:^|\s)close-quote(?:$|\s)/.test(content);
+                if (!open && !close) continue;
+                const pairs = (style.quotes || '').match(/"(?:\\.|[^"\\])*"/g);
+                const marks = pairs ? pairs.filter((_, i) => i % 2 === (open ? 0 : 1))
+                    .map(s => s.slice(1, -1).replace(/\s+/g, ''))
+                    : Array.from(open ? '“‘«„‚「『' : '”’»“‘」』');
+                if (!edges.has(at)) edges.set(at, { before: [], after: [] });
+                if (pseudo === '::before') edges.get(at).before.unshift(marks.filter(Boolean));
+                else edges.get(at).after.push(marks.filter(Boolean));
+            }
+        }
+        if (!edges.size) return null;
+        // Adjacent elements close before the next one opens at the same offset.
+        for (const [at, edge] of edges) edges.set(at, edge.after.concat(edge.before));
+        for (let start = 0; start < flat.length; start++) {
+            if (flat[start] !== target[0] && !edges.has(start)) continue;
+            let cursor = 0, end = start;
+            while (cursor < target.length) {
+                const boundary = edges.get(end);
+                if (boundary) {
+                    for (const marks of boundary) {
+                        const mark = marks.find(m => target.startsWith(m, cursor));
+                        if (mark) cursor += mark.length;
+                    }
+                }
+                if (cursor === target.length || end === flat.length || flat[end] !== target[cursor]) break;
+                cursor++;
+                end++;
+            }
+            if (cursor !== target.length || end === start) continue;
+            const distance = hintOffset < 0 ? 0 : Math.abs(positions[start].raw - hintOffset);
+            if (best && distance >= bestDistance) continue;
+            best = document.createRange();
+            best.setStart(positions[start].node, positions[start].offset);
+            best.setEnd(positions[end - 1].node, positions[end - 1].offset + 1);
+            bestDistance = distance;
+            if (!distance) break;
         }
         return best;
     }
