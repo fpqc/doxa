@@ -40,6 +40,12 @@ The anchor resolver validates selected words as well as endpoints. Translate tex
 
 Follow up on overview motion independently. Twenty scripted swipes in about 9.38 seconds put each new touch about 470 ms apart. Compare page displacement at touch-down and on release with a single uninterrupted fling before changing physics. Frame timing alone cannot detect a stationary page drawn on time.
 
+## Overview interruption timing
+
+The old coast and fling waited for one callback to start a clock and another to move. Pixel Test session 98 tracked preview gaps in a half-size recording. Seven of nine re-grabs had stationary release samples, the other two had 24–27 ms capture gaps. A first-callback fix alone still left four stationary releases in session 100. The pager now moves on UP within its scroll mutation and advances again on the first callback using the display interval. Subsequent steps use actual timestamps. Preserve the tap coast and original destination.
+
+Sessions 103–104 showed continuous release motion in nine repeated forward interruptions and nine mixed interruptions including reversal. Occasional uneven drag samples remain before UP. Session 105 settled after 80 warm-ups, 20/5009 janky frames, p99 14/14/15/15 ms and thermal status zero. Page 17 and 1475 screenshots restored exactly. 660 selected app tests, shared Android tests, architecture and optimized APK checks passed.
+
 ## Ebook script policy · f3f47bee
 
 Book scripts are disabled. Keep the policy before publication markup, including the chapter head. Android injects reader helpers through the host. Shared HTML authorizes only the generated reader bootstrap and runtime with a fresh nonce. Never authorize scripts by modifying assembled book HTML. MathML and TeX are passed as quoted data. Reader WebViews intercept navigation so an untrusted document cannot replace the protected page. Keep any future interactive-book viewer isolated from reader bridges.

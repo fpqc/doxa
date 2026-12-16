@@ -139,10 +139,29 @@ internal fun Modifier.observeOverviewTouches(behavior: OverviewFlingBehavior): M
     }
 }
 
+// UP has no drag delta. Move immediately in its scroll mutation, then use
+// the first frame callback for the next step. Later frames use actual time.
+// Under a pressed finger only the callback moves the pager.
+internal class OverviewFrameTime(refreshHz: Float?, resumeAt: Double = 0.0) {
+    private val interval = if (refreshHz != null && refreshHz.isFinite() && refreshHz > 0f) {
+        1.0 / refreshHz
+    } else 0.0
+    val atRelease = resumeAt + interval
+    private var origin: Long? = null
+
+    fun seconds(frameNanos: Long): Double {
+        val start = origin ?: frameNanos.also { origin = it }
+        return atRelease + (frameNanos - start) / 1e9
+    }
+
+    fun afterRelease(frameNanos: Long): Double = seconds(frameNanos) + interval
+}
+
 internal class OverviewFlingBehavior(
     private val pager: PagerState,
     density: Float,
     maxVelocityPx: Float,
+    private val refreshHz: () -> Float?,
 ) : TargetedFlingBehavior {
     // The portrait reference stride was 986 px at 480 dpi. Equal-speed swipes
     // cover comparable physical distances after rotation, across different strides.
@@ -171,10 +190,10 @@ internal class OverviewFlingBehavior(
 
     suspend fun coastUnderFinger(caught: OverviewMotion) {
         val stride = pager.layoutInfo.pageSize + pager.layoutInfo.pageSpacing
-        val start = withFrameNanos { it }
+        val clock = OverviewFrameTime(refreshHz())
         var previous = caught.position(0.0)
         do {
-            val seconds = withFrameNanos { (it - start) / 1e9 }
+            val seconds = withFrameNanos(clock::seconds)
             pressSeconds = seconds.coerceAtMost(.10)
             val next = caught.position(pressSeconds)
             // Scrollable owns the gesture mutation until UP. Advance just its residual
@@ -199,13 +218,13 @@ internal class OverviewFlingBehavior(
         val resumeAt = if (stopped == null) 0.0 else pressSeconds
         tap = null
         active = flight
-        elapsed = 0.0
+        elapsed = resumeAt
         var position = release
         try {
             onRemainingDistanceUpdated(((flight.target - release) * stride).toFloat())
-            val start = withFrameNanos { it }
-            do {
-                val seconds = withFrameNanos { resumeAt + (it - start) / 1e9 }
+            val clock = OverviewFrameTime(refreshHz(), resumeAt)
+            var seconds = clock.atRelease
+            while (true) {
                 elapsed = seconds
                 val next = flight.position(seconds)
                 val delta = ((next - position) * stride).toFloat()
@@ -213,8 +232,9 @@ internal class OverviewFlingBehavior(
                 position += consumed / stride.toDouble()
                 onRemainingDistanceUpdated(((flight.target - position) * stride).toFloat())
                 val atBoundary = next == flight.target && (next == 0.0 || next == lastPage.toDouble())
-                if (abs(delta - consumed) > 1f || atBoundary) break
-            } while (seconds < flight.duration)
+                if (abs(delta - consumed) > 1f || atBoundary || seconds >= flight.duration) break
+                seconds = withFrameNanos(clock::afterRelease)
+            }
             onRemainingDistanceUpdated(0f)
             return 0f
         } finally {

@@ -22,6 +22,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.TransformOrigin
 import androidx.compose.ui.layout.layout
 import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.ui.platform.LocalView
 import androidx.compose.ui.platform.LocalViewConfiguration
 import androidx.compose.ui.unit.Constraints
 import androidx.compose.ui.unit.dp
@@ -49,7 +50,10 @@ internal fun EpubOverviewPager(
         val density = LocalDensity.current.density
         val overviewFling = if (onSelect != null && animationMillis != 0) {
             val maxVelocity = LocalViewConfiguration.current.maximumFlingVelocity
-            remember(state, density, maxVelocity) { OverviewFlingBehavior(state, density, maxVelocity) }
+            val view = LocalView.current
+            remember(state, density, maxVelocity, view) {
+                OverviewFlingBehavior(state, density, maxVelocity) { view.display?.refreshRate }
+            }
         } else null
         HorizontalPager(
             state = state,

@@ -6,6 +6,40 @@ import org.junit.Test
 import kotlin.math.abs
 
 class OverviewFlightTest {
+    @Test fun interruptedSwipeMovesOnFirstCoastAndReleaseFramesInBothDirections() {
+        for (hz in listOf(60f, 90f, 120f)) for (direction in listOf(-1, 1)) {
+            val original = OverviewFlight(50.0, direction * 18.0, 100)
+            val atTouch = original.position(.4)
+            val caught = OverviewTapStop(original, .4, atTouch, 100)
+            val coast = OverviewFrameTime(hz).seconds(1000000000L)
+            assertTrue((caught.position(coast) - atTouch) * direction > 0)
+            for (swipe in listOf(direction, -direction)) {
+                val release = caught.position(coast) + swipe * .85
+                val next = OverviewFlight(release, swipe * 18.0, 100)
+                val clock = OverviewFrameTime(hz)
+                val first = clock.atRelease
+                assertEquals(1.0 / hz, first, 1e-9)
+                assertTrue((next.position(first) - release) * swipe > 0)
+                val second = clock.afterRelease(1050000000L)
+                assertEquals(2.0 / hz, second, 1e-9)
+                assertTrue((next.position(second) - next.position(first)) * swipe > 0)
+                assertEquals(second + .025, clock.afterRelease(1075000000L), 1e-9)
+                assertEquals(next.target, next.position(clock.afterRelease(5000000000L)), 1e-9)
+            }
+        }
+    }
+
+    @Test fun tapResumesFromAlreadyDisplayedCoastAndMissingDisplayIsSafe() {
+        val clock = OverviewFrameTime(120f, .075)
+        assertEquals(.075 + 1.0 / 120, clock.atRelease, 1e-9)
+        assertEquals(.075 + 2.0 / 120, clock.afterRelease(500L), 1e-9)
+        for (rate in listOf(null, 0f, Float.NaN)) {
+            val detached = OverviewFrameTime(rate, .075)
+            assertEquals(.075, detached.seconds(500L), 1e-9)
+            assertEquals(.085, detached.seconds(10000500L), 1e-9)
+        }
+    }
+
     @Test fun matchedSwipesCoverComparablePhysicalDistancesAcrossPageSizes() {
         // Pixel 8 Pro: 750 px / 56 ms, with a 739.5 px reference unit at 360 dpi.
         val reference = 739.5
