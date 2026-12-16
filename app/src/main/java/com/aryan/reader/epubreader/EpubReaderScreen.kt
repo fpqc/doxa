@@ -3855,45 +3855,26 @@ fun EpubReaderHost(
 
     fun navigateToEpubJumpLocator(locator: SharedReaderLocator) {
         scope.launch {
-            val chapterIndex = locator.chapterIndex?.coerceIn(0, max(0, chapters.lastIndex))
-            val cfi = locator.cfi.orEmpty()
+            val jump = EpubHistoryJump(locator, chapters.lastIndex, paginator as? BookPaginator) { chapter, cfi ->
+                locatorConverter.getLocatorFromCfi(epubBook, chapter, cfi)
+            }
+            val chapterIndex = jump.chapter
             when (currentRenderMode) {
                 RenderMode.VERTICAL_SCROLL -> {
                     clearPendingTtsRelocationState("epub_jump_history")
                     if (isNativeVerticalMode) {
-                        val bookPaginator = paginator as? BookPaginator
-                        val directPage = locator.pageIndex?.takeIf {
-                            nativeVerticalTotalPages <= 0 || it in 0 until nativeVerticalTotalPages
-                        }
-                        val targetLocator = when {
-                            cfi.startsWith("android-locator:") -> locator.toAndroidLocatorOrNull()
-                            cfi.isNotBlank() && !cfi.startsWith("android-") && chapterIndex != null -> {
-                                locatorConverter.getLocatorFromCfi(epubBook, chapterIndex, cfi)
-                            }
-                            cfi.startsWith("android-search:") && chapterIndex != null -> {
-                                val targetChunk = cfi.split(':').getOrNull(1)?.toIntOrNull() ?: 0
-                                Locator(chapterIndex, targetChunk.coerceAtLeast(0) * 20, 0)
-                            }
-                            cfi.startsWith("android-fragment:") && chapterIndex != null -> {
-                                val fragment = cfi.substringAfter("android-fragment:")
-                                bookPaginator?.findStableLocatorForAnchor(chapterIndex, fragment)
-                            }
-                            else -> null
-                        }
-                        val targetPage = targetLocator?.let { bookPaginator?.findStablePageForLocator(it) }
-                            ?: directPage
-                            ?: chapterIndex?.let { bookPaginator?.findStableChapterStartPage(it) }
+                        val landing = jump.nativeVertical(nativeVerticalTotalPages)
                         requestNativeVerticalLocatorScroll(
-                            locator = targetLocator,
-                            fallbackPage = targetPage,
+                            locator = landing.locator,
+                            fallbackPage = landing.page,
                             fallbackChapterIndex = chapterIndex
                         )
                         if (showBars) showBars = false
                         return@launch
                     }
-                    when {
-                        cfi.startsWith("android-scroll:") -> {
-                            val scrollY = cfi.substringAfter("android-scroll:").toIntOrNull() ?: 0
+                    when (val anchor = jump.anchor) {
+                        is HistoryAnchor.Scroll -> {
+                            val scrollY = anchor.y
                             initialScrollTargetForChapter = null
                             if (chapterIndex != null && chapterIndex != currentChapterIndex) {
                                 currentScrollYPosition = scrollY
@@ -3903,8 +3884,8 @@ fun EpubReaderHost(
                                 webViewRefForTts?.evaluateJavascript("javascript:window.scrollTo(0, $scrollY);", null)
                             }
                         }
-                        cfi.startsWith("android-fragment:") -> {
-                            val fragment = cfi.substringAfter("android-fragment:")
+                        is HistoryAnchor.Fragment -> {
+                            val fragment = anchor.id
                             initialScrollTargetForChapter = null
                             fragmentToLoad = fragment
                             if (chapterIndex != null && chapterIndex != currentChapterIndex) {
@@ -3915,10 +3896,9 @@ fun EpubReaderHost(
                                 scrollCurrentVerticalChapterToFragment(fragment)
                             }
                         }
-                        cfi.startsWith("android-search:") -> {
-                            val parts = cfi.split(':')
-                            val targetChunk = parts.getOrNull(1)?.toIntOrNull() ?: 0
-                            val occurrence = parts.getOrNull(2)?.toIntOrNull() ?: 0
+                        is HistoryAnchor.Search -> {
+                            val targetChunk = anchor.chunk
+                            val occurrence = anchor.occurrence
                             initialScrollTargetForChapter = null
                             val targetResult = searchState.searchResults.firstOrNull {
                                 it.locationInSource == chapterIndex &&
@@ -3953,8 +3933,8 @@ fun EpubReaderHost(
                                 }
                             }
                         }
-                        cfi.startsWith("android-locator:") -> {
-                            val androidLocator = locator.toAndroidLocatorOrNull()
+                        is HistoryAnchor.Android -> {
+                            val androidLocator = anchor.locator
                             val targetCfi = androidLocator?.let { locatorConverter.getCfiFromLocator(epubBook, it) }
                             if (androidLocator != null && targetCfi != null) {
                                 navigateVerticalToCfi(androidLocator.chapterIndex, targetCfi)
@@ -3965,18 +3945,8 @@ fun EpubReaderHost(
                                 currentChapterIndex = chapterIndex
                             }
                         }
-                        cfi.startsWith("android-page:") && chapterIndex != null -> {
-                            initialScrollTargetForChapter = ChapterScrollPosition.START
-                            currentScrollYPosition = 0
-                            currentScrollHeightValue = 0
-                            if (chapterIndex != currentChapterIndex) {
-                                currentChapterIndex = chapterIndex
-                            } else {
-                                webViewRefForTts?.evaluateJavascript("javascript:window.scrollTo(0,0);", null)
-                            }
-                        }
-                        cfi.isNotBlank() && !cfi.startsWith("android-") && chapterIndex != null -> navigateVerticalToCfi(chapterIndex, cfi)
-                        chapterIndex != null -> {
+                        is HistoryAnchor.Cfi -> if (chapterIndex != null) navigateVerticalToCfi(chapterIndex, anchor.value)
+                        HistoryAnchor.Chapter -> if (chapterIndex != null) {
                             initialScrollTargetForChapter = ChapterScrollPosition.START
                             currentScrollYPosition = 0
                             currentScrollHeightValue = 0
@@ -3990,42 +3960,12 @@ fun EpubReaderHost(
                 }
 
                 RenderMode.PAGINATED -> {
-                    val bookPaginator = paginator as? BookPaginator
-                    val directPage = locator.pageIndex?.takeIf { it in 0 until totalBookPageCount() }
+                    val pageCount = totalBookPageCount()
                     navigation.isNavigatingToPosition = true
                     try {
-                        when {
-                            cfi.startsWith("android-locator:") && bookPaginator != null -> {
-                                val androidLocator = locator.toAndroidLocatorOrNull()
-                                val targetPage = androidLocator?.let { bookPaginator.findStablePageForLocator(it) }
-                                if (targetPage != null) {
-                                    scrollPaginatedToJumpPage(targetPage, androidLocator)
-                                } else if (directPage != null) {
-                                    scrollPaginatedToJumpPage(directPage)
-                                }
-                            }
-                            cfi.isNotBlank() && !cfi.startsWith("android-") && chapterIndex != null && bookPaginator != null -> {
-                                val androidLocator = locatorConverter.getLocatorFromCfi(epubBook, chapterIndex, cfi)
-                                val targetPage = androidLocator?.let { bookPaginator.findStablePageForLocator(it) }
-                                if (targetPage != null) {
-                                    scrollPaginatedToJumpPage(targetPage, androidLocator)
-                                } else if (directPage != null) {
-                                    scrollPaginatedToJumpPage(directPage)
-                                } else {
-                                    bookPaginator.findStableChapterStartPage(chapterIndex)?.let {
-                                        scrollPaginatedToJumpPage(it, Locator(chapterIndex, 0, 0), fallbackToChapterStart = true)
-                                    }
-                                }
-                            }
-                            cfi.startsWith("android-fragment:") && directPage != null -> scrollPaginatedToJumpPage(directPage)
-                            cfi.startsWith("android-search:") && directPage != null -> scrollPaginatedToJumpPage(directPage)
-                            cfi.startsWith("android-page:") && directPage != null -> scrollPaginatedToJumpPage(directPage)
-                            directPage != null -> scrollPaginatedToJumpPage(directPage)
-                            chapterIndex != null && bookPaginator != null -> {
-                                bookPaginator.findStableChapterStartPage(chapterIndex)?.let {
-                                    scrollPaginatedToJumpPage(it, Locator(chapterIndex, 0, 0), fallbackToChapterStart = true)
-                                }
-                            }
+                        val landing = jump.paginated(pageCount)
+                        if (landing?.page != null) {
+                            scrollPaginatedToJumpPage(landing.page, landing.locator, landing.chapterStart)
                         }
                     } finally {
                         navigation.isNavigatingToPosition = false
