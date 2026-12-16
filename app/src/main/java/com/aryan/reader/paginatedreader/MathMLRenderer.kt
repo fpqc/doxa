@@ -40,6 +40,9 @@ sealed class RenderResult {
     data class Failure(val altText: String) : RenderResult()
 }
 
+internal fun readerMathLiteral(value: String): String =
+    "'${com.aryan.reader.shared.escapeJsString(value)}'"
+
 class MathMLRenderer(private val context: Context) {
 
     /** Shared with SingleFileImporter so all diagnostics filter under one tag. */
@@ -383,8 +386,6 @@ class MathMLRenderer(private val context: Context) {
     }
 
     private fun buildMathMlScript(mathML: String): String {
-        // Escape backticks in the MathML string to prevent breaking the JS template literal
-        val mathMLForJs = mathML.replace("`", "\\`")
         return """
         (function() {
             var mathDiagnosticsEnabled = ${BuildConfig.DEBUG};
@@ -395,7 +396,7 @@ class MathMLRenderer(private val context: Context) {
                 if (mathDiagnosticsEnabled) console.error.apply(console, arguments);
             }
             mathLog("MATH_DIAGNOSTIC: Starting MathML to SVG conversion.");
-            const mathMLContent = `${mathMLForJs}`;
+            const mathMLContent = ${readerMathLiteral(mathML)};
             mathLog("MATH_DIAGNOSTIC: Input MathML: " + mathMLContent);
             MathJax.mathml2svgPromise(mathMLContent).then(function (node) {
                 mathLog("MATH_DIAGNOSTIC: mathml2svgPromise successful.");
@@ -422,8 +423,6 @@ class MathMLRenderer(private val context: Context) {
     }
 
     private fun buildTexScript(tex: String, display: Boolean): String {
-        // Escape backticks and backslashes so the TeX survives the JS template literal
-        val texForJs = tex.replace("\\", "\\\\").replace("`", "\\`").replace("${'$'}", "\\${'$'}")
         return """
         (function() {
             var mathDiagnosticsEnabled = ${BuildConfig.DEBUG};
@@ -434,7 +433,7 @@ class MathMLRenderer(private val context: Context) {
                 if (mathDiagnosticsEnabled) console.error.apply(console, arguments);
             }
             mathLog("MATH_DIAGNOSTIC: Starting TeX to SVG conversion.");
-            const texContent = `${texForJs}`;
+            const texContent = ${readerMathLiteral(tex)};
             mathLog("MATH_DIAGNOSTIC: Input TeX: " + texContent);
             MathJax.tex2svgPromise(texContent, { display: $display }).then(function (node) {
                 mathLog("MATH_DIAGNOSTIC: tex2svgPromise successful.");

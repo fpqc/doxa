@@ -7,6 +7,7 @@ internal fun document(
     settings: ReaderSettings,
     bookCss: String,
     body: String,
+    readerBootstrap: String = "",
     searchQuery: String,
     searchOptions: ReaderSearchOptions,
     highlightPalette: ReaderHighlightPalette,
@@ -72,19 +73,21 @@ internal fun document(
         verticalMarginY = verticalMarginY,
         eInk = eInk
     ).replace("\n", "\n          ")
-    val script = readerDocumentScript(pageAnchorJson).replace("\n", "\n          ")
+    val policy = ReaderScriptPolicy()
+    val script = policy.trustedReaderCode(readerDocumentScript(pageAnchorJson)).replace("\n", "\n          ")
     return """
         <!doctype html>
         <html lang="${documentLanguage.escapeHtml()}" class="${if (settings.readingMode == ReaderReadingMode.PAGINATED) "reader-paginated-root" else "reader-vertical-root"}${if (eInk) " reader-eink" else ""}">
         <head>
           <meta charset="utf-8">
+          ${policy.meta}
           <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
           <title>${title.escapeHtml()}</title>
           $styles
           $fontStyleTag
         </head>
         <body class="${if (settings.readingMode == ReaderReadingMode.PAGINATED) "reader-paginated" else "reader-vertical"}" data-search="${searchQuery.escapeHtml()}"$navigationAttributes>
-          $body
+          ${policy.trustedReaderCode(readerBootstrap)}$body
           <div id="reader-selection-menu" role="toolbar" aria-label="Selection actions">
             <div class="reader-selection-styles" aria-label="Highlight styles">
               $highlightStyleButtons

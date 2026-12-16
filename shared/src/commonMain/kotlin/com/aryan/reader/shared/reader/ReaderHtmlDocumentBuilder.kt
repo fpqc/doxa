@@ -88,7 +88,8 @@ object ReaderHtmlDocumentBuilder {
             // Keep reader-owned JavaScript ahead of publication markup. Legacy MOBI HTML can
             // contain unclosed elements (for example textarea/xmp/plaintext) that cause WebKit
             // to render anything appended after the chapter as literal book text.
-            body = virtualizationScript + body,
+            readerBootstrap = virtualizationScript,
+            body = body,
             searchQuery = searchQuery,
             searchOptions = searchOptions,
             highlightPalette = highlightPalette,

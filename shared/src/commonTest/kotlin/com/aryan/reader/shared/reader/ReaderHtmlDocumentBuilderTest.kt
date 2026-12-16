@@ -31,6 +31,24 @@ import androidx.compose.ui.graphics.toArgb
 class ReaderHtmlDocumentBuilderTest {
 
     @Test
+    fun onlyReaderScriptsReceiveThePerDocumentNonce() {
+        val bookScript = "<script>bookMarker()</script>"
+        val book = repeatedWordBook("hello").copy(css = mapOf("book.css" to "</style>$bookScript<style>"))
+        fun render() = ReaderHtmlDocumentBuilder.verticalDocument(
+            book, ReaderSettings(), virtualizedChapterChunks = mapOf(0 to listOf("<p>hello</p>"))
+        )
+        val html = render()
+        val nonce = html.substringAfter("script-src 'nonce-").substringBefore("'")
+        assertEquals(32, nonce.length)
+        assertFalse(render().contains(nonce))
+        assertTrue(html.contains(bookScript))
+        assertTrue(html.indexOf("Content-Security-Policy") in 0 until html.indexOf(bookScript))
+        assertEquals(3, html.split("""<script nonce="$nonce">""").size - 1)
+        assertFalse(html.contains("unsafe-inline"))
+        assertTrue(html.contains("script-src-attr 'none'"))
+    }
+
+    @Test
     fun `selection copy reports async failures and uses native fallback`() {
         val script = readerHtmlSelectionScript()
 

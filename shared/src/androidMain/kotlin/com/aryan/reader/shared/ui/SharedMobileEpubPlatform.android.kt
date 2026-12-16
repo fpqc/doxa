@@ -182,12 +182,11 @@ private class AndroidEpubWebViewCoordinator(
 
             override fun shouldOverrideUrlLoading(view: WebView, request: WebResourceRequest): Boolean {
                 val url = normalizeReaderHref(request.url.toString())
-                return if (isReaderExternalHref(url)) {
+                if (request.isForMainFrame && request.hasGesture() && isReaderExternalHref(url)) {
                     openSharedMobileEpubExternalLink(url)
-                    true
-                } else {
-                    false
                 }
+                // Keep the bridge attached only to our generated document.
+                return true
             }
 
             override fun onRenderProcessGone(view: WebView, detail: android.webkit.RenderProcessGoneDetail): Boolean {

@@ -1292,7 +1292,8 @@ fun ChapterWebView(
                         override fun shouldOverrideUrlLoading(
                             view: WebView?, request: WebResourceRequest?
                         ): Boolean {
-                            val rawUrl = request?.url?.toString()
+                            if (request == null || !request.isForMainFrame || !request.hasGesture()) return true
+                            val rawUrl = request.url?.toString()
                             val url = rawUrl?.let(::normalizeReaderHref)
                             if (url != null && isReaderExternalHref(url)) {
                                 Timber.tag(TAG_LINK_NAV)
@@ -1306,11 +1307,8 @@ fun ChapterWebView(
                                 onInternalLinkClick(url)
                                 return true
                             }
-                            if (url != null) {
-                                Timber.tag(TAG_LINK_NAV)
-                                    .d("[INTERNAL-LINK-PASSED] url='$url' from chapter '$chapterTitle' - allowing WebView to handle")
-                            }
-                            return false
+                            // Never replace the protected document with a book-supplied URL.
+                            return true
                         }
 
                         override fun onLoadResource(view: WebView?, url: String?) {
@@ -1521,7 +1519,7 @@ fun ChapterWebView(
                             @Suppress("VariableNeverRead") var scrollActionTaken = false
 
                             if (!initialCfi.isNullOrBlank()) {
-                                val cfiJsCommand = "javascript:window.scrollToCfi('$initialCfi');"
+                                val cfiJsCommand = "javascript:window.scrollToCfi('${escapeJsString(initialCfi)}');"
                                 Timber.tag("NavDiag").d("WebView onPageFinished: Triggering scroll to initialCfi: $initialCfi")
                                 view?.evaluateJavascript(cfiJsCommand) {
                                     onChapterInitiallyScrolled()
@@ -1531,7 +1529,7 @@ fun ChapterWebView(
                                 Timber.tag("NavDiag").d("WebView onPageFinished: Scrolling to Element ID: $initialFragmentId")
                                 val js = """
                                     (function() {
-                                        var targetId = '$initialFragmentId';
+                                        var targetId = '${escapeJsString(initialFragmentId)}';
                                         var el = document.getElementById(targetId) || document.querySelector('[name="' + targetId + '"]');
                                         if (el) {
                                             var targetScrollY = window.scrollY + el.getBoundingClientRect().top - (window.VIEWPORT_PADDING_TOP + 10);
@@ -1557,7 +1555,7 @@ fun ChapterWebView(
                                         val scrollJs = """
                                             (function() {
                                                 var chunkIndex = $chunkIdx;
-                                                var fragmentId = '$initialFragmentId';
+                                                var fragmentId = '${escapeJsString(initialFragmentId)}';
                                                 setTimeout(function() {
                                                     var chunkDiv = document.querySelector('.chunk-container[data-chunk-index="' + chunkIndex + '"]');
                                                     if (chunkDiv && chunkDiv.innerHTML === "" && window.virtualization && window.virtualization.chunksData[chunkIndex]) {
@@ -1885,7 +1883,7 @@ fun ChapterWebView(
                                                 Timber.d("Kotlin: Color clicked. Existing? ${state.isExistingHighlight}")
                                                 if (state.isExistingHighlight && state.cfi != null) {
                                                     localWebViewRef?.evaluateJavascript(
-                                                        "javascript:window.HighlightBridgeHelper.updateHighlightStyle('${state.cfi}', '${colorEnum.cssClass}', '$colorArgb', '$colorCss', '${selectedHighlightStyle.id}');",
+                                                        "javascript:window.HighlightBridgeHelper.updateHighlightStyle('${escapeJsString(state.cfi)}', '${colorEnum.cssClass}', '$colorArgb', '$colorCss', '${selectedHighlightStyle.id}');",
                                                         null
                                                     )
                                                 } else {

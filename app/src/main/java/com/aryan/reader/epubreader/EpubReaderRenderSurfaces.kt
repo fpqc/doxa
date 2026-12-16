@@ -897,6 +897,7 @@ internal fun EpubRenderState.EpubReaderRenderSurfaces(
                                             <!DOCTYPE html>
                                             <html class="$initialThemeClass${if (eInk) " reader-eink" else ""}">
                                             <head>
+                                                ${com.aryan.reader.shared.reader.READER_NO_SCRIPT_META}
                                                 ${chapterContent.head}
                                                 <style id="readerThemeStyle">
                                                     :root{--reader-bg:$initialBgHex;--reader-text:$initialTextHex;--reader-fg:$initialTextHex;--reader-highlight:${eInkHighlightCssColor(isDarkTheme)};}
