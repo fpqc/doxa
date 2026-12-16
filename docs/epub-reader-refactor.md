@@ -1,5 +1,13 @@
 # Doxa EPUB reader host refactoring guide
 
+## Phase six · Renderer memory and chapter lifetime
+
+Baseline aebe7d4b. The optimized phase five readercheck on Pixel Test alternated page 17 between paginated and WebView four times in one process. App PSS started at 124 MiB, reached 192–203 MiB in WebView, and settled at 176, 182, 183 and 181 MiB ten seconds after returning. Zero WebViews at each settled sample. This measures app residency only. Native and graphics memory remained above cold levels. No evidence of unbounded growth from these cycles.
+
+- [ ] Bound layout diagnostics and callbacks to the view lifetime and protect destruction against cleanup failures. Repeat the switch workload.
+- [ ] Separate WebView chapter preparation from host navigation. Check how native, paginated, bookmarks and speech use chunk data before narrowing ownership. Validate real position round trips and the warm overview workload.
+- [ ] Reassess outstanding capture operations separately. Keep process-wide caches, renderer internals and GC policy untouched.
+
 ## Phase five · WebView position capture
 
 **Completed · `1af9944a`.** At baseline 0965dd04, 601 reader tests passed. Switching from WebView to paginated mode set a shared flag that the next CfiBridge callback consumed after conversion. Debounced saves, exit and recap used the same callback. An unrelated response could satisfy a switch. Tab capture and WebView to native already queried directly but duplicated conversion and stale checks.
