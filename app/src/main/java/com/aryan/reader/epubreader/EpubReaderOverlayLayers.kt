@@ -394,8 +394,8 @@ internal fun EpubReaderPageSliderLayer(
                         0.dp
                     }
             ),
-        activeColor = colors.activeTrackColor,
-        inactiveColor = colors.inactiveTrackColor,
+        activeColor = MaterialTheme.colorScheme.primary,
+        inactiveColor = MaterialTheme.colorScheme.primary,
         contentColor = colors.contentColor,
         readerMotionPolicy = motionPolicy
     )
