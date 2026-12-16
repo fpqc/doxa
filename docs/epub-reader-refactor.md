@@ -1,5 +1,11 @@
 # Doxa EPUB reader host refactoring guide
 
+## Ebook script policy · f3f47bee
+
+Book scripts are disabled. Keep the policy before publication markup, including the chapter head. Android injects reader helpers through the host. Shared HTML authorizes only the generated reader bootstrap and runtime with a fresh nonce. Never authorize scripts by modifying assembled book HTML. MathML and TeX are passed as quoted data. Reader WebViews intercept navigation so an untrusted document cannot replace the protected page. Keep any future interactive-book viewer isolated from reader bridges.
+
+All 644 selected app tests and 3220 shared Android host tests passed along with architecture, optimized assembly, archive and alignment checks. A local Edge control exercised inline head and body scripts, an external file, load and SVG handlers, and a dynamically inserted handler. Both policies blocked book code and only the shared policy ran the authorized script. This fixture tested browser policy separately from the phone. Pixel Test session 72 stopped at an unexpected library screen after installation. Session 73 verified that screen and opened War and Peace, switched to WebView, closed, reopened and restored paginated page 1475. All four reading crops matched phase eight. Session 74 verified SHA-256 2627062d1e4b998e6e839d1a0fd05482c53d7c85d9e0cbdf132791fdcf4b4aa4.
+
 ## Phase eight · Reader exit
 
 Baseline 4dc29839 with 635 selected tests. The shared WebView callback can mistake a periodic save for the exit reply. The independent 1.5 second timer can also navigate before a late callback navigates again.
