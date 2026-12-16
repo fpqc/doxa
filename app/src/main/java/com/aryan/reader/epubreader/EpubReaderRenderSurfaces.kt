@@ -2006,10 +2006,15 @@ internal fun EpubRenderState.EpubReaderRenderSurfaces(
                                         containerFocusRequester.requestFocus()
                                     }
 
-                                    if (tapOffset == null || !prefs.tapToNavigateEnabled) {
+                                    val action = EpubPageTap.resolve(
+                                        x = tapOffset?.x,
+                                        width = constraints.maxWidth,
+                                        enabled = prefs.tapToNavigateEnabled,
+                                        rightToLeft = prefs.rightToLeftPagination,
+                                    )
+                                    if (action == EpubPageTap.Controls) {
                                         focusManager.clearFocus()
                                         if (prefs.volumeScrollEnabled) containerFocusRequester.requestFocus()
-
                                         if (showBars || navigation.showFormatAdjustmentBars) {
                                             showBars = false
                                             navigation.showFormatAdjustmentBars = false
@@ -2017,45 +2022,11 @@ internal fun EpubRenderState.EpubReaderRenderSurfaces(
                                             showBars = true
                                         }
                                     } else {
-                                        val oneQuarterWidthPx = constraints.maxWidth / 4f
-                                        when {
-                                            tapOffset.x < oneQuarterWidthPx -> {
-                                                scope.launch {
-                                                    val targetPage = if (prefs.rightToLeftPagination) {
-                                                        (paginatedPagerState.currentPage + 1).coerceAtMost(paginatedPagerState.pageCount - 1)
-                                                    } else {
-                                                        (paginatedPagerState.currentPage - 1).coerceAtLeast(0)
-                                                    }
-                                                    if (targetPage != paginatedPagerState.currentPage) {
-                                                        turnReaderPage(targetPage)
-                                                    }
-                                                }
-                                            }
-                                            tapOffset.x > (constraints.maxWidth - oneQuarterWidthPx) -> {
-                                                scope.launch {
-                                                    val pageCount = paginatedPagerState.pageCount
-                                                    if (pageCount > 0) {
-                                                        val targetPage = if (prefs.rightToLeftPagination) {
-                                                            (paginatedPagerState.currentPage - 1).coerceAtLeast(0)
-                                                        } else {
-                                                            (paginatedPagerState.currentPage + 1).coerceAtMost(pageCount - 1)
-                                                        }
-                                                        if (targetPage != paginatedPagerState.currentPage) {
-                                                            turnReaderPage(targetPage)
-                                                        }
-                                                    }
-                                                }
-                                            }
-                                            else -> {
-                                                focusManager.clearFocus()
-                                                if (prefs.volumeScrollEnabled) containerFocusRequester.requestFocus()
-                                                if (showBars || navigation.showFormatAdjustmentBars) {
-                                                    showBars = false
-                                                    navigation.showFormatAdjustmentBars = false
-                                                } else {
-                                                    showBars = true
-                                                }
-                                            }
+                                        scope.launch {
+                                            val target = action.destination(
+                                                paginatedPagerState.currentPage, paginatedPagerState.pageCount
+                                            )
+                                            if (target != null) turnReaderPage(target)
                                         }
                                     }
                                 },
