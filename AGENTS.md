@@ -12,11 +12,12 @@ Ask the user before creating any branch, including temporary branches and branch
 
 Follow Doxa’s own interaction design and architecture. Keep useful upstream HTML, CSS, layout, pagination and renderer improvements practical to adapt. Review related tests when bringing over a fix. Preserve attribution, licensing and Git ancestry.
 
-See the [reader architecture and validation record](docs/epub-reader-refactor.md) for the completed host refactor. Validate reader changes against the same settled workload. Keep cold pagination measurements separate.
+See the [reader architecture and validation record](docs/epub-reader-refactor.md) for the current host refactor. Validate reader changes against the same settled workload. Keep cold pagination measurements separate.
 
 - Preserve the book-keyed composition, UI thread position writes and same-chapter CFI rule. Exact saves can refine a fallback. Tab changes await capture and pending writes.
 - Keep hot pager and thumb reads local. Preserve cached preview lookups, page identity and the separate render callback outside Scaffold. An optimized build once failed ART verification on EPUB open.
-- Preserve request, view and chapter checks across speech suspension and disposal. The Sync controller decides playback policy. Renderer adapters resolve visible text.
+- Keep both Android ebook modes on the native paginator. Preserve the independent MathMLRenderer WebView and the other platforms’ reading choices.
+- Preserve request and chapter checks across speech suspension and disposal. The Sync controller decides playback policy. Renderer adapters resolve visible text.
 
 ## Shared ADB queue
 

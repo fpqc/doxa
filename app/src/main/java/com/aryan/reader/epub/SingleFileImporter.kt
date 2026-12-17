@@ -412,7 +412,7 @@ class SingleFileImporter(private val context: Context) {
         // Render every `$...$`/`$$...$$` equation to inline SVG with the
         // bundled MathJax before chapters hit disk. Doing it at import time
         // means every reader surface (native semantic reader, paginated
-        // worker, WebView) consumes rendered equations instead of raw TeX.
+        // worker, vertical reader) consumes rendered equations instead of raw TeX.
         // Sanitization must happen first: the safelist strips <svg>, so the
         // SVGs are inlined only after the HTML has been cleaned.
         val mathMLRenderer = MathMLRenderer(context)

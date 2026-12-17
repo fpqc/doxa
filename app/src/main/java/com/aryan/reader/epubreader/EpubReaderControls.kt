@@ -142,7 +142,6 @@ import com.aryan.reader.shared.ui.SharedReaderToolbarPlacement
 import com.aryan.reader.shared.ui.sharedEpubToolbarTools
 import com.aryan.reader.loadNativeVoice
 import com.aryan.reader.paginatedreader.EpubPageSpread
-import com.aryan.reader.shared.ui.SharedMobileAutoScrollChapterAdvance
 import com.aryan.reader.shared.ui.SharedMobileAutoScrollControls
 import com.aryan.reader.shared.ui.SharedMobileAutoScrollHelpLabels
 import com.aryan.reader.shared.ui.SharedMobileAutoScrollLabels
@@ -802,7 +801,6 @@ fun AutoScrollControls(
     modifier: Modifier = Modifier,
     isTempPaused: Boolean = false,
     onScrollToTop: (() -> Unit)? = null,
-    chapterAdvance: SharedMobileAutoScrollChapterAdvance? = null,
     readerMotionPolicy: ReaderMotionPolicy = ReaderMotionPolicy(),
 ) {
     SharedMobileAutoScrollControls(
@@ -845,7 +843,6 @@ fun AutoScrollControls(
             closeDescription = stringResource(R.string.auto_scroll_help_close_desc),
             autoAdvanceDescription = stringResource(R.string.auto_scroll_help_auto_advance_desc)
         ),
-        chapterAdvance = chapterAdvance,
         readerMotionPolicy = readerMotionPolicy,
         isPlaying = isPlaying,
         isTempPaused = isTempPaused,

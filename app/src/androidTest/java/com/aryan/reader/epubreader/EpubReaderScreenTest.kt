@@ -656,15 +656,7 @@ class EpubReaderScreenTest {
         waitForRecentFile(timeoutMillis = 30_000) { recentFile -> recentFile?.lastChapterIndex == 1 }
     }
 
-    /**
-     * The same narration in pagination mode, where the surface is Compose rather than a WebView.
-     *
-     * The two modes reach the highlight by completely different code — the WebView paints an element
-     * by id through JavaScript, the paginated reader resolves a fragment against `ContentBlock`s — so a
-     * mode that was never opened is a mode whose half of the feature is unverified. What this asserts
-     * is the contract both must honour: narration starts, advances, and carries into the next chapter
-     * with the reader following it.
-     */
+    // Verify chapter following separately in the pager and the vertical list.
     @Test
     fun fixtureEpub_narrationPlaysAndContinuesInPaginationMode() {
         targetContext.getSharedPreferences("reader_user_prefs", Context.MODE_PRIVATE)

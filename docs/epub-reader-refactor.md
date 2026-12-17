@@ -1,6 +1,6 @@
 # Doxa EPUB reader host refactoring guide
 
-## Android reading surface retirement · active dependency order
+## Android reading surface retirement · decision and validation
 
 Baseline 1271e796 on Doxa supersedes earlier instructions to decompose or improve the browser paths. Freeze the remaining search extraction here. Phases five through eight isolated browser capture, lifetime, turns and exit. Removing those dependencies first avoids splitting them again across search, navigation, speech and overlays. Keep the optimized render callback outside Scaffold, book identity, local pager reads and UI-thread save ordering. Keep shared renderer work easy to merge.
 
@@ -42,6 +42,62 @@ Baseline Pixel Test session 355 used the file picker for a new million-word book
 ### Native input checkpoint
 
 Removed synthetic browser scroll dimensions and chapter edge commands. Volume steps now use a quarter of the measured native list height. Simplified line-height conversion naming and retained the stored CFI field without a renderer-specific argument name. Architecture, 639 app tests including MainViewModel and repository writes, 3,220 shared tests, Android instrumentation compilation and aligned signed production assembly passed. Pixel Test sessions 361–364 showed vertical autoscroll advancing and stopping, then page 172. Sessions 365–366 confirmed the installed digest, a forward step from vertical 119 to 120 and an inverse step to the original passage. Restored volume scrolling off. One remaining audit pass will drop test-only Android adapters for chapter advance and legacy highlight creation. Keep shared text repair and the other platforms' controls.
+
+## Android reader after retirement
+
+The Android host has one content pipeline and two presentations. Paginated includes left-to-right and right-to-left page order. Vertical uses a continuous list. Both use the same semantic source. Earlier WebView phases below are historical validation records.
+
+```mermaid
+flowchart TD
+    Open[Open book or converted document] --> Host[Book-scoped EPUB host]
+    Host --> Prep[BookPaginator and semantic chapter cache]
+    Prep --> Page[Paginated spreads and overview]
+    Prep --> Scroll[Vertical list and visible text ranges]
+    Page --> Position[Chapter, block and character offset]
+    Scroll --> Position
+    Position --> Save[Position writes, bookmarks and history]
+    Position --> Speech[Read Aloud and Sync]
+    Search[Search session and match context] --> Prep
+    Prep --> Notes[Selection, annotations and media overlay anchors]
+    Math[Isolated MathJax typesetting] --> Prep
+    Markdown[Markdown import] --> Math
+    Background[Background book processing] --> Math
+```
+
+### Implementation notes
+
+- Use RenderMode for presentation and the existing direction setting for page order. No engine setting, provider gate, browser document, JS callback or asynchronous DOM position query participates in Android reading.
+- Native vertical reads flow blocks from BookPaginator. It does not need a second parsed document, a serialized head, placeholder heights, a prefix of injected body nodes or a second chapter counter. Keep shared parsing and chunking code needed by other platforms. Speech queues are per chapter, independent of display windows. Revalidate the active speech request after suspending work.
+- Search scans publisher HTML in bounded text windows, retaining the whole-chapter occurrence and match context. Quotation-bearing chapters can use the displayed paragraphs. Image navigation uses the source, element ID and ordinal. Keep the shared result model compatible with other consumers.
+- PDF, comics, audiobooks, importers and reflow routes retain their existing engines. Keep semantic CFI conversion, same-chapter retention, highlight indexing and quotation offsets. Browser-only positions and bookmarks have no migration guarantee.
+- The Android WebView dependency remaining in MathMLRenderer is isolated from reading. Its template, MathJax, script escaping and provider handling are required for typesetting. The shared mobile reader and platform-specific localization sources still need their own vertical choices. Retain these when bringing in upstream parser or pagination improvements.
+
+### Next work
+
+1. Complete native search extraction around preview, return and interruption. Recheck the transient dark frame recorded at 1271e796. Remove obsolete browser acceptance items from future runs.
+2. Implement cross-chapter Previous as described below.
+3. Re-evaluate host decomposition against the remaining native code. Keep position capture with saves, then separate chapter navigation and overlays where useful. Preserve hot reads at the pager and the render callback outside Scaffold. Keep menu redesign and any later Sync Play retirement in their existing order.
+
+### Retirement results against 1271e796
+
+Removed the last test-only Android highlight adapter and chapter-advance option. The chapter index tests now exercise text-only repair directly. Android autoscroll tests check the absence of the obsolete switch and its help. Pixel Test 367 and 368 verified selection affordances in both modes and a vertical library reopen. Final production source reduction is 12,968 lines (7,281 Kotlin, 5,663 JavaScript, 24 XML). The separate test reduction is 3,091 Kotlin lines including instrumentation. These are deletions minus additions in app and shared source trees. Exclude documentation, build configuration and script baselines.
+
+Final optimized OSS 0.9.5 production ID, signer, ARM bridge libraries and alignment verified. Architecture, 639 selected app tests and 3,220 shared Android host tests passed. Compiled Android instrumentation without executing it. Pixel Test 369 and 378 verified installed digest 9520be1e000300a8f96886a61dab0bfddc67b44d7c34d2d02610c1bc56689c00. All physical checks used the shared queue.
+
+| War and Peace, 80 measured overview flings from cover | Janky frames | p99 per batch (ms) | App PSS (MiB) |
+| --- | --- | --- | --- |
+| Before, 335 | 10/5055 | 15/14/12/13 | 172-198 |
+| After, 370 | 18/4863 | 15/15/14/13 | 169-191 |
+| After, 371, still warm | 14/5058 | 14/13/14/14 | 158-205 |
+| Before, 377, original APK reinstalled | 16/4997 | 14/14/13/14 | 162-203 |
+
+Thermal status zero. Each fresh run used 80 warmup swipes. The first difference in jank did not separate consistently on repetition. No evidence of a speedup. Return thumbnail restored page 173. Session 375 interrupted alternating flings on the longer book. No sustained growth observed over these short samples.
+
+Session 373 repeated 355 with a fresh copy of the million-word 160-chapter fixture. The first settled page was observed by 1.878 s on import and 1.577/1.654 s on library reopens. Differences from baseline were below screenshot cadence. These are coarse first-page observations including picker, input, transfer and capture, not isolated pagination timings. Cold and second reopen PSS were 297 and 202 MiB compared with 272 and 199 before. Session 374 returned to the same first passage through three vertical/paged cycles. Vertical PSS sampled 361/319/213 MiB and paged 220/217/230, then 220 settled in 375. Zero WebViews. Keep monitoring transient loading peaks. This is not a leak test or a whole-book timing.
+
+Sessions 379-384 checked a two-chapter EPUB with MathML, language-sensitive quotations, an internal link and a footnote. The equation and note appeared in both modes, the link reached chapter two in pagination and the app reported one WebView after MathJax initialization. Native vertical math fills the width while pagination uses a smaller equation, an existing difference in RenderNativeMathBlock. Returned to War and Peace page 172 in pagination with playback inactive.
+
+Coverage limits include full format and publisher layout matrices, live SMIL audio, remote metadata sync, exhaustive bookmark and annotation edits, Markdown and background math on hardware, and extended memory profiling. Retain those checks for representative books and future upstream updates. Browser positions and bookmarks were explicitly excluded from migration.
 
 ## Quotation migration · boundary mapping
 
@@ -484,6 +540,8 @@ Before code changes, archive the optimized APK and record revision, build settin
 For each change, record the old and new owner, invariant, cancellation rule, tests, optimized EPUB open, device scenario, comparison and evidence links in the tracker. Separate relocation from behavior-sensitive changes. Investigate or back out reproducible regressions before committing the extraction. At closeout repeat the full baseline and map upstream entry points to their Doxa equivalents.
 
 ## Original project brief
+
+Historical scope. The Android retirement decision above supersedes the original three-renderer requirements. Keep the performance and workflow rules.
 
 I want to undertake a dedicated architectural refactoring project focused on `EpubReaderScreen.kt`, particularly `EpubReaderHost`, and its closely related components.
 

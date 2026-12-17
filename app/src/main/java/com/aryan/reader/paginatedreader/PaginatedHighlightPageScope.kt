@@ -297,40 +297,6 @@ private fun noteEndFor(
 }
 
 /**
- * Fills in the offsets of a highlight just created by a WebView surface.
- *
- * The WebView bridge reports only (cfi, text, colour, style), so a highlight created there arrives
- * with no position at all. Resolving it once, here, means every other surface can place it exactly
- * instead of searching the chapter's text on every page that might contain a copy.
- *
- * Thin adapter over the shared resolver, which owns the matching rules and decides for itself
- * whether there is anything to fill in. Returns null when the text cannot be placed, leaving the
- * highlight as created: an unplaceable highlight is still shown by the surface that made it.
- */
-internal fun resolveWebViewHighlightAnchor(
-    highlight: UserHighlight?,
-    chapterTextBlocks: List<TextContentBlock>?
-): UserHighlight? {
-    val target = highlight ?: return null
-    val blocks = chapterTextBlocks?.takeIf { it.isNotEmpty() }
-    logHighlightTrace(
-        "anchor_in id=${target.id} chapter=${target.chapterIndex} chapterBlocks=${blocks?.size ?: 0} " +
-            "incomingOffsets=${target.locator.startOffset}..${target.locator.endOffset} " +
-            "incomingBlock=${target.locator.blockIndex} " +
-            "incomingLocatorCfi=${target.locator.cfi} cfi=${target.cfi} quoteChars=${target.text.length}"
-    )
-    if (blocks == null) {
-        logHighlightTrace(
-            "anchor_skip id=${target.id} reason=no_chapter_blocks chapter=${target.chapterIndex} " +
-                "hint=paginator_may_not_be_running_in_this_reading_mode"
-        )
-        return null
-    }
-    return EpubChapterTextIndex.of(target.chapterIndex, blocks.toSemanticTextBlocks())
-        ?.anchorMissingOffsets(target)
-}
-
-/**
  * A text block expressed in the [SemanticTextBlock] shape the shared chapter index expects.
  *
  * Only the fields placement needs are carried: the text, where it starts in the chapter, which block

@@ -249,14 +249,7 @@ class EpubReaderMediaOverlayTest {
         assertEquals(100, after.fragment!!.startAbs)
     }
 
-    /**
-     * A WebView chapter has no `ContentBlock`s at all, and that must not cost it its follow.
-     *
-     * This is the case that made "narration does not change chapter when one finishes" look like a
-     * continuation bug: the chapter was resolved only through the paginated block model, so on the
-     * WebView surface every clip projected to no chapter — the band painted, because it anchors by id
-     * in the DOM, while the reader never followed and the chapter after a narrated one never loaded.
-     */
+    // Path matching still works before the native blocks for the new chapter are ready.
     @Test
     fun `a clip names its chapter even when nothing can be resolved against blocks`() = runTest {
         val projector = projector(

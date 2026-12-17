@@ -25,7 +25,7 @@ import org.jsoup.nodes.Document
 
 /**
  * Parses an XML/HTML file from an EPUB archive, primarily to extract a title
- * and determine the effective path for WebView (including fragments).
+ * and determine the effective chapter path (including fragments).
  *
  * @property fileRelativePath The relative path of the HTML file within the EPUB's extraction directory.
  * @property data The raw data (content) of the HTML file.

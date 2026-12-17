@@ -170,7 +170,7 @@ class PaginatedHighlightPageScopeTest {
 
         assertTrue(!created.locator.hasTextRange)
 
-        val resolved = requireNotNull(resolveWebViewHighlightAnchor(created, blocks))
+        val resolved = requireNotNull(EpubChapterTextIndex.of(0, blocks.toSemanticTextBlocks())?.anchorMissingOffsets(created))
 
         assertTrue(resolved.locator.hasTextRange)
         assertEquals(0, resolved.chapterIndex)
@@ -186,11 +186,11 @@ class PaginatedHighlightPageScopeTest {
     fun `anchoring never rewrites a highlight that already has offsets`() {
         val blocks = chapterBlocks()
         val created = quoteOnlyHighlight(filler, id = "wv")
-        val anchored = requireNotNull(resolveWebViewHighlightAnchor(created, blocks))
+        val anchored = requireNotNull(EpubChapterTextIndex.of(0, blocks.toSemanticTextBlocks())?.anchorMissingOffsets(created))
 
         // Anchoring is a one-way fill-in. Re-running it is a no-op rather than a second re-resolution,
         // so a highlight cannot drift to a different occurrence of repeated text later on.
-        assertNull(resolveWebViewHighlightAnchor(anchored, blocks))
+        assertNull(EpubChapterTextIndex.of(0, blocks.toSemanticTextBlocks())?.anchorMissingOffsets(anchored))
     }
 
     @Test
@@ -199,7 +199,7 @@ class PaginatedHighlightPageScopeTest {
         val quote = "${blocks[0].content.text} ${blocks[1].content.text.take(20)}"
         val created = quoteOnlyHighlight(quote, id = "multi")
 
-        val resolved = requireNotNull(resolveWebViewHighlightAnchor(created, blocks))
+        val resolved = requireNotNull(EpubChapterTextIndex.of(0, blocks.toSemanticTextBlocks())?.anchorMissingOffsets(created))
 
         assertEquals(0, resolved.locator.startOffset)
         assertEquals(
@@ -213,9 +213,8 @@ class PaginatedHighlightPageScopeTest {
         val blocks = chapterBlocks()
         val created = quoteOnlyHighlight("text that is nowhere in the chapter")
 
-        assertNull(resolveWebViewHighlightAnchor(created, blocks))
-        assertNull(resolveWebViewHighlightAnchor(created, null))
-        assertNull(resolveWebViewHighlightAnchor(null, blocks))
+        assertNull(EpubChapterTextIndex.of(0, blocks.toSemanticTextBlocks())?.anchorMissingOffsets(created))
+        assertNull(EpubChapterTextIndex.of(0, emptyList()))
     }
 
     @Test

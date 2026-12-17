@@ -4970,7 +4970,6 @@ fun EpubReaderHost(
                         },
                         isLocalMode = autoScroll.isAutoScrollLocal,
                         onLocalModeToggle = autoScroll::onToggleAutoScrollMode,
-                        chapterAdvance = null,
                         onScrollToTop = {
                             if (isAutoScrollPlaying) {
                                 triggerAutoScrollTempPause(1000L)

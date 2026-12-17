@@ -181,12 +181,8 @@ private fun repair(
 /**
  * Waits for a chapter's text blocks, or gives up and says so.
  *
- * Blocks come from the paginator, which does not exist in WebView mode and is created part-way through
- * entering a paginated one. Whether they are available is therefore a *readiness* question, and it
- * changes over the life of a single composition without anything the effect is keyed on changing: the
- * same paginator object simply starts answering. Asking once and treating "not yet" as "never" is what
- * left a highlight made in the WebView invisible in every other mode for the rest of the session, so
- * this waits instead.
+ * A paginator may start answering later in the same composition without a change to the
+ * effect keys. Wait for chapter blocks so text-only highlights can be placed in either mode.
  *
  * Bounded, because a chapter that genuinely cannot be read — a bad index, a book that has gone away —
  * would otherwise wait forever and hold the pass open. The wait is also cancelled with the enclosing

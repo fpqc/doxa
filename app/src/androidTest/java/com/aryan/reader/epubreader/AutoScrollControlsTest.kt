@@ -15,7 +15,6 @@ import androidx.compose.ui.test.performScrollTo
 import androidx.test.core.app.ApplicationProvider
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import com.aryan.reader.R
-import com.aryan.reader.shared.ui.SharedMobileAutoScrollChapterAdvance
 import com.google.common.truth.Truth.assertThat
 import org.junit.Rule
 import org.junit.Test
@@ -44,12 +43,10 @@ class AutoScrollControlsTest {
     private val playing = mutableStateOf(false)
     private val speed = mutableFloatStateOf(2f)
     private val localMode = mutableStateOf(false)
-    private val chapterAdvance = mutableStateOf(true)
 
     private val playPauseToggles = mutableListOf<Boolean>()
     private val reportedSpeeds = mutableListOf<Float>()
     private val localModeChoices = mutableListOf<Boolean>()
-    private val chapterAdvanceChanges = mutableListOf<Boolean>()
     private val collapseChanges = mutableListOf<Boolean>()
     private var closeClicks = 0
     private var musicianModeClicks = 0
@@ -133,11 +130,11 @@ class AutoScrollControlsTest {
     @Test
     fun helpButtonOpensTheLegendAndGotItDismissesIt() {
         collapsed.value = false
-        showControls(withChapterAdvance = true)
+        showControls()
 
         composeTestRule.onNodeWithContentDescription(text(R.string.auto_scroll_help)).performClick()
         composeTestRule.onNodeWithText(text(R.string.auto_scroll_help_title)).assertIsDisplayed()
-        composeTestRule.onNodeWithText(text(R.string.auto_scroll_help_auto_advance_desc)).assertIsDisplayed()
+        composeTestRule.onNodeWithText(text(R.string.auto_scroll_help_auto_advance_desc)).assertDoesNotExist()
 
         composeTestRule.onNodeWithText(text(R.string.action_got_it)).performScrollTo().performClick()
         composeTestRule.waitUntil(timeoutMillis = 5_000) {
@@ -170,19 +167,7 @@ class AutoScrollControlsTest {
     }
 
     @Test
-    fun chapterAdvanceSwitchRoutesTheNewValueThroughTheHost() {
-        collapsed.value = false
-        showControls(withChapterAdvance = true)
-
-        composeTestRule.onNodeWithText(text(R.string.auto_scroll_advance_chapters)).performClick()
-
-        composeTestRule.runOnIdle {
-            assertThat(chapterAdvanceChanges).containsExactly(false)
-        }
-    }
-
-    @Test
-    fun chapterAdvanceSwitchIsHiddenWhenTheHostHasNoWebViewChapters() {
+    fun continuousReadingHasNoChapterAdvanceSwitch() {
         collapsed.value = false
         showControls()
 
@@ -191,7 +176,6 @@ class AutoScrollControlsTest {
 
     private fun showControls(
         withScrollToTop: Boolean = false,
-        withChapterAdvance: Boolean = false,
     ) {
         composeTestRule.setContent {
             MaterialTheme {
@@ -217,17 +201,6 @@ class AutoScrollControlsTest {
                     onInputModeToggle = { inputModeClicks += 1 },
                     isLocalMode = localMode.value,
                     onLocalModeToggle = { localModeChoices += it },
-                    chapterAdvance = if (withChapterAdvance) {
-                        SharedMobileAutoScrollChapterAdvance(
-                            enabled = chapterAdvance.value,
-                            onEnabledChange = {
-                                chapterAdvanceChanges += it
-                                chapterAdvance.value = it
-                            }
-                        )
-                    } else {
-                        null
-                    },
                     onScrollToTop = ({ scrollToTopClicks += 1 }).takeIf { withScrollToTop },
                 )
             }
