@@ -111,3 +111,13 @@ internal fun Locator.toEpubJumpLocator(
         cfi = cfiOverride ?: "android-locator:$chapterIndex:$blockIndex:$charOffset"
     )
 }
+
+// Library deep links carry stored block offsets alongside a possibly coarse
+// publication CFI. History expects a live native point tagged as an Android locator.
+internal suspend fun ReaderLocator.librarySearchOrigin(
+    restore: suspend (Locator) -> Locator,
+): ReaderLocator {
+    val stored = toAndroidLocatorOrNull() ?: return this
+    if (stored.chapterIndex < 0 || stored.blockIndex < 0 || stored.charOffset < 0) return this
+    return restore(stored).toEpubJumpLocator(pageIndex)
+}

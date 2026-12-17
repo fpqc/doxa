@@ -123,6 +123,12 @@ Production Pixel Test sessions 406-408 verified exact-center controls, swipe fro
 
 Architecture, 645 app and 3,220 shared tests, optimized assembly, both ARM libraries, alignment and signer passed. Compiled the new Compose gesture test. The Pixel exercised the gestures on the signed build. Next validate accessibility and entry points before calling the matrix complete.
 
+## Native search · library history
+
+Sessions 410-414 exposed a separate origin issue. Library inside-files selected doctor 48/175 on page 676. Resubmitting the same text correctly stayed on the list, but the history shortcut returned to the heading of XXVI instead of its sixth page. The library stores structured coordinates alongside a publication CFI, while history decodes native coordinates from entries tagged android-locator. Convert complete valid origins via the same quotation offset restoration as a book open before seeding history. Preserve chapter and CFI fallback for incomplete records. No changes to the stored data, shared history or PDF.
+
+Signed production Pixel Test 417 verified the installed digest. Sessions 421-422 repeated the same library hit and manual submission. The history shortcut returned to 172 with a pixel-identical reading crop. Tests also cover vertical landing and missing or invalid offsets. Architecture, Android instrumentation compilation, 650 selected app tests including library deep links, 3,220 shared tests, optimized production assembly, alignment, ARM libraries and signer passed. Next finish display and interruption acceptance checks.
+
 ## Quotation migration · boundary mapping
 
 Generation 37 is the durable coordinate space. QuotationOffsets maps two semantic layouts through their common source text, counting only parser-tagged generated spans and chapter separators. Starts follow inserted marks and exclusive ends precede them. Keep unknown paths and mismatched text out of migration. LocatorConverter rejects a known incompatible generation even before the paginator resets the cache. No output change yet.

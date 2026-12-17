@@ -3158,7 +3158,10 @@ fun EpubReaderHost(
         deepLink.epubOrigin?.let { origin ->
             val chapter = initialLocator?.chapterIndex ?: deepLink.hit.chapterIndex
             if (chapter != null) {
-                recordEpubJump(chapterStartJumpLocator(chapter), currentLocator = origin)
+                recordEpubJump(
+                    chapterStartJumpLocator(chapter),
+                    currentLocator = origin.librarySearchOrigin(quoteMigration::restore),
+                )
             }
         }
         search.open(currentEpubJumpLocator(), visiblePageReturn, focus = false)

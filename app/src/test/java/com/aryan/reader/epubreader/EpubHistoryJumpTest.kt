@@ -81,4 +81,29 @@ class EpubHistoryJumpTest {
         assertEquals(4, chapterRead)
         job.cancelAndJoin()
     }
+
+    @Test
+    fun libraryReturnRestoresStoredTextBeforeDecodingHistoryInBothModes() = runTest {
+        val paginator = mockk<BookPaginator>()
+        coEvery { paginator.findStablePageForLocator(location) } returns 8
+        for (cfi in listOf(null, "/4/2")) {
+            val origin = ReaderLocator(chapterIndex = 2, blockIndex = 4, charOffset = 8, cfi = cfi)
+            val entry = origin.librarySearchOrigin {
+                assertEquals(Locator(2, 4, 8), it)
+                location
+            }
+            val jump = EpubHistoryJump(entry, 4, paginator) { _, _ -> error("coarse CFI") }
+            val expected = EpubHistoryJump.Landing(8, location)
+            assertEquals(expected, jump.paginated(10))
+            assertEquals(expected, jump.nativeVertical(10))
+        }
+    }
+
+    @Test
+    fun libraryReturnPreservesPartialAndInvalidOriginsForNormalFallback() = runTest {
+        val partial = ReaderLocator(chapterIndex = 2, blockIndex = 4, cfi = "/4/2")
+        for (origin in listOf(partial, partial.copy(charOffset = -1), ReaderLocator(chapterIndex = 2))) {
+            assertEquals(origin, origin.librarySearchOrigin { error("no complete position") })
+        }
+    }
 }
