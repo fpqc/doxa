@@ -1,5 +1,27 @@
 # Doxa EPUB reader host refactoring guide
 
+## Android reading surface retirement · active dependency order
+
+Baseline 1271e796 on Doxa supersedes earlier instructions to decompose or improve the browser paths. Freeze the remaining search extraction here. Phases five through eight isolated browser capture, lifetime, turns and exit. Removing those dependencies first avoids splitting them again across search, navigation, speech and overlays. Keep the optimized render callback outside Scaffold, book identity, local pager reads and UI-thread save ordering. Keep shared renderer work easy to merge.
+
+### Compatibility review before removal
+
+- MainViewModel persists PAGINATED or VERTICAL_SCROLL independently of reader_native_vertical_renderer. Preserve both enum values and pagination direction. Ignore the obsolete engine flag even when false. The shared mobile overflow also serves SharedMobileEpubReader, which still selects two vertical engines. Remove that choice only for the Android host.
+- Keep chapter identity, generation 37 durable offsets, quotation migration, LocatorConverter, EpubHighlightAnchorResolver, selection ranges, note IDs and the same-chapter CFI retention rule. Check saved locator plus CFI, CFI-only records with a known chapter, unresolvable references and tab flush. Never reinterpret a DOM path as a native block number or rewrite the library in bulk.
+- ChapterWebView renders publisher markup in Chromium. HtmlParser builds semantic blocks including ruby, tables, SVG and math placeholders. Grid/flex, floats, unusual selectors, positioned fixed-layout spreads, complex table widths, bidirectional or vertical text and SVG styling may reflow, overlap or clip differently. Loss of readable text, a link target, an equation or an embedded media control is a functionality issue. Different line breaks and spacing are fidelity differences. Test content independently of successful import. Browser media controls for arbitrary audio/video tags are a risk distinct from narrated SMIL overlays. Publication scripting was already disabled.
+- Preserve MathMLRenderer and its own WebView, assets and provider handling for MathJax SVG generation in Markdown import, book processing and pagination. Provider failure or unsupported math can lose equations even when native reading works. Imported text, office, comic and PDF entry points stay unchanged. Preserve other platforms' readers and localization.
+- EpubChapterState currently builds a browser payload even for native vertical. The native start uses BookPaginator.getTtsChunksForChapter plus a visible offset override. The HTML counts guard a partial DOM queue continuation in handleVerticalAutoAdvance. Verify every selection start, chapter handoff and request cancellation before removing the count. Preserve semantic HTML parsing, source paths, replacement rules, chapter speech queues and search indexing.
+
+### Reviewable checkpoints
+
+1. Retain the two saved modes, simplify the menu and mode transitions. Upgrade a real browser-selected install and check the same passage, annotations and both directions.
+2. Remove the unreachable Android chapter surface, bridges, JavaScript, view lifecycle and provider UI. Retain independent native tests for shared behavior. Drop obsolete size entries alongside deleted files.
+3. Remove DOM speech extraction, partial loads, HTML virtualization and associated state. Verify whole-chapter speech, boundary advances, Sync, media overlay and interruption.
+4. Collapse browser branches in position, history, bookmarks, overlays, search, exit and input. Remove obsolete resources and tests, audit remaining dependencies and report actual production and test deltas against 1271e796.
+5. Resume native search interruption, return and motion checks, then cross-chapter Read Aloud Previous before further host extraction. Reassess native navigation and overlay ownership using the smaller host.
+
+Each implementation checkpoint requires architecture, retained app and shared tests, signed optimized production assembly, alignment and queued Pixel Test validation before commit. Compare cold book preparation separately from process restart and warm reopen. Use the same long book and cover, 80 warmup then 80 measured overview swipes, thermal state, p99, jank and PSS. Check rapid reversal, mode cycles and settled memory. Never count interrupted samples. Record actual coverage and pending risks below.
+
 ## Quotation migration · boundary mapping
 
 Generation 37 is the durable coordinate space. QuotationOffsets maps two semantic layouts through their common source text, counting only parser-tagged generated spans and chapter separators. Starts follow inserted marks and exclusive ends precede them. Keep unknown paths and mismatched text out of migration. LocatorConverter rejects a known incompatible generation even before the paginator resets the cache. No output change yet.
