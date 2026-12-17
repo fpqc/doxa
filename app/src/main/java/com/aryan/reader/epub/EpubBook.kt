@@ -39,6 +39,20 @@ data class SourceSpine(
     val navigation: List<EpubTocEntry>
 )
 
+/** Only for files emitted at structural boundaries by the format decoder.
+ * Size-limited output parts and materialized EPUB sections are not sources. */
+internal fun List<EpubChapter>.structuralSpine(): SourceSpine? {
+    if (isEmpty()) return null
+    return SourceSpine(
+        files = mapIndexed { index, file ->
+            SourceDocument(index, file.absPath, file.title, file.contentFilePath())
+        },
+        navigation = filter { it.isInToc }.map {
+            EpubTocEntry(it.title, it.absPath, null, it.depth)
+        }
+    )
+}
+
 @Serializable
 data class EpubBook(
     val fileName: String,

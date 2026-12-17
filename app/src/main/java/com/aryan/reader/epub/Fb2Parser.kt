@@ -329,6 +329,7 @@ class Fb2Parser(private val context: Context) {
                 coverImage = coverBitmap,
                 chapters = chapters,
                 chaptersForPagination = chapters,
+                sourceSpine = chapters.structuralSpine(),
                 images = images,
                 pageList = emptyList(),
                 tableOfContents = emptyList(),

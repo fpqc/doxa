@@ -290,6 +290,7 @@ class MobiParser(private val context: Context) {
             coverImage = coverImage,
             chapters = epubChapters,
             chaptersForPagination = epubChapters,
+            sourceSpine = epubChapters.structuralSpine(),
             images = images,
             pageList = emptyList(),
             extractionBasePath = extractionDir.absolutePath,

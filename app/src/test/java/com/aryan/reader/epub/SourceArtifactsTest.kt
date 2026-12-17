@@ -51,6 +51,43 @@ class SourceArtifactsTest {
         File(this, "b").writeText("<p>Second.</p>")
     }
 
+    @Test fun fb2SectionsKeepTheirGeneratedFilesInSourceOrder() = runBlocking {
+        val xml = """<FictionBook><body><section><title><p>Start</p></title><p>Alpha</p></section>
+            <section><title><p>End</p></title><p>Bravo</p></section></body></FictionBook>"""
+        val book = Fb2Parser(org.robolectric.RuntimeEnvironment.getApplication()).createFb2Book(
+            xml.byteInputStream(), "sections", "sections.fb2", extractionDirOverride = temp.newFolder())
+        val original = requireNotNull(book.sourceSpine)
+        assertEquals(listOf(0, 1), original.files.map { it.index })
+        val store = SourceArtifacts(temp.newFolder(), "sections", input.copy(sourceSpine = original))
+        val key = requireNotNull(store.prepare(original, File(book.extractionBasePath), 2) { true })
+        val addresses = requireNotNull(store.addresses(key))
+        listOf("Alpha", "Bravo").forEachIndexed { index, word ->
+            assertTrue(requireNotNull(store.load(index, addresses[index])).logical.text.contains(word))
+        }
+    }
+
+    @Test fun generatedFilesNeedNoInlineHtmlAndUnlistedFilesRemainReadable() {
+        val files = listOf(
+            EpubChapter("zero", "intro.html", "Preface", "intro.html", "", "", isInToc = false),
+            EpubChapter("one", "body.html", "Body", "body.html", "", "<p>Body</p>")
+        )
+        val spine = requireNotNull(files.structuralSpine())
+        assertEquals(listOf("intro.html", "body.html"), spine.files.map { it.path })
+        assertEquals("body.html", spine.navigation.single().absolutePath)
+        assertEquals(spine, files.map { it.copy(htmlContent = "") }.structuralSpine())
+        assertNull(emptyList<EpubChapter>().structuralSpine())
+    }
+
+    @Test fun mobiPageBreaksRetainOnlyFilesActuallyWritten() {
+        val directory = temp.newFolder()
+        val files = buildMobiChaptersWithoutToc(
+            "<p>one</p><mbp:pagebreak/><mbp:pagebreak/><p>two</p>", directory, emptyMap(), emptyMap())
+        val spine = requireNotNull(files.structuralSpine())
+        assertEquals(listOf("Chapter 1", "Chapter 3"), spine.navigation.map { it.label })
+        assertEquals(listOf(0, 1), spine.files.map { it.index })
+        assertTrue(spine.files.all { File(directory, it.contentPath).isFile })
+    }
+
     @OptIn(ExperimentalSerializationApi::class)
     @Test fun originalInputRoundTripsThroughWorkerProtocol() {
         val restored = ProtoBuf.decodeFromByteArray<BookProcessingInput>(ProtoBuf.encodeToByteArray(input))

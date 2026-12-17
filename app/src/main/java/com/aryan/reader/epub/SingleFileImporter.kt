@@ -370,7 +370,7 @@ class SingleFileImporter(private val context: Context) {
 
         readCachedSingleFileBook(metadataFile, extractionDir, "MD")?.let { cachedBook ->
             Timber.tag("FileOpenPerf").d("[MD] Loaded from cache instantly | bookId=$bookId")
-            return@withContext cachedBook
+            return@withContext cachedBook.copy(sourceSpine = cachedBook.chapters.structuralSpine())
         }
         // A private extraction dir is already freshly prepared by the
         // caller; resetting the shared active dir here would delete the
@@ -479,7 +479,7 @@ class SingleFileImporter(private val context: Context) {
 
         writeSingleFileMetadata(metadataFile, book, "MD")
 
-        return@withContext book
+        return@withContext book.copy(sourceSpine = chapters.structuralSpine())
     }
 
     /**

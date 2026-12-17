@@ -191,6 +191,14 @@ class SingleFileImporterTest {
         assertEquals(listOf("Chapter 1", "Section 1"), book.chapters.map { it.title })
         assertEquals(listOf(0, 1), book.chapters.map { it.depth })
         assertTrue(book.chapters[1].plainTextContent.contains("This is code, not a chapter"))
+        val spine = requireNotNull(book.sourceSpine)
+        assertEquals(book.chapters.map { it.htmlFilePath }, spine.files.map { it.contentPath })
+        assertEquals(listOf(0, 1), spine.navigation.map { it.depth })
+        val reopened = importer.importSingleFile(
+            inputStream = ByteArrayInputStream(byteArrayOf()), type = FileType.MD,
+            originalBookNameHint = "Headings.md", bookId = "markdown-headings"
+        )
+        assertEquals(spine, reopened.sourceSpine)
     }
 
     @Test
