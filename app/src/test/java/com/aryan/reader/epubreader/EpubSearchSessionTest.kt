@@ -77,6 +77,37 @@ class EpubSearchSessionTest {
         assertTrue(session.state.searchResults.isEmpty())
     }
 
+    @Test fun lateLibraryHitAfterBookSwitchCannotRevivePreview() = runTest {
+        val gate = CompletableDeferred<Unit>()
+        val first = EpubSearchSession(this) {
+            withContext(NonCancellable) { gate.await() }
+            listOf(hit(it, 0))
+        }
+        first.open(null, null)
+        first.draft = "doctor"
+        first.submit(libraryQuote = "doctor", libraryChapter = 1)
+        testScheduler.runCurrent()
+        assertTrue(first.state.isSearchInProgress)
+
+        // The reader disposes the old session and creates one keyed to the new book.
+        first.close()
+        val second = EpubSearchSession(this) { listOf(hit(it, 0), hit(it, 1)) }
+        second.open(ReaderLocator(chapterIndex = 3), null)
+        second.draft = "doctor"
+        second.submit()
+        testScheduler.runCurrent()
+        assertEquals(hit("doctor", 1), second.select(1))
+
+        gate.complete(Unit)
+        testScheduler.advanceUntilIdle()
+        assertFalse(first.state.isSearchActive)
+        assertTrue(first.state.searchResults.isEmpty())
+        assertNull(first.libraryPreview)
+        assertNull(second.libraryPreview)
+        assertEquals(1, second.state.currentSearchResultIndex)
+        assertEquals(2, second.state.searchResults.size)
+    }
+
     @Test fun errorAndEmptyAreSeparateResponses() = runTest {
         val session = EpubSearchSession(this) { if (it == "bad") error("read") else emptyList() }
         session.open(null, null)

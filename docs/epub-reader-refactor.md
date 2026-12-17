@@ -74,7 +74,7 @@ flowchart TD
 
 ### Next work
 
-1. Complete native search extraction around preview, return and interruption. Recheck the transient dark frame recorded at 1271e796. Remove obsolete browser acceptance items from future runs.
+1. Preview, interruption, return and cold vertical jumps are covered below. Finish search acceptance with configuration recreation during a match, accessibility focus and a live book switch. Recheck layout changes during loading separately from stable reflow.
 2. Implement cross-chapter Previous as described below.
 3. Re-evaluate host decomposition against the remaining native code. Keep position capture with saves, then separate chapter navigation and overlays where useful. Preserve hot reads at the pager and the render callback outside Scaffold. Keep menu redesign and any later Sync Play retirement in their existing order.
 
@@ -128,6 +128,14 @@ Architecture, 645 app and 3,220 shared tests, optimized assembly, both ARM libra
 Sessions 410-414 exposed a separate origin issue. Library inside-files selected doctor 48/175 on page 676. Resubmitting the same text correctly stayed on the list, but the history shortcut returned to the heading of XXVI instead of its sixth page. The library stores structured coordinates alongside a publication CFI, while history decodes native coordinates from entries tagged android-locator. Convert complete valid origins via the same quotation offset restoration as a book open before seeding history. Preserve chapter and CFI fallback for incomplete records. No changes to the stored data, shared history or PDF.
 
 Signed production Pixel Test 417 verified the installed digest. Sessions 421-422 repeated the same library hit and manual submission. The history shortcut returned to 172 with a pixel-identical reading crop. Tests also cover vertical landing and missing or invalid offsets. Architecture, Android instrumentation compilation, 650 selected app tests including library deep links, 3,220 shared tests, optimized production assembly, alignment, ARM libraries and signer passed. Next finish display and interruption acceptance checks.
+
+## Native search display and interruption
+
+Pixel Test 423 on the signed c1460a91 APK showed readable result rows and stacked controls at 145% system text size. Restoring 100% during a match recreated the reader and lost the active search. Reproduce with a normal in-book launch and a library hit before changing persistence. Resolve the selected occurrence from the new layout and avoid replaying a library launch or saving an entire result list.
+
+Sessions 424-429 checked Doxa's e-ink setting on the Pixel OLED. A single match for "Germans have taught" highlighted the passage, disabled both arrows and stayed on page 172 after Done cleared it. Restored library search options, normal display and War and Peace XXVI 6/7. The final crop below row 140 was pixel-identical to the original.
+
+The session test holds an old library query through cancellation until another book selects the second hit for the same text. The closed session stays empty and cannot request a preview. This exercises disposal at the session boundary. Live switching during a pending query, TalkBack and system-disabled animations still need hardware checks. Reduced motion has host coverage. Architecture, instrumentation compilation, 651 selected app tests and 3,220 shared Android host tests passed. Optimized production APK unchanged from c1460a91.
 
 ## Quotation migration · boundary mapping
 
