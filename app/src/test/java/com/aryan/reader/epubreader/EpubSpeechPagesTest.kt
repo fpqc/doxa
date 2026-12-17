@@ -9,6 +9,14 @@ import org.jsoup.Jsoup
 
 @OptIn(ExperimentalCoroutinesApi::class)
 class EpubSpeechPagesTest {
+    @Test fun unsyncedPlaybackNeverTakesTheViewportBackAfterAnExplicitReturn() {
+        assertFalse(speechCanNavigate(sync = false))
+        assertTrue(speechCanNavigate(sync = false, explicitReturn = true))
+        assertFalse(speechCanNavigate(sync = false))
+        assertTrue(speechCanNavigate(sync = true))
+    }
+
+
     private fun pages(book: String): List<Boolean> {
         val contents = mutableMapOf<String, String>()
         ZipInputStream(javaClass.getResourceAsStream("/epub/$book.epub")!!).use { zip ->

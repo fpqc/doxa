@@ -303,6 +303,12 @@ Gutenberg 10814 exposed a real source-order error in files 2 and 3. A parent lis
 
 Architecture, instrumentation compilation, 804 selected app tests and 3,223 shared tests passed. Signed aligned APK de984057e769d08943947831273fa8e06fc061e5e5d45e9de002f37429a4142a. Pixel Test 593–594 verified installed bytes, War and Peace reopen, vertical text and paginated return to the same passage. No performance testing. Address issue #1 before changing the speech transport.
 
+### Issue #1 · Sync off leaves the viewport under reader control
+
+Reproduced in Pixel Test 588. From War and Peace 172, a manual turn to 171 exposed Back to Read Aloud. The next spoken chunk pulled the viewport to 172. Gate paginated follow, vertical follow and rejoin, chapter navigation, automatic locate and lifecycle saves on Sync. Remove the separate asynchronous page jump on file handoff. Background reader speech can advance without saving its own location over the visible reading position. Explicit return remains available.
+
+Architecture, instrumentation compilation, 805 selected app and 3,223 shared tests passed. Corpus 8851778058541026174 bound 1,592 pages in 111 Gutenberg files. Optimized signed aligned 0.9.5 SHA-256 1768a10002ef3cc9d18ea8e4e9eb322a32edbe0ba7a21af511e2b889333bf13b. Pixel Test 595–602 verified digest and repeated the turn. Page 171 remained visible while speech advanced. Explicit return located the later highlighted words on 172. Vertical scrolling also stayed away through advancing speech and returned only on tap. Stopped playback, restored Sync, paginated mode and the original passage. File transition and lifecycle guards were reviewed in code. The full queued speech matrix remains due at the transport switch. No performance testing.
+
 ## Android reading surface retirement · decision and validation
 
 Baseline 1271e796 on Doxa supersedes earlier instructions to decompose or improve the browser paths. Freeze the remaining search extraction here. Phases five through eight isolated browser capture, lifetime, turns and exit. Removing those dependencies first avoids splitting them again across search, navigation, speech and overlays. Keep the optimized render callback outside Scaffold, book identity, local pager reads and UI-thread save ordering. Keep shared renderer work easy to merge.

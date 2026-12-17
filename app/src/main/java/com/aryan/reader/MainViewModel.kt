@@ -4449,7 +4449,7 @@ open class MainViewModel(application: Application) : AndroidViewModel(applicatio
 
                     // Save reading position locally
                     val cfi = nativeChunks.firstOrNull()?.sourceCfi
-                    if (cfi != null) {
+                    if (cfi != null && com.aryan.reader.epubreader.loadReadAloudSync(appContext)) {
                         val locator = locatorConverter.getLocatorFromCfi(book, nextIdx, cfi, bookId)
                         if (locator != null) {
                             // The row id is already known here; the write addresses it directly

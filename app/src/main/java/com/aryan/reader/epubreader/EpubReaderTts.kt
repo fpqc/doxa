@@ -85,7 +85,6 @@ fun TtsSessionObserver(
     ttsReplacementPreferences: ReaderTtsReplacementPreferences,
     ttsReplacementBookId: String?,
     isTwoPageSpread: Boolean = false,
-    totalBookPageCount: Int = 0
 ) {
     val syncing = rememberUpdatedState(syncActive)
     val currentRenderModeState = rememberUpdatedState(currentRenderMode)
@@ -100,7 +99,6 @@ fun TtsSessionObserver(
     val ttsReplacementPreferencesState = rememberUpdatedState(ttsReplacementPreferences)
     val ttsReplacementBookIdState = rememberUpdatedState(ttsReplacementBookId)
     val isTwoPageSpreadState = rememberUpdatedState(isTwoPageSpread)
-    val totalBookPageCountState = rememberUpdatedState(totalBookPageCount)
 
     DisposableEffect(ttsController) {
         val job = scope.launch {
@@ -170,7 +168,6 @@ fun TtsSessionObserver(
                                 ttsReplacementPreferences = ttsReplacementPreferencesState.value,
                                 ttsReplacementBookId = ttsReplacementBookIdState.value,
                                 isTwoPageSpread = isTwoPageSpreadState.value,
-                                totalBookPageCount = totalBookPageCountState.value
                             )
                         }
                     } else if (wasPlaying && !isPlaying && !sessionFinished) {
@@ -194,6 +191,7 @@ fun TtsSessionObserver(
 @OptIn(UnstableApi::class)
 @Composable
 fun TtsHighlightHandler(
+    follow: Boolean,
     beforeFollow: suspend (Int) -> Boolean,
     manualSpeechTurnActive: () -> Boolean,
     ttsState: TtsPlaybackManager.TtsState,
@@ -201,12 +199,11 @@ fun TtsHighlightHandler(
     paginator: IPaginator?,
     pagerState: PagerState,
     ttsChapterIndex: Int?,
-    scope: CoroutineScope,
     isTwoPageSpread: Boolean = false,
     totalBookPageCount: Int = 0,
 ) {
-    LaunchedEffect(ttsState.sourceCfi, ttsState.startOffsetInSource, paginator, ttsChapterIndex, ttsState.chapterIndex) {
-        if (currentRenderMode != RenderMode.PAGINATED) return@LaunchedEffect
+    LaunchedEffect(follow, ttsState.sourceCfi, ttsState.startOffsetInSource, paginator, ttsChapterIndex, ttsState.chapterIndex) {
+        if (!follow || currentRenderMode != RenderMode.PAGINATED) return@LaunchedEffect
 
         val cfi = ttsState.sourceCfi ?: return@LaunchedEffect
         val offset = ttsState.startOffsetInSource.takeIf { it != -1 } ?: return@LaunchedEffect
@@ -387,7 +384,6 @@ private fun handlePaginatedAutoAdvance(
     ttsReplacementPreferences: ReaderTtsReplacementPreferences,
     ttsReplacementBookId: String?,
     isTwoPageSpread: Boolean = false,
-    totalBookPageCount: Int = 0
 ) {
     val completedChapter = currentTtsChapterIndex ?: run {
         onUpdateTtsChapter(null)
@@ -433,20 +429,15 @@ private fun handlePaginatedAutoAdvance(
                 request = request,
                 ttsController = ttsController,
                 bookPaginator = bookPaginator,
-                pagerState = pagerState,
                 chapters = chapters,
                 fromChapterIndex = after,
-                alreadyPositioned = following,
                 epubBookTitle = epubBookTitle,
                 coverImagePath = coverImagePath,
                 onUpdateTtsChapter = onUpdateTtsChapter,
-                scope = scope,
                 ttsMode = ttsMode,
                 getAuthToken = getAuthToken,
                 ttsReplacementPreferences = ttsReplacementPreferences,
                 ttsReplacementBookId = ttsReplacementBookId,
-                isTwoPageSpread = isTwoPageSpread,
-                totalBookPageCount = totalBookPageCount
             )
             if (startedChapter != null) return@launch
 
@@ -476,37 +467,21 @@ private fun handlePaginatedAutoAdvance(
 /** Starts the first chapter after [fromChapterIndex] that has chunks. Null when none did. */
 @OptIn(UnstableApi::class)
 private suspend fun startNextPaginatedTtsChapter(
-    alreadyPositioned: Boolean,
     request: Long,
     ttsController: TtsController,
     bookPaginator: BookPaginator,
-    pagerState: PagerState,
     chapters: List<EpubChapter>,
     fromChapterIndex: Int,
     epubBookTitle: String,
     coverImagePath: String?,
     onUpdateTtsChapter: (Int?) -> Unit,
-    scope: CoroutineScope,
     ttsMode: TtsMode,
     getAuthToken: suspend () -> String?,
     ttsReplacementPreferences: ReaderTtsReplacementPreferences,
     ttsReplacementBookId: String?,
-    isTwoPageSpread: Boolean,
-    totalBookPageCount: Int,
 ): Int? {
     var chapterToTry = fromChapterIndex + 1
     while (chapterToTry < chapters.size) {
-        val targetPage = bookPaginator.chapterStartPageIndices[chapterToTry]
-        val targetPagerPage = if (isTwoPageSpread && totalBookPageCount > 0 && targetPage != null) {
-            EpubPageSpread.bookPageToSpread(targetPage, totalBookPageCount, true)
-        } else {
-            targetPage
-        }
-        if (!alreadyPositioned && targetPagerPage != null && pagerState.currentPage != targetPagerPage) {
-            // Fire-and-forget scroll without frame blocking.
-            scope.launch { if (ReaderSpeechRequests.valid(request)) pagerState.scrollToPage(targetPagerPage) }
-        }
-
         val nextChapterChunks = bookPaginator.getTtsChunksForChapter(chapterToTry)
 
         if (!nextChapterChunks.isNullOrEmpty()) {

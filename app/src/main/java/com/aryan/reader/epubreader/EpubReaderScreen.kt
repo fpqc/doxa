@@ -1988,7 +1988,8 @@ fun EpubReaderHost(
         currentRenderMode == RenderMode.PAGINATED && !syncController.suppressPlayback
 
     TtsSessionObserver(
-        syncActive = ::automaticSpeechActive,        ttsState = ttsState,
+        syncActive = ::automaticSpeechActive,
+        ttsState = ttsState,
         ttsController = ttsController,
         currentRenderMode = currentRenderMode,
         chapters = chapters,
@@ -2001,7 +2002,8 @@ fun EpubReaderHost(
             ttsChapterIndex = newIndex
             if (newIndex == null) applySync(SyncEvent.Stop)
         },
-        onNavigateToChapter = { nextIndex ->
+        onNavigateToChapter = advance@{ nextIndex ->
+            if (!speechCanNavigate(syncSpeechOnTurn)) return@advance
             Timber.tag(TAG_LINK_NAV)
                 .d("[CHAPTER-NAV] source=TTS_CHAPTER_CHANGE, from=$currentChapterIndex, to=$nextIndex")
             Timber.tag("TTS_CHAPTER_CHANGE_DIAG").d("TtsSessionObserver triggered onNavigateToChapter to: $nextIndex")
@@ -2023,10 +2025,10 @@ fun EpubReaderHost(
         ttsReplacementPreferences = ttsReplacementPreferences,
         ttsReplacementBookId = bookId,
         isTwoPageSpread = isTwoPageSpread,
-        totalBookPageCount = totalBookPageCount()
     )
 
     TtsHighlightHandler(
+        follow = speechCanNavigate(syncSpeechOnTurn),
         beforeFollow = follow@{ target ->
             val from = paginatedPagerState.currentPage
             val book = paginator as? BookPaginator ?: return@follow true
@@ -2043,14 +2045,14 @@ fun EpubReaderHost(
             }
             if (finished && paused) ttsController.syncTransport(bookId, play = true)
             finished
-        },        manualSpeechTurnActive = { syncController.state.phase is SyncPhase.Turning ||
+        },
+        manualSpeechTurnActive = { syncController.state.phase is SyncPhase.Turning ||
             syncController.state.phase is SyncPhase.Waiting || showBars },
         ttsState = ttsState,
         currentRenderMode = currentRenderMode,
         paginator = paginator,
         pagerState = paginatedPagerState,
         ttsChapterIndex = ttsChapterIndex,
-        scope = scope,
         isTwoPageSpread = isTwoPageSpread,
         totalBookPageCount = totalBookPageCount(),
     )
@@ -2224,6 +2226,7 @@ fun EpubReaderHost(
 
     LaunchedEffect(
         isNativeVerticalMode,
+        syncSpeechOnTurn,
         ttsState.currentText,
         ttsState.sourceCfi,
         ttsState.startOffsetInSource,
@@ -2231,7 +2234,7 @@ fun EpubReaderHost(
         ttsChapterIndex,
         isDetachedFromVerticalTts
     ) {
-        if (!isNativeVerticalMode) return@LaunchedEffect
+        if (!isNativeVerticalMode || !speechCanNavigate(syncSpeechOnTurn)) return@LaunchedEffect
         if (isDetachedFromVerticalTts) return@LaunchedEffect
         if (!isActiveReaderTtsForCurrentBook()) return@LaunchedEffect
         if (ttsState.currentText.isNullOrBlank()) return@LaunchedEffect
@@ -2360,6 +2363,7 @@ fun EpubReaderHost(
     LaunchedEffect(
         pendingTtsLocateRequest,
         pendingTtsLocateReason,
+        syncSpeechOnTurn,
         currentRenderMode,
         paginator,
         isPagerInitialized,
@@ -2370,7 +2374,8 @@ fun EpubReaderHost(
         isDetachedFromVerticalTts
     ) {
         if (!pendingTtsLocateRequest) return@LaunchedEffect
-        if (!isActiveReaderTtsForCurrentBook()) {
+        if (!speechCanNavigate(syncSpeechOnTurn, pendingTtsLocateReason == TTS_LOCATE_REASON_OVERLAY) ||
+            !isActiveReaderTtsForCurrentBook()) {
             logTtsChapterDiag("Dropping pending TTS locate because session is no longer active for this book")
             pendingTtsLocateRequest = false
             pendingTtsLocateReason = null
@@ -2443,6 +2448,7 @@ fun EpubReaderHost(
 
     LaunchedEffect(
         currentRenderMode,
+        syncSpeechOnTurn,
         isDetachedFromVerticalTts,
         ttsState.sourceCfi,
         ttsState.startOffsetInSource,
@@ -2450,7 +2456,7 @@ fun EpubReaderHost(
         ttsChapterIndex
     ) {
         if (currentRenderMode != RenderMode.VERTICAL_SCROLL) return@LaunchedEffect
-        if (!isDetachedFromVerticalTts) return@LaunchedEffect
+        if (!speechCanNavigate(syncSpeechOnTurn) || !isDetachedFromVerticalTts) return@LaunchedEffect
         if (!isActiveReaderTtsForCurrentBook()) return@LaunchedEffect
 
         val currentChunkKey = currentTtsChunkKey() ?: return@LaunchedEffect
@@ -2481,7 +2487,7 @@ fun EpubReaderHost(
     val latestFlushInMemoryReadingPosition by rememberUpdatedState<(String) -> Unit>({ reason ->
         flushInMemoryReadingPosition(reason)
     })
-    val latestIsActiveReaderTtsForCurrentBook by rememberUpdatedState(isActiveReaderTtsForCurrentBook())
+    val latestFollowSpeech by rememberUpdatedState(syncSpeechOnTurn && isActiveReaderTtsForCurrentBook())
     val latestSaveActiveTtsPosition by rememberUpdatedState<suspend (String) -> Boolean>({ reason ->
         saveActiveTtsPosition(reason)
     })
@@ -2501,7 +2507,7 @@ fun EpubReaderHost(
             when (event) {
                 Lifecycle.Event.ON_PAUSE -> {
                     latestFlushInMemoryReadingPosition("lifecycle_pause")
-                    if (latestIsActiveReaderTtsForCurrentBook) {
+                    if (latestFollowSpeech) {
                         scope.launch { latestSaveActiveTtsPosition("lifecycle_pause") }
                     }
                 }
@@ -2513,7 +2519,7 @@ fun EpubReaderHost(
                 }
 
                 Lifecycle.Event.ON_RESUME -> {
-                    if (latestIsActiveReaderTtsForCurrentBook) {
+                    if (latestFollowSpeech) {
                         latestQueueLifecycleTtsLocate()
                     }
                 }
