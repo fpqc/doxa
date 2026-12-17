@@ -12,6 +12,7 @@ import com.aryan.reader.shared.ReaderLocator
 import com.aryan.reader.shared.ReaderSearchState
 import com.aryan.reader.shared.SearchResult
 import kotlinx.coroutines.CancellationException
+import kotlinx.coroutines.CoroutineStart
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.launch
@@ -82,6 +83,22 @@ internal class EpubSearchSession(
         thumbnail = page
         state.isSearchActive = true
         state.showSearchResultsPanel = false
+    }
+
+    private var originJob: Job? = null
+
+    // Ask the current document before the IME resizes it. Retain the pixel
+    // fallback if the view is replaced or the user has already left the page.
+    fun captureOrigin(query: suspend () -> EpubWebPosition) {
+        if (!state.isSearchActive || previewed) return
+        originJob?.cancel()
+        originJob = scope.launch(start = CoroutineStart.UNDISPATCHED) {
+            val exact = query() as? EpubWebPosition.Exact ?: return@launch
+            currentCoroutineContext().ensureActive()
+            if (!previewed && state.isSearchActive && origin?.chapterIndex == exact.locator.chapterIndex) {
+                origin = exact.locator.toEpubJumpLocator(cfiOverride = exact.cfi)
+            }
+        }
     }
 
     fun submit() {
@@ -228,6 +245,8 @@ internal class EpubSearchSession(
     }
 
     fun close() {
+        originJob?.cancel()
+        originJob = null
         readingSpread = null
         ++request
         queryJob?.cancel()

@@ -82,6 +82,10 @@ The session replaces the host's pending result slot. Select once, invalidate sta
 
 Next push also needs Sync on illustration-only pages. A manual turn waits for a manual arrival on readable text. Automatic progress dwells for one second per textless page until speech can continue. Explicit pauses and book exit cancel the pending resume.
 
+## Search 6 · WebView origin
+
+Start the current document's bounded CFI query before the keyboard resizes the viewport. Retain the existing offset if unavailable. Ignore replies after preview, cancellation, document change or close. 670 selected tests, shared host suite, architecture and optimized APK checks passed. Pixel Test 182–184 repeated doctor 1–3 and Back. Chapter XXVI returned to 6/6 with the starting words in place and paginated mode restored to 173. Next validate continuous movement separately.
+
 ## Ebook script policy · f3f47bee
 
 Book scripts are disabled. Keep the policy before publication markup, including the chapter head. Android injects reader helpers through the host. Shared HTML authorizes only the generated reader bootstrap and runtime with a fresh nonce. Never authorize scripts by modifying assembled book HTML. MathML and TeX are passed as quoted data. Reader WebViews intercept navigation so an untrusted document cannot replace the protected page. Keep any future interactive-book viewer isolated from reader bridges.

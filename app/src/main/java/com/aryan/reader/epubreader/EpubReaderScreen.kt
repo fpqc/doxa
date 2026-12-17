@@ -3873,6 +3873,9 @@ fun EpubReaderHost(
     fun openBookSearch() {
         searchAutoFocusEnabled = true
         search.open(currentEpubJumpLocator(), visiblePageReturn)
+        if (currentRenderMode == RenderMode.VERTICAL_SCROLL && !isNativeVerticalMode) {
+            search.captureOrigin { currentWebPosition() }
+        }
         showBars = true
         navigation.showFormatAdjustmentBars = false
     }

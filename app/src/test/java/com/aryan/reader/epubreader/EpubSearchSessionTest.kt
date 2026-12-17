@@ -183,6 +183,28 @@ class EpubSearchSessionTest {
         assertNull(session.mark)
     }
 
+    @Test fun webOriginUsesLiveCfiBeforePreviewAndRejectsLateReplies() = runTest {
+        val session = EpubSearchSession(this) { listOf(hit(it, 0)) }
+        val fallback = ReaderLocator(chapterIndex = 1, cfi = "android-scroll:808")
+        val position = EpubWebPosition.Exact(Locator(1, 2, 3), "/4/2:3")
+        session.open(fallback, null)
+        session.captureOrigin { EpubWebPosition.Unavailable }
+        assertEquals(fallback, session.origin)
+        session.captureOrigin { position }
+        assertEquals(position.cfi, session.origin?.cfi)
+        session.close()
+        session.open(fallback, null)
+        val gate = CompletableDeferred<Unit>()
+        session.captureOrigin { gate.await(); position }
+        session.draft = "doctor"
+        session.submit()
+        testScheduler.runCurrent()
+        session.select(0)
+        gate.complete(Unit)
+        testScheduler.advanceUntilIdle()
+        assertEquals(fallback, session.origin)
+    }
+
     @Test fun earlyDoneWaitsAndRetargetOrDragInvalidatesIt() = runTest {
         val session = EpubSearchSession(this) { listOf(hit(it, 0), hit(it, 1)) }
         session.open(null, null)
