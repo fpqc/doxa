@@ -34,6 +34,11 @@ internal class SourceDocumentWriter(
         }
     }
 
+    fun writeBody(body: org.jsoup.nodes.Element) {
+        check(started)
+        body.html(out)
+    }
+
     fun finish(title: String): SourceSpine {
         append("</body></html>")
         out.close()

@@ -110,11 +110,16 @@ class SingleFileImporterSanitizeTest {
             "the safelist must run on the already-parsed document",
             code.contains("Cleaner(htmlSafelist).clean(dirtyDocument)")
         )
-        assertTrue(
-            "the output must be serialised exactly once",
-            code.indexOf("Cleaner(htmlSafelist).clean(dirtyDocument)") <
-                code.indexOf(".body().html()")
-        )
+        val fragment = code.substringBefore("internal fun sanitizeDocument")
+        val sanitizer = code.substringAfter("internal fun sanitizeDocument")
+        assertTrue(fragment.contains("sanitizeDocument(Jsoup.parse(html, HTML_IMPORT_BASE_URI), leadingTitleToDrop).html()"))
+        assertTrue("only the fragment caller needs a String", code.split(".html()").size == 2)
+        assertFalse("cleaning an existing document must not parse it again", sanitizer.contains("Jsoup.parse("))
+        val publisher = sourceFile("com/aryan/reader/epub/source/HtmlSource.kt").readText()
+        assertTrue(publisher.contains("val clean = sanitize(this, title)"))
+        assertTrue(publisher.contains("writer.writeBody(clean)"))
+        val writer = sourceFile("com/aryan/reader/epub/source/SourceDocumentWriter.kt").readText()
+        assertTrue("stream cleaned markup directly to file", writer.contains("body.html(out)"))
     }
 
     private fun sourceFile(relativePath: String): File {

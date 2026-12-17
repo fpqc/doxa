@@ -40,6 +40,9 @@ import org.jsoup.safety.Cleaner
 import timber.log.Timber
 import com.aryan.reader.epub.source.SourceDocumentWriter
 import com.aryan.reader.epub.source.PlainTextSource
+import com.aryan.reader.epub.source.forEachBoundedLine
+import com.aryan.reader.epub.source.publishHtmlSource
+import com.aryan.reader.epub.source.sourceHtml
 import java.io.BufferedReader
 import java.io.File
 import java.io.FileOutputStream
@@ -83,7 +86,7 @@ class SingleFileImporter(private val context: Context) {
         private const val MAX_SINGLE_FILE_PLAIN_TEXT_CHARS = 256_000
         private const val MAX_SINGLE_FILE_METADATA_BYTES = 2L * 1024L * 1024L
         private const val TRACE_SAMPLE_LINE_CHARS = 512
-        private const val BOOK_METADATA_FILE = "book_metadata_g${com.aryan.reader.paginatedreader.data.LATEST_PROCESSING_VERSION}.json"
+        private const val BOOK_METADATA_FILE = "book_metadata_html_v2_g${com.aryan.reader.paginatedreader.data.LATEST_PROCESSING_VERSION}.json"
         // Version the Markdown cache: v4 keeps inline `$...$` equations inside
         // the paragraph flow (svg nested in the classed span) instead of
         // splitting them onto their own lines.
@@ -132,7 +135,6 @@ class SingleFileImporter(private val context: Context) {
 
     private val htmlSafelist = buildHtmlImportSafelist()
 
-    private val htmlOutputSettings = Document.OutputSettings().prettyPrint(false)
 
     private fun metadataFile(extractionDir: File): File = File(extractionDir, BOOK_METADATA_FILE)
     private fun txtMetadataFile(extractionDir: File): File = File(extractionDir, TXT_PREFORMATTED_METADATA_FILE)
@@ -906,7 +908,7 @@ class SingleFileImporter(private val context: Context) {
         val cssBuilder = java.lang.StringBuilder()
         val chapters = mutableListOf<EpubChapter>()
 
-        if (officeOutline != null) {
+        val document = if (officeOutline != null) {
             officeOutline.chapters.forEachIndexed { index, chapter ->
                 val officePage = index + 1
                 chapters.add(
@@ -922,6 +924,7 @@ class SingleFileImporter(private val context: Context) {
                     )
                 )
             }
+            officeOutline.sourceHtml(extractionDir)
         } else openLenientDecodedReader(inputStream).use { reader ->
             var inScript = false
             var skippedScriptLines = 0
@@ -1057,7 +1060,7 @@ class SingleFileImporter(private val context: Context) {
                 appendBodySegment(line, start, line.length)
             }
 
-            reader.forEachBoundedLine(MAX_HTML_BUFFERED_LINE_CHARS) { line ->
+            val decoded = reader.forEachBoundedLine(extractionDir, MAX_HTML_BUFFERED_LINE_CHARS) { line ->
                 val trimmed = line.trim()
 
                 if (inScript) {
@@ -1154,6 +1157,7 @@ class SingleFileImporter(private val context: Context) {
 
             Timber.tag(HTML_IMPORT_DEBUG_TAG).d("html_stream_complete bookId=$bookId chaptersBeforeFinalFlush=${chapters.size} skippedScriptLines=$skippedScriptLines scriptStartLines=$scriptStartLines productEzoicScriptLines=$productEzoicScriptLines cssChars=${cssBuilder.length}")
             flushChapter()
+            decoded
         }
 
         if (chapters.isEmpty()) {
@@ -1172,6 +1176,7 @@ class SingleFileImporter(private val context: Context) {
             chaptersForPagination = chapters,
             images = emptyList(),
             pageList = emptyList(),
+            sourceSpine = document.publishHtmlSource(extractionDir, title, officeOutline, ::sanitizeDocument, MAX_HTML_INLINE_CSS_CHARS),
             tableOfContents = officeOutline?.toEpubTocEntries().orEmpty(),
             extractionBasePath = extractionDir.absolutePath,
             css = emptyMap()
@@ -1258,47 +1263,24 @@ class SingleFileImporter(private val context: Context) {
         ).find(metaTag)?.groupValues?.get(1)?.takeIf { it.isNotBlank() }
     }
 
-    /**
-     * Parses [html] once, applies the import safelist on that same DOM, and serialises the result.
-     *
-     * Memory matters here: a streamed chapter can be millions of characters, so every extra copy of
-     * the fragment is megabytes. The previous implementation serialised the parsed body to a String
-     * (`body.html()`), re-parsed that String through `Jsoup.clean(...)`, and serialised again — three
-     * full-size copies of the chapter plus a second DOM for the same output, which is what made this
-     * step OOM on a 256 MB heap (docs/crashlytics-triage.md#141). The two productEzoic probes are
-     * logged only, so they read the input String instead of materialising `body.html()`/`body.text()`.
-     */
-    internal fun sanitizeHtmlFragment(html: String, leadingTitleToDrop: String? = null): String {
-        // Jsoup's safelist judges hrefs against a resolved absolute URL, and a body parsed
-        // without a base URI resolves nothing, so book-relative links ("chapter.xhtml#note",
-        // "../notes.xhtml#fn1") lose their target. Parsing against an in-book directory base
-        // lets them resolve to the file scheme, which the safelist accepts.
-        val dirtyDocument = Jsoup.parse(html, HTML_IMPORT_BASE_URI)
+    internal fun sanitizeHtmlFragment(html: String, leadingTitleToDrop: String? = null): String =
+        sanitizeDocument(Jsoup.parse(html, HTML_IMPORT_BASE_URI), leadingTitleToDrop).html()
+
+    internal fun sanitizeDocument(dirtyDocument: Document, leadingTitleToDrop: String?): Element {
         val body = dirtyDocument.body()
         removeLeadingDuplicateTitleText(body, leadingTitleToDrop)
         val blockedNodes = body.select("script, style, noscript, template")
-        val hasProductEzoicBefore = html.contains("productEzoicAds", ignoreCase = true)
-        Timber.tag(HTML_IMPORT_DEBUG_TAG).d(
-            "sanitize_fragment_before inputChars=${html.length} blockedNodes=${blockedNodes.size} " +
-                "productEzoic=$hasProductEzoicBefore"
-        )
         blockedNodes.remove()
         retainTextAlignAttributes(body)
         retainTextIndentAttributes(body)
         retainNoteRoleAttributes(body)
-        val leakedScriptTextNodesRemoved = removeLeakedScriptTextNodes(body)
+        removeLeakedScriptTextNodes(body)
         // `Jsoup.clean(body.html(), …)` would parse the body a second time; the Cleaner copies from
         // the document's body, so running it here is the same safelist pass on one DOM.
         val cleanedDocument = Cleaner(htmlSafelist).clean(dirtyDocument)
         restoreImportRelativeUrls(cleanedDocument.body())
-        cleanedDocument.outputSettings(htmlOutputSettings)
-        val cleaned = cleanedDocument.body().html()
-        val hasProductEzoicAfter = cleaned.contains("productEzoicAds", ignoreCase = true)
-        Timber.tag(HTML_IMPORT_DEBUG_TAG).d(
-            "sanitize_fragment_after outputChars=${cleaned.length} blockedTextNodesRemoved=$leakedScriptTextNodesRemoved " +
-                "productEzoic=$hasProductEzoicAfter"
-        )
-        return cleaned
+        cleanedDocument.outputSettings().prettyPrint(false)
+        return cleanedDocument.body()
     }
 
     private fun removeLeadingDuplicateTitleText(root: org.jsoup.nodes.Element, title: String?) {
@@ -1669,43 +1651,6 @@ class SingleFileImporter(private val context: Context) {
             isInToc = true,
             plainTextLength = plainText.length
         )
-    }
-
-    private fun java.io.BufferedReader.forEachBoundedLine(
-        maxLineChars: Int,
-        onLine: (String) -> Unit
-    ) {
-        val buffer = CharArray(16_384)
-        val currentLine = StringBuilder()
-        while (true) {
-            val read = read(buffer)
-            if (read == -1) break
-
-            var start = 0
-            var index = 0
-            while (index < read) {
-                val char = buffer[index]
-                val reachesLimit = currentLine.length + (index - start + 1) >= maxLineChars
-                if (char == '\n' || reachesLimit) {
-                    val count = index - start + if (char == '\n') 0 else 1
-                    if (count > 0) {
-                        currentLine.append(buffer, start, count)
-                    }
-                    onLine(currentLine.toString().trimEnd('\r'))
-                    currentLine.clear()
-                    start = index + 1
-                }
-                index++
-            }
-
-            if (start < read) {
-                currentLine.append(buffer, start, read - start)
-            }
-        }
-
-        if (currentLine.isNotEmpty()) {
-            onLine(currentLine.toString().trimEnd('\r'))
-        }
     }
 }
 

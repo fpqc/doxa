@@ -2,6 +2,9 @@ package com.aryan.reader.epub
 
 import androidx.compose.ui.unit.Constraints
 import com.aryan.reader.FileType
+import com.aryan.reader.epub.source.sourceHtml
+import com.aryan.reader.epub.source.publishHtmlSource
+import com.aryan.reader.shared.docparse.SharedDocumentOutline
 import com.aryan.reader.epub.source.PlainTextSource
 import com.aryan.reader.epub.source.SourceDocumentWriter
 import com.aryan.reader.paginatedreader.ConditionalSource
@@ -87,5 +90,44 @@ class SourceImportTest {
         SourceDocumentWriter(dir).use { it.begin(""); it.append("incomplete") }
         assertEquals(file, dir.listFiles()!!.single())
         assertTrue(file.readText().contains("Good"))
+    }
+
+    @Test fun canonicalHtmlPreservesInlineTextAndDropsActiveContentOnColdAndWarmReads() = runBlocking {
+        val importer = SingleFileImporter(RuntimeEnvironment.getApplication())
+        val id = temp.newFolder().name
+        suspend fun open(text: String) = importer.importSingleFile(
+            text.byteInputStream(), FileType.HTML, "input.html", id)
+        val long = "abcde".repeat(30000)
+        val book = open("""<html><head><style>em { color: red }</style></head><body>
+            <p><em id="mark">$long</em><script>bad()</script></p><page-break></page-break>
+            <p onclick="bad()"><a href="#mark">back</a></p></body></html>""")
+        val html = book.source()
+        assertFalse(html.contains("bad()"))
+        val doc = Jsoup.parse(html)
+        assertEquals(long, doc.selectFirst("em")!!.wholeText())
+        assertEquals("#mark", doc.selectFirst("a")!!.attr("href"))
+        assertTrue(doc.selectFirst("p.doxa-import-break")!!.text().contains("back"))
+        assertEquals(html, open("").source())
+        assertFalse(File(book.extractionBasePath).listFiles()!!.any { it.name.endsWith(".partial") })
+    }
+
+    @Test fun officeHeadingTargetsStayInOneSourceAcrossDifferentSliceSizes() {
+        val raw = "<h1>First</h1><p>before</p><h2 id='sub'>Inside</h2><p>after</p><h1>Next</h1>"
+        val importer = SingleFileImporter(RuntimeEnvironment.getApplication())
+        val results = listOf(16, 4096).map { limit ->
+            val dir = temp.newFolder()
+            val outline = SharedDocumentOutline.split(raw, limit)
+            val spine = outline.sourceHtml(dir).publishHtmlSource(dir, "Doc", outline, importer::sanitizeDocument, 256000)
+            val source = spine.files.single()
+            val html = File(dir, source.path).readText()
+            val parsed = ConditionalSource.compile(html, emptyList())
+            assertEquals(listOf(0, 1, 0), spine.navigation.map { it.depth })
+            for (row in spine.navigation) {
+                assertEquals(source.path, row.absolutePath)
+                assertTrue(parsed.text.startsWith(row.label, parsed.anchors.getValue(row.fragmentId!!)))
+            }
+            spine to html
+        }
+        assertEquals(results.first(), results.last())
     }
 }

@@ -304,6 +304,9 @@ class SingleFileImporterTest {
             bookId = "long-html-book"
         )
 
+        val source = requireNotNull(book.sourceSpine).files.single()
+        val body = Jsoup.parse(File(book.extractionBasePath, source.contentPath), "UTF-8").body()
+        assertEquals(longParagraph, body.select("p").single().wholeText())
         assertTrue(book.chapters.size > 1)
         book.chapters.forEach { chapter ->
             val chapterFile = File(book.extractionBasePath, chapter.htmlFilePath)
