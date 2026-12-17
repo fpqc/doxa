@@ -128,6 +128,10 @@ Pixel Test recordings of page 5 showed the old short highlight followed by the f
 
 Signed production OSS passed architecture, 684 app tests and 3,220 shared host tests. The former notification test required a chunk counter and was replaced with checks of the new label, progress and fallback. Next search task remains long-distance movement and interruption testing.
 
+## Native search checkpoint before renderer retirement
+
+Distant results use one lazy scroll with stable target keys and a final line correction. Prefer a loaded block over a chapter spacer. Production OSS, architecture, 687 app and 3,220 shared tests, signer, ABI and alignment passed. Pixel Test 331–333 reopened War and Peace XXVI and selected doctor 2/175. Recorded movement spans for the three distant jumps were 394/270/307 ms against 1053/1117/975 ms at baf6691e. These are visible changes, excluding input latency. Rapid reversal, drag and Back returned to XXVI. A dark frame remains on each of the first two jumps through unloaded chapters. Revisit after retirement.
+
 ## Ebook script policy · f3f47bee
 
 Book scripts are disabled. Keep the policy before publication markup, including the chapter head. Android injects reader helpers through the host. Shared HTML authorizes only the generated reader bootstrap and runtime with a fresh nonce. Never authorize scripts by modifying assembled book HTML. MathML and TeX are passed as quoted data. Reader WebViews intercept navigation so an untrusted document cannot replace the protected page. Keep any future interactive-book viewer isolated from reader bridges.
@@ -242,6 +246,10 @@ Optimized taprules build passed 601 reader tests, architecture, archive and alig
 Give Play Books readers the same step up in capability that Notepad++ gives Notepad users. Keep everyday actions familiar, make more advanced controls available when needed and aim to be faster on comparable workloads. For search, measure submission to readable results and selection to a readable passage separately from the intended animation time.
 
 ## Reader backlog
+
+- **After the search flow and before resuming the broader reader refactor** — allow Read Aloud's Previous button to cross chapter boundaries. From the first chunk, seek to the final speakable chunk of the preceding chapter, skipping chapters without speech. Keep the beginning of the book as the lower limit. Check paused and playing states, Sync on and off, and consistency between the in-app and notification controls.
+
+- **Deferred until the search flow, reader refactor and menu redesign are all complete.** Retire the single-tap Play action in Sync mode. Keep the alpha recovery command available for now, including when there is no valid speech chunk. The intended paginated flow uses the seek-bar return thumbnail to revisit the original page and a page tap to resume. Check mid-page resume and vertical reading before removing the shortcut. Preserve the long-press Sync toggle and ordinary playback outside Sync.
 
 - [ ] Evaluate replacing the custom OverScroller equations in `OverviewSpline` with Compose spline decay. Calibrate the decay privately for the measured 1.515 friction factor. Compare travel, snapped duration, recorded Pixel traces and interrupted swipes against `8154db9e`. Preserve the immediate release step, tap stop, bounded eight-plus-eight jump route and latest slider destination. Adopt only if it simplifies the code and matches existing motion.
 

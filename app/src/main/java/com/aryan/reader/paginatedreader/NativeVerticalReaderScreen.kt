@@ -637,7 +637,6 @@ internal fun NativeVerticalReaderScreen(
             locator: Locator?,
             animate: Boolean,
             keepVisible: Boolean = false,
-            search: Boolean = false,
         ): Boolean {
             if (locator == null) return false
             if (keepVisible && syncTarget != null && ttsHighlightInfo != null) {
@@ -663,10 +662,6 @@ internal fun NativeVerticalReaderScreen(
                 locator = locator,
                 allowChapterFallback = false
             )
-            if (exactDelta != null && search) {
-                listState.centerSearchLine(exactDelta, rootWindowBounds.height, animate)
-                return true
-            }
             if (exactDelta != null) {
                 val scrollDelta = if (keepVisible) {
                     nativeVerticalCenteredScrollDelta(
@@ -692,7 +687,7 @@ internal fun NativeVerticalReaderScreen(
                 locator = locator
             ) ?: return false
             if (animate) {
-                listState.animateScrollToItem(targetIndex, if (search) -(rootWindowBounds.height / 2).roundToInt() else 0)
+                listState.animateScrollToItem(targetIndex)
             } else {
                 listState.scrollToItem(targetIndex)
             }
@@ -708,11 +703,6 @@ internal fun NativeVerticalReaderScreen(
                     locator = locator,
                     allowChapterFallback = false
                 )
-                if (refinedDelta != null && search) {
-                    // Offscreen lazy items have no measured line until brought into layout.
-                    listState.centerSearchLine(refinedDelta, rootWindowBounds.height, animate = false)
-                    return true
-                }
                 if (refinedDelta != null) {
                     val scrollDelta = if (keepVisible) {
                         nativeVerticalCenteredScrollDelta(
@@ -840,11 +830,44 @@ internal fun NativeVerticalReaderScreen(
         LaunchedEffect(searchJump, didInitialScroll, rootWindowBounds, scrollRequestLocatorAnimated) {
             val jump = searchJump ?: return@LaunchedEffect
             if (!didInitialScroll || rootWindowBounds == Rect.Zero) return@LaunchedEffect
-            if (scrollToFlowLocator(jump.target, animate = scrollRequestLocatorAnimated, search = true)) {
-                jump.finish()
-            } else {
+            val target = jump.target
+            if (!loadFlowChapter(target.chapterIndex, reason = "search")) {
                 jump.cancel()
+                return@LaunchedEffect
             }
+            val chapters = flowChapters.orEmpty()
+            if (chapters.getOrNull(target.chapterIndex)?.blocks.isNullOrEmpty()) {
+                jump.cancel()
+                return@LaunchedEffect
+            }
+            // A chapter replacing its placeholder changes every subsequent lazy index.
+            // Reuse the renderer list and track the selected block by its stable key.
+            val items = snapshotFlow { latestFlowItems }.first { current ->
+                current.any { it.chapterIndex == target.chapterIndex && it.block != null }
+            }
+            val index = findNativeVerticalFlowItemIndexForLocator(items, chapters, target)
+                ?: return@LaunchedEffect jump.cancel()
+            val key = items[index].key
+            var cachedIndex = index
+            val landed = listState.seekSearchLine(
+                viewportHeight = rootWindowBounds.height,
+                animated = scrollRequestLocatorAnimated,
+                targetIndex = {
+                    val current = latestFlowItems
+                    if (current.getOrNull(cachedIndex)?.key != key) {
+                        cachedIndex = current.indexOfFirst { it.key == key }
+                    }
+                    cachedIndex
+                },
+                hasBlock = { latestFlowItems.getOrNull(it)?.block != null },
+                lineOffset = {
+                    resolveNativeVerticalScrollDeltaForLocator(
+                        rootWindowBounds, chapterLayoutMap, items, flowItemLayoutMap,
+                        blockLayoutMap, chapters, target, allowChapterFallback = false
+                    )
+                }
+            )
+            if (landed) jump.finish() else jump.cancel()
         }
 
         LaunchedEffect(
