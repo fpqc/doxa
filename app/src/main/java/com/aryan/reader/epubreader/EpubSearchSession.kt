@@ -7,6 +7,7 @@ import androidx.compose.runtime.setValue
 import com.aryan.reader.paginatedreader.BookPaginator
 import com.aryan.reader.paginatedreader.EpubSearchMark
 import com.aryan.reader.paginatedreader.Locator
+import com.aryan.reader.paginatedreader.NativeSearchJump
 import com.aryan.reader.shared.recordedJumpQuote
 import com.aryan.reader.shared.ReaderLocator
 import com.aryan.reader.shared.ReaderSearchState
@@ -198,7 +199,7 @@ internal class EpubSearchSession(
         val ticket = request
         scope.launch {
             job?.join()
-            if (request == ticket && state.isSearchActive && navigation === job &&
+            if (job?.isCancelled != true && request == ticket && state.isSearchActive && navigation === job &&
                 state.currentSearchResultIndex == index) commit()
         }
     }
@@ -250,9 +251,23 @@ internal class EpubSearchSession(
         )
     }
 
+    var verticalJump by mutableStateOf<NativeSearchJump?>(null)
+        private set
+
+    internal suspend fun moveVertical(target: Locator) {
+        val jump = NativeSearchJump(target)
+        verticalJump = jump
+        try {
+            jump.awaitLanding()
+        } finally {
+            if (verticalJump === jump) verticalJump = null
+        }
+    }
+
     fun previewNative(
         hit: SearchResult,
         book: BookPaginator,
+        vertical: Boolean,
         move: suspend (Int, Locator) -> Unit,
     ) {
         navigation = scope.launch {
@@ -261,6 +276,12 @@ internal class EpubSearchSession(
                 ?: book.findStableChapterStartPage(hit.locationInSource) ?: return@launch
             val target = exact ?: book.getLocatorForPage(page) ?: Locator(hit.locationInSource, 0, 0)
             currentCoroutineContext().ensureActive()
+            if (vertical) {
+                // Publish the mark before layout so a drag can keep the selected occurrence.
+                nativeLanding(hit, target, page, exact != null)
+                moveVertical(target)
+                return@launch
+            }
             move(page, target)
             currentCoroutineContext().ensureActive()
             nativeLanding(hit, target, page, exact != null)

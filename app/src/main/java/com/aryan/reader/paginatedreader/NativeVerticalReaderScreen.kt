@@ -198,7 +198,7 @@ import kotlin.math.sqrt
 @RequiresApi(Build.VERSION_CODES.VANILLA_ICE_CREAM)
 @OptIn(ExperimentalSerializationApi::class)
 @Composable
-fun NativeVerticalReaderScreen(
+internal fun NativeVerticalReaderScreen(
     modifier: Modifier = Modifier,
     book: EpubBook,
     bookId: String? = null,
@@ -206,6 +206,8 @@ fun NativeVerticalReaderScreen(
     effectiveBg: Color,
     effectiveText: Color,
     searchMark: EpubSearchMark?,
+    searchJump: NativeSearchJump?,
+    onSearchDrag: () -> Unit,
     fontSizeMultiplier: Float,
     lineHeightMultiplier: Float,
     paragraphGapMultiplier: Float,
@@ -507,6 +509,12 @@ fun NativeVerticalReaderScreen(
 
         val listState = rememberLazyListState()
         val blockLayoutMap = remember(paginator) { ReactiveBlockMap() }
+        val interruptSearch by rememberUpdatedState(onSearchDrag)
+        LaunchedEffect(listState) {
+            listState.interactionSource.interactions.collect { interaction ->
+                if (interaction is androidx.compose.foundation.interaction.DragInteraction.Start) interruptSearch()
+            }
+        }
         val syncTarget by rememberUpdatedState(onSyncToChunk)
         val syncPlaying by rememberUpdatedState(syncScrollWhilePlaying)
         var manualSpeechScroll by remember(paginator) { mutableStateOf(false) }
@@ -625,11 +633,11 @@ fun NativeVerticalReaderScreen(
             }
         }
 
-        @Suppress("UNUSED_PARAMETER")
         suspend fun scrollToFlowLocator(
             locator: Locator?,
             animate: Boolean,
-            keepVisible: Boolean = false
+            keepVisible: Boolean = false,
+            search: Boolean = false,
         ): Boolean {
             if (locator == null) return false
             if (keepVisible && syncTarget != null && ttsHighlightInfo != null) {
@@ -655,6 +663,10 @@ fun NativeVerticalReaderScreen(
                 locator = locator,
                 allowChapterFallback = false
             )
+            if (exactDelta != null && search) {
+                listState.centerSearchLine(exactDelta, rootWindowBounds.height, animate)
+                return true
+            }
             if (exactDelta != null) {
                 val scrollDelta = if (keepVisible) {
                     nativeVerticalCenteredScrollDelta(
@@ -680,7 +692,7 @@ fun NativeVerticalReaderScreen(
                 locator = locator
             ) ?: return false
             if (animate) {
-                listState.animateScrollToItem(targetIndex)
+                listState.animateScrollToItem(targetIndex, if (search) -(rootWindowBounds.height / 2).roundToInt() else 0)
             } else {
                 listState.scrollToItem(targetIndex)
             }
@@ -696,6 +708,11 @@ fun NativeVerticalReaderScreen(
                     locator = locator,
                     allowChapterFallback = false
                 )
+                if (refinedDelta != null && search) {
+                    // Offscreen lazy items have no measured line until brought into layout.
+                    listState.centerSearchLine(refinedDelta, rootWindowBounds.height, animate = false)
+                    return true
+                }
                 if (refinedDelta != null) {
                     val scrollDelta = if (keepVisible) {
                         nativeVerticalCenteredScrollDelta(
@@ -813,6 +830,20 @@ fun NativeVerticalReaderScreen(
             if (totalPageCount <= 0 || flowChapters == null || rootWindowBounds == Rect.Zero) return@LaunchedEffect
             if (scrollToCompatPage(requestedPage, animate = scrollRequestPageAnimated)) {
                 onScrollRequestConsumed()
+            }
+        }
+
+        DisposableEffect(searchJump) {
+            onDispose { searchJump?.cancel() }
+        }
+        // Background chapter prefetch must not restart the current match animation.
+        LaunchedEffect(searchJump, didInitialScroll, rootWindowBounds, scrollRequestLocatorAnimated) {
+            val jump = searchJump ?: return@LaunchedEffect
+            if (!didInitialScroll || rootWindowBounds == Rect.Zero) return@LaunchedEffect
+            if (scrollToFlowLocator(jump.target, animate = scrollRequestLocatorAnimated, search = true)) {
+                jump.finish()
+            } else {
+                jump.cancel()
             }
         }
 

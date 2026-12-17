@@ -615,6 +615,8 @@ internal fun EpubRenderState.EpubReaderRenderSurfaces(
                                     effectiveBg = effectiveBg,
                                     effectiveText = effectiveText,
                                     searchMark = searchSession.mark,
+                                    searchJump = searchSession.verticalJump,
+                                    onSearchDrag = searchSession::interrupt,
                                     fontSizeMultiplier = format.currentFontSizeEm,
                                     lineHeightMultiplier = format.currentLineHeight,
                                     paragraphGapMultiplier = format.currentParagraphGap,

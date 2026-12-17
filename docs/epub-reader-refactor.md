@@ -114,6 +114,12 @@ Architecture, optimized assembly, 679 selected app tests including the baseline,
 
 Next address native continuous search movement. Isolate search requests from speech and restoration. Measure exact layout deltas separately from unloaded flow items before choosing a long-distance strategy. WebView chapter replacement still needs a separate handoff design. Long-distance motion, cold-cache timing and device reduced-motion checks remain open.
 
+## Search · native vertical line placement
+
+Search owns a cancellable request for the selected locator. Done waits for its landing. Retargeting, dragging and disposal invalidate the pending movement. Speech, sliders and position restoration keep their existing paths. Attached text uses a symmetric 250 ms tween to the middle of the viewport. Reduced motion and e-ink bypass the tween. Offscreen items still use Compose item navigation followed by a measured line correction. Long-distance movement needs separate work to meet the single-curve goal.
+
+Production OSS passed architecture, 682 selected app tests with baseline retained, 3,220 shared Android host tests, signing and alignment. On Pixel Test, War and Peace result 2 of 175 for doctor previously left the selected text above the visible area. It now centered Petersburg doctor, Lorrain. Next, Previous and Next centered the two matches. The first two movements took 242 and 235 ms from first to last changed recorded position. Back restored XXVI and paginated mode returned to 173. Next investigate Sync resumption after illustrations, then return to distant search jumps and device interruption checks.
+
 ## Ebook script policy · f3f47bee
 
 Book scripts are disabled. Keep the policy before publication markup, including the chapter head. Android injects reader helpers through the host. Shared HTML authorizes only the generated reader bootstrap and runtime with a fresh nonce. Never authorize scripts by modifying assembled book HTML. MathML and TeX are passed as quoted data. Reader WebViews intercept navigation so an untrusted document cannot replace the protected page. Keep any future interactive-book viewer isolated from reader bridges.

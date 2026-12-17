@@ -229,6 +229,50 @@ class EpubReaderSearchTest {
     }
 
     @Test
+    fun verticalDoneWaitsForMatchingLandingAndDragRejectsLateCompletion() = runTest {
+        val hit = searchResult(chapter = 0, chunk = 0, occurrence = 0)
+        val session = EpubSearchSession(this) { listOf(hit) }
+        val paginator = mockk<BookPaginator>()
+        val locator = Locator(0, 1, 4)
+        coEvery { paginator.findStableLocatorForSearchResult(hit) } returns locator
+        coEvery { paginator.findStablePageForLocator(locator) } returns 42
+        session.open(null, null)
+        session.draft = "needle"
+        session.submit()
+        advanceUntilIdle()
+        fun select() {
+            session.previewNative(session.select(0)!!, paginator, vertical = true) { _, _ -> error("pager") }
+        }
+        var commits = 0
+        select()
+        advanceUntilIdle()
+        val first = session.verticalJump!!
+        session.whenSettled(0) { commits++ }
+        select()
+        advanceUntilIdle()
+        val second = session.verticalJump!!
+        assertEquals(locator, second.target)
+        first.finish()
+        session.whenSettled(0) { commits++ }
+        advanceUntilIdle()
+        assertEquals(0, commits)
+        second.finish()
+        advanceUntilIdle()
+        assertEquals(1, commits)
+        assertEquals(null, session.verticalJump)
+        select()
+        advanceUntilIdle()
+        val third = session.verticalJump!!
+        session.whenSettled(0) { commits++ }
+        session.interrupt()
+        third.finish()
+        advanceUntilIdle()
+        assertEquals(1, commits)
+        assertTrue(session.dragged)
+        assertTrue(session.mark != null)
+    }
+
+    @Test
     fun `paginated navigation asks paginator for target page and invokes suspend scroll callback`() = runTest {
         val hit = searchResult(chapter = 0, chunk = 0, occurrence = 0)
         val session = EpubSearchSession(this) { listOf(hit) }
@@ -237,7 +281,7 @@ class EpubReaderSearchTest {
         coEvery { paginator.findStableLocatorForSearchResult(hit) } returns locator
         coEvery { paginator.findStablePageForLocator(locator) } returns 42
         val pages = mutableListOf<Int>()
-        session.previewNative(hit, paginator) { page, target ->
+        session.previewNative(hit, paginator, vertical = false) { page, target ->
             assertEquals(locator, target)
             pages.add(page)
         }

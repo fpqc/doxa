@@ -3947,19 +3947,15 @@ fun EpubReaderHost(
         val hit = search.select(index) ?: return
         if (currentRenderMode == RenderMode.PAGINATED || isNativeVerticalMode) {
             val book = paginator as? BookPaginator ?: return
-            search.previewNative(hit, book) { page, locator ->
-                if (currentRenderMode == RenderMode.PAGINATED) {
-                    val spread = bookPageToSpread(page)
-                    if (paginatedPagerState.currentPage != spread || paginatedPagerState.isScrollInProgress) {
-                        navigation.isNavigatingToPosition = true
-                        try {
-                            scrollPaginatedToJumpPage(page, locator)
-                        } finally {
-                            navigation.isNavigatingToPosition = false
-                        }
+            search.previewNative(hit, book, vertical = isNativeVerticalMode && currentRenderMode != RenderMode.PAGINATED) { page, locator ->
+                val spread = bookPageToSpread(page)
+                if (paginatedPagerState.currentPage != spread || paginatedPagerState.isScrollInProgress) {
+                    navigation.isNavigatingToPosition = true
+                    try {
+                        scrollPaginatedToJumpPage(page, locator)
+                    } finally {
+                        navigation.isNavigatingToPosition = false
                     }
-                } else {
-                    requestNativeVerticalLocatorScroll(locator, page, hit.locationInSource)
                 }
             }
             return
