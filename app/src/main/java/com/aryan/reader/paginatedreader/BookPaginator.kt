@@ -47,6 +47,8 @@ import com.aryan.reader.epub.contentFilePath
 import com.aryan.reader.epub.plainTextCharacterCount
 import com.aryan.reader.paginatedreader.data.BookCacheDao
 import com.aryan.reader.paginatedreader.data.BookProcessingInput
+import com.aryan.reader.paginatedreader.data.SourceArtifacts
+import com.aryan.reader.paginatedreader.data.IndexedBook
 import com.aryan.reader.paginatedreader.data.BookProcessingWorker
 import com.aryan.reader.paginatedreader.data.ConfigurationCache
 import com.aryan.reader.paginatedreader.data.LATEST_PAGE_CACHE_VERSION
@@ -87,7 +89,6 @@ import java.net.URLDecoder
 import java.util.concurrent.ConcurrentHashMap
 import java.util.concurrent.PriorityBlockingQueue
 import java.util.concurrent.atomic.AtomicBoolean
-import java.util.zip.CRC32
 import java.util.concurrent.TimeUnit
 import kotlin.coroutines.coroutineContext
 
@@ -481,7 +482,7 @@ class BookPaginator(
         )
         pageMetadata.forEach { metadata ->
             val chapter = chapters.getOrNull(metadata.chapterIndex) ?: return@forEach
-            if (metadata.contentVersion == chapterContentVersion(chapter) && metadata.pageCount > 0) {
+            if (metadata.contentVersion == chapterContentVersion(chapter, extractionBasePath) && metadata.pageCount > 0) {
                 measuredCounts[metadata.chapterIndex] = metadata.pageCount
                 measuredChapters += metadata.chapterIndex
             }
@@ -539,36 +540,6 @@ class BookPaginator(
         }
     }
 
-    private fun chapterContentVersion(chapter: EpubChapter): Int {
-        val backingFile = java.io.File(extractionBasePath, chapter.contentFilePath())
-        val backingContentCrc = backingFile.crc32OrZero()
-        return sharedPaginationChapterContentVersion(
-            chapterPath = chapter.absPath,
-            htmlFilePath = chapter.htmlFilePath,
-            htmlContent = chapter.htmlContent,
-            plainTextCharacterCount = chapter.plainTextCharacterCount(),
-            plainTextHash = chapter.plainTextContent.hashCode(),
-            backingFileLength = backingFile.takeIf { it.isFile }?.length() ?: 0L,
-            backingFileCrc32 = backingContentCrc,
-        )
-    }
-
-    private fun java.io.File.crc32OrZero(): Long {
-        if (!isFile) return 0L
-        return runCatching {
-            val crc = CRC32()
-            inputStream().buffered().use { input ->
-                val buffer = ByteArray(DEFAULT_BUFFER_SIZE)
-                while (true) {
-                    val read = input.read(buffer)
-                    if (read < 0) break
-                    crc.update(buffer, 0, read)
-                }
-            }
-            crc.value
-        }.getOrDefault(0L)
-    }
-
     /**
      * Loads a chapter's measured pages from the persistent cache, pinned off the caller's dispatcher.
      *
@@ -586,7 +557,7 @@ class BookPaginator(
                 )
                 return@withContext null
             }
-            val expectedContentVersion = chapterContentVersion(chapter)
+            val expectedContentVersion = chapterContentVersion(chapter, extractionBasePath)
             val isCompatible = cachedPages.processingVersion == LATEST_PROCESSING_VERSION &&
                 cachedPages.pageCacheVersion == LATEST_PAGE_CACHE_VERSION &&
                 cachedPages.contentVersion == expectedContentVersion
@@ -640,7 +611,7 @@ class BookPaginator(
                     chapterIndex = chapterIndex,
                     processingVersion = LATEST_PROCESSING_VERSION,
                     pageCacheVersion = LATEST_PAGE_CACHE_VERSION,
-                    contentVersion = chapterContentVersion(chapter),
+                    contentVersion = chapterContentVersion(chapter, extractionBasePath),
                     pageCount = pages.size,
                     pagesProto = proto.encodeToByteArray(pages)
                 )
@@ -942,19 +913,7 @@ class BookPaginator(
         return flattenTextContentBlocksForNavigation(content).any { it.cfi != null && it.content.isNotBlank() }
     }
 
-    private fun enqueueBookProcessingWork() {
-        if (isDisposed()) return
-        val serializableChapters = chapters.map {
-            SerializableEpubChapter(
-                htmlContent = it.htmlContent,
-                title = it.title,
-                absPath = it.absPath,
-                htmlFilePath = it.htmlFilePath,
-                textLength = it.plainTextCharacterCount(), textHash = it.plainTextContent.hashCode()
-            )
-        }
-
-        val input = BookProcessingInput(
+    private fun processingInput(serializableChapters: List<SerializableEpubChapter>) = BookProcessingInput(
             chapters = serializableChapters, sourceSpine = sourceSpine, dark = isDarkTheme,
             userAgentStylesheet = userAgentStylesheet, bookLanguage = bookLanguage,
             bookCss = bookCss,
@@ -970,18 +929,56 @@ class BookPaginator(
             bookReplacementFileId = bookReplacementFileId.orEmpty()
         )
 
+    private fun enqueueBookProcessingWork() {
+        if (isDisposed()) return
+        val serializableChapters = chapters.map {
+            SerializableEpubChapter(
+                htmlContent = it.htmlContent,
+                title = it.title,
+                absPath = it.absPath,
+                htmlFilePath = it.htmlFilePath,
+                textLength = it.plainTextCharacterCount(), textHash = it.plainTextContent.hashCode()
+            )
+        }
+
         if (isDisposed()) return
         BookProcessingWorker.enqueue(
             context = context,
             bookId = bookId,
             extractionBasePath = extractionBasePath,
             estimatedTotalPages = totalPageCount,
-            processingInput = input,
+            processingInput = processingInput(serializableChapters),
             startChapterIndex = initialChapterToPaginate
         )
     }
 
-    private suspend fun getBlocksForChapter(chapter: EpubChapter, chapterIndex: Int): List<ContentBlock> {
+    private fun measurementProvider() = SuspendingAndroidBlockMeasurementProvider(
+            textMeasurer = textMeasurer,
+            constraints = constraints,
+            textStyle = textStyle,
+            density = density,
+            imageSizeMultiplier = imageSizeMultiplier,
+            hideImages = hideImages
+        )
+
+    /** Original layout never uses the Room section namespace, even on a cache miss. */
+    internal suspend fun prepareSourceBook(): IndexedBook? = withContext(Dispatchers.IO) {
+        val spine = sourceSpine ?: return@withContext null
+        if (isDisposed() || isLoading) return@withContext null
+        val input = processingInput(emptyList())
+        val store = SourceArtifacts(context.cacheDir, bookId, input)
+        store.complete(spine, java.io.File(extractionBasePath), current = {
+            !isDisposed() && bookCacheDao.getProcessedBook(bookId)?.processingVersion == LATEST_PROCESSING_VERSION
+        }) { file, html ->
+            val document = EpubChapter(file.index.toString(), file.path, file.title, file.contentPath, "", html)
+            val blocks = getBlocksForChapter(document, file.index, original = true)
+            paginateChapterBlocks(blocks, file.index, measurementProvider())
+        }
+    }
+
+    private suspend fun getBlocksForChapter(
+        chapter: EpubChapter, chapterIndex: Int, original: Boolean = false
+    ): List<ContentBlock> {
         Timber.d("BookPaginator: getBlocksForChapter($chapterIndex). Using stored textStyle: FontSize=${textStyle.fontSize}, LineHeight=${textStyle.lineHeight}")
         val styler = ContentStyler(
             baseTextStyle = textStyle,
@@ -996,7 +993,7 @@ class BookPaginator(
             adaptThemeColors = false
         )
 
-        bookCacheDao.getProcessedChapter(bookId, chapterIndex, currentConfigHash)?.let { cachedChapter ->
+        if (!original) bookCacheDao.getProcessedChapter(bookId, chapterIndex, currentConfigHash)?.let { cachedChapter ->
             if (cachedChapter.contentBlocksProto.isNotEmpty()) {
                 try {
                     val semanticBlocks = proto.decodeFromByteArray<List<SemanticBlock>>(cachedChapter.contentBlocksProto)
@@ -1114,11 +1111,13 @@ class BookPaginator(
             )
             val processedHtml = document.outerHtml()
 
+            val media = if (original) SourceMedia() else null
+            val dark = original && isDarkTheme
             var parsingCssRules = OptimizedCssRules()
-            val uaResult = CssParser.parse(cssContent = userAgentStylesheet, cssPath = null, baseFontSizeSp = textStyle.fontSize.value, density = density.density, constraints = constraints, isDarkTheme = false, adaptThemeColors = false)
+            val uaResult = CssParser.parse(cssContent = userAgentStylesheet, cssPath = null, baseFontSizeSp = textStyle.fontSize.value, density = density.density, constraints = constraints, isDarkTheme = dark, adaptThemeColors = false, media = media)
             parsingCssRules = parsingCssRules.merge(uaResult.rules)
             bookCss.forEach { (path, content) ->
-                val bookCssResult = CssParser.parse(cssContent = content, cssPath = path, baseFontSizeSp = textStyle.fontSize.value, density = density.density, constraints = constraints, isDarkTheme = false, adaptThemeColors = false)
+                val bookCssResult = CssParser.parse(cssContent = content, cssPath = path, baseFontSizeSp = textStyle.fontSize.value, density = density.density, constraints = constraints, isDarkTheme = dark, adaptThemeColors = false, media = media)
                 parsingCssRules = parsingCssRules.merge(bookCssResult.rules)
             }
 
@@ -1141,7 +1140,7 @@ class BookPaginator(
                 fontFamilyMap = fontFamilyMap,
                 constraints = constraints,
                 mathSvgCache = svgResults,
-                adaptThemeColors = false
+                adaptThemeColors = false, media = media, dark = dark
             )
             Timber.tag(TAG_PAGINATED_LINK_DIAG).d(
                 "semantic_parse_result chapter=$chapterIndex " +
@@ -1158,7 +1157,7 @@ class BookPaginator(
                     "preview=${firstTxtSemantic?.text.orEmpty().txtFormatTracePreview()}"
             )
 
-            withContext(NonCancellable + Dispatchers.IO) {
+            if (!original) withContext(NonCancellable + Dispatchers.IO) {
                 try {
                     val protoBytes = proto.encodeToByteArray(semanticBlocks)
                     val newCacheEntry = ProcessedChapter(bookId, chapterIndex, protoBytes, chapterPageCounts[chapterIndex] ?: 0, currentConfigHash)
@@ -1483,14 +1482,7 @@ class BookPaginator(
 
         Timber.d("paginateChapter: Chapter $chapterIndex retrieved/parsed into ${blocks.size} content blocks.")
 
-        val measurementProvider = SuspendingAndroidBlockMeasurementProvider(
-            textMeasurer = textMeasurer,
-            constraints = constraints,
-            textStyle = textStyle,
-            density = density,
-            imageSizeMultiplier = imageSizeMultiplier,
-            hideImages = hideImages
-        )
+        val measurementProvider = measurementProvider()
         Timber.d("paginateChapter: Calling PaginatorLogic for chapter $chapterIndex.")
         val pages = paginateChapterBlocks(
             blocks = blocks,

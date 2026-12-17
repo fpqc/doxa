@@ -1,6 +1,16 @@
 package com.aryan.reader.epub
 
 import androidx.compose.ui.text.AnnotatedString
+import androidx.compose.ui.text.TextStyle
+import androidx.compose.ui.unit.Constraints
+import androidx.compose.ui.unit.Density
+import androidx.compose.ui.unit.sp
+import com.aryan.reader.paginatedreader.CssParser
+import com.aryan.reader.paginatedreader.SemanticTextBlock
+import com.aryan.reader.paginatedreader.SourceMedia
+import com.aryan.reader.paginatedreader.UserAgentStylesheet
+import com.aryan.reader.paginatedreader.androidHtmlToSemanticBlocks
+import com.aryan.reader.paginatedreader.data.IndexedBook
 import com.aryan.reader.paginatedreader.ParagraphBlock
 import com.aryan.reader.paginatedreader.Page
 import com.aryan.reader.paginatedreader.data.SerializableEpubChapter
@@ -155,6 +165,88 @@ class SourceArtifactsTest {
         assertEquals(text.length, spans.last().visibleEnd)
         assertEquals(5, spans.last().sourceEnd)
         assertTrue(spans.all { it.sentenceId == source.logical.sentences.single().id })
+    }
+
+    @Test fun completeRequiresAllOriginalFilesAndReusesTheWorkerIndex() = runBlocking {
+        val dir = fixture()
+        val cache = temp.newFolder()
+        val store = SourceArtifacts(cache, "book", input)
+        val key = requireNotNull(store.prepare(spine, dir, 3) { true })
+        val addresses = requireNotNull(store.addresses(key))
+        val raw = addresses.mapIndexed { i, address -> requireNotNull(store.load(i, address)) }
+        val calls = mutableListOf<Int>()
+        fun pages(index: Int): List<Page> {
+            val view = raw[index].visible
+            return view.blocks.map { block ->
+                Page(listOf(ParagraphBlock(AnnotatedString(view.text.substring(block.start, block.end)),
+                    blockIndex = block.index, startCharOffsetInSource = block.origin)))
+            }
+        }
+        store.pageMap(1, addresses[1], pages(1))
+        val book = requireNotNull(store.complete(spine, dir, { true }) { file, html ->
+            assertEquals(File(dir, file.contentPath).readText(), html)
+            calls += file.index
+            pages(file.index)
+        })
+        assertEquals(listOf(0, 2), calls)
+        assertEquals(3, book.sourceCount)
+        assertEquals(7, book.pageCount)
+        assertEquals(listOf(0,0,0,1,2,2,2), (0..6).map { book.sourceAt(it) })
+        assertNull(book.sourceAt(-1))
+        assertNull(book.sourceAt(7))
+        val target = book.toc.rows.single().start
+        assertEquals(0, target.sourceIndex)
+        assertEquals(2, book.pageAt(target))
+        assertEquals(6, book.pageAt(target.copy(sourceIndex = 2)))
+        assertNotEquals(book.sentencesOn(0)?.first()?.sentenceId, book.sentencesOn(4)?.first()?.sentenceId)
+        assertNotNull(store.complete(spine, dir, { true }) { _, _ -> error("warm layout") })
+        val next = SourceArtifacts(cache, "book", input.copy(styleConfigHash = 11))
+        assertNull(next.complete(spine, dir, { true }) { _, _ -> emptyList() })
+        var valid = true
+        assertNull(next.complete(spine, dir, { valid }) { file, _ ->
+            valid = false
+            pages(file.index)
+        })
+        assertNull(next.cachedPages(addresses[0]))
+    }
+
+    @Test fun originalAndroidParserAndLogicalMapAgreeAcrossInlineBreakpoints() = runBlocking {
+        val dir = fixture()
+        File(dir, "a").writeText("""
+            <html><head><style>
+            @media (orientation: portrait) and (max-height: 600px) { .conditional { display: none } }
+            @media (prefers-color-scheme: dark) { .light { display: none } }
+            </style></head><body>
+            <p>Start.</p><p class="conditional">Extra.</p>
+            <p><span class="light">Light </span><q id="here">target</q>.</p></body></html>
+        """.trimIndent())
+        val original = SourceSpine(spine.files.take(1), spine.navigation)
+        val cache = temp.newFolder()
+        suspend fun open(height: Int, dark: Boolean): IndexedBook {
+            val spec = input.copy(bookCss = emptyMap(), sourceSpine = original,
+                constraintsMaxHeight = height, dark = dark, styleConfigHash = height)
+            val store = SourceArtifacts(cache, "responsive", spec)
+            return requireNotNull(store.complete(original, dir, { true }) { file, html ->
+                val bounds = Constraints(maxWidth = spec.constraintsMaxWidth, maxHeight = height)
+                val media = SourceMedia()
+                val ua = CssParser.parse(UserAgentStylesheet.default, null, 16f, 1f, bounds, dark, media = media)
+                androidHtmlToSemanticBlocks(html, ua.rules, TextStyle(fontSize = 16.sp),
+                    file.path, dir.path, Density(1f), emptyMap(), bounds, media = media, dark = dark)
+                    .filterIsInstance<SemanticTextBlock>().map {
+                        Page(listOf(ParagraphBlock(AnnotatedString(it.text), blockIndex = it.blockIndex,
+                            startCharOffsetInSource = it.startCharOffsetInSource)))
+                    }
+            })
+        }
+        val day = open(601, false)
+        val night = open(600, true)
+        val target = day.toc.rows.single().start
+        assertEquals(target, night.toc.rows.single().start)
+        assertEquals(2, day.pageAt(target))
+        assertEquals(1, night.pageAt(target))
+        assertEquals(day.source(0)?.logical?.sentences, night.source(0)?.logical?.sentences)
+        assertTrue("Light" in requireNotNull(day.source(0)).visible.text)
+        assertFalse("Light" in requireNotNull(night.source(0)).visible.text)
     }
 
     @Test fun staleGenerationDoesNotPublishBookManifest() = runBlocking {

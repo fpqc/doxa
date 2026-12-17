@@ -4,6 +4,7 @@ import androidx.compose.ui.unit.Constraints
 import com.aryan.reader.applyBookReplacementsToHtmlDocument
 import com.aryan.reader.epub.SourceDocument
 import com.aryan.reader.epub.SourceSpine
+import com.aryan.reader.epub.SourceToc
 import com.aryan.reader.epub.indexSource
 import com.aryan.reader.epub.epubContentFilePath
 import com.aryan.reader.paginatedreader.Page
@@ -75,8 +76,36 @@ internal class SourceArtifacts(cache: File, bookId: String, private val input: B
         *sheets.toTypedArray())
     private val bounds = Constraints(maxWidth = input.constraintsMaxWidth, maxHeight = input.constraintsMaxHeight)
 
+    /** A foreground layout can fill any records the background worker did not see.
+     * Keep one measurement provider active at a time and check generation after suspension. */
+    suspend fun complete(
+        spine: SourceSpine, directory: File, current: suspend () -> Boolean,
+        layout: suspend (SourceDocument, String) -> List<Page>
+    ): IndexedBook? {
+        val key = prepare(spine, directory, 1, originalLayout = layout, current = current) ?: return null
+        val records = addresses(key) ?: return null
+        if (records.size != spine.files.size) return null
+        val starts = IntArray(records.size + 1)
+        val targets = spine.navigation.mapNotNull { it.fragmentId }.toSet()
+        val anchors = mutableMapOf<Int, List<Pair<String, Int>>>()
+        for ((index, address) in records.withIndex()) {
+            coroutineContext.ensureActive()
+            val pages = cachedPages(address) ?: return null
+            val original = read<LogicalFile>("text-${address.logical}") ?: return null
+            if (original.index != index) return null
+            anchors[index] = original.anchors.filterKeys { it in targets }.toList()
+            starts[index + 1] = Math.addExact(starts[index], pages.pages.size)
+        }
+        val toc = SourceToc.resolve(spine.files, spine.navigation, emptyList()) {
+            anchors[it.index].orEmpty().asSequence()
+        }
+        if (!current()) return null
+        return IndexedBook(toc, records, starts, this)
+    }
+
     suspend fun prepare(
         spine: SourceSpine, directory: File, workers: Int,
+        originalLayout: (suspend (SourceDocument, String) -> List<Page>)? = null,
         measured: suspend (Int, ByteArray) -> List<Page>? = { _, _ -> null },
         current: suspend () -> Boolean
     ): String? = coroutineScope {
@@ -103,8 +132,15 @@ internal class SourceArtifacts(cache: File, bookId: String, private val input: B
                     val path = File(base, file.contentPath).canonicalFile
                     require(path.toPath().startsWith(base.toPath()))
                     val bytes = path.readBytes()
-                    val address = prepareFile(file, bytes.toString(Charsets.UTF_8), if (files.size == 1) workers else 1)
-                    matches[index]?.let { slot ->
+                    val html = bytes.toString(Charsets.UTF_8)
+                    val address = prepareFile(file, html, if (files.size == 1) workers else 1)
+                    if (originalLayout != null) {
+                        if (cachedPages(address) == null) {
+                            val pages = originalLayout(file, html)
+                            ensureActive()
+                            if (current()) pageMap(index, address, pages)
+                        }
+                    } else matches[index]?.let { slot ->
                         if (cachedPages(address) == null) measured(slot, bytes)?.let { pages ->
                             pageMap(index, address, pages)
                         }

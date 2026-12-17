@@ -79,7 +79,7 @@ class BookPaginatorThreadingTest {
             pin >= 0
         )
         listOf(
-            "chapterContentVersion(chapter)", // CRCs the chapter's backing file
+            "chapterContentVersion(chapter, extractionBasePath)", // CRCs the chapter's backing file
             "proto.decodeFromByteArray",
             "applyPageRuntimeIndexes(chapterIndex, pages)",
         ).forEach { work ->
@@ -87,6 +87,20 @@ class BookPaginatorThreadingTest {
             assertTrue("expected $work in loadCachedPagesForChapter", at >= 0)
             assertTrue("$work must run inside the pinned block", pin < at)
         }
+    }
+
+    @Test
+    fun `original layout stays off the caller dispatcher and skips section storage`() {
+        val source = sourceFile("com/aryan/reader/paginatedreader/BookPaginator.kt").readText()
+        val body = source.substringAfter("internal suspend fun prepareSourceBook()")
+            .substringBefore("private suspend fun getBlocksForChapter")
+        val pin = body.indexOf("withContext(Dispatchers.IO)")
+        assertTrue(pin >= 0 && pin < body.indexOf("store.complete("))
+        assertTrue(body.contains("getBlocksForChapter(document, file.index, original = true)"))
+        val blocks = source.substringAfter("private suspend fun getBlocksForChapter")
+            .substringBefore("internal suspend fun getFlowBlocksForChapter")
+        assertTrue(blocks.contains("if (!original) bookCacheDao.getProcessedChapter"))
+        assertTrue(blocks.contains("if (!original) withContext(NonCancellable + Dispatchers.IO)"))
     }
 
     @Test

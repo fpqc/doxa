@@ -68,7 +68,9 @@ fun androidHtmlToSemanticBlocks(
     mathSvgCache: Map<String, String> = emptyMap(),
     adaptThemeColors: Boolean = false,
     legacyQuotes: Boolean = false,
-    bookLanguage: String = ""
+    bookLanguage: String = "",
+    media: SourceMedia? = null,
+    dark: Boolean = false
 ): List<SemanticBlock> {
     return htmlToSemanticBlocks(
         html = html,
@@ -83,6 +85,7 @@ fun androidHtmlToSemanticBlocks(
         mathSvgCache = mathSvgCache,
         resourceResolver = AndroidHtmlResourceResolver,
         fontFamilyLoader = AndroidHtmlFontFamilyLoader,
-        adaptThemeColors = adaptThemeColors, legacyQuotes = legacyQuotes, bookLanguage = bookLanguage
+        adaptThemeColors = adaptThemeColors, legacyQuotes = legacyQuotes, bookLanguage = bookLanguage,
+        media = media, dark = dark
     )
 }

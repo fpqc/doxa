@@ -201,6 +201,16 @@ The worker uses already measured pages when available. This is a partial shadow 
 
 Architecture, instrumentation compilation, 745 selected app tests with sample 4672084019129632391, 3,221 shared tests and signed aligned release passed. Pixel Test 535 verified 4ab30a2f1c362fef643674262f1c6ebc387f8c53e4c88fa4e8457e6765ac4700. Sessions 536–540 verified quoted text spanning pages, the continuation, navigation across files, reverse turn, reopen on the continuation and return to page 172. Automated tests verify private page artifacts, including exact fragment source offsets, separate layout identities, no duplicated chunk field, generated marks and synthetic rejection. No profiling.
 
+### Stage 2f · complete original layout on demand
+
+The staged BookPaginator.prepareSourceBook entry point uses the measured cache when compatible and otherwise invokes native layout on the original file. Reading or writing section rows is disabled on this path. Only return IndexedBook after rebuilding all missing page bindings, resolving the raw TOC and rechecking generation and disposal. Ordered page prefixes permit lookup across sources without treating a reader section as a source. The source map remains independent of layout.
+
+An Android parser integration test caught a media discrepancy. With color rewriting disabled the dark media branch was ignored even for a dark environment. The explicit SourceMedia path now evaluates the scheme independently and embedded CSS receives the same environment as linked CSS. The standard reader path remains unchanged. Tests exercise height, orientation, dark, inline TOC preservation, repeated files, partial and warm caches, invalidation across suspension and incomplete binding rejection. Source-level dispatcher checks cover the extracted identity helper and isolated original layout.
+
+Architecture, instrumented test compilation, 748 selected app and 3,221 shared tests passed (development sample 5515402657231288341). Signed aligned optimized APK digest d56abd1872c3ed28859a99d72a266a52861c8601ae5e960fb228a39d19f490b1 verified in Pixel Test 541. Sessions 542–543 checked both fixtures against their prior pages in each direction and restored page 172. The new entry point is tested at its component boundaries and remains dormant. Device checks cover existing UI. No profiling.
+
+Next verify original document partition equivalence through the real native layout path. In particular, parsing the DOM still precedes the parallel sentence pass and blocks are still supplied as a single list for native measurement. Address non-EPUB inputs and unresolved projections before switching consumers. Keep the signed reference and do not enable a partial consumer switch.
+
 ## Android reading surface retirement · decision and validation
 
 Baseline 1271e796 on Doxa supersedes earlier instructions to decompose or improve the browser paths. Freeze the remaining search extraction here. Phases five through eight isolated browser capture, lifetime, turns and exit. Removing those dependencies first avoids splitting them again across search, navigation, speech and overlays. Keep the optimized render callback outside Scaffold, book identity, local pager reads and UI-thread save ordering. Keep shared renderer work easy to merge.

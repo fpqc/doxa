@@ -435,7 +435,8 @@ object CssParser {
 
             when {
                 header.startsWith("@media", ignoreCase = true) -> {
-                    val active = media?.enter(header, constraints, adaptThemeColors && isDarkTheme)
+                    // The stream evaluates publisher visibility independently of color rewriting.
+                    val active = media?.enter(header, constraints, isDarkTheme)
                         ?: mediaQueryApplies(header, constraints, isDarkTheme, adaptThemeColors)
                     if (active || media != null) {
                         val nested = parseCssBlocks(body, constraints, isDarkTheme, adaptThemeColors, sourceCounter, media)

@@ -166,7 +166,9 @@ fun htmlToSemanticBlocks(
     resourceResolver: HtmlResourceResolver = NoOpHtmlResourceResolver,
     fontFamilyLoader: HtmlFontFamilyLoader = NoOpHtmlFontFamilyLoader,
     adaptThemeColors: Boolean = false, legacyQuotes: Boolean = false, bookLanguage: String = "",
-    sourceMap: HtmlSourceMap? = null
+    sourceMap: HtmlSourceMap? = null,
+    media: SourceMedia? = null,
+    dark: Boolean = false
 ): List<SemanticBlock> {
     return SemanticHtmlParser(
         cssRules,
@@ -181,7 +183,7 @@ fun htmlToSemanticBlocks(
         resourceResolver,
         fontFamilyLoader,
         adaptThemeColors, legacyQuotes, bookLanguage, sourceMap
-    ).parse(html).also { sourceMap?.finish(it) }
+    ).parse(html, media, dark).also { sourceMap?.finish(it) }
 }
 
 private data class SortedCssRuleBuckets(
@@ -295,7 +297,7 @@ internal class SemanticHtmlParser(
     private val languages = QuoteLanguages(legacyQuotes, bookLanguage)
     private var nextBlockIndex = 0
 
-    fun parse(html: String): List<SemanticBlock> {
+    fun parse(html: String, media: SourceMedia? = null, dark: Boolean = false): List<SemanticBlock> {
         val document = Jsoup.parse(html, chapterAbsPath)
         val inlineCssContent = document.head().getElementsByTag("style").joinToString(separator = "\n") { it.data() }
 
@@ -307,7 +309,7 @@ internal class SemanticHtmlParser(
                 baseFontSizeSp = textStyle.fontSize.value,
                 density = density.density,
                 constraints = constraints,
-                isDarkTheme = false,
+                isDarkTheme = dark, media = media,
                 adaptThemeColors = adaptThemeColors
             )
 
