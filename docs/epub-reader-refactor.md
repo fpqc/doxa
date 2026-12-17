@@ -120,6 +120,14 @@ Search owns a cancellable request for the selected locator. Done waits for its l
 
 Production OSS passed architecture, 682 selected app tests with baseline retained, 3,220 shared Android host tests, signing and alignment. On Pixel Test, War and Peace result 2 of 175 for doctor previously left the selected text above the visible area. It now centered Petersburg doctor, Lorrain. Next, Previous and Next centered the two matches. The first two movements took 242 and 235 ms from first to last changed recorded position. Back restored XXVI and paginated mode returned to 173. Next investigate Sync resumption after illustrations, then return to distant search jumps and device interruption checks.
 
+## Read Aloud · manual turns and player labels
+
+The previous chapter's paused speech could paint a block with the same chapter-relative CFI on a new page. Page painting and automatic following now check the chapter supplied by playback. Unscoped overlays keep their existing rules. To reproduce, open sync-contrast.epub with Sync enabled, start speech on page 1, advance through the pictures on pages 2 and 4, then tap forward from 4 to 5. The short Lantern line and longer Home paragraph make the mismatch visible.
+
+Pixel Test recordings of page 5 showed the old short highlight followed by the full one before the change. The fixed build showed unmarked incoming text followed by the full Home highlight once. A manual stop on the illustration held playback. Verified the overlapping Sync badge on Play in micro, mini and expanded layouts. Android media controls showed the title, chapter and percent. In-app counters remain. Restored the microplayer and War and Peace page 173 with Sync on.
+
+Signed production OSS passed architecture, 684 app tests and 3,220 shared host tests. The former notification test required a chunk counter and was replaced with checks of the new label, progress and fallback. Next search task remains long-distance movement and interruption testing.
+
 ## Ebook script policy · f3f47bee
 
 Book scripts are disabled. Keep the policy before publication markup, including the chapter head. Android injects reader helpers through the host. Shared HTML authorizes only the generated reader bootstrap and runtime with a fresh nonce. Never authorize scripts by modifying assembled book HTML. MathML and TeX are passed as quoted data. Reader WebViews intercept navigation so an untrusted document cannot replace the protected page. Keep any future interactive-book viewer isolated from reader bridges.

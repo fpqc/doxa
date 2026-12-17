@@ -1066,23 +1066,29 @@ fun TtsOverlayControls(
     val playbackButton: @Composable (Dp, Dp) -> Unit = { size, glyph ->
         val primary = MaterialTheme.colorScheme.primary
         Box(
-            modifier = Modifier.sizeIn(minWidth = 48.dp, minHeight = 48.dp).size(size)
-                .clip(CircleShape).combinedClickable(
+            modifier = Modifier.sizeIn(minWidth = 48.dp, minHeight = 48.dp).size(size),
+            contentAlignment = Alignment.Center
+        ) {
+            Box(
+                Modifier.matchParentSize().clip(CircleShape).combinedClickable(
                     role = Role.Button,
                     onClick = onTogglePlayback,
                     onLongClickLabel = stringResource(R.string.tts_toggle_page_sync),
                     onLongClick = onSyncChange?.let { toggle -> { toggle(!syncEnabled) } }
                 ),
-            contentAlignment = Alignment.Center
-        ) {
-            Box(Modifier.size(size).background(primary.copy(alpha = 0.2f), CircleShape), contentAlignment = Alignment.Center) {
-                Icon(painterResource(if (ttsState.isPlaying) R.drawable.pause else R.drawable.play),
-                    stringResource(R.string.content_desc_play_pause), Modifier.size(glyph), tint = primary)
-                if (ttsState.isLoading) CircularProgressIndicator(Modifier.size(size), color = primary, strokeWidth = 2.dp)
+                contentAlignment = Alignment.Center
+            ) {
+                Box(Modifier.size(size).background(primary.copy(alpha = 0.2f), CircleShape), contentAlignment = Alignment.Center) {
+                    Icon(painterResource(if (ttsState.isPlaying) R.drawable.pause else R.drawable.play),
+                        stringResource(R.string.content_desc_play_pause), Modifier.size(glyph), tint = primary)
+                    if (ttsState.isLoading) CircularProgressIndicator(Modifier.size(size), color = primary, strokeWidth = 2.dp)
+                }
             }
             if (syncEnabled && onSyncChange != null) {
+                // Keep the badge outside the ripple clip, centered on the visual rim at 45 degrees.
+                val distance = size * 0.3535534f
                 Icon(painterResource(R.drawable.sync), stringResource(R.string.tts_sync_pages),
-                    Modifier.align(Alignment.TopEnd).offset(x = (-4).dp, y = 4.dp).size(16.dp)
+                    Modifier.offset(x = distance, y = -distance).size((size * 0.4f).coerceIn(16.dp, 20.dp))
                         .background(primary, CircleShape).padding(2.dp),
                     tint = MaterialTheme.colorScheme.onPrimary)
             }

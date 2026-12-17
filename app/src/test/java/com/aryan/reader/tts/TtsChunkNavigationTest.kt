@@ -12,29 +12,11 @@ import java.util.concurrent.ConcurrentHashMap
 
 class TtsChunkNavigationTest {
     @Test
-    fun `notification context mirrors overlay chunk information`() {
-        assertEquals(
-            "Chapter 3 of 12: The Journey - 18% - Chunk 7/40",
-            buildTtsNotificationContextLabel(
-                chapterTitle = "The Journey",
-                chapterIndex = 2,
-                totalChapters = 12,
-                bookProgressPercent = 18,
-                currentChunkIndex = 6,
-                totalChunks = 40
-            )
-        )
-        assertEquals(
-            "Chunk 1/3",
-            buildTtsNotificationContextLabel(
-                chapterTitle = null,
-                chapterIndex = null,
-                totalChapters = null,
-                bookProgressPercent = null,
-                currentChunkIndex = 0,
-                totalChunks = 3
-            )
-        )
+    fun notificationKeepsChapterAndProgressWithoutChunkNumbers() {
+        assertEquals("Chapter 3 of 12: The Journey - 18%", buildTtsNotificationContextLabel("The Journey", 2, 12, 18))
+        assertEquals("The Journey", buildTtsNotificationContextLabel("The Journey", null, null, null))
+        assertEquals("18%", buildTtsNotificationContextLabel(null, null, null, 18))
+        assertEquals("TTS", buildTtsNotificationContextLabel(null, null, null, null))
     }
 
     @Test

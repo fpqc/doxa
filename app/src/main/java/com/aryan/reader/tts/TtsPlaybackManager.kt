@@ -19,7 +19,6 @@
  */
 package com.aryan.reader.tts
 
-import com.aryan.reader.shared.readerTtsChunkLabel
 import android.app.PendingIntent
 import android.content.Context
 import android.content.Intent
@@ -202,10 +201,7 @@ internal fun buildTtsNotificationContextLabel(
     chapterIndex: Int?,
     totalChapters: Int?,
     bookProgressPercent: Int?,
-    currentChunkIndex: Int,
-    totalChunks: Int
 ): String {
-    val chunkLabel = readerTtsChunkLabel(currentChunkIndex, totalChunks)
     return buildString {
         if (chapterIndex != null && totalChapters != null) {
             append("Chapter ${chapterIndex + 1} of $totalChapters")
@@ -217,11 +213,7 @@ internal fun buildTtsNotificationContextLabel(
             if (isNotEmpty()) append(" - ")
             append("$bookProgressPercent%")
         }
-        if (chunkLabel != null) {
-            if (isNotEmpty()) append(" - ")
-            append(chunkLabel)
-        }
-    }.ifBlank { chapterTitle ?: chunkLabel ?: "TTS" }
+    }.ifBlank { "TTS" }
 }
 
 internal fun shouldStopTtsPrefetchAfterMissingChunk(
@@ -1341,8 +1333,6 @@ class TtsPlaybackManager(
             chapterIndex = chapterIndex,
             totalChapters = totalChapters,
             bookProgressPercent = calculateBookProgressPercent(chunkIndex),
-            currentChunkIndex = chunkIndex,
-            totalChunks = textChunks.size
         )
         // Prewarm the notification artwork on IO: the loader serves
         // synchronously on Main, and chapter turns otherwise pay a
@@ -2968,8 +2958,6 @@ class TtsPlaybackManager(
             chapterIndex = chapterIndex,
             totalChapters = totalChapters,
             bookProgressPercent = calculateBookProgressPercent(index),
-            currentChunkIndex = index,
-            totalChunks = textChunks.size
         )
         val chunkPreview = text
             .replace(Regex("\\s+"), " ")

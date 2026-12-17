@@ -229,7 +229,8 @@ internal fun PaginatedReaderContent(
     effectiveBg: Color,
     effectiveText: Color,
     selectedMark: EpubSearchMark?,
-    ttsHighlightInfo: SharedPlaybackFragment?,
+    playbackFragment: SharedPlaybackFragment?,
+    speechChapter: Int?,
     textStyle: TextStyle,
     imageSizeMultiplier: Float,
     hideImages: Boolean = false,
@@ -433,6 +434,7 @@ internal fun PaginatedReaderContent(
         var pageLayoutCoordinates by remember { mutableStateOf<LayoutCoordinates?>(null) }
         val pageChapterIndex = onGetChapterIndex(bookPageIndex)
         val searchMark = selectedMark?.inChapter(pageChapterIndex)
+        val ttsHighlightInfo = playbackFragment.takeIf { speechMatchesChapter(speechChapter, pageChapterIndex) }
         // Page char range derived from the fetched blocks. Unknown until content
         // arrives; the scope filter then falls back to chapter-only behavior.
         val pageTextBlocks = remember(pageContent) {

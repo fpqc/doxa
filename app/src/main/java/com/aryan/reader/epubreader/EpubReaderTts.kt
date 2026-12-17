@@ -19,6 +19,7 @@
  */
 package com.aryan.reader.epubreader
 
+import com.aryan.reader.paginatedreader.speechMatchesChapter
 import com.aryan.reader.tts.ReaderSpeechRequests
 
 import android.content.Context
@@ -325,12 +326,14 @@ fun TtsHighlightHandler(
         }
     }
 
-    LaunchedEffect(ttsState.sourceCfi, ttsState.startOffsetInSource, paginator, ttsChapterIndex) {
+    LaunchedEffect(ttsState.sourceCfi, ttsState.startOffsetInSource, paginator, ttsChapterIndex, ttsState.chapterIndex) {
         if (currentRenderMode != RenderMode.PAGINATED) return@LaunchedEffect
 
         val cfi = ttsState.sourceCfi ?: return@LaunchedEffect
         val offset = ttsState.startOffsetInSource.takeIf { it != -1 } ?: return@LaunchedEffect
         val chapterIdx = ttsChapterIndex ?: return@LaunchedEffect
+        // The paused chunk can outlive a turn until the service accepts the new start.
+        if (!speechMatchesChapter(ttsState.chapterIndex, chapterIdx)) return@LaunchedEffect
         val pag = paginator ?: return@LaunchedEffect
 
         val targetPage = pag.findPageForCfiAndOffset(chapterIdx, cfi, offset)

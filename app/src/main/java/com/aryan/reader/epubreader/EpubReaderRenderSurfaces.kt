@@ -1900,6 +1900,7 @@ internal fun EpubRenderState.EpubReaderRenderSurfaces(
                                 onUpdatePalette = onUpdateHighlightPalette,
                                 isPageTurnAnimationEnabled = prefs.isPageTurnAnimationEnabled && !motionPolicy.eInk,
                                 ttsHighlightInfo = activePlaybackFragment,
+                                speechChapter = if (mediaOverlayFragment == null) ttsState.chapterIndex else null,
                                 activeTextureId = activeTextureId,
                                 activeTextureAlpha = activeTextureAlpha,
                                 initialChapterIndexInBook = { lastKnownLocator?.chapterIndex },
