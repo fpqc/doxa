@@ -260,7 +260,7 @@ object CssParser {
         }
     }
 
-    private data class CssBlock(val header: String, val body: String, val sourceOrder: Int, val slot: Int)
+    private data class CssBlock(val header: String, val body: String, val sourceOrder: Int)
     private data class ParsedSelector(val selector: String, val pseudoElement: String?)
 
     private fun splitDeclarations(declarations: String): List<String> {
@@ -440,7 +440,7 @@ object CssParser {
                     if (active || media != null) {
                         val nested = parseCssBlocks(body, constraints, isDarkTheme, adaptThemeColors, sourceCounter, media)
                         media?.leave()
-                        if (active || media?.retainAlternatives == true) {
+                        if (active) {
                             blocks += nested.first
                             fontFaceBlocks += nested.second
                         }
@@ -453,7 +453,7 @@ object CssParser {
                 }
                 header.startsWith("@font-face", ignoreCase = true) -> fontFaceBlocks += body
                 header.startsWith("@") -> Unit
-                header.isNotBlank() -> blocks += CssBlock(header, body, sourceCounter[0]++, if (media?.retainAlternatives == true) media.slot else -1)
+                header.isNotBlank() -> blocks += CssBlock(header, body, sourceCounter[0]++)
             }
         }
 
@@ -730,7 +730,7 @@ object CssParser {
                         selector = CssSelector(sanitizedSelector, spec),
                         style = style,
                         pseudoElement = parsedSelector.pseudoElement,
-                        sourceOrder = block.sourceOrder, mediaSlot = block.slot
+                        sourceOrder = block.sourceOrder
                     )
                     allRules += rule
                     when {

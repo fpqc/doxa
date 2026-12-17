@@ -247,4 +247,55 @@ class SourceRangeMappingTest {
         assertEquals("A\nB\nC",view.text)
         assertEquals(parse(html,css).second.joinToString("\n") { it.text },view.text)
     }
+
+    private fun compareResponsiveBody(body: String) {
+        val css = "@media (max-width:400px) { .lead {display:none} }"
+        val html = """<p class="lead">First</p>""" + body
+        val compiled = ConditionalSource.compile(html,listOf(css))
+        for (width in listOf(400,401)) {
+            val (_,blocks) = parse(html,css,width)
+            val expected = blocks.joinToString("\n") { it.text }
+            val view = compiled.project(Constraints(maxWidth=width,maxHeight=800))
+            assertEquals(expected, view.text)
+        }
+    }
+
+    @Test fun responsiveImagePlaceholder() {
+        compareResponsiveBody("""<div class="figcenter"><span id="img_a">Sea</span></div>""")
+    }
+
+    @Test fun responsiveRuby() {
+        compareResponsiveBody("<p><ruby>base<rt>reading</rt></ruby></p>")
+    }
+
+    @Test fun responsivePreformatted() {
+        compareResponsiveBody("<pre> abc\n    def</pre>")
+    }
+
+    @Test fun responsiveSoftBreak() {
+        compareResponsiveBody("<p>A <br> B</p>")
+    }
+
+    @Test fun mediaPaddingChangesTheGeneratedLabelWithoutChangingDisplay() {
+        val body = """<div class="figcenter"><span id="img_a">Sea</span></div>"""
+        val css = "@media (max-width:400px) { .figcenter {padding:1px} }"
+        fun render(w: Int): Pair<String,String> {
+            val bounds = Constraints(maxWidth=w,maxHeight=800)
+            val map = HtmlSourceMap()
+            fun rules(s: String) = CssParser.parse(s, null, 16f, 1f, bounds, false).rules
+            val blocks = htmlToSemanticBlocks(body,rules(UserAgentStylesheet.default).merge(rules(css)),
+                TextStyle(fontSize=16.sp),"a.xhtml","",Density(1f),emptyMap(),bounds,sourceMap=map)
+            val texts = blocks.flatMap { if (it is SemanticFlexContainer) it.children else listOf(it) }
+            return map.text to texts.filterIsInstance<SemanticTextBlock>().single().text
+        }
+        val narrow = render(400)
+        val wide = render(401)
+        assertEquals(narrow.first,wide.first)
+        assertEquals("Sea",narrow.second)
+        assertEquals("[Illustration] Sea",wide.second)
+        val source = ConditionalSource.compile(body, listOf(css))
+        for (width in listOf(400,401,400)) {
+            assertEquals(render(width).second,source.project(Constraints(maxWidth=width,maxHeight=800)).text)
+        }
+    }
 }

@@ -5,7 +5,8 @@ import androidx.compose.ui.unit.isSpecified
 
 /** One collector per source parse. The nesting stack includes inactive groups so
  * outcome slots do not shift when an outer condition switches off. */
-class SourceMedia(val print: Boolean = false, internal val retainAlternatives: Boolean = false) {
+class SourceMedia(val print: Boolean = false) {
+    private var recorded: List<Boolean>? = null
     private val stack = mutableListOf<Int>()
     private val conditions = mutableListOf<Condition>()
     data class Condition(val query: String, val parent: Int?, val active: Boolean)
@@ -13,8 +14,6 @@ class SourceMedia(val print: Boolean = false, internal val retainAlternatives: B
     val outcomes: List<Boolean> get() = conditions.map { it.active }
 
     internal val constantForScreen get() = conditions.none { feature.containsMatchIn(it.query) }
-
-    internal val slot: Int get() = stack.lastOrNull() ?: -1
 
     fun evaluate(bounds: Constraints, dark: Boolean): List<Boolean> {
         if (conditions.isEmpty()) return emptyList()
@@ -28,8 +27,8 @@ class SourceMedia(val print: Boolean = false, internal val retainAlternatives: B
     internal fun enter(header: String, bounds: Constraints, dark: Boolean): Boolean {
         val parent = stack.lastOrNull()
         val query = header.drop(6).trim().lowercase()
-        val active = (parent == null || conditions[parent].active) &&
-            applies(query, bounds, dark)
+        val active = recorded?.get(conditions.size)
+            ?: ((parent == null || conditions[parent].active) && applies(query, bounds, dark))
         stack.add(conditions.size)
         conditions.add(Condition(query, parent, active))
         return active
@@ -71,7 +70,8 @@ class SourceMedia(val print: Boolean = false, internal val retainAlternatives: B
         return if (medium !in listOf("screen", "print", "all", "")) matches else matches != negate
     }
 
-    private companion object {
+    internal companion object {
+        fun replay(outcomes: List<Boolean>) = SourceMedia().apply { recorded = outcomes }
         val feature = Regex("""\(\s*((?:(?:min|max)-)?(?:width|height)|orientation|prefers-color-scheme)\s*:\s*([^)]+)\)""")
     }
 }

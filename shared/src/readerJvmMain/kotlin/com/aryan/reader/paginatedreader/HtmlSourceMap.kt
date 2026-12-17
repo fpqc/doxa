@@ -32,7 +32,7 @@ data class HtmlSourceRun(val from: Int, val until: Int, val start: Int, val end:
 }
 
 /** One parse. Capture decoded body text before CSS suppresses any descendants.
- * Retain neither the DOM nor the styled blocks after binding the output. */
+ * Only responsive projections retain node offsets between emissions. */
 class HtmlSourceMap {
     var text: String = ""
         private set
@@ -80,11 +80,21 @@ class HtmlSourceMap {
         text = content.toString()
     }
 
-    internal fun offset(node: Node, after: Boolean = false): Int = (if (after) ends else starts).getValue(node)
+    internal fun resetOutput() {
+        pending.clear()
+        indices.clear()
+    }
 
-    internal fun finish(blocks: List<SemanticBlock>) {
+    internal fun finish(
+        blocks: List<SemanticBlock>,
+        retainOffsets: Boolean = false,
+        onText: ((SemanticTextBlock) -> Unit)? = null
+    ) {
         fun visit(block: SemanticBlock) {
-            if (block is SemanticTextBlock) pending[block.text]?.let { indices[block.blockIndex] = it }
+            if (block is SemanticTextBlock) {
+                pending[block.text]?.let { indices[block.blockIndex] = it }
+                onText?.invoke(block)
+            }
             when (block) {
                 is SemanticFlexContainer -> block.children.forEach(::visit)
                 is SemanticList -> block.items.forEach(::visit)
@@ -95,8 +105,10 @@ class HtmlSourceMap {
         }
         blocks.forEach(::visit)
         pending.clear()
-        starts.clear()
-        ends.clear()
+        if (!retainOffsets) {
+            starts.clear()
+            ends.clear()
+        }
     }
 
     /** The missing-image label can be an interned constant shared by many figures.
@@ -156,14 +168,7 @@ class HtmlSourceMap {
         fun append(node: Node, raw: String, collapse: Regex?, transform: String?, left: Int, right: Int, after: Boolean) {
             if (left >= right) return
             val base = (if (after) ends else starts)[node] ?: return
-            record(base, node is TextNode, raw, collapse, transform, left, right)
-        }
-
-        fun snapshot() = runs.toList()
-
-        fun record(base: Int, authored: Boolean, raw: String, collapse: Regex?, transform: String?, left: Int, right: Int) {
-            if (left >= right) return
-            if (!authored) {
+            if (node !is TextNode) {
                 runs += HtmlSourceRun(base, base, left, right)
                 return
             }

@@ -49,8 +49,8 @@ private val cssUrlRegex = Regex("""url\((['"]?)(.*?)\1\)""", RegexOption.IGNORE_
 // Precompiled: normalizeTextForWhiteSpace runs once per text node, and
 // compiling these per call burned main-adjacent worker CPU on node-heavy
 // chapters (ANR-adjacent). Same patterns as before, compiled once.
-internal val whiteSpaceCollapseRegex = Regex("\\s+")
-internal val preLineWhiteSpaceCollapseRegex = Regex("[\\t\\x0B\\f\\r ]+")
+private val whiteSpaceCollapseRegex = Regex("\\s+")
+private val preLineWhiteSpaceCollapseRegex = Regex("[\\t\\x0B\\f\\r ]+")
 private const val MAX_SEMANTIC_TEXT_BLOCK_CHARS = 32_000
 private const val TEXT_APPEND_SLICE_CHARS = 2_048
 private const val NULL_PSEUDO_ELEMENT_CACHE_KEY = ""
@@ -128,7 +128,7 @@ private object HtmlParserLog {
     fun e(@Suppress("UNUSED_PARAMETER") throwable: Throwable, @Suppress("UNUSED_PARAMETER") message: String) = Unit
 }
 
-internal fun String.capitalizeWords(): String =
+private fun String.capitalizeWords(): String =
     split(' ').joinToString(" ") { word ->
         if (word.isNotEmpty()) word.replaceFirstChar { it.titlecase() } else ""
     }
@@ -324,8 +324,12 @@ internal class SemanticHtmlParser(
 
         document.select("script, style, noscript, template").remove()
 
+        sourceMap?.begin(document.body())
+        return emit(document)
+    }
+
+    internal fun emit(document: org.jsoup.nodes.Document): List<SemanticBlock> {
         val body = document.body()
-        sourceMap?.begin(body)
         // Every block records the `line-height` it ultimately inherits, so the reader
         // can keep it after the font size moves — the base style's own leading is only
         // Episteme's fallback for a book that declares none, not the book's.
@@ -541,7 +545,7 @@ internal class SemanticHtmlParser(
         return element.`is`(evaluator)
     }
 
-    internal fun rulesForElement(element: Element, pseudoElement: String? = null): List<CssRule> {
+    private fun rulesForElement(element: Element, pseudoElement: String? = null): List<CssRule> {
         val cacheKey = pseudoElement ?: NULL_PSEUDO_ELEMENT_CACHE_KEY
         matchedRulesCache[element]?.get(cacheKey)?.let { return it }
 
@@ -573,10 +577,6 @@ internal class SemanticHtmlParser(
         val baseStyle = rulesForElement(element).fold(CssStyle(customProperties = inheritedCustomProperties)) { acc, rule ->
             acc.merge(rule.style)
         }
-        return withInlineStyle(element, baseStyle)
-    }
-
-    internal fun withInlineStyle(element: Element, baseStyle: CssStyle): CssStyle {
         var elementStyle = baseStyle
         val inlineStyleAttribute = element.attr("style")
         if (inlineStyleAttribute.isNotBlank()) {
