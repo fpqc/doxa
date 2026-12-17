@@ -39,4 +39,6 @@ Only accept a zero exit **and** a matching SUCCESSFUL request. Discard incomplet
 
 On the Pixel 8 Pro, run every test in the secondary Test profile. Use the runner’s profile preflight before any test interaction. Use explicit user targeting where supported. If the profile is unavailable, stop device testing. Keep the primary profile untouched. Restore the test profile’s reader preferences and reading position afterward. Leave Test active between sessions without signing out or returning to the primary profile.
 
+Build installable APKs as optimized production releases using io.github.fpqc.doxa and the existing official signing identity. Do not apply reader-check.gradle or create a separate test app. Use the queued Test profile for Pixel 8 Pro checks. Keep the signed APK, SHA-256, source revision and version metadata outside Gradle outputs. For an authorized release reuse those exact tested bytes if the version and sources match. Never publish automatically.
+
 Follow the [build guide](README.md#android-release). Validate optimized releases by opening an actual EPUB. Check affected interactions on hardware as well as running relevant automated tests.
