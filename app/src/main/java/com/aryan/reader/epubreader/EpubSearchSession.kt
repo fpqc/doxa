@@ -111,13 +111,13 @@ internal class EpubSearchSession(
 
     // Resolve a library hit only in the response to its own submission. A later
     // manual query with identical text must never inherit an automatic jump.
-    var libraryPreview by mutableStateOf<Int?>(null)
+    var pendingPreview by mutableStateOf<Int?>(null)
         private set
 
-    fun submit(libraryQuote: String? = null, libraryChapter: Int? = null) {
+    fun submit(libraryQuote: String? = null, libraryChapter: Int? = null, resume: Pair<Int, Int>? = null) {
         val query = draft.trim()
         if (query.isEmpty() || !state.isSearchActive) return
-        libraryPreview = null
+        pendingPreview = null
         val ticket = ++request
         queryJob?.cancel()
         navigation = null
@@ -138,8 +138,12 @@ internal class EpubSearchSession(
                 val hits = search(query)
                 if (request != ticket) return@launch
                 state.searchResults = hits
-                if (libraryQuote != null) {
-                    libraryPreview = bestReaderResultForLibraryHit(libraryQuote, hits.map { it.snippet.text })
+                if (resume != null) {
+                    pendingPreview = hits.indexOfFirst {
+                        it.locationInSource == resume.first && it.occurrenceIndexInLocation == resume.second
+                    }.takeIf { it >= 0 }
+                } else if (libraryQuote != null) {
+                    pendingPreview = bestReaderResultForLibraryHit(libraryQuote, hits.map { it.snippet.text })
                         ?: hits.indexOfFirst { it.locationInSource == libraryChapter }.takeIf { it >= 0 }
                 }
             } catch (e: CancellationException) {
@@ -154,7 +158,7 @@ internal class EpubSearchSession(
 
     fun select(index: Int): SearchResult? {
         val hit = state.searchResults.getOrNull(index) ?: return null
-        libraryPreview = null
+        pendingPreview = null
         navigation = null
         mark = null
         landing = null
@@ -300,12 +304,33 @@ internal class EpubSearchSession(
         mark = if (exact) EpubSearchMark(target, hit.query.trim().length) else null
     }
 
+    var pendingRestore: Map<String, Any?>? = null
+
+    fun restoreSearch(bookId: String): Boolean {
+        val saved = pendingRestore ?: return false
+        pendingRestore = null
+        if (saved["book"] != bookId || state.isSearchActive) return false
+        val marker = (saved["marker"] as? Int)?.let {
+            EpubOverviewReturn(OverviewPagePosition(it, saved["offset"] as Int))
+        }
+        open(saved.searchOrigin(), marker, focus = false)
+        draft = saved["query"] as String
+        if (draft.isNotEmpty()) {
+            val chapter = saved["chapter"] as? Int
+            submit(resume = chapter?.let { it to (saved["occurrence"] as Int) })
+            list = LazyListState(saved["row"] as Int, saved["pixels"] as Int)
+        }
+        draft = saved["draft"] as String
+        return true
+    }
+
     fun close() = clearSession(keepReturn = false)
 
     private fun clearSession(keepReturn: Boolean) {
+        pendingRestore = null
         readingSpread = null
         ++request
-        libraryPreview = null
+        pendingPreview = null
         queryJob?.cancel()
         queryJob = null
         if (!keepReturn) navigation = null

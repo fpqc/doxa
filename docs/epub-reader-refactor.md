@@ -74,7 +74,7 @@ flowchart TD
 
 ### Next work
 
-1. Preview, interruption, return and cold vertical jumps are covered below. Finish search acceptance with configuration recreation during a match, accessibility focus and a live book switch. Recheck layout changes during loading separately from stable reflow.
+1. Native search redesign and extraction are complete. Keep display and interruption checks in the regression matrix.
 2. Implement cross-chapter Previous as described below.
 3. Re-evaluate host decomposition against the remaining native code. Keep position capture with saves, then separate chapter navigation and overlays where useful. Preserve hot reads at the pager and the render callback outside Scaffold. Keep menu redesign and any later Sync Play retirement in their existing order.
 
@@ -136,6 +136,14 @@ Pixel Test 423 on the signed c1460a91 APK showed readable result rows and stacke
 Sessions 424-429 checked Doxa's e-ink setting on the Pixel OLED. A single match for "Germans have taught" highlighted the passage, disabled both arrows and stayed on page 172 after Done cleared it. Restored library search options, normal display and War and Peace XXVI 6/7. The final crop below row 140 was pixel-identical to the original.
 
 The session test holds an old library query through cancellation until another book selects the second hit for the same text. The closed session stays empty and cannot request a preview. This exercises disposal at the session boundary. Live switching during a pending query, TalkBack and system-disabled animations still need hardware checks. Reduced motion has host coverage. Architecture, instrumentation compilation, 651 selected app tests and 3,220 shared Android host tests passed. Optimized production APK unchanged from c1460a91.
+
+## Native search completion
+
+Save active search inputs, scroll position, native origin and chapter-relative occurrence. Requery once the new paginator is available. Do not save a bitmap or result list. Tests change the global match ordinal and reject another book. A missing occurrence leaves the list available.
+
+Pixel Test 433-439 verified the optimized installed hash. At 145% and 100% system scale the same highlighted doctor 1/175 was on pages 90 and 53 respectively. Back from the large-text origin returned to the page containing its first line (171). Starting at 172 in normal text, changing to large and back, then rapid triple Back returned to 172. Accessibility nodes exposed search labels, ordinal and navigation. Brought Doxa forward over TalkBack training, saw focus on the page and close control, and advanced to 2/175. Spoken output was not captured. Restored both accessibility settings and system font scale. Submitted doctor and immediately opened sync-contrast via notification handoff. Harbor had no stale results. The delayed host test covers the exact race. E-ink and host motion coverage stand. Device-global animation settings were left unchanged.
+
+Architecture, 652 selected app tests, 3,220 shared tests, instrumentation compilation, optimized assembly, signing, alignment and both ARM libraries passed. Next use the same fixture to check Read Aloud Previous across illustration chapters.
 
 ## Quotation migration · boundary mapping
 

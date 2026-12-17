@@ -1059,7 +1059,7 @@ fun EpubReaderHost(
         )
     }
 
-    val search = remember(readerCacheBookId, epubSearcher) { EpubSearchSession(scope, epubSearcher) }
+    val search = rememberBookSearch(readerCacheBookId, scope, epubSearcher)
     val searchState = search.state
     val isEpubSliderReady = when {
         isNativeVerticalMode -> nativeVerticalTotalPages > 0
@@ -3153,6 +3153,11 @@ fun EpubReaderHost(
     // search UI, then auto-step once to the matching occurrence without
     // recording a second history entry (Back goes straight to the origin).
     val librarySearch = uiState.librarySearchDeepLink?.takeIf { it.bookId == bookId }
+    LaunchedEffect(search, paginator, isPagerInitialized, isNativeVerticalMode, librarySearch) {
+        if (librarySearch == null && paginator is BookPaginator && (isNativeVerticalMode || isPagerInitialized)) {
+            if (search.restoreSearch(bookId)) showBars = true
+        }
+    }
     LaunchedEffect(librarySearch, bookId) {
         val deepLink = librarySearch ?: return@LaunchedEffect
         deepLink.epubOrigin?.let { origin ->
@@ -3170,8 +3175,8 @@ fun EpubReaderHost(
         showBars = true
         viewModel.consumeLibrarySearchDeepLink()
     }
-    LaunchedEffect(search, search.libraryPreview, paginator) {
-        if (paginator is BookPaginator) search.libraryPreview?.let { navigateToSearchResult(it) }
+    LaunchedEffect(search, search.pendingPreview, paginator) {
+        if (paginator is BookPaginator) search.pendingPreview?.let { navigateToSearchResult(it) }
     }
 
     PagerPageEffect(paginatedPagerState, currentRenderMode) {

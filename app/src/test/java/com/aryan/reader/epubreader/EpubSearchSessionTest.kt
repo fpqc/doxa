@@ -102,10 +102,37 @@ class EpubSearchSessionTest {
         testScheduler.advanceUntilIdle()
         assertFalse(first.state.isSearchActive)
         assertTrue(first.state.searchResults.isEmpty())
-        assertNull(first.libraryPreview)
-        assertNull(second.libraryPreview)
+        assertNull(first.pendingPreview)
+        assertNull(second.pendingPreview)
         assertEquals(1, second.state.currentSearchResultIndex)
         assertEquals(2, second.state.searchResults.size)
+    }
+
+    @Test fun reflowRequeriesSameBookAndFindsOccurrenceEvenWhenOrdinalChanges() = runTest {
+        val origin = Locator(3, 12, 4).toEpubJumpLocator(45)
+        val first = EpubSearchSession(this) { listOf(hit(it, 0), hit(it, 1)) }
+        first.open(origin, EpubOverviewReturn(OverviewPagePosition(3, 2)))
+        first.draft = "doctor"
+        first.submit()
+        testScheduler.advanceUntilIdle()
+        first.select(1)
+        first.draft = "other"
+        val saved = first.saveSearch("one")
+        first.close()
+        assertTrue(first.saveSearch("one").isEmpty())
+        val next = EpubSearchSession(this) { listOf(hit(it, 1)) }
+        next.pendingRestore = saved
+        assertFalse(next.restoreSearch("two"))
+        assertFalse(next.state.isSearchActive)
+        next.pendingRestore = saved
+        assertTrue(next.restoreSearch("one"))
+        testScheduler.advanceUntilIdle()
+        assertEquals(0, next.pendingPreview)
+        assertEquals("doctor", next.state.searchResults.single().query)
+        assertEquals("other", next.draft)
+        assertEquals(origin, next.origin)
+        assertEquals(OverviewPagePosition(3, 2), next.thumbnail?.position)
+        assertFalse(next.restoreSearch("one"))
     }
 
     @Test fun errorAndEmptyAreSeparateResponses() = runTest {
@@ -350,15 +377,15 @@ class EpubSearchSessionTest {
         session.draft = "passage"
         session.submit("second passage", 1)
         testScheduler.advanceUntilIdle()
-        assertEquals(1, session.libraryPreview)
+        assertEquals(1, session.pendingPreview)
         session.select(0)
-        assertNull(session.libraryPreview)
+        assertNull(session.pendingPreview)
         session.submit("missing", 1)
         testScheduler.advanceUntilIdle()
-        assertEquals(0, session.libraryPreview)
+        assertEquals(0, session.pendingPreview)
         session.submit()
         testScheduler.advanceUntilIdle()
-        assertNull(session.libraryPreview)
+        assertNull(session.pendingPreview)
         assertEquals(-1, session.state.currentSearchResultIndex)
     }
 }
