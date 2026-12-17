@@ -42,6 +42,8 @@ import com.aryan.reader.paginatedreader.CssParser
 import com.aryan.reader.paginatedreader.AndroidHtmlResourceResolver
 import com.aryan.reader.paginatedreader.FontFaceInfo
 import com.aryan.reader.paginatedreader.MathMLRenderer
+import com.aryan.reader.paginatedreader.Page
+import com.aryan.reader.paginatedreader.sharedPaginationChapterContentVersion
 import com.aryan.reader.paginatedreader.OptimizedCssRules
 import com.aryan.reader.paginatedreader.RenderResult
 import com.aryan.reader.paginatedreader.androidHtmlToSemanticBlocks
@@ -72,7 +74,9 @@ data class SerializableEpubChapter(
     @ProtoNumber(1) val htmlContent: String,
     @ProtoNumber(2) val title: String,
     @ProtoNumber(3) val absPath: String,
-    @ProtoNumber(4) val htmlFilePath: String = absPath
+    @ProtoNumber(4) val htmlFilePath: String = absPath,
+    @ProtoNumber(5) val textLength: Int = 0,
+    @ProtoNumber(6) val textHash: Int = 0
 )
 
 @OptIn(ExperimentalSerializationApi::class)
@@ -419,7 +423,18 @@ class BookProcessingWorker(
             val sourceManifest = input.sourceSpine?.let { spine ->
                 try {
                     SourceArtifacts(appContext.cacheDir, bookId, input).prepare(
-                        spine, File(extractionBasePath), numCores
+                        spine, File(extractionBasePath), numCores,
+                        measured = { index, html ->
+                            val chapter = input.chapters[index]
+                            val cached = db.bookCacheDao().getPageCache(bookId, input.styleConfigHash, index)
+                                ?: return@prepare null
+                            val version = sharedPaginationChapterContentVersion(
+                                chapter.absPath, chapter.htmlFilePath, chapter.htmlContent, chapter.textLength,
+                                chapter.textHash, html.size.toLong(), java.util.zip.CRC32().apply { update(html) }.value
+                            )
+                            if (cached.contentVersion != version) return@prepare null
+                            proto.decodeFromByteArray<List<Page>>(cached.pagesProto).takeIf { it.size == cached.pageCount }
+                        }
                     ) { db.bookCacheDao().getProcessedBook(bookId)?.processingVersion == generation }
                 } catch (cancelled: CancellationException) {
                     throw cancelled

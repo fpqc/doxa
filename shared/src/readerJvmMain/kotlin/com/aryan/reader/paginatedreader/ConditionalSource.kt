@@ -16,7 +16,10 @@ class ConditionalSource private constructor(
     private val responsive: Structure?,
     private var current: Projection
 ) {
-    data class Projection(val text: String, val runs: List<HtmlSourceRun>)
+    data class Block(val index: Int, val origin: Int, val start: Int, val end: Int)
+    data class Projection(
+        val text: String, val runs: List<HtmlSourceRun>, val blocks: List<Block> = emptyList()
+    )
 
     val conditions: List<SourceMedia.Condition> get() = media.ordered
     private var signature = media.outcomes
@@ -52,16 +55,18 @@ class ConditionalSource private constructor(
             val blocks = parser.emit(document)
             val value = StringBuilder()
             val runs = mutableListOf<HtmlSourceRun>()
+            val spans = mutableListOf<Block>()
             map.finish(blocks, retainOffsets = true) { block ->
                 if (value.isNotEmpty()) value.append('\n')
                 val base = value.length
                 value.append(block.text)
+                spans += Block(block.blockIndex, block.startCharOffsetInSource, base, value.length)
                 for (run in map.runs(block.blockIndex)) {
                     runs += run.copy(start = run.start + base, end = run.end + base)
                 }
             }
             map.resetOutput()
-            return Projection(value.toString(), runs)
+            return Projection(value.toString(), runs, spans)
         }
     }
 

@@ -19,6 +19,17 @@ class SourceTocTest {
         assertThrows(IllegalArgumentException::class.java) { SourcePoint(0, -1) }
     }
 
+    @Test fun fiveUnitSentenceAtTheEndOfAnIntSizedFileCannotAliasTheNextFile() {
+        val sentences = Int.MAX_VALUE / 5
+        val last = SourcePoint(0, (sentences - 1) * 5)
+        assertEquals(429496729, sentences)
+        assertEquals(5L, SourcePoint(0, sentences * 5).ordinal - last.ordinal)
+        assertTrue(last.ordinal < SourcePoint(1, 0).ordinal)
+        val maximum = SourcePoint(Int.MAX_VALUE, Int.MAX_VALUE).ordinal
+        assertEquals(Int.MAX_VALUE, (maximum ushr 32).toInt())
+        assertEquals(Int.MAX_VALUE, maximum.toInt())
+    }
+
     @Test fun oneDocumentWithSeveralSectionsAndInlineAnchor() {
         val toc = SourceFixtures.three.resolve("h1" to 0, "h2" to 1200, "h3" to 2400)
         assertEquals(3, toc.rows.size)

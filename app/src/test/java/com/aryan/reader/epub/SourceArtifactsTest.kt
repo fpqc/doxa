@@ -1,5 +1,9 @@
 package com.aryan.reader.epub
 
+import androidx.compose.ui.text.AnnotatedString
+import com.aryan.reader.paginatedreader.ParagraphBlock
+import com.aryan.reader.paginatedreader.Page
+import com.aryan.reader.paginatedreader.data.SerializableEpubChapter
 import com.aryan.reader.paginatedreader.data.BookProcessingInput
 import com.aryan.reader.paginatedreader.data.SourceArtifacts
 import com.aryan.reader.shared.ReaderBookReplacementPreferences
@@ -87,6 +91,70 @@ class SourceArtifactsTest {
         assertNotEquals(a.address.logical, edited.address.logical)
         assertTrue("Changed" in edited.logical.text)
         assertNotEquals(a.address.logical, load(input.copy(bookLanguage = "fr"), 1).first().address.logical)
+    }
+
+    @Test fun pageBindingsFollowSentenceIdsAcrossSplitsAndEmptyPages() = runBlocking {
+        val directory = fixture()
+        File(directory, "a").writeText("<p>One sentence. Another sentence.</p>")
+        val source = SourceSpine(spine.files.take(1), emptyList())
+        val spec = input.copy(sourceSpine = source, styleConfigHash = 7,
+            chapters = listOf(SerializableEpubChapter("", "Opening", "synthetic"),
+                SerializableEpubChapter("", "Actual", "a")))
+        val cache = temp.newFolder()
+        val store = SourceArtifacts(cache, "book", spec)
+        val key = requireNotNull(store.prepare(source, directory, 1) { true })
+        val address = requireNotNull(store.addresses(key)).single()
+        val indexed = requireNotNull(store.load(0, address))
+        val block = indexed.visible.blocks.single()
+        fun page(text: String, offset: Int) = Page(listOf(ParagraphBlock(
+            AnnotatedString(text), blockIndex = block.index, startCharOffsetInSource = offset
+        )))
+        val pages = listOf(page("One ", 0), Page(emptyList()), page("sentence. Another sentence.", 4))
+        assertNull(store.pageMap(0, address, listOf(page("Wrong.", 0))))
+        assertNull(store.pageMap(0, address, pages.take(1)))
+        assertNull(store.cachedPages(address))
+        val calls = mutableListOf<Int>()
+        store.prepare(source, directory, 1, measured = { index, _ -> calls += index; pages }) { true }
+        assertEquals(listOf(1), calls)
+        val ids = indexed.logical.sentences.map { it.id }
+        val mapped = requireNotNull(store.cachedPages(address))
+        assertEquals(listOf(ids.first()), mapped.pages.first().map { it.sentenceId }.distinct())
+        assertTrue(mapped.pages[1].isEmpty())
+        assertEquals(ids, mapped.pages.last().map { it.sentenceId }.distinct())
+        assertEquals(4, mapped.pages.last().first().sourceStart)
+        assertEquals(ids.first(), mapped.pages.last().first().chunkId)
+        assertFalse(cache.walk().single { it.name.startsWith("pages-") }.readText().contains("chunkId"))
+        val other = SourceArtifacts(cache, "book", spec.copy(styleConfigHash = 8))
+        assertNull(other.cachedPages(address))
+        val whole = requireNotNull(other.pageMap(0, address, listOf(page(indexed.visible.text, 0))))
+        assertEquals(ids, whole.pages.single().map { it.sentenceId }.distinct())
+        assertEquals(mapped, store.cachedPages(address))
+    }
+
+    @Test fun syntheticFragmentsNeverSupplyOriginalPageIndices() = runBlocking {
+        val spec = input.copy(chapters = listOf(SerializableEpubChapter("", "Opening", "a", ".episteme-section-1")))
+        val store = SourceArtifacts(temp.newFolder(), "book", spec)
+        val key = store.prepare(spine, fixture(), 2, measured = { _, _ -> error("section reused") }) { true }
+        assertNotNull(key)
+    }
+
+    @Test fun generatedMarksKeepTheirSentenceWithoutMovingSourceOffsets() = runBlocking {
+        val dir = fixture()
+        File(dir, "a").writeText("<p><q>Five.</q></p>")
+        val original = SourceSpine(spine.files.take(1), emptyList())
+        val store = SourceArtifacts(temp.newFolder(), "quotes", input.copy(sourceSpine = original))
+        val key = requireNotNull(store.prepare(original, dir, 1) { true })
+        val address = requireNotNull(store.addresses(key)).single()
+        val source = requireNotNull(store.load(0, address))
+        val block = source.visible.blocks.single()
+        val text = source.visible.text
+        assertEquals(7, text.length)
+        val page = Page(listOf(ParagraphBlock(AnnotatedString(text), blockIndex = block.index)))
+        val spans = requireNotNull(store.pageMap(0, address, listOf(page))).pages.single()
+        assertEquals(0, spans.first().visibleStart)
+        assertEquals(text.length, spans.last().visibleEnd)
+        assertEquals(5, spans.last().sourceEnd)
+        assertTrue(spans.all { it.sentenceId == source.logical.sentences.single().id })
     }
 
     @Test fun staleGenerationDoesNotPublishBookManifest() = runBlocking {

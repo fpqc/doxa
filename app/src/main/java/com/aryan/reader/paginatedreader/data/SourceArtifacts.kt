@@ -5,6 +5,8 @@ import com.aryan.reader.applyBookReplacementsToHtmlDocument
 import com.aryan.reader.epub.SourceDocument
 import com.aryan.reader.epub.SourceSpine
 import com.aryan.reader.epub.indexSource
+import com.aryan.reader.epub.epubContentFilePath
+import com.aryan.reader.paginatedreader.Page
 import com.aryan.reader.epub.stream.SourceText
 import com.aryan.reader.paginatedreader.ConditionalSource
 import com.aryan.reader.paginatedreader.HtmlSourceRun
@@ -56,7 +58,7 @@ private data class LogicalFile(
 }
 
 @Serializable
-private data class VisibleFile(val logical: String, val text: String, val intervals: IntArray)
+private data class VisibleFile(val logical: String, val text: String, val intervals: IntArray, val blocks: IntArray)
 
 internal data class IndexedSource(
     val address: SourceAddress, val logical: SourceText, val anchors: Map<String, Int>,
@@ -74,10 +76,22 @@ internal class SourceArtifacts(cache: File, bookId: String, private val input: B
     private val bounds = Constraints(maxWidth = input.constraintsMaxWidth, maxHeight = input.constraintsMaxHeight)
 
     suspend fun prepare(
-        spine: SourceSpine, directory: File, workers: Int, current: suspend () -> Boolean
+        spine: SourceSpine, directory: File, workers: Int,
+        measured: suspend (Int, ByteArray) -> List<Page>? = { _, _ -> null },
+        current: suspend () -> Boolean
     ): String? = coroutineScope {
         require(workers > 0)
         val base = directory.canonicalFile
+        // Match by original path and occurrence rank. A synthetic section never qualifies.
+        val slots = input.chapters.indices.groupBy {
+            val chapter = input.chapters[it]
+            chapter.absPath to epubContentFilePath(chapter.htmlFilePath)
+        }
+        val matches = mutableMapOf<Int, Int>()
+        for ((path, files) in spine.files.groupBy { it.path to it.contentPath }) {
+            val indices = slots[path] ?: continue
+            if (indices.size == files.size) files.forEachIndexed { rank, file -> matches[file.index] = indices[rank] }
+        }
         val ordered = mutableListOf<SourceAddress>()
         for (files in spine.files.chunked(workers)) {
             if (!current()) return@coroutineScope null
@@ -88,7 +102,14 @@ internal class SourceArtifacts(cache: File, bookId: String, private val input: B
                     require(file.index == index)
                     val path = File(base, file.contentPath).canonicalFile
                     require(path.toPath().startsWith(base.toPath()))
-                    prepareFile(file, path.readText(), if (files.size == 1) workers else 1)
+                    val bytes = path.readBytes()
+                    val address = prepareFile(file, bytes.toString(Charsets.UTF_8), if (files.size == 1) workers else 1)
+                    matches[index]?.let { slot ->
+                        if (cachedPages(address) == null) measured(slot, bytes)?.let { pages ->
+                            pageMap(index, address, pages)
+                        }
+                    }
+                    address
                 }
             }.awaitAll()
         }
@@ -131,7 +152,7 @@ internal class SourceArtifacts(cache: File, bookId: String, private val input: B
             }
         }
         val outcomes = record.outcomes(bounds, input.dark).joinToString("") { if (it) "1" else "0" }
-        val mask = sourceKey(id, outcomes)
+        val mask = sourceKey(id, "visible-blocks-1", outcomes)
         if (read<VisibleFile>("mask-$mask") == null) {
             val projection = (source ?: compile()).project(bounds, input.dark)
             val intervals = IntArray(projection.runs.size * 4)
@@ -141,7 +162,14 @@ internal class SourceArtifacts(cache: File, bookId: String, private val input: B
                 intervals[i * 4 + 2] = run.start
                 intervals[i * 4 + 3] = run.end
             }
-            publish("mask-$mask", Json.encodeToString(VisibleFile(id, projection.text, intervals)))
+            val blocks = IntArray(projection.blocks.size * 4)
+            projection.blocks.forEachIndexed { i, block ->
+                blocks[4 * i] = block.index
+                blocks[4 * i + 1] = block.origin
+                blocks[4 * i + 2] = block.start
+                blocks[4 * i + 3] = block.end
+            }
+            publish("mask-$mask", Json.encodeToString(VisibleFile(id, projection.text, intervals, blocks)))
         }
         return SourceAddress(id, mask)
     }
@@ -155,10 +183,28 @@ internal class SourceArtifacts(cache: File, bookId: String, private val input: B
         if (view.logical != address.logical) return null
         val logical = SourceText.restore(index, raw.text, raw.ends, raw.sentences)
         val runs = view.intervals
-        require(runs.size % 4 == 0)
+        val blocks = view.blocks
+        require(runs.size % 4 == 0 && blocks.size % 4 == 0)
         return IndexedSource(address, logical, raw.anchors, ConditionalSource.Projection(view.text,
-            List(runs.size / 4) { i -> HtmlSourceRun(runs[4*i], runs[4*i+1], runs[4*i+2], runs[4*i+3]) }))
+            List(runs.size / 4) { i -> HtmlSourceRun(runs[4*i], runs[4*i+1], runs[4*i+2], runs[4*i+3]) },
+            List(blocks.size / 4) { i ->
+                ConditionalSource.Block(blocks[4*i], blocks[4*i+1], blocks[4*i+2], blocks[4*i+3])
+            }))
     }
+
+    private fun pageKey(address: SourceAddress) = "pages-" + sourceKey(
+        address.logical, address.visible, input.styleConfigHash.toString(), LATEST_PAGE_CACHE_VERSION.toString()
+    )
+
+    suspend fun pageMap(index: Int, address: SourceAddress, pages: List<Page>): SourcePageMap? {
+        val key = pageKey(address)
+        val source = load(index, address) ?: return null
+        val projected = projectSourcePages(source, pages) ?: return null
+        publish(key, Json.encodeToString(projected))
+        return projected
+    }
+
+    fun cachedPages(address: SourceAddress): SourcePageMap? = read(pageKey(address))
 
     private inline fun <reified T> read(name: String): T? = try {
         require('/' !in name && '\\' !in name)

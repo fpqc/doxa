@@ -949,7 +949,8 @@ class BookPaginator(
                 htmlContent = it.htmlContent,
                 title = it.title,
                 absPath = it.absPath,
-                htmlFilePath = it.htmlFilePath
+                htmlFilePath = it.htmlFilePath,
+                textLength = it.plainTextCharacterCount(), textHash = it.plainTextContent.hashCode()
             )
         }
 
