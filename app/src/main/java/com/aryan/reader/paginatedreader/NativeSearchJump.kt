@@ -14,6 +14,14 @@ import kotlin.math.abs
 
 /** A fresh identity even when two requests point at the same word. */
 internal class NativeSearchJump(val target: Locator) {
+    // Keep stable lazy indices and book-wide weights. Only suppress the synthetic
+    // gaps between endpoints, and only while this request owns the scroll.
+    fun skipsPlaceholder(start: Int, chapter: Int, loaded: Boolean): Boolean {
+        if (loaded) return false
+        val end = target.chapterIndex
+        return chapter > minOf(start, end) && chapter < maxOf(start, end)
+    }
+
     private val settled = CompletableDeferred<Unit>()
     suspend fun awaitLanding() = settled.await()
     fun cancel() = settled.cancel()

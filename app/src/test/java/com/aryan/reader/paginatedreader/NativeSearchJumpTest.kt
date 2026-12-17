@@ -56,4 +56,25 @@ class NativeSearchJumpTest {
         assertEquals(null, searchVisibleBlock(5, 9, 8, loaded::contains))
         assertEquals(null, searchVisibleBlock(5, 7, 9, loaded::contains))
     }
+
+    @Test fun coldChaptersCollapseOnlyInsideTheJumpInEitherDirection() {
+        val jump = NativeSearchJump(Locator(7, 0, 0))
+        for (start in listOf(1, 7, 13)) {
+            val hidden = (0..15).filter { jump.skipsPlaceholder(start, it, loaded = false) }
+            assertEquals(((minOf(7, start) + 1) until maxOf(7, start)).toList(), hidden)
+            assertTrue((0..15).none { jump.skipsPlaceholder(start, it, loaded = true) })
+        }
+    }
+
+    @Test fun aDragReleasesTheJumpAndRetargetingUsesTheNewEndpoints() = runTest {
+        val old = NativeSearchJump(Locator(13, 0, 0))
+        assertTrue(old.skipsPlaceholder(1, 8, false))
+        old.cancel()
+        assertTrue(runCatching { old.awaitLanding() }.exceptionOrNull() is kotlinx.coroutines.CancellationException)
+        val next = NativeSearchJump(Locator(1, 0, 0))
+        assertTrue(!next.skipsPlaceholder(6, 8, false))
+        assertTrue(next.skipsPlaceholder(6, 4, false))
+        next.finish()
+        next.awaitLanding()
+    }
 }

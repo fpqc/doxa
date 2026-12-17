@@ -99,6 +99,12 @@ Sessions 379-384 checked a two-chapter EPUB with MathML, language-sensitive quot
 
 Coverage limits include full format and publisher layout matrices, live SMIL audio, remote metadata sync, exhaustive bookmark and annotation edits, Markdown and background math on hardware, and extended memory profiling. Retain those checks for representative books and future upstream updates. Browser positions and bookmarks were explicitly excluded from migration.
 
+## Native search after retirement · cold jumps
+
+Reproduced four empty frames on the second of three doctor jumps in War and Peace on 9cb95ffe (Pixel Test 386, verified signed production build). Attempt 388 still showed four despite checking the middle of the viewport, so discarded that change. Session 390 retained lazy indices and weights while omitting synthetic gaps and placeholder loads inside the active jump. No empty frames in 234 samples (504 x 1122, central rows 185 to 985, below 0.7% bright pixels). Large frame differences spanned 282/251/285 ms, compared with 275/250/290 ms before. Includes results dismissal on the first selection, excludes input latency. Session 391 verified rapid reversal, drag interruption and Back to XXVI page 172. The drag label still reports page 1 in vertical as it did before retirement. Use the live native location next.
+
+Architecture, Android instrumentation compilation, 641 selected app tests, 3,220 shared tests and optimized production assembly passed. Verified ABI, alignment, signer and installed hash. Retain the 250 ms spec. Next move preview, interruption and return ownership into the search session, including fast repeated Back and automatic library selections.
+
 ## Quotation migration · boundary mapping
 
 Generation 37 is the durable coordinate space. QuotationOffsets maps two semantic layouts through their common source text, counting only parser-tagged generated spans and chapter separators. Starts follow inserted marks and exclusive ends precede them. Keep unknown paths and mismatched text out of migration. LocatorConverter rejects a known incompatible generation even before the paginator resets the cache. No output change yet.

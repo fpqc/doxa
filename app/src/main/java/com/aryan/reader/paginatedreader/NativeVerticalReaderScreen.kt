@@ -556,6 +556,9 @@ internal fun NativeVerticalReaderScreen(
         var flowChapters by remember(paginator) { mutableStateOf<List<NativeVerticalFlowChapter>?>(null) }
         val flowItems = remember(flowChapters) { buildNativeVerticalFlowItems(flowChapters.orEmpty()) }
         val latestFlowItems by rememberUpdatedState(flowItems)
+        val searchStartChapter = remember(searchJump) {
+            if (searchJump == null) null else flowItems.getOrNull(listState.firstVisibleItemIndex)?.chapterIndex
+        }
         var isFlowLoading by remember(paginator) { mutableStateOf(true) }
         val initialNativeLocator = remember(paginator) { initialLocator }
         val initialNativePageIndex = remember(paginator) { initialPageIndexInBook }
@@ -1160,6 +1163,12 @@ internal fun NativeVerticalReaderScreen(
                         }
 
                         if (block == null) {
+                            // Keep the key but emit no spacer or demand load for intermediate
+                            // unloaded chapters. A drag or a completed jump restores normal layout.
+                            if (searchStartChapter != null && searchJump?.skipsPlaceholder(
+                                    searchStartChapter, chapterIndex, renderedFlowChapters[chapterIndex].isLoaded
+                                ) == true
+                            ) return@itemsIndexed
                             if (item.kind == NativeVerticalFlowItemKind.UNLOADED_CHAPTER) {
                                 LaunchedEffect(chapterIndex, item.kind) {
                                     loadFlowChapter(chapterIndex, reason = "placeholder_visible")
