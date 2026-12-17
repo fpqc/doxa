@@ -119,6 +119,70 @@ class EpubSearchSessionTest {
         assertEquals(2..2, mark.copy(length = 1).range(4, 5, 8))
     }
 
+    @Test fun readingMatchResumesUntilTurnOrDone() = runTest {
+        val session = EpubSearchSession(this) { listOf(hit(it, 0)) }
+        val origin = ReaderLocator(chapterIndex = 0)
+        session.open(origin, null)
+        session.draft = "anna"
+        session.submit()
+        testScheduler.advanceUntilIdle()
+        val result = session.select(0)!!
+        val list = session.list
+        val target = Locator(1, 4, 7)
+        session.nativeLanding(result, target, 9, false)
+        assertTrue(session.readPreview(4))
+        session.resumeMatch(4)
+        session.nativeLanding(result, target, 9, true)
+        assertTrue(session.readPreview(4))
+        assertFalse(session.state.isSearchActive)
+        session.settleReading(4)
+        assertEquals(EpubSearchMark(target, 4), session.mark)
+        session.resumeMatch(4)
+        assertTrue(session.state.isSearchActive)
+        assertSame(list, session.list)
+        assertEquals(origin, session.origin)
+        assertEquals("anna", session.draft)
+        assertEquals(0, session.state.currentSearchResultIndex)
+        assertTrue(session.readPreview(4))
+        session.settleReading(5)
+        session.resumeMatch(4)
+        assertFalse(session.state.isSearchActive)
+        assertNull(session.mark)
+        assertTrue(session.state.searchResults.isEmpty())
+        session.open(origin, null)
+        session.close()
+        session.resumeMatch(4)
+        assertFalse(session.state.isSearchActive)
+    }
+
+    @Test fun overviewPanKeepsResolvedHitUntilDone() = runTest {
+        val session = EpubSearchSession(this) { listOf(hit(it, 0)) }
+        session.open(null, null)
+        session.draft = "anna"
+        session.submit()
+        testScheduler.advanceUntilIdle()
+        val result = session.select(0)!!
+        val target = Locator(1, 4, 7)
+        session.nativeLanding(result, target, 9, true)
+        session.interrupt()
+        assertEquals(EpubSearchMark(target, 4), session.mark)
+        assertTrue(session.readPreview(10))
+        assertFalse(session.state.isSearchActive)
+        assertEquals(EpubSearchMark(target, 4), session.mark)
+        session.resumeMatch(10)
+        assertTrue(session.state.isSearchActive)
+        assertEquals(9, session.landing?.pageIndex)
+        assertEquals(0, session.state.currentSearchResultIndex)
+        session.interrupt()
+        assertTrue(session.readPreview(9))
+        session.resumeMatch(9)
+        session.whenSettled(0) { session.close() }
+        testScheduler.advanceUntilIdle()
+        session.resumeMatch(9)
+        assertFalse(session.state.isSearchActive)
+        assertNull(session.mark)
+    }
+
     @Test fun earlyDoneWaitsAndRetargetOrDragInvalidatesIt() = runTest {
         val session = EpubSearchSession(this) { listOf(hit(it, 0), hit(it, 1)) }
         session.open(null, null)

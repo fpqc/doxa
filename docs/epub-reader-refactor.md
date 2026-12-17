@@ -68,6 +68,12 @@ Keep preview controls reachable while moving. A drag cancels the active preview.
 
 Next validate native vertical and Android WebView movement separately before changing their jump adapters. Cover two-page, RTL, large text, accessibility and e-ink, and measure submit-to-result and first motion with synchronized input timestamps. Keep the acceptance matrix in docs/in-book-search.md open.
 
+## Search 4 · reading from a search preview
+
+A preview tap enters full-screen reading from any page while retaining the selected occurrence. A center tap on the same spread resumes the match controls without keyboard focus. A settled turn in full-screen reading ends the search. Overview drag cancels motion and preserves the resolved mark. Done after a drag accepts the visible location. Search state stays in the book session.
+
+668 selected app tests, shared Android host suite, architecture and optimized APK checks passed. Pixel Test 164–165 verified doctor 2/175 on page 92, full-screen highlight, center tap restore and page turn clearing even after turning back. Session 168 checked panning 53 to 54 and back. Final build 170–171 checked nurse 3/83 on 120, pan to 121, open the unmarked page, resume controls, pan back, open the still highlighted match and restore the original search. The vertical and multi-layout checks from Search 3 remain open.
+
 ## Ebook script policy · f3f47bee
 
 Book scripts are disabled. Keep the policy before publication markup, including the chapter head. Android injects reader helpers through the host. Shared HTML authorizes only the generated reader bootstrap and runtime with a fresh nonce. Never authorize scripts by modifying assembled book HTML. MathML and TeX are passed as quoted data. Reader WebViews intercept navigation so an untrusted document cannot replace the protected page. Keep any future interactive-book viewer isolated from reader bridges.

@@ -3915,7 +3915,7 @@ fun EpubReaderHost(
                     setSliderJumpOrigin(marker)
                 }
             } else {
-                recordEpubJump(search.landing ?: currentEpubJumpLocator(), origin)
+                recordEpubJump(search.landing?.takeUnless { search.dragged } ?: currentEpubJumpLocator(), origin)
             }
         }
         finishSearchJump()
@@ -3960,6 +3960,13 @@ fun EpubReaderHost(
         )
     }
 
+    // A cancelled swipe leaves the selected passage available to reopen.
+    LaunchedEffect(search, paginatedPagerState, search.readingSpread, currentRenderMode) {
+        if (search.readingSpread != null) {
+            if (currentRenderMode != RenderMode.PAGINATED) search.close()
+            else snapshotFlow { paginatedPagerState.settledPage }.collect { search.settleReading(it) }
+        }
+    }
     LaunchedEffect(search, paginatedPagerState, searchState.isSearchActive) {
         if (searchState.isSearchActive) {
             paginatedPagerState.interactionSource.interactions.collect { interaction ->
@@ -3969,7 +3976,7 @@ fun EpubReaderHost(
     }
     LaunchedEffect(paginator, isTwoPageSpread, navigation.isPaginatedReconfigurationRestoring) {
         if (!navigation.isPaginatedReconfigurationRestoring && paginator != null &&
-            currentRenderMode == RenderMode.PAGINATED && !search.atOrigin && !search.dragged &&
+            currentRenderMode == RenderMode.PAGINATED && searchState.isSearchActive && !search.atOrigin && !search.dragged &&
             searchState.currentSearchResultIndex >= 0) {
             navigateToSearchResult(searchState.currentSearchResultIndex)
         }
@@ -4447,6 +4454,17 @@ fun EpubReaderHost(
                 if (searchState.isSearchActive) {
                     keyboardController?.hide()
                     focusManager.clearFocus()
+                    if (searchState.currentSearchResultIndex >= 0) {
+                        val move = paginatedPagerState.isScrollInProgress || paginatedPagerState.settledPage != spread
+                        if (move) search.interrupt()
+                        search.navigation = scope.launch {
+                            if (move) paginatedJump.toSpread(spread)
+                            if (showBars && paginatedPagerState.currentPage == spread && search.readPreview(spread)) {
+                                searchAutoFocusEnabled = false
+                                showBars = false
+                            }
+                        }
+                    }
                 } else scope.launch {
                     paginatedJump.toSpread(spread)
                     if (!showBars) return@launch

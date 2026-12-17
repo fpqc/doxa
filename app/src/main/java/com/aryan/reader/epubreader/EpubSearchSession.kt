@@ -54,8 +54,30 @@ internal class EpubSearchSession(
     private var request = 0L
     private var queryJob: Job? = null
 
+    var readingSpread by mutableStateOf<Int?>(null)
+        private set
+
+    fun readPreview(spread: Int): Boolean {
+        if (!state.isSearchActive || state.currentSearchResultIndex !in state.searchResults.indices) return false
+        readingSpread = spread
+        state.isSearchActive = false
+        return true
+    }
+
+    fun settleReading(spread: Int) {
+        if (readingSpread != null && readingSpread != spread) close()
+    }
+
+    fun resumeMatch(spread: Int) {
+        settleReading(spread)
+        if (readingSpread == null) return
+        readingSpread = null
+        state.isSearchActive = true
+    }
+
     fun open(at: ReaderLocator?, page: EpubOverviewReturn?) {
         if (state.isSearchActive) return
+        if (readingSpread != null) close()
         origin = at
         thumbnail = page
         state.isSearchActive = true
@@ -138,8 +160,7 @@ internal class EpubSearchSession(
     fun interrupt() {
         if (!state.isSearchActive || state.currentSearchResultIndex < 0) return
         navigation = null
-        mark = null
-        landing = null
+        // Panning moves the viewport, not the selected occurrence.
         atOrigin = false
         previewed = true
         dragged = true
@@ -178,12 +199,17 @@ internal class EpubSearchSession(
             currentCoroutineContext().ensureActive()
             move(page, target)
             currentCoroutineContext().ensureActive()
-            landing = target.toEpubJumpLocator(page).copy(textQuote = hit.recordedJumpQuote())
-            mark = exact?.let { EpubSearchMark(it, hit.query.trim().length) }
+            nativeLanding(hit, target, page, exact != null)
         }
     }
 
+    internal fun nativeLanding(hit: SearchResult, target: Locator, page: Int, exact: Boolean) {
+        landing = target.toEpubJumpLocator(page).copy(textQuote = hit.recordedJumpQuote())
+        mark = if (exact) EpubSearchMark(target, hit.query.trim().length) else null
+    }
+
     fun close() {
+        readingSpread = null
         ++request
         queryJob?.cancel()
         queryJob = null

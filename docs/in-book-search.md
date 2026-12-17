@@ -37,6 +37,8 @@ The reference showed two complete long snippets and part of a third. A single nu
 | Clear query | Empty the draft and refocus. Keep the preceding response while editing. | Clearing text does not commit another search or dismiss search mode. |
 | Done in match mode | Remove search chrome and highlights. Restore ordinary overview with the location and slider. | Keep the chosen passage. Show the original location as Return to previous when different. |
 | Return to previous | Use the same paginated jump as search and bookmarks. | Resolve the original locator after any reflow. Retire the return marker on arrival. |
+| Pan in overview during search | Keep the highlight on the selected occurrence, even after panning away and back. | Cancel motion. Done accepts the visible location and ends search. |
+| Tap any preview page, including one without matches | Read that page full-screen. Keep the selected occurrence marked only at its original location. A center tap restores the same match controls with the keyboard hidden. | Retain the query, ordinal, list and origin. Clear the session on a settled spread change. A cancelled turn keeps the mark. |
 | Tap the centered page after Done | Close overview and read at the chosen location. | Commit the settled location through the normal reader position writer. |
 
 ### Back and collapse
@@ -54,7 +56,7 @@ Pixel Test sessions 116–125, numbered fixture. With the keyboard hidden on 001
 
 ### Open reference checks
 
-Repeat the settled Back and collapse checks after manual page movement and after changing queries. Verify tapping a highlighted card, stepping across two hits on a single spread, the last item in a multi-hit list, and whether the count stays pinned while scrolling. These details remain unconfirmed. Do not add another confirmation step or an extra Back step to fill the gaps.
+Repeat the settled Back and collapse checks after manual page movement and after changing queries. Verify the last item in a multi-hit list and whether the count stays pinned while scrolling. Test full-screen reading separately from panning the overview. Do not add another confirmation step or an extra Back step to fill the gaps.
 
 ## Motion
 

@@ -1961,6 +1961,7 @@ internal fun EpubRenderState.EpubReaderRenderSurfaces(
                                             showBars = false
                                             navigation.showFormatAdjustmentBars = false
                                         } else {
+                                            searchSession.resumeMatch(paginatedPagerState.settledPage)
                                             showBars = true
                                         }
                                     } else {
