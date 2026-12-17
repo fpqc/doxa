@@ -26,7 +26,7 @@ import androidx.room.Index
 import androidx.room.PrimaryKey
 
 // Generations gate all artifacts. Legacy section tables remain separate from source documents.
-const val LATEST_PROCESSING_VERSION = 42
+const val LATEST_PROCESSING_VERSION = 43
 const val LATEST_PAGE_CACHE_VERSION = 18
 
 @Entity(tableName = "processed_books")

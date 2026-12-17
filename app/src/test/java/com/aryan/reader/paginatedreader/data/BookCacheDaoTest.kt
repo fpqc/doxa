@@ -246,7 +246,7 @@ class BookCacheDaoTest {
         dao.insertPageCache(page, emptyList())
         assertEquals(chapter, dao.getProcessedChapter("book", 2))
         assertEquals(1, dao.getPageCache("book", 33, 2)?.pageCount)
-        for (version in listOf(41, 40, LATEST_PROCESSING_VERSION + 1, null)) {
+        for (version in listOf(42, 41, 40, LATEST_PROCESSING_VERSION + 1, null)) {
             if (version == null) dao.deleteBook("book")
             else dao.insertProcessedBook(ProcessedBook("book", version, 0))
             assertNull(dao.getProcessedChapter("book", 2))
@@ -270,6 +270,7 @@ class BookCacheDaoTest {
         val anchor = AnchorIndexEntry("book", "id", 0, 1)
         suspend fun publish(generation: Int) =
             dao.publishWorkerBatch("book", generation, listOf(chapter), listOf(anchor), 99)
+        assertEquals(false, publish(42))
         assertEquals(false, publish(41))
         assertEquals(false, publish(-1))
         assertNull(dao.getProcessedChapter("book", 0))

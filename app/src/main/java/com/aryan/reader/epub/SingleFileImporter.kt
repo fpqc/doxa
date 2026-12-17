@@ -38,6 +38,8 @@ import org.jsoup.nodes.Document
 import org.jsoup.nodes.Element
 import org.jsoup.safety.Cleaner
 import timber.log.Timber
+import com.aryan.reader.epub.source.SourceDocumentWriter
+import com.aryan.reader.epub.source.PlainTextSource
 import java.io.BufferedReader
 import java.io.File
 import java.io.FileOutputStream
@@ -663,9 +665,6 @@ class SingleFileImporter(private val context: Context) {
             return@withContext cachedBook
         }
         Timber.tag(TXT_FORMAT_TRACE_TAG).d("event=android_txt_cache_miss bookId=$bookId resetDir=true")
-        // A private extraction dir is already freshly prepared by the
-        // caller; resetting the shared active dir here would delete the
-        // chapters of the book a reader currently has open.
         if (extractionDirOverride == null) {
             ImportedFileCache.resetActiveBookDir(context, bookId)
         }
@@ -744,74 +743,66 @@ class SingleFileImporter(private val context: Context) {
             chapterCounter++
         }
 
-        fun appendEscapedHtml(target: StringBuilder, text: String) {
-            for (char in text) {
-                when (char) {
-                    '&' -> target.append("&amp;")
-                    '<' -> target.append("&lt;")
-                    '>' -> target.append("&gt;")
-                    else -> target.append(char)
-                }
-            }
-        }
-
         var inParagraph = false
+        val opening = "<p class=\"$TXT_PREFORMATTED_CLASS\" style=\"$TXT_PREFORMATTED_INLINE_STYLE\">"
+        val spine = SourceDocumentWriter(extractionDir).use { writer ->
+            val source = PlainTextSource(writer, cssStyle, opening)
+            openLenientDecodedReader(inputStream).use { reader ->
+                while (true) {
+                    val line = reader.readLine()
+                    if (line != null) {
+                        source.line(line)
+                        totalLines++
+                        maxLineLength = maxOf(maxLineLength, line.length)
+                        if (line.isBlank()) {
+                            blankLines++
+                        } else {
+                            nonBlankLines++
+                            if (firstNonBlankLine == null) firstNonBlankLine = line.take(TRACE_SAMPLE_LINE_CHARS)
+                            if (line != line.trim()) linesWithLeadingOrTrailingSpaces++
+                            if (Regex(" {2,}").containsMatchIn(line)) {
+                                linesWithRepeatedSpaces++
+                                if (firstRepeatedSpaceLine == null) firstRepeatedSpaceLine = line.take(TRACE_SAMPLE_LINE_CHARS)
+                            }
+                        }
+                    }
+                    if (line == null) {
+                        if (inParagraph) {
+                            currentChapterContent.append("</p>\n")
+                        }
+                        break
+                    }
 
-        openLenientDecodedReader(inputStream).use { reader ->
-            while (true) {
-                val line = reader.readLine()
-                if (line != null) {
-                    totalLines++
-                    maxLineLength = maxOf(maxLineLength, line.length)
                     if (line.isBlank()) {
-                        blankLines++
+                        if (inParagraph) {
+                            currentChapterContent.append("</p>\n")
+                            currentChapterPlainText.append("\n\n")
+                            inParagraph = false
+                        }
+
+                        if (currentChapterContent.length >= chapterTargetSize) {
+                            flushChapter()
+                        }
                     } else {
-                        nonBlankLines++
-                        if (firstNonBlankLine == null) firstNonBlankLine = line.take(TRACE_SAMPLE_LINE_CHARS)
-                        if (line != line.trim()) linesWithLeadingOrTrailingSpaces++
-                        if (Regex(" {2,}").containsMatchIn(line)) {
-                            linesWithRepeatedSpaces++
-                            if (firstRepeatedSpaceLine == null) firstRepeatedSpaceLine = line.take(TRACE_SAMPLE_LINE_CHARS)
+                        if (!inParagraph) {
+                            currentChapterContent.append(opening)
+                            inParagraph = true
+                        } else {
+                            currentChapterContent.append("\n")
+                            currentChapterPlainText.append("\n")
+                        }
+                        currentChapterContent.append(line.replace("&", "&amp;").replace("<", "&lt;").replace(">", "&gt;"))
+                        currentChapterPlainText.append(line)
+
+                        if (currentChapterContent.length >= chapterTargetSize * 2) {
+                            currentChapterContent.append("</p>\n")
+                            flushChapter()
+                            inParagraph = false
                         }
                     }
                 }
-                if (line == null) {
-                    if (inParagraph) {
-                        currentChapterContent.append("</p>\n")
-                    }
-                    break
-                }
-
-                if (line.isBlank()) {
-                    if (inParagraph) {
-                        currentChapterContent.append("</p>\n")
-                        currentChapterPlainText.append("\n\n")
-                        inParagraph = false
-                    }
-
-                    if (currentChapterContent.length >= chapterTargetSize) {
-                        flushChapter()
-                    }
-                } else {
-                    if (!inParagraph) {
-                        currentChapterContent.append(
-                            "<p class=\"$TXT_PREFORMATTED_CLASS\" style=\"$TXT_PREFORMATTED_INLINE_STYLE\">"
-                        )
-                        inParagraph = true
-                    } else {
-                        currentChapterContent.append("\n")
-                        currentChapterPlainText.append("\n")
-                    }
-                    appendEscapedHtml(currentChapterContent, line)
-                    currentChapterPlainText.append(line)
-
-                    if (currentChapterContent.length >= chapterTargetSize * 2) {
-                        currentChapterContent.append("</p>\n")
-                        flushChapter()
-                        inParagraph = false
-                    }
-                }
             }
+            source.finish(title)
         }
 
         Timber.tag(TXT_FORMAT_TRACE_TAG).d(
@@ -846,6 +837,7 @@ class SingleFileImporter(private val context: Context) {
             language = "en",
             coverImage = null,
             chapters = chapters,
+            sourceSpine = spine,
             chaptersForPagination = chapters,
             images = emptyList(),
             pageList = emptyList(),

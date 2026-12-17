@@ -1,5 +1,6 @@
 package com.aryan.reader.epub
 
+import com.aryan.reader.epub.source.SourceDocumentWriter
 import android.content.Context
 import android.graphics.BitmapFactory
 import android.util.Base64
@@ -89,8 +90,10 @@ class OdtParser(private val context: Context) {
             <script src="$mathJaxFileName"></script>
         """.trimIndent()
 
+        val source = if (parseContent) SourceDocumentWriter(extractionDir) else null
         fun saveChapter() {
             if (!parseContent || currentChapterHtml.isEmpty()) return
+            source?.append(currentChapterHtml)
             chapterCount++
             val chapterTitle = "Part $chapterCount"
             val fileName = "chapter_$chapterCount.html"
@@ -169,6 +172,7 @@ class OdtParser(private val context: Context) {
         }
 
         try {
+            source?.begin(cssStyle)
             if (!isFlat) {
                 var contentXmlBytes: ByteArray? = null
                 var stylesXmlBytes: ByteArray? = null
@@ -429,6 +433,7 @@ class OdtParser(private val context: Context) {
                 language = "en",
                 coverImage = finalCoverBitmap,
                 chapters = chapters,
+                sourceSpine = source?.finish(title),
                 chaptersForPagination = chapters,
                 images = images,
                 pageList = emptyList(),
@@ -437,9 +442,9 @@ class OdtParser(private val context: Context) {
             )
         } finally {
             try {
+                source?.close()
+            } finally {
                 inputStream.close()
-            } catch (e: Exception) {
-                Timber.e(e, "Error closing ODT stream")
             }
         }
     }
