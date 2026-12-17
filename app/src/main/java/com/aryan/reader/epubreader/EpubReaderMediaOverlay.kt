@@ -104,12 +104,7 @@ internal class EpubMediaOverlayProjector(
     /**
      * Resolves one playback position, or null when the position names no clip at all.
      *
-     * The result is deliberately partial rather than all-or-nothing: the *chapter* comes from the
-     * overlay's `epub:textref` whenever the blocks needed to place the offsets are unavailable, the
-     * *element id* comes from the clip, and the *fragment* — the only part the Compose surfaces need
-     * — is present only when an anchor really resolved. A position with a chapter but no fragment is
-     * the WebView's normal case, and it is enough to follow the narration and to paint the band
-     * there. Failing the whole projection instead would take the follow with it.
+     * Follow the chapter while its blocks load. Paint only genuinely resolved fragments.
      */
     override suspend fun project(
         spineItemIndex: Int,
@@ -132,12 +127,7 @@ internal class EpubMediaOverlayProjector(
             break
         }
         if (chapterIndex == null && !inspectedAnyBlocks && clip.elementId != null) {
-            // Not one candidate had blocks to inspect, so the *chapter* is still known even though the
-            // offsets are not: the document's `epub:textref` names the content document, and the reader's
-            // chapter list is matched to it by path. This is the WebView surface's normal case — it has
-            // no `ContentBlock`s at all, it anchors by element id in the DOM — so without this fallback
-            // narration never follows across a chapter boundary there, and the band is the only thing
-            // that works. A fragment stays null: the Compose surfaces need offsets this cannot invent.
+            // A matching document path can establish the chapter before text offsets exist.
             chapterIndex = candidates.firstOrNull()
         }
         return SharedMediaOverlayProjection(
@@ -181,8 +171,7 @@ internal class EpubMediaOverlayProjector(
      *
      * The distinction between "no blocks" and "blocks, none of which carry this document's ids" is
      * load-bearing. An empty map is a legitimate answer about the book, and callers may act on it; a
-     * null means the surface has nothing to resolve against — a WebView chapter the paginator never
-     * built — and a caller must not read that as evidence about the book.
+     * null means chapter blocks are still unavailable.
      *
      * Only non-empty results are cached. Caching an empty map would be wrong when the reason was a
      * chapter whose blocks were not loadable yet — the paginator builds them on demand, so retrying is

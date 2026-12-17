@@ -408,7 +408,7 @@ class MainViewModelTest {
             anyConstructed<RecentFilesRepository>().updateEpubReadingPosition(
                 bookId = "book-1",
                 locator = locator,
-                cfiForWebView = "/4/2/6:14",
+                positionCfi = "/4/2/6:14",
                 progress = 37.25f
             )
         }

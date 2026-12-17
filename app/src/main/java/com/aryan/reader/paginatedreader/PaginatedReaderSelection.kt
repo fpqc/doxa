@@ -330,8 +330,6 @@ internal fun textBlockLayoutKey(
 
 internal fun legacyTextBlockLayoutKey(cfi: String, pageIndex: Int): String = "${cfi}_$pageIndex"
 
-internal const val WEB_VIEW_NORMAL_LINE_HEIGHT_MULTIPLIER =
-    SharedNativePaginationNormalLineHeightMultiplier
 internal const val ReaderUiCutoffLogTag = "EpistemeEpubCutoff"
 internal const val ReaderUiPageGapDiagLogTag = "EpistemePageGapDiag"
 internal const val AndroidEpubEdgeDiagLogTag = "ReaderEdgeDiag"
@@ -384,13 +382,13 @@ internal fun UserHighlight.androidHighlightRenderLabel(): String {
 /**
  * The line-height multiplier native pagination renders for the reader's line-height setting.
  *
- * The setting itself is a WebView/CSS multiplier, where 1.0 is the app's normal CSS line height;
+ * The setting itself is a CSS multiplier, where 1.0 is the app's normal CSS line height;
  * native Compose pagination renders that untouched position at
- * [WEB_VIEW_NORMAL_LINE_HEIGHT_MULTIPLIER] and every other position as its own value. The rule
+ * [SharedNativePaginationNormalLineHeightMultiplier] and every other position as its own value. The rule
  * lives in the shared reader ([sharedPaginationLineHeightMultiplier]) because the iOS and desktop
  * pagination surfaces are Compose too and have to apply exactly the same conversion.
  */
-internal fun paginationLineHeightMultiplierForWebViewSetting(multiplier: Float): Float {
+internal fun nativeLineHeightMultiplier(multiplier: Float): Float {
     return sharedPaginationLineHeightMultiplier(
         AndroidEpubFormatBenchmark.baseLineSpacing * multiplier
     )

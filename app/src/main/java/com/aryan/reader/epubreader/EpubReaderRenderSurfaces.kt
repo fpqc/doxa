@@ -20,6 +20,7 @@ import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.pager.PagerState
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.Text
+import androidx.compose.ui.layout.onSizeChanged
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.MutableState
 import androidx.compose.runtime.State
@@ -77,11 +78,8 @@ private val IMAGE_TAG_COUNT_REGEX = Regex("""(?i)<img\b""")
 internal class EpubRenderState(
     val bookReplacementPreferencesState: MutableState<ReaderBookReplacementPreferences>,
     val currentChapterIndexState: MutableState<Int>,
-    val currentClientHeightValueState: MutableState<Int>,
     val currentHighlightPaletteState: MutableState<List<Int>>,
     val currentRenderModeState: MutableState<RenderMode>,
-    val currentScrollHeightValueState: MutableState<Int>,
-    val currentScrollYPositionState: MutableState<Int>,
     val isPagerInitializedState: MutableState<Boolean>,
     val lastKnownLocatorState: MutableState<Locator?>,
     val nativeVerticalCurrentPageState: MutableState<Int>,
@@ -118,7 +116,6 @@ internal fun EpubRenderState.EpubReaderRenderSurfaces(
     paginatedPagerState: PagerState,
     userHighlights: SnapshotStateList<UserHighlight>,
     epubBook: EpubBook,
-    isNativeVerticalMode: Boolean,
     isDarkTheme: Boolean,
     isProUser: Boolean,
     currentChapterInPaginatedMode: () -> Int?,
@@ -152,11 +149,8 @@ internal fun EpubRenderState.EpubReaderRenderSurfaces(
 ) {
     var bookReplacementPreferences by bookReplacementPreferencesState
     var currentChapterIndex by currentChapterIndexState
-    var currentClientHeightValue by currentClientHeightValueState
     var currentHighlightPalette by currentHighlightPaletteState
     var currentRenderMode by currentRenderModeState
-    var currentScrollHeightValue by currentScrollHeightValueState
-    var currentScrollYPosition by currentScrollYPositionState
     var isPagerInitialized by isPagerInitializedState
     val eInkProfile = LocalEInkDisplay.current
     // The schedule is only as long as the panel can honour it: a device with no refresh
@@ -256,7 +250,7 @@ internal fun EpubRenderState.EpubReaderRenderSurfaces(
 
                 when (currentRenderMode) {
                     RenderMode.VERTICAL_SCROLL -> {
-                        val pageInfoReserve = if (shouldReserveEpubPageInfoBarSpace(prefs.pageInfoMode, showBars, isNativeVerticalMode)) pageInfoBarHeight else 0.dp
+                        val pageInfoReserve = if (shouldReserveEpubPageInfoBarSpace(prefs.pageInfoMode, showBars, true)) pageInfoBarHeight else 0.dp
                         val contentTopPadding = if (prefs.pageInfoPosition == PageInfoPosition.TOP) pageInfoReserve else 0.dp
                         val contentBottomPadding = if (prefs.pageInfoPosition == PageInfoPosition.BOTTOM) pageInfoReserve else 0.dp
 
@@ -325,7 +319,7 @@ internal fun EpubRenderState.EpubReaderRenderSurfaces(
                                     },
                                     onScrollProgressRequestConsumed = { verticalScrollRequests.nativeVerticalProgressScrollRequest = null },
                                     onScrollDeltaConsumed = { verticalScrollRequests.nativeVerticalScrollDeltaRequest = null },
-                                    modifier = Modifier.fillMaxSize(),
+                                    modifier = Modifier.fillMaxSize().onSizeChanged { verticalScrollRequests.viewportHeight = it.height },
                                     onPaginatorReady = { newPaginator ->
                                         paginator = newPaginator
                                     },
@@ -337,17 +331,11 @@ internal fun EpubRenderState.EpubReaderRenderSurfaces(
                                         if (locator != null) {
                                             lastKnownLocator = locator
                                         }
-                                        currentScrollYPosition = pageIndex
-                                        currentClientHeightValue = 1
-                                        currentScrollHeightValue = nativeVerticalTotalPages.coerceAtLeast(1)
                                     },
                                     onProgressChanged = { pageIndex, totalPages, progressPercent ->
                                         nativeVerticalCurrentPage = pageIndex
                                         nativeVerticalTotalPages = totalPages
                                         nativeVerticalProgress = progressPercent.coerceIn(0f, 100f)
-                                        currentScrollYPosition = pageIndex
-                                        currentClientHeightValue = 1
-                                        currentScrollHeightValue = totalPages.coerceAtLeast(1)
                                     },
                                     onLocationChanged = { location ->
                                         verticalScrollRequests.observeNativeViewport(location)
@@ -454,7 +442,7 @@ internal fun EpubRenderState.EpubReaderRenderSurfaces(
                             label = "Overview vertical position"
                         )
                         val pageInfoReserve = if (
-                            shouldReserveEpubPageInfoBarSpace(prefs.pageInfoMode, showBars, isNativeVerticalMode)
+                            shouldReserveEpubPageInfoBarSpace(prefs.pageInfoMode, showBars, false)
                         ) pageInfoBarHeight else 0.dp
                         val contentTopPadding = if (prefs.pageInfoPosition == PageInfoPosition.TOP) pageInfoReserve else 0.dp
                         val contentBottomPadding = if (prefs.pageInfoPosition == PageInfoPosition.BOTTOM) pageInfoReserve else 0.dp

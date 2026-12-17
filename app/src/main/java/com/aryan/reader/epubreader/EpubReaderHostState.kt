@@ -273,6 +273,10 @@ internal fun rememberEpubReaderNavigationState(): EpubReaderNavigationState = re
  * Extracted from [EpubReaderHost] for ART verifier-size reasons.
  */
 internal class EpubReaderVerticalScrollRequests {
+    // Native scrolling is one continuous list, including across chapter boundaries.
+    var viewportHeight: Int = 0
+    fun volumeStep(direction: Int): Int = direction * (viewportHeight / 4)
+
     var nativeEntry: NativeEntry? = null
     var nativeVerticalScrollRequest by mutableStateOf<Int?>(null)
     var nativeVerticalLocatorScrollRequest by mutableStateOf<Locator?>(null)

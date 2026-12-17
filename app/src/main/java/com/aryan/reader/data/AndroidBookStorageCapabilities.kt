@@ -42,7 +42,7 @@ interface AndroidBookStore {
      * Returns true when a row was updated. Callers must not need a read-back to learn the outcome:
      * the write path is per page turn, so a verifying `SELECT *` here is a per-turn full-row read.
      */
-    suspend fun updateEpubReadingPosition(bookId: String, locator: Locator, cfiForWebView: String?, progress: Float): Boolean
+    suspend fun updateEpubReadingPosition(bookId: String, locator: Locator, positionCfi: String?, progress: Float): Boolean
     /** Copies the durable progress row into recent_files; call on close/process start, never per page. */
     suspend fun mirrorReadingProgressToRecentFiles(bookId: String): Boolean
     suspend fun updateBookmarks(bookId: String, bookmarksJson: String)

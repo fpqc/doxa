@@ -532,10 +532,10 @@ fun AppNavigation(
                                     Timber.d("Back action from EPUB Reader. Clearing selected file to navigate home.")
                                     viewModel.clearSelectedFile()
                                 },
-                                onSavePosition = { locator, cfiForWebView, progress ->
+                                onSavePosition = { locator, positionCfi, progress ->
                                     Timber.d("Auto-saving EPUB position: Locator $locator, Progress $progress%")
                                     epubUri?.let { uri ->
-                                        viewModel.saveEpubReadingPosition(uri, locator, cfiForWebView, progress, quoteMigration::store)
+                                        viewModel.saveEpubReadingPosition(uri, locator, positionCfi, progress, quoteMigration::store)
                                     }
                                 },
                                 onBookmarksChanged = { bookmarksJson ->

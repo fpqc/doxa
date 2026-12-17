@@ -435,7 +435,7 @@ class EpubReaderPreferencesAndAnnotationsTest {
     fun `escapeJsString escapes all characters that break JavaScript string literals`() {
         val raw = "\\ ' \" \n \r \t \u2028 \u2029"
 
-        assertEquals("\\\\ \\' \\\" \\n \\r \\t \\u2028 \\u2029", escapeJsString(raw))
+        assertEquals("\\\\ \\' \\\" \\n \\r \\t \\u2028 \\u2029", com.aryan.reader.shared.escapeJsString(raw))
     }
 
     @Test

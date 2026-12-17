@@ -126,13 +126,7 @@ fun Modifier.volumeScrollHandler(
     renderMode: RenderMode,
     isTtsActive: Boolean,
     isMusicActive: Boolean,
-    currentScrollY: Int,
-    currentScrollHeight: Int,
-    currentClientHeight: Int,
-    currentChapterIndex: Int,
-    totalChapters: Int,
-    onScrollBy: (Int) -> Unit,
-    onNavigateChapter: (offset: Int, scrollTarget: ChapterScrollPosition) -> Unit,
+    onVerticalStep: (Int) -> Unit,
     onNextPage: () -> Unit = {},
     onPrevPage: () -> Unit = {}
 ): Modifier = this.onPreviewKeyEvent { keyEvent ->
@@ -151,17 +145,7 @@ fun Modifier.volumeScrollHandler(
         val isNext = keyEvent.nativeKeyEvent.keyCode == KeyEvent.KEYCODE_VOLUME_DOWN
 
         if (renderMode == RenderMode.VERTICAL_SCROLL) {
-            val direction = if (isNext) 1 else -1
-            val isAtBottom = (currentScrollY + currentClientHeight) >= (currentScrollHeight - 2)
-
-            if (direction == -1 && currentScrollY == 0) {
-                if (currentChapterIndex > 0) onNavigateChapter(-1, ChapterScrollPosition.END)
-            } else if (direction == 1 && isAtBottom) {
-                if (currentChapterIndex < totalChapters - 1) onNavigateChapter(1, ChapterScrollPosition.START)
-            } else {
-                val scrollAmount = (currentClientHeight * 0.25).toInt() * direction
-                onScrollBy(scrollAmount)
-            }
+            onVerticalStep(if (isNext) 1 else -1)
         } else {
             if (isNext) onNextPage() else onPrevPage()
         }

@@ -64,7 +64,7 @@ class RecentFilesRepositoryReadingPositionWriteTest {
             repository.updateEpubReadingPosition(
                 bookId = "book-1",
                 locator = locator,
-                cfiForWebView = "/4/11:3",
+                positionCfi = "/4/11:3",
                 progress = 33f
             )
         )
@@ -91,7 +91,7 @@ class RecentFilesRepositoryReadingPositionWriteTest {
             repository.updateEpubReadingPosition(
                 bookId = "missing-book",
                 locator = Locator(chapterIndex = 1, blockIndex = 0, charOffset = 0),
-                cfiForWebView = null,
+                positionCfi = null,
                 progress = 5f
             )
         )

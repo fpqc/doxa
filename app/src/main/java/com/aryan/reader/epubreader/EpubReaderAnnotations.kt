@@ -92,10 +92,6 @@ typealias HighlightColor = com.aryan.reader.shared.HighlightColor
 typealias HighlightStyle = com.aryan.reader.shared.HighlightStyle
 typealias UserHighlight = com.aryan.reader.shared.UserHighlight
 
-fun escapeJsString(value: String): String {
-    return com.aryan.reader.shared.escapeJsString(value)
-}
-
 private val DefaultHighlightPaletteArgb: List<Int>
     get() = DefaultEpubHighlightPaletteArgb
 

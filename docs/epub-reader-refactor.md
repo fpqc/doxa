@@ -39,6 +39,10 @@ Retired browser position queries, chapter payloads, partial DOM search windows, 
 
 Baseline Pixel Test session 355 used the file picker for a new million-word book, then two warm library reopens. First observed settled screenshots at 1.820/1.555/1.836 s include input, ADB and capture. Discarded interrupted intent sessions 349, 351 and 352. Sessions 357–359 verified the replacement APK digest, War and Peace page 172 through vertical and back, zero WebViews, 175 doctor results, second occurrence highlighted on page 92 and Back to 172. Next remove synthetic scroll metrics. The native page callback supplies page indices as pixels and a viewport height of one, which makes quarter-screen volume scrolling round to zero.
 
+### Native input checkpoint
+
+Removed synthetic browser scroll dimensions and chapter edge commands. Volume steps now use a quarter of the measured native list height. Simplified line-height conversion naming and retained the stored CFI field without a renderer-specific argument name. Architecture, 639 app tests including MainViewModel and repository writes, 3,220 shared tests, Android instrumentation compilation and aligned signed production assembly passed. Pixel Test sessions 361–364 showed vertical autoscroll advancing and stopping, then page 172. Sessions 365–366 confirmed the installed digest, a forward step from vertical 119 to 120 and an inverse step to the original passage. Restored volume scrolling off. One remaining audit pass will drop test-only Android adapters for chapter advance and legacy highlight creation. Keep shared text repair and the other platforms' controls.
+
 ## Quotation migration · boundary mapping
 
 Generation 37 is the durable coordinate space. QuotationOffsets maps two semantic layouts through their common source text, counting only parser-tagged generated spans and chapter separators. Starts follow inserted marks and exclusive ends precede them. Keep unknown paths and mismatched text out of migration. LocatorConverter rejects a known incompatible generation even before the paginator resets the cache. No output change yet.

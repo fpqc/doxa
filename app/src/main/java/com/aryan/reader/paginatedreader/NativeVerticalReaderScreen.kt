@@ -322,7 +322,7 @@ internal fun NativeVerticalReaderScreen(
         ) {
             val adjustedFontSize = baseTextStyle.fontSize * fontSizeMultiplier
             val adjustedLineHeight =
-                adjustedFontSize * paginationLineHeightMultiplierForWebViewSetting(lineHeightMultiplier)
+                adjustedFontSize * nativeLineHeightMultiplier(lineHeightMultiplier)
 
             baseTextStyle.copy(
                 color = Color.Unspecified,

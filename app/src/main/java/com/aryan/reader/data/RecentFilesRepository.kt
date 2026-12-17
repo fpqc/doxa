@@ -819,7 +819,7 @@ class RecentFilesRepository(
     override suspend fun updateEpubReadingPosition(
         bookId: String,
         locator: Locator,
-        cfiForWebView: String?,
+        positionCfi: String?,
         progress: Float,
     ): Boolean = withContext(Dispatchers.IO) {
         val currentTime = System.currentTimeMillis()
@@ -838,7 +838,7 @@ class RecentFilesRepository(
                 ReadingProgressEntity(
                     bookId = bookId,
                     lastChapterIndex = locator.chapterIndex,
-                    lastPositionCfi = cfiForWebView,
+                    lastPositionCfi = positionCfi,
                     progressPercentage = progress,
                     locatorBlockIndex = locator.blockIndex,
                     locatorCharOffset = locator.charOffset,

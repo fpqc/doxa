@@ -381,7 +381,7 @@ fun patchWavHeader(file: File, pcmDataLength: Int) {
  *
  * [splitTextIntoChunks] trims the whitespace that separated two chunks, so a chunk's position in
  * the source cannot be recovered by accumulating chunk lengths. Every caller that stores a chunk
- * offset against a chapter's text (pagination, the WebView extraction bridge, locators) needs the
+ * offset against a chapter's text (pagination, speech, locators) needs the
  * position, and a guessed one drifts: a stored offset lands a line early, and playback starts
  * before the line the reader was looking at.
  */

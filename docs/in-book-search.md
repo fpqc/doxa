@@ -80,7 +80,7 @@ In Pixel Test session 59, the numbered Play Books fixture responded to each tap 
 
 ### Continuous vertical reading
 
-For discrete jumps in native and WebView continuous reading, aim for a quick macOS-style movement. Use **one symmetric ease-in/ease-out lasting about 250 ms total**, regardless of distance. Accelerate from rest, reach peak speed halfway through, then decelerate to rest. At 125 ms the reader should be halfway to the target. Include any chapter handoff in the same interval. Continuous text exposes a skipped section, so avoid the paginated 8+8 cut. Leave direct scrolling and gesture flings unchanged.
+For discrete jumps in native vertical reading, aim for a quick macOS-style movement. Use **one symmetric ease-in/ease-out lasting about 250 ms total**, regardless of distance. Accelerate from rest, reach peak speed halfway through, then decelerate to rest. At 125 ms the reader should be halfway to the target. Include any chapter handoff in the same interval. Continuous text exposes a skipped section, so avoid the paginated 8+8 cut. Leave direct scrolling and gesture flings unchanged.
 
 Start with cubic Bézier (0.42, 0, 0.58, 1) as a Doxa approximation. The macOS comparison describes the desired feel. The curve and duration have not been measured on macOS. Verify nearby matches, several screens of travel, chapter crossings and beginning-to-end jumps in both directions on each renderer. Check for visible cuts, pauses and a second settling animation.
 

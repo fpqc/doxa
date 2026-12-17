@@ -335,7 +335,7 @@ fun PaginatedReaderScreen(
             debouncedLetterSpacing
         ) {
             val adjustedFontSize = baseTextStyle.fontSize * debouncedFontSizeMult
-            val adjustedLineHeight = adjustedFontSize * paginationLineHeightMultiplierForWebViewSetting(debouncedLineHeightMult)
+            val adjustedLineHeight = adjustedFontSize * nativeLineHeightMultiplier(debouncedLineHeightMult)
 
             baseTextStyle.copy(
                 color = Color.Unspecified,

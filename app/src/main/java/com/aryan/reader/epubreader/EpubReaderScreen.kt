@@ -276,10 +276,7 @@ import com.aryan.reader.shared.reader.resolveMobileEpubTocChapterIndex
 import com.aryan.reader.shared.reader.selectMobileEpubReaderBackAction
 import timber.log.Timber
 import java.io.File
-import kotlin.math.ceil
-import kotlin.math.floor
 import kotlin.math.max
-import kotlin.math.min
 import kotlin.math.roundToInt
 
 private const val AUTO_SCROLL_USE_SLIDER_KEY = "auto_scroll_use_slider"
@@ -950,20 +947,8 @@ fun EpubReaderHost(
         )
     }
 
-
-
-
     val density = LocalDensity.current
 
-    val currentScrollYPositionState = rememberSaveable(epubBook.title) {
-        mutableIntStateOf(0)
-    }
-    var currentScrollYPosition by currentScrollYPositionState
-
-    val currentScrollHeightValueState = remember { mutableIntStateOf(0) }
-    var currentScrollHeightValue by currentScrollHeightValueState
-    val currentClientHeightValueState = remember { mutableIntStateOf(0) }
-    var currentClientHeightValue by currentClientHeightValueState
     val nativeVerticalCurrentPageState = rememberSaveable(epubBook.title) { mutableIntStateOf(0) }
     var nativeVerticalCurrentPage by nativeVerticalCurrentPageState
     val nativeVerticalTotalPagesState = remember { mutableIntStateOf(0) }
@@ -2032,8 +2017,6 @@ fun EpubReaderHost(
                 )
                 verticalScrollRequests.nativeVerticalProgressScrollRequest = null
             } else {
-                currentScrollYPosition = 0
-                currentScrollHeightValue = 0
                 currentChapterIndex = nextIndex
             }
         },
@@ -2155,8 +2138,6 @@ fun EpubReaderHost(
             )
             verticalScrollRequests.nativeVerticalProgressScrollRequest = null
         } else {
-            currentScrollYPosition = 0
-            currentScrollHeightValue = 0
             currentChapterIndex = target
         }
     }
@@ -2294,42 +2275,6 @@ fun EpubReaderHost(
         autoFocus = searchAutoFocusEnabled,
     )
 
-    val totalPagesInCurrentChapter = remember(currentScrollHeightValue, currentClientHeightValue) {
-        if (currentClientHeightValue > 0) {
-            max(
-                1,
-                ceil(currentScrollHeightValue.toFloat() / currentClientHeightValue.toFloat()).toInt()
-            )
-        } else {
-            1
-        }
-    }
-
-    val currentPageInChapter = remember(
-        currentScrollYPosition,
-        currentClientHeightValue,
-        currentScrollHeightValue,
-        totalPagesInCurrentChapter
-    ) {
-        if (currentClientHeightValue > 0 && currentScrollHeightValue > 0) {
-            val normalizedScrollY = max(0, currentScrollYPosition)
-            if (currentScrollHeightValue <= currentClientHeightValue) {
-                1
-            } else {
-                val isAtBottom =
-                    (normalizedScrollY + currentClientHeightValue) >= (currentScrollHeightValue - 2)
-                val calculatedPage = if (isAtBottom) {
-                    totalPagesInCurrentChapter
-                } else {
-                    floor(normalizedScrollY.toFloat() / currentClientHeightValue.toFloat()).toInt() + 1
-                }
-                max(1, min(calculatedPage, totalPagesInCurrentChapter))
-            }
-        } else {
-            1
-        }
-    }
-
     val nativeVerticalDisplayPageInfo = remember(
         isNativeVerticalMode,
         nativeVerticalLocation,
@@ -2403,7 +2348,7 @@ fun EpubReaderHost(
         }
     }
 
-    PagerPageEffect(paginatedPagerState, isPageSliderVisible, epubSliderChromeVisible, currentRenderMode, currentPageInChapter, nativeVerticalCurrentPage, slider.isScrubbing, paginatedJump.sliderTarget) {
+    PagerPageEffect(paginatedPagerState, isPageSliderVisible, epubSliderChromeVisible, currentRenderMode, nativeVerticalCurrentPage, slider.isScrubbing, paginatedJump.sliderTarget) {
         if (isPageSliderVisible && !epubSliderChromeVisible) {
             resetEpubSliderBookmark()
         } else if (epubSliderChromeVisible) {
@@ -3444,11 +3389,8 @@ fun EpubReaderHost(
     val renderState = EpubRenderState(
         bookReplacementPreferencesState = bookReplacementPreferencesState,
         currentChapterIndexState = currentChapterIndexState,
-        currentClientHeightValueState = currentClientHeightValueState,
         currentHighlightPaletteState = currentHighlightPaletteState,
         currentRenderModeState = currentRenderModeState,
-        currentScrollHeightValueState = currentScrollHeightValueState,
-        currentScrollYPositionState = currentScrollYPositionState,
         isPagerInitializedState = isPagerInitializedState,
         lastKnownLocatorState = lastKnownLocatorState,
         nativeVerticalCurrentPageState = nativeVerticalCurrentPageState,
@@ -3485,7 +3427,6 @@ fun EpubReaderHost(
             paginatedPagerState = paginatedPagerState,
             userHighlights = userHighlights,
             epubBook = epubBook,
-            isNativeVerticalMode = isNativeVerticalMode,
             isDarkTheme = isDarkTheme,
             isProUser = isProUser,
             currentChapterInPaginatedMode = { currentChapterInPaginatedMode },
@@ -3833,11 +3774,6 @@ fun EpubReaderHost(
                 delay(1000)
             }
         }
-
-        prefs.volumeScrollEnabled &&
-                currentRenderMode == RenderMode.VERTICAL_SCROLL &&
-                !isTtsSessionActive &&
-                !isMusicActive
 
         LaunchedEffect(Unit) {
             containerFocusRequester.requestFocus()
@@ -4205,11 +4141,7 @@ fun EpubReaderHost(
                     24.dp
                 }
             }
-            val effectiveTopPadding = when {
-                currentRenderMode == RenderMode.PAGINATED -> stableChromeTopPadding
-                isNativeVerticalMode -> stableChromeTopPadding
-                else -> currentTopPadding
-            }
+            val effectiveTopPadding = stableChromeTopPadding
 
             val epubJumpBackLabel = epubJumpHistory.backLocator?.epubJumpLabel()
             val epubJumpForwardLabel = epubJumpHistory.forwardLocator?.epubJumpLabel()
@@ -4266,32 +4198,8 @@ fun EpubReaderHost(
                         renderMode = currentRenderMode,
                         isTtsActive = isTtsSessionActive,
                         isMusicActive = isMusicActive,
-                        currentScrollY = currentScrollYPosition,
-                        currentScrollHeight = currentScrollHeightValue,
-                        currentClientHeight = currentClientHeightValue,
-                        currentChapterIndex = currentChapterIndex,
-                        totalChapters = chapters.size,
-                onScrollBy = ::scrollVerticalReaderBy,
-                        onNavigateChapter = { offset, target ->
-                            scope.launch {
-                                clearPendingTtsRelocationState("manual_chapter_change")
-                                if (chapters.isNotEmpty()) {
-                                    val targetChapter = (currentChapterIndex + offset).coerceIn(0, chapters.lastIndex)
-                                    val targetPage = (paginator as? BookPaginator)
-                                        ?.findStableChapterStartPage(targetChapter)
-                                    if (targetPage != null) {
-                                        requestNativeVerticalLocatorScroll(
-                                            locator = Locator(targetChapter, 0, 0),
-                                            fallbackPage = targetPage,
-                                            fallbackChapterIndex = targetChapter
-                                        )
-                                    }
-                                }
-                                logTtsChapterDiag(
-                                    "Manual vertical chapter switch via volume/button nav. " +
-                                        "offset=$offset target=$target newChapter=$currentChapterIndex"
-                                )
-                            }
+                        onVerticalStep = { direction ->
+                            scrollVerticalReaderBy(verticalScrollRequests.volumeStep(direction))
                         },
                         onNextPage = {
                             scope.launch {
@@ -4517,12 +4425,11 @@ fun EpubReaderHost(
                         val displayPageInfo = when {
                             isNativeVerticalMode && nativeVerticalDisplayPageInfo != null ->
                                 " (${nativeVerticalDisplayPageInfo.currentPage}/${nativeVerticalDisplayPageInfo.totalPages})"
-                            currentScrollHeightValue <= 0 -> ""
-                            else -> " ($currentPageInChapter/$totalPagesInCurrentChapter)"
+                            else -> ""
                         }
 
                         val progressText =
-                            if (totalBookLengthChars > 0 && currentScrollHeightValue > 0) {
+                            if (totalBookLengthChars > 0 && nativeVerticalTotalPages > 0) {
                                 "%.1f%%".format(nativeVerticalProgress.coerceIn(0f, 100f))
                             } else {
                                 null
@@ -4634,11 +4541,7 @@ fun EpubReaderHost(
 
                                 "%.1f%%".format(displayProgress)
                             } else {
-                                val totalPages = if (currentRenderMode == RenderMode.VERTICAL_SCROLL) {
-                                    totalPagesInCurrentChapter
-                                } else {
-                                    paginatedPagerState.pageCount
-                                }
+                                val totalPages = paginatedPagerState.pageCount.coerceAtLeast(1)
                                 val currentPageOneIndexed = paginatedPagerState.currentPage + 1
                                 val percentage = (currentPageOneIndexed.toFloat() / totalPages.toFloat()) * 100f
                                 "%.1f%%".format(percentage)

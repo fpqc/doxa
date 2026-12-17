@@ -8623,7 +8623,7 @@ open class MainViewModel(application: Application) : AndroidViewModel(applicatio
     }
 
     fun saveEpubReadingPosition(
-        uri: Uri, locator: Locator, cfiForWebView: String?, progress: Float,
+        uri: Uri, locator: Locator, positionCfi: String?, progress: Float,
         toStoredPosition: suspend (Locator) -> Locator = { it }
     ) {
         enqueueReaderStateSave(uri.toString()) {
@@ -8635,7 +8635,7 @@ open class MainViewModel(application: Application) : AndroidViewModel(applicatio
                 logCloudSyncTrace {
                     "android.reader.position_save_start book=$it " +
                         "locator={chapter=${locator.chapterIndex} block=${locator.blockIndex} char=${locator.charOffset}} " +
-                        "progress=$progress cfi=${cfiForWebView.cloudSyncPreview()}"
+                        "progress=$progress cfi=${positionCfi.cloudSyncPreview()}"
                 }
                 val positionOperation = cloudFolderOperationId("reader-position", it, "epub")
                 val positionCorrelation = cloudFolderSyncCorrelationId("reader-position", it, "epub")
@@ -8647,7 +8647,7 @@ open class MainViewModel(application: Application) : AndroidViewModel(applicatio
                 val positionWritten = bookStore.updateEpubReadingPosition(
                     bookId = it,
                     locator = toStoredPosition(locator),
-                    cfiForWebView = cfiForWebView,
+                    positionCfi = positionCfi,
                     progress = progress
                 )
                 val writeResult = if (positionWritten) "success" else "missing"
