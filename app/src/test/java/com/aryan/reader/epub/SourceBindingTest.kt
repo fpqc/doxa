@@ -61,6 +61,16 @@ class SourceBindingTest {
         val store = SourceArtifacts(temp.newFolder(), "illustration", input)
         assertNull(store.complete(spine, dir, { true }) { _, _ -> pages.take(1) + pages.last() })
         val book = requireNotNull(store.complete(spine, dir, { true }) { _, _ -> pages })
+        assertNull(store.complete(spine, dir, { true }, verifyLayout = true) { _, _ -> null })
+        assertNull(store.complete(spine, dir, { true }, verifyLayout = true) { _, _ -> pages.take(1) })
+        val merged = pages.flatMap { it.content }
+        val rebound = requireNotNull(store.complete(spine, dir, { true }, verifyLayout = true) { _, _ ->
+            listOf(Page(merged))
+        })
+        assertEquals(1, rebound.pageCount)
+        assertEquals(0, rebound.pageAt(rebound.toc.rows.last().start))
+        val restored = requireNotNull(store.complete(spine, dir, { true }, verifyLayout = true) { _, _ -> pages })
+        assertEquals(book.pageCount, restored.pageCount)
         assertEquals(1, book.pageAt(book.toc.rows.first().start))
         assertEquals(2, book.pageAt(book.toc.rows.last().start))
         assertTrue(requireNotNull(book.sentencesOn(1)).isEmpty())

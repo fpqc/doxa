@@ -2531,16 +2531,7 @@ open class MainViewModel(application: Application) : AndroidViewModel(applicatio
                     Timber.tag("ReaderRestore").i("Restored reader session for ${item.bookId} (${item.type}).")
                 }
                 item.type in EPUB_READER_FILE_TYPES -> {
-                    val locator =
-                        if (item.lastChapterIndex != null && item.locatorBlockIndex != null && item.locatorCharOffset != null) {
-                            Locator(
-                                chapterIndex = item.lastChapterIndex,
-                                blockIndex = item.locatorBlockIndex,
-                                charOffset = item.locatorCharOffset
-                            )
-                        } else {
-                            null
-                        }
+                    val resume = SourceResume.read(item)
 
                     _internalState.update { state ->
                         if (state.selectedBookId != null || state.selectedPdfUri != null || state.selectedEpubUri != null) {
@@ -2550,8 +2541,8 @@ open class MainViewModel(application: Application) : AndroidViewModel(applicatio
                                 selectedPdfUri = null,
                                 selectedEpubBook = null,
                                 selectedEpubUri = restoreUri,
-                                initialLocator = locator,
-                                initialCfi = item.lastPositionCfi,
+                                initialLocator = resume?.locator,
+                                initialCfi = resume?.cfi,
                                 initialBookmarksJson = item.bookmarksJson,
                                 initialHighlightsJson = item.highlightsJson,
                                 initialPageInBook = null,
@@ -2647,14 +2638,14 @@ open class MainViewModel(application: Application) : AndroidViewModel(applicatio
                     bookId = bookId,
                     originalBookNameHint = displayName,
                     isFlat = type == FileType.FODT
-                )
+                ).forNativeReading()
 
                 FileType.MD, FileType.TXT, FileType.HTML, FileType.DOCX, FileType.DOC -> singleFileImporter.importSingleFile(
                     inputStream = inputStream,
                     type = type,
                     originalBookNameHint = displayName,
                     bookId = bookId
-                )
+                ).forNativeReading()
 
                 else -> throw IllegalArgumentException("Unsupported reader restore type: $type")
             }
@@ -8225,28 +8216,21 @@ open class MainViewModel(application: Application) : AndroidViewModel(applicatio
                     val recentItem = bookStore.getFileByBookId(bookId)
                     Timber.tag("FileOpenPerf")
                         .d("[$bookId] Branch: ${type.name} | elapsed=${System.currentTimeMillis() - openBookStartTime}ms")
-                    val locator = initialLocatorOverride
-                        ?: if (recentItem?.lastChapterIndex != null && recentItem.locatorBlockIndex != null && recentItem.locatorCharOffset != null) {
-                            Locator(
-                                chapterIndex = recentItem.lastChapterIndex,
-                                blockIndex = recentItem.locatorBlockIndex,
-                                charOffset = recentItem.locatorCharOffset
-                            )
-                        } else {
-                            null
-                        }
+                    val resume = SourceResume.read(recentItem).takeIf { initialLocatorOverride == null }
+                    val locator = initialLocatorOverride ?: resume?.locator
+                    val cfi = initialCfiOverride ?: resume?.cfi
                     logCloudSyncTrace {
                         "android.reader.open_epub_position book=$bookId " +
                             "overrideLocator=$initialLocatorOverride overrideCfi=${initialCfiOverride.cloudSyncPreview()} " +
                             (recentItem?.cloudSyncTraceSummary("recent") ?: "recent=null") +
-                            " chosenLocator=$locator chosenCfi=${(initialCfiOverride ?: recentItem?.lastPositionCfi).cloudSyncPreview()}"
+                            " chosenLocator=$locator chosenCfi=${cfi.cloudSyncPreview()}"
                     }
 
                     _internalState.update {
                         it.copy(
                             selectedEpubUri = uri,
                             initialLocator = locator,
-                            initialCfi = initialCfiOverride ?: recentItem?.lastPositionCfi,
+                            initialCfi = cfi,
                             initialBookmarksJson = recentItem?.bookmarksJson,
                             initialHighlightsJson = recentItem?.highlightsJson,
                         )
@@ -8374,7 +8358,7 @@ open class MainViewModel(application: Application) : AndroidViewModel(applicatio
                             bookId = bookId,
                             originalBookNameHint = customDisplayName ?: getFileNameFromUri(uri, appContext) ?: if (isFlat) "unknown.fodt" else "unknown.odt",
                             isFlat = isFlat
-                        )
+                        ).forNativeReading()
                     }
                 }
                 Timber.i("ODT parsing successful. Title: ${odtBook.title}")
@@ -8436,7 +8420,7 @@ open class MainViewModel(application: Application) : AndroidViewModel(applicatio
                                 uri, appContext
                             ) ?: "unknown_doc",
                             bookId = bookId
-                        )
+                        ).forNativeReading()
                     }
                 }
 
@@ -9106,7 +9090,7 @@ open class MainViewModel(application: Application) : AndroidViewModel(applicatio
                 ),
             )
         } else if (item.type in EPUB_READER_FILE_TYPES) {
-            val chapter = libraryHitEpubTargetChapter(hit, recent?.lastChapterIndex)
+            val chapter = libraryHitEpubTargetChapter(hit, SourceResume.read(recent)?.locator?.chapterIndex)
             openBook(
                 uri,
                 item.bookId,

@@ -1,6 +1,7 @@
 package com.aryan.reader.paginatedreader
 
 import org.junit.Assert.assertTrue
+import org.junit.Assert.assertFalse
 import org.junit.Test
 import java.io.File
 
@@ -90,17 +91,15 @@ class BookPaginatorThreadingTest {
     }
 
     @Test
-    fun `original layout stays off the caller dispatcher and skips section storage`() {
+    fun `binding uses live pages on IO without a shadow measurement`() {
         val source = sourceFile("com/aryan/reader/paginatedreader/BookPaginator.kt").readText()
         val body = source.substringAfter("internal suspend fun prepareSourceBook()")
             .substringBefore("private suspend fun getBlocksForChapter")
         val pin = body.indexOf("withContext(Dispatchers.IO)")
         assertTrue(pin >= 0 && pin < body.indexOf("store.complete("))
-        assertTrue(body.contains("getBlocksForChapter(document, file.index, original = true)"))
-        val blocks = source.substringAfter("private suspend fun getBlocksForChapter")
-            .substringBefore("internal suspend fun getFlowBlocksForChapter")
-        assertTrue(blocks.contains("if (!original) bookCacheDao.getProcessedChapter"))
-        assertTrue(blocks.contains("if (!original) withContext(NonCancellable + Dispatchers.IO)"))
+        assertTrue(body.contains("ensureChapterPaginated(file.index)"))
+        assertTrue(body.contains("verifyLayout = true"))
+        assertFalse(body.contains("measurementProvider()"))
     }
 
     @Test

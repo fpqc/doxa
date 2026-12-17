@@ -20,7 +20,7 @@ internal data class SourceFixture(
     val ncx: List<String> = emptyList(),
     val css: String = "",
 ) {
-    fun epub(): ByteArray {
+    fun epub(image: Boolean = false): ByteArray {
         val out = ByteArrayOutputStream()
         ZipOutputStream(out).use { zip ->
             fun entry(path: String, text: String) {
@@ -43,6 +43,13 @@ internal data class SourceFixture(
                     append("""<item id="s$i" href="s$i.xhtml" media-type="application/xhtml+xml"/>""")
                     entry("s$i.xhtml", html(body))
                 }
+                if (image) {
+                    append("""<item id="plate" href="plate.png" media-type="image/png"/>""")
+                    zip.putNextEntry(ZipEntry("plate.png"))
+                    zip.write(java.util.Base64.getDecoder().decode(
+                        "iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mNk+A8AAQUBAScY42YAAAAASUVORK5CYII="))
+                    zip.closeEntry()
+                }
                 if (nav.isNotEmpty()) {
                     append("""<item id="nav" href="nav.xhtml" media-type="application/xhtml+xml" properties="nav"/>""")
                     val rows = nav.mapIndexed { i, path -> """<li><a href="$path">Nav $i</a></li>""" }.joinToString("")
@@ -57,7 +64,7 @@ internal data class SourceFixture(
                 }
             }
             val toc = if (ncx.isEmpty()) "" else " toc=\"ncx\""
-            val refs = bodies.indices.joinToString("") { """<itemref idref="s$it"/>""" }
+            val refs = (if (image) """<itemref idref="plate"/>""" else "") + bodies.indices.joinToString("") { """<itemref idref="s$it"/>""" }
             entry("book.opf", """<package xmlns="http://www.idpf.org/2007/opf" version="3.0" unique-identifier="id">
                 <metadata xmlns:dc="http://purl.org/dc/elements/1.1/"><dc:identifier id="id">source-test</dc:identifier>
                 <dc:title>Fixture</dc:title><dc:language>en</dc:language></metadata>
@@ -86,21 +93,45 @@ internal object SourceFixtures {
 class SourceFixtureTest {
     @get:Rule val temp = TemporaryFolder()
 
-    private suspend fun parse(fixture: SourceFixture): EpubBook {
+    private suspend fun parse(fixture: SourceFixture, legacy: Boolean = false): EpubBook {
         val root = temp.newFolder()
         val context = mockk<Context>()
         every { context.cacheDir } returns root
-        return EpubParser(context).createEpubBook(
+        return EpubParser(context, legacySections = legacy).createEpubBook(
             fixture.epub().inputStream(), root.name, extractionDirOverride = temp.newFolder()
         )
     }
 
-    @Test fun oneSpineItemAlreadyProducesMultipleDurableReaderIndices() = runTest {
-        val book = parse(SourceFixtures.three)
+    @Test fun nativeReaderKeepsOneFileAcrossAllThreeSectionMarkers() = runTest {
+        val live = parse(SourceFixtures.three)
+        val original = requireNotNull(live.sourceSpine)
+        assertEquals(original.files.single().path, live.chapters.single().absPath)
+        assertEquals(live.chapters, live.chaptersForPagination)
+        assertEquals(original.navigation, live.tableOfContents)
+        assertEquals(3, live.tableOfContents.size)
+        val book = parse(SourceFixtures.three, legacy = true)
         assertEquals(3, book.chapters.size)
         assertEquals(book.chapters, book.chaptersForPagination)
         assertEquals(book.chapters.map { it.absPath }, book.tableOfContents.map { it.absolutePath })
         assertTrue(book.chapters.all { ".episteme-section-" in it.absPath })
+    }
+
+    @Test fun directImageSpineItemHasReadableHtmlEvenAfterMetadataReopen() = runTest {
+        val root = temp.newFolder()
+        val context = mockk<Context>()
+        every { context.cacheDir } returns root
+        val parser = EpubParser(context)
+        suspend fun open(bytes: ByteArray) = parser.createEpubBook(bytes.inputStream(), "plate",
+            sourceFingerprint = "image")
+        val cold = open(SourceFixtures.three.epub(image = true))
+        val warm = open(byteArrayOf())
+        for (book in listOf(cold, warm)) {
+            val spine = requireNotNull(book.sourceSpine)
+            assertTrue(spine.matches(book.chaptersForPagination))
+            val image = spine.files.first()
+            assertEquals("plate.png", image.path)
+            assertTrue(java.io.File(book.extractionBasePath, image.contentPath).readText().contains("<img"))
+        }
     }
 
     @Test fun originalSpineAndNavigationCardinalitiesCanDifferEitherWay() = runTest {

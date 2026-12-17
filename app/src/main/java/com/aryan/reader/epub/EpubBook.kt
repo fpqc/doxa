@@ -20,6 +20,7 @@
 package com.aryan.reader.epub
 
 import android.graphics.Bitmap
+import com.aryan.reader.shared.reader.plainTextCharacterCount
 import com.aryan.reader.shared.reader.MobileEpubPageTarget
 import com.aryan.reader.shared.reader.MobileEpubTocEntry
 import com.aryan.reader.shared.reader.SharedMediaOverlayIndex
@@ -79,7 +80,23 @@ data class EpubBook(
      */
     val mediaOverlays: SharedMediaOverlayIndex = SharedMediaOverlayIndex.EMPTY,
     val sourceSpine: SourceSpine? = null,
-)
+) {
+    /** Converted documents can have several storage parts. Only the canonical HTML
+     * carries the original paragraph boundaries and the office outline's anchors. */
+    internal fun forNativeReading(): EpubBook {
+        val spine = sourceSpine ?: return this
+        val file = spine.files.singleOrNull() ?: return this
+        if (chapters.singleOrNull()?.contentFilePath() == file.contentPath) return this
+        val document = EpubChapter(
+            chapterId = file.index.toString(), absPath = file.path, title = file.title,
+            htmlFilePath = file.contentPath, plainTextContent = "", htmlContent = "",
+            plainTextLength = chapters.sumOf { it.plainTextCharacterCount().toLong() }
+                .coerceAtMost(Int.MAX_VALUE.toLong()).toInt()
+        )
+        val documents = listOf(document)
+        return copy(chapters = documents, chaptersForPagination = documents, tableOfContents = spine.navigation)
+    }
+}
 
 fun epubContentFilePath(path: String): String = mobileEpubContentFilePath(path)
 
@@ -101,3 +118,10 @@ fun EpubBook.hasReadableExtractedContent(): Boolean {
         }
     )
 }
+
+internal fun SourceSpine.matches(documents: List<EpubChapter>): Boolean =
+    files.size == documents.size && files.indices.all { i ->
+        val file = files[i]
+        val document = documents[i]
+        file.index == i && file.path == document.absPath && file.contentPath == document.contentFilePath()
+    }

@@ -55,10 +55,19 @@ class LibrarySearchDeepLinkTest {
     }
 
     @Test
-    fun `epub origin needs a saved chapter or cfi`() {
+    fun `resume and jump origin require a complete original-file position`() {
         assertNull(libraryHitEpubOrigin(recent()))
         assertNull(libraryHitEpubOrigin(null))
-        val origin = libraryHitEpubOrigin(recent(chapter = 3, cfi = "cfi-1"))
+        val old = recent(chapter = 3, cfi = "cfi-1").copy(locatorBlockIndex = 6, locatorCharOffset = 17)
+        assertNull(libraryHitEpubOrigin(old))
+        val locator = com.aryan.reader.paginatedreader.Locator(3, 6, 17)
+        val saved = old.copy(lastPositionCfi = SourceResume(locator, "cfi-1").encode())
+        assertNull(SourceResume.read(saved.copy(lastChapterIndex = 4)))
+        assertNull(SourceResume.read(saved.copy(locatorBlockIndex = null)))
+        assertNull(SourceResume.read(saved.copy(locatorCharOffset = 18)))
+        val paginated = SourceResume(locator, null)
+        assertEquals(paginated, SourceResume.read(old.copy(lastPositionCfi = paginated.encode())))
+        val origin = libraryHitEpubOrigin(saved)
         assertEquals(3, origin?.chapterIndex)
         assertEquals("cfi-1", origin?.cfi)
     }

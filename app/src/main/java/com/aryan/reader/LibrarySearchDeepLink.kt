@@ -24,11 +24,11 @@ internal fun libraryHitPdfTargetPage(hit: SharedGlobalSearchHit, resumePage: Int
 
 /** Saved EPUB position for the jump-history seed; null skips the seed. */
 internal fun libraryHitEpubOrigin(recent: RecentFileItem?): SharedReaderLocator? {
-    if (recent?.lastChapterIndex == null && recent?.lastPositionCfi == null) return null
+    val resume = SourceResume.read(recent) ?: return null
     return SharedReaderLocator(
-        chapterIndex = recent?.lastChapterIndex,
-        blockIndex = recent?.locatorBlockIndex,
-        charOffset = recent?.locatorCharOffset,
-        cfi = recent?.lastPositionCfi,
+        chapterIndex = resume.locator.chapterIndex,
+        blockIndex = resume.locator.blockIndex,
+        charOffset = resume.locator.charOffset,
+        cfi = resume.cfi,
     )
 }

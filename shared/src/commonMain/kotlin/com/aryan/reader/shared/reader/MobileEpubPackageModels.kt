@@ -738,7 +738,7 @@ data class MobileEpubManifestItem(
 // and the first section now keeps the document opening. Books extracted by 6 keep the orphaned
 // rows and the dropped opening until they are re-extracted, so re-extract them once.
 // 7 -> 8: refresh cached chapter labels and nesting from EPUB 3 navigation documents.
-const val MOBILE_EPUB_EXTRACTION_CACHE_VERSION = 10
+const val MOBILE_EPUB_EXTRACTION_CACHE_VERSION = 11
 
 @Serializable
 data class MobileEpubExtractionCacheManifest(

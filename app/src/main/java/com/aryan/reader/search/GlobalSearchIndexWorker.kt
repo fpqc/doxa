@@ -247,14 +247,14 @@ class GlobalSearchIndexWorker(
                         originalBookNameHint = displayName,
                         isFlat = type == FileType.FODT,
                         extractionDirOverride = extractionDir,
-                    )
+                    ).forNativeReading()
                     else -> SingleFileImporter(context).importSingleFile(
                         inputStream = stream,
                         type = type,
                         originalBookNameHint = displayName,
                         bookId = bookId,
                         extractionDirOverride = extractionDir,
-                    )
+                    ).forNativeReading()
                 }
             } ?: throw FileNotFoundException("Cannot open $uri")
             GlobalSearchLog.d {

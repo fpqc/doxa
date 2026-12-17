@@ -246,7 +246,7 @@ class BookCacheDaoTest {
         dao.insertPageCache(page, emptyList())
         assertEquals(chapter, dao.getProcessedChapter("book", 2))
         assertEquals(1, dao.getPageCache("book", 33, 2)?.pageCount)
-        for (version in listOf(42, 41, 40, LATEST_PROCESSING_VERSION + 1, null)) {
+        for (version in listOf(43, 42, 41, 40, LATEST_PROCESSING_VERSION + 1, null)) {
             if (version == null) dao.deleteBook("book")
             else dao.insertProcessedBook(ProcessedBook("book", version, 0))
             assertNull(dao.getProcessedChapter("book", 2))

@@ -17,6 +17,7 @@ internal class IndexedBook(
     fun firstPage(index: Int): Int = starts[index]
 
     fun source(index: Int): IndexedSource? = records.getOrNull(index)?.let { store.load(index, it) }
+    fun rendered(index: Int): RenderedSource? = source(index)?.let(::RenderedSource)
     fun pages(index: Int): SourcePageMap? = records.getOrNull(index)?.let(store::cachedPages)
 
     fun sourceAt(page: Int): Int? {

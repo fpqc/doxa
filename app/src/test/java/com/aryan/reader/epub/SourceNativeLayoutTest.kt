@@ -39,6 +39,67 @@ import java.io.File
 class SourceNativeLayoutTest {
     @get:Rule val temp = TemporaryFolder()
 
+    @OptIn(kotlinx.serialization.ExperimentalSerializationApi::class)
+    @Test fun livePagesAndVerticalLinesShareOriginalAnchorsAcrossWarmReopenAndMediaChanges() {
+        Dispatchers.setMain(Dispatchers.Unconfined)
+        val context = RuntimeEnvironment.getApplication() as Context
+        val database = androidx.room.Room.inMemoryDatabaseBuilder(context,
+            com.aryan.reader.paginatedreader.data.BookCacheDatabase::class.java).allowMainThreadQueries().build()
+        try {
+            kotlinx.coroutines.runBlocking {
+                val fixture = SourceFixture(
+                    bodies = listOf("""<p id="a">Start.</p><p class="x">Hidden.</p>
+                        <p>Before <span id="b">target</span> after.</p>"""),
+                    nav = listOf("s0.xhtml#a", "s0.xhtml#b"),
+                    css = "@media (max-width: 400px) { p.x { display: none } }"
+                )
+                val book = EpubParser(context).createEpubBook(fixture.epub().inputStream(),
+                    "live", extractionDirOverride = temp.newFolder())
+                val density = Density(1f)
+                val style = TextStyle(fontSize = 16.sp, lineHeight = 24.sp, color = Color.Black)
+                val resolver = createFontFamilyResolver(context)
+                var expected: SourcePoint? = null
+                for (width in listOf(400, 400, 600)) {
+                    val reader = BookPaginator(this, book.chaptersForPagination,
+                        TextMeasurer(resolver, density, LayoutDirection.Ltr), Constraints(maxWidth = width, maxHeight = 480),
+                        style, book.extractionBasePath, density, emptyMap(), false, Color.White, Color.Black, "live", 0,
+                        book.css, UserAgentStylesheet.default, database.bookCacheDao(),
+                        kotlinx.serialization.protobuf.ProtoBuf { serializersModule = semanticBlockModule },
+                        emptyList(), context, MathMLRenderer(context),
+                        com.aryan.reader.shared.reader.ReaderTypographyLayer(), 1f, verticalMarginMultiplier = 1f,
+                        sourceSpine = book.sourceSpine, bookLanguage = book.language)
+                    try {
+                        kotlinx.coroutines.withTimeout(30_000) {
+                            while (reader.isLoading) kotlinx.coroutines.delay(10)
+                        }
+                        val index = requireNotNull(reader.prepareSourceBook())
+                        assertEquals(index.pageCount, reader.totalPageCount)
+                        val target = index.toc.rows.last().start
+                        if (expected == null) expected = target
+                        assertEquals(expected, target)
+                        val page = requireNotNull(reader.cachedPage(requireNotNull(index.pageAt(target))))
+                        val view = requireNotNull(index.rendered(0))
+                        val vertical = requireNotNull(reader.getFlowBlocksForChapter(0))
+                        for (content in listOf(page.content, vertical)) {
+                            val blocks = flattenTextContentBlocksForNavigation(content)
+                            assertEquals(width > 400, blocks.any { "Hidden" in it.content.text })
+                            val part = blocks.single { "target" in it.content.text }
+                            val at = part.content.text.indexOf("target")
+                            val word = requireNotNull(view.ranges(part, at, at + 6)).single()
+                            assertEquals(target, word.start)
+                            assertEquals(listOf(at until at + 6), view.displayed(part, word))
+                        }
+                    } finally {
+                        reader.dispose()
+                    }
+                }
+            }
+        } finally {
+            database.close()
+            Dispatchers.resetMain()
+        }
+    }
+
     @Test fun originalFileWithMultipleAnchorsKeepsAllPageAndSentenceBoundaries() {
         Dispatchers.setMain(UnconfinedTestDispatcher())
         try {
@@ -153,6 +214,16 @@ class SourceNativeLayoutTest {
                 }
                 assertEquals(word.length, offset)
                 val book = requireNotNull(store.complete(spine, directory, { true }) { _, _ -> pages })
+                val rendering = requireNotNull(book.rendered(0))
+                var position = 0
+                for (page in pages) for (fragment in flattenTextContentBlocksForNavigation(page.content)) {
+                    val length = fragment.content.length
+                    val line = requireNotNull(rendering.ranges(fragment, length - 1, length)).single()
+                    assertEquals(position + length - 1, line.start.offset)
+                    assertEquals(listOf(length - 1 until length), rendering.displayed(fragment, line))
+                    position += length
+                }
+                assertEquals(word.length, position)
                 val speech = BookSpeech(book)
                 val first = speech.onPage(0) { true } as SpeechRead.Sentence
                 assertEquals(word, first.text)

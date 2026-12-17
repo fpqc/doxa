@@ -70,7 +70,7 @@ class RecentFilesRepositoryReadingPositionWriteTest {
         )
 
         val written = progress.getByBookId("book-1")!!
-        assertEquals("/4/11:3", written.lastPositionCfi)
+        assertEquals("doxa:source-block:1:4:11:3:/4/11:3", written.lastPositionCfi)
         assertEquals(4, written.lastChapterIndex)
         assertEquals(11, written.locatorBlockIndex)
         assertEquals(3, written.locatorCharOffset)

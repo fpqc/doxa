@@ -192,7 +192,7 @@ class EpubParserUnitTest {
 
     @Test
     fun `original spine and inline navigation survive a materialized warm reopen`() = runTest {
-        val parser = EpubParser(contextWithCache(temp.newFolder("spine-cache")))
+        val parser = EpubParser(contextWithCache(temp.newFolder("spine-cache")), legacySections = true)
         suspend fun open(bytes: ByteArray) = parser.createEpubBook(
             inputStream = ByteArrayInputStream(bytes), bookId = "spine",
             shouldUseToc = true, originalBookNameHint = "spine.epub"
@@ -216,7 +216,7 @@ class EpubParserUnitTest {
 
     @Test
     fun `nested fragment toc entries do not overwrite their spine document title`() = runTest {
-        val parser = EpubParser(contextWithCache(temp.newFolder("cache-fragment-toc")))
+        val parser = EpubParser(contextWithCache(temp.newFolder("cache-fragment-toc")), legacySections = true)
         val book = parser.createEpubBook(
             inputStream = ByteArrayInputStream(sameFileNestedTocEpubBytes()),
             bookId = "fragment-toc",
@@ -253,7 +253,7 @@ class EpubParserUnitTest {
 
     @Test
     fun `toc rows of a split document remap to section files and keep the document opening`() = runTest {
-        val parser = EpubParser(contextWithCache(temp.newFolder("cache-split-document-toc")))
+        val parser = EpubParser(contextWithCache(temp.newFolder("cache-split-document-toc")), legacySections = true)
         val book = parser.createEpubBook(
             inputStream = ByteArrayInputStream(splitDocumentTocEpubBytes()),
             bookId = "split-document-toc",
@@ -292,7 +292,7 @@ class EpubParserUnitTest {
 
     @Test
     fun `toc rows whose anchors share one body child stay resolvable after sectioning`() = runTest {
-        val parser = EpubParser(contextWithCache(temp.newFolder("cache-shared-anchor-toc")))
+        val parser = EpubParser(contextWithCache(temp.newFolder("cache-shared-anchor-toc")), legacySections = true)
         val book = parser.createEpubBook(
             inputStream = ByteArrayInputStream(sharedAnchorTocEpubBytes()),
             bookId = "shared-anchor-toc",
@@ -717,9 +717,9 @@ class EpubParserUnitTest {
 
         val chapter = book.chapters.single()
         assertEquals("Image", chapter.title)
-        assertEquals("OEBPS/images/page1.jpg", chapter.htmlFilePath)
+        assertEquals("OEBPS/images/page1.jpg", chapter.absPath)
         assertEquals("[Image]", chapter.plainTextContent)
-        assertTrue(chapter.htmlContent.contains("<img src=\"OEBPS/images/page1.jpg\""))
+        assertTrue(File(extractionDir, chapter.htmlFilePath).readText().contains("<img src=\"OEBPS/images/page1.jpg\""))
         assertEquals(listOf(EpubImage("OEBPS/images/page1.jpg")), book.images)
     }
 

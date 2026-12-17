@@ -239,17 +239,19 @@ class BookProcessingWorker(
             val constraints = Constraints(maxWidth = input.constraintsMaxWidth, maxHeight = input.constraintsMaxHeight)
             val textStyle = TextStyle(color = Color.Black, fontSize = input.baseFontSizeSp.sp) // Hardcode light theme values
 
-            var lightThemeCssRules = OptimizedCssRules()
+            val dark = input.sourceSpine != null && input.dark
+            val sheetMedia = input.sourceSpine?.let { com.aryan.reader.paginatedreader.SourceMedia() }
+            var parsingCssRules = OptimizedCssRules()
             val uaResult = CssParser.parse(
                 cssContent = input.userAgentStylesheet,
                 cssPath = null,
                 baseFontSizeSp = textStyle.fontSize.value,
                 density = density.density,
                 constraints = constraints,
-                isDarkTheme = false,
-                adaptThemeColors = false
+                isDarkTheme = dark,
+                adaptThemeColors = false, media = sheetMedia
             )
-            lightThemeCssRules = lightThemeCssRules.merge(uaResult.rules)
+            parsingCssRules = parsingCssRules.merge(uaResult.rules)
 
             input.bookCss.forEach { (path, content) ->
                 val bookCssResult = CssParser.parse(
@@ -258,10 +260,10 @@ class BookProcessingWorker(
                     baseFontSizeSp = textStyle.fontSize.value,
                     density = density.density,
                     constraints = constraints,
-                    isDarkTheme = false,
-                    adaptThemeColors = false
+                    isDarkTheme = dark,
+                    adaptThemeColors = false, media = sheetMedia
                 )
-                lightThemeCssRules = lightThemeCssRules.merge(bookCssResult.rules)
+                parsingCssRules = parsingCssRules.merge(bookCssResult.rules)
             }
 
             val imageDimensionsCache = precalculateImageDimensions(input.chapters, extractionBasePath)
@@ -376,7 +378,7 @@ class BookProcessingWorker(
 
                             val semanticBlocks = androidHtmlToSemanticBlocks(
                                 html = processedHtml, bookLanguage = input.bookLanguage,
-                                cssRules = lightThemeCssRules,
+                                cssRules = parsingCssRules,
                                 textStyle = textStyle,
                                 chapterAbsPath = chapter.absPath,
                                 extractionBasePath = extractionBasePath,
@@ -384,7 +386,10 @@ class BookProcessingWorker(
                                 fontFamilyMap = fontFamilyMap,
                                 constraints = constraints,
                                 imageDimensionsCache = imageDimensionsCache,
-                                mathSvgCache = svgResults
+                                mathSvgCache = svgResults,
+                                adaptThemeColors = false, dark = dark,
+                                // Inline rules collect their own mutable condition stack per task.
+                                media = input.sourceSpine?.let { com.aryan.reader.paginatedreader.SourceMedia() }
                             )
                             coroutineContext.ensureActive()
                             val protoBytes = proto.encodeToByteArray(semanticBlocks)
@@ -419,7 +424,7 @@ class BookProcessingWorker(
             if (!db.bookCacheDao().publishWorkerBatch(bookId, generation, emptyList(), emptyList(), estimatedTotalPages)) {
                 return@withContext Result.failure()
             }
-            // The live reader still uses the materialized cache. Index original files independently.
+            // Only use measurements with the same file, occurrence and layout.
             val sourceManifest = input.sourceSpine?.let { spine ->
                 try {
                     SourceArtifacts(appContext.cacheDir, bookId, input).prepare(

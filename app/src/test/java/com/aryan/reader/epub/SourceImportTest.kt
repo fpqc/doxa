@@ -57,6 +57,10 @@ class SourceImportTest {
             text.byteInputStream(), FileType.TXT, "Forced.txt", id)
         val book = open("$first\n<continued>&\n\nEnd.")
         assertTrue(book.chapters.size > 1)
+        val live = book.forNativeReading()
+        assertEquals("doxa-source.html", live.chapters.single().htmlFilePath)
+        assertEquals(live.chapters, live.chaptersForPagination)
+        assertEquals(live.chapters, open("").forNativeReading().chapters)
         val html = book.source()
         val paragraphs = Jsoup.parse(html).select("p")
         assertEquals(2, paragraphs.size)
@@ -75,6 +79,7 @@ class SourceImportTest {
         val book = OdtParser(RuntimeEnvironment.getApplication()).createOdtBook(
             xml.byteInputStream(), "list", "list.fodt", true, extractionDirOverride = temp.newFolder())
         assertTrue(book.chapters.size > 1)
+        assertEquals("doxa-source.html", book.forNativeReading().chapters.single().htmlFilePath)
         val items = Jsoup.parse(book.source()).select("ul > li > p")
         assertEquals(2, items.size)
         assertEquals("Two", items.last()!!.text())

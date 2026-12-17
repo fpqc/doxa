@@ -838,7 +838,7 @@ class RecentFilesRepository(
                 ReadingProgressEntity(
                     bookId = bookId,
                     lastChapterIndex = locator.chapterIndex,
-                    lastPositionCfi = positionCfi,
+                    lastPositionCfi = com.aryan.reader.SourceResume(locator, positionCfi).encode(),
                     progressPercentage = progress,
                     locatorBlockIndex = locator.blockIndex,
                     locatorCharOffset = locator.charOffset,

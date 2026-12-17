@@ -281,10 +281,10 @@ class BookTtsContentRepository(context: Context) {
         FileType.FB2 -> Fb2Parser(appContext).createFb2Book(input, item.bookId, originalBookNameHint = item.displayName)
         FileType.ODT, FileType.FODT -> OdtParser(appContext).createOdtBook(
             input, item.bookId, originalBookNameHint = item.displayName, isFlat = item.type == FileType.FODT
-        )
+        ).forNativeReading()
         FileType.MD, FileType.TXT, FileType.HTML, FileType.DOCX, FileType.DOC -> SingleFileImporter(appContext).importSingleFile(
             input, item.type, item.displayName, item.bookId
-        )
+        ).forNativeReading()
         else -> error("Unsupported reflow type ${item.type}")
     }
 

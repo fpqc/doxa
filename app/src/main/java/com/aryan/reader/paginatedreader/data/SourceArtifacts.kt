@@ -84,9 +84,9 @@ internal class SourceArtifacts(cache: File, bookId: String, private val input: B
      * Keep one measurement provider active at a time and check generation after suspension. */
     suspend fun complete(
         spine: SourceSpine, directory: File, current: suspend () -> Boolean,
-        layout: suspend (SourceDocument, String) -> List<Page>
+        verifyLayout: Boolean = false, layout: suspend (SourceDocument, String) -> List<Page>?
     ): IndexedBook? {
-        val key = prepare(spine, directory, 1, originalLayout = layout, current = current) ?: return null
+        val key = prepare(spine, directory, 1, originalLayout = layout, verifyLayout = verifyLayout, current = current) ?: return null
         val records = addresses(key) ?: return null
         if (records.size != spine.files.size) return null
         val starts = IntArray(records.size + 1)
@@ -108,7 +108,8 @@ internal class SourceArtifacts(cache: File, bookId: String, private val input: B
 
     suspend fun prepare(
         spine: SourceSpine, directory: File, workers: Int,
-        originalLayout: (suspend (SourceDocument, String) -> List<Page>)? = null,
+        originalLayout: (suspend (SourceDocument, String) -> List<Page>?)? = null,
+        verifyLayout: Boolean = false,
         measured: suspend (Int, ByteArray) -> List<Page>? = { _, _ -> null },
         current: suspend () -> Boolean
     ): String? = coroutineScope {
@@ -138,10 +139,10 @@ internal class SourceArtifacts(cache: File, bookId: String, private val input: B
                     val html = bytes.toString(Charsets.UTF_8)
                     val address = prepareFile(file, html, base, if (files.size == 1) workers else 1)
                     if (originalLayout != null) {
-                        if (cachedPages(address) == null) {
-                            val pages = originalLayout(file, html)
+                        if (verifyLayout || cachedPages(address) == null) {
+                            val pages = originalLayout(file, html) ?: return@async null
                             ensureActive()
-                            if (current()) pageMap(index, address, pages)
+                            if (!current() || pageMap(index, address, pages) == null) return@async null
                         }
                     } else matches[index]?.let { slot ->
                         if (cachedPages(address) == null) measured(slot, bytes)?.let { pages ->
@@ -151,7 +152,7 @@ internal class SourceArtifacts(cache: File, bookId: String, private val input: B
                     }
                     address
                 }
-            }.awaitAll()
+            }.awaitAll().map { it ?: return@coroutineScope null }
         }
         ensureActive()
         if (!current()) return@coroutineScope null

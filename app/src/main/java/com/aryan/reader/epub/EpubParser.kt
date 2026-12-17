@@ -82,7 +82,9 @@ import com.aryan.reader.shared.reader.MobileEpubExtractionDirectoryMode
 import com.aryan.reader.shared.reader.mobileEpubExtractionLifecycle
 import com.aryan.reader.shared.reader.filteredMobileEpubTocRows
 
-class EpubParser(private val context: Context) {
+class EpubParser(private val context: Context, private val legacySections: Boolean = false) {
+    // The comparison reader must never populate the native extraction cache.
+    private val manifestName get() = if (legacySections) "section-oracle.json" else CACHE_MANIFEST_FILE
     private val jsonSerializer = Json { ignoreUnknownKeys = true; encodeDefaults = true }
 
     data class EpubDocument(
@@ -250,7 +252,7 @@ class EpubParser(private val context: Context) {
         sourceFingerprint: String?
     ): EpubBook? {
         val metadataFile = File(extractionDir, BOOK_METADATA_FILE)
-        val manifestFile = File(extractionDir, CACHE_MANIFEST_FILE)
+        val manifestFile = File(extractionDir, manifestName)
         if (!metadataFile.isFile || !manifestFile.isFile) return null
 
         return try {
@@ -301,7 +303,7 @@ class EpubParser(private val context: Context) {
     ) {
         try {
             val metadataFile = File(extractionDir, BOOK_METADATA_FILE)
-            val manifestFile = File(extractionDir, CACHE_MANIFEST_FILE)
+            val manifestFile = File(extractionDir, manifestName)
             val metadataWritten = writeCachedBookMetadata(metadataFile, book.toExtractionMetadataCache())
             if (!metadataWritten) {
                 manifestFile.delete()
@@ -322,7 +324,7 @@ class EpubParser(private val context: Context) {
         } catch (e: OutOfMemoryError) {
             Timber.e(e, "Failed to write EPUB extraction cache without exhausting memory for bookId=$bookId")
             File(extractionDir, BOOK_METADATA_FILE).delete()
-            File(extractionDir, CACHE_MANIFEST_FILE).delete()
+            File(extractionDir, manifestName).delete()
         } catch (e: Exception) {
             Timber.e(e, "Failed to write EPUB extraction cache for bookId=$bookId")
         }
@@ -575,7 +577,8 @@ class EpubParser(private val context: Context) {
             },
             navigation = tableOfContents
         )
-        val logicalBookContent = materializeTocSections(
+        val logicalBookContent = if (!legacySections) LogicalBookContent(chaptersFromSpine, tableOfContents)
+        else materializeTocSections(
             spineChapters = chaptersFromSpine,
             tableOfContents = tableOfContents,
             extractionRoot = extractionRoot
@@ -901,13 +904,16 @@ class EpubParser(private val context: Context) {
                                 navigationMetadata = ncxMetadataMap
                             )
 
+                            // Both cold and metadata-only warm opens need markup, never image bytes.
+                            val wrapper = File.createTempFile("spine-image-", ".html", extractionRoot)
+                            wrapper.writeText(htmlContent)
                             TempEpubChapter(
                                 url = absPath,
                                 title = navigation.title,
-                                htmlFilePath = absPath,
+                                htmlFilePath = wrapper.name,
                                 chapterIndex = index + 1,
                                 plainTextContent = "[Image]",
-                                htmlContent = htmlContent,
+                                htmlContent = "",
                                 depth = navigation.depth,
                                 isInToc = navigation.isInToc
                             )

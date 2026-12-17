@@ -41,6 +41,7 @@ private fun ContentBlock.visitObjects(visit: (Int) -> Unit) {
  * until playback chooses how many to synthesize together. Keep illustration pages. */
 internal fun projectSourcePages(source: IndexedSource, pages: List<Page>): SourcePageMap? {
     val view = source.visible
+    val rendered = RenderedSource(source)
     val blocks = view.blocks.associateBy { it.index }
     if (blocks.size != view.blocks.size) return null
     val sentences = source.logical.sentences
@@ -73,10 +74,9 @@ internal fun projectSourcePages(source: IndexedSource, pages: List<Page>): Sourc
             val text = part.content.text
             if (text.isEmpty()) continue
             val block = blocks[part.blockIndex] ?: return null
-            val start = block.start + (part.startCharOffsetInSource - block.origin)
+            val start = rendered.start(part) ?: return null
             val end = start + text.length
-            if (start < block.start || end > block.end || !blankUntil(start) ||
-                !view.text.startsWith(text, start)) return null
+            if (!blankUntil(start)) return null
             cursor = end
             while (runIndex < view.runs.size && view.runs[runIndex].end <= start) runIndex++
             var i = runIndex
