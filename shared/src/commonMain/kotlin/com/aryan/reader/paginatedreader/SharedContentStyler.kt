@@ -335,12 +335,13 @@ class SharedContentStyler(
             val itemThemedStyle = applyThemeToStyle(item.style)
             val mergedBlockStyle = listStyle.blockStyle.merge(itemThemedStyle.blockStyle)
 
-            val marker = getListMarker(
+            val continuation = item.startCharOffsetInSource > 0 && item.markerText == ""
+            val marker = if (continuation) "" else getListMarker(
                 listStyleType = mergedBlockStyle.listStyleType,
                 counter = itemCounter,
                 isOrdered = list.isOrdered
             )
-            itemCounter++
+            if (!continuation) itemCounter++
             ListItemBlock(
                 content = buildAnnotatedString(item, itemThemedStyle),
                 itemMarker = marker,

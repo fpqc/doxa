@@ -43,6 +43,23 @@ class SourceBindingTest {
         return styler.style(blocks).map { Page(listOf(it)) }
     }
 
+    @Test fun nestedListPrecedesTheRestOfItsParentOnPageAndInSpeech() = runBlocking {
+        val html = """<ol><li><p>Before.</p><ol><li>Nested.</li></ol>
+            <p>After.</p></li><li>Next.</li></ol>"""
+        val dir = temp.newFolder()
+        File(dir, file.path).writeText(html)
+        val pages = layout(dir, html)
+        val items = pages.flatMap { flattenTextContentBlocksForNavigation(it.content) }
+        assertEquals(listOf("Before.", "Nested.", " After.", "Next."), items.map { it.content.text })
+        val continuation = items[2] as ListItemBlock
+        assertEquals("", continuation.itemMarker)
+        assertEquals(items[0].content.length, continuation.startCharOffsetInSource)
+        val store = SourceArtifacts(temp.newFolder(), "nested", input)
+        val book = requireNotNull(store.complete(spine, dir, { true }) { _, _ -> pages })
+        val spans = requireNotNull(book.sentencesOn(0))
+        assertTrue(spans.zipWithNext().all { (left, right) -> left.sourceEnd <= right.sourceStart })
+    }
+
     @Test fun invalidPublisherResourceCannotAbortSourcePreparation() {
         val dir = temp.newFolder()
         for (path in listOf("file:///publisher/images/missing.gif", "images/%00invalid.png")) {

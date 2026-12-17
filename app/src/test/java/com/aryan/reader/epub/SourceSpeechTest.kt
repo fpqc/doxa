@@ -4,6 +4,7 @@ import androidx.compose.ui.text.AnnotatedString
 import com.aryan.reader.epubreader.BookSpeech
 import com.aryan.reader.epubreader.SpeechMove
 import com.aryan.reader.epubreader.SpeechRead
+import com.aryan.reader.paginatedreader.NativeSpeechLine
 import com.aryan.reader.paginatedreader.Page
 import com.aryan.reader.paginatedreader.ParagraphBlock
 import com.aryan.reader.paginatedreader.UserAgentStylesheet
@@ -55,6 +56,32 @@ class SourceSpeechTest {
             }
         })
         return BookSpeech(book)
+    }
+
+    @Test fun verticalEntryUsesWholeSentenceAndReturnRespectsTheVisibleSuffix() = runBlocking {
+        val speech = open(temp.newFolder())
+        val start = speech.onPage(0) { true } as SpeechRead.Sentence
+        val suffix = speech.onPage(1) { true } as SpeechRead.Sentence
+        val block = ParagraphBlock(AnnotatedString(start.text), blockIndex = 0, cfi = "/4")
+        fun line(a: Int, b: Int) = NativeSpeechLine(0, block, a, b, 0f)
+        val sliver = listOf(line(16, 17))
+        assertEquals(start, speech.onLines(sliver) { true })
+        assertEquals(true, speech.visible(suffix, sliver) { true })
+        assertEquals(false, speech.visible(suffix, listOf(line(0, 3))) { true })
+        assertEquals(SpeechRead.NoVisibleSpeech, speech.onLines(listOf(line(3, 4))) { true })
+        assertEquals(SpeechRead.NoVisibleSpeech, speech.onLines(emptyList()) { true })
+        assertEquals(SpeechRead.Superseded, speech.onLines(sliver) { false })
+        var checks = 0
+        assertEquals(SpeechRead.Superseded, speech.onLines(sliver) { ++checks == 1 })
+        val stale = listOf(sliver.single().copy(block = block.copy(content = AnnotatedString("X".repeat(18)))))
+        assertEquals(SpeechRead.Unavailable, speech.onLines(stale) { true })
+        assertNull(speech.visible(start, stale) { true })
+        val continuation = NativeSpeechLine(0, block.copy(content = AnnotatedString(suffix.text),
+            startCharOffsetInSource = 4), 0, 1, 0f)
+        assertEquals(start, speech.onLines(listOf(continuation)) { true })
+        assertFalse(continuation.intersects("/4", 0, 4))
+        assertTrue(continuation.intersects("/4", 4, 1))
+        assertFalse(continuation.intersects(null, 4, 1))
     }
 
     @Test fun previousAndNextCrossTwoSilentFilesInBothDirections() = runBlocking {

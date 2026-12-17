@@ -1,6 +1,8 @@
 package com.aryan.reader.epubreader
 
 import com.aryan.reader.epub.SourcePoint
+import com.aryan.reader.paginatedreader.NativeSpeechLine
+import com.aryan.reader.paginatedreader.data.RenderedSource
 import com.aryan.reader.epub.TocSection
 import com.aryan.reader.paginatedreader.data.IndexedBook
 import com.aryan.reader.paginatedreader.data.IndexedSource
@@ -25,6 +27,7 @@ internal sealed interface SpeechRead {
     }
 
     data class Silent(val page: Int) : SpeechRead
+    data object NoVisibleSpeech : SpeechRead
     data object Boundary : SpeechRead
     data object Unavailable : SpeechRead
     data object Superseded : SpeechRead
@@ -36,7 +39,9 @@ internal enum class SpeechMove { Previous, Next, Rebind }
  * traversal always returns an entire visible sentence across its page breaks. */
 internal class BookSpeech(private val book: IndexedBook) {
     private class Bound(val source: IndexedSource, val map: SourcePageMap, val firstPage: Int) {
-        val spans = map.pages.asSequence().flatten().groupBy { it.sentenceId }
+        val rendered = RenderedSource(source)
+        val ordered = map.pages.asSequence().flatten()
+        val spans = ordered.groupBy { it.sentenceId }
         fun pageFor(start: Int): Int {
             val page = map.pages.indexOfFirst { parts ->
                 parts.any { start in it.visibleStart until it.visibleEnd }
@@ -110,6 +115,48 @@ internal class BookSpeech(private val book: IndexedBook) {
             bound.sentence(point, part)?.let { return it }
         }
         return SpeechRead.Silent(page)
+    }
+
+    /** Lines arrive in visual order. A sliver of a continuation still selects
+     * its entire sentence. An illustration is not a missing or stale binding. */
+    suspend fun onLines(lines: List<NativeSpeechLine>, current: () -> Boolean): SpeechRead {
+        if (!current()) return SpeechRead.Superseded
+        for (line in lines) {
+            coroutineContext.ensureActive()
+            val bound = load(line.sourceIndex)
+            if (!current()) return SpeechRead.Superseded
+            if (bound == null) return SpeechRead.Unavailable
+            val base = bound.rendered.start(line.block) ?: return SpeechRead.Unavailable
+            val start = base + line.start
+            val end = base + line.end
+            for (part in bound.ordered) {
+                if (part.visibleEnd <= start) continue
+                if (part.visibleStart >= end) break
+                val left = maxOf(start, part.visibleStart)
+                val right = minOf(end, part.visibleEnd)
+                if ((left until right).all { bound.source.visible.text[it].isWhitespace() }) continue
+                val point = SourcePoint(line.sourceIndex, part.sentenceId.toInt())
+                if (point.ordinal != part.sentenceId) return SpeechRead.Unavailable
+                return bound.sentence(point) ?: SpeechRead.Unavailable
+            }
+        }
+        return SpeechRead.NoVisibleSpeech
+    }
+
+    /** Return-to-speech should not move a viewport that still shows the active
+     * sentence, even if a different sentence is the first one on screen. */
+    suspend fun visible(sentence: SpeechRead.Sentence, lines: List<NativeSpeechLine>, current: () -> Boolean): Boolean? {
+        if (!current()) return null
+        val bound = load(sentence.start.sourceIndex) ?: return null
+        if (!current() || sentence.logicalKey != bound.source.address.logical) return null
+        val parts = bound.spans[sentence.id] ?: return false
+        for (line in lines) {
+            if (line.sourceIndex != sentence.start.sourceIndex) continue
+            val base = bound.rendered.start(line.block) ?: return null
+            if (parts.any { maxOf(it.visibleStart, sentence.visibleStart, base + line.start) <
+                    minOf(it.visibleEnd, base + line.end) }) return true
+        }
+        return false
     }
 
     /** Rebind preserves the stable ID on reflow. If its text is hidden,

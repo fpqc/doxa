@@ -295,6 +295,14 @@ Signed aligned production 0.9.5 SHA-256 8f2a2a21c9897c7f1d3f1b24cf8ff76fedfa02c1
 
 **Next.** Bind manual vertical entry and return to actual visible ranges. Carry the source identity separately from the media session and assemble voice-sized utterances on demand. Keep the service cutover and queued speech matrix in 3a. Finish the rest of 3b and 3c before retiring the oracle and queues in Stage 4.
 
+### Stage 3a · vertical line entry and source order
+
+NativeSpeechLine snapshots local visible bounds and immutable text blocks. BookSpeech.onLines selects a whole visible sentence even if only its continuation is showing. Return checks the actual visible suffix. Tests distinguish an empty viewport, stale blocks, superseded lookups and mismatched sources. The service still uses the existing transport pending the switch.
+
+Gutenberg 10814 exposed a real source-order error in files 2 and 3. A parent list item with a trailing note emitted that note before its nested children. Preserve DOM order across the nested list and emit the remainder without a second marker. Reject the old semantic order at processing generation 45. The new synthetic case and the same corpus 704537456660887842 passed with all 2,331 pages in 224 Gutenberg files bound. No fixtures committed from the external corpus.
+
+Architecture, instrumentation compilation, 804 selected app tests and 3,223 shared tests passed. Signed aligned APK de984057e769d08943947831273fa8e06fc061e5e5d45e9de002f37429a4142a. Pixel Test 593–594 verified installed bytes, War and Peace reopen, vertical text and paginated return to the same passage. No performance testing. Address issue #1 before changing the speech transport.
+
 ## Android reading surface retirement · decision and validation
 
 Baseline 1271e796 on Doxa supersedes earlier instructions to decompose or improve the browser paths. Freeze the remaining search extraction here. Phases five through eight isolated browser capture, lifetime, turns and exit. Removing those dependencies first avoids splitting them again across search, navigation, speech and overlays. Keep the optimized render callback outside Scaffold, book identity, local pager reads and UI-thread save ordering. Keep shared renderer work easy to merge.

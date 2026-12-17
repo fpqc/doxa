@@ -87,6 +87,11 @@ class SourceNativeLayoutTest {
                             val at = part.content.text.indexOf("target")
                             val word = requireNotNull(view.ranges(part, at, at + 6)).single()
                             assertEquals(target, word.start)
+                            val speech = BookSpeech(index)
+                            val line = NativeSpeechLine(0, part, at, at + 1, 0f)
+                            val spoken = speech.onLines(listOf(line)) { true } as SpeechRead.Sentence
+                            assertEquals("Before target after.", spoken.text)
+                            assertEquals(true, speech.visible(spoken, listOf(line)) { true })
                             assertEquals(listOf(at until at + 6), view.displayed(part, word))
                         }
                     } finally {

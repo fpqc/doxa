@@ -537,13 +537,13 @@ internal fun NativeVerticalReaderScreen(
                 val lines = nativeSpeechLinesInViewport(rootWindowBounds, blockLayoutMap)
                 val chapterChunks = mutableMapOf<Int, List<TtsChunk>>()
                 for (line in lines) {
-                    val chunks = chapterChunks.getOrPut(line.chapter) {
-                        paginator.getTtsChunksForChapter(line.chapter).orEmpty()
+                    val chunks = chapterChunks.getOrPut(line.sourceIndex) {
+                        paginator.getTtsChunksForChapter(line.sourceIndex).orEmpty()
                     }
                     if (listState.isScrollInProgress || !syncPlaying) break
                     val chunk = chunks.firstOrNull { line.intersects(it.sourceCfi, it.startOffsetInSource, it.text.length) }
                     if (chunk != null) {
-                        syncTarget?.invoke(chunk.sourceCfi, chunk.startOffsetInSource, line.chapter)
+                        syncTarget?.invoke(chunk.sourceCfi, chunk.startOffsetInSource, line.sourceIndex)
                         break
                     }
                 }
@@ -644,7 +644,7 @@ internal fun NativeVerticalReaderScreen(
             if (locator == null) return false
             if (keepVisible && syncTarget != null && ttsHighlightInfo != null) {
                 if (manualSpeechScroll || nativeSpeechLinesInViewport(rootWindowBounds, blockLayoutMap).any {
-                        it.chapter == locator.chapterIndex &&
+                        it.sourceIndex == locator.chapterIndex &&
                             it.intersects(ttsHighlightInfo.blockCfi, ttsHighlightInfo.startAbs, ttsHighlightInfo.length)
                     }) return true
             }
@@ -3380,29 +3380,3 @@ internal fun checkLayoutMismatch(
         )
     }
 }
-
-private data class NativeSpeechLine(val chapter: Int, val cfi: String, val start: Int, val end: Int, val top: Float) {
-    fun intersects(source: String?, offset: Int, length: Int): Boolean =
-        cfi == source && length > 0 && offset < end && offset + length > start
-}
-
-private fun nativeSpeechLinesInViewport(
-    viewport: Rect,
-    layouts: ReactiveBlockMap
-): List<NativeSpeechLine> = buildList {
-    for ((chapter, layout, coords, block) in attachedSelectionBlocks(layouts)) {
-        val origin = coords.positionInWindow()
-        if (origin.y >= viewport.bottom || origin.y + coords.size.height <= viewport.top ||
-            origin.x >= viewport.right || origin.x + coords.size.width <= viewport.left) continue
-        val base = getTextBlockCharOffset(block)
-        val cfi = block.cfi ?: continue
-        for (line in layout.getLineForVerticalPosition((viewport.top - origin.y).coerceAtLeast(0f)) until layout.lineCount) {
-            val top = origin.y + layout.getLineTop(line)
-            if (top >= viewport.bottom) break
-            if (origin.y + layout.getLineBottom(line) <= viewport.top) continue
-            val start = layout.getLineStart(line)
-            val end = layout.getLineEnd(line, visibleEnd = true)
-            if (start < end) add(NativeSpeechLine(chapter, cfi, base + start, base + end, top))
-        }
-    }
-}.sortedBy { it.top }

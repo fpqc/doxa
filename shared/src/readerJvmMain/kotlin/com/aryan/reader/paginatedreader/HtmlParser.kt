@@ -1744,42 +1744,51 @@ internal class SemanticHtmlParser(
                     .merge(getElementStyle(child, inheritedStyle.customProperties))
                     .withResolvedFontFamily()
                     .withResolvedBlockResources()
-                val nestedLists = child.children().filter { nested ->
-                    nested.tagName().equals("ol", true) || nested.tagName().equals("ul", true)
-                }
-                val (text, spans, rubies) = buildSemanticTextAndSpans(
-                    rootElement = child,
-                    rootStyle = itemStyle,
-                    inheritedLinkHref = inheritedLinkHref,
-                    excludedNodes = nestedLists.toSet()
-                )
                 val marker = when {
                     listType.equals("none", ignoreCase = true) -> ""
                     ordered -> "${child.attr("value").toIntOrNull() ?: ordinal}."
                     else -> "•"
                 }
                 ordinal = (child.attr("value").toIntOrNull() ?: ordinal) + 1
-                val ownItem = SemanticListItem(
-                    text = text,
-                    spans = spans,
-                    style = lineHeightAnnotated(itemStyle),
-                    elementId = child.id().ifBlank { null },
-                    cfi = child.getCfiPath(),
-                    itemMarkerImage = itemStyle.blockStyle.listStyleImage?.let { resolveImagePath(it) },
-                    blockIndex = nextBlockIndex++,
-                    markerText = marker,
-                    rubies = rubies
-                )
-                val nestedItems = nestedLists.flatMap { nested ->
-                    if (nested.tagName().equals("ol", true) || nested.tagName().equals("ul", true)) {
-                        val nestedStyle = itemStyle
-                            .merge(getElementStyle(nested, itemStyle.customProperties))
-                            .withResolvedFontFamily()
-                            .withResolvedBlockResources()
-                        parseItems(nested, nestedStyle)
-                    } else emptyList()
+                // A nested list can be followed by more of the parent item.
+                // Emit each run in DOM order, without repeating the parent's marker.
+                val result = mutableListOf<SemanticListItem>()
+                val nodes = child.childNodes()
+                var start = 0
+                var offset = 0
+                fun emit(end: Int, last: Boolean) {
+                    val pieces = buildSemanticTextAndSpanChunksFromNodes(
+                        nodes.subList(start, end), itemStyle, child, inheritedLinkHref,
+                        includeGeneratedBefore = start == 0, includeGeneratedAfter = last
+                    )
+                    for (piece in pieces) {
+                        val first = start == 0 && offset == 0
+                        result += SemanticListItem(
+                            text = piece.text,
+                            spans = if (first) applyFirstLetterPseudoStyle(child, itemStyle, piece.text, piece.spans)
+                                else piece.spans,
+                            style = lineHeightAnnotated(itemStyle),
+                            elementId = if (first) child.id().ifBlank { null } else null,
+                            cfi = child.getCfiPath(),
+                            startCharOffsetInSource = offset,
+                            itemMarkerImage = if (first) itemStyle.blockStyle.listStyleImage?.let { resolveImagePath(it) } else null,
+                            blockIndex = nextBlockIndex++,
+                            markerText = if (first) marker else "",
+                            rubies = piece.rubies
+                        )
+                        offset += piece.text.length
+                    }
                 }
-                listOf(ownItem) + nestedItems
+                for ((i, node) in nodes.withIndex()) {
+                    if (node !is Element || !(node.tagName().equals("ol", true) || node.tagName().equals("ul", true))) continue
+                    emit(i, last = false)
+                    val nestedStyle = itemStyle.merge(getElementStyle(node, itemStyle.customProperties))
+                        .withResolvedFontFamily().withResolvedBlockResources()
+                    if (nestedStyle.blockStyle.display != "none") result += parseItems(node, nestedStyle)
+                    start = i + 1
+                }
+                emit(nodes.size, last = true)
+                result
             }
         }
         val items = parseItems(listElement, listStyle)
