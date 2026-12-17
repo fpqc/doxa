@@ -102,6 +102,16 @@ val verifyCodebaseArchitecture by tasks.registering {
             }
 
             val content = source.readText()
+            if (relativePath.startsWith("app/src/main/java/com/aryan/reader/epub/stream/")) {
+                val allowed = listOf("kotlin.", "java.text.", "java.util.", "com.aryan.reader.epub.stream.")
+                val imports = content.lineSequence().map { it.trim() }.filter { it.startsWith("import ") }
+                for (line in imports) {
+                    val name = line.removePrefix("import ").substringBefore(" as ")
+                    if (name != "com.aryan.reader.epub.SourcePoint" && allowed.none { name.startsWith(it) }) {
+                        violations += "$relativePath cannot depend on $name in the logical source map"
+                    }
+                }
+            }
             val isPortableSharedSource = relativePath.startsWith("shared/src/commonMain/") ||
                 relativePath.startsWith("shared/src/mobileMain/")
             if (isPortableSharedSource && forbiddenPortableImport.containsMatchIn(content)) {

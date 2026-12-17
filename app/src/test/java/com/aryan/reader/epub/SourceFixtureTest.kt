@@ -18,6 +18,7 @@ internal data class SourceFixture(
     val bodies: List<String>,
     val nav: List<String> = emptyList(),
     val ncx: List<String> = emptyList(),
+    val css: String = "",
 ) {
     fun epub(): ByteArray {
         val out = ByteArrayOutputStream()
@@ -36,7 +37,7 @@ internal data class SourceFixture(
             }
             entry("mimetype", "application/epub+zip")
             entry("META-INF/container.xml", """<container version="1.0" xmlns="urn:oasis:names:tc:opendocument:xmlns:container"><rootfiles><rootfile full-path="book.opf" media-type="application/oebps-package+xml"/></rootfiles></container>""")
-            fun html(body: String) = """<html xmlns="http://www.w3.org/1999/xhtml" xmlns:epub="http://www.idpf.org/2007/ops"><head><title>Fixture</title></head><body>$body</body></html>"""
+            fun html(body: String) = """<html xmlns="http://www.w3.org/1999/xhtml" xmlns:epub="http://www.idpf.org/2007/ops"><head><title>Fixture</title>${if (css.isEmpty()) "" else "<style>$css</style>"}</head><body>$body</body></html>"""
             val manifest = buildString {
                 bodies.forEachIndexed { i, body ->
                     append("""<item id="s$i" href="s$i.xhtml" media-type="application/xhtml+xml"/>""")
@@ -73,6 +74,9 @@ internal object SourceFixtures {
     val split = SourceFixture(two, listOf("s0.xhtml"))
     val front = SourceFixture(listOf("<p>Title</p>", "<p>Copyright</p>", "<p>Story</p>"), listOf("s2.xhtml"))
     val inline = SourceFixture(listOf("""<p>Before <span id="inside">after</span></p>"""), listOf("s0.xhtml#inside"))
+    const val condition = "@media (max-width: 400px) { p.x { display: none } }"
+    const val responsiveBody = """<p>First.</p><p class="x">Wide only.</p><p>Before <span id="inside">after</span>.</p>"""
+    val responsive = SourceFixture(listOf(responsiveBody), listOf("s0.xhtml#inside"), css = condition)
     val missing = inline.copy(nav = listOf("s0.xhtml#absent"))
     val reversed = SourceFixture(two, listOf("s1.xhtml", "s0.xhtml"))
     val none = SourceFixture(two)
