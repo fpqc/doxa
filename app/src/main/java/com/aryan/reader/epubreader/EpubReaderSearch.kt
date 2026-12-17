@@ -27,7 +27,6 @@ import androidx.compose.ui.focus.FocusRequester
 import androidx.compose.ui.text.SpanStyle
 import androidx.compose.ui.text.buildAnnotatedString
 import androidx.compose.ui.text.font.FontWeight
-import com.aryan.reader.RenderMode
 import com.aryan.reader.applyBookReplacementsToHtmlDocument
 import com.aryan.reader.shared.READER_SEARCH_BLOCK_BOUNDARY_TAGS
 import com.aryan.reader.shared.READER_SEARCH_SKIPPED_TAGS
@@ -36,16 +35,13 @@ import com.aryan.reader.shared.SearchResult
 import com.aryan.reader.shared.ReaderSearchState as SearchState
 import com.aryan.reader.epub.EpubBook
 import com.aryan.reader.epub.contentFilePath
-import com.aryan.reader.paginatedreader.IPaginator
 import com.aryan.reader.paginatedreader.sharedReaderBodyChunks
 import com.aryan.reader.shared.readerSearchMatchQuote
 import com.aryan.reader.shared.readerWordStartMatchOffsets
-import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.currentCoroutineContext
 import kotlinx.coroutines.ensureActive
 import kotlinx.coroutines.delay
-import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 import org.jsoup.Jsoup
 import org.jsoup.nodes.Element
@@ -331,51 +327,17 @@ internal fun epubSearchHighlightAndScrollScript(
     }
 }
 
-/**
- * Handles the navigation to a specific search result.
- */
-fun performSearchResultNavigation(
-    index: Int,
-    searchState: SearchState,
-    renderMode: RenderMode,
-    currentChapterIndex: Int,
-    loadedChunkCount: Int,
-    webView: WebView?,
-    paginator: IPaginator?,
-    coroutineScope: CoroutineScope,
-    onVerticalChapterChange: (chapterIndex: Int, chunkIndex: Int, result: SearchResult) -> Unit,
-    onVerticalScrollToResult: (result: SearchResult) -> Unit,
-    onPaginatedScrollToPage: suspend (pageIndex: Int) -> Unit
-) {
-    if (index !in searchState.searchResults.indices) return
-
-    val result = searchState.searchResults[index]
-    searchState.currentSearchResultIndex = index
-
-    when (renderMode) {
-        RenderMode.VERTICAL_SCROLL -> {
-            if (currentChapterIndex != result.locationInSource) {
-                onVerticalChapterChange(result.locationInSource, result.chunkIndex, result)
-            } else {
-                if (result.chunkIndex >= loadedChunkCount) {
-                    onVerticalChapterChange(result.locationInSource, result.chunkIndex, result)
-                } else {
-                    webView?.evaluateJavascript(
-                        epubSearchHighlightAndScrollScript(searchState.searchResults, result),
-                        null
-                    )
-                    onVerticalScrollToResult(result)
-                }
-            }
+/** Identity matters when the same occurrence is selected again during a chapter load. */
+internal class WebSearchJump(val hit: SearchResult) {
+    fun dispatch(results: List<SearchResult>, chunks: List<String>, loaded: Int, evaluate: (String) -> Unit) {
+        val index = hit.chunkIndex
+        // A placeholder can be present without its HTML. Supply only the target,
+        // leaving the contiguous loaded-chunk count to the document loader.
+        if (index >= loaded) {
+            val html = chunks.getOrNull(index) ?: return
+            evaluate("javascript:window.virtualization.appendChunk($index, '${escapeJsString(html)}');")
         }
-
-        RenderMode.PAGINATED -> {
-            paginator?.findPageForSearchResult(result) { pageIndex ->
-                coroutineScope.launch {
-                    onPaginatedScrollToPage(pageIndex)
-                }
-            }
-        }
+        evaluate(epubSearchHighlightAndScrollScript(results, hit))
     }
 }
 

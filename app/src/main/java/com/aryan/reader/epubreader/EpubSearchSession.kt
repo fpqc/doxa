@@ -90,6 +90,7 @@ internal class EpubSearchSession(
         val ticket = ++request
         queryJob?.cancel()
         navigation = null
+        webJump = null
         mark = null
         landing = null
         dragged = false
@@ -119,6 +120,7 @@ internal class EpubSearchSession(
     fun select(index: Int): SearchResult? {
         val hit = state.searchResults.getOrNull(index) ?: return null
         navigation = null
+        webJump = null
         mark = null
         landing = null
         dragged = false
@@ -132,6 +134,7 @@ internal class EpubSearchSession(
 
     fun results() {
         navigation = null
+        webJump = null
         mark = null
         landing = null
         dragged = false
@@ -151,6 +154,7 @@ internal class EpubSearchSession(
 
     fun rewind() {
         navigation = null
+        webJump = null
         mark = null
         landing = null
         atOrigin = true
@@ -178,7 +182,22 @@ internal class EpubSearchSession(
         }
     }
 
-    fun webLanding(hit: SearchResult) {
+    var webJump by mutableStateOf<WebSearchJump?>(null)
+        private set
+
+    fun queueWebJump(hit: SearchResult?) {
+        webJump = hit?.let(::WebSearchJump)
+    }
+
+    fun takeWebJump(expected: WebSearchJump, chapter: Int, ownsReadyView: Boolean): WebSearchJump? {
+        if (!ownsReadyView || webJump !== expected || expected.hit.locationInSource != chapter) return null
+        webJump = null
+        return expected
+    }
+
+    fun previewWeb(hit: SearchResult, chapter: Int, load: (Int, Int) -> Unit) {
+        queueWebJump(hit)
+        if (hit.locationInSource != chapter) load(hit.locationInSource, hit.chunkIndex)
         landing = ReaderLocator(
             chapterIndex = hit.locationInSource,
             cfi = "android-search:${hit.chunkIndex}:${hit.occurrenceIndexInLocation}",
@@ -214,6 +233,7 @@ internal class EpubSearchSession(
         queryJob?.cancel()
         queryJob = null
         navigation = null
+        webJump = null
         mark = null
         landing = null
         dragged = false

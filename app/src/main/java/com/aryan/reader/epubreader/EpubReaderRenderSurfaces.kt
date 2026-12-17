@@ -229,7 +229,6 @@ import com.aryan.reader.shared.ReaderMotionPolicy
 import com.aryan.reader.shared.hasSpendableBalance
 import com.aryan.reader.shared.ReaderSearchState as SearchState
 import com.aryan.reader.shared.ReaderTtsReplacementPreferences
-import com.aryan.reader.shared.SearchResult
 import com.aryan.reader.shared.SummarizationResult
 import com.aryan.reader.shared.findEpubBookmarkForLocation
 import com.aryan.reader.shared.reader.MobileEpubReaderBackAction
@@ -324,7 +323,6 @@ internal class EpubRenderState(
     val pullToNextProgressState: MutableState<Float>,
     val pullToPrevProgressState: MutableState<Float>,
     val recapResultState: MutableState<SummarizationResult?>,
-    val searchHighlightTargetState: MutableState<SearchResult?>,
     val showAiHubSheetState: MutableState<Boolean>,
     val showBarsState: MutableState<Boolean>,
     val showDictionaryUpsellDialogState: MutableState<Boolean>,
@@ -481,7 +479,6 @@ internal fun EpubRenderState.EpubReaderRenderSurfaces(
     var pullToPrevProgress by pullToPrevProgressState
     var recapResult by recapResultState
     val searchState = searchSession.state
-    var searchHighlightTarget by searchHighlightTargetState
     var showAiHubSheet by showAiHubSheetState
     var showBars by showBarsState
     var showDictionaryUpsellDialog by showDictionaryUpsellDialogState
@@ -975,40 +972,22 @@ internal fun EpubRenderState.EpubReaderRenderSurfaces(
                                             )
                                         }
 
-                                        LaunchedEffect(isWebViewReady, searchHighlightTarget) {
-                                            val target = searchHighlightTarget
-                                            Timber.tag("NavDiag").d("Effect(isWebViewReady=$isWebViewReady, target=$target) triggered for chapter $targetChapterIndex.")
-
-                                            if (isWebViewReady && target != null && target.locationInSource == targetChapterIndex &&
-                                                (!searchState.isSearchActive || (!searchSession.atOrigin &&
-                                                    target == searchState.searchResults.getOrNull(searchState.currentSearchResultIndex)))) {
-                                                Timber.tag("NavDiag").d("Highlighting condition met. Highlighting now.")
-                                                val webView = webViewRefForTts
-                                                if (webView != null) {
-                                                    // Chunk-scoped paint + quote-anchored scroll: the
-                                                    // ordinal only survives while the searched and the
-                                                    // painted text are identical, so the hit's context is
-                                                    // what actually finds the occurrence.
-                                                    val js = epubSearchHighlightAndScrollScript(
-                                                        searchState.searchResults,
-                                                        target
-                                                    )
-                                                    Timber.tag("NavDiag").d("Executing search highlight/scroll JS: $js")
-                                                    webView.evaluateJavascript(js) { result ->
-                                                        Timber.tag("NavDiag").d("JS highlight/scroll result: $result")
-                                                    }
-                                                    searchHighlightTarget = null
-                                                } else {
-                                                    Timber.tag("NavDiag").w("Highlight failed: WebView was null even after ready signal.")
-                                                    searchHighlightTarget = null
-                                                }
-                                            }
-                                        }
-
                                         var chapterView by remember(chapterKeyForWebView) { mutableStateOf<WebView?>(null) }
                                         fun ownsView(view: WebView): Boolean =
                                             isCurrentRenderedChapter() && currentRenderMode == RenderMode.VERTICAL_SCROLL &&
                                                 chapterView === view && webViewRefForTts === view
+
+                                        val pending = searchSession.webJump
+                                        LaunchedEffect(pending, chapterView, isWebViewReady, webViewRefForTts, targetChapterIndex) {
+                                            val view = chapterView ?: return@LaunchedEffect
+                                            val jump = searchSession.takeWebJump(
+                                                pending ?: return@LaunchedEffect, targetChapterIndex,
+                                                isWebViewReady && ownsView(view)
+                                            ) ?: return@LaunchedEffect
+                                            jump.dispatch(searchState.searchResults, chapterContent.chunks, loadedChunkCount) {
+                                                view.evaluateJavascript(it, null)
+                                            }
+                                        }
 
                                         fun turnChapter(direction: WebChapterDirection, pull: Boolean) {
                                             val view = chapterView ?: return
@@ -1488,6 +1467,7 @@ internal fun EpubRenderState.EpubReaderRenderSurfaces(
                                             },
                                             onWebViewInstanceCreated = { webView ->
                                                 if (isCurrentRenderedChapter()) {
+                                                    if (chapterView !== webView) isWebViewReady = false
                                                     chapterView = webView
                                                     webViewRefForTts = webView
                                                 } else {

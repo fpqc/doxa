@@ -170,7 +170,6 @@ import com.aryan.reader.ReaderThemePanel
 import com.aryan.reader.RenderMode
 import com.aryan.reader.audiobook.ACTION_AUDIOBOOK_STOP
 import com.aryan.reader.audiobook.AudiobookPlaybackService
-import com.aryan.reader.shared.SearchResult
 import com.aryan.reader.shared.recordedJumpQuote
 import com.aryan.reader.shared.search.bestReaderResultForLibraryHit
 import com.aryan.reader.shared.search.navigationQuote
@@ -870,8 +869,6 @@ fun EpubReaderHost(
     var detachedVerticalTtsChunkKey by remember { mutableStateOf<String?>(null) }
     var suppressNextVerticalTtsDetach by remember { mutableStateOf(false) }
 
-    val searchHighlightTargetState = remember { mutableStateOf<SearchResult?>(null) }
-    var searchHighlightTarget by searchHighlightTargetState
     val lastHighlightClickTimeState = remember { mutableLongStateOf(0L) }
     var lastHighlightClickTime by lastHighlightClickTimeState
     val lastScrollHideTimeState = remember { mutableLongStateOf(0L) }
@@ -3785,7 +3782,7 @@ fun EpubReaderHost(
                             }
                             if (chapterIndex != null && chapterIndex != currentChapterIndex) {
                                 navigation.chunkTargetOverride = targetChunk.coerceAtLeast(0)
-                                searchHighlightTarget = targetResult
+                                search.queueWebJump(targetResult)
                                 currentScrollYPosition = 0
                                 currentScrollHeightValue = 0
                                 currentChapterIndex = chapterIndex
@@ -3882,7 +3879,6 @@ fun EpubReaderHost(
 
     fun finishSearchJump() {
         search.close()
-        searchHighlightTarget = null
         keyboardController?.hide()
         focusManager.clearFocus()
         showBars = true
@@ -3891,7 +3887,6 @@ fun EpubReaderHost(
     fun leaveSearch(collapse: Boolean) {
         keyboardController?.hide()
         focusManager.clearFocus()
-        searchHighlightTarget = null
         val origin = search.origin
         val moved = currentRenderMode != RenderMode.PAGINATED || origin?.pageIndex?.let {
             paginatedPagerState.isScrollInProgress || bookPageToSpread(it) != paginatedPagerState.currentPage
@@ -3923,7 +3918,6 @@ fun EpubReaderHost(
 
     fun navigateToSearchResult(index: Int) {
         val hit = search.select(index) ?: return
-        searchHighlightTarget = null
         if (currentRenderMode == RenderMode.PAGINATED || isNativeVerticalMode) {
             val book = paginator as? BookPaginator ?: return
             search.previewNative(hit, book) { page, locator ->
@@ -3943,21 +3937,13 @@ fun EpubReaderHost(
             }
             return
         }
-        search.webLanding(hit)
-        performSearchResultNavigation(
-            index, searchState, currentRenderMode, currentChapterIndex, loadedChunkCount,
-            webViewRefForTts, paginator, scope,
-            onVerticalChapterChange = { chapter, chunk, result ->
-                initialScrollTargetForChapter = null
-                navigation.chunkTargetOverride = chunk
-                currentScrollYPosition = 0
-                currentScrollHeightValue = 0
-                currentChapterIndex = chapter
-                searchHighlightTarget = result
-            },
-            onVerticalScrollToResult = {},
-            onPaginatedScrollToPage = {}
-        )
+        search.previewWeb(hit, currentChapterIndex) { chapter, chunk ->
+            initialScrollTargetForChapter = null
+            navigation.chunkTargetOverride = chunk
+            currentScrollYPosition = 0
+            currentScrollHeightValue = 0
+            currentChapterIndex = chapter
+        }
     }
 
     // A cancelled swipe leaves the selected passage available to reopen.
@@ -4357,7 +4343,6 @@ fun EpubReaderHost(
         pullToNextProgressState = pullToNextProgressState,
         pullToPrevProgressState = pullToPrevProgressState,
         recapResultState = recapResultState,
-        searchHighlightTargetState = searchHighlightTargetState,
         showAiHubSheetState = showAiHubSheetState,
         showBarsState = showBarsState,
         showDictionaryUpsellDialogState = showDictionaryUpsellDialogState,

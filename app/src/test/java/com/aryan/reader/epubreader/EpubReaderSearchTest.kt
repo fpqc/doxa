@@ -1,23 +1,16 @@
 package com.aryan.reader.epubreader
 
 import androidx.compose.ui.text.buildAnnotatedString
-import com.aryan.reader.RenderMode
+import com.aryan.reader.paginatedreader.BookPaginator
+import com.aryan.reader.paginatedreader.Locator
+import io.mockk.coEvery
 import com.aryan.reader.shared.READER_SEARCH_BLOCK_BOUNDARY_TAGS
 import com.aryan.reader.shared.READER_SEARCH_SKIPPED_TAGS
 import com.aryan.reader.shared.SearchResult
-import com.aryan.reader.shared.ReaderSearchState as SearchState
 import com.aryan.reader.epub.EpubBook
 import com.aryan.reader.epub.EpubChapter
-import com.aryan.reader.paginatedreader.IPaginator
-import com.aryan.reader.paginatedreader.Page
-import com.aryan.reader.paginatedreader.TextContentBlock
 import io.mockk.mockk
-import io.mockk.verify
-import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.ExperimentalCoroutinesApi
-import kotlinx.coroutines.flow.Flow
-import kotlinx.coroutines.flow.emptyFlow
-import kotlinx.coroutines.test.UnconfinedTestDispatcher
 import kotlinx.coroutines.test.advanceUntilIdle
 import kotlinx.coroutines.test.runTest
 import org.junit.Assert.assertEquals
@@ -176,108 +169,65 @@ class EpubReaderSearchTest {
     }
 
     @Test
-    fun `vertical navigation changes chapter when needed and scrolls in place when chunk is loaded`() {
-        val result = searchResult(chapter = 1, chunk = 2, occurrence = 3)
-        val searchState = SearchState(CoroutineScope(UnconfinedTestDispatcher())) { emptyList() }.apply {
-            searchResults = listOf(result)
-        }
-        val webView = mockk<android.webkit.WebView>(relaxed = true)
-        val chapterChanges = mutableListOf<Triple<Int, Int, SearchResult>>()
-        val inPlaceScrolls = mutableListOf<SearchResult>()
-
-        performSearchResultNavigation(
-            index = 0,
-            searchState = searchState,
-            renderMode = RenderMode.VERTICAL_SCROLL,
-            currentChapterIndex = 0,
-            loadedChunkCount = 10,
-            webView = webView,
-            paginator = null,
-            coroutineScope = CoroutineScope(UnconfinedTestDispatcher()),
-            onVerticalChapterChange = { chapterIndex, chunkIndex, navResult ->
-                chapterChanges.add(Triple(chapterIndex, chunkIndex, navResult))
-            },
-            onVerticalScrollToResult = { inPlaceScrolls.add(it) },
-            onPaginatedScrollToPage = {}
-        )
-
-        assertEquals(listOf(Triple(1, 2, result)), chapterChanges)
-        assertTrue(inPlaceScrolls.isEmpty())
-        assertEquals(0, searchState.currentSearchResultIndex)
-
-        performSearchResultNavigation(
-            index = 0,
-            searchState = searchState,
-            renderMode = RenderMode.VERTICAL_SCROLL,
-            currentChapterIndex = 1,
-            loadedChunkCount = 3,
-            webView = webView,
-            paginator = null,
-            coroutineScope = CoroutineScope(UnconfinedTestDispatcher()),
-            onVerticalChapterChange = { chapterIndex, chunkIndex, navResult ->
-                chapterChanges.add(Triple(chapterIndex, chunkIndex, navResult))
-            },
-            onVerticalScrollToResult = { inPlaceScrolls.add(it) },
-            onPaginatedScrollToPage = {}
-        )
-
-        assertEquals(listOf(result), inPlaceScrolls)
-        verify {
-            webView.evaluateJavascript(
-                match { script -> script.contains("scrollToChunkOccurrence(2, 0)") },
-                null
-            )
-        }
+    fun `vertical navigation changes chapter when needed and scrolls in place when chunk is loaded`() = runTest {
+        val hit = searchResult(chapter = 1, chunk = 2, occurrence = 3)
+        val session = EpubSearchSession(this) { listOf(hit) }
+        val changes = mutableListOf<Pair<Int, Int>>()
+        session.previewWeb(hit, 0) { chapter, chunk -> changes.add(chapter to chunk) }
+        assertEquals(listOf(1 to 2), changes)
+        session.previewWeb(hit, 1) { _, _ -> error("No reload") }
+        val scripts = mutableListOf<String>()
+        session.takeWebJump(session.webJump!!, 1, true)!!.dispatch(listOf(hit), emptyList(), 3) { scripts.add(it) }
+        assertTrue(scripts.single().contains("scrollToChunkOccurrence(2, 0)"))
     }
 
     @Test
-    fun `vertical navigation reloads same chapter when target chunk has not been loaded`() {
-        val result = searchResult(chapter = 0, chunk = 5, occurrence = 0)
-        val searchState = SearchState(CoroutineScope(UnconfinedTestDispatcher())) { emptyList() }.apply {
-            searchResults = listOf(result)
+    fun `vertical navigation reloads same chapter when target chunk has not been loaded`() = runTest {
+        val hit = searchResult(chapter = 0, chunk = 5, occurrence = 0)
+        val session = EpubSearchSession(this) { listOf(hit) }
+        session.previewWeb(hit, 0) { _, _ -> error("Reload only the missing chunk") }
+        val scripts = mutableListOf<String>()
+        session.takeWebJump(session.webJump!!, 0, true)!!.dispatch(listOf(hit), List(6) { "chunk $it" }, 5) {
+            scripts.add(it)
         }
-        val chapterChanges = mutableListOf<Pair<Int, Int>>()
+        assertEquals(2, scripts.size)
+        assertTrue(scripts.first().contains("appendChunk(5, 'chunk 5')"))
+        assertTrue(scripts.last().contains("scrollToChunkOccurrence(5, 0)"))
+    }
 
-        performSearchResultNavigation(
-            index = 0,
-            searchState = searchState,
-            renderMode = RenderMode.VERTICAL_SCROLL,
-            currentChapterIndex = 0,
-            loadedChunkCount = 5,
-            webView = null,
-            paginator = null,
-            coroutineScope = CoroutineScope(UnconfinedTestDispatcher()),
-            onVerticalChapterChange = { chapterIndex, chunkIndex, _ -> chapterChanges.add(chapterIndex to chunkIndex) },
-            onVerticalScrollToResult = {},
-            onPaginatedScrollToPage = {}
-        )
-
-        assertEquals(listOf(0 to 5), chapterChanges)
+    @Test
+    fun webJumpWaitsForOwnerAndRejectsSupersededOrClosedRequests() = runTest {
+        val hit = searchResult(chapter = 1, chunk = 2, occurrence = 3)
+        val session = EpubSearchSession(this) { listOf(hit) }
+        session.queueWebJump(hit)
+        val old = session.webJump!!
+        session.queueWebJump(hit)
+        val latest = session.webJump!!
+        assertEquals(null, session.takeWebJump(old, 1, true))
+        assertEquals(null, session.takeWebJump(latest, 0, true))
+        assertEquals(null, session.takeWebJump(latest, 1, false))
+        assertEquals(latest, session.takeWebJump(latest, 1, true))
+        assertEquals(null, session.takeWebJump(latest, 1, true))
+        session.queueWebJump(hit)
+        val closing = session.webJump!!
+        session.close()
+        assertEquals(null, session.takeWebJump(closing, 1, true))
     }
 
     @Test
     fun `paginated navigation asks paginator for target page and invokes suspend scroll callback`() = runTest {
-        val result = searchResult(chapter = 0, chunk = 0, occurrence = 0)
-        val searchState = SearchState(this) { emptyList() }.apply { searchResults = listOf(result) }
-        val paginator = FakePaginator(pageForResult = 42)
+        val hit = searchResult(chapter = 0, chunk = 0, occurrence = 0)
+        val session = EpubSearchSession(this) { listOf(hit) }
+        val paginator = mockk<BookPaginator>()
+        val locator = Locator(0, 1, 4)
+        coEvery { paginator.findStableLocatorForSearchResult(hit) } returns locator
+        coEvery { paginator.findStablePageForLocator(locator) } returns 42
         val pages = mutableListOf<Int>()
-
-        performSearchResultNavigation(
-            index = 0,
-            searchState = searchState,
-            renderMode = RenderMode.PAGINATED,
-            currentChapterIndex = 0,
-            loadedChunkCount = 0,
-            webView = null,
-            paginator = paginator,
-            coroutineScope = this,
-            onVerticalChapterChange = { _, _, _ -> error("Unexpected vertical navigation") },
-            onVerticalScrollToResult = { error("Unexpected vertical scroll") },
-            onPaginatedScrollToPage = { pages.add(it) }
-        )
+        session.previewNative(hit, paginator) { page, target ->
+            assertEquals(locator, target)
+            pages.add(page)
+        }
         advanceUntilIdle()
-
-        assertEquals(result, paginator.lastSearchResult)
         assertEquals(listOf(42), pages)
     }
 
@@ -294,26 +244,11 @@ class EpubReaderSearchTest {
     }
 
     @Test
-    fun `navigation ignores out of bounds search result index`() {
-        val searchState = SearchState(CoroutineScope(UnconfinedTestDispatcher())) { emptyList() }
-        var called = false
-
-        performSearchResultNavigation(
-            index = 0,
-            searchState = searchState,
-            renderMode = RenderMode.VERTICAL_SCROLL,
-            currentChapterIndex = 0,
-            loadedChunkCount = 0,
-            webView = null,
-            paginator = null,
-            coroutineScope = CoroutineScope(UnconfinedTestDispatcher()),
-            onVerticalChapterChange = { _, _, _ -> called = true },
-            onVerticalScrollToResult = { called = true },
-            onPaginatedScrollToPage = { called = true }
-        )
-
-        assertTrue(!called)
-        assertEquals(-1, searchState.currentSearchResultIndex)
+    fun `navigation ignores out of bounds search result index`() = runTest {
+        val session = EpubSearchSession(this) { emptyList() }
+        assertEquals(null, session.select(0))
+        assertEquals(null, session.webJump)
+        assertEquals(-1, session.state.currentSearchResultIndex)
     }
 
     private fun writeChapter(root: java.io.File, relativePath: String, html: String) {
@@ -358,28 +293,4 @@ class EpubReaderSearchTest {
             chunkIndex = chunk,
             matchQuote = quote,
         )
-
-    private class FakePaginator(private val pageForResult: Int) : IPaginator {
-        var lastSearchResult: SearchResult? = null
-        override val totalPageCount: Int = 0
-        override val isLoading: Boolean = false
-        override val generation: Int = 0
-        override val pageShiftRequest: Flow<Int> = emptyFlow()
-        override fun getPageContent(pageIndex: Int): Page? = null
-        override suspend fun getChapterTextBlocks(chapterIndex: Int): List<TextContentBlock>? = null
-        override fun getChapterPathForPage(pageIndex: Int): String? = null
-        override fun getPlainTextForChapter(chapterIndex: Int): String? = null
-        override fun navigateToHref(currentChapterAbsPath: String, href: String, onNavigationComplete: (pageIndex: Int) -> Unit) = Unit
-        override fun findPageForSearchResult(result: SearchResult, onResult: (pageIndex: Int) -> Unit) {
-            lastSearchResult = result
-            onResult(pageForResult)
-        }
-        override fun findPageForAnchor(chapterIndex: Int, anchor: String?, onResult: (pageIndex: Int) -> Unit) = Unit
-        override fun findPageForCfi(chapterIndex: Int, cfi: String, onResult: (pageIndex: Int) -> Unit) = Unit
-        override fun findPageForCfiAndOffset(chapterIndex: Int, cfi: String, charOffset: Int): Int? = null
-        override fun findChapterIndexForPage(pageIndex: Int): Int? = null
-        override fun getCfiForPage(pageIndex: Int): String? = null
-        override fun onUserScrolledTo(pageIndex: Int) = Unit
-        override fun getActiveAnchorForPage(pageIndex: Int, tocAnchors: List<String>): String? = null
-    }
 }

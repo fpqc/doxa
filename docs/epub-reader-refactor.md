@@ -74,6 +74,14 @@ A preview tap enters full-screen reading from any page while retaining the selec
 
 668 selected app tests, shared Android host suite, architecture and optimized APK checks passed. Pixel Test 164–165 verified doctor 2/175 on page 92, full-screen highlight, center tap restore and page turn clearing even after turning back. Session 168 checked panning 53 to 54 and back. Final build 170–171 checked nurse 3/83 on 120, pan to 121, open the unmarked page, resume controls, pan back, open the still highlighted match and restore the original search. The vertical and multi-layout checks from Search 3 remain open.
 
+## Search 5 · WebView result delivery after 0.9.5
+
+The session replaces the host's pending result slot. Select once, invalidate stale requests on replacement or exit, and deliver once to the ready chapter view that still owns the document. A missing same-chapter chunk is supplied directly to its placeholder. The legacy dual renderer callback path has been removed. Its paginated test now exercises the actual stable locator and page resolution.
+
+669 selected tests, shared host suite, architecture, optimized assembly, ARM libraries, alignment and seven browser fixtures passed. Pixel Test 173–181 confirmed the first three doctor matches in War and Peace across chapters VII and XV and within XV. Back returned to chapter XXVI but at 4/6 instead of 6/6. The host currently stores a pixel offset for WebView search. Next capture a live CFI before keyboard resizing. Manually restored paginated page 173 and compared against the starting frame. Keep the 250 ms movement work separate from document readiness.
+
+Next push also needs Sync on illustration-only pages. A manual turn waits for a manual arrival on readable text. Automatic progress dwells for one second per textless page until speech can continue. Explicit pauses and book exit cancel the pending resume.
+
 ## Ebook script policy · f3f47bee
 
 Book scripts are disabled. Keep the policy before publication markup, including the chapter head. Android injects reader helpers through the host. Shared HTML authorizes only the generated reader bootstrap and runtime with a fresh nonce. Never authorize scripts by modifying assembled book HTML. MathML and TeX are passed as quoted data. Reader WebViews intercept navigation so an untrusted document cannot replace the protected page. Keep any future interactive-book viewer isolated from reader bridges.
