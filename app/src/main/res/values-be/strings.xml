@@ -560,7 +560,6 @@
     <string name="chapter">Раздзел</string>
     <string name="error_could_not_get_chapter_content">Не ўдалося атрымаць змесціва раздзела.</string>
     <string name="error_could_not_determine_chapter">Не ўдалося вызначыць бягучы раздзел.</string>
-    <string name="error_webview_not_available">WebView недаступны.</string>
     <string name="page_number_of_total">Старонка %1$d/%2$d</string>
     <string name="format_local">Лакальны фармат</string>
     <string name="format_global">Глабальны фармат</string>

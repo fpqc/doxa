@@ -20,7 +20,6 @@
 package com.aryan.reader.epubreader
 
 import timber.log.Timber
-import android.webkit.WebView
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.ui.focus.FocusRequester
@@ -35,7 +34,6 @@ import com.aryan.reader.shared.SearchResult
 import com.aryan.reader.shared.ReaderSearchState as SearchState
 import com.aryan.reader.epub.EpubBook
 import com.aryan.reader.epub.contentFilePath
-import com.aryan.reader.paginatedreader.sharedReaderBodyChunks
 import com.aryan.reader.shared.readerSearchMatchQuote
 import com.aryan.reader.shared.readerWordStartMatchOffsets
 import kotlinx.coroutines.Dispatchers
@@ -55,17 +53,7 @@ private const val EPUB_SEARCH_WINDOW_CHARS = 32_768
 private const val EPUB_SEARCH_SNIPPET_RADIUS = 35
 private const val EPUB_SEARCH_MAX_OVERLAP_CHARS = 4_096
 
-/**
- * Creates the search implementation for EPUB chapters.
- *
- * Chunking and matching come from `shared/` so the hits this produces are in
- * the reader's own text and chunk spaces: the same chunker that renders the
- * chapter, the same word-start rule the paginated locator uses, and the same
- * book replacements the reader applies. Footnote/endnote markup is ordinary
- * chapter text — what used to break was that each consumer counted occurrences
- * in a slightly different text, so one extra superscript marker upstream moved
- * every later hit to a neighbouring page.
- */
+/** Scan each chapter with bounded overlap. Both native modes resolve the same ordinal and quote. */
 fun createEpubSearcher(
     epubBook: EpubBook,
     replacementPreferences: () -> ReaderBookReplacementPreferences = { ReaderBookReplacementPreferences() },
@@ -90,10 +78,6 @@ fun createEpubSearcher(
                 if (!htmlFile.exists()) return@forEachIndexed
 
                 val doc = Jsoup.parse(htmlFile, "UTF-8")
-                // Remove exactly what the reader removes before it chunks the
-                // body, so hit chunk indexes stay in the rendered chunk space.
-                // The skipped tags themselves contribute no text (see
-                // EpubSearchWindow.visit), so they stay for chunk parity.
                 doc.select("script").remove()
                 // Native paragraphs already contain generated text. Use their exact
                 // characters for quote-bearing chapters, including ordinal and context.
@@ -103,7 +87,7 @@ fun createEpubSearcher(
                     if (!paragraphs.isNullOrEmpty()) {
                         var ordinal = 0
                         for (text in paragraphs) {
-                            val window = EpubSearchWindow(searchQuery, chapterIndex, chapter.title, 0, ordinal, results)
+                            val window = EpubSearchWindow(searchQuery, chapterIndex, chapter.title, ordinal, results)
                             window.visit(TextNode(text))
                             window.finish()
                             ordinal = window.occurrenceIndex
@@ -118,20 +102,9 @@ fun createEpubSearcher(
                     preferences = replacementPreferences(),
                     fileId = replacementFileId,
                 )
-                val chunks = sharedReaderBodyChunks(doc.body().childNodes().toList())
-                var occurrenceIndexInChapter = 0
-
-                chunks.forEachIndexed { chunkIndex, chunk ->
-                    occurrenceIndexInChapter = appendSearchResultsFromNodes(
-                        nodes = chunk.nodes,
-                        query = searchQuery,
-                        chapterIndex = chapterIndex,
-                        chapterTitle = chapter.title,
-                        chunkIndex = chunkIndex,
-                        occurrenceIndexInChapter = occurrenceIndexInChapter,
-                        results = results
-                    )
-                }
+                val window = EpubSearchWindow(searchQuery, chapterIndex, chapter.title, 0, results)
+                doc.body().childNodes().forEach(window::visit)
+                window.finish()
             } catch (cancelled: kotlinx.coroutines.CancellationException) {
                 throw cancelled
             } catch (e: Exception) {
@@ -147,35 +120,10 @@ fun createEpubSearcher(
     }
 }
 
-private fun appendSearchResultsFromNodes(
-    nodes: List<Node>,
-    query: String,
-    chapterIndex: Int,
-    chapterTitle: String,
-    chunkIndex: Int,
-    occurrenceIndexInChapter: Int,
-    results: MutableList<SearchResult>
-): Int {
-    val searchWindow = EpubSearchWindow(
-        query = query,
-        chapterIndex = chapterIndex,
-        chapterTitle = chapterTitle,
-        chunkIndex = chunkIndex,
-        initialOccurrenceIndex = occurrenceIndexInChapter,
-        results = results
-    )
-    nodes.forEach { node ->
-        searchWindow.visit(node)
-    }
-    searchWindow.finish()
-    return searchWindow.occurrenceIndex
-}
-
 private class EpubSearchWindow(
     private val query: String,
     private val chapterIndex: Int,
     private val chapterTitle: String,
-    private val chunkIndex: Int,
     initialOccurrenceIndex: Int,
     private val results: MutableList<SearchResult>
 ) {
@@ -248,11 +196,6 @@ private class EpubSearchWindow(
         buffer.delete(0, scanEndExclusive)
     }
 
-    /**
-     * Counts the matches in `[0, scanEndExclusive)` with the shared rule, so the
-     * ordinals recorded here mean the same thing to the paginated locator and
-     * to the WebView painter.
-     */
     private fun scanBuffer(scanEndExclusive: Int) {
         readerWordStartMatchOffsets(
             text = buffer,
@@ -285,7 +228,7 @@ private class EpubSearchWindow(
                 snippet = annotatedSnippet,
                 query = query,
                 occurrenceIndexInLocation = occurrenceIndex,
-                chunkIndex = chunkIndex,
+                chunkIndex = 0, // Required by the shared result model. Native locations are chapter-relative.
                 matchQuote = readerSearchMatchQuote(buffer, matchStart, query.length),
             )
         )
@@ -293,90 +236,16 @@ private class EpubSearchWindow(
     }
 }
 
-/**
- * Paints the query and scrolls to [result]'s own occurrence in the WebView.
- *
- * The scroll target is the hit's quote, not only its per-chunk ordinal: the
- * ordinal is trustworthy only while the searched text and the painted text are
- * identical, and the quote is what keeps a divergent chapter (footnote/endnote
- * markup, a replacement, a placeholder) on the intended occurrence.
- */
-internal fun epubSearchHighlightAndScrollScript(
-    results: List<SearchResult>,
-    result: SearchResult,
-    animate: Boolean = false,
-): String {
-    val relativeIndex = results
-        .filter { it.locationInSource == result.locationInSource && it.chunkIndex == result.chunkIndex }
-        .indexOf(result)
-        .coerceAtLeast(0)
-
-    return buildString {
-        append("javascript:window.clearSearchHighlights(); window.CURRENT_SEARCH_QUERY = '")
-        append(escapeJsString(result.query))
-        append("'; ")
-        append("window.scrollToChunkOccurrence(")
-        append(result.chunkIndex)
-        append(", ")
-        append(relativeIndex)
-        if (animate || result.matchQuote.isNotBlank()) {
-            append(", '")
-            append(escapeJsString(result.matchQuote))
-            append("'")
-        }
-        if (animate) append(", true")
-        append(");")
-    }
-}
-
-/** Identity matters when the same occurrence is selected again during a chapter load. */
-internal class WebSearchJump(val hit: SearchResult, private val animate: Boolean = false) {
-    var afterDispatch: (() -> Unit)? = null
-    fun dispatch(results: List<SearchResult>, chunks: List<String>, loaded: Int, evaluate: (String) -> Unit) {
-        val index = hit.chunkIndex
-        // A placeholder can be present without its HTML. Supply only the target,
-        // leaving the contiguous loaded-chunk count to the document loader.
-        if (index >= loaded) {
-            val html = chunks.getOrNull(index) ?: return finishDispatch()
-            evaluate("javascript:window.virtualization.appendChunk($index, '${escapeJsString(html)}');")
-        }
-        evaluate(epubSearchHighlightAndScrollScript(results, hit, animate))
-        finishDispatch()
-    }
-
-    private fun finishDispatch() {
-        val done = afterDispatch
-        afterDispatch = null
-        done?.invoke()
-    }
-}
-
 @Composable
 fun EpubReaderSearchEffects(
     searchState: SearchState,
-    webViewRef: WebView?,
-    currentChapterIndex: Int,
     focusRequester: FocusRequester,
     autoFocus: Boolean = true,
-    atOrigin: Boolean = false,
 ) {
-    LaunchedEffect(webViewRef, searchState.currentSearchResultIndex, currentChapterIndex, atOrigin) {
-        val hit = searchState.searchResults.getOrNull(searchState.currentSearchResultIndex)
-        if (atOrigin || hit?.locationInSource != currentChapterIndex) {
-            webViewRef?.evaluateJavascript("javascript:window.clearSearchHighlights();", null)
-        }
-    }
-
-    // 2. Focus Management (deep-links suppress the initial focus so the
-    // keyboard doesn't pop unprompted; manual opens re-enable it).
     LaunchedEffect(searchState.isSearchActive, autoFocus) {
-        if (searchState.isSearchActive) {
-            if (autoFocus) {
-                delay(100)
-                focusRequester.requestFocus()
-            }
-        } else {
-            webViewRef?.evaluateJavascript("javascript:window.clearSearchHighlights();", null)
+        if (searchState.isSearchActive && autoFocus) {
+            delay(100)
+            focusRequester.requestFocus()
         }
     }
 }

@@ -7,8 +7,6 @@
 // composable bounds generated method sizes.
 package com.aryan.reader.epubreader
 
-import com.aryan.reader.shared.ui.SharedMobileEpubLoading
-import android.webkit.WebView
 import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.EnterTransition
 import androidx.compose.animation.ExitTransition
@@ -47,7 +45,6 @@ import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
-import androidx.compose.runtime.MutableState
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableFloatStateOf
 import androidx.compose.runtime.mutableLongStateOf
@@ -130,9 +127,6 @@ internal fun EpubHighlightNoteEditorSheet(
     effectiveBg: Color,
     effectiveText: Color,
     activeHighlightPalette: List<Int>,
-    currentRenderMode: RenderMode,
-    currentChapterIndex: Int,
-    webViewRefForTts: WebView?,
     onOpenPaletteManager: () -> Unit,
     onColorChange: (UserHighlight, Int) -> Unit,
     onStyleChange: (UserHighlight, HighlightStyle) -> Unit,
@@ -172,13 +166,6 @@ internal fun EpubHighlightNoteEditorSheet(
         },
         onDelete = {
             userHighlights.remove(targetHighlight)
-
-            if (currentRenderMode == RenderMode.VERTICAL_SCROLL && targetHighlight.chapterIndex == currentChapterIndex) {
-                val cssClass = targetHighlight.color.cssClass
-                val jsCommand = "javascript:window.HighlightBridgeHelper.removeHighlightByCfi('${escapeJsString(
-                    targetHighlight.cfi)}', '$cssClass');"
-                webViewRefForTts?.evaluateJavascript(jsCommand, null)
-            }
             navigation.highlightToNoteCfi = null
         },
         onCopy = {
@@ -216,16 +203,12 @@ internal fun EpubFootnoteNavigationSheet(
     scope: CoroutineScope,
     currentChapterIndex: Int,
     currentRenderMode: RenderMode,
-    isNativeVerticalMode: Boolean,
     jumpToBookPage: suspend (Int, Locator?) -> Unit,
     effectiveBg: Color,
     effectiveText: Color,
     currentJumpLocator: () -> SharedReaderLocator?,
     onDestinationResolved: (Locator, SharedReaderLocator?, Int?, SharedReaderLocator?) -> Unit,
     scrollToNativeLocator: (Locator?, Int?, Int?) -> Unit,
-    onFragmentLoad: (String?) -> Unit,
-    onSelectChapter: (Int) -> Unit,
-    onClearInitialScrollTarget: () -> Unit
 ) {
     val activeFootnoteHtml = navigation.activeFootnoteHtml ?: return
     FootnoteBottomSheet(
@@ -261,20 +244,11 @@ internal fun EpubFootnoteNavigationSheet(
                     onDestinationResolved(it, currentLocator, targetPage, it.toEpubJumpLocator(targetPage))
                 }
                 when {
-                    isNativeVerticalMode -> scrollToNativeLocator(
+                    currentRenderMode == RenderMode.VERTICAL_SCROLL -> scrollToNativeLocator(
                         destination,
                         targetPage,
                         destination?.chapterIndex
                     )
-                    currentRenderMode == RenderMode.VERTICAL_SCROLL -> {
-                        val targetChapter = destination?.chapterIndex
-                            ?: targetPage?.let { bookPaginator?.findChapterIndexForPage(it) }
-                        if (targetChapter != null) {
-                            onFragmentLoad(hrefForNavigation.substringAfter('#', "").takeIf(String::isNotBlank))
-                            onClearInitialScrollTarget()
-                            onSelectChapter(targetChapter)
-                        }
-                    }
                     targetPage != null -> jumpToBookPage(targetPage, destination)
                 }
             }
@@ -297,11 +271,8 @@ internal fun EpubReaderPageSliderLayer(
     totalPages: Int,
     isTwoPageSpread: Boolean,
     totalBookPageCount: Int,
-    isNativeVerticalMode: Boolean,
     currentRenderMode: RenderMode,
     nativeVerticalTotalPages: Int,
-    clientHeightPx: Int,
-    webViewRefForTts: WebView?,
     paddingAboveJumpBar: Dp,
     isPageInfoVisible: Boolean,
     pageInfoPosition: PageInfoPosition,
@@ -320,13 +291,9 @@ internal fun EpubReaderPageSliderLayer(
 ) {
     fun scrollVertical(page: Int): Boolean {
         when {
-            isNativeVerticalMode -> scrollNativeProgress(
+            currentRenderMode == RenderMode.VERTICAL_SCROLL -> scrollNativeProgress(
                 nativeVerticalProgressForCompatPage(pageIndex = page - 1, totalPageCount = nativeVerticalTotalPages)
             )
-            currentRenderMode == RenderMode.VERTICAL_SCROLL -> {
-                val scrollY = (page - 1) * clientHeightPx
-                webViewRefForTts?.evaluateJavascript("window.scrollTo(0, $scrollY);", null)
-            }
             else -> return false
         }
         return true
@@ -343,7 +310,7 @@ internal fun EpubReaderPageSliderLayer(
         onOverviewBookmark = onOverviewBookmark.takeIf { overviewOpen },
         bookmarkPages = bookmarkPages,
         showBookPageCount = (currentRenderMode == RenderMode.PAGINATED && totalBookPageCount > 0) ||
-            (isNativeVerticalMode && nativeVerticalTotalPages > 0),
+            (currentRenderMode == RenderMode.VERTICAL_SCROLL && nativeVerticalTotalPages > 0),
         onOpenChapters = onOpenChapters,
         isVisible = isVisible,
         totalPages = totalPages,
@@ -418,9 +385,9 @@ internal fun EpubReaderPageSliderLayer(
 @Composable
 internal fun EpubReaderMusicianAutoScrollOverlay(
     scope: CoroutineScope,
-    webViewRefForTts: WebView?,
     motionPolicy: ReaderMotionPolicy,
-    currentClientHeightValue: Int,
+    scrollBy: (Float) -> Unit,
+    scrollToBoundary: (Boolean) -> Unit,
     triggerAutoScrollTempPause: (Long) -> Unit
 ) {
     var leftPulseTrigger by remember { mutableLongStateOf(0L) }
@@ -466,11 +433,7 @@ internal fun EpubReaderMusicianAutoScrollOverlay(
                                     leftPulseTrigger = System.currentTimeMillis()
                                     triggerAutoScrollTempPause(1000L)
 
-                                    scope.launch {
-                                        webViewRefForTts?.evaluateJavascript(
-                                            "window.scrollTo({ top: 0, behavior: 'auto' });", null
-                                        )
-                                    }
+                                scrollToBoundary(false)
                                     break
                                 }
                                 leftHoldProgress = elapsed / 1000f
@@ -486,10 +449,7 @@ internal fun EpubReaderMusicianAutoScrollOverlay(
                             up.consume()
                             leftPulseTrigger = System.currentTimeMillis()
                             triggerAutoScrollTempPause(600L)
-                            val amount = (currentClientHeightValue * 0.75f).toInt()
-                            webViewRefForTts?.evaluateJavascript(
-                                "window.scrollBy({ top: -${amount}, behavior: '${motionPolicy.webViewScrollBehavior()}' });", null
-                            )
+                            scrollBy(-size.height * 0.75f)
                         }
                     }
                 },
@@ -535,11 +495,7 @@ internal fun EpubReaderMusicianAutoScrollOverlay(
                                     rightPulseTrigger = System.currentTimeMillis()
                                     triggerAutoScrollTempPause(1000L)
 
-                                    scope.launch {
-                                        webViewRefForTts?.evaluateJavascript(
-                                            "window.scrollTo({ top: document.body.scrollHeight, behavior: 'auto' });", null
-                                        )
-                                    }
+                                scrollToBoundary(true)
                                     break
                                 }
                                 rightHoldProgress = elapsed / 1000f
@@ -555,10 +511,7 @@ internal fun EpubReaderMusicianAutoScrollOverlay(
                             up.consume()
                             rightPulseTrigger = System.currentTimeMillis()
                             triggerAutoScrollTempPause(600L)
-                            val amount = (currentClientHeightValue * 0.75f).toInt()
-                            webViewRefForTts?.evaluateJavascript(
-                                "window.scrollBy({ top: ${amount}, behavior: '${motionPolicy.webViewScrollBehavior()}' });", null
-                            )
+                            scrollBy(size.height * 0.75f)
                         }
                     }
                 },

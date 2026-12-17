@@ -82,11 +82,6 @@ internal class EpubJumpPages(
     }
 }
 
-internal fun webViewSliderJump(step: Int, chapter: Int, clientHeight: Int): ReaderLocator? {
-    if (step < 1) return null
-    return ReaderLocator(chapterIndex = chapter, cfi = "android-scroll:${(step - 1) * clientHeight}")
-}
-
 internal fun androidLocatorCfiToLocator(cfi: String): Locator? {
     val parts = cfi.takeIf { it.startsWith("android-locator:") }?.split(':') ?: return null
     return Locator(

@@ -560,7 +560,6 @@
     <string name="chapter">Capítulo</string>
     <string name="error_could_not_get_chapter_content">No se pudo obtener el contenido del capítulo.</string>
     <string name="error_could_not_determine_chapter">No se pudo determinar el capítulo actual.</string>
-    <string name="error_webview_not_available">WebView no está disponible.</string>
     <string name="page_number_of_total">Página %1$d/%2$d</string>
     <string name="format_local">Formato local</string>
     <string name="format_global">Formato global</string>

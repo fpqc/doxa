@@ -490,7 +490,6 @@
     <string name="pull_further_percent">Потяните дальше... (%1$d%%)</string>
     <string name="error_could_not_get_chapter_content">Не удалось загрузить содержимое главы.</string>
     <string name="error_could_not_determine_chapter">Не удалось определить текущую главу.</string>
-    <string name="error_webview_not_available">Компонент WebView недоступен.</string>
     <string name="page_number_of_total">Стр. %1$d из %2$d</string>
     <string name="format_local">Локальный</string>
     <string name="format_global">Глобальный</string>

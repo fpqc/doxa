@@ -490,7 +490,6 @@
     <string name="chapter">Chapitre</string>
     <string name="error_could_not_get_chapter_content">Impossible d\'obtenir le contenu du chapitre.</string>
     <string name="error_could_not_determine_chapter">Impossible de déterminer le chapitre actuel.</string>
-    <string name="error_webview_not_available">Vue web indisponible.</string>
     <string name="page_number_of_total">Page %1$d/%2$d</string>
     <string name="format_local">Format local</string>
     <string name="format_global">Format global</string>

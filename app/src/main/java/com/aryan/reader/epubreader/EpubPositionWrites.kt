@@ -4,7 +4,7 @@ import com.aryan.reader.paginatedreader.Locator
 
 /**
  * Main-thread record of positions handed to the save callback in this book session.
- * Only fallback flushes deduplicate. An exact WebView reply can refine the same locator.
+ * Only fallback flushes deduplicate. An exact position save can refine the same locator.
  */
 internal class EpubPositionWrites(initialLocator: Locator?, initialCfi: String?) {
     data class Flush(val locator: Locator, val cfi: String?)

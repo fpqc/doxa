@@ -16,7 +16,6 @@ import org.junit.Assert.assertTrue
 import org.junit.Rule
 import org.junit.Test
 import org.junit.rules.TemporaryFolder
-import org.jsoup.Jsoup
 import org.junit.runner.RunWith
 import org.robolectric.RobolectricTestRunner
 
@@ -50,7 +49,7 @@ class EpubReaderSearchTest {
     }
 
     @Test
-    fun `search records the chunk index the reader renders`() = runTest {
+    fun `search reaches late paragraphs`() = runTest {
         val root = temp.newFolder("chunked")
         val paragraphs = (1..25).joinToString("") { index ->
             if (index == 22) "<p>late target appears here</p>" else "<p>filler $index</p>"
@@ -60,13 +59,12 @@ class EpubReaderSearchTest {
 
         val result = createEpubSearcher(book)("target").single()
 
-        assertEquals(1, result.chunkIndex)
         assertEquals(0, result.occurrenceIndexInLocation)
         assertEquals("Chunky", result.locationTitle)
     }
 
     @Test
-    fun `search chunk index follows the reader into a wrapped chapter`() = runTest {
+    fun `search counts occurrences across a long wrapped chapter`() = runTest {
         val root = temp.newFolder("wrapped")
         val paragraphs = (1..25).joinToString("") { index ->
             if (index == 22) "<p>late target appears here</p>" else "<p>filler $index</p>"
@@ -77,15 +75,10 @@ class EpubReaderSearchTest {
 
         val result = createEpubSearcher(book)("target").single()
 
-        // The reader descends into the lone wrapper and renders several chunks, so
-        // "chunk 0 for every hit" was a lie that paged wrapped chapters to their
-        // first match.
-        val renderedChunks = splitBodyNodesIntoReaderChunks(
-            Jsoup.parse(java.io.File(root, "chapter.xhtml"), "UTF-8").body().childNodes().toList()
-        )
-        assertTrue(renderedChunks.size > 1)
-        assertEquals(1, result.chunkIndex)
-        assertTrue(renderedChunks[result.chunkIndex].html.contains("late target appears here"))
+        assertEquals("Wrapped", result.locationTitle)
+        assertEquals(0, result.occurrenceIndexInLocation)
+        val all = createEpubSearcher(book)("filler")
+        assertEquals((0 until 24).toList(), all.map { it.occurrenceIndexInLocation })
     }
 
     @Test
@@ -145,66 +138,6 @@ class EpubReaderSearchTest {
             val style = result.snippet.spanStyles.single()
             result.snippet.substring(style.start, style.end)
         })
-    }
-
-    @Test
-    fun `vertical navigation changes chapter when needed and scrolls in place when chunk is loaded`() = runTest {
-        val hit = searchResult(chapter = 1, chunk = 2, occurrence = 3)
-        val session = EpubSearchSession(this) { listOf(hit) }
-        val changes = mutableListOf<Pair<Int, Int>>()
-        session.previewWeb(hit, 0) { chapter, chunk -> changes.add(chapter to chunk) }
-        assertEquals(listOf(1 to 2), changes)
-        session.previewWeb(hit, 1) { _, _ -> error("No reload") }
-        val scripts = mutableListOf<String>()
-        session.takeWebJump(session.webJump!!, 1, true)!!.dispatch(listOf(hit), emptyList(), 3) { scripts.add(it) }
-        assertTrue(scripts.single().contains("scrollToChunkOccurrence(2, 0)"))
-    }
-
-    @Test
-    fun `vertical navigation reloads same chapter when target chunk has not been loaded`() = runTest {
-        val hit = searchResult(chapter = 0, chunk = 5, occurrence = 0)
-        val session = EpubSearchSession(this) { listOf(hit) }
-        session.previewWeb(hit, 0) { _, _ -> error("Reload only the missing chunk") }
-        val scripts = mutableListOf<String>()
-        session.takeWebJump(session.webJump!!, 0, true)!!.dispatch(listOf(hit), List(6) { "chunk $it" }, 5) {
-            scripts.add(it)
-        }
-        assertEquals(2, scripts.size)
-        assertTrue(scripts.first().contains("appendChunk(5, 'chunk 5')"))
-        assertTrue(scripts.last().contains("scrollToChunkOccurrence(5, 0)"))
-    }
-
-    @Test
-    fun webMotionRequiresEnabledSameChapterPreview() = runTest {
-        val hit = searchResult(chapter = 1, chunk = 2, occurrence = 3)
-        val session = EpubSearchSession(this) { listOf(hit) }
-        fun script(chapter: Int, animate: Boolean): String {
-            session.previewWeb(hit, chapter, animate) { _, _ -> }
-            val scripts = mutableListOf<String>()
-            session.takeWebJump(session.webJump!!, 1, true)!!.dispatch(listOf(hit), emptyList(), 3) { scripts.add(it) }
-            return scripts.single()
-        }
-        assertTrue(script(1, true).contains("scrollToChunkOccurrence(2, 0, '', true)"))
-        assertEquals(script(1, false), script(0, true))
-    }
-
-    @Test
-    fun webJumpWaitsForOwnerAndRejectsSupersededOrClosedRequests() = runTest {
-        val hit = searchResult(chapter = 1, chunk = 2, occurrence = 3)
-        val session = EpubSearchSession(this) { listOf(hit) }
-        session.queueWebJump(hit)
-        val old = session.webJump!!
-        session.queueWebJump(hit)
-        val latest = session.webJump!!
-        assertEquals(null, session.takeWebJump(old, 1, true))
-        assertEquals(null, session.takeWebJump(latest, 0, true))
-        assertEquals(null, session.takeWebJump(latest, 1, false))
-        assertEquals(latest, session.takeWebJump(latest, 1, true))
-        assertEquals(null, session.takeWebJump(latest, 1, true))
-        session.queueWebJump(hit)
-        val closing = session.webJump!!
-        session.close()
-        assertEquals(null, session.takeWebJump(closing, 1, true))
     }
 
     @Test
@@ -269,22 +202,10 @@ class EpubReaderSearchTest {
     }
 
     @Test
-    fun `highlight script carries the hit quote so a drifted text still lands on it`() {
-        val quoted = searchResult(chapter = 1, chunk = 2, occurrence = 3, quote = "gamma needle delta")
-        val results = listOf(quoted, searchResult(chapter = 1, chunk = 2, occurrence = 4))
-
-        val script = epubSearchHighlightAndScrollScript(results, quoted)
-
-        assertTrue(script.contains("clearSearchHighlights()"))
-        assertTrue(!script.contains("highlightAllOccurrences"))
-        assertTrue(script.contains("scrollToChunkOccurrence(2, 0, 'gamma needle delta')"))
-    }
-
-    @Test
     fun `navigation ignores out of bounds search result index`() = runTest {
         val session = EpubSearchSession(this) { emptyList() }
         assertEquals(null, session.select(0))
-        assertEquals(null, session.webJump)
+        assertEquals(null, session.verticalJump)
         assertEquals(-1, session.state.currentSearchResultIndex)
     }
 

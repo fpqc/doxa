@@ -45,17 +45,13 @@ import com.aryan.reader.epubreader.loadHiddenTools
 import com.aryan.reader.epubreader.loadToolOrder
 import com.aryan.reader.epubreader.loadPageInfoMode
 import com.aryan.reader.epubreader.loadPageInfoPosition
-import com.aryan.reader.epubreader.loadPullToTurn
-import com.aryan.reader.epubreader.loadPullToTurnMultiplier
 import com.aryan.reader.epubreader.loadSystemUiMode
 import com.aryan.reader.epubreader.loadTapToNavigateSetting
 import com.aryan.reader.epubreader.saveBottomTools
 import com.aryan.reader.epubreader.saveHiddenTools
 import com.aryan.reader.epubreader.savePageInfoMode
 import com.aryan.reader.epubreader.savePageInfoPosition
-import com.aryan.reader.epubreader.savePullToTurn
 import com.aryan.reader.epubreader.saveToolOrder
-import com.aryan.reader.epubreader.savePullToTurnMultiplier
 import com.aryan.reader.epubreader.saveReaderSettings
 import com.aryan.reader.epubreader.saveSystemUiMode
 import com.aryan.reader.epubreader.saveTapToNavigateSetting
@@ -87,7 +83,6 @@ import com.aryan.reader.shared.toSharedReaderTextAlign
 import com.aryan.reader.shared.reader.ReaderReadingMode
 import com.aryan.reader.shared.reader.ReaderSettings
 import com.aryan.reader.shared.reader.SharedReaderTextAlign
-import com.aryan.reader.shared.reader.pullToTurnEnabled
 import com.aryan.reader.shared.readerThemeById
 import com.aryan.reader.shared.sharedSettingsHubModel
 import com.aryan.reader.shared.toReaderSettings
@@ -605,8 +600,6 @@ private fun loadAndroidEpubReaderDefaultSettings(
         systemUiMode = loadSystemUiMode(context),
         pageInfoMode = loadPageInfoMode(context),
         pageInfoPosition = loadPageInfoPosition(context),
-        seamlessChapterNavigation = loadPullToTurn(context),
-        chapterTurnDragMultiplier = loadPullToTurnMultiplier(context)
     )
     return readerThemeById(base.themeId)?.toReaderSettings(base) ?: base
 }
@@ -648,8 +641,6 @@ private fun saveAndroidEpubReaderDefaultSettings(
     saveSystemUiMode(context, settings.systemUiMode)
     savePageInfoMode(context, settings.pageInfoMode)
     savePageInfoPosition(context, settings.pageInfoPosition)
-    savePullToTurn(context, settings.pullToTurnEnabled)
-    savePullToTurnMultiplier(context, settings.chapterTurnDragMultiplier)
     saveReaderThemeId(context, settings.themeId ?: "system")
     saveGlobalTextureTransparency(context, 1f - settings.textureAlpha.coerceIn(0f, 1f))
 }

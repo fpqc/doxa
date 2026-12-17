@@ -21,7 +21,6 @@ import androidx.compose.foundation.pager.PagerState
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
-import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.MutableState
 import androidx.compose.runtime.State
 import androidx.compose.runtime.getValue
@@ -83,7 +82,6 @@ internal class EpubRenderState(
     val currentRenderModeState: MutableState<RenderMode>,
     val currentScrollHeightValueState: MutableState<Int>,
     val currentScrollYPositionState: MutableState<Int>,
-    val isChapterReadyForBookmarkCheckState: MutableState<Boolean>,
     val isPagerInitializedState: MutableState<Boolean>,
     val lastKnownLocatorState: MutableState<Locator?>,
     val nativeVerticalCurrentPageState: MutableState<Int>,
@@ -159,7 +157,6 @@ internal fun EpubRenderState.EpubReaderRenderSurfaces(
     var currentRenderMode by currentRenderModeState
     var currentScrollHeightValue by currentScrollHeightValueState
     var currentScrollYPosition by currentScrollYPositionState
-    var isChapterReadyForBookmarkCheck by isChapterReadyForBookmarkCheckState
     var isPagerInitialized by isPagerInitializedState
     val eInkProfile = LocalEInkDisplay.current
     // The schedule is only as long as the panel can honour it: a device with no refresh
@@ -278,9 +275,6 @@ internal fun EpubRenderState.EpubReaderRenderSurfaces(
                                     Text(stringResource(R.string.no_chapters_available))
                                 }
                             } else {
-                                LaunchedEffect(currentChapterIndex) {
-                                    isChapterReadyForBookmarkCheck = true
-                                }
                                 NativeVerticalReaderScreen(
                                     onSyncToChunk = onSyncToChunk,
                                     syncScrollWhilePlaying = onSyncToChunk != null && !showBars && ttsState.isPlaying,

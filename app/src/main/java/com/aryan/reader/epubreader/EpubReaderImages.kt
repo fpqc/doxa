@@ -24,7 +24,6 @@ data class EpubReaderImageReference(
     val chapterTitle: String,
     val elementId: String?,
     val ordinalInChapter: Int,
-    val chunkIndex: Int?,
     val intrinsicWidth: Int?,
     val intrinsicHeight: Int?
 ) {
@@ -89,7 +88,6 @@ fun EpubBook.readerImageReferencesForDrawer(): List<EpubReaderImageReference> {
                 chapterTitle = chapter.title.ifBlank { "Chapter ${chapterIndex + 1}" },
                 elementId = element.id().ifBlank { null },
                 ordinalInChapter = ordinal,
-                chunkIndex = element.readerTopLevelBodyChildIndex()?.let { it / 20 },
                 intrinsicWidth = element.readerImageDimension("width"),
                 intrinsicHeight = element.readerImageDimension("height")
             )
@@ -124,18 +122,6 @@ private fun Element.readerImageSource(): String? {
 private fun Element.readerImageDimension(attribute: String): Int? {
     val raw = attr(attribute).trim().takeIf { it.isNotBlank() } ?: return null
     return Regex("""\d+""").find(raw)?.value?.toIntOrNull()?.takeIf { it > 0 }
-}
-
-private fun Element.readerTopLevelBodyChildIndex(): Int? {
-    val body = ownerDocument()?.body() ?: return null
-    val effective = effectiveReaderChunkNodes(body.childNodes().toList())
-    var node: org.jsoup.nodes.Node? = this
-    while (node != null) {
-        val index = effective.indexOf(node)
-        if (index >= 0) return index
-        node = node.parent()
-    }
-    return null
 }
 
 private fun resolveReaderImageSource(

@@ -27,12 +27,6 @@ internal class EpubBookProgress(chapters: List<EpubChapter>) {
         return page(chapter, bounded, chapter == lastChapter && size > 0 && bounded == size)
     }
 
-    fun web(chapter: Int, scrollY: Int, scrollHeight: Int, clientHeight: Int): Float {
-        val fraction = mobileEpubChapterScrollFraction(scrollY, scrollHeight, clientHeight)
-        val atEnd = chapter == lastChapter && scrollY + clientHeight >= scrollHeight - 2
-        return page(chapter, (fraction * length(chapter)).toLong(), atEnd)
-    }
-
     fun nativePage(chapter: Int, pageOffset: Long, locatorOffset: Int, lastPage: Boolean): Float {
         val limit = if (chapter in 0..lastChapter) length(chapter) else Long.MAX_VALUE
         val offset = locatorOffset.toLong().coerceIn(0L, limit)

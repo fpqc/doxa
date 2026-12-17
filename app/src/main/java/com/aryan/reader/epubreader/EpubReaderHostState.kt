@@ -216,8 +216,6 @@ internal class EpubReaderReadingPrefsState(private val context: Context) {
     var screenOrientationMode by mutableStateOf(loadReaderScreenOrientationMode(context))
     var rightToLeftPagination by mutableStateOf(loadEpubRightToLeftPagination(context))
     var showScreenOrientationSheet by mutableStateOf(false)
-    var pullToTurnEnabled by mutableStateOf(loadPullToTurn(context))
-    var pullToTurnMultiplier by mutableFloatStateOf(loadPullToTurnMultiplier(context))
     var hideImages by mutableStateOf(loadHideImages(context))
     var pageSpreadMode by mutableStateOf(loadPageSpreadMode(context))
     var showVisualOptionsSheet by mutableStateOf(false)
@@ -251,10 +249,8 @@ internal class EpubReaderNavigationState {
     var showJustifyWarningDialog by mutableStateOf(false)
     var isNavigatingByToc by mutableStateOf(false)
 
-    var chunkTargetOverride by mutableStateOf<Int?>(null)
 
     var isNavigatingToPosition by mutableStateOf(false)
-    val webChapterTurns = EpubWebChapterTurns()
     var showInsufficientCreditsDialog by mutableStateOf(false)
     // Spend-guard notice from workers: ("RATE_LIMITED"|"DAILY_SPEND_LIMIT", retryAfterSeconds).
     var aiSpendNotice by mutableStateOf<Pair<String, Int>?>(null)

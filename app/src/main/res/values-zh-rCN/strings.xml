@@ -560,7 +560,6 @@
     <string name="chapter">章节</string>
     <string name="error_could_not_get_chapter_content">无法获取章节内容。</string>
     <string name="error_could_not_determine_chapter">无法确定当前章节。</string>
-    <string name="error_webview_not_available">WebView 不可用。</string>
     <string name="page_number_of_total">第 %1$d/%2$d 页</string>
     <string name="format_local">本地图书格式</string>
     <string name="format_global">全局格式</string>

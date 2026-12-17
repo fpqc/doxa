@@ -3,7 +3,6 @@ package com.aryan.reader.epubreader
 import com.aryan.reader.paginatedreader.Locator
 import org.junit.Assert.*
 import org.junit.Test
-import org.jsoup.Jsoup
 
 class EpubRendererSwitchTest {
     private val requests = EpubReaderVerticalScrollRequests()
@@ -25,25 +24,13 @@ class EpubRendererSwitchTest {
     }
 
     @Test
-    fun missingWebCaptureKeepsSameChapterOffset() {
+    fun missingPageKeepsSameChapterOffset() {
         assertEquals(passage, requests.prepareNativeEntry(7, null, passage))
     }
 
     @Test
     fun staleCaptureCannotOpenThePreviousChapter() {
         assertEquals(Locator(8, 0, 0), requests.prepareNativeEntry(8, passage, passage))
-    }
-
-    @Test
-    fun onlyLiftedContainersNeedAnExtraCfiStep() {
-        val paragraphs = "<p>text</p>".repeat(21)
-        fun lifted(html: String) = splitBodyNodesIntoReaderChunks(
-            Jsoup.parseBodyFragment(html).body().childNodes()
-        ).first().liftedFromWrapper
-        assertTrue(lifted("  <section>$paragraphs</section>"))
-        assertFalse(lifted(paragraphs))
-        assertFalse(lifted("<section><p>short</p></section>"))
-        assertFalse(lifted("<h1>Title</h1><div>$paragraphs</div>"))
     }
 
     @Test

@@ -4,23 +4,7 @@ import org.junit.Assert.assertTrue
 import org.junit.Test
 import java.io.File
 
-/**
- * The vertical reader can only persist its position once the virtualized restore scroll has
- * settled, and it must be able to flush the position it already resolved when the app leaves the
- * foreground. Both behaviours live inside the reader composable, so these invariants are guarded
- * at the source level the way [com.aryan.reader.StartupDeferralPolicyTest] does for startup.
- */
 class EpubReaderPositionDurabilityTest {
-
-    @Test
-    fun `scroll stop auto save is gated on the restore settle state`() {
-        val source = readEpubReaderScreenSource()
-        val debounce = source.substringAfter("if (!shouldSaveVerticalOpenPosition(")
-            .substringBefore("webViewRefForTts?.evaluateJavascript")
-
-        assertTrue(debounce.contains("isRestoreSettled = isVerticalRestoreSettled"))
-        assertTrue(debounce.contains("delay(1500L)"))
-    }
 
     @Test
     fun `lifecycle observer flushes the resolved position on pause and stop`() {
@@ -38,7 +22,7 @@ class EpubReaderPositionDurabilityTest {
     fun `reader teardown flushes the resolved position`() {
         val source = readEpubReaderScreenSource()
         val dispose = source.substringAfter("DisposableEffect(Unit) {")
-            .substringBefore("LaunchedEffect(verticalRestoreStartedAtMillis")
+            .substringBefore("val runRecap =")
 
         assertTrue(dispose.contains("flushInMemoryReadingPosition(\"reader_dispose\")"))
     }
@@ -61,16 +45,11 @@ class EpubReaderPositionDurabilityTest {
     }
 
     @Test
-    fun `live capture waits for the webview and falls back to the flush`() {
-        val source = readEpubReaderScreenSource()
-        val capture = source.substringAfter("suspend fun captureLiveReadingPosition")
-            .substringBefore("fun ensureVerticalChunksLoaded")
-
-        assertTrue(capture.contains("currentWebPosition()"))
-        val query = readSource("epubreader/EpubWebPosition.kt")
-        assertTrue(source.contains("return captureWebPosition("))
-        assertTrue(query.contains("withTimeoutOrNull(CAPTURE_LIVE_POSITION_TIMEOUT_MS)"))
-        assertTrue(query.contains("readingPositionCfiFromJavascriptResult"))
+    fun nativeCaptureUsesTheViewportAndGuardsAnUnrestoredPager() {
+        val capture = readEpubReaderScreenSource().substringAfter("suspend fun captureLiveReadingPosition")
+            .substringBefore("suspend fun saveActiveTtsPosition")
+        assertTrue(capture.contains("currentNativeVerticalLocator()"))
+        assertTrue(capture.contains("shouldSavePaginatedOpenPosition("))
         assertTrue(capture.contains("flushInMemoryReadingPosition(reason)"))
         assertTrue(capture.contains("saveResolvedLocatorPosition"))
     }

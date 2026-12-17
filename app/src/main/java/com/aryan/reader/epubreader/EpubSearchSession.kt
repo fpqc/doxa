@@ -13,7 +13,6 @@ import com.aryan.reader.shared.ReaderLocator
 import com.aryan.reader.shared.ReaderSearchState
 import com.aryan.reader.shared.SearchResult
 import kotlinx.coroutines.CancellationException
-import kotlinx.coroutines.CoroutineStart
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.launch
@@ -86,29 +85,12 @@ internal class EpubSearchSession(
         state.showSearchResultsPanel = false
     }
 
-    private var originJob: Job? = null
-
-    // Ask the current document before the IME resizes it. Retain the pixel
-    // fallback if the view is replaced or the user has already left the page.
-    fun captureOrigin(query: suspend () -> EpubWebPosition) {
-        if (!state.isSearchActive || previewed) return
-        originJob?.cancel()
-        originJob = scope.launch(start = CoroutineStart.UNDISPATCHED) {
-            val exact = query() as? EpubWebPosition.Exact ?: return@launch
-            currentCoroutineContext().ensureActive()
-            if (!previewed && state.isSearchActive && origin?.chapterIndex == exact.locator.chapterIndex) {
-                origin = exact.locator.toEpubJumpLocator(cfiOverride = exact.cfi)
-            }
-        }
-    }
-
     fun submit() {
         val query = draft.trim()
         if (query.isEmpty() || !state.isSearchActive) return
         val ticket = ++request
         queryJob?.cancel()
         navigation = null
-        webJump = null
         mark = null
         landing = null
         dragged = false
@@ -138,7 +120,6 @@ internal class EpubSearchSession(
     fun select(index: Int): SearchResult? {
         val hit = state.searchResults.getOrNull(index) ?: return null
         navigation = null
-        webJump = null
         mark = null
         landing = null
         dragged = false
@@ -152,7 +133,6 @@ internal class EpubSearchSession(
 
     fun results() {
         navigation = null
-        webJump = null
         mark = null
         landing = null
         dragged = false
@@ -172,7 +152,6 @@ internal class EpubSearchSession(
 
     fun rewind() {
         navigation = null
-        webJump = null
         mark = null
         landing = null
         atOrigin = true
@@ -191,10 +170,6 @@ internal class EpubSearchSession(
     // Done can arrive before the first page is resolved. Commit only that
     // exact request, even if a later retarget selects the same ordinal.
     fun whenSettled(index: Int, commit: () -> Unit) {
-        webJump?.let { pending ->
-            pending.afterDispatch = { whenSettled(index, commit) }
-            return
-        }
         val job = navigation
         val ticket = request
         scope.launch {
@@ -226,29 +201,6 @@ internal class EpubSearchSession(
             }
         }
         finish()
-    }
-
-    var webJump by mutableStateOf<WebSearchJump?>(null)
-        private set
-
-    fun queueWebJump(hit: SearchResult?) {
-        webJump = hit?.let { WebSearchJump(it) }
-    }
-
-    fun takeWebJump(expected: WebSearchJump, chapter: Int, ownsReadyView: Boolean): WebSearchJump? {
-        if (!ownsReadyView || webJump !== expected || expected.hit.locationInSource != chapter) return null
-        webJump = null
-        return expected
-    }
-
-    fun previewWeb(hit: SearchResult, chapter: Int, animate: Boolean = false, load: (Int, Int) -> Unit) {
-        webJump = WebSearchJump(hit, animate && hit.locationInSource == chapter)
-        if (hit.locationInSource != chapter) load(hit.locationInSource, hit.chunkIndex)
-        landing = ReaderLocator(
-            chapterIndex = hit.locationInSource,
-            cfi = "android-search:${hit.chunkIndex}:${hit.occurrenceIndexInLocation}",
-            textQuote = hit.recordedJumpQuote()
-        )
     }
 
     var verticalJump by mutableStateOf<NativeSearchJump?>(null)
@@ -294,14 +246,11 @@ internal class EpubSearchSession(
     }
 
     fun close() {
-        originJob?.cancel()
-        originJob = null
         readingSpread = null
         ++request
         queryJob?.cancel()
         queryJob = null
         navigation = null
-        webJump = null
         mark = null
         landing = null
         dragged = false

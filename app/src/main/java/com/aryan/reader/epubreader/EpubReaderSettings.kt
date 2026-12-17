@@ -161,7 +161,6 @@ private const val READ_ALOUD_SYNC_KEY = "read_aloud_sync"
 private const val SYSTEM_UI_MODE_KEY = "reader_system_ui_mode"
 private const val PAGE_INFO_MODE_KEY = "reader_page_info_mode"
 private const val PAGE_INFO_POSITION_KEY = "reader_page_info_position"
-private const val PULL_TO_TURN_ENABLED_KEY = "reader_pull_to_turn_enabled"
 private const val HIDE_IMAGES_KEY = "reader_hide_images"
 private const val PAGE_SPREAD_MODE_KEY = "reader_page_spread_mode"
 private const val PERCEPTION_LINES_ENABLED_KEY = "reader_perception_lines_enabled"
@@ -384,16 +383,6 @@ fun loadPageInfoPosition(context: Context): PageInfoPosition {
     return PageInfoPosition.entries.find { it.id == id } ?: PageInfoPosition.BOTTOM
 }
 
-fun savePullToTurn(context: Context, enabled: Boolean) {
-    val prefs = context.getSharedPreferences(SETTINGS_PREFS_NAME, Context.MODE_PRIVATE)
-    prefs.edit { putBoolean(PULL_TO_TURN_ENABLED_KEY, enabled) }
-}
-
-fun loadPullToTurn(context: Context): Boolean {
-    val prefs = context.getSharedPreferences(SETTINGS_PREFS_NAME, Context.MODE_PRIVATE)
-    return prefs.getBoolean(PULL_TO_TURN_ENABLED_KEY, true)
-}
-
 fun saveHideImages(context: Context, hideImages: Boolean) {
     val prefs = context.getSharedPreferences(SETTINGS_PREFS_NAME, Context.MODE_PRIVATE)
     prefs.edit { putBoolean(HIDE_IMAGES_KEY, hideImages) }
@@ -414,18 +403,6 @@ fun loadPageSpreadMode(context: Context): ReaderPageSpreadMode {
     val name = prefs.getString(PAGE_SPREAD_MODE_KEY, ReaderPageSpreadMode.SINGLE.name)
     return runCatching { ReaderPageSpreadMode.valueOf(name ?: ReaderPageSpreadMode.SINGLE.name) }
         .getOrDefault(ReaderPageSpreadMode.SINGLE)
-}
-
-private const val PULL_TO_TURN_MULTIPLIER_KEY = "reader_pull_to_turn_multiplier"
-
-fun savePullToTurnMultiplier(context: Context, multiplier: Float) {
-    val prefs = context.getSharedPreferences(SETTINGS_PREFS_NAME, Context.MODE_PRIVATE)
-    prefs.edit { putFloat(PULL_TO_TURN_MULTIPLIER_KEY, multiplier) }
-}
-
-fun loadPullToTurnMultiplier(context: Context): Float {
-    val prefs = context.getSharedPreferences(SETTINGS_PREFS_NAME, Context.MODE_PRIVATE)
-    return prefs.getFloat(PULL_TO_TURN_MULTIPLIER_KEY, 1.0f)
 }
 
 fun loadSpreadGapDp(context: Context): Float {
@@ -1208,10 +1185,6 @@ fun VisualOptionsSheet(
     onPageInfoModeChange: (PageInfoMode) -> Unit,
     pageInfoPosition: PageInfoPosition,
     onPageInfoPositionChange: (PageInfoPosition) -> Unit,
-    pullToTurnEnabled: Boolean,
-    onPullToTurnChange: (Boolean) -> Unit,
-    pullToTurnMultiplier: Float,
-    onPullToTurnMultiplierChange: (Float) -> Unit,
     hideImages: Boolean,
     onHideImagesChange: (Boolean) -> Unit,
     pageSpreadMode: ReaderPageSpreadMode,
@@ -1228,10 +1201,6 @@ fun VisualOptionsSheet(
         onPageInfoModeChange = onPageInfoModeChange,
         pageInfoPosition = pageInfoPosition,
         onPageInfoPositionChange = onPageInfoPositionChange,
-        pullToTurnEnabled = pullToTurnEnabled,
-        onPullToTurnChange = onPullToTurnChange,
-        pullToTurnMultiplier = pullToTurnMultiplier,
-        onPullToTurnMultiplierChange = onPullToTurnMultiplierChange,
         hideImages = hideImages,
         onHideImagesChange = onHideImagesChange,
         maxSheetHeight = maxSheetHeight,
@@ -1246,11 +1215,6 @@ fun VisualOptionsSheet(
             pageInfoOptions = PageInfoMode.entries.associateWith { stringResource(it.titleRes) },
             progressBarPosition = stringResource(R.string.visual_options_progress_bar_position),
             pageInfoPositionOptions = PageInfoPosition.entries.associateWith { stringResource(it.titleRes) },
-            seamlessChapter = stringResource(R.string.visual_options_seamless_chapter),
-            seamlessChapterDescription = stringResource(R.string.visual_options_seamless_chapter_desc),
-            pullDistance = stringResource(R.string.setting_pull_distance_change_chapter),
-            shortDistance = stringResource(R.string.label_short),
-            longDistance = stringResource(R.string.label_long),
             hideImages = stringResource(R.string.visual_options_hide_images),
             hideImagesDescription = stringResource(R.string.visual_options_hide_images_desc),
             pageSpread = stringResource(R.string.visual_options_epub_page_spread),

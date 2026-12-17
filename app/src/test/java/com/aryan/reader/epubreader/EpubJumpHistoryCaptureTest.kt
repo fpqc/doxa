@@ -89,12 +89,6 @@ class EpubJumpHistoryCaptureTest {
     }
 
     @Test
-    fun webViewStepIsChapterRelativeAndDoesNotNeedPagination() {
-        assertNull(webViewSliderJump(0, 3, 720))
-        assertEquals(ReaderLocator(chapterIndex = 3, cfi = "android-scroll:1440"), webViewSliderJump(3, 3, 720))
-    }
-
-    @Test
     fun bookmarkAndHistoryUseTheSameLocatorEncoding() {
         val locator = Locator(4, 2, 17)
         val jump = locator.toEpubJumpLocator(9)

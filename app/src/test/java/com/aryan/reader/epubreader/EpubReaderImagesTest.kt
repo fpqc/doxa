@@ -39,11 +39,9 @@ class EpubReaderImagesTest {
         assertEquals("Cover art", images[0].displayTitle)
         assertEquals(imageFile.canonicalPath, images[0].sourcePath)
         assertEquals(0, images[0].ordinalInChapter)
-        assertEquals(0, images[0].chunkIndex)
         assertEquals(640, images[0].intrinsicWidth)
         assertEquals(480, images[0].intrinsicHeight)
         assertEquals(1, images[1].ordinalInChapter)
-        assertEquals(1, images[1].chunkIndex)
         assertEquals("Chapter One", images[1].chapterTitle)
     }
 
@@ -86,7 +84,6 @@ class EpubReaderImagesTest {
             chapterTitle = "One",
             elementId = null,
             ordinalInChapter = 0,
-            chunkIndex = null,
             intrinsicWidth = null,
             intrinsicHeight = null,
         )
@@ -109,7 +106,6 @@ class EpubReaderImagesTest {
             chapterTitle = "One",
             elementId = null,
             ordinalInChapter = 0,
-            chunkIndex = null,
             intrinsicWidth = null,
             intrinsicHeight = null,
         )

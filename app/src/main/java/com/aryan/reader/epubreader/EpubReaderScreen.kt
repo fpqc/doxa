@@ -39,7 +39,6 @@ import android.content.pm.PackageManager
 import android.media.AudioManager
 import android.net.Uri
 import android.os.Build
-import android.webkit.WebView
 import android.widget.Toast
 import androidx.activity.compose.BackHandler
 import androidx.activity.compose.rememberLauncherForActivityResult
@@ -249,7 +248,6 @@ import kotlinx.coroutines.Job
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.collectLatest
 import kotlinx.coroutines.flow.filterIsInstance
-import kotlinx.coroutines.flow.filterNotNull
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.isActive
 import kotlinx.coroutines.launch
@@ -322,7 +320,7 @@ fun EpubReaderScreen(
     initialBookmarksJson: String?,
     isProUser: Boolean,
     onNavigateBack: () -> Unit,
-    onSavePosition: (locator: Locator, cfiForWebView: String?, progress: Float) -> Unit,
+    onSavePosition: (locator: Locator, sourceCfi: String?, progress: Float) -> Unit,
     onBookmarksChanged: (bookmarksJson: String) -> Unit,
     coverImagePath: String?,
     onRenderModeChange: (RenderMode) -> Unit,
@@ -474,7 +472,7 @@ fun EpubReaderHost(
     walletMicros: Long = 0L,
     walletMigrated: Boolean = false,
     onNavigateBack: () -> Unit,
-    onSavePosition: (locator: Locator, cfiForWebView: String?, progress: Float) -> Unit,
+    onSavePosition: (locator: Locator, sourceCfi: String?, progress: Float) -> Unit,
     onBookmarksChanged: (bookmarksJson: String) -> Unit,
     onHighlightsChanged: (highlightsJson: String) -> Unit,
     coverImagePath: String?,
@@ -788,12 +786,6 @@ fun EpubReaderHost(
         }
     }
 
-    var activeBookmarkInVerticalView by remember { mutableStateOf<Bookmark?>(null) }
-    val addBookmarkRequestState = remember { mutableStateOf(false) }
-    var addBookmarkRequest by addBookmarkRequestState
-    val isChapterReadyForBookmarkCheckState = remember { mutableStateOf(false) }
-    var isChapterReadyForBookmarkCheck by isChapterReadyForBookmarkCheckState
-    var lastBookmarkCheckTime by remember { mutableLongStateOf(0L) }
 
     val initialIsAppearanceLightStatusBars = remember(window, view) {
         window?.let {
@@ -833,12 +825,6 @@ fun EpubReaderHost(
     val lastScrollHideTimeState = remember { mutableLongStateOf(0L) }
     var lastScrollHideTime by lastScrollHideTimeState
 
-    val webViewRefForTtsState = remember { mutableStateOf<WebView?>(null) }
-    var webViewRefForTts by webViewRefForTtsState
-
-    val isVerticalRestoreSettledState = remember { mutableStateOf(true) }
-    var isVerticalRestoreSettled by isVerticalRestoreSettledState
-    var verticalRestoreStartedAtMillis by remember { mutableLongStateOf(0L) }
 
     val positionWrites = remember { EpubPositionWrites(initialLocator, initialCfi) }
     val emitReadingPosition by rememberUpdatedState<(Locator, String?, Float) -> Unit>({ locator, cfi, progress ->
@@ -858,8 +844,6 @@ fun EpubReaderHost(
     val isRecapLoadingState = remember { mutableStateOf(false) }
     var isRecapLoading by isRecapLoadingState
     var recapProgressMessage by remember { mutableStateOf("") }
-    val isRequestingRecapCfiState = remember { mutableStateOf(false) }
-    var isRequestingRecapCfi by isRequestingRecapCfiState
 
     // Declared before the searcher: search must scan the text the reader
     // actually renders, replacements included, or every occurrence ordinal
@@ -944,26 +928,6 @@ fun EpubReaderHost(
     val bookProgress = remember(chapters) { EpubBookProgress(chapters) }
     val totalBookLengthChars = bookProgress.total
 
-    val topVisibleChunkIndexState = remember { mutableIntStateOf(0) }
-    var topVisibleChunkIndex by topVisibleChunkIndexState
-    val loadedChunkCountState = remember { mutableIntStateOf(1) }
-    var loadedChunkCount by loadedChunkCountState
-    val loadUpToChunkIndexState = remember(currentChapterIndex) { mutableIntStateOf(0) }
-    var loadUpToChunkIndex by loadUpToChunkIndexState
-
-    val chapterConsumer = when {
-        currentRenderMode == RenderMode.PAGINATED -> EpubChapterConsumer.PAGED
-        isNativeVerticalMode -> EpubChapterConsumer.NATIVE
-        else -> EpubChapterConsumer.WEB
-    }
-    val chapterContent = remember(currentChapterIndex, chapterConsumer) { EpubChapterState(chapterConsumer) }
-    DisposableEffect(chapterContent) { onDispose { chapterContent.clear() } }
-    val cfiToLoadState = remember { mutableStateOf(initialCfi) }
-    var cfiToLoad by cfiToLoadState
-    val fragmentToLoadState = remember { mutableStateOf<String?>(null) }
-    var fragmentToLoad by fragmentToLoadState
-    val imageToLoadState = remember { mutableStateOf<EpubReaderImageReference?>(null) }
-    var imageToLoad by imageToLoadState
     var bookmarkChapterPages by remember(readerCacheBookId, paginator) {
         mutableStateOf<Map<String, Int>>(emptyMap())
     }
@@ -986,10 +950,6 @@ fun EpubReaderHost(
         )
     }
 
-    val initialScrollTargetForChapterState = rememberSaveable(epubBook.title) {
-        mutableStateOf(if (initialLocator != null) null else ChapterScrollPosition.START)
-    }
-    var initialScrollTargetForChapter by initialScrollTargetForChapterState
 
 
 
@@ -1048,23 +1008,6 @@ fun EpubReaderHost(
         verticalScrollRequests.nativeVerticalProgressScrollRequestId += 1L
     }
 
-    val currentBookProgress by remember(
-        currentChapterIndex,
-        currentScrollYPosition,
-        currentScrollHeightValue,
-        currentClientHeightValue,
-        bookProgress,
-        isNativeVerticalMode,
-        nativeVerticalProgress
-    ) {
-        derivedStateOf {
-            if (isNativeVerticalMode) {
-                return@derivedStateOf nativeVerticalProgress.coerceIn(0f, 100f)
-            }
-            bookProgress.web(currentChapterIndex, currentScrollYPosition, currentScrollHeightValue, currentClientHeightValue)
-        }
-    }
-
 
     var isFormatLocal by remember { mutableStateOf(loadFormatIsLocal(context, bookId)) }
     val format = remember(isFormatLocal, bookId) { EpubReaderFormatState(context, bookId, isFormatLocal) }
@@ -1087,25 +1030,6 @@ fun EpubReaderHost(
     }
 
     val configuration = LocalConfiguration.current
-    var lastOrientation by remember { mutableIntStateOf(configuration.orientation) }
-
-    LaunchedEffect(configuration.orientation) {
-        if (lastOrientation != configuration.orientation) {
-            lastOrientation = configuration.orientation
-            if (currentRenderMode == RenderMode.VERTICAL_SCROLL) {
-                lastKnownLocator?.let { locator ->
-                    scope.launch {
-                        val cfi = locatorConverter.getCfiFromLocator(epubBook, locator)
-                        if (cfi != null) {
-                            delay(300L)
-                            webViewRefForTts?.evaluateJavascript("javascript:window.scrollToCfi('${escapeJsString(cfi)}');", null)
-                        }
-                    }
-                }
-            }
-        }
-    }
-
     LaunchedEffect(ttsState.errorMessage) {
         ttsState.errorMessage?.let { message ->
             if (message == "INSUFFICIENT_CREDITS") {
@@ -1159,7 +1083,6 @@ fun EpubReaderHost(
     var searchAutoFocusEnabled by remember(bookId) { mutableStateOf(true) }
     val isEpubSliderReady = when {
         isNativeVerticalMode -> nativeVerticalTotalPages > 0
-        currentRenderMode == RenderMode.VERTICAL_SCROLL -> true
         else -> paginatedPagerState.pageCount > 0
     }
     val pageOverviewOpen = currentRenderMode == RenderMode.PAGINATED && showBars &&
@@ -1394,8 +1317,6 @@ fun EpubReaderHost(
         val outR = overlayColor.red * overlayAlpha + effectiveBg.red * (1 - overlayAlpha)
         val outG = overlayColor.green * overlayAlpha + effectiveBg.green * (1 - overlayAlpha)
         val outB = overlayColor.blue * overlayAlpha + effectiveBg.blue * (1 - overlayAlpha)
-        // Opaque: the bar is chrome, not an overlay. A translucent fill let the WebView's text
-        // show through the bottom stack, unlike the PDF reader's solid bars.
         Color(outR, outG, outB)
     }
 
@@ -1428,10 +1349,9 @@ fun EpubReaderHost(
 
     fun buildTtsDiagState(): String {
         val sourceCfiPreview = ttsState.sourceCfi?.take(48)
-        val pendingCfiPreview = cfiToLoad?.take(48)
         return "render=$currentRenderMode currentChapter=$currentChapterIndex activeTtsChapter=${getActiveTtsChapterIndex()} " +
             "pendingLocate=$pendingTtsLocateRequest locateReason=$pendingTtsLocateReason detached=$isDetachedFromVerticalTts suppressDetach=$suppressNextVerticalTtsDetach " +
-            "chunkOverride=$navigation.chunkTargetOverride pendingCfi=$pendingCfiPreview ttsCfi=$sourceCfiPreview offset=${ttsState.startOffsetInSource}"
+            "ttsCfi=$sourceCfiPreview"
     }
 
     fun logTtsChapterDiag(message: String) {
@@ -1463,15 +1383,11 @@ fun EpubReaderHost(
         logTtsChapterDiag("Clearing pending TTS relocation state. reason=$reason")
         pendingTtsLocateRequest = false
         pendingTtsLocateReason = null
-        navigation.chunkTargetOverride = null
-        cfiToLoad = null
-        fragmentToLoad = null
-        imageToLoad = null
         navigation.isNavigatingToPosition = false
         suppressNextVerticalTtsDetach = false
     }
 
-    suspend fun saveResolvedLocatorPosition(locator: Locator, cfiForWebView: String?) {
+    suspend fun saveResolvedLocatorPosition(locator: Locator, sourceCfi: String?) {
         lastKnownLocator = locator
 
         val exactOffset = locatorConverter.getTextOffset(epubBook, locator) ?: 0
@@ -1479,30 +1395,24 @@ fun EpubReaderHost(
 
         Timber.tag("TTS_LOCATE")
             .d("Saving resolved locator position. chapter=${locator.chapterIndex}, block=${locator.blockIndex}, progress=$progress")
-        emitReadingPosition(locator, cfiForWebView, progress)
+        emitReadingPosition(locator, sourceCfi, progress)
     }
 
     /**
-     * Persists the last locator this reader is certain about, without waiting on the WebView.
-     *
-     * The live position for the vertical surfaces can only be resolved by a JavaScript round trip
-     * that needs the main looper. Android freezes cached processes shortly after the app leaves the
-     * foreground, so that round trip is regularly cut short and the session's last position is lost.
-     * Writing the locator we already resolved in memory keeps a durable record; whenever the
-     * JavaScript path does complete it lands afterwards and overwrites this with the exact value.
+     * Persists the last confirmed locator before the reader leaves the foreground.
      */
     fun flushInMemoryReadingPosition(reason: String) {
         val locator = if (isNativeVerticalMode) currentNativeVerticalLocator() else lastKnownLocator
         val pending = positionWrites.pendingFlush(locator)
         if (pending == null) {
-            Timber.tag(TAG_EPUB_VERTICAL_OPEN_DIAG).d(
+            Timber.tag("EpubPosition").d(
                 "flush_skip reason=$reason locator=${locator ?: "none"} persisted=${positionWrites.lastLocator ?: "none"}"
             )
             return
         }
 
         val progress = bookProgress.locator(pending.locator.chapterIndex, pending.locator.charOffset)
-        Timber.tag(TAG_EPUB_VERTICAL_OPEN_DIAG).d(
+        Timber.tag("EpubPosition").d(
             "flush reason=$reason locator=$locator progress=$progress"
         )
         emitReadingPosition(pending.locator, pending.cfi, progress)
@@ -1544,36 +1454,9 @@ fun EpubReaderHost(
         return true
     }
 
-    suspend fun currentWebPosition(): EpubWebPosition {
-        val view = webViewRefForTts ?: return EpubWebPosition.Unavailable
-        val chapter = currentChapterIndex
-        return captureWebPosition(
-            settled = isVerticalRestoreSettled,
-            current = {
-                view === webViewRefForTts && currentChapterIndex == chapter &&
-                    currentRenderMode == RenderMode.VERTICAL_SCROLL && !isNativeVerticalMode
-            },
-            query = { reply -> view.evaluateJavascript("javascript:window.getCurrentCfi();") { reply(it) } },
-            resolve = { locatorConverter.getLocatorFromCfi(epubBook, chapter, it) },
-        )
-    }
-
-    /**
-     * Persists the *live* reading position, the one a tab switch must not lose.
-     *
-     * The in-memory flush is built for lifecycle events, where a WebView round trip cannot be
-     * waited on. A tab switch is the opposite situation: the reader is about to be torn down while
-     * its host reads the stored row, so the position has to be both current and already written.
-     * The flush alone fails both ways in the WebView renderer — its locator is whatever the
-     * debounced save last resolved (1.5s after scrolling settles), and the write races the reopen's
-     * row read. This resolves the live position instead: native surfaces already know it on the
-     * main thread, paginated surfaces derive it from the pager, and the WebView is asked for its
-     * current CFI and waited on. If the round trip fails or takes too long, the flush is the
-     * fallback and the pending-write join before reopen still guarantees ordering.
-     */
     suspend fun captureLiveReadingPosition(reason: String): Boolean {
         when {
-            currentRenderMode == RenderMode.VERTICAL_SCROLL && isNativeVerticalMode -> {
+            isNativeVerticalMode -> {
                 val locator = currentNativeVerticalLocator()
                 if (locator == null) {
                     flushInMemoryReadingPosition(reason)
@@ -1583,7 +1466,7 @@ fun EpubReaderHost(
                 return true
             }
 
-            currentRenderMode == RenderMode.PAGINATED -> {
+            else -> {
                 // The pager is not a source of truth until it has restored its page: querying it
                 // mid-restore reports spread 0 and would persist the chapter start over the
                 // position the user left the tab at.
@@ -1603,17 +1486,6 @@ fun EpubReaderHost(
                 return true
             }
 
-            else -> when (val position = currentWebPosition()) {
-                EpubWebPosition.Replaced -> return false
-                EpubWebPosition.Unavailable -> {
-                    flushInMemoryReadingPosition(reason)
-                    return false
-                }
-                is EpubWebPosition.Exact -> {
-                    saveResolvedLocatorPosition(position.locator, position.cfi)
-                    return true
-                }
-            }
         }
     }
 
@@ -2160,8 +2032,6 @@ fun EpubReaderHost(
                 )
                 verticalScrollRequests.nativeVerticalProgressScrollRequest = null
             } else {
-                initialScrollTargetForChapter = ChapterScrollPosition.START
-                cfiToLoad = null
                 currentScrollYPosition = 0
                 currentScrollHeightValue = 0
                 currentChapterIndex = nextIndex
@@ -2285,8 +2155,6 @@ fun EpubReaderHost(
             )
             verticalScrollRequests.nativeVerticalProgressScrollRequest = null
         } else {
-            initialScrollTargetForChapter = ChapterScrollPosition.START
-            cfiToLoad = null
             currentScrollYPosition = 0
             currentScrollHeightValue = 0
             currentChapterIndex = target
@@ -2422,11 +2290,8 @@ fun EpubReaderHost(
 
     EpubReaderSearchEffects(
         searchState = searchState,
-        webViewRef = if (isNativeVerticalMode) null else webViewRefForTts,
-        currentChapterIndex = currentChapterIndex,
         focusRequester = searchFocusRequester,
         autoFocus = searchAutoFocusEnabled,
-        atOrigin = search.atOrigin,
     )
 
     val totalPagesInCurrentChapter = remember(currentScrollHeightValue, currentClientHeightValue) {
@@ -2502,11 +2367,8 @@ fun EpubReaderHost(
 
     fun currentEpubSliderPage(): Int {
         return when (currentRenderMode) {
-            RenderMode.VERTICAL_SCROLL -> if (isNativeVerticalMode) {
+            RenderMode.VERTICAL_SCROLL ->
                 (nativeVerticalCurrentPage + 1).coerceAtLeast(1)
-            } else {
-                currentPageInChapter
-            }
             RenderMode.PAGINATED -> (paginatedPagerState.currentPage + 1).coerceAtLeast(1)
         }
     }
@@ -2563,7 +2425,6 @@ fun EpubReaderHost(
         pendingTtsLocateRequest,
         pendingTtsLocateReason,
         currentRenderMode,
-        webViewRefForTts,
         paginator,
         isPagerInitialized,
         ttsState.bookTitle,
@@ -2628,7 +2489,7 @@ fun EpubReaderHost(
 
         if (suppressNextVerticalTtsDetach) {
             val hasPendingProgrammaticNavigation =
-                navigation.isNavigatingToPosition || navigation.chunkTargetOverride != null || !cfiToLoad.isNullOrBlank()
+                navigation.isNavigatingToPosition
             if (hasPendingProgrammaticNavigation) {
                 logTtsChapterDiag("Vertical detach suppression consumed after programmatic TTS navigation")
                 suppressNextVerticalTtsDetach = false
@@ -2681,7 +2542,6 @@ fun EpubReaderHost(
     }
 
     val lifecycleOwner = LocalLifecycleOwner.current
-    val latestWebViewRefForTts by rememberUpdatedState(webViewRefForTts)
     val latestFlushInMemoryReadingPosition by rememberUpdatedState<(String) -> Unit>({ reason ->
         flushInMemoryReadingPosition(reason)
     })
@@ -2706,15 +2566,7 @@ fun EpubReaderHost(
                 Lifecycle.Event.ON_PAUSE -> {
                     latestFlushInMemoryReadingPosition("lifecycle_pause")
                     if (latestIsActiveReaderTtsForCurrentBook) {
-                        scope.launch {
-                            if (!latestSaveActiveTtsPosition("lifecycle_pause")) {
-                                Timber.d("ON_PAUSE detected. Falling back to WebView CFI save.")
-                                latestWebViewRefForTts?.evaluateJavascript("javascript:CfiBridge.onCfiExtracted(window.getCurrentCfi());", null)
-                            }
-                        }
-                    } else {
-                        Timber.d("ON_PAUSE detected. Requesting final CFI for robust save.")
-                        latestWebViewRefForTts?.evaluateJavascript("javascript:CfiBridge.onCfiExtracted(window.getCurrentCfi());", null)
+                        scope.launch { latestSaveActiveTtsPosition("lifecycle_pause") }
                     }
                 }
 
@@ -2745,46 +2597,9 @@ fun EpubReaderHost(
         onDispose {
             Timber.d("Disposing reader. Last known chapter was ${latestChapterIndex}. Position saved periodically.")
             flushInMemoryReadingPosition("reader_dispose")
-            webViewRefForTts = null
             autoScrollResumeJob.value?.cancel()
             autoScrollResumeJob.value = null
         }
-    }
-
-    LaunchedEffect(verticalRestoreStartedAtMillis, isVerticalRestoreSettled) {
-        if (isVerticalRestoreSettled || verticalRestoreStartedAtMillis <= 0L) return@LaunchedEffect
-        delay(VERTICAL_RESTORE_SETTLE_TIMEOUT_MILLIS)
-        if (isVerticalRestoreSettled) return@LaunchedEffect
-        Timber.tag(TAG_EPUB_VERTICAL_OPEN_DIAG).w(
-            "restore_settle_timeout chapter=$currentChapterIndex afterMs=${VERTICAL_RESTORE_SETTLE_TIMEOUT_MILLIS}"
-        )
-        isVerticalRestoreSettled = true
-    }
-
-    LaunchedEffect(currentScrollYPosition, isChapterReadyForBookmarkCheck, isVerticalRestoreSettled) {
-        if (!isChapterReadyForBookmarkCheck) return@LaunchedEffect
-        if (!shouldSaveVerticalOpenPosition(
-                isVerticalMode = currentRenderMode == RenderMode.VERTICAL_SCROLL && !isNativeVerticalMode,
-                hasWebView = webViewRefForTts != null,
-                isChapterReady = isChapterReadyForBookmarkCheck,
-                isRestoreSettled = isVerticalRestoreSettled
-            )
-        ) {
-            Timber.tag(TAG_EPUB_VERTICAL_OPEN_DIAG).d(
-                "save_skip mode=$currentRenderMode native=$isNativeVerticalMode " +
-                    "hasWebView=${webViewRefForTts != null} chapterReady=$isChapterReadyForBookmarkCheck " +
-                    "restoreSettled=$isVerticalRestoreSettled y=$currentScrollYPosition"
-            )
-            return@LaunchedEffect
-        }
-
-        delay(1500L)
-        if (!isVerticalRestoreSettled) {
-            Timber.tag(TAG_EPUB_VERTICAL_OPEN_DIAG).d("save_skip_after_delay restore_settled=false")
-            return@LaunchedEffect
-        }
-        Timber.d("User stopped scrolling. Requesting CFI for auto-save...")
-        webViewRefForTts?.evaluateJavascript("javascript:CfiBridge.onCfiExtracted(window.getCurrentCfi());", null)
     }
 
     val runRecap = { chapterIdx: Int, charLimit: Int ->
@@ -2840,18 +2655,7 @@ fun EpubReaderHost(
     }
 
     LaunchedEffect(currentChapterIndex, bookReplacementSignature) {
-        isChapterReadyForBookmarkCheck = false
         navigation.activeFragmentId = null
-
-        val restoringFromCfi = !cfiToLoad.isNullOrBlank()
-        if (restoringFromCfi) {
-            verticalRestoreStartedAtMillis = System.currentTimeMillis()
-            isVerticalRestoreSettled = false
-            Timber.tag(TAG_EPUB_VERTICAL_OPEN_DIAG).d(
-                "restore_pending chapter=$currentChapterIndex cfi=${cfiToLoad?.take(80)}"
-            )
-        }
-
     }
 
     EpubReaderSystemUiController(
@@ -3115,7 +2919,7 @@ fun EpubReaderHost(
                         )
                     }
                 }
-                isNativeVerticalMode -> {
+                else -> {
                     val pageToSave = nativeVerticalCurrentPage
                     val bookPaginator = paginator as? BookPaginator
                     val locator = currentNativeVerticalLocator()
@@ -3143,14 +2947,6 @@ fun EpubReaderHost(
                         Timber.w("Final save for native vertical view failed. Locator is null.")
                     }
                 }
-                else -> saveWebPositionOnExit(::currentWebPosition) { position ->
-                    lastKnownLocator = position.locator
-                    val progress = bookProgress.web(
-                        position.locator.chapterIndex, currentScrollYPosition,
-                        currentScrollHeightValue, currentClientHeightValue
-                    )
-                    emitReadingPosition(position.locator, position.cfi, progress)
-                }
             }
         }
     }
@@ -3167,16 +2963,9 @@ fun EpubReaderHost(
     fun currentEpubJumpLocator(): SharedReaderLocator? {
         return when (currentRenderMode) {
             RenderMode.VERTICAL_SCROLL -> {
-                if (isNativeVerticalMode) {
-                    val pageIndex = nativeVerticalLocation?.compatPageIndex ?: nativeVerticalCurrentPage.takeIf { it >= 0 }
-                    val locator = currentNativeVerticalLocator()
-                    locator?.toEpubJumpLocator(pageIndex = pageIndex)
-                } else {
-                    SharedReaderLocator(
-                        chapterIndex = currentChapterIndex,
-                        cfi = "android-scroll:$currentScrollYPosition"
-                    )
-                }
+                val pageIndex = nativeVerticalLocation?.compatPageIndex ?: nativeVerticalCurrentPage.takeIf { it >= 0 }
+                val locator = currentNativeVerticalLocator()
+                locator?.toEpubJumpLocator(pageIndex = pageIndex)
             }
             RenderMode.PAGINATED -> {
                 jumpPages().origin(
@@ -3193,7 +2982,7 @@ fun EpubReaderHost(
         return SharedReaderLocator(
             chapterIndex = chapterIndex,
             href = chapters.getOrNull(chapterIndex)?.absPath,
-            cfi = "android-scroll:0"
+            cfi = "android-chapter"
         )
     }
 
@@ -3201,7 +2990,7 @@ fun EpubReaderHost(
         return SharedReaderLocator(
             chapterIndex = chapterIndex,
             href = href ?: chapters.getOrNull(chapterIndex)?.absPath,
-            cfi = fragment?.let { "android-fragment:$it" } ?: "android-scroll:0"
+            cfi = fragment?.let { "android-fragment:$it" } ?: "android-chapter"
         )
     }
 
@@ -3236,8 +3025,6 @@ fun EpubReaderHost(
 
     fun sliderJumpTargetForPage(page: Int): SharedReaderLocator? = when {
         isNativeVerticalMode -> jumpPages().nativeStep(page)
-        currentRenderMode == RenderMode.VERTICAL_SCROLL ->
-            webViewSliderJump(page, currentChapterIndex, currentClientHeightValue)
         else -> jumpPages().spreadStep(page, isTwoPageSpread)
     }
 
@@ -3292,162 +3079,24 @@ fun EpubReaderHost(
         }
     }
 
-    fun injectVerticalChunksThrough(targetChunk: Int) {
-        if (targetChunk < loadedChunkCount) return
-        (loadedChunkCount..targetChunk).forEach { idx ->
-            val content = chapterContent.chunks.getOrNull(idx)
-            if (content != null) {
-                val escaped = escapeJsString(content)
-                webViewRefForTts?.evaluateJavascript(
-                    "javascript:window.virtualization.appendChunk($idx, '$escaped');",
-                    null
-                )
-            }
-        }
-        loadUpToChunkIndex = targetChunk
-        loadedChunkCount = max(loadedChunkCount, targetChunk + 1)
-    }
-
-    fun scrollCurrentVerticalChapterToFragment(fragment: String) {
-        val escapedFragment = escapeJsString(fragment)
-        val js = """
-            (function() {
-                var targetId = '$escapedFragment';
-                var el = document.getElementById(targetId) || document.querySelector('[name="' + targetId + '"]');
-                if (el) {
-                    var targetScrollY = window.scrollY + el.getBoundingClientRect().top - (window.VIEWPORT_PADDING_TOP + 10);
-                    window.scrollTo({ top: targetScrollY, behavior: 'auto' });
-                    return -2;
-                }
-                if (window.virtualization && window.virtualization.chunksData) {
-                    for (var i = 0; i < window.virtualization.chunksData.length; i++) {
-                        var chunkHtml = window.virtualization.chunksData[i];
-                        if (chunkHtml && (chunkHtml.indexOf('id="' + targetId + '"') !== -1 || chunkHtml.indexOf('name="' + targetId + '"') !== -1 || chunkHtml.indexOf("id='" + targetId + "'") !== -1 || chunkHtml.indexOf("name='" + targetId + "'") !== -1)) {
-                            return i;
-                        }
-                    }
-                }
-                return -1;
-            })()
-        """.trimIndent()
-        webViewRefForTts?.evaluateJavascript(js) { result ->
-            val chunkIdx = result?.toIntOrNull() ?: -1
-            if (chunkIdx >= 0) {
-                injectVerticalChunksThrough(chunkIdx)
-                val scrollJs = """
-                    (function() {
-                        var chunkIndex = $chunkIdx;
-                        var fragmentId = '$escapedFragment';
-                        var chunkDiv = document.querySelector('.chunk-container[data-chunk-index="' + chunkIndex + '"]');
-                        if (chunkDiv) {
-                            if (chunkDiv.innerHTML === "" && window.virtualization && window.virtualization.chunksData[chunkIndex]) {
-                                chunkDiv.innerHTML = window.virtualization.chunksData[chunkIndex];
-                                chunkDiv.style.height = "";
-                            }
-                            setTimeout(function() {
-                                var el = document.getElementById(fragmentId) || document.querySelector('[name="' + fragmentId + '"]');
-                                if (el) {
-                                    var targetScrollY = window.scrollY + el.getBoundingClientRect().top - (window.VIEWPORT_PADDING_TOP + 10);
-                                    window.scrollTo({ top: targetScrollY, behavior: 'auto' });
-                                } else {
-                                    var targetScrollY = window.scrollY + chunkDiv.getBoundingClientRect().top - window.VIEWPORT_PADDING_TOP;
-                                    window.scrollTo({ top: targetScrollY, behavior: 'auto' });
-                                }
-                            }, 150);
-                        }
-                    })()
-                """.trimIndent()
-                webViewRefForTts?.evaluateJavascript(scrollJs, null)
-            } else if (chunkIdx == -1) {
-                webViewRefForTts?.evaluateJavascript("javascript:window.scrollTo(0,0);", null)
-            }
-        }
-    }
-
-    fun scrollCurrentVerticalChapterToImage(image: EpubReaderImageReference) {
-        val targetChunk = image.chunkIndex
-        if (targetChunk != null && targetChunk >= 0) {
-            injectVerticalChunksThrough(targetChunk)
-        }
-        val escapedSource = escapeJsString(image.sourcePath)
-        val escapedOriginalSource = escapeJsString(image.originalSource)
-        webViewRefForTts?.evaluateJavascript(
-            "javascript:window.scrollToReaderImageSource('$escapedSource', ${image.ordinalInChapter}, '$escapedOriginalSource');",
-            null
-        )
-    }
-
     fun navigateVerticalToImage(image: EpubReaderImageReference) {
         scope.launch {
             recordEpubJump(chapterStartJumpLocator(image.chapterIndex))
             clearPendingTtsRelocationState("sidebar_image_vertical")
-            if (isNativeVerticalMode) {
-                val bookPaginator = paginator as? BookPaginator
-                val imagePage = bookPaginator?.findStablePageForImageSource(
-                    chapterIndex = image.chapterIndex,
-                    sourcePath = image.sourcePath,
-                    elementId = image.elementId,
-                    ordinalInChapter = image.ordinalInChapter
-                )
-                val targetPage = imagePage?.first
-                    ?: bookPaginator?.findStableChapterStartPage(image.chapterIndex)
-                requestNativeVerticalLocatorScroll(
-                    locator = imagePage?.second,
-                    fallbackPage = targetPage,
-                    fallbackChapterIndex = image.chapterIndex
-                )
-                return@launch
-            }
-            imageToLoad = image
-            cfiToLoad = null
-            fragmentToLoad = null
-            initialScrollTargetForChapter = null
-            if (image.chapterIndex != currentChapterIndex) {
-                navigation.chunkTargetOverride = image.chunkIndex?.coerceAtLeast(0)
-                Timber.tag(TAG_LINK_NAV)
-                    .d("[CHAPTER-NAV] source=SIDEBAR_IMAGE, from=$currentChapterIndex, to=${image.chapterIndex}, image='${image.sourceName()}'")
-                currentScrollYPosition = 0
-                currentScrollHeightValue = 0
-                currentChapterIndex = image.chapterIndex
-            } else {
-                navigation.chunkTargetOverride = null
-                scrollCurrentVerticalChapterToImage(image)
-                imageToLoad = null
-            }
-        }
-    }
-
-    fun navigateVerticalToCfi(chapterIndex: Int, cfi: String) {
-        scope.launch {
-            val locator = locatorConverter.getLocatorFromCfi(epubBook, chapterIndex, cfi)
-            if (isNativeVerticalMode) {
-                val bookPaginator = paginator as? BookPaginator
-                val targetPage = locator?.let { bookPaginator?.findStablePageForLocator(it) }
-                    ?: bookPaginator?.findStableChapterStartPage(chapterIndex)
-                requestNativeVerticalLocatorScroll(
-                    locator = locator,
-                    fallbackPage = targetPage,
-                    fallbackChapterIndex = chapterIndex
-                )
-                return@launch
-            }
-            val targetChunk = locator?.let { it.blockIndex / 20 }
-            cfiToLoad = cfi
-            initialScrollTargetForChapter = null
-            if (chapterIndex != currentChapterIndex) {
-                navigation.chunkTargetOverride = targetChunk?.coerceAtLeast(0) ?: 0
-                currentScrollYPosition = 0
-                currentScrollHeightValue = 0
-                currentChapterIndex = chapterIndex
-            } else {
-                if (targetChunk != null && targetChunk >= 0) {
-                    injectVerticalChunksThrough(targetChunk)
-                }
-                webViewRefForTts?.evaluateJavascript(
-                    "javascript:window.scrollToCfi('${escapeJsString(cfi)}');",
-                    null
-                )
-            }
+            val bookPaginator = paginator as? BookPaginator
+            val imagePage = bookPaginator?.findStablePageForImageSource(
+                chapterIndex = image.chapterIndex,
+                sourcePath = image.sourcePath,
+                elementId = image.elementId,
+                ordinalInChapter = image.ordinalInChapter
+            )
+            val targetPage = imagePage?.first
+                ?: bookPaginator?.findStableChapterStartPage(image.chapterIndex)
+            requestNativeVerticalLocatorScroll(
+                locator = imagePage?.second,
+                fallbackPage = targetPage,
+                fallbackChapterIndex = image.chapterIndex
+            )
         }
     }
 
@@ -3460,101 +3109,12 @@ fun EpubReaderHost(
             when (currentRenderMode) {
                 RenderMode.VERTICAL_SCROLL -> {
                     clearPendingTtsRelocationState("epub_jump_history")
-                    if (isNativeVerticalMode) {
-                        val landing = jump.nativeVertical(nativeVerticalTotalPages)
-                        requestNativeVerticalLocatorScroll(
-                            locator = landing.locator,
-                            fallbackPage = landing.page,
-                            fallbackChapterIndex = chapterIndex
-                        )
-                        if (!keepOverview && showBars) showBars = false
-                        return@launch
-                    }
-                    when (val anchor = jump.anchor) {
-                        is HistoryAnchor.Scroll -> {
-                            val scrollY = anchor.y
-                            initialScrollTargetForChapter = null
-                            if (chapterIndex != null && chapterIndex != currentChapterIndex) {
-                                currentScrollYPosition = scrollY
-                                currentScrollHeightValue = 0
-                                currentChapterIndex = chapterIndex
-                            } else {
-                                webViewRefForTts?.evaluateJavascript("javascript:window.scrollTo(0, $scrollY);", null)
-                            }
-                        }
-                        is HistoryAnchor.Fragment -> {
-                            val fragment = anchor.id
-                            initialScrollTargetForChapter = null
-                            fragmentToLoad = fragment
-                            if (chapterIndex != null && chapterIndex != currentChapterIndex) {
-                                currentScrollYPosition = 0
-                                currentScrollHeightValue = 0
-                                currentChapterIndex = chapterIndex
-                            } else {
-                                scrollCurrentVerticalChapterToFragment(fragment)
-                            }
-                        }
-                        is HistoryAnchor.Search -> {
-                            val targetChunk = anchor.chunk
-                            val occurrence = anchor.occurrence
-                            initialScrollTargetForChapter = null
-                            val targetResult = searchState.searchResults.firstOrNull {
-                                it.locationInSource == chapterIndex &&
-                                    it.chunkIndex == targetChunk &&
-                                    it.occurrenceIndexInLocation == occurrence
-                            }
-                            if (chapterIndex != null && chapterIndex != currentChapterIndex) {
-                                navigation.chunkTargetOverride = targetChunk.coerceAtLeast(0)
-                                search.queueWebJump(targetResult)
-                                currentScrollYPosition = 0
-                                currentScrollHeightValue = 0
-                                currentChapterIndex = chapterIndex
-                            } else {
-                                injectVerticalChunksThrough(targetChunk)
-                                webViewRefForTts?.let { webView ->
-                                    if (targetResult != null) {
-                                        webView.evaluateJavascript(
-                                            epubSearchHighlightAndScrollScript(
-                                                searchState.searchResults,
-                                                targetResult
-                                            ),
-                                            null
-                                        )
-                                    } else {
-                                        // Results were cleared (process death, new
-                                        // query): the chunk is still the best landing.
-                                        webView.evaluateJavascript(
-                                            "javascript:window.scrollToChunkOccurrence($targetChunk, 0);",
-                                            null
-                                        )
-                                    }
-                                }
-                            }
-                        }
-                        is HistoryAnchor.Android -> {
-                            val androidLocator = anchor.locator
-                            val targetCfi = androidLocator?.let { locatorConverter.getCfiFromLocator(epubBook, it) }
-                            if (androidLocator != null && targetCfi != null) {
-                                navigateVerticalToCfi(androidLocator.chapterIndex, targetCfi)
-                            } else if (chapterIndex != null) {
-                                initialScrollTargetForChapter = ChapterScrollPosition.START
-                                currentScrollYPosition = 0
-                                currentScrollHeightValue = 0
-                                currentChapterIndex = chapterIndex
-                            }
-                        }
-                        is HistoryAnchor.Cfi -> if (chapterIndex != null) navigateVerticalToCfi(chapterIndex, anchor.value)
-                        HistoryAnchor.Chapter -> if (chapterIndex != null) {
-                            initialScrollTargetForChapter = ChapterScrollPosition.START
-                            currentScrollYPosition = 0
-                            currentScrollHeightValue = 0
-                            if (chapterIndex != currentChapterIndex) {
-                                currentChapterIndex = chapterIndex
-                            } else {
-                                webViewRefForTts?.evaluateJavascript("javascript:window.scrollTo(0,0);", null)
-                            }
-                        }
-                    }
+                    val landing = jump.nativeVertical(nativeVerticalTotalPages)
+                    requestNativeVerticalLocatorScroll(
+                        locator = landing.locator,
+                        fallbackPage = landing.page,
+                        fallbackChapterIndex = chapterIndex
+                    )
                 }
 
                 RenderMode.PAGINATED -> {
@@ -3596,9 +3156,6 @@ fun EpubReaderHost(
     fun openBookSearch() {
         searchAutoFocusEnabled = true
         search.open(currentEpubJumpLocator(), visiblePageReturn)
-        if (currentRenderMode == RenderMode.VERTICAL_SCROLL && !isNativeVerticalMode) {
-            search.captureOrigin { currentWebPosition() }
-        }
         showBars = true
         navigation.showFormatAdjustmentBars = false
     }
@@ -3633,35 +3190,22 @@ fun EpubReaderHost(
         saveSlider = ::setSliderJumpOrigin,
         record = ::recordEpubJump,
     ) {
-        if (currentRenderMode == RenderMode.VERTICAL_SCROLL && !isNativeVerticalMode) {
-            webViewRefForTts?.evaluateJavascript("window.readerSearchFinish?.()", null)
-        }
         finishSearchJump()
     }
 
     fun navigateToSearchResult(index: Int) {
         val hit = search.select(index) ?: return
-        if (currentRenderMode == RenderMode.PAGINATED || isNativeVerticalMode) {
-            val book = paginator as? BookPaginator ?: return
-            search.previewNative(hit, book, vertical = isNativeVerticalMode && currentRenderMode != RenderMode.PAGINATED) { page, locator ->
-                val spread = bookPageToSpread(page)
-                if (paginatedPagerState.currentPage != spread || paginatedPagerState.isScrollInProgress) {
-                    navigation.isNavigatingToPosition = true
-                    try {
-                        scrollPaginatedToJumpPage(page, locator)
-                    } finally {
-                        navigation.isNavigatingToPosition = false
-                    }
+        val book = paginator as? BookPaginator ?: return
+        search.previewNative(hit, book, vertical = isNativeVerticalMode) { page, locator ->
+            val spread = bookPageToSpread(page)
+            if (paginatedPagerState.currentPage != spread || paginatedPagerState.isScrollInProgress) {
+                navigation.isNavigatingToPosition = true
+                try {
+                    scrollPaginatedToJumpPage(page, locator)
+                } finally {
+                    navigation.isNavigatingToPosition = false
                 }
             }
-            return
-        }
-        search.previewWeb(hit, currentChapterIndex, animate = !motionPolicy.reduceMotion) { chapter, chunk ->
-            initialScrollTargetForChapter = null
-            navigation.chunkTargetOverride = chunk
-            currentScrollYPosition = 0
-            currentScrollHeightValue = 0
-            currentChapterIndex = chapter
         }
     }
 
@@ -3768,87 +3312,6 @@ fun EpubReaderHost(
         }
     }
 
-    /** Vertical WebView, waiting briefly for the chapter surface to attach. */
-    suspend fun awaitVerticalWebView(): WebView? {
-        webViewRefForTts?.let { return it }
-        return withTimeoutOrNull(2_000) {
-            snapshotFlow { webViewRefForTts }.filterNotNull().first()
-        }
-    }
-
-    /**
-     * Scrolls a vertical WebView to [fragmentId] inside the chapter already on screen. Chunked
-     * books only hold the chunks loaded so far in the DOM, so the anchor is looked up in those
-     * first and the owning chunk is injected before the scroll.
-     */
-    fun scrollVerticalWebViewToFragment(webView: WebView, fragmentId: String) {
-        val escapedFragmentId = escapeJsString(fragmentId)
-        val locateJs = """
-            (function() {
-                var targetId = '$escapedFragmentId';
-                var el = document.getElementById(targetId) || document.querySelector('[name="' + targetId + '"]');
-                if (el) {
-                    var targetScrollY = window.scrollY + el.getBoundingClientRect().top - (window.VIEWPORT_PADDING_TOP + 10);
-                    window.scrollTo({ top: targetScrollY, behavior: 'auto' });
-                    return -2;
-                }
-                if (window.virtualization && window.virtualization.chunksData) {
-                    for (var i = 0; i < window.virtualization.chunksData.length; i++) {
-                        var chunkHtml = window.virtualization.chunksData[i];
-                        if (chunkHtml && (chunkHtml.indexOf('id="' + targetId + '"') !== -1 || chunkHtml.indexOf('name="' + targetId + '"') !== -1 || chunkHtml.indexOf("id='" + targetId + "'") !== -1 || chunkHtml.indexOf("name='" + targetId + "'") !== -1)) {
-                            return i;
-                        }
-                    }
-                }
-                return -1;
-            })()
-        """.trimIndent()
-        webView.evaluateJavascript(locateJs) { result ->
-            val chunkIdx = result?.toIntOrNull() ?: -1
-            if (chunkIdx >= 0) {
-                if (chunkIdx >= loadedChunkCount) {
-                    (loadedChunkCount..chunkIdx).forEach { idx ->
-                        val content = chapterContent.chunks.getOrNull(idx)
-                        if (content != null) {
-                            webView.evaluateJavascript(
-                                "javascript:window.virtualization.appendChunk($idx, '${escapeJsString(content)}');",
-                                null
-                            )
-                        }
-                    }
-                    loadUpToChunkIndex = chunkIdx
-                    loadedChunkCount = max(loadedChunkCount, chunkIdx + 1)
-                }
-                val scrollJs = """
-                    (function() {
-                        var chunkIndex = $chunkIdx;
-                        var fragmentId = '$escapedFragmentId';
-                        var chunkDiv = document.querySelector('.chunk-container[data-chunk-index="' + chunkIndex + '"]');
-                        if (chunkDiv) {
-                            if (chunkDiv.innerHTML === "" && window.virtualization && window.virtualization.chunksData[chunkIndex]) {
-                                chunkDiv.innerHTML = window.virtualization.chunksData[chunkIndex];
-                                chunkDiv.style.height = "";
-                            }
-                            setTimeout(function() {
-                                var el = document.getElementById(fragmentId) || document.querySelector('[name="' + fragmentId + '"]');
-                                if (el) {
-                                    var targetScrollY = window.scrollY + el.getBoundingClientRect().top - (window.VIEWPORT_PADDING_TOP + 10);
-                                    window.scrollTo({ top: targetScrollY, behavior: 'auto' });
-                                } else {
-                                    var targetScrollY = window.scrollY + chunkDiv.getBoundingClientRect().top - window.VIEWPORT_PADDING_TOP;
-                                    window.scrollTo({ top: targetScrollY, behavior: 'auto' });
-                                }
-                            }, 150);
-                        }
-                    })()
-                """.trimIndent()
-                webView.evaluateJavascript(scrollJs, null)
-            } else if (chunkIdx == -1) {
-                webView.evaluateJavascript("javascript:window.scrollTo(0,0);", null)
-            }
-        }
-    }
-
     /**
      * Moves the reader to [chapterIndex] and, when the row names one, to [fragmentId]. Returns
      * false only when the active renderer cannot produce a destination at all.
@@ -3858,44 +3321,21 @@ fun EpubReaderHost(
         val returnPage = visiblePageReturn
         when (currentRenderMode) {
             RenderMode.VERTICAL_SCROLL -> {
-                if (isNativeVerticalMode) {
-                    val bookPaginator = awaitBookPaginator() ?: return false
-                    val targetLocator = bookPaginator.findStableLocatorForAnchor(chapterIndex, fragmentId)
-                    val targetPage = targetLocator?.let { bookPaginator.findStablePageForLocator(it) }
-                        ?: bookPaginator.findStablePageForAnchor(chapterIndex, fragmentId)
-                        ?: bookPaginator.findStableChapterStartPage(chapterIndex)
-                        ?: return false
-                    recordEpubJump(
-                        fragmentJumpLocator(chapterIndex, fragmentId, targetPath).copy(pageIndex = targetPage),
-                        currentLocator = origin
-                    )
-                    requestNativeVerticalLocatorScroll(
-                        locator = targetLocator ?: bookPaginator.getLocatorForPage(targetPage),
-                        fallbackPage = targetPage,
-                        fallbackChapterIndex = chapterIndex
-                    )
-                    return true
-                }
-                val webView = awaitVerticalWebView() ?: return false
+                val bookPaginator = awaitBookPaginator() ?: return false
+                val targetLocator = bookPaginator.findStableLocatorForAnchor(chapterIndex, fragmentId)
+                val targetPage = targetLocator?.let { bookPaginator.findStablePageForLocator(it) }
+                    ?: bookPaginator.findStablePageForAnchor(chapterIndex, fragmentId)
+                    ?: bookPaginator.findStableChapterStartPage(chapterIndex)
+                    ?: return false
                 recordEpubJump(
-                    fragmentJumpLocator(chapterIndex, fragmentId, targetPath),
+                    fragmentJumpLocator(chapterIndex, fragmentId, targetPath).copy(pageIndex = targetPage),
                     currentLocator = origin
                 )
-                clearPendingTtsRelocationState("toc_entry_vertical")
-                fragmentToLoad = fragmentId
-                if (chapterIndex != currentChapterIndex) {
-                    Timber.tag(TAG_LINK_NAV)
-                        .d("[CHAPTER-NAV] source=TOC_ENTRY, from=$currentChapterIndex, to=$chapterIndex, fragment='$fragmentId', path='$targetPath'")
-                    initialScrollTargetForChapter = null
-                    currentScrollYPosition = 0
-                    currentScrollHeightValue = 0
-                    currentChapterIndex = chapterIndex
-                    logTtsChapterDiag("Manual vertical chapter switch via TOC entry. targetChapter=$chapterIndex fragment=$fragmentId")
-                } else if (fragmentId != null) {
-                    scrollVerticalWebViewToFragment(webView, fragmentId)
-                } else {
-                    webView.evaluateJavascript("javascript:window.scrollTo(0,0);", null)
-                }
+                requestNativeVerticalLocatorScroll(
+                    locator = targetLocator ?: bookPaginator.getLocatorForPage(targetPage),
+                    fallbackPage = targetPage,
+                    fallbackChapterIndex = chapterIndex
+                )
                 return true
             }
             RenderMode.PAGINATED -> {
@@ -4009,7 +3449,6 @@ fun EpubReaderHost(
         currentRenderModeState = currentRenderModeState,
         currentScrollHeightValueState = currentScrollHeightValueState,
         currentScrollYPositionState = currentScrollYPositionState,
-        isChapterReadyForBookmarkCheckState = isChapterReadyForBookmarkCheckState,
         isPagerInitializedState = isPagerInitializedState,
         lastKnownLocatorState = lastKnownLocatorState,
         nativeVerticalCurrentPageState = nativeVerticalCurrentPageState,
@@ -4135,8 +3574,6 @@ fun EpubReaderHost(
                 useFileNameAsDisplayName = uiState.usePdfFileNameAsDisplayName,
                 onTextTabSelected = { tabBookId ->
                     if (tabBookId != uiState.selectedBookId) {
-                        // Same rule as the strip: the live WebView position is the only record of
-                        // where this tab was left, so capture it before reopening the target.
                         scope.launch {
                             captureLiveReadingPosition("tab_switch")
                             viewModel.switchTab(tabBookId)
@@ -4208,32 +3645,18 @@ fun EpubReaderHost(
                         drawerState.close()
                         when (currentRenderMode) {
                             RenderMode.VERTICAL_SCROLL -> {
-                                if (isNativeVerticalMode) {
-                                    val bookPaginator = paginator as? BookPaginator
-                                    val targetPage = bookPaginator?.findStableChapterStartPage(index)
-                                    if (targetPage != null) {
-                                        recordEpubJump(chapterStartJumpLocator(index).copy(pageIndex = targetPage))
-                                        requestNativeVerticalLocatorScroll(
-                                            locator = bookPaginator.getLocatorForPage(targetPage) ?: Locator(index, 0, 0),
-                                            fallbackPage = targetPage,
-                                            fallbackChapterIndex = index
-                                        )
-                                        if (showBars) showBars = false
-                                    }
-                                    return@launch
-                                }
-                                if (index != currentChapterIndex) {
-                                    recordEpubJump(chapterStartJumpLocator(index))
-                                    clearPendingTtsRelocationState("sidebar_chapter_vertical")
-                                    Timber.tag(TAG_LINK_NAV)
-                                        .d("[CHAPTER-NAV] source=SIDEBAR_CHAPTER, from=$currentChapterIndex, to=$index")
-                                    initialScrollTargetForChapter = ChapterScrollPosition.START
-                                    currentScrollYPosition = 0
-                                    currentScrollHeightValue = 0
-                                    currentChapterIndex = index
-                                    logTtsChapterDiag("Manual vertical chapter switch via sidebar. targetChapter=$index")
+                                val bookPaginator = paginator as? BookPaginator
+                                val targetPage = bookPaginator?.findStableChapterStartPage(index)
+                                if (targetPage != null) {
+                                    recordEpubJump(chapterStartJumpLocator(index).copy(pageIndex = targetPage))
+                                    requestNativeVerticalLocatorScroll(
+                                        locator = bookPaginator.getLocatorForPage(targetPage) ?: Locator(index, 0, 0),
+                                        fallbackPage = targetPage,
+                                        fallbackChapterIndex = index
+                                    )
                                     if (showBars) showBars = false
                                 }
+                                return@launch
                             }
                             RenderMode.PAGINATED -> {
                                 val bookPaginator = paginator as? BookPaginator
@@ -4267,93 +3690,22 @@ fun EpubReaderHost(
 
                         when (currentRenderMode) {
                             RenderMode.VERTICAL_SCROLL -> {
-                                if (isNativeVerticalMode) {
-                                    recordEpubJump(cfiJumpLocator(bookmark.chapterIndex, bookmark.cfi, bookmark.snippet))
-                                    val bookPaginator = paginator as? BookPaginator
-                                    val locator = androidLocatorCfiToLocator(bookmark.cfi)
-                                        ?: locatorConverter.getLocatorFromCfi(
-                                            epubBook,
-                                            bookmark.chapterIndex,
-                                            bookmark.cfi
-                                        )
-                                    val targetPage = locator?.let { bookPaginator?.findStablePageForLocator(it) }
-                                        ?: bookPaginator?.findStableChapterStartPage(bookmark.chapterIndex)
-                                    requestNativeVerticalLocatorScroll(
-                                        locator = locator,
-                                        fallbackPage = targetPage,
-                                        fallbackChapterIndex = bookmark.chapterIndex
-                                    )
-                                    return@launch
-                                }
                                 recordEpubJump(cfiJumpLocator(bookmark.chapterIndex, bookmark.cfi, bookmark.snippet))
-                                Timber.tag("BookmarkDiagnosis").d("Navigating to ${bookmark.cfi}")
-                                cfiToLoad = bookmark.cfi
-
-                                val locator = locatorConverter.getLocatorFromCfi(epubBook, bookmark.chapterIndex, bookmark.cfi)
-                                val targetChunk = locator?.let { it.blockIndex / 20 }
-
-                                if (bookmark.chapterIndex != currentChapterIndex) {
-                                    Timber.tag(TAG_LINK_NAV)
-                                        .d("[CHAPTER-NAV] source=BOOKMARK, from=$currentChapterIndex, to=${bookmark.chapterIndex}, cfi='${bookmark.cfi}', label='${bookmark.label}'")
-                                    navigation.chunkTargetOverride = if (targetChunk != null && targetChunk >= 0) {
-                                        targetChunk
-                                    } else {
-                                        0
-                                    }
-                                    currentScrollYPosition = 0
-                                    currentScrollHeightValue = 0
-                                    currentChapterIndex = bookmark.chapterIndex
-                                }
-                                else {
-                                    if (targetChunk != null && targetChunk >= 0) {
-                                        navigation.isNavigatingToPosition = true
-
-                                        if (targetChunk >= loadedChunkCount) {
-                                            Timber.tag("BookmarkDiagnosis").d("Manual Chunk Injection: Loading from $loadedChunkCount to $targetChunk")
-
-                                            val chunksToInject = (loadedChunkCount..targetChunk)
-                                            chunksToInject.forEach { idx ->
-                                                val content = chapterContent.chunks.getOrNull(idx)
-                                                if (content != null) {
-                                                    val escaped = escapeJsString(content)
-                                                    webViewRefForTts?.evaluateJavascript(
-                                                        "javascript:window.virtualization.appendChunk($idx, '$escaped');",
-                                                        null
-                                                    )
-                                                }
-                                            }
-                                            loadUpToChunkIndex = targetChunk
-                                            loadedChunkCount = max(loadedChunkCount, targetChunk + 1)
-                                        } else {
-                                            val content = chapterContent.chunks.getOrNull(targetChunk)
-                                            if (content != null) {
-                                                val escaped = escapeJsString(content)
-                                                webViewRefForTts?.evaluateJavascript(
-                                                    "javascript:window.virtualization.appendChunk($targetChunk, '$escaped');",
-                                                    null
-                                                )
-                                            }
-                                        }
-
-                                        webViewRefForTts?.evaluateJavascript(
-                                            "javascript:window.scrollToCfi('${escapeJsString(bookmark.cfi)}');",
-                                            null
-                                        )
-
-                                        scope.launch {
-                                            delay(3000)
-                                            if (navigation.isNavigatingToPosition) {
-                                                navigation.isNavigatingToPosition = false
-                                            }
-                                        }
-                                    } else {
-                                        // Fallback if we couldn't determine chunk
-                                        webViewRefForTts?.evaluateJavascript(
-                                            "javascript:window.scrollToCfi('${escapeJsString(bookmark.cfi)}');",
-                                            null
-                                        )
-                                    }
-                                }
+                                val bookPaginator = paginator as? BookPaginator
+                                val locator = androidLocatorCfiToLocator(bookmark.cfi)
+                                    ?: locatorConverter.getLocatorFromCfi(
+                                        epubBook,
+                                        bookmark.chapterIndex,
+                                        bookmark.cfi
+                                    )
+                                val targetPage = locator?.let { bookPaginator?.findStablePageForLocator(it) }
+                                    ?: bookPaginator?.findStableChapterStartPage(bookmark.chapterIndex)
+                                requestNativeVerticalLocatorScroll(
+                                    locator = locator,
+                                    fallbackPage = targetPage,
+                                    fallbackChapterIndex = bookmark.chapterIndex
+                                )
+                                return@launch
                             }
                             RenderMode.PAGINATED -> {
                                 recordEpubJump(cfiJumpLocator(bookmark.chapterIndex, bookmark.cfi, bookmark.snippet))
@@ -4403,78 +3755,17 @@ fun EpubReaderHost(
                         drawerState.close()
                         when (currentRenderMode) {
                             RenderMode.VERTICAL_SCROLL -> {
-                                if (isNativeVerticalMode) {
-                                    recordEpubJump(cfiJumpLocator(highlight.chapterIndex, highlight.cfi, highlight.text))
-                                    val bookPaginator = paginator as? BookPaginator
-                                    val locator = locatorConverter.getLocatorFromCfi(epubBook, highlight.chapterIndex, highlight.cfi)
-                                    val targetPage = locator?.let { bookPaginator?.findStablePageForLocator(it) }
-                                        ?: bookPaginator?.findStableChapterStartPage(highlight.chapterIndex)
-                                    requestNativeVerticalLocatorScroll(
-                                        locator = locator,
-                                        fallbackPage = targetPage,
-                                        fallbackChapterIndex = highlight.chapterIndex
-                                    )
-                                    return@launch
-                                }
                                 recordEpubJump(cfiJumpLocator(highlight.chapterIndex, highlight.cfi, highlight.text))
-                                cfiToLoad = highlight.cfi
+                                val bookPaginator = paginator as? BookPaginator
                                 val locator = locatorConverter.getLocatorFromCfi(epubBook, highlight.chapterIndex, highlight.cfi)
-                                val targetChunk = locator?.let { it.blockIndex / 20 }
-
-                                if (highlight.chapterIndex != currentChapterIndex) {
-                                    Timber.tag(TAG_LINK_NAV)
-                                        .d("[CHAPTER-NAV] source=HIGHLIGHT, from=$currentChapterIndex, to=${highlight.chapterIndex}, cfi='${highlight.cfi}'")
-                                    navigation.chunkTargetOverride = if (targetChunk != null && targetChunk >= 0) targetChunk else 0
-                                    currentScrollYPosition = 0
-                                    currentScrollHeightValue = 0
-                                    currentChapterIndex = highlight.chapterIndex
-                                } else {
-                                    if (targetChunk != null && targetChunk >= 0) {
-                                        navigation.isNavigatingToPosition = true
-
-                                        if (targetChunk >= loadedChunkCount) {
-                                            val chunksToInject = (loadedChunkCount..targetChunk)
-                                            chunksToInject.forEach { idx ->
-                                                val content = chapterContent.chunks.getOrNull(idx)
-                                                if (content != null) {
-                                                    val escaped = escapeJsString(content)
-                                                    webViewRefForTts?.evaluateJavascript(
-                                                        "javascript:window.virtualization.appendChunk($idx, '$escaped');",
-                                                        null
-                                                    )
-                                                }
-                                            }
-                                            loadUpToChunkIndex = targetChunk
-                                            loadedChunkCount = max(loadedChunkCount, targetChunk + 1)
-                                        } else {
-                                            val content = chapterContent.chunks.getOrNull(targetChunk)
-                                            if (content != null) {
-                                                val escaped = escapeJsString(content)
-                                                webViewRefForTts?.evaluateJavascript(
-                                                    "javascript:window.virtualization.appendChunk($targetChunk, '$escaped');",
-                                                    null
-                                                )
-                                            }
-                                        }
-
-                                        webViewRefForTts?.evaluateJavascript(
-                                            "javascript:window.scrollToCfi('${escapeJsString(highlight.cfi)}');",
-                                            null
-                                        )
-
-                                        scope.launch {
-                                            delay(3000)
-                                            if (navigation.isNavigatingToPosition) {
-                                                navigation.isNavigatingToPosition = false
-                                            }
-                                        }
-                                    } else {
-                                        webViewRefForTts?.evaluateJavascript(
-                                            "javascript:window.scrollToCfi('${escapeJsString(highlight.cfi)}');",
-                                            null
-                                        )
-                                    }
-                                }
+                                val targetPage = locator?.let { bookPaginator?.findStablePageForLocator(it) }
+                                    ?: bookPaginator?.findStableChapterStartPage(highlight.chapterIndex)
+                                requestNativeVerticalLocatorScroll(
+                                    locator = locator,
+                                    fallbackPage = targetPage,
+                                    fallbackChapterIndex = highlight.chapterIndex
+                                )
+                                return@launch
                             }
                             RenderMode.PAGINATED -> {
                                 recordEpubJump(cfiJumpLocator(highlight.chapterIndex, highlight.cfi, highlight.text))
@@ -4520,15 +3811,6 @@ fun EpubReaderHost(
                 },
                 onDeleteHighlight = { highlightToDelete ->
                     userHighlights.remove(highlightToDelete)
-
-                    if (currentRenderMode == RenderMode.VERTICAL_SCROLL &&
-                        highlightToDelete.chapterIndex == currentChapterIndex) {
-
-                        val cssClass = highlightToDelete.color.cssClass
-                        val jsCommand = "javascript:window.HighlightBridgeHelper.removeHighlightByCfi('${escapeJsString(highlightToDelete.cfi)}', '$cssClass');"
-                        Timber.d("Executing JS removal for highlight: ${highlightToDelete.cfi}")
-                        webViewRefForTts?.evaluateJavascript(jsCommand, null)
-                    }
                 },
                 onEditNote = { highlight ->
                     navigation.highlightToNoteCfi = highlight.cfi
@@ -4672,30 +3954,10 @@ fun EpubReaderHost(
                 summarizationResult = null
                 when (currentRenderMode) {
                     RenderMode.VERTICAL_SCROLL -> {
-                        if (isNativeVerticalMode) {
-                            generateSummaryFromPlainChapter(
-                                currentNativeVerticalLocator()?.chapterIndex ?: currentChapterIndex,
-                                force
-                            )
-                        } else {
-                            val cached = if (!force) summaryCacheManager.getSummary(
-                                epubBook.title,
-                                currentChapterIndex
-                            ) else null
-                            if (cached != null) {
-                                summarizationResult =
-                                    SummarizationResult(summary = cached, isCacheHit = true)
-                                isSummarizationLoading = false
-                            } else {
-                                webViewRefForTts?.evaluateJavascript("javascript:AiBridgeHelper.extractAndRelayTextForSummarization();") { result ->
-                                    Timber.d("JS summarization request: $result")
-                                } ?: run {
-                                    isSummarizationLoading = false
-                                    summarizationResult =
-                                        SummarizationResult(error = context.getString(R.string.error_webview_not_available))
-                                }
-                            }
-                        }
+                        generateSummaryFromPlainChapter(
+                            currentNativeVerticalLocator()?.chapterIndex ?: currentChapterIndex,
+                            force
+                        )
                     }
 
                     RenderMode.PAGINATED -> {
@@ -4808,30 +4070,22 @@ fun EpubReaderHost(
                 showAiHubSheet = true
                 when (currentRenderMode) {
                     RenderMode.VERTICAL_SCROLL -> {
-                        if (isNativeVerticalMode) {
-                            val bookPaginator = paginator as? BookPaginator
-                            val locator = currentNativeVerticalLocator()
-                            val chapterIndex = locator?.chapterIndex ?: currentChapterIndex
-                            if (bookPaginator != null) {
-                                val charsScrolled = locator?.charOffset?.coerceAtLeast(0)
-                                    ?: run {
-                                        val startPage = bookPaginator.chapterStartPageIndices[chapterIndex] ?: 0
-                                        val currentPageInChapter = nativeVerticalCurrentPage - startPage
-                                        bookPaginator.getCharactersScrolledInChapter(
-                                            chapterIndex,
-                                            currentPageInChapter
-                                        ).toInt()
-                                    }
-                                runRecap(chapterIndex, charsScrolled)
-                            } else {
-                                showBanner("Wait for book to load fully.", isError = true)
-                            }
+                        val bookPaginator = paginator as? BookPaginator
+                        val locator = currentNativeVerticalLocator()
+                        val chapterIndex = locator?.chapterIndex ?: currentChapterIndex
+                        if (bookPaginator != null) {
+                            val charsScrolled = locator?.charOffset?.coerceAtLeast(0)
+                                ?: run {
+                                    val startPage = bookPaginator.chapterStartPageIndices[chapterIndex] ?: 0
+                                    val currentPageInChapter = nativeVerticalCurrentPage - startPage
+                                    bookPaginator.getCharactersScrolledInChapter(
+                                        chapterIndex,
+                                        currentPageInChapter
+                                    ).toInt()
+                                }
+                            runRecap(chapterIndex, charsScrolled)
                         } else {
-                            isRequestingRecapCfi = true
-                            webViewRefForTts?.evaluateJavascript(
-                                "javascript:CfiBridge.onCfiExtracted(window.getCurrentCfi());",
-                                null
-                            )
+                            showBanner("Wait for book to load fully.", isError = true)
                         }
                     }
 
@@ -4908,10 +4162,6 @@ fun EpubReaderHost(
                     onSelect = { tabBookId ->
                         if (tabBookId != uiState.selectedBookId) {
                             scope.launch {
-                                // Capture first, then reopen: the WebView's live position is
-                                // the only record of where this tab was left, and the reopen
-                                // resolves it from the stored row, so the write has to win
-                                // that race rather than meet it.
                                 captureLiveReadingPosition("tab_switch")
                                 viewModel.switchTab(tabBookId)
                             }
@@ -4970,9 +4220,6 @@ fun EpubReaderHost(
                 val keyboardLineScrollPx = with(density) {
                     (configuration.screenHeightDp.dp.toPx() * 0.16f).roundToInt().coerceAtLeast(96)
                 }
-                val keyboardPageScrollPx = with(density) {
-                    (configuration.screenHeightDp.dp.toPx() * 0.82f).roundToInt().coerceAtLeast(keyboardLineScrollPx)
-                }
 
                 fun scrollVerticalReaderBy(deltaPx: Int) {
                     verticalScrollRequests.nativeVerticalScrollDeltaRequestId += 1L
@@ -4985,9 +4232,6 @@ fun EpubReaderHost(
                         isNativeVerticalMode -> {
                             val lastPage = (nativeVerticalTotalPages - 1).coerceAtLeast(0)
                             verticalScrollRequests.nativeVerticalScrollRequest = targetPage.coerceIn(0, lastPage)
-                        }
-                        currentRenderMode == RenderMode.VERTICAL_SCROLL -> {
-                            scrollVerticalReaderBy((targetPage - nativeVerticalCurrentPage).coerceIn(-1, 1) * keyboardPageScrollPx)
                         }
                         else -> {
                             scope.launch {
@@ -5005,7 +4249,6 @@ fun EpubReaderHost(
                 fun navigateReaderPageBy(delta: Int) {
                     when {
                         isNativeVerticalMode -> navigateReaderPage(nativeVerticalCurrentPage + delta)
-                        currentRenderMode == RenderMode.VERTICAL_SCROLL -> scrollVerticalReaderBy(delta * keyboardPageScrollPx)
                         else -> navigateReaderPage(paginatedPagerState.currentPage + delta)
                     }
                 }
@@ -5032,24 +4275,17 @@ fun EpubReaderHost(
                         onNavigateChapter = { offset, target ->
                             scope.launch {
                                 clearPendingTtsRelocationState("manual_chapter_change")
-                                if (isNativeVerticalMode) {
-                                    if (chapters.isNotEmpty()) {
-                                        val targetChapter = (currentChapterIndex + offset).coerceIn(0, chapters.lastIndex)
-                                        val targetPage = (paginator as? BookPaginator)
-                                            ?.findStableChapterStartPage(targetChapter)
-                                        if (targetPage != null) {
-                                            requestNativeVerticalLocatorScroll(
-                                                locator = Locator(targetChapter, 0, 0),
-                                                fallbackPage = targetPage,
-                                                fallbackChapterIndex = targetChapter
-                                            )
-                                        }
+                                if (chapters.isNotEmpty()) {
+                                    val targetChapter = (currentChapterIndex + offset).coerceIn(0, chapters.lastIndex)
+                                    val targetPage = (paginator as? BookPaginator)
+                                        ?.findStableChapterStartPage(targetChapter)
+                                    if (targetPage != null) {
+                                        requestNativeVerticalLocatorScroll(
+                                            locator = Locator(targetChapter, 0, 0),
+                                            fallbackPage = targetPage,
+                                            fallbackChapterIndex = targetChapter
+                                        )
                                     }
-                                } else {
-                                    initialScrollTargetForChapter = target
-                                    currentScrollYPosition = 0
-                                    currentScrollHeightValue = 0
-                                    currentChapterIndex += offset
                                 }
                                 logTtsChapterDiag(
                                     "Manual vertical chapter switch via volume/button nav. " +
@@ -5100,9 +4336,6 @@ fun EpubReaderHost(
             ) {
                 renderSurfaces()
 
-                // Perception lines sit above both render surfaces (WebView scroll and the Compose
-                // paginator) and below the chrome that follows in this Box, so the rails never cover
-                // the page-info bar or a toolbar. It is an overlay only: no layout, no reflow.
                 SharedPerceptionLinesOverlay(
                     settings = perceptionLines,
                     modifier = Modifier.fillMaxSize()
@@ -5113,161 +4346,93 @@ fun EpubReaderHost(
 
                 when (currentRenderMode) {
                     RenderMode.VERTICAL_SCROLL -> {
-                        if (isNativeVerticalMode) {
-                            val currentNativeLocator = currentNativeVerticalLocator()
-                            val bookmarkedOnPage = remember(
-                                currentNativeLocator,
-                                nativeVerticalLocation?.visibleTextRanges,
-                                nativeVerticalCurrentPage,
-                                bookmarkLocatorMap,
-                                bookmarkPageMap,
-                                bookmarks
-                            ) {
-                                findEpubBookmarkForLocation(
-                                    bookmarks = bookmarks,
-                                    visibleRanges = nativeVerticalLocation?.visibleTextRanges.orEmpty().map { range ->
-                                        EpubVisibleTextRange(
-                                            chapterIndex = range.chapterIndex,
-                                            blockIndex = range.blockIndex,
-                                            startCharOffset = range.startCharOffset,
-                                            endCharOffset = range.endCharOffset
-                                        )
-                                    },
-                                    currentPosition = currentNativeLocator?.let { locator ->
+                        val currentNativeLocator = currentNativeVerticalLocator()
+                        val bookmarkedOnPage = remember(
+                            currentNativeLocator,
+                            nativeVerticalLocation?.visibleTextRanges,
+                            nativeVerticalCurrentPage,
+                            bookmarkLocatorMap,
+                            bookmarkPageMap,
+                            bookmarks
+                        ) {
+                            findEpubBookmarkForLocation(
+                                bookmarks = bookmarks,
+                                visibleRanges = nativeVerticalLocation?.visibleTextRanges.orEmpty().map { range ->
+                                    EpubVisibleTextRange(
+                                        chapterIndex = range.chapterIndex,
+                                        blockIndex = range.blockIndex,
+                                        startCharOffset = range.startCharOffset,
+                                        endCharOffset = range.endCharOffset
+                                    )
+                                },
+                                currentPosition = currentNativeLocator?.let { locator ->
+                                    EpubBlockPosition(locator.chapterIndex, locator.blockIndex, locator.charOffset)
+                                },
+                                currentPage = nativeVerticalCurrentPage,
+                                cfi = { it.locationKey },
+                                positionForCfi = { cfi ->
+                                    bookmarkLocatorMap[cfi]?.let { locator ->
                                         EpubBlockPosition(locator.chapterIndex, locator.blockIndex, locator.charOffset)
-                                    },
-                                    currentPage = nativeVerticalCurrentPage,
-                                    cfi = { it.locationKey },
-                                    positionForCfi = { cfi ->
-                                        bookmarkLocatorMap[cfi]?.let { locator ->
-                                            EpubBlockPosition(locator.chapterIndex, locator.blockIndex, locator.charOffset)
-                                        }
-                                    },
-                                    pageForCfi = bookmarkPageMap::get
-                                )
-                            }
-
-                            isBookmarked = bookmarkedOnPage != null
-                            onBookmarkClick = {
-                                if (isBookmarked) {
-                                    bookmarkedOnPage?.let { bookmarkToRemove ->
-                                        updateBookmarks(bookmarks - bookmarkToRemove)
-                                        bookmarkChapterPages = bookmarkChapterPages - bookmarkToRemove.locationKey
-                                        bookmarkLocatorMap = bookmarkLocatorMap - bookmarkToRemove.locationKey
-                                        Timber.d("Native vertical click: Removing bookmark: $bookmarkToRemove")
                                     }
-                                } else {
-                                    val bookPaginator = paginator as? BookPaginator
-                                    val locator = currentNativeVerticalLocator()
-                                    if (locator != null && bookPaginator != null) {
-                                        scope.launch {
-                                            val finalCfi = locatorConverter.getCfiFromLocator(
-                                                epubBook,
-                                                locator
-                                            ) ?: "android-locator:${locator.chapterIndex}:${locator.blockIndex}:${locator.charOffset}"
-                                            val pageContent = bookPaginator.getPageContent(nativeVerticalCurrentPage)
-                                            val targetBlockForBookmark =
-                                                pageContent?.content?.firstOrNull {
-                                                    it is TextContentBlock && it.blockIndex == locator.blockIndex && it.cfi != null
-                                                }
-                                                    ?: pageContent?.content?.firstOrNull { it.blockIndex == locator.blockIndex && it.cfi != null }
-                                                    ?: pageContent?.content?.firstOrNull { it is TextContentBlock && it.cfi != null }
-                                                    ?: pageContent?.content?.firstOrNull { it.cfi != null }
-                                            val chapterTitle =
-                                                epubBook.chapters.getOrNull(locator.chapterIndex)?.title
-                                                    ?: context.getString(R.string.unknown_chapter)
-                                            val snippet =
-                                                (targetBlockForBookmark as? TextContentBlock)?.content?.text?.take(150)
-                                                    ?: chapterTitle
-                                            val chapterStartPage = bookPaginator.chapterStartPageIndices[locator.chapterIndex]
-                                            val totalPages = bookPaginator.chapterPageCounts[locator.chapterIndex]
-                                            val pageInChapter = chapterStartPage?.let {
-                                                nativeVerticalCurrentPage - it + 1
-                                            }
-                                            val newBookmark = Bookmark(
-                                                createdAtMillis = System.currentTimeMillis(),
-                                                cfi = finalCfi,
-                                                chapterTitle = chapterTitle,
-                                                label = null,
-                                                snippet = snippet,
-                                                pageInChapter = pageInChapter,
-                                                totalPagesInChapter = totalPages,
-                                                chapterIndex = locator.chapterIndex
-                                            )
-                                            updateBookmarks(bookmarks + newBookmark)
-                                            pageInChapter?.let { bookmarkChapterPages += newBookmark.locationKey to (it - 1) }
-                                            bookmarkLocatorMap = bookmarkLocatorMap + (newBookmark.locationKey to locator)
-                                            Timber.d("Native vertical click: Adding bookmark: $newBookmark")
-                                        }
-                                    }
-                                }
-                            }
-                        } else {
-                        val checkVisibleBookmarks = remember(webViewRefForTts, bookmarks, currentChapterIndex) {
-                            {
-                                val currentChapter = chapters.getOrNull(currentChapterIndex)
-                                if (currentChapter == null) {
-                                    activeBookmarkInVerticalView = null
-                                    return@remember
-                                }
-
-                                val bookmarksForCurrentChapter = bookmarks.filter { it.chapterTitle == currentChapter.title }
-
-                                if (bookmarksForCurrentChapter.isEmpty()) {
-                                    if (activeBookmarkInVerticalView != null) {
-                                        Timber.d("No bookmarks for this chapter, clearing active bookmark.")
-                                        activeBookmarkInVerticalView = null
-                                    }
-                                    return@remember
-                                }
-
-                                val cfiJsonArray = "['" + bookmarksForCurrentChapter.joinToString("','") { escapeJsString(it.cfi) } + "']"
-
-                                webViewRefForTts?.evaluateJavascript("javascript:window.findFirstVisibleCfi($cfiJsonArray)") { result ->
-                                    val visibleCfi = result?.takeIf { it != "null" && it != "\"\"" }?.removeSurrounding("\"")
-                                    val visibleBookmark = visibleCfi?.let { cfi -> bookmarks.find { it.cfi == cfi } }
-
-                                    if (activeBookmarkInVerticalView != visibleBookmark) {
-                                        activeBookmarkInVerticalView = visibleBookmark
-                                    }
-                                }
-                            }
+                                },
+                                pageForCfi = bookmarkPageMap::get
+                            )
                         }
 
-                        LaunchedEffect(isChapterReadyForBookmarkCheck, bookmarks, currentChapterIndex) {
-                            if (isChapterReadyForBookmarkCheck && renderMode == RenderMode.VERTICAL_SCROLL) {
-                                checkVisibleBookmarks()
-                            }
-                        }
-
-                        LaunchedEffect(currentScrollYPosition) {
-                            if (isChapterReadyForBookmarkCheck && renderMode == RenderMode.VERTICAL_SCROLL) {
-                                val now = System.currentTimeMillis()
-                                if (now - lastBookmarkCheckTime > 300L) {
-                                    lastBookmarkCheckTime = now
-                                    Timber.d("Bookmark check on scroll throttle.")
-                                    checkVisibleBookmarks()
-                                }
-
-                                delay(400L)
-                                Timber.d("Bookmark check on scroll stopped (debounced).")
-                                checkVisibleBookmarks()
-                            }
-                        }
-
-                        isBookmarked = activeBookmarkInVerticalView != null
+                        isBookmarked = bookmarkedOnPage != null
                         onBookmarkClick = {
                             if (isBookmarked) {
-                                activeBookmarkInVerticalView?.let { bookmarkToRemove ->
-                                    Timber.d("Vertical click: Removing bookmark: $bookmarkToRemove")
+                                bookmarkedOnPage?.let { bookmarkToRemove ->
                                     updateBookmarks(bookmarks - bookmarkToRemove)
+                                    bookmarkChapterPages = bookmarkChapterPages - bookmarkToRemove.locationKey
+                                    bookmarkLocatorMap = bookmarkLocatorMap - bookmarkToRemove.locationKey
+                                    Timber.d("Native vertical click: Removing bookmark: $bookmarkToRemove")
                                 }
                             } else {
-                                Timber.d("Vertical click: Adding bookmark. Requesting CFI.")
-                                addBookmarkRequest = true
-                                webViewRefForTts?.evaluateJavascript("javascript:CfiBridge.onCfiForBookmarkExtracted(window.getCurrentCfi());", null)
+                                val bookPaginator = paginator as? BookPaginator
+                                val locator = currentNativeVerticalLocator()
+                                if (locator != null && bookPaginator != null) {
+                                    scope.launch {
+                                        val finalCfi = locatorConverter.getCfiFromLocator(
+                                            epubBook,
+                                            locator
+                                        ) ?: "android-locator:${locator.chapterIndex}:${locator.blockIndex}:${locator.charOffset}"
+                                        val pageContent = bookPaginator.getPageContent(nativeVerticalCurrentPage)
+                                        val targetBlockForBookmark =
+                                            pageContent?.content?.firstOrNull {
+                                                it is TextContentBlock && it.blockIndex == locator.blockIndex && it.cfi != null
+                                            }
+                                                ?: pageContent?.content?.firstOrNull { it.blockIndex == locator.blockIndex && it.cfi != null }
+                                                ?: pageContent?.content?.firstOrNull { it is TextContentBlock && it.cfi != null }
+                                                ?: pageContent?.content?.firstOrNull { it.cfi != null }
+                                        val chapterTitle =
+                                            epubBook.chapters.getOrNull(locator.chapterIndex)?.title
+                                                ?: context.getString(R.string.unknown_chapter)
+                                        val snippet =
+                                            (targetBlockForBookmark as? TextContentBlock)?.content?.text?.take(150)
+                                                ?: chapterTitle
+                                        val chapterStartPage = bookPaginator.chapterStartPageIndices[locator.chapterIndex]
+                                        val totalPages = bookPaginator.chapterPageCounts[locator.chapterIndex]
+                                        val pageInChapter = chapterStartPage?.let {
+                                            nativeVerticalCurrentPage - it + 1
+                                        }
+                                        val newBookmark = Bookmark(
+                                            createdAtMillis = System.currentTimeMillis(),
+                                            cfi = finalCfi,
+                                            chapterTitle = chapterTitle,
+                                            label = null,
+                                            snippet = snippet,
+                                            pageInChapter = pageInChapter,
+                                            totalPagesInChapter = totalPages,
+                                            chapterIndex = locator.chapterIndex
+                                        )
+                                        updateBookmarks(bookmarks + newBookmark)
+                                        pageInChapter?.let { bookmarkChapterPages += newBookmark.locationKey to (it - 1) }
+                                        bookmarkLocatorMap = bookmarkLocatorMap + (newBookmark.locationKey to locator)
+                                        Timber.d("Native vertical click: Adding bookmark: $newBookmark")
+                                    }
+                                }
                             }
-                        }
                         }
                     }
                     RenderMode.PAGINATED -> {
@@ -5352,13 +4517,13 @@ fun EpubReaderHost(
                         val displayPageInfo = when {
                             isNativeVerticalMode && nativeVerticalDisplayPageInfo != null ->
                                 " (${nativeVerticalDisplayPageInfo.currentPage}/${nativeVerticalDisplayPageInfo.totalPages})"
-                            currentScrollHeightValue <= 0 || chapterContent.parsing -> ""
+                            currentScrollHeightValue <= 0 -> ""
                             else -> " ($currentPageInChapter/$totalPagesInCurrentChapter)"
                         }
 
                         val progressText =
-                            if (totalBookLengthChars > 0 && currentScrollHeightValue > 0 && (!chapterContent.parsing || isNativeVerticalMode)) {
-                                "%.1f%%".format(currentBookProgress)
+                            if (totalBookLengthChars > 0 && currentScrollHeightValue > 0) {
+                                "%.1f%%".format(nativeVerticalProgress.coerceIn(0f, 100f))
                             } else {
                                 null
                             }
@@ -5367,9 +4532,6 @@ fun EpubReaderHost(
                             !showingBookPages -> "$chapterTitle$displayPageInfo"
                             isNativeVerticalMode && nativeVerticalTotalPages > 0 ->
                                 stringResource(R.string.epub_book_pages, (nativeVerticalCurrentPage + 1).toString(), nativeVerticalTotalPages)
-                            !isNativeVerticalMode && !chapterContent.parsing && currentScrollHeightValue > 0 && currentClientHeightValue > 0 ->
-                                webBookPageLabel(chapters, currentChapterIndex, currentPageInChapter, totalPagesInCurrentChapter,
-                                    configuration.screenWidthDp, currentClientHeightValue, format.currentFontSizeEm, format.currentLineHeight)
                             else -> "—"
                         }
                         EpubPageInfoRow(pageText, progressText, effectiveText.copy(alpha = 0.8f), showingBookPages) {
@@ -5494,9 +4656,13 @@ fun EpubReaderHost(
                 if (isMusicianMode && isAutoScrollModeActive) {
                     EpubReaderMusicianAutoScrollOverlay(
                         scope = scope,
-                        webViewRefForTts = webViewRefForTts,
                         motionPolicy = motionPolicy,
-                        currentClientHeightValue = currentClientHeightValue,
+                        scrollBy = { delta ->
+                            verticalScrollRequests.nativeVerticalScrollDeltaRequestId++
+                            verticalScrollRequests.nativeVerticalScrollDeltaAnimated = !motionPolicy.reduceMotion
+                            verticalScrollRequests.nativeVerticalScrollDeltaRequest = delta
+                        },
+                        scrollToBoundary = { end -> requestNativeVerticalProgressScroll(if (end) 100f else 0f) },
                         triggerAutoScrollTempPause = { triggerAutoScrollTempPause(it) }
                     )
                 }
@@ -6076,10 +5242,6 @@ fun EpubReaderHost(
                         dictTools.showAiDefinitionPopup = false
                         dictTools.selectedTextForAi = null
                         dictTools.aiDefinitionResult = null
-                        webViewRefForTts?.evaluateJavascript(
-                            "javascript:if(window.getSelection){window.getSelection().removeAllRanges();} else if(document.selection){document.selection.empty();}",
-                            null
-                        )
                     },
                     showDictionaryUpsellDialog = showDictionaryUpsellDialog,
                     onDismissDictionaryUpsell = { showDictionaryUpsellDialog = false },
@@ -6170,9 +5332,6 @@ fun EpubReaderHost(
                     effectiveBg = effectiveBg,
                     effectiveText = effectiveText,
                     activeHighlightPalette = currentHighlightPalette,
-                    currentRenderMode = currentRenderMode,
-                    currentChapterIndex = currentChapterIndex,
-                    webViewRefForTts = webViewRefForTts,
                     onOpenPaletteManager = { showPaletteManager = true },
                     onColorChange = onHighlightColorChange,
                     onStyleChange = onHighlightStyleChange,
@@ -6189,7 +5348,6 @@ fun EpubReaderHost(
                     scope = scope,
                     currentChapterIndex = currentChapterIndex,
                     currentRenderMode = currentRenderMode,
-                    isNativeVerticalMode = isNativeVerticalMode,
                     jumpToBookPage = { page, locator -> scrollPaginatedToJumpPage(page, locator) },
                     effectiveBg = effectiveBg,
                     effectiveText = effectiveText,
@@ -6205,9 +5363,6 @@ fun EpubReaderHost(
                             fallbackChapterIndex = fallbackChapterIndex
                         )
                     },
-                    onFragmentLoad = { fragmentToLoad = it },
-                    onSelectChapter = { targetChapter -> currentChapterIndex = targetChapter },
-                    onClearInitialScrollTarget = { initialScrollTargetForChapter = null }
                 )
 
                 EpubReaderPageSliderLayer(
@@ -6222,16 +5377,12 @@ fun EpubReaderHost(
                     overviewOpen = pageOverviewOpen,
                     totalPages = when {
                         isNativeVerticalMode -> nativeVerticalTotalPages
-                        currentRenderMode == RenderMode.VERTICAL_SCROLL -> totalPagesInCurrentChapter
                         else -> paginatedPagerState.pageCount
                     },
                     isTwoPageSpread = isTwoPageSpread,
                     totalBookPageCount = totalBookPageCount(),
-                    isNativeVerticalMode = isNativeVerticalMode,
                     currentRenderMode = currentRenderMode,
                     nativeVerticalTotalPages = nativeVerticalTotalPages,
-                    clientHeightPx = currentClientHeightValue,
-                    webViewRefForTts = webViewRefForTts,
                     paddingAboveJumpBar = paddingAboveJumpBar,
                     isPageInfoVisible = isPageInfoVisible,
                     pageInfoPosition = prefs.pageInfoPosition,
@@ -6402,16 +5553,6 @@ fun EpubReaderHost(
                 onPageInfoPositionChange = {
                     prefs.pageInfoPosition = it
                     savePageInfoPosition(context, it)
-                },
-                pullToTurnEnabled = prefs.pullToTurnEnabled,
-                onPullToTurnChange = {
-                    prefs.pullToTurnEnabled = it
-                    savePullToTurn(context, it)
-                },
-                pullToTurnMultiplier = prefs.pullToTurnMultiplier,
-                onPullToTurnMultiplierChange = {
-                    prefs.pullToTurnMultiplier = it
-                    savePullToTurnMultiplier(context, it)
                 },
                 hideImages = prefs.hideImages,
                 onHideImagesChange = {

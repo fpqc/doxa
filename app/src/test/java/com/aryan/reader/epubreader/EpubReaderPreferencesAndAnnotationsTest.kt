@@ -156,8 +156,6 @@ class EpubReaderPreferencesAndAnnotationsTest {
         saveSystemUiMode(context, SystemUiMode.HIDDEN)
         savePageInfoMode(context, PageInfoMode.SYNC)
         savePageInfoPosition(context, PageInfoPosition.TOP)
-        savePullToTurn(context, false)
-        savePullToTurnMultiplier(context, 1.75f)
         saveAutoScrollSpeed(context, 2.5f)
         saveTapToNavigateSetting(context, true)
         saveVolumeScrollSetting(context, true)
@@ -171,8 +169,6 @@ class EpubReaderPreferencesAndAnnotationsTest {
         assertEquals(SystemUiMode.HIDDEN, loadSystemUiMode(context))
         assertEquals(PageInfoMode.SYNC, loadPageInfoMode(context))
         assertEquals(PageInfoPosition.TOP, loadPageInfoPosition(context))
-        assertFalse(loadPullToTurn(context))
-        assertEquals(1.75f, loadPullToTurnMultiplier(context), 0.0001f)
         assertEquals(2.5f, loadAutoScrollSpeed(context), 0.0001f)
         assertTrue(loadTapToNavigateSetting(context))
         assertTrue(loadVolumeScrollSetting(context))
@@ -181,20 +177,6 @@ class EpubReaderPreferencesAndAnnotationsTest {
         assertTrue(loadFormatIsLocal(context, "book"))
         assertEquals(ReaderPageSpreadMode.TWO_PAGE, loadPageSpreadMode(context))
         assertEquals(0f, loadHorizontalMargin(context), 0.0001f)
-    }
-
-    @Test
-    fun `auto scroll advance chapters defaults on and round trips`() {
-        val prefs = TestSharedPreferences()
-        val context = contextWithPrefs(SETTINGS_PREFS_NAME to prefs)
-
-        assertTrue(loadAutoScrollAdvanceChapters(context))
-
-        saveAutoScrollAdvanceChapters(context, false)
-        assertFalse(loadAutoScrollAdvanceChapters(context))
-
-        saveAutoScrollAdvanceChapters(context, true)
-        assertTrue(loadAutoScrollAdvanceChapters(context))
     }
 
     @Test

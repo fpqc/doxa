@@ -43,13 +43,4 @@ class EpubBookProgressTest {
         assertEquals(25f, book.nativePage(0, 0, 300, false))
         assertEquals(100f, book.nativePage(1, 0, 0, true))
     }
-
-    @Test
-    fun webProgressUsesChapterWeightAndTwoPixelEndToleranceOnlyAtBookEnd() {
-        assertEquals(12.5f, book.web(0, 50, 200, 100))
-        assertEquals(24.5f, book.web(0, 98, 200, 100))
-        assertEquals(100f, book.web(1, 98, 200, 100))
-        assertEquals(25f, book.web(0, 0, 50, 100))
-        assertEquals(0f, EpubBookProgress(listOf(chapter(0))).web(0, 0, 50, 100))
-    }
 }

@@ -67,14 +67,9 @@
 
 -keep class com.aryan.reader.paginatedreader.Woff2Converter { *; }
 
-# R8 can fold the large EPUB Scaffold content lambda into ChapterWebViewKt with
-# hundreds of captured Compose state parameters. ART rejects that release-only
-# synthetic method when opening EPUBs, so keep these file facades out of those
-# optimizer passes while leaving the rest of the app minified.
+# Keep the large EPUB Compose host out of optimizer folding to avoid oversized ART methods.
 -keep class com.aryan.reader.epubreader.EpubReaderScreenKt { *; }
 -keep class com.aryan.reader.epubreader.EpubReaderScreenKt$* { *; }
--keep class com.aryan.reader.epubreader.ChapterWebViewKt { *; }
--keep class com.aryan.reader.epubreader.ChapterWebViewKt$* { *; }
 
 # The PDF reader is another very large Compose surface. Keeping its file facade
 # out of release optimizer folding avoids ART's compiler instruction-limit path

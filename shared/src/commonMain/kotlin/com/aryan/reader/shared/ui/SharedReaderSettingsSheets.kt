@@ -1,6 +1,5 @@
 package com.aryan.reader.shared.ui
 
-import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
@@ -69,7 +68,6 @@ import com.aryan.reader.shared.normalizeReaderBrightness
 import com.aryan.reader.shared.reader.ReaderScreenOrientationMode
 import com.aryan.reader.shared.reader.ReaderPageSpreadMode
 import com.aryan.reader.shared.stepReaderBrightness
-import kotlin.math.roundToInt
 
 data class SharedReaderVisualOptionsLabels(
     val title: String,
@@ -82,11 +80,6 @@ data class SharedReaderVisualOptionsLabels(
     val pageInfoOptions: Map<PageInfoMode, String>,
     val progressBarPosition: String,
     val pageInfoPositionOptions: Map<PageInfoPosition, String>,
-    val seamlessChapter: String,
-    val seamlessChapterDescription: String,
-    val pullDistance: String,
-    val shortDistance: String,
-    val longDistance: String,
     val hideImages: String,
     val hideImagesDescription: String,
     val pageSpread: String = "",
@@ -103,10 +96,6 @@ fun SharedReaderVisualOptionsSheet(
     onPageInfoModeChange: (PageInfoMode) -> Unit,
     pageInfoPosition: PageInfoPosition,
     onPageInfoPositionChange: (PageInfoPosition) -> Unit,
-    pullToTurnEnabled: Boolean,
-    onPullToTurnChange: (Boolean) -> Unit,
-    pullToTurnMultiplier: Float,
-    onPullToTurnMultiplierChange: (Float) -> Unit,
     hideImages: Boolean,
     onHideImagesChange: (Boolean) -> Unit,
     maxSheetHeight: Dp,
@@ -173,44 +162,6 @@ fun SharedReaderVisualOptionsSheet(
                 }
                 SharedReaderOptionSegmentedControl(ReaderPageSpreadMode.entries, pageSpreadMode, onPageSpreadModeChange) {
                     labels.spreadOptions[it] ?: it.name
-                }
-            }
-            Spacer(Modifier.height(24.dp))
-            Surface(
-                shape = RoundedCornerShape(12.dp),
-                color = MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.5f),
-                modifier = Modifier.fillMaxWidth()
-            ) {
-                Column {
-                    Row(
-                        modifier = Modifier.fillMaxWidth().clickable { onPullToTurnChange(!pullToTurnEnabled) }.padding(16.dp),
-                        verticalAlignment = Alignment.CenterVertically,
-                        horizontalArrangement = Arrangement.SpaceBetween
-                    ) {
-                        Column(modifier = Modifier.weight(1f)) {
-                            Text(labels.seamlessChapter, style = MaterialTheme.typography.titleMedium)
-                            Text(labels.seamlessChapterDescription, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
-                        }
-                        Spacer(Modifier.width(16.dp))
-                        Switch(checked = !pullToTurnEnabled, onCheckedChange = { onPullToTurnChange(!it) })
-                    }
-                    AnimatedVisibility(visible = pullToTurnEnabled) {
-                        Column(modifier = Modifier.padding(start = 16.dp, end = 16.dp, bottom = 16.dp)) {
-                            HorizontalDivider(modifier = Modifier.padding(bottom = 12.dp), color = MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.2f))
-                            Text(labels.pullDistance, style = MaterialTheme.typography.titleSmall)
-                            Row(verticalAlignment = Alignment.CenterVertically) {
-                                Text(labels.shortDistance, style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
-                                Slider(
-                                    value = pullToTurnMultiplier,
-                                    onValueChange = onPullToTurnMultiplierChange,
-                                    valueRange = 0.5f..2.0f,
-                                    steps = 14,
-                                    modifier = Modifier.weight(1f).padding(horizontal = 12.dp)
-                                )
-                                Text(labels.longDistance, style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
-                            }
-                        }
-                    }
                 }
             }
             Spacer(Modifier.height(24.dp))

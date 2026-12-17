@@ -560,7 +560,6 @@
     <string name="chapter">章</string>
     <string name="error_could_not_get_chapter_content">章の内容を取得できませんでした。</string>
     <string name="error_could_not_determine_chapter">現在の章を判定できませんでした。</string>
-    <string name="error_webview_not_available">WebViewを利用できません。</string>
     <string name="page_number_of_total">%1$d/%2$dページ</string>
     <string name="format_local">ローカル書式</string>
     <string name="format_global">グローバル書式</string>

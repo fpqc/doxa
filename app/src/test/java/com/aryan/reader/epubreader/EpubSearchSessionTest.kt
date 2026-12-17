@@ -183,28 +183,6 @@ class EpubSearchSessionTest {
         assertNull(session.mark)
     }
 
-    @Test fun webOriginUsesLiveCfiBeforePreviewAndRejectsLateReplies() = runTest {
-        val session = EpubSearchSession(this) { listOf(hit(it, 0)) }
-        val fallback = ReaderLocator(chapterIndex = 1, cfi = "android-scroll:808")
-        val position = EpubWebPosition.Exact(Locator(1, 2, 3), "/4/2:3")
-        session.open(fallback, null)
-        session.captureOrigin { EpubWebPosition.Unavailable }
-        assertEquals(fallback, session.origin)
-        session.captureOrigin { position }
-        assertEquals(position.cfi, session.origin?.cfi)
-        session.close()
-        session.open(fallback, null)
-        val gate = CompletableDeferred<Unit>()
-        session.captureOrigin { gate.await(); position }
-        session.draft = "doctor"
-        session.submit()
-        testScheduler.runCurrent()
-        session.select(0)
-        gate.complete(Unit)
-        testScheduler.advanceUntilIdle()
-        assertEquals(fallback, session.origin)
-    }
-
     @Test fun earlyDoneWaitsAndRetargetOrDragInvalidatesIt() = runTest {
         val session = EpubSearchSession(this) { listOf(hit(it, 0), hit(it, 1)) }
         session.open(null, null)
@@ -237,31 +215,6 @@ class EpubSearchSessionTest {
         gate.complete(Unit)
         testScheduler.advanceUntilIdle()
         assertEquals(1, commits)
-    }
-
-    @Test fun doneWaitsForWebDispatchAndStoresOneReturnPath() = runTest {
-        val result = hit("word", 0)
-        val origin = ReaderLocator(chapterIndex = 4)
-        val session = EpubSearchSession(this) { listOf(result) }
-        session.open(origin, null)
-        session.draft = "word"
-        session.submit()
-        testScheduler.advanceUntilIdle()
-        session.previewWeb(session.select(0)!!, 4) { _, _ -> }
-        val events = mutableListOf<String>()
-        session.keep(0, false, { error("position") }, { error("current") }, { error("slider") },
-            { target, from ->
-                assertEquals(origin, from)
-                assertEquals(session.landing, target)
-                events.add("history")
-            }) { events.add("done") }
-        testScheduler.advanceUntilIdle()
-        assertTrue(events.isEmpty())
-        session.takeWebJump(session.webJump!!, 1, true)!!.dispatch(listOf(result), emptyList(), 1) {
-            events.add("scroll")
-        }
-        testScheduler.advanceUntilIdle()
-        assertEquals(listOf("scroll", "history", "done"), events)
     }
 
     @Test fun doneAfterPanningUsesActualLandingOrOriginalSliderThumbnail() = runTest {

@@ -20,12 +20,8 @@ class EpubHistoryJumpTest {
         EpubHistoryJump(ReaderLocator(chapterIndex = 2, pageIndex = page, cfi = cfi), 4, paginator) { _, _ -> location }
 
     @Test
-    fun webTargetsRetainPixelsFragmentAndOccurrence() {
-        assertEquals(HistoryAnchor.Scroll(879), jump("android-scroll:879").anchor)
-        assertEquals(HistoryAnchor.Scroll(0), jump("android-scroll:?").anchor)
+    fun fragmentAndChapterTargetsRemainDistinct() {
         assertEquals(HistoryAnchor.Fragment("part:1"), jump("android-fragment:part:1").anchor)
-        assertEquals(HistoryAnchor.Search(3, 7), jump("android-search:3:7").anchor)
-        assertEquals(HistoryAnchor.Search(0, 0), jump("android-search:bad").anchor)
         assertEquals(HistoryAnchor.Chapter, jump("android-page:56").anchor)
     }
 
@@ -53,8 +49,8 @@ class EpubHistoryJumpTest {
     }
 
     @Test
-    fun nativeCanScrollBeforePagingAndRetainsSearchBlock() = runTest {
-        val jump = jump("android-search:3:7", 14)
+    fun nativeCanScrollBeforePagingAndRetainsTheBlock() = runTest {
+        val jump = jump("android-locator:2:60:0", 14)
         assertEquals(EpubHistoryJump.Landing(14, Locator(2, 60, 0)), jump.nativeVertical(0))
         assertEquals(EpubHistoryJump.Landing(null, Locator(2, 60, 0)), jump.nativeVertical(10))
         assertNull(jump.paginated(0))

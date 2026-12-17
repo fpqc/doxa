@@ -560,7 +560,6 @@
     <string name="chapter">챕터</string>
     <string name="error_could_not_get_chapter_content">챕터 내용을 가져올 수 없습니다.</string>
     <string name="error_could_not_determine_chapter">현재 챕터를 확인할 수 없습니다.</string>
-    <string name="error_webview_not_available">WebView를 사용할 수 없습니다.</string>
     <string name="page_number_of_total">%1$d/%2$d페이지</string>
     <string name="format_local">로컬 서식</string>
     <string name="format_global">전역 서식</string>

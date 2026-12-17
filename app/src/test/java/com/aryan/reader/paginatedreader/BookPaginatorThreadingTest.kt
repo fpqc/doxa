@@ -96,7 +96,6 @@ class BookPaginatorThreadingTest {
         // docs/crashlytics-triage.md#15); every copy must take(maxLength) before replacing.
         listOf(
             "com/aryan/reader/paginatedreader/BookPaginator.kt",
-            "com/aryan/reader/epubreader/EpubReaderContent.kt"
         ).forEach { path ->
             val body = sourceFile(path).readText()
                 .substringAfter("fun String.txtFormatTracePreview")
