@@ -615,7 +615,8 @@ data class CssRule(
     @ProtoNumber(1) val selector: CssSelector,
     @ProtoNumber(2) val style: CssStyle,
     @ProtoNumber(3) val pseudoElement: String? = null,
-    @ProtoNumber(4) val sourceOrder: Int = 0
+    @ProtoNumber(4) val sourceOrder: Int = 0,
+    @kotlinx.serialization.Transient val mediaSlot: Int = -1
 )
 
 @Serializable

@@ -25,9 +25,9 @@ import androidx.room.ForeignKey
 import androidx.room.Index
 import androidx.room.PrimaryKey
 
-// EPUB 3 fragment targets can split a spine document into new logical chapters.
-const val LATEST_PROCESSING_VERSION = 40
-const val LATEST_PAGE_CACHE_VERSION = 16
+// Language quotation pairs and media orientation can change rendered text. Still legacy sections.
+const val LATEST_PROCESSING_VERSION = 41
+const val LATEST_PAGE_CACHE_VERSION = 17
 
 @Entity(tableName = "processed_books")
 data class ProcessedBook(

@@ -104,6 +104,10 @@ val verifyCodebaseArchitecture by tasks.registering {
             val content = source.readText()
             if (relativePath.startsWith("app/src/main/java/com/aryan/reader/epub/stream/")) {
                 val allowed = listOf("kotlin.", "java.text.", "java.util.", "com.aryan.reader.epub.stream.")
+                val forbiddenTypes = Regex("""\b(?:androidx?\.|org\.jetbrains\.compose\.|com\.aryan\.reader\.(?:paginatedreader|epubreader|shared\.ui)\.|[\w]*(?:Paginator|Viewport|Layout|Constraints|Density|PageCount)[\w]*\b)""")
+                if (forbiddenTypes.containsMatchIn(content)) {
+                    violations += "$relativePath references a layout or viewport type in the logical source map"
+                }
                 val imports = content.lineSequence().map { it.trim() }.filter { it.startsWith("import ") }
                 for (line in imports) {
                     val name = line.removePrefix("import ").substringBefore(" as ")

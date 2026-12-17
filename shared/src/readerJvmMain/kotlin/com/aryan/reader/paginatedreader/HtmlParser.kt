@@ -49,37 +49,14 @@ private val cssUrlRegex = Regex("""url\((['"]?)(.*?)\1\)""", RegexOption.IGNORE_
 // Precompiled: normalizeTextForWhiteSpace runs once per text node, and
 // compiling these per call burned main-adjacent worker CPU on node-heavy
 // chapters (ANR-adjacent). Same patterns as before, compiled once.
-private val whiteSpaceCollapseRegex = Regex("\\s+")
-private val preLineWhiteSpaceCollapseRegex = Regex("[\\t\\x0B\\f\\r ]+")
+internal val whiteSpaceCollapseRegex = Regex("\\s+")
+internal val preLineWhiteSpaceCollapseRegex = Regex("[\\t\\x0B\\f\\r ]+")
 private const val MAX_SEMANTIC_TEXT_BLOCK_CHARS = 32_000
 private const val TEXT_APPEND_SLICE_CHARS = 2_048
 private const val NULL_PSEUDO_ELEMENT_CACHE_KEY = ""
 private val semanticBlockDescendantTags = setOf(
-    "img",
-    "svg",
-    "math-placeholder",
-    "table",
-    "hr",
-    "div",
-    "p",
-    "h1",
-    "h2",
-    "h3",
-    "h4",
-    "h5",
-    "h6",
-    "ul",
-    "ol",
-    "li",
-    "blockquote",
-    "figure",
-    "article",
-    "aside",
-    "header",
-    "footer",
-    "nav",
-    "section",
-    "main"
+    "img", "svg", "math-placeholder", "table", "hr", "div", "p", "h1", "h2", "h3",
+    "h4", "h5", "h6", "ul", "ol", "li", "blockquote", "figure", "article", "aside", "header", "footer", "nav", "section", "main"
 )
 private val forcedStandaloneSemanticTags = setOf("img", "svg", "math-placeholder", "hr", "table")
 /**
@@ -151,7 +128,7 @@ private object HtmlParserLog {
     fun e(@Suppress("UNUSED_PARAMETER") throwable: Throwable, @Suppress("UNUSED_PARAMETER") message: String) = Unit
 }
 
-private fun String.capitalizeWords(): String =
+internal fun String.capitalizeWords(): String =
     split(' ').joinToString(" ") { word ->
         if (word.isNotEmpty()) word.replaceFirstChar { it.titlecase() } else ""
     }
@@ -188,7 +165,8 @@ fun htmlToSemanticBlocks(
     mathSvgCache: Map<String, String> = emptyMap(),
     resourceResolver: HtmlResourceResolver = NoOpHtmlResourceResolver,
     fontFamilyLoader: HtmlFontFamilyLoader = NoOpHtmlFontFamilyLoader,
-    adaptThemeColors: Boolean = false, legacyQuotes: Boolean = false, bookLanguage: String = ""
+    adaptThemeColors: Boolean = false, legacyQuotes: Boolean = false, bookLanguage: String = "",
+    sourceMap: HtmlSourceMap? = null
 ): List<SemanticBlock> {
     return SemanticHtmlParser(
         cssRules,
@@ -202,8 +180,8 @@ fun htmlToSemanticBlocks(
         mathSvgCache,
         resourceResolver,
         fontFamilyLoader,
-        adaptThemeColors, legacyQuotes, bookLanguage
-    ).parse(html)
+        adaptThemeColors, legacyQuotes, bookLanguage, sourceMap
+    ).parse(html).also { sourceMap?.finish(it) }
 }
 
 private data class SortedCssRuleBuckets(
@@ -290,7 +268,7 @@ private fun String.hasUnsupportedPseudoElement(): Boolean {
 /**
  * A stateful parser that holds the context for a single HTML-to-SemanticBlock conversion.
  */
-private class SemanticHtmlParser(
+internal class SemanticHtmlParser(
     cssRules: OptimizedCssRules,
     private val textStyle: TextStyle,
     private val chapterAbsPath: String,
@@ -302,7 +280,8 @@ private class SemanticHtmlParser(
     private val mathSvgCache: Map<String, String>,
     private val resourceResolver: HtmlResourceResolver,
     private val fontFamilyLoader: HtmlFontFamilyLoader,
-    private val adaptThemeColors: Boolean, private val legacyQuotes: Boolean, bookLanguage: String
+    private val adaptThemeColors: Boolean, private val legacyQuotes: Boolean, bookLanguage: String,
+    private val sourceMap: HtmlSourceMap?
 ) {
     private val semanticBlockDescendantCache = IdentityHashMap<Element, Boolean>()
     private val matchedRulesCache = IdentityHashMap<Element, MutableMap<String, List<CssRule>>>()
@@ -346,6 +325,7 @@ private class SemanticHtmlParser(
         document.select("script, style, noscript, template").remove()
 
         val body = document.body()
+        sourceMap?.begin(body)
         // Every block records the `line-height` it ultimately inherits, so the reader
         // can keep it after the font size moves — the base style's own leading is only
         // Episteme's fallback for a book that declares none, not the book's.
@@ -561,7 +541,7 @@ private class SemanticHtmlParser(
         return element.`is`(evaluator)
     }
 
-    private fun rulesForElement(element: Element, pseudoElement: String? = null): List<CssRule> {
+    internal fun rulesForElement(element: Element, pseudoElement: String? = null): List<CssRule> {
         val cacheKey = pseudoElement ?: NULL_PSEUDO_ELEMENT_CACHE_KEY
         matchedRulesCache[element]?.get(cacheKey)?.let { return it }
 
@@ -593,6 +573,10 @@ private class SemanticHtmlParser(
         val baseStyle = rulesForElement(element).fold(CssStyle(customProperties = inheritedCustomProperties)) { acc, rule ->
             acc.merge(rule.style)
         }
+        return withInlineStyle(element, baseStyle)
+    }
+
+    internal fun withInlineStyle(element: Element, baseStyle: CssStyle): CssStyle {
         var elementStyle = baseStyle
         val inlineStyleAttribute = element.attr("style")
         if (inlineStyleAttribute.isNotBlank()) {
@@ -1056,6 +1040,7 @@ private class SemanticHtmlParser(
         val after = getPseudoElementStyle(element, "after", style)
         fun appendBlockPseudo(which: String, pseudo: CssStyle) {
             generatedPseudoText(element, pseudo)?.let { text ->
+                sourceMap?.generated(element, which == "after", text)
                 children.add(generatedPseudoParagraph(which, text, pseudo, style))
             }
         }
@@ -1216,6 +1201,7 @@ private class SemanticHtmlParser(
         val spans = mutableListOf<SemanticSpan>()
         val rubyRuns = mutableListOf<SemanticRuby>()
         val chunks = mutableListOf<SemanticTextChunk>()
+        val trace = sourceMap?.Buffer()
         val activeSpans = mutableListOf<ActiveSemanticSpan>()
         var currentChunkStartOffset = 0
 
@@ -1352,19 +1338,18 @@ private class SemanticHtmlParser(
             while (textBuilder.isNotEmpty() && textBuilder.last().isWhitespace()) {
                 textBuilder.setLength(textBuilder.length - 1)
             }
+            trace?.clip(currentChunkStartOffset + textBuilder.length)
             if (textBuilder.isNotEmpty() && textBuilder.last() != '\n') textBuilder.append('\n')
         }
 
-        fun normalizeTextForWhiteSpace(rawText: String, whiteSpace: String?): String {
-            return when (whiteSpace) {
-                "pre", "pre-wrap", "break-spaces" -> rawText
-                "pre-line" -> rawText.replace(preLineWhiteSpaceCollapseRegex, " ")
-                else -> rawText.replace(whiteSpaceCollapseRegex, " ")
+        fun appendTransformedText(rawText: String, style: CssStyle, node: Node, after: Boolean = false) {
+            val left = currentChunkStartOffset + textBuilder.length
+            val collapse = when (style.whiteSpace) {
+                "pre", "pre-wrap", "break-spaces" -> null
+                "pre-line" -> preLineWhiteSpaceCollapseRegex
+                else -> whiteSpaceCollapseRegex
             }
-        }
-
-        fun appendTransformedText(rawText: String, style: CssStyle) {
-            val normalizedText = normalizeTextForWhiteSpace(rawText, style.whiteSpace)
+            val normalizedText = collapse?.replace(rawText, " ") ?: rawText
             var start = 0
             while (start < normalizedText.length) {
                 val end = (start + TEXT_APPEND_SLICE_CHARS).coerceAtMost(normalizedText.length)
@@ -1382,6 +1367,7 @@ private class SemanticHtmlParser(
                 appendText(transformedSlice)
                 start = end
             }
+            trace?.append(node, rawText, collapse, style.textTransform, left, currentChunkStartOffset + textBuilder.length, after)
         }
 
         fun appendGeneratedContent(element: Element, inheritedStyle: CssStyle, pseudoElement: String) {
@@ -1391,7 +1377,7 @@ private class SemanticHtmlParser(
                 element.attr(attribute).ifBlank { null }
             } ?: return
             val start = textBuilder.length
-            appendTransformedText(text, generatedStyle)
+            appendTransformedText(text, generatedStyle, element, pseudoElement == "after")
             val end = textBuilder.length
             addSpan(start, end, generatedStyle, null, "::$pseudoElement", element.id().ifBlank { null })
         }
@@ -1467,7 +1453,7 @@ private class SemanticHtmlParser(
             if (node in excludedNodes) return
             when (node) {
                 is TextNode -> {
-                    appendTransformedText(node.wholeText, inheritedStyle)
+                    appendTransformedText(node.wholeText, inheritedStyle, node)
                 }
                 is Element -> {
                     val tagName = node.tagName().lowercase()
@@ -1559,7 +1545,7 @@ private class SemanticHtmlParser(
                 when {
                     child is TextNode -> {
                         val start = textBuilder.length
-                        appendTransformedText(child.wholeText, rubyStyle)
+                        appendTransformedText(child.wholeText, rubyStyle, child)
                         if (textBuilder.length > start) {
                             pendingBases.add(start until textBuilder.length)
                         }
@@ -1615,6 +1601,7 @@ private class SemanticHtmlParser(
             rootElement?.let { appendGeneratedContent(it, rootStyle, "after") }
         }
         flushChunk(trimTrailing = true)
+        if (trace != null) chunks.forEach { trace.bind(it.text, it.startCharOffsetInSource) }
         return chunks
     }
 
@@ -1756,12 +1743,14 @@ private class SemanticHtmlParser(
         if (children.any { it is SemanticTable || it is SemanticImage || it is SemanticList || it is SemanticFlexContainer }) {
             return null
         }
-        val caption = element.select("span.caption").firstOrNull()?.text()?.takeIf { it.isNotBlank() }
-            ?: marker.text().takeIf { it.isNotBlank() }
+        val captionNode = element.select("span.caption").firstOrNull()?.takeIf { it.text().isNotBlank() } ?: marker
+        val caption = captionNode.text().takeIf { it.isNotBlank() }
+        val label = readerMissingFigureText(caption)
+        sourceMap?.figure(nextBlockIndex, marker, captionNode, label)
         val anchor = children.filterIsInstance<SemanticTextBlock>().firstOrNull()
         return listOf(
             SemanticParagraph(
-                text = readerMissingFigureText(caption),
+                text = label,
                 spans = emptyList(),
                 style = lineHeightAnnotated(elementStyle.withReaderMissingFigure()),
                 elementId = elementId ?: marker.id().ifBlank { null },

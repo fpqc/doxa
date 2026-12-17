@@ -114,6 +114,26 @@ The first random development run found a missing interval for Gutenberg 54405. E
 
 Local handoff for this investigation only. The six-file dormant change is saved in the workspace as `local-tools/source-runs-stage1.patch` and in the isolated staging snapshot. It applies to 13bb41c3. No production code shipped. Local sampling uses `local-tools/check-reader-corpus.ps1 -Mode dev`, optional `-Seed` to replay an existing list, and `-Mode rc` for a full snapshot. The mirror is independent of the Android build. It validates files under `local-tools/reader-corpus`, reserves transfer headroom below the owner's decimal 50 GB cap and checks for a `pause` file before each transfer.
 
+### Stage 1 checkpoint • conditional replay and media evaluation
+
+The owner approved both changes identified above. The dormant source producer records decoded text and image anchors before suppression. A constant screen projection uses ordinary semantic emission once, including print exclusions. A responsive document retains matching conditional rules per element, including ancestors and pseudo-elements. It selects the local cascade from effective nested outcomes, in document order, carrying CssQuoteDepth even across silent operations. One cached result per document. Source identity is independent of projection. No fallback re-chunk. Do not persist transient media slots in the semantic cache. The active reader retains its existing navigation and speech pipeline. It uses the corrected height, orientation and query list evaluator. Physical partitions are still pending.
+
+CSS auto has its own sentinel. Explicit language follows publication and ancestor language, never system locale. CLDR 48 delimiter pairs, Doxa French spacing, fixed English fallback. Tests cover English under French, Japanese and Turkish locales. Generation 41 and page version 17 invalidate old rendered text. **41 still means materialized sections. Reserve a new generation for source artifacts.** The new condition evaluator does not turn on UI theme adaptation in the existing reader.
+
+The development samples compare compiled projections, interval pairs and sentence identities across four environments. Seed 4561053954596291508 exposed Gutenberg 78133 with a print-only sheet. Fixed the screen-constant path and added a break and print regression. Repeat passed 12 library and 12 Gutenberg titles with two SVG cases still outside text coverage. No full collection run on a development build. Dynamic coverage is synthetic. Validate responsive structural content including generated image labels, tables and ruby before wiring consumers. Currently the responsive tape operates on text and pseudo-elements and does not replace structural page layout.
+
+709 selected app and 3,220 shared tests passed, architecture guard and instrumentation compilation passed. Optimized production 0.9.5 signed, verified and aligned. Pixel Test 475 verified installed digest 4d880e04b1d3bfc1bb32bec1ca9341b0a1d61f3645648233550c9522cb193239. Session 485, fresh million-word 160-file import first settled screenshot by 2.024 s, warm reopens 1.649 and 1.704 s. Differences from 373 below capture cadence, not isolated parser timings. Failed setup 481 excluded. Session 487 restored the starting War and Peace passage on page 172.
+
+| Pixel Test | 80 measured flings after 80 warmup | p99 by batch, ms | PSS MiB |
+| --- | --- | --- | --- |
+| 470 prior | 16/4984 | 13/14/15/14 | 159–193 |
+| 471 prior | 13/4894 | 13/14/13/15 | 172–187 |
+| 476 updated, cache rebuild process | 19/5098 | 15/13/15/15 | 225–256 |
+| 477 same process | 17/4950 | 15/14/14/15 | 217–244 |
+| 479 updated, restarted with warm cache | 15/4915 | 14/14/14/14 | 174–187 |
+
+Thermal status 0. Initial cache preparation has a higher process footprint. Do not infer a leak from comparing it to the warm baseline. Keep tracking cold footprint separately. **Overview follow-up:** 472 and 480 each sampled 24 interrupted pairs. At 120 Hz each build had 5/144 display intervals over 12.5 ms in the first six frames at new input, versus 2/288 immediately before, with one approximately 25 ms gap on each build. Investigate input handoff and rendering work at onset. No fling changes here.
+
 ## Android reading surface retirement · decision and validation
 
 Baseline 1271e796 on Doxa supersedes earlier instructions to decompose or improve the browser paths. Freeze the remaining search extraction here. Phases five through eight isolated browser capture, lifetime, turns and exit. Removing those dependencies first avoids splitting them again across search, navigation, speech and overlays. Keep the optimized render callback outside Scaffold, book identity, local pager reads and UI-thread save ordering. Keep shared renderer work easy to merge.

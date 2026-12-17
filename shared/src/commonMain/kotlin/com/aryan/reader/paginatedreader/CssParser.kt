@@ -260,7 +260,7 @@ object CssParser {
         }
     }
 
-    private data class CssBlock(val header: String, val body: String, val sourceOrder: Int)
+    private data class CssBlock(val header: String, val body: String, val sourceOrder: Int, val slot: Int)
     private data class ParsedSelector(val selector: String, val pseudoElement: String?)
 
     private fun splitDeclarations(declarations: String): List<String> {
@@ -366,7 +366,7 @@ object CssParser {
         constraints: Constraints,
         isDarkTheme: Boolean,
         adaptThemeColors: Boolean,
-        sourceCounter: IntArray = intArrayOf(0)
+        sourceCounter: IntArray = intArrayOf(0), media: SourceMedia? = null
     ): Pair<List<CssBlock>, List<String>> {
         val blocks = mutableListOf<CssBlock>()
         val fontFaceBlocks = mutableListOf<String>()
@@ -435,54 +435,36 @@ object CssParser {
 
             when {
                 header.startsWith("@media", ignoreCase = true) -> {
-                    if (mediaQueryApplies(header, constraints, isDarkTheme, adaptThemeColors)) {
-                        val nested = parseCssBlocks(body, constraints, isDarkTheme, adaptThemeColors, sourceCounter)
-                        blocks += nested.first
-                        fontFaceBlocks += nested.second
+                    val active = media?.enter(header, constraints, adaptThemeColors && isDarkTheme)
+                        ?: mediaQueryApplies(header, constraints, isDarkTheme, adaptThemeColors)
+                    if (active || media != null) {
+                        val nested = parseCssBlocks(body, constraints, isDarkTheme, adaptThemeColors, sourceCounter, media)
+                        media?.leave()
+                        if (active || media?.retainAlternatives == true) {
+                            blocks += nested.first
+                            fontFaceBlocks += nested.second
+                        }
                     }
                 }
                 header.startsWith("@supports", ignoreCase = true) -> {
-                    val nested = parseCssBlocks(body, constraints, isDarkTheme, adaptThemeColors, sourceCounter)
+                    val nested = parseCssBlocks(body, constraints, isDarkTheme, adaptThemeColors, sourceCounter, media)
                     blocks += nested.first
                     fontFaceBlocks += nested.second
                 }
                 header.startsWith("@font-face", ignoreCase = true) -> fontFaceBlocks += body
                 header.startsWith("@") -> Unit
-                header.isNotBlank() -> blocks += CssBlock(header, body, sourceCounter[0]++)
+                header.isNotBlank() -> blocks += CssBlock(header, body, sourceCounter[0]++, if (media?.retainAlternatives == true) media.slot else -1)
             }
         }
 
         return blocks to fontFaceBlocks
     }
 
-    private fun mediaQueryApplies(
-        header: String,
-        constraints: Constraints,
-        isDarkTheme: Boolean,
-        adaptThemeColors: Boolean
-    ): Boolean {
-        val query = header.removePrefix("@media").trim().lowercase()
-        if (query.isBlank() || query == "all" || query == "screen") return true
-        if (query.contains("print")) return false
-        if (query.contains("prefers-color-scheme")) {
-            val wantsDark = query.contains("prefers-color-scheme") && query.contains("dark")
-            val wantsLight = query.contains("prefers-color-scheme") && query.contains("light")
-            if (!adaptThemeColors) return !wantsDark
-            if (wantsDark && !isDarkTheme) return false
-            if (wantsLight && isDarkTheme) return false
-        }
-        Regex("""min-width\s*:\s*([^)]+)""").findAll(query).forEach { match ->
-            val minWidth = parseCssDimension(match.groupValues[1], 16f, 1f, constraints.maxWidth)
-            if (minWidth.isSpecified && minWidth.value > constraints.maxWidth) return false
-        }
-        Regex("""max-width\s*:\s*([^)]+)""").findAll(query).forEach { match ->
-            val maxWidth = parseCssDimension(match.groupValues[1], 16f, 1f, constraints.maxWidth)
-            if (maxWidth.isSpecified && maxWidth.value < constraints.maxWidth) return false
-        }
-        return true
-    }
+    private val screen = SourceMedia()
+    private fun mediaQueryApplies(header: String, constraints: Constraints, isDarkTheme: Boolean, adaptThemeColors: Boolean) =
+        screen.applies(header.drop(6).trim().lowercase(), constraints, adaptThemeColors && isDarkTheme)
 
-    private fun splitCssList(value: String, delimiter: Char): List<String> {
+    internal fun splitCssList(value: String, delimiter: Char): List<String> {
         val result = mutableListOf<String>()
         val current = StringBuilder()
         var quote: Char? = null
@@ -673,7 +655,7 @@ object CssParser {
         isDarkTheme: Boolean,
         themeBackgroundColor: Color = Color.Unspecified,
         themeTextColor: Color = Color.Unspecified,
-        adaptThemeColors: Boolean = true
+        adaptThemeColors: Boolean = true, media: SourceMedia? = null
     ): OptimizedCssParseResult {
         val byTag = mutableMapOf<String, MutableList<CssRule>>()
         val byClass = mutableMapOf<String, MutableList<CssRule>>()
@@ -686,7 +668,7 @@ object CssParser {
             css = cleanedCss,
             constraints = constraints,
             isDarkTheme = isDarkTheme,
-            adaptThemeColors = adaptThemeColors
+            adaptThemeColors = adaptThemeColors, media = media
         )
         fontFaceBlocks.forEach { properties ->
             parseFontFace(properties, cssPath)?.let { fontFaces.add(it) }
@@ -748,7 +730,7 @@ object CssParser {
                         selector = CssSelector(sanitizedSelector, spec),
                         style = style,
                         pseudoElement = parsedSelector.pseudoElement,
-                        sourceOrder = block.sourceOrder
+                        sourceOrder = block.sourceOrder, mediaSlot = block.slot
                     )
                     allRules += rule
                     when {
