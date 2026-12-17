@@ -972,7 +972,7 @@ class BookPaginator(
         }) { file, html ->
             val document = EpubChapter(file.index.toString(), file.path, file.title, file.contentPath, "", html)
             val blocks = getBlocksForChapter(document, file.index, original = true)
-            paginateChapterBlocks(blocks, file.index, measurementProvider())
+            paginateChapterBlocks(blocks, file.index, measurementProvider(), original = true)
         }
     }
 
@@ -1168,7 +1168,7 @@ class BookPaginator(
                 }
             }
 
-            styler.style(semanticBlocks)
+            if (original) styler.styleSource(semanticBlocks) else styler.style(semanticBlocks)
         }
         Timber.tag(TAG_PAGINATED_LINK_DIAG).d(
             "content_parse_result chapter=$chapterIndex " +
@@ -1516,27 +1516,21 @@ class BookPaginator(
     private suspend fun paginateChapterBlocks(
         blocks: List<ContentBlock>,
         chapterIndex: Int,
-        measurementProvider: SuspendingAndroidBlockMeasurementProvider
+        measurementProvider: SuspendingAndroidBlockMeasurementProvider,
+        original: Boolean = false
     ): List<Page> {
+        suspend fun horizontal(part: List<ContentBlock>) = if (original) {
+            paginateSourceBlocks(part, SOURCE_WORK_BUDGET, constraints.maxHeight, measurementProvider, density)
+        } else paginate(part, constraints.maxHeight, measurementProvider, density)
         val segments = segmentBlocksByWritingMode(blocks, ContentBlock::isVerticalContentBlock)
         if (segments.size <= 1 && segments.firstOrNull()?.isVertical == false) {
-            return paginate(
-                blocks = blocks,
-                pageHeight = constraints.maxHeight,
-                measurementProvider = measurementProvider,
-                density = density
-            )
+            return horizontal(blocks)
         }
         Timber.d("paginateChapter: chapter $chapterIndex has ${segments.size} writing-mode segments.")
         val pages = mutableListOf<Page>()
         for (segment in segments) {
             if (!segment.isVertical) {
-                pages += paginate(
-                    blocks = segment.blocks,
-                    pageHeight = constraints.maxHeight,
-                    measurementProvider = measurementProvider,
-                    density = density
-                )
+                pages += horizontal(segment.blocks)
                 continue
             }
             val defaultLineSpacing = defaultVerticalLineSpacing(textStyle)

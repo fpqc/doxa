@@ -1,5 +1,10 @@
 package com.aryan.reader.paginatedreader
 
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.async
+import kotlinx.coroutines.awaitAll
+import kotlinx.coroutines.coroutineScope
+import kotlinx.coroutines.ensureActive
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.text.AnnotatedString
 import androidx.compose.ui.text.SpanStyle
@@ -41,6 +46,24 @@ class SharedContentStyler(
 
     fun style(semanticBlocks: List<SemanticBlock>): List<ContentBlock> {
         return groupReaderFloatingBlocks(semanticBlocks.mapNotNull { styleBlock(it) })
+    }
+
+    /** The DOM producer has already established IDs and quotation depth. Group
+     * floats once across all batches, since a following paragraph can wrap a prior image. */
+    suspend fun styleSource(blocks: List<SemanticBlock>, budget: Int, workers: Int): List<ContentBlock> {
+        require(workers > 0 && budget > 0)
+        val batches = blocks.readerBatches(budget) { (it as? SemanticTextBlock)?.text?.length ?: budget }
+        return coroutineScope {
+            val ordered = ArrayList<ContentBlock>(blocks.size)
+            for (group in batches.chunked(workers)) {
+                ensureActive()
+                if (group.size == 1) group.single().mapNotNullTo(ordered, ::styleBlock)
+                else group.map { batch ->
+                    async(Dispatchers.Default) { batch.mapNotNull(::styleBlock) }
+                }.awaitAll().forEach { ordered.addAll(it) }
+            }
+            groupReaderFloatingBlocks(ordered)
+        }
     }
 
     private fun styleBlock(block: SemanticBlock): ContentBlock? {

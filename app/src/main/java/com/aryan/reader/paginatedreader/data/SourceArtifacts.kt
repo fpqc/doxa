@@ -12,6 +12,7 @@ import com.aryan.reader.epub.stream.SourceText
 import com.aryan.reader.paginatedreader.ConditionalSource
 import com.aryan.reader.paginatedreader.HtmlSourceRun
 import com.aryan.reader.paginatedreader.SourceMedia
+import com.aryan.reader.paginatedreader.SOURCE_WORK_BUDGET
 import com.aryan.reader.shared.ReaderBookReplacementPreferencesJson
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.async
@@ -175,7 +176,7 @@ internal class SourceArtifacts(cache: File, bookId: String, private val input: B
         val record = cached ?: run {
             val parsed = compile()
             source = parsed
-            val logical = indexSource(file.index, input.bookLanguage, parsed.text, 65536, workers)
+            val logical = indexSource(file.index, input.bookLanguage, parsed.text, SOURCE_WORK_BUDGET, workers)
             val triples = IntArray(logical.sentences.size * 3)
             logical.sentences.forEachIndexed { i, sentence ->
                 triples[i * 3] = sentence.block

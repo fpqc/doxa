@@ -13,6 +13,9 @@ import timber.log.Timber
 import java.io.File
 import java.net.URLDecoder
 
+// Internal scheduling only. Never include this provisional value in cache identity.
+internal const val SOURCE_WORK_BUDGET = 65536
+
 @RequiresApi(Build.VERSION_CODES.UPSIDE_DOWN_CAKE)
 class ContentStyler(
     baseTextStyle: TextStyle,
@@ -42,6 +45,9 @@ class ContentStyler(
         },
         onStyledText = ::logStyledText
     )
+
+    suspend fun styleSource(blocks: List<SemanticBlock>): List<ContentBlock> =
+        delegate.styleSource(blocks, SOURCE_WORK_BUDGET, (Runtime.getRuntime().availableProcessors() / 2).coerceIn(1, 4))
 
     fun style(semanticBlocks: List<SemanticBlock>): List<ContentBlock> = delegate.style(semanticBlocks)
 }

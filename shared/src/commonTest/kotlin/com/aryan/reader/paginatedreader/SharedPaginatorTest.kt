@@ -31,6 +31,33 @@ class SharedPaginatorTest {
     }
 
     @Test
+    fun partitionedStylingAndPageFillMatchTheFullDocument() = kotlinx.coroutines.test.runTest {
+        val styler = SharedContentStyler(
+            androidx.compose.ui.text.TextStyle.Default, emptyMap(), Density(1f), false,
+            androidx.compose.ui.graphics.Color.White, androidx.compose.ui.graphics.Color.Black,
+            applyThemeToSvg = { it }, embedImagesInSvg = { it }
+        )
+        val blocks = buildList<SemanticBlock> {
+            add(SemanticImage("figure", null, 40f, 40f,
+                CssStyle(blockStyle = BlockStyle(float = "left")), null, null))
+            repeat(2048) { i ->
+                val style = BlockStyle(clear = if (i == 2) "both" else null,
+                    breakBefore = if (i % 101 == 100) "page" else null)
+                add(SemanticParagraph("text$i", emptyList(), CssStyle(blockStyle = style),
+                    "anchor$i", "cfi$i", blockIndex = i + 1))
+            }
+        }
+        val styled = styler.style(blocks)
+        assertEquals(2, (styled.first() as WrappingContentBlock).paragraphsToWrap.size)
+        val reference = paginateReaderBlocks(styled, 200, provider, Density(1f))
+        for (workers in listOf(1, 2, 4)) for (budget in listOf(16, 257, Int.MAX_VALUE)) {
+            val actual = styler.styleSource(blocks, budget, workers)
+            assertEquals(styled, actual)
+            assertEquals(reference, paginateSourceBlocks(actual, budget, 200, provider, Density(1f)))
+        }
+    }
+
+    @Test
     fun orderedPreparationPreservesPageFillAndSourceOffsets() = kotlinx.coroutines.test.runTest {
         val blocks = List(4096) { index ->
             ParagraphBlock(
