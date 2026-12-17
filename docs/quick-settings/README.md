@@ -1,0 +1,87 @@
+# Doxa · Quick settings shade
+
+**EPUB reader design review · 17 December 2026 · Revision 3**
+
+Replace the three-dot overflow list with a right-edge shade inspired by Android 16–17 Material 3 Expressive Quick Settings. Readers can keep familiar icons compact and expand less obvious tools to see their names. This Markdown revision supersedes the circular-button PDF.
+
+## Layout requirements
+
+The shade occupies **exactly 50% of the reader window** in every orientation. Its left edge is the window midpoint, rounded to the nearest physical pixel. Include padding and safe insets within this width. Only the shadow extends to the left.
+
+| Paginated overview | Vertical scrolling |
+| --- | --- |
+| ![Overview carousel behind the half-width shade](Doxa-Overview.png) | ![Continuous text behind the same shade](Doxa-Scroll.png) |
+
+*Measured layout illustrations at 432 dp wide. The shade starts at 216 dp. Icons, order and treatment of unavailable tools are proposed.*
+
+- Anchor the shade immediately below the toolbar, flush with the right and bottom edges. Cover the right half of the slider and footer. Draw a soft shadow onto the book.
+- Keep the book, slider and footer at their original bounds. Opening the shade must never reflow text, repaginate, resize a preview or adjust the reading position.
+- In paginated mode, preserve the existing overview carousel and selected page. In vertical mode, leave the continuous viewport at its current offset.
+- Use two equal columns. **1×1** means one row and one column, with a centered icon and no visible label. **1×2** spans both columns, with a leading icon, name and optional current value inside the tile. No captions below tiles. Every tile can switch sizes.
+
+## Proposed dimensions and state
+
+| Element | Reference value |
+| --- | --- |
+| Shade width | 216 dp in a 432 dp window |
+| Horizontal padding and column gap | 8 dp each |
+| Compact / extended width | 96 dp / 200 dp |
+| Row height and vertical gap | 72 dp minimum / 6 dp |
+| Off or neutral | Full pill ends, 36 dp radius at 72 dp tall |
+| On | 24 dp outer radius and Doxa accent fill, both sizes |
+
+Animate corner shape and color together without moving adjacent tiles. A compact tile is still a whole tile. The 16 dp radius in the [AOSP SystemUI reference](https://android.googlesource.com/platform/frameworks/base/+/c26b84048385a9c915a403a5b28e3cf4fe107a72/packages/SystemUI/src/com/android/systemui/qs/panels/ui/compose/infinitegrid/Tile.kt) applies to an inner icon container. This proposal uses one tap target per tile. These are Doxa design values based on a specific source revision. [Pixel Quick Settings examples](https://9to5google.com/2025/05/24/android-16-qpr1-quick-settings-customize/) illustrate the resize interaction.
+
+Keep the pencil and gear fixed above system navigation. Scroll the grid independently. Wrap long labels and grow rows for large fonts. Preserve 48 dp touch targets. Reduce padding first if space is tight. If two targets physically cannot fit, use a single column temporarily and retain saved sizes. Never widen the shade.
+
+## Suggested starting layout
+
+| Row | Extended 1×2 | Compact pair, left then right |
+| --- | --- | --- |
+| 1 | Reading mode · Paginated or Vertical scroll | — |
+| 2 | — | Brightness, Orientation |
+| 3 | Tap to turn | — |
+| 4 | Volume keys | — |
+| 5 | — | Keep awake, Bookmark |
+| 6 | Page turn · current style | — |
+| 7 | Auto-scroll | — |
+| 8 | — | Speech settings, Visual options |
+| 9 | Replacements | — |
+| 10 | — | Export notes, Book details |
+
+This example fits 14 tools in ten rows. Keep tool identity independent of position and size. Show the actual current value. Preserve existing availability rules and keep temporarily unavailable tools distinct from off toggles.
+
+## Proposed interaction
+
+1. **Open and close.** Tap the ellipsis to slide the shade in. Back, a second tap or an outside tap dismisses it. Consume the dismissal gesture so the underlying book and slider never receive it. Restore focus to the ellipsis.
+2. **Use a tool.** A toggle changes state and leaves the shade open. A command or picker dismisses it and opens its surface. Page turn opens the style picker. Resizing never changes what tapping does.
+3. **Edit.** Tap the pencil. Show names for all tools in the editor. Select a tile and drag its edge handle to expand or shrink it. Offer equivalent Expand, Shrink and Move actions without dragging. The gear opens reader settings.
+4. **Repack.** Preserve reading order. An expanded tile starts on a fresh row if needed. Move following tiles forward and leave a half-row gap when necessary. For example, expanding Brightness gives it a full row. Orientation moves to the next row and stays compact. Shrinking Brightness restores the pair.
+5. **Save.** Done persists order and size per tool across books and restarts. Cancel discards edits. Keep existing toolbar assignments and expose unused tools in the editor. Never drop a saved preference because a tool is unavailable in one mode.
+
+Give every tile an accessible name, role and current state at both sizes. Offer a long-press name tooltip for compact tiles. Announce size changes in the editor. Test with TalkBack, light and dark themes, long translations and large text.
+
+## Implementation option · Reuse AOSP Quick Settings code
+
+Doxa may be able to copy or adapt parts of the AOSP Quick Settings shade and tile editor directly. Before writing new Compose components, compare these two files from the same SystemUI revision.
+
+- **Shade.** Inspect [Tile.kt](https://android.googlesource.com/platform/frameworks/base/+/c26b84048385a9c915a403a5b28e3cf4fe107a72/packages/SystemUI/src/com/android/systemui/qs/panels/ui/compose/infinitegrid/Tile.kt) for compact and expanded tile rendering, state colors and animated corners.
+- **Editor.** Inspect [EditTile.kt](https://android.googlesource.com/platform/frameworks/base/+/c26b84048385a9c915a403a5b28e3cf4fe107a72/packages/SystemUI/src/com/android/systemui/qs/panels/ui/compose/infinitegrid/EditTile.kt) for selection, resize handles, drag-and-drop reordering and the way tiles move to make room.
+
+Try one toggle and one picker in a two-column prototype. Check whether the borrowed components can resize and reorder both tools using Doxa’s state and public Android APIs. Keep the half-width overlay, reader behavior and saved preferences under Doxa’s control. If a component depends heavily on SystemUI services or internal APIs, use its behavior as a reference and implement that part locally.
+
+For any code brought over, record the upstream path and commit, retain applicable license and attribution notices, and document local changes.
+
+## Acceptance checks
+
+- At 360, 412 and 432 dp, measure 180, 206 and 216 dp respectively. Repeat in landscape and split screen. Check odd pixel widths within half a pixel.
+- Compare settled captures before, during and after opening in both modes. Except for the shade, its shadow and the trigger state, visible content must line up exactly. Verify no new pagination pass.
+- Resize an active toggle and a picker in both directions. Check the label, state, order, focus and action. Restart and verify saved sizes. Cancel a second edit and verify no change.
+- Test a short window with enlarged text. Reach the last tile and both footer actions. Check that scrolling or dismissing cannot turn a page, scrub progress or move the carousel.
+
+## Questions for reviewers
+
+- Which unfamiliar icons should start expanded, even if the last row moves below the fold?
+- Is the difference between an off toggle and a command clear enough without text?
+- Is stable order worth occasional gaps after resizing? Try expanding the right tile of a pair.
+- Should a tap on another toolbar action dismiss the shade first or invoke that action immediately?
