@@ -70,7 +70,7 @@ fun androidHtmlToSemanticBlocks(
     legacyQuotes: Boolean = false,
     bookLanguage: String = "",
     media: SourceMedia? = null,
-    dark: Boolean = false
+    dark: Boolean = false, work: HtmlWork? = null
 ): List<SemanticBlock> {
     return htmlToSemanticBlocks(
         html = html,
@@ -86,6 +86,6 @@ fun androidHtmlToSemanticBlocks(
         resourceResolver = AndroidHtmlResourceResolver,
         fontFamilyLoader = AndroidHtmlFontFamilyLoader,
         adaptThemeColors = adaptThemeColors, legacyQuotes = legacyQuotes, bookLanguage = bookLanguage,
-        media = media, dark = dark
+        media = media, dark = dark, work = work
     )
 }

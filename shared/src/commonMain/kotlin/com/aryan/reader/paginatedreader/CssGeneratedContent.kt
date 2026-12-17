@@ -90,6 +90,7 @@ internal fun decodeCssStringToken(raw: String): String {
 /** CSS quote depth belongs to the document and spans generated content on different elements. */
 internal class CssQuoteDepth {
     private var depth = 0
+    val atRoot get() = depth == 0
 
     fun consume(keyword: String, pairs: CssQuotationPairs = CssQuotationPairs.english): String? = when (keyword) {
         "open-quote", "no-open-quote" -> {

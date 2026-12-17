@@ -219,6 +219,16 @@ Staged original layout now styles complete semantic blocks on bounded workers, a
 
 Architecture, instrumentation compilation, 749 selected app and 3,222 shared tests passed with development sample 2841845054674533114. Signed aligned production APK digest 16c8ee49967e3e6ce6fa71b8de0698625f1dea4b38772bf471e8e3188f0dc8d9 verified in Pixel Test 544. Session 545 checked the original continuation, generated quotes and turns in both directions across page and file boundaries. Restored the original passage on page 172. No performance tests.
 
+### Stage 2h · parallel paragraph parsing
+
+Keep one Jsoup tree per source. Match CSS against the original siblings and ancestors before scheduling independent paragraph bodies. Bounded workers emit text, inline spans, ruby and source runs using private parser state and the same frozen node boundaries. The ordered pass retains container buffers, links, CFI, numbering and line height. Reuse a paragraph only if it starts and ends at root quotation depth. Replay open or inherited quotations in reading order. Other block types, HTML tokenization and DOM construction stay serial within each document. Only original layout and source projection opt in. The live materialized reader is unchanged.
+
+The 720-paragraph fixture now reparses from XHTML for each worker count before comparing semantic blocks, measured pages and projected sentence references. Additional checks cover actual worker dispatch through whitespace, sibling selectors, inline targets, nested containers, an oversized paragraph, quotes across blocks, ruby, visibility changes and source runs. Development sample 136385368937950369 compared parallel projection against serial parsing on 12 local and 12 Gutenberg books and six W3C HTML examples. Both known W3C SVG cases still lack comparable HTML text.
+
+Architecture, instrumented test compilation, 751 selected app and 3,223 shared tests passed. Signed aligned optimized APK ee8662cacf545b59d3365c625ca5ab56d51f088ca63c55c546b065b8313ad486 verified on Pixel Test 546. Session 547 checked continuation and both directions across the page and file boundaries and restored War and Peace page 172. This verifies the existing reading UI. Parallel equivalence was tested on the host. No performance testing until after Stage 4.
+
+Next supply the original source order for generated HTML imports without treating materialized EPUB sections as documents. Check incomplete page projections before switching speech.
+
 ## Android reading surface retirement · decision and validation
 
 Baseline 1271e796 on Doxa supersedes earlier instructions to decompose or improve the browser paths. Freeze the remaining search extraction here. Phases five through eight isolated browser capture, lifetime, turns and exit. Removing those dependencies first avoids splitting them again across search, navigation, speech and overlays. Keep the optimized render callback outside Scaffold, book identity, local pager reads and UI-thread save ordering. Keep shared renderer work easy to merge.

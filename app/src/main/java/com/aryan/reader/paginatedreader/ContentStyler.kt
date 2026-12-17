@@ -15,6 +15,7 @@ import java.net.URLDecoder
 
 // Internal scheduling only. Never include this provisional value in cache identity.
 internal const val SOURCE_WORK_BUDGET = 65536
+internal fun sourceWorkers() = (Runtime.getRuntime().availableProcessors() / 2).coerceIn(1, 4)
 
 @RequiresApi(Build.VERSION_CODES.UPSIDE_DOWN_CAKE)
 class ContentStyler(
@@ -47,7 +48,7 @@ class ContentStyler(
     )
 
     suspend fun styleSource(blocks: List<SemanticBlock>): List<ContentBlock> =
-        delegate.styleSource(blocks, SOURCE_WORK_BUDGET, (Runtime.getRuntime().availableProcessors() / 2).coerceIn(1, 4))
+        delegate.styleSource(blocks, SOURCE_WORK_BUDGET, sourceWorkers())
 
     fun style(semanticBlocks: List<SemanticBlock>): List<ContentBlock> = delegate.style(semanticBlocks)
 }

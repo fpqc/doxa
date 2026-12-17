@@ -1140,7 +1140,8 @@ class BookPaginator(
                 fontFamilyMap = fontFamilyMap,
                 constraints = constraints,
                 mathSvgCache = svgResults,
-                adaptThemeColors = false, media = media, dark = dark
+                adaptThemeColors = false, media = media, dark = dark,
+                work = if (original) HtmlWork(SOURCE_WORK_BUDGET, sourceWorkers()) else null
             )
             Timber.tag(TAG_PAGINATED_LINK_DIAG).d(
                 "semantic_parse_result chapter=$chapterIndex " +

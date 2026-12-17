@@ -76,7 +76,11 @@ class SourceNativeLayoutTest {
                 for ((workers, budget) in listOf(1 to 1024, 2 to 4096, 4 to 16384)) {
                     val logical = indexSource(0, "en", indexed.logical.text, budget, workers)
                     assertEquals(indexed.logical.sentences, logical.sentences)
-                    val styled = styler.styleSource(blocks, budget, workers)
+                    val parsed = androidHtmlToSemanticBlocks(html, ua.rules, style, file.path, directory.path,
+                        density, emptyMap(), bounds, bookLanguage = "en", media = SourceMedia(),
+                        work = HtmlWork(budget, workers))
+                    assertEquals(blocks, parsed)
+                    val styled = styler.styleSource(parsed, budget, workers)
                     val pages = paginateSourceBlocks(styled, budget, bounds.maxHeight, provider(), density)
                     assertEquals(baseline, pages)
                     assertEquals(reference, projectSourcePages(indexed, pages))

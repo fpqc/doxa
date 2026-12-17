@@ -12,6 +12,7 @@ import com.aryan.reader.epub.stream.SourceText
 import com.aryan.reader.paginatedreader.ConditionalSource
 import com.aryan.reader.paginatedreader.HtmlSourceRun
 import com.aryan.reader.paginatedreader.SourceMedia
+import com.aryan.reader.paginatedreader.HtmlWork
 import com.aryan.reader.paginatedreader.SOURCE_WORK_BUDGET
 import com.aryan.reader.shared.ReaderBookReplacementPreferencesJson
 import kotlinx.coroutines.Dispatchers
@@ -171,7 +172,8 @@ internal class SourceArtifacts(cache: File, bookId: String, private val input: B
                 math.replaceWith(placeholder)
             }
             applyBookReplacementsToHtmlDocument(document, preferences, input.bookReplacementFileId)
-            return ConditionalSource.compile(document.outerHtml(), sheets, input.bookLanguage)
+            return ConditionalSource.compile(document.outerHtml(), sheets, input.bookLanguage,
+                if (workers > 1) HtmlWork(SOURCE_WORK_BUDGET, workers.coerceAtMost(4)) else null)
         }
         val record = cached ?: run {
             val parsed = compile()

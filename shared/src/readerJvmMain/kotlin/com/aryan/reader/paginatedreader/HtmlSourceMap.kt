@@ -33,13 +33,20 @@ data class HtmlSourceRun(val from: Int, val until: Int, val start: Int, val end:
 
 /** One parse. Capture decoded body text before CSS suppresses any descendants.
  * Only responsive projections retain node offsets between emissions. */
-class HtmlSourceMap {
+class HtmlSourceMap private constructor(
+    private val starts: IdentityHashMap<Node, Int>,
+    private val ends: IdentityHashMap<Node, Int>
+) {
+    constructor() : this(IdentityHashMap(), IdentityHashMap())
+
+    // Node boundaries are frozen between begin and finish. Output stays worker-local.
+    internal fun fork() = HtmlSourceMap(starts, ends)
+    internal fun accept(worker: HtmlSourceMap) { pending.putAll(worker.pending) }
+
     var text: String = ""
         private set
     private val ids = linkedMapOf<String, Int>()
     val anchors: Map<String, Int> get() = ids
-    private val starts = IdentityHashMap<Node, Int>()
-    private val ends = IdentityHashMap<Node, Int>()
     private val pending = IdentityHashMap<String, List<HtmlSourceRun>>()
     private val indices = mutableMapOf<Int, List<HtmlSourceRun>>()
     fun runs(blockIndex: Int): List<HtmlSourceRun> = indices[blockIndex].orEmpty()

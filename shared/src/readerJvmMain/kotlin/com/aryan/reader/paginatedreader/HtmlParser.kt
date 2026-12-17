@@ -43,7 +43,6 @@ import org.jsoup.select.QueryParser
 import org.jsoup.select.Selector
 import java.util.ArrayDeque
 import java.util.IdentityHashMap
-import java.util.PriorityQueue
 
 private val cssUrlRegex = Regex("""url\((['"]?)(.*?)\1\)""", RegexOption.IGNORE_CASE)
 // Precompiled: normalizeTextForWhiteSpace runs once per text node, and
@@ -168,7 +167,7 @@ fun htmlToSemanticBlocks(
     adaptThemeColors: Boolean = false, legacyQuotes: Boolean = false, bookLanguage: String = "",
     sourceMap: HtmlSourceMap? = null,
     media: SourceMedia? = null,
-    dark: Boolean = false
+    dark: Boolean = false, work: HtmlWork? = null
 ): List<SemanticBlock> {
     return SemanticHtmlParser(
         cssRules,
@@ -182,89 +181,8 @@ fun htmlToSemanticBlocks(
         mathSvgCache,
         resourceResolver,
         fontFamilyLoader,
-        adaptThemeColors, legacyQuotes, bookLanguage, sourceMap
+        adaptThemeColors, legacyQuotes, bookLanguage, sourceMap, work
     ).parse(html, media, dark).also { sourceMap?.finish(it) }
-}
-
-private data class SortedCssRuleBuckets(
-    val byTag: Map<String, List<CssRule>>,
-    val byClass: Map<String, List<CssRule>>,
-    val byId: Map<String, List<CssRule>>,
-    val otherComplex: List<CssRule>
-)
-
-private val cssRuleCascadeComparator =
-    compareBy<CssRule> { it.selector.specificity }.thenBy { it.sourceOrder }
-
-private data class CssRuleMergeCursor(
-    val listIndex: Int,
-    val ruleIndex: Int,
-    val rule: CssRule
-)
-
-private fun mergeCssRuleBuckets(lists: List<List<CssRule>>): List<CssRule> {
-    if (lists.isEmpty()) return emptyList()
-    if (lists.size == 1) return lists.single()
-
-    val queue = PriorityQueue<CssRuleMergeCursor> { left, right ->
-        cssRuleCascadeComparator.compare(left.rule, right.rule)
-            .takeIf { it != 0 }
-            ?: left.listIndex.compareTo(right.listIndex)
-    }
-    lists.forEachIndexed { listIndex, rules ->
-        rules.firstOrNull()?.let { queue += CssRuleMergeCursor(listIndex, 0, it) }
-    }
-    val merged = ArrayList<CssRule>(lists.sumOf { it.size })
-    val seen = HashSet<CssRule>()
-    while (queue.isNotEmpty()) {
-        val cursor = queue.remove()
-        if (seen.add(cursor.rule)) merged += cursor.rule
-        val nextIndex = cursor.ruleIndex + 1
-        lists[cursor.listIndex].getOrNull(nextIndex)?.let { nextRule ->
-            queue += CssRuleMergeCursor(cursor.listIndex, nextIndex, nextRule)
-        }
-    }
-    return merged
-}
-
-private fun OptimizedCssRules.sortedForMatching(): SortedCssRuleBuckets {
-    val hasBuckets = byTag.isNotEmpty() || byClass.isNotEmpty() || byId.isNotEmpty() || otherComplex.isNotEmpty()
-    if (!hasBuckets) {
-        return SortedCssRuleBuckets(
-            byTag = emptyMap(),
-            byClass = emptyMap(),
-            byId = emptyMap(),
-            otherComplex = toFlatList().sortedWith(cssRuleCascadeComparator)
-        )
-    }
-
-    fun Map<String, List<CssRule>>.sortedValues(): Map<String, List<CssRule>> {
-        return mapValues { (_, rules) -> rules.sortedWith(cssRuleCascadeComparator) }
-    }
-
-    /** Bucket keys are matched case-insensitively, as HTML tag and class names are. */
-    fun Map<String, List<CssRule>>.sortedCaseInsensitiveValues(): Map<String, List<CssRule>> {
-        return entries
-            .groupBy({ it.key.lowercase() }, { it.value })
-            .mapValues { (_, groupedRules) -> groupedRules.flatten().sortedWith(cssRuleCascadeComparator) }
-    }
-
-    return SortedCssRuleBuckets(
-        byTag = byTag.sortedCaseInsensitiveValues(),
-        byClass = byClass.sortedCaseInsensitiveValues(),
-        byId = byId.sortedValues(),
-        otherComplex = otherComplex.sortedWith(cssRuleCascadeComparator)
-    )
-}
-
-private fun String.hasUnsupportedPseudoElement(): Boolean {
-    val lower = lowercase()
-    return lower.contains(":first-line") ||
-        lower.contains("::first-line") ||
-        lower.contains(":marker") ||
-        lower.contains("::marker") ||
-        lower.contains(":selection") ||
-        lower.contains("::selection")
 }
 
 /**
@@ -282,8 +200,8 @@ internal class SemanticHtmlParser(
     private val mathSvgCache: Map<String, String>,
     private val resourceResolver: HtmlResourceResolver,
     private val fontFamilyLoader: HtmlFontFamilyLoader,
-    private val adaptThemeColors: Boolean, private val legacyQuotes: Boolean, bookLanguage: String,
-    private val sourceMap: HtmlSourceMap?
+    private val adaptThemeColors: Boolean, private val legacyQuotes: Boolean, private val bookLanguage: String,
+    private val sourceMap: HtmlSourceMap?, private val work: HtmlWork? = null
 ) {
     private val semanticBlockDescendantCache = IdentityHashMap<Element, Boolean>()
     private val matchedRulesCache = IdentityHashMap<Element, MutableMap<String, List<CssRule>>>()
@@ -293,7 +211,44 @@ internal class SemanticHtmlParser(
     private var combinedRules: OptimizedCssRules = cssRules
     private var sortedRuleBuckets: SortedCssRuleBuckets = cssRules.sortedForMatching()
     private val currentFontFamilyMap: MutableMap<String, FontFamily> = fontFamilyMap.toMutableMap()
-    private val quoteDepth = CssQuoteDepth()
+    private val prepared = IdentityHashMap<Element, List<SemanticTextChunk>>()
+    private var quoteDepth = CssQuoteDepth()
+
+    private fun prepareParagraphs(elements: List<Element>, parent: CssStyle, link: String?):
+        java.util.concurrent.Callable<SemanticHtmlParser>? {
+        if (elements.isEmpty()) return null
+        val worker = SemanticHtmlParser(combinedRules, textStyle, chapterAbsPath, extractionBasePath,
+            density, currentFontFamilyMap, constraints, imageDimensionsCache, mathSvgCache,
+            resourceResolver, fontFamilyLoader, adaptThemeColors, legacyQuotes, bookLanguage, sourceMap?.fork())
+        val inputs = elements.mapNotNull { p ->
+            if (p.hasSemanticBlockDescendant() || p.hasClass("hymn-score-canvas")) return@mapNotNull null
+            val style = childStyle(p, parent)
+            if (style.display == "none" || style.display == "flex") return@mapNotNull null
+            // Jsoup selectors may consult siblings and populate shared ancestor caches.
+            for (node in p.getAllElements()) {
+                for (pseudo in listOf(null, "before", "after", "first-letter")) rulesForElement(node, pseudo)
+                worker.matchedRulesCache[node] = matchedRulesCache.getValue(node).toMutableMap()
+            }
+            p to style.withResolvedBlockResources()
+        }
+        if (inputs.isEmpty()) return null
+        return java.util.concurrent.Callable {
+            for ((p, style) in inputs) {
+                val chunks = worker.buildSemanticTextAndSpanChunksFromNodes(
+                    p.childNodes(), style, p, p.linkHrefOrNull() ?: link)
+                // A paragraph leaving an open quotation must advance the real
+                // document counter. Replay it in order instead of committing it.
+                if (worker.quoteDepth.atRoot) worker.prepared[p] = chunks
+                else worker.quoteDepth = CssQuoteDepth()
+            }
+            worker
+        }
+    }
+
+    private fun acceptParagraphs(worker: SemanticHtmlParser) {
+        prepared.putAll(worker.prepared)
+        if (sourceMap != null) sourceMap.accept(requireNotNull(worker.sourceMap))
+    }
     private val languages = QuoteLanguages(legacyQuotes, bookLanguage)
     private var nextBlockIndex = 0
 
@@ -485,6 +440,14 @@ internal class SemanticHtmlParser(
         inheritedStyle: CssStyle,
         inheritedLinkHref: String? = null
     ): List<SemanticBlock> {
+        val finalStyle = childStyle(element, inheritedStyle)
+        if (finalStyle.display == "none") return emptyList()
+
+        val linkHref = element.linkHrefOrNull() ?: inheritedLinkHref
+        return elementToSemanticBlocks(element, finalStyle.withResolvedBlockResources(), linkHref)
+    }
+
+    private fun childStyle(element: Element, inheritedStyle: CssStyle): CssStyle {
         // Keywords are resolved before the inheritance merge below, so
         // `color: inherit` cancels an author color instead of inheriting it as
         // a literal value.
@@ -496,7 +459,7 @@ internal class SemanticHtmlParser(
             visibility = elementOwnStyle.blockStyle.visibility ?: inheritedStyle.blockStyle.visibility
         )
 
-        val finalStyle = elementOwnStyle.copy(
+        return elementOwnStyle.copy(
             spanStyle = inheritedStyle.spanStyle.merge(elementOwnStyle.spanStyle),
             paragraphStyle = inheritedStyle.paragraphStyle.merge(elementOwnStyle.paragraphStyle),
             blockStyle = finalBlockStyle,
@@ -521,11 +484,6 @@ internal class SemanticHtmlParser(
             },
             customProperties = inheritedStyle.customProperties + elementOwnStyle.customProperties
         ).resolveFontSizeAgainst(inheritedStyle).withResolvedFontFamily()
-
-        if (finalStyle.display == "none") return emptyList()
-
-        val linkHref = element.linkHrefOrNull() ?: inheritedLinkHref
-        return elementToSemanticBlocks(element, finalStyle.withResolvedBlockResources(), linkHref)
     }
 
     private fun CssRule.matchesElement(element: Element, pseudoElement: String? = null): Boolean {
@@ -944,12 +902,13 @@ internal class SemanticHtmlParser(
         style: CssStyle,
         inheritedLinkHref: String?
     ): List<SemanticBlock> {
-        val textChunks = buildSemanticTextAndSpanChunksFromNodes(
-            nodes = element.childNodes(),
-            rootStyle = style,
-            rootElement = element,
-            inheritedLinkHref = inheritedLinkHref
-        )
+        val textChunks = prepared.remove(element)?.takeIf { quoteDepth.atRoot }
+            ?: buildSemanticTextAndSpanChunksFromNodes(
+                nodes = element.childNodes(),
+                rootStyle = style,
+                rootElement = element,
+                inheritedLinkHref = inheritedLinkHref
+            )
         val elementId = element.id().ifBlank { null }
         val cfi = element.getCfiPath()
         return textChunks.mapIndexedNotNull { chunkIndex, chunk ->
@@ -1084,7 +1043,7 @@ internal class SemanticHtmlParser(
             textNodesBuffer.clear()
         }
 
-        element.childNodes().forEach { node ->
+        fun visit(node: Node) {
             if (node is Element) {
                 // A stylesheet can promote an inline tag to a block box
                 // (`blockquote cite { display: block }` in every Standard Ebooks
@@ -1107,6 +1066,8 @@ internal class SemanticHtmlParser(
             }
         }
 
+        if (work == null) element.childNodes().forEach(::visit)
+        else work.walk(element.childNodes(), { prepareParagraphs(it, style, linkHref) }, ::acceptParagraphs, ::visit)
         flushTextBuffer(attachGeneratedBefore = attachInlineBefore, attachGeneratedAfter = attachInlineAfter)
         if (after.isBlockLevelPseudoDisplay()) appendBlockPseudo("after", after)
         return children

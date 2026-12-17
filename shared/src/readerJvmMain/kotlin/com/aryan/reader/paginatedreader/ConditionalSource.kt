@@ -39,7 +39,7 @@ class ConditionalSource private constructor(
         val document: Document,
         val sheets: List<String>,
         val language: String,
-        val map: HtmlSourceMap
+        val map: HtmlSourceMap, val work: HtmlWork?
     ) {
         fun emit(media: SourceMedia): Projection {
             // Select branches before resolving custom properties, pseudo styles
@@ -50,7 +50,7 @@ class ConditionalSource private constructor(
             }
             val parser = SemanticHtmlParser(rules, TextStyle(fontSize = 16.sp), "", "", Density(1f),
                 emptyMap(), defaults, emptyMap(), emptyMap(), NoOpHtmlResourceResolver, NoOpHtmlFontFamilyLoader,
-                false, false, language, map)
+                false, false, language, map, work)
             map.resetOutput()
             val blocks = parser.emit(document)
             val value = StringBuilder()
@@ -71,13 +71,13 @@ class ConditionalSource private constructor(
     }
 
     companion object {
-        fun compile(html: String, sheets: List<String>, language: String = ""): ConditionalSource {
+        fun compile(html: String, sheets: List<String>, language: String = "", work: HtmlWork? = null): ConditionalSource {
             val document = Jsoup.parse(html)
             val embedded = document.head().getElementsByTag("style").joinToString("\n") { it.data() }
             document.select("script, style, noscript, template").remove()
             val map = HtmlSourceMap()
             map.begin(document.body())
-            val structure = Structure(document, listOf(UserAgentStylesheet.default) + sheets + embedded, language, map)
+            val structure = Structure(document, listOf(UserAgentStylesheet.default) + sheets + embedded, language, map, work)
             val media = SourceMedia()
             val initial = structure.emit(media)
             return ConditionalSource(map.text, map.anchors, media,
