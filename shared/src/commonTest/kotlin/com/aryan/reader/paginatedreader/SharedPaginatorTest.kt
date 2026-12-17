@@ -3,6 +3,7 @@ package com.aryan.reader.paginatedreader
 import androidx.compose.ui.text.AnnotatedString
 import androidx.compose.ui.unit.Density
 import androidx.compose.ui.unit.dp
+import kotlinx.coroutines.async
 import kotlin.math.roundToInt
 import kotlin.test.Test
 import kotlin.test.assertEquals
@@ -18,14 +19,50 @@ class SharedPaginatorTest {
         override suspend fun split(block: ParagraphBlock, availableHeight: Int): Pair<ParagraphBlock, ParagraphBlock>? {
             val offset = (availableHeight / 10).coerceIn(0, block.content.length)
             if (offset <= 0 || offset >= block.content.length) return null
-            return block.copy(content = block.content.subSequence(0, offset)) to
-                block.copy(content = block.content.subSequence(offset, block.content.length))
+            val seam = block.startCharOffsetInSource + offset
+            return block.copy(content = block.content.subSequence(0, offset), endCharOffsetInSource = seam) to
+                block.copy(content = block.content.subSequence(offset, block.content.length), startCharOffsetInSource = seam)
         }
 
         override suspend fun split(block: WrappingContentBlock, availableHeight: Int) = null
         override suspend fun split(block: TableBlock, availableHeight: Int) = null
         override suspend fun split(block: FlexContainerBlock, availableHeight: Int) = null
         override suspend fun split(block: ChantScoreBlock, availableHeight: Int) = null
+    }
+
+    @Test
+    fun orderedPreparationPreservesPageFillAndSourceOffsets() = kotlinx.coroutines.test.runTest {
+        val blocks = List(4096) { index ->
+            ParagraphBlock(
+                AnnotatedString(if (index % 7 == 0) "longerthanapage" else "word"),
+                style = BlockStyle(
+                    breakAfter = if (index % 19 == 0) "page" else null,
+                    margin = BoxBorders(top = 2.dp, bottom = 3.dp)
+                ),
+                startCharOffsetInSource = 20 * index,
+                blockIndex = index
+            )
+        }
+        val expected = paginateReaderBlocks(blocks, 100, provider, Density(1f))
+        for (batchSize in listOf(1, 19, 257)) {
+            for (workers in listOf(1, 2, 4)) {
+                val batches = blocks.chunked(batchSize).iterator()
+                val queue = ArrayDeque<kotlinx.coroutines.Deferred<List<ContentBlock>>>()
+                var empty = true
+                val actual = paginateReaderPartitions(100, provider, Density(1f)) {
+                    while (queue.size < workers && batches.hasNext()) {
+                        val batch = batches.next()
+                        queue.addLast(async {
+                            if (batch.first().blockIndex % 2 == 0) kotlinx.coroutines.yield()
+                            batch
+                        })
+                    }
+                    empty = !empty
+                    if (empty) emptyList() else queue.removeFirstOrNull()?.await()
+                }
+                assertEquals(expected, actual)
+            }
+        }
     }
 
     @Test

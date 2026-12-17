@@ -14,10 +14,36 @@ suspend fun paginateReaderBlocks(
     onPageGapDiagnostic: (String) -> Unit = {}
 ): List<Page> {
     if (blocks.isEmpty()) return emptyList()
+    var pending: List<ContentBlock>? = blocks
+    return paginateReaderPartitions(pageHeight, measurementProvider, density, onCutoffDiagnostic, onPageGapDiagnostic) {
+        pending.also { pending = null }
+    }
+}
+
+/** The producer can prepare batches concurrently but must supply them in source order.
+ * Only null ends the document. Empty batches may result from conditional suppression.
+ * Page fill, collapsed margins and split fragments belong to this entire traversal. */
+suspend fun paginateReaderPartitions(
+    pageHeight: Int,
+    measurementProvider: BlockMeasurementProvider,
+    density: Density,
+    onCutoffDiagnostic: (String) -> Unit = {},
+    onPageGapDiagnostic: (String) -> Unit = {},
+    next: suspend () -> List<ContentBlock>?
+): List<Page> {
     val pages = mutableListOf<Page>()
     var currentPageContent = mutableListOf<ContentBlock>()
     var remainingHeight = pageHeight
-    val remainingBlocks = blocks.toMutableList()
+    val remainingBlocks = ArrayDeque<ContentBlock>()
+    var exhausted = false
+    suspend fun hasMore(): Boolean {
+        while (!exhausted && remainingBlocks.isEmpty()) {
+            coroutineContext.ensureActive()
+            val incoming = next()
+            if (incoming == null) exhausted = true else remainingBlocks.addAll(incoming)
+        }
+        return remainingBlocks.isNotEmpty()
+    }
     var pageIndex = 0
 
     fun blockList(): String = currentPageContent.joinToString(",") {
@@ -75,11 +101,11 @@ suspend fun paginateReaderBlocks(
         remainingHeight = pageHeight
     }
 
-    while (remainingBlocks.isNotEmpty()) {
+    while (hasMore()) {
         coroutineContext.ensureActive()
-        val block = remainingBlocks.removeAt(0)
+        val block = remainingBlocks.removeFirst()
         if (currentPageContent.isNotEmpty() && block.style.forcesReaderPageBreakBefore()) {
-            remainingBlocks.add(0, block)
+            remainingBlocks.addFirst(block)
             commitPage("forced_break_before")
             continue
         }
@@ -110,7 +136,7 @@ suspend fun paginateReaderBlocks(
                 val prepared = verifiedSplitPart(probeSplit.first, spaceBetweenBlocks, heightForSplitting)
                 if (prepared != null) {
                     currentPageContent += prepared
-                    remainingBlocks.add(0, probeSplit.second)
+                    remainingBlocks.addFirst(probeSplit.second)
                     commitPage("incremental_vertical_container_split")
                     continue
                 }
@@ -146,7 +172,7 @@ suspend fun paginateReaderBlocks(
                 "decision=place_fit page=${pageIndex + 1} block=${block.blockIndex} " +
                     "spaceRequiredPx=$spaceRequired remainingAfterPx=$remainingHeight"
             )
-            if (block.style.forcesReaderPageBreakAfter() && remainingBlocks.isNotEmpty()) {
+            if (block.style.forcesReaderPageBreakAfter() && hasMore()) {
                 commitPage("forced_break_after")
             }
             continue
@@ -173,7 +199,7 @@ suspend fun paginateReaderBlocks(
                             val prepared = verifiedSplitPart(part1, spaceBetweenBlocks, heightForSplitting)
                             if (prepared != null) {
                                 currentPageContent += prepared
-                                if (part2.content.isNotEmpty()) remainingBlocks.add(0, part2)
+                                if (part2.content.isNotEmpty()) remainingBlocks.addFirst(part2)
                                 wasSplit = true
                             }
                         }
@@ -196,7 +222,7 @@ suspend fun paginateReaderBlocks(
                         val prepared = verifiedSplitPart(part1, spaceBetweenBlocks, heightForSplitting)
                         if (prepared != null) {
                             currentPageContent += prepared
-                            remainingBlocks.add(0, part2)
+                            remainingBlocks.addFirst(part2)
                             wasSplit = true
                         }
                     }
@@ -206,7 +232,7 @@ suspend fun paginateReaderBlocks(
                         val prepared = verifiedSplitPart(part1, spaceBetweenBlocks, heightForSplitting)
                         if (prepared != null) {
                             currentPageContent += prepared
-                            remainingBlocks.add(0, part2)
+                            remainingBlocks.addFirst(part2)
                             wasSplit = true
                         }
                     }
@@ -217,7 +243,7 @@ suspend fun paginateReaderBlocks(
                     )
                     if (measured.expectedHeight <= remainingHeight) {
                         currentPageContent += measured
-                        remainingBlocks.add(0, part2)
+                        remainingBlocks.addFirst(part2)
                         wasSplit = true
                     } else {
                         onCutoffDiagnostic(
@@ -248,7 +274,7 @@ suspend fun paginateReaderBlocks(
                         "nextPageBlock=${block.blockIndex} remainingHeightPx=$remainingHeight " +
                         "heightForSplittingPx=$heightForSplitting spaceRequiredPx=$spaceRequired"
                 )
-                remainingBlocks.add(0, block)
+                remainingBlocks.addFirst(block)
             }
         }
         commitPage("overflow_or_split")

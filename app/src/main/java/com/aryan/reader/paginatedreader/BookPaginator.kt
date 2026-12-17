@@ -278,9 +278,17 @@ class BookPaginator(
     @Volatile
     private var disposed = false
 
+    private val measurement = PaginationMeasurement()
+    private fun reportFinalCounts() {
+        if (!isDisposed() && finalizedChapterCounts.size == chapters.size &&
+            paginationQueue.isEmpty() && chaptersBeingProcessed.isEmpty()
+        ) measurement.ready()
+    }
+
     override fun dispose() {
         if (disposed) return
         disposed = true
+        measurement.close()
         paginationQueue.clear()
         navigationCallbacks.clear()
         chaptersBeingProcessed.clear()
@@ -374,6 +382,7 @@ class BookPaginator(
                         triggerPagination(chapter, PRIORITY_LOW)
                     }
                 }
+                reportFinalCounts()
                 Timber.i("Paginator initialized. UI is ready.")
             }
         }
@@ -519,6 +528,7 @@ class BookPaginator(
 
         if (finalizedChapterCounts.size >= chapters.size) {
             pageCountsAreAccurate = true
+            reportFinalCounts()
         }
     }
 
@@ -1238,6 +1248,7 @@ class BookPaginator(
             } finally {
                 request?.let {
                     chaptersBeingProcessed.remove(it.chapterIndex)
+                    reportFinalCounts()
                     Timber.d("Worker: Chapter ${it.chapterIndex} removed from processing set.")
                 }
                 yield()

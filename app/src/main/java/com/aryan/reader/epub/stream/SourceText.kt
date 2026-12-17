@@ -36,14 +36,56 @@ internal class SourceText private constructor(
             require(sourceIndex >= 0)
             val text = StringBuilder()
             val blocks = mutableListOf<SourceRange>()
-            val sentences = mutableListOf<SourceSentence>()
-            val iterator = BreakIterator.getSentenceInstance(Locale.forLanguageTag(language))
             for (block in fullBlocks) {
                 if (blocks.isNotEmpty()) text.append('\n')
                 val base = text.length
                 text.append(block)
-                val index = blocks.size
                 blocks += SourceRange(SourcePoint(sourceIndex, base), text.length)
+            }
+            val full = text.toString()
+            return SourceText(sourceIndex, full, blocks, split(full, blocks, blocks.indices, language))
+        }
+
+        /** Partition only completed blocks. Workers share the original string and
+         * return absolute points, so ordered collection needs no offset repair. */
+        suspend fun index(
+            sourceIndex: Int,
+            language: String,
+            full: String,
+            budget: Int,
+            collect: suspend (List<IntRange>, (IntRange) -> List<SourceSentence>) -> List<SourceSentence>,
+        ): SourceText {
+            require(budget > 0)
+            val blocks = mutableListOf<SourceRange>()
+            val partitions = mutableListOf<IntRange>()
+            var first = 0
+            var base = 0
+            while (true) {
+                val next = full.indexOf('\n', base)
+                val end = if (next < 0) full.length else next
+                if (first < blocks.size && end - blocks[first].start.offset > budget) {
+                    partitions += first until blocks.size
+                    first = blocks.size
+                }
+                blocks += SourceRange(SourcePoint(sourceIndex, base), end)
+                if (next < 0) break
+                base = next + 1
+            }
+            partitions += first until blocks.size
+            val sentences = collect(partitions) { split(full, blocks, it, language) }
+            return SourceText(sourceIndex, full, blocks, sentences)
+        }
+
+        private fun split(
+            full: String, blocks: List<SourceRange>, indices: IntRange, language: String
+        ): List<SourceSentence> {
+            val sentences = mutableListOf<SourceSentence>()
+            val iterator = BreakIterator.getSentenceInstance(Locale.forLanguageTag(language))
+            for (index in indices) {
+                val span = blocks[index]
+                val base = span.start.offset
+                val sourceIndex = span.start.sourceIndex
+                val block = full.substring(base, span.endExclusive)
                 iterator.setText(block)
                 var first = iterator.first()
                 var end = iterator.next()
@@ -59,7 +101,7 @@ internal class SourceText private constructor(
                     end = iterator.next()
                 }
             }
-            return SourceText(sourceIndex, text.toString(), blocks, sentences)
+            return sentences
         }
     }
 }

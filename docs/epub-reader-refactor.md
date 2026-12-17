@@ -175,6 +175,14 @@ Architecture, instrumentation compilation, 736 selected app tests including dev 
 
 Per owner decision, keep collecting evidence and defer tuning the transient increase until the partition and page-map checkpoint. Compare cold allocation and peak PSS from fresh processes before removing synthetic sections. Correctness and device checks remain required.
 
+### Stage 2c · ordered partition inputs
+
+The dormant sentence index shares one full string across bounded worker batches. Newline-delimited source blocks retain absolute UTF-16 points. Tests compare the existing splitter on 24,000 paragraphs, an oversize block, empty lines and 500 tiny files across budgets and 1/2/4 workers. The shared page filler accepts ordered batches including empty ones, carrying page state and pending fragments across boundaries. A 4,096-block synthetic test compares complete page values including split offsets and margins across nine batch/worker combinations. These are independent correctness tests. End-to-end partitioned XHTML parsing, vertical writing, real book page identity, measured budgets and independent artifacts are still outstanding. No consumer switch.
+
+Architecture, instrumentation compilation, 738 selected app tests (development sample 7649675403016955673), 3,221 shared tests and aligned signed release passed. Pixel Test 522 verified 73ac758ae66a2d92fd1bfa3bd9450bde3da2dc9a52e0aa3b139a59c400cd01cd. Only 522 qualified under the explicit completion rule. Previous runs based solely on warmup count cannot establish settled performance. Confirm final counts and drained queue, run warmup without frame logging, then reset and measure. Discard any interrupted run. 523 lost confirmation. 526 stopped by owner, queue recovered. Device state after interruption unverified.
+
+**Owner direction:** Stop performance runs. Defer optimization and further timing, memory and swipe profiling until the next structural checkpoint. Continue correctness work without benchmark loops. Next connect the worker and independent artifacts, then check integrated partition equivalence before consumer cutover. Do not delete synthetic sections.
+
 ## Android reading surface retirement · decision and validation
 
 Baseline 1271e796 on Doxa supersedes earlier instructions to decompose or improve the browser paths. Freeze the remaining search extraction here. Phases five through eight isolated browser capture, lifetime, turns and exit. Removing those dependencies first avoids splitting them again across search, navigation, speech and overlays. Keep the optimized render callback outside Scaffold, book identity, local pager reads and UI-thread save ordering. Keep shared renderer work easy to merge.
