@@ -127,7 +127,7 @@ class PaginatedReaderViewModel : ViewModel() {
             val bookCacheDao = BookCacheDatabase.getDatabase(context.applicationContext).bookCacheDao()
             val newPaginator = BookPaginator(
                 coroutineScope = viewModelScope,
-                chapters = book.chaptersForPagination,
+                chapters = book.chaptersForPagination, sourceSpine = book.sourceSpine,
                 textMeasurer = textMeasurer,
                 constraints = textConstraints,
                 textStyle = layoutTextStyle,

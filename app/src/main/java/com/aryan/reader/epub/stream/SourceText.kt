@@ -32,6 +32,27 @@ internal class SourceText private constructor(
     }
 
     companion object {
+        /** Restore stored sentence boundaries without running the language splitter on reflow. */
+        fun restore(index: Int, text: String, ends: IntArray, triples: IntArray): SourceText {
+            require(ends.lastOrNull() == text.length && triples.size % 3 == 0)
+            val blocks = ends.mapIndexed { i, end ->
+                val start = if (i == 0) 0 else ends[i - 1] + 1
+                require(end == text.length || text.getOrNull(end) == '\n')
+                SourceRange(SourcePoint(index, start), end)
+            }
+            var previous = 0
+            val sentences = List(triples.size / 3) { i ->
+                val block = triples[3 * i]
+                val start = triples[3 * i + 1]
+                val end = triples[3 * i + 2]
+                require(start >= previous && start < end && start >= blocks[block].start.offset &&
+                    end <= blocks[block].endExclusive)
+                previous = end
+                SourceSentence(SourceRange(SourcePoint(index, start), end), block)
+            }
+            return SourceText(index, text, blocks, sentences)
+        }
+
         fun build(sourceIndex: Int, language: String, fullBlocks: Sequence<String>): SourceText {
             require(sourceIndex >= 0)
             val text = StringBuilder()

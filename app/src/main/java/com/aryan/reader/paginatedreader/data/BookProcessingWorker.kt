@@ -89,7 +89,9 @@ data class BookProcessingInput(
     @ProtoNumber(9) val styleConfigHash: Int = 0,
     @ProtoNumber(10) val bookReplacementPreferencesJson: String = "",
     @ProtoNumber(11) val bookReplacementFileId: String = "",
-    @ProtoNumber(12) val bookLanguage: String = ""
+    @ProtoNumber(12) val bookLanguage: String = "",
+    @ProtoNumber(13) val sourceSpine: com.aryan.reader.epub.SourceSpine? = null,
+    @ProtoNumber(14) val dark: Boolean = false
 )
 
 @OptIn(ExperimentalSerializationApi::class)
@@ -413,9 +415,23 @@ class BookProcessingWorker(
             if (!db.bookCacheDao().publishWorkerBatch(bookId, generation, emptyList(), emptyList(), estimatedTotalPages)) {
                 return@withContext Result.failure()
             }
+            // The live reader still uses the materialized cache. Index original files independently.
+            val sourceManifest = input.sourceSpine?.let { spine ->
+                try {
+                    SourceArtifacts(appContext.cacheDir, bookId, input).prepare(
+                        spine, File(extractionBasePath), numCores
+                    ) { db.bookCacheDao().getProcessedBook(bookId)?.processingVersion == generation }
+                } catch (cancelled: CancellationException) {
+                    throw cancelled
+                } catch (error: Exception) {
+                    Timber.e(error, "Source index preparation failed")
+                    null
+                }
+            }
             Timber.i("[BG_PROC] Finished processing all chapters for book $bookId.")
 
-            return@withContext Result.success()
+            val output = Data.Builder().putString("sourceManifest", sourceManifest).build()
+            return@withContext Result.success(output)
         } catch (e: CancellationException) {
             Timber.i("Background processing cancelled for book $bookId")
             throw e

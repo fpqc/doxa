@@ -18,6 +18,7 @@ class ConditionalSource private constructor(
 ) {
     data class Projection(val text: String, val runs: List<HtmlSourceRun>)
 
+    val conditions: List<SourceMedia.Condition> get() = media.ordered
     private var signature = media.outcomes
 
     @Synchronized

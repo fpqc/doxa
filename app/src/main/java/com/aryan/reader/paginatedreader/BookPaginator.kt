@@ -225,6 +225,7 @@ class BookPaginator(
     private val verticalMarginMultiplier: Float,
     private val bookReplacementPreferences: ReaderBookReplacementPreferences = ReaderBookReplacementPreferences(),
     private val bookReplacementFileId: String? = null,
+    private val sourceSpine: com.aryan.reader.epub.SourceSpine? = null,
     private val bookLanguage: String = ""
 ) : IPaginator {
     override var totalPageCount by mutableIntStateOf(0)
@@ -953,7 +954,7 @@ class BookPaginator(
         }
 
         val input = BookProcessingInput(
-            chapters = serializableChapters,
+            chapters = serializableChapters, sourceSpine = sourceSpine, dark = isDarkTheme,
             userAgentStylesheet = userAgentStylesheet, bookLanguage = bookLanguage,
             bookCss = bookCss,
             baseFontSizeSp = textStyle.fontSize.value,

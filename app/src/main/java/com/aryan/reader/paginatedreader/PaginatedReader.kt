@@ -552,7 +552,7 @@ fun PaginatedReaderScreen(
 
             BookPaginator(
                 coroutineScope = coroutineScope,
-                chapters = book.chaptersForPagination,
+                chapters = book.chaptersForPagination, sourceSpine = book.sourceSpine,
                 textMeasurer = textMeasurer,
                 constraints = textConstraints,
                 textStyle = layoutTextStyle,

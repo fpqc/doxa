@@ -451,7 +451,7 @@ internal fun NativeVerticalReaderScreen(
             )
             BookPaginator(
                 coroutineScope = coroutineScope,
-                chapters = book.chaptersForPagination,
+                chapters = book.chaptersForPagination, sourceSpine = book.sourceSpine,
                 textMeasurer = textMeasurer,
                 constraints = textConstraints,
                 textStyle = layoutTextStyle,

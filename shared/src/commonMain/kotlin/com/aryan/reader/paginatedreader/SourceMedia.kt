@@ -6,6 +6,13 @@ import androidx.compose.ui.unit.isSpecified
 /** One collector per source parse. The nesting stack includes inactive groups so
  * outcome slots do not shift when an outer condition switches off. */
 class SourceMedia(val print: Boolean = false) {
+    constructor(program: List<Condition>) : this() {
+        program.forEachIndexed { i, condition ->
+            require(condition.parent == null || condition.parent in 0 until i)
+            conditions.add(condition)
+        }
+    }
+
     private var recorded: List<Boolean>? = null
     private val stack = mutableListOf<Int>()
     private val conditions = mutableListOf<Condition>()
