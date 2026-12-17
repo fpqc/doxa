@@ -1962,7 +1962,7 @@
     <string name="tts_sync_scroll_enabled">Synchronisierung ein. Scrolle oder halte den Text gedrückt, um dort weiterzulesen.</string>
     <string name="tts_sync_disabled">Synchronisierung aus</string>
     <string name="tts_toggle_page_sync">Synchronisierung von Sprachausgabe und Seite umschalten</string>
-    <string name="tts_locate_chunk">Zum aktuellen Textabschnitt springen</string>
+    <string name="tts_locate_chunk">Zurück zum Vorlesen</string>
     <string name="epub_read_search_result">Ab diesem Suchergebnis vorlesen</string>
     <string name="doxa_new_issue">Neues Issue erstellen</string>
     <string name="doxa_new_issue_desc">Gib Feedback oder bitte um Hilfe im Issue-Tracker von Doxa.</string>

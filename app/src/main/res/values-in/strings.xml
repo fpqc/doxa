@@ -1960,7 +1960,7 @@ Pengguna Pro mendapat 10 ringkasan gratis per hari.</string>
     <string name="tts_sync_scroll_enabled">Sinkronisasi aktif. Gulir atau tekan lama teks untuk mulai membaca dari sana.</string>
     <string name="tts_sync_disabled">Sinkronisasi nonaktif</string>
     <string name="tts_toggle_page_sync">Aktifkan atau nonaktifkan sinkronisasi pembacaan dengan halaman</string>
-    <string name="tts_locate_chunk">Lompat ke potongan teks saat ini</string>
+    <string name="tts_locate_chunk">Kembali ke posisi baca nyaring</string>
     <string name="epub_read_search_result">Bacakan mulai dari hasil pencarian ini</string>
     <string name="doxa_new_issue">Buka laporan baru</string>
     <string name="doxa_new_issue_desc">Kirim masukan atau minta bantuan di pelacak masalah Doxa.</string>

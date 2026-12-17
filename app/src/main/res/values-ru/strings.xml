@@ -2341,7 +2341,7 @@
     <string name="tts_sync_scroll_enabled">Синхронизация включена. Прокрутите страницу или нажмите и удерживайте текст, чтобы читать с этого места.</string>
     <string name="tts_sync_disabled">Синхронизация выключена</string>
     <string name="tts_toggle_page_sync">Переключить синхронизацию чтения вслух со страницей</string>
-    <string name="tts_locate_chunk">Перейти к текущему фрагменту</string>
+    <string name="tts_locate_chunk">Вернуться к чтению вслух</string>
     <string name="epub_read_search_result">Читать вслух с этого результата</string>
     <string name="doxa_new_issue">Создать новое обращение</string>
     <string name="doxa_new_issue_desc">Оставьте отзыв или попросите помощи в системе отслеживания обращений Doxa.</string>

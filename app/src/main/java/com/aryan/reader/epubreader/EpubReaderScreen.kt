@@ -61,6 +61,7 @@ import androidx.compose.foundation.clickable
 import androidx.compose.foundation.focusable
 import androidx.compose.foundation.isSystemInDarkTheme
 import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.BoxScope
 import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Spacer
@@ -5252,6 +5253,25 @@ fun EpubReaderHost(
             }
         }
 
+        val speechReturn: @Composable BoxScope.() -> Unit = {
+            val chapter = getActiveTtsChapterIndex()
+            val cfi = ttsState.sourceCfi
+            if (!syncSpeechOnTurn && isTtsSessionActive && isActiveReaderTtsForCurrentBook() &&
+                !searchState.isSearchActive && !navigation.showFormatAdjustmentBars &&
+                chapter != null && cfi != null && !ttsState.sessionEndedByStop && !ttsState.sessionFinished) {
+                EpubSpeechReturn(
+                    showBars, chapter, cfi, ttsState.startOffsetInSource, ttsState.currentText.orEmpty().length,
+                    currentRenderMode == RenderMode.PAGINATED, isTwoPageSpread, paginatedPagerState, paginator,
+                    isNativeVerticalMode, nativeVerticalLocationState,
+                    { locatorConverter.getLocatorFromCfi(epubBook, chapter, cfi) },
+                    webViewRefForTts, currentChapterIndex, currentScrollYPositionState, webViewContentRevision
+                ) {
+                    showBars = false
+                    queuePendingTtsLocate(TTS_LOCATE_REASON_OVERLAY)
+                }
+            }
+        }
+
         val searchActions = EpubSearchActions(
             open = ::openBookSearch,
             collapse = { leaveSearch(collapse = true) },
@@ -6275,10 +6295,6 @@ fun EpubReaderHost(
                                 ttsController.resume()
                             }
                         },
-                        onLocateCurrentChunk = {
-                            logTtsChapterDiag("Locate current chunk requested from TTS overlay")
-                            queuePendingTtsLocate(TTS_LOCATE_REASON_OVERLAY)
-                        },
                         onOpenTtsSettings = { showTtsSettingsSheet = true },
                         onClose = {
                             ttsController.stop()
@@ -6289,6 +6305,8 @@ fun EpubReaderHost(
                         readerMotionPolicy = motionPolicy
                     )
                 }
+
+                speechReturn()
 
                 EpubNarrationBar(
                     mediaOverlaySession, mediaOverlayPlaybackState, epubBook.mediaOverlays.narrator,

@@ -1959,7 +1959,7 @@
     <string name="tts_sync_scroll_enabled">同期オン。スクロールするかテキストを長押しすると、そこから読み上げます。</string>
     <string name="tts_sync_disabled">同期オフ</string>
     <string name="tts_toggle_page_sync">読み上げとページの同期を切り替え</string>
-    <string name="tts_locate_chunk">現在の読み上げ箇所に移動</string>
+    <string name="tts_locate_chunk">読み上げ位置に戻る</string>
     <string name="epub_read_search_result">この検索結果から読み上げる</string>
     <string name="doxa_new_issue">新しい課題を作成</string>
     <string name="doxa_new_issue_desc">Doxa の課題トラッカーでフィードバックを送信したり、サポートを求めたりできます。</string>

@@ -1961,7 +1961,7 @@
     <string name="tts_sync_scroll_enabled">Сінхранізацыя ўключана. Прагартайце або націсніце і ўтрымлівайце тэкст, каб чытаць адтуль.</string>
     <string name="tts_sync_disabled">Сінхранізацыя выключана</string>
     <string name="tts_toggle_page_sync">Пераключыць сінхранізацыю чытання ўголас са старонкай</string>
-    <string name="tts_locate_chunk">Перайсці да бягучага фрагмента</string>
+    <string name="tts_locate_chunk">Вярнуцца да чытання ўголас</string>
     <string name="epub_read_search_result">Чытаць з гэтага выніку пошуку</string>
     <string name="doxa_new_issue">Стварыць новы запыт</string>
     <string name="doxa_new_issue_desc">Пакіньце водгук або папрасіце дапамогі ў сістэме адсочвання запытаў Doxa.</string>

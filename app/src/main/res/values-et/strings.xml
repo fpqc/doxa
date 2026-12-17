@@ -1963,7 +1963,7 @@
     <string name="tts_sync_scroll_enabled">Sünkroonimine on sees. Sealt lugemiseks keri või hoia teksti all.</string>
     <string name="tts_sync_disabled">Sünkroonimine on väljas</string>
     <string name="tts_toggle_page_sync">Lülita ettelugemise ja lehekülje sünkroonimine sisse või välja</string>
-    <string name="tts_locate_chunk">Mine praeguse tekstikatke juurde</string>
+    <string name="tts_locate_chunk">Tagasi ettelugemise juurde</string>
     <string name="epub_read_search_result">Loe ette alates sellest otsingutulemusest</string>
     <string name="doxa_new_issue">Ava uus veateade</string>
     <string name="doxa_new_issue_desc">Anna tagasisidet või küsi abi Doxa veateadete süsteemis.</string>

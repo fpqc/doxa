@@ -1960,7 +1960,7 @@
     <string name="tts_sync_scroll_enabled">Synchronisatie aan. Scrol of houd tekst ingedrukt om vanaf daar voor te lezen.</string>
     <string name="tts_sync_disabled">Synchronisatie uit</string>
     <string name="tts_toggle_page_sync">Synchronisatie tussen voorlezen en pagina in- of uitschakelen</string>
-    <string name="tts_locate_chunk">Naar het huidige tekstfragment gaan</string>
+    <string name="tts_locate_chunk">Terug naar voorlezen</string>
     <string name="epub_read_search_result">Voorlezen vanaf dit zoekresultaat</string>
     <string name="doxa_new_issue">Nieuwe melding openen</string>
     <string name="doxa_new_issue_desc">Geef feedback of vraag om hulp in de issuetracker van Doxa.</string>

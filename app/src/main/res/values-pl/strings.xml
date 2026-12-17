@@ -1960,7 +1960,7 @@
     <string name="tts_sync_scroll_enabled">Synchronizacja włączona. Przewiń lub przytrzymaj tekst, aby czytać od tego miejsca.</string>
     <string name="tts_sync_disabled">Synchronizacja wyłączona</string>
     <string name="tts_toggle_page_sync">Przełącz synchronizację czytania na głos ze stroną</string>
-    <string name="tts_locate_chunk">Przejdź do bieżącego fragmentu</string>
+    <string name="tts_locate_chunk">Wróć do czytanego fragmentu</string>
     <string name="epub_read_search_result">Czytaj na głos od tego wyniku</string>
     <string name="doxa_new_issue">Utwórz nowe zgłoszenie</string>
     <string name="doxa_new_issue_desc">Prześlij uwagi lub poproś o pomoc w systemie zgłoszeń Doxa.</string>

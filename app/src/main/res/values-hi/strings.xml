@@ -1958,7 +1958,7 @@
     <string name="tts_sync_scroll_enabled">सिंक चालू है। उस जगह से पढ़ने के लिए स्क्रॉल करें या पाठ को दबाकर रखें।</string>
     <string name="tts_sync_disabled">सिंक बंद है</string>
     <string name="tts_toggle_page_sync">वाचन और पृष्ठ का सिंक चालू या बंद करें</string>
-    <string name="tts_locate_chunk">वर्तमान अंश पर जाएँ</string>
+    <string name="tts_locate_chunk">सुनाए जा रहे अंश पर लौटें</string>
     <string name="epub_read_search_result">इस खोज परिणाम से पढ़कर सुनाएँ</string>
     <string name="doxa_new_issue">नई समस्या दर्ज करें</string>
     <string name="doxa_new_issue_desc">Doxa के समस्या ट्रैकर पर सुझाव दें या मदद माँगें।</string>

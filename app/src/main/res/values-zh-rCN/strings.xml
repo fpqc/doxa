@@ -1958,7 +1958,7 @@
     <string name="tts_sync_scroll_enabled">同步已开启。滚动页面或长按文字即可从该处朗读。</string>
     <string name="tts_sync_disabled">同步已关闭</string>
     <string name="tts_toggle_page_sync">切换朗读与页面同步</string>
-    <string name="tts_locate_chunk">跳转到当前朗读片段</string>
+    <string name="tts_locate_chunk">返回朗读位置</string>
     <string name="epub_read_search_result">从此搜索结果开始朗读</string>
     <string name="doxa_new_issue">新建议题</string>
     <string name="doxa_new_issue_desc">在 Doxa 议题跟踪器中发送反馈或寻求帮助。</string>

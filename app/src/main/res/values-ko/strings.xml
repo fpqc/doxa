@@ -1959,7 +1959,7 @@
     <string name="tts_sync_scroll_enabled">동기화 켜짐. 스크롤하거나 텍스트를 길게 눌러 해당 위치부터 읽습니다.</string>
     <string name="tts_sync_disabled">동기화 꺼짐</string>
     <string name="tts_toggle_page_sync">읽어주기와 페이지 동기화 전환</string>
-    <string name="tts_locate_chunk">현재 읽는 부분으로 이동</string>
+    <string name="tts_locate_chunk">낭독 위치로 돌아가기</string>
     <string name="epub_read_search_result">이 검색 결과부터 읽어주기</string>
     <string name="doxa_new_issue">새 이슈 열기</string>
     <string name="doxa_new_issue_desc">Doxa 이슈 트래커에서 의견을 보내거나 도움을 요청하세요.</string>

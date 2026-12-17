@@ -1961,7 +1961,7 @@
     <string name="tts_sync_scroll_enabled">Eşitleme açık. Oradan okumak için kaydırın veya metne basılı tutun.</string>
     <string name="tts_sync_disabled">Eşitleme kapalı</string>
     <string name="tts_toggle_page_sync">Sesli okuma ile sayfa eşitlemesini aç veya kapat</string>
-    <string name="tts_locate_chunk">Geçerli metin parçasına git</string>
+    <string name="tts_locate_chunk">Sesli okumaya dön</string>
     <string name="epub_read_search_result">Bu arama sonucundan itibaren sesli oku</string>
     <string name="doxa_new_issue">Yeni bildirim aç</string>
     <string name="doxa_new_issue_desc">Doxa sorun takip sisteminde geri bildirim verin veya yardım isteyin.</string>

@@ -92,6 +92,12 @@ Use confirmed per-page text availability, not the chapter's next speakable chunk
 
 Two small EPUB fixtures under app/src/test/resources/epub cover T-I-T-I-T and T-I-I-T-I. In Pixel Test 196 the pre-fix player remained paused on Harbor after manually reaching Lantern. Session 198 reported PAUSED on Harbor and PLAYING on Lantern without pressing Play. Session 203 recording showed the two consecutive illustrations at 10.728 s and 11.746 s, followed by text at 12.779 s and a terminal image at 23.421 s. 673 selected app tests, shared tests, architecture and optimized APK checks passed. Device coverage was single-page paginated. Next move Sync to the play control and surface a contextual return action when reading away from speech.
 
+## Read Aloud · return to speech
+
+All three Android player sizes use one playback button. A long press toggles EPUB Sync and the two-arrow badge indicates it is on. Keep the explicit switch in the expanded player. When Sync is off, expose Back to Read Aloud above the page only when the current passage is away. Paginated mode uses spread identity, native scrolling intersects visible source ranges, and WebView queries its existing highlight after scroll settles. PDF uses the same return affordance without adding Sync. Keep the Android label and iOS mirror aligned.
+
+674 selected tests plus shared host suite, architecture, optimized build and APK checks passed. No new localization issues. Pixel Test 207–221 verified pin removal, Play/Pause, long press, all three badge sizes, turning away while speaking, and returning to Harbor. Restored Sync, micro size, stopped playback, closed fixture tabs and returned War and Peace to 173. Native vertical, WebView and PDF chip placement still need separate hardware checks. Search work remaining includes continuous movement, RTL, large text and e-ink.
+
 ## Ebook script policy · f3f47bee
 
 Book scripts are disabled. Keep the policy before publication markup, including the chapter head. Android injects reader helpers through the host. Shared HTML authorizes only the generated reader bootstrap and runtime with a fresh nonce. Never authorize scripts by modifying assembled book HTML. MathML and TeX are passed as quoted data. Reader WebViews intercept navigation so an untrusted document cannot replace the protected page. Keep any future interactive-book viewer isolated from reader bridges.

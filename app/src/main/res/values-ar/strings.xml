@@ -2050,7 +2050,7 @@
     <string name="tts_sync_scroll_enabled">المزامنة مفعّلة. مرّر أو اضغط مطولًا على النص لبدء القراءة من هناك.</string>
     <string name="tts_sync_disabled">المزامنة متوقفة</string>
     <string name="tts_toggle_page_sync">تبديل مزامنة القراءة الجهرية مع الصفحة</string>
-    <string name="tts_locate_chunk">انتقل إلى المقطع الحالي</string>
+    <string name="tts_locate_chunk">العودة إلى موضع القراءة بصوت عالٍ</string>
     <string name="epub_read_search_result">اقرأ من نتيجة البحث هذه</string>
     <string name="doxa_new_issue">فتح بلاغ جديد</string>
     <string name="doxa_new_issue_desc">أرسل ملاحظاتك أو اطلب المساعدة عبر متتبّع بلاغات Doxa.</string>

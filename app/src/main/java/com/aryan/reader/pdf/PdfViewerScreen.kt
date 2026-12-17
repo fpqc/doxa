@@ -267,6 +267,7 @@ import com.aryan.reader.epubreader.AutoScrollControls
 import com.aryan.reader.epubreader.DictionarySettingsDialog
 import com.aryan.reader.epubreader.ExternalDictionaryHelper
 import com.aryan.reader.epubreader.SystemUiMode
+import com.aryan.reader.epubreader.SpeechReturnButton
 import com.aryan.reader.epubreader.TtsOverlayControls
 import com.aryan.reader.epubreader.loadPageTurnAnimationSetting
 import com.aryan.reader.epubreader.loadTapToNavigateSetting
@@ -10624,56 +10625,15 @@ private fun androidx.compose.foundation.layout.BoxWithConstraintsScope.PdfViewer
 
     val ttsReadingPage = ttsDisplayPageIndex
 
-    val isTtsPageVisible by remember(
-        ttsReadingPage,
-        displayMode,
-        verticalReaderState.firstVisiblePage,
-        verticalReaderState.lastVisiblePage
-    ) {
-        derivedStateOf {
-            if (displayMode != DisplayMode.VERTICAL_SCROLL || ttsReadingPage == null) {
-                true
-            } else {
-                ttsReadingPage in verticalReaderState.firstVisiblePage..verticalReaderState.lastVisiblePage
+    if (isTtsSessionActive && ownsPaneGlobals && ttsReadingPage != null) {
+        val paged = displayMode == DisplayMode.PAGINATION
+        val away = if (paged) pagerState.settledPage != ttsReadingPage else
+            ttsReadingPage !in verticalReaderState.firstVisiblePage..verticalReaderState.lastVisiblePage
+        if (away) SpeechReturnButton(showBars) {
+            coroutineScope.launch {
+                if (paged) pagerState.scrollToPage(ttsReadingPage)
+                else verticalReaderState.scrollToPage(ttsReadingPage)
             }
-        }
-    }
-
-    val showScrollToTtsFab by remember(
-        displayMode,
-        isTtsSessionActive,
-        isTtsPageVisible
-    ) {
-        derivedStateOf {
-            displayMode == DisplayMode.VERTICAL_SCROLL && isTtsSessionActive && !isTtsPageVisible
-        }
-    }
-
-    AnimatedVisibility(
-        visible = showScrollToTtsFab,
-        modifier = Modifier
-            .align(Alignment.BottomCenter)
-            .padding(bottom = if (showBars) 56.dp + 16.dp else 16.dp),
-        enter = fadeIn(),
-        exit = fadeOut()
-    ) {
-        val isTtsPageBelow = (ttsReadingPage ?: 0) > verticalReaderState.currentPage
-        FloatingActionButton(
-            onClick = {
-                ttsReadingPage?.let {
-                    coroutineScope.launch { verticalReaderState.scrollToPage(it) }
-                }
-            },
-            shape = CircleShape,
-            containerColor = Color.Black.copy(alpha = 0.7f),
-            contentColor = Color.White,
-            elevation = FloatingActionButtonDefaults.elevation(0.dp, 0.dp, 0.dp, 0.dp)
-        ) {
-            Icon(
-                imageVector = if (isTtsPageBelow) Icons.Default.ArrowDownward
-                else Icons.Default.ArrowUpward,
-                contentDescription = stringResource(R.string.content_desc_scroll_to_reading_page)
-            )
         }
     }
 
@@ -11416,17 +11376,6 @@ private fun androidx.compose.foundation.layout.BoxWithConstraintsScope.PdfViewer
             onOverlaySizeChange = { newSize ->
                 ttsOverlaySize = newSize
                 saveReaderTtsOverlaySize(context, newSize)
-            },
-            onLocateCurrentChunk = {
-                ttsDisplayPageIndex?.let { targetPage ->
-                    coroutineScope.launch {
-                        if (displayMode == DisplayMode.PAGINATION) {
-                            pagerState.scrollToPage(targetPage)
-                        } else {
-                            verticalReaderState.scrollToPage(targetPage)
-                        }
-                    }
-                }
             },
             onOpenTtsSettings = { if (ownsPaneGlobals) showTtsSettingsSheet = true },
             onClose = {

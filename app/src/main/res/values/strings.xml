@@ -750,7 +750,7 @@
     <string name="tts_sync_scroll_enabled">Sync on. Scroll or hold text to read there.</string>
     <string name="tts_sync_disabled">Sync Disabled</string>
     <string name="tts_toggle_page_sync">Toggle speech and page sync</string>
-    <string name="tts_locate_chunk">Locate current chunk</string>
+    <string name="tts_locate_chunk">Back to Read Aloud</string>
     <string name="tts_settings">Text-to-Speech Settings</string>
     <string name="tts_stop_to_change_settings">Please stop playback to change settings.</string>
     <!-- TTS synthesis mode refers to whether speech is generated on the device or in the cloud. -->

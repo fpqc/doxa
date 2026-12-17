@@ -1958,7 +1958,7 @@
     <string name="tts_sync_scroll_enabled">Sincronização ativada. Role ou mantenha o texto pressionado para ler a partir dali.</string>
     <string name="tts_sync_disabled">Sincronização desativada</string>
     <string name="tts_toggle_page_sync">Alternar a sincronização da leitura em voz alta com a página</string>
-    <string name="tts_locate_chunk">Ir para o trecho atual</string>
+    <string name="tts_locate_chunk">Voltar à leitura em voz alta</string>
     <string name="epub_read_search_result">Ler em voz alta a partir deste resultado</string>
     <string name="doxa_new_issue">Abrir um novo chamado</string>
     <string name="doxa_new_issue_desc">Envie comentários ou peça ajuda no rastreador de chamados do Doxa.</string>

@@ -1959,7 +1959,7 @@
     <string name="tts_sync_scroll_enabled">Đã bật đồng bộ. Cuộn hoặc nhấn giữ văn bản để đọc từ vị trí đó.</string>
     <string name="tts_sync_disabled">Đã tắt đồng bộ</string>
     <string name="tts_toggle_page_sync">Bật hoặc tắt đồng bộ đọc to với trang</string>
-    <string name="tts_locate_chunk">Chuyển đến đoạn đang đọc</string>
+    <string name="tts_locate_chunk">Quay lại vị trí đang đọc</string>
     <string name="epub_read_search_result">Đọc to từ kết quả tìm kiếm này</string>
     <string name="doxa_new_issue">Mở báo cáo mới</string>
     <string name="doxa_new_issue_desc">Gửi phản hồi hoặc yêu cầu trợ giúp trên trình theo dõi vấn đề của Doxa.</string>

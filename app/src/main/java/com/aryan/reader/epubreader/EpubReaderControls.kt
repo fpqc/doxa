@@ -40,6 +40,7 @@ import androidx.compose.foundation.layout.offset
 import androidx.compose.foundation.layout.only
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.sizeIn
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.layout.windowInsetsPadding
@@ -998,7 +999,6 @@ fun TtsOverlayControls(
     syncEnabled: Boolean = false,
     onSyncChange: ((Boolean) -> Unit)? = null,
     onTogglePlayback: () -> Unit = { if (ttsState.isPlaying) ttsController.pause() else ttsController.resume() },
-    onLocateCurrentChunk: () -> Unit,
     onOpenTtsSettings: () -> Unit,
     onClose: () -> Unit,
     modifier: Modifier = Modifier,
@@ -1063,31 +1063,28 @@ fun TtsOverlayControls(
         ttsController.setPlaybackParameters(rate, pitch)
     }
 
-    val locateButton: @Composable (Dp) -> Unit = { buttonSize ->
+    val playbackButton: @Composable (Dp, Dp) -> Unit = { size, glyph ->
+        val primary = MaterialTheme.colorScheme.primary
         Box(
-            modifier = Modifier.size(buttonSize).clip(CircleShape).combinedClickable(
-                role = Role.Button,
-                onClick = onLocateCurrentChunk,
-                onLongClickLabel = stringResource(R.string.tts_toggle_page_sync),
-                onLongClick = onSyncChange?.let { toggle -> { toggle(!syncEnabled) } }
-            ),
+            modifier = Modifier.sizeIn(minWidth = 48.dp, minHeight = 48.dp).size(size)
+                .clip(CircleShape).combinedClickable(
+                    role = Role.Button,
+                    onClick = onTogglePlayback,
+                    onLongClickLabel = stringResource(R.string.tts_toggle_page_sync),
+                    onLongClick = onSyncChange?.let { toggle -> { toggle(!syncEnabled) } }
+                ),
             contentAlignment = Alignment.Center
         ) {
-            Icon(
-                painterResource(R.drawable.pin_drop),
-                stringResource(R.string.tts_locate_chunk),
-                modifier = Modifier.size(16.dp),
-                tint = MaterialTheme.colorScheme.onSurfaceVariant
-            )
+            Box(Modifier.size(size).background(primary.copy(alpha = 0.2f), CircleShape), contentAlignment = Alignment.Center) {
+                Icon(painterResource(if (ttsState.isPlaying) R.drawable.pause else R.drawable.play),
+                    stringResource(R.string.content_desc_play_pause), Modifier.size(glyph), tint = primary)
+                if (ttsState.isLoading) CircularProgressIndicator(Modifier.size(size), color = primary, strokeWidth = 2.dp)
+            }
             if (syncEnabled && onSyncChange != null) {
-                Icon(
-                    painterResource(R.drawable.sync),
-                    contentDescription = null,
-                    modifier = Modifier.align(Alignment.TopEnd).offset(x = (-3).dp, y = 3.dp)
-                        .size(16.dp).background(MaterialTheme.colorScheme.primary, CircleShape)
-                        .padding(2.dp),
-                    tint = MaterialTheme.colorScheme.onPrimary
-                )
+                Icon(painterResource(R.drawable.sync), stringResource(R.string.tts_sync_pages),
+                    Modifier.align(Alignment.TopEnd).offset(x = (-4).dp, y = 4.dp).size(16.dp)
+                        .background(primary, CircleShape).padding(2.dp),
+                    tint = MaterialTheme.colorScheme.onPrimary)
             }
         }
     }
@@ -1126,28 +1123,7 @@ fun TtsOverlayControls(
                     verticalAlignment = Alignment.CenterVertically,
                     horizontalArrangement = Arrangement.spacedBy(4.dp)
                 ) {
-                    locateButton(36.dp)
-                    Box(modifier = Modifier.size(36.dp), contentAlignment = Alignment.Center) {
-                        FilledIconButton(
-                            onClick = onTogglePlayback,
-                            modifier = Modifier.size(36.dp),
-                            colors = IconButtonDefaults.filledIconButtonColors(
-                                containerColor = MaterialTheme.colorScheme.primary.copy(alpha = 0.2f),
-                                contentColor = MaterialTheme.colorScheme.primary
-                            )
-                        ) {
-                            Icon(
-                                painterResource(if (ttsState.isPlaying) R.drawable.pause else R.drawable.play),
-                                stringResource(R.string.content_desc_play_pause),
-                                modifier = Modifier.size(20.dp)
-                            )
-                        }
-                        if (ttsState.isLoading) CircularProgressIndicator(
-                            modifier = Modifier.size(36.dp),
-                            color = MaterialTheme.colorScheme.onPrimary.copy(alpha = 0.5f),
-                            strokeWidth = 2.dp
-                        )
-                    }
+                    playbackButton(36.dp, 20.dp)
                     CompactPlayerSizeButtons(size, onOverlaySizeChange)
                 }
             } else if (size == ReaderTtsOverlaySize.MEDIUM) {
@@ -1159,7 +1135,6 @@ fun TtsOverlayControls(
                         modifier = Modifier
                             .weight(1f)
                             .clip(RoundedCornerShape(16.dp))
-                            .clickable(onClick = onLocateCurrentChunk)
                             .padding(horizontal = 10.dp, vertical = 6.dp),
                         verticalArrangement = Arrangement.Center
                     ) {
@@ -1180,8 +1155,6 @@ fun TtsOverlayControls(
                         }
                     }
 
-                    locateButton(40.dp)
-                    Spacer(Modifier.width(4.dp))
 
                     IconButton(
                         enabled = canSkipPreviousChunk,
@@ -1195,29 +1168,7 @@ fun TtsOverlayControls(
                         )
                     }
 
-                    Box(modifier = Modifier.size(48.dp), contentAlignment = Alignment.Center) {
-                        FilledIconButton(
-                            onClick = onTogglePlayback,
-                            modifier = Modifier.size(44.dp),
-                            colors = IconButtonDefaults.filledIconButtonColors(
-                                containerColor = MaterialTheme.colorScheme.primary.copy(alpha = 0.2f),
-                                contentColor = MaterialTheme.colorScheme.primary
-                            )
-                        ) {
-                            Icon(
-                                painterResource(if (ttsState.isPlaying) R.drawable.pause else R.drawable.play),
-                                stringResource(R.string.content_desc_play_pause),
-                                modifier = Modifier.size(22.dp)
-                            )
-                        }
-                        if (ttsState.isLoading) {
-                            CircularProgressIndicator(
-                                modifier = Modifier.size(48.dp),
-                                color = MaterialTheme.colorScheme.primary.copy(alpha = 0.5f),
-                                strokeWidth = 2.dp
-                            )
-                        }
-                    }
+                    playbackButton(44.dp, 22.dp)
 
                     IconButton(
                         enabled = canSkipNextChunk,
@@ -1396,7 +1347,6 @@ fun TtsOverlayControls(
                         } else {
                             Spacer(Modifier.weight(1f))
                         }
-                        locateButton(40.dp)
                     }
 
                     Spacer(Modifier.height(8.dp))
@@ -1419,27 +1369,7 @@ fun TtsOverlayControls(
                             }
 
                             // Giant Play/Pause
-                            Box(modifier = Modifier.size(56.dp), contentAlignment = Alignment.Center) {
-                                FilledIconButton(
-                                    onClick = onTogglePlayback,
-                                    modifier = Modifier.size(56.dp),
-                                    colors = IconButtonDefaults.filledIconButtonColors(
-                                        containerColor = MaterialTheme.colorScheme.primary.copy(alpha = 0.2f),
-                                        contentColor = MaterialTheme.colorScheme.primary
-                                    )
-                                ) {
-                                    Icon(
-                                        painterResource(if (ttsState.isPlaying) R.drawable.pause else R.drawable.play),
-                                        stringResource(R.string.content_desc_play_pause),
-                                        modifier = Modifier.size(28.dp)
-                                    )
-                                }
-                                if (ttsState.isLoading) CircularProgressIndicator(
-                                    modifier = Modifier.size(56.dp),
-                                    color = MaterialTheme.colorScheme.primary.copy(alpha = 0.5f),
-                                    strokeWidth = 3.dp
-                                )
-                            }
+                            playbackButton(56.dp, 28.dp)
 
                             IconButton(
                                 enabled = canSkipNextChunk,
