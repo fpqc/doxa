@@ -191,6 +191,30 @@ class EpubParserUnitTest {
     }
 
     @Test
+    fun `original spine and inline navigation survive a materialized warm reopen`() = runTest {
+        val parser = EpubParser(contextWithCache(temp.newFolder("spine-cache")))
+        suspend fun open(bytes: ByteArray) = parser.createEpubBook(
+            inputStream = ByteArrayInputStream(bytes), bookId = "spine",
+            shouldUseToc = true, originalBookNameHint = "spine.epub"
+        )
+        val first = open(sameFileNestedTocEpubBytes())
+        val original = requireNotNull(first.sourceSpine)
+        val source = original.files.single()
+        assertEquals(2, first.chapters.size)
+        assertTrue(first.chapters.none { it.absPath == source.path })
+        assertEquals(listOf("book", "nested", "later"), original.navigation.map { it.fragmentId })
+        assertTrue(original.navigation.all { it.absolutePath == source.path })
+        val file = File(first.extractionBasePath, source.contentPath)
+        assertTrue(file.readText().contains("id=\"later\""))
+        val warm = open(minimalEpubBytesWithoutOptionalMetadata())
+        assertEquals(original, warm.sourceSpine)
+        assertTrue(file.delete())
+        assertFalse(warm.hasReadableExtractedContent())
+        assertEquals(original, open(sameFileNestedTocEpubBytes()).sourceSpine)
+        assertTrue(file.isFile)
+    }
+
+    @Test
     fun `nested fragment toc entries do not overwrite their spine document title`() = runTest {
         val parser = EpubParser(contextWithCache(temp.newFolder("cache-fragment-toc")))
         val book = parser.createEpubBook(

@@ -32,6 +32,13 @@ import com.aryan.reader.shared.reader.isMobileEpubExtractionCacheReadable
 typealias EpubTocEntry = MobileEpubTocEntry
 typealias EpubPageTarget = MobileEpubPageTarget
 
+/** Original occurrences before fragment cloning or folding. Repeated paths are significant. */
+@Serializable
+data class SourceSpine(
+    val files: List<SourceDocument>,
+    val navigation: List<EpubTocEntry>
+)
+
 @Serializable
 data class EpubBook(
     val fileName: String,
@@ -57,6 +64,7 @@ data class EpubBook(
      * extracted-book cache on purpose — a narrated book re-opened from cache must still narrate.
      */
     val mediaOverlays: SharedMediaOverlayIndex = SharedMediaOverlayIndex.EMPTY,
+    val sourceSpine: SourceSpine? = null,
 )
 
 fun epubContentFilePath(path: String): String = mobileEpubContentFilePath(path)
@@ -72,7 +80,9 @@ fun EpubBook.hasReadableExtractedContent(): Boolean {
         extractionDirectoryPresent = hasDirectory,
         chapterCount = chapters.size,
         extractionDirectoryHasEntries = hasDirectory && extractionDir.list()?.isNotEmpty() == true,
-        allChapterFilesPresent = hasDirectory && chapters.all { chapter ->
+        allChapterFilesPresent = hasDirectory &&
+            sourceSpine?.files?.all { File(extractionDir, it.contentPath).isFile } != false &&
+            chapters.all { chapter ->
             File(extractionDir, chapter.contentFilePath()).isFile
         }
     )

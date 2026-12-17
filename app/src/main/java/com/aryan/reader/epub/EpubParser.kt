@@ -569,6 +569,12 @@ class EpubParser(private val context: Context) {
             emptyMap()
         }
 
+        val spine = SourceSpine(
+            files = chaptersFromSpine.mapIndexed { i, file ->
+                SourceDocument(i, file.absPath, file.title, file.contentFilePath())
+            },
+            navigation = tableOfContents
+        )
         val logicalBookContent = materializeTocSections(
             spineChapters = chaptersFromSpine,
             tableOfContents = tableOfContents,
@@ -585,6 +591,7 @@ class EpubParser(private val context: Context) {
             author = metadata.author,
             language = metadata.language,
             coverImage = coverImage,
+            sourceSpine = spine,
             chapters = logicalBookContent.chapters, chaptersForPagination = logicalBookContent.chapters,
             images = images,
             pageList = pageTargets,

@@ -1,12 +1,18 @@
 package com.aryan.reader.epub
 
 /** One occurrence in the original reading order. Repeated paths keep distinct indices. */
-internal data class SourceDocument(val index: Int, val path: String, val title: String) {
+@kotlinx.serialization.Serializable
+data class SourceDocument(
+    val index: Int,
+    val path: String,
+    val title: String,
+    val contentPath: String = path,
+) {
     init {
         require(index >= 0 && path.isNotBlank())
     }
 
-    val start get() = SourcePoint(index, 0)
+    internal val start get() = SourcePoint(index, 0)
 }
 
 /** UTF-16 offset in the document's logical text. The order key is sparse,

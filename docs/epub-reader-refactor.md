@@ -167,6 +167,14 @@ Architecture, instrumentation compilation, 735 selected app tests including loca
 
 **Partition design correction.** EpubParser currently replaces both lists with materialized files. Retain original occurrences and unresolved publisher rows before cloning. The worker input only carries the substituted list. SharedPaginatorTest.chapterOpeningKeepsItsTopMarginButABrokenPageStartsFlush demonstrates two blocks sharing the last page. Splitting between them flushes the first prematurely. Each call resets remaining height, margin collapse and opening state. Paginator also dispatches several Compose measurements to Main. Parallelize independent preparation and measurement where safe, then fill pages in source order across worker boundaries. Do not concatenate independently paginated fragments. The owner authorized continuation through this change.
 
+### Stage 2b · retain original occurrences
+
+Extraction generation 10 records original ordered paths and unsplit navigation before materialization. No second copy of chapter text. Warm reads verify the original files as well as reader sections. A nested fragment fixture checks cold and cached identity and re-extraction after a missing original. Live reader and worker still consume materialized sections.
+
+Architecture, instrumentation compilation, 736 selected app tests including dev sample 6021079792278813594, 3,220 shared, production signing and alignment passed. Pixel Test 499 verified 0f361df92927b8149a6855d79945dbe3cabd1699bd3249f20aa45b5d651fbd5c, 21/5031 jank, p99 15/14/14/14 ms, one retained 48 ms frame, PSS 175–195 MiB, thermal 0. Million-word fixture 501 and 505 settled by 1.877/1.898 s cold. Setup failures 503, 507, 508 and 516 excluded. Fresh-process comparison in order old/new/new/old (510, 513, 517, 520) gave cold screenshots 1.894/1.929/1.890/2.646 s, new warm 1.568/1.867 and 1.633/1.858 s. PSS after about 14 s was 249/288/354/247 MiB, after two reopens 217/209/210/232 MiB. Higher cold snapshots both times, no persistent increase here. These are samples, not peak memory measurements. Session 521 restored this APK and page 172.
+
+Per owner decision, keep collecting evidence and defer tuning the transient increase until the partition and page-map checkpoint. Compare cold allocation and peak PSS from fresh processes before removing synthetic sections. Correctness and device checks remain required.
+
 ## Android reading surface retirement · decision and validation
 
 Baseline 1271e796 on Doxa supersedes earlier instructions to decompose or improve the browser paths. Freeze the remaining search extraction here. Phases five through eight isolated browser capture, lifetime, turns and exit. Removing those dependencies first avoids splitting them again across search, navigation, speech and overlays. Keep the optimized render callback outside Scaffold, book identity, local pager reads and UI-thread save ordering. Keep shared renderer work easy to merge.
