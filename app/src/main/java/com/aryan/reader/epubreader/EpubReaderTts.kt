@@ -26,7 +26,6 @@ import android.content.Context
 import android.net.Uri
 import android.os.Build
 import timber.log.Timber
-import android.webkit.WebView
 import androidx.annotation.OptIn
 import androidx.annotation.RequiresApi
 import androidx.compose.foundation.pager.PagerState
@@ -62,42 +61,6 @@ fun saveTtsMode(context: Context, mode: TtsMode) {
     prefs.edit { putString(TTS_MODE_KEY, mode.name) }
 }
 
-/**
- * Helper to update the WebView auto-scroll state.
- */
-fun updateAutoScrollJs(webView: WebView?, playing: Boolean, speed: Float) {
-    if (playing) {
-        val jsCommand = "javascript:window.autoScroll.start($speed);"
-        webView?.evaluateJavascript(jsCommand, null)
-    } else {
-        webView?.evaluateJavascript("javascript:window.autoScroll.stop();", null)
-    }
-}
-
-/**
- * Logic for triggering the actual TTS start based on the current mode.
- */
-fun initiateTtsPlayback(
-    renderMode: RenderMode,
-    webView: WebView?,
-    request: Long,
-    onAbandoned: () -> Unit = {},
-    onPaginatedStart: () -> Unit
-) {
-    when (renderMode) {
-        RenderMode.VERTICAL_SCROLL -> {
-            Timber.d("Vertical: requesting text extraction via JS.")
-            if (webView == null) onAbandoned()
-            else webView.evaluateJavascript("window.TtsBridgeHelper?.extractAndRelayText('$request')") {
-                if (it != "true") onAbandoned()
-            }
-        }
-        RenderMode.PAGINATED -> {
-            onPaginatedStart()
-        }
-    }
-}
-
 @RequiresApi(Build.VERSION_CODES.VANILLA_ICE_CREAM)
 @OptIn(UnstableApi::class)
 @Composable
@@ -109,15 +72,11 @@ fun TtsSessionObserver(
     chapters: List<EpubChapter>,
     epubBookTitle: String,
     coverImagePath: String?,
-    webViewRef: WebView?,
-    loadedChunkCount: Int,
-    totalChunksInChapter: Int,
     paginator: IPaginator?,
     pagerState: PagerState,
     ttsChapterIndex: Int?,
     onTtsChapterIndexChange: (Int?) -> Unit,
     onNavigateToChapter: (Int) -> Unit,
-    onToggleTtsStartOnLoad: (Boolean) -> Unit,
     scope: CoroutineScope,
     currentTtsMode: TtsMode,
     getAuthToken: suspend () -> String?,
@@ -130,14 +89,10 @@ fun TtsSessionObserver(
 ) {
     val syncing = rememberUpdatedState(syncActive)
     val currentRenderModeState = rememberUpdatedState(currentRenderMode)
-    val loadedChunkCountState = rememberUpdatedState(loadedChunkCount)
-    val totalChunksInChapterState = rememberUpdatedState(totalChunksInChapter)
     val ttsChapterIndexState = rememberUpdatedState(ttsChapterIndex)
     val chaptersState = rememberUpdatedState(chapters)
-    val webViewRefState = rememberUpdatedState(webViewRef)
     val paginatorState = rememberUpdatedState(paginator)
     val pagerStateState = rememberUpdatedState(pagerState)
-    val onToggleTtsStartOnLoadState = rememberUpdatedState(onToggleTtsStartOnLoad)
     val onNavigateToChapterState = rememberUpdatedState(onNavigateToChapter)
     val onTtsChapterIndexChangeState = rememberUpdatedState(onTtsChapterIndexChange)
     val locatorConverterState = rememberUpdatedState(locatorConverter) // NEW
@@ -179,12 +134,8 @@ fun TtsSessionObserver(
                         if (currentRenderModeState.value == RenderMode.VERTICAL_SCROLL) {
                             handleVerticalAutoAdvance(
                                 request = request,
-                                webViewRef = webViewRefState.value,
-                                loadedChunkCount = loadedChunkCountState.value,
-                                totalChunksInChapter = totalChunksInChapterState.value,
                                 currentTtsChapterIndex = ttsChapterIndexState.value,
                                 onNavigateToNextChapter = { nextIndex ->
-                                    onToggleTtsStartOnLoadState.value(false)
                                     onNavigateToChapterState.value(nextIndex)
                                 },
                                 onUpdateTtsChapter = onTtsChapterIndexChangeState.value,
@@ -240,10 +191,6 @@ fun TtsSessionObserver(
     }
 }
 
-/**
- * Handles highlighting text in WebView (Vertical) or turning pages (Paginated)
- * based on playback progress.
- */
 @OptIn(UnstableApi::class)
 @Composable
 fun TtsHighlightHandler(
@@ -251,81 +198,13 @@ fun TtsHighlightHandler(
     manualSpeechTurnActive: () -> Boolean,
     ttsState: TtsPlaybackManager.TtsState,
     currentRenderMode: RenderMode,
-    currentChapterIndex: Int,
-    webViewRef: WebView?,
     paginator: IPaginator?,
     pagerState: PagerState,
     ttsChapterIndex: Int?,
     scope: CoroutineScope,
     isTwoPageSpread: Boolean = false,
     totalBookPageCount: Int = 0,
-    /**
-     * Bumped when the visible chapter's WebView finished loading its document.
-     *
-     * A chapter hand-off replaces the WebView (and in WebView vertical mode the reader injects
-     * content chunk by chunk), so the highlight requested as the new chapter starts can land on a
-     * document that does not exist yet and be dropped by the JS bridge. Without re-applying, the
-     * highlight stayed missing for the whole chunk even though read-aloud was speaking it.
-     */
-    webViewContentRevision: Int = 0,
-    /** Chunk count currently injected into the WebView; re-applies the highlight as it grows. */
-    loadedChunkCount: Int = 0,
 ) {
-    LaunchedEffect(
-        ttsState.currentText,
-        ttsState.sourceCfi,
-        ttsState.startOffsetInSource,
-        webViewRef,
-        webViewContentRevision,
-        loadedChunkCount,
-        currentChapterIndex,
-        ttsChapterIndex,
-    ) {
-        val text = ttsState.currentText
-        val cfi = ttsState.sourceCfi
-        val offset = ttsState.startOffsetInSource
-        val activeTtsChapterIndex = ttsState.chapterIndex ?: ttsChapterIndex
-
-        if (
-            currentRenderMode == RenderMode.VERTICAL_SCROLL &&
-            activeTtsChapterIndex != null &&
-            activeTtsChapterIndex != currentChapterIndex
-        ) {
-            Timber.tag("TTS_CHAPTER_CHANGE_DIAG").d(
-                "Vertical highlight skipped because visible chapter differs from active TTS chapter. " +
-                    "visibleChapter=$currentChapterIndex activeTtsChapter=$activeTtsChapterIndex " +
-                    "cfi=${cfi?.take(48)} offset=$offset"
-            )
-            webViewRef?.evaluateJavascript("javascript:window.removeHighlight();", null)
-            return@LaunchedEffect
-        }
-
-        if (!text.isNullOrBlank() && !cfi.isNullOrBlank() && offset != -1) {
-            val escapedText = escapeJsString(text)
-            val escapedCfi = escapeJsString(cfi)
-            val jsCommand = "javascript:window.highlightFromCfi('$escapedCfi', '$escapedText', $offset);"
-            if (currentRenderMode == RenderMode.VERTICAL_SCROLL) {
-                Timber.tag("TTS_CHAPTER_CHANGE_DIAG").d(
-                    "Applying vertical TTS highlight. visibleChapter=$currentChapterIndex " +
-                        "activeTtsChapter=$activeTtsChapterIndex cfi=${cfi.take(48)} " +
-                        "offset=$offset textLen=${text.length} " +
-                        "contentRevision=$webViewContentRevision loadedChunks=$loadedChunkCount"
-                )
-            }
-            webViewRef?.evaluateJavascript(jsCommand, null)
-        } else {
-            if (!ttsState.isPlaying && !ttsState.isLoading) {
-                if (currentRenderMode == RenderMode.VERTICAL_SCROLL) {
-                    Timber.tag("TTS_CHAPTER_CHANGE_DIAG").d(
-                        "Removing vertical TTS highlight because playback is idle. " +
-                            "visibleChapter=$currentChapterIndex activeTtsChapter=$activeTtsChapterIndex"
-                    )
-                }
-                webViewRef?.evaluateJavascript("javascript:window.removeHighlight();", null)
-            }
-        }
-    }
-
     LaunchedEffect(ttsState.sourceCfi, ttsState.startOffsetInSource, paginator, ttsChapterIndex, ttsState.chapterIndex) {
         if (currentRenderMode != RenderMode.PAGINATED) return@LaunchedEffect
 
@@ -367,9 +246,6 @@ fun TtsHighlightHandler(
 @OptIn(UnstableApi::class)
 private fun handleVerticalAutoAdvance(
     request: Long,
-    webViewRef: WebView?,
-    loadedChunkCount: Int,
-    totalChunksInChapter: Int,
     currentTtsChapterIndex: Int?,
     onNavigateToNextChapter: (Int) -> Unit,
     onUpdateTtsChapter: (Int?) -> Unit,
@@ -389,48 +265,6 @@ private fun handleVerticalAutoAdvance(
     val completedChapter = currentTtsChapterIndex ?: return
 
     scope.launch {
-        val currentState = ttsController.ttsState.value
-        val lastReadCfi = currentState.sourceCfi
-
-        if (loadedChunkCount < totalChunksInChapter) {
-            Timber.tag("TTS_CHAPTER_CHANGE_DIAG").d("Vertical: Loading remaining text of current chapter natively.")
-            val nativeChunks = locatorConverter.getTtsChunksForChapter(epubBook, completedChapter)
-
-            if (!nativeChunks.isNullOrEmpty()) {
-                val startChunkIndex = resolveTtsContinuationStartIndex(
-                    chunks = nativeChunks,
-                    loadedChunkCount = loadedChunkCount,
-                    sourceCfi = lastReadCfi,
-                    startOffsetInSource = currentState.startOffsetInSource,
-                    currentText = currentState.currentText
-                )
-
-                if (startChunkIndex != null) {
-                    val token = getAuthToken()
-                    if (!ReaderSpeechRequests.valid(request)) return@launch
-                    ttsController.start(
-                        readerRequest = request,
-                        chunks = nativeChunks.withTtsReplacements(ttsReplacementPreferences, ttsReplacementBookId),
-                        bookTitle = epubBookTitle,
-                        chapterTitle = chapters.getOrNull(completedChapter)?.title,
-                        coverImageUri = coverImagePath?.let { android.net.Uri.fromFile(File(it)).toString() },
-                        bookId = ttsReplacementBookId,
-                        chapterIndex = completedChapter,
-                        totalChapters = chapters.size,
-                        startChunkIndex = startChunkIndex,
-                        continueSession = true,
-                        ttsMode = currentTtsMode,
-                        playbackSource = "READER",
-                        authToken = token
-                    )
-                    kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.Main) {
-                        webViewRef?.evaluateJavascript("javascript:if(window.virtualization && window.virtualization.loadNextChunk) window.virtualization.loadNextChunk();", null)
-                    }
-                    return@launch
-                }
-            }
-        }
-
         // Retried once when nothing could be planned yet: pagination/chunk loading can still be
         // settling at the instant a chapter ends, and treating that as "the book is over" is
         // what made read-aloud stop at chapter boundaries.

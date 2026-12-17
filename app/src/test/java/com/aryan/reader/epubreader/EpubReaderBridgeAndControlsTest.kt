@@ -1,10 +1,6 @@
 package com.aryan.reader.epubreader
 
 import com.aryan.reader.isModBuild
-import android.webkit.WebView
-import com.aryan.reader.RenderMode
-import io.mockk.mockk
-import io.mockk.verify
 import com.aryan.reader.shared.ReaderToolbarPreferences
 import com.aryan.reader.shared.ui.SharedMobileEpubToolbarTools
 import com.aryan.reader.shared.ui.SharedToolbarFlatItem
@@ -14,7 +10,6 @@ import com.aryan.reader.shared.ui.buildSharedEpubToolbarItems
 import com.aryan.reader.shared.ui.sanitizeSharedToolbarPlaceholders
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
-import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
 import org.junit.Test
 import org.junit.runner.RunWith
@@ -49,47 +44,6 @@ class EpubReaderBridgeAndControlsTest {
         )
         assertEquals(listOf(SharedToolbarSection.TOP, SharedToolbarSection.BOTTOM, SharedToolbarSection.HIDDEN), sanitized.filter { it.type == SharedToolbarFlatItemType.SECTION_HEADER }.map { it.section })
         assertEquals(ReaderTool.FORMAT.id, sanitized.single { it.type == SharedToolbarFlatItemType.TOOL }.toolId)
-    }
-
-    @Test
-    fun `updateAutoScrollJs emits start and stop commands`() {
-        val webView = mockk<WebView>(relaxed = true)
-
-        updateAutoScrollJs(webView, playing = true, speed = 1.25f)
-        updateAutoScrollJs(webView, playing = false, speed = 9f)
-
-        verify { webView.evaluateJavascript("javascript:window.autoScroll.start(1.25);", null) }
-        verify { webView.evaluateJavascript("javascript:window.autoScroll.stop();", null) }
-    }
-
-    @Test
-    fun `web view hit test guard treats chromium null state as unknown tap`() {
-        val type = readWebViewHitTestTypeOrNull {
-            throw NullPointerException("chromium hit test result missing")
-        }
-
-        assertNull(type)
-        assertFalse(isWebViewAnchorHitTestType(type))
-    }
-
-    @Test
-    fun `web view hit test helper detects anchor result types`() {
-        assertTrue(isWebViewAnchorHitTestType(WebView.HitTestResult.SRC_ANCHOR_TYPE))
-        assertTrue(isWebViewAnchorHitTestType(WebView.HitTestResult.SRC_IMAGE_ANCHOR_TYPE))
-        assertFalse(isWebViewAnchorHitTestType(null))
-        assertFalse(isWebViewAnchorHitTestType(WebView.HitTestResult.IMAGE_TYPE))
-    }
-
-    @Test
-    fun `initiateTtsPlayback chooses web extraction for vertical mode and callback for paginated mode`() {
-        val webView = mockk<WebView>(relaxed = true)
-        var paginatedStarts = 0
-
-        initiateTtsPlayback(RenderMode.VERTICAL_SCROLL, webView, 12L) { paginatedStarts++ }
-        initiateTtsPlayback(RenderMode.PAGINATED, webView, 12L) { paginatedStarts++ }
-
-        verify { webView.evaluateJavascript("window.TtsBridgeHelper?.extractAndRelayText('12')", any()) }
-        assertEquals(1, paginatedStarts)
     }
 
     @Test

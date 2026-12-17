@@ -23,11 +23,10 @@ class EpubSpeechStartTest {
     }
 
     @Test
-    fun explicitWebIndexWinsButAnInvalidIndexCannotStartSpeech() {
-        val start = selectionSpeechStart(chapter, "/4/2", 0, wholeChunk = true, webIndex = 2)!!
-        assertEquals(2, start.index)
+    fun selectionOnWholeChunkKeepsTheChapterQueue() {
+        val start = selectionSpeechStart(chapter, "/4/4", 14, wholeChunk = true)!!
         assertSame(chapter, start.chunks)
-        assertNull(selectionSpeechStart(chapter, "/4/4", 14, true, 3))
+        assertEquals(1, start.index)
         assertNull(selectionSpeechStart(emptyList(), "/4/4", 14, false))
     }
 
@@ -49,13 +48,8 @@ class EpubSpeechStartTest {
     }
 
     @Test
-    fun unmatchedWebExtractionKeepsItsOwnQueueWhilePageStartOverridesIndexZero() {
+    fun pageStartOverridesIndexZeroWhenSourceIsUnknown() {
         val other = TtsChunk("unindexed", "/4/8", 0)
-        val extracted = listOf(other)
-        assertSame(extracted, webSpeechStart(chapter, extracted).chunks)
         assertEquals(listOf(other, middle, last), pageSpeechStart(chapter, other)!!.chunks)
-        val matched = webSpeechStart(chapter, listOf(middle))
-        assertSame(chapter, matched.chunks)
-        assertEquals(1, matched.index)
     }
 }

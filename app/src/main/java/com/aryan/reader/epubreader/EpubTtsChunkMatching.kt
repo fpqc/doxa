@@ -4,7 +4,6 @@ import com.aryan.reader.paginatedreader.TtsChunk
 import com.aryan.reader.shared.SharedTtsChunkRef
 import com.aryan.reader.shared.findTtsChunkResumeIndex as sharedFindTtsChunkResumeIndex
 import com.aryan.reader.shared.findTtsChunkStartIndex as sharedFindTtsChunkStartIndex
-import com.aryan.reader.shared.resolveTtsContinuationStartIndex as sharedResolveTtsContinuationStartIndex
 
 private fun TtsChunk.toRef() = SharedTtsChunkRef(
     sourceCfi = sourceCfi,
@@ -31,18 +30,4 @@ internal fun findTtsChunkResumeIndex(
     startOffsetInSource = startOffsetInSource,
     currentText = currentText,
     currentChunkIndexFallback = currentChunkIndexFallback
-)
-
-internal fun resolveTtsContinuationStartIndex(
-    chunks: List<TtsChunk>,
-    loadedChunkCount: Int,
-    sourceCfi: String?,
-    startOffsetInSource: Int,
-    currentText: String?
-): Int? = sharedResolveTtsContinuationStartIndex(
-    chunks = chunks.toRefs(),
-    loadedChunkCount = loadedChunkCount,
-    sourceCfi = sourceCfi,
-    startOffsetInSource = startOffsetInSource,
-    currentText = currentText
 )

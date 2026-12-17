@@ -24,11 +24,4 @@ class SpeechReturnTest {
         assertEquals(1..4, pdfViewportPages(pages, 209f, 441f))
         assertTrue(pdfViewportPages(pages, 210f, 220f).isEmpty())
     }
-
-    @Test fun missingWebMarkChecksTheSpokenChunkWithoutMoving() {
-        val script = speechVisibilityScript("/4/2", 7, "Boat's bow")
-        assertTrue(script.contains("window.readerSpeechChunkAt"))
-        assertTrue(script.contains(escapeJsString("Boat's bow")))
-        assertFalse(script.contains("scrollTo"))
-    }
 }

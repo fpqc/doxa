@@ -29,9 +29,8 @@ internal fun selectionSpeechStart(
     cfi: String,
     offset: Int,
     wholeChunk: Boolean,
-    webIndex: Int? = null,
 ): EpubSpeechStart? {
-    val index = webIndex ?: findTtsChunkStartIndex(chunks, TtsChunk("", cfi, offset)) ?: return null
+    val index = findTtsChunkStartIndex(chunks, TtsChunk("", cfi, offset)) ?: return null
     val chunk = chunks.getOrNull(index) ?: return null
     val queue = if (wholeChunk) chunks else chunks.toMutableList().also { it[index] = chunk.sliceFrom(offset) }
     return EpubSpeechStart(queue, index)
@@ -41,13 +40,6 @@ internal fun pageSpeechStart(chapter: List<TtsChunk>, firstVisible: TtsChunk?): 
     if (chapter.isEmpty() || firstVisible == null) return null
     val index = findTtsChunkStartIndex(chapter, firstVisible) ?: 0
     return EpubSpeechStart(chapter.withInitialChunkOverride(index, firstVisible), index)
-}
-
-// An unmatched WebView extraction is a complete playable queue, unlike a single page fragment.
-internal fun webSpeechStart(chapter: List<TtsChunk>, extracted: List<TtsChunk>): EpubSpeechStart {
-    val first = extracted.firstOrNull()
-    val index = findTtsChunkStartIndex(chapter, first) ?: return EpubSpeechStart(extracted, 0)
-    return EpubSpeechStart(chapter.withInitialChunkOverride(index, first), index)
 }
 
 internal fun List<TtsChunk>.withInitialChunkOverride(

@@ -27,6 +27,12 @@ Baseline Pixel Test 335 on 1271e796, War and Peace from cover, 80 warmup plus 80
 
 Removed the Android reading document, bridge implementations, browser font injection, provider UI and separate engine preference. Retained native font sibling expansion, annotation repair, MathJax and other platforms' mode choices. Reviewed the removed cases against baseline XML. The viewport persistence test succeeds the browser scroll callback check. Architecture, 642 selected app and 3,220 shared tests, optimized OSS assembly, ABI, signer and alignment passed. Session 344 verified the installed digest, native vertical reopening and paginated page 172 of 2098 at the same passage. Both modes had zero WebViews. These samples are not a memory scaling comparison. Next remove speech and input adapters, then the remaining browser navigation and chapter payloads.
 
+### Speech and gestures checkpoint
+
+Native selection, Sync and regular playback all request the whole chapter and override only its first spoken fragment. Page and vertical starts use the paginator. Vertical chapter chaining still uses LocatorConverter's semantic blocks with replacement rules and skips silent chapters. Removed DOM extraction, continuation by injected count, the second chapter HTML load, gesture bridge, InteractiveWebView, browser narration band, speech visibility script and redundant JavaScript autoscroll. Retain request validation after suspension and use the native visible range to return to speech.
+
+Architecture, optimized production assembly, 632 app and 3,220 shared tests, alignment and signer passed. Pixel Test 345–347 verified vertical speech and highlight, manual scroll retargeting from Nonsense to Prince Andrew, pause on controls, and paginated playback and highlight on page 172. Session ended with playback stopped. Remove remaining unreferenced loader types with their navigation callers next.
+
 ## Quotation migration · boundary mapping
 
 Generation 37 is the durable coordinate space. QuotationOffsets maps two semantic layouts through their common source text, counting only parser-tagged generated spans and chapter separators. Starts follow inserted marks and exclusive ends precede them. Keep unknown paths and mismatched text out of migration. LocatorConverter rejects a known incompatible generation even before the paginator resets the cache. No output change yet.
