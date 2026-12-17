@@ -4,8 +4,6 @@ import androidx.compose.ui.text.buildAnnotatedString
 import com.aryan.reader.paginatedreader.BookPaginator
 import com.aryan.reader.paginatedreader.Locator
 import io.mockk.coEvery
-import com.aryan.reader.shared.READER_SEARCH_BLOCK_BOUNDARY_TAGS
-import com.aryan.reader.shared.READER_SEARCH_SKIPPED_TAGS
 import com.aryan.reader.shared.SearchResult
 import com.aryan.reader.epub.EpubBook
 import com.aryan.reader.epub.EpubChapter
@@ -114,25 +112,6 @@ class EpubReaderSearchTest {
         assertTrue(results.all { it.matchQuote.isNotBlank() })
         assertTrue(results.map { it.matchQuote }.any { it.contains("Delta needle epsilon") })
         assertTrue(results.map { it.matchQuote }.any { it.contains("mentions needle") })
-    }
-
-    @Test
-    fun `webview search matcher mirrors the shared text contract`() {
-        val script = java.io.File("src/main/assets/epub_reader.js").readText()
-        fun objectKeys(marker: String): Set<String> {
-            val body = script.substringAfter(marker).substringBefore("};")
-            return Regex("(\\w+)\\s*:\\s*1").findAll(body).map { it.groupValues[1] }.toSet()
-        }
-
-        // Both sides must flatten chapters identically or hit ordinals drift.
-        assertEquals(
-            READER_SEARCH_BLOCK_BOUNDARY_TAGS,
-            objectKeys("var READER_SEARCH_BLOCK_BOUNDARY_TAGS = {"),
-        )
-        assertEquals(
-            READER_SEARCH_SKIPPED_TAGS,
-            objectKeys("var READER_SEARCH_SKIPPED_TAGS = {"),
-        )
     }
 
     @Test

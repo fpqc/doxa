@@ -163,7 +163,6 @@ private const val PAGE_INFO_MODE_KEY = "reader_page_info_mode"
 private const val PAGE_INFO_POSITION_KEY = "reader_page_info_position"
 private const val PULL_TO_TURN_ENABLED_KEY = "reader_pull_to_turn_enabled"
 private const val HIDE_IMAGES_KEY = "reader_hide_images"
-private const val NATIVE_VERTICAL_RENDERER_KEY = "reader_native_vertical_renderer"
 private const val PAGE_SPREAD_MODE_KEY = "reader_page_spread_mode"
 private const val PERCEPTION_LINES_ENABLED_KEY = "reader_perception_lines_enabled"
 private const val PERCEPTION_LINES_COLOR_KEY = "reader_perception_lines_color"
@@ -403,16 +402,6 @@ fun saveHideImages(context: Context, hideImages: Boolean) {
 fun loadHideImages(context: Context): Boolean {
     val prefs = context.getSharedPreferences(SETTINGS_PREFS_NAME, Context.MODE_PRIVATE)
     return prefs.getBoolean(HIDE_IMAGES_KEY, false)
-}
-
-fun saveNativeVerticalRenderer(context: Context, enabled: Boolean) {
-    val prefs = context.getSharedPreferences(SETTINGS_PREFS_NAME, Context.MODE_PRIVATE)
-    prefs.edit { putBoolean(NATIVE_VERTICAL_RENDERER_KEY, enabled) }
-}
-
-fun loadNativeVerticalRenderer(context: Context): Boolean {
-    val prefs = context.getSharedPreferences(SETTINGS_PREFS_NAME, Context.MODE_PRIVATE)
-    return prefs.getBoolean(NATIVE_VERTICAL_RENDERER_KEY, isModBuild)
 }
 
 fun savePageSpreadMode(context: Context, mode: ReaderPageSpreadMode) {

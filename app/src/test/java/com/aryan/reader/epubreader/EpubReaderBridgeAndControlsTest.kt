@@ -1,13 +1,10 @@
 package com.aryan.reader.epubreader
 
 import com.aryan.reader.isModBuild
-import com.aryan.reader.tts.ReaderSpeechRequests
 import android.webkit.WebView
 import com.aryan.reader.RenderMode
 import io.mockk.mockk
 import io.mockk.verify
-import kotlinx.coroutines.CompletableDeferred
-import com.aryan.reader.shared.HighlightStyle
 import com.aryan.reader.shared.ReaderToolbarPreferences
 import com.aryan.reader.shared.ui.SharedMobileEpubToolbarTools
 import com.aryan.reader.shared.ui.SharedToolbarFlatItem
@@ -15,9 +12,6 @@ import com.aryan.reader.shared.ui.SharedToolbarFlatItemType
 import com.aryan.reader.shared.ui.SharedToolbarSection
 import com.aryan.reader.shared.ui.buildSharedEpubToolbarItems
 import com.aryan.reader.shared.ui.sanitizeSharedToolbarPlaceholders
-import kotlinx.coroutines.test.runTest
-import org.json.JSONArray
-import org.json.JSONObject
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertNull
@@ -25,44 +19,9 @@ import org.junit.Assert.assertTrue
 import org.junit.Test
 import org.junit.runner.RunWith
 import org.robolectric.RobolectricTestRunner
-import java.io.File
-import kotlin.io.path.createTempDirectory
 
 @RunWith(RobolectricTestRunner::class)
 class EpubReaderBridgeAndControlsTest {
-
-    @Test
-    fun `touchpad scrolling hands off only at a chapter boundary`() {
-        assertEquals(
-            WebViewTouchpadBoundary.TOP,
-            webViewTouchpadBoundary(
-                verticalScroll = 1f,
-                canScrollUp = false,
-                canScrollDown = true
-            )
-        )
-        assertEquals(
-            WebViewTouchpadBoundary.BOTTOM,
-            webViewTouchpadBoundary(
-                verticalScroll = -1f,
-                canScrollUp = true,
-                canScrollDown = false
-            )
-        )
-        assertNull(
-            webViewTouchpadBoundary(
-                verticalScroll = -1f,
-                canScrollUp = true,
-                canScrollDown = true
-            )
-        )
-    }
-
-    @Test
-    fun `reader webview viewport policy follows device width css`() {
-        assertFalse(readerResponsiveViewportPolicy.useWideViewPort)
-        assertFalse(readerResponsiveViewportPolicy.loadWithOverviewMode)
-    }
 
     @Test
     fun `sanitizePlaceholders keeps one header per toolbar section and inserts empty placeholders`() {
@@ -90,162 +49,6 @@ class EpubReaderBridgeAndControlsTest {
         )
         assertEquals(listOf(SharedToolbarSection.TOP, SharedToolbarSection.BOTTOM, SharedToolbarSection.HIDDEN), sanitized.filter { it.type == SharedToolbarFlatItemType.SECTION_HEADER }.map { it.section })
         assertEquals(ReaderTool.FORMAT.id, sanitized.single { it.type == SharedToolbarFlatItemType.TOOL }.toolId)
-    }
-
-    @Test
-    fun `auto scroll bridge invokes chapter end callback`() {
-        var calls = 0
-
-        AutoScrollJsBridge { calls++ }.onChapterEnd()
-
-        assertEquals(1, calls)
-    }
-
-    @Test
-    fun `tts bridge relays nonblank structured text and normalizes blank payloads`() = runTest {
-        val received = CompletableDeferred<String>()
-        val request = ReaderSpeechRequests.next().toString()
-        val bridge = TtsJsBridge(scope = this, ttsStructuredTextHandler = { text, _ -> received.complete(text) })
-
-        bridge.onStructuredTextExtracted("[{\"text\":\"Hello\"}]", request)
-
-        assertEquals("[{\"text\":\"Hello\"}]", received.await())
-
-        val blankReceived = CompletableDeferred<String>()
-        TtsJsBridge(scope = this, ttsStructuredTextHandler = { text, _ -> blankReceived.complete(text) }).onStructuredTextExtracted("   ", request)
-        assertEquals("[]", blankReceived.await())
-    }
-
-    @Test
-    fun `stop rejects late text even when a later extraction is already running`() = runTest {
-        val obsolete = ReaderSpeechRequests.next()
-        ReaderSpeechRequests.stop(null)
-        val current = ReaderSpeechRequests.next()
-        val received = CompletableDeferred<Pair<String, Long>>()
-        val bridge = TtsJsBridge(this) { text, request -> received.complete(text to request) }
-        bridge.onStructuredTextExtracted("old", obsolete.toString())
-        bridge.onStructuredTextExtracted("new", current.toString())
-        assertEquals("new" to current, received.await())
-    }
-
-    @Test
-    fun `highlight bridge forwards create and click events`() {
-        var created: List<Any>? = null
-        var clicked: List<Any>? = null
-        val bridge = HighlightJsBridge(
-            onCreateCallback = { cfi, text, color, style -> created = listOf(cfi, text, color, style) },
-            onClickCallback = { cfi, text, left, top, right, bottom ->
-                clicked = listOf(cfi, text, left, top, right, bottom)
-            }
-        )
-
-        bridge.onHighlightCreated("/4", "Text", "yellow", "wavy_underline")
-        bridge.onHighlightClicked("/4", "Text", 1, 2, 3, 4)
-
-        assertEquals(listOf("/4", "Text", "yellow", HighlightStyle.WAVY_UNDERLINE), created)
-        assertEquals(listOf("/4", "Text", 1, 2, 3, 4), clicked)
-    }
-
-    @Test
-    fun `content snippet progress footnote and ai bridges forward callbacks`() = runTest {
-        var requestedChunk = -1
-        var snippet = "" to ""
-        var progressCalls = 0
-        var lastChunk = -1
-        var footnote = ""
-        val aiContent = CompletableDeferred<String>()
-
-        ContentBridge { requestedChunk = it }.requestChunk(7)
-        SnippetJsBridge { cfi, text -> snippet = cfi to text }.onSnippetExtracted("/6", "Snippet")
-        val progress = ProgressJsBridge {
-            progressCalls++
-            lastChunk = it
-        }
-        progress.updateTopChunk(2)
-        progress.updateTopChunk(2)
-        progress.updateTopChunk(3)
-        FootnoteJsBridge { footnote = it }.onFootnoteRequested("<p>Note</p>")
-        AiJsBridge(scope = this, onContentReady = { aiContent.complete(it) }).onContentExtractedForSummarization("Chapter text")
-
-        assertEquals(7, requestedChunk)
-        assertEquals("/6" to "Snippet", snippet)
-        assertEquals(2, progressCalls)
-        assertEquals(3, lastChunk)
-        assertEquals("<p>Note</p>", footnote)
-        assertEquals("Chapter text", aiContent.await())
-    }
-
-    @Test
-    fun `footnote bridge resolves a cross chapter label anchor`() {
-        val root = createTempDirectory("webview-note-").toFile()
-        try {
-            val chapters = File(root, "chapters").apply { mkdirs() }
-            File(chapters, "notes.xhtml").writeText(
-                """<ol><li><a id="fn1">1</a> Cross chapter note.</li></ol>"""
-            )
-            val baseUrl = chapters.toURI().toString()
-            val bridge = FootnoteJsBridge(
-                resolveFootnoteLinkCallback = { href -> resolveWebViewFootnoteLink(baseUrl, href) },
-                onFootnoteRequestCallback = {}
-            )
-
-            val result = bridge.resolveFootnoteLink("notes.xhtml#fn1")
-
-            assertTrue(result.orEmpty().contains("Cross chapter note."))
-        } finally {
-            root.deleteRecursively()
-        }
-    }
-
-    @Test
-    fun `ai bridge ignores blank content`() = runTest {
-        var called = false
-
-        AiJsBridge(scope = this, onContentReady = { called = true }).onContentExtractedForSummarization("   ")
-
-        assertFalse(called)
-    }
-
-    @Test
-    fun `cfi bridge parses save bookmark and scroll callbacks with fallback for invalid save json`() {
-        val saved = mutableListOf<String>()
-        val bookmark = mutableListOf<String>()
-        val scrollResults = mutableListOf<Boolean>()
-        val bridge = CfiJsBridge(
-            onCfiReady = { saved.add(it) },
-            onCfiForBookmarkReady = { bookmark.add(it) },
-            onScrollFinishedCallback = { scrollResults.add(it) }
-        )
-
-        bridge.onCfiExtracted(JSONObject().put("cfi", "/4/2:8").put("log", JSONArray()).toString())
-        bridge.onCfiExtracted(JSONObject().put("cfi", "").toString())
-        bridge.onCfiExtracted("broken")
-        bridge.onCfiForBookmarkExtracted(JSONObject().put("cfi", "/6/4:1").toString())
-        bridge.onCfiForBookmarkExtracted("broken")
-        bridge.onScrollFinished(true)
-        bridge.onScrollFinished(false)
-
-        assertEquals(listOf("/4/2:8", "/4"), saved)
-        assertEquals(listOf("/6/4:1"), bookmark)
-        assertEquals(listOf(true, false), scrollResults)
-    }
-
-    @Test
-    fun `cfi bridge preserves full reading position cfi payloads for save and bookmark callbacks`() {
-        val saved = mutableListOf<String>()
-        val bookmark = mutableListOf<String>()
-        val bridge = CfiJsBridge(
-            onCfiReady = { saved.add(it) },
-            onCfiForBookmarkReady = { bookmark.add(it) },
-            onScrollFinishedCallback = {}
-        )
-        val cfi = "/6/4[chapter]!/4/2/8:137"
-
-        bridge.onCfiExtracted(JSONObject().put("cfi", cfi).put("log", JSONArray().put("exact")).toString())
-        bridge.onCfiForBookmarkExtracted(JSONObject().put("cfi", cfi).put("log", JSONArray()).toString())
-
-        assertEquals(listOf(cfi), saved)
-        assertEquals(listOf(cfi), bookmark)
     }
 
     @Test

@@ -22,7 +22,6 @@ package com.aryan.reader
 import android.app.Application
 import android.content.ComponentCallbacks2
 import android.util.Log
-import android.webkit.WebView
 import androidx.work.Configuration
 import coil.ImageLoader
 import coil.ImageLoaderFactory
@@ -71,7 +70,6 @@ class MyApplication : Application(), ImageLoaderFactory, Configuration.Provider 
         CloudFolderHeadListenerCoordinator.install(this)
         if (BuildConfig.DEBUG) {
             Timber.plant(Timber.DebugTree())
-            WebView.setWebContentsDebuggingEnabled(true)
         }
     }
 

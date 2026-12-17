@@ -305,13 +305,11 @@ fun EpubReaderTopBar(
     volumeScrollEnabled: Boolean,
     isPageTurnAnimationEnabled: Boolean,
     isRightToLeftPagination: Boolean,
-    useNativeVerticalRenderer: Boolean,
     onNavigateBack: () -> Unit,
     isKeepScreenOn: Boolean,
     onToggleKeepScreenOn: (Boolean) -> Unit,
     onCloseSearch: () -> Unit,
     onChangeRenderMode: (RenderMode) -> Unit,
-    onUseNativeVerticalRendererChange: (Boolean) -> Unit,
     onToggleBookmark: () -> Unit,
     onToggleTapToNavigate: (Boolean) -> Unit,
     onToggleVolumeScroll: (Boolean) -> Unit,
@@ -455,7 +453,6 @@ fun EpubReaderTopBar(
                     com.aryan.reader.shared.reader.ReaderReadingMode.VERTICAL
                 },
                 rightToLeftPagination = isRightToLeftPagination,
-                useNativeVerticalRenderer = useNativeVerticalRenderer,
                 tapToNavigateEnabled = tapToNavigateEnabled,
                 pageTurnAnimationEnabled = isPageTurnAnimationEnabled,
                 onReadingModeChange = { mode ->
@@ -467,7 +464,6 @@ fun EpubReaderTopBar(
                         }
                     )
                 },
-                onUseNativeVerticalRendererChange = onUseNativeVerticalRendererChange,
                 onRightToLeftPaginationChange = onSetRightToLeftPagination,
                 onTapToNavigateChange = onToggleTapToNavigate,
                 onPageTurnAnimationChange = onTogglePageTurnAnimation,

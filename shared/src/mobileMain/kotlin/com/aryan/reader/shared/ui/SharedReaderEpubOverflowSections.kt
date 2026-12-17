@@ -36,11 +36,7 @@ import com.aryan.reader.shared.reader.ReaderReadingMode
 /**
  * Platform-neutral reader state the EPUB overflow menu renders from.
  *
- * Android benchmark (`EpubReaderControls.kt`): every flag mirrors an Android reader input, and the
- * reading-mode trio ([readingMode], [useNativeVerticalRenderer], [rightToLeftPagination]) is the same
- * pair of booleans Android drives through `RenderMode` + `isRightToLeftPagination` +
- * `useNativeVerticalRenderer`. A host maps its own mode enum onto [readingMode] and leaves the two
- * flags untouched, so no reading mode can be expressed on one platform and not the other.
+ * Only hosts with a renderer selector expose multiple vertical choices.
  */
 data class SharedReaderEpubOverflowState(
     val isBookmarked: Boolean = false,
@@ -74,6 +70,7 @@ data class SharedReaderEpubOverflowLabels(
     val viewOriginalPdf: String,
     val deleteTextView: String,
     val changeReadingMode: String,
+    val readingModeVertical: String,
     val readingModeVerticalWebView: String,
     val readingModeVerticalNative: String,
     val readingModePaginated: String,
@@ -112,6 +109,7 @@ fun sharedReaderEpubOverflowLabels(): SharedReaderEpubOverflowLabels {
         viewOriginalPdf = readerString("menu_view_original_pdf", "View original PDF"),
         deleteTextView = readerString("menu_delete_text_view", "Delete text view"),
         changeReadingMode = readerString("menu_change_reading_mode", "Change Reading Mode"),
+        readingModeVertical = readerString("menu_reading_mode_vertical", "Vertical"),
         readingModeVerticalWebView = readerString("menu_reading_mode_vertical_webview", "Vertical (WebView)"),
         readingModeVerticalNative = readerString("menu_reading_mode_vertical_native", "Vertical (Native Beta)"),
         readingModePaginated = readerString("menu_reading_mode_paginated", "Paginated (left-to-right)"),
@@ -147,7 +145,7 @@ fun sharedReaderEpubOverflowLabels(): SharedReaderEpubOverflowLabels {
 data class SharedReaderEpubOverflowCallbacks(
     val onCustomizeTools: () -> Unit,
     val onReadingModeChange: (ReaderReadingMode) -> Unit = {},
-    val onUseNativeVerticalRendererChange: (Boolean) -> Unit = {},
+    val onUseNativeVerticalRendererChange: ((Boolean) -> Unit)? = null,
     val onRightToLeftPaginationChange: (Boolean) -> Unit = {},
     val onToggleBookmark: () -> Unit = {},
     val onToggleTapToNavigate: (Boolean) -> Unit = {},
@@ -249,7 +247,9 @@ fun SharedReaderEpubOverflowSection(
                 onClick = { menuState.readingModeExpanded.value = !menuState.readingModeExpanded.value }
             )
             if (menuState.readingModeExpanded.value) {
-                val verticalItems = listOf(
+                val verticalItems = if (callbacks.onUseNativeVerticalRendererChange == null) {
+                    listOf(labels.readingModeVertical to state.useNativeVerticalRenderer)
+                } else listOf(
                     labels.readingModeVerticalWebView to false,
                     labels.readingModeVerticalNative to true,
                 )
@@ -261,7 +261,7 @@ fun SharedReaderEpubOverflowSection(
                             state.useNativeVerticalRenderer == useNativeRenderer,
                         selectedContentDescription = labels.selectedContentDescription,
                         onClick = {
-                            callbacks.onUseNativeVerticalRendererChange(useNativeRenderer)
+                            callbacks.onUseNativeVerticalRendererChange?.invoke(useNativeRenderer)
                             callbacks.onReadingModeChange(ReaderReadingMode.VERTICAL)
                             closeReadingModeMenu(menuState, dismiss)
                         }

@@ -85,12 +85,11 @@ class EpubReaderPositionDurabilityTest {
     }
 
     @Test
-    fun `restore settle state is cleared by the scroll finished signal`() {
+    fun nativeViewportUpdatesThePersistenceLocator() {
         val source = readEpubReaderRenderSurfacesSource()
-        val callback = source.substringAfter("onScrollFinished = { success ->")
-            .substringBefore("ttsScope = scope")
-
-        assertTrue(callback.contains("isVerticalRestoreSettled = true"))
+        val callback = source.substringAfter("onLocationChanged = { location ->").substringBefore("onTap =")
+        assertTrue(callback.contains("verticalScrollRequests.observeNativeViewport(location)"))
+        assertTrue(callback.contains("location.locatorForPersistence()?.let { lastKnownLocator = it }"))
     }
 
     private fun readEpubReaderScreenSource(): String =
