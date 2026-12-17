@@ -105,6 +105,16 @@ Reproduced four empty frames on the second of three doctor jumps in War and Peac
 
 Architecture, Android instrumentation compilation, 641 selected app tests, 3,220 shared tests and optimized production assembly passed. Verified ABI, alignment, signer and installed hash. Retain the 250 ms spec. Next move preview, interruption and return ownership into the search session, including fast repeated Back and automatic library selections.
 
+## Native search · preview and return
+
+The session now owns focus, automatic library selection for one submission, full-screen preview entry, interruption and return. Book-scoped effects listen for pager drags and settled turns. The host supplies real motion, focus dismissal and chrome. A second Back may show the list before the pager reaches the origin. Closing that list keeps the single return alive. Replacing the result, opening another search and disposing the book cancel it. Vertical search uses the current vertical page after dragging.
+
+Pixel Test 392 on 6758d4d7 went from 172 to doctor 2/175 on 92 and rapid triple Back stopped between spreads at 96. Restored by thumbnail in 393. Signed production session 394 repeated those inputs and returned squarely to 172. Session 395 retained the highlight in full-screen reading, resumed without the keyboard and returned to 172 after collapse and immediate Back. Device-clock input brackets and timestamped frames give 412-537 ms from Enter to first rows, 26-150 ms from selection to first moving frame and 1.90-2.03 s to settled page, including about 1.88 s of deliberate long-distance motion. These are bounds for one recorded run, not averages.
+
+Session 396 repeated the three vertical jumps without an empty reading area in 239 frames. Drag showed page 45 instead of 1. Discard session 398 after Back left the app. Verified production again in 399. Sessions 400-402 on two-page RTL moved the selected occurrence from right to left on pages 177-178 without moving the spread. Tapping inside a page opened and resumed the preview. Done cleared the mark. Sessions 403-404 verified one-result disabled arrows and restored single-page LTR page 172 with an identical reading crop. Architecture, 645 selected app and 3,220 shared tests, instrumentation compilation and optimized signed production assembly passed.
+
+Next check the spread gutter separately from inside-page taps. Check live library entry, accessibility and large text, reduced motion and e-ink, second-book cancellation and matching return after a spread change. Switching layouts outside search appeared to move XXVI to XXV during session 397. Reproduce from a settled layout before attributing this to search. Keep cross-chapter Previous after search.
+
 ## Quotation migration · boundary mapping
 
 Generation 37 is the durable coordinate space. QuotationOffsets maps two semantic layouts through their common source text, counting only parser-tagged generated spans and chapter separators. Starts follow inserted marks and exclusive ends precede them. Keep unknown paths and mismatched text out of migration. LocatorConverter rejects a known incompatible generation even before the paginator resets the cache. No output change yet.

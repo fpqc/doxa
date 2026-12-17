@@ -20,7 +20,11 @@
 package com.aryan.reader.epubreader
 
 import timber.log.Timber
+import androidx.compose.foundation.interaction.DragInteraction
+import androidx.compose.foundation.pager.PagerState
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.DisposableEffect
+import androidx.compose.runtime.snapshotFlow
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.ui.focus.FocusRequester
 import androidx.compose.ui.text.SpanStyle
@@ -31,7 +35,6 @@ import com.aryan.reader.shared.READER_SEARCH_BLOCK_BOUNDARY_TAGS
 import com.aryan.reader.shared.READER_SEARCH_SKIPPED_TAGS
 import com.aryan.reader.shared.ReaderBookReplacementPreferences
 import com.aryan.reader.shared.SearchResult
-import com.aryan.reader.shared.ReaderSearchState as SearchState
 import com.aryan.reader.epub.EpubBook
 import com.aryan.reader.epub.contentFilePath
 import com.aryan.reader.shared.readerSearchMatchQuote
@@ -237,15 +240,31 @@ private class EpubSearchWindow(
 }
 
 @Composable
-fun EpubReaderSearchEffects(
-    searchState: SearchState,
+internal fun EpubReaderSearchEffects(
+    session: EpubSearchSession,
     focusRequester: FocusRequester,
-    autoFocus: Boolean = true,
+    pager: PagerState,
+    paginated: Boolean,
 ) {
-    LaunchedEffect(searchState.isSearchActive, autoFocus) {
-        if (searchState.isSearchActive && autoFocus) {
+    DisposableEffect(session) { onDispose { session.close() } }
+    val active = session.state.isSearchActive
+    LaunchedEffect(session, active, session.autoFocus) {
+        if (active && session.autoFocus) {
             delay(100)
             focusRequester.requestFocus()
+        }
+    }
+    // A cancelled swipe leaves the selected passage available to reopen.
+    LaunchedEffect(session, pager, session.readingSpread, paginated) {
+        if (session.readingSpread == null) return@LaunchedEffect
+        if (!paginated) session.close()
+        else snapshotFlow { pager.settledPage }.collect { session.settleReading(it) }
+    }
+    LaunchedEffect(session, pager, active, paginated) {
+        if (active && paginated) {
+            pager.interactionSource.interactions.collect { interaction ->
+                if (interaction is DragInteraction.Start) session.interrupt()
+            }
         }
     }
 }

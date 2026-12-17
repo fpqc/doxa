@@ -240,4 +240,94 @@ class EpubSearchSessionTest {
         testScheduler.advanceUntilIdle()
         assertEquals(2, saved)
     }
+
+    @Test fun rapidBackAndCollapseReturnOnceEvenIfTheListClosesFirst() = runTest {
+        for (collapse in listOf(false, true)) {
+            val session = EpubSearchSession(this) { listOf(hit(it, 0)) }
+            val origin = ReaderLocator(chapterIndex = 6, pageIndex = 42)
+            session.open(origin, null)
+            session.draft = "doctor"
+            session.submit()
+            testScheduler.runCurrent()
+            session.select(0)
+            val gate = CompletableDeferred<Unit>()
+            val arrivals = mutableListOf<ReaderLocator>()
+            var starts = 0
+            fun leave() = session.leave(collapse, moved = true) { destination ->
+                starts++
+                launch { gate.await(); arrivals += destination }
+            }
+            if (!collapse) assertEquals(EpubSearchSession.Exit.REWIND, leave())
+            assertEquals(EpubSearchSession.Exit.LIST, leave())
+            assertEquals(0, session.returnFocus)
+            assertEquals(EpubSearchSession.Exit.CLOSE, leave())
+            assertFalse(session.state.isSearchActive)
+            gate.complete(Unit)
+            testScheduler.advanceUntilIdle()
+            assertEquals(1, starts)
+            assertEquals(listOf(origin), arrivals)
+        }
+    }
+
+    @Test fun newSelectionOrBookDisposalCancelsTheReturn() = runTest {
+        val session = EpubSearchSession(this) { listOf(hit(it, 0)) }
+        session.open(ReaderLocator(chapterIndex = 6), null)
+        session.draft = "doctor"
+        session.submit()
+        testScheduler.runCurrent()
+        repeat(2) { step ->
+            session.select(0)
+            val returning = launch { CompletableDeferred<Unit>().await() }
+            session.leave(false, true) { returning }
+            if (step == 0) session.select(0) else session.close()
+            assertTrue(returning.isCancelled)
+        }
+    }
+
+    @Test fun interruptedPreviewCannotHideBarsOrReopenTheKeyboard() = runTest {
+        val session = EpubSearchSession(this) { listOf(hit(it, 0)) }
+        session.open(null, null)
+        session.draft = "doctor"
+        session.submit()
+        testScheduler.runCurrent()
+        val result = session.select(0)!!
+        session.nativeLanding(result, Locator(1, 0, 0), 6, true)
+        val gate = CompletableDeferred<Unit>()
+        var hidden = false
+        session.enterPreview(8, true, { withContext(NonCancellable) { gate.await() } }, { true }) { hidden = true }
+        testScheduler.runCurrent()
+        session.interrupt()
+        gate.complete(Unit)
+        testScheduler.advanceUntilIdle()
+        assertFalse(hidden)
+        assertTrue(session.state.isSearchActive)
+        session.enterPreview(9, false, { error("already centered") }, { true }) { hidden = true }
+        testScheduler.advanceUntilIdle()
+        assertTrue(hidden)
+        session.resumeMatch(9)
+        assertFalse(session.autoFocus)
+        assertNotNull(session.mark)
+        session.close()
+        session.open(null, null)
+        assertTrue(session.autoFocus)
+    }
+
+    @Test fun libraryAutoStepBelongsToOneSubmissionEvenForIdenticalQueries() = runTest {
+        val session = EpubSearchSession(this) { listOf(hit("first passage", 0), hit("second passage", 1)) }
+        session.open(null, null, focus = false)
+        assertFalse(session.autoFocus)
+        session.draft = "passage"
+        session.submit("second passage", 1)
+        testScheduler.advanceUntilIdle()
+        assertEquals(1, session.libraryPreview)
+        session.select(0)
+        assertNull(session.libraryPreview)
+        session.submit("missing", 1)
+        testScheduler.advanceUntilIdle()
+        assertEquals(0, session.libraryPreview)
+        session.submit()
+        testScheduler.advanceUntilIdle()
+        assertNull(session.libraryPreview)
+        assertEquals(-1, session.state.currentSearchResultIndex)
+    }
 }

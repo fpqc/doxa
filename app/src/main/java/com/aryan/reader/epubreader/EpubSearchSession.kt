@@ -9,6 +9,7 @@ import com.aryan.reader.paginatedreader.EpubSearchMark
 import com.aryan.reader.paginatedreader.Locator
 import com.aryan.reader.paginatedreader.NativeSearchJump
 import com.aryan.reader.shared.recordedJumpQuote
+import com.aryan.reader.shared.search.bestReaderResultForLibraryHit
 import com.aryan.reader.shared.ReaderLocator
 import com.aryan.reader.shared.ReaderSearchState
 import com.aryan.reader.shared.SearchResult
@@ -35,8 +36,12 @@ internal class EpubSearchSession(
         private set
     var thumbnail: EpubOverviewReturn? = null
         private set
+    var autoFocus by mutableStateOf(true)
+        private set
+    private var returning = false
     var navigation: Job? = null
         set(value) {
+            returning = false
             field?.cancel()
             field = value
         }
@@ -58,8 +63,25 @@ internal class EpubSearchSession(
     var readingSpread by mutableStateOf<Int?>(null)
         private set
 
+    fun enterPreview(
+        spread: Int,
+        move: Boolean,
+        scroll: suspend (Int) -> Unit,
+        canRead: () -> Boolean,
+        hideBars: () -> Unit,
+    ) {
+        if (!state.isSearchActive || state.currentSearchResultIndex !in state.searchResults.indices) return
+        if (move) interrupt()
+        navigation = scope.launch {
+            if (move) scroll(spread)
+            currentCoroutineContext().ensureActive()
+            if (canRead() && readPreview(spread)) hideBars()
+        }
+    }
+
     fun readPreview(spread: Int): Boolean {
         if (!state.isSearchActive || state.currentSearchResultIndex !in state.searchResults.indices) return false
+        autoFocus = false
         readingSpread = spread
         state.isSearchActive = false
         return true
@@ -76,18 +98,26 @@ internal class EpubSearchSession(
         state.isSearchActive = true
     }
 
-    fun open(at: ReaderLocator?, page: EpubOverviewReturn?) {
+    fun open(at: ReaderLocator?, page: EpubOverviewReturn?, focus: Boolean = true) {
         if (state.isSearchActive) return
         if (readingSpread != null) close()
+        navigation = null
+        autoFocus = focus
         origin = at
         thumbnail = page
         state.isSearchActive = true
         state.showSearchResultsPanel = false
     }
 
-    fun submit() {
+    // Resolve a library hit only in the response to its own submission. A later
+    // manual query with identical text must never inherit an automatic jump.
+    var libraryPreview by mutableStateOf<Int?>(null)
+        private set
+
+    fun submit(libraryQuote: String? = null, libraryChapter: Int? = null) {
         val query = draft.trim()
         if (query.isEmpty() || !state.isSearchActive) return
+        libraryPreview = null
         val ticket = ++request
         queryJob?.cancel()
         navigation = null
@@ -106,7 +136,12 @@ internal class EpubSearchSession(
         queryJob = scope.launch {
             try {
                 val hits = search(query)
-                if (request == ticket) state.searchResults = hits
+                if (request != ticket) return@launch
+                state.searchResults = hits
+                if (libraryQuote != null) {
+                    libraryPreview = bestReaderResultForLibraryHit(libraryQuote, hits.map { it.snippet.text })
+                        ?: hits.indexOfFirst { it.locationInSource == libraryChapter }.takeIf { it >= 0 }
+                }
             } catch (e: CancellationException) {
                 throw e
             } catch (_: Exception) {
@@ -119,6 +154,7 @@ internal class EpubSearchSession(
 
     fun select(index: Int): SearchResult? {
         val hit = state.searchResults.getOrNull(index) ?: return null
+        libraryPreview = null
         navigation = null
         mark = null
         landing = null
@@ -132,7 +168,7 @@ internal class EpubSearchSession(
     }
 
     fun results() {
-        navigation = null
+        if (!returning) navigation = null
         mark = null
         landing = null
         dragged = false
@@ -148,6 +184,25 @@ internal class EpubSearchSession(
         state.currentSearchResultIndex < 0 -> Exit.CLOSE
         !collapse && !atOrigin && moved && origin != null -> Exit.REWIND
         else -> Exit.LIST
+    }
+
+    /** Back may expose the list and close it before the pager reaches the origin.
+     * Keep that one return alive. Selecting a new hit, opening a new search or
+     * disposing the book still cancels it like any other movement. */
+    fun leave(collapse: Boolean, moved: Boolean, restore: (ReaderLocator) -> Job): Exit {
+        val destination = origin?.takeIf { previewed && moved && !returning }
+        val action = exit(collapse, moved)
+        when (action) {
+            Exit.REWIND -> rewind()
+            Exit.LIST -> results()
+            Exit.CLOSE -> clearSession(keepReturn = returning)
+        }
+        if (destination != null) {
+            previewed = false
+            navigation = restore(destination)
+            returning = true
+        }
+        return action
     }
 
     fun rewind() {
@@ -245,12 +300,15 @@ internal class EpubSearchSession(
         mark = if (exact) EpubSearchMark(target, hit.query.trim().length) else null
     }
 
-    fun close() {
+    fun close() = clearSession(keepReturn = false)
+
+    private fun clearSession(keepReturn: Boolean) {
         readingSpread = null
         ++request
+        libraryPreview = null
         queryJob?.cancel()
         queryJob = null
-        navigation = null
+        if (!keepReturn) navigation = null
         mark = null
         landing = null
         dragged = false

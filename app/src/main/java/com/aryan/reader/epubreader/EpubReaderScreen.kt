@@ -159,7 +159,6 @@ import com.aryan.reader.ReaderThemePanel
 import com.aryan.reader.RenderMode
 import com.aryan.reader.audiobook.ACTION_AUDIOBOOK_STOP
 import com.aryan.reader.audiobook.AudiobookPlaybackService
-import com.aryan.reader.shared.search.bestReaderResultForLibraryHit
 import com.aryan.reader.shared.search.navigationQuote
 import com.aryan.reader.shared.SummarizationResult
 import com.aryan.reader.shared.AnnotationExportFormat
@@ -1062,10 +1061,6 @@ fun EpubReaderHost(
 
     val search = remember(readerCacheBookId, epubSearcher) { EpubSearchSession(scope, epubSearcher) }
     val searchState = search.state
-    DisposableEffect(search) { onDispose { search.close() } }
-    // Deep-links must not steal field focus (no keyboard on open); manual
-    // search opens set this back to true (see onToggleSearch call sites).
-    var searchAutoFocusEnabled by remember(bookId) { mutableStateOf(true) }
     val isEpubSliderReady = when {
         isNativeVerticalMode -> nativeVerticalTotalPages > 0
         else -> paginatedPagerState.pageCount > 0
@@ -2269,11 +2264,7 @@ fun EpubReaderHost(
         )
     }
 
-    EpubReaderSearchEffects(
-        searchState = searchState,
-        focusRequester = searchFocusRequester,
-        autoFocus = searchAutoFocusEnabled,
-    )
+    EpubReaderSearchEffects(search, searchFocusRequester, paginatedPagerState, currentRenderMode == RenderMode.PAGINATED)
 
     val nativeVerticalDisplayPageInfo = remember(
         isNativeVerticalMode,
@@ -3099,7 +3090,6 @@ fun EpubReaderHost(
     }
 
     fun openBookSearch() {
-        searchAutoFocusEnabled = true
         search.open(currentEpubJumpLocator(), visiblePageReturn)
         showBars = true
         navigation.showFormatAdjustmentBars = false
@@ -3119,13 +3109,8 @@ fun EpubReaderHost(
         val moved = currentRenderMode != RenderMode.PAGINATED || origin?.pageIndex?.let {
             paginatedPagerState.isScrollInProgress || bookPageToSpread(it) != paginatedPagerState.currentPage
         } ?: search.previewed
-        val restore = search.previewed && moved
-        when (search.exit(collapse, moved)) {
-            EpubSearchSession.Exit.REWIND -> search.rewind()
-            EpubSearchSession.Exit.LIST -> search.results()
-            EpubSearchSession.Exit.CLOSE -> finishSearchJump()
-        }
-        if (restore && origin != null) search.navigation = navigateToEpubJumpLocator(origin, keepOverview = true)
+        val action = search.leave(collapse, moved) { navigateToEpubJumpLocator(it, keepOverview = true) }
+        if (action == EpubSearchSession.Exit.CLOSE) showBars = true
     }
 
     fun keepSearchResult(index: Int) = search.keep(
@@ -3154,20 +3139,6 @@ fun EpubReaderHost(
         }
     }
 
-    // A cancelled swipe leaves the selected passage available to reopen.
-    LaunchedEffect(search, paginatedPagerState, search.readingSpread, currentRenderMode) {
-        if (search.readingSpread != null) {
-            if (currentRenderMode != RenderMode.PAGINATED) search.close()
-            else snapshotFlow { paginatedPagerState.settledPage }.collect { search.settleReading(it) }
-        }
-    }
-    LaunchedEffect(search, paginatedPagerState, searchState.isSearchActive) {
-        if (searchState.isSearchActive) {
-            paginatedPagerState.interactionSource.interactions.collect { interaction ->
-                if (interaction is DragInteraction.Start) search.interrupt()
-            }
-        }
-    }
     LaunchedEffect(paginator, isTwoPageSpread, navigation.isPaginatedReconfigurationRestoring) {
         if (!navigation.isPaginatedReconfigurationRestoring && paginator != null &&
             currentRenderMode == RenderMode.PAGINATED && searchState.isSearchActive && !search.atOrigin && !search.dragged &&
@@ -3182,42 +3153,22 @@ fun EpubReaderHost(
     // search UI, then auto-step once to the matching occurrence without
     // recording a second history entry (Back goes straight to the origin).
     val librarySearch = uiState.librarySearchDeepLink?.takeIf { it.bookId == bookId }
-    var librarySearchAutoStepDone by remember(bookId) { mutableStateOf(false) }
-    var pendingLibraryQuote by remember(bookId) { mutableStateOf<String?>(null) }
-    var pendingLibraryQuery by remember(bookId) { mutableStateOf<String?>(null) }
-    var pendingLibraryChapter by remember(bookId) { mutableStateOf<Int?>(null) }
-    LaunchedEffect(librarySearch?.hit, bookId) {
+    LaunchedEffect(librarySearch, bookId) {
         val deepLink = librarySearch ?: return@LaunchedEffect
-        librarySearchAutoStepDone = false
         deepLink.epubOrigin?.let { origin ->
             val chapter = initialLocator?.chapterIndex ?: deepLink.hit.chapterIndex
             if (chapter != null) {
                 recordEpubJump(chapterStartJumpLocator(chapter), currentLocator = origin)
             }
         }
-        pendingLibraryQuote = deepLink.hit.navigationQuote()
-        pendingLibraryQuery = deepLink.query
-        pendingLibraryChapter = deepLink.hit.chapterIndex
-        // Mirror a manual search open exactly (bars + query + results panel)
-        // so the deep-link lands in the real reader search UI — except field
-        // focus: popping the keyboard unprompted on open is wrong.
-        searchAutoFocusEnabled = false
-        search.open(currentEpubJumpLocator(), visiblePageReturn)
+        search.open(currentEpubJumpLocator(), visiblePageReturn, focus = false)
         search.draft = deepLink.query
-        search.submit()
+        search.submit(deepLink.hit.navigationQuote(), deepLink.hit.chapterIndex)
         showBars = true
         viewModel.consumeLibrarySearchDeepLink()
     }
-    LaunchedEffect(searchState.searchResults) {
-        if (librarySearchAutoStepDone) return@LaunchedEffect
-        val quote = pendingLibraryQuote ?: return@LaunchedEffect
-        if (searchState.searchQuery != pendingLibraryQuery) return@LaunchedEffect
-        val results = searchState.searchResults
-        if (results.isEmpty()) return@LaunchedEffect
-        librarySearchAutoStepDone = true
-        val match = bestReaderResultForLibraryHit(quote, results.map { it.snippet.text })
-            ?: results.indexOfFirst { it.locationInSource == pendingLibraryChapter }.takeIf { it >= 0 }
-        if (match != null) navigateToSearchResult(match)
+    LaunchedEffect(search, search.libraryPreview, paginator) {
+        if (paginator is BookPaginator) search.libraryPreview?.let { navigateToSearchResult(it) }
     }
 
     PagerPageEffect(paginatedPagerState, currentRenderMode) {
@@ -3454,17 +3405,13 @@ fun EpubReaderHost(
                 if (searchState.isSearchActive) {
                     keyboardController?.hide()
                     focusManager.clearFocus()
-                    if (searchState.currentSearchResultIndex >= 0) {
-                        val move = paginatedPagerState.isScrollInProgress || paginatedPagerState.settledPage != spread
-                        if (move) search.interrupt()
-                        search.navigation = scope.launch {
-                            if (move) paginatedJump.toSpread(spread)
-                            if (showBars && paginatedPagerState.currentPage == spread && search.readPreview(spread)) {
-                                searchAutoFocusEnabled = false
-                                showBars = false
-                            }
-                        }
-                    }
+                    search.enterPreview(
+                        spread = spread,
+                        move = paginatedPagerState.isScrollInProgress || paginatedPagerState.settledPage != spread,
+                        scroll = { paginatedJump.toSpread(it) },
+                        canRead = { showBars && paginatedPagerState.currentPage == spread },
+                        hideBars = { showBars = false },
+                    )
                 } else scope.launch {
                     paginatedJump.toSpread(spread)
                     if (!showBars) return@launch
@@ -4068,7 +4015,10 @@ fun EpubReaderHost(
             collapse = { leaveSearch(collapse = true) },
             preview = { navigateToSearchResult(it) },
             done = ::keepSearchResult,
-            visiblePage = { spreadToBookPage(paginatedPagerState.settledPage) },
+            visiblePage = {
+                if (isNativeVerticalMode) nativeVerticalCurrentPage
+                else spreadToBookPage(paginatedPagerState.settledPage)
+            },
             overviewJump = { page ->
                 scope.launch(start = CoroutineStart.UNDISPATCHED) {
                     val spread = bookPageToSpread(page)
