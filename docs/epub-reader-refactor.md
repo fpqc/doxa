@@ -88,6 +88,32 @@ The newly required change spans the shared HTML producer, both parsers of cached
 
 The architecture check, 692 selected app tests including four new projection checks, 3,220 shared host tests, instrumentation compilation, optimized assembly, signer, both ARM libraries and alignment passed. Release bytes stayed identical to c17bbbf4. Pixel Test 464-466 verified the installed digest, overview, fixture, original controller size and restored page 172. No performance or live playback claim for dormant code.
 
+### Stage 1 investigation and expanded projection requirement
+
+The local dormant recorder captures full UTF-16 text, first file-local IDs, image anchors and paired source/display intervals during semantic emission. Equal strings in different positions are kept distinct. Collapsed whitespace and length-changing case transformations map indivisibly. Generated glyphs have zero authored width. An optional media collector records nested outcomes in stable order. No live reader, storage or processing generation switch.
+
+**Stop before committing the implementation.** Two minimal synthetic cases in SourceRangeMappingTest establish why the original per-element visibility formula and the legacy oracle need more work.
+
+* An earlier paragraph has a conditional display rule and a `::before` with `content: no-open-quote`. A later, unconditional `<q>Later</q>` gets double marks at 400px and single marks at 401px. Its source text, local conditions and every interval pair are identical. The earlier pseudo emits no glyph. Per-run hide predicates over already materialized strings cannot recover the later glyph. Preserve ordered quote operations even when they emit nothing, then replay CssQuoteDepth on visible operations before producing the final intervals. Work partitions must propagate entry depth and underflow across boundaries. Exercise this case with a seam between the paragraphs. This is a stateful generated-content projection in addition to local cascade formulas.
+* A portrait 400 by 800 screen with `@media (orientation: landscape) and (max-height: 500px) { p {display:none} }` loses the paragraph in the legacy parser. The extended evaluator correctly displays it. CssParser.mediaQueryApplies ignores both features. HtmlParser also hardcodes light mode for embedded CSS and BookPaginator disables scheme adaptation. Universal equality would preserve these errors. Keep the legacy path unchanged during staging. Establish an independent expected-result oracle for newly supported features and require exact parity everywhere else. Do not silently waive mismatches.
+
+The recorder still depends on fresh parser emissions for each environment. It cannot yet project a standalone stored artifact. Ten focused Robolectric tests and the architecture guard passed after fixing an extra newline following a final image. The initial broader run had that one failure. This is investigation evidence only. Repeat full tests, optimized signing, alignment, queued device and performance validation before committing code. No stage 2 cache activation.
+
+**Local-only validation.** A one-time baseline scanned 198 library paths (194 distinct EPUBs). Four environments per book compared visible text with recording disabled and enabled, sentence identities, coverage of non-whitespace text and interval stability. All 194 passed after the harness adopted Doxa's manifest and archive CSS ordering. No viewport breakpoint occurs in those scanned stylesheets. This does not prove independent offset parity or live playback. Keep publisher files, paths, digests and reports outside Git.
+
+Use a fresh random development sample of up to 12 library and 12 Gutenberg titles, record the seed and exact paths, and keep the small W3C set fixed. Reserve full-library profiling for release candidates. Treat Gutenberg errors as failures. The initial public comparison passed import order and mapping on Gutenberg 11, 1342 and 2600. W3C epub-tests at a5cbe27869c1dcf5c93f28852d89f735a38e14c7 supplied eight fixtures. All eight preserved spine order including repeats. Six produced comparable HTML text. This test does not verify actual MathML, RTL, link or image rendering.
+
+| W3C surface under review | Evidence and disposition |
+| --- | --- |
+| cnt-svg-css | SVG spine resource classified as an image. No semantic HTML text. Check the rendered SVG and its CSS separately before deciding whether to add renderer work. |
+| pkg-spine-order-svg | Four ordered image entries imported. No semantic HTML text. Verify displayed order on the device. Treat SVG text exposure as a separate scope decision. |
+
+Neither SVG case demonstrates a visual failure. Keep the gaps open for review. Do not count them as HTML passes or promise SVG text extraction.
+
+The first random development run found a missing interval for Gutenberg 54405. Ebookmaker's image placeholder is generated when a figure lacks an image. Anchor the generated label at the marker without consuming source characters and map the caption separately. The new synthetic regression and a repeat of seed 5224389768479649179 passed all 12 Gutenberg and 12 local books, with the two SVG gaps above. Keep the initial failure in the local report. Transport failures are acquisition errors, recorded separately from parser failures. Do not treat unavailable titles as tested.
+
+Local handoff for this investigation only. The six-file dormant change is saved in the workspace as `local-tools/source-runs-stage1.patch` and in the isolated staging snapshot. It applies to 13bb41c3. No production code shipped. Local sampling uses `local-tools/check-reader-corpus.ps1 -Mode dev`, optional `-Seed` to replay an existing list, and `-Mode rc` for a full snapshot. The mirror is independent of the Android build. It validates files under `local-tools/reader-corpus`, reserves transfer headroom below the owner's decimal 50 GB cap and checks for a `pause` file before each transfer.
+
 ## Android reading surface retirement · decision and validation
 
 Baseline 1271e796 on Doxa supersedes earlier instructions to decompose or improve the browser paths. Freeze the remaining search extraction here. Phases five through eight isolated browser capture, lifetime, turns and exit. Removing those dependencies first avoids splitting them again across search, navigation, speech and overlays. Keep the optimized render callback outside Scaffold, book identity, local pager reads and UI-thread save ordering. Keep shared renderer work easy to merge.
