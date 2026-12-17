@@ -134,6 +134,23 @@ The development samples compare compiled projections, interval pairs and sentenc
 
 Thermal status 0. Initial cache preparation has a higher process footprint. Do not infer a leak from comparing it to the warm baseline. Keep tracking cold footprint separately. **Overview follow-up:** 472 and 480 each sampled 24 interrupted pairs. At 120 Hz each build had 5/144 display intervals over 12.5 ms in the first six frames at new input, versus 2/288 immediately before, with one approximately 25 ms gap on each build. Investigate input handoff and rendering work at onset. No fling changes here.
 
+### Stage 1 structural parity gate • stop before artifact integration
+
+The authorized quote-depth and media work is committed. **Stage 1 does not yet pass the structural differential.** A no-op condition on an absent selector must leave the same text and ranges. The dormant responsive path changes text even when the selector matches nothing. The normal reader and constant screen path still use semantic emission. Do not activate or persist the responsive result. Do not work around this by ignoring no-op media rules. A real condition on an unrelated sibling has the same effect.
+
+Minimal synthetic probes for both widths use `<p class="lead">First</p>` before each body and `@media (max-width:400px) { .lead {display:none} }`. Compare the remaining text at 400 and 401 with the semantic parser.
+
+| Body | Semantic result | Responsive discrepancy |
+| --- | --- | --- |
+| `<p><ruby>base<rt>reading</rt></ruby></p>` | base, with a separate ruby annotation | appends reading to the authored display |
+| `<div class="figcenter"><span id="img_a">Sea</span></div>` | [Illustration] Sea | drops the generated label |
+| `<p>A <br> B</p>` | space on both sides of the newline | trims the preceding space |
+| `<pre> abc` then newline then `    def</pre>` | original spacing | control passed |
+
+A fourth probe isolates a dependency outside display and quotes. Give only the figure above `@media (max-width:400px) { .figcenter { padding:1px } }`. At 400 the semantic tree is a styled container with “Sea”. At 401 the same source becomes “[Illustration] Sea”. No display declaration changes. HtmlParser.elementToSemanticBlocks checks hasOwnBoxStyles and chooses a container before foldMissingFigureContainer. That fold also inspects the emitted children. The inline walker handles ruby, explicit breaks and CSS-induced breaks differently. Tests of the oracle confirmed both outputs. The separate responsive walker has no equivalent child reduction or annotation semantics.
+
+**Larger change required under the checkpoint rule.** Share structural emission decisions across semantic layout and source projection. Preserve source-backed runs, generated operations, explicit breaks and annotation-only text through container reduction. Evaluate condition-dependent structure outside the immutable logical map and replay quote operations in source order. Avoid duplicating the native renderer in ConditionalSource. Validate all four probes, including exact range endpoints and the no-op condition comparison, before stage 2 keys, worker partitions or speech cutover. No change to stored formats for this investigation.
+
 ## Android reading surface retirement · decision and validation
 
 Baseline 1271e796 on Doxa supersedes earlier instructions to decompose or improve the browser paths. Freeze the remaining search extraction here. Phases five through eight isolated browser capture, lifetime, turns and exit. Removing those dependencies first avoids splitting them again across search, navigation, speech and overlays. Keep the optimized render callback outside Scaffold, book identity, local pager reads and UI-thread save ordering. Keep shared renderer work easy to merge.
