@@ -9,6 +9,8 @@ import androidx.compose.ui.unit.Constraints
 import androidx.compose.ui.unit.Density
 import androidx.compose.ui.unit.LayoutDirection
 import androidx.compose.ui.unit.sp
+import com.aryan.reader.epubreader.BookSpeech
+import com.aryan.reader.epubreader.SpeechRead
 import com.aryan.reader.epub.source.forEachBoundedLine
 import com.aryan.reader.epub.source.publishHtmlSource
 import com.aryan.reader.paginatedreader.*
@@ -150,6 +152,14 @@ class SourceNativeLayoutTest {
                     assertEquals(end, offset)
                 }
                 assertEquals(word.length, offset)
+                val book = requireNotNull(store.complete(spine, directory, { true }) { _, _ -> pages })
+                val speech = BookSpeech(book)
+                val first = speech.onPage(0) { true } as SpeechRead.Sentence
+                assertEquals(word, first.text)
+                val last = speech.onPage(pages.lastIndex) { true } as SpeechRead.Sentence
+                assertEquals(first.id, last.id)
+                assertEquals(word.substring(last.anchor.offset), last.text)
+                assertEquals(pages.lastIndex, last.firstPage)
             }
         } finally {
             Dispatchers.resetMain()

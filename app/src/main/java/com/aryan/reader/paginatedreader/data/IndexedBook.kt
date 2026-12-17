@@ -14,6 +14,8 @@ internal class IndexedBook(
     val sourceCount get() = records.size
     val pageCount get() = starts.last()
 
+    fun firstPage(index: Int): Int = starts[index]
+
     fun source(index: Int): IndexedSource? = records.getOrNull(index)?.let { store.load(index, it) }
     fun pages(index: Int): SourcePageMap? = records.getOrNull(index)?.let(store::cachedPages)
 

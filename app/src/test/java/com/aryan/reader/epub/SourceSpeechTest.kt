@@ -1,0 +1,105 @@
+package com.aryan.reader.epub
+
+import androidx.compose.ui.text.AnnotatedString
+import com.aryan.reader.epubreader.BookSpeech
+import com.aryan.reader.epubreader.SpeechMove
+import com.aryan.reader.epubreader.SpeechRead
+import com.aryan.reader.paginatedreader.Page
+import com.aryan.reader.paginatedreader.ParagraphBlock
+import com.aryan.reader.paginatedreader.UserAgentStylesheet
+import com.aryan.reader.paginatedreader.data.BookProcessingInput
+import com.aryan.reader.paginatedreader.data.SourceArtifacts
+import kotlinx.coroutines.runBlocking
+import org.junit.Assert.*
+import org.junit.Rule
+import org.junit.Test
+import org.junit.rules.TemporaryFolder
+import org.junit.runner.RunWith
+import org.robolectric.RobolectricTestRunner
+import org.robolectric.annotation.Config
+import java.io.File
+
+@RunWith(RobolectricTestRunner::class)
+@Config(sdk = [35])
+class SourceSpeechTest {
+    @get:Rule val temp = TemporaryFolder()
+
+    private suspend fun open(cache: File, width: Int = 600, split: Boolean = true): BookSpeech {
+        val dir = temp.newFolder()
+        val files = listOf("a", "b", "c", "d").mapIndexed { i, path -> SourceDocument(i, path, path) }
+        val spine = SourceSpine(files, listOf(
+            EpubTocEntry("Opening", "a", null, 0), EpubTocEntry("Second", "a", "two", 1),
+            EpubTocEntry("Final", "d", "end", 0)))
+        File(dir, "a").writeText("""<p>One long sentence.</p><p id="two" class="wide">Wide only.</p>""")
+        File(dir, "dot.png").writeBytes(java.util.Base64.getDecoder().decode(
+            "iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mNk+A8AAQUBAScY42YAAAAASUVORK5CYII="))
+        for (path in listOf("b", "c")) File(dir, path).writeText("""<img src="dot.png">""")
+        File(dir, "d").writeText("""<p>Across files.</p><p id="end"><q>End.</q></p>""")
+        val input = BookProcessingInput(emptyList(), UserAgentStylesheet.default,
+            mapOf("style" to "@media (max-width:400px) { p.wide { display:none } }"),
+            16f, 1f, width, 800, styleConfigHash = if (split) width else width + 1,
+            bookLanguage = "en", sourceSpine = spine)
+        val store = SourceArtifacts(cache, "book", input)
+        val addresses = requireNotNull(store.addresses(requireNotNull(store.prepare(spine, dir, 2) { true })))
+        val book = requireNotNull(store.complete(spine, dir, { true }) { file, _ ->
+            val view = requireNotNull(store.load(file.index, addresses[file.index])).visible
+            view.blocks.flatMap { block ->
+                val text = view.text.substring(block.start, block.end)
+                fun page(value: String, start: Int) = Page(listOf(ParagraphBlock(
+                    AnnotatedString(value), blockIndex = block.index, startCharOffsetInSource = start)))
+                if (split && text.startsWith("One ")) listOf(page("One", 0), page(text.drop(4), 4))
+                else listOf(page(text, 0))
+            }.ifEmpty {
+                val index = view.objects.keys.single()
+                listOf(Page(listOf(com.aryan.reader.paginatedreader.ImageBlock("dot.png", null, blockIndex = index))))
+            }
+        })
+        return BookSpeech(book)
+    }
+
+    @Test fun previousAndNextCrossTwoSilentFilesInBothDirections() = runBlocking {
+        val speech = open(temp.newFolder())
+        val first = speech.onPage(0) { true } as SpeechRead.Sentence
+        assertEquals("One long sentence.", first.text)
+        assertEquals(SpeechRead.Boundary, speech.move(first, SpeechMove.Previous) { true })
+        val wide = speech.move(first, SpeechMove.Next) { true } as SpeechRead.Sentence
+        assertEquals("Second", wide.section?.title)
+        val across = speech.move(wide, SpeechMove.Next) { true } as SpeechRead.Sentence
+        assertEquals(5, across.firstPage)
+        assertEquals("Across files.", across.text)
+        assertEquals("Second", across.section?.title)
+        for (page in 4 downTo 3) assertEquals(SpeechRead.Silent(page), speech.onPage(page) { true })
+        assertEquals(wide, speech.move(across, SpeechMove.Previous) { true })
+        val last = speech.move(across, SpeechMove.Next) { true } as SpeechRead.Sentence
+        assertEquals("Final", last.section?.title)
+        assertEquals("“End.”", last.text)
+        assertEquals(SpeechRead.Boundary, speech.move(last, SpeechMove.Next) { true })
+    }
+
+    @Test fun reflowPreservesSuffixAndHiddenSpeechAdvancesExactlyOnce() = runBlocking {
+        val cache = temp.newFolder()
+        val wide = open(cache)
+        val part = wide.onPage(1) { true } as SpeechRead.Sentence
+        assertEquals("long sentence.", part.text)
+        assertEquals((wide.onPage(0) { true } as SpeechRead.Sentence).id, part.id)
+        val narrow = open(cache, 360, false)
+        assertEquals(1, part.firstPage)
+        assertEquals(part.copy(firstPage = 0), narrow.move(part, SpeechMove.Rebind) { true })
+        assertEquals(SpeechRead.Superseded, narrow.move(part.copy(logicalKey = "obsolete"), SpeechMove.Next) { true })
+        val hidden = wide.move(part, SpeechMove.Next) { true } as SpeechRead.Sentence
+        val next = narrow.move(hidden, SpeechMove.Rebind) { true } as SpeechRead.Sentence
+        assertEquals("Across files.", next.text)
+        assertEquals(next.id, (wide.move(next, SpeechMove.Rebind) { true } as SpeechRead.Sentence).id)
+        assertEquals("One long sentence.", (narrow.move(next, SpeechMove.Previous) { true } as SpeechRead.Sentence).text)
+    }
+
+    @Test fun interruptedRequestsAndMissingFilesCannotAdvance() = runBlocking {
+        val cache = temp.newFolder()
+        val speech = open(cache)
+        var checks = 0
+        assertEquals(SpeechRead.Superseded, speech.onPage(0) { ++checks == 1 })
+        val wide = speech.onPage(2) { true } as SpeechRead.Sentence
+        cache.walk().filter { it.name.startsWith("mask-") }.forEach { assertTrue(it.delete()) }
+        assertEquals(SpeechRead.Unavailable, speech.move(wide, SpeechMove.Next) { true })
+    }
+}
