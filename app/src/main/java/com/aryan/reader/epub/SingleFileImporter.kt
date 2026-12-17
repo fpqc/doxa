@@ -81,12 +81,12 @@ class SingleFileImporter(private val context: Context) {
         private const val MAX_SINGLE_FILE_PLAIN_TEXT_CHARS = 256_000
         private const val MAX_SINGLE_FILE_METADATA_BYTES = 2L * 1024L * 1024L
         private const val TRACE_SAMPLE_LINE_CHARS = 512
-        private const val BOOK_METADATA_FILE = "book_metadata.json"
+        private const val BOOK_METADATA_FILE = "book_metadata_g${com.aryan.reader.paginatedreader.data.LATEST_PROCESSING_VERSION}.json"
         // Version the Markdown cache: v4 keeps inline `$...$` equations inside
         // the paragraph flow (svg nested in the classed span) instead of
         // splitting them onto their own lines.
-        private const val MARKDOWN_METADATA_FILE = "book_metadata_markdown_v4.json"
-        private const val TXT_PREFORMATTED_METADATA_FILE = "book_metadata_txt_preformatted_v3.json"
+        private const val MARKDOWN_METADATA_FILE = "book_metadata_markdown_v4_g${com.aryan.reader.paginatedreader.data.LATEST_PROCESSING_VERSION}.json"
+        private const val TXT_PREFORMATTED_METADATA_FILE = "book_metadata_txt_preformatted_v3_g${com.aryan.reader.paginatedreader.data.LATEST_PROCESSING_VERSION}.json"
         private const val PAGE_BREAK_MARKER = "<page-break></page-break>"
         private const val HTML_IMPORT_DEBUG_TAG = "HtmlImportDebug"
 

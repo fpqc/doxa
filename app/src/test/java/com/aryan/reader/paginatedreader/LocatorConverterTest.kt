@@ -318,7 +318,8 @@ class LocatorConverterTest {
             insertedChapters += chapters
         }
 
-        override suspend fun getProcessedBook(bookId: String): ProcessedBook? = null
+        override suspend fun getProcessedBook(bookId: String): ProcessedBook =
+            ProcessedBook(bookId, com.aryan.reader.paginatedreader.data.LATEST_PROCESSING_VERSION, 0)
         override suspend fun insertProcessedBook(book: ProcessedBook) = Unit
         override suspend fun deleteBook(bookId: String) = Unit
         override suspend fun clearProcessedBooks() = Unit

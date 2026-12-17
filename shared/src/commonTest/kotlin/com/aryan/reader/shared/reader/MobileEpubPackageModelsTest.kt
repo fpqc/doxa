@@ -220,7 +220,7 @@ class MobileEpubPackageModelsTest {
             sourceFingerprint = "fingerprint"
         )
         assertTrue(manifest.matchesMobileEpubExtractionCache("book", "book.epub", true, "fingerprint"))
-        assertFalse(manifest.copy(parserVersion = 2).matchesMobileEpubExtractionCache("book", "book.epub", true, "fingerprint"))
+        assertFalse(manifest.copy(parserVersion = MOBILE_EPUB_EXTRACTION_CACHE_VERSION - 1).matchesMobileEpubExtractionCache("book", "book.epub", true, "fingerprint"))
         assertFalse(manifest.copy(parseContent = false).matchesMobileEpubExtractionCache("book", "book.epub", true, "fingerprint"))
         assertFalse(manifest.matchesMobileEpubExtractionCache("book", "book.epub", false, "fingerprint"))
         assertFalse(manifest.matchesMobileEpubExtractionCache("book", "book.epub", true, null))

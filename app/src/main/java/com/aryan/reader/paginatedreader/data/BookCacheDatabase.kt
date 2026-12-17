@@ -31,6 +31,10 @@ import androidx.room.Transaction
 import androidx.room.migration.Migration
 import androidx.sqlite.db.SupportSQLiteDatabase
 
+// A missing parent is not proof that materialized indices belong to this generation.
+private const val CURRENT_BOOK = "EXISTS (SELECT 1 FROM processed_books WHERE bookId = :bookId AND processingVersion = $LATEST_PROCESSING_VERSION)"
+private const val CURRENT_PAGE = "processing_version = $LATEST_PROCESSING_VERSION AND page_cache_version = $LATEST_PAGE_CACHE_VERSION"
+
 @Dao
 abstract class BookCacheDao {
 
@@ -48,12 +52,38 @@ abstract class BookCacheDao {
     abstract suspend fun clearProcessedBooks()
 
 
+    @Transaction
+    open suspend fun ensureCurrentBook(bookId: String): Boolean {
+        if (getProcessedBook(bookId)?.processingVersion == LATEST_PROCESSING_VERSION) return false
+        deleteEntireBookCache(bookId)
+        insertProcessedBook(ProcessedBook(bookId, LATEST_PROCESSING_VERSION, 0))
+        return true
+    }
+
+    /** A queued pre-upgrade worker must never publish into a freshly initialized book.
+     * Test and write in one transaction, including the final estimate. */
+    @Transaction
+    open suspend fun publishWorkerBatch(
+        bookId: String,
+        generation: Int,
+        chapters: List<ProcessedChapter>,
+        anchors: List<AnchorIndexEntry>,
+        finalEstimate: Int?
+    ): Boolean {
+        if (generation != LATEST_PROCESSING_VERSION || getProcessedBook(bookId)?.processingVersion != generation) return false
+        require(chapters.all { it.bookId == bookId } && anchors.all { it.bookId == bookId })
+        if (chapters.isNotEmpty()) insertProcessedChapters(chapters)
+        if (anchors.isNotEmpty()) insertAnchorIndices(anchors)
+        if (finalEstimate != null) insertProcessedBook(ProcessedBook(bookId, generation, finalEstimate))
+        return true
+    }
+
     // --- Chapter Operations (Internal Raw Access) ---
 
-    @Query("SELECT * FROM processed_chapter_metadata WHERE book_id = :bookId AND chapter_index = :chapterIndex AND style_config_hash = :styleConfigHash")
+    @Query("SELECT * FROM processed_chapter_metadata WHERE $CURRENT_BOOK AND book_id = :bookId AND chapter_index = :chapterIndex AND style_config_hash = :styleConfigHash")
     protected abstract suspend fun getChapterMetadata(bookId: String, chapterIndex: Int, styleConfigHash: Int): ProcessedChapterMetadata?
 
-    @Query("SELECT * FROM processed_chapter_metadata WHERE book_id = :bookId AND chapter_index = :chapterIndex ORDER BY rowid DESC LIMIT 1")
+    @Query("SELECT * FROM processed_chapter_metadata WHERE $CURRENT_BOOK AND book_id = :bookId AND chapter_index = :chapterIndex ORDER BY rowid DESC LIMIT 1")
     protected abstract suspend fun getAnyChapterMetadata(bookId: String, chapterIndex: Int): ProcessedChapterMetadata?
 
     @Query("SELECT chunk_data FROM processed_chapter_chunks WHERE book_id = :bookId AND chapter_index = :chapterIndex AND style_config_hash = :styleConfigHash ORDER BY chunk_index ASC")
@@ -74,7 +104,7 @@ abstract class BookCacheDao {
     @Insert(onConflict = OnConflictStrategy.REPLACE)
     abstract suspend fun insertAnchorIndices(anchors: List<AnchorIndexEntry>)
 
-    @Query("SELECT * FROM anchor_index WHERE bookId = :bookId AND anchorId = :anchorId LIMIT 1")
+    @Query("SELECT * FROM anchor_index WHERE $CURRENT_BOOK AND bookId = :bookId AND anchorId = :anchorId LIMIT 1")
     abstract suspend fun getAnchorIndex(bookId: String, anchorId: String): AnchorIndexEntry?
 
     @Query("DELETE FROM anchor_index WHERE bookId = :bookId")
@@ -200,7 +230,7 @@ abstract class BookCacheDao {
         clearPageCacheMetadata()
     }
 
-    @Query("SELECT * FROM configuration_cache WHERE bookId = :bookId AND configHash = :configHash")
+    @Query("SELECT * FROM configuration_cache WHERE $CURRENT_BOOK AND bookId = :bookId AND configHash = :configHash")
     abstract suspend fun getConfigurationCache(bookId: String, configHash: Int): ConfigurationCache?
 
     @Insert(onConflict = OnConflictStrategy.REPLACE)
@@ -216,10 +246,10 @@ abstract class BookCacheDao {
     """)
     abstract suspend fun cleanupOldConfigurations(bookId: String)
 
-    @Query("SELECT * FROM page_cache_metadata WHERE book_id = :bookId AND config_hash = :configHash AND chapter_index = :chapterIndex")
+    @Query("SELECT * FROM page_cache_metadata WHERE $CURRENT_BOOK AND $CURRENT_PAGE AND book_id = :bookId AND config_hash = :configHash AND chapter_index = :chapterIndex")
     protected abstract suspend fun getPageCacheMetadata(bookId: String, configHash: Int, chapterIndex: Int): PageCacheMetadata?
 
-    @Query("SELECT * FROM page_cache_metadata WHERE book_id = :bookId AND config_hash = :configHash AND processing_version = :processingVersion AND page_cache_version = :pageCacheVersion")
+    @Query("SELECT * FROM page_cache_metadata WHERE $CURRENT_BOOK AND $CURRENT_PAGE AND book_id = :bookId AND config_hash = :configHash AND processing_version = :processingVersion AND page_cache_version = :pageCacheVersion")
     abstract suspend fun getPageCacheMetadataForConfig(
         bookId: String,
         configHash: Int,
@@ -239,7 +269,7 @@ abstract class BookCacheDao {
     @Insert(onConflict = OnConflictStrategy.REPLACE)
     abstract suspend fun insertPageIndexEntries(entries: List<PageIndexEntry>)
 
-    @Query("SELECT * FROM page_index_entries WHERE book_id = :bookId AND config_hash = :configHash AND chapter_index = :chapterIndex ORDER BY page_in_chapter ASC")
+    @Query("SELECT * FROM page_index_entries WHERE $CURRENT_BOOK AND EXISTS (SELECT 1 FROM page_cache_metadata WHERE book_id = :bookId AND chapter_index = :chapterIndex AND config_hash = :configHash AND $CURRENT_PAGE) AND book_id = :bookId AND config_hash = :configHash AND chapter_index = :chapterIndex ORDER BY page_in_chapter ASC")
     abstract suspend fun getPageIndexEntries(bookId: String, configHash: Int, chapterIndex: Int): List<PageIndexEntry>
 
     @Transaction
@@ -272,6 +302,8 @@ abstract class BookCacheDao {
     open suspend fun insertPageCache(entry: PageCacheEntry, pageIndexEntries: List<PageIndexEntry>) {
         @Suppress("LocalVariableName") val CHUNK_SIZE = 900 * 1024
 
+        if (entry.processingVersion != LATEST_PROCESSING_VERSION || entry.pageCacheVersion != LATEST_PAGE_CACHE_VERSION) return
+        if (getProcessedBook(entry.bookId)?.processingVersion != LATEST_PROCESSING_VERSION) return
         deletePageCacheMetadataForChapter(entry.bookId, entry.configHash, entry.chapterIndex)
 
         insertPageCacheMetadata(

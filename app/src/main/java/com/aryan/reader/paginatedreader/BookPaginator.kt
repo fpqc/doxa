@@ -53,7 +53,6 @@ import com.aryan.reader.paginatedreader.data.LATEST_PAGE_CACHE_VERSION
 import com.aryan.reader.paginatedreader.data.LATEST_PROCESSING_VERSION
 import com.aryan.reader.paginatedreader.data.PageCacheEntry
 import com.aryan.reader.paginatedreader.data.PageIndexEntry
-import com.aryan.reader.paginatedreader.data.ProcessedBook
 import com.aryan.reader.paginatedreader.data.ProcessedChapter
 import com.aryan.reader.paginatedreader.data.SerializableEpubChapter
 import com.aryan.reader.shared.ReaderBookReplacementPreferences
@@ -334,15 +333,7 @@ class BookPaginator(
                 // 2. Validate the book-level processing generation. Target page-cache lookup is
                 // intentionally performed before deciding whether semantic background work is
                 // needed, so a ready rendered cache wins the startup race.
-                val bookRecord = bookCacheDao.getProcessedBook(bookId)
-                var bookProcessingGenerationWasReset = false
-                if (bookRecord == null || bookRecord.processingVersion < LATEST_PROCESSING_VERSION) {
-                    Timber.i("Book cache is new or stale. Creating initial record.")
-                    bookCacheDao.deleteEntireBookCache(bookId)
-                    val initialBook = ProcessedBook(bookId, LATEST_PROCESSING_VERSION, 0) // Temp 0
-                    bookCacheDao.insertProcessedBook(initialBook)
-                    bookProcessingGenerationWasReset = true
-                }
+                val bookProcessingGenerationWasReset = bookCacheDao.ensureCurrentBook(bookId)
 
                 coroutineContext.ensureActive()
                 if (isDisposed()) return@launch

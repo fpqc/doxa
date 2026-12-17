@@ -150,6 +150,7 @@ class LocatorConverter(
                         contentBlocksProto = protoBytes,
                         estimatedPageCount = estimateSemanticPageCount(semanticBlocks)
                     )
+                    bookCacheDao.ensureCurrentBook(cacheBookId)
                     bookCacheDao.insertProcessedChapters(listOf(newCacheEntry))
                     semanticBlocks
                 } catch (e: OutOfMemoryError) {
@@ -214,7 +215,7 @@ class LocatorConverter(
     private suspend fun getProcessedChapterSafely(bookId: String, chapterIndex: Int): ProcessedChapter? {
         return try {
             val generation = bookCacheDao.getProcessedBook(bookId)?.processingVersion
-            if (generation != null && generation != com.aryan.reader.paginatedreader.data.LATEST_PROCESSING_VERSION) return null
+            if (generation != com.aryan.reader.paginatedreader.data.LATEST_PROCESSING_VERSION) return null
             bookCacheDao.getProcessedChapter(bookId = bookId, chapterIndex = chapterIndex)
         } catch (e: OutOfMemoryError) {
             Timber.e(e, "Out of memory while loading locator cache for chapter $chapterIndex")

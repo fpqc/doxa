@@ -100,6 +100,7 @@ class BookProcessingWorker(
 
     companion object {
         const val WORK_TAG = "book-processing"
+        private const val KEY_GENERATION = "processingGeneration"
         private const val KEY_BOOK_ID = "bookId"
         private const val KEY_EXTRACTION_BASE_PATH = "extractionBasePath"
         private const val KEY_INPUT_FILE_PATH = "inputFilePath"
@@ -126,6 +127,7 @@ class BookProcessingWorker(
             tempFile.writeBytes(proto.encodeToByteArray(processingInput))
 
             val workData = Data.Builder()
+                .putInt(KEY_GENERATION, LATEST_PROCESSING_VERSION)
                 .putString(KEY_BOOK_ID, bookId)
                 .putString(KEY_EXTRACTION_BASE_PATH, extractionBasePath)
                 .putInt(KEY_ESTIMATED_TOTAL_PAGES, estimatedTotalPages)
@@ -204,6 +206,11 @@ class BookProcessingWorker(
         val inputFile = File(inputFilePath)
         if (!inputFile.exists()) return@withContext Result.failure()
 
+        val generation = inputData.getInt(KEY_GENERATION, -1)
+        if (generation != LATEST_PROCESSING_VERSION) {
+            inputFile.delete()
+            return@withContext Result.failure()
+        }
         val proto = ProtoBuf { serializersModule = semanticBlockModule }
         val db = BookCacheDatabase.getDatabase(appContext)
         val mathMLRenderer = MathMLRenderer(appContext)
@@ -390,23 +397,22 @@ class BookProcessingWorker(
                 }
                 val processedChapters = deferreds.awaitAll().filterNotNull()
                 if (processedChapters.isNotEmpty()) {
-                    db.bookCacheDao().insertProcessedChapters(processedChapters)
-
                     val allAnchors = mutableListOf<AnchorIndexEntry>()
                     processedChapters.forEach { chapter ->
                         val blocks = proto.decodeFromByteArray<List<com.aryan.reader.paginatedreader.SemanticBlock>>(chapter.contentBlocksProto)
                         allAnchors.addAll(extractAnchorsFromBlocks(bookId, chapter.chapterIndex, blocks))
                     }
-                    if (allAnchors.isNotEmpty()) {
-                        db.bookCacheDao().insertAnchorIndices(allAnchors)
-                        Timber.tag("TOC_NAV_DEBUG").d("Indexed ${allAnchors.size} anchors for chapters in this batch.")
+                    coroutineContext.ensureActive()
+                    if (!db.bookCacheDao().publishWorkerBatch(bookId, generation, processedChapters, allAnchors, null)) {
+                        return@withContext Result.failure()
                     }
-
                     Timber.i("Worker cached a batch of ${processedChapters.size} chapters for book $bookId.")
                 }
             }
-            val finalBookRecord = ProcessedBook(bookId, LATEST_PROCESSING_VERSION, estimatedTotalPages)
-            db.bookCacheDao().insertProcessedBook(finalBookRecord)
+            coroutineContext.ensureActive()
+            if (!db.bookCacheDao().publishWorkerBatch(bookId, generation, emptyList(), emptyList(), estimatedTotalPages)) {
+                return@withContext Result.failure()
+            }
             Timber.i("[BG_PROC] Finished processing all chapters for book $bookId.")
 
             return@withContext Result.success()

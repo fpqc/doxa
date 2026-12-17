@@ -23,6 +23,20 @@ class SingleFileImporterTest {
     val temp = TemporaryFolder()
 
     @Test
+    fun olderExtractionIsNeverReusedAsCurrentInput() = runTest {
+        val importer = SingleFileImporter(contextWithCache(temp.newFolder("generation")))
+        suspend fun open(text: String) = importer.importSingleFile(
+            inputStream = ByteArrayInputStream(text.toByteArray()),
+            type = FileType.TXT, originalBookNameHint = "Book.txt", bookId = "stable-id"
+        )
+        val stale = open("Old section")
+        val root = File(stale.extractionBasePath)
+        val current = root.listFiles()!!.single { it.name.endsWith(".json") }
+        assertTrue(current.renameTo(File(root, "book_metadata_txt_preformatted_v3.json")))
+        assertTrue(open("New source").chapters.single().plainTextContent.contains("New source"))
+    }
+
+    @Test
     fun `metadata-only import returns lightweight book for supported text formats`() = runTest {
         val importer = SingleFileImporter(contextWithCache(temp.newFolder("metadata-cache")))
 
@@ -63,7 +77,7 @@ class SingleFileImporterTest {
         assertTrue(chapterHtml.contains("class=\"reader-txt-preformatted\""))
         assertTrue(chapterHtml.contains("white-space: pre-wrap !important; text-indent: 0 !important;"))
         assertTrue(chapterHtml.contains("First &lt;line&gt;\ncontinues"))
-        val metadata = File(book.extractionBasePath, "book_metadata_txt_preformatted_v3.json")
+        val metadata = File(book.extractionBasePath, "book_metadata_txt_preformatted_v3_g${com.aryan.reader.paginatedreader.data.LATEST_PROCESSING_VERSION}.json")
         assertTrue(metadata.isFile)
         val metadataText = metadata.readText()
         assertFalse(metadataText.contains("First <line>\ncontinues"))

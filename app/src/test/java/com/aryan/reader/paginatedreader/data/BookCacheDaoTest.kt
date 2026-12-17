@@ -23,12 +23,13 @@ class BookCacheDaoTest {
     private lateinit var dao: BookCacheDao
 
     @Before
-    fun setUp() {
+    fun setUp() = runTest {
         db = Room.inMemoryDatabaseBuilder(
             RuntimeEnvironment.getApplication(),
             BookCacheDatabase::class.java
         ).allowMainThreadQueries().build()
         dao = db.bookCacheDao()
+        dao.ensureCurrentBook("book")
     }
 
     @After
@@ -232,5 +233,54 @@ class BookCacheDaoTest {
         assertEquals(1, metadata.size)
         assertEquals(1, metadata.single().chapterIndex)
         assertEquals(42, metadata.single().pageCount)
+    }
+
+    @Test
+    fun staleOrMissingBookRejectsEveryLookupAndReinitializesAtomically() = runTest {
+        val chapter = ProcessedChapter("book", 2, byteArrayOf(1), 3, 33)
+        val page = PageCacheEntry("book", 33, 2, LATEST_PROCESSING_VERSION, LATEST_PAGE_CACHE_VERSION, 5, 1, byteArrayOf(8))
+        val anchor = AnchorIndexEntry("book", "id", 2, 0)
+        dao.insertProcessedChapters(listOf(chapter))
+        dao.insertAnchorIndices(listOf(anchor))
+        dao.insertConfigurationCache(ConfigurationCache("book", 33, "2:1"))
+        dao.insertPageCache(page, emptyList())
+        assertEquals(chapter, dao.getProcessedChapter("book", 2))
+        assertEquals(1, dao.getPageCache("book", 33, 2)?.pageCount)
+        for (version in listOf(41, 40, LATEST_PROCESSING_VERSION + 1, null)) {
+            if (version == null) dao.deleteBook("book")
+            else dao.insertProcessedBook(ProcessedBook("book", version, 0))
+            assertNull(dao.getProcessedChapter("book", 2))
+            assertNull(dao.getProcessedChapter("book", 2, 33))
+            assertNull(dao.getConfigurationCache("book", 33))
+            assertNull(dao.getAnchorIndex("book", "id"))
+            assertNull(dao.getPageCache("book", 33, 2))
+            assertEquals(0, dao.getPageCacheMetadataForConfig("book", 33, LATEST_PROCESSING_VERSION, LATEST_PAGE_CACHE_VERSION).size)
+        }
+        assertEquals(true, dao.ensureCurrentBook("book"))
+        assertEquals(false, dao.ensureCurrentBook("book"))
+        assertNull(dao.getProcessedChapter("book", 2))
+        assertNull(dao.getConfigurationCache("book", 33))
+        assertNull(dao.getAnchorIndex("book", "id"))
+        assertNull(dao.getPageCache("book", 33, 2))
+    }
+
+    @Test
+    fun lateWorkerCannotRecreateDeletedRowsOrOverwriteCurrentData() = runTest {
+        val chapter = ProcessedChapter("book", 0, byteArrayOf(4), 1)
+        val anchor = AnchorIndexEntry("book", "id", 0, 1)
+        suspend fun publish(generation: Int) =
+            dao.publishWorkerBatch("book", generation, listOf(chapter), listOf(anchor), 99)
+        assertEquals(false, publish(41))
+        assertEquals(false, publish(-1))
+        assertNull(dao.getProcessedChapter("book", 0))
+        assertNull(dao.getAnchorIndex("book", "id"))
+        assertEquals(0, dao.getProcessedBook("book")?.totalPageCountEstimate)
+        assertEquals(true, publish(LATEST_PROCESSING_VERSION))
+        assertEquals(chapter, dao.getProcessedChapter("book", 0))
+        assertEquals(anchor, dao.getAnchorIndex("book", "id"))
+        assertEquals(99, dao.getProcessedBook("book")?.totalPageCountEstimate)
+        dao.deleteEntireBookCache("book")
+        assertEquals(false, publish(LATEST_PROCESSING_VERSION))
+        assertNull(dao.getProcessedBook("book"))
     }
 }
