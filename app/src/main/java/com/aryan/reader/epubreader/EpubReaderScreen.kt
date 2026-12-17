@@ -1970,7 +1970,13 @@ fun EpubReaderHost(
         val token = viewModel.getAuthToken()
         val bookPaginator = paginator as? BookPaginator ?: return@prepareStart false
         val nativeStartLocator = if (isNativeVerticalMode) currentNativeVerticalLocator() else null
-        val currentPage = destinationPage ?: nativeStartLocator
+        val currentPage = if (syncSpeechOnTurn && currentRenderMode == RenderMode.PAGINATED) {
+            val page = destinationPage ?: currentSpreadFirstBookPage()
+            bookPaginator.firstSpeechOnSpread(bookPageToSpread(page), isTwoPageSpread) ?: run {
+                if (ReaderSpeechRequests.valid(request)) syncController.waitForText(request, page)
+                return@prepareStart false
+            }
+        } else destinationPage ?: nativeStartLocator
             ?.let { locator -> bookPaginator.findStablePageForLocator(locator) }
             ?: if (isNativeVerticalMode) {
                 nativeVerticalCurrentPage
@@ -2352,8 +2358,11 @@ fun EpubReaderHost(
         }
     }
 
+    fun automaticSpeechActive() = syncSpeechOnTurn && readerVisible() && !controlsVisible() &&
+        currentRenderMode == RenderMode.PAGINATED && !syncController.suppressPlayback
+
     TtsSessionObserver(
-        ttsState = ttsState,
+        syncActive = ::automaticSpeechActive,        ttsState = ttsState,
         ttsController = ttsController,
         currentRenderMode = currentRenderMode,
         chapters = chapters,
@@ -2404,7 +2413,24 @@ fun EpubReaderHost(
     )
 
     TtsHighlightHandler(
-        manualSpeechTurnActive = { syncController.state.phase is SyncPhase.Turning || showBars },
+        beforeFollow = follow@{ target ->
+            val from = paginatedPagerState.currentPage
+            val book = paginator as? BookPaginator ?: return@follow true
+            if (target <= from + 1 || !ttsState.isPlaying || !automaticSpeechActive()) return@follow true
+            val request = ReaderSpeechRequests.current()
+            var paused = false
+            val active = { ReaderSpeechRequests.valid(request) && automaticSpeechActive() }
+            val finished = dwellOnIllustrations(from + 1 until target, active, {
+                book.firstSpeechOnSpread(it, isTwoPageSpread) == null
+            }) {
+                if (!paused) ttsController.syncTransport(bookId, play = false)
+                paused = true
+                paginatedPagerState.scrollToPage(it)
+            }
+            if (finished && paused) ttsController.syncTransport(bookId, play = true)
+            finished
+        },        manualSpeechTurnActive = { syncController.state.phase is SyncPhase.Turning ||
+            syncController.state.phase is SyncPhase.Waiting || showBars },
         ttsState = ttsState,
         currentRenderMode = currentRenderMode,
         currentChapterIndex = currentChapterIndex,

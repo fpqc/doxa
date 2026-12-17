@@ -10,6 +10,7 @@ internal sealed interface SyncPhase {
     data object Inactive : SyncPhase
     data object Playing : SyncPhase
     data object Paused : SyncPhase
+    data class Waiting(val page: SpeechPosition.Page) : SyncPhase
     data class Starting(val target: SpeechPosition, val playWhenReady: Boolean) : SyncPhase
     data class Turning(val origin: SpeechPosition, val pending: Starting?) : SyncPhase
     data class Held(val origin: SpeechPosition, val resumeOnClose: Boolean, val pending: Starting?) : SyncPhase
@@ -85,6 +86,15 @@ internal class ReadAloudSyncController {
         }
     }
 
+    fun waitForText(request: Long, page: Int) {
+        val phase = state.phase as? SyncPhase.Starting ?: return
+        if (request != loadingRequest || loadingTransition != state.request) return
+        state = state.copy(
+            phase = if (phase.playWhenReady) SyncPhase.Waiting(SpeechPosition.Page(page)) else SyncPhase.Paused,
+            request = state.request + 1, deferred = null
+        )
+    }
+
     fun abandonStart(request: Long) {
         if (request == loadingRequest && state.request == loadingTransition && state.phase is SyncPhase.Starting) {
             dispatch(SyncEvent.Stop)
@@ -92,7 +102,7 @@ internal class ReadAloudSyncController {
     }
 
     val suppressPlayback: Boolean get() = state.interrupted || when (val phase = state.phase) {
-        is SyncPhase.Held, is SyncPhase.Turning, SyncPhase.Paused -> true
+        is SyncPhase.Held, is SyncPhase.Turning, is SyncPhase.Waiting, SyncPhase.Paused -> true
         is SyncPhase.Starting -> !phase.playWhenReady
         else -> false
     }
@@ -141,6 +151,7 @@ internal class ReadAloudSyncController {
                 SyncPhase.Inactive, is SyncPhase.Held -> emptyList()
                 else -> {
                     val pending = (phase as? SyncPhase.Starting) ?: (phase as? SyncPhase.Turning)?.pending
+                        ?: (phase as? SyncPhase.Waiting)?.let { SyncPhase.Starting(it.page, true) }
                     val armed = phase != SyncPhase.Paused && pending?.playWhenReady != false
                     change(SyncPhase.Held((phase as? SyncPhase.Turning)?.origin ?: event.origin, armed, pending), SyncAction.Silence)
                 }
@@ -153,6 +164,7 @@ internal class ReadAloudSyncController {
                 else -> change(SyncPhase.Paused)
             }
             is SyncEvent.BeginTurn -> when (phase) {
+                is SyncPhase.Waiting -> change(SyncPhase.Turning(event.origin, SyncPhase.Starting(phase.page, true)), SyncAction.Silence)
                 SyncPhase.Playing -> change(SyncPhase.Turning(event.origin, null), SyncAction.Silence)
                 is SyncPhase.Starting -> if (phase.playWhenReady)
                     change(SyncPhase.Turning(event.origin, phase), SyncAction.Silence) else emptyList()

@@ -1,0 +1,81 @@
+package com.aryan.reader.epubreader
+
+import kotlinx.coroutines.ExperimentalCoroutinesApi
+import kotlinx.coroutines.test.runTest
+import org.junit.Assert.*
+import org.junit.Test
+import java.util.zip.ZipInputStream
+import org.jsoup.Jsoup
+
+@OptIn(ExperimentalCoroutinesApi::class)
+class EpubSpeechPagesTest {
+    private fun pages(book: String): List<Boolean> {
+        val contents = mutableMapOf<String, String>()
+        ZipInputStream(javaClass.getResourceAsStream("/epub/$book.epub")!!).use { zip ->
+            while (true) {
+                val entry = zip.nextEntry ?: break
+                if (entry.name.endsWith(".xhtml") || entry.name.endsWith(".opf")) {
+                    contents[entry.name] = zip.readBytes().decodeToString()
+                }
+            }
+        }
+        val opf = Jsoup.parse(contents.getValue("book.opf"))
+        return opf.select("itemref").map { ref ->
+            val file = opf.getElementById(ref.attr("idref"))!!.attr("href")
+            val body = Jsoup.parse(contents.getValue(file)).body()
+            assertEquals(body.text().isBlank(), body.select("img").isNotEmpty())
+            body.text().isNotBlank()
+        }
+    }
+
+    @Test fun manualIllustrationWaitsThroughCancelledTurnThenLoadsNextPage() = runTest {
+        val pages = pages("sync-islands")
+        assertEquals(listOf(true, false, true, false, true), pages)
+        assertNull(firstSpeechPage(listOf(1)) { pages[it] })
+        assertEquals(2, firstSpeechPage(listOf(1, 2)) { pages[it] })
+        assertEquals(1, firstSpeechPage(listOf(1)) { null })
+        val sync = ReadAloudSyncController()
+        val image = SpeechPosition.Page(1)
+        sync.dispatch(SyncEvent.Start(image))
+        sync.trackStart(22)
+        sync.waitForText(22, 1)
+        sync.abandonStart(22)
+        assertTrue(sync.suppressPlayback)
+        sync.dispatch(SyncEvent.BeginTurn(image))
+        val retry = sync.dispatch(SyncEvent.Settle(sync.state.request, image)).single() as SyncAction.Load
+        assertEquals(image, retry.position)
+        sync.trackStart(23)
+        sync.waitForText(23, 1)
+        sync.dispatch(SyncEvent.BeginTurn(image))
+        val text = SpeechPosition.Page(2)
+        val load = sync.dispatch(SyncEvent.Settle(sync.state.request, text)).single() as SyncAction.Load
+        assertTrue(load.play)
+        assertEquals(text, load.position)
+    }
+
+    @Test fun pauseStopAndDetachDisarmAutomaticResume() {
+        for (event in listOf(SyncEvent.Pause, SyncEvent.Stop, SyncEvent.Detach, SyncEvent.Disable)) {
+            val sync = ReadAloudSyncController()
+            val image = SpeechPosition.Page(1)
+            sync.dispatch(SyncEvent.Start(image))
+            sync.trackStart(22)
+            sync.waitForText(22, 1)
+            sync.dispatch(event)
+            assertTrue(sync.dispatch(SyncEvent.BeginTurn(image)).isEmpty())
+        }
+    }
+
+    @Test fun consecutiveAndTerminalImagesEachGetOneSecond() = runTest {
+        val pages = pages("sync-crossing")
+        assertEquals(listOf(true, false, false, true, false), pages)
+        val shown = mutableListOf<Pair<Int, Long>>()
+        assertTrue(dwellOnIllustrations(pages.indices, { true }, { !pages[it] }) {
+            shown.add(it to testScheduler.currentTime)
+        })
+        assertEquals(listOf(1 to 0L, 2 to 1000L, 4 to 2000L), shown)
+        assertEquals(3000L, testScheduler.currentTime)
+        var active = true
+        assertFalse(dwellOnIllustrations(1..3, { active }, { true }) { active = false })
+        assertEquals(4000L, testScheduler.currentTime)
+    }
+}

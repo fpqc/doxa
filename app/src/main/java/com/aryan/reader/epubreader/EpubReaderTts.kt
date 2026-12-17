@@ -101,6 +101,7 @@ fun initiateTtsPlayback(
 @OptIn(UnstableApi::class)
 @Composable
 fun TtsSessionObserver(
+    syncActive: () -> Boolean,
     ttsState: TtsPlaybackManager.TtsState,
     ttsController: TtsController,
     currentRenderMode: RenderMode,
@@ -126,6 +127,7 @@ fun TtsSessionObserver(
     isTwoPageSpread: Boolean = false,
     totalBookPageCount: Int = 0
 ) {
+    val syncing = rememberUpdatedState(syncActive)
     val currentRenderModeState = rememberUpdatedState(currentRenderMode)
     val loadedChunkCountState = rememberUpdatedState(loadedChunkCount)
     val totalChunksInChapterState = rememberUpdatedState(totalChunksInChapter)
@@ -200,6 +202,7 @@ fun TtsSessionObserver(
                             )
                         } else if (currentRenderModeState.value == RenderMode.PAGINATED) {
                             handlePaginatedAutoAdvance(
+                                syncActive = { syncing.value() },
                                 request = request,
                                 ttsController = ttsController,
                                 paginator = paginatorState.value,
@@ -243,6 +246,7 @@ fun TtsSessionObserver(
 @OptIn(UnstableApi::class)
 @Composable
 fun TtsHighlightHandler(
+    beforeFollow: suspend (Int) -> Boolean,
     manualSpeechTurnActive: () -> Boolean,
     ttsState: TtsPlaybackManager.TtsState,
     currentRenderMode: RenderMode,
@@ -348,7 +352,7 @@ fun TtsHighlightHandler(
             } else {
                 targetPage == pagerState.currentPage
             }
-            if (!isVisible && !manualSpeechTurnActive()) {
+            if (!isVisible && !manualSpeechTurnActive() && beforeFollow(targetPagerPage)) {
                 pagerState.scrollToPage(targetPagerPage)
             }
         }
@@ -530,6 +534,7 @@ private suspend fun startNextVerticalTtsChapter(
 @RequiresApi(Build.VERSION_CODES.VANILLA_ICE_CREAM)
 @OptIn(UnstableApi::class)
 private fun handlePaginatedAutoAdvance(
+    syncActive: () -> Boolean,
     request: Long,
     ttsController: TtsController,
     paginator: IPaginator?,
@@ -551,7 +556,7 @@ private fun handlePaginatedAutoAdvance(
         onUpdateTtsChapter(null)
         return
     }
-    if (completedChapter >= chapters.size - 1) {
+    if (completedChapter >= chapters.size - 1 && !syncActive()) {
         onUpdateTtsChapter(null)
         return
     }
@@ -562,6 +567,23 @@ private fun handlePaginatedAutoAdvance(
         if (bookPaginator == null) {
             onUpdateTtsChapter(null)
             return@launch
+        }
+
+        var after = completedChapter
+        val following = syncActive()
+        if (following) {
+            val target = bookPaginator.nextSpeechChapter(
+                completedChapter, chapters.size, isTwoPageSpread,
+                current = { pagerState.currentPage },
+                active = { ReaderSpeechRequests.valid(request) && syncActive() },
+                show = { pagerState.scrollToPage(it) }
+            )
+            if (!ReaderSpeechRequests.valid(request) || !syncActive()) return@launch
+            if (target == null) {
+                onUpdateTtsChapter(null)
+                return@launch
+            }
+            after = target - 1
         }
 
         // A chapter that cannot be paginated yet returns no chunks. Retry instead of ending the
@@ -576,7 +598,8 @@ private fun handlePaginatedAutoAdvance(
                 bookPaginator = bookPaginator,
                 pagerState = pagerState,
                 chapters = chapters,
-                fromChapterIndex = completedChapter,
+                fromChapterIndex = after,
+                alreadyPositioned = following,
                 epubBookTitle = epubBookTitle,
                 coverImagePath = coverImagePath,
                 onUpdateTtsChapter = onUpdateTtsChapter,
@@ -616,6 +639,7 @@ private fun handlePaginatedAutoAdvance(
 /** Starts the first chapter after [fromChapterIndex] that has chunks. Null when none did. */
 @OptIn(UnstableApi::class)
 private suspend fun startNextPaginatedTtsChapter(
+    alreadyPositioned: Boolean,
     request: Long,
     ttsController: TtsController,
     bookPaginator: BookPaginator,
@@ -641,7 +665,7 @@ private suspend fun startNextPaginatedTtsChapter(
         } else {
             targetPage
         }
-        if (targetPagerPage != null && pagerState.currentPage != targetPagerPage) {
+        if (!alreadyPositioned && targetPagerPage != null && pagerState.currentPage != targetPagerPage) {
             // Fire-and-forget scroll without frame blocking.
             scope.launch { if (ReaderSpeechRequests.valid(request)) pagerState.scrollToPage(targetPagerPage) }
         }

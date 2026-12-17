@@ -86,6 +86,12 @@ Next push also needs Sync on illustration-only pages. A manual turn waits for a 
 
 Start the current document's bounded CFI query before the keyboard resizes the viewport. Retain the existing offset if unavailable. Ignore replies after preview, cancellation, document change or close. 670 selected tests, shared host suite, architecture and optimized APK checks passed. Pixel Test 182–184 repeated doctor 1–3 and Back. Chapter XXVI returned to 6/6 with the starting words in place and paginated mode restored to 173. Next validate continuous movement separately.
 
+## Read Aloud · illustration pages
+
+Use confirmed per-page text availability, not the chapter's next speakable chunk. Manual Sync enters Waiting until another completed turn. A paired spread with text remains readable. Natural continuation steps through silent spreads once, including consecutive chapters and trailing illustrations. Check the current speech request before each turn. Do not infer empty content from a missing layout. Continuous modes have no discrete page turns and retain their existing policy.
+
+Two small EPUB fixtures under app/src/test/resources/epub cover T-I-T-I-T and T-I-I-T-I. In Pixel Test 196 the pre-fix player remained paused on Harbor after manually reaching Lantern. Session 198 reported PAUSED on Harbor and PLAYING on Lantern without pressing Play. Session 203 recording showed the two consecutive illustrations at 10.728 s and 11.746 s, followed by text at 12.779 s and a terminal image at 23.421 s. 673 selected app tests, shared tests, architecture and optimized APK checks passed. Device coverage was single-page paginated. Next move Sync to the play control and surface a contextual return action when reading away from speech.
+
 ## Ebook script policy · f3f47bee
 
 Book scripts are disabled. Keep the policy before publication markup, including the chapter head. Android injects reader helpers through the host. Shared HTML authorizes only the generated reader bootstrap and runtime with a fresh nonce. Never authorize scripts by modifying assembled book HTML. MathML and TeX are passed as quoted data. Reader WebViews intercept navigation so an untrusted document cannot replace the protected page. Keep any future interactive-book viewer isolated from reader bridges.

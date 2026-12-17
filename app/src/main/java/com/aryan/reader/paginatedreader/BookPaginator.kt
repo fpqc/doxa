@@ -931,6 +931,15 @@ class BookPaginator(
             allTtsChunks
         }
 
+    /** Unknown while layout is unavailable. Only confirmed blank pages may hold speech. */
+    internal suspend fun speechOnPage(page: Int): Boolean? {
+        val chapter = findChapterIndexForPage(page) ?: return null
+        val pages = ensureChapterPaginated(chapter) ?: return null
+        val start = chapterStartPageIndices[chapter] ?: return null
+        val content = pages.getOrNull(page - start)?.content ?: return null
+        return flattenTextContentBlocksForNavigation(content).any { it.cfi != null && it.content.isNotBlank() }
+    }
+
     private fun enqueueBookProcessingWork() {
         if (isDisposed()) return
         val serializableChapters = chapters.map {
