@@ -2095,14 +2095,16 @@ internal fun PaginatedReaderContent(
                         } else {
                             Row(
                                 modifier = Modifier.fillMaxSize().then(spreadPageModifier),
-                                horizontalArrangement = Arrangement.spacedBy(
-                                    spreadGutterDp.dp,
-                                    Alignment.CenterHorizontally
-                                ),
                                 verticalAlignment = Alignment.CenterVertically
                             ) {
                                 val rightPage = if (LocalLayoutDirection.current == LayoutDirection.Rtl) spreadBookPages.firstOrNull() else spreadBookPages.lastOrNull()
-                                spreadBookPages.forEach { bookPage ->
+                                spreadBookPages.forEachIndexed { index, bookPage ->
+                                    if (index > 0) {
+                                        SpreadGutter(spreadGutterDp, reading) {
+                                            activeSelection = null
+                                            onTap(null)
+                                        }
+                                    }
                                     key(bookPage) {
                                         SpreadBookPage(
                                             bookPageIndex = bookPage,
@@ -3426,3 +3428,14 @@ fun Modifier.drawCssBorders(
     blockStyle: BlockStyle,
     @Suppress("unused") density: Density
 ): Modifier = sharedNativeCssBox(blockStyle)
+
+// The physical center of a spread belongs to the controls zone. Leave the
+// overview's selection layer in charge while the pages are scaled down.
+@Composable
+internal fun SpreadGutter(widthDp: Float, reading: Boolean, onControls: () -> Unit) {
+    val latest = rememberUpdatedState(onControls)
+    val gap = Modifier.width(widthDp.dp).fillMaxHeight()
+    Spacer(if (reading) gap.pointerInput(Unit) {
+        detectTapGestures(onTap = { latest.value() })
+    } else gap)
+}

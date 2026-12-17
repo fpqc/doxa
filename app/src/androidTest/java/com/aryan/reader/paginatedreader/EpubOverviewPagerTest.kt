@@ -10,7 +10,12 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
+import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.test.click
+import androidx.compose.ui.test.onRoot
+import androidx.compose.ui.test.performTouchInput
+import androidx.compose.ui.test.swipeLeft
 import androidx.compose.ui.test.junit4.createComposeRule
 import kotlinx.coroutines.runBlocking
 import org.junit.Assert.assertEquals
@@ -20,6 +25,26 @@ import org.junit.Test
 
 class EpubOverviewPagerTest {
     @get:Rule val compose = createComposeRule()
+
+    @Test
+    fun gutterOnlyHandlesStationaryReadingTaps() {
+        var reading by mutableStateOf(true)
+        var opens = 0
+        compose.setContent {
+            Box(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
+                SpreadGutter(20f, reading) { opens++ }
+            }
+        }
+        compose.onRoot().performTouchInput { click(center) }
+        compose.runOnIdle { assertEquals(1, opens) }
+        compose.onRoot().performTouchInput { swipeLeft(startX = center.x) }
+        compose.runOnIdle {
+            assertEquals(1, opens)
+            reading = false
+        }
+        compose.onRoot().performTouchInput { click(center) }
+        compose.runOnIdle { assertEquals(1, opens) }
+    }
 
     @Test
     fun loadedPageNeverShowsPlaceholderOnEntryOrEitherExit() {

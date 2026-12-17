@@ -115,6 +115,14 @@ Session 396 repeated the three vertical jumps without an empty reading area in 2
 
 Next check the spread gutter separately from inside-page taps. Check live library entry, accessibility and large text, reduced motion and e-ink, second-book cancellation and matching return after a spread change. Switching layouts outside search appeared to move XXVI to XXV during session 397. Reproduce from a settled layout before attributing this to search. Keep cross-chapter Previous after search.
 
+## Native search · spread center
+
+Session 405 reproduced a dead center tap at x=504 on the 1008 px display. The old inter-page spacing had no handler. Give the same width to a spacer that routes a stationary tap through the controls path only during reading. The overview retains its own selection layer. Layout change from settled page 172 preserved the same passage on 347-348, so the earlier 397 observation needs a separate cold-layout check.
+
+Production Pixel Test sessions 406-408 verified exact-center controls, swipe from the gutter in both directions, RTL doctor 2/175 on spread 177-178, enter and resume from the center with the highlight intact, rapid Back to 347-348 and restoration of single-page LTR. The leading line of the spread mapped to single page 171. Advanced once to restore 172. Session 409 verified the installed digest and an identical final reading crop. War and Peace cover, 80 warmup then 80 measured flings, 20/5020 janky (0.40%), p99 15/14/15/15 ms, PSS 187-200 MiB, thermal status zero. Slightly above 370 and 371 on jank count, similar tails. Only the two-page branch creates the new target.
+
+Architecture, 645 app and 3,220 shared tests, optimized assembly, both ARM libraries, alignment and signer passed. Compiled the new Compose gesture test. The Pixel exercised the gestures on the signed build. Next validate accessibility and entry points before calling the matrix complete.
+
 ## Quotation migration · boundary mapping
 
 Generation 37 is the durable coordinate space. QuotationOffsets maps two semantic layouts through their common source text, counting only parser-tagged generated spans and chapter separators. Starts follow inserted marks and exclusive ends precede them. Keep unknown paths and mismatched text out of migration. LocatorConverter rejects a known incompatible generation even before the paginator resets the cache. No output change yet.
