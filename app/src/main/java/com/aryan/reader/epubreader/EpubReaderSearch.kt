@@ -304,6 +304,7 @@ private class EpubSearchWindow(
 internal fun epubSearchHighlightAndScrollScript(
     results: List<SearchResult>,
     result: SearchResult,
+    animate: Boolean = false,
 ): String {
     val relativeIndex = results
         .filter { it.locationInSource == result.locationInSource && it.chunkIndex == result.chunkIndex }
@@ -318,26 +319,35 @@ internal fun epubSearchHighlightAndScrollScript(
         append(result.chunkIndex)
         append(", ")
         append(relativeIndex)
-        if (result.matchQuote.isNotBlank()) {
+        if (animate || result.matchQuote.isNotBlank()) {
             append(", '")
             append(escapeJsString(result.matchQuote))
             append("'")
         }
+        if (animate) append(", true")
         append(");")
     }
 }
 
 /** Identity matters when the same occurrence is selected again during a chapter load. */
-internal class WebSearchJump(val hit: SearchResult) {
+internal class WebSearchJump(val hit: SearchResult, private val animate: Boolean = false) {
+    var afterDispatch: (() -> Unit)? = null
     fun dispatch(results: List<SearchResult>, chunks: List<String>, loaded: Int, evaluate: (String) -> Unit) {
         val index = hit.chunkIndex
         // A placeholder can be present without its HTML. Supply only the target,
         // leaving the contiguous loaded-chunk count to the document loader.
         if (index >= loaded) {
-            val html = chunks.getOrNull(index) ?: return
+            val html = chunks.getOrNull(index) ?: return finishDispatch()
             evaluate("javascript:window.virtualization.appendChunk($index, '${escapeJsString(html)}');")
         }
-        evaluate(epubSearchHighlightAndScrollScript(results, hit))
+        evaluate(epubSearchHighlightAndScrollScript(results, hit, animate))
+        finishDispatch()
+    }
+
+    private fun finishDispatch() {
+        val done = afterDispatch
+        afterDispatch = null
+        done?.invoke()
     }
 }
 

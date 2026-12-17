@@ -104,6 +104,16 @@ The microplayer overlapped the vertical EPUB slider. Reserve the same clearance 
 
 The optimized isolated build passed architecture, shared Android host tests and 676 reader tests including the retained baseline. On the Pixel Test profile, Back to Read Aloud returned to paused text in native vertical and WebView in War and Peace and from page 4 to 2 in vertical DoxaRoute.pdf. Paginated PDF passed from page 3 to 2 before the vertical fix. Holding Play in native vertical restored Sync and its badge. Restored paginated page 173. Next, isolate search movement in a loaded WebView document.
 
+## Search · WebView movement and Done
+
+The search session now chooses the return path on Done, including the actual position after a manual pan. A pending web selection defers confirmation until dispatch. Done finishes active movement before removing marks. Back, another match and direct input can cancel movement. Selecting an occurrence invalidates both pending chapter-start resets. The second reset could previously return the reader to the heading after a successful jump.
+
+Use the 250 ms symmetric curve within a loaded document. Honor reduced motion and keep chapter replacement immediate. The Pixel Test profile ran signed production Doxa. In War and Peace, doctor returned 175 results. The motion recording before the reset guard showed 236, 225 and 209 ms from first changed position to last, with no direction reversal within a move. These exclude input and stationary frames. Rapid Done kept result 3 and history returned to XXVI. After the guard, selecting row 2 directly opened the Petersburg doctor passage, Next centered the third occurrence and Back restored XXVI. Paginated mode resumed on page 173.
+
+Architecture, optimized assembly, 679 selected app tests including the baseline, 3,220 shared Android host tests, seven browser fixtures and five Node tests passed. Run `node --test scripts/web-search-motion.test.cjs` for the clock and reset cases. Removing the reset guards reproduced the test failure. The signed APK SHA-256 is `6fa5858b9a9c9dfd0055b2d84fd38b34be6687b1a4abf3142150563a1ed43835`.
+
+Next address native continuous search movement. Isolate search requests from speech and restoration. Measure exact layout deltas separately from unloaded flow items before choosing a long-distance strategy. WebView chapter replacement still needs a separate handoff design. Long-distance motion, cold-cache timing and device reduced-motion checks remain open.
+
 ## Ebook script policy · f3f47bee
 
 Book scripts are disabled. Keep the policy before publication markup, including the chapter head. Android injects reader helpers through the host. Shared HTML authorizes only the generated reader bootstrap and runtime with a fresh nonce. Never authorize scripts by modifying assembled book HTML. MathML and TeX are passed as quoted data. Reader WebViews intercept navigation so an untrusted document cannot replace the protected page. Keep any future interactive-book viewer isolated from reader bridges.

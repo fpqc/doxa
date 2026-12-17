@@ -3930,18 +3930,15 @@ fun EpubReaderHost(
         if (restore && origin != null) search.navigation = navigateToEpubJumpLocator(origin, keepOverview = true)
     }
 
-    fun keepSearchResult(index: Int) = search.whenSettled(index) {
-        val origin = search.origin
-        val marker = search.thumbnail
-        if (!search.atOrigin) {
-            if (useSliderReturn && marker != null) {
-                if (marker.position != overviewPosition(paginatedPagerState.currentPage)) {
-                    marker.anchor = origin?.toAndroidLocatorOrNull()
-                    setSliderJumpOrigin(marker)
-                }
-            } else {
-                recordEpubJump(search.landing?.takeUnless { search.dragged } ?: currentEpubJumpLocator(), origin)
-            }
+    fun keepSearchResult(index: Int) = search.keep(
+        index, useSliderReturn,
+        position = { overviewPosition(paginatedPagerState.currentPage) },
+        current = ::currentEpubJumpLocator,
+        saveSlider = ::setSliderJumpOrigin,
+        record = ::recordEpubJump,
+    ) {
+        if (currentRenderMode == RenderMode.VERTICAL_SCROLL && !isNativeVerticalMode) {
+            webViewRefForTts?.evaluateJavascript("window.readerSearchFinish?.()", null)
         }
         finishSearchJump()
     }
@@ -3967,7 +3964,7 @@ fun EpubReaderHost(
             }
             return
         }
-        search.previewWeb(hit, currentChapterIndex) { chapter, chunk ->
+        search.previewWeb(hit, currentChapterIndex, animate = !motionPolicy.reduceMotion) { chapter, chunk ->
             initialScrollTargetForChapter = null
             navigation.chunkTargetOverride = chunk
             currentScrollYPosition = 0

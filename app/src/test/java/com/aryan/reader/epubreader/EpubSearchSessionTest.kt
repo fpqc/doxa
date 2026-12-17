@@ -238,4 +238,53 @@ class EpubSearchSessionTest {
         testScheduler.advanceUntilIdle()
         assertEquals(1, commits)
     }
+
+    @Test fun doneWaitsForWebDispatchAndStoresOneReturnPath() = runTest {
+        val result = hit("word", 0)
+        val origin = ReaderLocator(chapterIndex = 4)
+        val session = EpubSearchSession(this) { listOf(result) }
+        session.open(origin, null)
+        session.draft = "word"
+        session.submit()
+        testScheduler.advanceUntilIdle()
+        session.previewWeb(session.select(0)!!, 4) { _, _ -> }
+        val events = mutableListOf<String>()
+        session.keep(0, false, { error("position") }, { error("current") }, { error("slider") },
+            { target, from ->
+                assertEquals(origin, from)
+                assertEquals(session.landing, target)
+                events.add("history")
+            }) { events.add("done") }
+        testScheduler.advanceUntilIdle()
+        assertTrue(events.isEmpty())
+        session.takeWebJump(session.webJump!!, 1, true)!!.dispatch(listOf(result), emptyList(), 1) {
+            events.add("scroll")
+        }
+        testScheduler.advanceUntilIdle()
+        assertEquals(listOf("scroll", "history", "done"), events)
+    }
+
+    @Test fun doneAfterPanningUsesActualLandingOrOriginalSliderThumbnail() = runTest {
+        val result = hit("word", 0)
+        val marker = EpubOverviewReturn(OverviewPagePosition(4, 2))
+        val session = EpubSearchSession(this) { listOf(result) }
+        session.open(ReaderLocator(chapterIndex = 4), marker)
+        session.draft = "word"
+        session.submit()
+        testScheduler.advanceUntilIdle()
+        session.select(0)
+        session.nativeLanding(result, Locator(1, 0, 0), 2, true)
+        session.interrupt()
+        val actual = ReaderLocator(chapterIndex = 5)
+        var saved = 0
+        session.keep(0, false, { null }, { actual }, { error("slider") },
+            { target, _ -> assertSame(actual, target); saved++ }) {}
+        testScheduler.advanceUntilIdle()
+        session.keep(0, true, { marker.position }, { actual }, { error("same page") },
+            { _, _ -> error("history") }) {}
+        session.keep(0, true, { OverviewPagePosition(4, 3) }, { actual }, { assertSame(marker, it); saved++ },
+            { _, _ -> error("history") }) {}
+        testScheduler.advanceUntilIdle()
+        assertEquals(2, saved)
+    }
 }

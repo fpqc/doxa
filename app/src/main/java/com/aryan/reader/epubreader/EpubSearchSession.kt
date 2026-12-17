@@ -190,6 +190,10 @@ internal class EpubSearchSession(
     // Done can arrive before the first page is resolved. Commit only that
     // exact request, even if a later retarget selects the same ordinal.
     fun whenSettled(index: Int, commit: () -> Unit) {
+        webJump?.let { pending ->
+            pending.afterDispatch = { whenSettled(index, commit) }
+            return
+        }
         val job = navigation
         val ticket = request
         scope.launch {
@@ -199,11 +203,35 @@ internal class EpubSearchSession(
         }
     }
 
+    /** Done records one return path. A manual pan supersedes the selected locator. */
+    fun keep(
+        index: Int,
+        useSlider: Boolean,
+        position: () -> OverviewPagePosition?,
+        current: () -> ReaderLocator?,
+        saveSlider: (EpubOverviewReturn) -> Unit,
+        record: (ReaderLocator?, ReaderLocator?) -> Unit,
+        finish: () -> Unit,
+    ) = whenSettled(index) {
+        val marker = thumbnail
+        if (!atOrigin) {
+            if (useSlider && marker != null) {
+                if (marker.position != position()) {
+                    marker.anchor = origin?.toAndroidLocatorOrNull()
+                    saveSlider(marker)
+                }
+            } else {
+                record(landing?.takeUnless { dragged } ?: current(), origin)
+            }
+        }
+        finish()
+    }
+
     var webJump by mutableStateOf<WebSearchJump?>(null)
         private set
 
     fun queueWebJump(hit: SearchResult?) {
-        webJump = hit?.let(::WebSearchJump)
+        webJump = hit?.let { WebSearchJump(it) }
     }
 
     fun takeWebJump(expected: WebSearchJump, chapter: Int, ownsReadyView: Boolean): WebSearchJump? {
@@ -212,8 +240,8 @@ internal class EpubSearchSession(
         return expected
     }
 
-    fun previewWeb(hit: SearchResult, chapter: Int, load: (Int, Int) -> Unit) {
-        queueWebJump(hit)
+    fun previewWeb(hit: SearchResult, chapter: Int, animate: Boolean = false, load: (Int, Int) -> Unit) {
+        webJump = WebSearchJump(hit, animate && hit.locationInSource == chapter)
         if (hit.locationInSource != chapter) load(hit.locationInSource, hit.chunkIndex)
         landing = ReaderLocator(
             chapterIndex = hit.locationInSource,

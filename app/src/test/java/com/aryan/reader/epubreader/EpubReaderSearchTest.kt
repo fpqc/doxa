@@ -196,6 +196,20 @@ class EpubReaderSearchTest {
     }
 
     @Test
+    fun webMotionRequiresEnabledSameChapterPreview() = runTest {
+        val hit = searchResult(chapter = 1, chunk = 2, occurrence = 3)
+        val session = EpubSearchSession(this) { listOf(hit) }
+        fun script(chapter: Int, animate: Boolean): String {
+            session.previewWeb(hit, chapter, animate) { _, _ -> }
+            val scripts = mutableListOf<String>()
+            session.takeWebJump(session.webJump!!, 1, true)!!.dispatch(listOf(hit), emptyList(), 3) { scripts.add(it) }
+            return scripts.single()
+        }
+        assertTrue(script(1, true).contains("scrollToChunkOccurrence(2, 0, '', true)"))
+        assertEquals(script(1, false), script(0, true))
+    }
+
+    @Test
     fun webJumpWaitsForOwnerAndRejectsSupersededOrClosedRequests() = runTest {
         val hit = searchResult(chapter = 1, chunk = 2, occurrence = 3)
         val session = EpubSearchSession(this) { listOf(hit) }

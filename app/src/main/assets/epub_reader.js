@@ -1846,12 +1846,16 @@
             container.style.transform = "none";
         }
 
+        // The host can dispatch a selected occurrence before either frame runs.
+        var reset = window.readerChapterStart = {};
         requestAnimationFrame(function () {
+            if (window.readerChapterStart !== reset) return;
             window.scrollTo(0, 0);
 
             // Re-apply once the layout/transform reset has settled. Large chapters
             // can otherwise clamp the first scroll against a stale scroll height.
             requestAnimationFrame(function () {
+                if (window.readerChapterStart !== reset) return;
                 window.scrollTo(0, 0);
 
                 setTimeout(
@@ -1927,6 +1931,7 @@
     window.CURRENT_SEARCH_QUERY = "";
 
     window.clearSearchHighlights = function () {
+        cancelSearchMotion();
         window.activeReaderMatch = null;
         window.CURRENT_SEARCH_QUERY = "";
         document.querySelectorAll("mark.search-highlight").forEach(function (el) {
@@ -2193,7 +2198,63 @@
         if (root) readerSearchPaintRoot(root, window.CURRENT_SEARCH_QUERY, hit.quote, hit.index);
     }
 
-    window.scrollToChunkOccurrence = function (chunkIndex, relativeIndex, quote) {
+    function cancelSearchMotion() {
+        if (window.readerSearchCancel) window.readerSearchCancel();
+    }
+
+    // CSS ease-in-out. Solve the time axis before sampling the distance axis.
+    function readerSearchDistance(time) {
+        var low = 0, high = 1;
+        for (var i = 0; i < 16; ++i) {
+            var t = (low + high) / 2;
+            var x = t * (1.26 + t * (-0.78 + 0.52 * t));
+            if (x < time) low = t;
+            else high = t;
+        }
+        return t * t * (3 - 2 * t);
+    }
+
+    function centerSearchTarget(target, animate) {
+        cancelSearchMotion();
+        if (!animate || window.matchMedia("(prefers-reduced-motion: reduce)").matches) {
+            target.scrollIntoView({ behavior: "instant", block: "center", inline: "nearest" });
+            return;
+        }
+        var root = document.scrollingElement;
+        var start = root.scrollTop;
+        var box = target.getBoundingClientRect();
+        var center = start + (box.top + box.bottom - root.clientHeight) / 2;
+        var end = Math.max(0, Math.min(center, root.scrollHeight - root.clientHeight));
+        if (Math.abs(end - start) < 1) return;
+
+        var events = ["touchstart", "pointerdown", "wheel", "keydown", "pagehide"];
+        var began = performance.now();
+        var frame;
+        function cancel() {
+            window.cancelAnimationFrame(frame);
+            events.forEach(function (name) { window.removeEventListener(name, cancel, true); });
+            window.readerSearchCancel = null;
+            window.readerSearchFinish = null;
+        }
+        function step(now) {
+            if (!target.isConnected) return cancel();
+            var elapsed = Math.max(0, now - began);
+            var y = elapsed >= 250 ? end : start + (end - start) * readerSearchDistance(elapsed / 250);
+            window.scrollTo({ top: y, behavior: "instant" });
+            if (elapsed >= 250) cancel();
+            else frame = window.requestAnimationFrame(step);
+        }
+        window.readerSearchFinish = function () {
+            cancel();
+            if (target.isConnected) window.scrollTo({ top: end, behavior: "instant" });
+        };
+        window.readerSearchCancel = cancel;
+        events.forEach(function (name) { window.addEventListener(name, cancel, true); });
+        frame = window.requestAnimationFrame(step);
+    }
+
+    window.scrollToChunkOccurrence = function (chunkIndex, relativeIndex, quote, animate) {
+        window.readerChapterStart = null;
         window.activeReaderMatch = { chunk: chunkIndex, index: relativeIndex, quote: quote || "" };
         console.log("NavDiag: scrollToChunkOccurrence chunk=" + chunkIndex + ", relativeIdx=" + relativeIndex);
         var chunkDiv = document.querySelector(`.chunk-container[data-chunk-index='${chunkIndex}']`);
@@ -2218,18 +2279,18 @@
         }
 
         if (target) {
-            target.scrollIntoView({ behavior: "auto", block: "center", inline: "nearest" });
+            centerSearchTarget(target, animate);
             return "JS: Scrolled to quoted occurrence in chunk " + chunkIndex;
         }
 
         var highlights = chunkDiv.querySelectorAll("mark.search-highlight");
         if (highlights.length > 0) {
             var targetIdx = (relativeIndex >= 0 && relativeIndex < highlights.length) ? relativeIndex : 0;
-            highlights[targetIdx].scrollIntoView({ behavior: "auto", block: "center", inline: "nearest" });
+            centerSearchTarget(highlights[targetIdx], animate);
             return "JS: Scrolled to relative occurrence " + targetIdx + " in chunk " + chunkIndex;
         }
 
-        chunkDiv.scrollIntoView({ behavior: "auto", block: "center" });
+        centerSearchTarget(chunkDiv, animate);
         return "JS: No highlights in chunk (" + painted + " painted), scrolled to chunk center.";
     };
 
