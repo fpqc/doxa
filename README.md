@@ -44,9 +44,9 @@ In this [16-second demo with sound](docs/demos/read-aloud-sync.mp4?raw=1), a lon
 
 ## Building from Source
 
-### Doxa 0.9.4 for Android
+### Doxa 0.9.5 for Android
 
-[Doxa 0.9.4](https://github.com/fpqc/doxa/releases/tag/v0.9.4) generates Rolling Curl geometry from a spline model at build time and updates the Android and iOS translations. The Android APK uses version code 73.
+[Doxa 0.9.5](https://github.com/fpqc/doxa/releases/tag/v0.9.5) brings in-book search to the EPUB overview. Preview matches, read a page full-screen and tap the center to resume your search. This release also improves page jumps and language-specific quotation marks and disables scripts embedded in ebooks. The Android APK uses version code 74.
 
 Install this release over an official Doxa 0.9.x release to keep your library and settings. If you installed an earlier debug-signed build of `io.github.fpqc.doxa`, back up your books and metadata before uninstalling it. Uninstalling erases private app data.
 
