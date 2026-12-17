@@ -5260,7 +5260,7 @@ fun EpubReaderHost(
                 !searchState.isSearchActive && !navigation.showFormatAdjustmentBars &&
                 chapter != null && cfi != null && !ttsState.sessionEndedByStop && !ttsState.sessionFinished) {
                 EpubSpeechReturn(
-                    showBars, chapter, cfi, ttsState.startOffsetInSource, ttsState.currentText.orEmpty().length,
+                    showBars, chapter, cfi, ttsState.startOffsetInSource, ttsState.currentText.orEmpty(),
                     currentRenderMode == RenderMode.PAGINATED, isTwoPageSpread, paginatedPagerState, paginator,
                     isNativeVerticalMode, nativeVerticalLocationState,
                     { locatorConverter.getLocatorFromCfi(epubBook, chapter, cfi) },
@@ -6216,15 +6216,16 @@ fun EpubReaderHost(
 
                 val ttsOverlayPadding = rememberAnimatedDpState(
                     targetValue = if (showBars) bottomChromePadding + 16.dp +
-                        (if (pageOverviewOpen && epubSliderChromeVisible) {
+                        (if (epubSliderChromeVisible) {
                             when {
+                                !pageOverviewOpen -> 52.dp
                                 returnBookPage != null -> 80.dp
                                 recentBookmarkPages.isNotEmpty() -> 68.dp
                                 else -> 52.dp
                             }
                         } else 0.dp) +
-                        (if (pageOverviewOpen && isEpubJumpHistoryVisible) 40.dp else 0.dp) +
-                        (if (pageOverviewOpen && isPageInfoVisible && prefs.pageInfoPosition == PageInfoPosition.BOTTOM) pageInfoBarHeight else 0.dp)
+                        (if (isEpubJumpHistoryVisible) 40.dp else 0.dp) +
+                        (if (isPageInfoVisible && prefs.pageInfoPosition == PageInfoPosition.BOTTOM) pageInfoBarHeight else 0.dp)
                     else 32.dp,
                     durationMillis = motionPolicy.durationMillis(200),
                 )

@@ -2812,10 +2812,10 @@ internal fun PdfVerticalReader(
                     Pair(cameraPanY, cameraZoom)
                 }.collectLatest { (panY, zoom) ->
                     if (!isResizing && visiblePages.isNotEmpty()) {
-                        state.firstVisiblePage = visiblePages.first().index
-                        state.lastVisiblePage = visiblePages.last().index
-
                         val safeZoom = zoom.takeIf { it.isFinite() && it > 0f } ?: 1f
+                        val range = pdfViewportPages(visiblePages, -panY / safeZoom, (screenHeight - panY) / safeZoom)
+                        state.firstVisiblePage = range.first
+                        state.lastVisiblePage = range.last
                         val mostVisibleIndex = mostVisiblePdfVerticalPageIndex(
                             pages = fullPagePositions,
                             panY = panY,

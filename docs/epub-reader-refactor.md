@@ -98,6 +98,12 @@ All three Android player sizes use one playback button. A long press toggles EPU
 
 674 selected tests plus shared host suite, architecture, optimized build and APK checks passed. No new localization issues. Pixel Test 207–221 verified pin removal, Play/Pause, long press, all three badge sizes, turning away while speaking, and returning to Harbor. Restored Sync, micro size, stopped playback, closed fixture tabs and returned War and Peace to 173. Native vertical, WebView and PDF chip placement still need separate hardware checks. Search work remaining includes continuous movement, RTL, large text and e-ink.
 
+## Read Aloud controls in continuous reading and PDF
+
+The microplayer overlapped the vertical EPUB slider. Reserve the same clearance as in paginated mode. WebView can lose its highlight node during a pause, so check the spoken range when that happens. Vertical PDF now checks the visible pages inside its prefetch window.
+
+The optimized isolated build passed architecture, shared Android host tests and 676 reader tests including the retained baseline. On the Pixel Test profile, Back to Read Aloud returned to paused text in native vertical and WebView in War and Peace and from page 4 to 2 in vertical DoxaRoute.pdf. Paginated PDF passed from page 3 to 2 before the vertical fix. Holding Play in native vertical restored Sync and its badge. Restored paginated page 173. Next, isolate search movement in a loaded WebView document.
+
 ## Ebook script policy · f3f47bee
 
 Book scripts are disabled. Keep the policy before publication markup, including the chapter head. Android injects reader helpers through the host. Shared HTML authorizes only the generated reader bootstrap and runtime with a fresh nonce. Never authorize scripts by modifying assembled book HTML. MathML and TeX are passed as quoted data. Reader WebViews intercept navigation so an untrusted document cannot replace the protected page. Keep any future interactive-book viewer isolated from reader bridges.

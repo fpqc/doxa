@@ -42,7 +42,7 @@ internal fun speechOutsideViewport(
 
 @Composable
 internal fun BoxScope.EpubSpeechReturn(
-    bars: Boolean, chapter: Int, cfi: String, offset: Int, length: Int,
+    bars: Boolean, chapter: Int, cfi: String, offset: Int, text: String,
     paged: Boolean, paired: Boolean, pager: PagerState, paginator: IPaginator?,
     native: Boolean, viewport: State<NativeVerticalLocation?>, resolve: suspend () -> Locator?,
     web: WebView?, currentChapter: Int, scroll: State<Int>, revision: Int, locate: () -> Unit
@@ -57,21 +57,16 @@ internal fun BoxScope.EpubSpeechReturn(
         native -> {
             val block by produceState<Int?>(null, chapter, cfi) { value = resolve()?.blockIndex }
             val ranges = viewport.value?.visibleTextRanges ?: return
-            speechOutsideViewport(ranges, chapter, block ?: return, offset, length)
+            speechOutsideViewport(ranges, chapter, block ?: return, offset, text.length)
         }
         currentChapter != chapter -> true
         web != null -> {
             // Query only after the scroll settles. Discard replies from replaced documents.
-            val outside by produceState(false, web, revision, cfi, offset, scroll.value) {
+            val outside by produceState(false, web, revision, cfi, offset, text, scroll.value) {
                 delay(150)
                 value = suspendCancellableCoroutine { reply ->
                     web.evaluateJavascript(
-                        """(function(){
-                            var mark = document.querySelector('.tts-highlight');
-                            if (!mark) return false;
-                            var rect = mark.getBoundingClientRect();
-                            return rect.bottom <= 0 || rect.top >= window.innerHeight;
-                        })()"""
+                        speechVisibilityScript(cfi, offset, text)
                     ) { if (reply.isActive) reply.resume(it == "true") }
                 }
             }
@@ -81,3 +76,18 @@ internal fun BoxScope.EpubSpeechReturn(
     }
     if (away) SpeechReturnButton(bars, locate)
 }
+
+// A paused or virtualized passage may have no painted span. Use the same text
+// resolver as the Sync gesture path without creating a new highlight or scrolling.
+internal fun speechVisibilityScript(cfi: String, offset: Int, text: String): String = """
+    (function(){
+        var mark = document.querySelector('.tts-highlight');
+        if (!mark) {
+            if (!window.readerSpeechChunkAt) return false;
+            return window.readerSpeechChunkAt(null, null,
+                [['${escapeJsString(cfi)}', $offset, '${escapeJsString(text)}']]) < 0;
+        }
+        var rect = mark.getBoundingClientRect();
+        return rect.bottom <= 0 || rect.top >= window.innerHeight;
+    })()
+""".trimIndent()
