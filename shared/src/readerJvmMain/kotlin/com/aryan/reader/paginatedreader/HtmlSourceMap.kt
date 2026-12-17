@@ -53,6 +53,7 @@ class HtmlSourceMap private constructor(
 
     internal fun begin(body: Element) {
         ids.clear()
+        objects.clear()
         indices.clear()
         starts.clear()
         ends.clear()
@@ -87,7 +88,14 @@ class HtmlSourceMap private constructor(
         text = content.toString()
     }
 
+    internal val objects = mutableMapOf<Int, Int>()
+
+    internal fun bindObject(element: Element, block: SemanticBlock) {
+        starts[element]?.let { objects[block.blockIndex] = it }
+    }
+
     internal fun resetOutput() {
+        objects.clear()
         pending.clear()
         indices.clear()
     }

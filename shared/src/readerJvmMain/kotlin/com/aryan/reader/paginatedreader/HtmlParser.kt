@@ -444,7 +444,11 @@ internal class SemanticHtmlParser(
         if (finalStyle.display == "none") return emptyList()
 
         val linkHref = element.linkHrefOrNull() ?: inheritedLinkHref
-        return elementToSemanticBlocks(element, finalStyle.withResolvedBlockResources(), linkHref)
+        val blocks = elementToSemanticBlocks(element, finalStyle.withResolvedBlockResources(), linkHref)
+        if (sourceMap != null && element.normalName() in setOf("img", "math-placeholder", "svg")) {
+            blocks.singleOrNull()?.let { sourceMap.bindObject(element, it) }
+        }
+        return blocks
     }
 
     private fun childStyle(element: Element, inheritedStyle: CssStyle): CssStyle {

@@ -16,9 +16,9 @@ object AndroidHtmlResourceResolver : HtmlResourceResolver {
             src
         }
         val parentPath = File(chapterAbsPath).parent ?: ""
-        val relativePath = Paths.get(parentPath, decodedSrc).normalize().toString()
-
         return try {
+            // Publisher CSS can contain stale file: URLs or invalid path characters.
+            val relativePath = Paths.get(parentPath, decodedSrc).normalize().toString()
             val extractionRoot = File(extractionBasePath)
             val fromRelativeFile = safeFileInRoot(extractionRoot, relativePath)
             val fromRootFile = safeFileInRoot(extractionRoot, decodedSrc)

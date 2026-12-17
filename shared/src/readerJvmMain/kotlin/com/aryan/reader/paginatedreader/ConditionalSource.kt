@@ -18,7 +18,8 @@ class ConditionalSource private constructor(
 ) {
     data class Block(val index: Int, val origin: Int, val start: Int, val end: Int)
     data class Projection(
-        val text: String, val runs: List<HtmlSourceRun>, val blocks: List<Block> = emptyList()
+        val text: String, val runs: List<HtmlSourceRun>, val blocks: List<Block> = emptyList(),
+        val objects: Map<Int, Int> = emptyMap()
     )
 
     val conditions: List<SourceMedia.Condition> get() = media.ordered
@@ -39,7 +40,8 @@ class ConditionalSource private constructor(
         val document: Document,
         val sheets: List<String>,
         val language: String,
-        val map: HtmlSourceMap, val work: HtmlWork?
+        val map: HtmlSourceMap, val work: HtmlWork?,
+        val resources: HtmlResourceResolver, val path: String, val root: String
     ) {
         fun emit(media: SourceMedia): Projection {
             // Select branches before resolving custom properties, pseudo styles
@@ -48,8 +50,8 @@ class ConditionalSource private constructor(
             val rules = sheets.fold(OptimizedCssRules()) { acc, css ->
                 acc.merge(CssParser.parse(css, null, 16f, 1f, defaults, false, media = media).rules)
             }
-            val parser = SemanticHtmlParser(rules, TextStyle(fontSize = 16.sp), "", "", Density(1f),
-                emptyMap(), defaults, emptyMap(), emptyMap(), NoOpHtmlResourceResolver, NoOpHtmlFontFamilyLoader,
+            val parser = SemanticHtmlParser(rules, TextStyle(fontSize = 16.sp), path, root, Density(1f),
+                emptyMap(), defaults, emptyMap(), emptyMap(), resources, NoOpHtmlFontFamilyLoader,
                 false, false, language, map, work)
             map.resetOutput()
             val blocks = parser.emit(document)
@@ -65,19 +67,22 @@ class ConditionalSource private constructor(
                     runs += run.copy(start = run.start + base, end = run.end + base)
                 }
             }
+            val objects = map.objects.toMap()
             map.resetOutput()
-            return Projection(value.toString(), runs, spans)
+            return Projection(value.toString(), runs, spans, objects)
         }
     }
 
     companion object {
-        fun compile(html: String, sheets: List<String>, language: String = "", work: HtmlWork? = null): ConditionalSource {
+        fun compile(html: String, sheets: List<String>, language: String = "", work: HtmlWork? = null,
+                    resources: HtmlResourceResolver = NoOpHtmlResourceResolver,
+                    path: String = "", root: String = ""): ConditionalSource {
             val document = Jsoup.parse(html)
             val embedded = document.head().getElementsByTag("style").joinToString("\n") { it.data() }
             document.select("script, style, noscript, template").remove()
             val map = HtmlSourceMap()
             map.begin(document.body())
-            val structure = Structure(document, listOf(UserAgentStylesheet.default) + sheets + embedded, language, map, work)
+            val structure = Structure(document, listOf(UserAgentStylesheet.default) + sheets + embedded, language, map, work, resources, path, root)
             val media = SourceMedia()
             val initial = structure.emit(media)
             return ConditionalSource(map.text, map.anchors, media,

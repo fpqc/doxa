@@ -259,6 +259,16 @@ Architecture and instrumentation compilation passed, along with 791 selected app
 
 Next check page binding failures, illustration-only targets and missing artifacts before switching speech. Keep reader consumers on the existing path until the staged index can serve complete books.
 
+### Stage 2k · page binding verification
+
+The original text–PNG–text fixture failed before the fix. The projection used a no-op resolver and dropped the image, shifting subsequent block indices. Use the Android resource resolver for original-file projection. Bind image and math blocks separately from speech spans, including nested containers. Reject missing objects and uncovered or overlapping non-space text. Generated caption prefixes can precede authored text by whitespace. Standalone labels retain an anchor without borrowing the next paragraph's sentence. Recheck generation after suspended measurement. Seal staged artifacts with a digest of their key and payload. Missing or corrupt records are misses, and final assembly requires text, visibility and pages for each occurrence.
+
+Local sample 1275477585074533022 found an invalid publisher file URL in Gutenberg 19891 and unbound generated illustration and page-number labels. After fixing both, 136 original files across all 12 Gutenberg books bound to 2,522 host-measured pages. The local harness exercises native parsing, styling and horizontal pagination without the live chapter cache. Standard text comparison passed local and Gutenberg books with the same two W3C SVG exclusions. Keep the corpus and reports outside Git.
+
+Architecture, instrumentation compilation, 797 selected app and 3,223 shared tests passed. Signed aligned APK de932da2685758020f572a176aa80814123ad3604b69f7caacbd325ae4e08605 verified in Pixel Test 564. Sessions 565–566 checked the live EPUB fixture in both directions over page and file boundaries and restored the original passage. No performance testing. These device checks do not exercise a live source consumer.
+
+Next build sentence traversal and manual page entry on the verified bindings. Do not equate original page numbers with materialized UI pages. The service currently receives one chapter index and a list of CFI-local chunks. A safe cutover requires a source-aware transport and a corresponding mapping to visible content.
+
 ## Android reading surface retirement · decision and validation
 
 Baseline 1271e796 on Doxa supersedes earlier instructions to decompose or improve the browser paths. Freeze the remaining search extraction here. Phases five through eight isolated browser capture, lifetime, turns and exit. Removing those dependencies first avoids splitting them again across search, navigation, speech and overlays. Keep the optimized render callback outside Scaffold, book identity, local pager reads and UI-thread save ordering. Keep shared renderer work easy to merge.

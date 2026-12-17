@@ -1,0 +1,135 @@
+package com.aryan.reader.epub
+
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.text.TextStyle
+import androidx.compose.ui.unit.Constraints
+import androidx.compose.ui.unit.Density
+import androidx.compose.ui.unit.sp
+import com.aryan.reader.paginatedreader.*
+import com.aryan.reader.paginatedreader.data.BookProcessingInput
+import com.aryan.reader.paginatedreader.data.SourceArtifacts
+import com.aryan.reader.paginatedreader.data.projectSourcePages
+import kotlinx.coroutines.runBlocking
+import org.junit.Assert.*
+import org.junit.Rule
+import org.junit.Test
+import org.junit.rules.TemporaryFolder
+import org.junit.runner.RunWith
+import org.robolectric.RobolectricTestRunner
+import org.robolectric.annotation.Config
+import java.io.File
+import java.util.Base64
+
+@RunWith(RobolectricTestRunner::class)
+@Config(sdk = [35])
+class SourceBindingTest {
+    @get:Rule val temp = TemporaryFolder()
+    private val file = SourceDocument(0, "body.xhtml", "Test")
+    private val spine = SourceSpine(listOf(file), listOf("plate", "tail").map {
+        EpubTocEntry(it, file.path, it, 0)
+    })
+    private val input = BookProcessingInput(emptyList(), UserAgentStylesheet.default, emptyMap(),
+        16f, 1f, 400, 480, bookLanguage = "en", sourceSpine = spine)
+
+    private suspend fun layout(dir: File, html: String): List<Page> {
+        val bounds = Constraints(maxWidth = 400, maxHeight = 480)
+        val density = Density(1f)
+        val style = TextStyle(fontSize = 16.sp, color = Color.Black)
+        val ua = CssParser.parse(UserAgentStylesheet.default, null, 16f, 1f, bounds, false)
+        val blocks = androidHtmlToSemanticBlocks(html, ua.rules, style, file.path, dir.path,
+            density, emptyMap(), bounds, bookLanguage = "en", media = SourceMedia())
+        val styler = SharedContentStyler(style, emptyMap(), density, false, Color.White, Color.Black,
+            applyThemeToSvg = { it }, embedImagesInSvg = { it })
+        return styler.style(blocks).map { Page(listOf(it)) }
+    }
+
+    @Test fun invalidPublisherResourceCannotAbortSourcePreparation() {
+        val dir = temp.newFolder()
+        for (path in listOf("file:///publisher/images/missing.gif", "images/%00invalid.png")) {
+            assertNull(AndroidHtmlResourceResolver.resolvePath("OEBPS/body.xhtml", dir.path, path))
+        }
+    }
+
+    @Test fun illustrationHasAnExactTargetWithoutSpeechAndDoesNotRenumberFollowingText() = runBlocking {
+        val dir = temp.newFolder()
+        File(dir, "dot.png").writeBytes(Base64.getDecoder().decode(
+            "iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mNk+A8AAQUBAScY42YAAAAASUVORK5CYII="))
+        val html = """<p>Before.</p><img id="plate" src="dot.png"><p id="tail">After.</p>"""
+        File(dir, file.path).writeText(html)
+        val pages = layout(dir, html)
+        assertEquals(3, pages.size)
+        val store = SourceArtifacts(temp.newFolder(), "illustration", input)
+        assertNull(store.complete(spine, dir, { true }) { _, _ -> pages.take(1) + pages.last() })
+        val book = requireNotNull(store.complete(spine, dir, { true }) { _, _ -> pages })
+        assertEquals(1, book.pageAt(book.toc.rows.first().start))
+        assertEquals(2, book.pageAt(book.toc.rows.last().start))
+        assertTrue(requireNotNull(book.sentencesOn(1)).isEmpty())
+        assertTrue(requireNotNull(book.sentencesOn(2)).isNotEmpty())
+    }
+
+    @Test fun missingOrMismatchedArtifactsCannotTurnTextIntoASilentPage() = runBlocking {
+        val dir = temp.newFolder()
+        val cache = temp.newFolder()
+        val html = "<p>One. Two.</p>"
+        File(dir, file.path).writeText(html)
+        val pages = layout(dir, html)
+        val store = SourceArtifacts(cache, "repair", input)
+        val book = requireNotNull(store.complete(spine, dir, { true }) { _, _ -> pages })
+        val source = requireNotNull(book.source(0))
+        val valid = requireNotNull(book.pages(0))
+        assertNull(projectSourcePages(source.copy(visible = source.visible.copy(runs = emptyList())), pages))
+        assertNull(projectSourcePages(source.copy(logical = source.logical.let {
+            com.aryan.reader.epub.stream.SourceText.restore(0, it.text,
+                it.blocks.map { block -> block.endExclusive }.toIntArray(), intArrayOf())
+        }), pages))
+        val mask = cache.walk().single { it.name.startsWith("mask-") }
+        assertTrue(mask.delete())
+        assertNull(book.source(0))
+        val warm = requireNotNull(store.complete(spine, dir, { true }) { _, _ -> error("unnecessary layout") })
+        assertEquals(source.visible, warm.source(0)?.visible)
+        val binding = cache.walk().single { it.name.startsWith("pages-") }
+        binding.writeText(binding.readLines().first() + "\n" + """{"pages":[[]],"objectPages":{}}""")
+        assertNull(warm.sentencesOn(0))
+        var calls = 0
+        val repaired = requireNotNull(store.complete(spine, dir, { true }) { _, _ -> calls++; pages })
+        assertEquals(1, calls)
+        assertEquals(valid, repaired.pages(0))
+        assertTrue(binding.delete())
+        assertNull(store.complete(spine, dir, { true }) { _, _ ->
+            assertTrue(mask.delete())
+            pages
+        })
+    }
+
+    @Test fun imageOnlySourceRetainsItsPlaceInTheBook() = runBlocking {
+        val dir = temp.newFolder()
+        File(dir, "dot.png").writeBytes(Base64.getDecoder().decode(
+            "iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mNk+A8AAQUBAScY42YAAAAASUVORK5CYII="))
+        val html = """<img id="plate" src="dot.png">"""
+        File(dir, file.path).writeText(html)
+        val store = SourceArtifacts(temp.newFolder(), "silent", input)
+        assertNull(store.complete(spine, dir, { true }) { _, _ -> emptyList() })
+        val book = requireNotNull(store.complete(spine, dir, { true }) { _, _ -> layout(dir, html) })
+        assertEquals(1, book.pageCount)
+        assertEquals(0, book.pageAt(book.toc.rows.first().start))
+        assertTrue(requireNotNull(book.sentencesOn(0)).isEmpty())
+    }
+
+    @Test fun generatedFigureLabelsKeepTheirTargetWithoutBorrowingTheNextParagraph() = runBlocking {
+        val dir = temp.newFolder()
+        val html = """<div class="figcenter"><span id="img_a"></span></div>
+            <div class="figcenter"><span id="img_b"></span> <span class="caption">Sea.</span></div>
+            <p>After.</p>"""
+        File(dir, file.path).writeText(html)
+        val store = SourceArtifacts(temp.newFolder(), "figures", input)
+        val book = requireNotNull(store.complete(spine, dir, { true }) { _, _ -> layout(dir, html) })
+        val source = requireNotNull(book.source(0))
+        assertEquals(0, book.pageAt(SourcePoint(0, source.anchors.getValue("img_a"))))
+        assertEquals(3, book.pageCount)
+        assertTrue(requireNotNull(book.sentencesOn(0)).isEmpty())
+        val caption = requireNotNull(book.sentencesOn(1))
+        assertEquals(0, caption.first().sourceEnd - caption.first().sourceStart)
+        assertEquals(source.logical.sentences.first().id, caption.first().sentenceId)
+        assertNotEquals(caption.first().sentenceId, book.sentencesOn(2)?.first()?.sentenceId)
+    }
+}

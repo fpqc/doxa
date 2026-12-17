@@ -34,7 +34,9 @@ internal class IndexedBook(
     }
 
     fun pageAt(point: SourcePoint): Int? {
-        val pages = pages(point.sourceIndex)?.pages ?: return null
+        val binding = pages(point.sourceIndex) ?: return null
+        binding.objectPages[point.offset]?.let { return starts[point.sourceIndex] + it }
+        val pages = binding.pages
         val local = pages.indexOfFirst { spans ->
             spans.any { point.offset in it.sourceStart until it.sourceEnd }
         }

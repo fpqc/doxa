@@ -7,6 +7,7 @@ import com.aryan.reader.epub.SourceSpine
 import com.aryan.reader.epub.SourceToc
 import com.aryan.reader.epub.indexSource
 import com.aryan.reader.epub.epubContentFilePath
+import com.aryan.reader.paginatedreader.AndroidHtmlResourceResolver
 import com.aryan.reader.paginatedreader.Page
 import com.aryan.reader.epub.stream.SourceText
 import com.aryan.reader.paginatedreader.ConditionalSource
@@ -61,7 +62,8 @@ private data class LogicalFile(
 }
 
 @Serializable
-private data class VisibleFile(val logical: String, val text: String, val intervals: IntArray, val blocks: IntArray)
+private data class VisibleFile(val logical: String, val text: String, val intervals: IntArray, val blocks: IntArray,
+    val objects: Map<Int, Int>)
 
 internal data class IndexedSource(
     val address: SourceAddress, val logical: SourceText, val anchors: Map<String, Int>,
@@ -93,8 +95,7 @@ internal class SourceArtifacts(cache: File, bookId: String, private val input: B
         for ((index, address) in records.withIndex()) {
             coroutineContext.ensureActive()
             val pages = cachedPages(address) ?: return null
-            val original = read<LogicalFile>("text-${address.logical}") ?: return null
-            if (original.index != index) return null
+            val original = load(index, address) ?: return null
             anchors[index] = original.anchors.filterKeys { it in targets }.toList()
             starts[index + 1] = Math.addExact(starts[index], pages.pages.size)
         }
@@ -135,7 +136,7 @@ internal class SourceArtifacts(cache: File, bookId: String, private val input: B
                     require(path.toPath().startsWith(base.toPath()))
                     val bytes = path.readBytes()
                     val html = bytes.toString(Charsets.UTF_8)
-                    val address = prepareFile(file, html, if (files.size == 1) workers else 1)
+                    val address = prepareFile(file, html, base, if (files.size == 1) workers else 1)
                     if (originalLayout != null) {
                         if (cachedPages(address) == null) {
                             val pages = originalLayout(file, html)
@@ -144,7 +145,8 @@ internal class SourceArtifacts(cache: File, bookId: String, private val input: B
                         }
                     } else matches[index]?.let { slot ->
                         if (cachedPages(address) == null) measured(slot, bytes)?.let { pages ->
-                            pageMap(index, address, pages)
+                            ensureActive()
+                            if (current()) pageMap(index, address, pages)
                         }
                     }
                     address
@@ -159,7 +161,7 @@ internal class SourceArtifacts(cache: File, bookId: String, private val input: B
         key
     }
 
-    private suspend fun prepareFile(file: SourceDocument, html: String, workers: Int): SourceAddress {
+    private suspend fun prepareFile(file: SourceDocument, html: String, directory: File, workers: Int): SourceAddress {
         val id = sourceKey(identity, file.index.toString(), file.path, html)
         val cached = read<LogicalFile>("text-$id")
         var source: ConditionalSource? = null
@@ -173,7 +175,8 @@ internal class SourceArtifacts(cache: File, bookId: String, private val input: B
             }
             applyBookReplacementsToHtmlDocument(document, preferences, input.bookReplacementFileId)
             return ConditionalSource.compile(document.outerHtml(), sheets, input.bookLanguage,
-                if (workers > 1) HtmlWork(SOURCE_WORK_BUDGET, workers.coerceAtMost(4)) else null)
+                if (workers > 1) HtmlWork(SOURCE_WORK_BUDGET, workers.coerceAtMost(4)) else null,
+                AndroidHtmlResourceResolver, file.path, directory.path)
         }
         val record = cached ?: run {
             val parsed = compile()
@@ -191,7 +194,7 @@ internal class SourceArtifacts(cache: File, bookId: String, private val input: B
             }
         }
         val outcomes = record.outcomes(bounds, input.dark).joinToString("") { if (it) "1" else "0" }
-        val mask = sourceKey(id, "visible-blocks-1", outcomes)
+        val mask = sourceKey(id, "visible-blocks-2", outcomes)
         if (read<VisibleFile>("mask-$mask") == null) {
             val projection = (source ?: compile()).project(bounds, input.dark)
             val intervals = IntArray(projection.runs.size * 4)
@@ -208,7 +211,7 @@ internal class SourceArtifacts(cache: File, bookId: String, private val input: B
                 blocks[4 * i + 2] = block.start
                 blocks[4 * i + 3] = block.end
             }
-            publish("mask-$mask", Json.encodeToString(VisibleFile(id, projection.text, intervals, blocks)))
+            publish("mask-$mask", Json.encodeToString(VisibleFile(id, projection.text, intervals, blocks, projection.objects)))
         }
         return SourceAddress(id, mask)
     }
@@ -228,7 +231,7 @@ internal class SourceArtifacts(cache: File, bookId: String, private val input: B
             List(runs.size / 4) { i -> HtmlSourceRun(runs[4*i], runs[4*i+1], runs[4*i+2], runs[4*i+3]) },
             List(blocks.size / 4) { i ->
                 ConditionalSource.Block(blocks[4*i], blocks[4*i+1], blocks[4*i+2], blocks[4*i+3])
-            }))
+            }, view.objects))
     }
 
     private fun pageKey(address: SourceAddress) = "pages-" + sourceKey(
@@ -247,7 +250,13 @@ internal class SourceArtifacts(cache: File, bookId: String, private val input: B
 
     private inline fun <reified T> read(name: String): T? = try {
         require('/' !in name && '\\' !in name)
-        Json.decodeFromString<T>(File(root, name).readText())
+        // Bind each payload to its key. Valid JSON copied from a different
+        // layout, partial records and earlier unsealed files are cache misses.
+        File(root, name).bufferedReader().use { reader ->
+            val digest = reader.readLine()
+            val payload = reader.readText()
+            if (digest == sourceKey(name, payload)) Json.decodeFromString<T>(payload) else null
+        }
     } catch (_: IOException) {
         null
     } catch (_: kotlinx.serialization.SerializationException) {
@@ -259,7 +268,11 @@ internal class SourceArtifacts(cache: File, bookId: String, private val input: B
         root.mkdirs()
         val temp = File.createTempFile("pending", ".tmp", root)
         try {
-            temp.writeText(value)
+            temp.bufferedWriter().use { writer ->
+                writer.write(sourceKey(name, value))
+                writer.newLine()
+                writer.write(value)
+            }
             coroutineContext.ensureActive()
             Files.move(temp.toPath(), File(root, name).toPath(), StandardCopyOption.ATOMIC_MOVE,
                 StandardCopyOption.REPLACE_EXISTING)
