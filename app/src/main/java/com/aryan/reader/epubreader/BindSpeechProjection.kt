@@ -24,8 +24,9 @@ internal fun BindSpeechProjection(
     val request = ReaderSpeechRequests.generation.collectAsState().value
     LaunchedEffect(dispatch, paginator, request) {
         if (paginator == null || speech == null) return@LaunchedEffect
-        val ticket = dispatch.begin()
-        if (!paginator.changesSpeech(dispatch.masks)) {
+        val changed = paginator.changesSpeech(dispatch.masks)
+        val ticket = dispatch.begin(changed)
+        if (!changed) {
             dispatch.finish(ticket, null)
             return@LaunchedEffect
         }

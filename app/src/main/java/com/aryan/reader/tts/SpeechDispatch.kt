@@ -14,6 +14,7 @@ internal class SpeechDispatch(val book: String, private var currentMasks: Set<Sp
     fun accepted(units: List<TtsChunk>) {
         units.firstOrNull()?.masks?.let { currentMasks = it }
         update = null
+        fenced = false
     }
 
     private val loading = MutableStateFlow(false)
@@ -24,7 +25,21 @@ internal class SpeechDispatch(val book: String, private var currentMasks: Set<Sp
     data class Update(val units: List<TtsChunk>, val rules: ReaderTtsReplacementPreferences)
     data class Move(val units: List<TtsChunk>, val index: Int)
 
-    fun begin(): Long {
+    // Only a change in evaluated conditions fences prepared cloud audio.
+    var onFence: (() -> Unit)? = null
+    @Volatile private var audioRevision = 0L
+    @Volatile var fenced = false
+        private set
+
+    fun audioTicket() = audioRevision
+    fun acceptsAudio(ticket: Long) = !fenced && audioRevision == ticket
+
+    fun begin(changed: Boolean = true): Long {
+        if (changed) audioRevision++
+        if (changed && !fenced) {
+            fenced = true
+            onFence?.invoke()
+        }
         update = null
         failed = false
         loading.value = true

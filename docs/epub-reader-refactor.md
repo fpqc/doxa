@@ -431,6 +431,10 @@ Attach distinct source condition programs and outcomes from all files (even sile
 
 Debug build, architecture, Android test compilation, 668 selected app and 3,223 shared tests passed. Tests include regrouping, revealing, hiding, reverse, completion, stale results and an interrupted replacement. Pixel Test #702 repeated #690. Media metadata went directly from Alpha to Charlie and the engine queue contained 128, 106 and 189 characters. Bravo (122 characters) never entered the engine. Landscape highlighted Charlie. Returning to portrait advanced into the next file without replaying Bravo. Sync paused on controls. Production unchanged.
 
+### 3.5c.3 · cloud speech dispatch
+
+Condition changes cancel prefetch, detach successor items and invalidate returned prefetch audio by revision in addition to playback generation. Keep the current Media3 decoder. Route natural and streamed ends and manual skip through the new projection, validating the current item after suspension. Unchanged media outcomes keep the existing playlist and prefetch. No network synthesis was requested. A fake playlist and deferred audio callbacks exercised hidden successors, reordered results and unchanged conditions. Live provider playback remains unverified. Debug assembly, architecture, instrumentation compilation, 669 selected app tests and 3,223 shared tests passed. Next move search and annotations to authored positions.
+
 ## Android reading surface retirement · decision and validation
 
 Baseline 1271e796 on Doxa supersedes earlier instructions to decompose or improve the browser paths. Freeze the remaining search extraction here. Phases five through eight isolated browser capture, lifetime, turns and exit. Removing those dependencies first avoids splitting them again across search, navigation, speech and overlays. Keep the optimized render callback outside Scaffold, book identity, local pager reads and UI-thread save ordering. Keep shared renderer work easy to merge.

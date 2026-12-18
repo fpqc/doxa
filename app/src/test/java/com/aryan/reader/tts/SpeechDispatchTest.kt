@@ -19,6 +19,32 @@ class SpeechDispatchTest {
     private fun update(vararg units: TtsChunk) =
         SpeechDispatch.Update(units.toList(), ReaderTtsReplacementPreferences())
 
+    @Test fun cloudPlaylistKeepsTheDecoderButRejectsReorderedAudioAfterResize() {
+        val playlist = mutableListOf(a, b)
+        dispatch.onFence = { playlist.subList(1, playlist.size).clear() }
+        fun synthesize(chunk: TtsChunk): () -> Unit {
+            val ticket = dispatch.audioTicket()
+            return { if (dispatch.acceptsAudio(ticket)) playlist.add(chunk) }
+        }
+        val original = synthesize(b)
+        dispatch.finish(dispatch.begin(changed = false), null)
+        assertEquals(listOf(a, b), playlist)
+        val before = dispatch.begin()
+        assertEquals(listOf(a), playlist)
+        val stale = synthesize(b)
+        val after = dispatch.begin()
+        dispatch.finish(after, update(a, c))
+        dispatch.finish(before, update(a, b, c))
+        original()
+        assertEquals(listOf(a), playlist)
+        val move = requireNotNull(dispatch.move(a, 1))
+        dispatch.accepted(move.units)
+        synthesize(move.units[move.index])()
+        stale()
+        original()
+        assertEquals(listOf(a, c), playlist)
+    }
+
     @Test fun hiddenAndRevealedSuccessorsUseTheNewSourceOrder() {
         dispatch.finish(dispatch.begin(), update(a, c))
         assertEquals(1, dispatch.move(a, 1)?.index)

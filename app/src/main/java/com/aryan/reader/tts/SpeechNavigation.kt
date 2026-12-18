@@ -44,3 +44,58 @@ internal fun shouldStartTtsTransitionPrefetch(
 ): Boolean {
     return currentGeneration != deferredGeneration
 }
+
+internal fun shouldStopTtsPrefetchAfterMissingChunk(
+    isLoaded: Boolean,
+    playlistIndex: Int?
+): Boolean {
+    return !isLoaded && playlistIndex == null
+}
+
+internal fun shouldSkipExistingTtsPrefetchLoop(
+    currentChunkIndex: Int,
+    lastPrefetchIndex: Int,
+    isLoopActive: Boolean,
+    nextChunkLoaded: Boolean,
+    nextChunkPrefetching: Boolean
+): Boolean {
+    return currentChunkIndex == lastPrefetchIndex &&
+        isLoopActive &&
+        (nextChunkLoaded || nextChunkPrefetching)
+}
+
+internal fun canExposeTtsChunkInPlaylist(
+    targetChunkIndex: Int,
+    playlistChunkIds: List<Int>
+): Boolean = com.aryan.reader.shared.canExposeSharedTtsChunkInPlaylist(
+    targetChunkIndex = targetChunkIndex,
+    playlistChunkIds = playlistChunkIds,
+)
+
+internal fun resolveContiguousTtsPlaylistInsertPosition(
+    targetChunkIndex: Int,
+    playlistChunkIds: List<Int>
+): Int? = com.aryan.reader.shared.resolveSharedTtsContiguousPlaylistInsertPosition(
+    targetChunkIndex = targetChunkIndex,
+    playlistChunkIds = playlistChunkIds,
+)
+
+internal fun shouldWaitForInFlightTtsSkip(
+    direction: Int,
+    isTargetPrefetching: Boolean,
+    targetPlaylistIndex: Int?
+): Boolean = com.aryan.reader.shared.shouldWaitForSharedInFlightTtsSkip(
+    direction = direction,
+    isTargetPrefetching = isTargetPrefetching,
+    targetPlaylistIndex = targetPlaylistIndex,
+)
+
+@Suppress("UNUSED_PARAMETER")
+internal fun resolveNextPlayableTtsChunkIndex(
+    currentChunkIndex: Int,
+    totalChunks: Int,
+    skippedChunkIndices: Set<Int>
+): Int? {
+    if (totalChunks <= 0 || currentChunkIndex !in -1 until totalChunks) return null
+    return (currentChunkIndex + 1).takeIf { it in 0 until totalChunks }
+}
