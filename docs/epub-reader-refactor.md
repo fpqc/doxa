@@ -421,6 +421,10 @@ The approved 3.5b save and restore work is integrated. The next step needs more 
 2. For conditional boundaries, keep the next unit under Doxa's control until the current utterance ends. Gate dispatch while the new mask resolves, then select the first still-visible successor by source range. Validate reader request, engine generation and book again after suspension. Keep existing lookahead on unconditional text. Test both revealing and hiding a successor, repeated rotations, a hidden current range, completion, pause, reverse skip and navigation during the wait. Do not restart ordinary reflow.
 3. Separately fence cloud audio generation, prepared files and Media3 items by projection and source range. Keep the playing item when still applicable. Test delayed and reordered completions with a fake backend. Exercise Sync and detached mode, authored overlays and the illustration fixtures before resuming 3.6 through 3.9. No Stage 4 deletion yet.
 
+### 3.5c.1 · transient speech ranges
+
+BookUtterances records the authored UTF-16 interval for each engine unit and clips it again at a suffix start. Linear text needs just the endpoints. Nonlinear spans retain their clipped source runs for resolving a successor after regrouping. The same logical sentence ID can now identify multiple parts without collapsing their positions. No queue or persistence behavior changed. Tested grouped sentences, a page continuation and a 4,500-character unbroken sentence split at 2,000 and 4,000. Debug assembly, architecture, instrumentation compilation, 665 selected app tests and 3,223 shared tests passed.
+
 ## Android reading surface retirement · decision and validation
 
 Baseline 1271e796 on Doxa supersedes earlier instructions to decompose or improve the browser paths. Freeze the remaining search extraction here. Phases five through eight isolated browser capture, lifetime, turns and exit. Removing those dependencies first avoids splitting them again across search, navigation, speech and overlays. Keep the optimized render callback outside Scaffold, book identity, local pager reads and UI-thread save ordering. Keep shared renderer work easy to merge.

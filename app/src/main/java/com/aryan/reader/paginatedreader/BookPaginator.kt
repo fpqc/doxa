@@ -109,7 +109,8 @@ data class TtsChunk(
     val spokenText: String = text,
     val sentenceId: Long? = null,
     val visibleOffset: Int = -1,
-    val sectionTitle: String? = null
+    val sectionTitle: String? = null,
+    val authored: SpeechRange? = null
 ) {
     val sourceIndex: Int? get() = sentenceId?.ushr(32)?.toInt()
 }

@@ -3,6 +3,7 @@ package com.aryan.reader.epubreader
 import com.aryan.reader.epub.SourcePoint
 import com.aryan.reader.epub.SourceToc
 import com.aryan.reader.paginatedreader.TtsChunk
+import com.aryan.reader.paginatedreader.SpeechRange
 import com.aryan.reader.paginatedreader.data.IndexedBook
 import com.aryan.reader.paginatedreader.data.IndexedSource
 import com.aryan.reader.paginatedreader.data.SourcePageMap
@@ -43,7 +44,7 @@ internal class BookUtterances private constructor(val units: List<TtsChunk>) {
         if (delta == 0) return EpubSpeechStart(units, index)
         if (delta !in unit.text.indices) return null
         val text = unit.text.drop(delta)
-        val suffix = unit.copy(text = text, spokenText = text,
+        val suffix = unit.copy(text = text, spokenText = text, authored = unit.authored?.suffix(delta),
             visibleOffset = unit.visibleOffset + delta, startOffsetInSource = unit.startOffsetInSource + delta)
         return EpubSpeechStart(units.withInitialChunkOverride(index, suffix), index)
     }
@@ -82,7 +83,8 @@ private fun MutableList<TtsChunk>.appendSource(source: IndexedSource, map: Sourc
                 check(at >= pos)
                 val offset = start + at
                 add(TtsChunk(part, map.cfis[block.index].orEmpty(), block.origin + offset - block.start,
-                    sentenceId = id, visibleOffset = offset, sectionTitle = title))
+                    sentenceId = id, visibleOffset = offset, sectionTitle = title,
+                    authored = SpeechRange.clip(view.runs, offset, offset + part.length)))
                 pos = at + part.length
             }
             start = -1

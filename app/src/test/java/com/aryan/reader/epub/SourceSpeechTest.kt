@@ -29,13 +29,13 @@ import java.io.File
 class SourceSpeechTest {
     @get:Rule val temp = TemporaryFolder()
 
-    private suspend fun indexed(cache: File, width: Int = 600, split: Boolean = true): com.aryan.reader.paginatedreader.data.IndexedBook {
+    private suspend fun indexed(cache: File, width: Int = 600, split: Boolean = true, first: String = "One long sentence."): com.aryan.reader.paginatedreader.data.IndexedBook {
         val dir = temp.newFolder()
         val files = listOf("a", "b", "c", "d").mapIndexed { i, path -> SourceDocument(i, path, path) }
         val spine = SourceSpine(files, listOf(
             EpubTocEntry("Opening", "a", null, 0), EpubTocEntry("Second", "a", "two", 1),
             EpubTocEntry("Final", "d", "end", 0)))
-        File(dir, "a").writeText("""<p>One long sentence.</p><p id="two" class="wide">Wide only.</p>""")
+        File(dir, "a").writeText("""<p>$first</p><p id="two" class="wide">Wide only.</p>""")
         File(dir, "dot.png").writeBytes(java.util.Base64.getDecoder().decode(
             "iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mNk+A8AAQUBAScY42YAAAAASUVORK5CYII="))
         for (path in listOf("b", "c")) File(dir, path).writeText("""<img src="dot.png">""")
@@ -75,12 +75,30 @@ class SourceSpeechTest {
         val suffix = BookSpeech(book).onPage(1) { true } as SpeechRead.Sentence
         val entered = requireNotNull(stream.atPage(suffix))
         assertEquals("long sentence.", entered.chunks[entered.index].text)
+        val suffixRange = requireNotNull(entered.chunks[entered.index].authored)
+        assertEquals(4, suffixRange.start)
+        assertEquals(stream.units.first().authored?.end, suffixRange.end)
         val across = requireNotNull(stream.atPassage(3, "/4/0", 0, true))
         assertEquals("Across files.", across.chunks[across.index].text)
         assertEquals("Wide only.", across.chunks[across.index - 1].text)
         assertNull(BookUtterances.assemble(book) { false })
         val narrow = indexed(temp.newFolder(), width = 300)
         assertEquals(listOf(0, 3, 3), BookUtterances.assemble(narrow) { true }!!.units.map { it.sourceIndex })
+    }
+
+    @Test fun groupingAndLongSplitsKeepAuthoredRanges() = runBlocking {
+        val first = "First. Second."
+        val grouped = indexed(temp.newFolder(), first = first)
+        val merged = requireNotNull(BookUtterances.assemble(grouped) { true }).units.first()
+        assertEquals(first, merged.text)
+        assertEquals(first.length, merged.authored?.end)
+        val long = "a".repeat(4500)
+        val book = indexed(temp.newFolder(), first = long)
+        val parts = requireNotNull(BookUtterances.assemble(book) { true }).units.take(3)
+        assertEquals(long, parts.joinToString("") { it.text })
+        assertEquals(1, parts.map { it.sentenceId }.distinct().size)
+        assertEquals(listOf(0, 2000, 4000), parts.map { it.authored?.start })
+        assertEquals(listOf(2000, 4000, 4500), parts.map { it.authored?.end })
     }
 
     @Test fun authoredPositionsStayStableWhenAParagraphDisappears() = runBlocking {
