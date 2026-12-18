@@ -22,7 +22,7 @@ The veto removes existing boundaries only at short capitalized words or dotted i
 
 ## Cost
 
-Pixel Test #911–913 ran the English model in debug instrumentation with ONNX Runtime Android 1.32.0 CPU, one intra/inter-op thread, separate instrumentation processes. Setup took 124, 107 and 94 ms. After 10 warmups, 100 calls per size included tensor creation and reading the float buffer. The median of run medians was 5.64 / 10.97 / 21.09 ms for 128 / 256 / 500 padded bytes. Corresponding median p95 was 5.74 / 11.12 / 21.28 ms. These are isolated timings, excluding book parsing, feature selection, scheduling and text conversion. No GPU, energy or reader frame measurements. Pre-load PSS was unstable. Two runs gained about 44 MiB from before setup to after inference, one gained 87 MiB. Do not interpret this as a precise model footprint.
+Pixel Test #911Ã¢â‚¬â€œ913 ran the English model in debug instrumentation with ONNX Runtime Android 1.32.0 CPU, one intra/inter-op thread, separate instrumentation processes. Setup took 124, 107 and 94 ms. After 10 warmups, 100 calls per size included tensor creation and reading the float buffer. The median of run medians was 5.64 / 10.97 / 21.09 ms for 128 / 256 / 500 padded bytes. Corresponding median p95 was 5.74 / 11.12 / 21.28 ms. These are isolated timings, excluding book parsing, feature selection, scheduling and text conversion. No GPU, energy or reader frame measurements. Pre-load PSS was unstable. Two runs gained about 44 MiB from before setup to after inference, one gained 87 MiB. Do not interpret this as a precise model footprint.
 
 The uncompressed native libraries in the test APK total 36,399,584 bytes for ARM64 and 25,852,580 bytes for ARMv7. Model asset 4,063,047 bytes, 3,782,717 compressed. The test APK also includes x86 targets. A reduced operator build could be smaller. The ordinary test APK was restored in #914.
 
@@ -39,4 +39,27 @@ Keep external files under ignored build/sbd. Use JDK 24, Python 3.13 with numpy 
 
 Use only the shared ADB queue and Test user. Install matching debug and instrumentation APKs, run the individual instrumentation class with raw output via the supervised runner, and save the SentenceProbeTest output to build/sbd/pixel.txt. NeuralCostTest is the optional timing probe. Require successful queue and test results.
 
-Run `python scripts/sentence_probe/compare.py --pixel build/sbd/pixel.txt`. Omit --pixel to use ICU4J only for platform scoring. No weights or external corpora belong in Git.
+Run `python scripts/sentence_probe/compare.py --pixel build/sbd/pixel.txt`. Omit --pixel to use ICU4J only for platform scoring. The default run needs no ONNX or numpy. Add --neural to reproduce the original model runs. No weights or external corpora belong in Git.
+
+
+## English context veto
+
+Use `python scripts/sentence_probe/compare.py --pixel build/sbd/pixel.txt --all-genres --errors` with a JDK on PATH. The comparison compiles the same test-only Java filter used in Android instrumentation. Pixel Test #916â€“917 verified the original fixture. The additional Android assertions check decisions independently of the platform's own candidate list. There is no production integration or model dependency.
+
+The earlier speech veto tested short capitalized tokens and dotted uppercase initials only. It missed volume numbers (vol. II), lowercase abbreviations (e.g. Apples) and two speech attributions after quoted ! and ?. It also vetoed real endings after short names. The new candidate uses English ICU standard filtering followed by recognized titles, initials, reference markers followed by numbers, e.g./i.e. and common attribution words. It preserves every source character and only removes proposed breaks. Do not apply these English rules to other languages.
+
+| Sample | Old extra / missed | New extra / missed | Old â†’ new loss |
+| --- | ---: | ---: | ---: |
+| 64 development passages | 4 / 12 | 0 / 4 | 7.6 â†’ 1.2 |
+| 45 GUM fiction paragraphs | 1 / 8 | 0 / 8 | 3.4 â†’ 2.4 |
+| 518 additional GUM paragraphs | 31 / 57 | 31 / 39 | 48.1 â†’ 42.7 |
+
+The development cases and fiction errors informed the filter. The other genres were first scored after writing it. Remaining challenge misses involve street addresses ending in St. twice, U.S. followed by Army and a standalone A. before B. The additional genres expose bracketed citations, numbered lists, legal cases and disputed spoken punctuation. Do not assume zero errors in books.
+
+### Local EPUB sweep
+
+Compile Corpus.java and app/src/androidTest/java/epubreader/EnglishBoundaryVeto.java with JDK 24, jsoup 1.17.2 and ICU4J 76.1. Run Corpus with arguments for a UTF-8 input manifest (pool, tab, absolute EPUB path per line), a separate output TSV and worker count. Use ignored local files only. The scanner reads OPF spine content via jsoup, segments block text and compares two vetoes against ICU standard. Output contains only row numbers, pool, language, status and counts. Both is the intersection of vetoed boundaries. The comparison uses the same English settings on all inputs for stress coverage. Only the English subset informs English behavior. This is a splitter test, with no Doxa import, layout, playback or ground-truth boundary labels.
+
+Six workers took 193.5 s for 17,785 Gutenberg books, 194 library books and 8 W3C examples. All 17,987 yielded nonempty text across 262,765 documents and 32,613,673 blocks. A supplementary pass covered 11 local translation and 5 test EPUBs in 1.6 s. W3C examples contributed no internal sentence candidates.
+
+For 14,261 English-tagged inventory books, ICU proposed 35,016,585 internal breaks. The previous hybrid suppressed 2,201,279 and the new one suppressed 2,392,487. The overlap was 1,408,437. That restores 792,842 breaks and suppresses 984,050 others. In 192 English library books the veto count fell from 20,324 to 14,132 while Gutenberg rose from 2,180,955 to 2,378,355. Manually adjudicate a stratified sample of these disagreements before making a merge decision.

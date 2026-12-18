@@ -1,3 +1,4 @@
+import io.github.fpqc.doxa.epubreader.EnglishBoundaryVeto;
 import java.nio.charset.StandardCharsets;
 import java.text.BreakIterator;
 import java.util.*;
@@ -22,14 +23,20 @@ class Compare {
             var ml = Arrays.stream(model.sentPosDetect(text)).skip(1)
                 .map(s -> "" + s.getStart()).collect(Collectors.joining(","));
             var regex = speech.matcher(text).results().map(m -> "" + m.end()).collect(Collectors.joining(","));
-            System.out.println(ends + ";" + offsets(icu, text) + ";" + offsets(standard, text) + ";" + ml + ";" + regex);
+            System.out.println(ends + ";" + offsets(icu, text) + ";" + offsets(standard, text) + ";" + ml + ";" + regex + ";" + offsets(standard, text, true));
         }
     }
 
     private static String offsets(com.ibm.icu.text.BreakIterator iter, String text) {
+        return offsets(iter, text, false);
+    }
+
+    private static String offsets(com.ibm.icu.text.BreakIterator iter, String text, boolean filter) {
         iter.setText(text);
         var result = new StringJoiner(",");
-        for (int i = iter.next(); i > 0 && i < text.length(); i = iter.next()) result.add("" + i);
+        for (int i = iter.next(); i > 0 && i < text.length(); i = iter.next()) {
+            if (!filter || EnglishBoundaryVeto.keep(text, i)) result.add("" + i);
+        }
         return result.toString();
     }
 }
