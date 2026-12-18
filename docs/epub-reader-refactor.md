@@ -565,6 +565,10 @@ Signed Pixel Test #897 versus #899, identical 1,078,208-byte XHTML with distinct
 
 Next move TOC row fallback and destination lookup out of the host. Keep overview return state, scroll execution, composition and history writes with the UI. Validate missing targets, shared-page markers and both native presentations.
 
+### Experimental sentence boundaries
+
+Host extraction paused on experiment/sentence-boundaries at 1d57add8. See [offline results and setup](../scripts/sentence_probe/README.md). Pixel Test #907 and #911–914 validated the current splitter and measured a test-only CPU model. The speech-rule veto led the weighted English challenge, with no advantage over plain ICU on two independent fiction texts. Keep production unchanged while evaluating. No runtime or models bundled in Doxa.
+
 ## Android reading surface retirement · decision and validation
 
 Baseline 1271e796 on Doxa supersedes earlier instructions to decompose or improve the browser paths. Freeze the remaining search extraction here. Phases five through eight isolated browser capture, lifetime, turns and exit. Removing those dependencies first avoids splitting them again across search, navigation, speech and overlays. Keep the optimized render callback outside Scaffold, book identity, local pager reads and UI-thread save ordering. Keep shared renderer work easy to merge.

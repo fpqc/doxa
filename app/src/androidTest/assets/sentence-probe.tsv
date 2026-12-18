@@ -1,0 +1,64 @@
+title	We met St. John at dawn.|He waved.
+title	I hired Messrs. Smith and Jones.|They agreed.
+title	I saw Lieut. Dan at the gate.|He saluted.
+title	The Rev. Dr. Morgan arrived.|We stood.
+title	Capt. Alice Reed was late.|We waited.
+title	Col. Blimp interrupted.|Silence followed.
+title	I told Prof. Lang the news.|She nodded.
+title	Mrs. Hudson answered the door.|I entered.
+title	Miss Brown introduced Mr. Darcy.|He bowed.
+title	The Hon. James Green spoke.|We listened.
+title	Sgt. Pepper reported to Gen. Howe.|He waited.
+title	We asked Dr. Lee to join us.|She agreed.
+title	I wrote to Mlle. Duval.|We corresponded for years.
+title	The Rt. Hon. Edward Day attended.|He left early.
+name	A. A. Milne wrote the story.|We loved it.
+name	They met J. R. R. Tolkien at Oxford.|He smiled.
+name	John F. Kennedy spoke.|We listened.
+name	I met John Smith Jr. in July.|He was kind.
+name	The U.S. Army moved north.|They waited.
+name	She was a U.K. citizen.|She left.
+name	We met at 5 p.m. on Monday.|It rained.
+name	They left at 6 a.m. sharp.|I slept.
+name	She earned a Ph.D. in history.|He taught law.
+reference	See Fig. 4 for details.|It is clear.
+reference	Read vol. II before returning.|Thanks.
+reference	See pp. 28 to 32.|Take notes.
+reference	They met on Jan. 1 in Boston.|It snowed.
+reference	He lived on St. James St. in London.|We visited.
+reference	Bus No. 12 came.|I boarded.
+reference	She bought tea, bread, etc. for lunch.|We ate.
+reference	Bring fruit, e.g. Apples from Kent, if possible.|Thanks.
+reference	The value was 3.14 exactly.|We checked.
+reference	Visit example.org today.|It works.
+end	I live on Main St.|John lives nearby.
+end	His address was 10 King St.|Mary knew it.
+end	They went to the U.S.|Army life was hard.
+end	We left at 6 p.m.|Dan stayed behind.
+end	She met John Smith Jr.|He agreed.
+end	She earned a Ph.D.|Then she left.
+end	Bring tea, bread, etc.|We leave tomorrow.
+end	The answer was A.|B was wrong.
+end	Our captain said no.|We turned back.
+end	We went to Bath.|The river was high.
+end	It was May.|June was warmer.
+end	He called Dan.|She called John.
+end	He was Mr. Smith.|Lieut. Dan knew him.
+dialogue	“Come here,” said St. John.|“Now.”
+dialogue	“Stop!” he cried.|She ran.
+dialogue	“Where?” asked Lieut. Dan.|I pointed.
+dialogue	“I agree.”|She closed the book.
+dialogue	He said, “Go.”|Then he left.
+dialogue	She whispered, “Mr. Smith is here.”|I rose.
+dialogue	“Hello, Dr. Jones!”|“Good morning.”
+dialogue	She hesitated… then spoke.|We listened.
+dialogue	The book was called “Home.”|It sold well.
+dialogue	“Wait . . . please,” she said.|I stopped.
+control	I am here.|You are there.|We are ready.
+control	A dog barked.|A cat slept.
+control	Is it ready?|Yes!|Let us go.
+control	He read the book.|She listened.
+control	We crossed the bridge.|Nothing happened.
+control	The sky darkened.|Rain began.|We ran.
+control	A smile 😊 vanished.|Zoë waited.
+control	The sun set.|Élodie went home.

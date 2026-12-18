@@ -1,0 +1,12 @@
+// Explicitly opt into a test-only CPU benchmark with -I scripts/sentence_probe/mobile.gradle.
+gradle.beforeProject { p ->
+    if (p.path == ':app') {
+        p.pluginManager.withPlugin('com.android.application') {
+            def data = p.rootProject.file('build/sbd')
+            p.dependencies.add('androidTestImplementation', p.files(new File(data, 'ort.aar')))
+            def tests = p.android.sourceSets.getByName('androidTest')
+            tests.java.srcDir(p.rootProject.file('scripts/sentence_probe/android'))
+            tests.assets.srcDir(new File(data, 'mobile'))
+        }
+    }
+}
