@@ -321,7 +321,7 @@ Gutenberg 10814 exposed a real source-order error in files 2 and 3. A parent lis
 
 Architecture, instrumentation compilation, 804 selected app tests and 3,223 shared tests passed. Signed aligned APK de984057e769d08943947831273fa8e06fc061e5e5d45e9de002f37429a4142a. Pixel Test 593–594 verified installed bytes, War and Peace reopen, vertical text and paginated return to the same passage. No performance testing. Address issue #1 before changing the speech transport.
 
-### Stage 3.3 · [issue #1](https://github.com/fpqc/doxa/issues/1) remains open
+### Stage 3.3 · [issue #1](https://github.com/fpqc/doxa/issues/1) interaction contract
 
 The owner clarified the interaction after debe8dd7. That interim change stops the unwanted jump but also disables ordinary following. Track whether the viewport is following separately from the Sync setting.
 
@@ -332,7 +332,7 @@ The owner clarified the interaction after debe8dd7. That interim change stops th
 
 Cover both modes, spreads and overview in tests. On Pixel Test, play across a boundary while attached and again with overview open. Browse away, let speech cross several chunks and a file boundary, verify the chosen view stays put, tap return and let speech cross another page without further input. Verify a second detachment. Check the saved reading position while detached. Prior sessions 596 and 599 verified only staying away and one explicit return. They do not prove automatic following after return.
 
-The original-file renderer and vertical line mapping are available. Replace per-file service arrays in 3.1 before implementing the interaction above.
+The 3.1 transport and 3.2 book session are live. The 3.3 attachment change passed paginated and vertical checks. Include spreads and lifecycle persistence in the 3.8 matrix. Next validate Sync in 3.4.
 
 ### Issue #1 · interim behavior at debe8dd7, superseded above
 
@@ -357,6 +357,12 @@ Debug assembly, architecture, instrumentation compilation, 657 selected app and 
 Page, vertical locator and selected passage starts now prepare the book once per paginator, then apply replacements off Main with request checks. The service publishes the source and section of each unit for native and streamed playback. Book completion bypasses file continuation in foreground and background. Paused Previous updates notification metadata too. Legacy handoff code remains for retirement. This first implementation retains all assembled units during playback. Measure that cost at 3.9. Missing bindings currently reject the start. Exercise long books and imports in 3.8.
 
 Architecture, debug assembly, instrumentation compilation, 658 selected app and 3,223 shared tests passed. Pixel Test #619–621 exposed a stale paused media item and missed follow on closing controls. After correction #622–624 verified a separate debug install, Previous from Harbor (file 4) to Forest (file 3), paused Android metadata, resumed audio and viewport on Forest and automatic advancement to Harbor with matching highlight. Device-native speech only. Illustration dwell and reflow are separate 3.4 checks.
+
+### 3.3 · attached and detached viewport
+
+Keep attachment across opening controls, passage changes and file boundaries. Manual browsing detaches with Sync off. Return reattaches. Vertical highlights and visibility checks now distinguish identical CFIs in different files. Splitting the navigation layers out of the Scaffold callback fixed an ART verifier rejection in the first debug attempt (#625–628).
+
+Architecture, instrumentation compilation, assembly, 658 selected app tests and 3,223 shared tests passed. Pixel Test #629 cold-opened the corrected APK. #630–633 followed into Cloud in overview, then held River through Forest, Harbor and Sunrise. #636 returned from Harbor to Cloud, automatically followed into Forest and detached again. #640–641 uncovered a duplicate vertical highlight. #642–645 checked the correction, vertical manual scroll, return, Sync restoration and paginated opening page. Recheck paired pages and persistence in 3.8. GitHub issue status unchanged.
 
 ## Android reading surface retirement · decision and validation
 

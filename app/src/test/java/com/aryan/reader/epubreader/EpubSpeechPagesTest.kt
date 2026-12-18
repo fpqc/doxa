@@ -9,13 +9,18 @@ import org.jsoup.Jsoup
 
 @OptIn(ExperimentalCoroutinesApi::class)
 class EpubSpeechPagesTest {
-    @Test fun unsyncedPlaybackNeverTakesTheViewportBackAfterAnExplicitReturn() {
-        assertFalse(speechCanNavigate(sync = false))
-        assertTrue(speechCanNavigate(sync = false, explicitReturn = true))
-        assertFalse(speechCanNavigate(sync = false))
-        assertTrue(speechCanNavigate(sync = true))
+    @Test fun browsingDetachesUntilReturnEvenAcrossChunkAndFileChanges() {
+        var view = SpeechViewport.Attached
+        assertTrue(view.follows(false))
+        assertEquals(view, view.browse(sync = false, active = false))
+        assertEquals(view, view.browse(sync = true, active = true))
+        view = view.browse(sync = false, active = true)
+        assertFalse(view.follows(false))
+        assertTrue(view.follows(true))
+        view = SpeechViewport.Attached
+        assertTrue(view.follows(false))
+        assertFalse(view.browse(false, true).follows(false))
     }
-
 
     private fun pages(book: String): List<Boolean> {
         val contents = mutableMapOf<String, String>()

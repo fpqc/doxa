@@ -811,9 +811,10 @@ fun EpubReaderHost(
     var pendingTtsLocateRequest by remember { mutableStateOf(false) }
     var pendingTtsLocateReason by remember { mutableStateOf<String?>(null) }
     var hasQueuedInitialTtsLocate by remember(epubBook.title) { mutableStateOf(false) }
-    var isDetachedFromVerticalTts by remember { mutableStateOf(false) }
-    var detachedVerticalTtsChunkKey by remember { mutableStateOf<String?>(null) }
-    var suppressNextVerticalTtsDetach by remember { mutableStateOf(false) }
+    var syncSpeechOnTurn by remember(context, bookId) { mutableStateOf(loadReadAloudSync(context)) }
+    var speechView by rememberSaveable(bookId) { mutableStateOf(SpeechViewport.Attached) }
+
+
 
     val lastHighlightClickTimeState = remember { mutableLongStateOf(0L) }
     var lastHighlightClickTime by lastHighlightClickTimeState
@@ -1329,7 +1330,7 @@ fun EpubReaderHost(
     fun buildTtsDiagState(): String {
         val sourceCfiPreview = ttsState.sourceCfi?.take(48)
         return "render=$currentRenderMode currentChapter=$currentChapterIndex activeTtsChapter=${getActiveTtsChapterIndex()} " +
-            "pendingLocate=$pendingTtsLocateRequest locateReason=$pendingTtsLocateReason detached=$isDetachedFromVerticalTts suppressDetach=$suppressNextVerticalTtsDetach " +
+            "pendingLocate=$pendingTtsLocateRequest locateReason=$pendingTtsLocateReason view=$speechView " +
             "ttsCfi=$sourceCfiPreview"
     }
 
@@ -1337,33 +1338,28 @@ fun EpubReaderHost(
         Timber.tag("TTS_CHAPTER_CHANGE_DIAG").d("$message | ${buildTtsDiagState()}")
     }
 
-    fun currentTtsChunkKey(): String? {
-        val cfi = ttsState.sourceCfi?.takeIf { it.isNotBlank() } ?: return null
-        val offset = ttsState.startOffsetInSource.takeIf { it >= 0 } ?: return null
-        return "$cfi@$offset"
-    }
-
     fun queuePendingTtsLocate(reason: String) {
         pendingTtsLocateReason = reason
         pendingTtsLocateRequest = true
     }
 
-    fun detachVerticalReaderFromTts(reason: String) {
-        logTtsChapterDiag("Detaching vertical reader from active TTS chapter. reason=$reason")
-        isDetachedFromVerticalTts = true
-        detachedVerticalTtsChunkKey = currentTtsChunkKey()
-        pendingTtsLocateRequest = false
-        pendingTtsLocateReason = null
-        navigation.isNavigatingToPosition = false
-        suppressNextVerticalTtsDetach = false
+    fun browseAway() {
+        speechView = speechView.browse(syncSpeechOnTurn, isActiveReaderTtsForCurrentBook())
+        if (speechView == SpeechViewport.Detached) {
+            pendingTtsLocateRequest = false
+            pendingTtsLocateReason = null
+        }
     }
+
+    val followsSpeech = speechView.follows(syncSpeechOnTurn)
+    val latestBrowseAway by rememberUpdatedState(::browseAway)
 
     fun clearPendingTtsRelocationState(reason: String) {
         logTtsChapterDiag("Clearing pending TTS relocation state. reason=$reason")
         pendingTtsLocateRequest = false
         pendingTtsLocateReason = null
         navigation.isNavigatingToPosition = false
-        suppressNextVerticalTtsDetach = false
+        browseAway()
     }
 
     suspend fun saveResolvedLocatorPosition(locator: Locator, sourceCfi: String?) {
@@ -1591,7 +1587,6 @@ fun EpubReaderHost(
     // reader to confirm stopping it was one tap too many, and the listen bar's stop button is the
     // visible way out. The chrome renders this same state as unavailable, so the press is never a
     // surprise.
-    var syncSpeechOnTurn by remember(context, bookId) { mutableStateOf(loadReadAloudSync(context)) }
 
     val syncController = remember(bookId) { ReadAloudSyncController() }
     val syncLifecycle = LocalLifecycleOwner.current.lifecycle
@@ -1680,6 +1675,7 @@ fun EpubReaderHost(
             isAutoScrollModeActive = false
             isAutoScrollPlaying = false
         }
+        speechView = SpeechViewport.Attached
         enterSyncedReading()
         Timber.d("TTS button clicked: Starting TTS")
 
@@ -1810,6 +1806,7 @@ fun EpubReaderHost(
         }
 
         requestSpeechPermission {
+            speechView = SpeechViewport.Attached
             val request = ReaderSpeechRequests.next()
             if (syncSpeechOnTurn) {
                 enterSyncedReading()
@@ -1949,6 +1946,7 @@ fun EpubReaderHost(
     }
     val turnReaderPage: suspend (Int) -> Unit = turn@{ target ->
         if (target == paginatedPagerState.currentPage) return@turn
+        browseAway()
         val sequence = beginSpeechTurn()
         try {
             if (motionPolicy.shouldAnimate(prefs.isPageTurnAnimationEnabled)) {
@@ -1962,11 +1960,14 @@ fun EpubReaderHost(
     val beginDragSpeechTurn by rememberUpdatedState(::beginSpeechTurn)
     val finishDragSpeechTurn by rememberUpdatedState(::finishSpeechTurn)
     LaunchedEffect(bookId, paginatedPagerState, syncSpeechOnTurn, currentRenderMode) {
-        if (!syncSpeechOnTurn || currentRenderMode != RenderMode.PAGINATED) return@LaunchedEffect
+        if (currentRenderMode != RenderMode.PAGINATED) return@LaunchedEffect
         val turns = mutableMapOf<DragInteraction.Start, Long>()
         paginatedPagerState.interactionSource.interactions.collect { interaction ->
             when (interaction) {
-                is DragInteraction.Start -> turns[interaction] = beginDragSpeechTurn()
+                is DragInteraction.Start -> {
+                    latestBrowseAway()
+                    turns[interaction] = beginDragSpeechTurn()
+                }
                 is DragInteraction.Stop -> turns.remove(interaction.start)?.let(finishDragSpeechTurn)
                 is DragInteraction.Cancel -> turns.remove(interaction.start)?.let(finishDragSpeechTurn)
             }
@@ -1992,7 +1993,7 @@ fun EpubReaderHost(
             if (newIndex == null) applySync(SyncEvent.Stop)
         },
         onNavigateToChapter = advance@{ nextIndex ->
-            if (!speechCanNavigate(syncSpeechOnTurn)) return@advance
+            if (!followsSpeech) return@advance
             Timber.tag(TAG_LINK_NAV)
                 .d("[CHAPTER-NAV] source=TTS_CHAPTER_CHANGE, from=$currentChapterIndex, to=$nextIndex")
             Timber.tag("TTS_CHAPTER_CHANGE_DIAG").d("TtsSessionObserver triggered onNavigateToChapter to: $nextIndex")
@@ -2017,7 +2018,7 @@ fun EpubReaderHost(
     )
 
     TtsHighlightHandler(
-        follow = speechCanNavigate(syncSpeechOnTurn) && !showBars && isActiveReaderTtsForCurrentBook(),
+        follow = followsSpeech && (!syncSpeechOnTurn || !showBars) && isActiveReaderTtsForCurrentBook(),
         beforeFollow = follow@{ target ->
             val from = paginatedPagerState.currentPage
             val book = paginator as? BookPaginator ?: return@follow true
@@ -2036,7 +2037,7 @@ fun EpubReaderHost(
             finished
         },
         manualSpeechTurnActive = { syncController.state.phase is SyncPhase.Turning ||
-            syncController.state.phase is SyncPhase.Waiting || showBars },
+            syncController.state.phase is SyncPhase.Waiting || (syncSpeechOnTurn && showBars) },
         ttsState = ttsState,
         currentRenderMode = currentRenderMode,
         paginator = paginator,
@@ -2221,10 +2222,9 @@ fun EpubReaderHost(
         ttsState.startOffsetInSource,
         ttsState.chapterIndex,
         ttsChapterIndex,
-        isDetachedFromVerticalTts
+        speechView
     ) {
-        if (!isNativeVerticalMode || !speechCanNavigate(syncSpeechOnTurn)) return@LaunchedEffect
-        if (isDetachedFromVerticalTts) return@LaunchedEffect
+        if (!isNativeVerticalMode || !followsSpeech) return@LaunchedEffect
         if (!isActiveReaderTtsForCurrentBook()) return@LaunchedEffect
         if (ttsState.currentText.isNullOrBlank()) return@LaunchedEffect
 
@@ -2360,23 +2360,12 @@ fun EpubReaderHost(
         ttsState.chapterIndex,
         ttsChapterIndex,
         ttsState.sourceCfi,
-        isDetachedFromVerticalTts
+        speechView
     ) {
         if (!pendingTtsLocateRequest) return@LaunchedEffect
-        if (!speechCanNavigate(syncSpeechOnTurn, pendingTtsLocateReason == TTS_LOCATE_REASON_OVERLAY) ||
+        if (!followsSpeech ||
             !isActiveReaderTtsForCurrentBook()) {
             logTtsChapterDiag("Dropping pending TTS locate because session is no longer active for this book")
-            pendingTtsLocateRequest = false
-            pendingTtsLocateReason = null
-            return@LaunchedEffect
-        }
-
-        if (
-            currentRenderMode == RenderMode.VERTICAL_SCROLL &&
-            isDetachedFromVerticalTts &&
-            pendingTtsLocateReason != TTS_LOCATE_REASON_OVERLAY
-        ) {
-            logTtsChapterDiag("Dropping automatic TTS locate because the vertical reader is intentionally detached")
             pendingTtsLocateRequest = false
             pendingTtsLocateReason = null
             return@LaunchedEffect
@@ -2392,103 +2381,16 @@ fun EpubReaderHost(
         }
     }
 
-    LaunchedEffect(
-        currentRenderMode,
-        currentChapterIndex,
-        ttsState.playbackSource,
-        ttsState.chapterIndex,
-        ttsChapterIndex
-    ) {
-        if (currentRenderMode != RenderMode.VERTICAL_SCROLL) return@LaunchedEffect
-        if (!isActiveReaderTtsForCurrentBook()) {
-            logTtsChapterDiag("Vertical detach effect resetting because active reader TTS is unavailable")
-            isDetachedFromVerticalTts = false
-            detachedVerticalTtsChunkKey = null
-            suppressNextVerticalTtsDetach = false
-            return@LaunchedEffect
-        }
-
-        val activeTtsChapterIndex = getActiveTtsChapterIndex() ?: return@LaunchedEffect
-        if (currentChapterIndex == activeTtsChapterIndex) {
-            logTtsChapterDiag("Vertical detach effect cleared because reader is back on the active TTS chapter")
-            suppressNextVerticalTtsDetach = false
-            isDetachedFromVerticalTts = false
-            detachedVerticalTtsChunkKey = null
-            return@LaunchedEffect
-        }
-
-        if (suppressNextVerticalTtsDetach) {
-            val hasPendingProgrammaticNavigation =
-                navigation.isNavigatingToPosition
-            if (hasPendingProgrammaticNavigation) {
-                logTtsChapterDiag("Vertical detach suppression consumed after programmatic TTS navigation")
-                suppressNextVerticalTtsDetach = false
-                return@LaunchedEffect
-            }
-
-            logTtsChapterDiag("Ignoring stale vertical detach suppression and honoring manual chapter movement")
-            suppressNextVerticalTtsDetach = false
-        }
-
-        if (!isDetachedFromVerticalTts) {
-            detachVerticalReaderFromTts("chapter_mismatch")
-        }
-    }
-
-    LaunchedEffect(
-        currentRenderMode,
-        syncSpeechOnTurn,
-        isDetachedFromVerticalTts,
-        ttsState.sourceCfi,
-        ttsState.startOffsetInSource,
-        ttsState.chapterIndex,
-        ttsChapterIndex
-    ) {
-        if (currentRenderMode != RenderMode.VERTICAL_SCROLL) return@LaunchedEffect
-        if (!speechCanNavigate(syncSpeechOnTurn) || !isDetachedFromVerticalTts) return@LaunchedEffect
-        if (!isActiveReaderTtsForCurrentBook()) return@LaunchedEffect
-
-        val currentChunkKey = currentTtsChunkKey() ?: return@LaunchedEffect
-        val detachedChunkKey = detachedVerticalTtsChunkKey
-
-        if (detachedChunkKey == null) {
-            logTtsChapterDiag("Detached vertical reader recorded first observed TTS chunk key")
-            detachedVerticalTtsChunkKey = currentChunkKey
-            return@LaunchedEffect
-        }
-
-        if (currentChunkKey == detachedChunkKey) {
-            logTtsChapterDiag("Detached vertical reader waiting for next TTS chunk boundary before rejoining")
-            return@LaunchedEffect
-        }
-
-        logTtsChapterDiag("Detached vertical reader detected next TTS chunk boundary and will try to rejoin")
-        if (navigateToActiveTtsPosition("chunk_follow")) {
-            logTtsChapterDiag("Detached vertical reader rejoined active TTS chapter successfully")
-            isDetachedFromVerticalTts = false
-            detachedVerticalTtsChunkKey = null
-        } else {
-            logTtsChapterDiag("Detached vertical reader failed to rejoin on this chunk boundary")
-        }
-    }
-
     val lifecycleOwner = LocalLifecycleOwner.current
     val latestFlushInMemoryReadingPosition by rememberUpdatedState<(String) -> Unit>({ reason ->
         flushInMemoryReadingPosition(reason)
     })
-    val latestFollowSpeech by rememberUpdatedState(syncSpeechOnTurn && isActiveReaderTtsForCurrentBook())
+    val latestFollowSpeech by rememberUpdatedState(followsSpeech && isActiveReaderTtsForCurrentBook())
     val latestSaveActiveTtsPosition by rememberUpdatedState<suspend (String) -> Boolean>({ reason ->
         saveActiveTtsPosition(reason)
     })
-    val latestIsDetachedFromVerticalTts by rememberUpdatedState(isDetachedFromVerticalTts)
-    val latestCurrentRenderMode by rememberUpdatedState(currentRenderMode)
     val latestQueueLifecycleTtsLocate by rememberUpdatedState({
-        if (latestCurrentRenderMode == RenderMode.VERTICAL_SCROLL && latestIsDetachedFromVerticalTts) {
-            logTtsChapterDiag("Lifecycle resume skipped automatic TTS locate because the vertical reader is detached")
-        } else {
-            logTtsChapterDiag("Lifecycle resume queued a TTS locate request")
-            queuePendingTtsLocate(TTS_LOCATE_REASON_LIFECYCLE_RESUME)
-        }
+        queuePendingTtsLocate(TTS_LOCATE_REASON_LIFECYCLE_RESUME)
     })
 
     DisposableEffect(lifecycleOwner) {
@@ -2937,6 +2839,7 @@ fun EpubReaderHost(
         target: SharedReaderLocator?,
         currentLocator: SharedReaderLocator? = currentEpubJumpLocator()
     ) {
+        if (target != null && target != currentLocator) browseAway()
         lastJumpUsesSlider = false
         epubJumpHistory = epubJumpHistory.record(
             currentLocator = currentLocator,
@@ -3307,6 +3210,7 @@ fun EpubReaderHost(
     val isTtsSessionActive =
         (ttsState.currentText != null || ttsState.isLoading) && ttsState.playbackSource == "READER"
     val changePageSync: (Boolean) -> Unit = { enabled ->
+        speechView = SpeechViewport.Attached
         syncSpeechOnTurn = enabled
         saveReadAloudSync(context, enabled)
         Toast.makeText(
@@ -3378,6 +3282,7 @@ fun EpubReaderHost(
             motionPolicy = motionPolicy,
             navigation = navigation,
             searchSession = search,
+            onBrowse = ::browseAway,
             paginatedPagerState = paginatedPagerState,
             userHighlights = userHighlights,
             epubBook = epubBook,
@@ -3405,6 +3310,7 @@ fun EpubReaderHost(
                 }
             },
             onOverviewPageSelected = if (pageOverviewOpen) { spread ->
+                if (spread != paginatedPagerState.currentPage) browseAway()
                 if (searchState.isSearchActive) {
                     keyboardController?.hide()
                     focusManager.clearFocus()
@@ -4007,6 +3913,7 @@ fun EpubReaderHost(
                     nativeVerticalLocationState,
                     { locatorConverter.getLocatorFromCfi(epubBook, chapter, cfi) },
                 ) {
+                    speechView = SpeechViewport.Attached
                     showBars = false
                     queuePendingTtsLocate(TTS_LOCATE_REASON_OVERLAY)
                 }
@@ -4068,6 +3975,80 @@ fun EpubReaderHost(
             null
         }
 
+        val navigationLayers: @Composable BoxScope.(androidx.compose.ui.unit.Dp) -> Unit = { paddingAboveJumpBar ->
+            EpubFootnoteNavigationSheet(
+                navigation = navigation,
+                epubBook = epubBook,
+                chapters = chapters,
+                paginator = paginator,
+                scope = scope,
+                currentChapterIndex = currentChapterIndex,
+                currentRenderMode = currentRenderMode,
+                jumpToBookPage = { page, locator -> scrollPaginatedToJumpPage(page, locator) },
+                effectiveBg = effectiveBg,
+                effectiveText = effectiveText,
+                currentJumpLocator = { currentEpubJumpLocator() },
+                onDestinationResolved = { destination, currentOrigin, targetPage, jumpTarget ->
+                    lastKnownLocator = destination
+                    recordEpubJump(jumpTarget, currentOrigin)
+                },
+                scrollToNativeLocator = { locator, fallbackPage, fallbackChapterIndex ->
+                    requestNativeVerticalLocatorScroll(
+                        locator = locator,
+                        fallbackPage = fallbackPage,
+                        fallbackChapterIndex = fallbackChapterIndex
+                    )
+                },
+            )
+
+            EpubReaderPageSliderLayer(
+                returnPage = returnBookPage.takeIf { pageOverviewOpen },
+                returnImage = overviewReturn?.thumbnail,
+                onOverviewBookmark = searchActions.overviewJump,
+                bookmarkPages = if (currentRenderMode == RenderMode.PAGINATED) recentBookmarkPages else emptyList(),
+                onOpenChapters = openChapters,
+                slider = slider,
+                scope = scope,
+                isVisible = epubSliderChromeVisible,
+                overviewOpen = pageOverviewOpen,
+                totalPages = when {
+                    isNativeVerticalMode -> nativeVerticalTotalPages
+                    else -> paginatedPagerState.pageCount
+                },
+                isTwoPageSpread = isTwoPageSpread,
+                totalBookPageCount = totalBookPageCount(),
+                currentRenderMode = currentRenderMode,
+                nativeVerticalTotalPages = nativeVerticalTotalPages,
+                paddingAboveJumpBar = paddingAboveJumpBar,
+                isPageInfoVisible = isPageInfoVisible,
+                pageInfoPosition = prefs.pageInfoPosition,
+                pageInfoBarHeight = pageInfoBarHeight,
+                colors = epubReaderSliderColors,
+                motionPolicy = motionPolicy,
+                modifier = Modifier.align(Alignment.BottomCenter),
+                currentJumpLocator = { currentEpubJumpLocator() },
+                recordJump = { target, origin -> recordEpubJump(target, origin) },
+                jumpTargetForPage = { page -> sliderJumpTargetForPage(page) },
+                scrollNativeProgress = { progress -> browseAway(); requestNativeVerticalProgressScroll(progress) },
+                jumpToOverviewSpread = { spread ->
+                    browseAway()
+                    scope.launch(start = CoroutineStart.UNDISPATCHED) { paginatedJump.toSpread(spread) }
+                },
+                scrollToPaginatedPage = { page ->
+                    browseAway()
+                    if (pageOverviewOpen) paginatedPagerState.requestScrollToPage(page)
+                    else scope.launch { paginatedPagerState.scrollToPage(page) }
+                },
+                paginatedJumpLocatorForPage = { spread ->
+                    (paginator as? BookPaginator)?.getLocatorForPage(spreadToBookPage(spread))
+                },
+                jumpPaginatedToPage = { spread, targetLocator ->
+                    browseAway()
+                    scrollPaginatedToJumpPage(spreadToBookPage(spread), targetLocator)
+                }
+            )
+        }
+
         SharedMobileReaderScaffold(
             snackbarHost = { SnackbarHost(snackbarHostState) },
             contentWindowInsets = WindowInsets.statusBars,
@@ -4107,12 +4088,14 @@ fun EpubReaderHost(
                 }
 
                 fun scrollVerticalReaderBy(deltaPx: Int) {
+                    latestBrowseAway()
                     verticalScrollRequests.nativeVerticalScrollDeltaRequestId += 1L
                     verticalScrollRequests.nativeVerticalScrollDeltaAnimated = false
                     verticalScrollRequests.nativeVerticalScrollDeltaRequest = deltaPx.toFloat()
                 }
 
                 fun navigateReaderPage(targetPage: Int) {
+                    latestBrowseAway()
                     when {
                         isNativeVerticalMode -> {
                             val lastPage = (nativeVerticalTotalPages - 1).coerceAtLeast(0)
@@ -5195,74 +5178,7 @@ fun EpubReaderHost(
                     onSearchLookup = { text -> onSearchLookup(text) }
                 )
 
-                EpubFootnoteNavigationSheet(
-                    navigation = navigation,
-                    epubBook = epubBook,
-                    chapters = chapters,
-                    paginator = paginator,
-                    scope = scope,
-                    currentChapterIndex = currentChapterIndex,
-                    currentRenderMode = currentRenderMode,
-                    jumpToBookPage = { page, locator -> scrollPaginatedToJumpPage(page, locator) },
-                    effectiveBg = effectiveBg,
-                    effectiveText = effectiveText,
-                    currentJumpLocator = { currentEpubJumpLocator() },
-                    onDestinationResolved = { destination, currentOrigin, targetPage, jumpTarget ->
-                        lastKnownLocator = destination
-                        recordEpubJump(jumpTarget, currentOrigin)
-                    },
-                    scrollToNativeLocator = { locator, fallbackPage, fallbackChapterIndex ->
-                        requestNativeVerticalLocatorScroll(
-                            locator = locator,
-                            fallbackPage = fallbackPage,
-                            fallbackChapterIndex = fallbackChapterIndex
-                        )
-                    },
-                )
-
-                EpubReaderPageSliderLayer(
-                    returnPage = returnBookPage.takeIf { pageOverviewOpen },
-                    returnImage = overviewReturn?.thumbnail,
-                    onOverviewBookmark = searchActions.overviewJump,
-                    bookmarkPages = if (currentRenderMode == RenderMode.PAGINATED) recentBookmarkPages else emptyList(),
-                    onOpenChapters = openChapters,
-                    slider = slider,
-                    scope = scope,
-                    isVisible = epubSliderChromeVisible,
-                    overviewOpen = pageOverviewOpen,
-                    totalPages = when {
-                        isNativeVerticalMode -> nativeVerticalTotalPages
-                        else -> paginatedPagerState.pageCount
-                    },
-                    isTwoPageSpread = isTwoPageSpread,
-                    totalBookPageCount = totalBookPageCount(),
-                    currentRenderMode = currentRenderMode,
-                    nativeVerticalTotalPages = nativeVerticalTotalPages,
-                    paddingAboveJumpBar = paddingAboveJumpBar,
-                    isPageInfoVisible = isPageInfoVisible,
-                    pageInfoPosition = prefs.pageInfoPosition,
-                    pageInfoBarHeight = pageInfoBarHeight,
-                    colors = epubReaderSliderColors,
-                    motionPolicy = motionPolicy,
-                    modifier = Modifier.align(Alignment.BottomCenter),
-                    currentJumpLocator = { currentEpubJumpLocator() },
-                    recordJump = { target, origin -> recordEpubJump(target, origin) },
-                    jumpTargetForPage = { page -> sliderJumpTargetForPage(page) },
-                    scrollNativeProgress = { progress -> requestNativeVerticalProgressScroll(progress) },
-                    jumpToOverviewSpread = { spread ->
-                        scope.launch(start = CoroutineStart.UNDISPATCHED) { paginatedJump.toSpread(spread) }
-                    },
-                    scrollToPaginatedPage = { page ->
-                        if (pageOverviewOpen) paginatedPagerState.requestScrollToPage(page)
-                        else scope.launch { paginatedPagerState.scrollToPage(page) }
-                    },
-                    paginatedJumpLocatorForPage = { spread ->
-                        (paginator as? BookPaginator)?.getLocatorForPage(spreadToBookPage(spread))
-                    },
-                    jumpPaginatedToPage = { spread, targetLocator ->
-                        scrollPaginatedToJumpPage(spreadToBookPage(spread), targetLocator)
-                    }
-                )
+                navigationLayers(paddingAboveJumpBar)
             }
         }
 

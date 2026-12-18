@@ -222,6 +222,7 @@ internal fun NativeVerticalReaderScreen(
     bookReplacementPreferences: ReaderBookReplacementPreferences = ReaderBookReplacementPreferences(),
     bookReplacementFileId: String? = bookId,
     ttsHighlightInfo: SharedPlaybackFragment?,
+    speechSource: Int?,
     initialLocator: Locator? = null,
     initialPageIndexInBook: Int = 0,
     scrollRequestPage: Int? = null,
@@ -642,7 +643,7 @@ internal fun NativeVerticalReaderScreen(
             keepVisible: Boolean = false,
         ): Boolean {
             if (locator == null) return false
-            if (keepVisible && syncTarget != null && ttsHighlightInfo != null) {
+            if (keepVisible && ttsHighlightInfo != null && speechMatchesChapter(speechSource, locator.chapterIndex)) {
                 if (manualSpeechScroll || nativeSpeechLinesInViewport(rootWindowBounds, blockLayoutMap).any {
                         it.sourceIndex == locator.chapterIndex &&
                             it.intersects(ttsHighlightInfo.blockCfi, ttsHighlightInfo.startAbs, ttsHighlightInfo.length)
@@ -1239,7 +1240,7 @@ internal fun NativeVerticalReaderScreen(
                                     hideImages = hideImages,
                                     searchMark = searchMark?.inChapter(chapterIndex),
                                     searchHighlightColor = searchHighlightColor,
-                                    ttsHighlightInfo = ttsHighlightInfo,
+                                    ttsHighlightInfo = ttsHighlightInfo.takeIf { speechMatchesChapter(speechSource, chapterIndex) },
                                     ttsHighlightColor = ttsHighlightColor,
                                     textMeasurer = textMeasurer,
                                     onLinkClickCallback = onLinkClickCallback,

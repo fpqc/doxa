@@ -58,7 +58,10 @@ internal suspend fun BookPaginator.nextSpeechChapter(
     return null
 }
 
-/** Automatic playback changes the read head. Only Sync couples that change
- * to the viewport. The explicit return button is available with Sync off. */
-internal fun speechCanNavigate(sync: Boolean, explicitReturn: Boolean = false): Boolean =
-    sync || explicitReturn
+/** Browsing only changes where the reader looks. Sync retargets audio separately. */
+internal enum class SpeechViewport {
+    Attached, Detached;
+
+    fun browse(sync: Boolean, active: Boolean) = if (active && !sync) Detached else this
+    fun follows(sync: Boolean) = sync || this == Attached
+}
