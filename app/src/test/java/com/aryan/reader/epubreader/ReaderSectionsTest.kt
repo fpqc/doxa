@@ -5,6 +5,18 @@ import org.junit.Assert.*
 import org.junit.Test
 
 class ReaderSectionsTest {
+    @Test fun fileBoundariesAvoidProjectionAndInlineMarkersStillUseTheExactPoint() = kotlinx.coroutines.runBlocking {
+        val files = listOf("a", "b", "c").mapIndexed { i, path -> SourceDocument(i, path, path) }
+        val toc = SourceToc.resolve(files, listOf(EpubTocEntry("first", "a", null, 0),
+            EpubTocEntry("second", "c", "middle", 0)), emptyList()) { sequenceOf("middle" to 9) }
+        repeat(100) {
+            assertEquals("first", toc.sectionAt(it % 2) { error("decoded a whole document") }?.title)
+        }
+        assertEquals("first", toc.sectionAt(2) { SourcePoint(2, 8) }?.title)
+        assertEquals("second", toc.sectionAt(2) { SourcePoint(2, 9) }?.title)
+        assertNull(toc.sectionAt(2) { null })
+    }
+
     @Test fun twoHeadingsOnOnePageRemainSeparateJumpTargets() {
         val file = SourceDocument(0, "one.xhtml", "Book")
         val entries = listOf("first", "second").map { EpubTocEntry(it, file.path, it, 0) }

@@ -59,8 +59,7 @@ internal class LayoutSources(
                 val root = directory.canonicalFile
                 val path = File(root, file.contentPath).canonicalFile
                 if (!path.toPath().startsWith(root.toPath())) return@withLock null
-                val address = artifacts.prepareFile(file, path.readText(), root, 1)
-                artifacts.load(index, address)?.also { recent = it }
+                artifacts.open(file, path.readText(), root).also { recent = it }
             } catch (cancel: CancellationException) {
                 throw cancel
             } catch (failure: Exception) {

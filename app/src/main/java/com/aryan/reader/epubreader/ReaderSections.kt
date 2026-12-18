@@ -2,6 +2,7 @@ package com.aryan.reader.epubreader
 
 import com.aryan.reader.epub.SourcePoint
 import com.aryan.reader.epub.TocSection
+import com.aryan.reader.epub.SourceToc
 import com.aryan.reader.paginatedreader.BookPaginator
 import com.aryan.reader.paginatedreader.Locator
 import kotlinx.coroutines.CancellationException
@@ -23,6 +24,13 @@ internal data class ReaderSection(val marker: TocSection, val pages: IntRange) {
     }
 }
 
+/** A file without internal markers needs no text lookup to identify its section. */
+internal suspend fun SourceToc.sectionAt(index: Int, capture: suspend () -> SourcePoint?): TocSection? {
+    val start = SourcePoint(index, 0)
+    if (next(start)?.start?.sourceIndex != index) return active(start)
+    return capture()?.let(::active)
+}
+
 /** Cache only the current section. Resolving every marker on open would
  * force the paginator to materialize unrelated documents. */
 internal class ReaderSections(private val book: BookPaginator) {
@@ -33,16 +41,22 @@ internal class ReaderSections(private val book: BookPaginator) {
         val sources = book.layoutSources ?: return null
         try {
             val toc = sources.toc()
-            val point = preferred ?: sources.capture(locator) ?: return null
-            val marker = toc.active(point) ?: return null
+            val marker = if (preferred != null) toc.active(preferred)
+                else toc.sectionAt(locator.chapterIndex) { sources.capture(locator) }
+            if (marker == null) return null
             val size = book.totalPageCount
             cached?.takeIf { count == size && it.marker == marker }?.let { return it }
-            suspend fun resolve(start: SourcePoint) = sources.resolve(start, nearest = true)?.let {
-                book.findStablePageForLocator(it)?.let { page -> page to it }
+            // Original document boundaries always start a new page. Looking up
+            // the first text locator can skip a leading plate and evict the
+            // visible source just to show the next section's page number.
+            suspend fun resolve(start: SourcePoint): Pair<Int, Locator?>? {
+                if (start.offset == 0) return book.chapterStartPageIndices[start.sourceIndex]?.let { it to null }
+                val target = sources.resolve(start, nearest = true) ?: return null
+                return book.findStablePageForLocator(target)?.let { it to target }
             }
             val first = resolve(marker.start)?.first ?: return null
             val next = toc.next(marker.start)?.let { resolve(it.start) ?: return null }
-            val atTop = next != null && book.getLocatorForPage(next.first) == next.second
+            val atTop = next != null && (next.second == null || book.getLocatorForPage(next.first) == next.second)
             val pages = sectionPages(first, next?.first, atTop, size)
             return ReaderSection(marker, pages).also { cached = it; count = size }
         } catch (cancel: CancellationException) {

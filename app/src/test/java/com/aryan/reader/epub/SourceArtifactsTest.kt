@@ -95,6 +95,22 @@ class SourceArtifactsTest {
         assertTrue(restored.chapters.isEmpty())
     }
 
+    @Test fun openingUsesTheVerifiedProjectionOnColdWarmAndDamagedCacheReads() = runBlocking {
+        val root = fixture()
+        val cache = temp.newFolder()
+        val store = SourceArtifacts(cache, "open", input)
+        val doc = spine.files.first()
+        val html = File(root, doc.path).readText()
+        val cold = store.open(doc, html, root)
+        val disk = requireNotNull(store.load(0, cold.address))
+        assertEquals(disk.visible.text, cold.visible.text)
+        assertEquals(disk.logical.sentences, store.open(doc, html, root).logical.sentences)
+        cache.walk().single { it.name.startsWith("mask-") }.writeText("broken")
+        assertEquals(cold.visible.runs, store.open(doc, html, root).visible.runs)
+        assertNotNull(store.load(0, cold.address))
+        assertNotEquals(cold.address, store.open(doc, html + "<p>Extra.</p>", root).address)
+    }
+
     @Test fun changingLayoutReusesTextAndKeysVisibilityByOutcomes() = runBlocking {
         val directory = fixture()
         val cache = temp.newFolder()

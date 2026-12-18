@@ -6,7 +6,7 @@ Baseline c17bbbf4. This replaces the standalone chapter-boundary Previous projec
 
 ## Book-wide stream · Stage 3
 
-**Current checkpoint.** Stage 3 implemented and 3.9 measured through 658bcf0c. Keep Stage 4 gated on active memory during matched overview swipes and single-file peaks. See the 3.9 comparison below.
+**Current checkpoint.** Stage 4 underway. Resolve repeated source work, retire Android-only leftovers in checkpoints and repeat the optimized comparison before accepting the result.
 
 Work on Doxa in small, independently tested commits. Update the tracker and report each completed step in chat. Schedule ordinary bugs at the relevant step and tell the owner where they fit. Interrupt for an explicit urgent request. Resolve regressions introduced by the current change before accepting it.
 
@@ -500,6 +500,10 @@ The single-file reopen has little benefit on either revision. Verify cache admis
 **Keep Stage 4 gated.** Both candidates showed higher active memory. The final build's Java heap fluctuated between 76 and 103 MiB versus 50–55 on the reference, graphics 59–75 versus 59, native 30–32 versus 29–30. Same process idle after the final batch measured 148 MiB total with 24 MiB Java heap (#842). These samples show temporary pressure and do not establish a leak. The jank counts are small. Do not claim a statistically reliable slowdown. Before removing the old path, trace allocations during matched reversals and repeat the reference. In particular check ReaderSections.at resolving both current and next markers through LayoutSources.source, which keeps just one indexed source. Alternating files can cause repeated reads and decoding. Confirm the cause before retaining more objects or changing invalidation. Speech projection requires a matching active session and the overview test began after process restart without speech.
 
 **Other workloads.** Reference vs first candidate, median/p95/p99 ms. Twelve ordinary page turns 10/17/20 vs 10/16/21 (11/589 vs 11/591 janky). Vertical swipes 5/13/15 vs 5/13/16 (7/1,620 vs 12/1,575). Sparse playback updates 27/48/53 vs 26/40/44 (64/72 vs 70/78). These samples span different passages. Treat playback updates as a separate profiling task. #781 lacked a ready token and #799 disconnected, both excluded. The final build repeated the overview and functional playback checks only for these interaction workloads. #845 restored the original words and page 172, now shown as 7.7% rather than 7.6% with source progress.
+
+### Stage 4 · Retirement and measurement
+
+**4a.** #847 repeated the 658bcf0c settled workload. 15/4,867 janky frames, p99 14/14/14/13 ms, app PSS 202–217 MiB. Opening a source decoded both cache files twice. Reuse the verified records. Resolve document-start section counts from existing page starts, including leading plates. Consult the projection only for markers inside the document. Debug, architecture, instrumentation compilation, 1,696 app and 3,223 shared tests passed. The local development corpus retained the two known W3C emptyText gaps. #848–849 verified chapter 3 → plate → chapter 4 and back. Measure optimized results after retirement. The old synthetic section constructor is already off in production.
 
 ## Android reading surface retirement · decision and validation
 

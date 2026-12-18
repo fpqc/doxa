@@ -166,9 +166,21 @@ internal class SourceArtifacts(cache: File, bookId: String, private val input: B
         key
     }
 
-    internal suspend fun prepareFile(file: SourceDocument, html: String, directory: File, workers: Int): SourceAddress {
+    private class Prepared(val address: SourceAddress, val raw: LogicalFile, val view: VisibleFile)
+
+    internal suspend fun prepareFile(file: SourceDocument, html: String, directory: File, workers: Int) =
+        prepareProjection(file, html, directory, workers).address
+
+    // The reader already decoded and verified both records while preparing the
+    // projection. Use the same snapshot instead of reading both files again.
+    internal suspend fun open(file: SourceDocument, html: String, directory: File): IndexedSource {
+        val prepared = prepareProjection(file, html, directory, 1)
+        return restore(prepared.address, prepared.raw, prepared.view)
+    }
+
+    private suspend fun prepareProjection(file: SourceDocument, html: String, directory: File, workers: Int): Prepared {
         val id = sourceKey(identity, file.index.toString(), file.path, html)
-        val cached = read<LogicalFile>("text-$id")
+        val cached = read<LogicalFile>("text-$id")?.takeIf { it.index == file.index }
         var source: ConditionalSource? = null
         fun compile(): ConditionalSource {
             val document = Jsoup.parse(html, file.path)
@@ -200,7 +212,7 @@ internal class SourceArtifacts(cache: File, bookId: String, private val input: B
         }
         val outcomes = record.outcomes(bounds, input.dark).joinToString("") { if (it) "1" else "0" }
         val mask = sourceKey(id, "visible-blocks-2", outcomes)
-        if (read<VisibleFile>("mask-$mask") == null) {
+        val view = read<VisibleFile>("mask-$mask")?.takeIf { it.logical == id } ?: run {
             val projection = (source ?: compile()).project(bounds, input.dark)
             val intervals = IntArray(projection.runs.size * 4)
             projection.runs.forEachIndexed { i, run ->
@@ -216,9 +228,11 @@ internal class SourceArtifacts(cache: File, bookId: String, private val input: B
                 blocks[4 * i + 2] = block.start
                 blocks[4 * i + 3] = block.end
             }
-            publish("mask-$mask", Json.encodeToString(VisibleFile(id, projection.text, intervals, blocks, projection.objects)))
+            VisibleFile(id, projection.text, intervals, blocks, projection.objects).also {
+                publish("mask-$mask", Json.encodeToString(it))
+            }
         }
-        return SourceAddress(id, mask, record.text.length)
+        return Prepared(SourceAddress(id, mask, record.text.length), record, view)
     }
 
     fun addresses(key: String): List<SourceAddress>? = read("book-$key")
@@ -228,7 +242,11 @@ internal class SourceArtifacts(cache: File, bookId: String, private val input: B
         if (raw.index != index) return null
         val view = read<VisibleFile>("mask-${address.visible}") ?: return null
         if (view.logical != address.logical) return null
-        val logical = SourceText.restore(index, raw.text, raw.ends, raw.sentences)
+        return restore(address, raw, view)
+    }
+
+    private fun restore(address: SourceAddress, raw: LogicalFile, view: VisibleFile): IndexedSource {
+        val logical = SourceText.restore(raw.index, raw.text, raw.ends, raw.sentences)
         val runs = view.intervals
         val blocks = view.blocks
         require(runs.size % 4 == 0 && blocks.size % 4 == 0)
