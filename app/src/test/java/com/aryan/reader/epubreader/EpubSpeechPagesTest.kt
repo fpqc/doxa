@@ -9,6 +9,18 @@ import org.jsoup.Jsoup
 
 @OptIn(ExperimentalCoroutinesApi::class)
 class EpubSpeechPagesTest {
+    @androidx.annotation.OptIn(androidx.media3.common.util.UnstableApi::class)
+    @Test fun onlyTheOpenReaderStreamCanAdvanceTrailingIllustrations() {
+        val state = com.aryan.reader.tts.TtsPlaybackManager.TtsState(
+            bookId = "current", playbackSource = "READER", bookStream = true,
+        )
+        assertTrue(state.isReaderStream("current"))
+        assertFalse(state.isReaderStream("previous"))
+        assertFalse(state.copy(bookStream = false).isReaderStream("current"))
+        assertFalse(state.copy(playbackSource = "LISTENING").isReaderStream("current"))
+    }
+
+
     @Test fun browsingDetachesUntilReturnEvenAcrossChunkAndFileChanges() {
         var view = SpeechViewport.Attached
         assertTrue(view.follows(false))

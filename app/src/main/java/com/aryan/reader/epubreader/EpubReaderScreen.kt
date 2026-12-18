@@ -737,8 +737,7 @@ internal fun EpubReaderHost(
     val keyboardController = LocalSoftwareKeyboardController.current
     val readerExit = remember(epubBook) { EpubReaderExit() }
 
-    val ttsChapterIndexState = remember { mutableStateOf<Int?>(null) }
-    var ttsChapterIndex by ttsChapterIndexState
+    var pendingSpeechSource by remember(bookId) { mutableStateOf<Int?>(null) }
     var pendingTtsLocateRequest by remember { mutableStateOf(false) }
     var pendingTtsLocateReason by remember { mutableStateOf<String?>(null) }
     var hasQueuedInitialTtsLocate by remember(epubBook.title) { mutableStateOf(false) }
@@ -1262,11 +1261,11 @@ internal fun EpubReaderHost(
         return isReaderSession && hasReaderSessionState && isSameBook
     }
 
-    fun getActiveTtsChapterIndex(): Int? = ttsState.chapterIndex ?: ttsChapterIndex
+    fun activeSpeechSource(): Int? = ttsState.chapterIndex ?: pendingSpeechSource
 
     fun buildTtsDiagState(): String {
         val sourceCfiPreview = ttsState.sourceCfi?.take(48)
-        return "render=$currentRenderMode currentChapter=$currentChapterIndex activeTtsChapter=${getActiveTtsChapterIndex()} " +
+        return "render=$currentRenderMode currentChapter=$currentChapterIndex activeTtsChapter=${activeSpeechSource()} " +
             "pendingLocate=$pendingTtsLocateRequest locateReason=$pendingTtsLocateReason view=$speechView " +
             "ttsCfi=$sourceCfiPreview"
     }
@@ -1408,7 +1407,7 @@ internal fun EpubReaderHost(
     suspend fun saveActiveTtsPosition(reason: String): Boolean {
         if (!isActiveReaderTtsForCurrentBook()) return false
 
-        val chapterIndex = getActiveTtsChapterIndex() ?: return false
+        val chapterIndex = activeSpeechSource() ?: return false
         val sourceCfi = (ttsState.currentWordSourceCfi ?: ttsState.sourceCfi)?.takeIf { it.isNotBlank() } ?: return false
         val sourceOffset = ttsState.currentWordStartOffset.takeIf { it >= 0 }
             ?: ttsState.startOffsetInSource.takeIf { it >= 0 }
@@ -1429,7 +1428,7 @@ internal fun EpubReaderHost(
             return false
         }
 
-        val chapterIndex = getActiveTtsChapterIndex() ?: run {
+        val chapterIndex = activeSpeechSource() ?: run {
             logTtsChapterDiag("navigateToActiveTtsPosition aborted: no active TTS chapter. reason=$reason")
             return false
         }
@@ -1585,7 +1584,7 @@ internal fun EpubReaderHost(
             val chapterTitle = unit.sectionTitle ?: chapters.getOrNull(source)?.title
             val coverUriString = coverImagePath?.let { Uri.fromFile(File(it)).toString() }
             if (!ReaderSpeechRequests.valid(request)) return@prepareStart false
-            ttsChapterIndex = source
+            pendingSpeechSource = source
             ttsController.start(
                 readerRequest = request,
                 startPaused = startPaused,
@@ -1780,7 +1779,7 @@ internal fun EpubReaderHost(
                     if (wholeChunk && (!isActiveReaderTtsForCurrentBook() ||
                             ttsState.sessionEndedByStop || ttsState.sessionFinished)) return@prepareStart false
                     if (!ReaderSpeechRequests.valid(request) || listenUi.readAloudBlocked) return@prepareStart false
-                    ttsChapterIndex = chapterIndex
+                    pendingSpeechSource = chapterIndex
                     val chapterTitle = start.chunks[start.index].sectionTitle ?: chapters.getOrNull(chapterIndex)?.title
                     val coverUriString = coverImagePath?.let { Uri.fromFile(File(it)).toString() }
                     ttsController.start(
@@ -1927,41 +1926,14 @@ internal fun EpubReaderHost(
 
     TtsSessionObserver(
         syncActive = ::automaticSpeechActive,
-        ttsState = ttsState,
         ttsController = ttsController,
-        currentRenderMode = currentRenderMode,
-        chapters = chapters,
-        epubBookTitle = epubBook.title,
-        coverImagePath = coverImagePath,
+        bookId = bookId,
         paginator = paginator,
         pagerState = paginatedPagerState,
-        ttsChapterIndex = ttsChapterIndex,
-        onTtsChapterIndexChange = { newIndex ->
-            ttsChapterIndex = newIndex
-            if (newIndex == null) applySync(SyncEvent.Stop)
+        onEnded = {
+            pendingSpeechSource = null
+            applySync(SyncEvent.Stop)
         },
-        onNavigateToChapter = advance@{ nextIndex ->
-            if (!followsSpeech) return@advance
-            Timber.tag(TAG_LINK_NAV)
-                .d("[CHAPTER-NAV] source=TTS_CHAPTER_CHANGE, from=$currentChapterIndex, to=$nextIndex")
-            Timber.tag("TTS_CHAPTER_CHANGE_DIAG").d("TtsSessionObserver triggered onNavigateToChapter to: $nextIndex")
-            if (isNativeVerticalMode) {
-                requestNativeVerticalLocatorScroll(
-                    locator = Locator(nextIndex, 0, 0),
-                    fallbackChapterIndex = nextIndex
-                )
-                verticalScrollRequests.nativeVerticalProgressScrollRequest = null
-            } else {
-                currentChapterIndex = nextIndex
-            }
-        },
-        scope = scope,
-        currentTtsMode = prefs.currentTtsMode,
-        getAuthToken = { viewModel.getAuthToken() },
-        locatorConverter = locatorConverter,
-        epubBook = epubBook,
-        ttsReplacementPreferences = ttsReplacementPreferences,
-        ttsReplacementBookId = bookId,
         isTwoPageSpread = isTwoPageSpread,
     )
 
@@ -1990,7 +1962,7 @@ internal fun EpubReaderHost(
         currentRenderMode = currentRenderMode,
         paginator = paginator,
         pagerState = paginatedPagerState,
-        ttsChapterIndex = getActiveTtsChapterIndex(),
+        ttsChapterIndex = activeSpeechSource(),
         isTwoPageSpread = isTwoPageSpread,
         totalBookPageCount = totalBookPageCount(),
     )
@@ -2169,14 +2141,14 @@ internal fun EpubReaderHost(
         ttsState.sourceCfi,
         ttsState.startOffsetInSource,
         ttsState.chapterIndex,
-        ttsChapterIndex,
+        pendingSpeechSource,
         speechView
     ) {
         if (!isNativeVerticalMode || !followsSpeech) return@LaunchedEffect
         if (!isActiveReaderTtsForCurrentBook()) return@LaunchedEffect
         if (ttsState.currentText.isNullOrBlank()) return@LaunchedEffect
 
-        val activeTtsChapterIndex = getActiveTtsChapterIndex() ?: return@LaunchedEffect
+        val activeTtsChapterIndex = activeSpeechSource() ?: return@LaunchedEffect
         val sourceCfi = ttsState.sourceCfi?.takeIf { it.isNotBlank() } ?: return@LaunchedEffect
         val sourceOffset = ttsState.startOffsetInSource.takeIf { it >= 0 } ?: return@LaunchedEffect
         val baseLocator = locatorConverter.getLocatorFromCfi(
@@ -2306,7 +2278,7 @@ internal fun EpubReaderHost(
         isPagerInitialized,
         ttsState.bookTitle,
         ttsState.chapterIndex,
-        ttsChapterIndex,
+        pendingSpeechSource,
         ttsState.sourceCfi,
         speechView
     ) {
@@ -3904,7 +3876,7 @@ internal fun EpubReaderHost(
         }
 
         val speechReturn: @Composable BoxScope.() -> Unit = {
-            val chapter = getActiveTtsChapterIndex()
+            val chapter = activeSpeechSource()
             val cfi = ttsState.sourceCfi
             if (!syncSpeechOnTurn && isTtsSessionActive && isActiveReaderTtsForCurrentBook() &&
                 !searchState.isSearchActive && !navigation.showFormatAdjustmentBars &&

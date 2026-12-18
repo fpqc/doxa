@@ -34,10 +34,6 @@ import android.net.Uri
 import android.os.Build
 import com.aryan.reader.audiobook.NowListeningHost
 import com.aryan.reader.tts.TtsController
-import com.aryan.reader.tts.TtsPlaybackManager
-import com.aryan.reader.paginatedreader.LocatorConverter
-import kotlinx.serialization.protobuf.ProtoBuf
-import com.aryan.reader.paginatedreader.semanticBlockModule
 import android.provider.DocumentsContract
 import android.provider.OpenableColumns
 import androidx.annotation.OptIn
@@ -742,7 +738,8 @@ open class MainViewModel(application: Application) : AndroidViewModel(applicatio
 
     // Connecting creates TtsService. Keep it lazy so browsing the app never starts
     // the user's system TTS engine; TtsController.start() connects on demand.
-    val ttsController by lazy { TtsController(appContext) }
+    private val ttsControllerDelegate = lazy { TtsController(appContext) }
+    val ttsController by ttsControllerDelegate
 
     // The listen surfaces the reader has to keep audible and quiet read-aloud around. Owned by the
     // ViewModel, not a composable: a configuration change (theme, locale, font scale) recreates the
@@ -752,10 +749,6 @@ open class MainViewModel(application: Application) : AndroidViewModel(applicatio
         NowListeningHost(appContext) { getAuthToken() }
     }
     val nowListeningHost by nowListeningHostDelegate
-
-    private var backgroundTtsBook: EpubBook? = null
-    private var backgroundTtsBookId: String? = null
-    private var backgroundTtsCoverPath: String? = null
 
     private val _internalState = MutableStateFlow(
         ReaderScreenState(
@@ -2052,44 +2045,6 @@ open class MainViewModel(application: Application) : AndroidViewModel(applicatio
                 }
         }
 
-        // BookCacheDatabase opens on first access; defer it to the collector
-        // thread (IO) instead of the init (Main) thread.
-        val locatorConverter by lazy {
-            LocatorConverter(
-                bookCacheDao,
-                ProtoBuf { serializersModule = semanticBlockModule },
-                appContext
-            )
-        }
-
-        // TTS controller init (prefs read + engine setup) happens on first
-        // ttsState access; collect on IO so browsing never pays for it on Main.
-        viewModelScope.launch(Dispatchers.IO) {
-            // Completion is a monotonic event counter (see TtsPlaybackManager.TtsState), so a
-            // background hand-off cannot be lost to a coalesced emission the way an edge on
-            // `sessionFinished` could.
-            var handledCompletionCount = ttsController.ttsState.value.completionCount
-            ttsController.ttsState.collect { state ->
-                val isReaderSource = state.playbackSource == "READER"
-                val completionCount = state.completionCount
-                if (completionCount < handledCompletionCount) handledCompletionCount = completionCount
-
-                if (isReaderSource) {
-                    if (completionCount > handledCompletionCount) {
-                        handledCompletionCount = completionCount
-                        if (!state.bookStream && _internalState.value.selectedEpubBook == null) {
-                            Timber.tag("TTS_BG_ADVANCE").i("Reader is closed. Handling auto-advance in background.")
-                            advanceTtsChapterInBackground(state, locatorConverter)
-                        }
-                    }
-                    if (state.sessionEndedByStop) {
-                        backgroundTtsBook = null
-                        backgroundTtsBookId = null
-                        backgroundTtsCoverPath = null
-                    }
-                }
-            }
-        }
         viewModelScope.launch(Dispatchers.IO) {
             libraryStore.migrateLegacyShelves()
             if (!prefs.getBoolean(KEY_DEFAULT_TAGS_SEEDED, false)) {
@@ -4242,20 +4197,6 @@ open class MainViewModel(application: Application) : AndroidViewModel(applicatio
                 "syncEnabled=${uiState.value.isSyncEnabled}",
         )
 
-        val ttsState = ttsController.ttsState.value
-        val isTtsActive = ttsState.playbackSource == "READER" &&
-                (ttsState.isPlaying || ttsState.isLoading || ttsState.sessionFinished || ttsState.currentText != null)
-
-        if (isTtsActive && _internalState.value.selectedEpubBook != null) {
-            backgroundTtsBook = _internalState.value.selectedEpubBook
-            backgroundTtsBookId = _internalState.value.selectedBookId
-            backgroundTtsCoverPath = uiState.value.recentFiles.find { it.bookId == backgroundTtsBookId }?.coverImagePath
-        } else if (!isTtsActive) {
-            backgroundTtsBook = null
-            backgroundTtsBookId = null
-            backgroundTtsCoverPath = null
-        }
-
         _internalState.update { current ->
             closeReaderSession(current).copy(
                 selectedPdfUri = null,
@@ -4402,74 +4343,6 @@ open class MainViewModel(application: Application) : AndroidViewModel(applicatio
                             fcmToken = token
                         )
                     }
-                }
-            }
-        }
-    }
-
-    private fun advanceTtsChapterInBackground(state: TtsPlaybackManager.TtsState, locatorConverter: LocatorConverter) {
-        val currentChapterIndex = state.chapterIndex ?: return
-        val book = backgroundTtsBook ?: return
-        val bookId = backgroundTtsBookId ?: return
-
-        viewModelScope.launch(Dispatchers.IO) {
-            var nextIdx = currentChapterIndex + 1
-            val totalChapters = book.chapters.size
-            var foundContent = false
-
-            while (nextIdx < totalChapters) {
-                Timber.tag("TTS_BG_ADVANCE").d("Trying chapter $nextIdx natively.")
-                val nativeChunks = locatorConverter.getTtsChunksForChapter(book, nextIdx, bookId)
-
-                if (!nativeChunks.isNullOrEmpty()) {
-                    val token = getAuthToken()
-                    val mode = try {
-                        TtsPlaybackManager.TtsMode.valueOf(state.ttsMode)
-                    } catch(e: Exception) {
-                        TtsPlaybackManager.TtsMode.CLOUD
-                    }
-
-                    withContext(Dispatchers.Main) {
-                        ttsController.start(
-                            chunks = nativeChunks,
-                            bookTitle = book.title,
-                            chapterTitle = book.chapters.getOrNull(nextIdx)?.title,
-                            coverImageUri = backgroundTtsCoverPath?.let { Uri.fromFile(File(it)).toString() },
-                            bookId = bookId,
-                            chapterIndex = nextIdx,
-                            totalChapters = totalChapters,
-                            // Continue the session across the chapter hand-off (Android benchmark:
-                            // KEY_CONTINUE_SESSION). Starting a fresh session here tore down and
-                            // rebuilt the engine at every chapter while listening in the background.
-                            continueSession = true,
-                            ttsMode = mode,
-                            playbackSource = "READER",
-                            authToken = token
-                        )
-                    }
-                    foundContent = true
-
-                    // Save reading position locally
-                    val cfi = nativeChunks.firstOrNull()?.sourceCfi
-                    if (cfi != null && com.aryan.reader.epubreader.loadReadAloudSync(appContext)) {
-                        val locator = locatorConverter.getLocatorFromCfi(book, nextIdx, cfi, bookId)
-                        if (locator != null) {
-                            // The row id is already known here; the write addresses it directly
-                            // instead of reading the row back just to get its URI.
-                            bookStore.updateEpubReadingPosition(bookId, locator, cfi, 0f)
-                        }
-                    }
-                    break
-                } else {
-                    Timber.tag("TTS_BG_ADVANCE").d("Chapter $nextIdx is empty natively. Skipping to next.")
-                    nextIdx++
-                }
-            }
-
-            if (!foundContent) {
-                Timber.tag("TTS_BG_ADVANCE").d("Reached end of book or no content found.")
-                withContext(Dispatchers.Main) {
-                    ttsController.stop()
                 }
             }
         }
@@ -9976,7 +9849,7 @@ open class MainViewModel(application: Application) : AndroidViewModel(applicatio
         speechBubbleDetectionJobs.clear()
         mlDispatcher.close()
 
-        ttsController.release()
+        if (ttsControllerDelegate.isInitialized()) ttsController.release()
         if (nowListeningHostDelegate.isInitialized()) nowListeningHost.release()
 
         Timber.d("ViewModel instance cleared (onCleared).")

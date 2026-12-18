@@ -11,7 +11,10 @@ class TtsLifecycleSourceTest {
     fun `main view model does not eagerly connect the tts service`() {
         val source = sourceFile("com/aryan/reader/MainViewModel.kt").readText()
 
-        assertTrue(source.contains("val ttsController by lazy { TtsController(appContext) }"))
+        assertTrue(source.contains("val ttsControllerDelegate = lazy { TtsController(appContext) }"))
+        assertTrue(source.contains("val ttsController by ttsControllerDelegate"))
+        assertTrue(source.contains("if (ttsControllerDelegate.isInitialized()) ttsController.release()"))
+        assertFalse(source.contains("ttsController.ttsState.collect"))
         assertFalse(source.contains("TtsController(appContext).apply { connect() }"))
     }
 
