@@ -111,6 +111,24 @@ class SourceArtifactsTest {
         assertNotEquals(cold.address, store.open(doc, html + "<p>Extra.</p>", root).address)
     }
 
+    @Test fun progressAndTocDoNotBuildMasksOrEvictTheVisibleSource() = runBlocking {
+        val root = fixture()
+        val cache = temp.newFolder()
+        val layout = com.aryan.reader.paginatedreader.data.LayoutSources(cache, "lengths", input, root)
+        val recent = requireNotNull(layout.source(1))
+        val first = requireNotNull(layout.toc().target("a", "here"))
+        assertTrue(first.start.offset > 0)
+        val progress = requireNotNull(layout.progress(SourcePoint(1, 0), false))
+        assertTrue(progress in 1f..49.99f)
+        assertSame(recent, layout.source(1))
+        assertEquals(1, cache.walk().count { it.name.startsWith("mask-") })
+        val narrow = com.aryan.reader.paginatedreader.data.LayoutSources(
+            cache, "lengths", input.copy(constraintsMaxWidth = 400), root)
+        assertEquals(progress, narrow.progress(SourcePoint(1, 0), false))
+        assertEquals(first, narrow.toc().target("a", "here"))
+        assertEquals(1, cache.walk().count { it.name.startsWith("mask-") })
+    }
+
     @Test fun changingLayoutReusesTextAndKeysVisibilityByOutcomes() = runBlocking {
         val directory = fixture()
         val cache = temp.newFolder()

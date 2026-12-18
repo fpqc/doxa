@@ -178,11 +178,13 @@ internal class SourceArtifacts(cache: File, bookId: String, private val input: B
         return restore(prepared.address, prepared.raw, prepared.view)
     }
 
-    private suspend fun prepareProjection(file: SourceDocument, html: String, directory: File, workers: Int): Prepared {
+    /** A progress or TOC query never needs a visible projection. On a cold
+     * open, keep the compiled source local so a following mask build can share it. */
+    private inner class Preparation(
+        val file: SourceDocument, val html: String, val directory: File, val workers: Int
+    ) {
         val id = sourceKey(identity, file.index.toString(), file.path, html)
-        val cached = read<LogicalFile>("text-$id")?.takeIf { it.index == file.index }
-        var source: ConditionalSource? = null
-        fun compile(): ConditionalSource {
+        val compiled by lazy(LazyThreadSafetyMode.NONE) {
             val document = Jsoup.parse(html, file.path)
             document.outputSettings().prettyPrint(false)
             document.select("math").forEach { math ->
@@ -191,13 +193,14 @@ internal class SourceArtifacts(cache: File, bookId: String, private val input: B
                 math.replaceWith(placeholder)
             }
             applyBookReplacementsToHtmlDocument(document, preferences, input.bookReplacementFileId)
-            return ConditionalSource.compile(document.outerHtml(), sheets, input.bookLanguage,
+            ConditionalSource.compile(document.outerHtml(), sheets, input.bookLanguage,
                 if (workers > 1) HtmlWork(SOURCE_WORK_BUDGET, workers.coerceAtMost(4)) else null,
                 AndroidHtmlResourceResolver, file.path, directory.path)
         }
-        val record = cached ?: run {
-            val parsed = compile()
-            source = parsed
+
+        suspend fun logical(): LogicalFile {
+            read<LogicalFile>("text-$id")?.takeIf { it.index == file.index }?.let { return it }
+            val parsed = compiled
             val logical = indexSource(file.index, input.bookLanguage, parsed.text, SOURCE_WORK_BUDGET, workers)
             val triples = IntArray(logical.sentences.size * 3)
             logical.sentences.forEachIndexed { i, sentence ->
@@ -205,15 +208,26 @@ internal class SourceArtifacts(cache: File, bookId: String, private val input: B
                 triples[i * 3 + 1] = sentence.range.start.offset
                 triples[i * 3 + 2] = sentence.range.endExclusive
             }
-            LogicalFile(file.index, parsed.text, parsed.anchors, logical.blocks.map { it.endExclusive }.toIntArray(),
+            return LogicalFile(file.index, parsed.text, parsed.anchors, logical.blocks.map { it.endExclusive }.toIntArray(),
                 triples, parsed.conditions.map { Rule(it.query, it.parent) }).also {
                 publish("text-$id", Json.encodeToString(it))
             }
         }
+    }
+
+    suspend fun summary(file: SourceDocument, html: String, directory: File): Pair<Int, Map<String, Int>> {
+        val record = Preparation(file, html, directory, 1).logical()
+        return record.text.length to record.anchors
+    }
+
+    private suspend fun prepareProjection(file: SourceDocument, html: String, directory: File, workers: Int): Prepared {
+        val preparation = Preparation(file, html, directory, workers)
+        val id = preparation.id
+        val record = preparation.logical()
         val outcomes = record.outcomes(bounds, input.dark).joinToString("") { if (it) "1" else "0" }
         val mask = sourceKey(id, "visible-blocks-2", outcomes)
         val view = read<VisibleFile>("mask-$mask")?.takeIf { it.logical == id } ?: run {
-            val projection = (source ?: compile()).project(bounds, input.dark)
+            val projection = preparation.compiled.project(bounds, input.dark)
             val intervals = IntArray(projection.runs.size * 4)
             projection.runs.forEachIndexed { i, run ->
                 intervals[i * 4] = run.from

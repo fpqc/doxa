@@ -505,6 +505,8 @@ The single-file reopen has little benefit on either revision. Verify cache admis
 
 **4a.** #847 repeated the 658bcf0c settled workload. 15/4,867 janky frames, p99 14/14/14/13 ms, app PSS 202–217 MiB. Opening a source decoded both cache files twice. Reuse the verified records. Resolve document-start section counts from existing page starts, including leading plates. Consult the projection only for markers inside the document. Debug, architecture, instrumentation compilation, 1,696 app and 3,223 shared tests passed. The local development corpus retained the two known W3C emptyText gaps. #848–849 verified chapter 3 → plate → chapter 4 and back. Measure optimized results after retirement. The old synthetic section constructor is already off in production.
 
+**4b.** Progress and TOC lookups reuse compact document summaries. Reading length and anchor metadata no longer constructs every visibility mask or evicts the actively projected document. Repeated targets and responsive text covered. Debug assembly, architecture, instrumentation compilation, 695 Android unit and 3,223 shared tests passed.
+
 ## Android reading surface retirement · decision and validation
 
 Baseline 1271e796 on Doxa supersedes earlier instructions to decompose or improve the browser paths. Freeze the remaining search extraction here. Phases five through eight isolated browser capture, lifetime, turns and exit. Removing those dependencies first avoids splitting them again across search, navigation, speech and overlays. Keep the optimized render callback outside Scaffold, book identity, local pager reads and UI-thread save ordering. Keep shared renderer work easy to merge.

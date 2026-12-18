@@ -19,20 +19,17 @@ internal class LayoutSources(
     private val spine = requireNotNull(input.sourceSpine)
     private val files = spine.files
     val documents get() = files
+    private val targets = spine.navigation.mapNotNull { it.fragmentId?.takeIf(String::isNotBlank) }.toSet()
+    private val summaries = arrayOfNulls<Pair<Int, Map<String, Int>>>(files.size)
     private val tocLock = Mutex()
     private var sections: SourceToc? = null
 
     suspend fun toc(): SourceToc = tocLock.withLock {
         sections ?: run {
-            val wanted = spine.navigation.filter { !it.fragmentId.isNullOrBlank() }
-                .groupBy { it.absolutePath }
-            val ids = mutableMapOf<Int, Map<String, Int>>()
-            for (file in files) {
-                val targets = wanted[file.path]?.mapNotNull { it.fragmentId }?.toSet() ?: continue
-                ids[file.index] = requireNotNull(source(file.index)).anchors.filterKeys { it in targets }
-            }
+            val wanted = spine.navigation.filter { !it.fragmentId.isNullOrBlank() }.map { it.absolutePath }.toSet()
+            for (file in files) if (file.path in wanted) summary(file.index)
             SourceToc.resolve(files, spine.navigation, emptyList()) {
-                ids[it.index].orEmpty().asSequence().map { entry -> entry.toPair() }
+                summaries[it.index]?.second.orEmpty().asSequence().map { entry -> entry.toPair() }
             }.also { sections = it }
         }
     }
@@ -51,15 +48,39 @@ internal class LayoutSources(
     private val lock = Mutex()
     private var recent: IndexedSource? = null
 
+    private val root by lazy { directory.canonicalFile }
+
+    private fun html(file: com.aryan.reader.epub.SourceDocument): String {
+        val path = File(root, file.contentPath).canonicalFile
+        require(path.toPath().startsWith(root.toPath()))
+        return path.readText()
+    }
+
+    private fun rememberSummary(index: Int, length: Int, anchors: Map<String, Int>): Pair<Int, Map<String, Int>> {
+        val summary = length to if (targets.isEmpty()) emptyMap() else anchors.filterKeys { it in targets }
+        summaries[index] = summary
+        return summary
+    }
+
+    private suspend fun summary(index: Int) = withContext(Dispatchers.IO) {
+        lock.withLock {
+            summaries[index] ?: run {
+                val file = files[index]
+                val (length, anchors) = artifacts.summary(file, html(file), root)
+                rememberSummary(index, length, anchors)
+            }
+        }
+    }
+
     suspend fun source(index: Int): IndexedSource? = withContext(Dispatchers.IO) {
         lock.withLock {
             recent?.takeIf { it.logical.sourceIndex == index }?.let { return@withLock it }
             val file = files.getOrNull(index) ?: return@withLock null
             try {
-                val root = directory.canonicalFile
-                val path = File(root, file.contentPath).canonicalFile
-                if (!path.toPath().startsWith(root.toPath())) return@withLock null
-                artifacts.open(file, path.readText(), root).also { recent = it }
+                artifacts.open(file, html(file), root).also {
+                    if (summaries[index] == null) rememberSummary(index, it.logical.text.length, it.anchors)
+                    recent = it
+                }
             } catch (cancel: CancellationException) {
                 throw cancel
             } catch (failure: Exception) {
@@ -75,11 +96,8 @@ internal class LayoutSources(
         if (point.sourceIndex !in files.indices) return@withContext null
         val offsets = indexLock.withLock {
             starts ?: try {
-                val key = artifacts.prepare(spine, directory, 1) { true } ?: return@withContext null
-                val records = artifacts.addresses(key) ?: return@withContext null
-                if (records.size != files.size || records.any { it.length < 0 }) return@withContext null
                 LongArray(files.size + 1).also { values ->
-                    records.forEachIndexed { i, record -> values[i + 1] = values[i] + record.length }
+                    for (i in files.indices) values[i + 1] = values[i] + summary(i).first
                     starts = values
                 }
             } catch (cancel: CancellationException) {
