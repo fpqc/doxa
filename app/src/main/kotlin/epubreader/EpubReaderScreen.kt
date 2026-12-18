@@ -3064,6 +3064,33 @@ internal fun EpubReaderHost(
         }
     }
 
+    fun navigateToSaved(jump: EpubSavedJump) {
+        scope.launch {
+            drawerState.close()
+            val mode = currentRenderMode
+            recordEpubJump(jump.history)
+            val paged = mode == RenderMode.PAGINATED
+            if (paged) navigation.isNavigatingToPosition = true
+            try {
+                val book = paginator as? BookPaginator
+                val target = jump.resolve(mode, book) { chapter, cfi ->
+                    locatorConverter.getLocatorFromCfi(epubBook, chapter, cfi)
+                }
+                if (mode != currentRenderMode || (book != null && book !== paginator)) return@launch
+                if (paged) {
+                    if (target?.page != null) {
+                        scrollPaginatedToJumpPage(target.page, target.locator, fallbackToChapterStart = target.chapterStart)
+                    }
+                    if (showBars) showBars = false
+                } else if (target != null) {
+                    requestNativeVerticalLocatorScroll(target.locator, target.page, jump.chapter)
+                }
+            } finally {
+                if (paged) navigation.isNavigatingToPosition = false
+            }
+        }
+    }
+
     suspend fun jumpToTocRow(tocIndex: Int): Boolean {
         val jump = epubBook.tocJump(tocIndex) ?: return false
         val chapterIndex = jump.chapter
@@ -3396,119 +3423,8 @@ internal fun EpubReaderHost(
                         }
                     }
                 },
-                onNavigateToBookmark = { bookmark ->
-                    scope.launch {
-                        drawerState.close()
-
-                        when (currentRenderMode) {
-                            RenderMode.VERTICAL_SCROLL -> {
-                                recordEpubJump(bookmark.locator)
-                                val bookPaginator = paginator as? BookPaginator
-                                val locator = bookmark.locator.toAndroidLocatorOrNull() ?: androidLocatorCfiToLocator(bookmark.cfi)
-                                    ?: locatorConverter.getLocatorFromCfi(
-                                        epubBook,
-                                        bookmark.chapterIndex,
-                                        bookmark.cfi
-                                    )
-                                val targetPage = locator?.let { bookPaginator?.findStablePageForLocator(it) }
-                                    ?: bookPaginator?.findStableChapterStartPage(bookmark.chapterIndex)
-                                requestNativeVerticalLocatorScroll(
-                                    locator = locator,
-                                    fallbackPage = targetPage,
-                                    fallbackChapterIndex = bookmark.chapterIndex
-                                )
-                                return@launch
-                            }
-                            RenderMode.PAGINATED -> {
-                                recordEpubJump(bookmark.locator)
-                                Timber.d("P-Mode Click: Navigating to bookmark. Chapter: ${bookmark.chapterIndex}, CFI: '${bookmark.cfi}'")
-                                navigation.isNavigatingToPosition = true
-                                try {
-                                    val bookPaginator = paginator as? BookPaginator
-                                    val locator = bookmark.locator.toAndroidLocatorOrNull() ?: androidLocatorCfiToLocator(bookmark.cfi)
-                                        ?: locatorConverter.getLocatorFromCfi(
-                                            book = epubBook,
-                                            chapterIndex = bookmark.chapterIndex,
-                                            cfi = bookmark.cfi
-                                        )
-
-                                    if (locator != null && bookPaginator != null) {
-                                        Timber.d("P-Mode Click: Successfully converted CFI to Locator: $locator")
-                                        val pageIndex = bookPaginator.findStablePageForLocator(locator)
-                                        if (pageIndex != null) {
-                                            Timber.d("P-Mode Click: Paginator found page $pageIndex for locator. Scrolling.")
-                                            scrollPaginatedToJumpPage(pageIndex, locator)
-                                        } else {
-                                            Timber.w("P-Mode Click: Paginator could not find a page for the locator. Falling back to chapter start.")
-                                            val chapterStartPage = bookPaginator.findStableChapterStartPage(bookmark.chapterIndex)
-                                            if (chapterStartPage != null) {
-                                                scrollPaginatedToJumpPage(chapterStartPage, Locator(bookmark.chapterIndex, 0, 0), fallbackToChapterStart = true)
-                                            }
-                                        }
-                                    } else {
-                                        Timber.w("P-Mode Click: Failed to convert CFI to Locator. Falling back to stable chapter start.")
-                                        val fallbackPage = bookPaginator?.findStableChapterStartPage(bookmark.chapterIndex)
-                                        if (fallbackPage != null) {
-                                            scrollPaginatedToJumpPage(fallbackPage, Locator(bookmark.chapterIndex, 0, 0), fallbackToChapterStart = true)
-                                        }
-                                    }
-                                } finally {
-                                    navigation.isNavigatingToPosition = false
-                                }
-                            }
-                        }
-                        if (showBars) {
-                            showBars = false
-                        }
-                    }
-                },
-                onNavigateToHighlight = { highlight ->
-                    scope.launch {
-                        drawerState.close()
-                        when (currentRenderMode) {
-                            RenderMode.VERTICAL_SCROLL -> {
-                                recordEpubJump(highlight.locator)
-                                val bookPaginator = paginator as? BookPaginator
-                                val locator = highlight.locator.toAndroidLocatorOrNull() ?: locatorConverter.getLocatorFromCfi(epubBook, highlight.chapterIndex, highlight.cfi)
-                                val targetPage = locator?.let { bookPaginator?.findStablePageForLocator(it) }
-                                    ?: bookPaginator?.findStableChapterStartPage(highlight.chapterIndex)
-                                requestNativeVerticalLocatorScroll(
-                                    locator = locator,
-                                    fallbackPage = targetPage,
-                                    fallbackChapterIndex = highlight.chapterIndex
-                                )
-                                return@launch
-                            }
-                            RenderMode.PAGINATED -> {
-                                recordEpubJump(highlight.locator)
-                                navigation.isNavigatingToPosition = true
-                                try {
-                                    val bookPaginator = paginator as? BookPaginator
-                                    val locator = highlight.locator.toAndroidLocatorOrNull() ?: locatorConverter.getLocatorFromCfi(epubBook, highlight.chapterIndex, highlight.cfi)
-                                    if (locator != null && bookPaginator != null) {
-                                        val pageIndex = bookPaginator.findStablePageForLocator(locator)
-                                        if (pageIndex != null) {
-                                            scrollPaginatedToJumpPage(pageIndex, locator)
-                                        } else {
-                                            val chapterStartPage = bookPaginator.findStableChapterStartPage(highlight.chapterIndex)
-                                            if (chapterStartPage != null) {
-                                                scrollPaginatedToJumpPage(chapterStartPage, Locator(highlight.chapterIndex, 0, 0), fallbackToChapterStart = true)
-                                            }
-                                        }
-                                    } else {
-                                        val fallbackPage = bookPaginator?.findStableChapterStartPage(highlight.chapterIndex)
-                                        if (fallbackPage != null) {
-                                            scrollPaginatedToJumpPage(fallbackPage, Locator(highlight.chapterIndex, 0, 0), fallbackToChapterStart = true)
-                                        }
-                                    }
-                                } finally {
-                                    navigation.isNavigatingToPosition = false
-                                }
-                            }
-                        }
-                        if (showBars) showBars = false
-                    }
-                },
+                onNavigateToBookmark = { navigateToSaved(EpubSavedJump(it)) },
+                onNavigateToHighlight = { navigateToSaved(EpubSavedJump(it)) },
                 onDeleteBookmark = { bookmarkToDelete ->
                     updateBookmarks(bookmarks - bookmarkToDelete)
                     bookmarkChapterPages = bookmarkChapterPages - bookmarkToDelete.locationKey

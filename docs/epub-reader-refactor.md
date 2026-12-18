@@ -3,11 +3,13 @@
 ## Native host extraction after the book-wide stream
 
 1. **TOC destinations.** EpubTocJump owns row fallback, source markers and native landing lookup. Only missing documents allow parent or adjacent rows. Exact offsets win, vertical can use inline anchors and paginated can land on a page start. The screen owns the current paginator check, scroll, overlay lifetime, spread mapping and jump history. A suspended lookup cannot apply to a replacement paginator or a changed mode. Screen budget reduced from 5,567 to 5,508 lines.
-2. **Saved destinations next.** Remove the four duplicated bookmark and highlight lookup paths. Preserve the legacy bookmark locator, vertical locator without a known page, paginated document-start fallback and each mode's chrome behavior.
-3. **Mode handoff.** Investigate the short Source continuity pages fixture. Pixel #933–934 switched from paginated Final to vertical Opening and stayed there. #936 reproduced it after edge taps without using TOC navigation. Compare the requested locator, first visible line and clamping at the document end. Retest short and long sources both ways before changing position ownership.
+2. **Saved destinations.** EpubSavedJump replaces the four duplicated bookmark and highlight lookup paths. The screen keeps drawer closing, history and scrolling. Preserve the legacy bookmark locator, vertical locator without a known page, paginated document-start fallback and each mode's chrome behavior.
+3. **Mode handoff next.** Investigate the short Source continuity pages fixture. Pixel #933–934 switched from paginated Final to vertical Opening and stayed there. #936 reproduced it after edge taps without using TOC navigation. Compare the requested locator, first visible line and clamping at the document end. Retest short and long sources both ways before changing position ownership.
 4. Review remaining drawer and image navigation, then reader lifecycle and overlay coordination. Keep UI effects in Compose. Close with signed native mode verification and settled interaction comparison. Menu redesign stays separate.
 
 TOC validation passed architecture, debug and instrumentation builds, 1,712 app tests and 3,223 shared host tests (up to date). Five new tests cover broken paths, missing anchors, two headings on a shared page, mode-specific landing and cancellation. Pixel Test #930 verified the installed debug digest. #931 and #934–935 reached Final with the correct drawer row in both modes. #937–939 restored Opening, paginated mode and the original active book at chapter 3 page 21/22, then restored production focus. Excluded failed setup #925 (incorrect activity namespace).
+
+Saved destinations passed architecture (screen limit 5,424), debug and instrumentation builds, 648 reader tests including four new cases and 3,223 up-to-date shared tests. Pixel Test #942–946 verified the installed digest, bookmarked Opening in Source continuity pages, advanced to Final, jumped back through Bookmarks, checked the return to Final was offered and removed the temporary mark. Highlight conversion and vertical fallback covered on the JVM. No schema changes.
 
 ## Integrated sentence boundaries
 
