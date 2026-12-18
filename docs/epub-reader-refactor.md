@@ -6,7 +6,7 @@ Baseline c17bbbf4. This replaces the standalone chapter-boundary Previous projec
 
 ## Book-wide stream · Stage 3
 
-**Current checkpoint.** 3.1–3.4 integrated. 3.5b saves, restore and progress integrated. See 3.5c for the confirmed conditional speech failure and dispatch change.
+**Current checkpoint.** 3.1–3.5c integrated. 3.6a search binding and 3.6b issues #2 and #3 integrated. 3.6c coordinate conversion tested offline. Stop before the larger live annotation lifecycle change described below. Keep the live cloud test deferred and performance testing at 3.9.
 
 Work on Doxa in small, independently tested commits. Update the tracker and report each completed step in chat. Schedule ordinary bugs at the relevant step and tell the owner where they fit. Interrupt for an explicit urgent request. Resolve regressions introduced by the current change before accepting it.
 
@@ -438,6 +438,20 @@ Condition changes cancel prefetch, detach successor items and invalidate returne
 **3.6a · Search source binding.** Search visible projected text in source order. Keep document-wide occurrence numbers and label each hit by the active TOC section. Rebind by authored offset on projection changes. Non-stream readers retain the previous path. Duplicate and hidden hits across an inline TOC boundary passed. Debug APK, architecture, instrumentation compilation, 670 selected app and 3,223 shared tests passed. Pixel Test #703–705 showed both Cloud hits on page 2 and preview highlighted the second occurrence. Next address slider visibility (#2) and empty preview (#3) separately from source binding.
 
 **3.6b · Issues #2 and #3.** Keep the slider available during EPUB search. Measure its space below the list and place match controls below the search field in overview. Page taps temporarily hide search without requiring a match. A second tap restores the session and a page turn ends it. Debug, architecture, instrumentation compilation, 671 app and 3,223 shared tests passed. Pixel Test #706–711 checked the list, selected duplicate, empty draft, zero results, return and manual turn. The first layout covered the bottom of the page. The revised portrait preview leaves both page edges visible.
+
+### 3.6c · Stop before changing live annotation persistence
+
+The coordinate conversion is separate from the live save lifecycle. The duplicate fixture has two paragraphs saying “Same”. Hiding the first makes the second occupy its previous displayed offset. A saved selection of the first must have no visible target. A selection of the second must move to the first displayed position. Text matching alone cannot disambiguate them.
+
+Wiring conversion directly into the existing callbacks would lose new data even on a fresh install. EpubReaderScreen initializes from QuoteOpening before BookPaginator supplies LayoutSources. Late snapshots can arrive separately. The same mutable list drives rendering, export and whole-list writes. Once highlightsHaveLocalState is true, an empty list represents an intentional clear. The explicit bookmark edit path also bypasses wipe protection. A responsive projection that filters out hidden records could therefore persist their removal on the next visible edit. Keeping those records in the rendering list risks matching a hidden duplicate by quote. EpubQuoteMigration also replaces nested CFI values during translation, and bookmarkLocatorMap can retain block numbers across layout changes.
+
+The change exceeds an offset conversion. Keep live writes unchanged until the following work is reviewed together.
+
+1. Give the open book one authoritative annotation collection. Derive visible sets per projection. Preserve hidden records in export and sync. Apply explicit edits by stable identity, including note and style edits, and distinguish a user deletion from a projection change.
+2. Capture new ranges and both bookmark creation paths against the producing layout. Bypass legacy quotation translation for source addresses. Rebuild page and locator lookups on projection changes. Reject late projections after edits, book changes or disposal and drain pending edits before switching.
+3. Test delayed snapshots, hidden-only lists, visible deletion with hidden siblings, delete-all, generated-only selections, repeated text, bookmark jumps, tab switching and reopen in both modes. Recheck on the Pixel before 3.7. No legacy migration required for this run.
+
+**Validation.** The isolated source address adapter and JSON round trip passed for a note, bookmark, duplicate, cross-block selection and generated quotation at the endpoint. 672 selected app tests and 3,223 shared tests passed, along with the architecture check, debug assembly and instrumentation compilation. Pixel Test #713 reopened Sync Crossing on page 1. This is a smoke test only. The adapter has no live call sites yet.
 
 ## Android reading surface retirement · decision and validation
 

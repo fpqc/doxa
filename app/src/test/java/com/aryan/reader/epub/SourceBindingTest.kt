@@ -7,6 +7,14 @@ import androidx.compose.ui.unit.Density
 import androidx.compose.ui.unit.sp
 import com.aryan.reader.paginatedreader.*
 import com.aryan.reader.epubreader.searchVisible
+import com.aryan.reader.epubreader.storeAnnotation
+import com.aryan.reader.epubreader.sourceAddress
+import com.aryan.reader.epubreader.showAnnotation
+import com.aryan.reader.shared.ReaderLocator
+import com.aryan.reader.shared.EpubAnnotationSerializer
+import com.aryan.reader.shared.EpubBookmark
+import com.aryan.reader.shared.UserHighlight
+import com.aryan.reader.shared.HighlightColor
 import com.aryan.reader.paginatedreader.data.BookProcessingInput
 import com.aryan.reader.paginatedreader.data.SourceArtifacts
 import com.aryan.reader.paginatedreader.data.projectSourcePages
@@ -46,6 +54,47 @@ class SourceBindingTest {
         val styler = SharedContentStyler(style, emptyMap(), density, false, Color.White, Color.Black,
             applyThemeToSvg = { it }, embedImagesInSvg = { it })
         return styler.style(blocks).map { Page(listOf(it)) }
+    }
+
+    @Test fun authoredSelectionAndBookmarkDoNotFollowAHiddenDuplicate() = runBlocking {
+        val dir = temp.newFolder()
+        val cache = temp.newFolder()
+        File(dir, file.path).writeText("""<p class="wide">Same</p><p>Same</p><p><q>Tail</q></p>""")
+        suspend fun projected(width: Int) = requireNotNull(LayoutSources(cache, "annotations",
+            input.copy(constraintsMaxWidth = width, bookCss = mapOf("style" to
+                "@media (max-width: 400px) { p.wide { display: none } }")), dir).source(0))
+        val wide = projected(600)
+        val narrow = projected(300)
+        val text = wide.visible.text
+        fun save(start: Int, end: Int) = requireNotNull(wide.storeAnnotation(
+            ReaderLocator(chapterIndex = 0, startOffset = start, endOffset = end), false))
+        val hidden = save(0, 4)
+        val visible = save(text.lastIndexOf("Same"), text.length)
+        assertNull(narrow.showAnnotation(hidden, "old"))
+        val restored = requireNotNull(narrow.showAnnotation(visible, "old"))
+        assertEquals(0, restored.startOffset)
+        assertEquals(narrow.visible.text, restored.textQuote)
+        assertEquals(text.length, wide.showAnnotation(visible, "old")?.endOffset)
+        val target = wide.visible.blocks[1]
+        val bookmark = requireNotNull(wide.storeAnnotation(ReaderLocator(chapterIndex = 0,
+            blockIndex = target.index, charOffset = target.origin + 2), true))
+        val marker = EpubBookmark("outer", "Test", snippet = "Same", pageInChapter = null,
+            totalPagesInChapter = null, chapterIndex = 0, locator = bookmark)
+        val note = UserHighlight("id", "outer", "Same", HighlightColor.YELLOW, 0, "note", locator = hidden)
+        with(EpubAnnotationSerializer) {
+            val saved = parseBookmarksJson(bookmarksToJson(listOf(marker))).single()
+            assertEquals(bookmark.cfi, saved.locator.cfi)
+            assertEquals(bookmark.startOffset, saved.locator.startOffset)
+            val savedNote = parseHighlightsJson(highlightsToJson(listOf(note))).single()
+            assertEquals("note", savedNote.note)
+            assertEquals("outer", savedNote.cfi)
+            assertTrue(savedNote.locator.sourceAddress)
+            assertNull(narrow.showAnnotation(savedNote.locator, savedNote.cfi))
+            assertEquals("Same", wide.showAnnotation(savedNote.locator, savedNote.cfi)?.textQuote)
+        }
+        assertNull(bookmark.blockIndex)
+        assertEquals(narrow.visible.blocks.first().index, narrow.showAnnotation(bookmark, "old")?.blockIndex)
+        assertEquals(2, narrow.showAnnotation(bookmark, "old")?.charOffset)
     }
 
     @Test fun searchKeepsSourceIdentityAcrossSectionsAndHiddenDuplicates() = runBlocking {
