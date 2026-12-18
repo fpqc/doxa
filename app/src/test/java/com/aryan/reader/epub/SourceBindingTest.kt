@@ -74,6 +74,11 @@ class SourceBindingTest {
         val afterRotation = layout(300)
         assertEquals(reboundTooLate, afterRotation.capture(queued))
         assertEquals(point, saved.point())
+        val fraction = requireNotNull(saved.layout.progress(point, false))
+        assertEquals(100f * point.offset / wide.logical.text.length, fraction, .001f)
+        assertEquals(fraction, afterRotation.progress(point, false))
+        assertEquals(100f, afterRotation.progress(point, true))
+        assertNull(afterRotation.progress(SourcePoint(9, 0), false))
         assertEquals(Locator(0, 1, 1), saved.project(afterRotation))
         assertNull(afterRotation.capture(Locator(9, 0, 0)))
 

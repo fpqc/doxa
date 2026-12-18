@@ -4386,8 +4386,9 @@ internal fun EpubReaderHost(
                             else -> ""
                         }
 
-                        val progressText =
-                            if (totalBookLengthChars > 0 && nativeVerticalTotalPages > 0) {
+                        val progressText = landing.percentage(
+                            currentNativeVerticalLocator(), nativeVerticalProgress >= 100f
+                        ) ?: if (totalBookLengthChars > 0 && nativeVerticalTotalPages > 0) {
                                 "%.1f%%".format(nativeVerticalProgress.coerceIn(0f, 100f))
                             } else {
                                 null
@@ -4483,7 +4484,9 @@ internal fun EpubReaderHost(
                         }
 
                         // Right-aligned Percentage
-                        val progressText = if (paginatedPagerState.pageCount > 0) {
+                        val progressText = landing.percentage(
+                            lastKnownLocator, paginatedPagerState.currentPage == paginatedPagerState.pageCount - 1
+                        ) ?: if (paginatedPagerState.pageCount > 0) {
                             if (totalBookLengthChars > 0 && bookPaginator != null && chapterIndex != null) {
                                 val chapterStartPage = bookPaginator.chapterStartPageIndices[chapterIndex]
                                 val currentPageInChapter = if (chapterStartPage != null) {

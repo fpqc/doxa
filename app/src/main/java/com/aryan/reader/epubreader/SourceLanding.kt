@@ -1,5 +1,8 @@
 package com.aryan.reader.epubreader
 
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.produceState
+import androidx.compose.runtime.key
 import com.aryan.reader.epub.SourcePoint
 import com.aryan.reader.paginatedreader.Locator
 import com.aryan.reader.paginatedreader.data.CapturedPosition
@@ -63,5 +66,17 @@ internal class SourceLanding(private var seed: SourcePoint?) {
             ready = true
             return true
         }
+    }
+}
+
+@Composable
+internal fun SourceLanding.percentage(locator: Locator?, last: Boolean): String? {
+    val position = locator?.let(::capture) ?: return null
+    return key(position, last) {
+        produceState<String?>(null, position, last) {
+            val point = position.point() ?: return@produceState
+            val percent = position.layout.progress(point, last) ?: return@produceState
+            value = "%.1f%%".format(kotlin.math.floor(percent.toDouble() * 10) / 10)
+        }.value
     }
 }

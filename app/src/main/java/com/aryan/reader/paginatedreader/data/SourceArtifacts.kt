@@ -46,7 +46,7 @@ internal fun sourceKey(vararg values: String): String {
 }
 
 @Serializable
-internal data class SourceAddress(val logical: String, val visible: String)
+internal data class SourceAddress(val logical: String, val visible: String, val length: Int = -1)
 
 @Serializable
 private data class Rule(val query: String, val parent: Int?)
@@ -216,7 +216,7 @@ internal class SourceArtifacts(cache: File, bookId: String, private val input: B
             }
             publish("mask-$mask", Json.encodeToString(VisibleFile(id, projection.text, intervals, blocks, projection.objects)))
         }
-        return SourceAddress(id, mask)
+        return SourceAddress(id, mask, record.text.length)
     }
 
     fun addresses(key: String): List<SourceAddress>? = read("book-$key")

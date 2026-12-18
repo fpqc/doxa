@@ -8630,13 +8630,14 @@ open class MainViewModel(application: Application) : AndroidViewModel(applicatio
                         "book=${cloudFolderSafeId(it)} kind=epub " +
                         "chapter=${locator.chapterIndex} block=${locator.blockIndex} char=${locator.charOffset} progress=$progress",
                 )
-                val record = if (captured == null) SourceResume(toStoredPosition(locator), positionCfi)
-                    else SourceResume.authored(captured.point() ?: return@enqueueReaderStateSave)
+                val point = captured?.let { snapshot -> snapshot.point() ?: return@enqueueReaderStateSave }
+                val record = if (point == null) SourceResume(toStoredPosition(locator), positionCfi)
+                    else SourceResume.authored(point)
                 val positionWritten = bookStore.updateEpubReadingPosition(
                     bookId = it,
                     locator = record.locator,
                     positionCfi = record.cfi,
-                    progress = progress
+                    progress = point?.let { p -> captured?.layout?.progress(p, progress >= 100f) } ?: progress
                 )
                 val writeResult = if (positionWritten) "success" else "missing"
                 logCloudSyncTrace {

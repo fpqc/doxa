@@ -15,7 +15,10 @@ import timber.log.Timber
 internal class LayoutSources(
     cache: File, bookId: String, input: BookProcessingInput, private val directory: File
 ) {
-    private val files = requireNotNull(input.sourceSpine).files
+    private val spine = requireNotNull(input.sourceSpine)
+    private val files = spine.files
+    private val indexLock = Mutex()
+    private var starts: LongArray? = null
     private val artifacts = SourceArtifacts(cache, bookId, input)
     private val lock = Mutex()
     private var recent: IndexedSource? = null
@@ -37,6 +40,29 @@ internal class LayoutSources(
                 null
             }
         }
+    }
+
+    /** One array of cumulative UTF-16 lengths per layout. No page bindings
+     * or rendered blocks are required, including for image-only files. */
+    suspend fun progress(point: SourcePoint, end: Boolean): Float? = withContext(Dispatchers.IO) {
+        if (point.sourceIndex !in files.indices) return@withContext null
+        val offsets = indexLock.withLock {
+            starts ?: try {
+                val key = artifacts.prepare(spine, directory, 1) { true } ?: return@withContext null
+                val records = artifacts.addresses(key) ?: return@withContext null
+                if (records.size != files.size || records.any { it.length < 0 }) return@withContext null
+                LongArray(files.size + 1).also { values ->
+                    records.forEachIndexed { i, record -> values[i + 1] = values[i] + record.length }
+                    starts = values
+                }
+            } catch (cancel: CancellationException) {
+                throw cancel
+            } catch (failure: Exception) {
+                Timber.w(failure, "Cannot determine book extent")
+                return@withContext null
+            }
+        }
+        offsets.sourceProgress(point, end)
     }
 
     suspend fun capture(locator: Locator): SourcePoint? = source(locator.chapterIndex)?.point(locator)

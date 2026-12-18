@@ -6,7 +6,7 @@ Baseline c17bbbf4. This replaces the standalone chapter-boundary Previous projec
 
 ## Book-wide stream · Stage 3
 
-**Current checkpoint.** 3.1–3.4 integrated. 3.5a conversion tested. See 3.5b below before changing persistence.
+**Current checkpoint.** 3.1–3.4 integrated. 3.5b saves, restore and progress integrated. Next address speech when media conditions change.
 
 Work on Doxa in small, independently tested commits. Update the tracker and report each completed step in chat. Schedule ordinary bugs at the relevant step and tell the owner where they fit. Interrupt for an explicit urgent request. Resolve regressions introduced by the current change before accepting it.
 
@@ -402,6 +402,12 @@ LayoutSources retains the source inputs outside the screen lifetime and serializ
 SourceResume now verifies a source-text:1 tag with the numeric fields in Room and sync. Open the document first and land against its actual media projection. Capture before handing off to the ordered writer. Invalidate old destinations on replacement, suppress unresolved saves and retain the exact source anchor until the restored spread changes. Library-search history projects the same seed. Keep legacy tagged block reads for earlier native builds.
 
 Debug assembly, architecture, Android test compilation, 664 selected app and 3,223 shared tests passed, no skips. Pixel Test #667 exposed drift in the first attempt. #668–672 checked cold reopen, vertical return within paragraph 28 and switching back. With stable page lookup and a retained exact anchor, #673 kept offset 3324 across portrait block 23, landscape block 33 and portrait block 23. #674 turned the page, kept offset 4699 through blocks 34, 44, 34 and reopened there after process death. The numbered fixture adds ten paragraphs only in landscape. Production unchanged. Still to cover split screen, tab timing, source percentages and live speech projection changes.
+
+### 3.5b.3 · authored progress
+
+Use logical UTF-16 document lengths to build a cumulative LongArray once per layout on demand, independently of page bindings. Persist the percentage against the same point as the resume tag. Show it in either footer once available. Preserve the last-page rule and the previous fallback for missing indices. The first extent request currently visits the source files, a candidate for reuse of the worker manifest in 3.9.
+
+Debug, architecture and Android test compilation passed with 664 selected app and 3,223 shared tests. Pixel Test #675–677 switched books, restored paragraph 34, advanced, immediately exited and reopened at 45. #678–682 changed the chapter from 7 pages to 19 in split screen and restored paragraph 45 on return. #683 reopened at 45 and retained 60.1% through portrait, landscape with ten extra paragraphs, and portrait again. Production unchanged.
 
 ## Android reading surface retirement · decision and validation
 
