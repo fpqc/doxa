@@ -47,8 +47,8 @@ internal class LayoutSources(
 
 /** A pending position carries either an authored point or its original layout.
  * Resolve the latter on the ordered writer, even if the UI has already rotated. */
-internal data class CapturedPosition(val layout: LayoutSources, val locator: Locator) {
-    suspend fun point(): SourcePoint? = layout.capture(locator)
+internal data class CapturedPosition(val layout: LayoutSources, val locator: Locator, private val exact: SourcePoint? = null) {
+    suspend fun point(): SourcePoint? = exact ?: layout.capture(locator)
     suspend fun project(target: LayoutSources): Locator? =
-        if (target === layout) locator else point()?.let { target.resolve(it, nearest = true) }
+        if (target === layout && exact == null) locator else point()?.let { target.resolve(it, nearest = true) }
 }

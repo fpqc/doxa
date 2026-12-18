@@ -397,6 +397,12 @@ Stopped at the live persistence boundary under the larger-change rule. No new st
 
 LayoutSources retains the source inputs outside the screen lifetime and serializes access to one recently used document. CapturedPosition converts with those inputs even after the replacement layout resolves the same block to different words. SourceBindingTest exercises both directions across the 400 px breakpoint. The save callback still uses the old format at this boundary. Debug assembly, architecture, instrumentation compilation, 664 selected app tests (including the pending tag tests) and 3,223 shared tests passed, no skips.
 
+### 3.5b.2 · source saves and two-phase restore
+
+SourceResume now verifies a source-text:1 tag with the numeric fields in Room and sync. Open the document first and land against its actual media projection. Capture before handing off to the ordered writer. Invalidate old destinations on replacement, suppress unresolved saves and retain the exact source anchor until the restored spread changes. Library-search history projects the same seed. Keep legacy tagged block reads for earlier native builds.
+
+Debug assembly, architecture, Android test compilation, 664 selected app and 3,223 shared tests passed, no skips. Pixel Test #667 exposed drift in the first attempt. #668–672 checked cold reopen, vertical return within paragraph 28 and switching back. With stable page lookup and a retained exact anchor, #673 kept offset 3324 across portrait block 23, landscape block 33 and portrait block 23. #674 turned the page, kept offset 4699 through blocks 34, 44, 34 and reopened there after process death. The numbered fixture adds ten paragraphs only in landscape. Production unchanged. Still to cover split screen, tab timing, source percentages and live speech projection changes.
+
 ## Android reading surface retirement · decision and validation
 
 Baseline 1271e796 on Doxa supersedes earlier instructions to decompose or improve the browser paths. Freeze the remaining search extraction here. Phases five through eight isolated browser capture, lifetime, turns and exit. Removing those dependencies first avoids splitting them again across search, navigation, speech and overlays. Keep the optimized render callback outside Scaffold, book identity, local pager reads and UI-thread save ordering. Keep shared renderer work easy to merge.

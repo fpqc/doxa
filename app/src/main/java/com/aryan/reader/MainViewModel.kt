@@ -22,6 +22,7 @@
 
 package com.aryan.reader
 
+import com.aryan.reader.paginatedreader.data.CapturedPosition
 import android.app.Activity
 import android.app.Application
 import android.content.Context
@@ -8606,9 +8607,10 @@ open class MainViewModel(application: Application) : AndroidViewModel(applicatio
         }
     }
 
-    fun saveEpubReadingPosition(
+    internal fun saveEpubReadingPosition(
         uri: Uri, locator: Locator, positionCfi: String?, progress: Float,
-        toStoredPosition: suspend (Locator) -> Locator = { it }
+        toStoredPosition: suspend (Locator) -> Locator = { it },
+        captured: CapturedPosition? = null
     ) {
         enqueueReaderStateSave(uri.toString()) {
             // Resolve only the primary key: the old full 33-column read existed solely to log
@@ -8628,10 +8630,12 @@ open class MainViewModel(application: Application) : AndroidViewModel(applicatio
                         "book=${cloudFolderSafeId(it)} kind=epub " +
                         "chapter=${locator.chapterIndex} block=${locator.blockIndex} char=${locator.charOffset} progress=$progress",
                 )
+                val record = if (captured == null) SourceResume(toStoredPosition(locator), positionCfi)
+                    else SourceResume.authored(captured.point() ?: return@enqueueReaderStateSave)
                 val positionWritten = bookStore.updateEpubReadingPosition(
                     bookId = it,
-                    locator = toStoredPosition(locator),
-                    positionCfi = positionCfi,
+                    locator = record.locator,
+                    positionCfi = record.cfi,
                     progress = progress
                 )
                 val writeResult = if (positionWritten) "success" else "missing"

@@ -3,6 +3,7 @@
 
 package com.aryan.reader.paginatedreader
 
+import com.aryan.reader.epubreader.SourceLanding
 import android.annotation.SuppressLint
 import com.aryan.reader.shared.reader.readerParagraphTypographyLayer
 import com.aryan.reader.shared.toSharedReaderTextAlign
@@ -199,6 +200,8 @@ import kotlin.math.sqrt
 @OptIn(ExperimentalSerializationApi::class)
 @Composable
 internal fun NativeVerticalReaderScreen(
+    landing: SourceLanding,
+    onLanded: (Locator) -> Unit,
     modifier: Modifier = Modifier,
     book: EpubBook,
     bookId: String? = null,
@@ -791,9 +794,10 @@ internal fun NativeVerticalReaderScreen(
                 }
         }
 
-        LaunchedEffect(flowChapters, totalPageCount, rootWindowBounds) {
+        LaunchedEffect(paginator, flowChapters, totalPageCount, rootWindowBounds) {
             if (didInitialScroll || flowChapters == null || rootWindowBounds == Rect.Zero) return@LaunchedEffect
-            val targetLocator = initialNativeLocator ?: paginator.getLocatorForPage(initialNativePageIndex)
+            val destination = landing.destination(paginator.layoutSources, initialNativeLocator) ?: return@LaunchedEffect
+            val targetLocator = destination.locator ?: paginator.getLocatorForPage(initialNativePageIndex)
             if (targetLocator == null) {
                 didInitialScroll = true
                 return@LaunchedEffect
@@ -809,6 +813,7 @@ internal fun NativeVerticalReaderScreen(
                 } else {
                     false
                 }
+            if (didScroll && destination.complete()) onLanded(targetLocator)
             if (didScroll || initialNativeLocator != null) {
                 didInitialScroll = true
             }

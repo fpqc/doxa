@@ -96,6 +96,7 @@ internal class EpubRenderState(
 @Suppress("UNUSED_PARAMETER", "LargeClass", "UnusedVariable")
 @Composable
 internal fun EpubRenderState.EpubReaderRenderSurfaces(
+    landing: SourceLanding,
     activeTextureAlpha: Float,
     activeTextureId: String?,
     bookId: String,
@@ -273,6 +274,11 @@ internal fun EpubRenderState.EpubReaderRenderSurfaces(
                                 }
                             } else {
                                 NativeVerticalReaderScreen(
+                                    landing = landing,
+                                    onLanded = { target ->
+                                        lastKnownLocator = target
+                                        verticalScrollRequests.nativeEntry = NativeEntry(target)
+                                    },
                                     onSyncToChunk = onSyncToChunk,
                                     syncScrollWhilePlaying = onSyncToChunk != null && !showBars && ttsState.isPlaying,
                                     book = epubBook,
@@ -326,6 +332,7 @@ internal fun EpubRenderState.EpubReaderRenderSurfaces(
                                     onScrollDeltaConsumed = { verticalScrollRequests.nativeVerticalScrollDeltaRequest = null },
                                     modifier = Modifier.fillMaxSize().onSizeChanged { verticalScrollRequests.viewportHeight = it.height },
                                     onPaginatorReady = { newPaginator ->
+                                        landing.attach((newPaginator as? BookPaginator)?.layoutSources, lastKnownLocator)
                                         paginator = newPaginator
                                     },
                                     onVisiblePageChanged = { pageIndex, chapterIndex, locator ->
@@ -465,6 +472,7 @@ internal fun EpubRenderState.EpubReaderRenderSurfaces(
                                 .testTag("ReaderContainer")
                         ) {
                             PaginatedReaderScreen(
+                                landing = landing,
                                 paginatedJump = paginatedJump,
                                 captureOverviewPage = captureOverviewPage,
                                 bookmarkCorner = bookmarkCorner,
@@ -509,6 +517,7 @@ internal fun EpubRenderState.EpubReaderRenderSurfaces(
                                 explicitNavigationEpoch = paginatedExplicitNavigationEpoch,
                                 isExternalNavigationInProgress = navigation.isNavigatingToPosition || navigation.isNavigatingByToc,
                                 onReconfigurationAnchorCaptured = { locator ->
+                                    landing.leave(locator)
                                     navigation.paginatedReconfigurationAnchor = locator
                                     lastKnownLocator = locator
                                 },
@@ -520,6 +529,7 @@ internal fun EpubRenderState.EpubReaderRenderSurfaces(
                                 },
                                 modifier = Modifier.alpha(if (isPagerInitialized && !navigation.isPaginatedReconfigurationRestoring) 1f else 0f),
                                 onPaginatorReady = { newPaginator ->
+                                    landing.attach((newPaginator as? BookPaginator)?.layoutSources, lastKnownLocator)
                                     paginator = newPaginator
                                 },
                                 onTap = { tapOffset ->

@@ -3,6 +3,7 @@
 
 package com.aryan.reader.paginatedreader
 
+import com.aryan.reader.epubreader.SourceLanding
 import android.os.Build
 import com.aryan.reader.epubreader.PaginatedJump
 import com.aryan.reader.shared.reader.readerParagraphTypographyLayer
@@ -154,7 +155,8 @@ private suspend fun PagerState.scrollToPageWhenReady(targetPage: Int, waitMs: Lo
 @RequiresApi(Build.VERSION_CODES.VANILLA_ICE_CREAM)
 @OptIn(ExperimentalFoundationApi::class, ExperimentalSerializationApi::class, FlowPreview::class)
 @Composable
-fun PaginatedReaderScreen(
+internal fun PaginatedReaderScreen(
+    landing: SourceLanding,
     modifier: Modifier = Modifier,
     book: EpubBook,
     bookId: String? = null,
@@ -602,9 +604,12 @@ fun PaginatedReaderScreen(
                     onReconfigurationRestoreActiveChanged(true)
                     snapshotFlow { paginator.isLoading }.filter { !it }.first()
 
-                    val targetLocator = anchorLocatorForReconfig
+                    val destination = landing.destination(
+                        (paginator as? BookPaginator)?.layoutSources, anchorLocatorForReconfig
+                    ) ?: return@LaunchedEffect
+                    val targetLocator = destination.locator
                     if (targetLocator != null) {
-                        val page = paginator.findPageForLocator(targetLocator)
+                        val page = paginator.findStablePageForLocator(targetLocator)
 
                         Timber.tag("POS_DIAG").d("Restoration Result: Paginator resolved locator to page: $page")
 
@@ -616,6 +621,8 @@ fun PaginatedReaderScreen(
                             )
                             pagerState.scrollToPage(spread)
                             paginator.onUserScrolledTo(page)
+                            val head = EpubPageSpread.spreadToBookPage(spread, totalBookPages, isTwoPageSpread)
+                            destination.complete(paginator.getLocatorForPage(head))
                             Timber.tag("POS_DIAG").i("Restoration: Pager scrolled to $spread (book page $page)")
                         } else {
                             val startPage = paginator.chapterStartPageIndices[targetLocator.chapterIndex]
@@ -624,10 +631,11 @@ fun PaginatedReaderScreen(
                                 val totalBookPages = (paginator as? BookPaginator)?.totalPageCount ?: 0
                                 pagerState.scrollToPage(EpubPageSpread.bookPageToSpread(startPage, totalBookPages, isTwoPageSpread))
                                 paginator.onUserScrolledTo(startPage)
+                                destination.complete()
                             }
                         }
-                        anchorLocatorForReconfig = null
                     }
+                    anchorLocatorForReconfig = null
                 } finally {
                     onReconfigurationRestoreActiveChanged(false)
                 }
