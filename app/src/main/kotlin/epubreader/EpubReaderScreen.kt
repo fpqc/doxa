@@ -159,8 +159,6 @@ import io.github.fpqc.doxa.audiobook.ACTION_AUDIOBOOK_STOP
 import io.github.fpqc.doxa.audiobook.AudiobookPlaybackService
 import io.github.fpqc.doxa.shared.search.navigationQuote
 import io.github.fpqc.doxa.shared.SummarizationResult
-import io.github.fpqc.doxa.shared.AnnotationExportFormat
-import io.github.fpqc.doxa.shared.AnnotationExportFormatter
 import io.github.fpqc.doxa.shared.FileType
 import io.github.fpqc.doxa.shared.hasSpendableBalance
 import io.github.fpqc.doxa.shared.spendableDisplayText
@@ -177,8 +175,6 @@ import io.github.fpqc.doxa.shared.ui.animatedPadding
 import io.github.fpqc.doxa.shared.ui.rememberAnimatedDpState
 import io.github.fpqc.doxa.shared.ui.DebugMarketingTheme
 import io.github.fpqc.doxa.shared.ui.DebugMarketingThemeState
-import io.github.fpqc.doxa.shared.ui.SharedAnnotationExportFormatDialog
-import io.github.fpqc.doxa.shared.ui.sharedAnnotationExportFormatOptions
 import io.github.fpqc.doxa.data.CustomFontEntity
 import io.github.fpqc.doxa.epub.EpubBook
 import io.github.fpqc.doxa.epub.hasReadableExtractedContent
@@ -1625,65 +1621,6 @@ internal fun EpubReaderHost(
     )
 
     var showAnnotationExportDialog by remember { mutableStateOf(false) }
-    var pendingAnnotationExportText by remember { mutableStateOf<String?>(null) }
-    val saveMarkdownAnnotationsLauncher = rememberLauncherForActivityResult(
-        contract = ActivityResultContracts.CreateDocument(AnnotationExportFormat.MARKDOWN.mimeType)
-    ) { uri ->
-        val exportText = pendingAnnotationExportText
-        pendingAnnotationExportText = null
-        if (uri != null && exportText != null) viewModel.saveAnnotationExport(exportText, uri)
-    }
-    val saveTextAnnotationsLauncher = rememberLauncherForActivityResult(
-        contract = ActivityResultContracts.CreateDocument(AnnotationExportFormat.TEXT.mimeType)
-    ) { uri ->
-        val exportText = pendingAnnotationExportText
-        pendingAnnotationExportText = null
-        if (uri != null && exportText != null) viewModel.saveAnnotationExport(exportText, uri)
-    }
-    val saveJsonAnnotationsLauncher = rememberLauncherForActivityResult(
-        contract = ActivityResultContracts.CreateDocument(AnnotationExportFormat.JSON.mimeType)
-    ) { uri ->
-        val exportText = pendingAnnotationExportText
-        pendingAnnotationExportText = null
-        if (uri != null && exportText != null) viewModel.saveAnnotationExport(exportText, uri)
-    }
-    val saveCsvAnnotationsLauncher = rememberLauncherForActivityResult(
-        contract = ActivityResultContracts.CreateDocument(AnnotationExportFormat.CSV.mimeType)
-    ) { uri ->
-        val exportText = pendingAnnotationExportText
-        pendingAnnotationExportText = null
-        if (uri != null && exportText != null) viewModel.saveAnnotationExport(exportText, uri)
-    }
-
-    suspend fun exportReaderAnnotations(format: AnnotationExportFormat) {
-        val currentHighlights = annotations.export()
-        val sourceType = uiState.recentFiles.firstOrNull { it.bookId == (uiState.selectedBookId ?: stableBookId) }?.type
-            ?: FileType.EPUB
-        val document = AnnotationExportFormatter.fromEpubHighlights(
-            bookTitle = epubBook.title,
-            sourceType = sourceType,
-            highlights = currentHighlights
-        )
-        val exportText = AnnotationExportFormatter.render(document, format)
-        if (exportText.isBlank()) {
-            viewModel.showBanner(context.getString(R.string.banner_no_annotations_to_export), isError = true)
-            return
-        }
-        pendingAnnotationExportText = exportText
-        val fileName = AnnotationExportFormatter.suggestedFileName(document.bookTitle, format)
-        try {
-            when (format) {
-                AnnotationExportFormat.MARKDOWN -> saveMarkdownAnnotationsLauncher.launch(fileName)
-                AnnotationExportFormat.TEXT -> saveTextAnnotationsLauncher.launch(fileName)
-                AnnotationExportFormat.JSON -> saveJsonAnnotationsLauncher.launch(fileName)
-                AnnotationExportFormat.CSV -> saveCsvAnnotationsLauncher.launch(fileName)
-            }
-        } catch (_: android.content.ActivityNotFoundException) {
-            pendingAnnotationExportText = null
-            viewModel.showBanner(context.getString(R.string.document_picker_unavailable), isError = true)
-        }
-    }
-
     val permissionStart = remember(bookId) { PendingSpeechPermission() }
     val requestSpeechPermission = rememberSpeechPermissionRequest(permissionStart) {
         isActiveReaderTtsForCurrentBook() && !ttsState.sessionEndedByStop && !ttsState.sessionFinished
@@ -4827,27 +4764,18 @@ internal fun EpubReaderHost(
             viewModel = viewModel
         )
 
-        if (showAnnotationExportDialog) {
-            SharedAnnotationExportFormatDialog(
-                title = stringResource(R.string.dialog_export_annotations_title),
-                cancelLabel = stringResource(R.string.action_cancel),
-                options = sharedAnnotationExportFormatOptions(
-                    markdownLabel = stringResource(R.string.export_annotations_markdown),
-                    markdownDescription = stringResource(R.string.export_annotations_markdown_description),
-                    textLabel = stringResource(R.string.export_annotations_text),
-                    textDescription = stringResource(R.string.export_annotations_text_description),
-                    jsonLabel = stringResource(R.string.export_annotations_json),
-                    jsonDescription = stringResource(R.string.export_annotations_json_description),
-                    csvLabel = stringResource(R.string.export_annotations_csv),
-                    csvDescription = stringResource(R.string.export_annotations_csv_description)
-                ),
-                onDismiss = { showAnnotationExportDialog = false },
-                onExport = { format ->
-                    showAnnotationExportDialog = false
-                    scope.launch { exportReaderAnnotations(format) }
-                }
-            )
-        }
+        EpubAnnotationExport(
+            visible = showAnnotationExportDialog,
+            dismiss = { showAnnotationExportDialog = false },
+            annotations = annotations,
+            title = epubBook.title,
+            sourceType = {
+                uiState.recentFiles.firstOrNull { it.bookId == (uiState.selectedBookId ?: stableBookId) }?.type
+                    ?: FileType.EPUB
+            },
+            save = viewModel::saveAnnotationExport,
+            error = { viewModel.showBanner(context.getString(it), isError = true) },
+        )
 
         if (dictTools.showCustomizeToolsSheet) {
             CustomizeToolsSheet(
