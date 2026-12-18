@@ -1,0 +1,108 @@
+package com.aryan.reader.epubreader
+
+import com.aryan.reader.epub.SourcePoint
+import com.aryan.reader.epub.SourceToc
+import com.aryan.reader.paginatedreader.TtsChunk
+import com.aryan.reader.paginatedreader.data.IndexedBook
+import com.aryan.reader.paginatedreader.data.IndexedSource
+import com.aryan.reader.paginatedreader.data.SourcePageMap
+import com.aryan.reader.tts.TTS_CHUNK_MAX_LENGTH
+import com.aryan.reader.tts.TTS_SENTENCE_GROUP_TARGET
+import com.aryan.reader.tts.splitLongTtsSentence
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.ensureActive
+import kotlinx.coroutines.withContext
+
+/** Engine units are transient. A page break never flushes a sentence.
+ * CFI and displayed offset are retained for the native text highlighter. */
+internal class BookUtterances private constructor(val units: List<TtsChunk>) {
+    fun atPage(sentence: SpeechRead.Sentence): EpubSpeechStart? {
+        val index = units.indexOfLast {
+            it.sentenceId != null && it.sentenceId <= sentence.id &&
+                (it.sentenceId ushr 32).toInt() == sentence.start.sourceIndex &&
+                it.visibleOffset <= sentence.visibleStart
+        }
+        val unit = units.getOrNull(index) ?: return null
+        val delta = sentence.visibleStart - unit.visibleOffset
+        if (delta !in unit.text.indices) return null
+        return start(index, delta)
+    }
+
+    fun atPassage(source: Int, cfi: String, offset: Int, whole: Boolean): EpubSpeechStart? {
+        val first = units.indexOfFirst { it.sourceIndex == source }
+        if (first < 0) return null
+        val last = units.indexOfLast { it.sourceIndex == source }
+        val local = units.subList(first, last + 1)
+        val index = findTtsChunkStartIndex(local, TtsChunk("", cfi, offset)) ?: return null
+        val chunk = local.getOrNull(index) ?: return null
+        return start(first + index, if (whole) 0 else (offset - chunk.startOffsetInSource).coerceAtLeast(0))
+    }
+
+    private fun start(index: Int, delta: Int): EpubSpeechStart? {
+        val unit = units[index]
+        if (delta == 0) return EpubSpeechStart(units, index)
+        if (delta !in unit.text.indices) return null
+        val text = unit.text.drop(delta)
+        val suffix = unit.copy(text = text, spokenText = text,
+            visibleOffset = unit.visibleOffset + delta, startOffsetInSource = unit.startOffsetInSource + delta)
+        return EpubSpeechStart(units.withInitialChunkOverride(index, suffix), index)
+    }
+
+    companion object {
+        suspend fun assemble(book: IndexedBook, current: () -> Boolean): BookUtterances? = withContext(Dispatchers.IO) {
+            val result = mutableListOf<TtsChunk>()
+            for (index in 0 until book.sourceCount) {
+                ensureActive()
+                if (!current()) return@withContext null
+                val source = book.source(index) ?: return@withContext null
+                val map = book.pages(index) ?: return@withContext null
+                result.appendSource(source, map, book.toc)
+            }
+            if (current()) BookUtterances(result) else null
+        }
+    }
+}
+
+private fun MutableList<TtsChunk>.appendSource(source: IndexedSource, map: SourcePageMap, toc: SourceToc) {
+    val view = source.visible
+    val spans = map.pages.asSequence().flatten().groupBy { it.sentenceId }.values
+        .map { it.first().copy(visibleEnd = it.last().visibleEnd) }.iterator()
+    var next = if (spans.hasNext()) spans.next() else null
+    for (block in view.blocks) {
+        var start = -1
+        var end = -1
+        var id = -1L
+        var title: String? = null
+        fun flush() {
+            if (start < 0) return
+            val text = view.text.substring(start, end)
+            var pos = 0
+            for (part in splitLongTtsSentence(text, TTS_CHUNK_MAX_LENGTH)) {
+                val at = text.indexOf(part, pos)
+                check(at >= pos)
+                val offset = start + at
+                add(TtsChunk(part, map.cfis[block.index].orEmpty(), block.origin + offset - block.start,
+                    sentenceId = id, visibleOffset = offset, sectionTitle = title))
+                pos = at + part.length
+            }
+            start = -1
+        }
+        while (true) {
+            val span = next ?: break
+            if (span.visibleStart >= block.end) break
+            val limit = minOf(span.visibleEnd, block.end)
+            val section = toc.active(SourcePoint(source.logical.sourceIndex, span.sourceStart))?.title
+            if (start >= 0 && (title != section ||
+                    (span.sentenceId != id && limit - start > TTS_SENTENCE_GROUP_TARGET))) flush()
+            if (start < 0) {
+                start = maxOf(block.start, span.visibleStart)
+                id = span.sentenceId
+                title = section
+            }
+            end = limit
+            if (span.visibleEnd > block.end) break
+            next = if (spans.hasNext()) spans.next() else null
+        }
+        flush()
+    }
+}

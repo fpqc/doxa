@@ -342,6 +342,12 @@ The controller sends a local Binder reference with a snapshot of playback units.
 
 Architecture, Android test compilation, debug assembly, 656 selected app tests and 3,223 shared tests passed. A 20,000-unit round trip kept the parcel below 4 KiB. Pixel Test #609 verified the debug install and unchanged production APK. Discarded #610 at the notification prompt. Sessions #611–612 confirmed active playback, successive highlights, overview pause and stop on Source continuity pages.
 
+### 3.2a · assembly, staged
+
+Capture native CFI once per block in a separately keyed page binding. Assemble contiguous visible sentences into engine units at playback start. Keep the sentence identity and display offset with each unit. The index is book-wide even when two files reuse the same CFI. Page entry may trim one unit. The original stream remains intact.
+
+Debug assembly, architecture, instrumentation compilation, 657 selected app and 3,223 shared tests passed. The synthetic four-file test checks the same units across reflow, skips two image files in reverse, changes TOC section within a file, suppresses hidden text and rejects a canceled request. No live reader switch in this substep. Validate on hardware with the service integration.
+
 ## Android reading surface retirement · decision and validation
 
 Baseline 1271e796 on Doxa supersedes earlier instructions to decompose or improve the browser paths. Freeze the remaining search extraction here. Phases five through eight isolated browser capture, lifetime, turns and exit. Removing those dependencies first avoids splitting them again across search, navigation, speech and overlays. Keep the optimized render callback outside Scaffold, book identity, local pager reads and UI-thread save ordering. Keep shared renderer work easy to merge.

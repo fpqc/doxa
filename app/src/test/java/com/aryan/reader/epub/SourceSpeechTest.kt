@@ -2,6 +2,7 @@ package com.aryan.reader.epub
 
 import androidx.compose.ui.text.AnnotatedString
 import com.aryan.reader.epubreader.BookSpeech
+import com.aryan.reader.epubreader.BookUtterances
 import com.aryan.reader.epubreader.SpeechMove
 import com.aryan.reader.epubreader.SpeechRead
 import com.aryan.reader.paginatedreader.NativeSpeechLine
@@ -25,7 +26,7 @@ import java.io.File
 class SourceSpeechTest {
     @get:Rule val temp = TemporaryFolder()
 
-    private suspend fun open(cache: File, width: Int = 600, split: Boolean = true): BookSpeech {
+    private suspend fun indexed(cache: File, width: Int = 600, split: Boolean = true): com.aryan.reader.paginatedreader.data.IndexedBook {
         val dir = temp.newFolder()
         val files = listOf("a", "b", "c", "d").mapIndexed { i, path -> SourceDocument(i, path, path) }
         val spine = SourceSpine(files, listOf(
@@ -47,7 +48,7 @@ class SourceSpeechTest {
             view.blocks.flatMap { block ->
                 val text = view.text.substring(block.start, block.end)
                 fun page(value: String, start: Int) = Page(listOf(ParagraphBlock(
-                    AnnotatedString(value), blockIndex = block.index, startCharOffsetInSource = start)))
+                    AnnotatedString(value), cfi = "/4/${block.index}", blockIndex = block.index, startCharOffsetInSource = start)))
                 if (split && text.startsWith("One ")) listOf(page("One", 0), page(text.drop(4), 4))
                 else listOf(page(text, 0))
             }.ifEmpty {
@@ -55,7 +56,28 @@ class SourceSpeechTest {
                 listOf(Page(listOf(com.aryan.reader.paginatedreader.ImageBlock("dot.png", null, blockIndex = index))))
             }
         })
-        return BookSpeech(book)
+        return book
+    }
+
+    private suspend fun open(cache: File, width: Int = 600, split: Boolean = true) =
+        BookSpeech(indexed(cache, width, split))
+
+    @Test fun sessionOrderAndUnitsIgnorePageBreaksAndSkipSilentFiles() = runBlocking {
+        val book = indexed(temp.newFolder())
+        val stream = requireNotNull(BookUtterances.assemble(book) { true })
+        assertEquals(listOf(0, 0, 3, 3), stream.units.map { it.sourceIndex })
+        assertEquals(listOf("Opening", "Second", "Second", "Final"), stream.units.map { it.sectionTitle })
+        val flow = indexed(temp.newFolder(), split = false)
+        assertEquals(stream.units, BookUtterances.assemble(flow) { true }!!.units)
+        val suffix = BookSpeech(book).onPage(1) { true } as SpeechRead.Sentence
+        val entered = requireNotNull(stream.atPage(suffix))
+        assertEquals("long sentence.", entered.chunks[entered.index].text)
+        val across = requireNotNull(stream.atPassage(3, "/4/0", 0, true))
+        assertEquals("Across files.", across.chunks[across.index].text)
+        assertEquals("Wide only.", across.chunks[across.index - 1].text)
+        assertNull(BookUtterances.assemble(book) { false })
+        val narrow = indexed(temp.newFolder(), width = 300)
+        assertEquals(listOf(0, 3, 3), BookUtterances.assemble(narrow) { true }!!.units.map { it.sourceIndex })
     }
 
     @Test fun verticalEntryUsesWholeSentenceAndReturnRespectsTheVisibleSuffix() = runBlocking {

@@ -106,8 +106,13 @@ data class TtsChunk(
     val sourceCfi: String,
     val startOffsetInSource: Int,
     val timedWords: List<TimedWord> = emptyList(),
-    val spokenText: String = text
-)
+    val spokenText: String = text,
+    val sentenceId: Long? = null,
+    val visibleOffset: Int = -1,
+    val sectionTitle: String? = null
+) {
+    val sourceIndex: Int? get() = sentenceId?.ushr(32)?.toInt()
+}
 
 internal fun paginatedTtsChunks(
     chapterBlocks: List<ContentBlock>,

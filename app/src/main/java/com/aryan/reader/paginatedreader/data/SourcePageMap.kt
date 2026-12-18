@@ -22,7 +22,8 @@ internal data class PageSentence(
 @Serializable
 internal data class SourcePageMap(
     val pages: List<List<PageSentence>>,
-    val objectPages: Map<Int, Int>
+    val objectPages: Map<Int, Int>,
+    val cfis: Map<Int, String>
 )
 
 private fun ContentBlock.visitObjects(visit: (Int) -> Unit) {
@@ -47,6 +48,7 @@ internal fun projectSourcePages(source: IndexedSource, pages: List<Page>): Sourc
     val sentences = source.logical.sentences
     val result = mutableListOf<List<PageSentence>>()
     val objectPages = mutableMapOf<Int, Int>()
+    val cfis = mutableMapOf<Int, String>()
     val remaining = view.objects.toMutableMap()
     var covered = 0
     var cursor = 0
@@ -74,6 +76,7 @@ internal fun projectSourcePages(source: IndexedSource, pages: List<Page>): Sourc
             val text = part.content.text
             if (text.isEmpty()) continue
             val block = blocks[part.blockIndex] ?: return null
+            part.cfi?.let { cfis[part.blockIndex] = it }
             val start = rendered.start(part) ?: return null
             val end = start + text.length
             if (!blankUntil(start)) return null
@@ -121,5 +124,5 @@ internal fun projectSourcePages(source: IndexedSource, pages: List<Page>): Sourc
         while (covered < cursor) if (!view.text[covered++].isWhitespace()) return null
         result += spans
     }
-    return if (remaining.isEmpty() && blankUntil(view.text.length)) SourcePageMap(result, objectPages) else null
+    return if (remaining.isEmpty() && blankUntil(view.text.length)) SourcePageMap(result, objectPages, cfis) else null
 }

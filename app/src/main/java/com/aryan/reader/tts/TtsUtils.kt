@@ -59,7 +59,7 @@ fun fishModelHeaderForTtsModel(ttsModel: String): String =
     ttsModel.substringAfter(':', FISH_BYOK_MODEL_HEADER).ifBlank { FISH_BYOK_MODEL_HEADER }
 const val FISH_CLOUD_AUDIO_EXTENSION = "mp3"
 
-private const val TTS_SENTENCE_GROUP_TARGET = 250
+internal const val TTS_SENTENCE_GROUP_TARGET = 250
 const val TTS_CHUNK_MAX_LENGTH = 2000
 const val DEFAULT_SPEAKER_ID = "Aoede"
 internal const val TTS_SETTINGS_PREFS_NAME = "epub_reader_settings"

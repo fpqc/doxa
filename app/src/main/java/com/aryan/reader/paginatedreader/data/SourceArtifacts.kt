@@ -235,7 +235,7 @@ internal class SourceArtifacts(cache: File, bookId: String, private val input: B
             }, view.objects))
     }
 
-    private fun pageKey(address: SourceAddress) = "pages-" + sourceKey(
+    private fun pageKey(address: SourceAddress) = "pages-" + sourceKey("bindings-2",
         address.logical, address.visible, input.styleConfigHash.toString(), LATEST_PAGE_CACHE_VERSION.toString()
     )
 
