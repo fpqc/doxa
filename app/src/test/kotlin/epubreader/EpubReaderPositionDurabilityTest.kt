@@ -27,20 +27,15 @@ class EpubReaderPositionDurabilityTest {
     }
 
     @Test
-    fun `tab switches capture the live position and switch only afterwards`() {
+    fun drawerStripAndPickerUseOneCapturePath() {
         val source = readEpubReaderScreenSource()
-        // Both the strip and the drawer route a tab tap through the same sequence: capture first,
-        // switch second. A flush-only capture would reopen at a stale locator, and a switch that
-        // does not wait for the capture would read the row before the write lands.
-        listOf(
-            source.substringAfter("val textTabStrip:"),
-            source.substringAfter("onTextTabSelected = { tabBookId ->"),
-            source.substringAfter("onPick = { tabBookId ->"),
-        ).forEach { callSite ->
-            val capture = callSite.substringAfter("captureLiveReadingPosition").substringBefore("}")
-            val switch = capture.substringAfter("viewModel.switchTab")
-            assertTrue(switch.isNotBlank())
-        }
+        assertTrue(source.contains("::captureLiveReadingPosition, viewModel::switchTab"))
+        assertTrue(source.substringAfter("onTextTabSelected =").substringBefore("onTextTabClosed =")
+            .contains("selectReaderTab(tabBookId)"))
+        assertTrue(source.substringAfter("val textTabStrip:").substringBefore("onClose =")
+            .contains("selectReaderTab(it)"))
+        assertTrue(source.substringAfter("EpubNewTabSheet(").substringBefore("if (showFontSelectionSheet)")
+            .contains("selectReaderTab(target)"))
     }
 
     @Test
@@ -59,7 +54,9 @@ class EpubReaderPositionDurabilityTest {
         val switch = source.substringAfter("ReaderTabKind.TEXT -> viewModelScope.launch {")
             .substringBefore("openBook(")
 
-        assertTrue(switch.contains("awaitAllPendingReaderStateWrites()"))
+        val drained = switch.indexOf("awaitAllPendingReaderStateWrites()")
+        assertTrue(drained >= 0)
+        assertTrue(switch.indexOf("projectedState.selectedBookId?.let { bookStore.mirrorReadingProgressToRecentFiles(it) }") > drained)
     }
 
     @Test

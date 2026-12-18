@@ -12,13 +12,14 @@ flowchart TD
     F --> G["Image and chapter navigation"]
     G --> L["Reader lifecycle"]
     L --> P["Position capture"]
-    P --> H["Next · Tab changes and overlays"]
+    P --> T["Tab changes"]
+    T --> H["Next · Reader overlays"]
     H --> I["Signed validation in both modes and settled performance"]
     I --> J["Document boundaries and close the refactor"]
     J -.-> K["Separate menu redesign"]
     classDef done fill:#d9f4ea,stroke:#14876b,color:#083e32
     classDef next fill:#ffebcc,stroke:#c46b0c,color:#6b3806,stroke-width:3px
-    class A,B,C,D,E,F,G,L,P done
+    class A,B,C,D,E,F,G,L,P,T done
     class H next
 ```
 
@@ -28,7 +29,10 @@ flowchart TD
 4. **Drawer navigation.** DrawerContents keeps original file indices alongside synthesized rows. Hidden files and repeated paths no longer redirect a tap or select a different row. Publisher rows retain their original order and fragment priority. Image resolution uses path, element and ordinal. A missing image falls back to page scrolling vertically and document start in the pager. The screen retains the same-document guard, TTS relocation cancellation, history writes, scroll execution and overview return.
 5. **Lifecycle.** ReaderPositionEffects uses current book callbacks even on disposal. ReaderPositionObserver flushes on pause before starting any attached speech save, retries on stop, cancels obsolete work on resume or detach and locates only followed speech. A lifecycle owner change detaches the observer without running the separate book cleanup. The independent Sync binding stays in place.
 6. **Position capture.** EpubPositionCapture resolves the first page of a spread, final-spread progress and the vertical viewport. A missing percentage means exact text lookup on exit and no guessed autosave. Reflow bypasses transient pager reads. The host still emits on the UI thread through the producing layout, with EpubPositionWrites retaining a CFI only in its own source. No persisted format changes.
-7. **Next · tab changes and overlays.** Keep the annotation and save barriers before reopening a tab. Then review overlay ownership, leaving the hot renderer callback outside Scaffold. Close with signed native mode verification and settled interaction comparison. Menu redesign stays separate.
+7. **Tab changes.** Drawer, strip and picker use switchReaderTab. Dismiss the picker, capture annotations, drain writes and capture the viewport before switching. An unrestored pager flushes the in-memory position. Cancellation prevents the switch. MainViewModel drains queued writes and mirrors the outgoing progress into recent_files once at tab departure. A fresh database read on reopen otherwise gets the previous library position even after the queue has finished. EpubNewTabSheet owns filtering, ordering and display of unopened text books.
+8. **Next · reader overlays.** Start with Read Aloud notification permission. Leave the hot renderer callback outside Scaffold. Close with signed native mode verification and settled interaction comparison. Menu redesign stays separate.
+
+Tab validation. Architecture (5,199 screen lines), both debug builds, 1,738 app tests and 3,223 up-to-date shared tests passed. Pixel Test #980–985 exposed a stale library row. The picker was empty and dismissible, and switching back to the fixture reopened Opening after saving Middle. Added a Room regression test. On the fixed APK #986–987, the same trip restored offset 2,313 (block 1, character 2,394). Both books matched their 336px reading crops. Restored Opening, page 94 of the original book and production focus.
 
 Position validation. Architecture (5,247 lines), both debug builds, 664 reader tests and 3,223 up-to-date shared tests passed. Pixel Test #976–979 moved off the original page, exited to the library and reopened separately in paginated and vertical mode. Both 336px reading crops matched, including the paginated round trip. Vertical reopen and return to paginated both resolved source 12 offset 32,812. Restored the starting page and production focus.
 

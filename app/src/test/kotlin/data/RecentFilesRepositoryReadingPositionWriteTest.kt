@@ -44,6 +44,24 @@ class RecentFilesRepositoryReadingPositionWriteTest {
     }
 
     @Test
+    fun tabReopenReadsLatestAuthoredPointAfterOutgoingMirror() = runTest {
+        books.insertOrUpdateFile(book())
+        suspend fun save(offset: Int) {
+            val row = io.github.fpqc.doxa.SourceResume.authored(io.github.fpqc.doxa.epub.SourcePoint(0, offset))
+            assertTrue(repository.updateEpubReadingPosition("book-1", row.locator, row.cfi, offset / 34f))
+        }
+        suspend fun reopen() = io.github.fpqc.doxa.SourceResume.read(repository.getFileByBookId("book-1"))
+        save(0)
+        assertTrue(repository.mirrorReadingProgressToRecentFiles("book-1"))
+        save(2313)
+        assertEquals(0, reopen()?.locator?.charOffset)
+        assertTrue(repository.mirrorReadingProgressToRecentFiles("book-1"))
+        val restored = requireNotNull(reopen())
+        assertEquals(io.github.fpqc.doxa.epub.SourcePoint(0, 2313),
+            io.github.fpqc.doxa.SourceResume.seed(restored.locator, restored.cfi))
+    }
+
+    @Test
     fun `pdf position write still updates the library row`() = runTest {
         books.insertOrUpdateFile(book())
 

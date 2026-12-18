@@ -1,0 +1,52 @@
+package io.github.fpqc.doxa.epubreader
+
+import io.github.fpqc.doxa.FileType
+import io.github.fpqc.doxa.data.RecentFileItem
+import kotlinx.coroutines.CompletableDeferred
+import kotlinx.coroutines.cancel
+import kotlinx.coroutines.currentCoroutineContext
+import kotlinx.coroutines.launch
+import kotlinx.coroutines.test.runTest
+import org.junit.Assert.assertEquals
+import org.junit.Test
+
+class EpubReaderTabsTest {
+    @Test fun fallbackMustFinishBeforeSwitch() = runTest {
+        val events = mutableListOf<String>()
+        val gate = CompletableDeferred<Unit>()
+        val job = launch {
+            switchReaderTab("a", "b", { events += it; gate.await() }, { events += it })
+        }
+        testScheduler.runCurrent()
+        assertEquals(listOf("tab_switch"), events)
+        gate.complete(Unit)
+        job.join()
+        assertEquals(listOf("tab_switch", "b"), events)
+    }
+
+    @Test fun pickerDismissesBeforeCaptureAndSelection() = runTest {
+        val events = mutableListOf<String>()
+        switchReaderTab("a", "b", { events += it }, { events += it }) { events += "hide" }
+        assertEquals(listOf("hide", "new_tab", "b"), events)
+    }
+
+    @Test fun currentTabNeedsNoWrite() = runTest {
+        switchReaderTab("a", "a", { error("capture") }, { error("switch") })
+    }
+
+    @Test fun cancellationDuringCapturePreventsNavigation() = runTest {
+        launch {
+            switchReaderTab("a", "b", { currentCoroutineContext().cancel() }, { error("switch") })
+        }.join()
+    }
+
+    @Test fun pickerListsOnlyUnopenedTextBooksNewestFirst() {
+        fun book(id: String, time: Long, type: FileType = FileType.EPUB) =
+            RecentFileItem(id, null, type, id, time, title = "Title $id", author = "Writer")
+        val books = listOf(book("a", 1), book("b", 2), book("c", 3), book("d_reflow", 4), book("p", 5, FileType.PDF))
+        val candidates = newTextTabCandidates(books, listOf("b"), false)
+        assertEquals(listOf("c", "a"), candidates.map { it.bookId })
+        assertEquals("Title c", candidates.first().title)
+        assertEquals("Writer", candidates.first().subtitle)
+    }
+}

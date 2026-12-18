@@ -151,9 +151,7 @@ import io.github.fpqc.doxa.BuiltInThemes
 import io.github.fpqc.doxa.MainViewModel
 import io.github.fpqc.doxa.R
 import io.github.fpqc.doxa.cardTitle
-import io.github.fpqc.doxa.shared.ReaderTabKind
 import io.github.fpqc.doxa.shared.isDerivedReflowBookId
-import io.github.fpqc.doxa.shared.readerTabKind
 import io.github.fpqc.doxa.ReaderBrightnessEffect
 import io.github.fpqc.doxa.ReaderFileInfoDialogs
 import io.github.fpqc.doxa.ReaderBrightnessSheet
@@ -1348,40 +1346,36 @@ internal fun EpubReaderHost(
         return true
     }
 
-    suspend fun captureLiveReadingPosition(reason: String): Boolean {
+    suspend fun captureLiveReadingPosition(reason: String) {
         annotations.capture()
         viewModel.annotationWrites.drain()
-        when {
-            isNativeVerticalMode -> {
-                val locator = currentNativeVerticalLocator()
-                if (locator == null) {
-                    flushInMemoryReadingPosition(reason)
-                    return false
-                }
-                saveResolvedLocatorPosition(locator, null)
-                return true
-            }
+        if (isNativeVerticalMode) {
+            val locator = currentNativeVerticalLocator()
+            if (locator == null) flushInMemoryReadingPosition(reason)
+            else saveResolvedLocatorPosition(locator, null)
+            return
+        }
 
-            else -> {
-                // The pager is not a source of truth until it has restored its page: querying it
-                // mid-restore reports spread 0 and would persist the chapter start over the
-                // position the user left the tab at.
-                val spread = paginatedPagerState.currentPage
-                val canSave = shouldSavePaginatedOpenPosition(
-                    isPaginatedMode = true,
-                    hasPaginator = paginator != null,
-                    isPagerInitialized = isPagerInitialized,
-                    isReconfigurationRestoring = navigation.isPaginatedReconfigurationRestoring,
-                    pageCount = paginatedPagerState.pageCount,
-                    pageToSave = spread,
-                )
-                if (!canSave || !savePaginatedPositionAt(spread, paginatedPagerState.pageCount)) {
-                    flushInMemoryReadingPosition(reason)
-                    return false
-                }
-                return true
-            }
+        // The pager is not a source of truth until it has restored its page: querying it
+        // mid-restore reports spread 0 and would persist the chapter start over the
+        // position the user left the tab at.
+        val spread = paginatedPagerState.currentPage
+        val canSave = shouldSavePaginatedOpenPosition(
+            isPaginatedMode = true,
+            hasPaginator = paginator != null,
+            isPagerInitialized = isPagerInitialized,
+            isReconfigurationRestoring = navigation.isPaginatedReconfigurationRestoring,
+            pageCount = paginatedPagerState.pageCount,
+            pageToSave = spread,
+        )
+        if (!canSave || !savePaginatedPositionAt(spread, paginatedPagerState.pageCount)) {
+            flushInMemoryReadingPosition(reason)
+        }
+    }
 
+    fun selectReaderTab(target: String, dismissPicker: (suspend () -> Unit)? = null) {
+        scope.launch {
+            switchReaderTab(uiState.selectedBookId, target, ::captureLiveReadingPosition, viewModel::switchTab, dismissPicker)
         }
     }
 
@@ -3223,12 +3217,7 @@ internal fun EpubReaderHost(
                 activeTextTabBookId = uiState.activeTextTabBookId,
                 useFileNameAsDisplayName = uiState.usePdfFileNameAsDisplayName,
                 onTextTabSelected = { tabBookId ->
-                    if (tabBookId != uiState.selectedBookId) {
-                        scope.launch {
-                            captureLiveReadingPosition("tab_switch")
-                            viewModel.switchTab(tabBookId)
-                        }
-                    }
+                    selectReaderTab(tabBookId)
                     scope.launch { drawerState.close() }
                 },
                 onTextTabClosed = { tabBookId -> viewModel.closeTab(tabBookId) },
@@ -3609,14 +3598,7 @@ internal fun EpubReaderHost(
                         }
                     },
                     activeBookId = uiState.activeTextTabBookId,
-                    onSelect = { tabBookId ->
-                        if (tabBookId != uiState.selectedBookId) {
-                            scope.launch {
-                                captureLiveReadingPosition("tab_switch")
-                                viewModel.switchTab(tabBookId)
-                            }
-                        }
-                    },
+                    onSelect = { selectReaderTab(it) },
                     onClose = { tabBookId -> viewModel.closeTab(tabBookId) },
                     onNewTab = { showNewTabSheet = true },
                     // The bar already paints the chrome surface; a second fill would stack.
@@ -5029,44 +5011,14 @@ internal fun EpubReaderHost(
         }
 
         if (showNewTabSheet) {
-            val openIds = remember(uiState.textOpenTabIds) { uiState.textOpenTabIds.toSet() }
-            val candidates = remember(uiState.rawLibraryFiles, openIds, uiState.usePdfFileNameAsDisplayName) {
-                uiState.rawLibraryFiles
-                    .filter { file ->
-                        file.type.readerTabKind() == ReaderTabKind.TEXT &&
-                            file.bookId !in openIds &&
-                            !file.bookId.isDerivedReflowBookId()
-                    }
-                    .sortedByDescending { it.timestamp }
-                    .map { file ->
-                        io.github.fpqc.doxa.shared.ui.SharedReaderNewTabCandidate(
-                            bookId = file.bookId,
-                            title = file.cardTitle(uiState.usePdfFileNameAsDisplayName),
-                            subtitle = file.author,
-                        )
-                    }
-            }
-            ModalBottomSheet(
-                onDismissRequest = { showNewTabSheet = false },
-                sheetState = newTabSheetState,
-                containerColor = MaterialTheme.colorScheme.surface,
-                contentWindowInsets = { WindowInsets.navigationBars },
-            ) {
-                io.github.fpqc.doxa.shared.ui.SharedReaderNewTabSheetContent(
-                    title = stringResource(R.string.title_add_book_to_tab),
-                    emptyMessage = stringResource(R.string.msg_no_other_books_found),
-                    candidates = candidates,
-                    onPick = { tabBookId ->
-                        scope.launch {
-                            newTabSheetState.hide()
-                            showNewTabSheet = false
-                            // Picking another book leaves this one as a tab: its live position has
-                            // to be written before the sheet's reopen reads the stored row.
-                            captureLiveReadingPosition("new_tab")
-                            viewModel.switchTab(tabBookId)
-                        }
-                    },
-                )
+            EpubNewTabSheet(
+                uiState.rawLibraryFiles, uiState.textOpenTabIds, uiState.usePdfFileNameAsDisplayName,
+                newTabSheetState, dismiss = { showNewTabSheet = false },
+            ) { target ->
+                selectReaderTab(target) {
+                    newTabSheetState.hide()
+                    showNewTabSheet = false
+                }
             }
         }
 

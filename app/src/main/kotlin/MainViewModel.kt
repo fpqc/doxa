@@ -1092,12 +1092,12 @@ open class MainViewModel(application: Application) : AndroidViewModel(applicatio
             // persisted position through the normal open path: extraction is cached per book, so
             // this is the cheap operation, and the locator/Cfi restore is the library-open one.
             ReaderTabKind.TEXT -> viewModelScope.launch {
-                // The reader captures its live position when the tab is tapped and the save is
-                // queued per-URI; openBook would read the stored row on a worker thread and could
-                // beat that write. Awaiting the queue first is what makes the capture durable:
-                // the reopen restores the position the reader was left at, not the older one the
-                // row still held when the tap happened.
+                // Page saves touch only reading_progress. A text tab reopens from recent_files,
+                // so publish the outgoing position once, after the queued capture has landed.
                 awaitAllPendingReaderStateWrites()
+                if (projectedState.selectedEpubBook != null) {
+                    projectedState.selectedBookId?.let { bookStore.mirrorReadingProgressToRecentFiles(it) }
+                }
                 _internalState.update { state ->
                     state.copy(tabState = tabState.tabState, selectedEpubBook = null)
                 }
