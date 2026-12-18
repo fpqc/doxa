@@ -517,6 +517,22 @@ The single-file reopen has little benefit on either revision. Verify cache admis
 
 **4g.** Build index prefixes and TOC markers while each verified binding is in hand. Release raw records before layout and revalidate on return. Deleting the mask during suspension must still fail the binding. Tightened three file limits and removed two obsolete exceptions. Android 1,698 including local corpus, shared 3,223, architecture, instrumentation compilation, debug and optimized OSS builds passed. All 12 library and 12 Gutenberg samples passed, six of eight W3C examples yielded text with the two known SVG gaps.
 
+**4h. Pixel 8 Pro, signed a200c6df.** #854 verified the installed digest. Same 2,097-page book, 80 warmup flings, four batches of 20 after final counts and idle queue, thermal status 0. Profile 11 only.
+
+| Process | Janky frames | p99 ms | Active PSS MiB | Idle PSS MiB |
+| --- | --- | --- | --- | --- |
+| #855 after page-cache rebuild | 18/4,759 (0.38%) | 13, 14, 15, 15 | 236–242 | 213 |
+| #856 fresh process, warm cache | 19/4,845 (0.39%) | 15, 16, 14, 14 | 175–185 | 145 |
+
+On warm caches Java heap was 44–62 MiB versus 70–95 in #847. Native heap remained about 30 MiB. The process that rebuilt the cache retained 58–59 MiB native along with more code and private memory. These samples show lower warm PSS, no demonstrated frame-time improvement and remaining pressure after rebuilding. They do not establish a leak or attribute savings to a single change.
+
+| Structure | Cold seconds (pagination) | Reopen seconds (pagination) | Sampled peak MiB |
+| --- | --- | --- | --- |
+| #859 single file | 6.93 (6.46) | 6.57 (5.80) | 277 / 164 |
+| #860 300 files | 13.27 (12.77) | 1.22 (0.44) | 383 / 155 |
+
+The many-file cold peak exceeded 354 MiB in Stage 3. Repeat in matched processes before attributing the difference. Profile transient worker memory, retained native resources after cache rebuild and the cost of decoding large single-file page lists. Avoid changing the partition budget based on a single peak.
+
 ## Android reading surface retirement · decision and validation
 
 Baseline 1271e796 on Doxa supersedes earlier instructions to decompose or improve the browser paths. Freeze the remaining search extraction here. Phases five through eight isolated browser capture, lifetime, turns and exit. Removing those dependencies first avoids splitting them again across search, navigation, speech and overlays. Keep the optimized render callback outside Scaffold, book identity, local pager reads and UI-thread save ordering. Keep shared renderer work easy to merge.
