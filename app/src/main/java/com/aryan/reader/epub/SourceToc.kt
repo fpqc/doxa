@@ -31,6 +31,7 @@ internal data class TocSection(
     val depth: Int,
     val start: SourcePoint,
     val missingFragment: String? = null,
+    val entry: EpubTocEntry? = null,
 )
 
 /** The drawer follows the publisher's order. Previous/next and active labels
@@ -38,6 +39,10 @@ internal data class TocSection(
 internal class SourceToc private constructor(val rows: List<TocSection>) {
     private val markers = rows.groupBy { it.start }.values
         .map { sameStart -> sameStart.maxBy { it.depth } }.sortedBy { it.start }
+
+    fun target(path: String, fragment: String?): TocSection? = rows.firstOrNull {
+        it.entry?.absolutePath == path && it.entry.fragmentId == fragment
+    }
 
     fun active(point: SourcePoint): TocSection? {
         val found = markers.binarySearchBy(point) { it.start }
@@ -85,7 +90,7 @@ internal class SourceToc private constructor(val rows: List<TocSection>) {
                 val id = row.fragmentId?.takeIf(String::isNotBlank)
                 val point = id?.let { points[row.absolutePath to it] }
                 TocSection(row.label, row.depth, point ?: paths.getValue(row.absolutePath).start,
-                    missingFragment = id.takeIf { point == null })
+                    missingFragment = id.takeIf { point == null }, entry = row)
             })
         }
     }
