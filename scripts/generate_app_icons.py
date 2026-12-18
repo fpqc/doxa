@@ -16,7 +16,7 @@ ANDROID = ROOT / "app/src/main/res"
 DESKTOP = ROOT / "desktopApp/src/desktopMain/resources"
 IOS = ROOT / "iosApp/Reader/Assets.xcassets/AppIcon.appiconset"
 STORE = ROOT / "fastlane/metadata/android/en-US/images"
-SHARED = ROOT / "shared/src/commonMain/kotlin/com/aryan/reader/shared/ui"
+SHARED = ROOT / "shared/src/commonMain/kotlin/shared/ui"
 INK = "#261C19"
 DENSITIES = {"mdpi": 1, "hdpi": 1.5, "xhdpi": 2, "xxhdpi": 3, "xxxhdpi": 4}
 

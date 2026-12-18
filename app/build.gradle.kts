@@ -611,7 +611,7 @@ dependencies {
 
 spotless {
     kotlin {
-        target("src/main/java/**/*.kt", "src/main/kotlin/**/*.kt")
+        target("src/main/kotlin/**/*.kt")
         licenseHeaderFile(rootProject.file("spotless/copyright.kt"))
     }
     cpp {

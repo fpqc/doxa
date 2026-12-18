@@ -4,7 +4,7 @@ import Foundation
 /// Backend-neutral naming + metadata for cloud-folder sync.
 ///
 /// Android is the absolute benchmark and is NOT changed. This mirrors
-/// `app/src/main/java/com/aryan/reader/data/CloudFolderObjectNaming.kt`
+/// `app/src/main/kotlin/data/CloudFolderObjectNaming.kt`
 /// byte-for-byte: `seg` is SHA-256 hex of trimmed UTF-8 truncated to 32
 /// chars; manifest/content object names, property keys, and the `sha256:hex`
 /// content-hash spelling are the protocol's canonical strings, and the

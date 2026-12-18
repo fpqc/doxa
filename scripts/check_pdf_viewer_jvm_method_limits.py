@@ -21,7 +21,7 @@ DEFAULT_CLASS = Path(
     "compileOssDebugKotlin/classes/com/aryan/reader/pdf/PdfViewerScreenKt.class"
 )
 SOURCE = Path(__file__).resolve().parents[1] / (
-    "app/src/main/java/com/aryan/reader/pdf/PdfViewerScreen.kt"
+    "app/src/main/kotlin/pdf/PdfViewerScreen.kt"
 )
 
 # These are intentionally lower than the VM hard limits.  The Compose

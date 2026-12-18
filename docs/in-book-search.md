@@ -1,6 +1,6 @@
 # In-book search · Doxa interaction specification
 
-Implement this flow while extracting search from [EpubReaderHost](../app/src/main/java/com/aryan/reader/epubreader/EpubReaderScreen.kt). The extraction is complete when the book-scoped session drives the new controls and passes the acceptance checks below. Retain the existing search engine and support imported EPUBs. Search only the open book.
+Implement this flow while extracting search from [EpubReaderHost](../app/src/main/kotlin/epubreader/EpubReaderScreen.kt). The extraction is complete when the book-scoped session drives the new controls and passes the acceptance checks below. Retain the existing search engine and support imported EPUBs. Search only the open book.
 
 Use the measured Play Books hierarchy, spacing, touch targets and keyboard behavior with Doxa’s orange Material primary and uniform slider track. Keep the reader’s typography, page color and layout. Verify the unconfirmed interactions before finalizing them.
 
@@ -96,10 +96,10 @@ Use the measured timing for deliberate movement only. Let the renderer finish ea
 
 ## Integration boundaries
 
-- In [EpubReaderSearch.kt](../app/src/main/java/com/aryan/reader/epubreader/EpubReaderSearch.kt), retain the existing EPUB search and location engine. Use the persistent bottom row for match navigation. Keep draft text separate from the submitted query so typing cannot invalidate the displayed result set.
-- In [EpubReaderScreen.kt](../app/src/main/java/com/aryan/reader/epubreader/EpubReaderScreen.kt), let the overview remain visible during entry and match navigation. Gate toolbar and slider visibility by the search state so hidden controls cannot receive touches or accessibility focus.
+- In [EpubReaderSearch.kt](../app/src/main/kotlin/epubreader/EpubReaderSearch.kt), retain the existing EPUB search and location engine. Use the persistent bottom row for match navigation. Keep draft text separate from the submitted query so typing cannot invalidate the displayed result set.
+- In [EpubReaderScreen.kt](../app/src/main/kotlin/epubreader/EpubReaderScreen.kt), let the overview remain visible during entry and match navigation. Gate toolbar and slider visibility by the search state so hidden controls cannot receive touches or accessibility focus.
 - Keep session state scoped to the book. Store origin, committed query, draft, ordered hits, active occurrence identity, list offset, and current request generation. Identify each occurrence by its book location and within-location occurrence index. Page numbers are presentation data.
-- Reuse [PaginatedJump](../app/src/main/java/com/aryan/reader/epubreader/PaginatedJump.kt) for actual movement. Only the newest navigation request may commit its highlight. A manual drag interrupts motion. On layout change resolve the stable locator again. Use one history entry for a completed search excursion.
+- Reuse [PaginatedJump](../app/src/main/kotlin/epubreader/PaginatedJump.kt) for actual movement. Only the newest navigation request may commit its highlight. A manual drag interrupts motion. On layout change resolve the stable locator again. Use one history entry for a completed search excursion.
 - Announce the result count after submission and the ordinal with location after selection. Keep controls reachable with large text. Move focus to the selected row when returning to results. Preserve the visible reading order in two-page or RTL mode.
 
 ## Acceptance checks
@@ -111,4 +111,4 @@ Use the measured timing for deliberate movement only. Let the renderer finish ea
 5. From rest near the beginning, search **warmest gratitude** in the last narrative paragraph. Compare the motion with a far slider tap and a return jump. Test both directions, rapid retargeting and a mid-flight drag.
 6. Confirm disabled motion, e-ink, large text, two-page layouts and RTL. Open a second book while a query is pending and confirm the first book cannot change the second.
 
-The paginated motion controller and uniform track are already in Doxa. The session, controls and selected-occurrence painting are implemented. [EpubSearchSession](../app/src/main/java/com/aryan/reader/epubreader/EpubSearchSession.kt) owns preview entry, interruption and return. See the [reader tracker](epub-reader-refactor.md#native-search-display-and-interruption) for acceptance evidence. Recreate the active search from a book-scoped query and occurrence after configuration changes. Resolve the location again after pagination starts. The reference measurements cover portrait Android. The shared workspace keeps the illustrated original in `local-tools/play-books-search-flow.md` and detailed observations in `local-tools/play-books-search-spec.md`.
+The paginated motion controller and uniform track are already in Doxa. The session, controls and selected-occurrence painting are implemented. [EpubSearchSession](../app/src/main/kotlin/epubreader/EpubSearchSession.kt) owns preview entry, interruption and return. See the [reader tracker](epub-reader-refactor.md#native-search-display-and-interruption) for acceptance evidence. Recreate the active search from a book-scoped query and occurrence after configuration changes. Resolve the location again after pagination starts. The reference measurements cover portrait Android. The shared workspace keeps the illustrated original in `local-tools/play-books-search-flow.md` and detailed observations in `local-tools/play-books-search-spec.md`.

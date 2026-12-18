@@ -17,8 +17,8 @@ from pathlib import Path
 
 
 ROOT = Path(__file__).resolve().parents[1]
-SOURCE_PATH = ROOT / "app/src/main/java/com/aryan/reader/pdf/PdfViewerScreen.kt"
-SOURCE_REPO_PATH = "app/src/main/java/com/aryan/reader/pdf/PdfViewerScreen.kt"
+SOURCE_PATH = ROOT / "app/src/main/kotlin/pdf/PdfViewerScreen.kt"
+SOURCE_REPO_PATH = "app/src/main/kotlin/pdf/PdfViewerScreen.kt"
 
 
 def normalize(block: str) -> str:

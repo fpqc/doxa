@@ -537,6 +537,14 @@ The many-file cold peak exceeded 354 MiB in Stage 3. Repeat in matched processes
 
 **Stage 4 closeout.** Pixel Test #877 installed signed optimized c78551c3, SHA-256 3b665840ae61076c0c841085a6970b0e6e93bd6c848ad299a3516f0f2855e9bc. The recording showed Chapter 4 → plate → Chapter 3 last text → plate → Chapter 4 without a wrong-page frame. #879 restored War and Peace p172. Performance samples above precede the final controller correction. Against 1e2baa5a the Android production delta is +215/−927 (−712 net) and tests +224/−140 (+84 net), excluding build configuration and docs. The native reader uses original documents, internal partitions, TOC markers, and one service speech stream. Physical file indexes remain for page storage, authored overlays and locator compatibility. Keep display estimates for pending projections and formats without a matching source spine. Separate audiobook, PDF and shared mobile processing remain independent. Next review source organization before resuming host decomposition.
 
+### Source organization · 1. Shorter source roots
+
+The default Android build includes app and shared. Android consumes commonMain, mobileMain and readerJvmMain. Host tests include commonTest and mobileTest. Desktop is opt-in. Retain Apple, desktop, Skia and native interop source sets for their consumers. The app uses app/src/<variant>/kotlin. Each Kotlin root now starts at the feature directory, omitting the common package prefix. Keep generated Kotlin under build and Java tooling under buildTools.
+
+Moved 2,061 Kotlin files with packages unchanged. Updated source-contract tests, size limits, logical-map guard, PDF tools and artwork generator. Gradle 9.3.1 debug assembly, instrumentation compilation, architecture, 1,697 app and 3,223 shared tests passed. The two local corpus runners are outside this checkout.
+
+Next preserve component, worker and serialized identifiers through the package move and verify an in-place upgrade. Then address warnings collected on 9.3.1. Before host extraction trace large single-file warm reopen. Measure cache admission, hits, bytes, decoding, index rebuilds and layout calls separately from first readable page and final counts at the beginning, middle and end. If full-list decoding dominates, separate compact page metadata from independently loadable groups with stable source coordinates.
+
 ## Android reading surface retirement · decision and validation
 
 Baseline 1271e796 on Doxa supersedes earlier instructions to decompose or improve the browser paths. Freeze the remaining search extraction here. Phases five through eight isolated browser capture, lifetime, turns and exit. Removing those dependencies first avoids splitting them again across search, navigation, speech and overlays. Keep the optimized render callback outside Scaffold, book identity, local pager reads and UI-thread save ordering. Keep shared renderer work easy to merge.
@@ -1076,7 +1084,7 @@ The corresponding baseline in the current history is `ecdfd1dd` (measurement not
 
 ## Architecture at ecdfd1dd
 
-The [Android host](../app/src/main/java/com/aryan/reader/epubreader/EpubReaderScreen.kt) runs inside `AppNavigation`’s `key(selectedBookId)`. Switching tabs destroys the old composition and its coroutine scope. Chapter, scroll and page fields can survive recreation via `rememberSaveable`. They are distinct from the durable position. Keep this outer boundary.
+The [Android host](../app/src/main/kotlin/epubreader/EpubReaderScreen.kt) runs inside `AppNavigation`’s `key(selectedBookId)`. Switching tabs destroys the old composition and its coroutine scope. Chapter, scroll and page fields can survive recreation via `rememberSaveable`. They are distinct from the durable position. Keep this outer boundary.
 
 | Interaction | Ownership and flow | Constraint |
 | --- | --- | --- |

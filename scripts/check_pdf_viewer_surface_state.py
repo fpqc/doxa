@@ -19,7 +19,7 @@ from pathlib import Path
 
 
 SOURCE = Path(__file__).resolve().parents[1] / (
-    "app/src/main/java/com/aryan/reader/pdf/PdfViewerScreen.kt"
+    "app/src/main/kotlin/pdf/PdfViewerScreen.kt"
 )
 
 

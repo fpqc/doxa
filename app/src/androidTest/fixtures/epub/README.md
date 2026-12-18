@@ -34,7 +34,7 @@ testContext.assets.open("epub/reader_test_book.epub")
 
 Current basic UI coverage using this fixture lives in:
 
-`app/src/androidTest/java/com/aryan/reader/epubreader/EpubReaderScreenTest.kt`
+`app/src/androidTest/kotlin/epubreader/EpubReaderScreenTest.kt`
 
 ## Narration
 

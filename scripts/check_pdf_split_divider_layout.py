@@ -16,7 +16,7 @@ from pathlib import Path
 
 
 ROOT = Path(__file__).resolve().parents[1]
-SOURCE = ROOT / "app/src/main/java/com/aryan/reader/pdf/PdfSplitReaderScreen.kt"
+SOURCE = ROOT / "app/src/main/kotlin/pdf/PdfSplitReaderScreen.kt"
 
 
 def require(source: str, pattern: str, label: str) -> None:

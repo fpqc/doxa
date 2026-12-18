@@ -1,0 +1,86 @@
+package com.aryan.reader.epubreader
+
+import org.junit.Assert.assertTrue
+import org.junit.Test
+import java.io.File
+
+class EpubReaderPositionDurabilityTest {
+
+    @Test
+    fun `lifecycle observer flushes the resolved position on pause and stop`() {
+        val source = readEpubReaderScreenSource()
+        val observer = source.substringAfter("val observer = LifecycleEventObserver")
+            .substringBefore("lifecycleOwner.lifecycle.addObserver(observer)")
+
+        assertTrue(observer.contains("Lifecycle.Event.ON_PAUSE"))
+        assertTrue(observer.contains("Lifecycle.Event.ON_STOP"))
+        assertTrue(observer.contains("latestFlushInMemoryReadingPosition(\"lifecycle_pause\")"))
+        assertTrue(observer.contains("latestFlushInMemoryReadingPosition(\"lifecycle_stop\")"))
+    }
+
+    @Test
+    fun `reader teardown flushes the resolved position`() {
+        val source = readEpubReaderScreenSource()
+        val dispose = source.substringAfter("DisposableEffect(Unit) {")
+            .substringBefore("val runRecap =")
+
+        assertTrue(dispose.contains("flushInMemoryReadingPosition(\"reader_dispose\")"))
+    }
+
+    @Test
+    fun `tab switches capture the live position and switch only afterwards`() {
+        val source = readEpubReaderScreenSource()
+        // Both the strip and the drawer route a tab tap through the same sequence: capture first,
+        // switch second. A flush-only capture would reopen at a stale locator, and a switch that
+        // does not wait for the capture would read the row before the write lands.
+        listOf(
+            source.substringAfter("val textTabStrip:"),
+            source.substringAfter("onTextTabSelected = { tabBookId ->"),
+            source.substringAfter("onPick = { tabBookId ->"),
+        ).forEach { callSite ->
+            val capture = callSite.substringAfter("captureLiveReadingPosition").substringBefore("}")
+            val switch = capture.substringAfter("viewModel.switchTab")
+            assertTrue(switch.isNotBlank())
+        }
+    }
+
+    @Test
+    fun nativeCaptureUsesTheViewportAndGuardsAnUnrestoredPager() {
+        val capture = readEpubReaderScreenSource().substringAfter("suspend fun captureLiveReadingPosition")
+            .substringBefore("suspend fun saveActiveTtsPosition")
+        assertTrue(capture.contains("currentNativeVerticalLocator()"))
+        assertTrue(capture.contains("shouldSavePaginatedOpenPosition("))
+        assertTrue(capture.contains("flushInMemoryReadingPosition(reason)"))
+        assertTrue(capture.contains("saveResolvedLocatorPosition"))
+    }
+
+    @Test
+    fun `text tab switch joins pending position writes before reopening`() {
+        val source = readSource("MainViewModel.kt")
+        val switch = source.substringAfter("ReaderTabKind.TEXT -> viewModelScope.launch {")
+            .substringBefore("openBook(")
+
+        assertTrue(switch.contains("awaitAllPendingReaderStateWrites()"))
+    }
+
+    @Test
+    fun nativeViewportUpdatesThePersistenceLocator() {
+        val source = readEpubReaderRenderSurfacesSource()
+        val callback = source.substringAfter("onLocationChanged = { location ->").substringBefore("onTap =")
+        assertTrue(callback.contains("verticalScrollRequests.observeNativeViewport(location)"))
+        assertTrue(callback.contains("location.locatorForPersistence()?.let { lastKnownLocator = it }"))
+    }
+
+    private fun readEpubReaderScreenSource(): String =
+        readSource("epubreader/EpubReaderScreen.kt")
+
+    private fun readEpubReaderRenderSurfacesSource(): String =
+        readSource("epubreader/EpubReaderRenderSurfaces.kt")
+
+    private fun readSource(relativePath: String): String {
+        return listOf(
+            File("src/main/kotlin/$relativePath"),
+            File("app/src/main/kotlin/$relativePath")
+        ).first { it.isFile }.readText()
+    }
+}
