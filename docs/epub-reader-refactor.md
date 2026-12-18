@@ -6,7 +6,7 @@ Baseline c17bbbf4. This replaces the standalone chapter-boundary Previous projec
 
 ## Book-wide stream · Stage 3
 
-**Current checkpoint.** 3.1–3.5c integrated. 3.6a search binding and 3.6b issues #2 and #3 integrated. 3.6c coordinate conversion tested offline. Stop before the larger live annotation lifecycle change described below. Keep the live cloud test deferred and performance testing at 3.9.
+**Current checkpoint.** 3.6c annotation lifecycle change authorized. Track the successive integration checks below. Live cloud testing remains deferred.
 
 Work on Doxa in small, independently tested commits. Update the tracker and report each completed step in chat. Schedule ordinary bugs at the relevant step and tell the owner where they fit. Interrupt for an explicit urgent request. Resolve regressions introduced by the current change before accepting it.
 
@@ -452,6 +452,8 @@ The change exceeds an offset conversion. Keep live writes unchanged until the fo
 3. Test delayed snapshots, hidden-only lists, visible deletion with hidden siblings, delete-all, generated-only selections, repeated text, bookmark jumps, tab switching and reopen in both modes. Recheck on the Pixel before 3.7. No legacy migration required for this run.
 
 **Validation.** The isolated source address adapter and JSON round trip passed for a note, bookmark, duplicate, cross-block selection and generated quotation at the endpoint. 672 selected app tests and 3,223 shared tests passed, along with the architecture check, debug assembly and instrumentation compilation. Pixel Test #713 reopened Sync Crossing on page 1. This is a smoke test only. The adapter has no live call sites yet.
+
+**3.6c.1** Apply edits by highlight identity and document-scoped bookmark CFI. Preserve hidden siblings, unchanged authored ranges and explicit deletes. Standalone model only. Debug, architecture, instrumentation compilation, 675 selected app and 3,223 shared tests passed. Pixel Test #714 reopened Sync Crossing.
 
 ## Android reading surface retirement · decision and validation
 
