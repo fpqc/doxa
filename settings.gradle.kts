@@ -28,5 +28,6 @@ include(":shared")
 if (providers.gradleProperty("desktopOnly").orNull.toBoolean()) {
     include(":desktopApp")
 } else {
-    include(":app")
+    include(":app", ":heurisplit")
+    project(":heurisplit").projectDir = file("third_party/heurisplit")
 }

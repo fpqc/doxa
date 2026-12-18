@@ -1,6 +1,12 @@
-# Offline English sentence boundary experiment
+# Sentence boundary experiment
 
-Branch experiment/sentence-boundaries, based on 1d57add8. Production code and dependencies are unchanged. All examples in the TSV were written for this test. A pipe marks an internal sentence break and becomes one space. Offsets use UTF-16. Each extra boundary costs 1 and each missed boundary costs 0.3. Lower loss wins. Count internal boundaries only. A degenerate never-split policy costs 20.1 on the challenge and 23.4 on fiction.
+The experimental branch now uses [Heurisplit](../../third_party/heurisplit/README.md) in the Android source index. Its public [parity job](https://github.com/fpqc/heurisplit/actions/workflows/parity.yml) checks the independent native implementations. Doxa only links Kotlin. The original desktop comparison below is historical. Its Java veto is a frozen control, separate from the app.
+
+On the Pixel Test profile run SentenceProbeTest through the shared ADB queue. The probe rows record raw Android boundaries. Filtered rows record actual source starts, including any additional breaks. The pinned multilingual fixtures also exercise the source index on the device.
+
+## Original baseline
+
+Branch experiment/sentence-boundaries, based on 1d57add8. All examples in the TSV were written for this test. A pipe marks an internal sentence break and becomes one space. Offsets use UTF-16. Each extra boundary costs 1 and each missed boundary costs 0.3. Lower loss wins. Count internal boundaries only. A degenerate never-split policy costs 20.1 on the challenge and 23.4 on fiction.
 
 ## Results
 

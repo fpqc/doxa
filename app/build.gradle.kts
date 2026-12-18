@@ -520,6 +520,7 @@ kover {
 }
 //noinspection UseTomlInstead
 dependencies {
+    implementation(project(":heurisplit"))
 
     implementation(project(":shared"))
 

@@ -26,7 +26,8 @@ import androidx.room.Index
 import androidx.room.PrimaryKey
 
 // Generations gate all artifacts. Legacy section tables remain separate from source documents.
-const val LATEST_PROCESSING_VERSION = 45
+// 46 rebuilds logical sentence IDs and dependent page bindings with Heurisplit.
+const val LATEST_PROCESSING_VERSION = 46
 const val LATEST_PAGE_CACHE_VERSION = 20
 
 @Entity(tableName = "processed_books")

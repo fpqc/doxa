@@ -65,6 +65,24 @@ class SourceSpeechTest {
     private suspend fun open(cache: File, width: Int = 600, split: Boolean = true) =
         BookSpeech(indexed(cache, width, split))
 
+    @Test fun legalCaseKeepsOneSpeechUnitAcrossPagesAndWarmReflow() = runBlocking {
+        val cache = temp.newFolder()
+        val first = "One case was Wade v. Jacobs. They appealed."
+        for (split in listOf(true, false)) {
+            val book = indexed(cache, split = split, first = first)
+            val units = requireNotNull(BookUtterances.assemble(book) { true }).units
+            // Short sentences share a synthesis request but retain distinct navigation IDs.
+            assertEquals(first, units.first().text)
+            val speech = BookSpeech(book)
+            val opening = speech.onPage(0) { true } as SpeechRead.Sentence
+            val next = speech.move(opening, SpeechMove.Next) { true } as SpeechRead.Sentence
+            assertEquals("One case was Wade v. Jacobs.", opening.text.trim())
+            assertEquals("They appealed.", next.text.trim())
+            assertEquals(first.indexOf("They"), next.visibleStart)
+            assertEquals(opening.id, (speech.move(next, SpeechMove.Previous) { true } as SpeechRead.Sentence).id)
+        }
+    }
+
     @Test fun markerInsideSentenceSplitsPlaybackWithoutChangingSentenceOrWords() = runBlocking {
         for (split in listOf(false, true)) {
             val book = indexed(temp.newFolder(), split = split, first = """One long <span id="two">sentence.</span>""")

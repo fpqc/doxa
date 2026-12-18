@@ -3,6 +3,7 @@ package io.github.fpqc.doxa.epubreader
 import android.os.Bundle
 import androidx.test.platform.app.InstrumentationRegistry
 import io.github.fpqc.doxa.epub.stream.SourceText
+import io.github.fpqc.heurisplit.Heurisplit
 import java.text.BreakIterator
 import java.util.Locale
 import org.junit.Assert.assertEquals
@@ -14,10 +15,10 @@ class SentenceProbeTest {
     @Test fun keepRealEndingsAndRejectFalseOnes() {
         fun check(marked: String, keep: Boolean) {
             val offset = marked.indexOf('|')
-            assertEquals(marked, keep, EnglishBoundaryVeto.keep(marked.replace("|", ""), offset))
+            assertEquals(marked, keep, Heurisplit("en").keep(marked.replace("|", ""), offset))
         }
         for (marked in listOf(
-            "See vol. |XIV for more.", "Try e.g. |Alice in Wonderland.",
+            "Wade v. |Jacobs", "See vol. |XIV for more.", "Try e.g. |Alice in Wonderland.",
             "“Halt!” |she called.", "“Who?” |asked Dr. Lee.",
             "I met Lieut. |Dan.", "St. |John arrived.", "Messrs. |Smith and Co.",
         )) check(marked, false)
@@ -26,6 +27,25 @@ class SentenceProbeTest {
             "“Stop!” |She waved.", "It was over. |Then I left.", "“Yes!” |“Good.”",
             "We read vol. |The abbreviation is unusual.", "She met Dr. Fox. |He waved.",
         )) check(marked, true)
+    }
+
+    @Test fun languageFixturesThroughSourceIndex() {
+        val assets = InstrumentationRegistry.getInstrumentation().context.assets
+        val failures = mutableListOf<String>()
+        val languages = mutableSetOf<String>()
+        assets.open("heurisplit.tsv").bufferedReader().useLines { lines ->
+            lines.forEach { row ->
+                val fields = row.split('\t')
+                val tag = fields.first()
+                languages += tag
+                val expected = fields.drop(1)
+                val source = SourceText.build(0, tag, sequenceOf(expected.joinToString(" ")))
+                val actual = source.sentences.map { source.read(it.range) }
+                if (actual != expected) failures += "$tag $expected vs $actual"
+            }
+        }
+        assertEquals(18, languages.size)
+        assertEquals(emptyList<String>(), failures)
     }
 
     @Test fun measure() {
@@ -41,9 +61,9 @@ class SentenceProbeTest {
                 iterator.setText(text)
                 val direct = generateSequence { iterator.next().takeIf { it != BreakIterator.DONE } }
                     .filter { it < text.length }.toList()
-                assertEquals(direct, offsets)
-                filtered += offsets.filter { EnglishBoundaryVeto.keep(text, it) }.joinToString(",")
-                offsets.joinToString(",")
+                assertEquals(Heurisplit(language).starts(text).drop(1), offsets)
+                filtered += offsets.joinToString(",")
+                direct.joinToString(",")
             }
             runner.sendStatus(0, Bundle().apply {
                 putString("filtered", language + "=" + filtered.joinToString(";") + "#")

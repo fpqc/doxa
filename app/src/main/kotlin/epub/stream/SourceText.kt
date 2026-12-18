@@ -1,8 +1,8 @@
 package io.github.fpqc.doxa.epub.stream
 
 import io.github.fpqc.doxa.epub.SourcePoint
+import io.github.fpqc.heurisplit.Heurisplit
 import java.text.BreakIterator
-import java.util.Locale
 
 /** All offsets are UTF-16, including text behind publisher conditions. One newline
  * separates adjacent blocks. A book orders these ranges by source, then offset. */
@@ -101,25 +101,20 @@ internal class SourceText private constructor(
             full: String, blocks: List<SourceRange>, indices: IntRange, language: String
         ): List<SourceSentence> {
             val sentences = mutableListOf<SourceSentence>()
-            val iterator = BreakIterator.getSentenceInstance(Locale.forLanguageTag(language))
+            val splitter = Heurisplit(language)
+            val iterator = BreakIterator.getSentenceInstance(splitter.locale)
             for (index in indices) {
                 val span = blocks[index]
                 val base = span.start.offset
                 val sourceIndex = span.start.sourceIndex
                 val block = full.substring(base, span.endExclusive)
-                iterator.setText(block)
-                var first = iterator.first()
-                var end = iterator.next()
-                while (end != BreakIterator.DONE) {
-                    while (first < end && block[first].isWhitespace()) first++
-                    var last = end
+                val starts = splitter.starts(block, iterator)
+                for (i in starts.indices) {
+                    val first = starts[i]
+                    var last = if (i == starts.lastIndex) block.length else starts[i + 1]
                     while (last > first && block[last - 1].isWhitespace()) last--
-                    if (first < last) {
-                        val range = SourceRange(SourcePoint(sourceIndex, base + first), base + last)
-                        sentences += SourceSentence(range, index)
-                    }
-                    first = end
-                    end = iterator.next()
+                    val range = SourceRange(SourcePoint(sourceIndex, base + first), base + last)
+                    sentences += SourceSentence(range, index)
                 }
             }
             return sentences

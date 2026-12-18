@@ -1,5 +1,13 @@
 # Doxa EPUB reader host refactoring guide
 
+## Experimental sentence boundaries
+
+Branch `experiment/sentence-boundaries` consumes [Heurisplit 05c39b5](https://github.com/fpqc/heurisplit/commit/05c39b52296c87cbee556235300ed86e9f4bd8da) via a [pinned Kotlin module](../third_party/heurisplit/README.md). The [upstream parity run](https://github.com/fpqc/heurisplit/actions/runs/50327794190) checks Kotlin against Rust, C, Zig and Odin. Android packages only the Kotlin library. Keep this experiment off Doxa until the owner decides to merge.
+
+SourceText uses one platform sentence iterator per partition with the book language. Heurisplit filters starts and restores selected missing breaks. It never sees layout, text replacements remain upstream and the original UTF-16 source offsets remain authoritative. Generation 46 rejects older logical and page artifacts. Warm reflow restores stored IDs. Short sentences may still share one synthesis request while Previous and Next use the individual logical sentences.
+
+Validation passed for the architecture gate, 1,705 app tests, 3,223 shared host tests (up to date), and both OSS debug APKs. The speech regression covers forward and reverse navigation through a legal citation after warm reflow while preserving short-sentence grouping. The Pixel 8 Pro Test profile passed queue request #922 on Doxa Debug. All 68 marked examples across 18 languages passed through SourceText. On the separate 64-case English challenge, standard Android ICU made 25 extra breaks and missed none. The integrated splitter made zero extra breaks and missed four on each English locale tested. The English GUM test on desktop instead had 29 extra splits and 43 misses. These checks exercise text and boundaries. They do not assess voice quality or Android throughput. See [the probe guide](../scripts/sentence_probe/README.md).
+
 ## Book-wide source stream (current priority)
 
 Baseline c17bbbf4. This replaces the standalone chapter-boundary Previous project and precedes host extraction. Keep search, both native presentations, MathJax and authored narration. **Run-specific exception:** The owner accepts breaking changes to saved data for this stream conversion. The usual migration rules remain in force for other work. Steps 1 and 2 still leave runtime behavior and storage unchanged. Later changes may start a new coordinate namespace without translating legacy records. Reject incompatible caches and avoid attaching stale records to unrelated text. Previous and Next move by speakable item in stream order. Explicit chapter commands move by TOC markers. Do not ship the staged per-chapter workaround.

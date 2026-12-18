@@ -21,6 +21,7 @@ val verifyCodebaseArchitecture = tasks.register("verifyCodebaseArchitecture") {
     description = "Enforces production Kotlin size ratchets, source-set direction, and retired dumping grounds."
 
     val productionSources = files(
+        fileTree("third_party/heurisplit/src/main/kotlin") { include("**/*.kt") },
         fileTree("app/src/main/kotlin") { include("**/*.kt") },
         fileTree("shared/src/commonMain/kotlin") { include("**/*.kt") },
         fileTree("shared/src/mobileMain/kotlin") { include("**/*.kt") },
@@ -109,7 +110,8 @@ val verifyCodebaseArchitecture = tasks.register("verifyCodebaseArchitecture") {
                 val imports = content.lineSequence().map { it.trim() }.filter { it.startsWith("import ") }
                 for (line in imports) {
                     val name = line.removePrefix("import ").substringBefore(" as ")
-                    if (name != "io.github.fpqc.doxa.epub.SourcePoint" && allowed.none { name.startsWith(it) }) {
+                    if (name != "io.github.fpqc.doxa.epub.SourcePoint" &&
+                        name != "io.github.fpqc.heurisplit.Heurisplit" && allowed.none { name.startsWith(it) }) {
                         violations += "$relativePath cannot depend on $name in the logical source map"
                     }
                 }
