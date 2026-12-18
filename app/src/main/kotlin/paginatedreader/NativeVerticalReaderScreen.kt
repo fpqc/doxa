@@ -155,7 +155,6 @@ import io.github.fpqc.doxa.epub.EpubBook
 import io.github.fpqc.doxa.epub.plainTextCharacterCount
 import io.github.fpqc.doxa.epubreader.HighlightColor
 import io.github.fpqc.doxa.epubreader.PaginatedTextSelectionMenu
-import io.github.fpqc.doxa.epubreader.PaletteManagerDialog
 import io.github.fpqc.doxa.epubreader.ReaderTextAlign
 import io.github.fpqc.doxa.epubreader.UserHighlight
 import io.github.fpqc.doxa.paginatedreader.data.BookCacheDatabase
@@ -270,7 +269,7 @@ internal fun NativeVerticalReaderScreen(
     onHighlightRecolored: (highlightId: String, colorArgb: Int, style: HighlightStyle) -> Unit,
     onHighlightDeleted: (String) -> Unit,
     activeHighlightPalette: List<Int>,
-    onUpdatePalette: (Int, Int) -> Unit,
+    onOpenPaletteManager: () -> Unit,
     /**
      * The whole chapter's text blocks, for placing highlights that carry no absolute offsets.
      *
@@ -1077,7 +1076,6 @@ internal fun NativeVerticalReaderScreen(
         } else {
             Modifier
         }
-        var showPaletteManager by remember { mutableStateOf(false) }
         var showExternalLinkDialog by remember { mutableStateOf<String?>(null) }
         val imageLoader = context.imageLoader
 
@@ -1444,7 +1442,7 @@ internal fun NativeVerticalReaderScreen(
                             isProUser = isProUser,
                             isOss = isOss,
                             activeHighlightPalette = activeHighlightPalette,
-                            onOpenPaletteManager = { showPaletteManager = true },
+                            onOpenPaletteManager = onOpenPaletteManager,
                             selectedColorArgb = highlightUnderSelection?.effectiveArgb,
                             selectedStyle = highlightUnderSelection?.style
                         )
@@ -1651,18 +1649,6 @@ internal fun NativeVerticalReaderScreen(
                 }
             }
 
-            if (showPaletteManager) {
-                PaletteManagerDialog(
-                    currentPalette = activeHighlightPalette,
-                    onDismiss = { showPaletteManager = false },
-                    onSave = { newPalette ->
-                        newPalette.forEachIndexed { index, color ->
-                            onUpdatePalette(index, color)
-                        }
-                        showPaletteManager = false
-                    }
-                )
-            }
         }
     }
 }

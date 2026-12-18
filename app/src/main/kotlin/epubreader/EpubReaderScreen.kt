@@ -570,19 +570,7 @@ internal fun EpubReaderHost(
 
     val autoScroll = rememberEpubReaderAutoScrollSpeedState(context, bookId)
 
-    val currentHighlightPaletteState = remember {
-        mutableStateOf(loadHighlightPalette(context))
-    }
-    var currentHighlightPalette by currentHighlightPaletteState
-
-    val onUpdateHighlightPalette: (Int, Int) -> Unit = { index, newColor ->
-        val newList = currentHighlightPalette.toMutableList()
-        if (index in newList.indices) {
-            newList[index] = newColor
-            currentHighlightPalette = newList
-            saveHighlightPalette(context, newList)
-        }
-    }
+    val highlightPalette = remember(context) { EpubHighlightPalette(context) }
 
     // Dictionary
     val showDictionaryUpsellDialogState = remember { mutableStateOf(false) }
@@ -1101,7 +1089,6 @@ internal fun EpubReaderHost(
     var showBookReplacementsSheet by remember { mutableStateOf(false) }
     var showTtsControlsSheet by remember { mutableStateOf(false) }
     var showThemePanel by remember { mutableStateOf(false) }
-    var showPaletteManager by remember { mutableStateOf(false) }
     var ttsReplacementPreferences by remember { mutableStateOf(loadTtsReplacementPreferences(context)) }
     val updateTtsReplacementPreferences: (ReaderTtsReplacementPreferences) -> Unit = { next ->
         ttsReplacementPreferences = next
@@ -2961,7 +2948,7 @@ internal fun EpubReaderHost(
     val renderState = EpubRenderState(
         bookReplacementPreferencesState = bookReplacementPreferencesState,
         currentChapterIndexState = currentChapterIndexState,
-        currentHighlightPaletteState = currentHighlightPaletteState,
+        highlightPalette = highlightPalette,
         currentRenderModeState = currentRenderModeState,
         isPagerInitializedState = isPagerInitializedState,
         lastKnownLocatorState = lastKnownLocatorState,
@@ -3055,7 +3042,6 @@ internal fun EpubReaderHost(
             onSearchLookupFn = { p0 -> onSearchLookup(p0) },
             onTranslateLookupFn = { p0 -> onTranslateLookup(p0) },
             onDictionaryLookupFn = { p0 -> onDictionaryLookup(p0) },
-            onUpdateHighlightPaletteFn = { p0, p1 -> onUpdateHighlightPalette(p0, p1) },
             onHighlightColorChangeFn = onHighlightColorChange,
             onHighlightStyleChangeFn = onHighlightStyleChange,
             runRecapFn = { p0, p1 -> runRecap(p0, p1) },
@@ -3079,8 +3065,8 @@ internal fun EpubReaderHost(
                 } else null,
                 renderMode = currentRenderMode,
                 readerMotionPolicy = motionPolicy,
-                activeHighlightPalette = currentHighlightPalette,
-                onOpenPaletteManager = { showPaletteManager = true },
+                activeHighlightPalette = highlightPalette.colors,
+                onOpenPaletteManager = highlightPalette::open,
                 onHighlightColorChange = onHighlightColorChange,
                 onExportAnnotations = { showAnnotationExportDialog = true },
                 textTabs = if (uiState.isTabsEnabled && !reflowSession) uiState.textOpenTabs else emptyList(),
@@ -4662,8 +4648,8 @@ internal fun EpubReaderHost(
                     userHighlights = userHighlights,
                     effectiveBg = effectiveBg,
                     effectiveText = effectiveText,
-                    activeHighlightPalette = currentHighlightPalette,
-                    onOpenPaletteManager = { showPaletteManager = true },
+                    activeHighlightPalette = highlightPalette.colors,
+                    onOpenPaletteManager = highlightPalette::open,
                     onColorChange = onHighlightColorChange,
                     onStyleChange = onHighlightStyleChange,
                     onDictionaryLookup = { word -> onDictionaryLookup(word) },
@@ -4856,16 +4842,11 @@ internal fun EpubReaderHost(
             )
         }
 
-        if (showPaletteManager) {
+        if (highlightPalette.visible) {
             PaletteManagerDialog(
-                currentPalette = currentHighlightPalette,
-                onDismiss = { showPaletteManager = false },
-                onSave = { newPalette ->
-                    newPalette.forEachIndexed { index, color ->
-                        onUpdateHighlightPalette(index, color)
-                    }
-                    showPaletteManager = false
-                }
+                currentPalette = highlightPalette.colors,
+                onDismiss = highlightPalette::dismiss,
+                onSave = highlightPalette::save,
             )
         }
     }

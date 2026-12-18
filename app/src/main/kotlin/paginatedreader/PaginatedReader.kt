@@ -219,7 +219,7 @@ internal fun PaginatedReaderScreen(
      */
     chapterHighlightIndexes: ChapterHighlightIndexes,
     activeHighlightPalette: List<Int>,
-    onUpdatePalette: (Int, Int) -> Unit,
+    onOpenPaletteManager: () -> Unit,
     activeTextureId: String? = null,
     activeTextureAlpha: Float = 0.55f
 ) {
@@ -1011,7 +1011,7 @@ internal fun PaginatedReaderScreen(
             chapterHighlightIndexes = chapterHighlightIndexes,
             isDarkTheme = isDarkTheme,
             activeHighlightPalette = activeHighlightPalette,
-            onUpdatePalette = onUpdatePalette,
+            onOpenPaletteManager = onOpenPaletteManager,
             effectiveText = effectiveText,
             pageTextureModifier = if (isPageTurnAnimationEnabled && onOverviewPageSelected == null) Modifier else textureModifier,
             pageTextureBitmap = textureBitmap,

@@ -17,14 +17,15 @@ flowchart TD
     R --> X["Annotation export"]
     X --> Y["Book and global themes"]
     Y --> V["Display preferences"]
-    V --> H["Next · Highlight palette"]
+    V --> Q["One highlight palette editor"]
+    Q --> H["Next · Font selection and format persistence"]
     H --> I["Signed validation in both modes and settled performance"]
     I --> J["Document boundaries and close the refactor"]
     J -.-> K["Review AOSP and discuss editing both reader bars"]
     K --> M["Implement Quick Settings shade"]
     classDef done fill:#d9f4ea,stroke:#14876b,color:#083e32
     classDef next fill:#ffebcc,stroke:#c46b0c,color:#6b3806,stroke-width:3px
-    class A,B,C,D,E,F,G,L,P,T,R,X,Y,V done
+    class A,B,C,D,E,F,G,L,P,T,R,X,Y,V,Q done
     class H next
 ```
 
@@ -39,8 +40,11 @@ flowchart TD
 9. **Annotation export.** EpubAnnotationExport keeps the four Android document launchers registered after the format dialog closes. Both entry points use the same selection, annotation drain, snapshot and completion. PendingAnnotationExport drops cancelled or unavailable picker requests and prevents duplicate writes.
 10. **Book and global themes.** EpubTheme owns theme and texture preferences for a book, the custom list and the panel. Load each local field independently. Seed missing fields on first switch and keep prior choices when returning to global settings. The host still applies e-ink, system and marketing overrides.
 11. **Display preferences.** EpubDisplaySheets renders visual options, orientation and perception lines. EpubReaderReadingPrefsState now owns the updates alongside the existing loads. Sheet visibility is transient and perception lines remain a draw-only preference.
-12. **Next · highlight palette.** Commit the four colors together while retaining individual selection changes. Review the font picker with format persistence. Keep rendering outside Scaffold. Close with signed verification in both modes and a settled performance comparison.
-13. **After host closeout, before shade implementation.** Review the AOSP SystemUI references and discuss [how the editor places buttons in the top and bottom bars](quick-settings/README.md#pre-implementation-editor-review) with the owner before prototyping.
+12. **Highlight palette.** EpubHighlightPalette holds the book session's copy of the global ARGB list. Drawer, notes and both native selection menus open one dialog. The renderers read colors and request editing. A changed palette writes one complete snapshot. Dismissal, invalid lengths and unchanged colors do not write. Individual annotation color changes remain separate.
+13. **Next · font selection and format persistence.** Review picker, reset and import together with local and global format changes. Verify progress label placement with tabs open in both modes. Keep the hot render callback outside Scaffold. Close with signed validation in both modes, a settled performance comparison and remaining host boundaries.
+14. **After host closeout, before shade implementation.** Review the AOSP SystemUI references and discuss [how the editor places buttons in the top and bottom bars](quick-settings/README.md#pre-implementation-editor-review) with the owner before prototyping.
+
+Palette validation. Architecture (4,913 screen lines), both debug builds, 1,754 app tests and 3,223 up-to-date shared tests passed. JVM tests verify one copied snapshot per changed palette, dismissal and invalid edits. Pixel Test #1005-1008 captured the prior paginated editor. #1009-1012 on the final debug APK matched the prior selection, dialog and dismissal at 336px. Vertical Save without edits retained the same selection. Returned to paginated Opening, page 94 in the original book and production focus.
 
 Display validation. Architecture (4,932 screen lines), both debug builds, 682 reader tests and 3,223 up-to-date shared tests passed. Robolectric checked live and reopened settings, sanitized values and transient sheets. Pixel Test #1003-1004 opened all three sheets and changed progress placement to Top and back. Overview remained on 94/271. Top moved the overview down but the label was not visible with tabs open. Check possible toolbar overlap at host closeout. Restored Bottom, original reading crop and production focus.
 

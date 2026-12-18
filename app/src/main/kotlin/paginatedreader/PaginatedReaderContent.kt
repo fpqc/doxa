@@ -131,7 +131,6 @@ import io.github.fpqc.doxa.countWords
 import io.github.fpqc.doxa.shouldOfferSmartDictionaryUpsell
 import io.github.fpqc.doxa.epubreader.HighlightColor
 import io.github.fpqc.doxa.epubreader.PaginatedTextSelectionMenu
-import io.github.fpqc.doxa.epubreader.PaletteManagerDialog
 import io.github.fpqc.doxa.epubreader.UserHighlight
 import io.github.fpqc.doxa.shared.HighlightStyle
 import io.github.fpqc.doxa.shared.ReaderLocator as SharedReaderLocator
@@ -283,7 +282,7 @@ internal fun PaginatedReaderContent(
     onHighlightRecolored: (highlightId: String, colorArgb: Int, style: HighlightStyle) -> Unit,
     onHighlightDeleted: (String) -> Unit,
     activeHighlightPalette: List<Int>,
-    onUpdatePalette: (Int, Int) -> Unit,
+    onOpenPaletteManager: () -> Unit,
     isDarkTheme: Boolean,
     pageTextureModifier: Modifier = Modifier,
     pageTextureBitmap: ImageBitmap? = null,
@@ -372,7 +371,6 @@ internal fun PaginatedReaderContent(
         ReactiveBlockMap()
     }
 
-    var showPaletteManager by remember { mutableStateOf(false) }
     var pagerWindowBounds by remember { mutableStateOf(Rect.Zero) }
     val hapticFeedback = LocalHapticFeedback.current
     var isDraggingHandle by remember { mutableStateOf(false) }
@@ -2378,7 +2376,7 @@ internal fun PaginatedReaderContent(
                                 activeHighlightPalette = activeHighlightPalette,
                                 selectedColorArgb = highlightUnderSelection?.effectiveArgb,
                                 selectedStyle = highlightUnderSelection?.style,
-                                onOpenPaletteManager = { showPaletteManager = true })
+                                onOpenPaletteManager = onOpenPaletteManager)
                         }
                     }
 
@@ -2714,17 +2712,6 @@ internal fun PaginatedReaderContent(
                     }
                 }
 
-                if (showPaletteManager) {
-                    PaletteManagerDialog(
-                        currentPalette = activeHighlightPalette,
-                        onDismiss = { showPaletteManager = false },
-                        onSave = { newPalette ->
-                            newPalette.forEachIndexed { index, color ->
-                                onUpdatePalette(index, color)
-                            }
-                            showPaletteManager = false
-                        })
-                }
             }
         } else {
             Timber.w("Book has no pages to display.")

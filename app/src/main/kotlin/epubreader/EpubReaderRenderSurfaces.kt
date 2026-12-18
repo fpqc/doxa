@@ -78,7 +78,7 @@ private val IMAGE_TAG_COUNT_REGEX = Regex("""(?i)<img\b""")
 internal class EpubRenderState(
     val bookReplacementPreferencesState: MutableState<ReaderBookReplacementPreferences>,
     val currentChapterIndexState: MutableState<Int>,
-    val currentHighlightPaletteState: MutableState<List<Int>>,
+    val highlightPalette: EpubHighlightPalette,
     val currentRenderModeState: MutableState<RenderMode>,
     val isPagerInitializedState: MutableState<Boolean>,
     val lastKnownLocatorState: MutableState<Locator?>,
@@ -146,14 +146,12 @@ internal fun EpubRenderState.EpubReaderRenderSurfaces(
     onSearchLookupFn: (String)->Unit,
     onTranslateLookupFn: (String)->Unit,
     onDictionaryLookupFn: (String)->Unit,
-    onUpdateHighlightPaletteFn: (Int, Int) -> Unit,
     onHighlightColorChangeFn: (UserHighlight, Int) -> Unit,
     onHighlightStyleChangeFn: (UserHighlight, HighlightStyle) -> Unit,
     runRecapFn: (Int, Int) -> Unit,
 ) {
     var bookReplacementPreferences by bookReplacementPreferencesState
     var currentChapterIndex by currentChapterIndexState
-    var currentHighlightPalette by currentHighlightPaletteState
     var currentRenderMode by currentRenderModeState
     var isPagerInitialized by isPagerInitializedState
     val eInkProfile = LocalEInkDisplay.current
@@ -187,7 +185,6 @@ internal fun EpubRenderState.EpubReaderRenderSurfaces(
     val onSearchLookup: (String)->Unit = { p0 -> onSearchLookupFn(p0) }
     val onTranslateLookup: (String)->Unit = { p0 -> onTranslateLookupFn(p0) }
     val onDictionaryLookup: (String)->Unit = { p0 -> onDictionaryLookupFn(p0) }
-    val onUpdateHighlightPalette: (Int, Int) -> Unit = { p0, p1 -> onUpdateHighlightPaletteFn(p0, p1) }
     val runRecap: (Int, Int) -> Unit = { p0, p1 -> runRecapFn(p0, p1) }
 
     /**
@@ -303,8 +300,8 @@ internal fun EpubRenderState.EpubReaderRenderSurfaces(
                                     textAlign = format.currentTextAlign,
                                     bookReplacementPreferences = bookReplacementPreferences,
                                     bookReplacementFileId = bookId,
-                                    activeHighlightPalette = currentHighlightPalette,
-                                    onUpdatePalette = onUpdateHighlightPalette,
+                                    activeHighlightPalette = highlightPalette.colors,
+                                    onOpenPaletteManager = highlightPalette::open,
                                     chapterHighlightIndexes = chapterHighlightIndexes,
                                     ttsHighlightInfo = activePlaybackFragment,
                                     speechSource = if (mediaOverlayFragment == null) ttsState.chapterIndex else overlaySource,
@@ -502,8 +499,8 @@ internal fun EpubRenderState.EpubReaderRenderSurfaces(
                                 textAlign = format.currentTextAlign,
                                 bookReplacementPreferences = bookReplacementPreferences,
                                 bookReplacementFileId = bookId,
-                                activeHighlightPalette = currentHighlightPalette,
-                                onUpdatePalette = onUpdateHighlightPalette,
+                                activeHighlightPalette = highlightPalette.colors,
+                                onOpenPaletteManager = highlightPalette::open,
                                 isPageTurnAnimationEnabled = prefs.isPageTurnAnimationEnabled && !motionPolicy.eInk,
                                 ttsHighlightInfo = activePlaybackFragment,
                                 speechChapter = if (mediaOverlayFragment == null) ttsState.chapterIndex else overlaySource,
