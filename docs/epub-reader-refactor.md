@@ -303,7 +303,20 @@ Gutenberg 10814 exposed a real source-order error in files 2 and 3. A parent lis
 
 Architecture, instrumentation compilation, 804 selected app tests and 3,223 shared tests passed. Signed aligned APK de984057e769d08943947831273fa8e06fc061e5e5d45e9de002f37429a4142a. Pixel Test 593–594 verified installed bytes, War and Peace reopen, vertical text and paginated return to the same passage. No performance testing. Address issue #1 before changing the speech transport.
 
-### Issue #1 · Sync off leaves the viewport under reader control
+### Next round first · [issue #1](https://github.com/fpqc/doxa/issues/1) remains open
+
+The owner clarified the interaction after debe8dd7. That interim change stops the unwanted jump but also disables ordinary following. Track whether the viewport is following separately from the Sync setting.
+
+- With Sync off, start attached. The viewport follows speech across chunks, pages, spreads and source files. A tap that opens or closes overview leaves this state alone. While attached, the overview tracks the current spoken page too.
+- Browsing away by hand detaches the viewport without retargeting or pausing audio. This includes a swipe in overview, a manual page turn, a vertical scroll or a seek away. Distinguish user gestures from programmatic movement. A new chunk, a file transition, a lifecycle event or toggling the controls must never pull a detached reader back.
+- Show **Back to Read Aloud** while away. Tapping it locates the current spoken passage and reattaches continuous following. Leave Sync off. Another manual departure detaches again.
+- With Sync on, reader navigation can also move speech. Preserve existing controls, pause, retarget and illustration behavior.
+
+Cover both modes, spreads and overview in tests. On Pixel Test, play across a boundary while attached and again with overview open. Browse away, let speech cross several chunks and a file boundary, verify the chosen view stays put, tap return and let speech cross another page without further input. Verify a second detachment. Check the saved reading position while detached. Prior sessions 596 and 599 verified only staying away and one explicit return. They do not prove automatic following after return.
+
+Then resume Stage 3a at the service transport switch. Both native surfaces use original files. The cursor and line mapping have host coverage, but service playback still uses per-file arrays. Do not send a whole book in a Bundle. Keep performance testing deferred until after Stage 4.
+
+### Issue #1 · interim behavior at debe8dd7, superseded above
 
 Reproduced in Pixel Test 588. From War and Peace 172, a manual turn to 171 exposed Back to Read Aloud. The next spoken chunk pulled the viewport to 172. Gate paginated follow, vertical follow and rejoin, chapter navigation, automatic locate and lifecycle saves on Sync. Remove the separate asynchronous page jump on file handoff. Background reader speech can advance without saving its own location over the visible reading position. Explicit return remains available.
 
