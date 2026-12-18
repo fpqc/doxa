@@ -3151,6 +3151,7 @@ class TtsPlaybackManager(
             putInt("currentWordStartOffset", state.currentWordStartOffset)
             putBoolean("sessionFinished", state.sessionFinished)
             putBoolean("bookStream", state.bookStream)
+            if (state.bookStream) putString("streamText", state.currentText)
             putLong("completionCount", state.completionCount)
             state.completionRequest?.let { putLong("completionRequest", it) }
             putString("playbackSource", state.playbackSource)

@@ -22,3 +22,17 @@ internal fun TtsPlaybackManager.TtsState.atUnit(unit: TtsChunk?): TtsPlaybackMan
     val source = unit?.sourceIndex ?: return this
     return copy(chapterIndex = source, chapterTitle = unit.sectionTitle, bookStream = true)
 }
+
+// A media item transition and the custom layout can arrive in either order.
+// A CFI only has meaning in the source document that supplied it.
+internal data class StreamPosition(val source: Int, val cfi: String, val offset: Int, val text: String)
+
+internal fun Bundle.streamPosition(): StreamPosition? {
+    if (!getBoolean("bookStream") || getInt("currentChunkIndex", -1) < 0) return null
+    return StreamPosition(
+        getInt("chapterIndex", -1).takeIf { it >= 0 } ?: return null,
+        getString("sourceCfi") ?: return null,
+        getInt("startOffset", -1).takeIf { it >= 0 } ?: return null,
+        getString("streamText") ?: return null
+    )
+}

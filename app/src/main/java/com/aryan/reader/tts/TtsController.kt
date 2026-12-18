@@ -373,6 +373,7 @@ class TtsController(context: Context) : Player.Listener {
     private fun updateStateFromController() {
         mediaController?.let { controller ->
             val customState = controller.customLayout.firstOrNull()?.extras ?: Bundle.EMPTY
+            val bookStream = customState.getBoolean("bookStream")
             val currentMediaItem = controller.currentMediaItem
             val mediaItemExtras = currentMediaItem?.mediaMetadata?.extras
             val currentMediaBookTitle = currentMediaItem?.mediaMetadata?.title?.toString()
@@ -397,6 +398,7 @@ class TtsController(context: Context) : Player.Listener {
             val isPlaybackActive = effectiveIsPlaying ||
                 effectivePlaybackState == Player.STATE_READY ||
                 effectivePlaybackState == Player.STATE_BUFFERING
+            val position = if (bookStream && (isPlaybackActive || isLoading)) customState.streamPosition() else null
             val playbackSource = customState.getString("playbackSource")
             val serviceBookTitle = customState.getString("bookTitle")
             val serviceChapterTitle = customState.getString("chapterTitle")
@@ -422,7 +424,7 @@ class TtsController(context: Context) : Player.Listener {
             _ttsState.value = currentState.copy(
                 isPlaying = effectiveIsPlaying,
                 isLoading = isLoading,
-                currentText = if (isPlaybackActive) {
+                currentText = if (bookStream) position?.text else if (isPlaybackActive) {
                     currentTextFromMediaItem
                 } else {
                     if (isLoading) currentState.currentText else null
@@ -443,7 +445,7 @@ class TtsController(context: Context) : Player.Listener {
                 } else {
                     serviceChapterTitle
                 },
-                chapterIndex = if (isPlaybackActive || isLoading) {
+                chapterIndex = if (bookStream) position?.source ?: serviceChapterIndex else if (isPlaybackActive || isLoading) {
                     serviceChapterIndex ?: currentState.chapterIndex
                 } else {
                     serviceChapterIndex
@@ -462,12 +464,12 @@ class TtsController(context: Context) : Player.Listener {
                 totalChunks = serviceTotalChunks,
                 bookProgressPercent = serviceBookProgressPercent,
                 speakerId = serviceSpeaker,
-                sourceCfi = if (isPlaybackActive) {
+                sourceCfi = if (bookStream) position?.cfi else if (isPlaybackActive) {
                     sourceCfi
                 } else {
                     if (isLoading) currentState.sourceCfi else null
                 },
-                startOffsetInSource = if (isPlaybackActive) {
+                startOffsetInSource = if (bookStream) position?.offset ?: -1 else if (isPlaybackActive) {
                     startOffset
                 } else {
                     if (isLoading) currentState.startOffsetInSource else -1
@@ -480,7 +482,7 @@ class TtsController(context: Context) : Player.Listener {
                 // Monotonic chapter-completion event. A layout bundle that predates the field
                 // keeps the last value instead of falling back to 0, so a watcher cannot see
                 // the counter move backwards and stop matching.
-                bookStream = customState.getBoolean("bookStream"),
+                bookStream = bookStream,
                 completionCount = serviceCompletionCount ?: currentState.completionCount,
                 completionRequest = customState.getLong("completionRequest", -1).takeIf { it >= 0 },
                 playbackSource = playbackSource,

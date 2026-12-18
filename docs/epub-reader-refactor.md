@@ -533,6 +533,8 @@ On warm caches Java heap was 44–62 MiB versus 70–95 in #847. Native heap rem
 
 The many-file cold peak exceeded 354 MiB in Stage 3. Repeat in matched processes before attributing the difference. Profile transient worker memory, retained native resources after cache rebuild and the cost of decoding large single-file page lists. Avoid changing the partition budget based on a single peak.
 
+**4i.** #865 frames 95–97 showed Chapter 4, the opening of Chapter 3, then Chapter 4 again. Media-item text and offsets can arrive before the service source index. Send the active book-stream text with its source, CFI and offset, and follow only a complete service position. Keep ordinary media and audiobook handling unchanged. Debug #868 and #870 showed clean landings both ways. #869 excluded for incorrect gestures. Architecture, instrumentation compile, debug and optimized builds, 1,699 Android and 3,223 shared tests passed.
+
 ## Android reading surface retirement · decision and validation
 
 Baseline 1271e796 on Doxa supersedes earlier instructions to decompose or improve the browser paths. Freeze the remaining search extraction here. Phases five through eight isolated browser capture, lifetime, turns and exit. Removing those dependencies first avoids splitting them again across search, navigation, speech and overlays. Keep the optimized render callback outside Scaffold, book identity, local pager reads and UI-thread save ordering. Keep shared renderer work easy to merge.
