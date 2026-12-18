@@ -7,6 +7,9 @@ import androidx.compose.ui.unit.Density
 import androidx.compose.ui.unit.sp
 import com.aryan.reader.paginatedreader.*
 import com.aryan.reader.epubreader.searchVisible
+import com.aryan.reader.epubreader.AnnotationSession
+import com.aryan.reader.epubreader.AnnotationRecords
+import com.aryan.reader.epubreader.AnnotationWrites
 import com.aryan.reader.epubreader.storeAnnotation
 import com.aryan.reader.epubreader.sourceAddress
 import com.aryan.reader.epubreader.showAnnotation
@@ -68,6 +71,12 @@ class SourceBindingTest {
         val text = wide.visible.text
         fun save(start: Int, end: Int) = requireNotNull(wide.storeAnnotation(
             ReaderLocator(chapterIndex = 0, startOffset = start, endOffset = end), false))
+        val quote = text.indexOf("“")
+        assertTrue(quote >= 0)
+        val generated = save(quote, quote + 1)
+        assertEquals(generated.startOffset, generated.endOffset)
+        assertEquals(narrow.visible.text.indexOf("“"), narrow.showAnnotation(generated, "outer")?.startOffset)
+        assertNull(narrow.showAnnotation(generated.copy(textQuote = "x"), "outer"))
         val hidden = save(0, 4)
         val visible = save(text.lastIndexOf("Same"), text.length)
         assertNull(narrow.showAnnotation(hidden, "old"))
@@ -95,6 +104,35 @@ class SourceBindingTest {
         assertNull(bookmark.blockIndex)
         assertEquals(narrow.visible.blocks.first().index, narrow.showAnnotation(bookmark, "old")?.blockIndex)
         assertEquals(2, narrow.showAnnotation(bookmark, "old")?.charOffset)
+    }
+
+    @Test fun deletingVisibleMarkAndExportingAfterRotationPreservesHiddenNote() = runBlocking {
+        val dir = temp.newFolder()
+        val cache = temp.newFolder()
+        File(dir, file.path).writeText("""<p class="wide">Same</p><p>Same</p>""")
+        fun projection(width: Int) = LayoutSources(cache, "rotated", input.copy(constraintsMaxWidth = width,
+            bookCss = mapOf("style" to "@media (max-width: 400px) { p.wide { display: none } }")), dir)
+        val wide = projection(600)
+        val narrow = projection(300)
+        val writes = mutableListOf<AnnotationRecords>()
+        val session = AnnotationSession(AnnotationRecords(), AnnotationWrites(this)) { _, next -> writes += next }
+        session.attach(wide)
+        val blocks = requireNotNull(wide.source(0)).visible.blocks
+        for (block in blocks) {
+            val id = block.index.toString()
+            session.highlights += UserHighlight(id, id, "Same", HighlightColor.GREEN, 0, note = id,
+                locator = ReaderLocator(chapterIndex = 0, startOffset = block.start, endOffset = block.end))
+        }
+        session.attach(narrow)
+        assertEquals(blocks.last().index.toString(), session.highlights.single().note)
+        assertEquals(1, writes.size)
+        session.highlights.clear()
+        val kept = session.export().single()
+        assertTrue(kept.locator.sourceAddress)
+        assertEquals(blocks.first().index.toString(), kept.note)
+        session.attach(wide)
+        assertEquals(kept.id, session.highlights.single().id)
+        assertEquals(2, writes.size)
     }
 
     @Test fun searchKeepsSourceIdentityAcrossSectionsAndHiddenDuplicates() = runBlocking {

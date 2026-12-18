@@ -23,7 +23,15 @@ internal fun IndexedSource.storeAnnotation(live: ReaderLocator, bookmark: Boolea
     val start = live.startOffset ?: return null
     val end = live.endOffset ?: return null
     if (start < 0 || end > visible.text.length || start >= end) return null
-    val first = visible.runs.firstNotNullOfOrNull { it.source(start, end) }?.first ?: return null
+    val first = visible.runs.firstNotNullOfOrNull { it.source(start, end) }?.first ?: run {
+        // Generated-only selections have zero authored extent. Identify the
+        // generating position, then validate the glyphs on each projection.
+        val generator = visible.runs.firstOrNull { start in it.start until it.end && it.from == it.until }
+            ?: return null
+        val siblings = visible.runs.filter { it.from == generator.from && it.until == it.from }
+        return address.copy(cfi = SOURCE + "glyph:${siblings.indexOf(generator)}:${start - generator.start}",
+            startOffset = generator.from, endOffset = generator.from, textQuote = visible.text.substring(start, end))
+    }
     val last = visible.runs.asReversed().firstNotNullOfOrNull { it.source(start, end) }?.last ?: return null
     // A selection may include generated quotes just outside the authored interval.
     val left = visible.runs.firstNotNullOfOrNull { it.displayed(first, first + 1) }?.first ?: return null
@@ -41,6 +49,20 @@ internal fun IndexedSource.showAnnotation(stored: ReaderLocator, original: Strin
         val target = locate(SourcePoint(index, start)) ?: return null
         return stored.copy(cfi = "android-locator:$index:${target.blockIndex}:${target.charOffset}",
             startOffset = null, blockIndex = target.blockIndex, charOffset = target.charOffset)
+    }
+    if (stored.cfi?.startsWith(SOURCE + "glyph:") == true) {
+        val parts = requireNotNull(stored.cfi).split(':')
+        val ordinal = parts.getOrNull(2)?.toIntOrNull() ?: return null
+        val delta = parts.getOrNull(3)?.toIntOrNull() ?: return null
+        val glyph = stored.textQuote?.takeIf { it.isNotEmpty() } ?: return null
+        val run = visible.runs.filter { it.from == start && it.until == start }.getOrNull(ordinal) ?: return null
+        if (delta !in 0 until run.end - run.start) return null
+        val at = run.start + delta
+        val stop = at + glyph.length
+        if (!visible.text.startsWith(glyph, at) || visible.runs.any { it.source(at, stop) != null }) return null
+        val owner = visible.blocks.firstOrNull { at in it.start until it.end } ?: return null
+        return stored.copy(cfi = original, startOffset = at, endOffset = stop,
+            blockIndex = owner.index, charOffset = owner.origin + at - owner.start)
     }
     val end = stored.endOffset ?: return null
     if (end <= start || end > logical.text.length) return null
