@@ -171,8 +171,6 @@ import com.aryan.reader.shared.hasSpendableBalance
 import com.aryan.reader.shared.spendableDisplayText
 import com.aryan.reader.shared.parseSpendGuardSentinel
 import com.aryan.reader.shared.formatSpendGuardCountdown
-import com.aryan.reader.shared.shouldApplyAnnotationSnapshot
-import com.aryan.reader.shared.shouldSkipEmptyAnnotationSave
 import com.aryan.reader.SummaryCacheManager
 import com.aryan.reader.TtsSettingsSheet
 import com.aryan.reader.TtsWordReplacementsSheet
@@ -425,11 +423,6 @@ internal fun EpubReaderScreen(
         onNavigateBack = onNavigateBack,
         onSavePosition = onSavePosition,
         onBookmarksChanged = onBookmarksChanged,
-        onHighlightsChanged = { json ->
-            uiState.selectedBookId?.let { id ->
-                viewModel.saveHighlights(id, json)
-            }
-        },
         coverImagePath = coverImagePath,
         onRenderModeChange = onRenderModeChange,
         customFonts = customFonts,
@@ -471,7 +464,6 @@ internal fun EpubReaderHost(
     onNavigateBack: () -> Unit,
     onSavePosition: (locator: Locator, sourceCfi: String?, progress: Float, captured: CapturedPosition?) -> Unit,
     onBookmarksChanged: (bookmarksJson: String) -> Unit,
-    onHighlightsChanged: (highlightsJson: String) -> Unit,
     coverImagePath: String?,
     onRenderModeChange: (RenderMode) -> Unit,
     customFonts: List<CustomFontEntity>,
@@ -569,58 +561,44 @@ internal fun EpubReaderHost(
     val restored = opening ?: return
     val initialLocator = restored.position
 
-    // Keyed on the stable book id, not the title: two books can share a title,
-    // and a title-keyed remember would leak one book's highlights into another.
-    val userHighlights = remember(readerCacheBookId) {
-        mutableStateListOf<UserHighlight>().apply { addAll(restored.highlights) }
-    }
-    // Authoritative-state flag for this session: true once a non-empty snapshot
-    // loaded or the reader ever held non-empty local highlights. It separates
-    // "the stored snapshot has not arrived / the book has none" from a real
-    // delete-all, so an empty save is not dropped (which resurrects deleted
-    // highlights on reopen) and a late snapshot cannot revert an intentional
-    // clear.
-    var highlightsHaveLocalState by remember(readerCacheBookId) {
-        mutableStateOf(userHighlights.isNotEmpty())
-    }
-
-    // Late snapshot fill: the open and seamless-switch paths load
-    // `initialHighlightsJson` asynchronously, so the first composition may run
-    // against the prefs fallback (usually empty). Apply the real snapshot once
-    // it arrives, but never re-seed after anything touched the list.
-    LaunchedEffect(initialHighlightsJson, readerCacheBookId) {
-        val snapshotJson = initialHighlightsJson ?: return@LaunchedEffect
-        if (highlightsHaveLocalState || userHighlights.isNotEmpty()) return@LaunchedEffect
-        val parsed = quoteMigration.highlights(parseHighlightsJson(snapshotJson), saving = false)
-        if (highlightsHaveLocalState || userHighlights.isNotEmpty()) return@LaunchedEffect
-        if (shouldApplyAnnotationSnapshot(
-                hasLocalEdits = false,
-                localCount = userHighlights.size,
-                snapshotJson = snapshotJson,
-                snapshotCount = parsed.size,
-            )
-        ) {
-            userHighlights.addAll(parsed)
-            highlightsHaveLocalState = true
+    val paginatorState = remember { mutableStateOf<IPaginator?>(null) }
+    var paginator by paginatorState
+    val editingBookId = stableBookId ?: uiState.selectedBookId
+    val editingUri = uiState.selectedEpubUri
+    val annotations = remember(readerCacheBookId) {
+        AnnotationSession(AnnotationRecords(restored.highlights, restored.bookmarks), viewModel.annotationWrites) { prior, next ->
+            if (prior.highlights != next.highlights && editingBookId != null) {
+                val json = highlightsToJson(quoteMigration.highlights(next.highlights, saving = true))
+                viewModel.saveHighlights(editingBookId, json)
+                if (initialHighlightsJson == null && next.highlights.isNotEmpty()) {
+                    clearHighlightsFromPrefs(context, epubBook.title)
+                }
+            }
+            if (prior.bookmarks != next.bookmarks) {
+                val json = bookmarksToJson(quoteMigration.bookmarks(next.bookmarks, saving = true))
+                if (editingBookId != null) viewModel.saveBookmarksUserEdit(editingBookId, json, editingUri)
+                else onBookmarksChanged(json)
+            }
         }
     }
-
-    LaunchedEffect(userHighlights.size, userHighlights.toList()) {
-        // Any non-empty local state means the stored snapshot is loaded or the
-        // user authored highlights, so an empty set is a real delete-all.
-        if (userHighlights.isNotEmpty()) highlightsHaveLocalState = true
-        // Skip the empty set that exists only because the async snapshot had not
-        // arrived yet; that write is what wiped highlights on open.
-        if (shouldSkipEmptyAnnotationSave(highlightsHaveLocalState, userHighlights.size)) {
-            return@LaunchedEffect
-        }
-        val json = highlightsToJson(quoteMigration.highlights(userHighlights.toList(), saving = true))
-        onHighlightsChanged(json)
-
-        if (initialHighlightsJson == null && userHighlights.isNotEmpty()) {
-            clearHighlightsFromPrefs(context, epubBook.title)
-        }
+    val userHighlights = annotations.highlights
+    val bookmarks = annotations.bookmarks
+    fun updateBookmarks(next: Set<Bookmark>) {
+        annotations.bookmarks = next
+        annotations.capture()
     }
+    LaunchedEffect(annotations, paginator, initialHighlightsJson, initialBookmarksJson) {
+        val book = paginator as? BookPaginator ?: return@LaunchedEffect
+        val marks = initialHighlightsJson?.let { quoteMigration.highlights(parseHighlightsJson(it), false) }
+        val pins = initialBookmarksJson?.let {
+            quoteMigration.bookmarks(loadBookmarks(context, epubBook.title, epubBook.chapters, it), false)
+        }
+        annotations.attach(book.layoutSources, AnnotationRecords(marks.orEmpty(), pins.orEmpty()))
+    }
+    LaunchedEffect(annotations) {
+        snapshotFlow { userHighlights.toList() }.collect { annotations.capture() }
+    }
+    DisposableEffect(annotations) { onDispose { annotations.capture() } }
 
     var isAutoScrollCollapsed by remember { mutableStateOf(false) }
     var ttsOverlaySize by remember(context) { mutableStateOf(loadReaderTtsOverlaySize(context)) }
@@ -734,58 +712,6 @@ internal fun EpubReaderHost(
     val roundedCornerBottomPadding = rememberBottomRoundedCornerPadding(view)
     val pageInfoCornerBottomPadding = roundedCornerBottomPadding.coerceAtMost(8.dp)
 
-    // Keyed on the stable book id, not the title: two books can share a title,
-    // and a title-keyed remember would leak one book's bookmarks into another.
-    val bookmarksState = remember(readerCacheBookId) { mutableStateOf(restored.bookmarks) }
-    var bookmarks by bookmarksState
-    // User edits are authoritative for this session. The initial save-back below
-    // must not persist a prefs-fallback empty set over the DB before the async
-    // `initialBookmarksJson` snapshot arrives.
-    var bookmarksDirty by remember(readerCacheBookId) { mutableStateOf(false) }
-    var lastAppliedBookmarksJson by remember(readerCacheBookId) { mutableStateOf(restored.bookmarkSnapshot) }
-    fun updateBookmarks(next: Set<Bookmark>) {
-        bookmarksDirty = true
-        bookmarks = next
-    }
-
-    // Late snapshot fill: openBook loads `initialBookmarksJson` asynchronously,
-    // so the first composition may run with null. Fill once the real value
-    // arrives, but never wipe user edits (see shared shouldApplyAnnotationSnapshot).
-    LaunchedEffect(initialBookmarksJson, readerCacheBookId) {
-        if (bookmarksDirty) return@LaunchedEffect
-        val snapshotJson = initialBookmarksJson ?: return@LaunchedEffect
-        if (snapshotJson == lastAppliedBookmarksJson) return@LaunchedEffect
-        lastAppliedBookmarksJson = snapshotJson
-        val parsed = quoteMigration.bookmarks(loadBookmarks(context, epubBook.title, epubBook.chapters, snapshotJson), saving = false)
-        if (bookmarksDirty) return@LaunchedEffect
-        if (shouldApplyAnnotationSnapshot(
-                hasLocalEdits = false,
-                localCount = bookmarks.size,
-                snapshotJson = snapshotJson,
-                snapshotCount = parsed.size,
-            ) && bookmarks.isEmpty()
-        ) {
-            bookmarks = parsed
-        }
-    }
-
-    LaunchedEffect(bookmarks) {
-        // Skip the initial save-back while the snapshot has not arrived yet:
-        // persisting the prefs-fallback empty set here is what wiped bookmarks.
-        if (initialBookmarksJson == null && !bookmarksDirty) return@LaunchedEffect
-        Timber.d("Bookmarks changed, saving...")
-        val json = bookmarksToJson(quoteMigration.bookmarks(bookmarks, saving = true))
-        // Explicit user edits bypass the stale-snapshot wipe guard so that
-        // delete-all persists; anything else stays on the protected path.
-        val editingBookId = uiState.selectedBookId ?: stableBookId
-        if (bookmarksDirty && editingBookId != null) {
-            viewModel.saveBookmarksUserEdit(editingBookId, json, uiState.selectedEpubUri)
-        } else {
-            onBookmarksChanged(json)
-        }
-    }
-
-
     val initialIsAppearanceLightStatusBars = remember(window, view) {
         window?.let {
             WindowCompat.getInsetsController(
@@ -826,8 +752,6 @@ internal fun EpubReaderHost(
     var lastScrollHideTime by lastScrollHideTimeState
 
 
-    val paginatorState = remember { mutableStateOf<IPaginator?>(null) }
-    var paginator by paginatorState
     val positionWrites = remember { EpubPositionWrites(initialLocator, initialCfi.takeIf { seed == null }) }
     val emitReadingPosition by rememberUpdatedState<(Locator, String?, Float) -> Unit>({ locator, cfi, progress ->
         if (landing.accepting) {
@@ -943,7 +867,7 @@ internal fun EpubReaderHost(
             }
         }
     }
-    var bookmarkLocatorMap by remember(readerCacheBookId) { mutableStateOf<Map<String, Locator>>(emptyMap()) }
+    var bookmarkLocatorMap by remember(readerCacheBookId, paginator) { mutableStateOf<Map<String, Locator>>(emptyMap()) }
 
     LaunchedEffect(Unit) {
         Timber.tag("POS_DIAG").d("Reader Opening: initialLocator=$initialLocator, initialCfi=$initialCfi")
@@ -1441,6 +1365,8 @@ internal fun EpubReaderHost(
     }
 
     suspend fun captureLiveReadingPosition(reason: String): Boolean {
+        annotations.capture()
+        viewModel.annotationWrites.drain()
         when {
             isNativeVerticalMode -> {
                 val locator = currentNativeVerticalLocator()
@@ -1756,8 +1682,8 @@ internal fun EpubReaderHost(
         if (uri != null && exportText != null) viewModel.saveAnnotationExport(exportText, uri)
     }
 
-    fun exportReaderAnnotations(format: AnnotationExportFormat) {
-        val currentHighlights = userHighlights.toList()
+    suspend fun exportReaderAnnotations(format: AnnotationExportFormat) {
+        val currentHighlights = annotations.export()
         val sourceType = uiState.recentFiles.firstOrNull { it.bookId == (uiState.selectedBookId ?: stableBookId) }?.type
             ?: FileType.EPUB
         val document = AnnotationExportFormatter.fromEpubHighlights(
@@ -2683,6 +2609,7 @@ internal fun EpubReaderHost(
             pageInChapter = bookPaginator.chapterStartPageIndices[chapter]?.let { page - it + 1 },
             totalPagesInChapter = bookPaginator.chapterPageCounts[chapter],
             chapterIndex = chapter,
+            locator = Locator(chapter, block.blockIndex, offset).toEpubJumpLocator(cfiOverride = cfi),
             createdAtMillis = System.currentTimeMillis(),
         )
         bookmark.pageInChapter?.let { bookmarkChapterPages += bookmark.locationKey to (it - 1) }
@@ -2703,7 +2630,7 @@ internal fun EpubReaderHost(
             val key = bookmark.locationKey
             if (key in bookmarkChapterPages && key in bookmarkLocatorMap) continue
             launch {
-                val locator = bookmarkLocatorMap[key] ?: androidLocatorCfiToLocator(bookmark.cfi)
+                val locator = bookmarkLocatorMap[key] ?: bookmark.locator.toAndroidLocatorOrNull() ?: androidLocatorCfiToLocator(bookmark.cfi)
                     ?: locatorConverter.getLocatorFromCfi(epubBook, bookmark.chapterIndex, bookmark.cfi)
                     ?: return@launch
                 bookmarkLocatorMap += key to locator
@@ -3517,9 +3444,9 @@ internal fun EpubReaderHost(
 
                         when (currentRenderMode) {
                             RenderMode.VERTICAL_SCROLL -> {
-                                recordEpubJump(cfiJumpLocator(bookmark.chapterIndex, bookmark.cfi, bookmark.snippet))
+                                recordEpubJump(bookmark.locator)
                                 val bookPaginator = paginator as? BookPaginator
-                                val locator = androidLocatorCfiToLocator(bookmark.cfi)
+                                val locator = bookmark.locator.toAndroidLocatorOrNull() ?: androidLocatorCfiToLocator(bookmark.cfi)
                                     ?: locatorConverter.getLocatorFromCfi(
                                         epubBook,
                                         bookmark.chapterIndex,
@@ -3535,12 +3462,12 @@ internal fun EpubReaderHost(
                                 return@launch
                             }
                             RenderMode.PAGINATED -> {
-                                recordEpubJump(cfiJumpLocator(bookmark.chapterIndex, bookmark.cfi, bookmark.snippet))
+                                recordEpubJump(bookmark.locator)
                                 Timber.d("P-Mode Click: Navigating to bookmark. Chapter: ${bookmark.chapterIndex}, CFI: '${bookmark.cfi}'")
                                 navigation.isNavigatingToPosition = true
                                 try {
                                     val bookPaginator = paginator as? BookPaginator
-                                    val locator = androidLocatorCfiToLocator(bookmark.cfi)
+                                    val locator = bookmark.locator.toAndroidLocatorOrNull() ?: androidLocatorCfiToLocator(bookmark.cfi)
                                         ?: locatorConverter.getLocatorFromCfi(
                                             book = epubBook,
                                             chapterIndex = bookmark.chapterIndex,
@@ -3582,9 +3509,9 @@ internal fun EpubReaderHost(
                         drawerState.close()
                         when (currentRenderMode) {
                             RenderMode.VERTICAL_SCROLL -> {
-                                recordEpubJump(cfiJumpLocator(highlight.chapterIndex, highlight.cfi, highlight.text))
+                                recordEpubJump(highlight.locator)
                                 val bookPaginator = paginator as? BookPaginator
-                                val locator = locatorConverter.getLocatorFromCfi(epubBook, highlight.chapterIndex, highlight.cfi)
+                                val locator = highlight.locator.toAndroidLocatorOrNull() ?: locatorConverter.getLocatorFromCfi(epubBook, highlight.chapterIndex, highlight.cfi)
                                 val targetPage = locator?.let { bookPaginator?.findStablePageForLocator(it) }
                                     ?: bookPaginator?.findStableChapterStartPage(highlight.chapterIndex)
                                 requestNativeVerticalLocatorScroll(
@@ -3595,11 +3522,11 @@ internal fun EpubReaderHost(
                                 return@launch
                             }
                             RenderMode.PAGINATED -> {
-                                recordEpubJump(cfiJumpLocator(highlight.chapterIndex, highlight.cfi, highlight.text))
+                                recordEpubJump(highlight.locator)
                                 navigation.isNavigatingToPosition = true
                                 try {
                                     val bookPaginator = paginator as? BookPaginator
-                                    val locator = locatorConverter.getLocatorFromCfi(epubBook, highlight.chapterIndex, highlight.cfi)
+                                    val locator = highlight.locator.toAndroidLocatorOrNull() ?: locatorConverter.getLocatorFromCfi(epubBook, highlight.chapterIndex, highlight.cfi)
                                     if (locator != null && bookPaginator != null) {
                                         val pageIndex = bookPaginator.findStablePageForLocator(locator)
                                         if (pageIndex != null) {
@@ -3632,7 +3559,7 @@ internal fun EpubReaderHost(
                 onRenameBookmark = { bookmark, newLabel ->
                     updateBookmarks(
                         bookmarks.map {
-                            if (it.cfi == bookmark.cfi) it.copy(label = newLabel) else it
+                            if (it.locationKey == bookmark.locationKey) it.copy(label = newLabel) else it
                         }.toSet()
                     )
                 },
@@ -4294,6 +4221,7 @@ internal fun EpubReaderHost(
                                         val newBookmark = Bookmark(
                                             createdAtMillis = System.currentTimeMillis(),
                                             cfi = finalCfi,
+                                            locator = locator.toEpubJumpLocator(cfiOverride = finalCfi),
                                             chapterTitle = chapterTitle,
                                             label = null,
                                             snippet = snippet,
@@ -5284,7 +5212,7 @@ internal fun EpubReaderHost(
                 onDismiss = { showAnnotationExportDialog = false },
                 onExport = { format ->
                     showAnnotationExportDialog = false
-                    exportReaderAnnotations(format)
+                    scope.launch { exportReaderAnnotations(format) }
                 }
             )
         }

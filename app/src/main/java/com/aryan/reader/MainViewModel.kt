@@ -427,6 +427,7 @@ open class MainViewModel(application: Application) : AndroidViewModel(applicatio
      * race the bookkeeping itself.
      */
     private val pendingReaderStateSaveJobs = ConcurrentHashMap<String, Job>()
+    internal val annotationWrites = com.aryan.reader.epubreader.AnnotationWrites(viewModelScope)
     private val pendingBookmarkSaveJobs = ConcurrentHashMap<String, Job>()
     private val bookmarkSaveMutex = Mutex()
     private val bookmarkSaveRevisions = mutableMapOf<String, Long>()
@@ -7790,34 +7791,32 @@ open class MainViewModel(application: Application) : AndroidViewModel(applicatio
         }
     }
 
-    fun saveHighlights(bookId: String, highlightsJson: String) {
-        viewModelScope.launch {
-            // Never attribute a highlight save to whichever book happens to be
-            // selected when the write runs: the caller knows the book the
-            // highlights belong to. The URI fallback only serves callers that
-            // could not supply a book id at all.
-            val stableBookId = bookId.trim()
-            val targetBookId = stableBookId.takeIf { it.isNotBlank() }
-                ?: _internalState.value.let { state ->
-                    (state.selectedPdfUri ?: state.selectedEpubUri)?.toString()
-                        ?.let { uri -> bookStore.getFileByUri(uri)?.bookId }
-                }
-            if (targetBookId == null) {
-                Timber.w("saveHighlights: no book identity for write; dropping")
-                return@launch
+    internal suspend fun saveHighlights(bookId: String, highlightsJson: String) {
+        // Never attribute a highlight save to whichever book happens to be
+        // selected when the write runs: the caller knows the book the
+        // highlights belong to. The URI fallback only serves callers that
+        // could not supply a book id at all.
+        val stableBookId = bookId.trim()
+        val targetBookId = stableBookId.takeIf { it.isNotBlank() }
+            ?: _internalState.value.let { state ->
+                (state.selectedPdfUri ?: state.selectedEpubUri)?.toString()
+                    ?.let { uri -> bookStore.getFileByUri(uri)?.bookId }
             }
-            val existing = bookStore.getFileByBookId(targetBookId)
-            if (annotationJsonEquivalentForNoop(existing?.highlightsJson, highlightsJson)) {
-                logCloudSyncTrace {
-                    "android.reader.highlights_save_noop book=$targetBookId highlights=${highlightsJson.cloudSyncAnnotationSummary()}"
-                }
-                return@launch
-            }
-            logCloudSyncTrace {
-                "android.reader.highlights_save book=$targetBookId highlights=${highlightsJson.cloudSyncAnnotationSummary()}"
-            }
-            bookStore.updateHighlights(targetBookId, highlightsJson)
+        if (targetBookId == null) {
+            Timber.w("saveHighlights: no book identity for write; dropping")
+            return
         }
+        val existing = bookStore.getFileByBookId(targetBookId)
+        if (annotationJsonEquivalentForNoop(existing?.highlightsJson, highlightsJson)) {
+            logCloudSyncTrace {
+                "android.reader.highlights_save_noop book=$targetBookId highlights=${highlightsJson.cloudSyncAnnotationSummary()}"
+            }
+            return
+        }
+        logCloudSyncTrace {
+            "android.reader.highlights_save book=$targetBookId highlights=${highlightsJson.cloudSyncAnnotationSummary()}"
+        }
+        bookStore.updateHighlights(targetBookId, highlightsJson)
     }
 
     private val _reflowWorkInfo = MutableStateFlow<WorkInfo?>(null)
@@ -8687,6 +8686,7 @@ open class MainViewModel(application: Application) : AndroidViewModel(applicatio
     }
 
     private suspend fun awaitReaderStateWrites(uriString: String?, bookId: String?) {
+        annotationWrites.drain()
         uriString?.trim()?.takeIf { it.isNotBlank() }?.let { stableUri ->
             pendingReaderStateSaveJobs[stableUri]?.join()
         }
@@ -8704,6 +8704,7 @@ open class MainViewModel(application: Application) : AndroidViewModel(applicatio
      * cheap: the writes are short single-row updates, and the queue is usually empty or one job.
      */
     private suspend fun awaitAllPendingReaderStateWrites() {
+        annotationWrites.drain()
         val jobs = pendingReaderStateSaveJobs.values.toList() + pendingBookmarkSaveJobs.values.toList()
         jobs.forEach { it.join() }
     }

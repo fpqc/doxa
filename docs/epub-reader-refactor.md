@@ -455,6 +455,8 @@ The change exceeds an offset conversion. Keep live writes unchanged until the fo
 
 **3.6c.1** Apply edits by highlight identity and document-scoped bookmark CFI. Preserve hidden siblings, unchanged authored ranges and explicit deletes. Standalone model only. Debug, architecture, instrumentation compilation, 675 selected app and 3,223 shared tests passed. Pixel Test #714 reopened Sync Crossing.
 
+**3.6c.2** Live book-scoped projection and edit tracking. Preserve stored extent on automatic locator repair. Use captured block addresses in both bookmark paths, bypass quotation translation for tagged records, join edits before switching, and export the full collection. Delayed edits and stale snapshots passed. 677 selected app and 3,223 shared tests, debug assembly, instrumentation compilation and architecture passed. Pixel Test #715–723 created a Harbor highlight and page bookmark, restored both after cold open and switching tabs, opened the highlight in vertical, deleted it there, removed the bookmark paginated and verified both stayed deleted on restart. Next cover generated-only glyphs and projection changes with actual records.
+
 ## Android reading surface retirement · decision and validation
 
 Baseline 1271e796 on Doxa supersedes earlier instructions to decompose or improve the browser paths. Freeze the remaining search extraction here. Phases five through eight isolated browser capture, lifetime, turns and exit. Removing those dependencies first avoids splitting them again across search, navigation, speech and overlays. Keep the optimized render callback outside Scaffold, book identity, local pager reads and UI-thread save ordering. Keep shared renderer work easy to merge.

@@ -34,7 +34,7 @@ internal data class AnnotationRecords(
         val marks = highlights.mapNotNull { stored ->
             val old = oldMarks[stored.id] ?: return@mapNotNull stored
             val changed = edits[stored.id] ?: return@mapNotNull null
-            if (old == changed) stored else if (old.locator == changed.locator && old.text == changed.text)
+            if (old == changed) stored else if (stored.locator.sourceAddress || (old.locator == changed.locator && old.text == changed.text))
                 changed.copy(locator = stored.locator)
             else changed.copy(locator = capture(changed.locator, changed.chapterIndex, false))
         }.toMutableList()

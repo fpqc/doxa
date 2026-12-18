@@ -81,6 +81,7 @@ class EpubQuoteMigration(
         chapter(point.chapterIndex)?.reversed()?.position(point) ?: point
 
     private suspend fun convert(index: Int, raw: String, locator: ReaderLocator, saving: Boolean): ReaderLocator? {
+        if (locator.sourceAddress) return null
         val offsets = chapter(index) ?: return null
         return (if (saving) offsets.reversed() else offsets).annotation(locator.copy(cfi = raw))
     }
