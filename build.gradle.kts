@@ -11,12 +11,12 @@ plugins {
     alias(libs.plugins.kover) apply false
 }
 
-val test by tasks.registering {
+val test = tasks.register("test") {
     group = "verification"
     description = "Runs available unit tests for the included projects."
 }
 
-val verifyCodebaseArchitecture by tasks.registering {
+val verifyCodebaseArchitecture = tasks.register("verifyCodebaseArchitecture") {
     group = "verification"
     description = "Enforces production Kotlin size ratchets, source-set direction, and retired dumping grounds."
 
@@ -130,7 +130,7 @@ val verifyCodebaseArchitecture by tasks.registering {
     }
 }
 
-val check by tasks.registering {
+val check = tasks.register("check") {
     group = "verification"
     description = "Runs codebase architecture gates and project verification tasks."
     dependsOn("verifyCodebaseArchitecture")

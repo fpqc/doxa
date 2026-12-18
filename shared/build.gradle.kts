@@ -22,7 +22,7 @@ val desktopOnlyBuild = providers.gradleProperty("desktopOnly").orNull.toBoolean(
 
 val rollingPageGenerator = layout.projectDirectory.file("src/buildTools/java/GenerateRollingPageSamples.java")
 val rollingPageSources = layout.buildDirectory.dir("generated/rollingPageSamples/kotlin")
-val generateRollingPageSamples by tasks.registering(JavaExec::class) {
+val generateRollingPageSamples = tasks.register<JavaExec>("generateRollingPageSamples") {
     description = "Generates the reader's rolling curl samples from its fitted model."
     javaLauncher.set(project.extensions.getByType<JavaToolchainService>().launcherFor {
         languageVersion.set(JavaLanguageVersion.of(21))
@@ -191,11 +191,11 @@ kotlin {
 
         compilations.getByName("main") {
             cinterops {
-                val pdfium by creating {
+                val pdfium = create("pdfium") {
                     defFile(project.file("src/nativeInterop/cinterop/pdfium.def"))
                     compilerOpts("-I${pdfiumRoot.dir("include").asFile.absolutePath}")
                 }
-                val mobi by creating {
+                val mobi = create("mobi") {
                     defFile(project.file("src/nativeInterop/cinterop/mobi.def"))
                     compilerOpts(
                         "-I${rootProject.file("app/src/main/cpp/libmobi/src").absolutePath}",
@@ -212,7 +212,7 @@ kotlin {
                         dependsOn(buildMobiTask)
                     }
                 }
-                val libarchive by creating {
+                val libarchive = create("libarchive") {
                     defFile(project.file("src/nativeInterop/cinterop/libarchive.def"))
                     compilerOpts("-I${rootProject.file("third_party/libarchive/libarchive").absolutePath}")
                     extraOpts(
@@ -223,7 +223,7 @@ kotlin {
                         dependsOn(buildLibarchiveTask)
                     }
                 }
-                val officeOxide by creating {
+                val officeOxide = create("officeOxide") {
                     defFile(project.file("src/nativeInterop/cinterop/office_oxide.def"))
                     compilerOpts("-I${rootProject.file("rust/office-oxide-bridge/include").absolutePath}")
                     // Static link (same pattern as mobi and libarchive): the
@@ -282,16 +282,16 @@ kotlin {
     }
 
     sourceSets {
-        val commonMain by getting
+        val commonMain = getByName("commonMain")
         commonMain.kotlin.srcDir(generateRollingPageSamples)
         // Skia-backed image decoding shared by iOS and desktop. Kept in its own
         // intermediate source set because commonMain cannot import org.jetbrains.skia.
-        val coverSkiaMain by creating {
+        val coverSkiaMain = create("coverSkiaMain") {
             dependsOn(commonMain)
         }
         // Shared phone/tablet UI. Android remains the behavioral and visual
         // reference while ownership moves here incrementally.
-        val mobileMain by creating {
+        val mobileMain = create("mobileMain") {
             dependsOn(commonMain)
             dependencies {
                 implementation(compose.ui)
@@ -299,7 +299,7 @@ kotlin {
                 implementation(compose.material3)
             }
         }
-        val readerJvmMain by creating {
+        val readerJvmMain = create("readerJvmMain") {
             dependsOn(commonMain)
             dependencies {
                 implementation("org.jsoup:jsoup:1.17.2")
@@ -309,7 +309,7 @@ kotlin {
             }
         }
         if (!desktopOnlyBuild) {
-            val androidMain by getting {
+            val androidMain = getByName("androidMain") {
                 dependencies {
                     implementation(libs.androidx.core.ktx)
                     implementation("io.coil-kt:coil:2.7.0")
@@ -319,39 +319,39 @@ kotlin {
             }
             androidMain.dependsOn(mobileMain)
             androidMain.dependsOn(readerJvmMain)
-            val iosMain by creating {
+            val iosMain = create("iosMain") {
                 dependsOn(mobileMain)
                 dependsOn(coverSkiaMain)
             }
-            val iosArm64Main by getting {
+            val iosArm64Main = getByName("iosArm64Main") {
                 dependsOn(iosMain)
             }
-            val iosSimulatorArm64Main by getting {
+            val iosSimulatorArm64Main = getByName("iosSimulatorArm64Main") {
                 dependsOn(iosMain)
             }
             // Tests for code that only exists in mobileMain (shared phone/tablet UI,
             // media overlay playback). commonTest has to stay target-agnostic: the
             // desktop target never sees mobileMain, so keeping these there broke
             // `:shared:compileTestKotlinDesktop` and every desktop parser test with it.
-            val mobileTest by creating {
+            val mobileTest = create("mobileTest") {
                 dependsOn(commonTest.get())
                 dependencies {
                     implementation(kotlin("test"))
                 }
             }
-            val androidHostTest by getting {
+            val androidHostTest = getByName("androidHostTest") {
                 dependsOn(mobileTest)
             }
             // Manual iosMain intermediates above skip the default hierarchy's iosTest
             // wiring; without this, src/iosTest is never compiled or run.
-            val iosTest by creating {
+            val iosTest = create("iosTest") {
                 dependsOn(commonTest.get())
                 dependsOn(mobileTest)
             }
-            val iosArm64Test by getting {
+            val iosArm64Test = getByName("iosArm64Test") {
                 dependsOn(iosTest)
             }
-            val iosSimulatorArm64Test by getting {
+            val iosSimulatorArm64Test = getByName("iosSimulatorArm64Test") {
                 dependsOn(iosTest)
             }
         }
@@ -390,7 +390,7 @@ kotlin {
     }
 }
 
-val verifyPortableSharedSources by tasks.registering {
+val verifyPortableSharedSources = tasks.register("verifyPortableSharedSources") {
     group = "verification"
     description = "Rejects platform APIs from portable shared source sets."
     val portableSources = files(

@@ -543,13 +543,19 @@ The default Android build includes app and shared. Android consumes commonMain, 
 
 Moved 2,061 Kotlin files with packages unchanged. Updated source-contract tests, size limits, logical-map guard, PDF tools and artwork generator. Gradle 9.3.1 debug assembly, instrumentation compilation, architecture, 1,697 app and 3,223 shared tests passed. The two local corpus runners are outside this checkout.
 
-Next preserve component, worker and serialized identifiers through the package move and verify an in-place upgrade. Then address warnings collected on 9.3.1. Before host extraction trace large single-file warm reopen. Measure cache admission, hits, bytes, decoding, index rebuilds and layout calls separately from first readable page and final counts at the beginning, middle and end. If full-list decoding dominates, separate compact page metadata from independently loadable groups with stable source coordinates.
+Before host extraction trace large single-file warm reopen. Measure cache admission, hits, bytes, decoding, index rebuilds and layout calls separately from first readable page and final counts at the beginning, middle and end. If full-list decoding dominates, separate compact page metadata from independently loadable groups with stable source coordinates.
 
 ### Doxa package checkpoint
 
 Kotlin, Android namespaces, component declarations, native symbols, rules and tooling now use `io.github.fpqc.doxa`. Production and debug install IDs are unchanged. Keep legacy activity aliases, the ten-name WorkManager adapter, remembered media service mapping, explicit serialized block tags and existing external protocol strings across updates. Retain platform bundle identities and upstream attribution.
 
 Gradle 9.3.1 passed architecture, debug, instrumentation compilation, 1,700 app and 3,223 shared tests and optimized release. Pixel Test queue #880–881 verified the signed in-place update, installed digest and old activity alias. War and Peace reopened at the identical chapter XXVI page 6/7 (7.7%). Desktop and iOS were not built.
+
+### Windows and Android build checkpoint
+
+The 9.3.1 warning audit flagged SDK 37 support, five Android compatibility flags, dependency constraints, artifact registration and the Java installation option. Use the checksum-pinned Gradle 9.9.4 wrapper with AGP 9.5.3, Kotlin 2.5.0, KSP 2.3.16 and Kover 0.9.11. Keep explicit source sets. Windows uses cargo.exe and NDK clang.exe with the selected ABI target. The first combined build exhausted the 2 GiB compiler heap generating TtsOverlayControls. Kotlin now has its own 4 GiB limit. Use --max-workers=2 for combined validation.
+
+Verified architecture, 1,700 Android and 3,223 shared tests with zero skips, instrumentation compilation, debug and optimized OSS builds, and a cached offline repeat. All four debug and both release Office binaries matched stripped Cargo outputs. Pixel Test #882–883 confirmed the signed update, APK hash, page turns and cold restore at chapter XXVI 6/7. Kover still calls Configuration.setVisible, deprecated for Gradle 11. Windows cannot validate the iOS targets or their test report workaround. Existing Kotlin source and Compose warnings remain separate. No performance conclusions from these checks.
 
 ## Android reading surface retirement · decision and validation
 

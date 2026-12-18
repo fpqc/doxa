@@ -265,10 +265,11 @@ val officeOxideAbis = mapOf(
 val officeOxideCrateDir = rootProject.layout.projectDirectory.dir("rust/office-oxide-bridge")
 val officeOxideJniLibsDir = layout.buildDirectory.dir("generated/officeOxideJni")
 fun resolveCargoExecutable(): String? {
+    val executable = if (File.separatorChar == '\\') "cargo.exe" else "cargo"
     val pathEntries = System.getenv("PATH").orEmpty().split(File.pathSeparator).filter { it.isNotBlank() }
     val candidates = buildList {
-        addAll(pathEntries.map { File(it, "cargo") })
-        add(File(System.getProperty("user.home"), ".cargo/bin/cargo"))
+        addAll(pathEntries.map { File(it, executable) })
+        add(File(resolveCargoHome(), "bin/$executable"))
     }
     return candidates.firstOrNull { it.canExecute() }?.absolutePath
 }
@@ -322,10 +323,14 @@ fun registerOfficeOxideLibrary(abi: String, cargoTriple: String): TaskProvider<S
     // The NDK's clang wrapper is the only linker that understands the flags
     // rustc emits for Android. Without this cargo falls back to the host `cc`
     // and fails with `ld: unknown options: --version-script ...`.
+    // On Windows the target wrappers are cmd scripts. Invoke clang directly so
+    // rustc can pass long argument lists without going through cmd.exe.
+    val windows = hostNdkPrebuilt() == "windows-x86_64"
+    val linkerName = if (windows) "clang.exe" else abiToNdkClang(abi)
     val ndkLinker: String? = runCatching {
         File(
             resolveNdkDir(),
-            "toolchains/llvm/prebuilt/${hostNdkPrebuilt()}/bin/${abiToNdkClang(abi)}",
+            "toolchains/llvm/prebuilt/${hostNdkPrebuilt()}/bin/$linkerName",
         ).absolutePath
     }.getOrNull()
     if (cargo != null && ndkLinker == null) {
@@ -353,7 +358,10 @@ fun registerOfficeOxideLibrary(abi: String, cargoTriple: String): TaskProvider<S
 
         // Environment variables are not part of an Exec task's up-to-date check, so
         // fold the linker and the remapped registry prefix into the cache key.
-        val cargoRustflags = "--remap-path-prefix=${resolveCargoHome()}/registry=/cargo/registry"
+        val cargoRustflags = buildList {
+            add("--remap-path-prefix=${resolveCargoHome()}/registry=/cargo/registry")
+            if (windows) add("-Clink-arg=--target=${abiToNdkClang(abi).removeSuffix("-clang")}")
+        }.joinToString("\u001f")
         inputs.property("cargoTargetLinker", ndkLinker ?: "")
         inputs.property("cargoEncodedRustflags", cargoRustflags)
 
@@ -404,6 +412,8 @@ fun abiToNdkClang(abi: String): String = when (abi) {
 /** NDK prebuilt directory name for this host OS. */
 fun hostNdkPrebuilt(): String = if (System.getProperty("os.name").startsWith("Mac", ignoreCase = true)) {
     "darwin-x86_64"
+} else if (File.separatorChar == '\\') {
+    "windows-x86_64"
 } else {
     "linux-x86_64"
 }
