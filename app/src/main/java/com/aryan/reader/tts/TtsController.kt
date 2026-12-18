@@ -480,6 +480,7 @@ class TtsController(context: Context) : Player.Listener {
                 // Monotonic chapter-completion event. A layout bundle that predates the field
                 // keeps the last value instead of falling back to 0, so a watcher cannot see
                 // the counter move backwards and stop matching.
+                bookStream = customState.getBoolean("bookStream"),
                 completionCount = serviceCompletionCount ?: currentState.completionCount,
                 completionRequest = customState.getLong("completionRequest", -1).takeIf { it >= 0 },
                 playbackSource = playbackSource,

@@ -17,3 +17,8 @@ internal class SpeechInput(chunks: List<TtsChunk>) : Binder() {
 internal var Bundle.speechInput: SpeechInput?
     get() = getBinder(INPUT) as? SpeechInput
     set(value) = putBinder(INPUT, value)
+
+internal fun TtsPlaybackManager.TtsState.atUnit(unit: TtsChunk?): TtsPlaybackManager.TtsState {
+    val source = unit?.sourceIndex ?: return this
+    return copy(chapterIndex = source, chapterTitle = unit.sectionTitle, bookStream = true)
+}

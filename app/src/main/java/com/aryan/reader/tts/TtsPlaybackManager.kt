@@ -406,6 +406,7 @@ class TtsPlaybackManager(
          * finished session from another book cannot advance this one.
          */
         val completionCount: Long = 0L,
+        val bookStream: Boolean = false,
         // Captured with the completion, before the reader's next state poll.
         val completionRequest: Long? = null,
         val playbackSource: String? = null,
@@ -944,7 +945,7 @@ class TtsPlaybackManager(
             )
             player.pause()
             wordTrackingJob?.cancel()
-            _ttsState.update { it.copy(
+            _ttsState.update { it.atUnit(targetChunk).copy(
                 isLoading = true,
                 isPlaying = false,
                 currentText = targetChunk.text,
@@ -1039,7 +1040,7 @@ class TtsPlaybackManager(
                 "skip-reuse-before-seek",
                 "direction=$direction targetChunk=$targetIndex targetPlaylistIndex=$targetPlaylistIndex"
             )
-            _ttsState.update { it.copy(
+            _ttsState.update { it.atUnit(targetChunk).copy(
                 isLoading = false,
                 isPlaying = false,
                 currentText = targetChunk.text,
@@ -1072,7 +1073,7 @@ class TtsPlaybackManager(
             "direction=$direction targetChunk=$targetIndex resume=$shouldResumePlayback"
         )
 
-        _ttsState.update { it.copy(
+        _ttsState.update { it.atUnit(targetChunk).copy(
             isLoading = true,
             isPlaying = false,
             currentText = targetChunk.text,
@@ -1141,6 +1142,7 @@ class TtsPlaybackManager(
             startLocalChunk(targetIndex, 0, generation)
         } else {
             publishLocalChunkState(targetIndex, isLoading = false, isPlaying = false)
+            updateLocalMediaItem(targetIndex)
         }
         Timber.tag(TTS_LOCAL_SPEAK_DIAG_TAG).i(
             "skip direction=$direction from=$currentIndex to=$targetIndex play=$shouldPlay generation=$generation"
@@ -1215,7 +1217,7 @@ class TtsPlaybackManager(
 
     private fun publishLocalChunkState(chunkIndex: Int, isLoading: Boolean, isPlaying: Boolean) {
         val chunk = textChunks.getOrNull(chunkIndex) ?: return
-        _ttsState.update { it.copy(
+        _ttsState.update { it.atUnit(chunk).copy(
             isLoading = isLoading,
             isPlaying = isPlaying,
             currentText = chunk.text,
@@ -1301,8 +1303,8 @@ class TtsPlaybackManager(
     private fun updateLocalMediaItem(chunkIndex: Int) {
         val chunk = textChunks.getOrNull(chunkIndex) ?: return
         val contextLabel = buildTtsNotificationContextLabel(
-            chapterTitle = chapterTitle,
-            chapterIndex = chapterIndex,
+            chapterTitle = chunk.sectionTitle ?: chapterTitle,
+            chapterIndex = chunk.sourceIndex ?: chapterIndex,
             totalChapters = totalChapters,
             bookProgressPercent = calculateBookProgressPercent(chunkIndex),
         )
@@ -1640,6 +1642,7 @@ class TtsPlaybackManager(
             // A chapter continuation keeps the event count alive so the hand-off that started
             // this session is not replayed; a fresh session starts a new count so a finished
             // session from another book can never advance this one.
+            bookStream = chunks.first().sentenceId != null,
             completionCount = if (continueSession) previousState.completionCount else 0L,
             completionRequest = if (continueSession) previousState.completionRequest else null,
             // New listen keeps its own spend line; chapter continuations accrue.
@@ -1846,6 +1849,9 @@ class TtsPlaybackManager(
     }
 
     private fun calculateBookProgressPercent(chunkIndex: Int): Int? {
+        if (textChunks.firstOrNull()?.sentenceId != null) {
+            return (100.0 * (chunkIndex + 1).coerceIn(0, textChunks.size) / textChunks.size).roundToInt()
+        }
         val chapter = chapterIndex ?: return null
         val chapterCount = totalChapters?.takeIf { it > 0 } ?: return null
         val safeChunkProgress = if (textChunks.isNotEmpty() && chunkIndex >= 0) {
@@ -2063,12 +2069,10 @@ class TtsPlaybackManager(
                     "prepare-first-set-media-after",
                     "chunk=$startAtIndex mediaId=${mediaItem.mediaId} resume=$playWhenReady prepMs=${System.currentTimeMillis() - prepStartTime}"
                 )
-                _ttsState.update { it.copy(
+                _ttsState.update { it.atUnit(updatedChunk).copy(
                     isLoading = false,
                     isPlaying = shouldPlay,
                     currentText = updatedChunk.text,
-                    chapterTitle = chapterTitle,
-                    chapterIndex = chapterIndex,
                     totalChapters = totalChapters,
                     currentChunkIndex = startAtIndex,
                     totalChunks = textChunks.size,
@@ -2255,10 +2259,8 @@ class TtsPlaybackManager(
         val sourceCfi = extras?.getString("sourceCfi")
         val startOffset = extras?.getInt("startOffset", -1) ?: -1
 
-        _ttsState.update { it.copy(
+        _ttsState.update { it.atUnit(textChunks.getOrNull(currentChunkIndex)).copy(
             currentText = newText,
-            chapterTitle = chapterTitle,
-            chapterIndex = chapterIndex,
             totalChapters = totalChapters,
             currentChunkIndex = currentChunkIndex,
             totalChunks = textChunks.size,
@@ -2334,7 +2336,7 @@ class TtsPlaybackManager(
         cancelPrefetchWork()
         onResetContext()
 
-        _ttsState.update { it.copy(
+        _ttsState.update { it.atUnit(chunk).copy(
             isLoading = true,
             isPlaying = false,
             currentText = chunk.text,
@@ -2374,7 +2376,7 @@ class TtsPlaybackManager(
         cancelPrefetchWork()
         onResetContext()
 
-        _ttsState.update { it.copy(
+        _ttsState.update { it.atUnit(chunk).copy(
             isLoading = true,
             isPlaying = false,
             currentText = chunk.text,
@@ -2926,8 +2928,8 @@ class TtsPlaybackManager(
         // asks for it on Main.
         com.aryan.reader.MediaNotificationBitmapLoader.prewarm(appContext, coverImageUri?.toUri())
         val chapterLabel = buildTtsNotificationContextLabel(
-            chapterTitle = chapterTitle,
-            chapterIndex = chapterIndex,
+            chapterTitle = chunk.sectionTitle ?: chapterTitle,
+            chapterIndex = chunk.sourceIndex ?: chapterIndex,
             totalChapters = totalChapters,
             bookProgressPercent = calculateBookProgressPercent(index),
         )
@@ -3178,6 +3180,7 @@ class TtsPlaybackManager(
             putString("currentWordSourceCfi", state.currentWordSourceCfi)
             putInt("currentWordStartOffset", state.currentWordStartOffset)
             putBoolean("sessionFinished", state.sessionFinished)
+            putBoolean("bookStream", state.bookStream)
             putLong("completionCount", state.completionCount)
             state.completionRequest?.let { putLong("completionRequest", it) }
             putString("playbackSource", state.playbackSource)

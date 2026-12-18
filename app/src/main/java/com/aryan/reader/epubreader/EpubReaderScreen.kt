@@ -236,7 +236,6 @@ import com.aryan.reader.tts.isReaderTtsVoiceChangeLocked
 import com.aryan.reader.tts.loadReaderTtsOverlaySize
 import com.aryan.reader.tts.readerTtsOverlayAlignmentBias
 import com.aryan.reader.tts.saveReaderTtsOverlaySize
-import com.aryan.reader.withTtsReplacements
 import com.aryan.reader.shared.reader.ReaderJumpHistory
 import com.aryan.reader.shared.reader.SharedMediaOverlayProjection
 import com.aryan.reader.shared.ui.SharedMobileEpubMediaOverlayBar
@@ -1615,6 +1614,8 @@ fun EpubReaderHost(
         }
     }
 
+    val speechBook = remember(paginator) { (paginator as? BookPaginator)?.let(::ReaderSpeechBook) }
+
     suspend fun startNativeSpeech(request: Long, destinationPage: Int? = null, startPaused: Boolean = false, wholeVisibleChunk: Boolean = false) = syncController.prepareStart(request) {
         val token = viewModel.getAuthToken()
         val bookPaginator = paginator as? BookPaginator ?: return@prepareStart false
@@ -1635,39 +1636,27 @@ fun EpubReaderHost(
         val chapterIndex = nativeStartLocator?.chapterIndex
             ?: bookPaginator.findChapterIndexForPage(currentPage)
         if (chapterIndex != null) {
-            val chapterStartPage = bookPaginator.chapterStartPageIndices[chapterIndex] ?: 0
-            val pageInChapter = currentPage - chapterStartPage
-
-            val allTtsChunks = bookPaginator.getTtsChunksForChapter(chapterIndex)
-            val firstChunkOnPage = if (nativeStartLocator != null && !allTtsChunks.isNullOrEmpty()) {
-                val sourceCfi = locatorConverter.getCfiFromLocator(epubBook, nativeStartLocator, bookId)
-                nativeSpeechChunk(allTtsChunks, sourceCfi, nativeStartLocator.charOffset, wholeVisibleChunk)
-            } else if (pageInChapter > 0) {
-                bookPaginator.getTtsChunksForChapter(
-                    chapterIndex = chapterIndex,
-                    startingFromPageInChapter = pageInChapter
-                )?.firstOrNull()
-            } else {
-                allTtsChunks?.firstOrNull()
-            }
-
-            // The user can stop playback while pagination or authentication is suspended.
-            if (!ReaderSpeechRequests.valid(request) || listenUi.readAloudBlocked) return@prepareStart false
-
-            val start = pageSpeechStart(allTtsChunks.orEmpty(), firstChunkOnPage) ?: return@prepareStart false
-            val chapterTitle = chapters.getOrNull(chapterIndex)?.title
+            val cfi = nativeStartLocator?.let { locatorConverter.getCfiFromLocator(epubBook, it, bookId) }
+            val start = speechBook?.start(request, chapterIndex, currentPage, cfi,
+                nativeStartLocator?.charOffset ?: 0, wholeVisibleChunk, ttsReplacementPreferences, bookId)
+                ?: return@prepareStart false
+            if (!ReaderSpeechRequests.valid(request) || listenUi.readAloudBlocked ||
+                paginator !== bookPaginator) return@prepareStart false
+            val unit = start.chunks[start.index]
+            val source = unit.sourceIndex ?: return@prepareStart false
+            val chapterTitle = unit.sectionTitle ?: chapters.getOrNull(source)?.title
             val coverUriString = coverImagePath?.let { Uri.fromFile(File(it)).toString() }
             if (!ReaderSpeechRequests.valid(request)) return@prepareStart false
-            ttsChapterIndex = chapterIndex
+            ttsChapterIndex = source
             ttsController.start(
                 readerRequest = request,
                 startPaused = startPaused,
-                chunks = start.chunks.withTtsReplacements(ttsReplacementPreferences, bookId),
+                chunks = start.chunks,
                 bookTitle = epubBook.title,
                 chapterTitle = chapterTitle,
                 coverImageUri = coverUriString,
                 bookId = bookId,
-                chapterIndex = chapterIndex,
+                chapterIndex = source,
                 totalChapters = chapters.size,
                 startChunkIndex = start.index,
                 ttsMode = prefs.currentTtsMode,
@@ -1840,18 +1829,18 @@ fun EpubReaderHost(
                     } else {
                         chapterIndexOverride ?: currentChapterInPaginatedMode ?: return@prepareStart false
                     }
-                    val chunks = bookPaginator?.getTtsChunksForChapter(chapterIndex) ?: return@prepareStart false
-                    val start = selectionSpeechStart(chunks, baseCfi, startOffset, wholeChunk)
-                        ?: return@prepareStart false
+                    val start = speechBook?.start(request, chapterIndex, null, baseCfi,
+                        startOffset, wholeChunk, ttsReplacementPreferences, bookId) ?: return@prepareStart false
+                    if (paginator !== bookPaginator) return@prepareStart false
                     if (wholeChunk && (!isActiveReaderTtsForCurrentBook() ||
                             ttsState.sessionEndedByStop || ttsState.sessionFinished)) return@prepareStart false
                     if (!ReaderSpeechRequests.valid(request) || listenUi.readAloudBlocked) return@prepareStart false
                     ttsChapterIndex = chapterIndex
-                    val chapterTitle = chapters.getOrNull(chapterIndex)?.title
+                    val chapterTitle = start.chunks[start.index].sectionTitle ?: chapters.getOrNull(chapterIndex)?.title
                     val coverUriString = coverImagePath?.let { Uri.fromFile(File(it)).toString() }
                     ttsController.start(
                         readerRequest = request,
-                        chunks = start.chunks.withTtsReplacements(ttsReplacementPreferences, bookId),
+                        chunks = start.chunks,
                         bookTitle = epubBook.title,
                         chapterTitle = chapterTitle,
                         coverImageUri = coverUriString,
@@ -2028,7 +2017,7 @@ fun EpubReaderHost(
     )
 
     TtsHighlightHandler(
-        follow = speechCanNavigate(syncSpeechOnTurn),
+        follow = speechCanNavigate(syncSpeechOnTurn) && !showBars && isActiveReaderTtsForCurrentBook(),
         beforeFollow = follow@{ target ->
             val from = paginatedPagerState.currentPage
             val book = paginator as? BookPaginator ?: return@follow true
@@ -2052,7 +2041,7 @@ fun EpubReaderHost(
         currentRenderMode = currentRenderMode,
         paginator = paginator,
         pagerState = paginatedPagerState,
-        ttsChapterIndex = ttsChapterIndex,
+        ttsChapterIndex = getActiveTtsChapterIndex(),
         isTwoPageSpread = isTwoPageSpread,
         totalBookPageCount = totalBookPageCount(),
     )

@@ -124,6 +124,10 @@ fun TtsSessionObserver(
                 if (isReaderSource) {
                     if (completionCount > handledCompletionCount) {
                         handledCompletionCount = completionCount
+                        if (currentState.bookStream) {
+                            onTtsChapterIndexChangeState.value(null)
+                            return@collect
+                        }
                         val request = currentState.completionRequest?.takeIf(ReaderSpeechRequests::valid) ?: return@collect
                         Timber.tag("TTS_CHAPTER_CHANGE_DIAG").i(
                             "TTS finished chapter naturally (completion=$completionCount). Checking for next content."

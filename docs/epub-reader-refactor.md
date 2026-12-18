@@ -352,6 +352,12 @@ Capture native CFI once per block in a separately keyed page binding. Assemble c
 
 Debug assembly, architecture, instrumentation compilation, 657 selected app and 3,223 shared tests passed. The synthetic four-file test checks the same units across reflow, skips two image files in reverse, changes TOC section within a file, suppresses hidden text and rejects a canceled request. No live reader switch in this substep. Validate on hardware with the service integration.
 
+### 3.2b · live book playback
+
+Page, vertical locator and selected passage starts now prepare the book once per paginator, then apply replacements off Main with request checks. The service publishes the source and section of each unit for native and streamed playback. Book completion bypasses file continuation in foreground and background. Paused Previous updates notification metadata too. Legacy handoff code remains for retirement. This first implementation retains all assembled units during playback. Measure that cost at 3.9. Missing bindings currently reject the start. Exercise long books and imports in 3.8.
+
+Architecture, debug assembly, instrumentation compilation, 658 selected app and 3,223 shared tests passed. Pixel Test #619–621 exposed a stale paused media item and missed follow on closing controls. After correction #622–624 verified a separate debug install, Previous from Harbor (file 4) to Forest (file 3), paused Android metadata, resumed audio and viewport on Forest and automatic advancement to Harbor with matching highlight. Device-native speech only. Illustration dwell and reflow are separate 3.4 checks.
+
 ## Android reading surface retirement · decision and validation
 
 Baseline 1271e796 on Doxa supersedes earlier instructions to decompose or improve the browser paths. Freeze the remaining search extraction here. Phases five through eight isolated browser capture, lifetime, turns and exit. Removing those dependencies first avoids splitting them again across search, navigation, speech and overlays. Keep the optimized render callback outside Scaffold, book identity, local pager reads and UI-thread save ordering. Keep shared renderer work easy to merge.

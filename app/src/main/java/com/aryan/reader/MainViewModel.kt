@@ -2075,7 +2075,7 @@ open class MainViewModel(application: Application) : AndroidViewModel(applicatio
                 if (isReaderSource) {
                     if (completionCount > handledCompletionCount) {
                         handledCompletionCount = completionCount
-                        if (_internalState.value.selectedEpubBook == null) {
+                        if (!state.bookStream && _internalState.value.selectedEpubBook == null) {
                             Timber.tag("TTS_BG_ADVANCE").i("Reader is closed. Handling auto-advance in background.")
                             advanceTtsChapterInBackground(state, locatorConverter)
                         }
