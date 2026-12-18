@@ -1333,33 +1333,18 @@ internal fun EpubReaderHost(
      * can fall back to the in-memory flush instead of inventing a position.
      */
     fun savePaginatedPositionAt(spreadIndex: Int, spreadPageCount: Int): Boolean {
-        val bookPaginator = paginator as? BookPaginator ?: return false
-        val bookPage = spreadToBookPage(spreadIndex)
-        val locator = bookPaginator.getLocatorForPage(bookPage)
-        val chapterIndex = bookPaginator.findChapterIndexForPage(bookPage)
-        if (locator == null || chapterIndex == null) {
-            Timber.w("Could not auto-save paginated position. Locator or chapterIndex was null.")
-            Timber.tag(TAG_EPUB_PAGINATED_OPEN_DIAG).w(
-                "save_failed page=$bookPage locator=$locator chapter=$chapterIndex"
-            )
+        val position = bookProgress.pagedPosition(
+            paginator as? BookPaginator, spreadToBookPage(spreadIndex), spreadIndex == spreadPageCount - 1
+        )
+        if (position?.percent == null) {
+            Timber.tag(TAG_EPUB_PAGINATED_OPEN_DIAG).w("save_failed spread=$spreadIndex locator=${position?.locator}")
             return false
         }
-        lastKnownLocator = locator
-        val progress = if (totalBookLengthChars > 0) {
-            val chapterPage = bookPage - (bookPaginator.chapterStartPageIndices[chapterIndex] ?: 0)
-            bookProgress.page(
-                chapterIndex,
-                bookPaginator.getCharactersScrolledInChapter(chapterIndex, chapterPage),
-                atEnd = spreadIndex == spreadPageCount - 1
-            )
-        } else {
-            0f
-        }
-        Timber.d("Auto-saving paginated position. Page: $spreadIndex, Locator: $locator, Progress: $progress%")
+        lastKnownLocator = position.locator
         Timber.tag(TAG_EPUB_PAGINATED_OPEN_DIAG).d(
-            "save_position page=$spreadIndex locator=$locator chapter=$chapterIndex progress=$progress"
+            "save_position page=$spreadIndex locator=${position.locator} progress=${position.percent}"
         )
-        emitReadingPosition(locator, null, progress)
+        emitReadingPosition(position.locator, null, position.percent)
         return true
     }
 
@@ -2620,70 +2605,23 @@ internal fun EpubReaderHost(
 
     fun triggerSaveAndExit() {
         readerExit.request(scope, onNavigateBack) {
+            val book = paginator as? BookPaginator
+            val position = when (currentRenderMode) {
+                RenderMode.PAGINATED -> bookProgress.pagedPosition(
+                    book, currentSpreadFirstBookPage(),
+                    lastSpread = paginatedPagerState.currentPage == paginatedPagerState.pageCount - 1,
+                    restoring = navigation.isPaginatedReconfigurationRestoring,
+                    fallback = navigation.paginatedReconfigurationAnchor ?: lastKnownLocator,
+                )
+                RenderMode.VERTICAL_SCROLL -> bookProgress.verticalPosition(
+                    book, currentNativeVerticalLocator(), nativeVerticalLocation?.progressPercent,
+                    nativeVerticalCurrentPage, nativeVerticalTotalPages, nativeVerticalProgress,
+                )
+            }
             when {
-                currentRenderMode == RenderMode.PAGINATED -> {
-                    val pageToSave = currentSpreadFirstBookPage()
-                    val isLastSpread = paginatedPagerState.currentPage == paginatedPagerState.pageCount - 1
-                    val pageLocator = if (navigation.isPaginatedReconfigurationRestoring) {
-                        null
-                    } else {
-                        (paginator as? BookPaginator)?.getLocatorForPage(pageToSave)
-                    }
-                    val locator = pageLocator ?: navigation.paginatedReconfigurationAnchor ?: lastKnownLocator
-                    val chapterIndex = paginator?.findChapterIndexForPage(pageToSave)
-
-                    if (locator != null) {
-                        val bookPaginator = paginator as? BookPaginator
-                        val progress = if (pageLocator == null || chapterIndex == null) {
-                            saveResolvedLocatorPosition(locator, null)
-                            return@request
-                        } else if (totalBookLengthChars > 0 && bookPaginator != null) {
-                            val chapterPage = pageToSave - (bookPaginator.chapterStartPageIndices[chapterIndex] ?: 0)
-                            bookProgress.page(
-                                chapterIndex,
-                                bookPaginator.getCharactersScrolledInChapter(chapterIndex, chapterPage),
-                                atEnd = isLastSpread
-                            )
-                        } else {
-                            0f
-                        }
-
-                        Timber.d("Final save for paginated view. Page: $pageToSave, Locator: $locator, Progress: $progress%"
-                        )
-                        emitReadingPosition(locator, null, progress)
-                    } else {
-                        Timber.w("Final save for paginated view failed. Locator is null."
-                        )
-                    }
-                }
-                else -> {
-                    val pageToSave = nativeVerticalCurrentPage
-                    val bookPaginator = paginator as? BookPaginator
-                    val locator = currentNativeVerticalLocator()
-                    val chapterIndex = locator?.chapterIndex ?: bookPaginator?.findChapterIndexForPage(pageToSave)
-
-                    if (locator != null) {
-                        val progress = nativeVerticalLocation?.progressPercent ?: if (chapterIndex == null || bookPaginator == null) {
-                            saveResolvedLocatorPosition(locator, null)
-                            return@request
-                        } else if (totalBookLengthChars > 0) {
-                            val chapterPage = pageToSave - (bookPaginator.chapterStartPageIndices[chapterIndex] ?: 0)
-                            bookProgress.nativePage(
-                                chapterIndex,
-                                bookPaginator.getCharactersScrolledInChapter(chapterIndex, chapterPage),
-                                locator.charOffset,
-                                lastPage = pageToSave == nativeVerticalTotalPages - 1
-                            )
-                        } else {
-                            nativeVerticalProgress
-                        }
-
-                        Timber.d("Final save for native vertical view. Page: $pageToSave, Locator: $locator, Progress: $progress%")
-                        emitReadingPosition(locator, null, progress)
-                    } else {
-                        Timber.w("Final save for native vertical view failed. Locator is null.")
-                    }
-                }
+                position == null -> Timber.w("No location available on reader exit")
+                position.percent == null -> saveResolvedLocatorPosition(position.locator, null)
+                else -> emitReadingPosition(position.locator, null, position.percent)
             }
         }
     }

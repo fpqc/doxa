@@ -11,13 +11,14 @@ flowchart TD
     E --> F["Vertical restore at short document endings"]
     F --> G["Image and chapter navigation"]
     G --> L["Reader lifecycle"]
-    L --> H["Next · Position capture and overlay ownership"]
+    L --> P["Position capture"]
+    P --> H["Next · Tab changes and overlays"]
     H --> I["Signed validation in both modes and settled performance"]
     I --> J["Document boundaries and close the refactor"]
     J -.-> K["Separate menu redesign"]
     classDef done fill:#d9f4ea,stroke:#14876b,color:#083e32
     classDef next fill:#ffebcc,stroke:#c46b0c,color:#6b3806,stroke-width:3px
-    class A,B,C,D,E,F,G,L done
+    class A,B,C,D,E,F,G,L,P done
     class H next
 ```
 
@@ -26,7 +27,10 @@ flowchart TD
 3. **Mode handoff.** The active section follows the exact entry until the viewport moves. At a short ending, delay accepting the initial scroll while a visible preceding placeholder loads. A successful load changes the flow and reruns placement. A failed one leaves the fallback usable. When loading a document above a stationary viewport later, retain the first block and scroll offset across the insertion. Only adjust a matching live key. A placeholder becomes one empty item or N blocks and the document gap stays in place. Avoid interrupting an active scroll.
 4. **Drawer navigation.** DrawerContents keeps original file indices alongside synthesized rows. Hidden files and repeated paths no longer redirect a tap or select a different row. Publisher rows retain their original order and fragment priority. Image resolution uses path, element and ordinal. A missing image falls back to page scrolling vertically and document start in the pager. The screen retains the same-document guard, TTS relocation cancellation, history writes, scroll execution and overview return.
 5. **Lifecycle.** ReaderPositionEffects uses current book callbacks even on disposal. ReaderPositionObserver flushes on pause before starting any attached speech save, retries on stop, cancels obsolete work on resume or detach and locates only followed speech. A lifecycle owner change detaches the observer without running the separate book cleanup. The independent Sync binding stays in place.
-6. **Next · position capture.** Share the measured page calculation across autosave, tab capture and exit. Keep the exact reflow fallback, vertical viewport precedence, main-thread emission and the annotation and save barriers before reopening a tab. Then review overlay coordination and leave the hot renderer callback outside Scaffold. Close with signed native mode verification and settled interaction comparison. Menu redesign stays separate.
+6. **Position capture.** EpubPositionCapture resolves the first page of a spread, final-spread progress and the vertical viewport. A missing percentage means exact text lookup on exit and no guessed autosave. Reflow bypasses transient pager reads. The host still emits on the UI thread through the producing layout, with EpubPositionWrites retaining a CFI only in its own source. No persisted format changes.
+7. **Next · tab changes and overlays.** Keep the annotation and save barriers before reopening a tab. Then review overlay ownership, leaving the hot renderer callback outside Scaffold. Close with signed native mode verification and settled interaction comparison. Menu redesign stays separate.
+
+Position validation. Architecture (5,247 lines), both debug builds, 664 reader tests and 3,223 up-to-date shared tests passed. Pixel Test #976–979 moved off the original page, exited to the library and reopened separately in paginated and vertical mode. Both 336px reading crops matched, including the paginated round trip. Vertical reopen and return to paginated both resolved source 12 offset 32,812. Restored the starting page and production focus.
 
 Lifecycle validation. Replaced two assertions tied to the old observer location with wiring checks and added four lifecycle tests covering suspended saves, detachment, callback freshness, stop and resume. Architecture (5,309 screen lines), both debug APKs, 659 reader tests and 3,223 up-to-date shared tests passed. Pixel Test #967–975 matched the original reading crop at 336px width after Home, process restart and a tab round trip. Attached speech retained the highlight. Detached browsing stayed on Final while device speech was in Opening. Restored Sync, stopped speech, restored both pages and returned production to the foreground.
 
