@@ -66,6 +66,31 @@ class EpubSpeechPagesTest {
         assertEquals(text, load.position)
     }
 
+    @Test fun backwardThroughTwoImagesOnlyResumesOnText() = runTest {
+        val pages = pages("sync-crossing")
+        val sync = ReadAloudSyncController()
+        sync.dispatch(SyncEvent.Adopt(true))
+        for (from in 3 downTo 1) {
+            val target = from - 1
+            sync.dispatch(SyncEvent.BeginTurn(SpeechPosition.Page(from)))
+            val start = sync.dispatch(SyncEvent.Settle(sync.state.request, SpeechPosition.Page(target)))
+                .single() as SyncAction.Load
+            assertTrue(start.play)
+            assertEquals(SpeechPosition.Page(target), start.position)
+            val request = 50L - from
+            sync.trackStart(request)
+            if (!pages[target]) {
+                sync.waitForText(request, target)
+                sync.abandonStart(request)
+                assertTrue(sync.suppressPlayback)
+                assertEquals(SyncPhase.Waiting(SpeechPosition.Page(target)), sync.state.phase)
+            } else {
+                sync.dispatch(SyncEvent.Ready(sync.state.request))
+                assertEquals(SyncPhase.Playing, sync.state.phase)
+            }
+        }
+    }
+
     @Test fun pauseStopAndDetachDisarmAutomaticResume() {
         for (event in listOf(SyncEvent.Pause, SyncEvent.Stop, SyncEvent.Detach, SyncEvent.Disable)) {
             val sync = ReadAloudSyncController()

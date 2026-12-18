@@ -1782,6 +1782,11 @@ fun EpubReaderHost(
         completePermissionStart()
     }
     fun requestSpeechPermission(start: () -> Unit) {
+        // A scroll or long press during playback retargets the existing session.
+        if (isActiveReaderTtsForCurrentBook() && !ttsState.sessionEndedByStop && !ttsState.sessionFinished) {
+            start()
+            return
+        }
         if (ContextCompat.checkSelfPermission(context, Manifest.permission.POST_NOTIFICATIONS) == PackageManager.PERMISSION_GRANTED) {
             start()
         } else {
@@ -3283,6 +3288,8 @@ fun EpubReaderHost(
             navigation = navigation,
             searchSession = search,
             onBrowse = ::browseAway,
+            speechBook = speechBook,
+            overlaySource = mediaOverlayProjection?.chapterIndex,
             paginatedPagerState = paginatedPagerState,
             userHighlights = userHighlights,
             epubBook = epubBook,

@@ -364,6 +364,12 @@ Keep attachment across opening controls, passage changes and file boundaries. Ma
 
 Architecture, instrumentation compilation, assembly, 658 selected app tests and 3,223 shared tests passed. Pixel Test #629 cold-opened the corrected APK. #630–633 followed into Cloud in overview, then held River through Forest, Harbor and Sunrise. #636 returned from Harbor to Cloud, automatically followed into Forest and detached again. #640–641 uncovered a duplicate vertical highlight. #642–645 checked the correction, vertical manual scroll, return, Sync restoration and paginated opening page. Recheck paired pages and persistence in 3.8. GitHub issue status unchanged.
 
+### 3.4 · Sync, silent pages and overlay source identity
+
+Resolve manual vertical entry through the first visible logical sentence and its engine unit. Retargeting an active session no longer reopens the notification prompt. Disambiguate authored overlay fragments using the projected source in both surfaces. Preserve authored SMIL sequence and timing. On natural completion visit remaining silent spreads while the same request, layout and visible Sync session are active.
+
+Architecture, debug assembly, instrumentation compilation, 659 selected app tests and 3,223 shared tests passed including overlay projection, playback plan, band and session tests. Pixel Test #649–651 checked backward turns across two illustrations and exposed the missing last illustration. #652–654 showed the final illustration after completion and verified forward manual pause and resume. Discarded #656 at a repeated permission prompt. #658–660 verified vertical Harbor → Cliff → Harbor with the corresponding active audio and highlights, then restored paginated opening. Dwell duration covered by virtual clock. Authored audio hardware and mid-playback reflow remain for 3.8.
+
 ## Android reading surface retirement · decision and validation
 
 Baseline 1271e796 on Doxa supersedes earlier instructions to decompose or improve the browser paths. Freeze the remaining search extraction here. Phases five through eight isolated browser capture, lifetime, turns and exit. Removing those dependencies first avoids splitting them again across search, navigation, speech and overlays. Keep the optimized render callback outside Scaffold, book identity, local pager reads and UI-thread save ordering. Keep shared renderer work easy to merge.

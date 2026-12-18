@@ -124,11 +124,24 @@ fun TtsSessionObserver(
                 if (isReaderSource) {
                     if (completionCount > handledCompletionCount) {
                         handledCompletionCount = completionCount
+                        val request = currentState.completionRequest?.takeIf(ReaderSpeechRequests::valid) ?: return@collect
                         if (currentState.bookStream) {
+                            val book = paginatorState.value as? BookPaginator
+                            val pager = pagerStateState.value
+                            val paired = isTwoPageSpreadState.value
                             onTtsChapterIndexChangeState.value(null)
+                            if (book != null && syncing.value()) launch {
+                                val active = {
+                                    ReaderSpeechRequests.valid(request) && syncing.value() &&
+                                        paginatorState.value === book && pagerStateState.value === pager &&
+                                        paired == isTwoPageSpreadState.value && ttsController.ttsState.value.sessionFinished
+                                }
+                                dwellOnIllustrations(pager.currentPage + 1 until pager.pageCount, active, {
+                                    book.firstSpeechOnSpread(it, paired) == null
+                                }, { pager.scrollToPage(it) })
+                            }
                             return@collect
                         }
-                        val request = currentState.completionRequest?.takeIf(ReaderSpeechRequests::valid) ?: return@collect
                         Timber.tag("TTS_CHAPTER_CHANGE_DIAG").i(
                             "TTS finished chapter naturally (completion=$completionCount). Checking for next content."
                         )

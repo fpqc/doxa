@@ -208,6 +208,7 @@ internal fun NativeVerticalReaderScreen(
     searchMark: EpubSearchMark?,
     searchJump: NativeSearchJump?,
     onSearchDrag: () -> Unit,
+    visibleSpeech: suspend (List<NativeSpeechLine>) -> TtsChunk?,
     fontSizeMultiplier: Float,
     lineHeightMultiplier: Float,
     paragraphGapMultiplier: Float,
@@ -516,6 +517,7 @@ internal fun NativeVerticalReaderScreen(
                 if (interaction is androidx.compose.foundation.interaction.DragInteraction.Start) interruptSearch()
             }
         }
+        val currentSpeech by rememberUpdatedState(visibleSpeech)
         val syncTarget by rememberUpdatedState(onSyncToChunk)
         val syncPlaying by rememberUpdatedState(syncScrollWhilePlaying)
         var manualSpeechScroll by remember(paginator) { mutableStateOf(false) }
@@ -536,17 +538,10 @@ internal fun NativeVerticalReaderScreen(
                 withFrameNanos { }
                 snapshotFlow { listState.isScrollInProgress }.first { !it }
                 val lines = nativeSpeechLinesInViewport(rootWindowBounds, blockLayoutMap)
-                val chapterChunks = mutableMapOf<Int, List<TtsChunk>>()
-                for (line in lines) {
-                    val chunks = chapterChunks.getOrPut(line.sourceIndex) {
-                        paginator.getTtsChunksForChapter(line.sourceIndex).orEmpty()
-                    }
-                    if (listState.isScrollInProgress || !syncPlaying) break
-                    val chunk = chunks.firstOrNull { line.intersects(it.sourceCfi, it.startOffsetInSource, it.text.length) }
-                    if (chunk != null) {
-                        syncTarget?.invoke(chunk.sourceCfi, chunk.startOffsetInSource, line.sourceIndex)
-                        break
-                    }
+                val chunk = currentSpeech(lines) ?: return@LaunchedEffect
+                val source = chunk.sourceIndex ?: return@LaunchedEffect
+                if (!listState.isScrollInProgress && syncPlaying) {
+                    syncTarget?.invoke(chunk.sourceCfi, chunk.startOffsetInSource, source)
                 }
             } finally {
                 manualSpeechScroll = false
