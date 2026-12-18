@@ -2,14 +2,36 @@
 
 ## Native host extraction after the book-wide stream
 
+```mermaid
+flowchart TD
+    A["Native modes, search and book-wide stream"] --> B["Package reorganization and warm reopen"]
+    B --> C["Heurisplit integrated on Doxa"]
+    C --> D["TOC rows and landing points"]
+    D --> E["Bookmarks and highlights"]
+    E --> F["Vertical restore at short document endings"]
+    F --> G["Next · Image and chapter navigation"]
+    G --> H["Review lifecycle and overlay ownership"]
+    H --> I["Signed validation in both modes and settled performance"]
+    I --> J["Document boundaries and close the refactor"]
+    J -.-> K["Separate menu redesign"]
+    classDef done fill:#d9f4ea,stroke:#14876b,color:#083e32
+    classDef next fill:#ffebcc,stroke:#c46b0c,color:#6b3806,stroke-width:3px
+    class A,B,C,D,E,F done
+    class G next
+```
+
 1. **TOC destinations.** EpubTocJump owns row fallback, source markers and native landing lookup. Only missing documents allow parent or adjacent rows. Exact offsets win, vertical can use inline anchors and paginated can land on a page start. The screen owns the current paginator check, scroll, overlay lifetime, spread mapping and jump history. A suspended lookup cannot apply to a replacement paginator or a changed mode. Screen budget reduced from 5,567 to 5,508 lines.
 2. **Saved destinations.** EpubSavedJump replaces the four duplicated bookmark and highlight lookup paths. The screen keeps drawer closing, history and scrolling. Preserve the legacy bookmark locator, vertical locator without a known page, paginated document-start fallback and each mode's chrome behavior.
-3. **Mode handoff next.** Investigate the short Source continuity pages fixture. Pixel #933–934 switched from paginated Final to vertical Opening and stayed there. #936 reproduced it after edge taps without using TOC navigation. Compare the requested locator, first visible line and clamping at the document end. Retest short and long sources both ways before changing position ownership.
-4. Review remaining drawer and image navigation, then reader lifecycle and overlay coordination. Keep UI effects in Compose. Close with signed native mode verification and settled interaction comparison. Menu redesign stays separate.
+3. **Mode handoff.** The active section follows the exact entry until the viewport moves. At a short ending, delay accepting the initial scroll while a visible preceding placeholder loads. A successful load changes the flow and reruns placement. A failed one leaves the fallback usable. When loading a document above a stationary viewport later, retain the first block and scroll offset across the insertion. Only adjust a matching live key. A placeholder becomes one empty item or N blocks and the document gap stays in place. Avoid interrupting an active scroll.
+4. **Next · drawer navigation.** Evaluate image and chapter jumps together. Preserve vertical image TTS relocation cancellation, image ordinal and element identity, paginated same-chapter suppression and the overview return thumbnail. Then review lifecycle and overlay coordination. Keep UI effects in Compose. Close with signed native mode verification and settled interaction comparison. Menu redesign stays separate.
 
 TOC validation passed architecture, debug and instrumentation builds, 1,712 app tests and 3,223 shared host tests (up to date). Five new tests cover broken paths, missing anchors, two headings on a shared page, mode-specific landing and cancellation. Pixel Test #930 verified the installed debug digest. #931 and #934–935 reached Final with the correct drawer row in both modes. #937–939 restored Opening, paginated mode and the original active book at chapter 3 page 21/22, then restored production focus. Excluded failed setup #925 (incorrect activity namespace).
 
 Saved destinations passed architecture (screen limit 5,424), debug and instrumentation builds, 648 reader tests including four new cases and 3,223 up-to-date shared tests. Pixel Test #942–946 verified the installed digest, bookmarked Opening in Source continuity pages, advanced to Final, jumped back through Bookmarks, checked the return to Final was offered and removed the temporary mark. Highlight conversion and vertical fallback covered on the JVM. No schema changes.
+
+Vertical restore evidence. Pixel Test #933–934 switched from Final to Opening in Source continuity pages. #936 reproduced after plain edge turns. #940–941 showed the right source point followed by placeholder expansion. #947–948 restored the viewport, but the top line still supplied the wrong label. #949–950 verified Final at 100% in both modes after honoring the stationary entry. #951 exposed an additional shift into source 11 when 378 blocks replaced a preceding placeholder while reading source 12. #952–954 restored page 94 of 271 for the repeat. The intermediate build passed 1,718 app tests and 3,223 up-to-date shared tests.
+
+Final vertical build passed architecture, debug and instrumentation builds, 651 focused reader tests and 3,223 up-to-date shared tests. #955 verified the installed debug APK and retained source 12 offset 34,535 across both switches despite the same 378-block prefetch. The 336px-wide reading crop matched the starting page exactly after returning to paginated. #956 repeated the short case and kept Final 1/1 at 100% both ways. No performance claim or active-fling test in this functional pass.
 
 ## Integrated sentence boundaries
 
@@ -31,7 +53,7 @@ Baseline c17bbbf4. This replaces the standalone chapter-boundary Previous projec
 
 ## Book-wide stream · Stage 3
 
-**Current checkpoint.** Stage 4 structural retirement and Sync correction complete. See 4h for remaining memory work and 4i for the final verification. Next review the source tree before resuming host extraction.
+**At stream closeout.** Stage 4 structural retirement and Sync correction complete. See 4h for remaining memory work and 4i for the final verification. The source reorganization and host work are recorded above.
 
 Work on Doxa in small, independently tested commits. Update the tracker and report each completed step in chat. Schedule ordinary bugs at the relevant step and tell the owner where they fit. Interrupt for an explicit urgent request. Resolve regressions introduced by the current change before accepting it.
 
@@ -45,7 +67,7 @@ Work on Doxa in small, independently tested commits. Update the tracker and repo
 - 3.8 Validate the complete flow in both modes with automated tests and queued Pixel Test interactions.
 - 3.9 Run the first performance comparison on signed optimized production against the retained reference before deleting old infrastructure. Separate cold import and pagination from warm reopen. Include a large single file and hundreds of tiny files, peak memory and the repeated overview swipes. Confirm final page counts and an empty pagination queue, warm up and reset before measuring jank, p99 and PSS. Discard interrupted samples. Investigate repeatable regressions before Stage 4. Run a short confirmation after removal.
 
-**After Stage 4, before resuming host extraction.** Review the source tree. Inventory active Gradle targets and source-set consumers. Consider flattening redundant directories and moving owned Kotlin packages from com.aryan.reader to io.github.fpqc.doxa in reviewable steps. Keep production and debug application IDs unchanged. Audit manifest components, saved component and worker names, serialization, reflection, JNI, R8, tests and tooling. Preserve licensing, attribution, shared code still in use and practical renderer integration. Verify an in-place upgrade before accepting a rename.
+**Source tree brief (completed).** Review the source tree. Inventory active Gradle targets and source-set consumers. Consider flattening redundant directories and moving owned Kotlin packages from com.aryan.reader to io.github.fpqc.doxa in reviewable steps. Keep production and debug application IDs unchanged. Audit manifest components, saved component and worker names, serialization, reflection, JNI, R8, tests and tooling. Preserve licensing, attribution, shared code still in use and practical renderer integration. Verify an in-place upgrade before accepting a rename.
 
 **3.9 ordinary reading sample.** Report isolated page turns, steady vertical scrolling and Read Aloud following separately from the overview stress run. Record refresh rate and frame distribution for each after settlement.
 
@@ -592,9 +614,9 @@ The first post-stream extraction moved TOC row fallback and destination lookup o
 
 ### Sentence experiment history before integration
 
-Host extraction paused on experiment/sentence-boundaries at 1d57add8. See [offline results and setup](../scripts/sentence_probe/README.md). Pixel Test #907 and #911–914 validated the current splitter and measured a test-only CPU model. The speech-rule veto led the weighted English challenge, with no advantage over plain ICU on two independent fiction texts. Keep production unchanged while evaluating. No runtime or models bundled in Doxa.
+Host extraction paused on experiment/sentence-boundaries at 1d57add8. See [offline results and setup](../scripts/sentence_probe/README.md). Pixel Test #907 and #911–914 validated the current splitter and measured a test-only CPU model. The speech-rule veto led the weighted English challenge, with no advantage over plain ICU on two independent fiction texts. No neural runtime or models were bundled in Doxa.
 
-**English veto experiment 80f237c6, test sources only.** Pixel Test #916 and #917 and desktop ICU4J yielded zero extra and four missed splits on the 64 development passages. Across 563 labeled GUM paragraphs, extra/missed fell from 32/65 to 31/47. The six-worker EPUB sweep finished 17,987 inventory books in 193.5 s plus 16 supplementary fixtures separately. See [method and limitations](../scripts/sentence_probe/README.md#english-context-veto). Review disagreements before any production integration. TOC extraction remains paused on Doxa.
+**English veto experiment 80f237c6, test sources only.** Pixel Test #916 and #917 and desktop ICU4J yielded zero extra and four missed splits on the 64 development passages. Across 563 labeled GUM paragraphs, extra/missed fell from 32/65 to 31/47. The six-worker EPUB sweep finished 17,987 inventory books in 193.5 s plus 16 supplementary fixtures separately. See [method and limitations](../scripts/sentence_probe/README.md#english-context-veto). Doxa later integrated the Kotlin rules and resumed TOC extraction.
 
 ## Android reading surface retirement · decision and validation
 

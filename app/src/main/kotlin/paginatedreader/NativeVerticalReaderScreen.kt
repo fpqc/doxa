@@ -624,7 +624,17 @@ internal fun NativeVerticalReaderScreen(
                         )
                         return@withLock false
                     }
+                    // LazyColumn only indexes keys near the current viewport. A large
+                    // insertion above it can push the visible key outside that window.
+                    val first = listState.firstVisibleItemIndex
+                    val head = latestFlowItems.getOrNull(first)
+                    val shifted = if (didInitialScroll && !listState.isScrollInProgress && head != null &&
+                        listState.layoutInfo.visibleItemsInfo.any { it.index == first && it.key == head.key }
+                    ) {
+                        indexAfterBackfill(first, head.chapterIndex, chapterIndex, updated[chapterIndex].blocks.size)
+                    } else null
                     flowChapters = updated
+                    if (shifted != null) listState.requestScrollToItem(shifted, listState.firstVisibleItemScrollOffset)
                     Timber.tag(NATIVE_VERTICAL_UI_LOAD_LOG_TAG).d(
                         "chapter_load_done reason=$reason chapter=$chapterIndex blocks=${blocks?.size ?: 0} durationMs=${System.currentTimeMillis() - startMs}"
                     )
@@ -813,6 +823,18 @@ internal fun NativeVerticalReaderScreen(
                 } else {
                     false
                 }
+            // A short final document can be clamped against a 72dp placeholder above it.
+            // Expanding that placeholder moves the target. Let the new flow restart this
+            // effect before accepting viewport writes. A failed load must not block restore.
+            if (didScroll && targetLocator.chapterIndex > 0) {
+                val visible = listState.layoutInfo.visibleItemsInfo.mapNotNull { item ->
+                    flowItems.getOrNull(item.index)?.takeIf { it.key == item.key }
+                }
+                val pending = precedingPlaceholder(visible, targetLocator.chapterIndex)
+                if (pending != null && loadFlowChapter(pending, reason = "restore_backfill")) {
+                    return@LaunchedEffect
+                }
+            }
             if (didScroll && destination.complete()) onLanded(targetLocator)
             if (didScroll || initialNativeLocator != null) {
                 didInitialScroll = true
@@ -3381,3 +3403,13 @@ internal fun checkLayoutMismatch(
         )
     }
 }
+
+/** Only consider placeholders actually in the restored viewport, nearest first. */
+internal fun precedingPlaceholder(visible: List<NativeVerticalFlowItem>, target: Int): Int? =
+    visible.lastOrNull {
+        it.chapterIndex < target && it.kind == NativeVerticalFlowItemKind.UNLOADED_CHAPTER
+    }?.chapterIndex
+
+/** Gap items do not change. Each unloaded item becomes one empty item or N blocks. */
+internal fun indexAfterBackfill(index: Int, visibleChapter: Int, loadedChapter: Int, blocks: Int): Int? =
+    if (loadedChapter < visibleChapter && blocks > 1) index + blocks - 1 else null

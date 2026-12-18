@@ -2619,7 +2619,7 @@ internal fun EpubReaderHost(
         val sections = ReaderSections(book)
         snapshotFlow {
             val page = if (isNativeVerticalMode) nativeVerticalCurrentPage else spreadToBookPage(paginatedPagerState.settledPage)
-            val locator = if (isNativeVerticalMode) currentNativeVerticalLocator() else null
+            val locator = if (isNativeVerticalMode) verticalScrollRequests.nativeEntry?.position ?: currentNativeVerticalLocator() else null
             Triple(page to locator, sectionJump, book.totalPageCount)
         }.collectLatest { (position, jump, count) ->
             val (page, viewport) = position

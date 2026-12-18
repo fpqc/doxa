@@ -1,12 +1,27 @@
 package io.github.fpqc.doxa.epubreader
 
 import io.github.fpqc.doxa.paginatedreader.Locator
+import io.github.fpqc.doxa.paginatedreader.NativeVerticalLocation
 import org.junit.Assert.*
 import org.junit.Test
 
 class EpubRendererSwitchTest {
     private val requests = EpubReaderVerticalScrollRequests()
     private val passage = Locator(7, 11, 203)
+
+    @Test
+    fun shortFinalSectionKeepsItsEntryUntilTheViewportMoves() {
+        val previous = NativeVerticalLocation(
+            locator = Locator(6, 1, 0), chapterIndex = 6, progressPercent = 100f,
+            compatPageIndex = 2, compatTotalPages = 3, firstVisibleItemIndex = 1,
+            firstVisibleItemScrollOffset = 30, firstVisibleItemSize = 200, isAtStart = false, isAtEnd = true,
+        )
+        requests.prepareNativeEntry(7, passage, null)
+        requests.observeNativeViewport(previous)
+        assertEquals(passage, requests.nativeEntry?.position)
+        requests.observeNativeViewport(previous.copy(firstVisibleItemScrollOffset = 29))
+        assertNull(requests.nativeEntry)
+    }
 
     @Test
     fun volumeStepsUseTheLiveViewport() {

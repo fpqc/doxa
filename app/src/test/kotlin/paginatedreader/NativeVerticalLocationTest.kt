@@ -8,6 +8,26 @@ import org.junit.Test
 class NativeVerticalLocationTest {
 
     @Test
+    fun largePrecedingLoadKeepsTheSameBlockAndDoesNotShiftForGaps() {
+        assertEquals(628, indexAfterBackfill(251, 12, 11, 378))
+        assertEquals(null, indexAfterBackfill(251, 12, 12, 378))
+        assertEquals(null, indexAfterBackfill(251, 12, 13, 378))
+        assertEquals(null, indexAfterBackfill(251, 12, 11, 0))
+        assertEquals(null, indexAfterBackfill(251, 12, 11, 1))
+    }
+
+    @Test
+    fun shortFinalDocumentWaitsOnlyForVisibleEarlierPlaceholders() {
+        val chapters = List(5) { NativeVerticalFlowChapter(it, null, emptyList(), isLoaded = it == 3) }
+        val items = buildNativeVerticalFlowItems(chapters)
+        assertEquals(2, precedingPlaceholder(items, 3))
+        assertEquals(null, precedingPlaceholder(items.filter { it.chapterIndex >= 3 }, 3))
+        assertEquals(null, precedingPlaceholder(items, 0))
+        val filled = buildNativeVerticalFlowItems(chapters.map { it.copy(isLoaded = true) })
+        assertEquals(null, precedingPlaceholder(filled, 3))
+    }
+
+    @Test
     fun `compat page follows native progress`() {
         assertEquals(0, nativeVerticalCompatPageForProgress(0f, 101))
         assertEquals(50, nativeVerticalCompatPageForProgress(50f, 101))

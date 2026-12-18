@@ -277,7 +277,7 @@ internal class EpubReaderVerticalScrollRequests {
     var viewportHeight: Int = 0
     fun volumeStep(direction: Int): Int = direction * (viewportHeight / 4)
 
-    var nativeEntry: NativeEntry? = null
+    var nativeEntry by mutableStateOf<NativeEntry?>(null)
     var nativeVerticalScrollRequest by mutableStateOf<Int?>(null)
     var nativeVerticalLocatorScrollRequest by mutableStateOf<Locator?>(null)
     var nativeVerticalLocatorScrollRequestId by mutableLongStateOf(0L)
