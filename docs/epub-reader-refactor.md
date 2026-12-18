@@ -557,6 +557,14 @@ The 9.3.1 warning audit flagged SDK 37 support, five Android compatibility flags
 
 Verified architecture, 1,700 Android and 3,223 shared tests with zero skips, instrumentation compilation, debug and optimized OSS builds, and a cached offline repeat. All four debug and both release Office binaries matched stripped Cargo outputs. Pixel Test #882–883 confirmed the signed update, APK hash, page turns and cold restore at chapter XXVI 6/7. Kover still calls Configuration.setVisible, deprecated for Gradle 11. Windows cannot validate the iOS targets or their test report workaround. Existing Kotlin source and Compose warnings remain separate. No performance conclusions from these checks.
 
+### First reopen of a large source
+
+Debug Pixel Test #892–894 showed 485 measured pages saved, rejected as stale on first reopen and decoded on the second. Layout alone took 13.05 s on the first debug reopen. The extractor retains derived plain text during import and drops it from persisted metadata while preserving length. Use the lightweight hash value for nonempty file-backed HTML without inline markup in both the worker and reader. Keep file CRC, length, paths, text count and all layout/version checks. Existing warm keys still work. No new schema or split page store is warranted by this trace.
+
+Signed Pixel Test #897 versus #899, identical 1,078,208-byte XHTML with distinct fixture identities. Cold import through readiness 6.268 vs 3.891 s. First process reopen 6.073 vs 1.263 s including 5.299 vs 0.501 s pagination. One pair, variable cold conditions. #901 and #904 reopened at 50.6% and 100% in 1.294 and 1.218 s, pixel-identical before/after each restart. These are final counts and drained queue, not first paint. No isolated decoder/index timings or frame benchmark. Earlier failed picker sessions excluded. Architecture, debug and optimized builds, both packaged ARM libraries and 1,702 app + 3,223 shared tests passed.
+
+Next move TOC row fallback and destination lookup out of the host. Keep overview return state, scroll execution, composition and history writes with the UI. Validate missing targets, shared-page markers and both native presentations.
+
 ## Android reading surface retirement · decision and validation
 
 Baseline 1271e796 on Doxa supersedes earlier instructions to decompose or improve the browser paths. Freeze the remaining search extraction here. Phases five through eight isolated browser capture, lifetime, turns and exit. Removing those dependencies first avoids splitting them again across search, navigation, speech and overlays. Keep the optimized render callback outside Scaffold, book identity, local pager reads and UI-thread save ordering. Keep shared renderer work easy to merge.

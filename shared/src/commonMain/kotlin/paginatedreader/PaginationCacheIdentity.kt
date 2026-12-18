@@ -20,7 +20,10 @@ fun sharedPaginationChapterContentVersion(
     append('|')
     append(plainTextCharacterCount)
     append('|')
-    append(plainTextHash)
+    // Extraction metadata drops derived plain text but retains its length. For
+    // file-backed HTML use the same identity as a metadata reopen. Keep the
+    // hash for inline or missing sources where the file cannot identify them.
+    append(if (htmlContent.isEmpty() && backingFileLength > 0L) 0 else plainTextHash)
     append('|')
     append(backingFileLength)
     append('|')
