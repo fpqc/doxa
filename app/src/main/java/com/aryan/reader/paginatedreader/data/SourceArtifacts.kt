@@ -90,12 +90,14 @@ internal class SourceArtifacts(cache: File, bookId: String, private val input: B
         val records = addresses(key) ?: return null
         if (records.size != spine.files.size) return null
         val starts = IntArray(records.size + 1)
+        val textStarts = LongArray(records.size + 1)
         val targets = spine.navigation.mapNotNull { it.fragmentId }.toSet()
         val anchors = mutableMapOf<Int, List<Pair<String, Int>>>()
         for ((index, address) in records.withIndex()) {
             coroutineContext.ensureActive()
             val pages = cachedPages(address) ?: return null
             val original = load(index, address) ?: return null
+            textStarts[index + 1] = textStarts[index] + original.logical.text.length
             anchors[index] = original.anchors.filterKeys { it in targets }.toList()
             starts[index + 1] = Math.addExact(starts[index], pages.pages.size)
         }
@@ -103,7 +105,7 @@ internal class SourceArtifacts(cache: File, bookId: String, private val input: B
             anchors[it.index].orEmpty().asSequence()
         }
         if (!current()) return null
-        return IndexedBook(toc, records, starts, this)
+        return IndexedBook(toc, records, starts, textStarts, this)
     }
 
     suspend fun prepare(

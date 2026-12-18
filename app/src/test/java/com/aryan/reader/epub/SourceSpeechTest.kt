@@ -6,6 +6,9 @@ import com.aryan.reader.epubreader.BookUtterances
 import com.aryan.reader.epubreader.SpeechMove
 import com.aryan.reader.epubreader.SpeechRead
 import com.aryan.reader.paginatedreader.NativeSpeechLine
+import com.aryan.reader.paginatedreader.data.point
+import com.aryan.reader.paginatedreader.data.locate
+import com.aryan.reader.paginatedreader.Locator
 import com.aryan.reader.paginatedreader.Page
 import com.aryan.reader.paginatedreader.ParagraphBlock
 import com.aryan.reader.paginatedreader.UserAgentStylesheet
@@ -78,6 +81,31 @@ class SourceSpeechTest {
         assertNull(BookUtterances.assemble(book) { false })
         val narrow = indexed(temp.newFolder(), width = 300)
         assertEquals(listOf(0, 3, 3), BookUtterances.assemble(narrow) { true }!!.units.map { it.sourceIndex })
+    }
+
+    @Test fun authoredPositionsStayStableWhenAParagraphDisappears() = runBlocking {
+        val wide = indexed(temp.newFolder())
+        val narrow = indexed(temp.newFolder(), width = 300)
+        val source = requireNotNull(wide.source(0))
+        val hidden = requireNotNull(source.point(Locator(0, 1, 2)))
+        val reduced = requireNotNull(narrow.source(0))
+        assertNull(reduced.locate(hidden))
+        assertNotNull(reduced.locate(hidden, nearest = true))
+        assertEquals(Locator(0, 1, 2), source.locate(hidden))
+        assertEquals(wide.progress(hidden), narrow.progress(hidden))
+        val tail = requireNotNull(wide.source(3))
+        val inside = requireNotNull(tail.point(Locator(3, 1, 2)))
+        assertEquals(Locator(3, 1, 2), narrow.source(3)!!.locate(inside))
+        assertEquals(wide.progress(inside), narrow.progress(inside))
+        assertTrue(requireNotNull(wide.progress(inside)) in 1f..99f)
+        assertEquals(100f, wide.progress(inside, lastPage = true))
+        assertEquals(0f, wide.progress(SourcePoint(0, 0)))
+        assertNull(source.locate(inside))
+        assertNull(source.point(Locator(0, 0, Int.MAX_VALUE)))
+        assertNull(wide.progress(SourcePoint(0, Int.MAX_VALUE)))
+        val plate = requireNotNull(wide.source(1))
+        val image = Locator(1, plate.visible.objects.keys.single(), 0)
+        assertEquals(image, plate.locate(requireNotNull(plate.point(image))))
     }
 
     @Test fun verticalEntryUsesWholeSentenceAndReturnRespectsTheVisibleSuffix() = runBlocking {

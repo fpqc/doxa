@@ -370,6 +370,12 @@ Resolve manual vertical entry through the first visible logical sentence and its
 
 Architecture, debug assembly, instrumentation compilation, 659 selected app tests and 3,223 shared tests passed including overlay projection, playback plan, band and session tests. Pixel Test #649–651 checked backward turns across two illustrations and exposed the missing last illustration. #652–654 showed the final illustration after completion and verified forward manual pause and resume. Discarded #656 at a repeated permission prompt. #658–660 verified vertical Harbor → Cliff → Harbor with the corresponding active audio and highlights, then restored paginated opening. Dwell duration covered by virtual clock. Authored audio hardware and mid-playback reflow remain for 3.8.
 
+### 3.5a · position conversion, staged
+
+Map displayed block offsets through their slice origin and visibility runs. Only reading callers may explicitly request a nearby landing for a hidden point. Exact lookup returns no match for hidden text. Preserve illustrated objects and generated punctuation anchors. Accumulate full logical lengths as Long while validating the index. Use the existing 0–100 progress convention including the final-page override.
+
+Debug build, architecture check, Android test compilation, 660 selected app tests and 3,223 shared tests passed. The host test compares a wide and narrow projection, a hidden paragraph, a quoted passage, an illustration and out-of-range inputs. Persistence still uses the original-file block namespace. No disk format or reader behavior change here.
+
 ## Android reading surface retirement · decision and validation
 
 Baseline 1271e796 on Doxa supersedes earlier instructions to decompose or improve the browser paths. Freeze the remaining search extraction here. Phases five through eight isolated browser capture, lifetime, turns and exit. Removing those dependencies first avoids splitting them again across search, navigation, speech and overlays. Keep the optimized render callback outside Scaffold, book identity, local pager reads and UI-thread save ordering. Keep shared renderer work easy to merge.

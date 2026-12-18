@@ -9,10 +9,19 @@ internal class IndexedBook(
     val toc: SourceToc,
     private val records: List<SourceAddress>,
     private val starts: IntArray,
+    private val textStarts: LongArray,
     private val store: SourceArtifacts
 ) {
     val sourceCount get() = records.size
     val pageCount get() = starts.last()
+
+    fun progress(point: SourcePoint, lastPage: Boolean = false): Float? {
+        val i = point.sourceIndex
+        if (i !in records.indices || point.offset > textStarts[i + 1] - textStarts[i]) return null
+        return com.aryan.reader.shared.reader.mobileEpubCharacterProgress(
+            textStarts.last(), textStarts[i], point.offset.toLong(), lastPage
+        )
+    }
 
     fun firstPage(index: Int): Int = starts[index]
 
