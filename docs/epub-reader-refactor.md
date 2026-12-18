@@ -6,7 +6,7 @@ Baseline c17bbbf4. This replaces the standalone chapter-boundary Previous projec
 
 ## Book-wide stream · Stage 3
 
-**Current checkpoint.** 3.6c annotation lifecycle change authorized. Track the successive integration checks below. Live cloud testing remains deferred.
+**Current checkpoint.** Through 3.8 integrated. 3.9 optimized comparison next. Keep Stage 4 gated.
 
 Work on Doxa in small, independently tested commits. Update the tracker and report each completed step in chat. Schedule ordinary bugs at the relevant step and tell the owner where they fit. Interrupt for an explicit urgent request. Resolve regressions introduced by the current change before accepting it.
 
@@ -466,6 +466,8 @@ The change exceeds an offset conversion. Keep live writes unchanged until the fo
 **3.8a** Development seed 5845363312356617250. All 12 library and 12 Gutenberg books passed differential checks. The Gutenberg-only binding check validated 323 original documents and 2,887 pages. Six of eight W3C samples passed. cnt-svg-css and pkg-spine-order-svg both reported emptyText. Review SVG text extraction and direct SVG spine rendering separately before making a renderer backlog decision. A text check alone does not establish a visual failure. 772 selected app tests and 3,223 shared tests passed, plus debug assembly, architecture and instrumentation compilation. No full RC sweep.
 
 **3.8b** Pixel Test #749–753: first-open War and Peace returned to the cover even after final counts. The fresh pager skipped restore so SourceLanding never accepted writes. Arm only a fresh first attachment. Keep the restore fence on every reflow, and let unrelated page count updates leave the save debounce alone. #755 restored the same words on page 1,148 of 2,097 (chapter XXI, 5/7, 55.0%) after force-stop. 681 selected app tests, 3,223 shared, debug, architecture and instrumentation compilation passed. #754 passed all 13 media-overlay device tests on the preceding revision. Discarded interrupted external open #741, used the file picker.
+
+**3.8c** Device #756–774. A two-page spread followed River to Cloud and opening controls with Sync on paused playback. The first test combining a Sync change, resume and formatting showed a pause on Forest. Isolated repeat #761–762 showed playing before and after a 1.1× change with a single queue generation, Forest → Harbor → Sunrise. Restored Original and single page. With Sync off overview followed Harbor into Cliff. With Sync on, reverse across two illustrations resumed Harbor, advanced through Cliff and stopped on the last illustration. Reuse prior Stage 3 checks for detached return, search, vertical retarget and responsive projection. Cloud remains fake-only. No performance sampling in functional checkpoints.
 
 ## Android reading surface retirement · decision and validation
 
