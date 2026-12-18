@@ -1290,7 +1290,7 @@ internal fun EpubReaderHost(
     }
 
     val followsSpeech = speechView.follows(syncSpeechOnTurn)
-    val latestBrowseAway by rememberUpdatedState(::browseAway)
+    val latestBrowseAway by rememberSpeechCallback(::browseAway)
 
     fun clearPendingTtsRelocationState(reason: String) {
         logTtsChapterDiag("Clearing pending TTS relocation state. reason=$reason")
@@ -1830,9 +1830,9 @@ internal fun EpubReaderHost(
         }
     }
 
-    val latestApplySync by rememberUpdatedState(::applySync)
-    val latestVisiblePosition by rememberUpdatedState(::visibleSpeechPosition)
-    val latestReaderVisible by rememberUpdatedState(::readerVisible)
+    val latestApplySync by rememberSpeechCallback(::applySync)
+    val latestVisiblePosition by rememberSpeechCallback(::visibleSpeechPosition)
+    val latestReaderVisible by rememberSpeechCallback(::readerVisible)
     DisposableEffect(syncLifecycle, bookId, syncSpeechOnTurn) {
         val binding = EpubSpeechBinding(
             bookId = bookId,
@@ -1905,8 +1905,8 @@ internal fun EpubReaderHost(
         }
     }
 
-    val beginDragSpeechTurn by rememberUpdatedState(::beginSpeechTurn)
-    val finishDragSpeechTurn by rememberUpdatedState(::finishSpeechTurn)
+    val beginDragSpeechTurn by rememberSpeechCallback(::beginSpeechTurn)
+    val finishDragSpeechTurn by rememberSpeechCallback(::finishSpeechTurn)
     LaunchedEffect(bookId, paginatedPagerState, syncSpeechOnTurn, currentRenderMode) {
         if (currentRenderMode != RenderMode.PAGINATED) return@LaunchedEffect
         val turns = mutableMapOf<DragInteraction.Start, Long>()

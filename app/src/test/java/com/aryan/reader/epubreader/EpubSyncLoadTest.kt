@@ -37,6 +37,33 @@ class EpubSyncLoadTest {
     }
 
     @Test
+    fun retainedDragCollectorUsesTheBookAndSpreadFromTheLatestComposition() {
+        val loads = mutableListOf<Int>()
+        fun composition(firstPage: Int?): (Long) -> Unit {
+            fun settle(sequence: Long) {
+                if (sequence == sync.state.request && firstPage != null) loads += firstPage
+            }
+            return ::settle
+        }
+        val opening = composition(null)
+        val single = composition(36)
+        val spread = composition(72)
+        assertEquals(opening, single) // Structural equality would keep the unprepared callback.
+        val latest = speechCallbackState(opening)
+        val onStop = { sequence: Long -> latest.value(sequence) }
+        sync.dispatch(SyncEvent.Adopt(true))
+        sync.dispatch(SyncEvent.BeginTurn(origin))
+        val first = sync.state.request
+        latest.value = single
+        onStop(first)
+        sync.dispatch(SyncEvent.BeginTurn(origin))
+        latest.value = spread
+        onStop(first)
+        onStop(sync.state.request)
+        assertEquals(listOf(36, 72), loads)
+    }
+
+    @Test
     fun pausedPreviewSelectionKeepsItsPageAndWaitsForPlay() = runTest {
         val before = ReaderSpeechRequests.current()
         val request = load(SpeechPosition.Page(7), play = false)

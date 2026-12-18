@@ -1,8 +1,22 @@
 package com.aryan.reader.epubreader
 
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.State
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.referentialEqualityPolicy
+import androidx.compose.runtime.remember
 import com.aryan.reader.tts.ReaderSpeechRequests
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.launch
+
+// Local function references can compare equal across recompositions even when
+// the captured speech book changed from null to ready, or the spread changed.
+internal fun <T : Function<*>> speechCallbackState(callback: T) =
+    mutableStateOf(callback, referentialEqualityPolicy())
+
+@Composable
+internal inline fun <T : Function<*>> rememberSpeechCallback(callback: T): State<T> =
+    remember { speechCallbackState(callback) }.apply { value = callback }
 
 /**
  * Register the service request before launching work. The action's own number identifies
