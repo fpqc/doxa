@@ -15,14 +15,15 @@ flowchart TD
     P --> T["Tab changes"]
     T --> R["Read Aloud notification prompt"]
     R --> X["Annotation export"]
-    X --> H["Next · Book and global themes"]
+    X --> Y["Book and global themes"]
+    Y --> H["Next · Display preferences"]
     H --> I["Signed validation in both modes and settled performance"]
     I --> J["Document boundaries and close the refactor"]
     J -.-> K["Review AOSP and discuss editing both reader bars"]
     K --> M["Implement Quick Settings shade"]
     classDef done fill:#d9f4ea,stroke:#14876b,color:#083e32
     classDef next fill:#ffebcc,stroke:#c46b0c,color:#6b3806,stroke-width:3px
-    class A,B,C,D,E,F,G,L,P,T,R,X done
+    class A,B,C,D,E,F,G,L,P,T,R,X,Y done
     class H next
 ```
 
@@ -35,8 +36,11 @@ flowchart TD
 7. **Tab changes.** Drawer, strip and picker use switchReaderTab. Dismiss the picker, capture annotations, drain writes and capture the viewport before switching. An unrestored pager flushes the in-memory position. Cancellation prevents the switch. MainViewModel drains queued writes and mirrors the outgoing progress into recent_files once at tab departure. A fresh database read on reopen otherwise gets the previous library position even after the queue has finished. EpubNewTabSheet owns filtering, ordering and display of unopened text books.
 8. **Read Aloud notification prompt.** EpubSpeechPermission owns the launcher and explanation. PendingSpeechPermission keeps the explanation with the book request, so dismissal or disposal clears both. A running reader session or an existing grant bypasses the prompt. Either Android result and Not now resume the queued start only once the lifecycle is resumed. Keep the service generation check and Sync detach handling.
 9. **Annotation export.** EpubAnnotationExport keeps the four Android document launchers registered after the format dialog closes. Both entry points use the same selection, annotation drain, snapshot and completion. PendingAnnotationExport drops cancelled or unavailable picker requests and prevents duplicate writes.
-10. **Next · themes and display overlays.** Review local and global themes, fonts, palette and visual settings by ownership. Leave rendering outside Scaffold. Close with signed verification in both modes and a settled performance comparison.
-11. **After host closeout, before shade implementation.** Review the AOSP SystemUI references and discuss [how the editor places buttons in the top and bottom bars](quick-settings/README.md#pre-implementation-editor-review) with the owner before prototyping.
+10. **Book and global themes.** EpubTheme owns theme and texture preferences for a book, the custom list and the panel. Load each local field independently. Seed missing fields on first switch and keep prior choices when returning to global settings. The host still applies e-ink, system and marketing overrides.
+11. **Next · display preferences.** Keep visual, orientation and perception settings with the state that saves them. Review font and palette ownership. Keep rendering outside Scaffold. Close with signed verification in both modes and a settled performance comparison.
+12. **After host closeout, before shade implementation.** Review the AOSP SystemUI references and discuss [how the editor places buttons in the top and bottom bars](quick-settings/README.md#pre-implementation-editor-review) with the owner before prototyping.
+
+Theme validation. Architecture (4,996 screen lines), both debug builds, 680 reader tests and 3,223 up-to-date shared tests passed. Robolectric verified first switch, independent books, partially populated preferences and switching back and forth. Pixel Test #998-1002 switched System to Sepia at page 94 of 271 and restored System. The original 336px reading crop matched. Restored production focus.
 
 Export validation. Architecture (5,074 screen lines), both debug builds, 677 reader tests and 3,223 up-to-date shared tests passed. Robolectric covered four formats, duplicate results, cancellation, unavailable picker and empty exports. Pixel Test #990-997 verified the empty drawer, four choices in overflow and the empty JSON banner on Source continuity pages. No external document was written. Restored page 94 and production focus.
 

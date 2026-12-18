@@ -153,7 +153,6 @@ import io.github.fpqc.doxa.ReaderFileInfoDialogs
 import io.github.fpqc.doxa.ReaderBrightnessSheet
 import io.github.fpqc.doxa.ReaderScreenOrientationEffect
 import io.github.fpqc.doxa.ReaderScreenOrientationSheet
-import io.github.fpqc.doxa.ReaderThemePanel
 import io.github.fpqc.doxa.RenderMode
 import io.github.fpqc.doxa.audiobook.ACTION_AUDIOBOOK_STOP
 import io.github.fpqc.doxa.audiobook.AudiobookPlaybackService
@@ -179,11 +178,8 @@ import io.github.fpqc.doxa.data.CustomFontEntity
 import io.github.fpqc.doxa.epub.EpubBook
 import io.github.fpqc.doxa.epub.hasReadableExtractedContent
 import io.github.fpqc.doxa.fetchAiDefinition
-import io.github.fpqc.doxa.loadCustomThemes
-import io.github.fpqc.doxa.loadGlobalTextureTransparency
 import io.github.fpqc.doxa.loadBookReplacementPreferences
 import io.github.fpqc.doxa.loadReaderBrightnessSettings
-import io.github.fpqc.doxa.loadReaderThemeId
 import io.github.fpqc.doxa.loadReaderSliderToggled
 import io.github.fpqc.doxa.loadReaderTextureBitmap
 import io.github.fpqc.doxa.loadTtsReplacementPreferences
@@ -206,13 +202,10 @@ import io.github.fpqc.doxa.paginatedreader.data.BookCacheDatabase
 import io.github.fpqc.doxa.paginatedreader.locatorForPersistence
 import io.github.fpqc.doxa.paginatedreader.nativeVerticalChapterPageInfo
 import io.github.fpqc.doxa.paginatedreader.semanticBlockModule
-import io.github.fpqc.doxa.saveCustomThemes
-import io.github.fpqc.doxa.saveGlobalTextureTransparency
 import io.github.fpqc.doxa.saveBookReplacementPreferences
 import io.github.fpqc.doxa.saveReaderBrightnessSettings
 import io.github.fpqc.doxa.saveReaderScreenOrientationMode
 import io.github.fpqc.doxa.saveEpubRightToLeftPagination
-import io.github.fpqc.doxa.saveReaderThemeId
 import io.github.fpqc.doxa.saveReaderSliderToggled
 import io.github.fpqc.doxa.saveTtsReplacementPreferences
 import io.github.fpqc.doxa.shared.ReaderBookReplacementPreferences
@@ -1137,34 +1130,14 @@ internal fun EpubReaderHost(
         bookReplacementPreferences.signatureForFile(bookId)
     }
 
-    var isThemeLocal by remember { mutableStateOf(loadThemeIsLocal(context, bookId)) }
-    var currentThemeId by remember {
-        mutableStateOf(
-            if (loadThemeIsLocal(context, bookId)) {
-                loadLocalThemeId(context, bookId) ?: loadReaderThemeId(context)
-            } else {
-                loadReaderThemeId(context)
-            }
-        )
-    }
-    var customThemes by remember { mutableStateOf(loadCustomThemes(context)) }
+    val theme = remember(context, bookId) { EpubTheme(context, bookId) }
     val debugMarketingThemeEnabled by DebugMarketingThemeState.enabled.collectAsStateWithLifecycle()
-    var globalTextureTransparency by remember {
-        mutableFloatStateOf(
-            if (loadThemeIsLocal(context, bookId)) {
-                loadLocalThemeTransparency(context, bookId) ?: loadGlobalTextureTransparency(context)
-            } else {
-                loadGlobalTextureTransparency(context)
-            }
-        )
-    }
-
-    val activeTheme = remember(currentThemeId, customThemes, debugMarketingThemeEnabled) {
+    val activeTheme = remember(theme.id, theme.custom, debugMarketingThemeEnabled) {
         if (debugMarketingThemeEnabled) {
             DebugMarketingTheme.readerTheme
         } else {
-            BuiltInThemes.find { it.id == currentThemeId }
-                ?: customThemes.find { it.id == currentThemeId }
+            BuiltInThemes.find { it.id == theme.id }
+                ?: theme.custom.find { it.id == theme.id }
                 ?: BuiltInThemes[0]
         }
     }
@@ -1198,7 +1171,7 @@ internal fun EpubReaderHost(
     )
     // A texture is extra dithering and ghosting on this panel, not paper feel.
     val activeTextureId = if (eInkProfile.enabled) null else activeTheme.textureId
-    val activeTextureAlpha = if (eInkProfile.enabled) 0f else 1f - globalTextureTransparency
+    val activeTextureAlpha = if (eInkProfile.enabled) 0f else 1f - theme.textureTransparency
     val activeTextureBitmap = remember(activeTextureId) {
         loadReaderTextureBitmap(context, activeTextureId)
     }
@@ -4920,61 +4893,10 @@ internal fun EpubReaderHost(
         }
 
         if (showThemePanel) {
-            ReaderThemePanel(
-                isVisible = true,
-                currentThemeId = currentThemeId,
-                globalTextureTransparency = globalTextureTransparency,
-                onGlobalTextureTransparencyChange = {
-                    globalTextureTransparency = it
-                    if (isThemeLocal) {
-                        saveLocalThemeTransparency(context, bookId, it)
-                    } else {
-                        saveGlobalTextureTransparency(context, it)
-                    }
-                },
-                onThemeSelected = {
-                    currentThemeId = it
-                    if (isThemeLocal) {
-                        saveLocalThemeId(context, bookId, it)
-                    } else {
-                        saveReaderThemeId(context, it)
-                    }
-                    showThemePanel = false
-                },
-                onDismiss = { showThemePanel = false },
-                customThemes = customThemes,
-                onCustomThemesUpdated = { customThemes = it; saveCustomThemes(context, it) },
-                isLocalMode = isThemeLocal,
-                onLocalModeChange = {
-                    if (it != isThemeLocal) {
-                        if (it) {
-                            if (loadLocalThemeId(context, bookId) == null) {
-                                saveLocalThemeId(context, bookId, currentThemeId)
-                            } else {
-                                currentThemeId = loadLocalThemeId(context, bookId) ?: currentThemeId
-                            }
-                            if (loadLocalThemeTransparency(context, bookId) == null) {
-                                saveLocalThemeTransparency(context, bookId, globalTextureTransparency)
-                            } else {
-                                globalTextureTransparency = loadLocalThemeTransparency(context, bookId) ?: globalTextureTransparency
-                            }
-                        } else {
-                            currentThemeId = loadReaderThemeId(context)
-                            globalTextureTransparency = loadGlobalTextureTransparency(context)
-                        }
-                        isThemeLocal = it
-                        saveThemeIsLocal(context, bookId, it)
-                    }
-                },
-                localLabel = stringResource(R.string.theme_local),
-                globalLabel = stringResource(R.string.theme_global),
-                localDescription = stringResource(R.string.auto_scroll_saved_for_file),
-                globalDescription = stringResource(R.string.auto_scroll_applies_all_files),
-                selectModeLabel = stringResource(R.string.content_desc_select_mode)
-            )
+            theme.Panel { showThemePanel = false }
         }
 
-            if (navigation.aiSpendNotice?.first == "DAILY_SPEND_LIMIT") {
+        if (navigation.aiSpendNotice?.first == "DAILY_SPEND_LIMIT") {
             val retryAfter = navigation.aiSpendNotice?.second ?: 0
             AlertDialog(
                 onDismissRequest = { navigation.aiSpendNotice = null },
