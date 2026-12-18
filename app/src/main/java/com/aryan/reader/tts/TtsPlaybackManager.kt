@@ -137,51 +137,6 @@ private fun ttsSessionCommand(action: String): SessionCommand {
     return SessionCommand(action, Bundle.EMPTY)
 }
 
-internal fun resolveTtsChunkSkipTarget(
-    currentChunkIndex: Int,
-    totalChunks: Int,
-    direction: Int
-): Int? = com.aryan.reader.shared.resolveSharedTtsChunkSkipTarget(
-    currentChunkIndex = currentChunkIndex,
-    totalChunks = totalChunks,
-    direction = direction,
-)
-
-internal fun resolveTtsStartChunkIndex(
-    requestedChunkIndex: Int,
-    totalChunks: Int
-): Int = com.aryan.reader.shared.resolveSharedTtsStartChunkIndex(requestedChunkIndex, totalChunks)
-
-internal fun resolveTtsTranscriptWindow(currentIndex: Int, chunkCount: Int): Pair<Int, IntRange> =
-    com.aryan.reader.shared.resolveSharedTtsTranscriptWindow(currentIndex, chunkCount)
-
-internal fun resolveReusableTtsPlaylistIndex(
-    playlistIndex: Int?,
-    direction: Int
-): Int? = com.aryan.reader.shared.resolveSharedTtsReusablePlaylistIndex(
-    playlistIndex = playlistIndex,
-    direction = direction,
-)
-
-internal fun shouldAdvanceToTtsPlaylistChunk(
-    currentChunkIndex: Int,
-    playlistChunkIndex: Int?,
-    skippedChunkIndices: Set<Int> = emptySet()
-): Boolean {
-    return playlistChunkIndex == resolveNextPlayableTtsChunkIndex(
-        currentChunkIndex = currentChunkIndex,
-        totalChunks = maxOf(playlistChunkIndex?.plus(1) ?: 0, currentChunkIndex + 2),
-        skippedChunkIndices = skippedChunkIndices
-    )
-}
-
-internal fun shouldStartTtsTransitionPrefetch(
-    currentGeneration: Int,
-    deferredGeneration: Int
-): Boolean {
-    return currentGeneration != deferredGeneration
-}
-
 internal fun shouldUseSeparateTtsMediaButtonPreferences(): Boolean {
     // Media3 1.8.0 can crash its legacy bridge when a separate one-button custom media layout is published.
     return false
@@ -448,6 +403,11 @@ class TtsPlaybackManager(
     private var localResumeOffset = 0
     private var localLatestRangeOffset = 0
     private var localQueuedThrough = -1
+    private var dispatch: SpeechDispatch? = null
+        set(value) {
+            if (SpeechDispatch.session.value === field || value != null) SpeechDispatch.session.value = value
+            field = value
+        }
     // A chunk that could not start because audio focus was refused (a transient interruption
     // landing on a chapter hand-off). Held so it can be spoken once focus returns instead of
     // leaving the session silently idle; see startLocalChunk.
@@ -1131,7 +1091,14 @@ class TtsPlaybackManager(
 
     private fun handleLocalSkip(direction: Int) {
         val currentIndex = _ttsState.value.currentChunkIndex
-        val targetIndex = resolveTtsChunkSkipTarget(currentIndex, textChunks.size, direction) ?: return
+        val generation = currentPlaybackGeneration()
+        scope.launch(Dispatchers.Main.immediate) {
+            val target = localDestination(currentIndex, direction, generation) ?: return@launch
+            if (target in textChunks.indices) skipLocalTo(target)
+        }
+    }
+
+    private fun skipLocalTo(targetIndex: Int) {
         val shouldPlay = _ttsState.value.isPlaying || _ttsState.value.isLoading
         val generation = advancePlaybackGeneration()
         directLocalTtsPlayer.stop()
@@ -1144,9 +1111,7 @@ class TtsPlaybackManager(
             publishLocalChunkState(targetIndex, isLoading = false, isPlaying = false)
             updateLocalMediaItem(targetIndex)
         }
-        Timber.tag(TTS_LOCAL_SPEAK_DIAG_TAG).i(
-            "skip direction=$direction from=$currentIndex to=$targetIndex play=$shouldPlay generation=$generation"
-        )
+
     }
 
     private fun restartLocalSpeechFromCurrentPosition() {
@@ -1197,7 +1162,7 @@ class TtsPlaybackManager(
             pitch = localSpeechPitch,
             queueMode = android.speech.tts.TextToSpeech.QUEUE_FLUSH
         )
-        enqueueLocalLookahead(generation)
+        if (dispatch == null) enqueueLocalLookahead(generation)
     }
 
     private fun enqueueLocalLookahead(generation: Int) {
@@ -1378,30 +1343,48 @@ class TtsPlaybackManager(
         }
     }
 
-    private fun handleLocalChunkDone(utterance: LocalTtsUtterance) {
-        val next = utterance.chunkIndex + 1
-        if (next in textChunks.indices) {
-            enqueueLocalLookahead(utterance.generation)
-        } else {
-            localResumeOffset = 0
-            localLatestRangeOffset = 0
-            localQueuedThrough = -1
-            // Audio focus is deliberately kept here. A chapter finishing is a hand-off, not the
-            // end of listening: abandoning focus at this point let any other app take it during
-            // the (asynchronous) start of the next chapter, and the focus-denied start then left
-            // the session silently idle. Focus is abandoned on stop/pause/release instead.
-            directLocalPlaybackAnchor.pause()
-            _ttsState.update { it.copy(
-                isLoading = false,
-                isPlaying = false,
-                currentWordSourceCfi = null,
-                currentWordStartOffset = -1,
-                sessionFinished = true,
-                completionRequest = if (it.sessionFinished) it.completionRequest else ReaderSpeechRequests.current(),
-                completionCount = nextTtsCompletionCount(it.completionCount, it.sessionFinished)
-            ) }
-            Timber.tag(TTS_LOCAL_SPEAK_DIAG_TAG).i("session-finished chunk=${utterance.chunkIndex}")
+    private suspend fun localDestination(index: Int, direction: Int, generation: Int): Int? {
+        val gate = dispatch ?: return resolveTtsChunkSkipTarget(index, textChunks.size, direction) ?: textChunks.size
+        val current = textChunks.getOrNull(index) ?: return null
+        val ready = gate.await()
+        if (dispatch !== gate || !isPlaybackGenerationActive(generation) || bookId != gate.book) return null
+        if (!ready) {
+            pauseLocalSpeech()
+            _ttsState.update { it.copy(errorMessage = appContext.getString(R.string.tts_error_no_text)) }
+            return null
         }
+        val move = gate.move(current, direction) ?: return index + direction
+        if (move.index in move.units.indices) {
+            textChunks = move.units
+            gate.accepted(textChunks)
+        }
+        return move.index.takeIf { it in move.units.indices } ?: textChunks.size
+    }
+
+    private fun handleLocalChunkDone(utterance: LocalTtsUtterance) {
+        scope.launch(Dispatchers.Main.immediate) {
+            val next = localDestination(utterance.chunkIndex, 1, utterance.generation) ?: return@launch
+            if (next !in textChunks.indices) completeLocalSpeech()
+            else if (dispatch == null) enqueueLocalLookahead(utterance.generation)
+            else startLocalChunk(next, 0, advancePlaybackGeneration())
+        }
+    }
+
+    private fun completeLocalSpeech() {
+        localResumeOffset = 0
+        localLatestRangeOffset = 0
+        localQueuedThrough = -1
+        directLocalPlaybackAnchor.pause()
+        _ttsState.update { it.copy(
+            isLoading = false,
+            isPlaying = false,
+            currentWordSourceCfi = null,
+            currentWordStartOffset = -1,
+            sessionFinished = true,
+            completionRequest = if (it.sessionFinished) it.completionRequest else ReaderSpeechRequests.current(),
+            completionCount = nextTtsCompletionCount(it.completionCount, it.sessionFinished)
+        ) }
+        Timber.tag(TTS_LOCAL_SPEAK_DIAG_TAG).i("session-finished")
     }
 
     override fun onError(utterance: LocalTtsUtterance?, errorCode: Int) {
@@ -1608,6 +1591,8 @@ class TtsPlaybackManager(
         val effectiveSpeakerId = normalizeTtsSpeakerId(speakerId)
 
         textChunks = chunks
+        dispatch = if (ttsMode == TtsMode.BASE && playbackSource == "READER")
+            SpeechDispatch.forStream(bookId, chunks) else null
         currentSpeakerId = effectiveSpeakerId
         currentTtsMode = ttsMode
         this.bookId = bookId
@@ -2148,6 +2133,7 @@ class TtsPlaybackManager(
             "handleStopTts. clearState=$clearState, userInitiated=$userInitiated"
         )
         advancePlaybackGeneration()
+        dispatch = null
         onPlaybackSessionStopped()
         onResetContext()
         preparationJob?.cancel()

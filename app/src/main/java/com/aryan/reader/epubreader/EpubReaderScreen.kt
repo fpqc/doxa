@@ -1618,6 +1618,8 @@ internal fun EpubReaderHost(
 
     val speechBook = remember(paginator) { (paginator as? BookPaginator)?.let(::ReaderSpeechBook) }
 
+    BindSpeechProjection(bookId, paginator as? BookPaginator, speechBook, ttsReplacementPreferences)
+
     suspend fun startNativeSpeech(request: Long, destinationPage: Int? = null, startPaused: Boolean = false, wholeVisibleChunk: Boolean = false) = syncController.prepareStart(request) {
         val token = viewModel.getAuthToken()
         val bookPaginator = paginator as? BookPaginator ?: return@prepareStart false

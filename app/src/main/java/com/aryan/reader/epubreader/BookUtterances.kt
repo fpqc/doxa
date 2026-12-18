@@ -52,13 +52,18 @@ internal class BookUtterances private constructor(val units: List<TtsChunk>) {
     companion object {
         suspend fun assemble(book: IndexedBook, current: () -> Boolean): BookUtterances? = withContext(Dispatchers.IO) {
             val result = mutableListOf<TtsChunk>()
+            val masks = mutableSetOf<com.aryan.reader.paginatedreader.SpeechMask>()
             for (index in 0 until book.sourceCount) {
                 ensureActive()
                 if (!current()) return@withContext null
                 val source = book.source(index) ?: return@withContext null
                 val map = book.pages(index) ?: return@withContext null
+                source.mask?.let(masks::add)
                 result.appendSource(source, map, book.toc)
             }
+            // Include conditions in currently silent files. A resize can reveal
+            // a file between two otherwise unconditional units.
+            if (result.isNotEmpty() && masks.isNotEmpty()) result[0] = result[0].copy(masks = masks)
             if (current()) BookUtterances(result) else null
         }
     }

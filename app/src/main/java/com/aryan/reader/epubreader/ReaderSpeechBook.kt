@@ -20,6 +20,8 @@ internal class ReaderSpeechBook(private val paginator: BookPaginator) {
         }
     }
 
+    suspend fun project(current: () -> Boolean) = prepare(current)?.second?.units
+
     suspend fun visible(lines: List<com.aryan.reader.paginatedreader.NativeSpeechLine>): com.aryan.reader.paginatedreader.TtsChunk? {
         val request = ReaderSpeechRequests.current()
         val current = { ReaderSpeechRequests.valid(request) }

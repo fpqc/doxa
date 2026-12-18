@@ -13,6 +13,7 @@ import com.aryan.reader.epub.stream.SourceText
 import com.aryan.reader.paginatedreader.ConditionalSource
 import com.aryan.reader.paginatedreader.HtmlSourceRun
 import com.aryan.reader.paginatedreader.SourceMedia
+import com.aryan.reader.paginatedreader.SpeechMask
 import com.aryan.reader.paginatedreader.HtmlWork
 import com.aryan.reader.paginatedreader.SOURCE_WORK_BUDGET
 import com.aryan.reader.shared.ReaderBookReplacementPreferencesJson
@@ -67,7 +68,8 @@ private data class VisibleFile(val logical: String, val text: String, val interv
 
 internal data class IndexedSource(
     val address: SourceAddress, val logical: SourceText, val anchors: Map<String, Int>,
-    val visible: ConditionalSource.Projection
+    val visible: ConditionalSource.Projection,
+    val mask: SpeechMask? = null
 )
 
 /** The ordered manifest is published last. No partially assembled book is readable. */
@@ -234,7 +236,10 @@ internal class SourceArtifacts(cache: File, bookId: String, private val input: B
             List(runs.size / 4) { i -> HtmlSourceRun(runs[4*i], runs[4*i+1], runs[4*i+2], runs[4*i+3]) },
             List(blocks.size / 4) { i ->
                 ConditionalSource.Block(blocks[4*i], blocks[4*i+1], blocks[4*i+2], blocks[4*i+3])
-            }, view.objects))
+            }, view.objects), raw.rules.takeIf { it.isNotEmpty() }?.let { rules ->
+                SpeechMask(rules.map { SourceMedia.Condition(it.query, it.parent, false) },
+                    raw.outcomes(bounds, input.dark))
+            })
     }
 
     private fun pageKey(address: SourceAddress) = "pages-" + sourceKey("bindings-2",

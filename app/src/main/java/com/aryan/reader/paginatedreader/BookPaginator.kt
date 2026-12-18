@@ -110,7 +110,8 @@ data class TtsChunk(
     val sentenceId: Long? = null,
     val visibleOffset: Int = -1,
     val sectionTitle: String? = null,
-    val authored: SpeechRange? = null
+    val authored: SpeechRange? = null,
+    val masks: Set<SpeechMask> = emptySet()
 ) {
     val sourceIndex: Int? get() = sentenceId?.ushr(32)?.toInt()
 }
@@ -935,6 +936,8 @@ class BookPaginator(
             ),
             bookReplacementFileId = bookReplacementFileId.orEmpty()
         )
+
+    internal fun changesSpeech(masks: Set<SpeechMask>) = masks.any { it.changes(constraints, isDarkTheme) }
 
     internal val layoutSources by lazy {
         sourceSpine?.takeIf { it.matches(chapters) }?.let {

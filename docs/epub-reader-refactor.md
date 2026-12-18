@@ -425,6 +425,12 @@ The approved 3.5b save and restore work is integrated. The next step needs more 
 
 BookUtterances records the authored UTF-16 interval for each engine unit and clips it again at a suffix start. Linear text needs just the endpoints. Nonlinear spans retain their clipped source runs for resolving a successor after regrouping. The same logical sentence ID can now identify multiple parts without collapsing their positions. No queue or persistence behavior changed. Tested grouped sentences, a page continuation and a 4,500-character unbroken sentence split at 2,000 and 4,000. Debug assembly, architecture, instrumentation compilation, 665 selected app tests and 3,223 shared tests passed.
 
+### 3.5c.2 · local speech dispatch
+
+Attach distinct source condition programs and outcomes from all files (even silent ones) to the book input. Check them against the actual paginator on the main thread. Only changed outcomes require a new projection. For conditional books submit one local utterance at a time, wait at the boundary, validate session and generation, and locate the next or previous authored interval. The current utterance can finish. Preserve eager native lookahead for unconditional books. The conditional path can add a pause between utterances, to be assessed in 3.9.
+
+Debug build, architecture, Android test compilation, 668 selected app and 3,223 shared tests passed. Tests include regrouping, revealing, hiding, reverse, completion, stale results and an interrupted replacement. Pixel Test #702 repeated #690. Media metadata went directly from Alpha to Charlie and the engine queue contained 128, 106 and 189 characters. Bravo (122 characters) never entered the engine. Landscape highlighted Charlie. Returning to portrait advanced into the next file without replaying Bravo. Sync paused on controls. Production unchanged.
+
 ## Android reading surface retirement · decision and validation
 
 Baseline 1271e796 on Doxa supersedes earlier instructions to decompose or improve the browser paths. Freeze the remaining search extraction here. Phases five through eight isolated browser capture, lifetime, turns and exit. Removing those dependencies first avoids splitting them again across search, navigation, speech and overlays. Keep the optimized render callback outside Scaffold, book identity, local pager reads and UI-thread save ordering. Keep shared renderer work easy to merge.
