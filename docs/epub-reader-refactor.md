@@ -6,7 +6,7 @@ Baseline c17bbbf4. This replaces the standalone chapter-boundary Previous projec
 
 ## Book-wide stream · Stage 3
 
-**Current checkpoint.** 3.1–3.4 integrated. 3.5b saves, restore and progress integrated. Next address speech when media conditions change.
+**Current checkpoint.** 3.1–3.4 integrated. 3.5b saves, restore and progress integrated. See 3.5c for the confirmed conditional speech failure and dispatch change.
 
 Work on Doxa in small, independently tested commits. Update the tracker and report each completed step in chat. Schedule ordinary bugs at the relevant step and tell the owner where they fit. Interrupt for an explicit urgent request. Resolve regressions introduced by the current change before accepting it.
 
@@ -408,6 +408,18 @@ Debug assembly, architecture, Android test compilation, 664 selected app and 3,2
 Use logical UTF-16 document lengths to build a cumulative LongArray once per layout on demand, independently of page bindings. Persist the percentage against the same point as the resume tag. Show it in either footer once available. Preserve the last-page rule and the previous fallback for missing indices. The first extent request currently visits the source files, a candidate for reuse of the worker manifest in 3.9.
 
 Debug, architecture and Android test compilation passed with 664 selected app and 3,223 shared tests. Pixel Test #675–677 switched books, restored paragraph 34, advanced, immediately exited and reopened at 45. #678–682 changed the chapter from 7 pages to 19 in split screen and restored paragraph 45 on return. #683 reopened at 45 and retained 60.1% through portrait, landscape with ten extra paragraphs, and portrait again. Production unchanged.
+
+### 3.5c · stop before changing speech dispatch
+
+The approved 3.5b save and restore work is integrated. The next step needs more than swapping the service's list on reflow. The previous plan assumed an obsolete follower could be withdrawn after submission. DirectLocalTtsPlayer drains both requests into Android. Its pending deque no longer owns the second request. Stopping the engine or submitting QUEUE_FLUSH would interrupt the first. Ignoring a stale callback prevents a highlight update but cannot prevent the audio. No change to speech dispatch was made.
+
+**Reproduce on the queued Pixel.** In one EPUB spine file give Alpha, Bravo and Charlie separate paragraphs of roughly 120 characters each. Put class tall on Bravo and add `@media (orientation: landscape) { p.tall { display: none } }`. Start device-native speech in portrait at Alpha, rotate during Alpha, stay in landscape and observe each media item. Expect Alpha once, then Charlie. In Test #690 the screenshot showed only Alpha and Charlie while the debug media session was PLAYING Bravo. A later sample alone misses the failure (#688). #685 kept following an ordinary visible paragraph. #695 changed font size from Original to 1.1× and back with Sync off. The local queue advanced in generation 6 from units 0 through 5 in order. The debug engine log also showed units 0 and 1 submitted one millisecond apart in generation 2. These are functional observations. No performance runs. Cloud behavior was inspected only.
+
+**Proposed order when resuming**
+
+1. Preserve exact authored start and end ranges for transient utterances, including suffix starts, splits longer than 2,000 characters and multiple sentences grouped toward 250 characters. BookUtterances currently keeps only the first sentence ID and displayed offsets. One ID can cover several engine requests and a single request can span IDs. A new list index cannot safely stand in for the previous cursor.
+2. For conditional boundaries, keep the next unit under Doxa's control until the current utterance ends. Gate dispatch while the new mask resolves, then select the first still-visible successor by source range. Validate reader request, engine generation and book again after suspension. Keep existing lookahead on unconditional text. Test both revealing and hiding a successor, repeated rotations, a hidden current range, completion, pause, reverse skip and navigation during the wait. Do not restart ordinary reflow.
+3. Separately fence cloud audio generation, prepared files and Media3 items by projection and source range. Keep the playing item when still applicable. Test delayed and reordered completions with a fake backend. Exercise Sync and detached mode, authored overlays and the illustration fixtures before resuming 3.6 through 3.9. No Stage 4 deletion yet.
 
 ## Android reading surface retirement · decision and validation
 
