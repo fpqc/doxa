@@ -1,4 +1,4 @@
-package com.aryan.reader.paginatedreader
+package io.github.fpqc.doxa.paginatedreader
 
 import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.text.AnnotatedString
@@ -19,7 +19,7 @@ import kotlin.math.roundToInt
 /**
  * Vertical (`tategaki`) pagination for native content blocks. Android is the
  * benchmark: this mirrors the shared semantic implementation
- * ([com.aryan.reader.shared.reader.SharedMeasuredEpubPaginator] vertical
+ * ([io.github.fpqc.doxa.shared.reader.SharedMeasuredEpubPaginator] vertical
  * path) block for block, and both share [layoutVerticalParagraph], so
  * measurement agrees across pipelines by construction.
  */

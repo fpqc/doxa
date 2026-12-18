@@ -1,14 +1,14 @@
-package com.aryan.reader.pdf
+package io.github.fpqc.doxa.pdf
 
 import androidx.compose.ui.geometry.Rect
 import androidx.compose.ui.graphics.Color
-import com.aryan.reader.pdf.data.PdfAnnotation
-import com.aryan.reader.pdf.data.PdfAnnotationRepository
-import com.aryan.reader.pdf.data.PdfHighlightRepository
-import com.aryan.reader.pdf.data.PdfTextBox
-import com.aryan.reader.pdf.data.PdfTextBoxRepository
-import com.aryan.reader.shared.pdf.SharedPdfAnnotationSessionPhase
-import com.aryan.reader.shared.pdf.SharedPdfAnnotationSessionState
+import io.github.fpqc.doxa.pdf.data.PdfAnnotation
+import io.github.fpqc.doxa.pdf.data.PdfAnnotationRepository
+import io.github.fpqc.doxa.pdf.data.PdfHighlightRepository
+import io.github.fpqc.doxa.pdf.data.PdfTextBox
+import io.github.fpqc.doxa.pdf.data.PdfTextBoxRepository
+import io.github.fpqc.doxa.shared.pdf.SharedPdfAnnotationSessionPhase
+import io.github.fpqc.doxa.shared.pdf.SharedPdfAnnotationSessionState
 import io.mockk.mockk
 import io.mockk.coVerify
 import kotlinx.coroutines.Dispatchers

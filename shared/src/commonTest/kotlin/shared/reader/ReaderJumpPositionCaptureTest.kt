@@ -1,7 +1,7 @@
-package com.aryan.reader.shared.reader
+package io.github.fpqc.doxa.shared.reader
 
-import com.aryan.reader.shared.ReaderLocator
-import com.aryan.reader.shared.pdf.SharedPdfJumpHistory
+import io.github.fpqc.doxa.shared.ReaderLocator
+import io.github.fpqc.doxa.shared.pdf.SharedPdfJumpHistory
 import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertNull

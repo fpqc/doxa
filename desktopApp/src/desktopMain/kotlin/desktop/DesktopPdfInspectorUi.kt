@@ -1,4 +1,4 @@
-package com.aryan.reader.desktop
+package io.github.fpqc.doxa.desktop
 
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -38,26 +38,26 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
-import com.aryan.reader.shared.BuiltInPdfReaderThemes
-import com.aryan.reader.shared.PdfDisplayMode
-import com.aryan.reader.shared.ReaderAiByokSettings
-import com.aryan.reader.shared.ReaderExtrasState
-import com.aryan.reader.shared.ReaderTheme
-import com.aryan.reader.shared.ReaderTtsReplacementPreferences
-import com.aryan.reader.shared.pdf.PdfInkTool
-import com.aryan.reader.shared.pdf.SharedPdfHighlighterPalette
-import com.aryan.reader.shared.pdf.SharedPdfRichTextController
-import com.aryan.reader.shared.pdf.SharedPdfTextStyleConfig
-import com.aryan.reader.shared.pdf.currentSharedPdfTextStyleConfig
-import com.aryan.reader.shared.pdf.updateCurrentSharedPdfTextStyle
-import com.aryan.reader.shared.reader.ReaderPageSpreadMode
-import com.aryan.reader.shared.reader.ReaderSettings
-import com.aryan.reader.shared.ui.SharedPdfHighlighterPaletteEditor
-import com.aryan.reader.shared.ui.SharedDesktopPdfTextAnnotationDock
-import com.aryan.reader.shared.ui.SharedReaderThemeControls
-import com.aryan.reader.shared.ui.SharedReaderVerticalScrollbar
-import com.aryan.reader.shared.ui.readerString
-import com.aryan.reader.shared.ui.sharedAcceleratedLazyWheelScroll
+import io.github.fpqc.doxa.shared.BuiltInPdfReaderThemes
+import io.github.fpqc.doxa.shared.PdfDisplayMode
+import io.github.fpqc.doxa.shared.ReaderAiByokSettings
+import io.github.fpqc.doxa.shared.ReaderExtrasState
+import io.github.fpqc.doxa.shared.ReaderTheme
+import io.github.fpqc.doxa.shared.ReaderTtsReplacementPreferences
+import io.github.fpqc.doxa.shared.pdf.PdfInkTool
+import io.github.fpqc.doxa.shared.pdf.SharedPdfHighlighterPalette
+import io.github.fpqc.doxa.shared.pdf.SharedPdfRichTextController
+import io.github.fpqc.doxa.shared.pdf.SharedPdfTextStyleConfig
+import io.github.fpqc.doxa.shared.pdf.currentSharedPdfTextStyleConfig
+import io.github.fpqc.doxa.shared.pdf.updateCurrentSharedPdfTextStyle
+import io.github.fpqc.doxa.shared.reader.ReaderPageSpreadMode
+import io.github.fpqc.doxa.shared.reader.ReaderSettings
+import io.github.fpqc.doxa.shared.ui.SharedPdfHighlighterPaletteEditor
+import io.github.fpqc.doxa.shared.ui.SharedDesktopPdfTextAnnotationDock
+import io.github.fpqc.doxa.shared.ui.SharedReaderThemeControls
+import io.github.fpqc.doxa.shared.ui.SharedReaderVerticalScrollbar
+import io.github.fpqc.doxa.shared.ui.readerString
+import io.github.fpqc.doxa.shared.ui.sharedAcceleratedLazyWheelScroll
 
 @Composable
 internal fun DesktopPdfInspectorPanel(

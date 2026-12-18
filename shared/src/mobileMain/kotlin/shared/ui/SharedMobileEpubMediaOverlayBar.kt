@@ -1,4 +1,4 @@
-package com.aryan.reader.shared.ui
+package io.github.fpqc.doxa.shared.ui
 
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -42,8 +42,8 @@ import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
-import com.aryan.reader.shared.reader.SharedMediaOverlaySpeeds
-import com.aryan.reader.shared.reader.sharedMediaOverlaySpeedLabel
+import io.github.fpqc.doxa.shared.reader.SharedMediaOverlaySpeeds
+import io.github.fpqc.doxa.shared.reader.sharedMediaOverlaySpeedLabel
 
 /**
  * The narration bar: title, position, transport and stop.

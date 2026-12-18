@@ -1,4 +1,4 @@
-package com.aryan.reader.shared.pdf
+package io.github.fpqc.doxa.shared.pdf
 
 import kotlin.math.ceil
 import kotlin.math.floor

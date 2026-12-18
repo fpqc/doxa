@@ -1,4 +1,4 @@
-package com.aryan.reader
+package io.github.fpqc.doxa
 
 import android.content.Context
 import android.net.Uri
@@ -15,46 +15,46 @@ import androidx.work.PeriodicWorkRequestBuilder
 import androidx.work.WorkInfo
 import androidx.work.WorkManager
 import androidx.work.WorkerParameters
-import com.aryan.reader.data.CloudFolderManifestReadResult
-import com.aryan.reader.data.CloudFolderManifestLeaseResult
-import com.aryan.reader.data.legacyCloudFolderManifestHeadCandidate
-import com.aryan.reader.data.CloudFolderMetadataOutboxEntity
-import com.aryan.reader.data.CloudFolderOutboxEntity
-import com.aryan.reader.data.CloudFolderSafEntry
-import com.aryan.reader.data.CloudFolderSafScanResult
-import com.aryan.reader.data.CloudFolderSafScanner
-import com.aryan.reader.data.CloudFolderSyncRepository
-import com.aryan.reader.data.CloudFolderManifestCodec
-import com.aryan.reader.data.FirestoreRepository
-import com.aryan.reader.data.GoogleDriveRepository
-import com.aryan.reader.data.planCloudFolderGarbageCollection
-import com.aryan.reader.shared.CloudFolderManifest
-import com.aryan.reader.shared.CloudFolderMaterializationMode
-import com.aryan.reader.shared.CloudFolderNode
-import com.aryan.reader.shared.CloudFolderNodeKind
-import com.aryan.reader.shared.CloudFolderPermissionState
-import com.aryan.reader.shared.CloudFolderRoot
-import com.aryan.reader.shared.CloudFolderRootStats
-import com.aryan.reader.shared.CloudFolderSyncDirection
-import com.aryan.reader.shared.CloudFolderSyncOperation
-import com.aryan.reader.shared.CloudFolderSyncOperationKind
-import com.aryan.reader.shared.CloudFolderSyncPhase
-import com.aryan.reader.shared.CloudFolderSyncProgress
-import com.aryan.reader.shared.CloudFolderConflictResolution
-import com.aryan.reader.shared.CloudFolderTombstone
-import com.aryan.reader.shared.canonicalCloudFolderContentHash
-import com.aryan.reader.shared.defaultResolution
-import com.aryan.reader.shared.isCloudFolderSha256
-import com.aryan.reader.shared.normalizeCloudFolderRelativePath
-import com.aryan.reader.shared.cloudFolderPathKey
-import com.aryan.reader.shared.localFolderSyncMetadataFileName
-import com.aryan.reader.shared.localFolderSyncAnnotationFileName
-import com.aryan.reader.shared.LOCAL_FOLDER_SYNC_DATA_DIR
-import com.aryan.reader.shared.LOCAL_FOLDER_SIDECAR_HASH_PREFIX
-import com.aryan.reader.shared.isCloudFolderMetadataSidecarPath
-import com.aryan.reader.shared.planCloudFolderSync
-import com.aryan.reader.shared.resolveCloudFolderSync
-import com.aryan.reader.shared.stabilizedCloudFolderNodeMetadata
+import io.github.fpqc.doxa.data.CloudFolderManifestReadResult
+import io.github.fpqc.doxa.data.CloudFolderManifestLeaseResult
+import io.github.fpqc.doxa.data.legacyCloudFolderManifestHeadCandidate
+import io.github.fpqc.doxa.data.CloudFolderMetadataOutboxEntity
+import io.github.fpqc.doxa.data.CloudFolderOutboxEntity
+import io.github.fpqc.doxa.data.CloudFolderSafEntry
+import io.github.fpqc.doxa.data.CloudFolderSafScanResult
+import io.github.fpqc.doxa.data.CloudFolderSafScanner
+import io.github.fpqc.doxa.data.CloudFolderSyncRepository
+import io.github.fpqc.doxa.data.CloudFolderManifestCodec
+import io.github.fpqc.doxa.data.FirestoreRepository
+import io.github.fpqc.doxa.data.GoogleDriveRepository
+import io.github.fpqc.doxa.data.planCloudFolderGarbageCollection
+import io.github.fpqc.doxa.shared.CloudFolderManifest
+import io.github.fpqc.doxa.shared.CloudFolderMaterializationMode
+import io.github.fpqc.doxa.shared.CloudFolderNode
+import io.github.fpqc.doxa.shared.CloudFolderNodeKind
+import io.github.fpqc.doxa.shared.CloudFolderPermissionState
+import io.github.fpqc.doxa.shared.CloudFolderRoot
+import io.github.fpqc.doxa.shared.CloudFolderRootStats
+import io.github.fpqc.doxa.shared.CloudFolderSyncDirection
+import io.github.fpqc.doxa.shared.CloudFolderSyncOperation
+import io.github.fpqc.doxa.shared.CloudFolderSyncOperationKind
+import io.github.fpqc.doxa.shared.CloudFolderSyncPhase
+import io.github.fpqc.doxa.shared.CloudFolderSyncProgress
+import io.github.fpqc.doxa.shared.CloudFolderConflictResolution
+import io.github.fpqc.doxa.shared.CloudFolderTombstone
+import io.github.fpqc.doxa.shared.canonicalCloudFolderContentHash
+import io.github.fpqc.doxa.shared.defaultResolution
+import io.github.fpqc.doxa.shared.isCloudFolderSha256
+import io.github.fpqc.doxa.shared.normalizeCloudFolderRelativePath
+import io.github.fpqc.doxa.shared.cloudFolderPathKey
+import io.github.fpqc.doxa.shared.localFolderSyncMetadataFileName
+import io.github.fpqc.doxa.shared.localFolderSyncAnnotationFileName
+import io.github.fpqc.doxa.shared.LOCAL_FOLDER_SYNC_DATA_DIR
+import io.github.fpqc.doxa.shared.LOCAL_FOLDER_SIDECAR_HASH_PREFIX
+import io.github.fpqc.doxa.shared.isCloudFolderMetadataSidecarPath
+import io.github.fpqc.doxa.shared.planCloudFolderSync
+import io.github.fpqc.doxa.shared.resolveCloudFolderSync
+import io.github.fpqc.doxa.shared.stabilizedCloudFolderNodeMetadata
 import java.io.File
 import java.io.FileOutputStream
 import java.io.FilterInputStream
@@ -886,7 +886,7 @@ class CloudFolderSyncWorker(
     private suspend fun resumePendingMaterialization(
         accessToken: String,
         rootId: String,
-        binding: com.aryan.reader.shared.CloudFolderDeviceBinding,
+        binding: io.github.fpqc.doxa.shared.CloudFolderDeviceBinding,
         remoteResult: CloudFolderManifestReadResult,
     ): Boolean {
         val pending = repository.getPendingMaterialization(rootId) ?: return false
@@ -1140,7 +1140,7 @@ class CloudFolderSyncWorker(
         rootId: String,
         remote: CloudFolderManifest,
         local: CloudFolderManifest?,
-        binding: com.aryan.reader.shared.CloudFolderDeviceBinding?,
+        binding: io.github.fpqc.doxa.shared.CloudFolderDeviceBinding?,
         hasPendingMaterialization: Boolean,
     ) {
         val delta = classifyCloudFolderPullDelta(local, remote)
@@ -2236,7 +2236,7 @@ class CloudFolderSyncWorker(
         source: CloudFolderSafEntry,
         node: CloudFolderNode,
         attempt: Int,
-    ): com.aryan.reader.data.DriveFile {
+    ): io.github.fpqc.doxa.data.DriveFile {
         return try {
             uploadSafEntry(accessToken, rootId, source, node, attempt)
         } catch (error: Exception) {
@@ -2258,7 +2258,7 @@ class CloudFolderSyncWorker(
         source: CloudFolderSafEntry,
         node: CloudFolderNode,
         attempt: Int,
-    ): com.aryan.reader.data.DriveFile {
+    ): io.github.fpqc.doxa.data.DriveFile {
         val startedAt = System.currentTimeMillis()
         val safeRoot = cloudFolderSafeId(rootId)
         val safeNode = cloudFolderSafeId(node.nodeId)
@@ -2788,8 +2788,8 @@ class CloudFolderSyncWorker(
         var firstError: String? = null
 
         fun nodeIdFor(path: String): String =
-            baseByPath[com.aryan.reader.shared.cloudFolderPathKey(path)]?.nodeId
-                ?: com.aryan.reader.shared.cloudFolderNodeId(rootId, path)
+            baseByPath[io.github.fpqc.doxa.shared.cloudFolderPathKey(path)]?.nodeId
+                ?: io.github.fpqc.doxa.shared.cloudFolderNodeId(rootId, path)
 
         suspend fun addFile(file: File, path: String, baseNode: CloudFolderNode? = null) {
             val normalized = normalizeCloudFolderRelativePath(path)
@@ -2798,7 +2798,7 @@ class CloudFolderSyncWorker(
                 firstError = firstError ?: "Offline folder returned an unsafe path"
                 return
             }
-            val identity = baseNode ?: baseByPath[com.aryan.reader.shared.cloudFolderPathKey(normalized)]
+            val identity = baseNode ?: baseByPath[io.github.fpqc.doxa.shared.cloudFolderPathKey(normalized)]
             val hashAndSize = try {
                 hashAppFile(file)
             } catch (error: CancellationException) {
@@ -2892,7 +2892,7 @@ class CloudFolderSyncWorker(
                         continue
                     }
                     if (child.isDirectory) {
-                        val identity = baseByPath[com.aryan.reader.shared.cloudFolderPathKey(normalized)]
+                        val identity = baseByPath[io.github.fpqc.doxa.shared.cloudFolderPathKey(normalized)]
                         val node = CloudFolderNode(
                             nodeId = identity?.nodeId ?: nodeIdFor(normalized),
                             rootId = rootId,
@@ -3087,7 +3087,7 @@ class CloudFolderSyncWorker(
                 }
                 val old = baseByPath[cloudFolderPathKey(path)]
                 val node = CloudFolderNode(
-                    nodeId = old?.nodeId ?: com.aryan.reader.shared.cloudFolderNodeId(rootId, path),
+                    nodeId = old?.nodeId ?: io.github.fpqc.doxa.shared.cloudFolderNodeId(rootId, path),
                     rootId = rootId,
                     relativePath = path,
                     kind = CloudFolderNodeKind.FILE,
@@ -3574,7 +3574,7 @@ class CloudFolderSyncWorker(
     }
 
     private fun stableTempSuffix(nodeId: String): String =
-        com.aryan.reader.data.cloudFolderDriveSegment(nodeId).take(16)
+        io.github.fpqc.doxa.data.cloudFolderDriveSegment(nodeId).take(16)
 
     private fun parentPath(path: String): String = path.substringBeforeLast('/', "")
 
@@ -4229,7 +4229,7 @@ private fun CloudFolderManifest.pullNodeStates(): Map<String, CloudFolderPullNod
 }
 
 private fun selectedCloudFolderPullPath(
-    binding: com.aryan.reader.shared.CloudFolderDeviceBinding?,
+    binding: io.github.fpqc.doxa.shared.CloudFolderDeviceBinding?,
     classification: String,
     hasPendingMaterialization: Boolean,
 ): String {

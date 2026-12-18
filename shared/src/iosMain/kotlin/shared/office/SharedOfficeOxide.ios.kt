@@ -1,8 +1,8 @@
-package com.aryan.reader.shared.office
+package io.github.fpqc.doxa.shared.office
 
-import com.aryan.reader.shared.office.cinterop.office_bridge_free
-import com.aryan.reader.shared.office.cinterop.office_bridge_render
-import com.aryan.reader.shared.office.cinterop.office_bridge_supports
+import io.github.fpqc.doxa.shared.office.cinterop.office_bridge_free
+import io.github.fpqc.doxa.shared.office.cinterop.office_bridge_render
+import io.github.fpqc.doxa.shared.office.cinterop.office_bridge_supports
 import kotlinx.cinterop.ByteVar
 import kotlinx.cinterop.CPointer
 import kotlinx.cinterop.ExperimentalForeignApi

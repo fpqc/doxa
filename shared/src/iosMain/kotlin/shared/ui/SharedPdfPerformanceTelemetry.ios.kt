@@ -1,6 +1,6 @@
-package com.aryan.reader.shared.ui
+package io.github.fpqc.doxa.shared.ui
 
-import com.aryan.reader.shared.ios.IosPdfPerformanceMetrics
+import io.github.fpqc.doxa.shared.ios.IosPdfPerformanceMetrics
 
 internal actual fun recordSharedPdfInteraction() = IosPdfPerformanceMetrics.recordInteraction()
 internal actual fun recordSharedPdfCameraUpdate() = IosPdfPerformanceMetrics.recordCameraUpdate()

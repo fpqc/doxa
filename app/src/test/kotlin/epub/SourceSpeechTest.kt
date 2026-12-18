@@ -1,19 +1,19 @@
-package com.aryan.reader.epub
+package io.github.fpqc.doxa.epub
 
 import androidx.compose.ui.text.AnnotatedString
-import com.aryan.reader.epubreader.BookSpeech
-import com.aryan.reader.epubreader.BookUtterances
-import com.aryan.reader.epubreader.SpeechMove
-import com.aryan.reader.epubreader.SpeechRead
-import com.aryan.reader.paginatedreader.NativeSpeechLine
-import com.aryan.reader.paginatedreader.data.point
-import com.aryan.reader.paginatedreader.data.locate
-import com.aryan.reader.paginatedreader.Locator
-import com.aryan.reader.paginatedreader.Page
-import com.aryan.reader.paginatedreader.ParagraphBlock
-import com.aryan.reader.paginatedreader.UserAgentStylesheet
-import com.aryan.reader.paginatedreader.data.BookProcessingInput
-import com.aryan.reader.paginatedreader.data.SourceArtifacts
+import io.github.fpqc.doxa.epubreader.BookSpeech
+import io.github.fpqc.doxa.epubreader.BookUtterances
+import io.github.fpqc.doxa.epubreader.SpeechMove
+import io.github.fpqc.doxa.epubreader.SpeechRead
+import io.github.fpqc.doxa.paginatedreader.NativeSpeechLine
+import io.github.fpqc.doxa.paginatedreader.data.point
+import io.github.fpqc.doxa.paginatedreader.data.locate
+import io.github.fpqc.doxa.paginatedreader.Locator
+import io.github.fpqc.doxa.paginatedreader.Page
+import io.github.fpqc.doxa.paginatedreader.ParagraphBlock
+import io.github.fpqc.doxa.paginatedreader.UserAgentStylesheet
+import io.github.fpqc.doxa.paginatedreader.data.BookProcessingInput
+import io.github.fpqc.doxa.paginatedreader.data.SourceArtifacts
 import kotlinx.coroutines.runBlocking
 import org.junit.Assert.*
 import org.junit.Rule
@@ -29,7 +29,7 @@ import java.io.File
 class SourceSpeechTest {
     @get:Rule val temp = TemporaryFolder()
 
-    private suspend fun indexed(cache: File, width: Int = 600, split: Boolean = true, first: String = "One long sentence."): com.aryan.reader.paginatedreader.data.IndexedBook {
+    private suspend fun indexed(cache: File, width: Int = 600, split: Boolean = true, first: String = "One long sentence."): io.github.fpqc.doxa.paginatedreader.data.IndexedBook {
         val dir = temp.newFolder()
         val files = listOf("a", "b", "c", "d").mapIndexed { i, path -> SourceDocument(i, path, path) }
         val spine = SourceSpine(files, listOf(
@@ -56,7 +56,7 @@ class SourceSpeechTest {
                 else listOf(page(text, 0))
             }.ifEmpty {
                 val index = view.objects.keys.single()
-                listOf(Page(listOf(com.aryan.reader.paginatedreader.ImageBlock("dot.png", null, blockIndex = index))))
+                listOf(Page(listOf(io.github.fpqc.doxa.paginatedreader.ImageBlock("dot.png", null, blockIndex = index))))
             }
         })
         return book

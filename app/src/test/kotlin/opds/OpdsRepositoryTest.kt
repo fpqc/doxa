@@ -1,6 +1,6 @@
-package com.aryan.reader.opds
+package io.github.fpqc.doxa.opds
 
-import com.aryan.reader.shared.opds.SharedOpdsDownloadLocation
+import io.github.fpqc.doxa.shared.opds.SharedOpdsDownloadLocation
 import com.sun.net.httpserver.HttpServer
 import okhttp3.Protocol
 import okhttp3.Request

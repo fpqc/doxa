@@ -5,7 +5,7 @@
 // (tens of thousands of bytecode units with hundreds of registers) that some
 // verifiers reject at class-load time. Keeping each layer in its own file and
 // composable bounds generated method sizes.
-package com.aryan.reader.epubreader
+package io.github.fpqc.doxa.epubreader
 
 import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.EnterTransition
@@ -61,19 +61,19 @@ import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import android.widget.Toast
-import com.aryan.reader.R
-import com.aryan.reader.RenderMode
-import com.aryan.reader.copyPlainTextToClipboard
-import com.aryan.reader.epub.EpubBook
-import com.aryan.reader.epub.EpubChapter
-import com.aryan.reader.paginatedreader.BookPaginator
-import com.aryan.reader.paginatedreader.IPaginator
-import com.aryan.reader.paginatedreader.Locator
-import com.aryan.reader.paginatedreader.nativeVerticalProgressForCompatPage
-import com.aryan.reader.ReaderSliderChromeColors
-import com.aryan.reader.shared.PageInfoPosition
-import com.aryan.reader.shared.ReaderLocator as SharedReaderLocator
-import com.aryan.reader.shared.ReaderMotionPolicy
+import io.github.fpqc.doxa.R
+import io.github.fpqc.doxa.RenderMode
+import io.github.fpqc.doxa.copyPlainTextToClipboard
+import io.github.fpqc.doxa.epub.EpubBook
+import io.github.fpqc.doxa.epub.EpubChapter
+import io.github.fpqc.doxa.paginatedreader.BookPaginator
+import io.github.fpqc.doxa.paginatedreader.IPaginator
+import io.github.fpqc.doxa.paginatedreader.Locator
+import io.github.fpqc.doxa.paginatedreader.nativeVerticalProgressForCompatPage
+import io.github.fpqc.doxa.ReaderSliderChromeColors
+import io.github.fpqc.doxa.shared.PageInfoPosition
+import io.github.fpqc.doxa.shared.ReaderLocator as SharedReaderLocator
+import io.github.fpqc.doxa.shared.ReaderMotionPolicy
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.delay

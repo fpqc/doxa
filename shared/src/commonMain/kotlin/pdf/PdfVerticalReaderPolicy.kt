@@ -1,9 +1,9 @@
-package com.aryan.reader.pdf
+package io.github.fpqc.doxa.pdf
 
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.isSpecified
-import com.aryan.reader.shared.ReaderTheme
+import io.github.fpqc.doxa.shared.ReaderTheme
 import kotlin.math.abs
 import kotlin.math.sign
 

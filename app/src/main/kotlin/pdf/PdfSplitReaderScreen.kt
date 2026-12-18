@@ -1,4 +1,4 @@
-package com.aryan.reader.pdf
+package io.github.fpqc.doxa.pdf
 
 import android.os.Build
 import androidx.annotation.RequiresApi
@@ -80,25 +80,25 @@ import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.LifecycleEventObserver
 import androidx.lifecycle.compose.LocalLifecycleOwner
 import androidx.media3.common.util.UnstableApi
-import com.aryan.reader.MainViewModel
-import com.aryan.reader.R
-import com.aryan.reader.cardTitle
-import com.aryan.reader.data.RecentFileItem
-import com.aryan.reader.data.getUri
-import com.aryan.reader.shared.PdfSplitOrientation
-import com.aryan.reader.shared.PdfSplitPane
-import com.aryan.reader.shared.PdfSplitPaneState
-import com.aryan.reader.shared.PdfSplitWorkspaceState
-import com.aryan.reader.shared.PdfSplitPresentation
-import com.aryan.reader.shared.DefaultPdfSplitDividerFraction
-import com.aryan.reader.shared.MaximumPdfSplitDividerFraction
-import com.aryan.reader.shared.MinimumPdfSplitDividerFraction
-import com.aryan.reader.shared.PdfSplitDividerDragState
-import com.aryan.reader.shared.pdfSplitDividerFractionAtAbsolutePosition
-import com.aryan.reader.shared.resolveLayout
-import com.aryan.reader.shared.samePdfDocument
-import com.aryan.reader.tts.TtsController
-import com.aryan.reader.tts.rememberTtsController
+import io.github.fpqc.doxa.MainViewModel
+import io.github.fpqc.doxa.R
+import io.github.fpqc.doxa.cardTitle
+import io.github.fpqc.doxa.data.RecentFileItem
+import io.github.fpqc.doxa.data.getUri
+import io.github.fpqc.doxa.shared.PdfSplitOrientation
+import io.github.fpqc.doxa.shared.PdfSplitPane
+import io.github.fpqc.doxa.shared.PdfSplitPaneState
+import io.github.fpqc.doxa.shared.PdfSplitWorkspaceState
+import io.github.fpqc.doxa.shared.PdfSplitPresentation
+import io.github.fpqc.doxa.shared.DefaultPdfSplitDividerFraction
+import io.github.fpqc.doxa.shared.MaximumPdfSplitDividerFraction
+import io.github.fpqc.doxa.shared.MinimumPdfSplitDividerFraction
+import io.github.fpqc.doxa.shared.PdfSplitDividerDragState
+import io.github.fpqc.doxa.shared.pdfSplitDividerFractionAtAbsolutePosition
+import io.github.fpqc.doxa.shared.resolveLayout
+import io.github.fpqc.doxa.shared.samePdfDocument
+import io.github.fpqc.doxa.tts.TtsController
+import io.github.fpqc.doxa.tts.rememberTtsController
 import kotlin.math.abs
 
 private val PdfSplitDividerTouchTarget = 20.dp

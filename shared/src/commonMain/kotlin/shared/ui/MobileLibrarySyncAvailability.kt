@@ -1,4 +1,4 @@
-package com.aryan.reader.shared.ui
+package io.github.fpqc.doxa.shared.ui
 
 /**
  * Whether the mobile Library Beta library surface offers pull-to-sync.

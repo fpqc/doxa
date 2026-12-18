@@ -1,10 +1,10 @@
-package com.aryan.reader.opds
+package io.github.fpqc.doxa.opds
 
-typealias OpdsCatalog = com.aryan.reader.shared.opds.OpdsCatalog
-typealias OpdsFacet = com.aryan.reader.shared.opds.OpdsFacet
-typealias OpdsFeed = com.aryan.reader.shared.opds.OpdsFeed
-typealias OpdsAuthor = com.aryan.reader.shared.opds.OpdsAuthor
-typealias OpdsAcquisition = com.aryan.reader.shared.opds.OpdsAcquisition
-typealias OpdsEntry = com.aryan.reader.shared.opds.OpdsEntry
-typealias OpdsDownloadState = com.aryan.reader.shared.opds.SharedOpdsDownloadState
-typealias OpdsScreenState = com.aryan.reader.shared.opds.SharedOpdsScreenState
+typealias OpdsCatalog = io.github.fpqc.doxa.shared.opds.OpdsCatalog
+typealias OpdsFacet = io.github.fpqc.doxa.shared.opds.OpdsFacet
+typealias OpdsFeed = io.github.fpqc.doxa.shared.opds.OpdsFeed
+typealias OpdsAuthor = io.github.fpqc.doxa.shared.opds.OpdsAuthor
+typealias OpdsAcquisition = io.github.fpqc.doxa.shared.opds.OpdsAcquisition
+typealias OpdsEntry = io.github.fpqc.doxa.shared.opds.OpdsEntry
+typealias OpdsDownloadState = io.github.fpqc.doxa.shared.opds.SharedOpdsDownloadState
+typealias OpdsScreenState = io.github.fpqc.doxa.shared.opds.SharedOpdsScreenState

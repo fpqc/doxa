@@ -1,6 +1,6 @@
-package com.aryan.reader.epubreader
+package io.github.fpqc.doxa.epubreader
 
-import com.aryan.reader.tts.ReaderSpeechRequests
+import io.github.fpqc.doxa.tts.ReaderSpeechRequests
 
 internal class PendingSpeechPermission {
     private var request = -1L

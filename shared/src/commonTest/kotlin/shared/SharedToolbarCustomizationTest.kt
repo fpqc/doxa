@@ -1,14 +1,14 @@
-package com.aryan.reader.shared
+package io.github.fpqc.doxa.shared
 
-import com.aryan.reader.shared.ui.SharedToolbarFlatItem
-import com.aryan.reader.shared.ui.SharedToolbarFlatItemType
-import com.aryan.reader.shared.ui.SharedToolbarSection
-import com.aryan.reader.shared.ui.buildSharedEpubToolbarCommit
-import com.aryan.reader.shared.ui.buildSharedEpubToolbarItems
-import com.aryan.reader.shared.ui.buildSharedPdfToolbarCommit
-import com.aryan.reader.shared.ui.buildSharedPdfToolbarItems
-import com.aryan.reader.shared.ui.sanitizeSharedToolbarPlaceholders
-import com.aryan.reader.shared.ui.sharedToolbarMoveItem
+import io.github.fpqc.doxa.shared.ui.SharedToolbarFlatItem
+import io.github.fpqc.doxa.shared.ui.SharedToolbarFlatItemType
+import io.github.fpqc.doxa.shared.ui.SharedToolbarSection
+import io.github.fpqc.doxa.shared.ui.buildSharedEpubToolbarCommit
+import io.github.fpqc.doxa.shared.ui.buildSharedEpubToolbarItems
+import io.github.fpqc.doxa.shared.ui.buildSharedPdfToolbarCommit
+import io.github.fpqc.doxa.shared.ui.buildSharedPdfToolbarItems
+import io.github.fpqc.doxa.shared.ui.sanitizeSharedToolbarPlaceholders
+import io.github.fpqc.doxa.shared.ui.sharedToolbarMoveItem
 import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertTrue

@@ -1,7 +1,7 @@
-package com.aryan.reader.epub
+package io.github.fpqc.doxa.epub
 
 import android.content.Context
-import com.aryan.reader.FileType
+import io.github.fpqc.doxa.FileType
 import io.mockk.every
 import io.mockk.mockk
 import kotlinx.coroutines.test.runTest

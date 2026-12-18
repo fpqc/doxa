@@ -1,10 +1,10 @@
-package com.aryan.reader.shared
+package io.github.fpqc.doxa.shared
 
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.text.font.FontFamily
-import com.aryan.reader.shared.pdf.SharedPdfHighlighterPalette
-import com.aryan.reader.shared.reader.DefaultPdfReaderSettings
-import com.aryan.reader.shared.reader.ReaderSettings
+import io.github.fpqc.doxa.shared.pdf.SharedPdfHighlighterPalette
+import io.github.fpqc.doxa.shared.reader.DefaultPdfReaderSettings
+import io.github.fpqc.doxa.shared.reader.ReaderSettings
 
 data class SharedText(
     val name: String,

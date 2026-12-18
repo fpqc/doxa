@@ -1,4 +1,4 @@
-package com.aryan.reader.shared.pdf
+package io.github.fpqc.doxa.shared.pdf
 
 // `(?s)` rather than RegexOption.DOT_MATCHES_ALL: the option is absent from the common stdlib,
 // so naming it here breaks the shared metadata compilation. Inline flag is equivalent.

@@ -1,8 +1,8 @@
 // FolderBookMetadata.kt
-package com.aryan.reader.data
+package io.github.fpqc.doxa.data
 
-import com.aryan.reader.FileType
-import com.aryan.reader.shared.SharedFolderBookMetadata
+import io.github.fpqc.doxa.FileType
+import io.github.fpqc.doxa.shared.SharedFolderBookMetadata
 
 data class FolderBookMetadata(
     val bookId: String,
@@ -29,11 +29,11 @@ data class FolderBookMetadata(
     val originalSeriesName: String? = null,
     val originalSeriesIndex: Double? = null,
     val originalDescription: String? = null,
-    val schemaVersion: Int = com.aryan.reader.shared.LOCAL_FOLDER_SYNC_METADATA_SCHEMA_VERSION,
+    val schemaVersion: Int = io.github.fpqc.doxa.shared.LOCAL_FOLDER_SYNC_METADATA_SCHEMA_VERSION,
     val presentFields: Set<String> = emptySet(),
 ) {
     fun hasExplicitField(name: String): Boolean =
-        schemaVersion >= com.aryan.reader.shared.LOCAL_FOLDER_SYNC_METADATA_SCHEMA_VERSION &&
+        schemaVersion >= io.github.fpqc.doxa.shared.LOCAL_FOLDER_SYNC_METADATA_SCHEMA_VERSION &&
             name in presentFields
 
     fun toJsonString(): String {

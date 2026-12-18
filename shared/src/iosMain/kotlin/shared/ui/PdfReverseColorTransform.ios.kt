@@ -1,15 +1,15 @@
 @file:OptIn(kotlinx.cinterop.ExperimentalForeignApi::class)
 
-package com.aryan.reader.shared.ui
+package io.github.fpqc.doxa.shared.ui
 
-import com.aryan.reader.shared.pdf.PdfReverseColorMode
-import com.aryan.reader.shared.pdf.PdfReverseColorRect
-import com.aryan.reader.shared.pdf.invertPdfArgbIfUnprotected
-import com.aryan.reader.shared.pdfium.c.FPDF_PAGEOBJ_IMAGE
-import com.aryan.reader.shared.pdfium.c.FPDFPageObj_GetBounds
-import com.aryan.reader.shared.pdfium.c.FPDFPageObj_GetType
-import com.aryan.reader.shared.pdfium.c.FPDFPage_CountObjects
-import com.aryan.reader.shared.pdfium.c.FPDFPage_GetObject
+import io.github.fpqc.doxa.shared.pdf.PdfReverseColorMode
+import io.github.fpqc.doxa.shared.pdf.PdfReverseColorRect
+import io.github.fpqc.doxa.shared.pdf.invertPdfArgbIfUnprotected
+import io.github.fpqc.doxa.shared.pdfium.c.FPDF_PAGEOBJ_IMAGE
+import io.github.fpqc.doxa.shared.pdfium.c.FPDFPageObj_GetBounds
+import io.github.fpqc.doxa.shared.pdfium.c.FPDFPageObj_GetType
+import io.github.fpqc.doxa.shared.pdfium.c.FPDFPage_CountObjects
+import io.github.fpqc.doxa.shared.pdfium.c.FPDFPage_GetObject
 import kotlinx.cinterop.FloatVar
 import kotlinx.cinterop.alloc
 import kotlinx.cinterop.memScoped
@@ -29,7 +29,7 @@ internal data class IosPdfImageRect(
  * Pdfium render. Image bounds come from PDF object geometry, not a visual heuristic.
  */
 internal fun extractIosPdfImageRects(
-    page: com.aryan.reader.shared.pdfium.c.FPDF_PAGE,
+    page: io.github.fpqc.doxa.shared.pdfium.c.FPDF_PAGE,
     pageWidth: Float,
     pageHeight: Float,
     targetWidth: Int,

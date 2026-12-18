@@ -1,4 +1,4 @@
-package com.aryan.reader.shared.ui
+package io.github.fpqc.doxa.shared.ui
 
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
@@ -10,7 +10,7 @@ import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.Shape
 import androidx.compose.ui.unit.dp
-import com.aryan.reader.shared.LocalEInkDisplay
+import io.github.fpqc.doxa.shared.LocalEInkDisplay
 
 /**
  * The round swatch that opens a colour picker.

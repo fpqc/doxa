@@ -1,4 +1,4 @@
-package com.aryan.reader.shared.ui
+package io.github.fpqc.doxa.shared.ui
 
 import androidx.compose.ui.MotionDurationScale
 import kotlinx.coroutines.CoroutineScope
@@ -26,7 +26,7 @@ import kotlinx.coroutines.launch
  *
  * Install this only on the coroutine that runs a fling. Decorative and programmatic animation (page
  * transitions, TTS/search centering, dialogs) must keep honouring the system setting;
- * [com.aryan.reader.shared.ReaderMotionPolicy] stays the source of truth for those.
+ * [io.github.fpqc.doxa.shared.ReaderMotionPolicy] stays the source of truth for those.
  */
 object ScrollPhysicsMotionDurationScale : MotionDurationScale {
     override val scaleFactor: Float

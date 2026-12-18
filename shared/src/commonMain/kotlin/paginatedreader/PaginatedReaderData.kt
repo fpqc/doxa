@@ -18,7 +18,7 @@
  * mail: epistemereader@gmail.com
  */
 @file:OptIn(ExperimentalSerializationApi::class)
-package com.aryan.reader.paginatedreader
+package io.github.fpqc.doxa.paginatedreader
 
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.isSpecified
@@ -35,13 +35,13 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.em
 import androidx.compose.ui.unit.isSpecified
 import androidx.compose.ui.unit.sp
-import com.aryan.reader.paginatedreader.serialization.AnnotatedStringSerializer
-import com.aryan.reader.paginatedreader.serialization.ColorSerializer
-import com.aryan.reader.paginatedreader.serialization.DpSerializer
-import com.aryan.reader.paginatedreader.serialization.ParagraphStyleSerializer
-import com.aryan.reader.paginatedreader.serialization.SpanStyleSerializer
-import com.aryan.reader.paginatedreader.serialization.TextAlignSerializer
-import com.aryan.reader.paginatedreader.serialization.TextUnitSerializer
+import io.github.fpqc.doxa.paginatedreader.serialization.AnnotatedStringSerializer
+import io.github.fpqc.doxa.paginatedreader.serialization.ColorSerializer
+import io.github.fpqc.doxa.paginatedreader.serialization.DpSerializer
+import io.github.fpqc.doxa.paginatedreader.serialization.ParagraphStyleSerializer
+import io.github.fpqc.doxa.paginatedreader.serialization.SpanStyleSerializer
+import io.github.fpqc.doxa.paginatedreader.serialization.TextAlignSerializer
+import io.github.fpqc.doxa.paginatedreader.serialization.TextUnitSerializer
 import kotlinx.serialization.ExperimentalSerializationApi
 import kotlinx.serialization.Serializable
 import kotlinx.serialization.Transient
@@ -299,6 +299,7 @@ data class RubyAnnotation(
 }
 
 @Serializable
+@kotlinx.serialization.SerialName("com.aryan.reader.paginatedreader.ParagraphBlock")
 data class ParagraphBlock(
     @ProtoNumber(1) @Serializable(with = AnnotatedStringSerializer::class) override val content: AnnotatedString,
     @ProtoNumber(2) @Serializable(with = TextAlignSerializer::class) val textAlign: TextAlign? = null,
@@ -313,6 +314,7 @@ data class ParagraphBlock(
 ) : TextContentBlock
 
 @Serializable
+@kotlinx.serialization.SerialName("com.aryan.reader.paginatedreader.ImageBlock")
 data class ImageBlock(
     @ProtoNumber(1) val path: String,
     @ProtoNumber(2) val altText: String?,
@@ -327,6 +329,7 @@ data class ImageBlock(
 ) : ContentBlock
 
 @Serializable
+@kotlinx.serialization.SerialName("com.aryan.reader.paginatedreader.HeaderBlock")
 data class HeaderBlock(
     @ProtoNumber(1) val level: Int,
     @ProtoNumber(2) @Serializable(with = AnnotatedStringSerializer::class) override val content: AnnotatedString,
@@ -342,6 +345,7 @@ data class HeaderBlock(
 ) : TextContentBlock
 
 @Serializable
+@kotlinx.serialization.SerialName("com.aryan.reader.paginatedreader.SpacerBlock")
 data class SpacerBlock(
     @ProtoNumber(1) @Serializable(with = DpSerializer::class) val height: Dp = 8.dp,
     @ProtoNumber(2) override val style: BlockStyle = BlockStyle(),
@@ -352,6 +356,7 @@ data class SpacerBlock(
 ) : ContentBlock
 
 @Serializable
+@kotlinx.serialization.SerialName("com.aryan.reader.paginatedreader.QuoteBlock")
 data class QuoteBlock(
     @ProtoNumber(1) @Serializable(with = AnnotatedStringSerializer::class) override val content: AnnotatedString,
     @ProtoNumber(2) @Serializable(with = TextAlignSerializer::class) val textAlign: TextAlign? = null,
@@ -366,6 +371,7 @@ data class QuoteBlock(
 ) : TextContentBlock
 
 @Serializable
+@kotlinx.serialization.SerialName("com.aryan.reader.paginatedreader.ListItemBlock")
 data class ListItemBlock(
     @ProtoNumber(1) @Serializable(with = AnnotatedStringSerializer::class) override val content: AnnotatedString,
     @ProtoNumber(2) val itemMarker: String?,
@@ -389,6 +395,7 @@ data class TableCell(
 )
 
 @Serializable
+@kotlinx.serialization.SerialName("com.aryan.reader.paginatedreader.TableBlock")
 data class TableBlock(
     @ProtoNumber(1) val rows: List<List<TableCell>>,
     @ProtoNumber(2) override val style: BlockStyle = BlockStyle(),
@@ -399,6 +406,7 @@ data class TableBlock(
 ) : ContentBlock
 
 @Serializable
+@kotlinx.serialization.SerialName("com.aryan.reader.paginatedreader.MathBlock")
 data class MathBlock(
     @ProtoNumber(1) val svgContent: String?,
     @ProtoNumber(2) val altText: String?,
@@ -414,6 +422,7 @@ data class MathBlock(
 ) : ContentBlock
 
 @Serializable
+@kotlinx.serialization.SerialName("com.aryan.reader.paginatedreader.WrappingContentBlock")
 data class WrappingContentBlock(
     @ProtoNumber(1) val floatedImage: ImageBlock,
     @ProtoNumber(2) val paragraphsToWrap: List<ParagraphBlock>,
@@ -622,8 +631,8 @@ data class CssRule(
 data class FontFaceInfo(
     @ProtoNumber(1) val fontFamily: String,
     @ProtoNumber(2) val src: String,
-    @ProtoNumber(3) @Serializable(with = com.aryan.reader.paginatedreader.serialization.FontWeightSerializer::class) val fontWeight: FontWeight?,
-    @ProtoNumber(4) @Serializable(with = com.aryan.reader.paginatedreader.serialization.FontStyleSerializer::class) val fontStyle: FontStyle?
+    @ProtoNumber(3) @Serializable(with = io.github.fpqc.doxa.paginatedreader.serialization.FontWeightSerializer::class) val fontWeight: FontWeight?,
+    @ProtoNumber(4) @Serializable(with = io.github.fpqc.doxa.paginatedreader.serialization.FontStyleSerializer::class) val fontStyle: FontStyle?
 )
 
 @Serializable
@@ -632,6 +641,7 @@ data class Page(
 )
 
 @Serializable
+@kotlinx.serialization.SerialName("com.aryan.reader.paginatedreader.FlexContainerBlock")
 data class FlexContainerBlock(
     @ProtoNumber(1) val children: List<ContentBlock>,
     @ProtoNumber(2) override val style: BlockStyle = BlockStyle(),
@@ -642,6 +652,7 @@ data class FlexContainerBlock(
 ) : ContentBlock
 
 @Serializable
+@kotlinx.serialization.SerialName("com.aryan.reader.paginatedreader.ChantUnitBlock")
 data class ChantUnitBlock(
     @ProtoNumber(1) @Serializable(with = AnnotatedStringSerializer::class) val neume: AnnotatedString,
     @ProtoNumber(2) @Serializable(with = AnnotatedStringSerializer::class) val lyric: AnnotatedString,
@@ -652,6 +663,7 @@ data class ChantUnitBlock(
 )
 
 @Serializable
+@kotlinx.serialization.SerialName("com.aryan.reader.paginatedreader.ChantScoreBlock")
 data class ChantScoreBlock(
     @ProtoNumber(1) val units: List<ChantUnitBlock>,
     @ProtoNumber(2) override val style: BlockStyle = BlockStyle(),

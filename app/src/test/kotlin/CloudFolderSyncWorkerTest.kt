@@ -1,4 +1,4 @@
-package com.aryan.reader
+package io.github.fpqc.doxa
 
 import android.net.Uri
 import androidx.work.ListenableWorker
@@ -6,19 +6,19 @@ import androidx.work.ExistingWorkPolicy
 import androidx.work.WorkInfo
 import androidx.work.WorkManager
 import androidx.work.WorkerParameters
-import com.aryan.reader.data.CloudFolderSafEntry
-import com.aryan.reader.data.CloudFolderSafScanResult
-import com.aryan.reader.data.CloudFolderManifestReadResult
-import com.aryan.reader.data.CloudFolderManifestHead
-import com.aryan.reader.data.CloudFolderMetadataOutboxEntity
-import com.aryan.reader.data.legacyCloudFolderManifestHeadCandidate
-import com.aryan.reader.shared.CloudFolderManifest
-import com.aryan.reader.shared.CloudFolderNode
-import com.aryan.reader.shared.CloudFolderNodeKind
-import com.aryan.reader.shared.CloudFolderRoot
-import com.aryan.reader.shared.CloudFolderSyncDirection
-import com.aryan.reader.shared.CloudFolderSyncOperation
-import com.aryan.reader.shared.CloudFolderSyncOperationKind
+import io.github.fpqc.doxa.data.CloudFolderSafEntry
+import io.github.fpqc.doxa.data.CloudFolderSafScanResult
+import io.github.fpqc.doxa.data.CloudFolderManifestReadResult
+import io.github.fpqc.doxa.data.CloudFolderManifestHead
+import io.github.fpqc.doxa.data.CloudFolderMetadataOutboxEntity
+import io.github.fpqc.doxa.data.legacyCloudFolderManifestHeadCandidate
+import io.github.fpqc.doxa.shared.CloudFolderManifest
+import io.github.fpqc.doxa.shared.CloudFolderNode
+import io.github.fpqc.doxa.shared.CloudFolderNodeKind
+import io.github.fpqc.doxa.shared.CloudFolderRoot
+import io.github.fpqc.doxa.shared.CloudFolderSyncDirection
+import io.github.fpqc.doxa.shared.CloudFolderSyncOperation
+import io.github.fpqc.doxa.shared.CloudFolderSyncOperationKind
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertNotEquals
@@ -488,17 +488,17 @@ class CloudFolderSyncWorkerTest {
             ),
         )
 
-        val epubMetadata = com.aryan.reader.shared.cloudFolderPathKey(
-            "EpistemeSyncData/${com.aryan.reader.shared.localFolderSyncMetadataFileName("epub-book")}",
+        val epubMetadata = io.github.fpqc.doxa.shared.cloudFolderPathKey(
+            "EpistemeSyncData/${io.github.fpqc.doxa.shared.localFolderSyncMetadataFileName("epub-book")}",
         )
-        val pdfMetadata = com.aryan.reader.shared.cloudFolderPathKey(
-            "EpistemeSyncData/${com.aryan.reader.shared.localFolderSyncMetadataFileName("pdf-book")}",
+        val pdfMetadata = io.github.fpqc.doxa.shared.cloudFolderPathKey(
+            "EpistemeSyncData/${io.github.fpqc.doxa.shared.localFolderSyncMetadataFileName("pdf-book")}",
         )
-        val pdfAnnotations = com.aryan.reader.shared.cloudFolderPathKey(
-            "EpistemeSyncData/${com.aryan.reader.shared.localFolderSyncAnnotationFileName("pdf-book")}",
+        val pdfAnnotations = io.github.fpqc.doxa.shared.cloudFolderPathKey(
+            "EpistemeSyncData/${io.github.fpqc.doxa.shared.localFolderSyncAnnotationFileName("pdf-book")}",
         )
-        val epubAnnotations = com.aryan.reader.shared.cloudFolderPathKey(
-            "EpistemeSyncData/${com.aryan.reader.shared.localFolderSyncAnnotationFileName("epub-book")}",
+        val epubAnnotations = io.github.fpqc.doxa.shared.cloudFolderPathKey(
+            "EpistemeSyncData/${io.github.fpqc.doxa.shared.localFolderSyncAnnotationFileName("epub-book")}",
         )
         assertTrue(epubMetadata in targetPaths)
         assertTrue(pdfMetadata in targetPaths)
@@ -846,13 +846,13 @@ class CloudFolderSyncWorkerTest {
         val rootId = "folder-root"
         val firstUri = Uri.parse("content://provider/document/primary%3Abooks%2Fone")
         val renamedUri = Uri.parse("content://provider/document/primary%3Abooks%2Fone")
-        val first = com.aryan.reader.data.CloudFolderSafScanner.stableNodeId(rootId, firstUri, "One.epub")
-        val renamed = com.aryan.reader.data.CloudFolderSafScanner.stableNodeId(rootId, renamedUri, "Renamed.epub")
+        val first = io.github.fpqc.doxa.data.CloudFolderSafScanner.stableNodeId(rootId, firstUri, "One.epub")
+        val renamed = io.github.fpqc.doxa.data.CloudFolderSafScanner.stableNodeId(rootId, renamedUri, "Renamed.epub")
 
         assertEquals(first, renamed)
         assertNotEquals(
             first,
-            com.aryan.reader.data.CloudFolderSafScanner.stableNodeId(
+            io.github.fpqc.doxa.data.CloudFolderSafScanner.stableNodeId(
                 rootId,
                 Uri.parse("content://provider/raw/local-file"),
                 "Other.epub",

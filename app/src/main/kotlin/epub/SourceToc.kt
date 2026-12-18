@@ -1,4 +1,4 @@
-package com.aryan.reader.epub
+package io.github.fpqc.doxa.epub
 
 /** One occurrence in the original reading order. Repeated paths keep distinct indices. */
 @kotlinx.serialization.Serializable

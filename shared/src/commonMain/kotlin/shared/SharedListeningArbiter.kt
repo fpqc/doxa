@@ -1,9 +1,9 @@
-package com.aryan.reader.shared
+package io.github.fpqc.doxa.shared
 
-import com.aryan.reader.shared.SharedListeningSurface
-import com.aryan.reader.shared.SharedListeningYield
-import com.aryan.reader.shared.SharedTtsEngine
-import com.aryan.reader.shared.sharedListeningYield
+import io.github.fpqc.doxa.shared.SharedListeningSurface
+import io.github.fpqc.doxa.shared.SharedListeningYield
+import io.github.fpqc.doxa.shared.SharedTtsEngine
+import io.github.fpqc.doxa.shared.sharedListeningYield
 
 /**
  * The single place iOS arbitrates between the surfaces that can produce audio.

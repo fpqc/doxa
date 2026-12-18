@@ -1,12 +1,12 @@
-package com.aryan.reader.epubreader
+package io.github.fpqc.doxa.epubreader
 
 import androidx.compose.ui.text.buildAnnotatedString
-import com.aryan.reader.paginatedreader.BookPaginator
-import com.aryan.reader.paginatedreader.Locator
+import io.github.fpqc.doxa.paginatedreader.BookPaginator
+import io.github.fpqc.doxa.paginatedreader.Locator
 import io.mockk.coEvery
-import com.aryan.reader.shared.SearchResult
-import com.aryan.reader.epub.EpubBook
-import com.aryan.reader.epub.EpubChapter
+import io.github.fpqc.doxa.shared.SearchResult
+import io.github.fpqc.doxa.epub.EpubBook
+import io.github.fpqc.doxa.epub.EpubChapter
 import io.mockk.mockk
 import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.test.advanceUntilIdle

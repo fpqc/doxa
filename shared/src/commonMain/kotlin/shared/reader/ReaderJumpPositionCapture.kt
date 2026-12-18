@@ -1,6 +1,6 @@
-package com.aryan.reader.shared.reader
+package io.github.fpqc.doxa.shared.reader
 
-import com.aryan.reader.shared.ReaderLocator
+import io.github.fpqc.doxa.shared.ReaderLocator
 
 /** The validated origin and destination used for one PDF jump-history entry. */
 data class PdfJumpHistoryOrigin(

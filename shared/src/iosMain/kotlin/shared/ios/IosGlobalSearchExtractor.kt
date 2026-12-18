@@ -1,23 +1,23 @@
 @file:OptIn(kotlinx.cinterop.ExperimentalForeignApi::class)
 
-package com.aryan.reader.shared.ios
+package io.github.fpqc.doxa.shared.ios
 
-import com.aryan.reader.shared.BookItem
-import com.aryan.reader.shared.FileType
-import com.aryan.reader.shared.pdf.IosPdfiumRuntime
-import com.aryan.reader.shared.pdfium.c.FPDF_CloseDocument
-import com.aryan.reader.shared.pdfium.c.FPDF_ClosePage
-import com.aryan.reader.shared.pdfium.c.FPDF_GetPageCount
-import com.aryan.reader.shared.pdfium.c.FPDF_LoadDocument
-import com.aryan.reader.shared.pdfium.c.FPDF_LoadPage
-import com.aryan.reader.shared.pdfium.c.FPDFText_ClosePage
-import com.aryan.reader.shared.pdfium.c.FPDFText_CountChars
-import com.aryan.reader.shared.pdfium.c.FPDFText_GetText
-import com.aryan.reader.shared.pdfium.c.FPDFText_LoadPage
-import com.aryan.reader.shared.pdfium.c.FPDF_DOCUMENT
-import com.aryan.reader.shared.search.SharedGlobalSearchPolicy
-import com.aryan.reader.shared.search.SharedSearchChunk
-import com.aryan.reader.shared.search.SharedSearchChunkIndexer
+import io.github.fpqc.doxa.shared.BookItem
+import io.github.fpqc.doxa.shared.FileType
+import io.github.fpqc.doxa.shared.pdf.IosPdfiumRuntime
+import io.github.fpqc.doxa.shared.pdfium.c.FPDF_CloseDocument
+import io.github.fpqc.doxa.shared.pdfium.c.FPDF_ClosePage
+import io.github.fpqc.doxa.shared.pdfium.c.FPDF_GetPageCount
+import io.github.fpqc.doxa.shared.pdfium.c.FPDF_LoadDocument
+import io.github.fpqc.doxa.shared.pdfium.c.FPDF_LoadPage
+import io.github.fpqc.doxa.shared.pdfium.c.FPDFText_ClosePage
+import io.github.fpqc.doxa.shared.pdfium.c.FPDFText_CountChars
+import io.github.fpqc.doxa.shared.pdfium.c.FPDFText_GetText
+import io.github.fpqc.doxa.shared.pdfium.c.FPDFText_LoadPage
+import io.github.fpqc.doxa.shared.pdfium.c.FPDF_DOCUMENT
+import io.github.fpqc.doxa.shared.search.SharedGlobalSearchPolicy
+import io.github.fpqc.doxa.shared.search.SharedSearchChunk
+import io.github.fpqc.doxa.shared.search.SharedSearchChunkIndexer
 import kotlinx.cinterop.ExperimentalForeignApi
 import kotlinx.cinterop.UShortVar
 import kotlinx.cinterop.allocArray

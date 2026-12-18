@@ -1,4 +1,4 @@
-package com.aryan.reader.shared.ui
+package io.github.fpqc.doxa.shared.ui
 
 import androidx.compose.foundation.gestures.awaitEachGesture
 import androidx.compose.foundation.gestures.awaitFirstDown
@@ -11,20 +11,20 @@ import androidx.compose.ui.input.pointer.PointerType
 import androidx.compose.ui.input.pointer.positionChanged
 import androidx.compose.ui.unit.IntSize
 import kotlin.math.roundToInt
-import com.aryan.reader.shared.pdf.PdfInkTool
-import com.aryan.reader.shared.pdf.PdfPagePoint
-import com.aryan.reader.shared.pdf.SharedPdfAnnotation
-import com.aryan.reader.shared.pdf.SharedPdfInkSelection
-import com.aryan.reader.shared.pdf.SharedPdfSelectionHandle
-import com.aryan.reader.shared.pdf.SharedPdfSelectionTransform
-import com.aryan.reader.shared.pdf.findSharedPdfLassoSelectionHits
-import com.aryan.reader.shared.pdf.findSharedPdfTopmostSelectionHit
-import com.aryan.reader.shared.pdf.isEdgeHandle
-import com.aryan.reader.shared.pdf.sharedPdfPivotForHandle
-import com.aryan.reader.shared.pdf.sharedPdfRotationForDrag
-import com.aryan.reader.shared.pdf.sharedPdfScaleForCornerDrag
-import com.aryan.reader.shared.pdf.sharedPdfScaleXYForEdgeDrag
-import com.aryan.reader.shared.pdf.sharedPdfSelectionDispatchSlopPx
+import io.github.fpqc.doxa.shared.pdf.PdfInkTool
+import io.github.fpqc.doxa.shared.pdf.PdfPagePoint
+import io.github.fpqc.doxa.shared.pdf.SharedPdfAnnotation
+import io.github.fpqc.doxa.shared.pdf.SharedPdfInkSelection
+import io.github.fpqc.doxa.shared.pdf.SharedPdfSelectionHandle
+import io.github.fpqc.doxa.shared.pdf.SharedPdfSelectionTransform
+import io.github.fpqc.doxa.shared.pdf.findSharedPdfLassoSelectionHits
+import io.github.fpqc.doxa.shared.pdf.findSharedPdfTopmostSelectionHit
+import io.github.fpqc.doxa.shared.pdf.isEdgeHandle
+import io.github.fpqc.doxa.shared.pdf.sharedPdfPivotForHandle
+import io.github.fpqc.doxa.shared.pdf.sharedPdfRotationForDrag
+import io.github.fpqc.doxa.shared.pdf.sharedPdfScaleForCornerDrag
+import io.github.fpqc.doxa.shared.pdf.sharedPdfScaleXYForEdgeDrag
+import io.github.fpqc.doxa.shared.pdf.sharedPdfSelectionDispatchSlopPx
 
 /**
  * Single-finger selection state machine for the SELECT tool (shared mobile
@@ -55,7 +55,7 @@ suspend fun PointerInputScope.detectSharedPdfInkSelectionGestures(
      * selection lives elsewhere (or is empty). Powers the box-interior
      * drag-as-move branch below.
      */
-    selectionBoundsProvider: () -> com.aryan.reader.shared.pdf.PdfPageBounds?,
+    selectionBoundsProvider: () -> io.github.fpqc.doxa.shared.pdf.PdfPageBounds?,
     onTapResult: (pageIndex: Int, annotationId: String?) -> Unit,
     onLassoResult: (pageIndex: Int, annotationIds: Set<String>) -> Unit,
     onLassoProgress: (pagePoints: List<Offset>?) -> Unit,
@@ -120,7 +120,7 @@ internal suspend fun AwaitPointerEventScope.detectSharedPdfInkSelectionGestureOn
      * selection lives elsewhere (or is empty). Powers the box-interior
      * drag-as-move branch below.
      */
-    selectionBoundsProvider: () -> com.aryan.reader.shared.pdf.PdfPageBounds?,
+    selectionBoundsProvider: () -> io.github.fpqc.doxa.shared.pdf.PdfPageBounds?,
     onTapResult: (pageIndex: Int, annotationId: String?) -> Unit,
     onLassoResult: (pageIndex: Int, annotationIds: Set<String>) -> Unit,
     onLassoProgress: (pagePoints: List<Offset>?) -> Unit,
@@ -195,7 +195,7 @@ internal suspend fun AwaitPointerEventScope.runSharedPdfInkSelectionForDown(
     touchSlopPx: Float,
     zoomProvider: () -> Float,
     annotationsProvider: () -> List<SharedPdfAnnotation>,
-    selectionBoundsProvider: () -> com.aryan.reader.shared.pdf.PdfPageBounds?,
+    selectionBoundsProvider: () -> io.github.fpqc.doxa.shared.pdf.PdfPageBounds?,
     onTapResult: (pageIndex: Int, annotationId: String?) -> Unit,
     onLassoResult: (pageIndex: Int, annotationIds: Set<String>) -> Unit,
     onLassoProgress: (pagePoints: List<Offset>?) -> Unit,
@@ -307,7 +307,7 @@ private fun Offset.toSharedPdfNormPoint(pageSizePx: IntSize): PdfPagePoint {
  */
 internal suspend fun AwaitPointerEventScope.runSharedSelectionTransformSession(
     handle: SharedPdfSelectionHandle,
-    selectionBounds: com.aryan.reader.shared.pdf.PdfPageBounds,
+    selectionBounds: io.github.fpqc.doxa.shared.pdf.PdfPageBounds,
     startNorm: PdfPagePoint,
     downId: PointerId,
     pageAspectRatio: Float,
@@ -620,7 +620,7 @@ data class SharedPdfInkSelectionPageHost(
 /** Derived edit-bar inputs for the current selection (recomputed on change). */
 data class SharedPdfSelectionEditState(
     val selected: List<SharedPdfAnnotation>,
-    val union: com.aryan.reader.shared.pdf.PdfPageBounds?,
+    val union: io.github.fpqc.doxa.shared.pdf.PdfPageBounds?,
     val color: androidx.compose.ui.graphics.Color?,
     val thickness: Float?,
     val thicknessRange: ClosedFloatingPointRange<Float>,

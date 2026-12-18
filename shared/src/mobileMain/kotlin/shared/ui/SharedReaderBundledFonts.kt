@@ -1,4 +1,4 @@
-package com.aryan.reader.shared.ui
+package io.github.fpqc.doxa.shared.ui
 
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
@@ -7,9 +7,9 @@ import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.text.font.FontFamily
-import com.aryan.reader.shared.reader.ReaderSettings
-import com.aryan.reader.shared.reader.readerBundledFontResourcePath
-import com.aryan.reader.shared.toSharedReaderFontFamily
+import io.github.fpqc.doxa.shared.reader.ReaderSettings
+import io.github.fpqc.doxa.shared.reader.readerBundledFontResourcePath
+import io.github.fpqc.doxa.shared.toSharedReaderFontFamily
 
 /**
  * Compose-resources path of the bundled reader typeface for [fontFamilyName],

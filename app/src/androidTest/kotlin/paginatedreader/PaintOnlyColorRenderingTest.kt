@@ -1,4 +1,4 @@
-package com.aryan.reader.paginatedreader
+package io.github.fpqc.doxa.paginatedreader
 
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Box
@@ -20,8 +20,8 @@ import androidx.compose.ui.text.buildAnnotatedString
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.test.ext.junit.runners.AndroidJUnit4
-import com.aryan.reader.shared.reader.paintOnlyColorOverlayText
-import com.aryan.reader.shared.reader.withoutForegroundColorSpans
+import io.github.fpqc.doxa.shared.reader.paintOnlyColorOverlayText
+import io.github.fpqc.doxa.shared.reader.withoutForegroundColorSpans
 import com.google.common.truth.Truth.assertThat
 import kotlin.math.roundToInt
 import org.junit.Rule

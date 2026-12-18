@@ -1,4 +1,4 @@
-package com.aryan.reader.paginatedreader
+package io.github.fpqc.doxa.paginatedreader
 
 import android.os.Build
 import androidx.annotation.RequiresApi
@@ -7,7 +7,7 @@ import androidx.compose.ui.text.AnnotatedString
 import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.unit.Density
-import com.aryan.reader.shared.reader.ReaderTypographyLayer
+import io.github.fpqc.doxa.shared.reader.ReaderTypographyLayer
 import org.jsoup.Jsoup
 import timber.log.Timber
 import java.io.File

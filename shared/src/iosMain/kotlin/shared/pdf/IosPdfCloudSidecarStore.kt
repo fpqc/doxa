@@ -1,8 +1,8 @@
 @file:OptIn(kotlinx.cinterop.ExperimentalForeignApi::class)
 
-package com.aryan.reader.shared.pdf
+package io.github.fpqc.doxa.shared.pdf
 
-import com.aryan.reader.shared.localFolderSyncSidecarStem
+import io.github.fpqc.doxa.shared.localFolderSyncSidecarStem
 import kotlinx.cinterop.addressOf
 import kotlinx.cinterop.pin
 import kotlinx.cinterop.usePinned

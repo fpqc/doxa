@@ -1,4 +1,4 @@
-package com.aryan.reader.data
+package io.github.fpqc.doxa.data
 
 import android.content.Context
 import io.mockk.coEvery

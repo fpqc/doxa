@@ -1,4 +1,4 @@
-package com.aryan.reader.desktop
+package io.github.fpqc.doxa.desktop
 
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.background
@@ -31,10 +31,10 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.IntOffset
 import androidx.compose.ui.unit.IntSize
 import androidx.compose.ui.unit.dp
-import com.aryan.reader.shared.BuiltInPdfReaderThemes
-import com.aryan.reader.shared.PdfDisplayMode
-import com.aryan.reader.shared.ReaderTheme
-import com.aryan.reader.shared.reader.ReaderSettings
+import io.github.fpqc.doxa.shared.BuiltInPdfReaderThemes
+import io.github.fpqc.doxa.shared.PdfDisplayMode
+import io.github.fpqc.doxa.shared.ReaderTheme
+import io.github.fpqc.doxa.shared.reader.ReaderSettings
 
 internal enum class DesktopPdfInspectorTab(val title: String) {
     APPEARANCE("Appearance"),

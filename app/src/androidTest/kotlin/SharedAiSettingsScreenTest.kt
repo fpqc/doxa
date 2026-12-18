@@ -1,4 +1,4 @@
-package com.aryan.reader
+package io.github.fpqc.doxa
 
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.ui.test.assertIsNotEnabled
@@ -8,10 +8,10 @@ import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.performTextInput
 import androidx.compose.ui.test.isToggleable
 import androidx.test.ext.junit.runners.AndroidJUnit4
-import com.aryan.reader.shared.AiKeySaveResult
-import com.aryan.reader.shared.ReaderAiByokSettings
-import com.aryan.reader.shared.ui.SharedAiSettingsScreen
-import com.aryan.reader.shared.ui.SharedAiSettingsStrings
+import io.github.fpqc.doxa.shared.AiKeySaveResult
+import io.github.fpqc.doxa.shared.ReaderAiByokSettings
+import io.github.fpqc.doxa.shared.ui.SharedAiSettingsScreen
+import io.github.fpqc.doxa.shared.ui.SharedAiSettingsStrings
 import com.google.common.truth.Truth.assertThat
 import org.junit.Rule
 import org.junit.Test

@@ -1,4 +1,4 @@
-package com.aryan.reader.epubreader
+package io.github.fpqc.doxa.epubreader
 
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.pager.PagerState
@@ -11,8 +11,8 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.dp
-import com.aryan.reader.R
-import com.aryan.reader.paginatedreader.*
+import io.github.fpqc.doxa.R
+import io.github.fpqc.doxa.paginatedreader.*
 
 @Composable
 internal fun BoxScope.SpeechReturnButton(bars: Boolean, locate: () -> Unit) {

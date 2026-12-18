@@ -1,12 +1,12 @@
-package com.aryan.reader.epubreader
+package io.github.fpqc.doxa.epubreader
 
 import androidx.compose.ui.text.AnnotatedString
-import com.aryan.reader.epub.EpubChapter
-import com.aryan.reader.paginatedreader.ContentBlock
-import com.aryan.reader.paginatedreader.ParagraphBlock
-import com.aryan.reader.shared.reader.SharedMediaOverlayDocumentCache
-import com.aryan.reader.shared.reader.SharedMediaOverlayIndex
-import com.aryan.reader.shared.reader.sharedMediaOverlaySpineItemIndexByChapter
+import io.github.fpqc.doxa.epub.EpubChapter
+import io.github.fpqc.doxa.paginatedreader.ContentBlock
+import io.github.fpqc.doxa.paginatedreader.ParagraphBlock
+import io.github.fpqc.doxa.shared.reader.SharedMediaOverlayDocumentCache
+import io.github.fpqc.doxa.shared.reader.SharedMediaOverlayIndex
+import io.github.fpqc.doxa.shared.reader.sharedMediaOverlaySpineItemIndexByChapter
 import kotlinx.coroutines.test.runTest
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertNull

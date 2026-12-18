@@ -1,10 +1,10 @@
-package com.aryan.reader.epubreader
+package io.github.fpqc.doxa.epubreader
 
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.saveable.mapSaver
 import androidx.compose.runtime.saveable.rememberSaveable
-import com.aryan.reader.shared.ReaderLocator
-import com.aryan.reader.shared.SearchResult
+import io.github.fpqc.doxa.shared.ReaderLocator
+import io.github.fpqc.doxa.shared.SearchResult
 import kotlinx.coroutines.CoroutineScope
 
 @Composable

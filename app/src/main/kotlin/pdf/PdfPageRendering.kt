@@ -2,7 +2,7 @@
 @file:Suppress(
     "RemoveRedundantQualifierName", "COMPOSE_APPLIER_CALL_MISMATCH", "UnusedVariable", "unused"
 )
-package com.aryan.reader.pdf
+package io.github.fpqc.doxa.pdf
 
 import android.graphics.Bitmap
 import android.graphics.BitmapShader
@@ -76,28 +76,28 @@ import androidx.compose.ui.util.lerp
 import androidx.compose.ui.window.PopupPositionProvider
 import androidx.compose.ui.zIndex
 import androidx.core.graphics.scale
-import com.aryan.reader.shared.pdf.PdfHighlightRect
-import com.aryan.reader.shared.pdf.pdfHighlightLinePath
-import com.aryan.reader.shared.pdf.pdfHighlightLines
-import com.aryan.reader.shared.pdf.pdfHighlightNoteBadgeBoundsForRects
-import com.aryan.reader.shared.pdf.pdfHighlightStrokeStyle
-import com.aryan.reader.shared.pdf.pdfHighlightWavePath
-import com.aryan.reader.isCanvasSafeBitmap
-import com.aryan.reader.ml.SpeechBubble
-import com.aryan.reader.pdf.data.PdfAnnotation
-import com.aryan.reader.pdf.data.PdfTextBox
-import com.aryan.reader.shared.HighlightStyle
-import com.aryan.reader.shared.ui.SharedSelectionMenuRect
-import com.aryan.reader.shared.ui.SharedPdfRichTextLayer
-import com.aryan.reader.shared.ui.SharedSelectionMenuSize
-import com.aryan.reader.shared.ui.SharedSelectionMenuViewport
-import com.aryan.reader.shared.ui.drawHighlightNoteBadge
-import com.aryan.reader.shared.ui.sharedSelectionMenuPlacement
-import com.aryan.reader.shared.ui.SharedMobilePdfOcrProcessingIndicator
-import com.aryan.reader.shared.pdf.PdfReverseColorMode
-import com.aryan.reader.shared.pdf.PdfReverseColorRect
-import com.aryan.reader.shared.pdf.RichParagraphUiState
-import com.aryan.reader.shared.pdf.invertPdfArgbIfUnprotected
+import io.github.fpqc.doxa.shared.pdf.PdfHighlightRect
+import io.github.fpqc.doxa.shared.pdf.pdfHighlightLinePath
+import io.github.fpqc.doxa.shared.pdf.pdfHighlightLines
+import io.github.fpqc.doxa.shared.pdf.pdfHighlightNoteBadgeBoundsForRects
+import io.github.fpqc.doxa.shared.pdf.pdfHighlightStrokeStyle
+import io.github.fpqc.doxa.shared.pdf.pdfHighlightWavePath
+import io.github.fpqc.doxa.isCanvasSafeBitmap
+import io.github.fpqc.doxa.ml.SpeechBubble
+import io.github.fpqc.doxa.pdf.data.PdfAnnotation
+import io.github.fpqc.doxa.pdf.data.PdfTextBox
+import io.github.fpqc.doxa.shared.HighlightStyle
+import io.github.fpqc.doxa.shared.ui.SharedSelectionMenuRect
+import io.github.fpqc.doxa.shared.ui.SharedPdfRichTextLayer
+import io.github.fpqc.doxa.shared.ui.SharedSelectionMenuSize
+import io.github.fpqc.doxa.shared.ui.SharedSelectionMenuViewport
+import io.github.fpqc.doxa.shared.ui.drawHighlightNoteBadge
+import io.github.fpqc.doxa.shared.ui.sharedSelectionMenuPlacement
+import io.github.fpqc.doxa.shared.ui.SharedMobilePdfOcrProcessingIndicator
+import io.github.fpqc.doxa.shared.pdf.PdfReverseColorMode
+import io.github.fpqc.doxa.shared.pdf.PdfReverseColorRect
+import io.github.fpqc.doxa.shared.pdf.RichParagraphUiState
+import io.github.fpqc.doxa.shared.pdf.invertPdfArgbIfUnprotected
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.awaitCancellation

@@ -1,7 +1,7 @@
-package com.aryan.reader.desktop
+package io.github.fpqc.doxa.desktop
 
-import com.aryan.reader.shared.BookItem
-import com.aryan.reader.shared.FileType
+import io.github.fpqc.doxa.shared.BookItem
+import io.github.fpqc.doxa.shared.FileType
 import org.apache.commons.compress.archivers.sevenz.SevenZArchiveEntry
 import org.apache.commons.compress.archivers.sevenz.SevenZOutputFile
 import org.apache.commons.compress.archivers.tar.TarArchiveEntry

@@ -1,7 +1,7 @@
-package com.aryan.reader.epubreader
+package io.github.fpqc.doxa.epubreader
 
-import com.aryan.reader.tts.ReaderSpeechRequests
-import com.aryan.reader.tts.TtsPlaybackManager.TtsState
+import io.github.fpqc.doxa.tts.ReaderSpeechRequests
+import io.github.fpqc.doxa.tts.TtsPlaybackManager.TtsState
 
 /** One main-thread connection between a book's Sync controller and the longer-lived service. */
 internal class EpubSpeechBinding(

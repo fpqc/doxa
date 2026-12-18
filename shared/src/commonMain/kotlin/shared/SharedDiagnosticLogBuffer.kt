@@ -1,4 +1,4 @@
-package com.aryan.reader.shared
+package io.github.fpqc.doxa.shared
 
 /**
  * Small bounded log buffer for platforms that cannot safely expose their

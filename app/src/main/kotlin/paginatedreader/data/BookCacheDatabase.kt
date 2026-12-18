@@ -17,7 +17,7 @@
  *
  * mail: epistemereader@gmail.com
  */
-package com.aryan.reader.paginatedreader.data
+package io.github.fpqc.doxa.paginatedreader.data
 
 import android.content.Context
 import androidx.room.Dao

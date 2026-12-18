@@ -1,4 +1,4 @@
-package com.aryan.reader.pdf
+package io.github.fpqc.doxa.pdf
 
 import androidx.compose.foundation.layout.Box
 import androidx.compose.material3.Text
@@ -10,7 +10,7 @@ import androidx.compose.ui.test.assertTextEquals
 import androidx.compose.ui.test.junit4.createComposeRule
 import androidx.compose.ui.test.onNodeWithTag
 import androidx.test.ext.junit.runners.AndroidJUnit4
-import com.aryan.reader.pdf.data.PdfTextBox
+import io.github.fpqc.doxa.pdf.data.PdfTextBox
 import com.google.common.truth.Truth.assertThat
 import org.junit.Rule
 import org.junit.Test

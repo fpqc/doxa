@@ -1,4 +1,4 @@
-package com.aryan.reader.shared.ui
+package io.github.fpqc.doxa.shared.ui
 
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
@@ -58,16 +58,16 @@ import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.em
 import androidx.compose.ui.unit.sp
-import com.aryan.reader.shared.PageInfoMode
-import com.aryan.reader.shared.PageInfoPosition
-import com.aryan.reader.shared.PdfDisplayMode
-import com.aryan.reader.shared.ReaderBrightnessSettings
-import com.aryan.reader.shared.MinimumReaderCustomBrightness
-import com.aryan.reader.shared.SystemUiMode
-import com.aryan.reader.shared.normalizeReaderBrightness
-import com.aryan.reader.shared.reader.ReaderScreenOrientationMode
-import com.aryan.reader.shared.reader.ReaderPageSpreadMode
-import com.aryan.reader.shared.stepReaderBrightness
+import io.github.fpqc.doxa.shared.PageInfoMode
+import io.github.fpqc.doxa.shared.PageInfoPosition
+import io.github.fpqc.doxa.shared.PdfDisplayMode
+import io.github.fpqc.doxa.shared.ReaderBrightnessSettings
+import io.github.fpqc.doxa.shared.MinimumReaderCustomBrightness
+import io.github.fpqc.doxa.shared.SystemUiMode
+import io.github.fpqc.doxa.shared.normalizeReaderBrightness
+import io.github.fpqc.doxa.shared.reader.ReaderScreenOrientationMode
+import io.github.fpqc.doxa.shared.reader.ReaderPageSpreadMode
+import io.github.fpqc.doxa.shared.stepReaderBrightness
 
 data class SharedReaderVisualOptionsLabels(
     val title: String,

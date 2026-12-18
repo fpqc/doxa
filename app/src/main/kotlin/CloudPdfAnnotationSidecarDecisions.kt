@@ -1,10 +1,10 @@
-package com.aryan.reader
+package io.github.fpqc.doxa
 
 import java.io.File
-import com.aryan.reader.shared.PdfAnnotationArtifactInventory
-import com.aryan.reader.shared.PdfAnnotationSyncInput
-import com.aryan.reader.shared.PdfAnnotationSyncOperation
-import com.aryan.reader.shared.PdfCloudAnnotationSyncPlanner
+import io.github.fpqc.doxa.shared.PdfAnnotationArtifactInventory
+import io.github.fpqc.doxa.shared.PdfAnnotationSyncInput
+import io.github.fpqc.doxa.shared.PdfAnnotationSyncOperation
+import io.github.fpqc.doxa.shared.PdfCloudAnnotationSyncPlanner
 
 internal typealias AndroidPdfCloudSidecarState = PdfAnnotationArtifactInventory
 

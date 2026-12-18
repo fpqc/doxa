@@ -1,7 +1,7 @@
-package com.aryan.reader.epubreader
+package io.github.fpqc.doxa.epubreader
 
-import com.aryan.reader.paginatedreader.Locator
-import com.aryan.reader.shared.ReaderLocator
+import io.github.fpqc.doxa.paginatedreader.Locator
+import io.github.fpqc.doxa.shared.ReaderLocator
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertNull
 import org.junit.Test

@@ -1,13 +1,13 @@
-package com.aryan.reader.pdf
+package io.github.fpqc.doxa.pdf
 
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.toArgb
-import com.aryan.reader.pdf.data.TextStyleConfig
-import com.aryan.reader.shared.pdf.PdfPageBounds
-import com.aryan.reader.shared.pdf.SharedPdfRichListType
-import com.aryan.reader.shared.pdf.SharedPdfRichParagraph
-import com.aryan.reader.shared.pdf.SharedPdfRichTextAlign
-import com.aryan.reader.shared.pdf.SharedPdfTextBoxSpec
+import io.github.fpqc.doxa.pdf.data.TextStyleConfig
+import io.github.fpqc.doxa.shared.pdf.PdfPageBounds
+import io.github.fpqc.doxa.shared.pdf.SharedPdfRichListType
+import io.github.fpqc.doxa.shared.pdf.SharedPdfRichParagraph
+import io.github.fpqc.doxa.shared.pdf.SharedPdfRichTextAlign
+import io.github.fpqc.doxa.shared.pdf.SharedPdfTextBoxSpec
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue

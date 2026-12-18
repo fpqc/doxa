@@ -1,4 +1,4 @@
-package com.aryan.reader.paginatedreader
+package io.github.fpqc.doxa.paginatedreader
 
 /**
  * Generic vertical-flow core shared by both native stacks (B1 axis A).

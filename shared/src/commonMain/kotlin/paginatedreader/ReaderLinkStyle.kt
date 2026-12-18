@@ -1,11 +1,11 @@
-package com.aryan.reader.paginatedreader
+package io.github.fpqc.doxa.paginatedreader
 
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.isSpecified
 import androidx.compose.ui.graphics.luminance
 import androidx.compose.ui.text.SpanStyle
 import androidx.compose.ui.text.style.TextDecoration
-import com.aryan.reader.shared.ui.debugMarketingReaderLinkColorOrNull
+import io.github.fpqc.doxa.shared.ui.debugMarketingReaderLinkColorOrNull
 import kotlin.math.abs
 
 fun SpanStyle.withReaderLinkStyle(

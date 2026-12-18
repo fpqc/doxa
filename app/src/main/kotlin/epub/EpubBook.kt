@@ -17,18 +17,18 @@
  *
  * mail: epistemereader@gmail.com
  */
-package com.aryan.reader.epub
+package io.github.fpqc.doxa.epub
 
 import android.graphics.Bitmap
-import com.aryan.reader.shared.reader.plainTextCharacterCount
-import com.aryan.reader.shared.reader.MobileEpubPageTarget
-import com.aryan.reader.shared.reader.MobileEpubTocEntry
-import com.aryan.reader.shared.reader.SharedMediaOverlayIndex
+import io.github.fpqc.doxa.shared.reader.plainTextCharacterCount
+import io.github.fpqc.doxa.shared.reader.MobileEpubPageTarget
+import io.github.fpqc.doxa.shared.reader.MobileEpubTocEntry
+import io.github.fpqc.doxa.shared.reader.SharedMediaOverlayIndex
 import kotlinx.serialization.Serializable
 import kotlinx.serialization.Transient
 import java.io.File
-import com.aryan.reader.shared.reader.mobileEpubContentFilePath
-import com.aryan.reader.shared.reader.isMobileEpubExtractionCacheReadable
+import io.github.fpqc.doxa.shared.reader.mobileEpubContentFilePath
+import io.github.fpqc.doxa.shared.reader.isMobileEpubExtractionCacheReadable
 
 typealias EpubTocEntry = MobileEpubTocEntry
 typealias EpubPageTarget = MobileEpubPageTarget

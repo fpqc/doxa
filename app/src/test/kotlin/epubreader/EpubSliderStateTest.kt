@@ -1,6 +1,6 @@
-package com.aryan.reader.epubreader
+package io.github.fpqc.doxa.epubreader
 
-import com.aryan.reader.shared.ReaderLocator
+import io.github.fpqc.doxa.shared.ReaderLocator
 import kotlinx.coroutines.CoroutineStart
 import kotlinx.coroutines.awaitCancellation
 import kotlinx.coroutines.cancelAndJoin

@@ -1,4 +1,4 @@
-package com.aryan.reader.desktop
+package io.github.fpqc.doxa.desktop
 
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Arrangement
@@ -16,8 +16,8 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.text.input.PasswordVisualTransformation
 import androidx.compose.ui.unit.dp
-import com.aryan.reader.shared.ui.SharedStableOutlinedTextField
-import com.aryan.reader.shared.ui.readerString
+import io.github.fpqc.doxa.shared.ui.SharedStableOutlinedTextField
+import io.github.fpqc.doxa.shared.ui.readerString
 
 @Composable
 internal fun DesktopPdfPasswordDialog(

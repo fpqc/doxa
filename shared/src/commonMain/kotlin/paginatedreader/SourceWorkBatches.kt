@@ -1,4 +1,4 @@
-package com.aryan.reader.paginatedreader
+package io.github.fpqc.doxa.paginatedreader
 
 /** Count UTF-16 units, keeping containers and oversized blocks indivisible. */
 internal fun <T> List<T>.readerBatches(budget: Int, weight: (T) -> Int): Sequence<List<T>> = sequence {

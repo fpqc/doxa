@@ -1,10 +1,10 @@
-package com.aryan.reader.mediaoverlay
+package io.github.fpqc.doxa.mediaoverlay
 
 import androidx.media3.common.C
 import androidx.media3.datasource.DataSpec
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import androidx.media3.datasource.DataSource
-import com.aryan.reader.shared.reader.SharedJvmEpubArchiveReader
+import io.github.fpqc.doxa.shared.reader.SharedJvmEpubArchiveReader
 import org.junit.After
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertTrue

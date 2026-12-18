@@ -1,4 +1,4 @@
-package com.aryan.reader.shared.opds
+package io.github.fpqc.doxa.shared.opds
 
 /**
  * Shared policy for robust OPDS book downloads.

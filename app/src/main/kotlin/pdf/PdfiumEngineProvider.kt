@@ -1,7 +1,7 @@
-package com.aryan.reader.pdf
+package io.github.fpqc.doxa.pdf
 
-import com.aryan.reader.shared.pdf.NoOpPdfiumBridge
-import com.aryan.reader.shared.pdf.PdfiumBridge
+import io.github.fpqc.doxa.shared.pdf.NoOpPdfiumBridge
+import io.github.fpqc.doxa.shared.pdf.PdfiumBridge
 import kotlinx.coroutines.runBlocking
 import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.sync.withLock

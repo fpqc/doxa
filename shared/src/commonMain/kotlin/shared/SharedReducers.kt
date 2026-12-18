@@ -1,7 +1,7 @@
-package com.aryan.reader.shared
+package io.github.fpqc.doxa.shared
 
-import com.aryan.reader.shared.reader.ReaderEngine
-import com.aryan.reader.shared.reader.ReaderSessionState
+import io.github.fpqc.doxa.shared.reader.ReaderEngine
+import io.github.fpqc.doxa.shared.reader.ReaderSessionState
 
 fun LibraryState.reduce(action: LibraryAction): LibraryState {
     return when (action) {

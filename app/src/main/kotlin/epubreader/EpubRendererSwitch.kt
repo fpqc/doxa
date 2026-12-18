@@ -1,7 +1,7 @@
-package com.aryan.reader.epubreader
+package io.github.fpqc.doxa.epubreader
 
-import com.aryan.reader.paginatedreader.Locator
-import com.aryan.reader.paginatedreader.NativeVerticalLocation
+import io.github.fpqc.doxa.paginatedreader.Locator
+import io.github.fpqc.doxa.paginatedreader.NativeVerticalLocation
 
 /** Native flow consumes initialLocator once. A page from another layout would override it. */
 internal fun EpubReaderVerticalScrollRequests.prepareNativeEntry(

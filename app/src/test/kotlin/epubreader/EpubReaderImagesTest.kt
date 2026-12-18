@@ -1,7 +1,7 @@
-package com.aryan.reader.epubreader
+package io.github.fpqc.doxa.epubreader
 
-import com.aryan.reader.epub.EpubBook
-import com.aryan.reader.epub.EpubChapter
+import io.github.fpqc.doxa.epub.EpubBook
+import io.github.fpqc.doxa.epub.EpubChapter
 import org.junit.Assert.assertArrayEquals
 import org.junit.Assert.assertEquals
 import org.junit.Rule

@@ -1,29 +1,29 @@
 @file:OptIn(kotlinx.cinterop.ExperimentalForeignApi::class)
 
-package com.aryan.reader.shared.pdf
+package io.github.fpqc.doxa.shared.pdf
 
-import com.aryan.reader.shared.pdfium.c.FPDFBitmap_BGRA
-import com.aryan.reader.shared.pdfium.c.FPDFBitmap_Create
-import com.aryan.reader.shared.pdfium.c.FPDFBitmap_Destroy
-import com.aryan.reader.shared.pdfium.c.FPDFBitmap_GetBuffer
-import com.aryan.reader.shared.pdfium.c.FPDFPageObj_GetBounds
-import com.aryan.reader.shared.pdfium.c.FPDFPageObj_GetType
-import com.aryan.reader.shared.pdfium.c.FPDFPage_CountObjects
-import com.aryan.reader.shared.pdfium.c.FPDFPage_GetObject
-import com.aryan.reader.shared.pdfium.c.FPDF_RenderPageBitmap
-import com.aryan.reader.shared.pdfium.c.FPDFText_CountChars
-import com.aryan.reader.shared.pdfium.c.FPDFText_GetCharBox
-import com.aryan.reader.shared.pdfium.c.FPDFText_GetFontInfo
-import com.aryan.reader.shared.pdfium.c.FPDFText_GetFontSize
-import com.aryan.reader.shared.pdfium.c.FPDFText_GetFontWeight
-import com.aryan.reader.shared.pdfium.c.FPDFText_GetUnicode
-import com.aryan.reader.shared.pdfium.c.FPDF_CloseDocument
-import com.aryan.reader.shared.pdfium.c.FPDF_ClosePage
-import com.aryan.reader.shared.pdfium.c.FPDF_GetPageCount
-import com.aryan.reader.shared.pdfium.c.FPDF_GetPageHeightF
-import com.aryan.reader.shared.pdfium.c.FPDF_LoadDocument
-import com.aryan.reader.shared.pdfium.c.FPDF_LoadPage
-import com.aryan.reader.shared.pdfium.c.FPDF_PAGEOBJ_IMAGE
+import io.github.fpqc.doxa.shared.pdfium.c.FPDFBitmap_BGRA
+import io.github.fpqc.doxa.shared.pdfium.c.FPDFBitmap_Create
+import io.github.fpqc.doxa.shared.pdfium.c.FPDFBitmap_Destroy
+import io.github.fpqc.doxa.shared.pdfium.c.FPDFBitmap_GetBuffer
+import io.github.fpqc.doxa.shared.pdfium.c.FPDFPageObj_GetBounds
+import io.github.fpqc.doxa.shared.pdfium.c.FPDFPageObj_GetType
+import io.github.fpqc.doxa.shared.pdfium.c.FPDFPage_CountObjects
+import io.github.fpqc.doxa.shared.pdfium.c.FPDFPage_GetObject
+import io.github.fpqc.doxa.shared.pdfium.c.FPDF_RenderPageBitmap
+import io.github.fpqc.doxa.shared.pdfium.c.FPDFText_CountChars
+import io.github.fpqc.doxa.shared.pdfium.c.FPDFText_GetCharBox
+import io.github.fpqc.doxa.shared.pdfium.c.FPDFText_GetFontInfo
+import io.github.fpqc.doxa.shared.pdfium.c.FPDFText_GetFontSize
+import io.github.fpqc.doxa.shared.pdfium.c.FPDFText_GetFontWeight
+import io.github.fpqc.doxa.shared.pdfium.c.FPDFText_GetUnicode
+import io.github.fpqc.doxa.shared.pdfium.c.FPDF_CloseDocument
+import io.github.fpqc.doxa.shared.pdfium.c.FPDF_ClosePage
+import io.github.fpqc.doxa.shared.pdfium.c.FPDF_GetPageCount
+import io.github.fpqc.doxa.shared.pdfium.c.FPDF_GetPageHeightF
+import io.github.fpqc.doxa.shared.pdfium.c.FPDF_LoadDocument
+import io.github.fpqc.doxa.shared.pdfium.c.FPDF_LoadPage
+import io.github.fpqc.doxa.shared.pdfium.c.FPDF_PAGEOBJ_IMAGE
 import kotlinx.cinterop.ByteVar
 import kotlinx.cinterop.DoubleVar
 import kotlinx.cinterop.FloatVar
@@ -124,7 +124,7 @@ internal suspend fun generateIosPdfReflowHtml(
     }
 }
 
-private fun detectIosReflowHeaderFooter(document: com.aryan.reader.shared.pdfium.c.FPDF_DOCUMENT, totalPages: Int): Set<String> {
+private fun detectIosReflowHeaderFooter(document: io.github.fpqc.doxa.shared.pdfium.c.FPDF_DOCUMENT, totalPages: Int): Set<String> {
     if (totalPages < 5) return emptySet()
     val step = maxOf(1, totalPages / 8)
     val samplePages = (0 until totalPages).filter { it % step == 0 }.take(8)
@@ -132,7 +132,7 @@ private fun detectIosReflowHeaderFooter(document: com.aryan.reader.shared.pdfium
     for (pageIndex in samplePages) {
         val page = FPDF_LoadPage(document, pageIndex) ?: continue
         try {
-            val textPage = com.aryan.reader.shared.pdfium.c.FPDFText_LoadPage(page) ?: continue
+            val textPage = io.github.fpqc.doxa.shared.pdfium.c.FPDFText_LoadPage(page) ?: continue
             try {
                 val charCount = FPDFText_CountChars(textPage)
                 if (charCount <= 0) continue
@@ -142,7 +142,7 @@ private fun detectIosReflowHeaderFooter(document: com.aryan.reader.shared.pdfium
                 val lines = rawText.split('\n').map { it.trim() }.filter { it.length > 2 }
                 if (lines.isNotEmpty()) samplePageLines.add(lines)
             } finally {
-                com.aryan.reader.shared.pdfium.c.FPDFText_ClosePage(textPage)
+                io.github.fpqc.doxa.shared.pdfium.c.FPDFText_ClosePage(textPage)
             }
         } finally {
             FPDF_ClosePage(page)
@@ -152,7 +152,7 @@ private fun detectIosReflowHeaderFooter(document: com.aryan.reader.shared.pdfium
 }
 
 private fun extractIosReflowPage(
-    document: com.aryan.reader.shared.pdfium.c.FPDF_DOCUMENT,
+    document: io.github.fpqc.doxa.shared.pdfium.c.FPDF_DOCUMENT,
     pageIndex: Int,
     pageNumber: Int,
     headerFooterStrings: Set<String>,
@@ -163,7 +163,7 @@ private fun extractIosReflowPage(
         val pageHeight = FPDF_GetPageHeightF(page).coerceAtLeast(1f)
         val imageElements = extractIosReflowImages(page, pageHeight)
 
-        val textPage = com.aryan.reader.shared.pdfium.c.FPDFText_LoadPage(page)
+        val textPage = io.github.fpqc.doxa.shared.pdfium.c.FPDFText_LoadPage(page)
             ?: return SharedPdfReflowHtml.buildPageHtml(
                 SharedPdfReflowPage(pageNumber, imageElements),
                 headerFooterStrings,
@@ -224,7 +224,7 @@ private fun extractIosReflowPage(
                 headerFooterStrings,
             )
         } finally {
-            com.aryan.reader.shared.pdfium.c.FPDFText_ClosePage(textPage)
+            io.github.fpqc.doxa.shared.pdfium.c.FPDFText_ClosePage(textPage)
         }
     } catch (_: Throwable) {
         return SharedPdfReflowHtml.buildEmptyPageSection(pageNumber)
@@ -233,7 +233,7 @@ private fun extractIosReflowPage(
     }
 }
 
-private fun reflowItalicFlag(textPage: com.aryan.reader.shared.pdfium.c.FPDF_TEXTPAGE, index: Int): Int {
+private fun reflowItalicFlag(textPage: io.github.fpqc.doxa.shared.pdfium.c.FPDF_TEXTPAGE, index: Int): Int {
     return memScoped {
         val flags = alloc<IntVar>()
         val nameBuffer = allocArray<ByteVar>(256)
@@ -242,7 +242,7 @@ private fun reflowItalicFlag(textPage: com.aryan.reader.shared.pdfium.c.FPDF_TEX
     }
 }
 
-private fun reflowCharBoxTop(textPage: com.aryan.reader.shared.pdfium.c.FPDF_TEXTPAGE, index: Int): Float? {
+private fun reflowCharBoxTop(textPage: io.github.fpqc.doxa.shared.pdfium.c.FPDF_TEXTPAGE, index: Int): Float? {
     return memScoped {
         val left = alloc<DoubleVar>()
         val right = alloc<DoubleVar>()
@@ -254,7 +254,7 @@ private fun reflowCharBoxTop(textPage: com.aryan.reader.shared.pdfium.c.FPDF_TEX
 }
 
 private fun extractIosReflowImages(
-    page: com.aryan.reader.shared.pdfium.c.FPDF_PAGE,
+    page: io.github.fpqc.doxa.shared.pdfium.c.FPDF_PAGE,
     pageHeight: Float,
 ): List<SharedPdfReflowImageElement> {
     val objectCount = FPDFPage_CountObjects(page)
@@ -301,7 +301,7 @@ private data class IosReflowImageBounds(
 )
 
 private fun reflowObjectBounds(
-    pageObject: com.aryan.reader.shared.pdfium.c.FPDF_PAGEOBJECT,
+    pageObject: io.github.fpqc.doxa.shared.pdfium.c.FPDF_PAGEOBJECT,
     pageHeight: Float,
 ): IosReflowImageBounds? {
     // Returns bounds in render coordinates (top-left origin).

@@ -1,15 +1,15 @@
-package com.aryan.reader.desktop
+package io.github.fpqc.doxa.desktop
 
-import com.aryan.reader.shared.BookItem
-import com.aryan.reader.shared.FileType
-import com.aryan.reader.shared.PdfDisplayMode
-import com.aryan.reader.shared.ReaderFeatureSurface
-import com.aryan.reader.shared.ReaderPlatform
-import com.aryan.reader.shared.SharedFileCapabilities
-import com.aryan.reader.shared.SharedReaderScreenState
-import com.aryan.reader.shared.reader.ReaderPageSpreadMode
-import com.aryan.reader.shared.reader.ReaderReadingMode
-import com.aryan.reader.shared.reader.ReaderSettings
+import io.github.fpqc.doxa.shared.BookItem
+import io.github.fpqc.doxa.shared.FileType
+import io.github.fpqc.doxa.shared.PdfDisplayMode
+import io.github.fpqc.doxa.shared.ReaderFeatureSurface
+import io.github.fpqc.doxa.shared.ReaderPlatform
+import io.github.fpqc.doxa.shared.SharedFileCapabilities
+import io.github.fpqc.doxa.shared.SharedReaderScreenState
+import io.github.fpqc.doxa.shared.reader.ReaderPageSpreadMode
+import io.github.fpqc.doxa.shared.reader.ReaderReadingMode
+import io.github.fpqc.doxa.shared.reader.ReaderSettings
 
 internal const val DesktopReaderDefaultsVersion = 1
 

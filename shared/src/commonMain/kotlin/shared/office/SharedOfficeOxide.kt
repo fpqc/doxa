@@ -1,4 +1,4 @@
-package com.aryan.reader.shared.office
+package io.github.fpqc.doxa.shared.office
 
 /**
  * Portable entry point for reading Microsoft Office documents through

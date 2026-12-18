@@ -1,4 +1,4 @@
-package com.aryan.reader.shared.ui
+package io.github.fpqc.doxa.shared.ui
 
 import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.fadeIn
@@ -112,19 +112,19 @@ import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
-import com.aryan.reader.shared.BookItem
-import com.aryan.reader.shared.FileType
-import com.aryan.reader.shared.LibraryFilters
-import com.aryan.reader.shared.IN_APP_STORAGE_SOURCE
-import com.aryan.reader.shared.ReadStatusFilter
-import com.aryan.reader.shared.Shelf
-import com.aryan.reader.shared.SortOrder
-import com.aryan.reader.shared.SyncedFolder
-import com.aryan.reader.shared.Tag
-import com.aryan.reader.shared.SharedFileCapabilities
-import com.aryan.reader.shared.cardAuthor
-import com.aryan.reader.shared.cardTitle
-import com.aryan.reader.shared.canAddSyncedFolder
+import io.github.fpqc.doxa.shared.BookItem
+import io.github.fpqc.doxa.shared.FileType
+import io.github.fpqc.doxa.shared.LibraryFilters
+import io.github.fpqc.doxa.shared.IN_APP_STORAGE_SOURCE
+import io.github.fpqc.doxa.shared.ReadStatusFilter
+import io.github.fpqc.doxa.shared.Shelf
+import io.github.fpqc.doxa.shared.SortOrder
+import io.github.fpqc.doxa.shared.SyncedFolder
+import io.github.fpqc.doxa.shared.Tag
+import io.github.fpqc.doxa.shared.SharedFileCapabilities
+import io.github.fpqc.doxa.shared.cardAuthor
+import io.github.fpqc.doxa.shared.cardTitle
+import io.github.fpqc.doxa.shared.canAddSyncedFolder
 
 
 

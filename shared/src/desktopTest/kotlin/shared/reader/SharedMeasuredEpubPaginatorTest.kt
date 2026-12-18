@@ -1,4 +1,4 @@
-package com.aryan.reader.shared.reader
+package io.github.fpqc.doxa.shared.reader
 
 import androidx.compose.ui.text.ParagraphStyle
 import androidx.compose.ui.text.style.Hyphens
@@ -7,12 +7,12 @@ import androidx.compose.ui.text.style.TextIndent
 import androidx.compose.ui.unit.Density
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
-import com.aryan.reader.paginatedreader.BlockStyle
-import com.aryan.reader.paginatedreader.BlockStyleReset
-import com.aryan.reader.paginatedreader.BoxBorders
-import com.aryan.reader.paginatedreader.CssStyle
-import com.aryan.reader.paginatedreader.SemanticImage
-import com.aryan.reader.paginatedreader.SemanticParagraph
+import io.github.fpqc.doxa.paginatedreader.BlockStyle
+import io.github.fpqc.doxa.paginatedreader.BlockStyleReset
+import io.github.fpqc.doxa.paginatedreader.BoxBorders
+import io.github.fpqc.doxa.paginatedreader.CssStyle
+import io.github.fpqc.doxa.paginatedreader.SemanticImage
+import io.github.fpqc.doxa.paginatedreader.SemanticParagraph
 import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertNotNull

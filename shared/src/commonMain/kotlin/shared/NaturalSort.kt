@@ -1,4 +1,4 @@
-package com.aryan.reader.shared
+package io.github.fpqc.doxa.shared
 
 /**
  * Case-insensitive natural ordering for user-visible titles and names.

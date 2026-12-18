@@ -1,10 +1,10 @@
-package com.aryan.reader
+package io.github.fpqc.doxa
 
 import android.content.Context
 import androidx.core.content.edit
-import com.aryan.reader.shared.ReaderBookReplacementPreferences
-import com.aryan.reader.shared.ReaderBookReplacementPreferencesJson
-import com.aryan.reader.shared.ReaderWordReplacementEngine
+import io.github.fpqc.doxa.shared.ReaderBookReplacementPreferences
+import io.github.fpqc.doxa.shared.ReaderBookReplacementPreferencesJson
+import io.github.fpqc.doxa.shared.ReaderWordReplacementEngine
 import org.jsoup.nodes.Document
 import org.jsoup.nodes.Node
 import org.jsoup.nodes.TextNode

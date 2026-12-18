@@ -1,4 +1,4 @@
-package com.aryan.reader.shared
+package io.github.fpqc.doxa.shared
 
 /**
  * Pure-CloudKit library sync contract (iOS Pro).

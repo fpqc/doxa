@@ -1,4 +1,4 @@
-package com.aryan.reader.shared
+package io.github.fpqc.doxa.shared
 
 /** One audio file inside a multi-part audiobook. */
 data class SharedAudiobookPart(
@@ -591,10 +591,10 @@ fun SharedListenAudioSource.isOverlay(): Boolean = this == SharedListenAudioSour
  */
 fun sharedListenNarratedChapterIndices(
     chapterContentPaths: List<String>,
-    overlayIndex: com.aryan.reader.shared.reader.SharedMediaOverlayIndex,
+    overlayIndex: io.github.fpqc.doxa.shared.reader.SharedMediaOverlayIndex,
 ): Set<Int> {
     if (chapterContentPaths.isEmpty() || !overlayIndex.hasOverlays) return emptySet()
-    val spineByChapter = com.aryan.reader.shared.reader.sharedMediaOverlaySpineItemIndexByChapter(
+    val spineByChapter = io.github.fpqc.doxa.shared.reader.sharedMediaOverlaySpineItemIndexByChapter(
         chapterContentPaths = chapterContentPaths,
         overlayIndex = overlayIndex,
     )
@@ -606,7 +606,7 @@ fun sharedListenNarratedChapterIndices(
 
 fun sharedListenMediaOverlayInfo(
     chapterContentPaths: List<String>,
-    overlayIndex: com.aryan.reader.shared.reader.SharedMediaOverlayIndex,
+    overlayIndex: io.github.fpqc.doxa.shared.reader.SharedMediaOverlayIndex,
 ): SharedListenMediaOverlayInfo {
     val narrated = sharedListenNarratedChapterIndices(chapterContentPaths, overlayIndex)
     if (narrated.isEmpty()) return SharedListenMediaOverlayInfo()

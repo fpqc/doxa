@@ -1,4 +1,4 @@
-package com.aryan.reader.paginatedreader
+package io.github.fpqc.doxa.paginatedreader
 
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.async
@@ -16,10 +16,10 @@ import androidx.compose.ui.text.withStyle
 import androidx.compose.ui.unit.Density
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.isSpecified
-import com.aryan.reader.shared.reader.ReaderTypographyLayer
-import com.aryan.reader.shared.reader.sharedHeadingFontScale
-import com.aryan.reader.shared.reader.resolvePaginatedReaderTextAlign
-import com.aryan.reader.shared.reader.toComposeTextAlignOverride
+import io.github.fpqc.doxa.shared.reader.ReaderTypographyLayer
+import io.github.fpqc.doxa.shared.reader.sharedHeadingFontScale
+import io.github.fpqc.doxa.shared.reader.resolvePaginatedReaderTextAlign
+import io.github.fpqc.doxa.shared.reader.toComposeTextAlignOverride
 
 class SharedContentStyler(
     private val baseTextStyle: TextStyle,

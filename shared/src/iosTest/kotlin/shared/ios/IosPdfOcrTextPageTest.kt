@@ -1,9 +1,9 @@
-package com.aryan.reader.shared.ios
+package io.github.fpqc.doxa.shared.ios
 
-import com.aryan.reader.shared.pdf.IosPdfOcrWord
-import com.aryan.reader.shared.pdf.PdfPageBounds
-import com.aryan.reader.shared.pdf.buildIosPdfOcrTextPage
-import com.aryan.reader.shared.pdf.boundsForRange
+import io.github.fpqc.doxa.shared.pdf.IosPdfOcrWord
+import io.github.fpqc.doxa.shared.pdf.PdfPageBounds
+import io.github.fpqc.doxa.shared.pdf.buildIosPdfOcrTextPage
+import io.github.fpqc.doxa.shared.pdf.boundsForRange
 import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertTrue

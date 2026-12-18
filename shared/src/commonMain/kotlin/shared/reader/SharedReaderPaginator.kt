@@ -1,4 +1,4 @@
-package com.aryan.reader.shared.reader
+package io.github.fpqc.doxa.shared.reader
 
 /**
  * Abstracts EPUB page generation strategies for the shared reader.

@@ -1,5 +1,5 @@
 // LocalSyncUtils.kt
-package com.aryan.reader.data
+package io.github.fpqc.doxa.data
 
 import android.content.ContentResolver
 import android.content.Context
@@ -7,16 +7,16 @@ import android.net.Uri
 import android.os.Environment
 import android.provider.DocumentsContract
 import androidx.documentfile.provider.DocumentFile
-import com.aryan.reader.ReaderPerfLog
-import com.aryan.reader.shared.LOCAL_FOLDER_SIDECAR_HASH_PREFIX
-import com.aryan.reader.shared.LOCAL_FOLDER_SYNC_DATA_DIR
-import com.aryan.reader.shared.localFolderSyncAnnotationFileName
-import com.aryan.reader.shared.localFolderSyncAnnotationTempFileName
-import com.aryan.reader.shared.localFolderSyncMetadataFileName
-import com.aryan.reader.shared.localFolderSyncMetadataTempFileName
-import com.aryan.reader.shared.localFolderSyncSidecarStem
-import com.aryan.reader.shared.pdf.SharedPdfAnnotationSidecarCodec
-import com.aryan.reader.shared.pdf.SharedPdfAnnotationSidecarSnapshot
+import io.github.fpqc.doxa.ReaderPerfLog
+import io.github.fpqc.doxa.shared.LOCAL_FOLDER_SIDECAR_HASH_PREFIX
+import io.github.fpqc.doxa.shared.LOCAL_FOLDER_SYNC_DATA_DIR
+import io.github.fpqc.doxa.shared.localFolderSyncAnnotationFileName
+import io.github.fpqc.doxa.shared.localFolderSyncAnnotationTempFileName
+import io.github.fpqc.doxa.shared.localFolderSyncMetadataFileName
+import io.github.fpqc.doxa.shared.localFolderSyncMetadataTempFileName
+import io.github.fpqc.doxa.shared.localFolderSyncSidecarStem
+import io.github.fpqc.doxa.shared.pdf.SharedPdfAnnotationSidecarCodec
+import io.github.fpqc.doxa.shared.pdf.SharedPdfAnnotationSidecarSnapshot
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.sync.Mutex

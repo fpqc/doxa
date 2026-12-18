@@ -1,25 +1,25 @@
-package com.aryan.reader.shared.ui
+package io.github.fpqc.doxa.shared.ui
 
-import com.aryan.reader.shared.BookItem
-import com.aryan.reader.shared.FileType
-import com.aryan.reader.shared.LibraryFilters
-import com.aryan.reader.shared.ReadStatusFilter
-import com.aryan.reader.shared.ReaderPlatform
-import com.aryan.reader.shared.SharedFeaturePolicy
-import com.aryan.reader.shared.SharedFileCapabilities
-import com.aryan.reader.shared.SharedReaderScreenState
-import com.aryan.reader.shared.Shelf
-import com.aryan.reader.shared.ShelfType
-import com.aryan.reader.shared.SortOrder
-import com.aryan.reader.shared.SyncedFolder
-import com.aryan.reader.shared.isOpdsStream
-import com.aryan.reader.shared.applyLibraryFilters
-import com.aryan.reader.shared.filterBySearch
-import com.aryan.reader.shared.progressPercentValue
-import com.aryan.reader.shared.search.SharedGlobalSearchBookResult
-import com.aryan.reader.shared.sortBooks
-import com.aryan.reader.shared.toHomeScreenModel
-import com.aryan.reader.shared.withPinnedFirst
+import io.github.fpqc.doxa.shared.BookItem
+import io.github.fpqc.doxa.shared.FileType
+import io.github.fpqc.doxa.shared.LibraryFilters
+import io.github.fpqc.doxa.shared.ReadStatusFilter
+import io.github.fpqc.doxa.shared.ReaderPlatform
+import io.github.fpqc.doxa.shared.SharedFeaturePolicy
+import io.github.fpqc.doxa.shared.SharedFileCapabilities
+import io.github.fpqc.doxa.shared.SharedReaderScreenState
+import io.github.fpqc.doxa.shared.Shelf
+import io.github.fpqc.doxa.shared.ShelfType
+import io.github.fpqc.doxa.shared.SortOrder
+import io.github.fpqc.doxa.shared.SyncedFolder
+import io.github.fpqc.doxa.shared.isOpdsStream
+import io.github.fpqc.doxa.shared.applyLibraryFilters
+import io.github.fpqc.doxa.shared.filterBySearch
+import io.github.fpqc.doxa.shared.progressPercentValue
+import io.github.fpqc.doxa.shared.search.SharedGlobalSearchBookResult
+import io.github.fpqc.doxa.shared.sortBooks
+import io.github.fpqc.doxa.shared.toHomeScreenModel
+import io.github.fpqc.doxa.shared.withPinnedFirst
 
 enum class SharedAppToolAction {
     SETTINGS,
@@ -202,7 +202,7 @@ fun shelfBreadcrumbPath(
 
 /**
  * Generic breadcrumb path builder for platform shelf models (e.g. Android's
- * [com.aryan.reader.Shelf]) that mirror the shared parent-link structure.
+ * [io.github.fpqc.doxa.Shelf]) that mirror the shared parent-link structure.
  */
 fun <S> genericShelfBreadcrumbPath(
     currentShelfId: String?,

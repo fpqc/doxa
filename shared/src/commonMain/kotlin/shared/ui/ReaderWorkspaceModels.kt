@@ -1,13 +1,13 @@
-package com.aryan.reader.shared.ui
+package io.github.fpqc.doxa.shared.ui
 
-import com.aryan.reader.shared.PdfDisplayMode
-import com.aryan.reader.shared.ReaderAutoScrollState
-import com.aryan.reader.shared.ReaderExtrasState
-import com.aryan.reader.shared.ReaderTool
-import com.aryan.reader.shared.ReaderToolbarPreferences
-import com.aryan.reader.shared.pdf.PdfInkTool
-import com.aryan.reader.shared.pdf.SharedPdfReaderState
-import com.aryan.reader.shared.reader.ReaderSessionState
+import io.github.fpqc.doxa.shared.PdfDisplayMode
+import io.github.fpqc.doxa.shared.ReaderAutoScrollState
+import io.github.fpqc.doxa.shared.ReaderExtrasState
+import io.github.fpqc.doxa.shared.ReaderTool
+import io.github.fpqc.doxa.shared.ReaderToolbarPreferences
+import io.github.fpqc.doxa.shared.pdf.PdfInkTool
+import io.github.fpqc.doxa.shared.pdf.SharedPdfReaderState
+import io.github.fpqc.doxa.shared.reader.ReaderSessionState
 
 enum class ReaderWorkspaceKind {
     EPUB,

@@ -1,16 +1,16 @@
-package com.aryan.reader.shared
+package io.github.fpqc.doxa.shared
 
-import com.aryan.reader.paginatedreader.SemanticBlock
-import com.aryan.reader.paginatedreader.SemanticFlexContainer
-import com.aryan.reader.paginatedreader.SemanticList
-import com.aryan.reader.paginatedreader.SemanticTable
-import com.aryan.reader.paginatedreader.SemanticTextBlock
-import com.aryan.reader.paginatedreader.SemanticWrappingBlock
-import com.aryan.reader.shared.reader.ReaderPage
-import com.aryan.reader.shared.reader.ReaderSessionState
-import com.aryan.reader.shared.reader.SharedEpubBook
-import com.aryan.reader.shared.reader.SharedEpubChapter
-import com.aryan.reader.shared.reader.logSharedReaderDiagnostic
+import io.github.fpqc.doxa.paginatedreader.SemanticBlock
+import io.github.fpqc.doxa.paginatedreader.SemanticFlexContainer
+import io.github.fpqc.doxa.paginatedreader.SemanticList
+import io.github.fpqc.doxa.paginatedreader.SemanticTable
+import io.github.fpqc.doxa.paginatedreader.SemanticTextBlock
+import io.github.fpqc.doxa.paginatedreader.SemanticWrappingBlock
+import io.github.fpqc.doxa.shared.reader.ReaderPage
+import io.github.fpqc.doxa.shared.reader.ReaderSessionState
+import io.github.fpqc.doxa.shared.reader.SharedEpubBook
+import io.github.fpqc.doxa.shared.reader.SharedEpubChapter
+import io.github.fpqc.doxa.shared.reader.logSharedReaderDiagnostic
 import kotlin.math.floor
 import kotlin.math.roundToInt
 

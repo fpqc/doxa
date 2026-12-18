@@ -1,7 +1,7 @@
-package com.aryan.reader.desktop
+package io.github.fpqc.doxa.desktop
 
 import androidx.compose.ui.text.AnnotatedString
-import com.aryan.reader.shared.pdf.SharedPdfRichPageLayout
+import io.github.fpqc.doxa.shared.pdf.SharedPdfRichPageLayout
 import java.awt.image.BufferedImage
 import java.io.File
 import java.nio.file.Files

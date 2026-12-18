@@ -17,7 +17,7 @@
  *
  * mail: epistemereader@gmail.com
  */
-package com.aryan.reader
+package io.github.fpqc.doxa
 
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext

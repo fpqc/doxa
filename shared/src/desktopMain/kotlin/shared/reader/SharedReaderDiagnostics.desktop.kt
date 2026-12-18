@@ -1,4 +1,4 @@
-package com.aryan.reader.shared.reader
+package io.github.fpqc.doxa.shared.reader
 
 private const val SharedReaderDiagnosticsEnv = "EPISTEME_DESKTOP_DIAGNOSTICS"
 private const val SharedReaderDiagnosticsTagsEnv = "EPISTEME_DESKTOP_DIAGNOSTICS_TAGS"

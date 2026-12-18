@@ -1,4 +1,4 @@
-package com.aryan.reader.paginatedreader
+package io.github.fpqc.doxa.paginatedreader
 
 /**
  * List-item marker geometry, single-sourced for both native stacks (B1 step 3,

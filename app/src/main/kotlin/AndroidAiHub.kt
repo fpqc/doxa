@@ -1,9 +1,9 @@
 @file:OptIn(ExperimentalMaterial3Api::class) @file:Suppress("KotlinConstantConditions")
 
-package com.aryan.reader
+package io.github.fpqc.doxa
 
-import com.aryan.reader.shared.SummarizationResult
-import com.aryan.reader.shared.spendableDisplayText
+import io.github.fpqc.doxa.shared.SummarizationResult
+import io.github.fpqc.doxa.shared.spendableDisplayText
 
 import androidx.compose.material3.ExperimentalMaterial3Api
 
@@ -75,11 +75,11 @@ import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.media3.common.util.UnstableApi
 import android.widget.Toast
-import com.aryan.reader.paginatedreader.TtsChunk
-import com.aryan.reader.tts.TtsPlaybackManager
-import com.aryan.reader.tts.loadTtsMode
-import com.aryan.reader.tts.rememberTtsController
-import com.aryan.reader.tts.splitTextIntoChunks
+import io.github.fpqc.doxa.paginatedreader.TtsChunk
+import io.github.fpqc.doxa.tts.TtsPlaybackManager
+import io.github.fpqc.doxa.tts.loadTtsMode
+import io.github.fpqc.doxa.tts.rememberTtsController
+import io.github.fpqc.doxa.tts.splitTextIntoChunks
 import kotlinx.coroutines.launch
 import org.commonmark.node.ListItem
 import org.commonmark.node.Text
@@ -274,7 +274,7 @@ fun AiResultContentView(
     result: SummarizationResult?,
     isLoading: Boolean,
     isMainTtsActive: Boolean,
-    ttsController: com.aryan.reader.tts.TtsController,
+    ttsController: io.github.fpqc.doxa.tts.TtsController,
     ttsState: TtsPlaybackManager.TtsState,
     getAuthToken: suspend () -> String?,
     onRegenerate: (() -> Unit)? = null,
@@ -317,7 +317,7 @@ fun AiResultContentView(
                             } else {
                                 safeStringResource(
                                     R.string.ai_generated_cost,
-                                    com.aryan.reader.shared.formatAiCostDeducted(cost, walletMigrated)
+                                    io.github.fpqc.doxa.shared.formatAiCostDeducted(cost, walletMigrated)
                                 )
                             }
                         } else {

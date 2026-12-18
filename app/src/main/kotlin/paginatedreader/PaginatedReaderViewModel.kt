@@ -17,7 +17,7 @@
  *
  * mail: epistemereader@gmail.com
  */
-package com.aryan.reader.paginatedreader
+package io.github.fpqc.doxa.paginatedreader
 
 import android.content.Context
 import android.os.Build
@@ -31,9 +31,9 @@ import androidx.compose.ui.unit.Constraints
 import androidx.compose.ui.unit.Density
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
-import com.aryan.reader.epub.EpubBook
-import com.aryan.reader.paginatedreader.data.BookCacheDatabase
-import com.aryan.reader.shared.reader.ReaderTypographyLayer
+import io.github.fpqc.doxa.epub.EpubBook
+import io.github.fpqc.doxa.paginatedreader.data.BookCacheDatabase
+import io.github.fpqc.doxa.shared.reader.ReaderTypographyLayer
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow

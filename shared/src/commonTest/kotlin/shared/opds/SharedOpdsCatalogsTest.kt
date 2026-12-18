@@ -1,7 +1,7 @@
-package com.aryan.reader.shared.opds
+package io.github.fpqc.doxa.shared.opds
 
-import com.aryan.reader.shared.BookItem
-import com.aryan.reader.shared.FileType
+import io.github.fpqc.doxa.shared.BookItem
+import io.github.fpqc.doxa.shared.FileType
 import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertNull

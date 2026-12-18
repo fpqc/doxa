@@ -17,20 +17,20 @@
  *
  * mail: epistemereader@gmail.com
  */
-package com.aryan.reader.feedback
+package io.github.fpqc.doxa.feedback
 
 import android.content.Context
 import android.os.Build
 import androidx.work.CoroutineWorker
 import androidx.work.WorkerParameters
 import androidx.work.workDataOf
-import com.aryan.reader.BuildConfig
-import com.aryan.reader.data.FeedbackRepository
-import com.aryan.reader.data.FeedbackTextPayload
+import io.github.fpqc.doxa.BuildConfig
+import io.github.fpqc.doxa.data.FeedbackRepository
+import io.github.fpqc.doxa.data.FeedbackTextPayload
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
 import androidx.core.net.toUri
-import com.aryan.reader.AuthRepository
+import io.github.fpqc.doxa.AuthRepository
 
 class FeedbackWorker(
     appContext: Context,

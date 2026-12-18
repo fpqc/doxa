@@ -1,14 +1,14 @@
-package com.aryan.reader.epub
+package io.github.fpqc.doxa.epub
 
 import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.unit.Constraints
 import androidx.compose.ui.unit.Density
 import androidx.compose.ui.unit.sp
-import com.aryan.reader.epub.stream.SourceRange
-import com.aryan.reader.epub.stream.SourceText
-import com.aryan.reader.epub.stream.SourceVisibility
-import com.aryan.reader.epub.stream.SourceVisibilityCache
-import com.aryan.reader.paginatedreader.*
+import io.github.fpqc.doxa.epub.stream.SourceRange
+import io.github.fpqc.doxa.epub.stream.SourceText
+import io.github.fpqc.doxa.epub.stream.SourceVisibility
+import io.github.fpqc.doxa.epub.stream.SourceVisibilityCache
+import io.github.fpqc.doxa.paginatedreader.*
 import org.junit.Assert.*
 import org.junit.Test
 import org.junit.runner.RunWith

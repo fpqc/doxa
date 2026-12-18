@@ -1,8 +1,8 @@
-package com.aryan.reader.data
+package io.github.fpqc.doxa.data
 
 import android.graphics.Bitmap
 import android.net.Uri
-import com.aryan.reader.paginatedreader.Locator
+import io.github.fpqc.doxa.paginatedreader.Locator
 import kotlinx.coroutines.flow.Flow
 
 /** Transaction-shaped Android persistence capabilities consumed by feature coordinators. */

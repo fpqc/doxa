@@ -1,24 +1,24 @@
 @file:OptIn(kotlinx.cinterop.ExperimentalForeignApi::class)
 
-package com.aryan.reader.shared.ui
+package io.github.fpqc.doxa.shared.ui
 
-import com.aryan.reader.shared.BookItem
-import com.aryan.reader.shared.pdf.IosPdfOcrLanguagePreferences
-import com.aryan.reader.shared.pdf.IosPdfOcrTextPage
-import com.aryan.reader.shared.pdf.boundsForRange
-import com.aryan.reader.shared.pdf.buildIosPdfOcrTextPage
-import com.aryan.reader.shared.pdf.IosPdfOcrPageCache
-import com.aryan.reader.shared.pdf.SharedPdfSearchResult
-import com.aryan.reader.shared.pdf.IosPdfiumRuntime
-import com.aryan.reader.shared.pdfium.c.FPDF_CloseDocument
-import com.aryan.reader.shared.pdfium.c.FPDF_ClosePage
-import com.aryan.reader.shared.pdfium.c.FPDF_GetPageCount
-import com.aryan.reader.shared.pdfium.c.FPDF_LoadDocument
-import com.aryan.reader.shared.pdfium.c.FPDF_LoadPage
-import com.aryan.reader.shared.pdfium.c.FPDFText_LoadPage
-import com.aryan.reader.shared.pdfium.c.FPDFText_ClosePage
-import com.aryan.reader.shared.pdfium.c.FPDFText_CountChars
-import com.aryan.reader.shared.pdfium.c.FPDFText_GetText
+import io.github.fpqc.doxa.shared.BookItem
+import io.github.fpqc.doxa.shared.pdf.IosPdfOcrLanguagePreferences
+import io.github.fpqc.doxa.shared.pdf.IosPdfOcrTextPage
+import io.github.fpqc.doxa.shared.pdf.boundsForRange
+import io.github.fpqc.doxa.shared.pdf.buildIosPdfOcrTextPage
+import io.github.fpqc.doxa.shared.pdf.IosPdfOcrPageCache
+import io.github.fpqc.doxa.shared.pdf.SharedPdfSearchResult
+import io.github.fpqc.doxa.shared.pdf.IosPdfiumRuntime
+import io.github.fpqc.doxa.shared.pdfium.c.FPDF_CloseDocument
+import io.github.fpqc.doxa.shared.pdfium.c.FPDF_ClosePage
+import io.github.fpqc.doxa.shared.pdfium.c.FPDF_GetPageCount
+import io.github.fpqc.doxa.shared.pdfium.c.FPDF_LoadDocument
+import io.github.fpqc.doxa.shared.pdfium.c.FPDF_LoadPage
+import io.github.fpqc.doxa.shared.pdfium.c.FPDFText_LoadPage
+import io.github.fpqc.doxa.shared.pdfium.c.FPDFText_ClosePage
+import io.github.fpqc.doxa.shared.pdfium.c.FPDFText_CountChars
+import io.github.fpqc.doxa.shared.pdfium.c.FPDFText_GetText
 import kotlinx.cinterop.allocArray
 import kotlinx.cinterop.memScoped
 import kotlinx.cinterop.UShortVar
@@ -31,8 +31,8 @@ import kotlinx.coroutines.sync.withLock
 import kotlinx.coroutines.withContext
 import platform.Foundation.NSFileManager
 import platform.Foundation.NSURL
-import com.aryan.reader.shared.ios.acquireScopeForBookPath
-import com.aryan.reader.shared.ios.resolveIosReadablePath
+import io.github.fpqc.doxa.shared.ios.acquireScopeForBookPath
+import io.github.fpqc.doxa.shared.ios.resolveIosReadablePath
 
 private data class IosPdfSearchCacheKey(
     val path: String,
@@ -44,7 +44,7 @@ private data class IosPdfSearchCacheKey(
 
 private data class IosPdfSearchCacheEntry(
     val key: IosPdfSearchCacheKey,
-    val index: com.aryan.reader.shared.pdf.SharedPdfSearchIndex,
+    val index: io.github.fpqc.doxa.shared.pdf.SharedPdfSearchIndex,
     val ocrPages: Map<Int, IosPdfOcrTextPage>,
 )
 
@@ -105,7 +105,7 @@ private suspend fun searchIosPdfLockedScoped(
         val document = FPDF_LoadDocument(resolvedPath, password) ?: return@withPdfium null
         try {
             val pageCount = FPDF_GetPageCount(document)
-            val index = com.aryan.reader.shared.pdf.SharedPdfSearchIndex(pageCount)
+            val index = io.github.fpqc.doxa.shared.pdf.SharedPdfSearchIndex(pageCount)
             val ocrCandidates = mutableListOf<Int>()
 
             for (pageIndex in 0 until pageCount) {

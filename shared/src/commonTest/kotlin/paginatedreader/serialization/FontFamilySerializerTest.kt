@@ -1,9 +1,9 @@
-package com.aryan.reader.paginatedreader.serialization
+package io.github.fpqc.doxa.paginatedreader.serialization
 
 import androidx.compose.ui.text.SpanStyle
 import androidx.compose.ui.text.font.Font
 import androidx.compose.ui.text.font.FontFamily
-import com.aryan.reader.paginatedreader.FontFamilyMapper
+import io.github.fpqc.doxa.paginatedreader.FontFamilyMapper
 import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertNull

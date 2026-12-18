@@ -1,8 +1,8 @@
-package com.aryan.reader
+package io.github.fpqc.doxa
 
 import android.graphics.Bitmap
-import com.aryan.reader.pdf.OcrLanguage
-import com.aryan.reader.pdf.ocr.OcrResult
+import io.github.fpqc.doxa.pdf.OcrLanguage
+import io.github.fpqc.doxa.pdf.ocr.OcrResult
 import timber.log.Timber
 
 object OcrEngine {

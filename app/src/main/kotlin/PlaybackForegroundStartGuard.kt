@@ -1,4 +1,4 @@
-package com.aryan.reader
+package io.github.fpqc.doxa
 
 import android.app.NotificationChannel
 import android.app.NotificationManager
@@ -26,7 +26,7 @@ import timber.log.Timber
  * So the obligation is met here instead, with the notification Media3 would have posted — same id
  * and channel, so real playback replaces it rather than adding a second entry — and only for as
  * long as the start could still become real playback: a start that never becomes playback gives
- * the started state up again, the same way [com.aryan.reader.tts.TtsService] already handles its
+ * the started state up again, the same way [io.github.fpqc.doxa.tts.TtsService] already handles its
  * own starts. Unlike TTS's "preparing" notification there is no known content behind this start,
  * so the placeholder is silent and asks the platform to defer showing it.
  */

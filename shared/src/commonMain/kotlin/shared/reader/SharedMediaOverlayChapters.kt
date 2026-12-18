@@ -1,4 +1,4 @@
-package com.aryan.reader.shared.reader
+package io.github.fpqc.doxa.shared.reader
 
 /**
  * Which spine item narrates which reader chapter.

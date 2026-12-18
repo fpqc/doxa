@@ -80,7 +80,7 @@ def generate(deploy):
           '\n    <group android:translateX="31.04" android:translateY="32.16" android:scaleX="0.28" android:scaleY="0.28">' +
           f'\n        <path android:pathData="{glyph}" android:fillColor="#FFFFFFFF"/>\n    </group>\n</vector>')
     layers = "\n".join(f'        "{d}" to Color(0xFF{colour[1:]}),' for d, colour in paths)
-    write(BRAND / "AppIconArtwork.kt", 'package com.aryan.reader.shared.ui\n\nimport androidx.compose.ui.graphics.Color\n\n'
+    write(BRAND / "AppIconArtwork.kt", 'package io.github.fpqc.doxa.shared.ui\n\nimport androidx.compose.ui.graphics.Color\n\n'
           '// Generated from branding/app-icon/source/doxa.svg.\ninternal object AppIconArtwork {\n'
           '    const val viewportWidth = 164f\n    const val viewportHeight = 156f\n'
           f'    val layers = listOf(\n{layers}\n    )\n}}')

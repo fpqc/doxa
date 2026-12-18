@@ -1,9 +1,9 @@
-package com.aryan.reader
+package io.github.fpqc.doxa
 
 import android.content.Context
 import android.net.Uri
 import androidx.core.content.edit
-import com.aryan.reader.shared.SyncedFolder
+import io.github.fpqc.doxa.shared.SyncedFolder
 import java.io.File
 import java.nio.charset.StandardCharsets
 import java.security.MessageDigest

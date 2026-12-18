@@ -1,4 +1,4 @@
-package com.aryan.reader.shared
+package io.github.fpqc.doxa.shared
 
 /** Portable inventory of PDF sidecars. Platforms only discover and execute these artifacts. */
 data class PdfAnnotationArtifactInventory(

@@ -1,6 +1,6 @@
-package com.aryan.reader.shared.pdf
+package io.github.fpqc.doxa.shared.pdf
 
-import com.aryan.reader.shared.ui.sharedAndroidMobileApplicationContext
+import io.github.fpqc.doxa.shared.ui.sharedAndroidMobileApplicationContext
 
 /**
  * Android actual of the OCR selection gate. Mirrors PdfPreferences

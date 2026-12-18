@@ -1,4 +1,4 @@
-package com.aryan.reader.shared.docparse
+package io.github.fpqc.doxa.shared.docparse
 
 /**
  * Desktop JVM actual that keeps using the hand-written converter until the

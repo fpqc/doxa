@@ -1,6 +1,6 @@
-package com.aryan.reader.shared.search
+package io.github.fpqc.doxa.shared.search
 
-import com.aryan.reader.shared.readerWordStartMatchOffsets
+import io.github.fpqc.doxa.shared.readerWordStartMatchOffsets
 import kotlin.math.max
 
 /**

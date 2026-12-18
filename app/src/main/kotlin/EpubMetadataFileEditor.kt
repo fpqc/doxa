@@ -1,16 +1,16 @@
-package com.aryan.reader
+package io.github.fpqc.doxa
 
 import android.content.Context
 import android.net.Uri
 import androidx.core.net.toUri
 import androidx.documentfile.provider.DocumentFile
-import com.aryan.reader.data.BookMetadataEdit
-import com.aryan.reader.data.RecentFileItem
-import com.aryan.reader.shared.reader.SharedEpubCoverSnapshot
-import com.aryan.reader.shared.reader.SharedEpubCoverUpdate
-import com.aryan.reader.shared.reader.SharedEpubMetadataEditor
-import com.aryan.reader.shared.reader.SharedEpubMetadataSnapshot
-import com.aryan.reader.shared.reader.SharedEpubMetadataUpdate
+import io.github.fpqc.doxa.data.BookMetadataEdit
+import io.github.fpqc.doxa.data.RecentFileItem
+import io.github.fpqc.doxa.shared.reader.SharedEpubCoverSnapshot
+import io.github.fpqc.doxa.shared.reader.SharedEpubCoverUpdate
+import io.github.fpqc.doxa.shared.reader.SharedEpubMetadataEditor
+import io.github.fpqc.doxa.shared.reader.SharedEpubMetadataSnapshot
+import io.github.fpqc.doxa.shared.reader.SharedEpubMetadataUpdate
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
 import java.io.File

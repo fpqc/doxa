@@ -1,4 +1,4 @@
-package com.aryan.reader.shared
+package io.github.fpqc.doxa.shared
 
 /**
  * Engine (Cloud / Device) selection for surfaces that follow the reader until the user

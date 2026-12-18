@@ -1,4 +1,4 @@
-package com.aryan.reader
+package io.github.fpqc.doxa
 
 import android.content.Context
 import androidx.compose.runtime.Composable
@@ -13,22 +13,22 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.platform.LocalContext
 import androidx.core.content.edit
 import androidx.media3.common.util.UnstableApi
-import com.aryan.reader.shared.CloudTtsBackend
-import com.aryan.reader.shared.ReaderCloudTtsVoices
-import com.aryan.reader.shared.ReaderFishVoice
-import com.aryan.reader.shared.resolveCloudTtsBackend
-import com.aryan.reader.shared.ui.LocalSharedStringResolver
-import com.aryan.reader.shared.ui.SharedMobileReaderTtsSettingsSheet
-import com.aryan.reader.shared.ui.toggleSharedMobileTtsVoiceFavorite
-import com.aryan.reader.tts.AndroidSharedMobileEpubCloudTts
-import com.aryan.reader.tts.SharedMobileEpubTtsAdapter
-import com.aryan.reader.tts.TtsPlaybackManager
-import com.aryan.reader.tts.googleCloudWorkerTtsUrl
-import com.aryan.reader.tts.loadCloudVoiceLanguage
-import com.aryan.reader.tts.loadTtsFavoriteVoices
-import com.aryan.reader.tts.saveCloudVoiceLanguage
-import com.aryan.reader.tts.saveTtsFavoriteVoices
-import com.aryan.reader.tts.saveTtsSpeakerName
+import io.github.fpqc.doxa.shared.CloudTtsBackend
+import io.github.fpqc.doxa.shared.ReaderCloudTtsVoices
+import io.github.fpqc.doxa.shared.ReaderFishVoice
+import io.github.fpqc.doxa.shared.resolveCloudTtsBackend
+import io.github.fpqc.doxa.shared.ui.LocalSharedStringResolver
+import io.github.fpqc.doxa.shared.ui.SharedMobileReaderTtsSettingsSheet
+import io.github.fpqc.doxa.shared.ui.toggleSharedMobileTtsVoiceFavorite
+import io.github.fpqc.doxa.tts.AndroidSharedMobileEpubCloudTts
+import io.github.fpqc.doxa.tts.SharedMobileEpubTtsAdapter
+import io.github.fpqc.doxa.tts.TtsPlaybackManager
+import io.github.fpqc.doxa.tts.googleCloudWorkerTtsUrl
+import io.github.fpqc.doxa.tts.loadCloudVoiceLanguage
+import io.github.fpqc.doxa.tts.loadTtsFavoriteVoices
+import io.github.fpqc.doxa.tts.saveCloudVoiceLanguage
+import io.github.fpqc.doxa.tts.saveTtsFavoriteVoices
+import io.github.fpqc.doxa.tts.saveTtsSpeakerName
 import timber.log.Timber
 
 /**

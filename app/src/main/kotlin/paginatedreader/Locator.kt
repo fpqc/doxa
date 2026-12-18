@@ -17,18 +17,18 @@
  *
  * mail: epistemereader@gmail.com
  */
-package com.aryan.reader.paginatedreader
+package io.github.fpqc.doxa.paginatedreader
 
 import android.content.Context
 import timber.log.Timber
 import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.unit.Constraints
 import androidx.compose.ui.unit.Density
-import com.aryan.reader.epub.EpubBook
-import com.aryan.reader.epub.EpubChapter
-import com.aryan.reader.epub.contentFilePath
-import com.aryan.reader.paginatedreader.data.BookCacheDao
-import com.aryan.reader.paginatedreader.data.ProcessedChapter
+import io.github.fpqc.doxa.epub.EpubBook
+import io.github.fpqc.doxa.epub.EpubChapter
+import io.github.fpqc.doxa.epub.contentFilePath
+import io.github.fpqc.doxa.paginatedreader.data.BookCacheDao
+import io.github.fpqc.doxa.paginatedreader.data.ProcessedChapter
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.sync.withLock
@@ -38,8 +38,8 @@ import kotlinx.serialization.decodeFromByteArray
 import kotlinx.serialization.encodeToByteArray
 import kotlinx.serialization.protobuf.ProtoBuf
 import java.io.File
-import com.aryan.reader.shared.reader.MOBILE_EPUB_MAX_LOCATOR_ON_DEMAND_HTML_BYTES
-import com.aryan.reader.shared.reader.MOBILE_EPUB_MAX_LOCATOR_ON_DEMAND_HTML_CHARS
+import io.github.fpqc.doxa.shared.reader.MOBILE_EPUB_MAX_LOCATOR_ON_DEMAND_HTML_BYTES
+import io.github.fpqc.doxa.shared.reader.MOBILE_EPUB_MAX_LOCATOR_ON_DEMAND_HTML_CHARS
 
 typealias Locator = ReaderNavigationTarget
 
@@ -215,7 +215,7 @@ class LocatorConverter(
     private suspend fun getProcessedChapterSafely(bookId: String, chapterIndex: Int): ProcessedChapter? {
         return try {
             val generation = bookCacheDao.getProcessedBook(bookId)?.processingVersion
-            if (generation != com.aryan.reader.paginatedreader.data.LATEST_PROCESSING_VERSION) return null
+            if (generation != io.github.fpqc.doxa.paginatedreader.data.LATEST_PROCESSING_VERSION) return null
             bookCacheDao.getProcessedChapter(bookId = bookId, chapterIndex = chapterIndex)
         } catch (e: OutOfMemoryError) {
             Timber.e(e, "Out of memory while loading locator cache for chapter $chapterIndex")
@@ -280,7 +280,7 @@ class LocatorConverter(
                     // Offsets come from the splitter rather than a search for each chunk's first
                     // word, which drifts by the whitespace the split removed and so records a
                     // position earlier than the text it names.
-                    com.aryan.reader.tts.splitTextIntoChunksWithSourceOffsets(block.text)
+                    io.github.fpqc.doxa.tts.splitTextIntoChunksWithSourceOffsets(block.text)
                         .forEach { span ->
                             chunks.add(
                                 TtsChunk(

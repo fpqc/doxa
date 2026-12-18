@@ -1,6 +1,6 @@
-package com.aryan.reader.shared.docparse
+package io.github.fpqc.doxa.shared.docparse
 
-import com.aryan.reader.shared.reader.decodeEpubEntities
+import io.github.fpqc.doxa.shared.reader.decodeEpubEntities
 
 /**
  * The document's own outline, turned into reader chapters and a table of contents.

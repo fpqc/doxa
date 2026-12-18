@@ -1,7 +1,7 @@
-package com.aryan.reader.paginatedreader.data
+package io.github.fpqc.doxa.paginatedreader.data
 
-import com.aryan.reader.epub.SourcePoint
-import com.aryan.reader.paginatedreader.Locator
+import io.github.fpqc.doxa.epub.SourcePoint
+import io.github.fpqc.doxa.paginatedreader.Locator
 
 /** Native locators have a block-relative displayed offset, including the
  * parser slice origin. Only the full authored offset survives a mask change. */

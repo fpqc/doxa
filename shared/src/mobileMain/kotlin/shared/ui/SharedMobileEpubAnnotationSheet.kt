@@ -1,4 +1,4 @@
-package com.aryan.reader.shared.ui
+package io.github.fpqc.doxa.shared.ui
 
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.background
@@ -60,20 +60,20 @@ import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.text.font.FontStyle
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
-import com.aryan.reader.shared.CUSTOM_HIGHLIGHT_COLOR_ID_PREFIX
-import com.aryan.reader.shared.HighlightStyle
-import com.aryan.reader.shared.ReaderHighlightPalette
-import com.aryan.reader.shared.readerPaletteSwatchColor
-import com.aryan.reader.shared.UserHighlight
-import com.aryan.reader.shared.generated.resources.Res
-import com.aryan.reader.shared.generated.resources.copy
-import com.aryan.reader.shared.generated.resources.dictionary
-import com.aryan.reader.shared.generated.resources.font_background
-import com.aryan.reader.shared.generated.resources.format_underlined
-import com.aryan.reader.shared.generated.resources.format_underlined_squiggle
-import com.aryan.reader.shared.generated.resources.search
-import com.aryan.reader.shared.generated.resources.strikethrough
-import com.aryan.reader.shared.generated.resources.translate
+import io.github.fpqc.doxa.shared.CUSTOM_HIGHLIGHT_COLOR_ID_PREFIX
+import io.github.fpqc.doxa.shared.HighlightStyle
+import io.github.fpqc.doxa.shared.ReaderHighlightPalette
+import io.github.fpqc.doxa.shared.readerPaletteSwatchColor
+import io.github.fpqc.doxa.shared.UserHighlight
+import io.github.fpqc.doxa.shared.generated.resources.Res
+import io.github.fpqc.doxa.shared.generated.resources.copy
+import io.github.fpqc.doxa.shared.generated.resources.dictionary
+import io.github.fpqc.doxa.shared.generated.resources.font_background
+import io.github.fpqc.doxa.shared.generated.resources.format_underlined
+import io.github.fpqc.doxa.shared.generated.resources.format_underlined_squiggle
+import io.github.fpqc.doxa.shared.generated.resources.search
+import io.github.fpqc.doxa.shared.generated.resources.strikethrough
+import io.github.fpqc.doxa.shared.generated.resources.translate
 import org.jetbrains.compose.resources.DrawableResource
 import org.jetbrains.compose.resources.painterResource
 

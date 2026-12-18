@@ -1,4 +1,4 @@
-package com.aryan.reader.shared.ui
+package io.github.fpqc.doxa.shared.ui
 
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
@@ -28,11 +28,11 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
-import com.aryan.reader.shared.DefaultReaderCustomBrightness
-import com.aryan.reader.shared.MinimumReaderCustomBrightness
-import com.aryan.reader.shared.normalizeReaderBrightness
-import com.aryan.reader.shared.reader.ReaderScreenOrientationMode
-import com.aryan.reader.shared.stepReaderBrightness
+import io.github.fpqc.doxa.shared.DefaultReaderCustomBrightness
+import io.github.fpqc.doxa.shared.MinimumReaderCustomBrightness
+import io.github.fpqc.doxa.shared.normalizeReaderBrightness
+import io.github.fpqc.doxa.shared.reader.ReaderScreenOrientationMode
+import io.github.fpqc.doxa.shared.stepReaderBrightness
 import kotlin.math.roundToInt
 
 @OptIn(ExperimentalMaterial3Api::class)

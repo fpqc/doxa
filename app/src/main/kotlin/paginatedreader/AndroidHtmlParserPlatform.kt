@@ -1,8 +1,8 @@
-package com.aryan.reader.paginatedreader
+package io.github.fpqc.doxa.paginatedreader
 
 import android.graphics.BitmapFactory
 import androidx.compose.ui.text.font.FontFamily
-import com.aryan.reader.epub.safeFileInRoot
+import io.github.fpqc.doxa.epub.safeFileInRoot
 import java.io.File
 import java.net.URLDecoder
 import java.nio.file.Paths

@@ -1,10 +1,10 @@
-package com.aryan.reader.pdf
+package io.github.fpqc.doxa.pdf
 
 import android.graphics.RectF
-import com.aryan.reader.shared.pdf.PdfEmbeddedAnnotationThreadItem
-import com.aryan.reader.shared.pdf.PdfPageBounds
-import com.aryan.reader.shared.pdf.PdfiumAnnotationSubtype
-import com.aryan.reader.shared.pdf.buildPdfEmbeddedAnnotationThreadPlan
+import io.github.fpqc.doxa.shared.pdf.PdfEmbeddedAnnotationThreadItem
+import io.github.fpqc.doxa.shared.pdf.PdfPageBounds
+import io.github.fpqc.doxa.shared.pdf.PdfiumAnnotationSubtype
+import io.github.fpqc.doxa.shared.pdf.buildPdfEmbeddedAnnotationThreadPlan
 
 data class EmbeddedAnnotation(
     val index: Int,

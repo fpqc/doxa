@@ -1,4 +1,4 @@
-package com.aryan.reader.shared.pdf
+package io.github.fpqc.doxa.shared.pdf
 
 import androidx.compose.ui.text.AnnotatedString
 import androidx.compose.ui.text.SpanStyle

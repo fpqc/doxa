@@ -1,4 +1,4 @@
-package com.aryan.reader
+package io.github.fpqc.doxa
 
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.ui.test.assertCountEquals
@@ -8,8 +8,8 @@ import androidx.compose.ui.test.onAllNodesWithTag
 import androidx.compose.ui.test.onNodeWithTag
 import androidx.compose.ui.test.performClick
 import androidx.test.ext.junit.runners.AndroidJUnit4
-import com.aryan.reader.shared.ui.MobileUnifiedLibrarySection
-import com.aryan.reader.shared.ui.SharedAndroidUnifiedScaffold
+import io.github.fpqc.doxa.shared.ui.MobileUnifiedLibrarySection
+import io.github.fpqc.doxa.shared.ui.SharedAndroidUnifiedScaffold
 import com.google.common.truth.Truth.assertThat
 import org.junit.Rule
 import org.junit.Test

@@ -1,8 +1,8 @@
-package com.aryan.reader.shared.ios
+package io.github.fpqc.doxa.shared.ios
 
-import com.aryan.reader.shared.opds.SharedOpdsStreamRequest
-import com.aryan.reader.shared.ui.SharedMobileEpubStreamPageLoader
-import com.aryan.reader.shared.ui.SharedMobileEpubStreamPageResponse
+import io.github.fpqc.doxa.shared.opds.SharedOpdsStreamRequest
+import io.github.fpqc.doxa.shared.ui.SharedMobileEpubStreamPageLoader
+import io.github.fpqc.doxa.shared.ui.SharedMobileEpubStreamPageResponse
 import kotlin.coroutines.cancellation.CancellationException
 
 /**

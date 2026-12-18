@@ -1,4 +1,4 @@
-package com.aryan.reader.epubreader
+package io.github.fpqc.doxa.epubreader
 
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertNull

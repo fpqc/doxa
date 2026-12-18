@@ -1,10 +1,10 @@
 // src\oss
-package com.aryan.reader
+package io.github.fpqc.doxa
 
 import android.app.Activity
 import android.content.Context
-import com.aryan.reader.data.ProductDetailsEntity
-import com.aryan.reader.data.PurchaseEntity
+import io.github.fpqc.doxa.data.ProductDetailsEntity
+import io.github.fpqc.doxa.data.PurchaseEntity
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.asStateFlow

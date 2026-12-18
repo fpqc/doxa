@@ -1,14 +1,14 @@
-package com.aryan.reader.epubreader
+package io.github.fpqc.doxa.epubreader
 
 import androidx.compose.runtime.Stable
 import androidx.compose.runtime.State
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
-import com.aryan.reader.shared.SharedListeningActivity
-import com.aryan.reader.shared.SharedNowListeningBarState
-import com.aryan.reader.shared.SharedReaderTtsAvailability
-import com.aryan.reader.shared.sharedReaderTtsAvailability
+import io.github.fpqc.doxa.shared.SharedListeningActivity
+import io.github.fpqc.doxa.shared.SharedNowListeningBarState
+import io.github.fpqc.doxa.shared.SharedReaderTtsAvailability
+import io.github.fpqc.doxa.shared.sharedReaderTtsAvailability
 
 /**
  * The reader's listen transport, its read-aloud gate and the two UI flags that hang off both.

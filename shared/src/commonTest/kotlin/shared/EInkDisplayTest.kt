@@ -1,16 +1,16 @@
-package com.aryan.reader.shared
+package io.github.fpqc.doxa.shared
 
 import androidx.compose.animation.core.FiniteAnimationSpec
 import androidx.compose.animation.core.SnapSpec
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.luminance
 import androidx.compose.ui.graphics.toArgb
-import com.aryan.reader.shared.reader.ReaderHtmlDocumentBuilder
-import com.aryan.reader.shared.reader.ReaderReadingMode
-import com.aryan.reader.shared.reader.ReaderSettings
-import com.aryan.reader.shared.reader.SharedEpubBook
-import com.aryan.reader.shared.reader.SharedEpubChapter
-import com.aryan.reader.shared.reader.toDocumentAppearanceCss
+import io.github.fpqc.doxa.shared.reader.ReaderHtmlDocumentBuilder
+import io.github.fpqc.doxa.shared.reader.ReaderReadingMode
+import io.github.fpqc.doxa.shared.reader.ReaderSettings
+import io.github.fpqc.doxa.shared.reader.SharedEpubBook
+import io.github.fpqc.doxa.shared.reader.SharedEpubChapter
+import io.github.fpqc.doxa.shared.reader.toDocumentAppearanceCss
 import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertFalse

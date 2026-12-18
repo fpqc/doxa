@@ -1,6 +1,6 @@
-package com.aryan.reader.shared.ios
+package io.github.fpqc.doxa.shared.ios
 
-import com.aryan.reader.shared.AccountAuthProvider
+import io.github.fpqc.doxa.shared.AccountAuthProvider
 import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertTrue

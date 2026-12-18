@@ -1,4 +1,4 @@
-package com.aryan.reader.shared.reader
+package io.github.fpqc.doxa.shared.reader
 
 /**
  * Portable strict-XML document model shared by the EPUB package loader and the

@@ -1,6 +1,6 @@
 @file:OptIn(kotlinx.cinterop.ExperimentalForeignApi::class)
 
-package com.aryan.reader.shared.ui
+package io.github.fpqc.doxa.shared.ui
 
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
@@ -9,32 +9,32 @@ import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.graphics.toComposeImageBitmap
-import com.aryan.reader.shared.BookItem
-import com.aryan.reader.shared.pdf.PdfPageBounds
-import com.aryan.reader.shared.pdf.PdfReverseColorMode
-import com.aryan.reader.shared.pdf.PdfZoomTileRequest
-import com.aryan.reader.shared.pdf.PDF_ZOOM_RENDER_SETTLE_MILLIS
-import com.aryan.reader.shared.pdf.PDF_ZOOM_TILE_CACHE_MAX_BYTES
-import com.aryan.reader.shared.pdf.PdfTileLruCache
-import com.aryan.reader.shared.pdf.planPdfZoomTiles
-import com.aryan.reader.shared.pdf.IosPdfiumRuntime
-import com.aryan.reader.shared.pdf.IosPdfOcrLanguagePreferences
-import com.aryan.reader.shared.pdf.IosPdfOcrPageCache
-import com.aryan.reader.shared.ios.IosPdfPerformanceMetrics
-import com.aryan.reader.shared.pdfium.c.FPDFBitmap_Create
-import com.aryan.reader.shared.pdfium.c.FPDFBitmap_Destroy
-import com.aryan.reader.shared.pdfium.c.FPDFBitmap_FillRect
-import com.aryan.reader.shared.pdfium.c.FPDFBitmap_GetBuffer
-import com.aryan.reader.shared.pdfium.c.FPDFBitmap_GetStride
-import com.aryan.reader.shared.pdfium.c.FPDF_CloseDocument
-import com.aryan.reader.shared.pdfium.c.FPDF_ClosePage
-import com.aryan.reader.shared.pdfium.c.FPDF_GetPageCount
-import com.aryan.reader.shared.pdfium.c.FPDF_GetLastError
-import com.aryan.reader.shared.pdfium.c.FPDF_GetPageHeightF
-import com.aryan.reader.shared.pdfium.c.FPDF_GetPageWidthF
-import com.aryan.reader.shared.pdfium.c.FPDF_LoadDocument
-import com.aryan.reader.shared.pdfium.c.FPDF_LoadPage
-import com.aryan.reader.shared.pdfium.c.FPDF_RenderPageBitmap
+import io.github.fpqc.doxa.shared.BookItem
+import io.github.fpqc.doxa.shared.pdf.PdfPageBounds
+import io.github.fpqc.doxa.shared.pdf.PdfReverseColorMode
+import io.github.fpqc.doxa.shared.pdf.PdfZoomTileRequest
+import io.github.fpqc.doxa.shared.pdf.PDF_ZOOM_RENDER_SETTLE_MILLIS
+import io.github.fpqc.doxa.shared.pdf.PDF_ZOOM_TILE_CACHE_MAX_BYTES
+import io.github.fpqc.doxa.shared.pdf.PdfTileLruCache
+import io.github.fpqc.doxa.shared.pdf.planPdfZoomTiles
+import io.github.fpqc.doxa.shared.pdf.IosPdfiumRuntime
+import io.github.fpqc.doxa.shared.pdf.IosPdfOcrLanguagePreferences
+import io.github.fpqc.doxa.shared.pdf.IosPdfOcrPageCache
+import io.github.fpqc.doxa.shared.ios.IosPdfPerformanceMetrics
+import io.github.fpqc.doxa.shared.pdfium.c.FPDFBitmap_Create
+import io.github.fpqc.doxa.shared.pdfium.c.FPDFBitmap_Destroy
+import io.github.fpqc.doxa.shared.pdfium.c.FPDFBitmap_FillRect
+import io.github.fpqc.doxa.shared.pdfium.c.FPDFBitmap_GetBuffer
+import io.github.fpqc.doxa.shared.pdfium.c.FPDFBitmap_GetStride
+import io.github.fpqc.doxa.shared.pdfium.c.FPDF_CloseDocument
+import io.github.fpqc.doxa.shared.pdfium.c.FPDF_ClosePage
+import io.github.fpqc.doxa.shared.pdfium.c.FPDF_GetPageCount
+import io.github.fpqc.doxa.shared.pdfium.c.FPDF_GetLastError
+import io.github.fpqc.doxa.shared.pdfium.c.FPDF_GetPageHeightF
+import io.github.fpqc.doxa.shared.pdfium.c.FPDF_GetPageWidthF
+import io.github.fpqc.doxa.shared.pdfium.c.FPDF_LoadDocument
+import io.github.fpqc.doxa.shared.pdfium.c.FPDF_LoadPage
+import io.github.fpqc.doxa.shared.pdfium.c.FPDF_RenderPageBitmap
 import cnames.structs.fpdf_page_t__
 import kotlinx.cinterop.allocArray
 import kotlinx.cinterop.addressOf
@@ -57,8 +57,8 @@ import platform.posix.memcpy
 import kotlin.math.roundToInt
 import kotlin.time.TimeSource
 import kotlin.coroutines.coroutineContext
-import com.aryan.reader.shared.ios.acquireScopeForBookPath
-import com.aryan.reader.shared.ios.resolveIosReadablePath
+import io.github.fpqc.doxa.shared.ios.acquireScopeForBookPath
+import io.github.fpqc.doxa.shared.ios.resolveIosReadablePath
 
 @Composable
 internal actual fun rememberSharedMobilePdfPageRender(

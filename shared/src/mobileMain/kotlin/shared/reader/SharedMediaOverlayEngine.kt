@@ -1,6 +1,6 @@
-package com.aryan.reader.shared.reader
+package io.github.fpqc.doxa.shared.reader
 
-import com.aryan.reader.shared.BookItem
+import io.github.fpqc.doxa.shared.BookItem
 
 /**
  * A media overlay engine a reader screen can drive, plus the one thing it cannot work out itself.

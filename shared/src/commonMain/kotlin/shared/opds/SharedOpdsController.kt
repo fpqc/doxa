@@ -1,4 +1,4 @@
-package com.aryan.reader.shared.opds
+package io.github.fpqc.doxa.shared.opds
 
 class SharedOpdsController(
     private val repository: SharedOpdsRepository,

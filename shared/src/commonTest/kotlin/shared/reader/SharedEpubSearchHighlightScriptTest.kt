@@ -1,4 +1,4 @@
-package com.aryan.reader.shared.reader
+package io.github.fpqc.doxa.shared.reader
 
 import kotlin.test.Test
 import kotlin.test.assertTrue

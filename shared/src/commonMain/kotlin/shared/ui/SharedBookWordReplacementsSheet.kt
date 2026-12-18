@@ -1,4 +1,4 @@
-package com.aryan.reader.shared.ui
+package io.github.fpqc.doxa.shared.ui
 
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -48,9 +48,9 @@ import androidx.compose.ui.text.input.KeyboardCapitalization
 import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
-import com.aryan.reader.shared.ReaderBookReplacementEngine
-import com.aryan.reader.shared.ReaderBookReplacementPreferences
-import com.aryan.reader.shared.ReaderWordReplacementRule
+import io.github.fpqc.doxa.shared.ReaderBookReplacementEngine
+import io.github.fpqc.doxa.shared.ReaderBookReplacementPreferences
+import io.github.fpqc.doxa.shared.ReaderWordReplacementRule
 
 data class SharedBookWordReplacementLabels(
     val title: String,

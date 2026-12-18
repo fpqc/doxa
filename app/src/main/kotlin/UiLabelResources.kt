@@ -1,8 +1,8 @@
-package com.aryan.reader
+package io.github.fpqc.doxa
 
 import androidx.annotation.StringRes
-import com.aryan.reader.shared.sharedAppLanguageOptions
-import com.aryan.reader.shared.sharedAppLanguageSearchMatches
+import io.github.fpqc.doxa.shared.sharedAppLanguageOptions
+import io.github.fpqc.doxa.shared.sharedAppLanguageSearchMatches
 
 data class AppLanguageOption(
     val tag: String?,

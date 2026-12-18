@@ -1,4 +1,4 @@
-package com.aryan.reader.shared.ui
+package io.github.fpqc.doxa.shared.ui
 
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.background
@@ -43,17 +43,17 @@ import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.foundation.layout.height
-import com.aryan.reader.shared.reader.MaxPerceptionLinesInsetFraction
-import com.aryan.reader.shared.reader.MaxPerceptionLinesLineWidthDp
-import com.aryan.reader.shared.reader.MaxPerceptionLinesOpacity
-import com.aryan.reader.shared.reader.MinPerceptionLinesInsetFraction
-import com.aryan.reader.shared.reader.MinPerceptionLinesLineWidthDp
-import com.aryan.reader.shared.reader.MinPerceptionLinesOpacity
-import com.aryan.reader.shared.reader.ReaderPerceptionLinesSettings
-import com.aryan.reader.shared.reader.hasCustomSliderValues
-import com.aryan.reader.shared.reader.hasPerceptionLineBand
-import com.aryan.reader.shared.reader.perceptionLineCenterXs
-import com.aryan.reader.shared.reader.withDefaultSliderValues
+import io.github.fpqc.doxa.shared.reader.MaxPerceptionLinesInsetFraction
+import io.github.fpqc.doxa.shared.reader.MaxPerceptionLinesLineWidthDp
+import io.github.fpqc.doxa.shared.reader.MaxPerceptionLinesOpacity
+import io.github.fpqc.doxa.shared.reader.MinPerceptionLinesInsetFraction
+import io.github.fpqc.doxa.shared.reader.MinPerceptionLinesLineWidthDp
+import io.github.fpqc.doxa.shared.reader.MinPerceptionLinesOpacity
+import io.github.fpqc.doxa.shared.reader.ReaderPerceptionLinesSettings
+import io.github.fpqc.doxa.shared.reader.hasCustomSliderValues
+import io.github.fpqc.doxa.shared.reader.hasPerceptionLineBand
+import io.github.fpqc.doxa.shared.reader.perceptionLineCenterXs
+import io.github.fpqc.doxa.shared.reader.withDefaultSliderValues
 import kotlin.math.roundToInt
 
 object SharedPerceptionLinesAxTags {
@@ -145,7 +145,7 @@ private fun sharedPerceptionLinesLabels(): SharedPerceptionLinesLabels = SharedP
 
 /**
  * Perception-lines settings, reachable from either bar (the tool ships hidden, see
- * [com.aryan.reader.shared.ReaderTool.PERCEPTION_LINES], so a reader adds it first).
+ * [io.github.fpqc.doxa.shared.ReaderTool.PERCEPTION_LINES], so a reader adds it first).
  *
  * The switch comes first because the common case is "show it for this hard paragraph and move on";
  * colour, opacity, width and position stay in the same sheet rather than a settings screen, since

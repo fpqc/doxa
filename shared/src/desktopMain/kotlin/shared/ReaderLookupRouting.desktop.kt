@@ -1,4 +1,4 @@
-package com.aryan.reader.shared
+package io.github.fpqc.doxa.shared
 
 /**
  * Desktop opens external lookup URLs directly (SharedReaderChrome) and has no

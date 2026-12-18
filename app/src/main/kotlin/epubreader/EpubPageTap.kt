@@ -1,4 +1,4 @@
-package com.aryan.reader.epubreader
+package io.github.fpqc.doxa.epubreader
 
 /** Zones are physical. Reading direction only changes the turn they request. */
 internal enum class EpubPageTap(private val step: Int) {

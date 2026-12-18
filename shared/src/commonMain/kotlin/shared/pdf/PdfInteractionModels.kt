@@ -1,10 +1,10 @@
-package com.aryan.reader.shared.pdf
+package io.github.fpqc.doxa.shared.pdf
 
 import kotlin.math.abs
 import kotlin.math.atan2
 
 import androidx.compose.ui.graphics.Color
-import com.aryan.reader.shared.HighlightStyle
+import io.github.fpqc.doxa.shared.HighlightStyle
 import kotlinx.serialization.Serializable
 import kotlinx.serialization.decodeFromString
 import kotlinx.serialization.encodeToString

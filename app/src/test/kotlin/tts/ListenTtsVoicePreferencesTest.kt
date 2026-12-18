@@ -1,4 +1,4 @@
-package com.aryan.reader.tts
+package io.github.fpqc.doxa.tts
 
 import android.content.Context
 import androidx.media3.common.util.UnstableApi
@@ -82,7 +82,7 @@ class ListenTtsVoicePreferencesTest {
     @Test
     fun `listen native voice distinguishes system default from inherit`() {
         // Absent key inherits the Reader device voice.
-        com.aryan.reader.saveNativeVoice(context, "reader-voice")
+        io.github.fpqc.doxa.saveNativeVoice(context, "reader-voice")
 
         assertEquals("reader-voice", loadListenNativeVoice(context))
 

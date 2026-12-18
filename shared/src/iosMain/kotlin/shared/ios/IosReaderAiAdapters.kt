@@ -1,25 +1,25 @@
 @file:OptIn(kotlinx.cinterop.ExperimentalForeignApi::class)
 
-package com.aryan.reader.shared.ios
+package io.github.fpqc.doxa.shared.ios
 
-import com.aryan.reader.shared.AiAdapter
-import com.aryan.reader.shared.AiDefinitionResult
-import com.aryan.reader.shared.AiKeySaveError
-import com.aryan.reader.shared.AiKeySaveResult
-import com.aryan.reader.shared.ReaderAiByokSettings
-import com.aryan.reader.shared.ReaderAiFeature
-import com.aryan.reader.shared.ReaderByokTextRequest
-import com.aryan.reader.shared.ReaderByokTextRequestResult
-import com.aryan.reader.shared.ReaderByokTextRequests
-import com.aryan.reader.shared.RecapResult
-import com.aryan.reader.shared.SummarizationResult
-import com.aryan.reader.shared.mapSpendGuardHttpError
-import com.aryan.reader.shared.mapSpendGuardStreamError
-import com.aryan.reader.shared.hasSpendableBalance
-import com.aryan.reader.shared.isFishVoiceListCacheFresh
-import com.aryan.reader.shared.maskedReaderAiKey
-import com.aryan.reader.shared.normalizeAiKeyEntry
-import com.aryan.reader.shared.normalizedAiKeyEntry
+import io.github.fpqc.doxa.shared.AiAdapter
+import io.github.fpqc.doxa.shared.AiDefinitionResult
+import io.github.fpqc.doxa.shared.AiKeySaveError
+import io.github.fpqc.doxa.shared.AiKeySaveResult
+import io.github.fpqc.doxa.shared.ReaderAiByokSettings
+import io.github.fpqc.doxa.shared.ReaderAiFeature
+import io.github.fpqc.doxa.shared.ReaderByokTextRequest
+import io.github.fpqc.doxa.shared.ReaderByokTextRequestResult
+import io.github.fpqc.doxa.shared.ReaderByokTextRequests
+import io.github.fpqc.doxa.shared.RecapResult
+import io.github.fpqc.doxa.shared.SummarizationResult
+import io.github.fpqc.doxa.shared.mapSpendGuardHttpError
+import io.github.fpqc.doxa.shared.mapSpendGuardStreamError
+import io.github.fpqc.doxa.shared.hasSpendableBalance
+import io.github.fpqc.doxa.shared.isFishVoiceListCacheFresh
+import io.github.fpqc.doxa.shared.maskedReaderAiKey
+import io.github.fpqc.doxa.shared.normalizeAiKeyEntry
+import io.github.fpqc.doxa.shared.normalizedAiKeyEntry
 import kotlin.time.Clock
 import kotlinx.cinterop.ExperimentalForeignApi
 import kotlinx.cinterop.alloc
@@ -292,13 +292,13 @@ internal fun iosSaveFishLanguageFilter(selection: String) {
  * carries no per-user data); empty results are never cached.
  */
 private data class IosCachedFishVoices(
-    val voices: List<com.aryan.reader.shared.ReaderFishVoice>,
+    val voices: List<io.github.fpqc.doxa.shared.ReaderFishVoice>,
     val fetchedAtMs: Long
 )
 
 private val iosFishVoicesCache = mutableMapOf<String, IosCachedFishVoices>()
 
-private fun iosCachedFishVoices(cacheKey: String): List<com.aryan.reader.shared.ReaderFishVoice>? {
+private fun iosCachedFishVoices(cacheKey: String): List<io.github.fpqc.doxa.shared.ReaderFishVoice>? {
     val cached = iosFishVoicesCache[cacheKey] ?: return null
     if (!isFishVoiceListCacheFresh(cached.fetchedAtMs, Clock.System.now().toEpochMilliseconds())) {
         iosFishVoicesCache.remove(cacheKey)
@@ -307,7 +307,7 @@ private fun iosCachedFishVoices(cacheKey: String): List<com.aryan.reader.shared.
     return cached.voices
 }
 
-private fun iosStoreFishVoices(cacheKey: String, voices: List<com.aryan.reader.shared.ReaderFishVoice>) {
+private fun iosStoreFishVoices(cacheKey: String, voices: List<io.github.fpqc.doxa.shared.ReaderFishVoice>) {
     iosFishVoicesCache[cacheKey] = IosCachedFishVoices(voices, Clock.System.now().toEpochMilliseconds())
 }
 
@@ -564,7 +564,7 @@ internal class IosReaderAiAdapter(
      * chapter aborts with its error so spend-gate tokens still route.
      */
     internal suspend fun recapChained(
-        request: com.aryan.reader.shared.ReaderRecapRequest,
+        request: io.github.fpqc.doxa.shared.ReaderRecapRequest,
         onProgress: (String) -> Unit = {},
         onUpdate: (String) -> Unit = {},
     ): RecapResult {
@@ -613,7 +613,7 @@ internal class IosReaderAiAdapter(
     private fun hasByokModel(feature: ReaderAiFeature): Boolean {
         val settings = settingsProvider().sanitized()
         val modelId = settings.modelIdFor(feature)
-        val model = com.aryan.reader.shared.readerAiModelById(modelId) ?: return false
+        val model = io.github.fpqc.doxa.shared.readerAiModelById(modelId) ?: return false
         return settings.apiKeyFor(model.provider).isNotBlank()
     }
 
@@ -966,7 +966,7 @@ internal suspend fun iosFetchFishVoices(
     fishKey: String,
     workerBaseUrl: String,
     authToken: String?,
-): List<com.aryan.reader.shared.ReaderFishVoice> {
+): List<io.github.fpqc.doxa.shared.ReaderFishVoice> {
     if (fishKey.isNotBlank()) {
         val cacheKey = "byok:$fishKey"
         iosCachedFishVoices(cacheKey)?.let { return it }
@@ -1009,7 +1009,7 @@ internal suspend fun iosFetchFishVoices(
             ?.ifBlank { voice["id"]?.jsonPrimitive?.contentOrNull }
             .orEmpty()
         if (referenceId.isBlank()) return@mapNotNull null
-        com.aryan.reader.shared.ReaderFishVoice(
+        io.github.fpqc.doxa.shared.ReaderFishVoice(
             id = voice["id"]?.jsonPrimitive?.contentOrNull?.ifBlank { referenceId } ?: referenceId,
             referenceId = referenceId,
             title = voice["name"]?.jsonPrimitive?.contentOrNull
@@ -1029,8 +1029,8 @@ private suspend fun iosFetchFishModelPages(
     selfOnly: Boolean,
     maxPages: Int = 4,
     pageSize: Int = 100,
-): List<com.aryan.reader.shared.ReaderFishVoice> {
-    val voices = mutableListOf<com.aryan.reader.shared.ReaderFishVoice>()
+): List<io.github.fpqc.doxa.shared.ReaderFishVoice> {
+    val voices = mutableListOf<io.github.fpqc.doxa.shared.ReaderFishVoice>()
     repeat(maxPages) { index ->
         // NOTE: the listing endpoint is NOT under /v1 (/v1/model 404s).
         // Fish Official's catalog for the public side: the professional
@@ -1055,7 +1055,7 @@ private suspend fun iosFetchFishModelPages(
     return voices
 }
 
-private fun iosFishVoiceFromModel(element: JsonElement): com.aryan.reader.shared.ReaderFishVoice? {
+private fun iosFishVoiceFromModel(element: JsonElement): io.github.fpqc.doxa.shared.ReaderFishVoice? {
     val model = runCatching { element.jsonObject }.getOrNull() ?: return null
     // Skip voices that cannot synthesize; `state` is absent on older entries.
     val state = model["state"]?.jsonPrimitive?.contentOrNull
@@ -1073,7 +1073,7 @@ private fun iosFishVoiceFromModel(element: JsonElement): com.aryan.reader.shared
     val languages = model["languages"]?.jsonArray?.mapNotNull {
         it.jsonPrimitive.contentOrNull?.takeIf(String::isNotBlank)
     }.orEmpty()
-    return com.aryan.reader.shared.ReaderFishVoice(
+    return io.github.fpqc.doxa.shared.ReaderFishVoice(
         id = referenceId,
         referenceId = referenceId,
         title = model["title"]?.jsonPrimitive?.contentOrNull

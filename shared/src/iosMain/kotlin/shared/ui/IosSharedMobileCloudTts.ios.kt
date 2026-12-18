@@ -3,49 +3,49 @@
     kotlin.io.encoding.ExperimentalEncodingApi::class,
 )
 
-package com.aryan.reader.shared.ui
+package io.github.fpqc.doxa.shared.ui
 
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
-import com.aryan.reader.shared.CloudTtsPlaybackMonitorPolicy
-import com.aryan.reader.shared.CloudTtsBackend
-import com.aryan.reader.shared.DEFAULT_CLOUD_TTS_SPEAKER_ID
-import com.aryan.reader.shared.GEMINI_CLOUD_TTS_MODEL
-import com.aryan.reader.shared.GEMINI_CLOUD_TTS_MODEL_ID
-import com.aryan.reader.shared.GEMINI_TTS_MODEL_LITE
-import com.aryan.reader.shared.ReaderAiByokSettings
-import com.aryan.reader.shared.ReaderCloudTtsState
-import com.aryan.reader.shared.ReaderTtsCacheChapter
-import com.aryan.reader.shared.ReaderTtsCacheSummary
-import com.aryan.reader.shared.READER_TTS_AUDIO_SESSION_HANDOFF_GRACE_MS
-import com.aryan.reader.shared.ReaderTtsChunk
-import com.aryan.reader.shared.ReaderTtsProgress
-import com.aryan.reader.shared.ReaderVoiceSampleState
-import com.aryan.reader.shared.readerTtsCacheDisplayLabel
-import com.aryan.reader.shared.readerTtsCacheSpeakerId
-import com.aryan.reader.shared.LocalTtsInterruptionAction
-import com.aryan.reader.shared.LocalTtsInterruptionEvent
-import com.aryan.reader.shared.LocalTtsInterruptionState
-import com.aryan.reader.shared.FISH_TTS_MODEL as FISH_TTS_MODEL_DEFAULT
-import com.aryan.reader.shared.FISH_TTS_MODEL_ID
-import com.aryan.reader.shared.formatMicrosUsd
-import com.aryan.reader.shared.formatSpendGuardCountdown
-import com.aryan.reader.shared.hasSpendableBalance
-import com.aryan.reader.shared.parseSpendGuardError
-import com.aryan.reader.shared.parseSpendGuardSentinel
-import com.aryan.reader.shared.spendGuardSentinel
-import com.aryan.reader.shared.compareByNatural
-import com.aryan.reader.shared.ios.IOS_TTS_WORKER_URL
-import com.aryan.reader.shared.ios.IosReaderAiHttpClient
-import com.aryan.reader.shared.reduce
-import com.aryan.reader.shared.resolveCloudTtsBackend
-import com.aryan.reader.shared.sha256
-import com.aryan.reader.shared.ios.IosTtsAudioInterruption
-import com.aryan.reader.shared.ios.IosTtsAudioInterruptionMonitor
-import com.aryan.reader.shared.ios.IosTtsAudioSessionTeardown
-import com.aryan.reader.shared.ios.iosCloudTtsTraceLog
-import com.aryan.reader.shared.ios.iosTtsStartLog
+import io.github.fpqc.doxa.shared.CloudTtsPlaybackMonitorPolicy
+import io.github.fpqc.doxa.shared.CloudTtsBackend
+import io.github.fpqc.doxa.shared.DEFAULT_CLOUD_TTS_SPEAKER_ID
+import io.github.fpqc.doxa.shared.GEMINI_CLOUD_TTS_MODEL
+import io.github.fpqc.doxa.shared.GEMINI_CLOUD_TTS_MODEL_ID
+import io.github.fpqc.doxa.shared.GEMINI_TTS_MODEL_LITE
+import io.github.fpqc.doxa.shared.ReaderAiByokSettings
+import io.github.fpqc.doxa.shared.ReaderCloudTtsState
+import io.github.fpqc.doxa.shared.ReaderTtsCacheChapter
+import io.github.fpqc.doxa.shared.ReaderTtsCacheSummary
+import io.github.fpqc.doxa.shared.READER_TTS_AUDIO_SESSION_HANDOFF_GRACE_MS
+import io.github.fpqc.doxa.shared.ReaderTtsChunk
+import io.github.fpqc.doxa.shared.ReaderTtsProgress
+import io.github.fpqc.doxa.shared.ReaderVoiceSampleState
+import io.github.fpqc.doxa.shared.readerTtsCacheDisplayLabel
+import io.github.fpqc.doxa.shared.readerTtsCacheSpeakerId
+import io.github.fpqc.doxa.shared.LocalTtsInterruptionAction
+import io.github.fpqc.doxa.shared.LocalTtsInterruptionEvent
+import io.github.fpqc.doxa.shared.LocalTtsInterruptionState
+import io.github.fpqc.doxa.shared.FISH_TTS_MODEL as FISH_TTS_MODEL_DEFAULT
+import io.github.fpqc.doxa.shared.FISH_TTS_MODEL_ID
+import io.github.fpqc.doxa.shared.formatMicrosUsd
+import io.github.fpqc.doxa.shared.formatSpendGuardCountdown
+import io.github.fpqc.doxa.shared.hasSpendableBalance
+import io.github.fpqc.doxa.shared.parseSpendGuardError
+import io.github.fpqc.doxa.shared.parseSpendGuardSentinel
+import io.github.fpqc.doxa.shared.spendGuardSentinel
+import io.github.fpqc.doxa.shared.compareByNatural
+import io.github.fpqc.doxa.shared.ios.IOS_TTS_WORKER_URL
+import io.github.fpqc.doxa.shared.ios.IosReaderAiHttpClient
+import io.github.fpqc.doxa.shared.reduce
+import io.github.fpqc.doxa.shared.resolveCloudTtsBackend
+import io.github.fpqc.doxa.shared.sha256
+import io.github.fpqc.doxa.shared.ios.IosTtsAudioInterruption
+import io.github.fpqc.doxa.shared.ios.IosTtsAudioInterruptionMonitor
+import io.github.fpqc.doxa.shared.ios.IosTtsAudioSessionTeardown
+import io.github.fpqc.doxa.shared.ios.iosCloudTtsTraceLog
+import io.github.fpqc.doxa.shared.ios.iosTtsStartLog
 import kotlinx.cinterop.ObjCSignatureOverride
 import kotlinx.cinterop.addressOf
 import kotlinx.cinterop.usePinned
@@ -1716,7 +1716,7 @@ internal class IosSharedMobileCloudTts : SharedMobileEpubCloudTts {
         settings.ttsModel.substringAfter(':', "").ifBlank { FISH_TTS_MODEL_DEFAULT }
 
     private fun cloudTtsModeEnabled(): Boolean =
-        com.aryan.reader.shared.isCloudTtsModelEnabled(settings.ttsModel)
+        io.github.fpqc.doxa.shared.isCloudTtsModelEnabled(settings.ttsModel)
 
     private fun hasActiveSession(): Boolean = chunks.isNotEmpty() && (state.isLoading || state.isPlaying || state.isPaused)
 

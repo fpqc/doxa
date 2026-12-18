@@ -1,4 +1,4 @@
-package com.aryan.reader.data
+package io.github.fpqc.doxa.data
 
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse

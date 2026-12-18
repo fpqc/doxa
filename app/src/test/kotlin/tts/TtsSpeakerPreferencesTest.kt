@@ -1,4 +1,4 @@
-package com.aryan.reader.tts
+package io.github.fpqc.doxa.tts
 
 import android.content.Context
 import org.junit.Assert.assertEquals

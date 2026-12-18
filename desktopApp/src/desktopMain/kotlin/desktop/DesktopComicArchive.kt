@@ -1,10 +1,10 @@
-package com.aryan.reader.desktop
+package io.github.fpqc.doxa.desktop
 
-import com.aryan.reader.shared.FileType
-import com.aryan.reader.shared.SharedFileCapabilities
-import com.aryan.reader.shared.isComicInfoArchivePath
-import com.aryan.reader.shared.opds.OpdsCatalog
-import com.aryan.reader.shared.opds.OpdsStreamReference
+import io.github.fpqc.doxa.shared.FileType
+import io.github.fpqc.doxa.shared.SharedFileCapabilities
+import io.github.fpqc.doxa.shared.isComicInfoArchivePath
+import io.github.fpqc.doxa.shared.opds.OpdsCatalog
+import io.github.fpqc.doxa.shared.opds.OpdsStreamReference
 import com.sun.jna.Library
 import com.sun.jna.Native
 import com.sun.jna.Pointer

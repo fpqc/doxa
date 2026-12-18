@@ -1,8 +1,8 @@
-package com.aryan.reader.epubreader
+package io.github.fpqc.doxa.epubreader
 
-import com.aryan.reader.epub.EpubBook
-import com.aryan.reader.epub.EpubChapter
-import com.aryan.reader.paginatedreader.AndroidHtmlResourceResolver
+import io.github.fpqc.doxa.epub.EpubBook
+import io.github.fpqc.doxa.epub.EpubChapter
+import io.github.fpqc.doxa.paginatedreader.AndroidHtmlResourceResolver
 import org.jsoup.Jsoup
 import org.jsoup.nodes.Element
 import java.io.File
@@ -10,9 +10,9 @@ import java.net.URI
 import java.net.URLDecoder
 import java.nio.charset.StandardCharsets
 import java.util.Base64
-import com.aryan.reader.shared.reader.ReaderImageSourceIdentity
-import com.aryan.reader.shared.reader.SharedEpubDrawerImage
-import com.aryan.reader.shared.reader.isSharedEpubSvgSource
+import io.github.fpqc.doxa.shared.reader.ReaderImageSourceIdentity
+import io.github.fpqc.doxa.shared.reader.SharedEpubDrawerImage
+import io.github.fpqc.doxa.shared.reader.isSharedEpubSvgSource
 
 data class EpubReaderImageReference(
     val id: String,

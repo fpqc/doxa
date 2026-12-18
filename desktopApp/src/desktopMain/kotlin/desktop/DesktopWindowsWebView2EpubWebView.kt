@@ -1,4 +1,4 @@
-package com.aryan.reader.desktop
+package io.github.fpqc.doxa.desktop
 
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.fillMaxSize
@@ -25,12 +25,12 @@ import androidx.compose.ui.layout.onSizeChanged
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
-import com.aryan.reader.shared.EpubAnnotationSerializer
-import com.aryan.reader.shared.ReaderLocator
-import com.aryan.reader.shared.UserHighlight
-import com.aryan.reader.shared.reader.ReaderReadingMode
-import com.aryan.reader.shared.ui.ReaderContentNavigationTarget
-import com.aryan.reader.shared.ui.readerString
+import io.github.fpqc.doxa.shared.EpubAnnotationSerializer
+import io.github.fpqc.doxa.shared.ReaderLocator
+import io.github.fpqc.doxa.shared.UserHighlight
+import io.github.fpqc.doxa.shared.reader.ReaderReadingMode
+import io.github.fpqc.doxa.shared.ui.ReaderContentNavigationTarget
+import io.github.fpqc.doxa.shared.ui.readerString
 import kotlinx.coroutines.delay
 import org.eclipse.swt.SWT
 import org.eclipse.swt.awt.SWT_AWT

@@ -1,4 +1,4 @@
-package com.aryan.reader.shared.ios
+package io.github.fpqc.doxa.shared.ios
 
 /**
  * A reference to a book that lives in a user-linked folder, owned by the

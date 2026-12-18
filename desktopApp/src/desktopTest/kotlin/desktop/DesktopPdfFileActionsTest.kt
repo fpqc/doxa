@@ -1,12 +1,12 @@
-package com.aryan.reader.desktop
+package io.github.fpqc.doxa.desktop
 
 import androidx.compose.ui.text.AnnotatedString
-import com.aryan.reader.shared.pdf.PdfAnnotationKind
-import com.aryan.reader.shared.pdf.PdfInkTool
-import com.aryan.reader.shared.pdf.PdfPageBounds
-import com.aryan.reader.shared.pdf.PdfPagePoint
-import com.aryan.reader.shared.pdf.SharedPdfAnnotation
-import com.aryan.reader.shared.pdf.SharedPdfRichPageLayout
+import io.github.fpqc.doxa.shared.pdf.PdfAnnotationKind
+import io.github.fpqc.doxa.shared.pdf.PdfInkTool
+import io.github.fpqc.doxa.shared.pdf.PdfPageBounds
+import io.github.fpqc.doxa.shared.pdf.PdfPagePoint
+import io.github.fpqc.doxa.shared.pdf.SharedPdfAnnotation
+import io.github.fpqc.doxa.shared.pdf.SharedPdfRichPageLayout
 import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertFalse

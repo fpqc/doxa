@@ -1,4 +1,4 @@
-package com.aryan.reader.tts
+package io.github.fpqc.doxa.tts
 
 import android.content.Context
 import androidx.media3.common.AudioAttributes
@@ -8,9 +8,9 @@ import androidx.media3.common.Player
 import androidx.media3.common.util.UnstableApi
 import androidx.media3.datasource.RawResourceDataSource
 import androidx.media3.exoplayer.ExoPlayer
-import com.aryan.reader.R
-import com.aryan.reader.logMediaTransport
-import com.aryan.reader.playerTransportSnapshot
+import io.github.fpqc.doxa.R
+import io.github.fpqc.doxa.logMediaTransport
+import io.github.fpqc.doxa.playerTransportSnapshot
 
 /**
  * Keeps a silent, looping audio stream active in this app's own process while direct-local TTS

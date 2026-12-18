@@ -1,9 +1,9 @@
-package com.aryan.reader.tts
+package io.github.fpqc.doxa.tts
 
 import android.os.Binder
 import android.os.Bundle
 import android.os.Parcel
-import com.aryan.reader.paginatedreader.TtsChunk
+import io.github.fpqc.doxa.paginatedreader.TtsChunk
 import org.junit.Assert.*
 import org.junit.Test
 import org.junit.runner.RunWith

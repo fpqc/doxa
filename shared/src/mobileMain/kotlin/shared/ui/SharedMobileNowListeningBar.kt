@@ -1,4 +1,4 @@
-package com.aryan.reader.shared.ui
+package io.github.fpqc.doxa.shared.ui
 
 import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.fadeIn
@@ -40,9 +40,9 @@ import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
-import com.aryan.reader.shared.SharedListeningActivity
-import com.aryan.reader.shared.SharedNowListeningAction
-import com.aryan.reader.shared.SharedNowListeningBarState
+import io.github.fpqc.doxa.shared.SharedListeningActivity
+import io.github.fpqc.doxa.shared.SharedNowListeningAction
+import io.github.fpqc.doxa.shared.SharedNowListeningBarState
 
 /**
  * The in-reader "Now listening" bar.

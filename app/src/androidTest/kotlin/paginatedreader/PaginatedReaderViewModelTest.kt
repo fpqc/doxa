@@ -1,4 +1,4 @@
-package com.aryan.reader.paginatedreader
+package io.github.fpqc.doxa.paginatedreader
 
 import android.content.Context
 import android.os.Build
@@ -17,9 +17,9 @@ import androidx.compose.ui.unit.Density
 import androidx.test.core.app.ApplicationProvider
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import androidx.test.filters.SdkSuppress
-import com.aryan.reader.shared.SearchResult
-import com.aryan.reader.epub.EpubBook
-import com.aryan.reader.paginatedreader.TextContentBlock
+import io.github.fpqc.doxa.shared.SearchResult
+import io.github.fpqc.doxa.epub.EpubBook
+import io.github.fpqc.doxa.paginatedreader.TextContentBlock
 import com.google.common.truth.Truth.assertThat
 import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.flow.Flow

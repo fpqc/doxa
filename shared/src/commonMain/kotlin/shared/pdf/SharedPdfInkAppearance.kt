@@ -1,4 +1,4 @@
-package com.aryan.reader.shared.pdf
+package io.github.fpqc.doxa.shared.pdf
 
 /**
  * PDF content-stream body for an ink annotation's normal appearance (`/AP /N`).

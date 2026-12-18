@@ -1,4 +1,4 @@
-package com.aryan.reader
+package io.github.fpqc.doxa
 
 import android.content.Context
 import androidx.compose.ui.graphics.Color

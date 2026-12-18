@@ -1,4 +1,4 @@
-package com.aryan.reader
+package io.github.fpqc.doxa
 
 import com.google.common.truth.Truth.assertThat
 import org.junit.Test

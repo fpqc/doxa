@@ -1,13 +1,13 @@
-package com.aryan.reader.epubreader
+package io.github.fpqc.doxa.epubreader
 
-import com.aryan.reader.isModBuild
-import com.aryan.reader.shared.ReaderToolbarPreferences
-import com.aryan.reader.shared.ui.SharedMobileEpubToolbarTools
-import com.aryan.reader.shared.ui.SharedToolbarFlatItem
-import com.aryan.reader.shared.ui.SharedToolbarFlatItemType
-import com.aryan.reader.shared.ui.SharedToolbarSection
-import com.aryan.reader.shared.ui.buildSharedEpubToolbarItems
-import com.aryan.reader.shared.ui.sanitizeSharedToolbarPlaceholders
+import io.github.fpqc.doxa.isModBuild
+import io.github.fpqc.doxa.shared.ReaderToolbarPreferences
+import io.github.fpqc.doxa.shared.ui.SharedMobileEpubToolbarTools
+import io.github.fpqc.doxa.shared.ui.SharedToolbarFlatItem
+import io.github.fpqc.doxa.shared.ui.SharedToolbarFlatItemType
+import io.github.fpqc.doxa.shared.ui.SharedToolbarSection
+import io.github.fpqc.doxa.shared.ui.buildSharedEpubToolbarItems
+import io.github.fpqc.doxa.shared.ui.sanitizeSharedToolbarPlaceholders
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertTrue

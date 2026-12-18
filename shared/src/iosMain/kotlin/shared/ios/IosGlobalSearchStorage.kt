@@ -1,11 +1,11 @@
 @file:OptIn(kotlinx.cinterop.ExperimentalForeignApi::class, kotlinx.cinterop.BetaInteropApi::class)
 
-package com.aryan.reader.shared.ios
+package io.github.fpqc.doxa.shared.ios
 
-import com.aryan.reader.shared.search.SharedGlobalSearchPersistedBookIndex
-import com.aryan.reader.shared.search.SharedGlobalSearchPersistedMetadata
-import com.aryan.reader.shared.search.SharedGlobalSearchStorage
-import com.aryan.reader.shared.search.toMetadata
+import io.github.fpqc.doxa.shared.search.SharedGlobalSearchPersistedBookIndex
+import io.github.fpqc.doxa.shared.search.SharedGlobalSearchPersistedMetadata
+import io.github.fpqc.doxa.shared.search.SharedGlobalSearchStorage
+import io.github.fpqc.doxa.shared.search.toMetadata
 import kotlinx.cinterop.BetaInteropApi
 import kotlinx.cinterop.ExperimentalForeignApi
 import kotlinx.cinterop.addressOf

@@ -1,14 +1,14 @@
-package com.aryan.reader.shared
+package io.github.fpqc.doxa.shared
 
 import androidx.compose.ui.graphics.Color
-import com.aryan.reader.shared.pdf.SharedPdfReaderViewport
-import com.aryan.reader.shared.reader.ReaderBookmark
-import com.aryan.reader.shared.reader.ReaderPageSpreadMode
-import com.aryan.reader.shared.reader.ReaderReadingMode
-import com.aryan.reader.shared.reader.ReaderSettings
-import com.aryan.reader.shared.reader.DefaultIosPdfReaderSettings
-import com.aryan.reader.shared.reader.DefaultPdfReaderSettings
-import com.aryan.reader.shared.reader.SharedReaderTextAlign
+import io.github.fpqc.doxa.shared.pdf.SharedPdfReaderViewport
+import io.github.fpqc.doxa.shared.reader.ReaderBookmark
+import io.github.fpqc.doxa.shared.reader.ReaderPageSpreadMode
+import io.github.fpqc.doxa.shared.reader.ReaderReadingMode
+import io.github.fpqc.doxa.shared.reader.ReaderSettings
+import io.github.fpqc.doxa.shared.reader.DefaultIosPdfReaderSettings
+import io.github.fpqc.doxa.shared.reader.DefaultPdfReaderSettings
+import io.github.fpqc.doxa.shared.reader.SharedReaderTextAlign
 import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertFalse

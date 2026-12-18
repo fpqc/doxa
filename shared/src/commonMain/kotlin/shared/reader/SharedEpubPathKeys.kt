@@ -1,4 +1,4 @@
-package com.aryan.reader.shared.reader
+package io.github.fpqc.doxa.shared.reader
 
 /**
  * Percent-decodes an EPUB href. Malformed escapes are kept verbatim instead of throwing, because

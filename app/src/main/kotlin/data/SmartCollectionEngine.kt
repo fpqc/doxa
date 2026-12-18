@@ -1,12 +1,12 @@
-package com.aryan.reader.data
+package io.github.fpqc.doxa.data
 
-import com.aryan.reader.toSharedBookItem
-import com.aryan.reader.shared.SmartCollectionEngine as SharedSmartCollectionEngine
+import io.github.fpqc.doxa.toSharedBookItem
+import io.github.fpqc.doxa.shared.SmartCollectionEngine as SharedSmartCollectionEngine
 
-typealias SmartField = com.aryan.reader.shared.SmartField
-typealias SmartOperator = com.aryan.reader.shared.SmartOperator
-typealias SmartRule = com.aryan.reader.shared.SmartRule
-typealias SmartCollectionDefinition = com.aryan.reader.shared.SmartCollectionDefinition
+typealias SmartField = io.github.fpqc.doxa.shared.SmartField
+typealias SmartOperator = io.github.fpqc.doxa.shared.SmartOperator
+typealias SmartRule = io.github.fpqc.doxa.shared.SmartRule
+typealias SmartCollectionDefinition = io.github.fpqc.doxa.shared.SmartCollectionDefinition
 
 object SmartCollectionEngine {
     fun toJson(definition: SmartCollectionDefinition): String =

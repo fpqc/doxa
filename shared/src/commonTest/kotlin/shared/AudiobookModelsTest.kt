@@ -1,4 +1,4 @@
-package com.aryan.reader.shared
+package io.github.fpqc.doxa.shared
 
 import kotlin.test.Test
 import kotlin.test.assertEquals
@@ -252,7 +252,7 @@ class AudiobookModelsTest {
 
     @Test
     fun `listen narrated chapters map spine overlays onto listen chapters`() {
-        val index = com.aryan.reader.shared.reader.SharedMediaOverlayIndex(
+        val index = io.github.fpqc.doxa.shared.reader.SharedMediaOverlayIndex(
             smilPathBySpineItem = mapOf(0 to "OEBPS/p0.smil", 2 to "OEBPS/p2.smil"),
             contentPathBySpineItem = mapOf(0 to "OEBPS/p0.xhtml", 1 to "OEBPS/p1.xhtml", 2 to "OEBPS/p2.xhtml"),
             smilIdBySpineItem = mapOf(0 to "s0", 2 to "s2"),
@@ -270,7 +270,7 @@ class AudiobookModelsTest {
         assertEquals(setOf(0, 2), info.narratedChapterIndices)
         val empty = sharedListenMediaOverlayInfo(
             paths,
-            com.aryan.reader.shared.reader.SharedMediaOverlayIndex.EMPTY,
+            io.github.fpqc.doxa.shared.reader.SharedMediaOverlayIndex.EMPTY,
         )
         assertTrue(!empty.hasNarration)
     }

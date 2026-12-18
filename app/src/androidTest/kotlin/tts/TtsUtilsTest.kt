@@ -1,5 +1,5 @@
 // TtsUtilsTest.kt
-package com.aryan.reader.tts
+package io.github.fpqc.doxa.tts
 
 import com.google.common.truth.Truth.assertThat
 import org.junit.Test

@@ -1,10 +1,10 @@
-package com.aryan.reader.shared.ui
+package io.github.fpqc.doxa.shared.ui
 
-import com.aryan.reader.shared.BookItem
-import com.aryan.reader.shared.FileType
-import com.aryan.reader.shared.ReaderLocator
-import com.aryan.reader.shared.ReaderTabKind
-import com.aryan.reader.shared.SharedReaderScreenState
+import io.github.fpqc.doxa.shared.BookItem
+import io.github.fpqc.doxa.shared.FileType
+import io.github.fpqc.doxa.shared.ReaderLocator
+import io.github.fpqc.doxa.shared.ReaderTabKind
+import io.github.fpqc.doxa.shared.SharedReaderScreenState
 import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertNull

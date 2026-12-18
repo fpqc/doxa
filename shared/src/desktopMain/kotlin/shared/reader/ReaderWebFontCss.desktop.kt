@@ -1,4 +1,4 @@
-package com.aryan.reader.shared.reader
+package io.github.fpqc.doxa.shared.reader
 
 /** The desktop reader has no file-backed reader face; keep the system stack. */
 internal actual fun readerWebFontFaceSource(

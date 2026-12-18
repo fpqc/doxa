@@ -1,7 +1,7 @@
-package com.aryan.reader.paginatedreader
+package io.github.fpqc.doxa.paginatedreader
 
-import com.aryan.reader.ReaderFontDiagnosticsTag
-import com.aryan.reader.readerFontDiagnosticSummary
+import io.github.fpqc.doxa.ReaderFontDiagnosticsTag
+import io.github.fpqc.doxa.readerFontDiagnosticSummary
 import timber.log.Timber
 import java.io.File
 

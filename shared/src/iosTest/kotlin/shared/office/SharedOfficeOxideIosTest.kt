@@ -1,6 +1,6 @@
-package com.aryan.reader.shared.office
+package io.github.fpqc.doxa.shared.office
 
-import com.aryan.reader.shared.ios.writeIosZipArchive
+import io.github.fpqc.doxa.shared.ios.writeIosZipArchive
 import kotlinx.cinterop.ExperimentalForeignApi
 import kotlinx.cinterop.addressOf
 import kotlinx.cinterop.usePinned

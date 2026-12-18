@@ -1,4 +1,4 @@
-package com.aryan.reader.paginatedreader
+package io.github.fpqc.doxa.paginatedreader
 
 /** Absolute source offsets, relative displayed offsets. A generated mark can
  * occupy display space without consuming authored text. */

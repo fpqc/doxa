@@ -1,5 +1,5 @@
 // BaseTtsSynthesizerTest.kt
-package com.aryan.reader.tts
+package io.github.fpqc.doxa.tts
 
 import android.speech.tts.TextToSpeech
 import androidx.test.core.app.ApplicationProvider

@@ -1,7 +1,7 @@
-package com.aryan.reader.shared.ui
+package io.github.fpqc.doxa.shared.ui
 
-import com.aryan.reader.shared.BookItem
-import com.aryan.reader.shared.pdf.SharedPdfSearchResult
+import io.github.fpqc.doxa.shared.BookItem
+import io.github.fpqc.doxa.shared.pdf.SharedPdfSearchResult
 
 internal expect suspend fun searchSharedMobilePdf(
     book: BookItem,

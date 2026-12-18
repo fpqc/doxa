@@ -1,4 +1,4 @@
-package com.aryan.reader
+package io.github.fpqc.doxa
 
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
@@ -21,7 +21,7 @@ class FileTypeResolverTest {
         assertEquals(FileType.HTML, resolveFileTypeFromName("table.csv"))
         assertEquals(FileType.HTML, resolveFileTypeFromName("script.kt"))
         assertEquals(FileType.HTML, resolveFileTypeFromName("payload.json.txt"))
-        assertEquals(com.aryan.reader.shared.SharedFileCapabilities.resolveFileTypeForName("payload.json.txt"), resolveFileTypeFromName("payload.json.txt"))
+        assertEquals(io.github.fpqc.doxa.shared.SharedFileCapabilities.resolveFileTypeForName("payload.json.txt"), resolveFileTypeFromName("payload.json.txt"))
     }
 
     @Test

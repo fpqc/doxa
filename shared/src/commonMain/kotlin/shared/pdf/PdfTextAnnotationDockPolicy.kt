@@ -1,4 +1,4 @@
-package com.aryan.reader.shared.pdf
+package io.github.fpqc.doxa.shared.pdf
 
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.toArgb
@@ -9,7 +9,7 @@ import androidx.compose.ui.unit.sp
 import kotlin.math.max
 import kotlin.math.min
 import androidx.compose.runtime.*
-import com.aryan.reader.shared.DockLocation
+import io.github.fpqc.doxa.shared.DockLocation
 
 enum class PdfTextDockColorMenuMode { PALETTE, SPECTRUM }
 

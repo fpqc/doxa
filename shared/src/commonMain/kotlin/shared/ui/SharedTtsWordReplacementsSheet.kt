@@ -1,4 +1,4 @@
-package com.aryan.reader.shared.ui
+package io.github.fpqc.doxa.shared.ui
 
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.lazy.LazyColumn
@@ -17,11 +17,11 @@ import androidx.compose.ui.text.input.KeyboardCapitalization
 import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
-import com.aryan.reader.shared.ReaderTtsReplacementBookSettings
-import com.aryan.reader.shared.ReaderTtsReplacementEngine
-import com.aryan.reader.shared.ReaderTtsReplacementPreferences
-import com.aryan.reader.shared.ReaderTtsReplacementRule
-import com.aryan.reader.shared.ReaderTtsReplacementSuggestions
+import io.github.fpqc.doxa.shared.ReaderTtsReplacementBookSettings
+import io.github.fpqc.doxa.shared.ReaderTtsReplacementEngine
+import io.github.fpqc.doxa.shared.ReaderTtsReplacementPreferences
+import io.github.fpqc.doxa.shared.ReaderTtsReplacementRule
+import io.github.fpqc.doxa.shared.ReaderTtsReplacementSuggestions
 
 data class SharedTtsWordReplacementLabels(
     val title: String, val currentBook: String, val close: String,

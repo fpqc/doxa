@@ -1,4 +1,4 @@
-package com.aryan.reader.shared.ui
+package io.github.fpqc.doxa.shared.ui
 
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
@@ -70,25 +70,25 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
-import com.aryan.reader.shared.LocalEInkDisplay
-import com.aryan.reader.shared.filterReaderTocEntries
-import com.aryan.reader.shared.ReaderHighlightPalette
-import com.aryan.reader.shared.ReaderLocator
-import com.aryan.reader.shared.ReaderTool
-import com.aryan.reader.shared.ReaderToolbarPreferences
-import com.aryan.reader.shared.UserHighlight
-import com.aryan.reader.shared.currentTimestamp
-import com.aryan.reader.shared.reader.PaginatedReaderState
-import com.aryan.reader.shared.reader.ReaderImageReference
-import com.aryan.reader.shared.reader.ReaderBookmark
-import com.aryan.reader.shared.reader.ReaderEngine
-import com.aryan.reader.shared.reader.ReaderLinkTarget
-import com.aryan.reader.shared.reader.ReaderReadingMode
-import com.aryan.reader.shared.reader.ReaderSessionState
-import com.aryan.reader.shared.reader.ReaderSpreadLayout
-import com.aryan.reader.shared.reader.SharedEpubTocEntry
-import com.aryan.reader.shared.reader.logSharedReaderDiagnostic
-import com.aryan.reader.shared.reader.readerImageReferences
+import io.github.fpqc.doxa.shared.LocalEInkDisplay
+import io.github.fpqc.doxa.shared.filterReaderTocEntries
+import io.github.fpqc.doxa.shared.ReaderHighlightPalette
+import io.github.fpqc.doxa.shared.ReaderLocator
+import io.github.fpqc.doxa.shared.ReaderTool
+import io.github.fpqc.doxa.shared.ReaderToolbarPreferences
+import io.github.fpqc.doxa.shared.UserHighlight
+import io.github.fpqc.doxa.shared.currentTimestamp
+import io.github.fpqc.doxa.shared.reader.PaginatedReaderState
+import io.github.fpqc.doxa.shared.reader.ReaderImageReference
+import io.github.fpqc.doxa.shared.reader.ReaderBookmark
+import io.github.fpqc.doxa.shared.reader.ReaderEngine
+import io.github.fpqc.doxa.shared.reader.ReaderLinkTarget
+import io.github.fpqc.doxa.shared.reader.ReaderReadingMode
+import io.github.fpqc.doxa.shared.reader.ReaderSessionState
+import io.github.fpqc.doxa.shared.reader.ReaderSpreadLayout
+import io.github.fpqc.doxa.shared.reader.SharedEpubTocEntry
+import io.github.fpqc.doxa.shared.reader.logSharedReaderDiagnostic
+import io.github.fpqc.doxa.shared.reader.readerImageReferences
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
 import kotlin.math.roundToInt
@@ -754,7 +754,7 @@ internal fun SharedReaderTocTreeItem(
 }
 
 internal fun SharedEpubTocEntry.targetChapterIndex(
-    chapters: List<com.aryan.reader.shared.reader.SharedEpubChapter>
+    chapters: List<io.github.fpqc.doxa.shared.reader.SharedEpubChapter>
 ): Int? {
     val targetPath = href.normalizedReaderTocPath()
     return chapters.indexOfFirst { chapter ->

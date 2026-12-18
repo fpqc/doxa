@@ -1,15 +1,15 @@
-package com.aryan.reader.desktop
+package io.github.fpqc.doxa.desktop
 
-import com.aryan.reader.shared.GEMINI_CLOUD_TTS_MODEL
-import com.aryan.reader.shared.ReaderAiByokSettings
-import com.aryan.reader.shared.ReaderTtsCacheSummary
-import com.aryan.reader.shared.ReaderTtsChunk
-import com.aryan.reader.shared.ReaderTtsFileCacheManager
-import com.aryan.reader.shared.ReaderTtsReadScope
-import com.aryan.reader.shared.TtsAdapter
-import com.aryan.reader.shared.createReaderTtsWavHeaderUnknownLength
-import com.aryan.reader.shared.patchReaderTtsWavHeader
-import com.aryan.reader.shared.splitReaderTextIntoTtsChunks
+import io.github.fpqc.doxa.shared.GEMINI_CLOUD_TTS_MODEL
+import io.github.fpqc.doxa.shared.ReaderAiByokSettings
+import io.github.fpqc.doxa.shared.ReaderTtsCacheSummary
+import io.github.fpqc.doxa.shared.ReaderTtsChunk
+import io.github.fpqc.doxa.shared.ReaderTtsFileCacheManager
+import io.github.fpqc.doxa.shared.ReaderTtsReadScope
+import io.github.fpqc.doxa.shared.TtsAdapter
+import io.github.fpqc.doxa.shared.createReaderTtsWavHeaderUnknownLength
+import io.github.fpqc.doxa.shared.patchReaderTtsWavHeader
+import io.github.fpqc.doxa.shared.splitReaderTextIntoTtsChunks
 import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.ensureActive

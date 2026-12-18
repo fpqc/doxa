@@ -1,4 +1,4 @@
-package com.aryan.reader.shared.ui
+package io.github.fpqc.doxa.shared.ui
 
 /**
  * Semantic actions exposed from the Home overflow menu.

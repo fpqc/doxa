@@ -1,6 +1,6 @@
-package com.aryan.reader.shared.search
+package io.github.fpqc.doxa.shared.search
 
-import com.aryan.reader.shared.ReaderLocator
+import io.github.fpqc.doxa.shared.ReaderLocator
 
 /**
  * Library content hit chosen for reader deep-link. The reader opens at the

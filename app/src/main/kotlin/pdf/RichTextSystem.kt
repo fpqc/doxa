@@ -17,10 +17,10 @@
  *
  * mail: epistemereader@gmail.com
  */
-package com.aryan.reader.pdf
+package io.github.fpqc.doxa.pdf
 
 import android.content.Context
-import com.aryan.reader.data.AndroidBookArtifactPaths
+import io.github.fpqc.doxa.data.AndroidBookArtifactPaths
 import androidx.compose.runtime.Stable
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.Rect
@@ -31,26 +31,26 @@ import androidx.compose.ui.text.TextMeasurer
 import androidx.compose.ui.text.TextRange
 import androidx.compose.ui.text.input.TextFieldValue
 import androidx.compose.ui.unit.Density
-import com.aryan.reader.pdf.data.VirtualPage
-import com.aryan.reader.shared.pdf.SHARED_PDF_PAGE_BREAK_CHAR
-import com.aryan.reader.shared.pdf.SharedPdfRichPageLayout
-import com.aryan.reader.shared.pdf.SharedPdfRichDocument
-import com.aryan.reader.shared.pdf.SharedPdfRichSpan
-import com.aryan.reader.shared.pdf.SharedPdfRichTextPaginationEngine
-import com.aryan.reader.shared.pdf.SharedPdfRichTextMapper
-import com.aryan.reader.shared.pdf.SharedPdfRichTextController
-import com.aryan.reader.shared.pdf.SharedPdfRichTextLog
-import com.aryan.reader.shared.pdf.SharedPdfRichLayoutDiag
-import com.aryan.reader.shared.pdf.SharedPdfRichTextSerializer
-import com.aryan.reader.shared.pdf.RichParagraphUiState
-import com.aryan.reader.shared.pdf.SharedPdfRichListType
-import com.aryan.reader.shared.pdf.SharedPdfRichTextAlign
-import com.aryan.reader.shared.pdf.richParagraphUiState as sharedRichParagraphUiState
-import com.aryan.reader.shared.pdf.hasRenderableSharedPdfRichText
-import com.aryan.reader.shared.pdf.remapSharedPdfRichTextForLayoutChange
-import com.aryan.reader.shared.pdf.sharedPdfRichTextBlankInsertBreakCount
-import com.aryan.reader.shared.pdf.sharedPdfRichTextInsertionIndexForPage
-import com.aryan.reader.shared.pdf.sharedPdfRichTextSelectionBounds
+import io.github.fpqc.doxa.pdf.data.VirtualPage
+import io.github.fpqc.doxa.shared.pdf.SHARED_PDF_PAGE_BREAK_CHAR
+import io.github.fpqc.doxa.shared.pdf.SharedPdfRichPageLayout
+import io.github.fpqc.doxa.shared.pdf.SharedPdfRichDocument
+import io.github.fpqc.doxa.shared.pdf.SharedPdfRichSpan
+import io.github.fpqc.doxa.shared.pdf.SharedPdfRichTextPaginationEngine
+import io.github.fpqc.doxa.shared.pdf.SharedPdfRichTextMapper
+import io.github.fpqc.doxa.shared.pdf.SharedPdfRichTextController
+import io.github.fpqc.doxa.shared.pdf.SharedPdfRichTextLog
+import io.github.fpqc.doxa.shared.pdf.SharedPdfRichLayoutDiag
+import io.github.fpqc.doxa.shared.pdf.SharedPdfRichTextSerializer
+import io.github.fpqc.doxa.shared.pdf.RichParagraphUiState
+import io.github.fpqc.doxa.shared.pdf.SharedPdfRichListType
+import io.github.fpqc.doxa.shared.pdf.SharedPdfRichTextAlign
+import io.github.fpqc.doxa.shared.pdf.richParagraphUiState as sharedRichParagraphUiState
+import io.github.fpqc.doxa.shared.pdf.hasRenderableSharedPdfRichText
+import io.github.fpqc.doxa.shared.pdf.remapSharedPdfRichTextForLayoutChange
+import io.github.fpqc.doxa.shared.pdf.sharedPdfRichTextBlankInsertBreakCount
+import io.github.fpqc.doxa.shared.pdf.sharedPdfRichTextInsertionIndexForPage
+import io.github.fpqc.doxa.shared.pdf.sharedPdfRichTextSelectionBounds
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.flow.MutableStateFlow
@@ -61,7 +61,7 @@ import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 import timber.log.Timber
-import com.aryan.reader.data.writeJsonAtomically
+import io.github.fpqc.doxa.data.writeJsonAtomically
 import java.io.File
 
 const val PAGE_BREAK_CHAR = SHARED_PDF_PAGE_BREAK_CHAR

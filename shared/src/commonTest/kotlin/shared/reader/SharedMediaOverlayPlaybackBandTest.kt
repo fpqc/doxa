@@ -1,11 +1,11 @@
-package com.aryan.reader.shared.reader
+package io.github.fpqc.doxa.shared.reader
 
-import com.aryan.reader.paginatedreader.CssStyle
-import com.aryan.reader.paginatedreader.SemanticParagraph
-import com.aryan.reader.shared.HighlightColor
-import com.aryan.reader.shared.ReaderLocator
-import com.aryan.reader.shared.UserHighlight
-import com.aryan.reader.shared.playbackBandHighlight
+import io.github.fpqc.doxa.paginatedreader.CssStyle
+import io.github.fpqc.doxa.paginatedreader.SemanticParagraph
+import io.github.fpqc.doxa.shared.HighlightColor
+import io.github.fpqc.doxa.shared.ReaderLocator
+import io.github.fpqc.doxa.shared.UserHighlight
+import io.github.fpqc.doxa.shared.playbackBandHighlight
 import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertFalse
@@ -372,14 +372,14 @@ class SharedMediaOverlayPlaybackBandTest {
         // treated as a real highlight.
         val ttsId = ReaderTtsChunkFixture.chunk().toHighlight(sessionId = 1L).id
         val overlayId = assertNotNull(sharedMediaOverlayBandHighlight(projection(), sessionId = 1L)).id
-        assertTrue(ttsId.startsWith(com.aryan.reader.shared.TRANSIENT_BAND_ID_PREFIX))
-        assertTrue(overlayId.startsWith(com.aryan.reader.shared.TRANSIENT_BAND_ID_PREFIX))
+        assertTrue(ttsId.startsWith(io.github.fpqc.doxa.shared.TRANSIENT_BAND_ID_PREFIX))
+        assertTrue(overlayId.startsWith(io.github.fpqc.doxa.shared.TRANSIENT_BAND_ID_PREFIX))
     }
 }
 
 /** A read-aloud chunk shaped like a real one, so the parity assertions above are meaningful. */
 private object ReaderTtsChunkFixture {
-    fun chunk() = com.aryan.reader.shared.ReaderTtsChunk(
+    fun chunk() = io.github.fpqc.doxa.shared.ReaderTtsChunk(
         index = 7,
         pageIndex = 0,
         chapterIndex = 2,

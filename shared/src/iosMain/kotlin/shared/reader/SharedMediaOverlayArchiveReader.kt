@@ -1,6 +1,6 @@
-package com.aryan.reader.shared.reader
+package io.github.fpqc.doxa.shared.reader
 
-import com.aryan.reader.shared.ios.IosEpubResourceStore
+import io.github.fpqc.doxa.shared.ios.IosEpubResourceStore
 
 /**
  * iOS archive access for media overlays: SMIL bodies and, for the engine, byte ranges of the audio.
@@ -24,7 +24,7 @@ import com.aryan.reader.shared.ios.IosEpubResourceStore
  * reader's UI state, and the resource loader's requests are serialized by AVFoundation.
  */
 internal class SharedMediaOverlayArchiveReader private constructor(
-    private val archive: com.aryan.reader.shared.ios.IosZipEpubArchive
+    private val archive: io.github.fpqc.doxa.shared.ios.IosZipEpubArchive
 ) {
 
     /** An entry's text, or null when it is absent or unreadable. */

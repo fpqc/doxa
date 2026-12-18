@@ -1,12 +1,12 @@
-package com.aryan.reader.epubreader
+package io.github.fpqc.doxa.epubreader
 
 import android.content.Context
 import android.content.SharedPreferences
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.toArgb
-import com.aryan.reader.countWords
-import com.aryan.reader.shouldOfferSmartDictionaryUpsell
-import com.aryan.reader.epub.EpubChapter
+import io.github.fpqc.doxa.countWords
+import io.github.fpqc.doxa.shouldOfferSmartDictionaryUpsell
+import io.github.fpqc.doxa.epub.EpubChapter
 import io.mockk.every
 import io.mockk.mockk
 import org.json.JSONArray
@@ -435,7 +435,7 @@ class EpubReaderPreferencesAndAnnotationsTest {
     fun `escapeJsString escapes all characters that break JavaScript string literals`() {
         val raw = "\\ ' \" \n \r \t \u2028 \u2029"
 
-        assertEquals("\\\\ \\' \\\" \\n \\r \\t \\u2028 \\u2029", com.aryan.reader.shared.escapeJsString(raw))
+        assertEquals("\\\\ \\' \\\" \\n \\r \\t \\u2028 \\u2029", io.github.fpqc.doxa.shared.escapeJsString(raw))
     }
 
     @Test

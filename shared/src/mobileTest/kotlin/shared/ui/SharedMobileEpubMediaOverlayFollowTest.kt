@@ -1,8 +1,8 @@
-package com.aryan.reader.shared.ui
+package io.github.fpqc.doxa.shared.ui
 
-import com.aryan.reader.shared.ReaderLocator
-import com.aryan.reader.shared.reader.SharedMediaOverlayProjection
-import com.aryan.reader.shared.reader.SharedPlaybackFragment
+import io.github.fpqc.doxa.shared.ReaderLocator
+import io.github.fpqc.doxa.shared.reader.SharedMediaOverlayProjection
+import io.github.fpqc.doxa.shared.reader.SharedPlaybackFragment
 import kotlin.test.Test
 import kotlin.test.assertFalse
 import kotlin.test.assertTrue

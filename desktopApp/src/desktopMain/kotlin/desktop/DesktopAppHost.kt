@@ -1,4 +1,4 @@
-package com.aryan.reader.desktop
+package io.github.fpqc.doxa.desktop
 
 import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
@@ -25,7 +25,7 @@ import androidx.compose.runtime.snapshotFlow
 import androidx.compose.runtime.withFrameNanos
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import com.aryan.reader.shared.DoxaThemeSeed
+import io.github.fpqc.doxa.shared.DoxaThemeSeed
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
@@ -36,13 +36,13 @@ import androidx.compose.ui.window.WindowPosition
 import androidx.compose.ui.window.WindowState
 import androidx.compose.ui.window.application
 import androidx.compose.ui.window.rememberWindowState
-import com.aryan.reader.shared.AppContrastOption
-import com.aryan.reader.shared.AppThemeMode
-import com.aryan.reader.shared.reader.ReaderReadingMode
-import com.aryan.reader.shared.reader.ReaderSettings
-import com.aryan.reader.shared.reader.SharedBookLoadSemanticMode
-import com.aryan.reader.shared.ui.SharedAppTheme
-import com.aryan.reader.shared.ui.readerString
+import io.github.fpqc.doxa.shared.AppContrastOption
+import io.github.fpqc.doxa.shared.AppThemeMode
+import io.github.fpqc.doxa.shared.reader.ReaderReadingMode
+import io.github.fpqc.doxa.shared.reader.ReaderSettings
+import io.github.fpqc.doxa.shared.reader.SharedBookLoadSemanticMode
+import io.github.fpqc.doxa.shared.ui.SharedAppTheme
+import io.github.fpqc.doxa.shared.ui.readerString
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.collectLatest

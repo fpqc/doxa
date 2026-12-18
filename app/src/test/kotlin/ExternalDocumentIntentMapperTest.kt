@@ -1,11 +1,11 @@
-package com.aryan.reader
+package io.github.fpqc.doxa
 
 import android.content.ClipData
 import android.content.Intent
 import android.net.Uri
-import com.aryan.reader.shared.ExternalDocumentOpenMode
-import com.aryan.reader.shared.ExternalDocumentRejectionReason
-import com.aryan.reader.shared.ExternalDocumentSource
+import io.github.fpqc.doxa.shared.ExternalDocumentOpenMode
+import io.github.fpqc.doxa.shared.ExternalDocumentRejectionReason
+import io.github.fpqc.doxa.shared.ExternalDocumentSource
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue

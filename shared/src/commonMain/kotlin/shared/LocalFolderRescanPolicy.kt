@@ -1,4 +1,4 @@
-package com.aryan.reader.shared
+package io.github.fpqc.doxa.shared
 
 /**
  * When a foreground / resume event is allowed to trigger a local-folder scan.

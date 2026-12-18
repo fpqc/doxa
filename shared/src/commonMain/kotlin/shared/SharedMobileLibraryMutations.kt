@@ -1,4 +1,4 @@
-package com.aryan.reader.shared
+package io.github.fpqc.doxa.shared
 
 const val MAX_OPEN_TABS_PER_KIND = 20
 

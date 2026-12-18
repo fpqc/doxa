@@ -1,21 +1,21 @@
 @file:OptIn(kotlinx.cinterop.ExperimentalForeignApi::class, kotlinx.cinterop.BetaInteropApi::class)
 
-package com.aryan.reader.shared.pdf
+package io.github.fpqc.doxa.shared.pdf
 
-import com.aryan.reader.shared.pdfium.c.FPDFAnnot_GetAP
-import com.aryan.reader.shared.pdfium.c.FPDFAnnot_GetRect
-import com.aryan.reader.shared.pdfium.c.FPDFAnnot_GetSubtype
-import com.aryan.reader.shared.pdfium.c.FPDF_CloseDocument
-import com.aryan.reader.shared.pdfium.c.FPDF_ClosePage
-import com.aryan.reader.shared.pdfium.c.FPDF_ANNOT_APPEARANCEMODE_NORMAL
-import com.aryan.reader.shared.pdfium.c.FPDF_ANNOT_INK
-import com.aryan.reader.shared.pdfium.c.FPDF_GetPageCount
-import com.aryan.reader.shared.pdfium.c.FPDF_LoadDocument
-import com.aryan.reader.shared.pdfium.c.FPDF_LoadPage
-import com.aryan.reader.shared.pdfium.c.FPDFPage_GetAnnot
-import com.aryan.reader.shared.pdfium.c.FPDFPage_GetAnnotCount
-import com.aryan.reader.shared.pdfium.c.FPDFPage_CloseAnnot
-import com.aryan.reader.shared.pdfium.c.FS_RECTF
+import io.github.fpqc.doxa.shared.pdfium.c.FPDFAnnot_GetAP
+import io.github.fpqc.doxa.shared.pdfium.c.FPDFAnnot_GetRect
+import io.github.fpqc.doxa.shared.pdfium.c.FPDFAnnot_GetSubtype
+import io.github.fpqc.doxa.shared.pdfium.c.FPDF_CloseDocument
+import io.github.fpqc.doxa.shared.pdfium.c.FPDF_ClosePage
+import io.github.fpqc.doxa.shared.pdfium.c.FPDF_ANNOT_APPEARANCEMODE_NORMAL
+import io.github.fpqc.doxa.shared.pdfium.c.FPDF_ANNOT_INK
+import io.github.fpqc.doxa.shared.pdfium.c.FPDF_GetPageCount
+import io.github.fpqc.doxa.shared.pdfium.c.FPDF_LoadDocument
+import io.github.fpqc.doxa.shared.pdfium.c.FPDF_LoadPage
+import io.github.fpqc.doxa.shared.pdfium.c.FPDFPage_GetAnnot
+import io.github.fpqc.doxa.shared.pdfium.c.FPDFPage_GetAnnotCount
+import io.github.fpqc.doxa.shared.pdfium.c.FPDFPage_CloseAnnot
+import io.github.fpqc.doxa.shared.pdfium.c.FS_RECTF
 import kotlinx.cinterop.addressOf
 import kotlinx.cinterop.alloc
 import kotlinx.cinterop.convert

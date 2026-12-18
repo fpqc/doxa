@@ -1,8 +1,8 @@
-package com.aryan.reader.shared.reader
+package io.github.fpqc.doxa.shared.reader
 
-import com.aryan.reader.paginatedreader.SemanticTextBlock
-import com.aryan.reader.shared.sharedNativeFontSizeSp
-import com.aryan.reader.shared.sharedPaginationBaseLineHeightSp
+import io.github.fpqc.doxa.paginatedreader.SemanticTextBlock
+import io.github.fpqc.doxa.shared.sharedNativeFontSizeSp
+import io.github.fpqc.doxa.shared.sharedPaginationBaseLineHeightSp
 
 class SimplePaginator(
     private val density: Float = 1f,

@@ -1,4 +1,4 @@
-package com.aryan.reader.shared.ui
+package io.github.fpqc.doxa.shared.ui
 
 import androidx.compose.animation.core.Animatable
 import androidx.compose.animation.core.VectorConverter
@@ -176,11 +176,11 @@ import androidx.compose.ui.text.input.PasswordVisualTransformation
 import androidx.compose.ui.text.font.FontStyle
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.text.style.TextAlign
-import com.aryan.reader.shared.LocalEInkDisplay
-import com.aryan.reader.shared.readerShadowColor
-import com.aryan.reader.shared.SearchResult
-import com.aryan.reader.shared.ui.SharedReaderSearchResultsPanel
-import com.aryan.reader.shared.ui.formatAndroidString
+import io.github.fpqc.doxa.shared.LocalEInkDisplay
+import io.github.fpqc.doxa.shared.readerShadowColor
+import io.github.fpqc.doxa.shared.SearchResult
+import io.github.fpqc.doxa.shared.ui.SharedReaderSearchResultsPanel
+import io.github.fpqc.doxa.shared.ui.formatAndroidString
 import androidx.compose.ui.input.pointer.PointerEventPass
 import androidx.compose.ui.input.pointer.PointerType
 import androidx.compose.ui.input.pointer.pointerInput
@@ -197,143 +197,143 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.window.DialogProperties
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.LocalViewConfiguration
-import com.aryan.reader.shared.BookItem
-import com.aryan.reader.shared.CustomFontItem
-import com.aryan.reader.shared.DockLocation
-import com.aryan.reader.shared.ReaderAiFeature
-import com.aryan.reader.shared.ReaderExternalLookupAction
-import com.aryan.reader.shared.ReaderRecapRequest
-import com.aryan.reader.shared.ReaderRecapSection
-import com.aryan.reader.shared.SharedSummaryCache
-import com.aryan.reader.shared.ReaderAiResultState
-import com.aryan.reader.shared.ReaderExtrasState
-import com.aryan.reader.shared.BuiltInPdfReaderThemes
-import com.aryan.reader.shared.reader.DefaultPdfReaderSettings
-import com.aryan.reader.shared.FileType
-import com.aryan.reader.shared.HighlightStyle
-import com.aryan.reader.shared.PdfDisplayMode
-import com.aryan.reader.shared.PdfReaderTool
-import com.aryan.reader.shared.pdf.SharedPdfOcrGate
-import com.aryan.reader.shared.pdf.SharedPdfOcrLanguage
-import com.aryan.reader.shared.pdf.SharedPdfOcrLanguageController
-import com.aryan.reader.shared.pdf.buildPdfAiHubRecapText
-import com.aryan.reader.shared.pdf.PDF_AI_HUB_MAX_CHARS
-import com.aryan.reader.shared.pdf.PDF_AI_HUB_RECAP_PAGE_WINDOW
-import com.aryan.reader.shared.PdfToolbarPreferences
-import com.aryan.reader.shared.isPdfReaderToolEnabledDuringTts
-import com.aryan.reader.shared.PdfTocEntry
-import com.aryan.reader.shared.ReaderTheme
-import com.aryan.reader.shared.ReaderTtsReplacementPreferences
-import com.aryan.reader.shared.SearchHighlightMode
-import com.aryan.reader.shared.Tag
-import com.aryan.reader.shared.cardTitle
-import com.aryan.reader.shared.currentTimestamp
-import com.aryan.reader.shared.resolveReaderTheme
-import com.aryan.reader.pdf.shouldShowPdfAnnotationExportChoice
-import com.aryan.reader.shared.pdf.PdfAnnotationKind
-import com.aryan.reader.shared.pdf.PdfDrawerCapabilities
-import com.aryan.reader.shared.pdf.PdfDrawerSection
-import com.aryan.reader.shared.pdf.PdfInkTool
-import com.aryan.reader.shared.pdf.PdfReverseColorMode
-import com.aryan.reader.shared.pdf.PdfTtsSessionPlanner
-import com.aryan.reader.shared.pdf.shouldStopPdfTtsForManualPageTurn
-import com.aryan.reader.shared.pdf.shouldStopPdfTtsForNavigation
-import com.aryan.reader.shared.pdf.PdfAutoScrollProfile
-import com.aryan.reader.shared.pdf.PdfPageBounds
-import com.aryan.reader.shared.pdf.PdfPagePoint
-import com.aryan.reader.shared.pdf.PdfSpreadLayout
-import com.aryan.reader.shared.pdf.initialSharedPdfReaderState
-import com.aryan.reader.shared.pdf.PdfNavigationReason
-import com.aryan.reader.shared.pdf.pdfDrawerSections
-import com.aryan.reader.shared.pdf.PdfChromeMotionDurationMillis
-import com.aryan.reader.shared.pdf.animatesPagination
-import com.aryan.reader.shared.pdf.PdfZoomCamera
-import com.aryan.reader.shared.pdf.PdfZoomPoint
-import com.aryan.reader.shared.pdf.SharedPdfAnnotationDefaults
-import com.aryan.reader.shared.pdf.SharedPdfAnnotationHighlighterTools
-import com.aryan.reader.shared.pdf.SharedPdfAnnotationPenTools
-import com.aryan.reader.shared.pdf.SharedPdfSideWheelWidth
-import com.aryan.reader.shared.pdf.SharedPdfSideWheelHeight
-import com.aryan.reader.shared.pdf.isPdfTextDockSideDocked
-import com.aryan.reader.shared.pdf.isPdfTextDockTopAnchored
-import com.aryan.reader.shared.pdf.isSharedPdfAnnotationDockInBottomHalf
-import com.aryan.reader.shared.pdf.isSharedPdfAnnotationDockSide
-import com.aryan.reader.shared.pdf.resolveSharedPdfBarDropX
-import com.aryan.reader.shared.pdf.resolveSharedPdfDockSnapLocation
-import com.aryan.reader.shared.pdf.resolveSharedPdfSideWheelClearOfBarBand
-import com.aryan.reader.shared.pdf.resolveSharedPdfSideWheelDropY
-import com.aryan.reader.shared.pdf.sharedPdfPopupClearanceAboveBarPx
-import com.aryan.reader.shared.pdf.sharedPdfPopupMaxHeightDp
-import com.aryan.reader.shared.pdf.sharedPdfSideWheelPopupSidePadPx
-import com.aryan.reader.shared.pdf.isSharedPdfAnnotationDockSticky
-import com.aryan.reader.shared.pdf.launchSharedPdfDockGlide
-import com.aryan.reader.shared.pdf.pdfTextDockKeyboardLiftPx
-import com.aryan.reader.shared.pdf.pdfTextDockRestingBottomPadding
-import com.aryan.reader.shared.pdf.sharedPdfAnnotationDockTopYPx
-import com.aryan.reader.shared.pdf.shouldShowPdfTextDock
-import com.aryan.reader.shared.pdf.toSharedPdfRichSpanStyle
-import com.aryan.reader.shared.pdf.SharedPdfRichListType
-import com.aryan.reader.shared.reader.ReaderScreenOrientationMode
-import com.aryan.reader.shared.pdf.SharedPdfAnnotation
-import com.aryan.reader.shared.pdf.SharedPdfBookmark
-import com.aryan.reader.shared.pdf.SharedPdfDemoAnnotations
-import com.aryan.reader.shared.pdf.SharedPdfHighlighterPalette
-import com.aryan.reader.shared.pdf.SharedPdfInkSelection
-import com.aryan.reader.shared.pdf.SharedPdfSelectionTransform
-import com.aryan.reader.shared.pdf.applySharedPdfSelectionTransform
-import com.aryan.reader.shared.pdf.findSharedPdfSelectionHandleHit
-import com.aryan.reader.shared.pdf.sharedPdfSelectionHandlePositions
-import com.aryan.reader.shared.pdf.sharedPdfSelectionTouchSlopPx
-import com.aryan.reader.shared.pdf.sharedPdfSelectionUnionBounds
-import com.aryan.reader.shared.pdf.sharedPdfStrokeWidthRange
-import com.aryan.reader.shared.pdf.SharedPdfRichTextController
-import com.aryan.reader.shared.pdf.SharedPdfRichDocument
-import com.aryan.reader.shared.pdf.SharedPdfRichTextAlign
-import com.aryan.reader.shared.pdf.SharedPdfRichTextSerializer
-import com.aryan.reader.shared.pdf.SharedPdfTextAnnotationDefaults
-import com.aryan.reader.shared.pdf.SharedPdfTextBoxPendingSelection
-import com.aryan.reader.shared.pdf.SharedPdfTextBoxDuplicateGapRel
-import com.aryan.reader.shared.pdf.SharedPdfTextBoxMenuAction
-import com.aryan.reader.shared.pdf.SharedPdfTextDraft
-import com.aryan.reader.shared.pdf.SharedPdfTextStyleConfig
-import com.aryan.reader.shared.pdf.sharedPdfTextStyle
-import com.aryan.reader.shared.pdf.sharedPdfTextBoxAnnotatedString
-import com.aryan.reader.shared.pdf.sharedPdfTextBoxDockState
-import com.aryan.reader.shared.pdf.sharedPdfToggleTextBoxList
-import com.aryan.reader.shared.pdf.sharedPdfSetTextBoxAlignmentState
-import com.aryan.reader.shared.pdf.sharedPdfRichPagesToTextBoxes
-import com.aryan.reader.shared.pdf.toAnnotation
-import com.aryan.reader.shared.pdf.trimmedRichParagraphs
-import com.aryan.reader.shared.pdf.withStyle
-import com.aryan.reader.shared.pdf.withTextAndParagraphs
-import com.aryan.reader.shared.pdf.SharedPdfReaderAction
-import com.aryan.reader.shared.pdf.SharedPdfReaderState
-import com.aryan.reader.shared.pdf.SharedPdfReaderGlobalResource
-import com.aryan.reader.shared.pdf.SharedPdfReaderHostConfig
-import com.aryan.reader.shared.pdf.SharedPdfReaderSessionKey
-import com.aryan.reader.shared.pdf.SharedPdfExportSnapshot
-import com.aryan.reader.shared.pdf.sharedPdfOriginalExportSnapshot
-import com.aryan.reader.shared.pdf.SharedPdfJumpHistory
-import com.aryan.reader.shared.pdf.SharedPdfSearchResult
-import com.aryan.reader.shared.search.SharedLibrarySearchDeepLink
-import com.aryan.reader.shared.pdf.SharedPdfVirtualPage
-import com.aryan.reader.shared.pdf.buildSharedPdfVirtualPageLayout
-import com.aryan.reader.shared.pdf.sharedPdfPdfPageIndexAt
-import com.aryan.reader.shared.pdf.sharedPdfDisplayIndexFor
-import com.aryan.reader.shared.pdf.sharedPdfNearestPdfPageIndex
-import com.aryan.reader.shared.pdf.sharedPdfResolveInkStrokeOwner
-import com.aryan.reader.shared.pdf.reduce
-import com.aryan.reader.shared.pdf.sharedPdfPageRangeLabel
-import com.aryan.reader.shared.pdf.SharedPdfKeyboardNavigationAction
-import com.aryan.reader.shared.pdf.sharedPdfKeyboardNavigationAction
-import com.aryan.reader.shared.pdf.loadSharedPdfCustomFontFamilies
-import com.aryan.reader.shared.reader.ReaderPageSpreadMode
-import com.aryan.reader.shared.reader.ReaderSettings
-import com.aryan.reader.shared.reader.mobilePdfSystemBarsVisibility
-import com.aryan.reader.shared.reader.shouldPadPdfVerticalContentBelowStatusBar
-import com.aryan.reader.shared.reader.captureCurrentPdfHistoryPage
-import com.aryan.reader.shared.reader.capturePdfJumpHistoryOrigin
-import com.aryan.reader.shared.SystemUiMode
+import io.github.fpqc.doxa.shared.BookItem
+import io.github.fpqc.doxa.shared.CustomFontItem
+import io.github.fpqc.doxa.shared.DockLocation
+import io.github.fpqc.doxa.shared.ReaderAiFeature
+import io.github.fpqc.doxa.shared.ReaderExternalLookupAction
+import io.github.fpqc.doxa.shared.ReaderRecapRequest
+import io.github.fpqc.doxa.shared.ReaderRecapSection
+import io.github.fpqc.doxa.shared.SharedSummaryCache
+import io.github.fpqc.doxa.shared.ReaderAiResultState
+import io.github.fpqc.doxa.shared.ReaderExtrasState
+import io.github.fpqc.doxa.shared.BuiltInPdfReaderThemes
+import io.github.fpqc.doxa.shared.reader.DefaultPdfReaderSettings
+import io.github.fpqc.doxa.shared.FileType
+import io.github.fpqc.doxa.shared.HighlightStyle
+import io.github.fpqc.doxa.shared.PdfDisplayMode
+import io.github.fpqc.doxa.shared.PdfReaderTool
+import io.github.fpqc.doxa.shared.pdf.SharedPdfOcrGate
+import io.github.fpqc.doxa.shared.pdf.SharedPdfOcrLanguage
+import io.github.fpqc.doxa.shared.pdf.SharedPdfOcrLanguageController
+import io.github.fpqc.doxa.shared.pdf.buildPdfAiHubRecapText
+import io.github.fpqc.doxa.shared.pdf.PDF_AI_HUB_MAX_CHARS
+import io.github.fpqc.doxa.shared.pdf.PDF_AI_HUB_RECAP_PAGE_WINDOW
+import io.github.fpqc.doxa.shared.PdfToolbarPreferences
+import io.github.fpqc.doxa.shared.isPdfReaderToolEnabledDuringTts
+import io.github.fpqc.doxa.shared.PdfTocEntry
+import io.github.fpqc.doxa.shared.ReaderTheme
+import io.github.fpqc.doxa.shared.ReaderTtsReplacementPreferences
+import io.github.fpqc.doxa.shared.SearchHighlightMode
+import io.github.fpqc.doxa.shared.Tag
+import io.github.fpqc.doxa.shared.cardTitle
+import io.github.fpqc.doxa.shared.currentTimestamp
+import io.github.fpqc.doxa.shared.resolveReaderTheme
+import io.github.fpqc.doxa.pdf.shouldShowPdfAnnotationExportChoice
+import io.github.fpqc.doxa.shared.pdf.PdfAnnotationKind
+import io.github.fpqc.doxa.shared.pdf.PdfDrawerCapabilities
+import io.github.fpqc.doxa.shared.pdf.PdfDrawerSection
+import io.github.fpqc.doxa.shared.pdf.PdfInkTool
+import io.github.fpqc.doxa.shared.pdf.PdfReverseColorMode
+import io.github.fpqc.doxa.shared.pdf.PdfTtsSessionPlanner
+import io.github.fpqc.doxa.shared.pdf.shouldStopPdfTtsForManualPageTurn
+import io.github.fpqc.doxa.shared.pdf.shouldStopPdfTtsForNavigation
+import io.github.fpqc.doxa.shared.pdf.PdfAutoScrollProfile
+import io.github.fpqc.doxa.shared.pdf.PdfPageBounds
+import io.github.fpqc.doxa.shared.pdf.PdfPagePoint
+import io.github.fpqc.doxa.shared.pdf.PdfSpreadLayout
+import io.github.fpqc.doxa.shared.pdf.initialSharedPdfReaderState
+import io.github.fpqc.doxa.shared.pdf.PdfNavigationReason
+import io.github.fpqc.doxa.shared.pdf.pdfDrawerSections
+import io.github.fpqc.doxa.shared.pdf.PdfChromeMotionDurationMillis
+import io.github.fpqc.doxa.shared.pdf.animatesPagination
+import io.github.fpqc.doxa.shared.pdf.PdfZoomCamera
+import io.github.fpqc.doxa.shared.pdf.PdfZoomPoint
+import io.github.fpqc.doxa.shared.pdf.SharedPdfAnnotationDefaults
+import io.github.fpqc.doxa.shared.pdf.SharedPdfAnnotationHighlighterTools
+import io.github.fpqc.doxa.shared.pdf.SharedPdfAnnotationPenTools
+import io.github.fpqc.doxa.shared.pdf.SharedPdfSideWheelWidth
+import io.github.fpqc.doxa.shared.pdf.SharedPdfSideWheelHeight
+import io.github.fpqc.doxa.shared.pdf.isPdfTextDockSideDocked
+import io.github.fpqc.doxa.shared.pdf.isPdfTextDockTopAnchored
+import io.github.fpqc.doxa.shared.pdf.isSharedPdfAnnotationDockInBottomHalf
+import io.github.fpqc.doxa.shared.pdf.isSharedPdfAnnotationDockSide
+import io.github.fpqc.doxa.shared.pdf.resolveSharedPdfBarDropX
+import io.github.fpqc.doxa.shared.pdf.resolveSharedPdfDockSnapLocation
+import io.github.fpqc.doxa.shared.pdf.resolveSharedPdfSideWheelClearOfBarBand
+import io.github.fpqc.doxa.shared.pdf.resolveSharedPdfSideWheelDropY
+import io.github.fpqc.doxa.shared.pdf.sharedPdfPopupClearanceAboveBarPx
+import io.github.fpqc.doxa.shared.pdf.sharedPdfPopupMaxHeightDp
+import io.github.fpqc.doxa.shared.pdf.sharedPdfSideWheelPopupSidePadPx
+import io.github.fpqc.doxa.shared.pdf.isSharedPdfAnnotationDockSticky
+import io.github.fpqc.doxa.shared.pdf.launchSharedPdfDockGlide
+import io.github.fpqc.doxa.shared.pdf.pdfTextDockKeyboardLiftPx
+import io.github.fpqc.doxa.shared.pdf.pdfTextDockRestingBottomPadding
+import io.github.fpqc.doxa.shared.pdf.sharedPdfAnnotationDockTopYPx
+import io.github.fpqc.doxa.shared.pdf.shouldShowPdfTextDock
+import io.github.fpqc.doxa.shared.pdf.toSharedPdfRichSpanStyle
+import io.github.fpqc.doxa.shared.pdf.SharedPdfRichListType
+import io.github.fpqc.doxa.shared.reader.ReaderScreenOrientationMode
+import io.github.fpqc.doxa.shared.pdf.SharedPdfAnnotation
+import io.github.fpqc.doxa.shared.pdf.SharedPdfBookmark
+import io.github.fpqc.doxa.shared.pdf.SharedPdfDemoAnnotations
+import io.github.fpqc.doxa.shared.pdf.SharedPdfHighlighterPalette
+import io.github.fpqc.doxa.shared.pdf.SharedPdfInkSelection
+import io.github.fpqc.doxa.shared.pdf.SharedPdfSelectionTransform
+import io.github.fpqc.doxa.shared.pdf.applySharedPdfSelectionTransform
+import io.github.fpqc.doxa.shared.pdf.findSharedPdfSelectionHandleHit
+import io.github.fpqc.doxa.shared.pdf.sharedPdfSelectionHandlePositions
+import io.github.fpqc.doxa.shared.pdf.sharedPdfSelectionTouchSlopPx
+import io.github.fpqc.doxa.shared.pdf.sharedPdfSelectionUnionBounds
+import io.github.fpqc.doxa.shared.pdf.sharedPdfStrokeWidthRange
+import io.github.fpqc.doxa.shared.pdf.SharedPdfRichTextController
+import io.github.fpqc.doxa.shared.pdf.SharedPdfRichDocument
+import io.github.fpqc.doxa.shared.pdf.SharedPdfRichTextAlign
+import io.github.fpqc.doxa.shared.pdf.SharedPdfRichTextSerializer
+import io.github.fpqc.doxa.shared.pdf.SharedPdfTextAnnotationDefaults
+import io.github.fpqc.doxa.shared.pdf.SharedPdfTextBoxPendingSelection
+import io.github.fpqc.doxa.shared.pdf.SharedPdfTextBoxDuplicateGapRel
+import io.github.fpqc.doxa.shared.pdf.SharedPdfTextBoxMenuAction
+import io.github.fpqc.doxa.shared.pdf.SharedPdfTextDraft
+import io.github.fpqc.doxa.shared.pdf.SharedPdfTextStyleConfig
+import io.github.fpqc.doxa.shared.pdf.sharedPdfTextStyle
+import io.github.fpqc.doxa.shared.pdf.sharedPdfTextBoxAnnotatedString
+import io.github.fpqc.doxa.shared.pdf.sharedPdfTextBoxDockState
+import io.github.fpqc.doxa.shared.pdf.sharedPdfToggleTextBoxList
+import io.github.fpqc.doxa.shared.pdf.sharedPdfSetTextBoxAlignmentState
+import io.github.fpqc.doxa.shared.pdf.sharedPdfRichPagesToTextBoxes
+import io.github.fpqc.doxa.shared.pdf.toAnnotation
+import io.github.fpqc.doxa.shared.pdf.trimmedRichParagraphs
+import io.github.fpqc.doxa.shared.pdf.withStyle
+import io.github.fpqc.doxa.shared.pdf.withTextAndParagraphs
+import io.github.fpqc.doxa.shared.pdf.SharedPdfReaderAction
+import io.github.fpqc.doxa.shared.pdf.SharedPdfReaderState
+import io.github.fpqc.doxa.shared.pdf.SharedPdfReaderGlobalResource
+import io.github.fpqc.doxa.shared.pdf.SharedPdfReaderHostConfig
+import io.github.fpqc.doxa.shared.pdf.SharedPdfReaderSessionKey
+import io.github.fpqc.doxa.shared.pdf.SharedPdfExportSnapshot
+import io.github.fpqc.doxa.shared.pdf.sharedPdfOriginalExportSnapshot
+import io.github.fpqc.doxa.shared.pdf.SharedPdfJumpHistory
+import io.github.fpqc.doxa.shared.pdf.SharedPdfSearchResult
+import io.github.fpqc.doxa.shared.search.SharedLibrarySearchDeepLink
+import io.github.fpqc.doxa.shared.pdf.SharedPdfVirtualPage
+import io.github.fpqc.doxa.shared.pdf.buildSharedPdfVirtualPageLayout
+import io.github.fpqc.doxa.shared.pdf.sharedPdfPdfPageIndexAt
+import io.github.fpqc.doxa.shared.pdf.sharedPdfDisplayIndexFor
+import io.github.fpqc.doxa.shared.pdf.sharedPdfNearestPdfPageIndex
+import io.github.fpqc.doxa.shared.pdf.sharedPdfResolveInkStrokeOwner
+import io.github.fpqc.doxa.shared.pdf.reduce
+import io.github.fpqc.doxa.shared.pdf.sharedPdfPageRangeLabel
+import io.github.fpqc.doxa.shared.pdf.SharedPdfKeyboardNavigationAction
+import io.github.fpqc.doxa.shared.pdf.sharedPdfKeyboardNavigationAction
+import io.github.fpqc.doxa.shared.pdf.loadSharedPdfCustomFontFamilies
+import io.github.fpqc.doxa.shared.reader.ReaderPageSpreadMode
+import io.github.fpqc.doxa.shared.reader.ReaderSettings
+import io.github.fpqc.doxa.shared.reader.mobilePdfSystemBarsVisibility
+import io.github.fpqc.doxa.shared.reader.shouldPadPdfVerticalContentBelowStatusBar
+import io.github.fpqc.doxa.shared.reader.captureCurrentPdfHistoryPage
+import io.github.fpqc.doxa.shared.reader.capturePdfJumpHistoryOrigin
+import io.github.fpqc.doxa.shared.SystemUiMode
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
@@ -391,7 +391,7 @@ fun SharedMobilePdfReaderScreen(
     initialHasUserSelectedOcrLanguage: Boolean = false,
     onOcrLanguageSelected: (SharedPdfOcrLanguage) -> Unit = {},
     readerBrightness: Float? = null,
-    readerCustomBrightness: Float = com.aryan.reader.shared.DefaultReaderCustomBrightness,
+    readerCustomBrightness: Float = io.github.fpqc.doxa.shared.DefaultReaderCustomBrightness,
     onReaderBrightnessChange: (Float?) -> Unit = {},
     readerScreenOrientationMode: ReaderScreenOrientationMode = ReaderScreenOrientationMode.FOLLOW_SYSTEM,
     onReaderScreenOrientationModeChange: (ReaderScreenOrientationMode) -> Unit = {},
@@ -403,12 +403,12 @@ fun SharedMobilePdfReaderScreen(
     cloudTts: SharedMobileEpubCloudTts? = null,
     cloudTtsModeEnabled: Boolean = false,
     onCloudTtsModeChange: (Boolean) -> Unit = {},
-    cloudTtsVoiceId: String = com.aryan.reader.shared.DEFAULT_CLOUD_TTS_SPEAKER_ID,
+    cloudTtsVoiceId: String = io.github.fpqc.doxa.shared.DEFAULT_CLOUD_TTS_SPEAKER_ID,
     onCloudTtsVoiceChange: (String) -> Unit = {},
     onClearCloudTtsCache: () -> Unit = {},
     // Android benchmark (AiVoicesTab): Fish catalog + favorites + language
     // filter for the reader TTS sheet. Defaulted; iOS passes live values.
-    cloudFishVoices: List<com.aryan.reader.shared.ReaderFishVoice> = emptyList(),
+    cloudFishVoices: List<io.github.fpqc.doxa.shared.ReaderFishVoice> = emptyList(),
     expectCloudFishVoices: Boolean = false,
     cloudFishVoicesLoading: Boolean = false,
     favoriteCloudVoiceIds: Set<String> = emptySet(),
@@ -599,7 +599,7 @@ fun SharedMobilePdfReaderHost(
     initialHasUserSelectedOcrLanguage: Boolean = false,
     onOcrLanguageSelected: (SharedPdfOcrLanguage) -> Unit = {},
     readerBrightness: Float? = null,
-    readerCustomBrightness: Float = com.aryan.reader.shared.DefaultReaderCustomBrightness,
+    readerCustomBrightness: Float = io.github.fpqc.doxa.shared.DefaultReaderCustomBrightness,
     onReaderBrightnessChange: (Float?) -> Unit = {},
     readerScreenOrientationMode: ReaderScreenOrientationMode = ReaderScreenOrientationMode.FOLLOW_SYSTEM,
     onReaderScreenOrientationModeChange: (ReaderScreenOrientationMode) -> Unit = {},
@@ -611,12 +611,12 @@ fun SharedMobilePdfReaderHost(
     cloudTts: SharedMobileEpubCloudTts? = null,
     cloudTtsModeEnabled: Boolean = false,
     onCloudTtsModeChange: (Boolean) -> Unit = {},
-    cloudTtsVoiceId: String = com.aryan.reader.shared.DEFAULT_CLOUD_TTS_SPEAKER_ID,
+    cloudTtsVoiceId: String = io.github.fpqc.doxa.shared.DEFAULT_CLOUD_TTS_SPEAKER_ID,
     onCloudTtsVoiceChange: (String) -> Unit = {},
     onClearCloudTtsCache: () -> Unit = {},
     // Android benchmark (AiVoicesTab): Fish catalog + favorites + language
     // filter for the reader TTS sheet. Defaulted; iOS passes live values.
-    cloudFishVoices: List<com.aryan.reader.shared.ReaderFishVoice> = emptyList(),
+    cloudFishVoices: List<io.github.fpqc.doxa.shared.ReaderFishVoice> = emptyList(),
     expectCloudFishVoices: Boolean = false,
     cloudFishVoicesLoading: Boolean = false,
     favoriteCloudVoiceIds: Set<String> = emptySet(),
@@ -992,7 +992,7 @@ fun SharedMobilePdfReaderHost(
     // through this before `rectsForRangeNormalized`, else highlights land on
     // the wrong glyphs / vanish on hyphenated pages.
     var ttsProcessed by remember(readerSessionKey) {
-        mutableStateOf<com.aryan.reader.shared.pdf.PdfProcessedText?>(null)
+        mutableStateOf<io.github.fpqc.doxa.shared.pdf.PdfProcessedText?>(null)
     }
     // True when the queued `pendingTtsStart` belongs to a cloud start that is
     // waiting on the async text session (see toggleCloudTts). Local starts
@@ -2110,7 +2110,7 @@ fun SharedMobilePdfReaderHost(
 
     fun addTextHighlight(
         pageIndex: Int,
-        range: com.aryan.reader.shared.pdf.PdfTextSelectionRange,
+        range: io.github.fpqc.doxa.shared.pdf.PdfTextSelectionRange,
         text: String,
         bounds: List<PdfPageBounds>,
         colorArgb: Int,

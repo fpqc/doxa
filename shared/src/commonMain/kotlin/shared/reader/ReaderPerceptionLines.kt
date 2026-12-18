@@ -1,4 +1,4 @@
-package com.aryan.reader.shared.reader
+package io.github.fpqc.doxa.shared.reader
 
 /**
  * Perception lines: a pair of vertical rules drawn over the reading area, inset from both edges of

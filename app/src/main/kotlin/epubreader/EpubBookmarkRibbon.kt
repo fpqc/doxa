@@ -1,4 +1,4 @@
-package com.aryan.reader.epubreader
+package io.github.fpqc.doxa.epubreader
 
 import androidx.compose.animation.core.Animatable
 import androidx.compose.animation.core.EaseInQuad
@@ -27,7 +27,7 @@ import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.unit.dp
-import com.aryan.reader.R
+import io.github.fpqc.doxa.R
 
 @Composable
 internal fun EpubBookmarkRibbon(marked: Boolean, reduceMotion: Boolean, onToggle: () -> Unit) {

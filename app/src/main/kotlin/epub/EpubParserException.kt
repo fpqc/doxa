@@ -17,7 +17,7 @@
  *
  * mail: epistemereader@gmail.com
  */
-package com.aryan.reader.epub
+package io.github.fpqc.doxa.epub
 
 
 /**

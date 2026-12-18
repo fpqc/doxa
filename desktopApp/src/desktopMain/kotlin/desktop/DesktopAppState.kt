@@ -1,18 +1,18 @@
-package com.aryan.reader.desktop
+package io.github.fpqc.doxa.desktop
 
-import com.aryan.reader.shared.BookShelfRef
-import com.aryan.reader.shared.CustomFontItem
-import com.aryan.reader.shared.SharedLibraryProjectionInput
-import com.aryan.reader.shared.SharedLibrarySnapshot
-import com.aryan.reader.shared.SharedLibraryStateProjector
-import com.aryan.reader.shared.SharedReaderScreenState
-import com.aryan.reader.shared.ShelfRecord
-import com.aryan.reader.shared.toLibraryFeatureState
-import com.aryan.reader.shared.withLibraryFeatureState
-import com.aryan.reader.shared.reader.ReaderSettings
-import com.aryan.reader.shared.reader.SharedEpubBook
-import com.aryan.reader.shared.reader.SharedEpubChapter
-import com.aryan.reader.shared.ui.SharedAppTab
+import io.github.fpqc.doxa.shared.BookShelfRef
+import io.github.fpqc.doxa.shared.CustomFontItem
+import io.github.fpqc.doxa.shared.SharedLibraryProjectionInput
+import io.github.fpqc.doxa.shared.SharedLibrarySnapshot
+import io.github.fpqc.doxa.shared.SharedLibraryStateProjector
+import io.github.fpqc.doxa.shared.SharedReaderScreenState
+import io.github.fpqc.doxa.shared.ShelfRecord
+import io.github.fpqc.doxa.shared.toLibraryFeatureState
+import io.github.fpqc.doxa.shared.withLibraryFeatureState
+import io.github.fpqc.doxa.shared.reader.ReaderSettings
+import io.github.fpqc.doxa.shared.reader.SharedEpubBook
+import io.github.fpqc.doxa.shared.reader.SharedEpubChapter
+import io.github.fpqc.doxa.shared.ui.SharedAppTab
 
 internal val DesktopInitialAppTab = SharedAppTab.LIBRARY
 

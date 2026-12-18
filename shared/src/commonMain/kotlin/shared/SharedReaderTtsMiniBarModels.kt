@@ -1,4 +1,4 @@
-package com.aryan.reader.shared
+package io.github.fpqc.doxa.shared
 
 /**
  * App-level reader TTS mini bar state. Mirrors Android's [TtsState] subset

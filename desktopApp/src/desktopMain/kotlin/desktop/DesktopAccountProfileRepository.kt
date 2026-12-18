@@ -1,4 +1,4 @@
-package com.aryan.reader.desktop
+package io.github.fpqc.doxa.desktop
 
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext

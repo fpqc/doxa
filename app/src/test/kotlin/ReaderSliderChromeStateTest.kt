@@ -1,4 +1,4 @@
-package com.aryan.reader
+package io.github.fpqc.doxa
 
 import androidx.compose.ui.graphics.Color
 import org.junit.Assert.assertEquals

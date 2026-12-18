@@ -1,4 +1,4 @@
-package com.aryan.reader.shared.pdf
+package io.github.fpqc.doxa.shared.pdf
 
 private const val MaxPdfBitmapPoolBytes = 16L * 1024L * 1024L
 

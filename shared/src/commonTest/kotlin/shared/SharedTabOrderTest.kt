@@ -1,7 +1,7 @@
-package com.aryan.reader.shared
+package io.github.fpqc.doxa.shared
 
-import com.aryan.reader.shared.ui.openTabDragEdgeOverflow
-import com.aryan.reader.shared.ui.openTabsForSwitcher
+import io.github.fpqc.doxa.shared.ui.openTabDragEdgeOverflow
+import io.github.fpqc.doxa.shared.ui.openTabsForSwitcher
 import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertSame

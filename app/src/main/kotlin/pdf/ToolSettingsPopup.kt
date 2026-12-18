@@ -1,4 +1,4 @@
-package com.aryan.reader.pdf
+package io.github.fpqc.doxa.pdf
 
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Modifier
@@ -6,12 +6,12 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.toArgb
 import androidx.compose.ui.platform.LocalConfiguration
 import androidx.compose.ui.unit.dp
-import com.aryan.reader.readerModalMaxHeightDp
-import com.aryan.reader.shared.pdf.PdfInkTool
-import com.aryan.reader.shared.pdf.PdfToolConfig
-import com.aryan.reader.shared.pdf.SharedPdfInkToolMapping
-import com.aryan.reader.shared.ui.SharedPdfAndroidToolSettingsPopup
-import com.aryan.reader.shared.pdf.SharedPdfAnnotationHighlighterTools
+import io.github.fpqc.doxa.readerModalMaxHeightDp
+import io.github.fpqc.doxa.shared.pdf.PdfInkTool
+import io.github.fpqc.doxa.shared.pdf.PdfToolConfig
+import io.github.fpqc.doxa.shared.pdf.SharedPdfInkToolMapping
+import io.github.fpqc.doxa.shared.ui.SharedPdfAndroidToolSettingsPopup
+import io.github.fpqc.doxa.shared.pdf.SharedPdfAnnotationHighlighterTools
 
 /**
  * Pen / highlighter tool-settings popup.

@@ -1,4 +1,4 @@
-package com.aryan.reader.shared.ui
+package io.github.fpqc.doxa.shared.ui
 
 import androidx.compose.animation.AnimatedContent
 import androidx.compose.animation.animateColorAsState
@@ -102,32 +102,32 @@ import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
-import com.aryan.reader.shared.BookItem
-import com.aryan.reader.shared.MAX_CUSTOM_SLEEP_TIMERS
-import com.aryan.reader.shared.SharedAudiobook
-import com.aryan.reader.shared.SharedAudiobookChapter
-import com.aryan.reader.shared.SharedAudiobookPlaybackState
-import com.aryan.reader.shared.SharedAudiobookSort
-import com.aryan.reader.shared.SharedAudiobookStatus
-import com.aryan.reader.shared.SharedBookTtsListenState
-import com.aryan.reader.shared.SharedListenAudioSource
-import com.aryan.reader.shared.SharedTtsListenItem
-import com.aryan.reader.shared.SharedTtsListenCapabilities
-import com.aryan.reader.shared.isOverlay
-import com.aryan.reader.shared.filterSharedAudiobooks
-import com.aryan.reader.shared.addCustomSleepTimer
-import com.aryan.reader.shared.effectiveChapters
-import com.aryan.reader.shared.formatSharedPlaybackTime
-import com.aryan.reader.shared.formatSharedSleepTimerLabel
-import com.aryan.reader.shared.matchesSharedAudiobookQuery
-import com.aryan.reader.shared.removeCustomSleepTimer
-import com.aryan.reader.shared.sanitizeCustomSleepTimerMinutes
-import com.aryan.reader.shared.progressFraction
-import com.aryan.reader.shared.sharedAudiobookRemainingLabel
-import com.aryan.reader.shared.sortSharedAudiobooks
-import com.aryan.reader.shared.toSharedAudiobookLibraryItem
-import com.aryan.reader.shared.compareByNatural
-import com.aryan.reader.shared.compareNatural
+import io.github.fpqc.doxa.shared.BookItem
+import io.github.fpqc.doxa.shared.MAX_CUSTOM_SLEEP_TIMERS
+import io.github.fpqc.doxa.shared.SharedAudiobook
+import io.github.fpqc.doxa.shared.SharedAudiobookChapter
+import io.github.fpqc.doxa.shared.SharedAudiobookPlaybackState
+import io.github.fpqc.doxa.shared.SharedAudiobookSort
+import io.github.fpqc.doxa.shared.SharedAudiobookStatus
+import io.github.fpqc.doxa.shared.SharedBookTtsListenState
+import io.github.fpqc.doxa.shared.SharedListenAudioSource
+import io.github.fpqc.doxa.shared.SharedTtsListenItem
+import io.github.fpqc.doxa.shared.SharedTtsListenCapabilities
+import io.github.fpqc.doxa.shared.isOverlay
+import io.github.fpqc.doxa.shared.filterSharedAudiobooks
+import io.github.fpqc.doxa.shared.addCustomSleepTimer
+import io.github.fpqc.doxa.shared.effectiveChapters
+import io.github.fpqc.doxa.shared.formatSharedPlaybackTime
+import io.github.fpqc.doxa.shared.formatSharedSleepTimerLabel
+import io.github.fpqc.doxa.shared.matchesSharedAudiobookQuery
+import io.github.fpqc.doxa.shared.removeCustomSleepTimer
+import io.github.fpqc.doxa.shared.sanitizeCustomSleepTimerMinutes
+import io.github.fpqc.doxa.shared.progressFraction
+import io.github.fpqc.doxa.shared.sharedAudiobookRemainingLabel
+import io.github.fpqc.doxa.shared.sortSharedAudiobooks
+import io.github.fpqc.doxa.shared.toSharedAudiobookLibraryItem
+import io.github.fpqc.doxa.shared.compareByNatural
+import io.github.fpqc.doxa.shared.compareNatural
 import kotlin.math.abs
 import kotlin.math.roundToInt
 
@@ -208,7 +208,7 @@ fun SharedMobileTtsBookPickerSheet(
     var query by remember { mutableStateOf("") }
     val visibleBooks = remember(books, query) {
         books.asSequence()
-            .filter { it.type != com.aryan.reader.shared.FileType.AUDIOBOOK && SharedTtsListenCapabilities.supports(it.type) }
+            .filter { it.type != io.github.fpqc.doxa.shared.FileType.AUDIOBOOK && SharedTtsListenCapabilities.supports(it.type) }
             .filter { book ->
                 query.isBlank() || listOf(book.sharedListenTitle(), book.author, book.displayName).any { value ->
                     value?.contains(query, ignoreCase = true) == true

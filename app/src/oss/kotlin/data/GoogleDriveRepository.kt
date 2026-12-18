@@ -1,11 +1,11 @@
 // src\oss
-package com.aryan.reader.data
+package io.github.fpqc.doxa.data
 
 import android.content.Context
 import android.content.Intent
 import android.net.Uri
-import com.aryan.reader.FileType
-import com.aryan.reader.shared.CloudFolderManifest
+import io.github.fpqc.doxa.FileType
+import io.github.fpqc.doxa.shared.CloudFolderManifest
 import java.io.InputStream
 import java.io.OutputStream
 import java.io.File

@@ -1,4 +1,4 @@
-package com.aryan.reader
+package io.github.fpqc.doxa
 
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.size
@@ -17,9 +17,9 @@ import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
 import androidx.compose.ui.unit.dp
 import androidx.test.ext.junit.runners.AndroidJUnit4
-import com.aryan.reader.shared.ui.SharedEmptyState
-import com.aryan.reader.shared.ui.SharedSectionHeader
-import com.aryan.reader.shared.ui.SharedTonalIconBadge
+import io.github.fpqc.doxa.shared.ui.SharedEmptyState
+import io.github.fpqc.doxa.shared.ui.SharedSectionHeader
+import io.github.fpqc.doxa.shared.ui.SharedTonalIconBadge
 import com.google.common.truth.Truth.assertThat
 import org.junit.Rule
 import org.junit.Test

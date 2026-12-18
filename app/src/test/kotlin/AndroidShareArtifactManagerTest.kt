@@ -1,9 +1,9 @@
-package com.aryan.reader
+package io.github.fpqc.doxa
 
 import android.content.Context
 import android.content.Intent
 import android.net.Uri
-import com.aryan.reader.shared.AndroidShareArtifactManager
+import io.github.fpqc.doxa.shared.AndroidShareArtifactManager
 import org.junit.After
 import org.junit.Before
 import org.junit.Assert.assertEquals
@@ -74,7 +74,7 @@ class AndroidShareArtifactManagerTest {
 
     @Test
     fun `share intent carries matching stream clip data and read grant`() {
-        val uri = Uri.parse("content://com.aryan.reader.provider/shared_files/share-id/book.pdf")
+        val uri = Uri.parse("content://io.github.fpqc.doxa.provider/shared_files/share-id/book.pdf")
         val artifact = AndroidShareArtifactManager.Artifact("id", "book.pdf", uri)
 
         val intent = AndroidShareArtifactManager.buildShareIntent(

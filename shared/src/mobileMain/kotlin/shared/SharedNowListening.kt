@@ -1,6 +1,6 @@
-package com.aryan.reader.shared
+package io.github.fpqc.doxa.shared
 
-import com.aryan.reader.shared.reader.SharedMediaOverlayPlaybackState
+import io.github.fpqc.doxa.shared.reader.SharedMediaOverlayPlaybackState
 
 /**
  * What the app is listening to right now, and what that means for reading.

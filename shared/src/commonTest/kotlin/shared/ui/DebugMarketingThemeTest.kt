@@ -1,13 +1,13 @@
-package com.aryan.reader.shared.ui
+package io.github.fpqc.doxa.shared.ui
 
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.luminance
 import androidx.compose.ui.graphics.toArgb
-import com.aryan.reader.shared.HighlightColor
-import com.aryan.reader.shared.UserHighlight
-import com.aryan.reader.shared.debugMarketingHighlightFillCssOrNull
-import com.aryan.reader.shared.fillCssColor
-import com.aryan.reader.shared.reader.readerLinkCssColors
+import io.github.fpqc.doxa.shared.HighlightColor
+import io.github.fpqc.doxa.shared.UserHighlight
+import io.github.fpqc.doxa.shared.debugMarketingHighlightFillCssOrNull
+import io.github.fpqc.doxa.shared.fillCssColor
+import io.github.fpqc.doxa.shared.reader.readerLinkCssColors
 import kotlin.math.max
 import kotlin.math.min
 import kotlin.test.Test

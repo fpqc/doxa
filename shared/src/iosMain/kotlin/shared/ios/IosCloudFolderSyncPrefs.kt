@@ -1,7 +1,7 @@
-package com.aryan.reader.shared.ios
+package io.github.fpqc.doxa.shared.ios
 
-import com.aryan.reader.shared.CloudFolderSyncSelection
-import com.aryan.reader.shared.localFolderSyncSha256Hex
+import io.github.fpqc.doxa.shared.CloudFolderSyncSelection
+import io.github.fpqc.doxa.shared.localFolderSyncSha256Hex
 import kotlinx.serialization.encodeToString
 import kotlinx.serialization.json.Json
 import platform.Foundation.NSUserDefaults

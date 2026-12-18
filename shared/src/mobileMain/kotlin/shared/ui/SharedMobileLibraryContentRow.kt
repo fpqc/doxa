@@ -1,4 +1,4 @@
-package com.aryan.reader.shared.ui
+package io.github.fpqc.doxa.shared.ui
 
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.combinedClickable
@@ -23,12 +23,12 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
-import com.aryan.reader.shared.BookItem
-import com.aryan.reader.shared.cardAuthor
-import com.aryan.reader.shared.cardTitle
-import com.aryan.reader.shared.search.SharedContentSearchHitVisibility
-import com.aryan.reader.shared.search.SharedGlobalSearchBookResult
-import com.aryan.reader.shared.search.SharedGlobalSearchHit
+import io.github.fpqc.doxa.shared.BookItem
+import io.github.fpqc.doxa.shared.cardAuthor
+import io.github.fpqc.doxa.shared.cardTitle
+import io.github.fpqc.doxa.shared.search.SharedContentSearchHitVisibility
+import io.github.fpqc.doxa.shared.search.SharedGlobalSearchBookResult
+import io.github.fpqc.doxa.shared.search.SharedGlobalSearchHit
 
 /**
  * Shared inside-file content row for the mobile unified library (iOS; Android

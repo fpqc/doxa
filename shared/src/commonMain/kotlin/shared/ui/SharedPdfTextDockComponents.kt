@@ -1,4 +1,4 @@
-package com.aryan.reader.shared.ui
+package io.github.fpqc.doxa.shared.ui
 
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
@@ -160,35 +160,35 @@ fun SharedPdfTextDockFontSizeRow(size: Int, selected: Boolean, onClick: () -> Un
  */
 @Composable
 fun SharedPdfTextDockAlignmentPopupContent(
-    selected: com.aryan.reader.shared.pdf.SharedPdfRichTextAlign,
+    selected: io.github.fpqc.doxa.shared.pdf.SharedPdfRichTextAlign,
     alignLeftPainter: androidx.compose.ui.graphics.painter.Painter,
     alignCenterPainter: androidx.compose.ui.graphics.painter.Painter,
     alignRightPainter: androidx.compose.ui.graphics.painter.Painter,
     alignLeftDescription: String,
     alignCenterDescription: String,
     alignRightDescription: String,
-    onSelected: (com.aryan.reader.shared.pdf.SharedPdfRichTextAlign) -> Unit,
+    onSelected: (io.github.fpqc.doxa.shared.pdf.SharedPdfRichTextAlign) -> Unit,
 ) {
     Surface(shape = RoundedCornerShape(16.dp), color = androidx.compose.ui.graphics.Color(0xFF1E1E1E), shadowElevation = 8.dp) {
         Row(Modifier.padding(horizontal = 12.dp, vertical = 8.dp), horizontalArrangement = Arrangement.spacedBy(4.dp),
             verticalAlignment = Alignment.CenterVertically) {
             SharedPdfTextDockAlignmentOption(
-                selected = selected == com.aryan.reader.shared.pdf.SharedPdfRichTextAlign.LEFT,
+                selected = selected == io.github.fpqc.doxa.shared.pdf.SharedPdfRichTextAlign.LEFT,
                 painter = alignLeftPainter,
                 description = alignLeftDescription,
-                onClick = { onSelected(com.aryan.reader.shared.pdf.SharedPdfRichTextAlign.LEFT) },
+                onClick = { onSelected(io.github.fpqc.doxa.shared.pdf.SharedPdfRichTextAlign.LEFT) },
             )
             SharedPdfTextDockAlignmentOption(
-                selected = selected == com.aryan.reader.shared.pdf.SharedPdfRichTextAlign.CENTER,
+                selected = selected == io.github.fpqc.doxa.shared.pdf.SharedPdfRichTextAlign.CENTER,
                 painter = alignCenterPainter,
                 description = alignCenterDescription,
-                onClick = { onSelected(com.aryan.reader.shared.pdf.SharedPdfRichTextAlign.CENTER) },
+                onClick = { onSelected(io.github.fpqc.doxa.shared.pdf.SharedPdfRichTextAlign.CENTER) },
             )
             SharedPdfTextDockAlignmentOption(
-                selected = selected == com.aryan.reader.shared.pdf.SharedPdfRichTextAlign.RIGHT,
+                selected = selected == io.github.fpqc.doxa.shared.pdf.SharedPdfRichTextAlign.RIGHT,
                 painter = alignRightPainter,
                 description = alignRightDescription,
-                onClick = { onSelected(com.aryan.reader.shared.pdf.SharedPdfRichTextAlign.RIGHT) },
+                onClick = { onSelected(io.github.fpqc.doxa.shared.pdf.SharedPdfRichTextAlign.RIGHT) },
             )
         }
     }

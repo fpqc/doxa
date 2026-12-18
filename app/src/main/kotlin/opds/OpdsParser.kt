@@ -1,3 +1,3 @@
-package com.aryan.reader.opds
+package io.github.fpqc.doxa.opds
 
-typealias OpdsParser = com.aryan.reader.shared.opds.SharedOpdsParser
+typealias OpdsParser = io.github.fpqc.doxa.shared.opds.SharedOpdsParser

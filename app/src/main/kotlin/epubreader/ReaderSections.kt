@@ -1,10 +1,10 @@
-package com.aryan.reader.epubreader
+package io.github.fpqc.doxa.epubreader
 
-import com.aryan.reader.epub.SourcePoint
-import com.aryan.reader.epub.TocSection
-import com.aryan.reader.epub.SourceToc
-import com.aryan.reader.paginatedreader.BookPaginator
-import com.aryan.reader.paginatedreader.Locator
+import io.github.fpqc.doxa.epub.SourcePoint
+import io.github.fpqc.doxa.epub.TocSection
+import io.github.fpqc.doxa.epub.SourceToc
+import io.github.fpqc.doxa.paginatedreader.BookPaginator
+import io.github.fpqc.doxa.paginatedreader.Locator
 import kotlinx.coroutines.CancellationException
 import timber.log.Timber
 

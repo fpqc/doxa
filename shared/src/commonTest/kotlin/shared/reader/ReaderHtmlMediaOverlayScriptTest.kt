@@ -1,6 +1,6 @@
-package com.aryan.reader.shared.reader
+package io.github.fpqc.doxa.shared.reader
 
-import com.aryan.reader.shared.READER_SEARCH_BLOCK_BOUNDARY_TAGS
+import io.github.fpqc.doxa.shared.READER_SEARCH_BLOCK_BOUNDARY_TAGS
 import kotlin.test.Test
 import kotlin.test.assertFalse
 import kotlin.test.assertTrue

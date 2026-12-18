@@ -1,12 +1,12 @@
-package com.aryan.reader.desktop
+package io.github.fpqc.doxa.desktop
 
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.isSpecified
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
-import com.aryan.reader.shared.PdfDisplayMode
-import com.aryan.reader.shared.ReaderTheme
-import com.aryan.reader.shared.pdf.pdfVerticalPageGapDp
+import io.github.fpqc.doxa.shared.PdfDisplayMode
+import io.github.fpqc.doxa.shared.ReaderTheme
+import io.github.fpqc.doxa.shared.pdf.pdfVerticalPageGapDp
 
 internal val DesktopDefaultPdfDisplayMode = PdfDisplayMode.PAGINATION
 internal val DesktopDefaultPdfVerticalPageGap = 8.dp

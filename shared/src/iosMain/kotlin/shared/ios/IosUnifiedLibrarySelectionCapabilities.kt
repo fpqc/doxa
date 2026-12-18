@@ -1,6 +1,6 @@
-package com.aryan.reader.shared.ios
+package io.github.fpqc.doxa.shared.ios
 
-import com.aryan.reader.shared.ui.SharedMobileUnifiedLibrarySelectionCapabilities
+import io.github.fpqc.doxa.shared.ui.SharedMobileUnifiedLibrarySelectionCapabilities
 
 internal fun iosUnifiedLibrarySelectionCapabilities(): SharedMobileUnifiedLibrarySelectionCapabilities =
     SharedMobileUnifiedLibrarySelectionCapabilities(

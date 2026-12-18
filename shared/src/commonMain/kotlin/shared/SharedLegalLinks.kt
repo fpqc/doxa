@@ -1,4 +1,4 @@
-package com.aryan.reader.shared
+package io.github.fpqc.doxa.shared
 
 const val EPISTEME_POLICY_BASE_URL = "https://aryan-raj3112.github.io/reader-policy"
 

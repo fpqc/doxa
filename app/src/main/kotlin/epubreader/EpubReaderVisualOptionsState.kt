@@ -1,8 +1,8 @@
-package com.aryan.reader.epubreader
+package io.github.fpqc.doxa.epubreader
 
-import com.aryan.reader.shared.PageInfoMode
-import com.aryan.reader.shared.shouldShowEpubPageInfoBar as shouldShowSharedEpubPageInfoBar
-import com.aryan.reader.shared.shouldReserveEpubPageInfoBarSpace as shouldReserveSharedEpubPageInfoBarSpace
+import io.github.fpqc.doxa.shared.PageInfoMode
+import io.github.fpqc.doxa.shared.shouldShowEpubPageInfoBar as shouldShowSharedEpubPageInfoBar
+import io.github.fpqc.doxa.shared.shouldReserveEpubPageInfoBarSpace as shouldReserveSharedEpubPageInfoBarSpace
 
 internal fun shouldShowEpubPageInfoBar(
     pageInfoMode: PageInfoMode,

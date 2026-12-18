@@ -1,7 +1,7 @@
-package com.aryan.reader
+package io.github.fpqc.doxa
 
-import com.aryan.reader.shared.googleFontFamilyName
-import com.aryan.reader.shared.ui.sharedGoogleFontsPopularPresets
+import io.github.fpqc.doxa.shared.googleFontFamilyName
+import io.github.fpqc.doxa.shared.ui.sharedGoogleFontsPopularPresets
 import org.json.JSONArray
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse

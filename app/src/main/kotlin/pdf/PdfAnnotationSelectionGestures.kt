@@ -4,7 +4,7 @@
 // Runs inside the same arbitration as drawing: single finger selects / moves /
 // lassos, multi-finger pans + zooms. Overlay state is kept in document px;
 // annotation math stays in normalized page coords.
-package com.aryan.reader.pdf
+package io.github.fpqc.doxa.pdf
 
 import androidx.compose.foundation.gestures.awaitEachGesture
 import androidx.compose.foundation.gestures.awaitFirstDown
@@ -13,8 +13,8 @@ import androidx.compose.ui.input.pointer.AwaitPointerEventScope
 import androidx.compose.ui.input.pointer.PointerInputScope
 import androidx.compose.ui.input.pointer.PointerType
 import androidx.compose.ui.input.pointer.positionChanged
-import com.aryan.reader.pdf.data.PdfAnnotation
-import com.aryan.reader.shared.pdf.sharedPdfSelectionDispatchSlopPx
+import io.github.fpqc.doxa.pdf.data.PdfAnnotation
+import io.github.fpqc.doxa.shared.pdf.sharedPdfSelectionDispatchSlopPx
 
 internal data class PdfSelectionCamera(val zoom: Float, val panX: Float, val panY: Float)
 

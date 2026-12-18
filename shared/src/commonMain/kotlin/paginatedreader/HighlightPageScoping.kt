@@ -1,4 +1,4 @@
-package com.aryan.reader.paginatedreader
+package io.github.fpqc.doxa.paginatedreader
 
 /**
  * Canonical page-visibility rules for highlights in paginated rendering.

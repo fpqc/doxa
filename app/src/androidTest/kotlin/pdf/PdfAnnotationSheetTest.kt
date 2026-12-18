@@ -1,4 +1,4 @@
-package com.aryan.reader.pdf
+package io.github.fpqc.doxa.pdf
 
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.test.assertIsDisplayed
@@ -8,8 +8,8 @@ import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.performTextInput
 import androidx.test.ext.junit.runners.AndroidJUnit4
-import com.aryan.reader.shared.HighlightStyle
-import com.aryan.reader.shared.pdf.PdfHighlightColor
+import io.github.fpqc.doxa.shared.HighlightStyle
+import io.github.fpqc.doxa.shared.pdf.PdfHighlightColor
 import com.google.common.truth.Truth.assertThat
 import java.util.concurrent.atomic.AtomicReference
 import org.junit.Rule

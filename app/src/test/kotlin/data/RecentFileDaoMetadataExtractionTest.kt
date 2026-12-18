@@ -1,9 +1,9 @@
-package com.aryan.reader.data
+package io.github.fpqc.doxa.data
 
 import androidx.room.Room
-import com.aryan.reader.FileType
-import com.aryan.reader.shared.ReaderPlatform
-import com.aryan.reader.shared.SharedFileCapabilities
+import io.github.fpqc.doxa.FileType
+import io.github.fpqc.doxa.shared.ReaderPlatform
+import io.github.fpqc.doxa.shared.SharedFileCapabilities
 import kotlinx.coroutines.test.runTest
 import org.junit.After
 import org.junit.Assert.assertEquals

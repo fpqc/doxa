@@ -1,44 +1,44 @@
-package com.aryan.reader.desktop
+package io.github.fpqc.doxa.desktop
 
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.graphics.ImageBitmap
 import androidx.compose.ui.graphics.toComposeImageBitmap
-import com.aryan.reader.shared.FileType
-import com.aryan.reader.shared.PdfTocEntry
-import com.aryan.reader.shared.opds.OpdsCatalog
-import com.aryan.reader.shared.opds.OpdsStreamReference
-import com.aryan.reader.shared.pdf.PdfPageBounds
-import com.aryan.reader.shared.pdf.PdfPagePoint
-import com.aryan.reader.shared.pdf.PdfZoomSpec
-import com.aryan.reader.shared.pdf.PdfiumAnnotationSubtype
-import com.aryan.reader.shared.pdf.SharedPdfAnnotation
-import com.aryan.reader.shared.pdf.SharedPdfAnnotationExportMapper
-import com.aryan.reader.shared.pdf.SharedPdfEmbeddedAnnotation
-import com.aryan.reader.shared.pdf.SharedPdfEmbeddedAnnotationThreads
-import com.aryan.reader.shared.pdf.SharedPdfHighlightAnnotationExport
-import com.aryan.reader.shared.pdf.SharedPdfInkAnnotationExport
-import com.aryan.reader.shared.pdf.SharedPdfIndexedPage
-import com.aryan.reader.shared.pdf.SharedPdfReflowImageElement
-import com.aryan.reader.shared.pdf.SharedPdfReflowPage
-import com.aryan.reader.shared.pdf.SharedPdfReflowPageElement
-import com.aryan.reader.shared.pdf.SharedPdfReflowTextElement
-import com.aryan.reader.shared.pdf.SharedPdfReflowTextLine
-import com.aryan.reader.shared.pdf.SharedPdfReflowTextSpan
-import com.aryan.reader.shared.pdf.SharedPdfRichPageLayout
-import com.aryan.reader.shared.pdf.SharedPdfSearchIndex
-import com.aryan.reader.shared.pdf.SharedPdfSearchResult
-import com.aryan.reader.shared.pdf.pdfInkAppearancePoints
-import com.aryan.reader.shared.pdf.sharedPdfDisplayPointToMediabox
-import com.aryan.reader.shared.pdf.sharedPdfDisplayRectToMediabox
-import com.aryan.reader.shared.pdf.sharedPdfHighlightExportColorArgb
-import com.aryan.reader.shared.pdf.sharedPdfInkAppearanceContent
-import com.aryan.reader.shared.pdf.sharedPdfInkAnnotationDictColorArgb
-import com.aryan.reader.shared.pdf.sharedPdfInkExportColorArgb
-import com.aryan.reader.shared.pdf.sharedPdfInkStrokeWidthPdfUnits
-import com.aryan.reader.shared.pdf.sharedPdfRasterImageMatrix
-import com.aryan.reader.shared.pdf.sharedPdfRotationDegreesFromPdfiumCode
+import io.github.fpqc.doxa.shared.FileType
+import io.github.fpqc.doxa.shared.PdfTocEntry
+import io.github.fpqc.doxa.shared.opds.OpdsCatalog
+import io.github.fpqc.doxa.shared.opds.OpdsStreamReference
+import io.github.fpqc.doxa.shared.pdf.PdfPageBounds
+import io.github.fpqc.doxa.shared.pdf.PdfPagePoint
+import io.github.fpqc.doxa.shared.pdf.PdfZoomSpec
+import io.github.fpqc.doxa.shared.pdf.PdfiumAnnotationSubtype
+import io.github.fpqc.doxa.shared.pdf.SharedPdfAnnotation
+import io.github.fpqc.doxa.shared.pdf.SharedPdfAnnotationExportMapper
+import io.github.fpqc.doxa.shared.pdf.SharedPdfEmbeddedAnnotation
+import io.github.fpqc.doxa.shared.pdf.SharedPdfEmbeddedAnnotationThreads
+import io.github.fpqc.doxa.shared.pdf.SharedPdfHighlightAnnotationExport
+import io.github.fpqc.doxa.shared.pdf.SharedPdfInkAnnotationExport
+import io.github.fpqc.doxa.shared.pdf.SharedPdfIndexedPage
+import io.github.fpqc.doxa.shared.pdf.SharedPdfReflowImageElement
+import io.github.fpqc.doxa.shared.pdf.SharedPdfReflowPage
+import io.github.fpqc.doxa.shared.pdf.SharedPdfReflowPageElement
+import io.github.fpqc.doxa.shared.pdf.SharedPdfReflowTextElement
+import io.github.fpqc.doxa.shared.pdf.SharedPdfReflowTextLine
+import io.github.fpqc.doxa.shared.pdf.SharedPdfReflowTextSpan
+import io.github.fpqc.doxa.shared.pdf.SharedPdfRichPageLayout
+import io.github.fpqc.doxa.shared.pdf.SharedPdfSearchIndex
+import io.github.fpqc.doxa.shared.pdf.SharedPdfSearchResult
+import io.github.fpqc.doxa.shared.pdf.pdfInkAppearancePoints
+import io.github.fpqc.doxa.shared.pdf.sharedPdfDisplayPointToMediabox
+import io.github.fpqc.doxa.shared.pdf.sharedPdfDisplayRectToMediabox
+import io.github.fpqc.doxa.shared.pdf.sharedPdfHighlightExportColorArgb
+import io.github.fpqc.doxa.shared.pdf.sharedPdfInkAppearanceContent
+import io.github.fpqc.doxa.shared.pdf.sharedPdfInkAnnotationDictColorArgb
+import io.github.fpqc.doxa.shared.pdf.sharedPdfInkExportColorArgb
+import io.github.fpqc.doxa.shared.pdf.sharedPdfInkStrokeWidthPdfUnits
+import io.github.fpqc.doxa.shared.pdf.sharedPdfRasterImageMatrix
+import io.github.fpqc.doxa.shared.pdf.sharedPdfRotationDegreesFromPdfiumCode
 import com.sun.jna.Callback
 import com.sun.jna.Library
 import com.sun.jna.Memory
@@ -1915,7 +1915,7 @@ object DesktopPdfium {
 
     private fun positionRasterImageObject(
         imageObject: Pointer,
-        matrix: com.aryan.reader.shared.pdf.SharedPdfImageMatrix
+        matrix: io.github.fpqc.doxa.shared.pdf.SharedPdfImageMatrix
     ): Boolean {
         return runCatching {
             api.FPDFImageObj_SetMatrix(

@@ -1,11 +1,11 @@
-package com.aryan.reader.epubreader
+package io.github.fpqc.doxa.epubreader
 
-import com.aryan.reader.paginatedreader.NativeVerticalVisibleTextRange
+import io.github.fpqc.doxa.paginatedreader.NativeVerticalVisibleTextRange
 import org.junit.Assert.*
 import org.junit.Test
 import androidx.compose.ui.unit.dp
-import com.aryan.reader.pdf.PdfPageLayout
-import com.aryan.reader.pdf.pdfViewportPages
+import io.github.fpqc.doxa.pdf.PdfPageLayout
+import io.github.fpqc.doxa.pdf.pdfViewportPages
 
 class SpeechReturnTest {
     @Test fun evenPartialVisibilityHidesReturnUntilTheChunkLeaves() {

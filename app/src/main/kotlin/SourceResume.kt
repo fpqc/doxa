@@ -1,7 +1,7 @@
-package com.aryan.reader
+package io.github.fpqc.doxa
 
-import com.aryan.reader.data.RecentFileItem
-import com.aryan.reader.paginatedreader.Locator
+import io.github.fpqc.doxa.data.RecentFileItem
+import io.github.fpqc.doxa.paginatedreader.Locator
 
 /** The nullable CFI travels with the numeric locator in Room and sync records.
  * Tag it even for paginated saves with no CFI. Verify all three fields so a
@@ -17,13 +17,13 @@ internal data class SourceResume(val locator: Locator, val cfi: String?) {
     companion object {
         private const val TEXT = "doxa:source-text:1:"
 
-        fun authored(point: com.aryan.reader.epub.SourcePoint): SourceResume =
+        fun authored(point: io.github.fpqc.doxa.epub.SourcePoint): SourceResume =
             SourceResume(Locator(point.sourceIndex, 0, point.offset), "$TEXT${point.sourceIndex}:${point.offset}")
 
-        fun seed(locator: Locator?, tag: String?): com.aryan.reader.epub.SourcePoint? {
+        fun seed(locator: Locator?, tag: String?): io.github.fpqc.doxa.epub.SourcePoint? {
             if (locator == null || locator.blockIndex != 0 || locator.chapterIndex < 0 || locator.charOffset < 0 ||
                 tag != "$TEXT${locator.chapterIndex}:${locator.charOffset}") return null
-            return com.aryan.reader.epub.SourcePoint(locator.chapterIndex, locator.charOffset)
+            return io.github.fpqc.doxa.epub.SourcePoint(locator.chapterIndex, locator.charOffset)
         }
 
         fun read(item: RecentFileItem?): SourceResume? {

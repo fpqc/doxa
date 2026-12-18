@@ -1,10 +1,10 @@
 @file:OptIn(kotlinx.cinterop.ExperimentalForeignApi::class)
 
-package com.aryan.reader.shared.pdf
+package io.github.fpqc.doxa.shared.pdf
 
 import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.text.platform.Font
-import com.aryan.reader.shared.CustomFontItem
+import io.github.fpqc.doxa.shared.CustomFontItem
 import kotlinx.cinterop.addressOf
 import kotlinx.cinterop.usePinned
 import platform.Foundation.NSData

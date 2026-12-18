@@ -1,12 +1,12 @@
-package com.aryan.reader.shared.pdf
+package io.github.fpqc.doxa.shared.pdf
 
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.input.key.Key
 import androidx.compose.ui.unit.dp
-import com.aryan.reader.shared.PdfDisplayMode
-import com.aryan.reader.shared.SearchHighlightMode
-import com.aryan.reader.shared.ui.sharedPdfThumbnailRowFor
-import com.aryan.reader.shared.ui.sharedPdfThumbnailRows
+import io.github.fpqc.doxa.shared.PdfDisplayMode
+import io.github.fpqc.doxa.shared.SearchHighlightMode
+import io.github.fpqc.doxa.shared.ui.sharedPdfThumbnailRowFor
+import io.github.fpqc.doxa.shared.ui.sharedPdfThumbnailRows
 import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertFalse
@@ -36,7 +36,7 @@ class PdfReaderSessionTest {
     fun `initial shared reader keeps requested page until document count is known`() {
         val state = initialSharedPdfReaderState(
             persistedState = null,
-            defaults = com.aryan.reader.shared.reader.ReaderSettings(themeId = "no_theme"),
+            defaults = io.github.fpqc.doxa.shared.reader.ReaderSettings(themeId = "no_theme"),
             initialPageIndex = 37,
         )
 
@@ -121,14 +121,14 @@ class PdfReaderSessionTest {
     fun `local pdf theme keeps persisted state while global uses defaults`() {
         val persisted = SharedPdfReaderState.initial(pageCount = 4)
             .reduce(SharedPdfReaderAction.ThemeChanged("sepia"))
-        val defaults = com.aryan.reader.shared.reader.ReaderSettings(themeId = "no_theme")
+        val defaults = io.github.fpqc.doxa.shared.reader.ReaderSettings(themeId = "no_theme")
 
         val local = initialSharedPdfReaderState(
             persistedState = persisted,
             defaults = defaults,
             initialPageIndex = 0,
             isLocalTheme = true,
-            localThemeSettings = com.aryan.reader.shared.reader.ReaderSettings(themeId = "sepia"),
+            localThemeSettings = io.github.fpqc.doxa.shared.reader.ReaderSettings(themeId = "sepia"),
         )
         assertEquals("sepia", local.themeId)
 

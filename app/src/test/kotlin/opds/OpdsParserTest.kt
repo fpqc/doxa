@@ -1,4 +1,4 @@
-package com.aryan.reader.opds
+package io.github.fpqc.doxa.opds
 
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse

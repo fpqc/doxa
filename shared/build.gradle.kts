@@ -14,7 +14,7 @@ plugins {
 
 compose.resources {
     publicResClass = false
-    packageOfResClass = "com.aryan.reader.shared.generated.resources"
+    packageOfResClass = "io.github.fpqc.doxa.shared.generated.resources"
     generateResClass = always
 }
 
@@ -42,7 +42,7 @@ if (!desktopOnlyBuild) {
 kotlin {
     if (!desktopOnlyBuild) {
         (this as ExtensionAware).extensions.configure<KotlinMultiplatformAndroidLibraryTarget>("android") {
-            namespace = "com.aryan.reader.shared"
+            namespace = "io.github.fpqc.doxa.shared"
             compileSdk {
                 version = release(36)
             }

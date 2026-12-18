@@ -1,4 +1,4 @@
-package com.aryan.reader.paginatedreader
+package io.github.fpqc.doxa.paginatedreader
 
 import androidx.compose.foundation.gestures.ScrollableState
 import kotlinx.coroutines.test.runTest

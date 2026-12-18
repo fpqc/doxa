@@ -1,10 +1,10 @@
-package com.aryan.reader.epubreader
+package io.github.fpqc.doxa.epubreader
 
-import com.aryan.reader.epub.EpubChapter
-import com.aryan.reader.epub.plainTextCharacterCount
-import com.aryan.reader.shared.reader.mobileEpubChapterScrollFraction
-import com.aryan.reader.shared.reader.mobileEpubCharacterDisplayProgress
-import com.aryan.reader.shared.reader.mobileEpubCharacterProgress
+import io.github.fpqc.doxa.epub.EpubChapter
+import io.github.fpqc.doxa.epub.plainTextCharacterCount
+import io.github.fpqc.doxa.shared.reader.mobileEpubChapterScrollFraction
+import io.github.fpqc.doxa.shared.reader.mobileEpubCharacterDisplayProgress
+import io.github.fpqc.doxa.shared.reader.mobileEpubCharacterProgress
 
 /** Immutable chapter offsets for one book. The final entry is the total character count. */
 internal class EpubBookProgress(chapters: List<EpubChapter>) {

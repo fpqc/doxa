@@ -1,6 +1,6 @@
-package com.aryan.reader.epub
+package io.github.fpqc.doxa.epub
 
-import com.aryan.reader.epub.source.SourceDocumentWriter
+import io.github.fpqc.doxa.epub.source.SourceDocumentWriter
 import android.content.Context
 import android.graphics.BitmapFactory
 import android.util.Base64

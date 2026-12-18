@@ -1,4 +1,4 @@
-package com.aryan.reader.desktop
+package io.github.fpqc.doxa.desktop
 
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
@@ -42,22 +42,22 @@ import androidx.compose.ui.text.input.PasswordVisualTransformation
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.zIndex
-import com.aryan.reader.shared.GEMINI_CLOUD_TTS_MODEL
-import com.aryan.reader.shared.GEMINI_CLOUD_TTS_MODEL_ID
-import com.aryan.reader.shared.ReaderAiByokSettings
-import com.aryan.reader.shared.ReaderAiModelOption
-import com.aryan.reader.shared.ReaderAiModelOptions
-import com.aryan.reader.shared.ReaderAiResultState
-import com.aryan.reader.shared.ReaderCloudTtsVoices
-import com.aryan.reader.shared.ReaderExtrasState
-import com.aryan.reader.shared.ReaderTtsReplacementPreferences
-import com.aryan.reader.shared.maskedReaderAiKey
-import com.aryan.reader.shared.ui.SharedMarkdownText
-import com.aryan.reader.shared.ui.SharedReaderPopupLayer
-import com.aryan.reader.shared.ui.SharedReaderTtsReplacementControls
-import com.aryan.reader.shared.ui.SharedStableOutlinedTextField
-import com.aryan.reader.shared.ui.readerString
-import com.aryan.reader.shared.ui.sharedReaderPopupWidth
+import io.github.fpqc.doxa.shared.GEMINI_CLOUD_TTS_MODEL
+import io.github.fpqc.doxa.shared.GEMINI_CLOUD_TTS_MODEL_ID
+import io.github.fpqc.doxa.shared.ReaderAiByokSettings
+import io.github.fpqc.doxa.shared.ReaderAiModelOption
+import io.github.fpqc.doxa.shared.ReaderAiModelOptions
+import io.github.fpqc.doxa.shared.ReaderAiResultState
+import io.github.fpqc.doxa.shared.ReaderCloudTtsVoices
+import io.github.fpqc.doxa.shared.ReaderExtrasState
+import io.github.fpqc.doxa.shared.ReaderTtsReplacementPreferences
+import io.github.fpqc.doxa.shared.maskedReaderAiKey
+import io.github.fpqc.doxa.shared.ui.SharedMarkdownText
+import io.github.fpqc.doxa.shared.ui.SharedReaderPopupLayer
+import io.github.fpqc.doxa.shared.ui.SharedReaderTtsReplacementControls
+import io.github.fpqc.doxa.shared.ui.SharedStableOutlinedTextField
+import io.github.fpqc.doxa.shared.ui.readerString
+import io.github.fpqc.doxa.shared.ui.sharedReaderPopupWidth
 
 @Composable
 internal fun DesktopReaderBottomSheet(

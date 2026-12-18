@@ -1,12 +1,12 @@
-package com.aryan.reader.shared.reader
+package io.github.fpqc.doxa.shared.reader
 
-import com.aryan.reader.paginatedreader.SemanticBlock
-import com.aryan.reader.shared.EInkDisplayProfile
-import com.aryan.reader.shared.PageInfoMode
-import com.aryan.reader.shared.PageInfoPosition
-import com.aryan.reader.shared.SystemUiMode
-import com.aryan.reader.shared.forEInk
-import com.aryan.reader.shared.pdf.PdfReverseColorMode
+import io.github.fpqc.doxa.paginatedreader.SemanticBlock
+import io.github.fpqc.doxa.shared.EInkDisplayProfile
+import io.github.fpqc.doxa.shared.PageInfoMode
+import io.github.fpqc.doxa.shared.PageInfoPosition
+import io.github.fpqc.doxa.shared.SystemUiMode
+import io.github.fpqc.doxa.shared.forEInk
+import io.github.fpqc.doxa.shared.pdf.PdfReverseColorMode
 import kotlin.math.abs
 
 data class SharedEpubBook(
@@ -62,7 +62,7 @@ data class SharedEpubChapter(
     val isInToc: Boolean = true
 )
 
-typealias ReaderLocator = com.aryan.reader.shared.ReaderLocator
+typealias ReaderLocator = io.github.fpqc.doxa.shared.ReaderLocator
 
 enum class ReaderReadingMode {
     PAGINATED,

@@ -1,4 +1,4 @@
-package com.aryan.reader.pdf
+package io.github.fpqc.doxa.pdf
 
 import android.Manifest
 import android.content.Context
@@ -11,9 +11,9 @@ import androidx.test.core.app.ActivityScenario
 import androidx.test.core.app.ApplicationProvider
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import androidx.test.rule.GrantPermissionRule
-import com.aryan.reader.MainActivity
-import com.aryan.reader.savePdfRightToLeftPagination
-import com.aryan.reader.shared.reader.ReaderPageSpreadMode
+import io.github.fpqc.doxa.MainActivity
+import io.github.fpqc.doxa.savePdfRightToLeftPagination
+import io.github.fpqc.doxa.shared.reader.ReaderPageSpreadMode
 import com.google.common.truth.Truth.assertThat
 import org.junit.After
 import org.junit.Before

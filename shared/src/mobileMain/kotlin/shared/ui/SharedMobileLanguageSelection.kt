@@ -1,4 +1,4 @@
-package com.aryan.reader.shared.ui
+package io.github.fpqc.doxa.shared.ui
 
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Column
@@ -28,8 +28,8 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.unit.dp
-import com.aryan.reader.shared.sharedAppLanguageOptions
-import com.aryan.reader.shared.sharedAppLanguageSearchMatches
+import io.github.fpqc.doxa.shared.sharedAppLanguageOptions
+import io.github.fpqc.doxa.shared.sharedAppLanguageSearchMatches
 
 /**
  * Android's `LanguageSelectionDialog` body (HomeScreen.kt): a search field that
@@ -38,7 +38,7 @@ import com.aryan.reader.shared.sharedAppLanguageSearchMatches
  * the same content as a full utility page, so the list fills the remaining
  * page height and scrolls instead of using the dialog's fixed height cap.
  * Filtering rules are shared
- * ([com.aryan.reader.shared.sharedAppLanguageSearchMatches]).
+ * ([io.github.fpqc.doxa.shared.sharedAppLanguageSearchMatches]).
  */
 @Composable
 fun SharedMobileLanguageSelectionList(

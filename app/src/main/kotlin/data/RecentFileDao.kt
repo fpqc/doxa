@@ -18,13 +18,13 @@
  * mail: epistemereader@gmail.com
  */
 // RecentFileDao.kt
-package com.aryan.reader.data
+package io.github.fpqc.doxa.data
 
 import androidx.room.Dao
 import androidx.room.Query
 import androidx.room.Transaction
 import androidx.room.Upsert
-import com.aryan.reader.FileType
+import io.github.fpqc.doxa.FileType
 import kotlinx.coroutines.flow.Flow
 
 data class SearchIndexBookRow(
@@ -180,7 +180,7 @@ interface RecentFileDao {
 
     /**
      * Returns the number of updated rows (1 when the book exists, 0 otherwise) so callers can report
-     * the outcome without a follow-up `SELECT *` — see [com.aryan.reader.data.RecentFilesRepository].
+     * the outcome without a follow-up `SELECT *` — see [io.github.fpqc.doxa.data.RecentFilesRepository].
      */
     // Reading progress is not a library-metadata change: bumping timestamp/lastModifiedTimestamp
     // here reordered the library and invalidated every recent_files observer on every page turn.

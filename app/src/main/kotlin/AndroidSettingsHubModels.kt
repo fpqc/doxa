@@ -1,9 +1,9 @@
-package com.aryan.reader
+package io.github.fpqc.doxa
 
-import com.aryan.reader.shared.CloudSyncSetupIntent
-import com.aryan.reader.shared.SharedFeaturePolicy
-import com.aryan.reader.shared.SharedSettingsHubInput
-import com.aryan.reader.shared.SharedSettingsPlatform
+import io.github.fpqc.doxa.shared.CloudSyncSetupIntent
+import io.github.fpqc.doxa.shared.SharedFeaturePolicy
+import io.github.fpqc.doxa.shared.SharedSettingsHubInput
+import io.github.fpqc.doxa.shared.SharedSettingsPlatform
 
 fun androidSettingsHubInput(
     uiState: ReaderScreenState,

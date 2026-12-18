@@ -1,12 +1,12 @@
 @file:OptIn(kotlinx.cinterop.ExperimentalForeignApi::class)
 
-package com.aryan.reader.shared.ios
+package io.github.fpqc.doxa.shared.ios
 
-import com.aryan.reader.shared.BookItem
-import com.aryan.reader.shared.pdf.SharedPdfExportMode
-import com.aryan.reader.shared.pdf.SharedPdfExportSnapshot
-import com.aryan.reader.shared.pdf.exportIosPdfAnnotations
-import com.aryan.reader.shared.pdf.sharedPdfExportMode
+import io.github.fpqc.doxa.shared.BookItem
+import io.github.fpqc.doxa.shared.pdf.SharedPdfExportMode
+import io.github.fpqc.doxa.shared.pdf.SharedPdfExportSnapshot
+import io.github.fpqc.doxa.shared.pdf.exportIosPdfAnnotations
+import io.github.fpqc.doxa.shared.pdf.sharedPdfExportMode
 import platform.Foundation.NSFileManager
 
 internal sealed interface IosPdfSaveCopyPreparation {

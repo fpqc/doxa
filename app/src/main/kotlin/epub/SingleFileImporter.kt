@@ -17,16 +17,16 @@
  *
  * mail: epistemereader@gmail.com
  */
-package com.aryan.reader.epub
+package io.github.fpqc.doxa.epub
 
 import android.content.Context
-import com.aryan.reader.FileType
-import com.aryan.reader.paginatedreader.MathMLRenderer
-import com.aryan.reader.shared.docparse.SharedDocumentOutline
-import com.aryan.reader.shared.docparse.SharedMarkdownFlags
-import com.aryan.reader.shared.docparse.SharedMarkdownParser
-import com.aryan.reader.shared.reader.SharedTextDecoding
-import com.aryan.reader.shared.reader.openLenientDecodedReader
+import io.github.fpqc.doxa.FileType
+import io.github.fpqc.doxa.paginatedreader.MathMLRenderer
+import io.github.fpqc.doxa.shared.docparse.SharedDocumentOutline
+import io.github.fpqc.doxa.shared.docparse.SharedMarkdownFlags
+import io.github.fpqc.doxa.shared.docparse.SharedMarkdownParser
+import io.github.fpqc.doxa.shared.reader.SharedTextDecoding
+import io.github.fpqc.doxa.shared.reader.openLenientDecodedReader
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.async
 import kotlinx.coroutines.awaitAll
@@ -38,11 +38,11 @@ import org.jsoup.nodes.Document
 import org.jsoup.nodes.Element
 import org.jsoup.safety.Cleaner
 import timber.log.Timber
-import com.aryan.reader.epub.source.SourceDocumentWriter
-import com.aryan.reader.epub.source.PlainTextSource
-import com.aryan.reader.epub.source.forEachBoundedLine
-import com.aryan.reader.epub.source.publishHtmlSource
-import com.aryan.reader.epub.source.sourceHtml
+import io.github.fpqc.doxa.epub.source.SourceDocumentWriter
+import io.github.fpqc.doxa.epub.source.PlainTextSource
+import io.github.fpqc.doxa.epub.source.forEachBoundedLine
+import io.github.fpqc.doxa.epub.source.publishHtmlSource
+import io.github.fpqc.doxa.epub.source.sourceHtml
 import java.io.BufferedReader
 import java.io.File
 import java.io.FileOutputStream
@@ -86,12 +86,12 @@ class SingleFileImporter(private val context: Context) {
         private const val MAX_SINGLE_FILE_PLAIN_TEXT_CHARS = 256_000
         private const val MAX_SINGLE_FILE_METADATA_BYTES = 2L * 1024L * 1024L
         private const val TRACE_SAMPLE_LINE_CHARS = 512
-        private const val BOOK_METADATA_FILE = "book_metadata_html_v2_g${com.aryan.reader.paginatedreader.data.LATEST_PROCESSING_VERSION}.json"
+        private const val BOOK_METADATA_FILE = "book_metadata_html_v2_g${io.github.fpqc.doxa.paginatedreader.data.LATEST_PROCESSING_VERSION}.json"
         // Version the Markdown cache: v4 keeps inline `$...$` equations inside
         // the paragraph flow (svg nested in the classed span) instead of
         // splitting them onto their own lines.
-        private const val MARKDOWN_METADATA_FILE = "book_metadata_markdown_v4_g${com.aryan.reader.paginatedreader.data.LATEST_PROCESSING_VERSION}.json"
-        private const val TXT_PREFORMATTED_METADATA_FILE = "book_metadata_txt_preformatted_v3_g${com.aryan.reader.paginatedreader.data.LATEST_PROCESSING_VERSION}.json"
+        private const val MARKDOWN_METADATA_FILE = "book_metadata_markdown_v4_g${io.github.fpqc.doxa.paginatedreader.data.LATEST_PROCESSING_VERSION}.json"
+        private const val TXT_PREFORMATTED_METADATA_FILE = "book_metadata_txt_preformatted_v3_g${io.github.fpqc.doxa.paginatedreader.data.LATEST_PROCESSING_VERSION}.json"
         private const val PAGE_BREAK_MARKER = "<page-break></page-break>"
         private const val HTML_IMPORT_DEBUG_TAG = "HtmlImportDebug"
 
@@ -246,7 +246,7 @@ class SingleFileImporter(private val context: Context) {
         val lowerHint = originalBookNameHint.lowercase()
         val isCsv = lowerHint.endsWith(".csv") || lowerHint.endsWith(".tsv") ||
             lowerHint.endsWith(".csv.txt") || lowerHint.endsWith(".tsv.txt")
-        val isCodeOrData = com.aryan.reader.isCodeOrDataFileName(originalBookNameHint)
+        val isCodeOrData = io.github.fpqc.doxa.isCodeOrDataFileName(originalBookNameHint)
 
         if (type == FileType.HTML && (isCsv || isCodeOrData)) {
             return parseDynamicContentToHtml(
@@ -1226,7 +1226,7 @@ class SingleFileImporter(private val context: Context) {
         if (!originalBookNameHint.endsWith(".txt", ignoreCase = true)) return originalBookNameHint
 
         val innerName = originalBookNameHint.dropLast(4)
-        return if (innerName.contains('.') && com.aryan.reader.isCodeOrDataFileName(innerName)) {
+        return if (innerName.contains('.') && io.github.fpqc.doxa.isCodeOrDataFileName(innerName)) {
             innerName
         } else {
             originalBookNameHint

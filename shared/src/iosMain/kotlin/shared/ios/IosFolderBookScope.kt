@@ -1,4 +1,4 @@
-package com.aryan.reader.shared.ios
+package io.github.fpqc.doxa.shared.ios
 
 import kotlin.concurrent.Volatile
 import kotlinx.cinterop.ExperimentalForeignApi

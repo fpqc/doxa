@@ -1,7 +1,7 @@
-package com.aryan.reader.epub
+package io.github.fpqc.doxa.epub
 
 import android.content.Context
-import com.aryan.reader.FileType
+import io.github.fpqc.doxa.FileType
 import io.mockk.every
 import io.mockk.mockk
 import kotlinx.coroutines.test.runTest
@@ -77,7 +77,7 @@ class SingleFileImporterTest {
         assertTrue(chapterHtml.contains("class=\"reader-txt-preformatted\""))
         assertTrue(chapterHtml.contains("white-space: pre-wrap !important; text-indent: 0 !important;"))
         assertTrue(chapterHtml.contains("First &lt;line&gt;\ncontinues"))
-        val metadata = File(book.extractionBasePath, "book_metadata_txt_preformatted_v3_g${com.aryan.reader.paginatedreader.data.LATEST_PROCESSING_VERSION}.json")
+        val metadata = File(book.extractionBasePath, "book_metadata_txt_preformatted_v3_g${io.github.fpqc.doxa.paginatedreader.data.LATEST_PROCESSING_VERSION}.json")
         assertTrue(metadata.isFile)
         val metadataText = metadata.readText()
         assertFalse(metadataText.contains("First <line>\ncontinues"))

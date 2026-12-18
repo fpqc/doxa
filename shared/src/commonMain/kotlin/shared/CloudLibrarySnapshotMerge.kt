@@ -1,7 +1,7 @@
-package com.aryan.reader.shared
+package io.github.fpqc.doxa.shared
 
-import com.aryan.reader.shared.pdf.SharedPdfCloudSidecarCodec
-import com.aryan.reader.shared.pdf.SharedPdfCloudSidecarSnapshot
+import io.github.fpqc.doxa.shared.pdf.SharedPdfCloudSidecarCodec
+import io.github.fpqc.doxa.shared.pdf.SharedPdfCloudSidecarSnapshot
 
 data class CloudBookTombstone(
     val bookId: String,

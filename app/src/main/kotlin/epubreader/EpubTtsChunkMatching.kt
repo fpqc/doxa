@@ -1,9 +1,9 @@
-package com.aryan.reader.epubreader
+package io.github.fpqc.doxa.epubreader
 
-import com.aryan.reader.paginatedreader.TtsChunk
-import com.aryan.reader.shared.SharedTtsChunkRef
-import com.aryan.reader.shared.findTtsChunkResumeIndex as sharedFindTtsChunkResumeIndex
-import com.aryan.reader.shared.findTtsChunkStartIndex as sharedFindTtsChunkStartIndex
+import io.github.fpqc.doxa.paginatedreader.TtsChunk
+import io.github.fpqc.doxa.shared.SharedTtsChunkRef
+import io.github.fpqc.doxa.shared.findTtsChunkResumeIndex as sharedFindTtsChunkResumeIndex
+import io.github.fpqc.doxa.shared.findTtsChunkStartIndex as sharedFindTtsChunkStartIndex
 
 private fun TtsChunk.toRef() = SharedTtsChunkRef(
     sourceCfi = sourceCfi,

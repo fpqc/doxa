@@ -1,4 +1,4 @@
-package com.aryan.reader.shared.ui
+package io.github.fpqc.doxa.shared.ui
 
 import androidx.compose.foundation.clickable
 import androidx.compose.animation.animateColorAsState
@@ -50,8 +50,8 @@ import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.KeyboardArrowRight
 import androidx.compose.material.icons.filled.KeyboardArrowDown
 import androidx.compose.material.icons.filled.MoreVert
-import com.aryan.reader.shared.EpubBookmark
-import com.aryan.reader.shared.SearchResult
+import io.github.fpqc.doxa.shared.EpubBookmark
+import io.github.fpqc.doxa.shared.SearchResult
 
 /** Android-compatible common reader search-result list; platforms only supply localized text. */
 @Composable

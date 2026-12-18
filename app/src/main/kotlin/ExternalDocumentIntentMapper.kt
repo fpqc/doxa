@@ -1,4 +1,4 @@
-package com.aryan.reader
+package io.github.fpqc.doxa
 
 import android.content.ContentResolver
 import android.content.Context
@@ -6,12 +6,12 @@ import android.content.Intent
 import android.database.Cursor
 import android.net.Uri
 import android.provider.OpenableColumns
-import com.aryan.reader.shared.ExternalDocumentAction
-import com.aryan.reader.shared.ExternalDocumentCandidate
-import com.aryan.reader.shared.ExternalDocumentGrantCapabilities
-import com.aryan.reader.shared.ExternalDocumentIntakeResult
-import com.aryan.reader.shared.ExternalDocumentSource
-import com.aryan.reader.shared.SharedExternalDocumentIntake
+import io.github.fpqc.doxa.shared.ExternalDocumentAction
+import io.github.fpqc.doxa.shared.ExternalDocumentCandidate
+import io.github.fpqc.doxa.shared.ExternalDocumentGrantCapabilities
+import io.github.fpqc.doxa.shared.ExternalDocumentIntakeResult
+import io.github.fpqc.doxa.shared.ExternalDocumentSource
+import io.github.fpqc.doxa.shared.SharedExternalDocumentIntake
 
 /**
  * Extracts document URIs from Android's VIEW/SEND handoff shapes.  Only URI

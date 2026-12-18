@@ -1,4 +1,4 @@
-package com.aryan.reader.shared.pdf
+package io.github.fpqc.doxa.shared.pdf
 
 /**
  * Desktop actual: there is no OCR engine on desktop, so every script reports

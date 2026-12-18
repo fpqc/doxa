@@ -1,14 +1,14 @@
 @file:OptIn(kotlinx.cinterop.ExperimentalForeignApi::class)
 
-package com.aryan.reader.shared.ios
+package io.github.fpqc.doxa.shared.ios
 
-import com.aryan.reader.shared.reader.SharedMediaOverlayArchiveReader
-import com.aryan.reader.shared.reader.iosMediaOverlaySmilReaderFor
-import com.aryan.reader.shared.reader.SharedMediaOverlayAudioUri
-import com.aryan.reader.shared.reader.SharedMediaOverlayDocumentCache
-import com.aryan.reader.shared.reader.SharedMediaOverlayIndex
-import com.aryan.reader.shared.reader.parseSharedMediaOverlayXml
-import com.aryan.reader.shared.reader.sharedMediaOverlayPlaybackPlan
+import io.github.fpqc.doxa.shared.reader.SharedMediaOverlayArchiveReader
+import io.github.fpqc.doxa.shared.reader.iosMediaOverlaySmilReaderFor
+import io.github.fpqc.doxa.shared.reader.SharedMediaOverlayAudioUri
+import io.github.fpqc.doxa.shared.reader.SharedMediaOverlayDocumentCache
+import io.github.fpqc.doxa.shared.reader.SharedMediaOverlayIndex
+import io.github.fpqc.doxa.shared.reader.parseSharedMediaOverlayXml
+import io.github.fpqc.doxa.shared.reader.sharedMediaOverlayPlaybackPlan
 import platform.Foundation.NSFileManager
 import platform.Foundation.NSTemporaryDirectory
 import kotlin.test.AfterTest

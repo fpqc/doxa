@@ -1,4 +1,4 @@
-package com.aryan.reader.shared.ui
+package io.github.fpqc.doxa.shared.ui
 
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
@@ -37,8 +37,8 @@ import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
-import com.aryan.reader.shared.CUSTOM_HIGHLIGHT_COLOR_ID_PREFIX
-import com.aryan.reader.shared.epubHighlightColorTag
+import io.github.fpqc.doxa.shared.CUSTOM_HIGHLIGHT_COLOR_ID_PREFIX
+import io.github.fpqc.doxa.shared.epubHighlightColorTag
 
 /**
  * Filter selection for a reader's annotation list (EPUB highlights and PDF annotations alike).

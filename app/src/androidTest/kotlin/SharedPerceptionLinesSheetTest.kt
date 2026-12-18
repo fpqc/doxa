@@ -1,4 +1,4 @@
-package com.aryan.reader
+package io.github.fpqc.doxa
 
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.size
@@ -14,13 +14,13 @@ import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
 import androidx.compose.ui.unit.dp
 import androidx.test.ext.junit.runners.AndroidJUnit4
-import com.aryan.reader.shared.reader.DefaultPerceptionLinesInsetFraction
-import com.aryan.reader.shared.reader.DefaultPerceptionLinesOpacity
-import com.aryan.reader.shared.reader.DefaultPerceptionLinesWidthDp
-import com.aryan.reader.shared.reader.ReaderPerceptionLinesSettings
-import com.aryan.reader.shared.ui.SharedPerceptionLinesAxTags
-import com.aryan.reader.shared.ui.SharedPerceptionLinesOverlay
-import com.aryan.reader.shared.ui.SharedPerceptionLinesSheet
+import io.github.fpqc.doxa.shared.reader.DefaultPerceptionLinesInsetFraction
+import io.github.fpqc.doxa.shared.reader.DefaultPerceptionLinesOpacity
+import io.github.fpqc.doxa.shared.reader.DefaultPerceptionLinesWidthDp
+import io.github.fpqc.doxa.shared.reader.ReaderPerceptionLinesSettings
+import io.github.fpqc.doxa.shared.ui.SharedPerceptionLinesAxTags
+import io.github.fpqc.doxa.shared.ui.SharedPerceptionLinesOverlay
+import io.github.fpqc.doxa.shared.ui.SharedPerceptionLinesSheet
 import com.google.common.truth.Truth.assertThat
 import org.junit.Rule
 import org.junit.Test

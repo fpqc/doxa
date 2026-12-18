@@ -1,13 +1,13 @@
 // PaginatedReader.kt
 @file:Suppress("VariableNeverRead")
 
-package com.aryan.reader.paginatedreader
+package io.github.fpqc.doxa.paginatedreader
 
-import com.aryan.reader.epubreader.SourceLanding
+import io.github.fpqc.doxa.epubreader.SourceLanding
 import android.os.Build
-import com.aryan.reader.epubreader.PaginatedJump
-import com.aryan.reader.shared.reader.readerParagraphTypographyLayer
-import com.aryan.reader.shared.toSharedReaderTextAlign
+import io.github.fpqc.doxa.epubreader.PaginatedJump
+import io.github.fpqc.doxa.shared.reader.readerParagraphTypographyLayer
+import io.github.fpqc.doxa.shared.toSharedReaderTextAlign
 import androidx.compose.ui.unit.isSpecified
 import androidx.annotation.RequiresApi
 import androidx.compose.foundation.ExperimentalFoundationApi
@@ -98,15 +98,15 @@ import androidx.compose.ui.window.PopupPositionProvider
 import androidx.core.net.toUri
 import coil.compose.AsyncImage
 import coil.request.ImageRequest.Builder
-import com.aryan.reader.loadReaderTextureBitmap
-import com.aryan.reader.epub.EpubBook
-import com.aryan.reader.epub.plainTextCharacterCount
-import com.aryan.reader.epubreader.ReaderTextAlign
-import com.aryan.reader.epubreader.UserHighlight
-import com.aryan.reader.paginatedreader.data.BookCacheDatabase
-import com.aryan.reader.shared.HighlightStyle
-import com.aryan.reader.shared.ReaderBookReplacementPreferences
-import com.aryan.reader.shared.ReaderLocator as SharedReaderLocator
+import io.github.fpqc.doxa.loadReaderTextureBitmap
+import io.github.fpqc.doxa.epub.EpubBook
+import io.github.fpqc.doxa.epub.plainTextCharacterCount
+import io.github.fpqc.doxa.epubreader.ReaderTextAlign
+import io.github.fpqc.doxa.epubreader.UserHighlight
+import io.github.fpqc.doxa.paginatedreader.data.BookCacheDatabase
+import io.github.fpqc.doxa.shared.HighlightStyle
+import io.github.fpqc.doxa.shared.ReaderBookReplacementPreferences
+import io.github.fpqc.doxa.shared.ReaderLocator as SharedReaderLocator
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.FlowPreview
 import kotlinx.coroutines.delay
@@ -127,7 +127,7 @@ import java.net.URLDecoder
 import kotlin.math.abs
 import kotlin.math.roundToInt
 import kotlin.math.sqrt
-import com.aryan.reader.shared.reader.SharedPlaybackFragment
+import io.github.fpqc.doxa.shared.reader.SharedPlaybackFragment
 
 /**
  * Scrolls only after the pager has adopted the paginator's latest total.

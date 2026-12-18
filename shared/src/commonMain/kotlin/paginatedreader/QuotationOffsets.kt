@@ -1,6 +1,6 @@
-package com.aryan.reader.paginatedreader
+package io.github.fpqc.doxa.paginatedreader
 
-import com.aryan.reader.shared.ReaderLocator
+import io.github.fpqc.doxa.shared.ReaderLocator
 
 /**
  * The durable coordinate system is the generation-37 parse. Both sides use

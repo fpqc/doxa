@@ -1,4 +1,4 @@
-package com.aryan.reader.shared.pptx
+package io.github.fpqc.doxa.shared.pptx
 
 import kotlin.math.roundToInt
 

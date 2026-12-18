@@ -17,7 +17,7 @@
  *
  * mail: epistemereader@gmail.com
  */
-package com.aryan.reader.epubreader
+package io.github.fpqc.doxa.epubreader
 
 import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.animation.core.tween
@@ -70,22 +70,22 @@ import androidx.annotation.StringRes
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.util.fastSumBy
-import com.aryan.reader.R
-import com.aryan.reader.RenderMode
-import com.aryan.reader.cardTitle
-import com.aryan.reader.data.RecentFileItem
-import com.aryan.reader.shared.ReaderMotionPolicy
-import com.aryan.reader.epub.EpubChapter
-import com.aryan.reader.epub.EpubTocEntry
+import io.github.fpqc.doxa.R
+import io.github.fpqc.doxa.RenderMode
+import io.github.fpqc.doxa.cardTitle
+import io.github.fpqc.doxa.data.RecentFileItem
+import io.github.fpqc.doxa.shared.ReaderMotionPolicy
+import io.github.fpqc.doxa.epub.EpubChapter
+import io.github.fpqc.doxa.epub.EpubTocEntry
 import kotlinx.coroutines.launch
-import com.aryan.reader.shared.ui.toBookmarkRow
-import com.aryan.reader.shared.epub.EpubDrawerCapabilities
-import com.aryan.reader.shared.epub.EpubDrawerSection
-import com.aryan.reader.shared.epub.epubDrawerSections
-import com.aryan.reader.shared.ui.SharedDrawerScrollbar
-import com.aryan.reader.shared.ui.SharedDrawerTabRow
-import com.aryan.reader.shared.ui.SharedDrawerTabsHeader
-import com.aryan.reader.shared.ui.SharedMobileEpubToc
+import io.github.fpqc.doxa.shared.ui.toBookmarkRow
+import io.github.fpqc.doxa.shared.epub.EpubDrawerCapabilities
+import io.github.fpqc.doxa.shared.epub.EpubDrawerSection
+import io.github.fpqc.doxa.shared.epub.epubDrawerSections
+import io.github.fpqc.doxa.shared.ui.SharedDrawerScrollbar
+import io.github.fpqc.doxa.shared.ui.SharedDrawerTabRow
+import io.github.fpqc.doxa.shared.ui.SharedDrawerTabsHeader
+import io.github.fpqc.doxa.shared.ui.SharedMobileEpubToc
 import androidx.compose.runtime.setValue
 import androidx.compose.runtime.getValue
 
@@ -316,7 +316,7 @@ private fun ChaptersList(
         }
     }
 
-    com.aryan.reader.shared.ui.SharedMobileEpubToc(
+    io.github.fpqc.doxa.shared.ui.SharedMobileEpubToc(
         entries = effectiveToc,
         activeIndex = activeIndex,
         onEntryClick = { originalIndex, entry ->
@@ -351,7 +351,7 @@ private fun TocTreeItem(
     onToggleExpand: () -> Unit,
     onClick: () -> Unit
 ) {
-    com.aryan.reader.shared.ui.SharedAndroidEpubTocTreeItem(
+    io.github.fpqc.doxa.shared.ui.SharedAndroidEpubTocTreeItem(
         label = label,
         depth = depth,
         isExpanded = isExpanded,
@@ -376,7 +376,7 @@ private fun BookmarksList(
     val bookmarkPageOf: (Int, Int) -> String = { page, total ->
         context.getString(R.string.page_of_format, page, total)
     }
-    com.aryan.reader.shared.ui.SharedEpubBookmarksList(
+    io.github.fpqc.doxa.shared.ui.SharedEpubBookmarksList(
         bookmarks = bookmarks.toList(),
         rowOf = { bookmark ->
             bookmark.toBookmarkRow(
@@ -384,7 +384,7 @@ private fun BookmarksList(
                 pageOf = bookmarkPageOf
             )
         },
-        strings = com.aryan.reader.shared.ui.SharedEpubBookmarkStrings(
+        strings = io.github.fpqc.doxa.shared.ui.SharedEpubBookmarkStrings(
             empty = stringResource(R.string.no_bookmarks_yet),
             defaultLabel = stringResource(R.string.content_desc_bookmark),
             pageOf = { page, total -> context.getString(R.string.page_of_format, page, total) },
@@ -416,7 +416,7 @@ private fun ImagesList(
     onNavigateToImage: (EpubReaderImageReference) -> Unit,
     onDownloadImage: (EpubReaderImageReference) -> Unit
 ) {
-    com.aryan.reader.shared.ui.SharedMobileEpubImages(
+    io.github.fpqc.doxa.shared.ui.SharedMobileEpubImages(
         images = readerImages,
         rowOf = { it.toDrawerImage() },
         onImageClick = onNavigateToImage,
@@ -437,14 +437,14 @@ private fun HighlightsList(
     onExportAnnotations: (() -> Unit)? = null
 ) {
     val unknownChapter = stringResource(R.string.unknown_chapter)
-    com.aryan.reader.shared.ui.SharedMobileEpubHighlights(
+    io.github.fpqc.doxa.shared.ui.SharedMobileEpubHighlights(
         highlights = userHighlights,
         chapterTitleOf = { chapterIndex ->
             chapters.getOrNull(chapterIndex)?.title ?: unknownChapter
         },
         // Android's palette is already ARGB slots, so it passes straight through — the shared
         // model no longer launders it through the named-color enum.
-        palette = com.aryan.reader.shared.ReaderHighlightPalette(colors = activeHighlightPalette),
+        palette = io.github.fpqc.doxa.shared.ReaderHighlightPalette(colors = activeHighlightPalette),
         onHighlightClick = onNavigateToHighlight,
         onHighlightEdit = onEditNote,
         onHighlightColorChange = onHighlightColorChange,

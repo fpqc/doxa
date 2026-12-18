@@ -1,4 +1,4 @@
-package com.aryan.reader.pdf
+package io.github.fpqc.doxa.pdf
 
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Modifier
@@ -6,9 +6,9 @@ import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.stringResource
 import androidx.paging.LoadState
 import androidx.paging.compose.LazyPagingItems
-import com.aryan.reader.R
-import com.aryan.reader.shared.SearchHighlightMode
-import com.aryan.reader.shared.SearchResult
+import io.github.fpqc.doxa.R
+import io.github.fpqc.doxa.shared.SearchHighlightMode
+import io.github.fpqc.doxa.shared.SearchResult
 
 @Composable
 internal fun SearchNavigationPill(
@@ -21,7 +21,7 @@ internal fun SearchNavigationPill(
     isPrevEnabled: Boolean = true,
     isNextEnabled: Boolean = true
 ) {
-    com.aryan.reader.shared.ui.SharedMobilePdfSearchNavigationPill(
+    io.github.fpqc.doxa.shared.ui.SharedMobilePdfSearchNavigationPill(
         text = text,
         highlightMode = mode,
         onToggleHighlightMode = onToggleMode,
@@ -40,7 +40,7 @@ fun PdfSearchResultsPanel(
     onResultClick: (SearchResult) -> Unit,
     modifier: Modifier = Modifier
 ) {
-    com.aryan.reader.shared.ui.SharedReaderLazySearchResultsPanel(
+    io.github.fpqc.doxa.shared.ui.SharedReaderLazySearchResultsPanel(
         itemCount = lazyResults.itemCount,
         isRefreshing = lazyResults.loadState.refresh is LoadState.Loading,
         noResultsText = stringResource(R.string.search_no_results_simple),
@@ -58,7 +58,7 @@ fun PdfSearchResultsList(
     modifier: Modifier = Modifier
 ) {
     val context = LocalContext.current
-    com.aryan.reader.shared.ui.SharedReaderSearchResultsPanel(
+    io.github.fpqc.doxa.shared.ui.SharedReaderSearchResultsPanel(
         results = results,
         isSearching = false,
         noResultsText = stringResource(R.string.search_no_results_simple),

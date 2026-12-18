@@ -1,4 +1,4 @@
-package com.aryan.reader.shared.pdf
+package io.github.fpqc.doxa.shared.pdf
 
 /**
  * The ordered sections exposed by the PDF navigation drawer.

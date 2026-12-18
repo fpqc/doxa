@@ -1,4 +1,4 @@
-package com.aryan.reader.shared
+package io.github.fpqc.doxa.shared
 
 /**
  * Chapter chaining for read-aloud: what a chapter that finished naturally does next.

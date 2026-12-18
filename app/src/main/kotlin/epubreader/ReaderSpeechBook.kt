@@ -1,9 +1,9 @@
-package com.aryan.reader.epubreader
+package io.github.fpqc.doxa.epubreader
 
-import com.aryan.reader.paginatedreader.BookPaginator
-import com.aryan.reader.shared.ReaderTtsReplacementPreferences
-import com.aryan.reader.tts.ReaderSpeechRequests
-import com.aryan.reader.withTtsReplacements
+import io.github.fpqc.doxa.paginatedreader.BookPaginator
+import io.github.fpqc.doxa.shared.ReaderTtsReplacementPreferences
+import io.github.fpqc.doxa.tts.ReaderSpeechRequests
+import io.github.fpqc.doxa.withTtsReplacements
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
 
@@ -22,7 +22,7 @@ internal class ReaderSpeechBook(private val paginator: BookPaginator) {
 
     suspend fun project(current: () -> Boolean) = prepare(current)?.second?.units
 
-    suspend fun visible(lines: List<com.aryan.reader.paginatedreader.NativeSpeechLine>): com.aryan.reader.paginatedreader.TtsChunk? {
+    suspend fun visible(lines: List<io.github.fpqc.doxa.paginatedreader.NativeSpeechLine>): io.github.fpqc.doxa.paginatedreader.TtsChunk? {
         val request = ReaderSpeechRequests.current()
         val current = { ReaderSpeechRequests.valid(request) }
         val (speech, stream) = prepare(current) ?: return null

@@ -1,15 +1,15 @@
-package com.aryan.reader.epubreader
+package io.github.fpqc.doxa.epubreader
 
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.unit.Constraints
 import androidx.compose.ui.unit.Density
 import androidx.compose.ui.unit.sp
-import com.aryan.reader.epub.EpubBook
-import com.aryan.reader.epub.EpubChapter
-import com.aryan.reader.paginatedreader.*
-import com.aryan.reader.shared.ReaderLocator
-import com.aryan.reader.shared.reader.ReaderTypographyLayer
+import io.github.fpqc.doxa.epub.EpubBook
+import io.github.fpqc.doxa.epub.EpubChapter
+import io.github.fpqc.doxa.paginatedreader.*
+import io.github.fpqc.doxa.shared.ReaderLocator
+import io.github.fpqc.doxa.shared.reader.ReaderTypographyLayer
 import kotlinx.coroutines.runBlocking
 import org.junit.Assert.*
 import org.junit.Test

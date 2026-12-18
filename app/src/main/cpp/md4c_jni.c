@@ -105,7 +105,7 @@ static const char* footnote_bridge_resolve(const char* kind, unsigned id) {
     return attribute;
 }
 JNIEXPORT jstring JNICALL
-Java_com_aryan_reader_shared_docparse_Md4cJni_markdownToHtml(
+Java_io_github_fpqc_doxa_shared_docparse_Md4cJni_markdownToHtml(
         JNIEnv* env, jobject thiz, jstring markdown, jint flags, jobject footnoteHook) {
     (void) thiz;
     if (markdown == NULL) {

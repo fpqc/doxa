@@ -1,4 +1,4 @@
-package com.aryan.reader.shared
+package io.github.fpqc.doxa.shared
 
 /**
  * Shared decision for "has this cloud-TTS chunk actually finished playing?".

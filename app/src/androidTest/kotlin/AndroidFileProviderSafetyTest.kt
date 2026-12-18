@@ -1,10 +1,10 @@
-package com.aryan.reader
+package io.github.fpqc.doxa
 
 import android.content.Context
 import androidx.core.content.FileProvider
 import androidx.test.core.app.ApplicationProvider
 import androidx.test.ext.junit.runners.AndroidJUnit4
-import com.aryan.reader.shared.AndroidShareArtifactManager
+import io.github.fpqc.doxa.shared.AndroidShareArtifactManager
 import java.io.File
 import org.junit.After
 import org.junit.Assert.assertEquals

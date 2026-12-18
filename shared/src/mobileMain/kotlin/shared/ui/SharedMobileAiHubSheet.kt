@@ -1,4 +1,4 @@
-package com.aryan.reader.shared.ui
+package io.github.fpqc.doxa.shared.ui
 
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
@@ -45,16 +45,16 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
-import com.aryan.reader.shared.CachedSummary
-import com.aryan.reader.shared.ReaderAiFeature
-import com.aryan.reader.shared.ReaderAiResultState
+import io.github.fpqc.doxa.shared.CachedSummary
+import io.github.fpqc.doxa.shared.ReaderAiFeature
+import io.github.fpqc.doxa.shared.ReaderAiResultState
 
 /**
  * Phone AI hub bottom sheet shared by the EPUB and PDF readers.
  *
  * Android parity (`AiHubBottomSheet`): "AI features" title with a credits
  * indicator, Summary / Recap tabs, and a Cache tab backed by
- * [com.aryan.reader.shared.SharedSummaryCache]. Summary and recap results
+ * [io.github.fpqc.doxa.shared.SharedSummaryCache]. Summary and recap results
  * render inline (markdown + usage badge + Regenerate / TTS / Copy) instead
  * of a separate sheet; callers keep the hub open across generation and pass
  * the live [aiResult] through.
@@ -110,7 +110,7 @@ fun SharedMobileAiHubSheet(
                             shape = MaterialTheme.shapes.small,
                         ) {
                             Text(
-                                text = com.aryan.reader.shared.spendableDisplayText(credits ?: 0, walletMicros, walletMigrated),
+                                text = io.github.fpqc.doxa.shared.spendableDisplayText(credits ?: 0, walletMicros, walletMigrated),
                                 style = MaterialTheme.typography.labelMedium,
                                 fontWeight = FontWeight.Bold,
                                 color = MaterialTheme.colorScheme.onTertiaryContainer,

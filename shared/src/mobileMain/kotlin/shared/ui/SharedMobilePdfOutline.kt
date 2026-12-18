@@ -1,7 +1,7 @@
-package com.aryan.reader.shared.ui
+package io.github.fpqc.doxa.shared.ui
 
-import com.aryan.reader.shared.BookItem
-import com.aryan.reader.shared.PdfTocEntry
+import io.github.fpqc.doxa.shared.BookItem
+import io.github.fpqc.doxa.shared.PdfTocEntry
 
 internal expect suspend fun loadSharedMobilePdfOutline(
     book: BookItem,

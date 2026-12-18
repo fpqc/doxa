@@ -17,7 +17,7 @@
  *
  * mail: epistemereader@gmail.com
  */
-package com.aryan.reader.pdf
+package io.github.fpqc.doxa.pdf
 
 import android.content.Context
 import android.graphics.Bitmap

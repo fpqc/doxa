@@ -1,4 +1,4 @@
-package com.aryan.reader.shared
+package io.github.fpqc.doxa.shared
 
 fun sampleLibraryState(): LibraryState {
     val reference = Tag("reference", "Reference", 0xFF9575CD.toInt())

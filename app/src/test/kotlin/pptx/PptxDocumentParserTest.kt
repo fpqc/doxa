@@ -1,15 +1,15 @@
-package com.aryan.reader.pptx
+package io.github.fpqc.doxa.pptx
 
 import android.content.ContentResolver
 import android.content.Context
 import android.graphics.Rect
 import android.net.Uri
-import com.aryan.reader.FileType
-import com.aryan.reader.pdf.DocumentFactory
-import com.aryan.reader.shared.pptx.SharedPptxCustomGeometry
-import com.aryan.reader.shared.pptx.SharedPptxImageCrop
-import com.aryan.reader.shared.pptx.SharedPptxPathCommand
-import com.aryan.reader.shared.pptx.SharedPptxRect
+import io.github.fpqc.doxa.FileType
+import io.github.fpqc.doxa.pdf.DocumentFactory
+import io.github.fpqc.doxa.shared.pptx.SharedPptxCustomGeometry
+import io.github.fpqc.doxa.shared.pptx.SharedPptxImageCrop
+import io.github.fpqc.doxa.shared.pptx.SharedPptxPathCommand
+import io.github.fpqc.doxa.shared.pptx.SharedPptxRect
 import io.legere.pdfiumandroid.suspend.PdfiumCoreKt
 import io.mockk.every
 import io.mockk.mockk

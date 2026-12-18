@@ -1,8 +1,8 @@
-package com.aryan.reader
+package io.github.fpqc.doxa
 
-import com.aryan.reader.shared.CloudTtsBackend
-import com.aryan.reader.shared.ReaderCloudTtsVoices
-import com.aryan.reader.shared.ReaderFishVoice
+import io.github.fpqc.doxa.shared.CloudTtsBackend
+import io.github.fpqc.doxa.shared.ReaderCloudTtsVoices
+import io.github.fpqc.doxa.shared.ReaderFishVoice
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertNull

@@ -1,10 +1,10 @@
-package com.aryan.reader
+package io.github.fpqc.doxa
 
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.res.stringResource
-import com.aryan.reader.shared.ReaderBookReplacementPreferences
-import com.aryan.reader.shared.ui.SharedBookWordReplacementLabels
-import com.aryan.reader.shared.ui.SharedBookWordReplacementsSheet
+import io.github.fpqc.doxa.shared.ReaderBookReplacementPreferences
+import io.github.fpqc.doxa.shared.ui.SharedBookWordReplacementLabels
+import io.github.fpqc.doxa.shared.ui.SharedBookWordReplacementsSheet
 
 @Composable
 fun BookWordReplacementsSheet(

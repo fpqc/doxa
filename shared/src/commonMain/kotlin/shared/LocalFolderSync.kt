@@ -1,6 +1,6 @@
-package com.aryan.reader.shared
+package io.github.fpqc.doxa.shared
 
-import com.aryan.reader.shared.reader.ReaderBookmark
+import io.github.fpqc.doxa.shared.reader.ReaderBookmark
 import kotlinx.serialization.encodeToString
 import kotlinx.serialization.json.Json
 import kotlinx.serialization.json.JsonElement

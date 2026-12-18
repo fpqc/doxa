@@ -1,11 +1,11 @@
-package com.aryan.reader.epubreader
+package io.github.fpqc.doxa.epubreader
 
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.State
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.referentialEqualityPolicy
 import androidx.compose.runtime.remember
-import com.aryan.reader.tts.ReaderSpeechRequests
+import io.github.fpqc.doxa.tts.ReaderSpeechRequests
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.launch
 

@@ -1,4 +1,4 @@
-package com.aryan.reader
+package io.github.fpqc.doxa
 
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
@@ -6,8 +6,8 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
-import com.aryan.reader.data.RecentFileItem
-import com.aryan.reader.shared.ui.SharedMobileTagSheet
+import io.github.fpqc.doxa.data.RecentFileItem
+import io.github.fpqc.doxa.shared.ui.SharedMobileTagSheet
 
 @Composable
 private fun rememberReaderFileInfoItem(

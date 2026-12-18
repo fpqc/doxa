@@ -1,4 +1,4 @@
-package com.aryan.reader.mediaoverlay
+package io.github.fpqc.doxa.mediaoverlay
 
 import android.content.Context
 import android.os.Handler

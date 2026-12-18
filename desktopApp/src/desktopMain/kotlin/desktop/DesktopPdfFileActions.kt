@@ -1,4 +1,4 @@
-package com.aryan.reader.desktop
+package io.github.fpqc.doxa.desktop
 
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.toArgb
@@ -7,13 +7,13 @@ import androidx.compose.ui.text.SpanStyle
 import androidx.compose.ui.text.font.FontStyle
 import androidx.compose.ui.text.style.TextDecoration
 import androidx.compose.ui.unit.isSpecified
-import com.aryan.reader.shared.SaveMode
-import com.aryan.reader.shared.pdf.PdfAnnotationKind
-import com.aryan.reader.shared.pdf.SHARED_PDF_PAGE_BREAK_CHAR
-import com.aryan.reader.shared.pdf.SharedPdfAnnotation
-import com.aryan.reader.shared.pdf.SharedPdfAnnotationExportMapper
-import com.aryan.reader.shared.pdf.SharedPdfRichPageLayout
-import com.aryan.reader.shared.pdf.sharedPdfTextPageRelativeFontSize
+import io.github.fpqc.doxa.shared.SaveMode
+import io.github.fpqc.doxa.shared.pdf.PdfAnnotationKind
+import io.github.fpqc.doxa.shared.pdf.SHARED_PDF_PAGE_BREAK_CHAR
+import io.github.fpqc.doxa.shared.pdf.SharedPdfAnnotation
+import io.github.fpqc.doxa.shared.pdf.SharedPdfAnnotationExportMapper
+import io.github.fpqc.doxa.shared.pdf.SharedPdfRichPageLayout
+import io.github.fpqc.doxa.shared.pdf.sharedPdfTextPageRelativeFontSize
 import java.awt.FileDialog
 import java.awt.Font
 import java.awt.Frame

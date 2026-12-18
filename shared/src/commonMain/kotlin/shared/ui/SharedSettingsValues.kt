@@ -1,16 +1,16 @@
-package com.aryan.reader.shared.ui
+package io.github.fpqc.doxa.shared.ui
 
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.remember
-import com.aryan.reader.shared.MobileStartupBehavior
-import com.aryan.reader.shared.sharedStartupBehaviorValue
-import com.aryan.reader.shared.BuiltInPdfReaderThemes
-import com.aryan.reader.shared.ReaderTool
-import com.aryan.reader.shared.ReaderToolbarPreferences
-import com.aryan.reader.shared.SharedSettingsAction
-import com.aryan.reader.shared.SharedSettingsDestination
-import com.aryan.reader.shared.reader.ReaderSettings
-import com.aryan.reader.shared.readerThemeById
+import io.github.fpqc.doxa.shared.MobileStartupBehavior
+import io.github.fpqc.doxa.shared.sharedStartupBehaviorValue
+import io.github.fpqc.doxa.shared.BuiltInPdfReaderThemes
+import io.github.fpqc.doxa.shared.ReaderTool
+import io.github.fpqc.doxa.shared.ReaderToolbarPreferences
+import io.github.fpqc.doxa.shared.SharedSettingsAction
+import io.github.fpqc.doxa.shared.SharedSettingsDestination
+import io.github.fpqc.doxa.shared.reader.ReaderSettings
+import io.github.fpqc.doxa.shared.readerThemeById
 
 /**
  * Current-value previews for settings rows whose value only the host knows.

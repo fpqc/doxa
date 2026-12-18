@@ -1,4 +1,4 @@
-package com.aryan.reader
+package io.github.fpqc.doxa
 
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.ui.graphics.toArgb
@@ -11,12 +11,12 @@ import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.performTextInput
 import androidx.test.ext.junit.runners.AndroidJUnit4
-import com.aryan.reader.shared.HighlightColor
-import com.aryan.reader.shared.HighlightStyle
-import com.aryan.reader.shared.ReaderHighlightPalette
-import com.aryan.reader.shared.UserHighlight
-import com.aryan.reader.shared.ui.SharedMobileEpubAnnotationLabels
-import com.aryan.reader.shared.ui.SharedMobileEpubAnnotationSheet
+import io.github.fpqc.doxa.shared.HighlightColor
+import io.github.fpqc.doxa.shared.HighlightStyle
+import io.github.fpqc.doxa.shared.ReaderHighlightPalette
+import io.github.fpqc.doxa.shared.UserHighlight
+import io.github.fpqc.doxa.shared.ui.SharedMobileEpubAnnotationLabels
+import io.github.fpqc.doxa.shared.ui.SharedMobileEpubAnnotationSheet
 import com.google.common.truth.Truth.assertThat
 import java.util.concurrent.atomic.AtomicReference
 import org.junit.Rule

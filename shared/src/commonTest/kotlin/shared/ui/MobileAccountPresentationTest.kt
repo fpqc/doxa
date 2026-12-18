@@ -1,7 +1,7 @@
-package com.aryan.reader.shared.ui
+package io.github.fpqc.doxa.shared.ui
 
-import com.aryan.reader.shared.AccountAuthProvider
-import com.aryan.reader.shared.UserData
+import io.github.fpqc.doxa.shared.AccountAuthProvider
+import io.github.fpqc.doxa.shared.UserData
 import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertFalse

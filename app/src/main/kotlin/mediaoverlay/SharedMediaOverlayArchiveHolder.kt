@@ -1,9 +1,9 @@
-package com.aryan.reader.mediaoverlay
+package io.github.fpqc.doxa.mediaoverlay
 
 import android.content.Context
 import androidx.media3.datasource.DataSource
 import androidx.media3.datasource.DefaultDataSource
-import com.aryan.reader.shared.reader.SharedJvmEpubArchiveReader
+import io.github.fpqc.doxa.shared.reader.SharedJvmEpubArchiveReader
 import java.io.File
 
 /**

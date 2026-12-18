@@ -1,15 +1,15 @@
-package com.aryan.reader.tts
+package io.github.fpqc.doxa.tts
 
-import com.aryan.reader.isModBuild
+import io.github.fpqc.doxa.isModBuild
 import android.content.Context
 import androidx.core.content.edit
-import com.aryan.reader.shared.readerTtsOverlayAlignmentBias as sharedReaderTtsOverlayAlignmentBias
-import com.aryan.reader.shared.readerTtsOverlayAlternativeSizes as sharedReaderTtsOverlayAlternativeSizes
-import com.aryan.reader.shared.resolveReaderTtsOverlaySize as sharedResolveReaderTtsOverlaySize
-import com.aryan.reader.shared.readerTtsChunkLabel
+import io.github.fpqc.doxa.shared.readerTtsOverlayAlignmentBias as sharedReaderTtsOverlayAlignmentBias
+import io.github.fpqc.doxa.shared.readerTtsOverlayAlternativeSizes as sharedReaderTtsOverlayAlternativeSizes
+import io.github.fpqc.doxa.shared.resolveReaderTtsOverlaySize as sharedResolveReaderTtsOverlaySize
+import io.github.fpqc.doxa.shared.readerTtsChunkLabel
 
 /** Compatibility alias for Android call sites; the state contract lives in shared. */
-typealias ReaderTtsOverlaySize = com.aryan.reader.shared.ReaderTtsOverlaySize
+typealias ReaderTtsOverlaySize = io.github.fpqc.doxa.shared.ReaderTtsOverlaySize
 
 private const val READER_PREFS_NAME = "reader_prefs"
 private const val READER_TTS_OVERLAY_SIZE_KEY = "reader_tts_overlay_size"

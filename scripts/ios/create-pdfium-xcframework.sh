@@ -19,7 +19,7 @@ SIMULATOR_DIR="$PDFIUM_ROOT/ios-simulator-arm64"
 OUTPUT_DIR="$PDFIUM_ROOT/ios"
 OUTPUT="$OUTPUT_DIR/PDFium.xcframework"
 FRAMEWORK_NAME="Pdfium"
-BUNDLE_ID="com.aryan.reader.pdfium"
+BUNDLE_ID="io.github.fpqc.doxa.pdfium"
 # Upstream pdfium release. App Store Connect requires CFBundleShortVersionString
 # to be at most three dot-separated integers (server error 90060 rejects e.g.
 # "152.0.7934.0"), so the framework plist uses the truncated form below.

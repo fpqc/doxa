@@ -1,4 +1,4 @@
-package com.aryan.reader.desktop
+package io.github.fpqc.doxa.desktop
 
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -10,13 +10,13 @@ import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.unit.dp
-import com.aryan.reader.shared.reader.ReaderLayoutSignature
-import com.aryan.reader.shared.reader.ReaderPage
-import com.aryan.reader.shared.reader.ReaderReadingMode
-import com.aryan.reader.shared.reader.ReaderSettings
-import com.aryan.reader.shared.reader.ReaderViewportSpec
-import com.aryan.reader.shared.reader.SharedEpubBook
-import com.aryan.reader.shared.reader.layoutSignature
+import io.github.fpqc.doxa.shared.reader.ReaderLayoutSignature
+import io.github.fpqc.doxa.shared.reader.ReaderPage
+import io.github.fpqc.doxa.shared.reader.ReaderReadingMode
+import io.github.fpqc.doxa.shared.reader.ReaderSettings
+import io.github.fpqc.doxa.shared.reader.ReaderViewportSpec
+import io.github.fpqc.doxa.shared.reader.SharedEpubBook
+import io.github.fpqc.doxa.shared.reader.layoutSignature
 
 internal data class DesktopEpubPaginationRequest(
     val bookId: String,

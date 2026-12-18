@@ -1,10 +1,10 @@
-package com.aryan.reader
+package io.github.fpqc.doxa
 
 import android.util.Log
-import com.aryan.reader.data.BookMetadata
-import com.aryan.reader.data.RecentFileItem
-import com.aryan.reader.data.effectiveAnnotationModifiedTimestamp
-import com.aryan.reader.data.effectiveReadingPositionModifiedTimestamp
+import io.github.fpqc.doxa.data.BookMetadata
+import io.github.fpqc.doxa.data.RecentFileItem
+import io.github.fpqc.doxa.data.effectiveAnnotationModifiedTimestamp
+import io.github.fpqc.doxa.data.effectiveReadingPositionModifiedTimestamp
 import timber.log.Timber
 
 internal const val CloudSyncTraceTag = "EpistemeCloudSync"

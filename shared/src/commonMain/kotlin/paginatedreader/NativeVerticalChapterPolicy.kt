@@ -1,6 +1,6 @@
-package com.aryan.reader.paginatedreader
+package io.github.fpqc.doxa.paginatedreader
 
-import com.aryan.reader.shared.reader.decodeMobileEpubUrl
+import io.github.fpqc.doxa.shared.reader.decodeMobileEpubUrl
 import kotlin.io.encoding.Base64
 import kotlin.io.encoding.ExperimentalEncodingApi
 import kotlin.math.roundToInt

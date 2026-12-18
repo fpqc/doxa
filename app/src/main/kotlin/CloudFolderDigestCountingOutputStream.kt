@@ -1,4 +1,4 @@
-package com.aryan.reader
+package io.github.fpqc.doxa
 
 import java.io.OutputStream
 import java.security.MessageDigest

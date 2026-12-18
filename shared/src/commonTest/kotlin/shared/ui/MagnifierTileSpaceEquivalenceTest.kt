@@ -1,8 +1,8 @@
-package com.aryan.reader.shared.ui
+package io.github.fpqc.doxa.shared.ui
 
 import androidx.compose.ui.geometry.Offset
-import com.aryan.reader.pdf.magnifierTileIndexAt
-import com.aryan.reader.shared.pdf.PdfZoomTileRequest
+import io.github.fpqc.doxa.pdf.magnifierTileIndexAt
+import io.github.fpqc.doxa.shared.pdf.PdfZoomTileRequest
 import kotlin.math.abs
 import kotlin.random.Random
 import kotlin.test.Test

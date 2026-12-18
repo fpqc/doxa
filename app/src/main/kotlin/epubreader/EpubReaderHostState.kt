@@ -1,4 +1,4 @@
-package com.aryan.reader.epubreader
+package io.github.fpqc.doxa.epubreader
 
 import android.content.Context
 import androidx.compose.runtime.Composable
@@ -11,14 +11,14 @@ import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.text.font.FontFamily
-import com.aryan.reader.BuildConfig
-import com.aryan.reader.isByokCloudTtsAvailable
-import com.aryan.reader.loadEpubRightToLeftPagination
-import com.aryan.reader.loadReaderScreenOrientationMode
-import com.aryan.reader.paginatedreader.Locator
-import com.aryan.reader.shared.AiDefinitionResult
-import com.aryan.reader.tts.TtsPlaybackManager
-import com.aryan.reader.tts.loadTtsMode
+import io.github.fpqc.doxa.BuildConfig
+import io.github.fpqc.doxa.isByokCloudTtsAvailable
+import io.github.fpqc.doxa.loadEpubRightToLeftPagination
+import io.github.fpqc.doxa.loadReaderScreenOrientationMode
+import io.github.fpqc.doxa.paginatedreader.Locator
+import io.github.fpqc.doxa.shared.AiDefinitionResult
+import io.github.fpqc.doxa.tts.TtsPlaybackManager
+import io.github.fpqc.doxa.tts.loadTtsMode
 import kotlinx.coroutines.Job
 
 /**

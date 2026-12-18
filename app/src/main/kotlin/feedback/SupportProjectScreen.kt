@@ -1,4 +1,4 @@
-package com.aryan.reader.feedback
+package io.github.fpqc.doxa.feedback
 
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
@@ -31,7 +31,7 @@ import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
-import com.aryan.reader.R
+import io.github.fpqc.doxa.R
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
@@ -39,8 +39,8 @@ fun SupportProjectScreen(
     onNavigateBack: () -> Unit
 ) {
     val uriHandler = LocalUriHandler.current
-    com.aryan.reader.shared.ui.SharedAndroidUtilityLinkScreen(
-        strings = com.aryan.reader.shared.ui.SharedAndroidUtilityLinkStrings(
+    io.github.fpqc.doxa.shared.ui.SharedAndroidUtilityLinkScreen(
+        strings = io.github.fpqc.doxa.shared.ui.SharedAndroidUtilityLinkStrings(
             title = stringResource(R.string.support_project_title),
             backDescription = stringResource(R.string.action_back),
             heading = stringResource(R.string.support_project_heading),

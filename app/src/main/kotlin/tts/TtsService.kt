@@ -17,10 +17,10 @@
  *
  * mail: epistemereader@gmail.com
  */
-package com.aryan.reader.tts
+package io.github.fpqc.doxa.tts
 
 import android.Manifest
-import com.aryan.reader.appCheckHeaderMap
+import io.github.fpqc.doxa.appCheckHeaderMap
 import android.app.Notification
 import android.app.NotificationChannel
 import android.app.NotificationManager
@@ -46,19 +46,19 @@ import androidx.media3.session.DefaultMediaNotificationProvider
 import androidx.media3.session.MediaNotification
 import androidx.media3.session.MediaSession
 import androidx.media3.session.MediaSessionService
-import com.aryan.reader.R
-import com.aryan.reader.isPlaybackNotificationPinned
-import com.aryan.reader.shouldIgnoreDismissedTransportStop
-import com.aryan.reader.isServiceNotificationChannelBlocked
-import com.aryan.reader.GEMINI_CLOUD_TTS_MODEL
-import com.aryan.reader.loadAiByokSettings
-import com.aryan.reader.logMediaTransport
-import com.aryan.reader.pinPostedPlaybackNotification
-import com.aryan.reader.MediaNotificationBitmapLoader
-import com.aryan.reader.mediaButtonKeyEventDetails
-import com.aryan.reader.playerTransportSnapshot
-import com.aryan.reader.tts.TtsPlaybackManager.TtsMode
-import com.aryan.reader.audiobook.BookTtsSessionCoordinator
+import io.github.fpqc.doxa.R
+import io.github.fpqc.doxa.isPlaybackNotificationPinned
+import io.github.fpqc.doxa.shouldIgnoreDismissedTransportStop
+import io.github.fpqc.doxa.isServiceNotificationChannelBlocked
+import io.github.fpqc.doxa.GEMINI_CLOUD_TTS_MODEL
+import io.github.fpqc.doxa.loadAiByokSettings
+import io.github.fpqc.doxa.logMediaTransport
+import io.github.fpqc.doxa.pinPostedPlaybackNotification
+import io.github.fpqc.doxa.MediaNotificationBitmapLoader
+import io.github.fpqc.doxa.mediaButtonKeyEventDetails
+import io.github.fpqc.doxa.playerTransportSnapshot
+import io.github.fpqc.doxa.tts.TtsPlaybackManager.TtsMode
+import io.github.fpqc.doxa.audiobook.BookTtsSessionCoordinator
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
@@ -777,7 +777,7 @@ class TtsService : MediaSessionService() {
                         var remainingSeconds = minutes * 60
                         while (remainingSeconds > 0) {
                             delay(1_000.milliseconds)
-                            remainingSeconds = com.aryan.reader.shared.advanceSharedSleepTimer(
+                            remainingSeconds = io.github.fpqc.doxa.shared.advanceSharedSleepTimer(
                                 remainingSeconds,
                                 ::player.isInitialized && player.isPlaying,
                             )
@@ -1087,11 +1087,11 @@ class TtsService : MediaSessionService() {
         )
 
         private fun spendGuardSynthesis(code: Int, body: String): Synthesis {
-            val parsed = com.aryan.reader.shared.parseSpendGuardError(body)
+            val parsed = io.github.fpqc.doxa.shared.parseSpendGuardError(body)
             if (parsed != null) {
                 return Synthesis(
                     null,
-                    com.aryan.reader.shared.spendGuardSentinel(parsed.first, parsed.second),
+                    io.github.fpqc.doxa.shared.spendGuardSentinel(parsed.first, parsed.second),
                     retryAfterSeconds = parsed.second
                 )
             }
@@ -1108,11 +1108,11 @@ class TtsService : MediaSessionService() {
                     if (detail.isBlank()) return Synthesis(null, "INSUFFICIENT_CREDITS")
                     // 402 is either an empty wallet (legacy INSUFFICIENT_CREDITS)
                     // or the daily spend fraud cap (DAILY_SPEND_LIMIT).
-                    val parsed = com.aryan.reader.shared.parseSpendGuardError(detail)
+                    val parsed = io.github.fpqc.doxa.shared.parseSpendGuardError(detail)
                     if (parsed != null && parsed.first == "DAILY_SPEND_LIMIT") {
                         return Synthesis(
                             null,
-                            com.aryan.reader.shared.spendGuardSentinel(parsed.first, parsed.second),
+                            io.github.fpqc.doxa.shared.spendGuardSentinel(parsed.first, parsed.second),
                             retryAfterSeconds = parsed.second
                         )
                     }

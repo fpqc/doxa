@@ -1,4 +1,4 @@
-package com.aryan.reader.shared.docparse
+package io.github.fpqc.doxa.shared.docparse
 
 /**
  * Portable Markdown-to-HTML converter mirroring the feature set Android binds

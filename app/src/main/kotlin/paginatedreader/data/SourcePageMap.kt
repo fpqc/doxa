@@ -1,13 +1,13 @@
-package com.aryan.reader.paginatedreader.data
+package io.github.fpqc.doxa.paginatedreader.data
 
-import com.aryan.reader.paginatedreader.ContentBlock
-import com.aryan.reader.paginatedreader.FlexContainerBlock
-import com.aryan.reader.paginatedreader.ImageBlock
-import com.aryan.reader.paginatedreader.MathBlock
-import com.aryan.reader.paginatedreader.TableBlock
-import com.aryan.reader.paginatedreader.WrappingContentBlock
-import com.aryan.reader.paginatedreader.Page
-import com.aryan.reader.paginatedreader.flattenTextContentBlocksForNavigation
+import io.github.fpqc.doxa.paginatedreader.ContentBlock
+import io.github.fpqc.doxa.paginatedreader.FlexContainerBlock
+import io.github.fpqc.doxa.paginatedreader.ImageBlock
+import io.github.fpqc.doxa.paginatedreader.MathBlock
+import io.github.fpqc.doxa.paginatedreader.TableBlock
+import io.github.fpqc.doxa.paginatedreader.WrappingContentBlock
+import io.github.fpqc.doxa.paginatedreader.Page
+import io.github.fpqc.doxa.paginatedreader.flattenTextContentBlocksForNavigation
 import kotlinx.serialization.Serializable
 
 @Serializable

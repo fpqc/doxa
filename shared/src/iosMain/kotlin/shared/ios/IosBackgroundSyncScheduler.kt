@@ -1,12 +1,12 @@
-package com.aryan.reader.shared.ios
+package io.github.fpqc.doxa.shared.ios
 
-import com.aryan.reader.shared.SHARED_BACKGROUND_CLOUD_SYNC_RETRY_BASE_MS
-import com.aryan.reader.shared.SHARED_BACKGROUND_CLOUD_SYNC_RETRY_MAX_MS
-import com.aryan.reader.shared.SharedBackgroundSyncRequest
-import com.aryan.reader.shared.sharedBackgroundProcessingRequest
-import com.aryan.reader.shared.sharedBackgroundRefreshRequest
-import com.aryan.reader.shared.sharedCloudFolderOutboxRetryDelayMs
-import com.aryan.reader.shared.shouldRetrySharedCloudFolderOutbox
+import io.github.fpqc.doxa.shared.SHARED_BACKGROUND_CLOUD_SYNC_RETRY_BASE_MS
+import io.github.fpqc.doxa.shared.SHARED_BACKGROUND_CLOUD_SYNC_RETRY_MAX_MS
+import io.github.fpqc.doxa.shared.SharedBackgroundSyncRequest
+import io.github.fpqc.doxa.shared.sharedBackgroundProcessingRequest
+import io.github.fpqc.doxa.shared.sharedBackgroundRefreshRequest
+import io.github.fpqc.doxa.shared.sharedCloudFolderOutboxRetryDelayMs
+import io.github.fpqc.doxa.shared.shouldRetrySharedCloudFolderOutbox
 
 /**
  * iOS background-sync scheduling decisions.

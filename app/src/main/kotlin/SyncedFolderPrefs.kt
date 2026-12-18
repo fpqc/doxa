@@ -1,4 +1,4 @@
-package com.aryan.reader
+package io.github.fpqc.doxa
 
 import org.json.JSONArray
 import org.json.JSONObject

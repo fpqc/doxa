@@ -1,12 +1,12 @@
-package com.aryan.reader.shared.ui
+package io.github.fpqc.doxa.shared.ui
 
-import com.aryan.reader.paginatedreader.CssStyle
-import com.aryan.reader.paginatedreader.EpubChapterTextIndex
-import com.aryan.reader.paginatedreader.SemanticParagraph
-import com.aryan.reader.paginatedreader.SemanticTextBlock
-import com.aryan.reader.shared.HighlightColor
-import com.aryan.reader.shared.ReaderLocator
-import com.aryan.reader.shared.UserHighlight
+import io.github.fpqc.doxa.paginatedreader.CssStyle
+import io.github.fpqc.doxa.paginatedreader.EpubChapterTextIndex
+import io.github.fpqc.doxa.paginatedreader.SemanticParagraph
+import io.github.fpqc.doxa.paginatedreader.SemanticTextBlock
+import io.github.fpqc.doxa.shared.HighlightColor
+import io.github.fpqc.doxa.shared.ReaderLocator
+import io.github.fpqc.doxa.shared.UserHighlight
 import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertNotNull

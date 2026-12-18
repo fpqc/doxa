@@ -1,4 +1,4 @@
-package com.aryan.reader.desktop
+package io.github.fpqc.doxa.desktop
 
 import java.io.File
 import java.nio.file.Files
@@ -74,7 +74,7 @@ class DesktopOpdsRepositoryTest {
         password: String?
     ) {
         saveCatalogs(
-            com.aryan.reader.shared.opds.SharedOpdsCatalogs.addCatalog(
+            io.github.fpqc.doxa.shared.opds.SharedOpdsCatalogs.addCatalog(
                 catalogs = loadCatalogs(),
                 title = title,
                 url = url,

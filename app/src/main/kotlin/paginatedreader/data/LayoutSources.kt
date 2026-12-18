@@ -1,8 +1,8 @@
-package com.aryan.reader.paginatedreader.data
+package io.github.fpqc.doxa.paginatedreader.data
 
-import com.aryan.reader.epub.SourcePoint
-import com.aryan.reader.epub.SourceToc
-import com.aryan.reader.paginatedreader.Locator
+import io.github.fpqc.doxa.epub.SourcePoint
+import io.github.fpqc.doxa.epub.SourceToc
+import io.github.fpqc.doxa.paginatedreader.Locator
 import java.io.File
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Dispatchers
@@ -34,7 +34,7 @@ internal class LayoutSources(
         }
     }
 
-    suspend fun searchTarget(result: com.aryan.reader.shared.SearchResult): Locator? {
+    suspend fun searchTarget(result: io.github.fpqc.doxa.shared.SearchResult): Locator? {
         val match = result.sourceMatch ?: return null
         val file = result.locationInSource
         val doc = source(file) ?: return null
@@ -50,7 +50,7 @@ internal class LayoutSources(
 
     private val root by lazy { directory.canonicalFile }
 
-    private fun html(file: com.aryan.reader.epub.SourceDocument): String {
+    private fun html(file: io.github.fpqc.doxa.epub.SourceDocument): String {
         val path = File(root, file.contentPath).canonicalFile
         require(path.toPath().startsWith(root.toPath()))
         return path.readText()

@@ -1,4 +1,4 @@
-package com.aryan.reader.mediaoverlay
+package io.github.fpqc.doxa.mediaoverlay
 
 import android.content.ComponentName
 import android.content.Context
@@ -16,13 +16,13 @@ import androidx.media3.common.util.UnstableApi
 import androidx.media3.session.MediaController
 import androidx.media3.session.SessionResult
 import androidx.media3.session.SessionToken
-import com.aryan.reader.shared.reader.SharedMediaOverlayAudioRun
-import com.aryan.reader.shared.reader.SharedMediaOverlayClip
-import com.aryan.reader.shared.reader.SharedMediaOverlayPlaybackBase
-import com.aryan.reader.shared.reader.SharedMediaOverlayPlaybackRequest
-import com.aryan.reader.shared.reader.audioRuns
-import com.aryan.reader.shared.reader.playbackIndexOfSourceClip
-import com.aryan.reader.shared.reader.runIndexOf
+import io.github.fpqc.doxa.shared.reader.SharedMediaOverlayAudioRun
+import io.github.fpqc.doxa.shared.reader.SharedMediaOverlayClip
+import io.github.fpqc.doxa.shared.reader.SharedMediaOverlayPlaybackBase
+import io.github.fpqc.doxa.shared.reader.SharedMediaOverlayPlaybackRequest
+import io.github.fpqc.doxa.shared.reader.audioRuns
+import io.github.fpqc.doxa.shared.reader.playbackIndexOfSourceClip
+import io.github.fpqc.doxa.shared.reader.runIndexOf
 import com.google.common.util.concurrent.ListenableFuture
 import timber.log.Timber
 import kotlinx.coroutines.CoroutineScope

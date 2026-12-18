@@ -1,7 +1,7 @@
-package com.aryan.reader.epub
+package io.github.fpqc.doxa.epub
 
-import com.aryan.reader.shared.reader.MobileEpubChapter
-import com.aryan.reader.shared.reader.plainTextCharacterCount as sharedPlainTextCharacterCount
+import io.github.fpqc.doxa.shared.reader.MobileEpubChapter
+import io.github.fpqc.doxa.shared.reader.plainTextCharacterCount as sharedPlainTextCharacterCount
 
 typealias EpubChapter = MobileEpubChapter
 

@@ -1,4 +1,4 @@
-package com.aryan.reader
+package io.github.fpqc.doxa
 
 import android.content.Context
 import androidx.room.withTransaction
@@ -8,10 +8,10 @@ import androidx.work.Data
 import androidx.work.ExistingWorkPolicy
 import androidx.work.OneTimeWorkRequestBuilder
 import androidx.work.WorkerParameters
-import com.aryan.reader.data.AppDatabase
-import com.aryan.reader.data.PendingFolderAnnotationExportEntity
-import com.aryan.reader.data.RecentFilesRepository
-import com.aryan.reader.shared.pdf.folderAnnotationExportDelayMillis
+import io.github.fpqc.doxa.data.AppDatabase
+import io.github.fpqc.doxa.data.PendingFolderAnnotationExportEntity
+import io.github.fpqc.doxa.data.RecentFilesRepository
+import io.github.fpqc.doxa.shared.pdf.folderAnnotationExportDelayMillis
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.sync.Semaphore
 import kotlinx.coroutines.sync.withPermit

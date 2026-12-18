@@ -1,10 +1,10 @@
-package com.aryan.reader.shared.ios
+package io.github.fpqc.doxa.shared.ios
 
-import com.aryan.reader.shared.BookItem
-import com.aryan.reader.shared.MobileReaderSessionRestoreAction
-import com.aryan.reader.shared.MobileReaderSessionRestoreCandidate
-import com.aryan.reader.shared.MobileStartupBehavior
-import com.aryan.reader.shared.mobileReaderSessionRestoreAction
+import io.github.fpqc.doxa.shared.BookItem
+import io.github.fpqc.doxa.shared.MobileReaderSessionRestoreAction
+import io.github.fpqc.doxa.shared.MobileReaderSessionRestoreCandidate
+import io.github.fpqc.doxa.shared.MobileStartupBehavior
+import io.github.fpqc.doxa.shared.mobileReaderSessionRestoreAction
 import platform.Foundation.NSFileManager
 import platform.Foundation.NSUserDefaults
 

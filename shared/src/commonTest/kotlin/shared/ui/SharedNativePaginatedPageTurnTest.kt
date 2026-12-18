@@ -1,7 +1,7 @@
-package com.aryan.reader.shared.ui
+package io.github.fpqc.doxa.shared.ui
 
 import androidx.compose.ui.graphics.isSpecified
-import com.aryan.reader.shared.BuiltInReaderThemes
+import io.github.fpqc.doxa.shared.BuiltInReaderThemes
 import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertFalse

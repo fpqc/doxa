@@ -1,4 +1,4 @@
-package com.aryan.reader.shared.ios
+package io.github.fpqc.doxa.shared.ios
 
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
@@ -26,14 +26,14 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
-import com.aryan.reader.shared.CloudFolderConflictResolution
-import com.aryan.reader.shared.CloudFolderConflictUiItem
-import com.aryan.reader.shared.CloudFolderIncomingChoice
-import com.aryan.reader.shared.CloudFolderIncomingFolderPrompt
-import com.aryan.reader.shared.CloudFolderSyncFolderOption
-import com.aryan.reader.shared.CloudFolderSyncSelection
-import com.aryan.reader.shared.CloudFolderSyncSettingsUiState
-import com.aryan.reader.shared.ui.readerString
+import io.github.fpqc.doxa.shared.CloudFolderConflictResolution
+import io.github.fpqc.doxa.shared.CloudFolderConflictUiItem
+import io.github.fpqc.doxa.shared.CloudFolderIncomingChoice
+import io.github.fpqc.doxa.shared.CloudFolderIncomingFolderPrompt
+import io.github.fpqc.doxa.shared.CloudFolderSyncFolderOption
+import io.github.fpqc.doxa.shared.CloudFolderSyncSelection
+import io.github.fpqc.doxa.shared.CloudFolderSyncSettingsUiState
+import io.github.fpqc.doxa.shared.ui.readerString
 
 /**
  * iOS cloud-folder sync surface.

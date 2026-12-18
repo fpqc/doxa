@@ -1,15 +1,15 @@
-package com.aryan.reader.shared.reader
+package io.github.fpqc.doxa.shared.reader
 
 import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.isSpecified
 import androidx.compose.ui.unit.sp
-import com.aryan.reader.paginatedreader.BlockStyle
-import com.aryan.reader.paginatedreader.SemanticHeader
-import com.aryan.reader.paginatedreader.SemanticParagraph
-import com.aryan.reader.paginatedreader.SemanticSpacer
-import com.aryan.reader.shared.ui.defaultHrRuleColor
-import com.aryan.reader.shared.ui.needsDefaultHrRule
+import io.github.fpqc.doxa.paginatedreader.BlockStyle
+import io.github.fpqc.doxa.paginatedreader.SemanticHeader
+import io.github.fpqc.doxa.paginatedreader.SemanticParagraph
+import io.github.fpqc.doxa.paginatedreader.SemanticSpacer
+import io.github.fpqc.doxa.shared.ui.defaultHrRuleColor
+import io.github.fpqc.doxa.shared.ui.needsDefaultHrRule
 import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertFalse
@@ -47,7 +47,7 @@ class SharedNativeHeaderParityTest {
         """
     }
 
-    private fun restyledBlocks(): List<com.aryan.reader.paginatedreader.SemanticBlock> {
+    private fun restyledBlocks(): List<io.github.fpqc.doxa.paginatedreader.SemanticBlock> {
         val book = SharedEpubBook(
             id = "sonnet",
             fileName = "sonnet.epub",
@@ -158,7 +158,7 @@ class SharedNativeHeaderParityTest {
                 level = level,
                 text = "Title",
                 spans = emptyList(),
-                style = com.aryan.reader.paginatedreader.CssStyle(),
+                style = io.github.fpqc.doxa.paginatedreader.CssStyle(),
                 elementId = null,
                 cfi = null,
                 startCharOffsetInSource = 0,

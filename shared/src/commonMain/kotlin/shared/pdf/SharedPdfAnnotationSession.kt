@@ -1,4 +1,4 @@
-package com.aryan.reader.shared.pdf
+package io.github.fpqc.doxa.shared.pdf
 
 enum class SharedPdfAnnotationSessionPhase { EMPTY, LOADING, READY, FAILED }
 

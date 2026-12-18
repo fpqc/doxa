@@ -1,4 +1,4 @@
-package com.aryan.reader.paginatedreader
+package io.github.fpqc.doxa.paginatedreader
 
 /**
  * Single source for EPUB CFI path / offset arithmetic (parity item B1).

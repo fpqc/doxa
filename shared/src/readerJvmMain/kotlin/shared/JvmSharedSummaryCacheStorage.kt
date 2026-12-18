@@ -1,6 +1,6 @@
-package com.aryan.reader.shared
+package io.github.fpqc.doxa.shared
 
-import com.aryan.reader.shared.reader.sharedJvmEpistemeCacheRoot
+import io.github.fpqc.doxa.shared.reader.sharedJvmEpistemeCacheRoot
 import java.io.File
 
 actual fun defaultSharedSummaryCacheStorage(): SharedSummaryCacheStorage {

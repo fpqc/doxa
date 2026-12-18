@@ -1,4 +1,4 @@
-package com.aryan.reader.shared.pdf
+package io.github.fpqc.doxa.shared.pdf
 
 /**
  * Platform-neutral surface for Pdfium functions that are not exposed by the

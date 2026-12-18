@@ -1,4 +1,4 @@
-package com.aryan.reader
+package io.github.fpqc.doxa
 
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
@@ -9,8 +9,8 @@ import androidx.compose.ui.test.performClick
 import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.unit.dp
 import androidx.test.ext.junit.runners.AndroidJUnit4
-import com.aryan.reader.shared.ui.SharedReaderTextFormatSheet
-import com.aryan.reader.shared.ui.SharedReaderTextFormatSheetLabels
+import io.github.fpqc.doxa.shared.ui.SharedReaderTextFormatSheet
+import io.github.fpqc.doxa.shared.ui.SharedReaderTextFormatSheetLabels
 import com.google.common.truth.Truth.assertThat
 import org.junit.Rule
 import org.junit.Test

@@ -1,4 +1,4 @@
-package com.aryan.reader.epubreader
+package io.github.fpqc.doxa.epubreader
 
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.*
@@ -30,10 +30,10 @@ import androidx.compose.ui.text.SpanStyle
 import androidx.compose.ui.text.buildAnnotatedString
 import androidx.compose.ui.text.input.ImeAction
 import androidx.compose.ui.unit.dp
-import com.aryan.reader.R
-import com.aryan.reader.paginatedreader.BookPaginator
-import com.aryan.reader.shared.SearchResult
-import com.aryan.reader.shared.ui.SharedReaderEpubTopBarHeight
+import io.github.fpqc.doxa.R
+import io.github.fpqc.doxa.paginatedreader.BookPaginator
+import io.github.fpqc.doxa.shared.SearchResult
+import io.github.fpqc.doxa.shared.ui.SharedReaderEpubTopBarHeight
 
 @Composable
 internal fun EpubSearchField(

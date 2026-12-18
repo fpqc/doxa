@@ -17,7 +17,7 @@
  *
  * mail: epistemereader@gmail.com
  */
-package com.aryan.reader.pdf
+package io.github.fpqc.doxa.pdf
 
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
@@ -104,32 +104,32 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.compose.ui.window.Popup
 import androidx.compose.ui.window.PopupProperties
-import com.aryan.reader.R
-import com.aryan.reader.supportedFontMimeTypes
-import com.aryan.reader.data.CustomFontEntity
-import com.aryan.reader.shared.pdf.AndroidPdfTextDockFontSizes
-import com.aryan.reader.shared.pdf.PdfTextDockColorMenuMode as ColorMenuMode
-import com.aryan.reader.shared.pdf.PdfTextDockPopup as ActivePopup
-import com.aryan.reader.shared.pdf.RichParagraphUiState
-import com.aryan.reader.shared.pdf.SharedPdfRichTextAlign
-import com.aryan.reader.shared.pdf.androidPdfTextDockBuiltInFontPath
-import com.aryan.reader.shared.pdf.isPdfTextDockSideDocked
-import com.aryan.reader.shared.pdf.SharedPdfSideWheelWidth
-import com.aryan.reader.shared.pdf.parsePdfTextDockHexColorOrNull
-import com.aryan.reader.shared.pdf.rememberPdfTextDockState
-import com.aryan.reader.shared.ui.SharedPdfTextDockColorPickerLabels
-import com.aryan.reader.shared.ui.SharedPdfTextDockFontItem
-import com.aryan.reader.shared.ui.SharedPdfTextDockFormattingButton
-import com.aryan.reader.shared.ui.SharedPdfTextDockPopup
-import com.aryan.reader.shared.ui.SharedPdfTextDockFontPanel
-import com.aryan.reader.shared.ui.SharedPdfTextDockPopupHost
-import com.aryan.reader.shared.ui.SharedPdfTextDockPopupOffsetDp
-import com.aryan.reader.shared.ui.SharedPdfTextDockAlignmentPopupContent
-import com.aryan.reader.shared.ui.SharedPdfTextDockParagraphControls
-import com.aryan.reader.shared.ui.SharedPdfTextDockPopupLabels
-import com.aryan.reader.shared.ui.SharedPdfTextDockBar
-import com.aryan.reader.shared.ui.SharedPdfTextDockBarLabels
-import com.aryan.reader.shared.ui.SharedPdfTextDockBarPainters
+import io.github.fpqc.doxa.R
+import io.github.fpqc.doxa.supportedFontMimeTypes
+import io.github.fpqc.doxa.data.CustomFontEntity
+import io.github.fpqc.doxa.shared.pdf.AndroidPdfTextDockFontSizes
+import io.github.fpqc.doxa.shared.pdf.PdfTextDockColorMenuMode as ColorMenuMode
+import io.github.fpqc.doxa.shared.pdf.PdfTextDockPopup as ActivePopup
+import io.github.fpqc.doxa.shared.pdf.RichParagraphUiState
+import io.github.fpqc.doxa.shared.pdf.SharedPdfRichTextAlign
+import io.github.fpqc.doxa.shared.pdf.androidPdfTextDockBuiltInFontPath
+import io.github.fpqc.doxa.shared.pdf.isPdfTextDockSideDocked
+import io.github.fpqc.doxa.shared.pdf.SharedPdfSideWheelWidth
+import io.github.fpqc.doxa.shared.pdf.parsePdfTextDockHexColorOrNull
+import io.github.fpqc.doxa.shared.pdf.rememberPdfTextDockState
+import io.github.fpqc.doxa.shared.ui.SharedPdfTextDockColorPickerLabels
+import io.github.fpqc.doxa.shared.ui.SharedPdfTextDockFontItem
+import io.github.fpqc.doxa.shared.ui.SharedPdfTextDockFormattingButton
+import io.github.fpqc.doxa.shared.ui.SharedPdfTextDockPopup
+import io.github.fpqc.doxa.shared.ui.SharedPdfTextDockFontPanel
+import io.github.fpqc.doxa.shared.ui.SharedPdfTextDockPopupHost
+import io.github.fpqc.doxa.shared.ui.SharedPdfTextDockPopupOffsetDp
+import io.github.fpqc.doxa.shared.ui.SharedPdfTextDockAlignmentPopupContent
+import io.github.fpqc.doxa.shared.ui.SharedPdfTextDockParagraphControls
+import io.github.fpqc.doxa.shared.ui.SharedPdfTextDockPopupLabels
+import io.github.fpqc.doxa.shared.ui.SharedPdfTextDockBar
+import io.github.fpqc.doxa.shared.ui.SharedPdfTextDockBarLabels
+import io.github.fpqc.doxa.shared.ui.SharedPdfTextDockBarPainters
 import timber.log.Timber
 import java.io.File
 import kotlin.math.roundToInt
@@ -228,10 +228,10 @@ fun TextAnnotationDock(
                             item { FontItem(stringResource(R.string.font_default_system), currentFontName == "Default" || currentFontName == null, FontFamily.Default) {
                                 onFontSelected("Default", null); dockState.dismiss()
                             } }
-                            items(com.aryan.reader.epubreader.ReaderFont.entries.toTypedArray()) { font ->
-                                if (font == com.aryan.reader.epubreader.ReaderFont.ORIGINAL) return@items
+                            items(io.github.fpqc.doxa.epubreader.ReaderFont.entries.toTypedArray()) { font ->
+                                if (font == io.github.fpqc.doxa.epubreader.ReaderFont.ORIGINAL) return@items
                                 FontItem(font.displayName, currentFontName == font.displayName,
-                                    com.aryan.reader.epubreader.getComposeFontFamily(font, null, LocalContext.current.assets)) {
+                                    io.github.fpqc.doxa.epubreader.getComposeFontFamily(font, null, LocalContext.current.assets)) {
                                     onFontSelected(font.displayName, androidPdfTextDockBuiltInFontPath(font.displayName)); dockState.dismiss()
                                 }
                             }

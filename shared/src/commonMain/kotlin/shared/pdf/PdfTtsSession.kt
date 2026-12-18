@@ -1,7 +1,7 @@
-package com.aryan.reader.shared.pdf
+package io.github.fpqc.doxa.shared.pdf
 
-import com.aryan.reader.shared.ReaderTtsChunk
-import com.aryan.reader.shared.ReaderTtsPlanner
+import io.github.fpqc.doxa.shared.ReaderTtsChunk
+import io.github.fpqc.doxa.shared.ReaderTtsPlanner
 
 data class PdfTtsPage(
     val pageIndex: Int,

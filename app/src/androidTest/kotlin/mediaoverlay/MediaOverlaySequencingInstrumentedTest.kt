@@ -1,4 +1,4 @@
-package com.aryan.reader.mediaoverlay
+package io.github.fpqc.doxa.mediaoverlay
 
 import android.content.Context
 import androidx.annotation.OptIn
@@ -10,9 +10,9 @@ import androidx.media3.exoplayer.source.DefaultMediaSourceFactory
 import androidx.test.core.app.ApplicationProvider
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import androidx.test.platform.app.InstrumentationRegistry
-import com.aryan.reader.shared.reader.SharedMediaOverlayAudioRun
-import com.aryan.reader.shared.reader.SharedMediaOverlayClip
-import com.aryan.reader.shared.reader.audioRuns
+import io.github.fpqc.doxa.shared.reader.SharedMediaOverlayAudioRun
+import io.github.fpqc.doxa.shared.reader.SharedMediaOverlayClip
+import io.github.fpqc.doxa.shared.reader.audioRuns
 import org.junit.After
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertNull

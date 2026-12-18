@@ -1,12 +1,12 @@
-package com.aryan.reader.epubreader
+package io.github.fpqc.doxa.epubreader
 
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.produceState
 import androidx.compose.runtime.key
-import com.aryan.reader.epub.SourcePoint
-import com.aryan.reader.paginatedreader.Locator
-import com.aryan.reader.paginatedreader.data.CapturedPosition
-import com.aryan.reader.paginatedreader.data.LayoutSources
+import io.github.fpqc.doxa.epub.SourcePoint
+import io.github.fpqc.doxa.paginatedreader.Locator
+import io.github.fpqc.doxa.paginatedreader.data.CapturedPosition
+import io.github.fpqc.doxa.paginatedreader.data.LayoutSources
 
 /** Main-thread book session. The current surface must finish its own scroll
  * before a viewport observation can replace the previous durable position. */

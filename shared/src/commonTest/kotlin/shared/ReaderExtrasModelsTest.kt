@@ -1,15 +1,15 @@
-package com.aryan.reader.shared
+package io.github.fpqc.doxa.shared
 
-import com.aryan.reader.paginatedreader.CssStyle
-import com.aryan.reader.paginatedreader.SemanticParagraph
-import com.aryan.reader.shared.reader.ReaderEngine
-import com.aryan.reader.shared.reader.PaginatedReaderState
-import com.aryan.reader.shared.reader.ReaderPage
-import com.aryan.reader.shared.reader.ReaderReadingMode
-import com.aryan.reader.shared.reader.ReaderSessionState
-import com.aryan.reader.shared.reader.ReaderSettings
-import com.aryan.reader.shared.reader.SharedEpubBook
-import com.aryan.reader.shared.reader.SharedEpubChapter
+import io.github.fpqc.doxa.paginatedreader.CssStyle
+import io.github.fpqc.doxa.paginatedreader.SemanticParagraph
+import io.github.fpqc.doxa.shared.reader.ReaderEngine
+import io.github.fpqc.doxa.shared.reader.PaginatedReaderState
+import io.github.fpqc.doxa.shared.reader.ReaderPage
+import io.github.fpqc.doxa.shared.reader.ReaderReadingMode
+import io.github.fpqc.doxa.shared.reader.ReaderSessionState
+import io.github.fpqc.doxa.shared.reader.ReaderSettings
+import io.github.fpqc.doxa.shared.reader.SharedEpubBook
+import io.github.fpqc.doxa.shared.reader.SharedEpubChapter
 import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertIs

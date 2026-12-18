@@ -1,4 +1,4 @@
-package com.aryan.reader
+package io.github.fpqc.doxa
 
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.runtime.mutableStateOf
@@ -11,9 +11,9 @@ import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.performTouchInput
 import androidx.compose.ui.unit.dp
 import androidx.test.ext.junit.runners.AndroidJUnit4
-import com.aryan.reader.shared.ReaderTabKind
-import com.aryan.reader.shared.ui.SharedOpenTab
-import com.aryan.reader.shared.ui.SharedTabsMenuButton
+import io.github.fpqc.doxa.shared.ReaderTabKind
+import io.github.fpqc.doxa.shared.ui.SharedOpenTab
+import io.github.fpqc.doxa.shared.ui.SharedTabsMenuButton
 import com.google.common.truth.Truth.assertThat
 import org.junit.Rule
 import org.junit.Test

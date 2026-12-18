@@ -1,6 +1,6 @@
 @file:OptIn(kotlinx.cinterop.ExperimentalForeignApi::class)
 
-package com.aryan.reader.shared.ui
+package io.github.fpqc.doxa.shared.ui
 
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.DisposableEffect
@@ -9,12 +9,12 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
-import com.aryan.reader.shared.BookItem
-import com.aryan.reader.shared.pdf.IosPdfiumRuntime
-import com.aryan.reader.shared.pdf.IosPdfOcrTextPageSession
-import com.aryan.reader.shared.pdf.IosPdfOcrLanguagePreferences
-import com.aryan.reader.shared.pdf.IosPdfTextPage
-import com.aryan.reader.shared.pdf.PdfTextPageSession
+import io.github.fpqc.doxa.shared.BookItem
+import io.github.fpqc.doxa.shared.pdf.IosPdfiumRuntime
+import io.github.fpqc.doxa.shared.pdf.IosPdfOcrTextPageSession
+import io.github.fpqc.doxa.shared.pdf.IosPdfOcrLanguagePreferences
+import io.github.fpqc.doxa.shared.pdf.IosPdfTextPage
+import io.github.fpqc.doxa.shared.pdf.PdfTextPageSession
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
 

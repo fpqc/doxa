@@ -1,4 +1,4 @@
-package com.aryan.reader.shared.ui
+package io.github.fpqc.doxa.shared.ui
 
 import androidx.compose.animation.AnimatedContent
 import androidx.compose.foundation.background
@@ -26,10 +26,10 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
-import com.aryan.reader.shared.LocalEInkDisplay
-import com.aryan.reader.shared.ReaderTheme
-import com.aryan.reader.shared.pdf.PdfReverseColorMode
-import com.aryan.reader.shared.toEInkGrey
+import io.github.fpqc.doxa.shared.LocalEInkDisplay
+import io.github.fpqc.doxa.shared.ReaderTheme
+import io.github.fpqc.doxa.shared.pdf.PdfReverseColorMode
+import io.github.fpqc.doxa.shared.toEInkGrey
 import kotlin.math.roundToInt
 
 data class SharedReaderThemePanelLabels(

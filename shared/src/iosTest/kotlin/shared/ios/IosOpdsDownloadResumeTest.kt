@@ -1,10 +1,10 @@
 @file:OptIn(kotlinx.cinterop.ExperimentalForeignApi::class)
 
-package com.aryan.reader.shared.ios
+package io.github.fpqc.doxa.shared.ios
 
-import com.aryan.reader.shared.opds.OpdsAcquisition
-import com.aryan.reader.shared.opds.OpdsEntry
-import com.aryan.reader.shared.opds.SharedOpdsResumableDownload
+import io.github.fpqc.doxa.shared.opds.OpdsAcquisition
+import io.github.fpqc.doxa.shared.opds.OpdsEntry
+import io.github.fpqc.doxa.shared.opds.SharedOpdsResumableDownload
 import kotlinx.cinterop.addressOf
 import kotlinx.cinterop.pin
 import kotlinx.cinterop.usePinned

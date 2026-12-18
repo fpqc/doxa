@@ -1,6 +1,6 @@
-package com.aryan.reader.shared.pdf
+package io.github.fpqc.doxa.shared.pdf
 
-import com.aryan.reader.shared.CustomFontItem
+import io.github.fpqc.doxa.shared.CustomFontItem
 
 /**
  * Returns imported fonts that have a successfully resolved platform family.

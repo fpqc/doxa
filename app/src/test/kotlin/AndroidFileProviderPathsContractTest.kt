@@ -1,6 +1,6 @@
-package com.aryan.reader
+package io.github.fpqc.doxa
 
-import com.aryan.reader.shared.AndroidShareArtifactManager
+import io.github.fpqc.doxa.shared.AndroidShareArtifactManager
 import java.io.File
 import javax.xml.parsers.DocumentBuilderFactory
 import org.junit.Assert.assertEquals

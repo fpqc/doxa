@@ -1,4 +1,4 @@
-package com.aryan.reader.epubreader
+package io.github.fpqc.doxa.epubreader
 
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.fillMaxSize
@@ -18,16 +18,16 @@ import androidx.compose.ui.test.onNodeWithTag
 import androidx.compose.ui.unit.LayoutDirection
 import androidx.compose.ui.unit.dp
 import androidx.test.ext.junit.runners.AndroidJUnit4
-import com.aryan.reader.RenderMode
-import com.aryan.reader.shared.ReaderSearchState as SearchState
-import com.aryan.reader.shared.ReaderTool
-import com.aryan.reader.shared.ReaderToolbarPreferences
-import com.aryan.reader.shared.reader.ReaderReadingMode
-import com.aryan.reader.shared.ui.SharedMobileEpubBottomBar
-import com.aryan.reader.shared.ui.SharedMobileEpubLocalTtsState
-import com.aryan.reader.shared.ui.SharedMobileEpubTopBar
-import com.aryan.reader.shared.ui.SharedReaderEpubBottomBarHeight
-import com.aryan.reader.shared.ui.SharedReaderEpubTopBarHeight
+import io.github.fpqc.doxa.RenderMode
+import io.github.fpqc.doxa.shared.ReaderSearchState as SearchState
+import io.github.fpqc.doxa.shared.ReaderTool
+import io.github.fpqc.doxa.shared.ReaderToolbarPreferences
+import io.github.fpqc.doxa.shared.reader.ReaderReadingMode
+import io.github.fpqc.doxa.shared.ui.SharedMobileEpubBottomBar
+import io.github.fpqc.doxa.shared.ui.SharedMobileEpubLocalTtsState
+import io.github.fpqc.doxa.shared.ui.SharedMobileEpubTopBar
+import io.github.fpqc.doxa.shared.ui.SharedReaderEpubBottomBarHeight
+import io.github.fpqc.doxa.shared.ui.SharedReaderEpubTopBarHeight
 import com.google.common.truth.Truth.assertThat
 import org.junit.Rule
 import org.junit.Test

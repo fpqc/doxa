@@ -1,6 +1,6 @@
-package com.aryan.reader.paginatedreader
+package io.github.fpqc.doxa.paginatedreader
 
-import com.aryan.reader.shared.SearchResult
+import io.github.fpqc.doxa.shared.SearchResult
 
 data class ReaderNavigationTarget(
     val chapterIndex: Int,

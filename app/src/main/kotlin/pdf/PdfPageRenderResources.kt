@@ -1,4 +1,4 @@
-package com.aryan.reader.pdf
+package io.github.fpqc.doxa.pdf
 
 import android.graphics.Bitmap
 import android.graphics.Rect
@@ -18,13 +18,13 @@ import androidx.compose.ui.graphics.Path
 import androidx.compose.ui.graphics.StrokeCap
 import androidx.compose.ui.graphics.StrokeJoin
 import androidx.compose.ui.graphics.drawscope.Stroke
-import com.aryan.reader.shared.pdf.PdfPagePoint
-import com.aryan.reader.shared.pdf.SharedPdfInkRenderer
-import com.aryan.reader.shared.pdf.buildPdfInkCubicSegments
-import com.aryan.reader.shared.pdf.canPoolPdfBitmap
+import io.github.fpqc.doxa.shared.pdf.PdfPagePoint
+import io.github.fpqc.doxa.shared.pdf.SharedPdfInkRenderer
+import io.github.fpqc.doxa.shared.pdf.buildPdfInkCubicSegments
+import io.github.fpqc.doxa.shared.pdf.canPoolPdfBitmap
 import androidx.core.graphics.createBitmap
 import androidx.core.graphics.set
-import com.aryan.reader.pdf.data.PdfAnnotation
+import io.github.fpqc.doxa.pdf.data.PdfAnnotation
 import timber.log.Timber
 import java.util.concurrent.ConcurrentLinkedQueue
 import java.util.IdentityHashMap
@@ -290,10 +290,10 @@ internal object PdfReverseBitmapRetirement {
  */
 internal object PdfReverseTransformGeneration {
     private var generation = 0L
-    private var activeMode: com.aryan.reader.shared.pdf.PdfReverseColorMode? = null
+    private var activeMode: io.github.fpqc.doxa.shared.pdf.PdfReverseColorMode? = null
 
     @Synchronized
-    fun begin(mode: com.aryan.reader.shared.pdf.PdfReverseColorMode): Long {
+    fun begin(mode: io.github.fpqc.doxa.shared.pdf.PdfReverseColorMode): Long {
         if (activeMode != mode) {
             activeMode = mode
             generation += 1

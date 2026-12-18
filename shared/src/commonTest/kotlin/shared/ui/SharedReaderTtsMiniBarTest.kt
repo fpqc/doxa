@@ -1,9 +1,9 @@
-package com.aryan.reader.shared.ui
+package io.github.fpqc.doxa.shared.ui
 
-import com.aryan.reader.shared.SharedReaderTtsMiniBarState
-import com.aryan.reader.shared.chunkLabel
-import com.aryan.reader.shared.sharedReaderTtsMiniBarBottomPaddingDp
-import com.aryan.reader.shared.shouldShowSharedReaderTtsMiniBar
+import io.github.fpqc.doxa.shared.SharedReaderTtsMiniBarState
+import io.github.fpqc.doxa.shared.chunkLabel
+import io.github.fpqc.doxa.shared.sharedReaderTtsMiniBarBottomPaddingDp
+import io.github.fpqc.doxa.shared.shouldShowSharedReaderTtsMiniBar
 import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertFalse

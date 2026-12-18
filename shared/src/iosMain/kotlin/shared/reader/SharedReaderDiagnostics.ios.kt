@@ -1,8 +1,8 @@
 @file:OptIn(kotlinx.cinterop.ExperimentalForeignApi::class)
 
-package com.aryan.reader.shared.reader
+package io.github.fpqc.doxa.shared.reader
 
-import com.aryan.reader.shared.ios.IosDiagnosticLogStore
+import io.github.fpqc.doxa.shared.ios.IosDiagnosticLogStore
 import kotlinx.cinterop.cstr
 import kotlinx.cinterop.memScoped
 import platform.Foundation.NSUserDefaults

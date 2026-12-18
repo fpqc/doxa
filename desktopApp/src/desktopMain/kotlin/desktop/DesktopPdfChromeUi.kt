@@ -1,4 +1,4 @@
-package com.aryan.reader.desktop
+package io.github.fpqc.doxa.desktop
 
 import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.fadeIn
@@ -53,12 +53,12 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.zIndex
-import com.aryan.reader.shared.SearchHighlightMode
-import com.aryan.reader.shared.pdf.SharedPdfSearchResult
-import com.aryan.reader.shared.ui.ReaderMinimalSlider
-import com.aryan.reader.shared.ui.ReaderTooltipIconButton
-import com.aryan.reader.shared.ui.SharedStableOutlinedTextField
-import com.aryan.reader.shared.ui.readerString
+import io.github.fpqc.doxa.shared.SearchHighlightMode
+import io.github.fpqc.doxa.shared.pdf.SharedPdfSearchResult
+import io.github.fpqc.doxa.shared.ui.ReaderMinimalSlider
+import io.github.fpqc.doxa.shared.ui.ReaderTooltipIconButton
+import io.github.fpqc.doxa.shared.ui.SharedStableOutlinedTextField
+import io.github.fpqc.doxa.shared.ui.readerString
 import kotlinx.coroutines.delay
 
 @Composable

@@ -1,12 +1,12 @@
 // PdfToolbars.kt
-package com.aryan.reader.pdf
+package io.github.fpqc.doxa.pdf
 
-import com.aryan.reader.shared.ui.SharedReaderIcons
-import com.aryan.reader.shared.ReaderTabKind
-import com.aryan.reader.shared.readerTabKind
-import com.aryan.reader.shared.ui.SharedMobilePdfJumpHistoryBar
-import com.aryan.reader.shared.ui.SharedPdfJumpHistoryBarLabels
-import com.aryan.reader.shared.ui.SharedMobilePdfReflowProgressOverlay
+import io.github.fpqc.doxa.shared.ui.SharedReaderIcons
+import io.github.fpqc.doxa.shared.ReaderTabKind
+import io.github.fpqc.doxa.shared.readerTabKind
+import io.github.fpqc.doxa.shared.ui.SharedMobilePdfJumpHistoryBar
+import io.github.fpqc.doxa.shared.ui.SharedPdfJumpHistoryBarLabels
+import io.github.fpqc.doxa.shared.ui.SharedMobilePdfReflowProgressOverlay
 import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.core.tween
 import androidx.compose.animation.fadeIn
@@ -19,7 +19,7 @@ import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.lazy.LazyRow
 import androidx.compose.foundation.lazy.items
-import com.aryan.reader.data.RecentFileItem
+import io.github.fpqc.doxa.data.RecentFileItem
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
@@ -43,22 +43,22 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.unit.sp
-import com.aryan.reader.BuildConfig
-import com.aryan.reader.FileType
-import com.aryan.reader.R
-import com.aryan.reader.shared.ReaderSearchState as SearchState
-import com.aryan.reader.SearchTopBar
-import com.aryan.reader.TooltipIconButton
-import com.aryan.reader.areReaderAiFeaturesEnabled
-import com.aryan.reader.cardTitle
-import com.aryan.reader.epubreader.SystemUiMode
+import io.github.fpqc.doxa.BuildConfig
+import io.github.fpqc.doxa.FileType
+import io.github.fpqc.doxa.R
+import io.github.fpqc.doxa.shared.ReaderSearchState as SearchState
+import io.github.fpqc.doxa.SearchTopBar
+import io.github.fpqc.doxa.TooltipIconButton
+import io.github.fpqc.doxa.areReaderAiFeaturesEnabled
+import io.github.fpqc.doxa.cardTitle
+import io.github.fpqc.doxa.epubreader.SystemUiMode
 import kotlin.collections.isNotEmpty
 
 /** Page inset the strip reserves. Shares the reader tab-strip token so both platforms and
  *  both readers reserve the same height. */
-internal val PdfTabStripHeight = com.aryan.reader.shared.ui.SharedReaderTabStripHeight
+internal val PdfTabStripHeight = io.github.fpqc.doxa.shared.ui.SharedReaderTabStripHeight
 
-internal typealias PdfOverflowMenuSection = com.aryan.reader.shared.PdfOverflowMenuSection
+internal typealias PdfOverflowMenuSection = io.github.fpqc.doxa.shared.PdfOverflowMenuSection
 
 internal fun pdfOverflowMenuSections(
     hiddenTools: Set<String>,
@@ -67,7 +67,7 @@ internal fun pdfOverflowMenuSections(
     effectiveFileType: FileType,
     hasFileInfo: Boolean = true,
     canPrintDocument: Boolean = true
-): List<PdfOverflowMenuSection> = com.aryan.reader.shared.pdfOverflowMenuSections(
+): List<PdfOverflowMenuSection> = io.github.fpqc.doxa.shared.pdfOverflowMenuSections(
     hiddenTools = hiddenTools,
     hasHiddenToolbarTools = hasHiddenToolbarTools,
     isPro = isPro,
@@ -159,9 +159,9 @@ internal fun PdfTopBar(
     onGenerateDemoAnnotations: () -> Unit,
     includeDebugActions: Boolean = BuildConfig.DEBUG
 ) {
-    com.aryan.reader.shared.ui.SharedReaderBarVisibility(
+    io.github.fpqc.doxa.shared.ui.SharedReaderBarVisibility(
         visible = showStandardBars,
-        edge = com.aryan.reader.shared.ui.SharedReaderBarEdge.TOP,
+        edge = io.github.fpqc.doxa.shared.ui.SharedReaderBarEdge.TOP,
         modifier = modifier
     ) {
         val isStatusBarVisible = when (systemUiMode) {
@@ -171,11 +171,11 @@ internal fun PdfTopBar(
         }
         val topBarPadding = if (isStatusBarVisible) statusBarHeightDp else 0.dp
 
-        com.aryan.reader.shared.ui.SharedReaderToolbarSurface(
-            edge = com.aryan.reader.shared.ui.SharedReaderBarEdge.TOP,
+        io.github.fpqc.doxa.shared.ui.SharedReaderToolbarSurface(
+            edge = io.github.fpqc.doxa.shared.ui.SharedReaderBarEdge.TOP,
         ) {
             Column(modifier = Modifier.fillMaxWidth().padding(top = topBarPadding)) {
-                com.aryan.reader.shared.ui.SharedPdfTopToolbarRow {
+                io.github.fpqc.doxa.shared.ui.SharedPdfTopToolbarRow {
                     if (searchState.isSearchActive) {
                         SearchTopBar(
                             searchState = searchState,
@@ -198,11 +198,11 @@ internal fun PdfTopBar(
                             totalPages > 0 && pagerStatePageCount == 0 -> stringResource(R.string.loading_page)
                             else -> stringResource(R.string.pdf_viewer)
                         }
-                        val topToolbarTools = com.aryan.reader.shared.ui.sharedPdfToolbarTools(
+                        val topToolbarTools = io.github.fpqc.doxa.shared.ui.sharedPdfToolbarTools(
                             toolOrder = toolOrder,
                             hiddenToolNamesOrIds = hiddenTools,
                             bottomToolNamesOrIds = bottomTools,
-                            placement = com.aryan.reader.shared.ui.SharedReaderToolbarPlacement.TOP,
+                            placement = io.github.fpqc.doxa.shared.ui.SharedReaderToolbarPlacement.TOP,
                         )
                         val hasTopToolbarContent = topToolbarTools.isNotEmpty() || includeDebugActions
                         Text(
@@ -267,7 +267,7 @@ internal fun PdfTopBar(
                                                 description = stringResource(R.string.tooltip_dictionary_desc),
                                                 onClick = onShowDictionarySettings
                                             ) {
-                                                Icon(com.aryan.reader.shared.ui.SharedReaderIcons.ExternalApps, contentDescription = stringResource(R.string.content_desc_dictionary_settings), tint = MaterialTheme.colorScheme.onSurfaceVariant)
+                                                Icon(io.github.fpqc.doxa.shared.ui.SharedReaderIcons.ExternalApps, contentDescription = stringResource(R.string.content_desc_dictionary_settings), tint = MaterialTheme.colorScheme.onSurfaceVariant)
                                             }
                                             PdfReaderTool.SPLIT_VIEW -> if (onOpenSplit != null) {
                                                 TooltipIconButton(
@@ -372,7 +372,7 @@ internal fun PdfTopBar(
                         }
 
                         Box {
-                            val overflowMenuState = com.aryan.reader.shared.ui.rememberSharedReaderOverflowMenuState()
+                            val overflowMenuState = io.github.fpqc.doxa.shared.ui.rememberSharedReaderOverflowMenuState()
                             var showMoreMenu by overflowMenuState.menuExpanded
                             var showHiddenToolsExpanded by overflowMenuState.hiddenToolsExpanded
                             var showReadingModeExpanded by overflowMenuState.readingModeExpanded
@@ -386,7 +386,7 @@ internal fun PdfTopBar(
                                 Icon(Icons.Default.MoreVert, contentDescription = stringResource(R.string.tooltip_more_options))
                             }
 
-                            com.aryan.reader.shared.ui.SharedReaderOverflowMenu(
+                            io.github.fpqc.doxa.shared.ui.SharedReaderOverflowMenu(
                                 title = stringResource(R.string.tooltip_more_options),
                                 state = overflowMenuState,
                             ) {
@@ -396,7 +396,7 @@ internal fun PdfTopBar(
                                 val showShareAction = !hiddenTools.contains(PdfReaderTool.SHARE.name)
                                 val showSaveCopyAction = effectiveFileType == FileType.PDF && !hiddenTools.contains(PdfReaderTool.SAVE_COPY.name)
                                 val showPrintAction = effectiveFileType == FileType.PDF && canPrintDocument && !hiddenTools.contains(PdfReaderTool.PRINT.name)
-                                com.aryan.reader.shared.ui.SharedReaderOverflowSectionList(
+                                io.github.fpqc.doxa.shared.ui.SharedReaderOverflowSectionList(
                                     sections = pdfOverflowMenuSections(
                                         hiddenTools = hiddenTools,
                                         hasHiddenToolbarTools = hiddenToolbarTools.isNotEmpty(),
@@ -407,18 +407,18 @@ internal fun PdfTopBar(
                                 ) { section ->
                                     when (section) {
                                         PdfOverflowMenuSection.CUSTOMIZE_TOOLBAR -> {
-                                            com.aryan.reader.shared.ui.SharedReaderToolSheetRowItem(
+                                            io.github.fpqc.doxa.shared.ui.SharedReaderToolSheetRowItem(
                                                 text = { Text(stringResource(R.string.title_customize_toolbar)) },
                                                 onClick = { showMoreMenu = false; onShowCustomizeTools() },
                                                 leadingIcon = { Icon(Icons.Default.Settings, contentDescription = stringResource(R.string.title_customize_toolbar), modifier = Modifier.size(20.dp)) }
                                             )
                                         }
                                         PdfOverflowMenuSection.HIDDEN_TOOLS -> {
-                                            com.aryan.reader.shared.ui.SharedReaderToolSheetRowItem(
+                                            io.github.fpqc.doxa.shared.ui.SharedReaderToolSheetRowItem(
                                                 text = { Text(stringResource(R.string.toolbar_hidden_tools_menu)) },
                                                 onClick = { showHiddenToolsExpanded = !showHiddenToolsExpanded },
                                                 leadingIcon = {
-                                                    Icon(com.aryan.reader.shared.ui.SharedReaderIcons.Handyman, contentDescription = null, modifier = Modifier.size(20.dp))
+                                                    Icon(io.github.fpqc.doxa.shared.ui.SharedReaderIcons.Handyman, contentDescription = null, modifier = Modifier.size(20.dp))
                                                 },
                                                 trailingIcon = {
                                                     Icon(
@@ -461,34 +461,34 @@ internal fun PdfTopBar(
                                             }
                                         }
                                         PdfOverflowMenuSection.FILE_INFO -> {
-                                            com.aryan.reader.shared.ui.SharedReaderToolSheetRowItem(
+                                            io.github.fpqc.doxa.shared.ui.SharedReaderToolSheetRowItem(
                                                 text = { Text(stringResource(R.string.file_information)) },
                                                 onClick = { showMoreMenu = false; onShowFileInfo() },
                                                 leadingIcon = { Icon(Icons.Default.Info, contentDescription = null, modifier = Modifier.size(20.dp)) }
                                             )
                                         }
                                         PdfOverflowMenuSection.OCR_LANGUAGE -> {
-                                            com.aryan.reader.shared.ui.SharedReaderToolSheetRowItem(
+                                            io.github.fpqc.doxa.shared.ui.SharedReaderToolSheetRowItem(
                                                 text = { Text(stringResource(R.string.menu_ocr_language)) },
                                                 onClick = { showMoreMenu = false; onShowOcrLanguage() },
                                                 leadingIcon = {
-                                                    Icon(com.aryan.reader.shared.ui.SharedReaderIcons.Translate, contentDescription = null, modifier = Modifier.size(20.dp))
+                                                    Icon(io.github.fpqc.doxa.shared.ui.SharedReaderIcons.Translate, contentDescription = null, modifier = Modifier.size(20.dp))
                                                 }
                                             )
                                         }
                                         PdfOverflowMenuSection.VISUAL_OPTIONS -> {
-                                            com.aryan.reader.shared.ui.SharedReaderToolSheetRowItem(
+                                            io.github.fpqc.doxa.shared.ui.SharedReaderToolSheetRowItem(
                                                 text = { Text(stringResource(R.string.menu_visual_options)) },
                                                 onClick = { showMoreMenu = false; onShowVisualOptions() },
                                                 leadingIcon = { Icon(Icons.Default.Visibility, contentDescription = null, modifier = Modifier.size(20.dp)) }
                                             )
                                         }
                                         PdfOverflowMenuSection.READING_MODE -> {
-                                            com.aryan.reader.shared.ui.SharedReaderToolSheetRowItem(
+                                            io.github.fpqc.doxa.shared.ui.SharedReaderToolSheetRowItem(
                                                 text = { Text(stringResource(R.string.menu_change_reading_mode)) },
                                                 onClick = { showReadingModeExpanded = !showReadingModeExpanded },
                                                 leadingIcon = {
-                                                    Icon(com.aryan.reader.shared.ui.SharedReaderIcons.MenuBook, contentDescription = null, modifier = Modifier.size(20.dp))
+                                                    Icon(io.github.fpqc.doxa.shared.ui.SharedReaderIcons.MenuBook, contentDescription = null, modifier = Modifier.size(20.dp))
                                                 },
                                                 trailingIcon = {
                                                     Icon(
@@ -499,13 +499,13 @@ internal fun PdfTopBar(
                                                 }
                                             )
                                             if (showReadingModeExpanded) {
-                                                com.aryan.reader.shared.ui.SharedReaderToolSheetRowItem(
+                                                io.github.fpqc.doxa.shared.ui.SharedReaderToolSheetRowItem(
                                                     text = { Text(stringResource(R.string.menu_reading_mode_vertical)) },
                                                     enabled = !isTtsSessionActive,
                                                     onClick = { onChangeDisplayMode(DisplayMode.VERTICAL_SCROLL); showMoreMenu = false },
                                                     trailingIcon = { if (displayMode == DisplayMode.VERTICAL_SCROLL) Icon(Icons.Filled.Check, contentDescription = stringResource(R.string.content_desc_selected)) }
                                                 )
-                                                com.aryan.reader.shared.ui.SharedReaderToolSheetRowItem(
+                                                io.github.fpqc.doxa.shared.ui.SharedReaderToolSheetRowItem(
                                                     text = { Text(stringResource(R.string.menu_reading_mode_paginated)) },
                                                     enabled = !isTtsSessionActive,
                                                     onClick = {
@@ -519,7 +519,7 @@ internal fun PdfTopBar(
                                                         }
                                                     }
                                                 )
-                                                com.aryan.reader.shared.ui.SharedReaderToolSheetRowItem(
+                                                io.github.fpqc.doxa.shared.ui.SharedReaderToolSheetRowItem(
                                                     text = { Text(stringResource(R.string.menu_right_to_left_pagination)) },
                                                     enabled = !isTtsSessionActive,
                                                     onClick = {
@@ -536,33 +536,33 @@ internal fun PdfTopBar(
                                             }
                                         }
                                         PdfOverflowMenuSection.TAP_TO_TURN -> {
-                                            com.aryan.reader.shared.ui.SharedReaderToolSheetSwitchRow(
+                                            io.github.fpqc.doxa.shared.ui.SharedReaderToolSheetSwitchRow(
                                                 title = stringResource(R.string.menu_tap_to_turn_pages),
-                                                icon = com.aryan.reader.shared.ui.SharedReaderIcons.TouchApp,
+                                                icon = io.github.fpqc.doxa.shared.ui.SharedReaderIcons.TouchApp,
                                                 checked = tapToNavigateEnabled,
                                                 enabled = displayMode == DisplayMode.PAGINATION,
                                                 onCheckedChange = { onToggleTapToNavigate() },
                                             )
                                         }
                                         PdfOverflowMenuSection.PAGE_TURN_ANIM -> {
-                                            com.aryan.reader.shared.ui.SharedReaderToolSheetSwitchRow(
+                                            io.github.fpqc.doxa.shared.ui.SharedReaderToolSheetSwitchRow(
                                                 title = stringResource(R.string.menu_realistic_page_turns),
-                                                icon = com.aryan.reader.shared.ui.SharedReaderIcons.PageTurn,
+                                                icon = io.github.fpqc.doxa.shared.ui.SharedReaderIcons.PageTurn,
                                                 checked = pageTurnAnimationEnabled,
                                                 enabled = displayMode == DisplayMode.PAGINATION,
                                                 onCheckedChange = { onTogglePageTurnAnimation() },
                                             )
                                         }
                                         PdfOverflowMenuSection.KEEP_SCREEN_ON -> {
-                                            com.aryan.reader.shared.ui.SharedReaderToolSheetSwitchRow(
+                                            io.github.fpqc.doxa.shared.ui.SharedReaderToolSheetSwitchRow(
                                                 title = stringResource(R.string.menu_keep_screen_on),
-                                                icon = com.aryan.reader.shared.ui.SharedReaderIcons.KeepScreenOn,
+                                                icon = io.github.fpqc.doxa.shared.ui.SharedReaderIcons.KeepScreenOn,
                                                 checked = isKeepScreenOn,
                                                 onCheckedChange = { onToggleKeepScreenOn() },
                                             )
                                         }
                                         PdfOverflowMenuSection.AUTO_SCROLL -> {
-                                            com.aryan.reader.shared.ui.SharedReaderToolSheetRowItem(
+                                            io.github.fpqc.doxa.shared.ui.SharedReaderToolSheetRowItem(
                                                 text = { Text(stringResource(R.string.menu_auto_scroll)) },
                                                 enabled = !isTtsSessionActive && displayMode == DisplayMode.VERTICAL_SCROLL,
                                                 onClick = { showMoreMenu = false; onStartAutoScroll() },
@@ -572,7 +572,7 @@ internal fun PdfTopBar(
                                             )
                                         }
                                         PdfOverflowMenuSection.TTS_SETTINGS -> {
-                                            com.aryan.reader.shared.ui.SharedReaderToolSheetRowItem(
+                                            io.github.fpqc.doxa.shared.ui.SharedReaderToolSheetRowItem(
                                                 text = { Text(stringResource(R.string.menu_tts_settings)) },
                                                 onClick = { showTtsSettingsExpanded = !showTtsSettingsExpanded },
                                                 leadingIcon = { Icon(Icons.Default.GraphicEq, contentDescription = null, modifier = Modifier.size(20.dp)) },
@@ -586,7 +586,7 @@ internal fun PdfTopBar(
                                             )
                                             if (showTtsSettingsExpanded) {
                                                 if (showTtsVoiceSettings) {
-                                                    com.aryan.reader.shared.ui.SharedReaderToolSheetRowItem(
+                                                    io.github.fpqc.doxa.shared.ui.SharedReaderToolSheetRowItem(
                                                         text = { Text(stringResource(R.string.menu_tts_voice_settings)) },
                                                         enabled = !isTtsSessionActive,
                                                         onClick = { showMoreMenu = false; onShowTtsSettings() },
@@ -594,7 +594,7 @@ internal fun PdfTopBar(
                                                     )
                                                 }
                                                 if (showTtsReplacements) {
-                                                    com.aryan.reader.shared.ui.SharedReaderToolSheetRowItem(
+                                                    io.github.fpqc.doxa.shared.ui.SharedReaderToolSheetRowItem(
                                                         text = { Text(stringResource(R.string.menu_tts_word_replacements)) },
                                                         onClick = { showMoreMenu = false; onShowTtsReplacements() },
                                                         leadingIcon = { Icon(Icons.Default.GraphicEq, contentDescription = null, modifier = Modifier.size(20.dp)) }
@@ -603,7 +603,7 @@ internal fun PdfTopBar(
                                             }
                                         }
                                         PdfOverflowMenuSection.BOOKMARK -> {
-                                            com.aryan.reader.shared.ui.SharedReaderToolSheetRowItem(
+                                            io.github.fpqc.doxa.shared.ui.SharedReaderToolSheetRowItem(
                                                 text = { Text(if (isBookmarked) stringResource(R.string.menu_remove_bookmark) else stringResource(R.string.menu_bookmark_this_page)) },
                                                 onClick = { showMoreMenu = false; onToggleBookmark() },
                                                 leadingIcon = {
@@ -612,7 +612,7 @@ internal fun PdfTopBar(
                                             )
                                         }
                                         PdfOverflowMenuSection.PAGE_MANAGEMENT -> {
-                                            com.aryan.reader.shared.ui.SharedReaderToolSheetRowItem(
+                                            io.github.fpqc.doxa.shared.ui.SharedReaderToolSheetRowItem(
                                                 text = { Text(stringResource(R.string.menu_insert_blank_page)) },
                                                 onClick = { showMoreMenu = false; onInsertPage() },
                                                 leadingIcon = {
@@ -620,7 +620,7 @@ internal fun PdfTopBar(
                                                 }
                                             )
                                             if (canDeletePage) {
-                                                com.aryan.reader.shared.ui.SharedReaderToolSheetRowItem(
+                                                io.github.fpqc.doxa.shared.ui.SharedReaderToolSheetRowItem(
                                                     text = { Text(stringResource(R.string.menu_delete_page)) },
                                                     onClick = { showMoreMenu = false; onDeletePage() },
                                                     leadingIcon = {
@@ -631,7 +631,7 @@ internal fun PdfTopBar(
                                             }
                                         }
                                         PdfOverflowMenuSection.REFLOW -> {
-                                            com.aryan.reader.shared.ui.SharedReaderToolSheetRowItem(
+                                            io.github.fpqc.doxa.shared.ui.SharedReaderToolSheetRowItem(
                                                 text = { Text(when { isReflowingThisBook -> stringResource(R.string.generating_text_view); hasReflowFile -> stringResource(R.string.action_open_text_view); else -> stringResource(R.string.action_generate_text_view) }) },
                                                 enabled = isPdfDocumentLoaded && !isReflowingThisBook,
                                                 onClick = { showMoreMenu = false; onReflowAction() },
@@ -639,7 +639,7 @@ internal fun PdfTopBar(
                                             )
                                         }
                                         PdfOverflowMenuSection.FILE_ACTIONS -> {
-                                            com.aryan.reader.shared.ui.SharedReaderToolSheetRowItem(
+                                            io.github.fpqc.doxa.shared.ui.SharedReaderToolSheetRowItem(
                                                 text = { Text(stringResource(R.string.menu_share_save_print)) },
                                                 onClick = { showFileActionsExpanded = !showFileActionsExpanded },
                                                 leadingIcon = { Icon(Icons.Default.Share, contentDescription = null) },
@@ -653,21 +653,21 @@ internal fun PdfTopBar(
                                             )
                                             if (showFileActionsExpanded) {
                                                 if (showShareAction) {
-                                                    com.aryan.reader.shared.ui.SharedReaderToolSheetRowItem(
+                                                    io.github.fpqc.doxa.shared.ui.SharedReaderToolSheetRowItem(
                                                         text = { Text(stringResource(R.string.action_share)) },
                                                         onClick = { showMoreMenu = false; onShare() },
                                                         leadingIcon = { Icon(Icons.Default.Share, contentDescription = null) }
                                                     )
                                                 }
                                                 if (showSaveCopyAction) {
-                                                    com.aryan.reader.shared.ui.SharedReaderToolSheetRowItem(
+                                                    io.github.fpqc.doxa.shared.ui.SharedReaderToolSheetRowItem(
                                                         text = { Text(stringResource(R.string.action_save_copy_to_device)) },
                                                         onClick = { showMoreMenu = false; onSaveCopy() },
                                                         leadingIcon = { Icon(Icons.Default.Save, contentDescription = null) }
                                                     )
                                                 }
                                                 if (showPrintAction) {
-                                                    com.aryan.reader.shared.ui.SharedReaderToolSheetRowItem(
+                                                    io.github.fpqc.doxa.shared.ui.SharedReaderToolSheetRowItem(
                                                         text = { Text(stringResource(R.string.action_print)) },
                                                         onClick = { showMoreMenu = false; onPrint() },
                                                         leadingIcon = { Icon(painterResource(id = R.drawable.print), contentDescription = null, modifier = Modifier.size(20.dp)) }
@@ -682,10 +682,10 @@ internal fun PdfTopBar(
                     }
                 }
                 if (isTabsEnabled && openTabs.isNotEmpty() && effectiveFileType.readerTabKind() == ReaderTabKind.FIXED_LAYOUT) {
-                    com.aryan.reader.shared.ui.SharedReaderTabStrip(
+                    io.github.fpqc.doxa.shared.ui.SharedReaderTabStrip(
                         tabs = remember(openTabs, usePdfFileNameAsDisplayName) {
                             openTabs.map { tab ->
-                                com.aryan.reader.shared.ui.SharedReaderTab(
+                                io.github.fpqc.doxa.shared.ui.SharedReaderTab(
                                     bookId = tab.bookId,
                                     title = tab.cardTitle(usePdfFileNameAsDisplayName),
                                 )
@@ -739,7 +739,7 @@ private fun HiddenPdfToolMenuItem(
         PdfReaderTool.SPLIT_VIEW -> onOpenSplit != null
         else -> true
     }
-    com.aryan.reader.shared.ui.SharedReaderToolSheetRowItem(
+    io.github.fpqc.doxa.shared.ui.SharedReaderToolSheetRowItem(
         text = { Text(stringResource(tool.titleRes)) },
         enabled = enabled,
         onClick = {
@@ -763,7 +763,7 @@ private fun HiddenPdfToolMenuItem(
         },
         leadingIcon = {
             when (tool) {
-                PdfReaderTool.DICTIONARY -> Icon(com.aryan.reader.shared.ui.SharedReaderIcons.ExternalApps, contentDescription = null, modifier = Modifier.size(20.dp))
+                PdfReaderTool.DICTIONARY -> Icon(io.github.fpqc.doxa.shared.ui.SharedReaderIcons.ExternalApps, contentDescription = null, modifier = Modifier.size(20.dp))
                 PdfReaderTool.SPLIT_VIEW -> Icon(painterResource(id = R.drawable.splitscreen_portrait), contentDescription = null, modifier = Modifier.size(20.dp))
                 PdfReaderTool.THEME -> Icon(painterResource(id = R.drawable.palette), contentDescription = null, modifier = Modifier.size(20.dp))
                 PdfReaderTool.BRIGHTNESS -> Icon(painterResource(id = R.drawable.contrast), contentDescription = null, modifier = Modifier.size(20.dp))
@@ -885,26 +885,26 @@ fun PdfBottomBar(
     isBubbleZoomModeActive: Boolean,
     onToggleBubbleZoom: () -> Unit
 ) {
-    com.aryan.reader.shared.ui.SharedReaderBarVisibility(
+    io.github.fpqc.doxa.shared.ui.SharedReaderBarVisibility(
         visible = showStandardBars && !searchStateActive,
-        edge = com.aryan.reader.shared.ui.SharedReaderBarEdge.BOTTOM,
+        edge = io.github.fpqc.doxa.shared.ui.SharedReaderBarEdge.BOTTOM,
         modifier = modifier
     ) {
         val isNavBarVisible = systemUiMode != SystemUiMode.HIDDEN
         val bottomBarPadding = if (isNavBarVisible) navBarHeightDp else 0.dp
 
-        com.aryan.reader.shared.ui.SharedReaderToolbarSurface {
+        io.github.fpqc.doxa.shared.ui.SharedReaderToolbarSurface {
             val bottomBarScrollState = rememberScrollState()
 
-            com.aryan.reader.shared.ui.SharedPdfBottomToolbarRow(
+            io.github.fpqc.doxa.shared.ui.SharedPdfBottomToolbarRow(
                 bottomPadding = bottomBarPadding,
                 scrollState = bottomBarScrollState,
             ) {
-                com.aryan.reader.shared.ui.sharedPdfToolbarTools(
+                io.github.fpqc.doxa.shared.ui.sharedPdfToolbarTools(
                     toolOrder = toolOrder,
                     hiddenToolNamesOrIds = hiddenTools,
                     bottomToolNamesOrIds = bottomTools,
-                    placement = com.aryan.reader.shared.ui.SharedReaderToolbarPlacement.BOTTOM,
+                    placement = io.github.fpqc.doxa.shared.ui.SharedReaderToolbarPlacement.BOTTOM,
                 )
                     .forEach { tool ->
                         when (tool) {
@@ -938,7 +938,7 @@ fun PdfBottomBar(
                                 description = stringResource(R.string.tooltip_dictionary_desc),
                                 onClick = onShowDictionarySettings
                             ) {
-                                Icon(com.aryan.reader.shared.ui.SharedReaderIcons.ExternalApps, contentDescription = stringResource(R.string.content_desc_dictionary_settings), tint = MaterialTheme.colorScheme.onSurfaceVariant)
+                                Icon(io.github.fpqc.doxa.shared.ui.SharedReaderIcons.ExternalApps, contentDescription = stringResource(R.string.content_desc_dictionary_settings), tint = MaterialTheme.colorScheme.onSurfaceVariant)
                             }
                             PdfReaderTool.SPLIT_VIEW -> if (onOpenSplit != null) {
                                 TooltipIconButton(

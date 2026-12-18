@@ -1,14 +1,14 @@
-package com.aryan.reader.shared.ui
+package io.github.fpqc.doxa.shared.ui
 
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.BlendMode
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.toArgb
-import com.aryan.reader.shared.pdf.PdfAnnotationKind
-import com.aryan.reader.shared.pdf.PdfInkTool
-import com.aryan.reader.shared.pdf.SharedPdfAndroidHighlightColors
-import com.aryan.reader.shared.pdf.SharedPdfAnnotation
+import io.github.fpqc.doxa.shared.pdf.PdfAnnotationKind
+import io.github.fpqc.doxa.shared.pdf.PdfInkTool
+import io.github.fpqc.doxa.shared.pdf.SharedPdfAndroidHighlightColors
+import io.github.fpqc.doxa.shared.pdf.SharedPdfAnnotation
 import kotlin.math.sqrt
 import kotlin.test.Test
 import kotlin.test.assertEquals

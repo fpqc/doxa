@@ -1,12 +1,12 @@
-package com.aryan.reader.epubreader
+package io.github.fpqc.doxa.epubreader
 
 import android.os.Build
 import android.os.Bundle
 import androidx.activity.ComponentActivity
 import androidx.activity.compose.setContent
 import androidx.annotation.RequiresApi
-import com.aryan.reader.RenderMode
-import com.aryan.reader.epub.EpubBook
+import io.github.fpqc.doxa.RenderMode
+import io.github.fpqc.doxa.epub.EpubBook
 import kotlinx.serialization.json.Json
 
 class EpubTestActivity : ComponentActivity() {

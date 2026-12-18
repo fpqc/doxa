@@ -1,7 +1,7 @@
-package com.aryan.reader
+package io.github.fpqc.doxa
 
 import android.content.Intent
-import com.aryan.reader.shared.ExternalDocumentOpenMode
+import io.github.fpqc.doxa.shared.ExternalDocumentOpenMode
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertTrue

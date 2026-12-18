@@ -1,4 +1,4 @@
-package com.aryan.reader.mediaoverlay
+package io.github.fpqc.doxa.mediaoverlay
 
 import android.content.Context
 import androidx.room.Dao
@@ -7,10 +7,10 @@ import androidx.room.ForeignKey
 import androidx.room.PrimaryKey
 import androidx.room.Query
 import androidx.room.Upsert
-import com.aryan.reader.data.AppDatabase
-import com.aryan.reader.data.RecentFileEntity
-import com.aryan.reader.shared.reader.SharedMediaOverlayNarrationProgress
-import com.aryan.reader.shared.reader.SharedMediaOverlayNarrationProgressStore
+import io.github.fpqc.doxa.data.AppDatabase
+import io.github.fpqc.doxa.data.RecentFileEntity
+import io.github.fpqc.doxa.shared.reader.SharedMediaOverlayNarrationProgress
+import io.github.fpqc.doxa.shared.reader.SharedMediaOverlayNarrationProgressStore
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.SupervisorJob

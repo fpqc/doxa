@@ -1,4 +1,4 @@
-package com.aryan.reader.shared.ui
+package io.github.fpqc.doxa.shared.ui
 
 import androidx.compose.ui.graphics.ImageBitmap
 import kotlinx.coroutines.sync.Mutex

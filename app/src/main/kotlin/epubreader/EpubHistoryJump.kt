@@ -1,8 +1,8 @@
-package com.aryan.reader.epubreader
+package io.github.fpqc.doxa.epubreader
 
-import com.aryan.reader.paginatedreader.BookPaginator
-import com.aryan.reader.paginatedreader.Locator
-import com.aryan.reader.shared.ReaderLocator
+import io.github.fpqc.doxa.paginatedreader.BookPaginator
+import io.github.fpqc.doxa.paginatedreader.Locator
+import io.github.fpqc.doxa.shared.ReaderLocator
 
 internal sealed interface HistoryAnchor {
     data class Fragment(val id: String) : HistoryAnchor

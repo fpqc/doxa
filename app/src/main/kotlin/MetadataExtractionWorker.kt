@@ -1,5 +1,5 @@
 // MetadataExtractionWorker.kt
-package com.aryan.reader
+package io.github.fpqc.doxa
 
 import android.content.Context
 import android.net.Uri
@@ -13,16 +13,16 @@ import androidx.work.ExistingWorkPolicy
 import androidx.work.OneTimeWorkRequestBuilder
 import androidx.work.WorkerParameters
 import androidx.work.workDataOf
-import com.aryan.reader.data.RecentFileItem
-import com.aryan.reader.data.RecentFilesRepository
-import com.aryan.reader.data.CloudFolderSyncRepository
-import com.aryan.reader.pdf.PdfiumCoreProvider
-import com.aryan.reader.pdf.PdfiumEngineProvider
-import com.aryan.reader.shared.ReaderPlatform
-import com.aryan.reader.shared.SharedComicInfoMetadata
-import com.aryan.reader.shared.SharedFileCapabilities
-import com.aryan.reader.shared.parseSharedDocumentXmlMetadata
-import com.aryan.reader.shared.sharedDocumentMetadataArchivePath
+import io.github.fpqc.doxa.data.RecentFileItem
+import io.github.fpqc.doxa.data.RecentFilesRepository
+import io.github.fpqc.doxa.data.CloudFolderSyncRepository
+import io.github.fpqc.doxa.pdf.PdfiumCoreProvider
+import io.github.fpqc.doxa.pdf.PdfiumEngineProvider
+import io.github.fpqc.doxa.shared.ReaderPlatform
+import io.github.fpqc.doxa.shared.SharedComicInfoMetadata
+import io.github.fpqc.doxa.shared.SharedFileCapabilities
+import io.github.fpqc.doxa.shared.parseSharedDocumentXmlMetadata
+import io.github.fpqc.doxa.shared.sharedDocumentMetadataArchivePath
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
 import timber.log.Timber

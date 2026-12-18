@@ -17,7 +17,7 @@
  *
  * mail: epistemereader@gmail.com
  */
-package com.aryan.reader.feedback
+package io.github.fpqc.doxa.feedback
 
 import android.app.Application
 import android.content.Context
@@ -26,11 +26,11 @@ import androidx.annotation.StringRes
 import timber.log.Timber
 import androidx.lifecycle.AndroidViewModel
 import androidx.lifecycle.viewModelScope
-import com.aryan.reader.AuthRepository
-import com.aryan.reader.R
-import com.aryan.reader.data.FeedbackMessage
-import com.aryan.reader.data.FeedbackRepository
-import com.aryan.reader.data.FeedbackThread
+import io.github.fpqc.doxa.AuthRepository
+import io.github.fpqc.doxa.R
+import io.github.fpqc.doxa.data.FeedbackMessage
+import io.github.fpqc.doxa.data.FeedbackRepository
+import io.github.fpqc.doxa.data.FeedbackThread
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.update

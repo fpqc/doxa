@@ -1,8 +1,8 @@
-package com.aryan.reader.epubreader
+package io.github.fpqc.doxa.epubreader
 
-import com.aryan.reader.shared.ReaderTool
-import com.aryan.reader.shared.ui.SharedMobileEpubLocalTtsState
-import com.aryan.reader.shared.ui.SharedMobileEpubToolbarTools
+import io.github.fpqc.doxa.shared.ReaderTool
+import io.github.fpqc.doxa.shared.ui.SharedMobileEpubLocalTtsState
+import io.github.fpqc.doxa.shared.ui.SharedMobileEpubToolbarTools
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertTrue
 import org.junit.Test

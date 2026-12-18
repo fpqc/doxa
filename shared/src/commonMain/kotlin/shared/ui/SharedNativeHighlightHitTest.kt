@@ -1,6 +1,6 @@
-package com.aryan.reader.shared.ui
+package io.github.fpqc.doxa.shared.ui
 
-import com.aryan.reader.shared.UserHighlight
+import io.github.fpqc.doxa.shared.UserHighlight
 
 /**
  * One highlight the reader can select, hit at a character offset.

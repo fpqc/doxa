@@ -17,7 +17,7 @@
  *
  * mail: epistemereader@gmail.com
  */
-package com.aryan.reader.epubreader
+package io.github.fpqc.doxa.epubreader
 
 import timber.log.Timber
 import android.graphics.Color
@@ -36,12 +36,12 @@ import androidx.compose.ui.input.key.type
 import androidx.core.view.WindowCompat
 import androidx.core.view.WindowInsetsCompat
 import androidx.core.view.WindowInsetsControllerCompat
-import com.aryan.reader.paginatedreader.AndroidEpubKeyCommand
-import com.aryan.reader.paginatedreader.androidEpubKeyCommandOrNull
-import com.aryan.reader.RenderMode
-import com.aryan.reader.shared.reader.mobileEpubSystemBarBackdrops
-import com.aryan.reader.shared.reader.mobileEpubSystemBarsVisibility
-import com.aryan.reader.shared.reader.mobileReaderSystemBarIconFlags
+import io.github.fpqc.doxa.paginatedreader.AndroidEpubKeyCommand
+import io.github.fpqc.doxa.paginatedreader.androidEpubKeyCommandOrNull
+import io.github.fpqc.doxa.RenderMode
+import io.github.fpqc.doxa.shared.reader.mobileEpubSystemBarBackdrops
+import io.github.fpqc.doxa.shared.reader.mobileEpubSystemBarsVisibility
+import io.github.fpqc.doxa.shared.reader.mobileReaderSystemBarIconFlags
 
 @Composable
 fun EpubReaderSystemUiController(

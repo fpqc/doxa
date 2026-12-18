@@ -1,7 +1,7 @@
-package com.aryan.reader.paginatedreader
+package io.github.fpqc.doxa.paginatedreader
 
-import com.aryan.reader.shared.ReaderLocator
-import com.aryan.reader.shared.UserHighlight
+import io.github.fpqc.doxa.shared.ReaderLocator
+import io.github.fpqc.doxa.shared.UserHighlight
 
 /**
  * Turns a highlight's selected text into a concrete position in a chapter.

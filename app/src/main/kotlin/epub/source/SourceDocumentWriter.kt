@@ -1,7 +1,7 @@
-package com.aryan.reader.epub.source
+package io.github.fpqc.doxa.epub.source
 
-import com.aryan.reader.epub.SourceDocument
-import com.aryan.reader.epub.SourceSpine
+import io.github.fpqc.doxa.epub.SourceDocument
+import io.github.fpqc.doxa.epub.SourceSpine
 import java.io.BufferedWriter
 import java.io.Closeable
 import java.io.File

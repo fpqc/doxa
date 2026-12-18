@@ -1,4 +1,4 @@
-package com.aryan.reader.audiobook
+package io.github.fpqc.doxa.audiobook
 
 import android.content.ComponentName
 import android.content.Context
@@ -23,16 +23,16 @@ import androidx.media3.session.MediaSession
 import androidx.media3.session.MediaSessionService
 import androidx.media3.session.SessionToken
 import androidx.room.withTransaction
-import com.aryan.reader.PlaybackForegroundStartGuard
-import com.aryan.reader.data.AppDatabase
-import com.aryan.reader.logMediaTransport
-import com.aryan.reader.pinPostedPlaybackNotification
-import com.aryan.reader.mediaButtonKeyEventDetails
-import com.aryan.reader.playerTransportSnapshot
-import com.aryan.reader.shared.SharedAudiobookPlaybackRequest
-import com.aryan.reader.shared.SharedAudiobookPlaybackState
-import com.aryan.reader.shared.formatSharedAudiobookSleepTimer
-import com.aryan.reader.shared.sharedAudiobookResumePosition
+import io.github.fpqc.doxa.PlaybackForegroundStartGuard
+import io.github.fpqc.doxa.data.AppDatabase
+import io.github.fpqc.doxa.logMediaTransport
+import io.github.fpqc.doxa.pinPostedPlaybackNotification
+import io.github.fpqc.doxa.mediaButtonKeyEventDetails
+import io.github.fpqc.doxa.playerTransportSnapshot
+import io.github.fpqc.doxa.shared.SharedAudiobookPlaybackRequest
+import io.github.fpqc.doxa.shared.SharedAudiobookPlaybackState
+import io.github.fpqc.doxa.shared.formatSharedAudiobookSleepTimer
+import io.github.fpqc.doxa.shared.sharedAudiobookResumePosition
 import com.google.common.collect.ImmutableList
 import com.google.common.util.concurrent.ListenableFuture
 import java.io.File
@@ -85,7 +85,7 @@ private class LoggingAudiobookNotificationProvider(
     context,
     { _ -> AUDIOBOOK_NOTIFICATION_ID },
     AUDIOBOOK_NOTIFICATION_CHANNEL_ID,
-    com.aryan.reader.R.string.audiobook_notification_channel_name
+    io.github.fpqc.doxa.R.string.audiobook_notification_channel_name
 ) {
     override fun addNotificationActions(
         mediaSession: MediaSession,
@@ -117,7 +117,7 @@ class AudiobookPlaybackService : MediaSessionService(), Player.Listener {
             service = this,
             notificationId = AUDIOBOOK_NOTIFICATION_ID,
             channelId = AUDIOBOOK_NOTIFICATION_CHANNEL_ID,
-            channelName = getString(com.aryan.reader.R.string.audiobook_notification_channel_name),
+            channelName = getString(io.github.fpqc.doxa.R.string.audiobook_notification_channel_name),
             diagnosticsTag = "AUDIOBOOK_DIAG"
         )
     }
@@ -139,7 +139,7 @@ class AudiobookPlaybackService : MediaSessionService(), Player.Listener {
             .setId(AUDIOBOOK_MEDIA_SESSION_ID)
             .setCallback(diagnosticsCallback)
             // Serve artwork synchronously so notification re-posts never bypass the pinning path.
-            .setBitmapLoader(com.aryan.reader.MediaNotificationBitmapLoader(this))
+            .setBitmapLoader(io.github.fpqc.doxa.MediaNotificationBitmapLoader(this))
             .build()
         logMediaTransport(
             "audiobook-service-created",
@@ -200,7 +200,7 @@ class AudiobookPlaybackService : MediaSessionService(), Player.Listener {
                         var remainingSeconds = minutes * 60
                         while (remainingSeconds > 0) {
                             delay(1_000)
-                            remainingSeconds = com.aryan.reader.shared.advanceSharedSleepTimer(remainingSeconds, player.isPlaying)
+                            remainingSeconds = io.github.fpqc.doxa.shared.advanceSharedSleepTimer(remainingSeconds, player.isPlaying)
                         }
 
                         persistPosition()
@@ -246,7 +246,7 @@ class AudiobookPlaybackService : MediaSessionService(), Player.Listener {
             "isPlaying=$isPlaying ${playerTransportSnapshot(player)}"
         )
         if (isPlaying) {
-            com.aryan.reader.MediaButtonRouting.recordPlaybackService(
+            io.github.fpqc.doxa.MediaButtonRouting.recordPlaybackService(
                 this,
                 AudiobookPlaybackService::class.java
             )
@@ -322,7 +322,7 @@ internal const val EXTRA_AUDIOBOOK_PART_START_MS = "audiobook_part_start_ms"
 internal const val EXTRA_AUDIOBOOK_DURATION_MS = "audiobook_duration_ms"
 
 internal fun audiobookPartIndexAt(
-    parts: List<com.aryan.reader.shared.SharedAudiobookPart>,
+    parts: List<io.github.fpqc.doxa.shared.SharedAudiobookPart>,
     positionMs: Long,
 ): Int {
     if (parts.isEmpty()) return 0
@@ -384,7 +384,7 @@ class AudiobookController(context: Context) : Player.Listener {
         // Decode the cover on IO now: the notification loader serves
         // synchronously on Main, so a prewarmed cache entry avoids a
         // content-resolver read + double decode on the touch path.
-        com.aryan.reader.MediaNotificationBitmapLoader.prewarm(context, artworkUri)
+        io.github.fpqc.doxa.MediaNotificationBitmapLoader.prewarm(context, artworkUri)
         val parts = book.parts.ifEmpty { listOf(book.fallbackPart()) }
         val startIndex = audiobookPartIndexAt(parts, book.positionMs)
         val startPosition = (book.positionMs - parts[startIndex].startOffsetMs).coerceAtLeast(0L)
@@ -411,8 +411,8 @@ class AudiobookController(context: Context) : Player.Listener {
         updateState()
     }
 
-    private fun AudiobookPlaybackRequest.fallbackPart(): com.aryan.reader.shared.SharedAudiobookPart =
-        com.aryan.reader.shared.SharedAudiobookPart(
+    private fun AudiobookPlaybackRequest.fallbackPart(): io.github.fpqc.doxa.shared.SharedAudiobookPart =
+        io.github.fpqc.doxa.shared.SharedAudiobookPart(
             partId = "$bookId-part-1",
             filePath = filePath,
             fileName = File(filePath).name,
@@ -470,7 +470,7 @@ class AudiobookController(context: Context) : Player.Listener {
                 _sleepTimerLabel.value = formatSleepTimerLabel(remaining)
                 _state.value = _state.value.copy(sleepTimerRemainingMs = sleepTimerRemainingMs)
                 delay(1_000)
-                remaining = com.aryan.reader.shared.advanceSharedSleepTimer(remaining, _state.value.isPlaying)
+                remaining = io.github.fpqc.doxa.shared.advanceSharedSleepTimer(remaining, _state.value.isPlaying)
             }
             sleepTimerRemainingMs = 0L
             _sleepTimerLabel.value = "Sleep"

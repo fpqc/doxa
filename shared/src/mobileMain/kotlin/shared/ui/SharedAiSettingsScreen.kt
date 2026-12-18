@@ -1,4 +1,4 @@
-package com.aryan.reader.shared.ui
+package io.github.fpqc.doxa.shared.ui
 
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
@@ -41,20 +41,20 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.text.input.PasswordVisualTransformation
 import androidx.compose.ui.unit.dp
-import com.aryan.reader.shared.AiKeySaveResult
-import com.aryan.reader.shared.CloudTtsBackend
-import com.aryan.reader.shared.resolveCloudTtsBackend
-import com.aryan.reader.shared.GEMINI_CLOUD_TTS_MODEL
-import com.aryan.reader.shared.GEMINI_CLOUD_TTS_MODEL_ID
-import com.aryan.reader.shared.ReaderAiByokSettings
-import com.aryan.reader.shared.ReaderAiModelOption
-import com.aryan.reader.shared.ReaderAiModelOptions
-import com.aryan.reader.shared.ReaderCloudTtsVoices
-import com.aryan.reader.shared.ReaderFishVoice
-import com.aryan.reader.shared.ReaderTtsByokOptions
-import com.aryan.reader.shared.ReaderTtsCacheSummary
-import com.aryan.reader.shared.aiKeySaveErrorMessage
-import com.aryan.reader.shared.normalizeAiKeyEntry
+import io.github.fpqc.doxa.shared.AiKeySaveResult
+import io.github.fpqc.doxa.shared.CloudTtsBackend
+import io.github.fpqc.doxa.shared.resolveCloudTtsBackend
+import io.github.fpqc.doxa.shared.GEMINI_CLOUD_TTS_MODEL
+import io.github.fpqc.doxa.shared.GEMINI_CLOUD_TTS_MODEL_ID
+import io.github.fpqc.doxa.shared.ReaderAiByokSettings
+import io.github.fpqc.doxa.shared.ReaderAiModelOption
+import io.github.fpqc.doxa.shared.ReaderAiModelOptions
+import io.github.fpqc.doxa.shared.ReaderCloudTtsVoices
+import io.github.fpqc.doxa.shared.ReaderFishVoice
+import io.github.fpqc.doxa.shared.ReaderTtsByokOptions
+import io.github.fpqc.doxa.shared.ReaderTtsCacheSummary
+import io.github.fpqc.doxa.shared.aiKeySaveErrorMessage
+import io.github.fpqc.doxa.shared.normalizeAiKeyEntry
 
 data class SharedAiSettingsStrings(
     val title: String,

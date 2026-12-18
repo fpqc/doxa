@@ -1,9 +1,9 @@
-package com.aryan.reader.shared.pdf
+package io.github.fpqc.doxa.shared.pdf
 
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.unit.dp
-import com.aryan.reader.shared.CustomFontItem
-import com.aryan.reader.shared.DockLocation
+import io.github.fpqc.doxa.shared.CustomFontItem
+import io.github.fpqc.doxa.shared.DockLocation
 import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertFalse

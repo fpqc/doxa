@@ -1,4 +1,4 @@
-package com.aryan.reader.desktop
+package io.github.fpqc.doxa.desktop
 
 import kotlin.test.Test
 import kotlin.test.assertFalse

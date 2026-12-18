@@ -1,8 +1,8 @@
-package com.aryan.reader.tts
+package io.github.fpqc.doxa.tts
 
 import android.os.Binder
 import android.os.Bundle
-import com.aryan.reader.paginatedreader.TtsChunk
+import io.github.fpqc.doxa.paginatedreader.TtsChunk
 
 // The media service lives in the app process. Send a local reference, never
 // serialize book text or retain a global request registry on failed connects.

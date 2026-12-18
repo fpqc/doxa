@@ -17,31 +17,31 @@
  *
  * mail: epistemereader@gmail.com
  */
-package com.aryan.reader.pdf.data
+package io.github.fpqc.doxa.pdf.data
 
 import android.graphics.RectF
 import androidx.compose.ui.geometry.Rect
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.toArgb
-import com.aryan.reader.pdf.AnnotationType
-import com.aryan.reader.pdf.InkType
-import com.aryan.reader.pdf.PdfHighlightColor
-import com.aryan.reader.pdf.PdfPoint
-import com.aryan.reader.pdf.PdfUserHighlight
-import com.aryan.reader.shared.HighlightStyle
-import com.aryan.reader.shared.pdf.SharedPdfAnnotationComment
-import com.aryan.reader.shared.pdf.PdfPageBounds
-import com.aryan.reader.shared.pdf.PdfPagePoint
-import com.aryan.reader.shared.pdf.SharedPdfLegacyHighlight
-import com.aryan.reader.shared.pdf.SharedPdfLegacyHighlightCodec
-import com.aryan.reader.shared.pdf.SharedPdfLegacyInkAnnotation
-import com.aryan.reader.shared.pdf.SharedPdfLegacyInkCodec
-import com.aryan.reader.shared.pdf.SharedPdfLegacyInkDecodeResult
-import com.aryan.reader.shared.pdf.SharedPdfLegacyInkStreamDecoder
-import com.aryan.reader.shared.pdf.SharedPdfLegacyTextBox
-import com.aryan.reader.shared.pdf.SharedPdfLegacyTextBoxCodec
-import com.aryan.reader.shared.pdf.SharedPdfRichParagraph
-import com.aryan.reader.shared.pdf.trimmedRichParagraphs
+import io.github.fpqc.doxa.pdf.AnnotationType
+import io.github.fpqc.doxa.pdf.InkType
+import io.github.fpqc.doxa.pdf.PdfHighlightColor
+import io.github.fpqc.doxa.pdf.PdfPoint
+import io.github.fpqc.doxa.pdf.PdfUserHighlight
+import io.github.fpqc.doxa.shared.HighlightStyle
+import io.github.fpqc.doxa.shared.pdf.SharedPdfAnnotationComment
+import io.github.fpqc.doxa.shared.pdf.PdfPageBounds
+import io.github.fpqc.doxa.shared.pdf.PdfPagePoint
+import io.github.fpqc.doxa.shared.pdf.SharedPdfLegacyHighlight
+import io.github.fpqc.doxa.shared.pdf.SharedPdfLegacyHighlightCodec
+import io.github.fpqc.doxa.shared.pdf.SharedPdfLegacyInkAnnotation
+import io.github.fpqc.doxa.shared.pdf.SharedPdfLegacyInkCodec
+import io.github.fpqc.doxa.shared.pdf.SharedPdfLegacyInkDecodeResult
+import io.github.fpqc.doxa.shared.pdf.SharedPdfLegacyInkStreamDecoder
+import io.github.fpqc.doxa.shared.pdf.SharedPdfLegacyTextBox
+import io.github.fpqc.doxa.shared.pdf.SharedPdfLegacyTextBoxCodec
+import io.github.fpqc.doxa.shared.pdf.SharedPdfRichParagraph
+import io.github.fpqc.doxa.shared.pdf.trimmedRichParagraphs
 import timber.log.Timber
 import java.io.InputStream
 import java.util.UUID

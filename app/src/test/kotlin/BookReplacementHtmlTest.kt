@@ -1,7 +1,7 @@
-package com.aryan.reader
+package io.github.fpqc.doxa
 
-import com.aryan.reader.shared.ReaderBookReplacementPreferences
-import com.aryan.reader.shared.ReaderWordReplacementRule
+import io.github.fpqc.doxa.shared.ReaderBookReplacementPreferences
+import io.github.fpqc.doxa.shared.ReaderWordReplacementRule
 import org.jsoup.Jsoup
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertTrue

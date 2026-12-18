@@ -1,4 +1,4 @@
-package com.aryan.reader.shared.ui
+package io.github.fpqc.doxa.shared.ui
 
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.*
@@ -19,10 +19,10 @@ import androidx.compose.ui.text.style.TextDecoration
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.compose.material3.Text
-import com.aryan.reader.shared.generated.resources.*
-import com.aryan.reader.shared.CustomFontItem
-import com.aryan.reader.shared.DockLocation
-import com.aryan.reader.shared.pdf.*
+import io.github.fpqc.doxa.shared.generated.resources.*
+import io.github.fpqc.doxa.shared.CustomFontItem
+import io.github.fpqc.doxa.shared.DockLocation
+import io.github.fpqc.doxa.shared.pdf.*
 import org.jetbrains.compose.resources.painterResource
 
 @Composable

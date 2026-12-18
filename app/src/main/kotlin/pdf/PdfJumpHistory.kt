@@ -1,4 +1,4 @@
-package com.aryan.reader.pdf
+package io.github.fpqc.doxa.pdf
 
 /**
  * Returns the pager page that represents the position when an explicit jump starts.

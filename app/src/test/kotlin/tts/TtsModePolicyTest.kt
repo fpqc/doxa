@@ -1,4 +1,4 @@
-package com.aryan.reader.tts
+package io.github.fpqc.doxa.tts
 
 import android.speech.tts.Voice
 import androidx.media3.common.util.UnstableApi

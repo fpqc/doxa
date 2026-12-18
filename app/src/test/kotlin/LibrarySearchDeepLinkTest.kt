@@ -1,8 +1,8 @@
-package com.aryan.reader
+package io.github.fpqc.doxa
 
-import com.aryan.reader.data.RecentFileItem
-import com.aryan.reader.shared.ReaderLocator
-import com.aryan.reader.shared.search.SharedGlobalSearchHit
+import io.github.fpqc.doxa.data.RecentFileItem
+import io.github.fpqc.doxa.shared.ReaderLocator
+import io.github.fpqc.doxa.shared.search.SharedGlobalSearchHit
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertNull
 import org.junit.Test
@@ -60,14 +60,14 @@ class LibrarySearchDeepLinkTest {
         assertNull(libraryHitEpubOrigin(null))
         val old = recent(chapter = 3, cfi = "cfi-1").copy(locatorBlockIndex = 6, locatorCharOffset = 17)
         assertNull(libraryHitEpubOrigin(old))
-        val locator = com.aryan.reader.paginatedreader.Locator(3, 6, 17)
+        val locator = io.github.fpqc.doxa.paginatedreader.Locator(3, 6, 17)
         val saved = old.copy(lastPositionCfi = SourceResume(locator, "cfi-1").encode())
         assertNull(SourceResume.read(saved.copy(lastChapterIndex = 4)))
         assertNull(SourceResume.read(saved.copy(locatorBlockIndex = null)))
         assertNull(SourceResume.read(saved.copy(locatorCharOffset = 18)))
         val paginated = SourceResume(locator, null)
         assertEquals(paginated, SourceResume.read(old.copy(lastPositionCfi = paginated.encode())))
-        val source = com.aryan.reader.epub.SourcePoint(3, 177)
+        val source = io.github.fpqc.doxa.epub.SourcePoint(3, 177)
         val resume = SourceResume.authored(source)
         val exact = old.copy(lastPositionCfi = resume.encode(), locatorBlockIndex = 0, locatorCharOffset = 177)
         assertEquals(resume, SourceResume.read(exact))

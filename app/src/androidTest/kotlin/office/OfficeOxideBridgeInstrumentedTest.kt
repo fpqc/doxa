@@ -1,7 +1,7 @@
-package com.aryan.reader.office
+package io.github.fpqc.doxa.office
 
 import androidx.test.ext.junit.runners.AndroidJUnit4
-import com.aryan.reader.shared.office.SharedOfficeOxide
+import io.github.fpqc.doxa.shared.office.SharedOfficeOxide
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertNotNull
 import org.junit.Assert.assertNull

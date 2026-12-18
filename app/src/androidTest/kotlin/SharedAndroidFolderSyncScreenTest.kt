@@ -1,4 +1,4 @@
-package com.aryan.reader
+package io.github.fpqc.doxa
 
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.ui.test.assertIsDisplayed
@@ -11,10 +11,10 @@ import androidx.compose.ui.test.onRoot
 import androidx.compose.ui.test.performClick
 import androidx.compose.ui.unit.dp
 import androidx.test.ext.junit.runners.AndroidJUnit4
-import com.aryan.reader.shared.FileType
-import com.aryan.reader.shared.SyncedFolder
-import com.aryan.reader.shared.ui.SharedAndroidFolderSyncScreen
-import com.aryan.reader.shared.ui.SharedAndroidFolderSyncStrings
+import io.github.fpqc.doxa.shared.FileType
+import io.github.fpqc.doxa.shared.SyncedFolder
+import io.github.fpqc.doxa.shared.ui.SharedAndroidFolderSyncScreen
+import io.github.fpqc.doxa.shared.ui.SharedAndroidFolderSyncStrings
 import com.google.common.truth.Truth.assertThat
 import org.junit.Rule
 import org.junit.Test

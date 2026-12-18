@@ -1,7 +1,7 @@
-package com.aryan.reader.shared.ios
+package io.github.fpqc.doxa.shared.ios
 
-import com.aryan.reader.shared.ui.SharedDeviceLayout
-import com.aryan.reader.shared.ui.SharedFoldRegion
+import io.github.fpqc.doxa.shared.ui.SharedDeviceLayout
+import io.github.fpqc.doxa.shared.ui.SharedFoldRegion
 
 /**
  * The fold and side-column geometry the iOS host reports for iPhone Duo.

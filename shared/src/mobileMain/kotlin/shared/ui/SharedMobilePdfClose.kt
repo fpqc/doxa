@@ -1,7 +1,7 @@
-package com.aryan.reader.shared.ui
+package io.github.fpqc.doxa.shared.ui
 
-import com.aryan.reader.shared.pdf.SharedPdfReaderState
-import com.aryan.reader.shared.pdf.SharedPdfRichTextController
+import io.github.fpqc.doxa.shared.pdf.SharedPdfReaderState
+import io.github.fpqc.doxa.shared.pdf.SharedPdfRichTextController
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.launch
 

@@ -1,4 +1,4 @@
-package com.aryan.reader.shared
+package io.github.fpqc.doxa.shared
 
 /**
  * ExoPlayer (Android benchmark) decodes every format the shared import contract accepts.

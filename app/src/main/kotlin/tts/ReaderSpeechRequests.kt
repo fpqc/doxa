@@ -1,4 +1,4 @@
-package com.aryan.reader.tts
+package io.github.fpqc.doxa.tts
 
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.asStateFlow

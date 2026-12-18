@@ -1,11 +1,11 @@
-package com.aryan.reader.epubreader
+package io.github.fpqc.doxa.epubreader
 
-import com.aryan.reader.epub.SourcePoint
-import com.aryan.reader.paginatedreader.Locator
-import com.aryan.reader.paginatedreader.data.IndexedSource
-import com.aryan.reader.paginatedreader.data.locate
-import com.aryan.reader.paginatedreader.data.point
-import com.aryan.reader.shared.ReaderLocator
+import io.github.fpqc.doxa.epub.SourcePoint
+import io.github.fpqc.doxa.paginatedreader.Locator
+import io.github.fpqc.doxa.paginatedreader.data.IndexedSource
+import io.github.fpqc.doxa.paginatedreader.data.locate
+import io.github.fpqc.doxa.paginatedreader.data.point
+import io.github.fpqc.doxa.shared.ReaderLocator
 
 /** Only use the nested locator for the durable address. The outer CFI is
  * also used for annotation identity and is independent of the current view. */

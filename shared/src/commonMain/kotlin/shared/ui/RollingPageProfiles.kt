@@ -1,4 +1,4 @@
-package com.aryan.reader.shared.ui
+package io.github.fpqc.doxa.shared.ui
 
 /** Page curl profiles evaluated from spine to tip. */
 internal object RollingPageProfiles {

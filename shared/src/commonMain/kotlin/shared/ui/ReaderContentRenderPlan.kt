@@ -1,15 +1,15 @@
-package com.aryan.reader.shared.ui
+package io.github.fpqc.doxa.shared.ui
 
-import com.aryan.reader.paginatedreader.EpubChapterTextIndex
+import io.github.fpqc.doxa.paginatedreader.EpubChapterTextIndex
 import androidx.compose.ui.graphics.Color
-import com.aryan.reader.shared.ReaderHighlightPalette
-import com.aryan.reader.shared.ReaderLocator
-import com.aryan.reader.shared.UserHighlight
-import com.aryan.reader.shared.reader.ReaderPage
-import com.aryan.reader.shared.reader.ReaderReadingMode
-import com.aryan.reader.shared.reader.ReaderSearchOptions
-import com.aryan.reader.shared.reader.ReaderSettings
-import com.aryan.reader.shared.reader.SharedEpubBook
+import io.github.fpqc.doxa.shared.ReaderHighlightPalette
+import io.github.fpqc.doxa.shared.ReaderLocator
+import io.github.fpqc.doxa.shared.UserHighlight
+import io.github.fpqc.doxa.shared.reader.ReaderPage
+import io.github.fpqc.doxa.shared.reader.ReaderReadingMode
+import io.github.fpqc.doxa.shared.reader.ReaderSearchOptions
+import io.github.fpqc.doxa.shared.reader.ReaderSettings
+import io.github.fpqc.doxa.shared.reader.SharedEpubBook
 
 data class ReaderContentNavigationTarget(
     val locator: ReaderLocator?,

@@ -1,8 +1,8 @@
-package com.aryan.reader.shared.ui
+package io.github.fpqc.doxa.shared.ui
 
 import androidx.compose.runtime.Composable
-import com.aryan.reader.shared.BookItem
-import com.aryan.reader.shared.pdf.PdfReverseColorMode
+import io.github.fpqc.doxa.shared.BookItem
+import io.github.fpqc.doxa.shared.pdf.PdfReverseColorMode
 
 @Composable
 internal actual fun rememberSharedMobilePdfPageRender(
@@ -29,7 +29,7 @@ internal actual fun rememberSharedMobilePdfTileRenders(
     pageIndex: Int,
     pageAspectRatio: Float,
     zoomScale: Float,
-    visibleBounds: com.aryan.reader.shared.pdf.PdfPageBounds?,
+    visibleBounds: io.github.fpqc.doxa.shared.pdf.PdfPageBounds?,
     password: String?,
     reverseColorMode: PdfReverseColorMode,
     preserveImageColors: Boolean,
@@ -39,4 +39,4 @@ internal actual suspend fun sharedMobilePdfOcrTextBounds(
     book: BookItem,
     pageIndex: Int,
     password: String?,
-): List<com.aryan.reader.shared.pdf.PdfPageBounds> = emptyList()
+): List<io.github.fpqc.doxa.shared.pdf.PdfPageBounds> = emptyList()

@@ -1,11 +1,11 @@
-package com.aryan.reader.tts
+package io.github.fpqc.doxa.tts
 
 import android.content.Context
 import androidx.core.content.edit
 import androidx.media3.common.util.UnstableApi
-import com.aryan.reader.loadNativeVoice
-import com.aryan.reader.shared.ReaderTtsVoiceOverride
-import com.aryan.reader.tts.TtsPlaybackManager.TtsMode
+import io.github.fpqc.doxa.loadNativeVoice
+import io.github.fpqc.doxa.shared.ReaderTtsVoiceOverride
+import io.github.fpqc.doxa.tts.TtsPlaybackManager.TtsMode
 
 /**
  * Independent TTS voice state for Listen (book/audiobook) playback.

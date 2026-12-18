@@ -1,8 +1,8 @@
-package com.aryan.reader.shared.reader
+package io.github.fpqc.doxa.shared.reader
 
-import com.aryan.reader.paginatedreader.SemanticParagraph
-import com.aryan.reader.paginatedreader.SemanticSpan
-import com.aryan.reader.paginatedreader.CssStyle
+import io.github.fpqc.doxa.paginatedreader.SemanticParagraph
+import io.github.fpqc.doxa.paginatedreader.SemanticSpan
+import io.github.fpqc.doxa.paginatedreader.CssStyle
 import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertNotNull

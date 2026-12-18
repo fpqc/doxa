@@ -1,4 +1,4 @@
-package com.aryan.reader.shared.ui
+package io.github.fpqc.doxa.shared.ui
 
 import androidx.compose.foundation.Image
 import androidx.compose.foundation.layout.Spacer
@@ -12,10 +12,10 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.ImageBitmap
-import com.aryan.reader.paginatedreader.SemanticImage
-import com.aryan.reader.shared.LocalEInkDisplay
-import com.aryan.reader.shared.reader.parseSharedEpubResourceUrl
-import com.aryan.reader.shared.reader.resolveSharedEpubResourceBytes
+import io.github.fpqc.doxa.paginatedreader.SemanticImage
+import io.github.fpqc.doxa.shared.LocalEInkDisplay
+import io.github.fpqc.doxa.shared.reader.parseSharedEpubResourceUrl
+import io.github.fpqc.doxa.shared.reader.resolveSharedEpubResourceBytes
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.sync.Semaphore

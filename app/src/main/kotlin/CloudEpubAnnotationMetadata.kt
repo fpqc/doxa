@@ -1,7 +1,7 @@
-package com.aryan.reader
+package io.github.fpqc.doxa
 
-import com.aryan.reader.data.BookMetadata
-import com.aryan.reader.data.RecentFileItem
+import io.github.fpqc.doxa.data.BookMetadata
+import io.github.fpqc.doxa.data.RecentFileItem
 
 internal fun RecentFileItem.needsRemoteEpubAnnotationMetadataGuard(): Boolean {
     return type in EPUB_READER_FILE_TYPES &&
@@ -40,5 +40,5 @@ internal fun String?.hasCloudAnnotationPayload(): Boolean {
 }
 
 internal fun annotationJsonEquivalentForNoop(existing: String?, incoming: String): Boolean {
-    return com.aryan.reader.shared.bookmarkJsonEquivalentForNoop(existing, incoming)
+    return io.github.fpqc.doxa.shared.bookmarkJsonEquivalentForNoop(existing, incoming)
 }

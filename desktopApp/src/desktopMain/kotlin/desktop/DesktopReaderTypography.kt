@@ -1,15 +1,15 @@
-package com.aryan.reader.desktop
+package io.github.fpqc.doxa.desktop
 
 import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.text.platform.Font as DesktopFont
-import com.aryan.reader.shared.AppFontPreference
-import com.aryan.reader.shared.AppFontPreferenceKind
-import com.aryan.reader.shared.CustomFontItem
-import com.aryan.reader.shared.reader.ReaderPage
-import com.aryan.reader.shared.reader.ReaderSettings
-import com.aryan.reader.shared.detectFontVariant
-import com.aryan.reader.shared.familyFilenameSignature
-import com.aryan.reader.shared.supportsVariableWeightAxis
+import io.github.fpqc.doxa.shared.AppFontPreference
+import io.github.fpqc.doxa.shared.AppFontPreferenceKind
+import io.github.fpqc.doxa.shared.CustomFontItem
+import io.github.fpqc.doxa.shared.reader.ReaderPage
+import io.github.fpqc.doxa.shared.reader.ReaderSettings
+import io.github.fpqc.doxa.shared.detectFontVariant
+import io.github.fpqc.doxa.shared.familyFilenameSignature
+import io.github.fpqc.doxa.shared.supportsVariableWeightAxis
 import java.io.File
 
 internal fun ReaderSettings.toDesktopReaderFontFamily(): FontFamily {

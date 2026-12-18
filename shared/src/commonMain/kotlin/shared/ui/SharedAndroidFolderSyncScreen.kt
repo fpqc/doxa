@@ -1,4 +1,4 @@
-package com.aryan.reader.shared.ui
+package io.github.fpqc.doxa.shared.ui
 
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -52,9 +52,9 @@ import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
-import com.aryan.reader.shared.FileType
-import com.aryan.reader.shared.CloudFolderSyncSelection
-import com.aryan.reader.shared.SyncedFolder
+import io.github.fpqc.doxa.shared.FileType
+import io.github.fpqc.doxa.shared.CloudFolderSyncSelection
+import io.github.fpqc.doxa.shared.SyncedFolder
 
 data class SharedAndroidFolderStats(
     val totalBooks: Int = 0,

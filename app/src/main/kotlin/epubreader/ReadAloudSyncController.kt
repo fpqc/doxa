@@ -1,4 +1,4 @@
-package com.aryan.reader.epubreader
+package io.github.fpqc.doxa.epubreader
 
 internal sealed interface SpeechPosition {
     data class Passage(val chapter: Int, val cfi: String, val offset: Int, val wholeChunk: Boolean) : SpeechPosition

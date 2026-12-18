@@ -1,4 +1,4 @@
-package com.aryan.reader.pdf
+package io.github.fpqc.doxa.pdf
 
 /** The render list includes prefetch and sometimes a dragged page outside the viewport. */
 internal fun pdfViewportPages(pages: List<PdfPageLayout>, top: Float, bottom: Float): IntRange {

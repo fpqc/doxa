@@ -1,14 +1,14 @@
-package com.aryan.reader.opds
+package io.github.fpqc.doxa.opds
 
 import android.content.Context
 import android.content.SharedPreferences
 import androidx.core.content.edit
-import com.aryan.reader.R
-import com.aryan.reader.shared.opds.SharedOpdsAcquisition
-import com.aryan.reader.shared.opds.SharedOpdsCatalogs
-import com.aryan.reader.shared.opds.SharedOpdsDownloadLocation
-import com.aryan.reader.shared.opds.SharedOpdsDownloadLocationCodec
-import com.aryan.reader.shared.opds.SharedOpdsRepository
+import io.github.fpqc.doxa.R
+import io.github.fpqc.doxa.shared.opds.SharedOpdsAcquisition
+import io.github.fpqc.doxa.shared.opds.SharedOpdsCatalogs
+import io.github.fpqc.doxa.shared.opds.SharedOpdsDownloadLocation
+import io.github.fpqc.doxa.shared.opds.SharedOpdsDownloadLocationCodec
+import io.github.fpqc.doxa.shared.opds.SharedOpdsRepository
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
 import okhttp3.Cookie

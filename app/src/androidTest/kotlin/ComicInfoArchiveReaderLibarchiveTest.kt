@@ -1,10 +1,10 @@
-package com.aryan.reader
+package io.github.fpqc.doxa
 
 import android.content.Context
 import android.os.ParcelFileDescriptor
 import androidx.test.core.app.ApplicationProvider
 import androidx.test.ext.junit.runners.AndroidJUnit4
-import com.aryan.reader.shared.FileType
+import io.github.fpqc.doxa.shared.FileType
 import com.google.common.truth.Truth.assertThat
 import org.junit.Test
 import org.junit.runner.RunWith
@@ -52,7 +52,7 @@ class ComicInfoArchiveReaderLibarchiveTest {
         assertThat(metadata?.description).isEqualTo("Owls everywhere.")
     }
 
-    private fun readFixture(type: FileType, base64: String): com.aryan.reader.shared.SharedComicInfoMetadata? {
+    private fun readFixture(type: FileType, base64: String): io.github.fpqc.doxa.shared.SharedComicInfoMetadata? {
         val file = File(context.cacheDir, "comicinfo-${type.name.lowercase()}.${type.name.lowercase()}")
         file.writeBytes(Base64.getDecoder().decode(base64))
         return try {

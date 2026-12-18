@@ -17,7 +17,7 @@
  *
  * mail: epistemereader@gmail.com
  */
-package com.aryan.reader
+package io.github.fpqc.doxa
 
 import android.app.Application
 import android.content.ComponentCallbacks2
@@ -26,16 +26,16 @@ import androidx.work.Configuration
 import coil.ImageLoader
 import coil.ImageLoaderFactory
 import coil.decode.SvgDecoder
-import com.aryan.reader.paginatedreader.SvgStringFetcher
-import com.aryan.reader.pdf.PdfBitmapPool
-import com.aryan.reader.pdf.PdfThumbnailCache
-import com.aryan.reader.shared.ui.SharedAndroidMobileEpubTtsFactory
-import com.aryan.reader.shared.ui.installSharedAndroidMobileEpubTtsFactory
-import com.aryan.reader.shared.ui.installSharedAndroidPdfOcrAdapter
-import com.aryan.reader.shared.ui.registerSharedAndroidMobileApplicationContext
-import com.aryan.reader.tts.SharedMobileEpubTtsAdapter
-import com.aryan.reader.pdf.SharedMobilePdfOcrAdapter
-import com.aryan.reader.data.AndroidBackupRestoreCoordinator
+import io.github.fpqc.doxa.paginatedreader.SvgStringFetcher
+import io.github.fpqc.doxa.pdf.PdfBitmapPool
+import io.github.fpqc.doxa.pdf.PdfThumbnailCache
+import io.github.fpqc.doxa.shared.ui.SharedAndroidMobileEpubTtsFactory
+import io.github.fpqc.doxa.shared.ui.installSharedAndroidMobileEpubTtsFactory
+import io.github.fpqc.doxa.shared.ui.installSharedAndroidPdfOcrAdapter
+import io.github.fpqc.doxa.shared.ui.registerSharedAndroidMobileApplicationContext
+import io.github.fpqc.doxa.tts.SharedMobileEpubTtsAdapter
+import io.github.fpqc.doxa.pdf.SharedMobilePdfOcrAdapter
+import io.github.fpqc.doxa.data.AndroidBackupRestoreCoordinator
 import timber.log.Timber // Add this
 
 class MyApplication : Application(), ImageLoaderFactory, Configuration.Provider {
@@ -51,6 +51,7 @@ class MyApplication : Application(), ImageLoaderFactory, Configuration.Provider 
     // configuration; it never touches JobScheduler itself.
     override val workManagerConfiguration: Configuration
         get() = Configuration.Builder()
+            .setWorkerFactory(UpgradeWorkerFactory())
             .setMinimumLoggingLevel(if (BuildConfig.DEBUG) Log.DEBUG else Log.INFO)
             .build()
 

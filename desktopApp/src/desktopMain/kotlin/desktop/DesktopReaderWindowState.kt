@@ -1,15 +1,15 @@
-package com.aryan.reader.desktop
+package io.github.fpqc.doxa.desktop
 
 import androidx.compose.ui.unit.DpSize
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.window.WindowPlacement
-import com.aryan.reader.shared.BookItem
-import com.aryan.reader.shared.ReaderCloudTtsState
-import com.aryan.reader.shared.ReaderExtrasState
-import com.aryan.reader.shared.RecapResult
-import com.aryan.reader.shared.SummarizationResult
-import com.aryan.reader.shared.reader.ReaderReadingMode
-import com.aryan.reader.shared.reader.ReaderSessionState
+import io.github.fpqc.doxa.shared.BookItem
+import io.github.fpqc.doxa.shared.ReaderCloudTtsState
+import io.github.fpqc.doxa.shared.ReaderExtrasState
+import io.github.fpqc.doxa.shared.RecapResult
+import io.github.fpqc.doxa.shared.SummarizationResult
+import io.github.fpqc.doxa.shared.reader.ReaderReadingMode
+import io.github.fpqc.doxa.shared.reader.ReaderSessionState
 import kotlinx.coroutines.Job
 
 internal const val DesktopReaderWindowDefaultWidthDp = 1120f

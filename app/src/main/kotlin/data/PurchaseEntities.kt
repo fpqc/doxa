@@ -17,7 +17,7 @@
  *
  * mail: epistemereader@gmail.com
  */
-package com.aryan.reader.data
+package io.github.fpqc.doxa.data
 
 /**
  * Agnostic representation of a purchase to decouple MainViewModel from Billing Library.

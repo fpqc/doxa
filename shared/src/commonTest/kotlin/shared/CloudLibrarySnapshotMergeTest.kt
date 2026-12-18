@@ -1,12 +1,12 @@
-package com.aryan.reader.shared
+package io.github.fpqc.doxa.shared
 
-import com.aryan.reader.shared.pdf.PdfAnnotationKind
-import com.aryan.reader.shared.pdf.PdfInkTool
-import com.aryan.reader.shared.pdf.PdfPageBounds
-import com.aryan.reader.shared.pdf.SharedPdfAnnotation
-import com.aryan.reader.shared.pdf.SharedPdfCloudSidecarCodec
-import com.aryan.reader.shared.pdf.SharedPdfCloudSidecarSnapshot
-import com.aryan.reader.shared.pdf.SharedPdfReaderState
+import io.github.fpqc.doxa.shared.pdf.PdfAnnotationKind
+import io.github.fpqc.doxa.shared.pdf.PdfInkTool
+import io.github.fpqc.doxa.shared.pdf.PdfPageBounds
+import io.github.fpqc.doxa.shared.pdf.SharedPdfAnnotation
+import io.github.fpqc.doxa.shared.pdf.SharedPdfCloudSidecarCodec
+import io.github.fpqc.doxa.shared.pdf.SharedPdfCloudSidecarSnapshot
+import io.github.fpqc.doxa.shared.pdf.SharedPdfReaderState
 import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertFalse

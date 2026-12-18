@@ -1,8 +1,8 @@
-package com.aryan.reader
+package io.github.fpqc.doxa
 
 import android.util.Xml
-import com.aryan.reader.shared.reader.parseMobileOpfMetaElements
-import com.aryan.reader.shared.reader.resolveMobileEpubSeries
+import io.github.fpqc.doxa.shared.reader.parseMobileOpfMetaElements
+import io.github.fpqc.doxa.shared.reader.resolveMobileEpubSeries
 import org.xmlpull.v1.XmlPullParser
 import java.io.InputStream
 import java.net.URLDecoder

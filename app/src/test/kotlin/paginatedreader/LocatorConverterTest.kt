@@ -1,18 +1,18 @@
-package com.aryan.reader.paginatedreader
+package io.github.fpqc.doxa.paginatedreader
 
 import android.content.Context
-import com.aryan.reader.epub.EpubBook
-import com.aryan.reader.epub.EpubChapter
-import com.aryan.reader.paginatedreader.data.AnchorIndexEntry
-import com.aryan.reader.paginatedreader.data.BookCacheDao
-import com.aryan.reader.paginatedreader.data.ConfigurationCache
-import com.aryan.reader.paginatedreader.data.PageCacheChunk
-import com.aryan.reader.paginatedreader.data.PageCacheMetadata
-import com.aryan.reader.paginatedreader.data.PageIndexEntry
-import com.aryan.reader.paginatedreader.data.ProcessedBook
-import com.aryan.reader.paginatedreader.data.ProcessedChapter
-import com.aryan.reader.paginatedreader.data.ProcessedChapterChunk
-import com.aryan.reader.paginatedreader.data.ProcessedChapterMetadata
+import io.github.fpqc.doxa.epub.EpubBook
+import io.github.fpqc.doxa.epub.EpubChapter
+import io.github.fpqc.doxa.paginatedreader.data.AnchorIndexEntry
+import io.github.fpqc.doxa.paginatedreader.data.BookCacheDao
+import io.github.fpqc.doxa.paginatedreader.data.ConfigurationCache
+import io.github.fpqc.doxa.paginatedreader.data.PageCacheChunk
+import io.github.fpqc.doxa.paginatedreader.data.PageCacheMetadata
+import io.github.fpqc.doxa.paginatedreader.data.PageIndexEntry
+import io.github.fpqc.doxa.paginatedreader.data.ProcessedBook
+import io.github.fpqc.doxa.paginatedreader.data.ProcessedChapter
+import io.github.fpqc.doxa.paginatedreader.data.ProcessedChapterChunk
+import io.github.fpqc.doxa.paginatedreader.data.ProcessedChapterMetadata
 import io.mockk.mockk
 import kotlinx.coroutines.test.runTest
 import kotlinx.serialization.ExperimentalSerializationApi
@@ -319,7 +319,7 @@ class LocatorConverterTest {
         }
 
         override suspend fun getProcessedBook(bookId: String): ProcessedBook =
-            ProcessedBook(bookId, com.aryan.reader.paginatedreader.data.LATEST_PROCESSING_VERSION, 0)
+            ProcessedBook(bookId, io.github.fpqc.doxa.paginatedreader.data.LATEST_PROCESSING_VERSION, 0)
         override suspend fun insertProcessedBook(book: ProcessedBook) = Unit
         override suspend fun deleteBook(bookId: String) = Unit
         override suspend fun clearProcessedBooks() = Unit

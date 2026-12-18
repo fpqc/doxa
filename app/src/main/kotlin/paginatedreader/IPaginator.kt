@@ -17,10 +17,10 @@
  *
  * mail: epistemereader@gmail.com
  */
-package com.aryan.reader.paginatedreader
+package io.github.fpqc.doxa.paginatedreader
 
 import androidx.compose.runtime.Stable
-import com.aryan.reader.shared.SearchResult
+import io.github.fpqc.doxa.shared.SearchResult
 import kotlinx.coroutines.flow.Flow
 
 @Stable

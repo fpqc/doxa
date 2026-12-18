@@ -1,14 +1,14 @@
-package com.aryan.reader.shared.ui
+package io.github.fpqc.doxa.shared.ui
 
-import com.aryan.reader.shared.ReaderLocator
-import com.aryan.reader.paginatedreader.SemanticHeader
-import com.aryan.reader.paginatedreader.SemanticList
-import com.aryan.reader.paginatedreader.SemanticListItem
-import com.aryan.reader.paginatedreader.SemanticParagraph
-import com.aryan.reader.shared.reader.ReaderPage
-import com.aryan.reader.shared.reader.SharedEpubBook
-import com.aryan.reader.shared.reader.SharedEpubChapter
-import com.aryan.reader.shared.reader.sharedEpubHtmlToSemanticBlocks
+import io.github.fpqc.doxa.shared.ReaderLocator
+import io.github.fpqc.doxa.paginatedreader.SemanticHeader
+import io.github.fpqc.doxa.paginatedreader.SemanticList
+import io.github.fpqc.doxa.paginatedreader.SemanticListItem
+import io.github.fpqc.doxa.paginatedreader.SemanticParagraph
+import io.github.fpqc.doxa.shared.reader.ReaderPage
+import io.github.fpqc.doxa.shared.reader.SharedEpubBook
+import io.github.fpqc.doxa.shared.reader.SharedEpubChapter
+import io.github.fpqc.doxa.shared.reader.sharedEpubHtmlToSemanticBlocks
 import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertNull

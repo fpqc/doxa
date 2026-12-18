@@ -1,4 +1,4 @@
-package com.aryan.reader.shared.pdf
+package io.github.fpqc.doxa.shared.pdf
 
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.isSpecified
@@ -10,7 +10,7 @@ import androidx.compose.ui.text.font.FontWeight as ComposeFontWeight
 import androidx.compose.ui.text.style.TextAlign as ComposeTextAlign
 import androidx.compose.ui.text.style.TextDecoration
 import androidx.compose.ui.unit.isSpecified
-import com.aryan.reader.shared.generated.resources.Res
+import io.github.fpqc.doxa.shared.generated.resources.Res
 import kotlin.math.ceil
 import org.jetbrains.skia.Bitmap
 import org.jetbrains.skia.ColorAlphaType

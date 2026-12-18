@@ -1,5 +1,5 @@
 // app/src/androidTest/kotlin/pdf/PdfCoverGeneratorTest.kt
-package com.aryan.reader.pdf
+package io.github.fpqc.doxa.pdf
 
 import android.content.Context
 import android.net.Uri

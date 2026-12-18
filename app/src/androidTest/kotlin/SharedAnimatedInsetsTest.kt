@@ -1,4 +1,4 @@
-package com.aryan.reader
+package io.github.fpqc.doxa
 
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.size
@@ -9,8 +9,8 @@ import androidx.compose.ui.test.assertHeightIsEqualTo
 import androidx.compose.ui.test.junit4.createComposeRule
 import androidx.compose.ui.test.onNodeWithTag
 import androidx.compose.ui.unit.dp
-import com.aryan.reader.shared.ui.animatedPadding
-import com.aryan.reader.shared.ui.rememberAnimatedDpState
+import io.github.fpqc.doxa.shared.ui.animatedPadding
+import io.github.fpqc.doxa.shared.ui.rememberAnimatedDpState
 import org.junit.Assert.assertEquals
 import org.junit.Rule
 import org.junit.Test

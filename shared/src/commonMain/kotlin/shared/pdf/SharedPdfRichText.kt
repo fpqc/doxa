@@ -1,4 +1,4 @@
-package com.aryan.reader.shared.pdf
+package io.github.fpqc.doxa.shared.pdf
 
 import androidx.compose.runtime.Stable
 import androidx.compose.runtime.getValue
@@ -27,9 +27,9 @@ import androidx.compose.ui.text.style.TextDecoration
 import androidx.compose.ui.unit.Constraints
 import androidx.compose.ui.unit.Density
 import androidx.compose.ui.unit.sp
-import com.aryan.reader.pdf.PdfPageIdentity
-import com.aryan.reader.pdf.buildSharedPdfPageIndexMapping
-import com.aryan.reader.shared.currentTimestamp
+import io.github.fpqc.doxa.pdf.PdfPageIdentity
+import io.github.fpqc.doxa.pdf.buildSharedPdfPageIndexMapping
+import io.github.fpqc.doxa.shared.currentTimestamp
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.Job

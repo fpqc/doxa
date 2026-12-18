@@ -1,8 +1,8 @@
-package com.aryan.reader.desktop
+package io.github.fpqc.doxa.desktop
 
-import com.aryan.reader.shared.GEMINI_CLOUD_TTS_MODEL_ID
-import com.aryan.reader.shared.ReaderAiByokSettings
-import com.aryan.reader.shared.SharedFeaturePolicy
+import io.github.fpqc.doxa.shared.GEMINI_CLOUD_TTS_MODEL_ID
+import io.github.fpqc.doxa.shared.ReaderAiByokSettings
+import io.github.fpqc.doxa.shared.SharedFeaturePolicy
 import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertFalse

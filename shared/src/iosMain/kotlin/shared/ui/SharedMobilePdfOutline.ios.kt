@@ -1,22 +1,22 @@
 @file:OptIn(kotlinx.cinterop.ExperimentalForeignApi::class)
 
-package com.aryan.reader.shared.ui
+package io.github.fpqc.doxa.shared.ui
 
-import com.aryan.reader.shared.BookItem
-import com.aryan.reader.shared.PdfTocEntry
-import com.aryan.reader.shared.pdf.IosPdfiumRuntime
-import com.aryan.reader.shared.ios.withResolvedIosBookPathSuspend
-import com.aryan.reader.shared.pdfium.c.FPDFBookmark_GetDest
-import com.aryan.reader.shared.pdfium.c.FPDFBookmark_GetAction
-import com.aryan.reader.shared.pdfium.c.FPDFAction_GetDest
-import com.aryan.reader.shared.pdfium.c.FPDFAction_GetType
-import com.aryan.reader.shared.pdfium.c.FPDFBookmark_GetFirstChild
-import com.aryan.reader.shared.pdfium.c.FPDFBookmark_GetNextSibling
-import com.aryan.reader.shared.pdfium.c.FPDFBookmark_GetTitle
-import com.aryan.reader.shared.pdfium.c.FPDFDest_GetDestPageIndex
-import com.aryan.reader.shared.pdfium.c.FPDF_CloseDocument
-import com.aryan.reader.shared.pdfium.c.FPDF_LoadDocument
-import com.aryan.reader.shared.pdfium.c.PDFACTION_GOTO
+import io.github.fpqc.doxa.shared.BookItem
+import io.github.fpqc.doxa.shared.PdfTocEntry
+import io.github.fpqc.doxa.shared.pdf.IosPdfiumRuntime
+import io.github.fpqc.doxa.shared.ios.withResolvedIosBookPathSuspend
+import io.github.fpqc.doxa.shared.pdfium.c.FPDFBookmark_GetDest
+import io.github.fpqc.doxa.shared.pdfium.c.FPDFBookmark_GetAction
+import io.github.fpqc.doxa.shared.pdfium.c.FPDFAction_GetDest
+import io.github.fpqc.doxa.shared.pdfium.c.FPDFAction_GetType
+import io.github.fpqc.doxa.shared.pdfium.c.FPDFBookmark_GetFirstChild
+import io.github.fpqc.doxa.shared.pdfium.c.FPDFBookmark_GetNextSibling
+import io.github.fpqc.doxa.shared.pdfium.c.FPDFBookmark_GetTitle
+import io.github.fpqc.doxa.shared.pdfium.c.FPDFDest_GetDestPageIndex
+import io.github.fpqc.doxa.shared.pdfium.c.FPDF_CloseDocument
+import io.github.fpqc.doxa.shared.pdfium.c.FPDF_LoadDocument
+import io.github.fpqc.doxa.shared.pdfium.c.PDFACTION_GOTO
 import kotlinx.cinterop.ByteVar
 import kotlinx.cinterop.allocArray
 import kotlinx.cinterop.get
@@ -43,7 +43,7 @@ private suspend fun loadSharedMobilePdfOutlineAtPath(
         val document = FPDF_LoadDocument(path, password) ?: return@withPdfium emptyList()
         try {
         val result = mutableListOf<PdfTocEntry>()
-        fun titleOf(bookmark: com.aryan.reader.shared.pdfium.c.FPDF_BOOKMARK): String = memScoped {
+        fun titleOf(bookmark: io.github.fpqc.doxa.shared.pdfium.c.FPDF_BOOKMARK): String = memScoped {
             val byteCount = FPDFBookmark_GetTitle(bookmark, null, 0u)
             if (byteCount <= 2u) return@memScoped ""
             val bytes = allocArray<ByteVar>(byteCount.toInt())
@@ -55,7 +55,7 @@ private suspend fun loadSharedMobilePdfOutlineAtPath(
             }.concatToString().trim()
         }
         var visitedCount = 0
-        fun appendChildren(parent: com.aryan.reader.shared.pdfium.c.FPDF_BOOKMARK?, level: Int) {
+        fun appendChildren(parent: io.github.fpqc.doxa.shared.pdfium.c.FPDF_BOOKMARK?, level: Int) {
             if (level > 64 || visitedCount >= 10_000) return
             var bookmark = FPDFBookmark_GetFirstChild(document, parent)
             while (bookmark != null) {

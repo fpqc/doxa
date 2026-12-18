@@ -1,4 +1,4 @@
-package com.aryan.reader.shared.reader
+package io.github.fpqc.doxa.shared.reader
 
 import androidx.compose.ui.text.AnnotatedString
 import androidx.compose.ui.text.ParagraphStyle
@@ -9,16 +9,16 @@ import androidx.compose.ui.text.Placeholder
 import androidx.compose.ui.text.PlaceholderVerticalAlign
 import androidx.compose.foundation.text.InlineTextContent
 import androidx.compose.foundation.text.appendInlineContent
-import com.aryan.reader.paginatedreader.MATH_PLACEHOLDER_CHAR
-import com.aryan.reader.shared.SharedNativePaginationBaseFontSizeSp
-import com.aryan.reader.shared.sharedNativeFontSizeSp
-import com.aryan.reader.shared.sharedNativeParagraphGapMultiplier
-import com.aryan.reader.shared.sharedPaginationBaseLineHeightSp
-import com.aryan.reader.shared.sharedPaginationLineHeightMultiplier
-import com.aryan.reader.shared.ui.sharedNativeBaselineShift
-import com.aryan.reader.shared.ui.sharedNativeInlineMathId
-import com.aryan.reader.shared.ui.sharedNativeInlineMathMetrics
-import com.aryan.reader.shared.ui.sharedNativeVerticalAlignEm
+import io.github.fpqc.doxa.paginatedreader.MATH_PLACEHOLDER_CHAR
+import io.github.fpqc.doxa.shared.SharedNativePaginationBaseFontSizeSp
+import io.github.fpqc.doxa.shared.sharedNativeFontSizeSp
+import io.github.fpqc.doxa.shared.sharedNativeParagraphGapMultiplier
+import io.github.fpqc.doxa.shared.sharedPaginationBaseLineHeightSp
+import io.github.fpqc.doxa.shared.sharedPaginationLineHeightMultiplier
+import io.github.fpqc.doxa.shared.ui.sharedNativeBaselineShift
+import io.github.fpqc.doxa.shared.ui.sharedNativeInlineMathId
+import io.github.fpqc.doxa.shared.ui.sharedNativeInlineMathMetrics
+import io.github.fpqc.doxa.shared.ui.sharedNativeVerticalAlignEm
 import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.buildAnnotatedString
 import androidx.compose.ui.text.font.FontFamily
@@ -37,48 +37,48 @@ import androidx.compose.ui.unit.em
 import androidx.compose.ui.unit.TextUnit
 import androidx.compose.ui.unit.isSpecified
 import androidx.compose.ui.unit.sp
-import com.aryan.reader.paginatedreader.BlockStyle
-import com.aryan.reader.paginatedreader.BlockStyleReset
-import com.aryan.reader.paginatedreader.CssStyle
-import com.aryan.reader.paginatedreader.resolveReaderLineHeight
-import com.aryan.reader.paginatedreader.sharedPublicationLineHeight
-import com.aryan.reader.paginatedreader.flexMainAxisGap
-import com.aryan.reader.paginatedreader.isFlexRow
-import com.aryan.reader.paginatedreader.imagePageHeightBudgetPx
-import com.aryan.reader.paginatedreader.intrinsicImageWidthPx
-import com.aryan.reader.paginatedreader.isProportionalImageWidth
-import com.aryan.reader.paginatedreader.PaginationStackFragmentationPlan
-import com.aryan.reader.paginatedreader.SemanticBlock
-import com.aryan.reader.paginatedreader.SemanticFlexContainer
-import com.aryan.reader.paginatedreader.SemanticHeader
-import com.aryan.reader.paginatedreader.SemanticImage
-import com.aryan.reader.paginatedreader.SemanticList
-import com.aryan.reader.paginatedreader.SemanticListItem
-import com.aryan.reader.paginatedreader.SemanticMath
-import com.aryan.reader.paginatedreader.SemanticParagraph
-import com.aryan.reader.paginatedreader.SemanticSpacer
-import com.aryan.reader.paginatedreader.SemanticTable
-import com.aryan.reader.paginatedreader.SemanticTableCell
-import com.aryan.reader.paginatedreader.SemanticTextBlock
-import com.aryan.reader.paginatedreader.SemanticWrappingBlock
-import com.aryan.reader.paginatedreader.adjustPaginationSplitForSemanticRubies
-import com.aryan.reader.paginatedreader.endOffsetForColumnPrefix
-import com.aryan.reader.paginatedreader.isTateChuYoko
-import com.aryan.reader.paginatedreader.isVerticalSemanticBlock
-import com.aryan.reader.paginatedreader.segmentBlocksByWritingMode
-import com.aryan.reader.paginatedreader.layoutVerticalParagraph
-import com.aryan.reader.paginatedreader.isVerticalWriting
-import com.aryan.reader.paginatedreader.lineHeightWithRubyReserve
-import com.aryan.reader.paginatedreader.resolveReaderBlockFontFamily
-import com.aryan.reader.paginatedreader.resolveReaderBlockFontWeight
-import com.aryan.reader.paginatedreader.paginateVerticalFlow
-import com.aryan.reader.paginatedreader.planPaginationStackFragmentation
-import com.aryan.reader.paginatedreader.sliceSemanticRubies
-import com.aryan.reader.paginatedreader.verticalGlyphCache
-import com.aryan.reader.paginatedreader.verticalPitchPx
-import com.aryan.reader.paginatedreader.RubyAnnotation
-import com.aryan.reader.paginatedreader.toRubyAnnotation
-import com.aryan.reader.paginatedreader.VerticalGlyphMeasurer
+import io.github.fpqc.doxa.paginatedreader.BlockStyle
+import io.github.fpqc.doxa.paginatedreader.BlockStyleReset
+import io.github.fpqc.doxa.paginatedreader.CssStyle
+import io.github.fpqc.doxa.paginatedreader.resolveReaderLineHeight
+import io.github.fpqc.doxa.paginatedreader.sharedPublicationLineHeight
+import io.github.fpqc.doxa.paginatedreader.flexMainAxisGap
+import io.github.fpqc.doxa.paginatedreader.isFlexRow
+import io.github.fpqc.doxa.paginatedreader.imagePageHeightBudgetPx
+import io.github.fpqc.doxa.paginatedreader.intrinsicImageWidthPx
+import io.github.fpqc.doxa.paginatedreader.isProportionalImageWidth
+import io.github.fpqc.doxa.paginatedreader.PaginationStackFragmentationPlan
+import io.github.fpqc.doxa.paginatedreader.SemanticBlock
+import io.github.fpqc.doxa.paginatedreader.SemanticFlexContainer
+import io.github.fpqc.doxa.paginatedreader.SemanticHeader
+import io.github.fpqc.doxa.paginatedreader.SemanticImage
+import io.github.fpqc.doxa.paginatedreader.SemanticList
+import io.github.fpqc.doxa.paginatedreader.SemanticListItem
+import io.github.fpqc.doxa.paginatedreader.SemanticMath
+import io.github.fpqc.doxa.paginatedreader.SemanticParagraph
+import io.github.fpqc.doxa.paginatedreader.SemanticSpacer
+import io.github.fpqc.doxa.paginatedreader.SemanticTable
+import io.github.fpqc.doxa.paginatedreader.SemanticTableCell
+import io.github.fpqc.doxa.paginatedreader.SemanticTextBlock
+import io.github.fpqc.doxa.paginatedreader.SemanticWrappingBlock
+import io.github.fpqc.doxa.paginatedreader.adjustPaginationSplitForSemanticRubies
+import io.github.fpqc.doxa.paginatedreader.endOffsetForColumnPrefix
+import io.github.fpqc.doxa.paginatedreader.isTateChuYoko
+import io.github.fpqc.doxa.paginatedreader.isVerticalSemanticBlock
+import io.github.fpqc.doxa.paginatedreader.segmentBlocksByWritingMode
+import io.github.fpqc.doxa.paginatedreader.layoutVerticalParagraph
+import io.github.fpqc.doxa.paginatedreader.isVerticalWriting
+import io.github.fpqc.doxa.paginatedreader.lineHeightWithRubyReserve
+import io.github.fpqc.doxa.paginatedreader.resolveReaderBlockFontFamily
+import io.github.fpqc.doxa.paginatedreader.resolveReaderBlockFontWeight
+import io.github.fpqc.doxa.paginatedreader.paginateVerticalFlow
+import io.github.fpqc.doxa.paginatedreader.planPaginationStackFragmentation
+import io.github.fpqc.doxa.paginatedreader.sliceSemanticRubies
+import io.github.fpqc.doxa.paginatedreader.verticalGlyphCache
+import io.github.fpqc.doxa.paginatedreader.verticalPitchPx
+import io.github.fpqc.doxa.paginatedreader.RubyAnnotation
+import io.github.fpqc.doxa.paginatedreader.toRubyAnnotation
+import io.github.fpqc.doxa.paginatedreader.VerticalGlyphMeasurer
 import androidx.compose.ui.geometry.Size
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
@@ -404,7 +404,7 @@ class SharedMeasuredEpubPaginator(
 
         suspend fun drainVerticalBlocks() {
             if (queue.isEmpty()) return
-            val glyphCaches = mutableMapOf<String, MutableMap<com.aryan.reader.paginatedreader.VerticalGlyphCacheKey, Size>>()
+            val glyphCaches = mutableMapOf<String, MutableMap<io.github.fpqc.doxa.paginatedreader.VerticalGlyphCacheKey, Size>>()
             fun cacheFor(params: VerticalSemanticTextParams) =
                 glyphCaches.getOrPut(
                     listOf(
@@ -1232,7 +1232,7 @@ class SharedMeasuredEpubPaginator(
         block: SemanticTextBlock,
         params: VerticalSemanticTextParams,
         measurer: VerticalGlyphMeasurer,
-        glyphCache: MutableMap<com.aryan.reader.paginatedreader.VerticalGlyphCacheKey, Size>
+        glyphCache: MutableMap<io.github.fpqc.doxa.paginatedreader.VerticalGlyphCacheKey, Size>
     ): Int {
         if (block.text.isEmpty()) return 0
         // TextMeasurer is Main-bound; one hop per block (glyph sizes cached).
@@ -1259,7 +1259,7 @@ class SharedMeasuredEpubPaginator(
         params: VerticalSemanticTextParams,
         availableWidthPx: Int,
         measurer: VerticalGlyphMeasurer,
-        glyphCache: MutableMap<com.aryan.reader.paginatedreader.VerticalGlyphCacheKey, Size>
+        glyphCache: MutableMap<io.github.fpqc.doxa.paginatedreader.VerticalGlyphCacheKey, Size>
     ): Pair<SemanticTextBlock, SemanticTextBlock>? {
         if (block.text.isBlank() || availableWidthPx <= 0) return null
         val pitch = verticalPitchPx(params.fontSizePx, params.lineHeightEm, block.rubies.isNotEmpty())
@@ -1329,23 +1329,23 @@ class SharedMeasuredEpubPaginator(
         return if (gap.isSpecified) gap.toPxInt() * (childCount - 1) else 0
     }
 
-    private fun com.aryan.reader.paginatedreader.BoxBorders.verticalPx(): Int {
+    private fun io.github.fpqc.doxa.paginatedreader.BoxBorders.verticalPx(): Int {
         return top.toPxIfSpecified() + bottom.toPxIfSpecified()
     }
 
-    private fun com.aryan.reader.paginatedreader.BoxBorders.horizontalPx(): Int {
+    private fun io.github.fpqc.doxa.paginatedreader.BoxBorders.horizontalPx(): Int {
         return left.toPxIfSpecified() + right.toPxIfSpecified()
     }
 
-    private fun com.aryan.reader.paginatedreader.BlockStyle.verticalBorderPx(): Int {
+    private fun io.github.fpqc.doxa.paginatedreader.BlockStyle.verticalBorderPx(): Int {
         return (borderTop?.width?.toPxIfSpecified() ?: 0) + (borderBottom?.width?.toPxIfSpecified() ?: 0)
     }
 
-    private fun com.aryan.reader.paginatedreader.BlockStyle.horizontalBorderPx(): Int {
+    private fun io.github.fpqc.doxa.paginatedreader.BlockStyle.horizontalBorderPx(): Int {
         return (borderLeft?.width?.toPxIfSpecified() ?: 0) + (borderRight?.width?.toPxIfSpecified() ?: 0)
     }
 
-    private fun com.aryan.reader.paginatedreader.BlockStyle.horizontalOuterPx(): Int {
+    private fun io.github.fpqc.doxa.paginatedreader.BlockStyle.horizontalOuterPx(): Int {
         return margin.horizontalPx() + padding.horizontalPx() + horizontalBorderPx()
     }
 

@@ -1,8 +1,8 @@
-package com.aryan.reader.paginatedreader
+package io.github.fpqc.doxa.paginatedreader
 
-import com.aryan.reader.epub.EpubChapter
-import com.aryan.reader.epub.contentFilePath
-import com.aryan.reader.epub.plainTextCharacterCount
+import io.github.fpqc.doxa.epub.EpubChapter
+import io.github.fpqc.doxa.epub.contentFilePath
+import io.github.fpqc.doxa.epub.plainTextCharacterCount
 import java.util.zip.CRC32
 
 internal fun chapterContentVersion(chapter: EpubChapter, extractionBasePath: String): Int {

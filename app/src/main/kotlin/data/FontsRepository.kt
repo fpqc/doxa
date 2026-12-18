@@ -17,7 +17,7 @@
  *
  * mail: epistemereader@gmail.com
  */
-package com.aryan.reader.data
+package io.github.fpqc.doxa.data
 
 import android.content.Context
 import android.net.Uri
@@ -25,9 +25,9 @@ import android.provider.OpenableColumns
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.withContext
-import com.aryan.reader.ReaderFontDiagnosticsTag
-import com.aryan.reader.readerFontDiagnosticSummary
-import com.aryan.reader.shared.SharedFontFiles
+import io.github.fpqc.doxa.ReaderFontDiagnosticsTag
+import io.github.fpqc.doxa.readerFontDiagnosticSummary
+import io.github.fpqc.doxa.shared.SharedFontFiles
 import timber.log.Timber
 import java.io.File
 import java.io.FileOutputStream

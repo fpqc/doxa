@@ -1,9 +1,9 @@
-package com.aryan.reader
+package io.github.fpqc.doxa
 
 import androidx.room.Room
-import com.aryan.reader.data.AppDatabase
-import com.aryan.reader.data.RecentFileEntity
-import com.aryan.reader.data.TagEntity
+import io.github.fpqc.doxa.data.AppDatabase
+import io.github.fpqc.doxa.data.RecentFileEntity
+import io.github.fpqc.doxa.data.TagEntity
 import io.mockk.every
 import io.mockk.mockkObject
 import io.mockk.unmockkObject
@@ -130,7 +130,7 @@ class AndroidLibraryMutationStoreTagTest {
         RecentFileEntity(
             bookId = bookId,
             uriString = "content://books/$index",
-            type = com.aryan.reader.FileType.EPUB,
+            type = io.github.fpqc.doxa.FileType.EPUB,
             displayName = "Book $index.epub",
             timestamp = 1_000L + index,
             coverImagePath = null,

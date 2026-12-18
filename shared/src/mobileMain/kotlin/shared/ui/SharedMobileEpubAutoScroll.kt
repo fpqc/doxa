@@ -1,4 +1,4 @@
-package com.aryan.reader.shared.ui
+package io.github.fpqc.doxa.shared.ui
 
 import androidx.compose.animation.AnimatedContent
 import androidx.compose.animation.animateContentSize
@@ -58,18 +58,18 @@ import androidx.compose.ui.graphics.ImageBitmap
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
-import com.aryan.reader.shared.ReaderTexture
-import com.aryan.reader.shared.ReaderAutoScrollProfile
-import com.aryan.reader.shared.ReaderMusicianHoldDurationMillis
-import com.aryan.reader.shared.currentTimestamp
-import com.aryan.reader.shared.readerAutoScrollPixelsPerSecond
-import com.aryan.reader.shared.generated.resources.Res
-import com.aryan.reader.shared.generated.resources.classy_fabric
-import com.aryan.reader.shared.generated.resources.ep_naturalwhite
-import com.aryan.reader.shared.generated.resources.grey_wash_wall
-import com.aryan.reader.shared.generated.resources.light_veneer
-import com.aryan.reader.shared.generated.resources.retina_wood
-import com.aryan.reader.shared.generated.resources.retro_intro
+import io.github.fpqc.doxa.shared.ReaderTexture
+import io.github.fpqc.doxa.shared.ReaderAutoScrollProfile
+import io.github.fpqc.doxa.shared.ReaderMusicianHoldDurationMillis
+import io.github.fpqc.doxa.shared.currentTimestamp
+import io.github.fpqc.doxa.shared.readerAutoScrollPixelsPerSecond
+import io.github.fpqc.doxa.shared.generated.resources.Res
+import io.github.fpqc.doxa.shared.generated.resources.classy_fabric
+import io.github.fpqc.doxa.shared.generated.resources.ep_naturalwhite
+import io.github.fpqc.doxa.shared.generated.resources.grey_wash_wall
+import io.github.fpqc.doxa.shared.generated.resources.light_veneer
+import io.github.fpqc.doxa.shared.generated.resources.retina_wood
+import io.github.fpqc.doxa.shared.generated.resources.retro_intro
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
 import kotlinx.serialization.json.JsonPrimitive
@@ -245,7 +245,7 @@ internal fun sharedMobileEpubCompositeNavigationScript(
 internal fun sharedMobileEpubScrollToEndScript(chunkIndex: Int, chunkHtml: String?): String {
     val chunkInjection = when {
         chunkIndex < 0 || chunkHtml == null -> ""
-        chunkHtml.length <= com.aryan.reader.shared.reader.ReaderHtmlDocumentBuilder.MaxInlineVirtualChunkChars ->
+        chunkHtml.length <= io.github.fpqc.doxa.shared.reader.ReaderHtmlDocumentBuilder.MaxInlineVirtualChunkChars ->
             "if (window.readerVirtualization) window.readerVirtualization.provideChunk($chunkIndex, ${JsonPrimitive(chunkHtml)});"
         else ->
             "if (window.readerVirtualization&&window.readerVirtualization.requestChunk) window.readerVirtualization.requestChunk($chunkIndex);"

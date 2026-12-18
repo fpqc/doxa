@@ -1,4 +1,4 @@
-package com.aryan.reader.shared.ui
+package io.github.fpqc.doxa.shared.ui
 
 /** Lines the annotation editor's note field shows, with or without a keyboard. */
 const val SharedMobileAnnotationSheetNoteMaxLines: Int = 5

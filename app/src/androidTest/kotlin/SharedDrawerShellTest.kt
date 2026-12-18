@@ -1,4 +1,4 @@
-package com.aryan.reader
+package io.github.fpqc.doxa
 
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Sync
@@ -15,7 +15,7 @@ import androidx.compose.ui.test.onAllNodesWithText
 import androidx.compose.ui.test.onNodeWithTag
 import androidx.compose.ui.test.performClick
 import androidx.test.ext.junit.runners.AndroidJUnit4
-import com.aryan.reader.shared.ui.SharedDrawerSwitchRow
+import io.github.fpqc.doxa.shared.ui.SharedDrawerSwitchRow
 import com.google.common.truth.Truth.assertThat
 import org.junit.Rule
 import org.junit.Test

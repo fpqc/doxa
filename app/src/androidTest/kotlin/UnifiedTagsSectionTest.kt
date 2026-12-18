@@ -1,4 +1,4 @@
-package com.aryan.reader
+package io.github.fpqc.doxa
 
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.windowsizeclass.WindowWidthSizeClass
@@ -9,8 +9,8 @@ import androidx.compose.ui.test.onNodeWithTag
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
 import androidx.test.ext.junit.runners.AndroidJUnit4
-import com.aryan.reader.data.TagEntity
-import com.aryan.reader.shared.SortOrder
+import io.github.fpqc.doxa.data.TagEntity
+import io.github.fpqc.doxa.shared.SortOrder
 import com.google.common.truth.Truth.assertThat
 import org.junit.Rule
 import org.junit.Test

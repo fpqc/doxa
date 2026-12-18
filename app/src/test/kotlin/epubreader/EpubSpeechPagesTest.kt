@@ -1,4 +1,4 @@
-package com.aryan.reader.epubreader
+package io.github.fpqc.doxa.epubreader
 
 import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.test.runTest
@@ -11,7 +11,7 @@ import org.jsoup.Jsoup
 class EpubSpeechPagesTest {
     @androidx.annotation.OptIn(androidx.media3.common.util.UnstableApi::class)
     @Test fun onlyTheOpenReaderStreamCanAdvanceTrailingIllustrations() {
-        val state = com.aryan.reader.tts.TtsPlaybackManager.TtsState(
+        val state = io.github.fpqc.doxa.tts.TtsPlaybackManager.TtsState(
             bookId = "current", playbackSource = "READER", bookStream = true,
         )
         assertTrue(state.isReaderStream("current"))

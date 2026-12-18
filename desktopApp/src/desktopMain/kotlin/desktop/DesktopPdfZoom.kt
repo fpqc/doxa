@@ -1,4 +1,4 @@
-package com.aryan.reader.desktop
+package io.github.fpqc.doxa.desktop
 
 import androidx.compose.foundation.gestures.calculateCentroid
 import androidx.compose.foundation.gestures.calculateZoom
@@ -15,8 +15,8 @@ import androidx.compose.ui.input.pointer.isCtrlPressed as isPointerCtrlPressed
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.unit.IntOffset
 import androidx.compose.ui.unit.IntSize
-import com.aryan.reader.shared.PdfDisplayMode
-import com.aryan.reader.shared.pdf.PdfZoomSpec
+import io.github.fpqc.doxa.shared.PdfDisplayMode
+import io.github.fpqc.doxa.shared.pdf.PdfZoomSpec
 import kotlin.math.abs
 import kotlin.math.exp
 import kotlin.math.roundToInt

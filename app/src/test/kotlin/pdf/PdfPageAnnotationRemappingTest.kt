@@ -1,6 +1,6 @@
-package com.aryan.reader.pdf
+package io.github.fpqc.doxa.pdf
 
-import com.aryan.reader.pdf.data.VirtualPage
+import io.github.fpqc.doxa.pdf.data.VirtualPage
 import org.json.JSONArray
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse

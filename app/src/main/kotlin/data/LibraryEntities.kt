@@ -1,4 +1,4 @@
-package com.aryan.reader.data
+package io.github.fpqc.doxa.data
 
 import androidx.compose.runtime.Immutable
 import androidx.room.Entity

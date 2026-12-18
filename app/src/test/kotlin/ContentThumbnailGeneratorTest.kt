@@ -1,7 +1,7 @@
-package com.aryan.reader
+package io.github.fpqc.doxa
 
 import android.net.Uri
-import com.aryan.reader.data.RecentFileItem
+import io.github.fpqc.doxa.data.RecentFileItem
 import kotlinx.coroutines.test.runTest
 import org.junit.After
 import org.junit.Assert.assertEquals

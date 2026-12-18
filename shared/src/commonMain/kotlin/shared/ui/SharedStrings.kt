@@ -1,10 +1,10 @@
-package com.aryan.reader.shared.ui
+package io.github.fpqc.doxa.shared.ui
 
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.Immutable
 import androidx.compose.runtime.staticCompositionLocalOf
-import com.aryan.reader.shared.BannerMessage
-import com.aryan.reader.shared.SharedText
+import io.github.fpqc.doxa.shared.BannerMessage
+import io.github.fpqc.doxa.shared.SharedText
 
 @Immutable
 class SharedStringResolver(

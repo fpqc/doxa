@@ -1,11 +1,11 @@
-package com.aryan.reader.shared.ui
+package io.github.fpqc.doxa.shared.ui
 
 import androidx.compose.ui.text.AnnotatedString
 import androidx.compose.ui.text.buildAnnotatedString
-import com.aryan.reader.shared.HighlightColor
-import com.aryan.reader.shared.HighlightStyle
-import com.aryan.reader.shared.ReaderLocator
-import com.aryan.reader.shared.UserHighlight
+import io.github.fpqc.doxa.shared.HighlightColor
+import io.github.fpqc.doxa.shared.HighlightStyle
+import io.github.fpqc.doxa.shared.ReaderLocator
+import io.github.fpqc.doxa.shared.UserHighlight
 import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertNull

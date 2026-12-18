@@ -1,4 +1,4 @@
-package com.aryan.reader.shared.docparse
+package io.github.fpqc.doxa.shared.docparse
 
 /**
  * md4c's HTML renderer emits LaTeX math spans as

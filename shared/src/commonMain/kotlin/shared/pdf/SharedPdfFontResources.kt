@@ -1,4 +1,4 @@
-package com.aryan.reader.shared.pdf
+package io.github.fpqc.doxa.shared.pdf
 
 /**
  * Maps an annotation font path to the compose-resources path of a preset TTF

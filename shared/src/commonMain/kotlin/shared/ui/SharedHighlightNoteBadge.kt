@@ -1,4 +1,4 @@
-package com.aryan.reader.shared.ui
+package io.github.fpqc.doxa.shared.ui
 
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.graphics.Color
@@ -8,7 +8,7 @@ import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.graphics.drawscope.scale
 import androidx.compose.ui.graphics.drawscope.translate
 import androidx.compose.ui.graphics.vector.PathParser
-import com.aryan.reader.shared.pdf.HighlightNoteBadgeBounds
+import io.github.fpqc.doxa.shared.pdf.HighlightNoteBadgeBounds
 
 /**
  * The note mark: a page with a folded corner, drawn as a solid plate.

@@ -1,6 +1,6 @@
-package com.aryan.reader.desktop
+package io.github.fpqc.doxa.desktop
 
-import com.aryan.reader.shared.ImportedBookFile
+import io.github.fpqc.doxa.shared.ImportedBookFile
 import java.io.File
 import java.nio.file.Files
 import java.security.MessageDigest

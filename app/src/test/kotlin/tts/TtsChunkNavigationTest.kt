@@ -1,6 +1,6 @@
-package com.aryan.reader.tts
+package io.github.fpqc.doxa.tts
 
-import com.aryan.reader.shared.readerTtsChunkLabel
+import io.github.fpqc.doxa.shared.readerTtsChunkLabel
 import androidx.media3.common.util.UnstableApi
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertNull

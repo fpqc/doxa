@@ -1,7 +1,7 @@
-package com.aryan.reader.shared.opds
+package io.github.fpqc.doxa.shared.opds
 
-import com.aryan.reader.shared.BookItem
-import com.aryan.reader.shared.SharedFileCapabilities
+import io.github.fpqc.doxa.shared.BookItem
+import io.github.fpqc.doxa.shared.SharedFileCapabilities
 
 object SharedOpdsSearch {
     suspend fun buildSearchUrl(
@@ -141,7 +141,7 @@ object SharedOpdsDownloadNamer {
             .lowercase()
             .takeIf { it.isNotBlank() }
             ?: return null
-        if (SharedFileCapabilities.fileTypeForName(cleanName) == com.aryan.reader.shared.FileType.UNKNOWN) return null
+        if (SharedFileCapabilities.fileTypeForName(cleanName) == io.github.fpqc.doxa.shared.FileType.UNKNOWN) return null
         return ".$extension"
     }
 }

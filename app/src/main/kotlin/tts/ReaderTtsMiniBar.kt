@@ -1,6 +1,6 @@
-package com.aryan.reader.tts
+package io.github.fpqc.doxa.tts
 
-import com.aryan.reader.shared.SharedReaderTtsMiniBarState
+import io.github.fpqc.doxa.shared.SharedReaderTtsMiniBarState
 
 /**
  * Projects the playback state onto the shared mini-bar contract.

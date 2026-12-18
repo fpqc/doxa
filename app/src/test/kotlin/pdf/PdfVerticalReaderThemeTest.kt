@@ -1,7 +1,7 @@
-package com.aryan.reader.pdf
+package io.github.fpqc.doxa.pdf
 
 import androidx.compose.ui.graphics.Color
-import com.aryan.reader.shared.ReaderTheme
+import io.github.fpqc.doxa.shared.ReaderTheme
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertNotEquals
 import org.junit.Test

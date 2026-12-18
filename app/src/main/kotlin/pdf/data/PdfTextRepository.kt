@@ -17,14 +17,14 @@
  *
  * mail: epistemereader@gmail.com
  */
-package com.aryan.reader.pdf.data
+package io.github.fpqc.doxa.pdf.data
 
 import android.content.Context
 import android.database.SQLException
 import android.graphics.RectF
 import timber.log.Timber
 import androidx.core.graphics.createBitmap
-import com.aryan.reader.pdf.OcrHelper
+import io.github.fpqc.doxa.pdf.OcrHelper
 import io.legere.pdfiumandroid.suspend.PdfDocumentKt
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.flow.Flow
@@ -34,8 +34,8 @@ import androidx.paging.Pager
 import androidx.paging.PagingConfig
 import androidx.paging.PagingData
 import androidx.paging.flatMap
-import com.aryan.reader.shared.SearchResult
-import com.aryan.reader.pdf.PdfiumEngineProvider
+import io.github.fpqc.doxa.shared.SearchResult
+import io.github.fpqc.doxa.pdf.PdfiumEngineProvider
 import androidx.compose.ui.text.AnnotatedString
 import androidx.compose.ui.text.SpanStyle
 import androidx.compose.ui.text.buildAnnotatedString
@@ -43,7 +43,7 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.graphics.Color
 import kotlinx.coroutines.flow.flow
 import kotlinx.coroutines.flow.map
-import com.aryan.reader.pdf.ReaderDocument
+import io.github.fpqc.doxa.pdf.ReaderDocument
 
 private const val TAG = "PdfSearchDiag"
 

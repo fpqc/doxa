@@ -17,7 +17,7 @@
  *
  * mail: epistemereader@gmail.com
  */
-package com.aryan.reader.paginatedreader.data
+package io.github.fpqc.doxa.paginatedreader.data
 
 import android.content.Context
 import android.graphics.BitmapFactory
@@ -35,21 +35,21 @@ import androidx.work.Data
 import androidx.work.ExistingWorkPolicy
 import androidx.work.OneTimeWorkRequestBuilder
 import androidx.work.WorkerParameters
-import com.aryan.reader.SafeWorkManager
-import com.aryan.reader.applyBookReplacementsToHtmlDocument
-import com.aryan.reader.epub.epubContentFilePath
-import com.aryan.reader.paginatedreader.CssParser
-import com.aryan.reader.paginatedreader.AndroidHtmlResourceResolver
-import com.aryan.reader.paginatedreader.FontFaceInfo
-import com.aryan.reader.paginatedreader.MathMLRenderer
-import com.aryan.reader.paginatedreader.Page
-import com.aryan.reader.paginatedreader.sharedPaginationChapterContentVersion
-import com.aryan.reader.paginatedreader.OptimizedCssRules
-import com.aryan.reader.paginatedreader.RenderResult
-import com.aryan.reader.paginatedreader.androidHtmlToSemanticBlocks
-import com.aryan.reader.paginatedreader.loadFontFamilies
-import com.aryan.reader.paginatedreader.semanticBlockModule
-import com.aryan.reader.shared.ReaderBookReplacementPreferencesJson
+import io.github.fpqc.doxa.SafeWorkManager
+import io.github.fpqc.doxa.applyBookReplacementsToHtmlDocument
+import io.github.fpqc.doxa.epub.epubContentFilePath
+import io.github.fpqc.doxa.paginatedreader.CssParser
+import io.github.fpqc.doxa.paginatedreader.AndroidHtmlResourceResolver
+import io.github.fpqc.doxa.paginatedreader.FontFaceInfo
+import io.github.fpqc.doxa.paginatedreader.MathMLRenderer
+import io.github.fpqc.doxa.paginatedreader.Page
+import io.github.fpqc.doxa.paginatedreader.sharedPaginationChapterContentVersion
+import io.github.fpqc.doxa.paginatedreader.OptimizedCssRules
+import io.github.fpqc.doxa.paginatedreader.RenderResult
+import io.github.fpqc.doxa.paginatedreader.androidHtmlToSemanticBlocks
+import io.github.fpqc.doxa.paginatedreader.loadFontFamilies
+import io.github.fpqc.doxa.paginatedreader.semanticBlockModule
+import io.github.fpqc.doxa.shared.ReaderBookReplacementPreferencesJson
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.async
@@ -94,7 +94,7 @@ data class BookProcessingInput(
     @ProtoNumber(10) val bookReplacementPreferencesJson: String = "",
     @ProtoNumber(11) val bookReplacementFileId: String = "",
     @ProtoNumber(12) val bookLanguage: String = "",
-    @ProtoNumber(13) val sourceSpine: com.aryan.reader.epub.SourceSpine? = null,
+    @ProtoNumber(13) val sourceSpine: io.github.fpqc.doxa.epub.SourceSpine? = null,
     @ProtoNumber(14) val dark: Boolean = false
 )
 
@@ -240,7 +240,7 @@ class BookProcessingWorker(
             val textStyle = TextStyle(color = Color.Black, fontSize = input.baseFontSizeSp.sp) // Hardcode light theme values
 
             val dark = input.sourceSpine != null && input.dark
-            val sheetMedia = input.sourceSpine?.let { com.aryan.reader.paginatedreader.SourceMedia() }
+            val sheetMedia = input.sourceSpine?.let { io.github.fpqc.doxa.paginatedreader.SourceMedia() }
             var parsingCssRules = OptimizedCssRules()
             val uaResult = CssParser.parse(
                 cssContent = input.userAgentStylesheet,
@@ -389,7 +389,7 @@ class BookProcessingWorker(
                                 mathSvgCache = svgResults,
                                 adaptThemeColors = false, dark = dark,
                                 // Inline rules collect their own mutable condition stack per task.
-                                media = input.sourceSpine?.let { com.aryan.reader.paginatedreader.SourceMedia() }
+                                media = input.sourceSpine?.let { io.github.fpqc.doxa.paginatedreader.SourceMedia() }
                             )
                             coroutineContext.ensureActive()
                             val protoBytes = proto.encodeToByteArray(semanticBlocks)
@@ -410,7 +410,7 @@ class BookProcessingWorker(
                 if (processedChapters.isNotEmpty()) {
                     val allAnchors = mutableListOf<AnchorIndexEntry>()
                     processedChapters.forEach { chapter ->
-                        val blocks = proto.decodeFromByteArray<List<com.aryan.reader.paginatedreader.SemanticBlock>>(chapter.contentBlocksProto)
+                        val blocks = proto.decodeFromByteArray<List<io.github.fpqc.doxa.paginatedreader.SemanticBlock>>(chapter.contentBlocksProto)
                         allAnchors.addAll(extractAnchorsFromBlocks(bookId, chapter.chapterIndex, blocks))
                     }
                     coroutineContext.ensureActive()
@@ -467,18 +467,18 @@ class BookProcessingWorker(
     private fun extractAnchorsFromBlocks(
         bookId: String,
         chapterIndex: Int,
-        blocks: List<com.aryan.reader.paginatedreader.SemanticBlock>
+        blocks: List<io.github.fpqc.doxa.paginatedreader.SemanticBlock>
     ): List<AnchorIndexEntry> {
         val anchors = mutableListOf<AnchorIndexEntry>()
 
-        fun walk(block: com.aryan.reader.paginatedreader.SemanticBlock) {
+        fun walk(block: io.github.fpqc.doxa.paginatedreader.SemanticBlock) {
             // 1. Check block ID
             block.elementId?.let {
                 anchors.add(AnchorIndexEntry(bookId, it, chapterIndex, block.blockIndex))
             }
 
             // 2. Check Span IDs (Inline anchors)
-            if (block is com.aryan.reader.paginatedreader.SemanticTextBlock) {
+            if (block is io.github.fpqc.doxa.paginatedreader.SemanticTextBlock) {
                 block.spans.forEach { span ->
                     span.elementId?.let {
                         anchors.add(AnchorIndexEntry(bookId, it, chapterIndex, block.blockIndex))
@@ -488,10 +488,10 @@ class BookProcessingWorker(
 
             // 3. Recurse
             when (block) {
-                is com.aryan.reader.paginatedreader.SemanticFlexContainer -> block.children.forEach { walk(it) }
-                is com.aryan.reader.paginatedreader.SemanticTable -> block.rows.flatten().forEach { cell -> cell.content.forEach { walk(it) } }
-                is com.aryan.reader.paginatedreader.SemanticList -> block.items.forEach { walk(it) }
-                is com.aryan.reader.paginatedreader.SemanticWrappingBlock -> {
+                is io.github.fpqc.doxa.paginatedreader.SemanticFlexContainer -> block.children.forEach { walk(it) }
+                is io.github.fpqc.doxa.paginatedreader.SemanticTable -> block.rows.flatten().forEach { cell -> cell.content.forEach { walk(it) } }
+                is io.github.fpqc.doxa.paginatedreader.SemanticList -> block.items.forEach { walk(it) }
+                is io.github.fpqc.doxa.paginatedreader.SemanticWrappingBlock -> {
                     walk(block.floatedImage)
                     block.paragraphsToWrap.forEach { walk(it) }
                 }
@@ -504,21 +504,21 @@ class BookProcessingWorker(
     }
 
     private fun estimateSemanticPageCount(
-        blocks: List<com.aryan.reader.paginatedreader.SemanticBlock>
+        blocks: List<io.github.fpqc.doxa.paginatedreader.SemanticBlock>
     ): Int {
         var charCount = 0
 
-        fun walk(block: com.aryan.reader.paginatedreader.SemanticBlock) {
+        fun walk(block: io.github.fpqc.doxa.paginatedreader.SemanticBlock) {
             when (block) {
-                is com.aryan.reader.paginatedreader.SemanticTextBlock -> {
+                is io.github.fpqc.doxa.paginatedreader.SemanticTextBlock -> {
                     charCount += block.text.length
                 }
-                is com.aryan.reader.paginatedreader.SemanticFlexContainer -> block.children.forEach(::walk)
-                is com.aryan.reader.paginatedreader.SemanticTable -> {
+                is io.github.fpqc.doxa.paginatedreader.SemanticFlexContainer -> block.children.forEach(::walk)
+                is io.github.fpqc.doxa.paginatedreader.SemanticTable -> {
                     block.rows.forEach { row -> row.forEach { cell -> cell.content.forEach(::walk) } }
                 }
-                is com.aryan.reader.paginatedreader.SemanticList -> block.items.forEach(::walk)
-                is com.aryan.reader.paginatedreader.SemanticWrappingBlock -> block.paragraphsToWrap.forEach(::walk)
+                is io.github.fpqc.doxa.paginatedreader.SemanticList -> block.items.forEach(::walk)
+                is io.github.fpqc.doxa.paginatedreader.SemanticWrappingBlock -> block.paragraphsToWrap.forEach(::walk)
                 else -> Unit
             }
         }

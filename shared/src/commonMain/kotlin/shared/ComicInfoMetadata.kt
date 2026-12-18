@@ -1,4 +1,4 @@
-package com.aryan.reader.shared
+package io.github.fpqc.doxa.shared
 
 /**
  * Metadata read from the `ComicInfo.xml` file a comic archive carries next to

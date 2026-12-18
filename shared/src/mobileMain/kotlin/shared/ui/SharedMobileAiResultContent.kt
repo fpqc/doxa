@@ -1,4 +1,4 @@
-package com.aryan.reader.shared.ui
+package io.github.fpqc.doxa.shared.ui
 
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -40,10 +40,10 @@ import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.foundation.layout.WindowInsets
 import androidx.compose.foundation.layout.navigationBars
 import androidx.compose.ui.unit.dp
-import com.aryan.reader.shared.ReaderAiResultState
-import com.aryan.reader.shared.ReaderTtsChunk
-import com.aryan.reader.shared.readerMarkdownPlainText
-import com.aryan.reader.shared.splitSharedTtsListenChunks
+import io.github.fpqc.doxa.shared.ReaderAiResultState
+import io.github.fpqc.doxa.shared.ReaderTtsChunk
+import io.github.fpqc.doxa.shared.readerMarkdownPlainText
+import io.github.fpqc.doxa.shared.splitSharedTtsListenChunks
 
 /**
  * Shared mobile port of Android's `AiResultContentView`
@@ -253,7 +253,7 @@ internal fun SharedAiUsageBadge(
                     "Generated · %1\$d free left",
                     freeRemaining
                 )
-                cost != null -> readerString("ai_generated_cost", "Cost: %1\$s", com.aryan.reader.shared.formatAiCostDeducted(cost, walletMigrated))
+                cost != null -> readerString("ai_generated_cost", "Cost: %1\$s", io.github.fpqc.doxa.shared.formatAiCostDeducted(cost, walletMigrated))
                 else -> readerString("ai_generating_cost_calculating", "Calculating cost…")
             },
             style = MaterialTheme.typography.labelSmall,

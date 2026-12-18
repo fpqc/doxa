@@ -1,6 +1,6 @@
-package com.aryan.reader.epubreader
+package io.github.fpqc.doxa.epubreader
 
-import com.aryan.reader.paginatedreader.TtsChunk
+import io.github.fpqc.doxa.paginatedreader.TtsChunk
 
 /** A chapter queue and the index into that same queue, before spoken-word replacements. */
 internal data class EpubSpeechStart(val chunks: List<TtsChunk>, val index: Int)

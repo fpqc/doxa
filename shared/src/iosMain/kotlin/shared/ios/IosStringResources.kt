@@ -1,8 +1,8 @@
-package com.aryan.reader.shared.ios
+package io.github.fpqc.doxa.shared.ios
 
-import com.aryan.reader.shared.generated.resources.Res
-import com.aryan.reader.shared.sharedAppLanguages
-import com.aryan.reader.shared.ui.SharedStringResolver
+import io.github.fpqc.doxa.shared.generated.resources.Res
+import io.github.fpqc.doxa.shared.sharedAppLanguages
+import io.github.fpqc.doxa.shared.ui.SharedStringResolver
 import kotlinx.serialization.json.Json
 import kotlinx.serialization.json.jsonObject
 import kotlinx.serialization.json.jsonPrimitive

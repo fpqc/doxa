@@ -1,4 +1,4 @@
-package com.aryan.reader.shared
+package io.github.fpqc.doxa.shared
 
 /**
  * Lightweight HTML-to-plain-text extraction for TTS headless content. Mirrors

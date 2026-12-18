@@ -17,10 +17,10 @@
  *
  * mail: epistemereader@gmail.com
  */
-package com.aryan.reader.epubreader
+package io.github.fpqc.doxa.epubreader
 
-import com.aryan.reader.paginatedreader.speechMatchesChapter
-import com.aryan.reader.tts.ReaderSpeechRequests
+import io.github.fpqc.doxa.paginatedreader.speechMatchesChapter
+import io.github.fpqc.doxa.tts.ReaderSpeechRequests
 
 import android.content.Context
 import androidx.annotation.OptIn
@@ -30,13 +30,13 @@ import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.rememberUpdatedState
 import androidx.core.content.edit
 import androidx.media3.common.util.UnstableApi
-import com.aryan.reader.RenderMode
-import com.aryan.reader.paginatedreader.BookPaginator
-import com.aryan.reader.paginatedreader.EpubPageSpread
-import com.aryan.reader.paginatedreader.IPaginator
-import com.aryan.reader.tts.TtsController
-import com.aryan.reader.tts.TtsPlaybackManager
-import com.aryan.reader.tts.TtsPlaybackManager.TtsMode
+import io.github.fpqc.doxa.RenderMode
+import io.github.fpqc.doxa.paginatedreader.BookPaginator
+import io.github.fpqc.doxa.paginatedreader.EpubPageSpread
+import io.github.fpqc.doxa.paginatedreader.IPaginator
+import io.github.fpqc.doxa.tts.TtsController
+import io.github.fpqc.doxa.tts.TtsPlaybackManager
+import io.github.fpqc.doxa.tts.TtsPlaybackManager.TtsMode
 import kotlinx.coroutines.launch
 
 private const val TTS_MODE_KEY = "tts_mode"

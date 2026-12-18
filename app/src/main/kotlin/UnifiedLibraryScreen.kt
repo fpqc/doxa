@@ -1,4 +1,4 @@
-package com.aryan.reader
+package io.github.fpqc.doxa
 
 import android.app.Activity
 import android.content.ActivityNotFoundException
@@ -125,35 +125,35 @@ import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.media3.common.util.UnstableApi
 import androidx.navigation.NavHostController
 import coil.request.ImageRequest
-import com.aryan.reader.data.RecentFileItem
-import com.aryan.reader.data.AppDatabase
-import com.aryan.reader.data.AudiobookImporter
-import com.aryan.reader.audiobook.AudiobookController
-import com.aryan.reader.audiobook.BookTtsAudiobookController
-import com.aryan.reader.audiobook.ListenOverlayHost
-import com.aryan.reader.shared.ui.readerString
-import com.aryan.reader.shared.AnnotationExportFormat
-import com.aryan.reader.shared.CloudFolderSyncSelection
-import com.aryan.reader.shared.search.SharedGlobalSearchBookResult
-import com.aryan.reader.shared.ui.AppIcon
-import com.aryan.reader.shared.ui.MobileUnifiedLibraryDrawerAppearance
-import com.aryan.reader.shared.ui.rememberReaderMotionPolicy
-import com.aryan.reader.shared.ui.MobileUnifiedLibraryDrawerCapabilities
-import com.aryan.reader.shared.ui.MobileUnifiedLibraryDrawerDestination
-import com.aryan.reader.shared.ui.mobileUnifiedLibraryDrawerModel
-import com.aryan.reader.shared.ui.SharedAnnotationExportFormatDialog
-import com.aryan.reader.shared.ui.sharedAnnotationExportFormatOptions
-import com.aryan.reader.shared.ui.activeFilterCount
-import com.aryan.reader.shared.ui.matchesMobileUnifiedLibraryFilter
-import com.aryan.reader.shared.ui.mobileUnifiedContinueReadingBook
-import com.aryan.reader.shared.withPinnedFirst
+import io.github.fpqc.doxa.data.RecentFileItem
+import io.github.fpqc.doxa.data.AppDatabase
+import io.github.fpqc.doxa.data.AudiobookImporter
+import io.github.fpqc.doxa.audiobook.AudiobookController
+import io.github.fpqc.doxa.audiobook.BookTtsAudiobookController
+import io.github.fpqc.doxa.audiobook.ListenOverlayHost
+import io.github.fpqc.doxa.shared.ui.readerString
+import io.github.fpqc.doxa.shared.AnnotationExportFormat
+import io.github.fpqc.doxa.shared.CloudFolderSyncSelection
+import io.github.fpqc.doxa.shared.search.SharedGlobalSearchBookResult
+import io.github.fpqc.doxa.shared.ui.AppIcon
+import io.github.fpqc.doxa.shared.ui.MobileUnifiedLibraryDrawerAppearance
+import io.github.fpqc.doxa.shared.ui.rememberReaderMotionPolicy
+import io.github.fpqc.doxa.shared.ui.MobileUnifiedLibraryDrawerCapabilities
+import io.github.fpqc.doxa.shared.ui.MobileUnifiedLibraryDrawerDestination
+import io.github.fpqc.doxa.shared.ui.mobileUnifiedLibraryDrawerModel
+import io.github.fpqc.doxa.shared.ui.SharedAnnotationExportFormatDialog
+import io.github.fpqc.doxa.shared.ui.sharedAnnotationExportFormatOptions
+import io.github.fpqc.doxa.shared.ui.activeFilterCount
+import io.github.fpqc.doxa.shared.ui.matchesMobileUnifiedLibraryFilter
+import io.github.fpqc.doxa.shared.ui.mobileUnifiedContinueReadingBook
+import io.github.fpqc.doxa.shared.withPinnedFirst
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.collect
 import kotlinx.coroutines.launch
 import timber.log.Timber
 
-internal typealias UnifiedLibrarySection = com.aryan.reader.shared.ui.MobileUnifiedLibrarySection
-internal typealias UnifiedLibraryFilter = com.aryan.reader.shared.ui.MobileUnifiedLibraryFilter
+internal typealias UnifiedLibrarySection = io.github.fpqc.doxa.shared.ui.MobileUnifiedLibrarySection
+internal typealias UnifiedLibraryFilter = io.github.fpqc.doxa.shared.ui.MobileUnifiedLibraryFilter
 
 /** Home imports accept both reader books and audiobook files; audio lands in Listen. */
 private val UNIFIED_IMPORT_MIME_TYPES: Array<String> =
@@ -162,7 +162,7 @@ private val UNIFIED_IMPORT_MIME_TYPES: Array<String> =
 @androidx.annotation.OptIn(UnstableApi::class)
 internal fun shouldAutoStartTtsAudiobook(
     requestedBookId: String?,
-    playback: com.aryan.reader.tts.TtsPlaybackManager.TtsState
+    playback: io.github.fpqc.doxa.tts.TtsPlaybackManager.TtsState
 ): Boolean = requestedBookId == null ||
     playback.playbackSource != "AUDIOBOOK_TTS" ||
     playback.bookId != requestedBookId
@@ -281,7 +281,7 @@ fun UnifiedLibraryScreen(
         if (uiState.isTabsEnabled) uiState.homeOpenTabs() else emptyList()
     }
     val canUseCloudFolderSync = uiState.canUseCloudFolderSync()
-    val canPullToSync = com.aryan.reader.shared.ui.canPullToSyncLibrary(
+    val canPullToSync = io.github.fpqc.doxa.shared.ui.canPullToSyncLibrary(
         cloudSyncEnabled = uiState.isSyncEnabled,
         foldersWithLocalSyncEnabled = uiState.syncedFolders.map { it.localSyncEnabled },
     )
@@ -327,12 +327,12 @@ fun UnifiedLibraryScreen(
                 if (folder != null) {
                     audiobookImporter.importFolder(
                         treeUri = folder,
-                        roleConvention = com.aryan.reader.shared.SharedAudiobookTagRoleConvention.STANDARD,
+                        roleConvention = io.github.fpqc.doxa.shared.SharedAudiobookTagRoleConvention.STANDARD,
                     )
                 } else {
                     audiobookImporter.importAll(
                         uris = uris,
-                        roleConvention = com.aryan.reader.shared.SharedAudiobookTagRoleConvention.STANDARD,
+                        roleConvention = io.github.fpqc.doxa.shared.SharedAudiobookTagRoleConvention.STANDARD,
                     )
                 }
             }.getOrElse { listOf(Result.failure(it)) }
@@ -561,15 +561,15 @@ fun UnifiedLibraryScreen(
                     AppDrawerContent(
                         onFontsClick = {
                             scope.launch { accountDrawerState.close() }
-                            navController.navigateIfReady(com.aryan.reader.shared.ui.SharedMobileAppDestination.FONTS)
+                            navController.navigateIfReady(io.github.fpqc.doxa.shared.ui.SharedMobileAppDestination.FONTS)
                         },
                         onAiSettingsClick = {
                             scope.launch { accountDrawerState.close() }
-                            navController.navigateIfReady(com.aryan.reader.shared.ui.SharedMobileAppDestination.AI_SETTINGS)
+                            navController.navigateIfReady(io.github.fpqc.doxa.shared.ui.SharedMobileAppDestination.AI_SETTINGS)
                         },
                         onSettingsClick = {
                             scope.launch { accountDrawerState.close() }
-                            navController.navigateIfReady(com.aryan.reader.shared.ui.SharedMobileAppDestination.SETTINGS)
+                            navController.navigateIfReady(io.github.fpqc.doxa.shared.ui.SharedMobileAppDestination.SETTINGS)
                         },
                         navController = navController,
                         onAboutClick = {
@@ -587,14 +587,14 @@ fun UnifiedLibraryScreen(
     // below, so navigation parity is structural rather than duplicated.
     val showNavigationRail = widthSizeClass != WindowWidthSizeClass.Compact
     val railModel = remember {
-        com.aryan.reader.shared.ui.mobileUnifiedLibraryDrawerModel(
-            com.aryan.reader.shared.ui.MobileUnifiedLibraryDrawerCapabilities(
+        io.github.fpqc.doxa.shared.ui.mobileUnifiedLibraryDrawerModel(
+            io.github.fpqc.doxa.shared.ui.MobileUnifiedLibraryDrawerCapabilities(
                 catalogsAvailable = !BuildConfig.IS_OFFLINE,
                 aiSettingsAvailable = !BuildConfig.IS_OFFLINE,
             ),
         )
     }
-    com.aryan.reader.shared.ui.SharedAdaptiveLibraryNavigation(
+    io.github.fpqc.doxa.shared.ui.SharedAdaptiveLibraryNavigation(
         showRail = showNavigationRail,
         drawerState = drawerState,
         drawerContent = {
@@ -614,15 +614,15 @@ fun UnifiedLibraryScreen(
                 },
                 onSettingsClick = {
                     scope.launch { drawerState.close() }
-                    navController.navigateIfReady(com.aryan.reader.shared.ui.SharedMobileAppDestination.SETTINGS)
+                    navController.navigateIfReady(io.github.fpqc.doxa.shared.ui.SharedMobileAppDestination.SETTINGS)
                 },
                 onFontsClick = {
                     scope.launch { drawerState.close() }
-                    navController.navigateIfReady(com.aryan.reader.shared.ui.SharedMobileAppDestination.FONTS)
+                    navController.navigateIfReady(io.github.fpqc.doxa.shared.ui.SharedMobileAppDestination.FONTS)
                 },
                 onAiSettingsClick = {
                     scope.launch { drawerState.close() }
-                    navController.navigateIfReady(com.aryan.reader.shared.ui.SharedMobileAppDestination.AI_SETTINGS)
+                    navController.navigateIfReady(io.github.fpqc.doxa.shared.ui.SharedMobileAppDestination.AI_SETTINGS)
                 },
                 currentUser = uiState.currentUser,
                 onAccountClick = {
@@ -634,7 +634,7 @@ fun UnifiedLibraryScreen(
             )
         },
         rail = {
-            com.aryan.reader.shared.ui.SharedLibraryNavigationRail(
+            io.github.fpqc.doxa.shared.ui.SharedLibraryNavigationRail(
                 destinations = railModel.destinations,
                 selectedSection = section,
                 appearance = railModel.appearance,
@@ -646,20 +646,20 @@ fun UnifiedLibraryScreen(
                 onAppearanceSelected = { appearance ->
                     // The rail is already on screen, so there is no drawer to close first.
                     when (appearance) {
-                        com.aryan.reader.shared.ui.MobileUnifiedLibraryDrawerAppearance.THEME ->
+                        io.github.fpqc.doxa.shared.ui.MobileUnifiedLibraryDrawerAppearance.THEME ->
                             showThemeSheet = true
-                        com.aryan.reader.shared.ui.MobileUnifiedLibraryDrawerAppearance.SETTINGS ->
-                            navController.navigateIfReady(com.aryan.reader.shared.ui.SharedMobileAppDestination.SETTINGS)
-                        com.aryan.reader.shared.ui.MobileUnifiedLibraryDrawerAppearance.FONTS ->
-                            navController.navigateIfReady(com.aryan.reader.shared.ui.SharedMobileAppDestination.FONTS)
-                        com.aryan.reader.shared.ui.MobileUnifiedLibraryDrawerAppearance.AI ->
-                            navController.navigateIfReady(com.aryan.reader.shared.ui.SharedMobileAppDestination.AI_SETTINGS)
+                        io.github.fpqc.doxa.shared.ui.MobileUnifiedLibraryDrawerAppearance.SETTINGS ->
+                            navController.navigateIfReady(io.github.fpqc.doxa.shared.ui.SharedMobileAppDestination.SETTINGS)
+                        io.github.fpqc.doxa.shared.ui.MobileUnifiedLibraryDrawerAppearance.FONTS ->
+                            navController.navigateIfReady(io.github.fpqc.doxa.shared.ui.SharedMobileAppDestination.FONTS)
+                        io.github.fpqc.doxa.shared.ui.MobileUnifiedLibraryDrawerAppearance.AI ->
+                            navController.navigateIfReady(io.github.fpqc.doxa.shared.ui.SharedMobileAppDestination.AI_SETTINGS)
                     }
                 },
             )
         },
     ) {
-        com.aryan.reader.shared.ui.SharedAndroidUnifiedScaffold(
+        io.github.fpqc.doxa.shared.ui.SharedAndroidUnifiedScaffold(
             section = section,
             showingShelf = selectedShelfId != null,
             importDescription = stringResource(R.string.unified_library_import),
@@ -767,7 +767,7 @@ fun UnifiedLibraryScreen(
                 null
             } else {
                 {
-                    com.aryan.reader.shared.ui.SharedSelectionToolbar(
+                    io.github.fpqc.doxa.shared.ui.SharedSelectionToolbar(
                         selectedCount = selectedItems.size,
                         onSelectAll = viewModel::selectAllLibraryFiles,
                         onPin = { viewModel.togglePinForContextualItems(isHome = false) },
@@ -809,7 +809,7 @@ fun UnifiedLibraryScreen(
                 if (selectedItems.isNotEmpty()) {
                     // The count and the way out stay up here; everything that acts on the
                     // selection is within thumb reach at the bottom of the screen.
-                    com.aryan.reader.shared.ui.SharedSelectionTopBar(
+                    io.github.fpqc.doxa.shared.ui.SharedSelectionTopBar(
                         selectedCount = selectedItems.size,
                         onClose = viewModel::clearContextualAction,
                     )
@@ -884,7 +884,7 @@ fun UnifiedLibraryScreen(
                     libraryBooks = uiState.rawLibraryFiles,
                     ttsProgress = bookTtsProgress,
                     playback = importedPlayback,
-                    ttsPlayback = com.aryan.reader.shared.SharedBookTtsListenState(
+                    ttsPlayback = io.github.fpqc.doxa.shared.SharedBookTtsListenState(
                         connected = ttsPlayback.playbackSource == "AUDIOBOOK_TTS",
                         bookId = ttsPlayback.bookId,
                         isPlaying = ttsPlayback.isPlaying,
@@ -1013,7 +1013,7 @@ fun UnifiedLibraryScreen(
                     isProUser = canUseCloudFolderSync,
                     onCloudFolderSettings = if (canUseCloudFolderSync) {
                         {
-                            navController.navigateIfReady(com.aryan.reader.shared.ui.SharedMobileAppDestination.FOLDER_SYNC_SETTINGS)
+                            navController.navigateIfReady(io.github.fpqc.doxa.shared.ui.SharedMobileAppDestination.FOLDER_SYNC_SETTINGS)
                         }
                     } else null,
                     onIncomingCloudFolder = if (canUseCloudFolderSync) {
@@ -1086,18 +1086,18 @@ fun UnifiedLibraryScreen(
             item = item,
             onBeforePlay = {
                 when (
-                    com.aryan.reader.shared.sharedListeningHandoff(
-                        com.aryan.reader.shared.SharedListeningTarget.IMPORTED_AUDIOBOOK,
+                    io.github.fpqc.doxa.shared.sharedListeningHandoff(
+                        io.github.fpqc.doxa.shared.SharedListeningTarget.IMPORTED_AUDIOBOOK,
                     )
                 ) {
                     // An imported audiobook wins over generated listening of
                     // either kind: TTS synthesis and publisher narration both
                     // stop, so two real-audio sources never play at once.
-                    com.aryan.reader.shared.SharedListeningHandoff.STOP_TTS -> {
+                    io.github.fpqc.doxa.shared.SharedListeningHandoff.STOP_TTS -> {
                         viewModel.ttsController.stop()
                         listenOverlayHost.stop()
                     }
-                    com.aryan.reader.shared.SharedListeningHandoff.STOP_AUDIOBOOK -> Unit
+                    io.github.fpqc.doxa.shared.SharedListeningHandoff.STOP_AUDIOBOOK -> Unit
                 }
             },
             onDismiss = { audiobookPlayerItem = null },
@@ -1236,7 +1236,7 @@ private fun UnifiedLibraryDrawer(
     onSettingsClick: () -> Unit,
     onFontsClick: () -> Unit,
     onAiSettingsClick: () -> Unit,
-    currentUser: com.aryan.reader.shared.UserData?,
+    currentUser: io.github.fpqc.doxa.shared.UserData?,
     onAccountClick: () -> Unit,
 ) {
     ModalDrawerSheet(modifier = Modifier.fillMaxHeight()) {
@@ -1244,9 +1244,9 @@ private fun UnifiedLibraryDrawer(
         val destinationLabel = currentSection.drawerLabel()
         // No account system in the open-source edition, so there is no one to be signed in as.
         val isSignedIn = BuildConfig.FLAVOR != "oss" && currentUser != null
-        com.aryan.reader.shared.ui.SharedDrawerLayout(
+        io.github.fpqc.doxa.shared.ui.SharedDrawerLayout(
             header = {
-                com.aryan.reader.shared.ui.SharedDrawerHeader(
+                io.github.fpqc.doxa.shared.ui.SharedDrawerHeader(
                     title = appName,
                     // The header reports the destination rather than repeating a tagline, so a
                     // glance at the drawer tells the reader where they already are.
@@ -1267,7 +1267,7 @@ private fun UnifiedLibraryDrawer(
             showFooterDivider = isSignedIn,
             footer = {
                 if (isSignedIn) {
-                    com.aryan.reader.shared.ui.SharedDrawerAccountFooter(
+                    io.github.fpqc.doxa.shared.ui.SharedDrawerAccountFooter(
                         title = currentUser?.displayName
                             ?: currentUser?.email
                             ?: readerString("desktop_signed_in", "Signed in"),
@@ -1287,12 +1287,12 @@ private fun UnifiedLibraryDrawer(
                         },
                     )
                 }
-                com.aryan.reader.shared.ui.SharedDrawerVersionCaption(
+                io.github.fpqc.doxa.shared.ui.SharedDrawerVersionCaption(
                     text = stringResource(R.string.about_version_name, BuildConfig.VERSION_NAME),
                 )
             },
         ) {
-            item { com.aryan.reader.shared.ui.SharedDrawerSectionLabel(stringResource(R.string.library_title)) }
+            item { io.github.fpqc.doxa.shared.ui.SharedDrawerSectionLabel(stringResource(R.string.library_title)) }
             val drawerModel = mobileUnifiedLibraryDrawerModel(
                 MobileUnifiedLibraryDrawerCapabilities(
                     catalogsAvailable = !BuildConfig.IS_OFFLINE,
@@ -1300,7 +1300,7 @@ private fun UnifiedLibraryDrawer(
                 ),
             )
             items(drawerModel.destinations, key = { it.name }) { destination ->
-                com.aryan.reader.shared.ui.SharedDrawerItem(
+                io.github.fpqc.doxa.shared.ui.SharedDrawerItem(
                     icon = { Icon(destination.drawerIcon(), contentDescription = null) },
                     label = stringResource(destination.drawerLabelRes()),
                     selected = currentSection == destination.section,
@@ -1310,14 +1310,14 @@ private fun UnifiedLibraryDrawer(
                 )
             }
 
-            item { com.aryan.reader.shared.ui.SharedDrawerGroupDivider() }
+            item { io.github.fpqc.doxa.shared.ui.SharedDrawerGroupDivider() }
             item {
-                com.aryan.reader.shared.ui.SharedDrawerSectionLabel(
+                io.github.fpqc.doxa.shared.ui.SharedDrawerSectionLabel(
                     stringResource(R.string.unified_library_appearance),
                 )
             }
             items(drawerModel.appearance, key = { it.name }) { appearance ->
-                com.aryan.reader.shared.ui.SharedDrawerItem(
+                io.github.fpqc.doxa.shared.ui.SharedDrawerItem(
                     icon = {
                         val res = appearance.drawerIconRes()
                         if (res != null) {

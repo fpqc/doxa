@@ -1,6 +1,6 @@
-package com.aryan.reader.epub
+package io.github.fpqc.doxa.epub
 
-import com.aryan.reader.epub.stream.SourceText
+import io.github.fpqc.doxa.epub.stream.SourceText
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.async
 import kotlinx.coroutines.awaitAll

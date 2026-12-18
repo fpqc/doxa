@@ -17,14 +17,14 @@
  *
  * mail: epistemereader@gmail.com
  */
-package com.aryan.reader.paginatedreader
+package io.github.fpqc.doxa.paginatedreader
 
 import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.unit.Constraints
 import androidx.compose.ui.unit.Density
 import androidx.compose.ui.unit.isSpecified
-import com.aryan.reader.epub.EpubChapter
-import com.aryan.reader.shared.reader.plainTextCharacterCount
+import io.github.fpqc.doxa.epub.EpubChapter
+import io.github.fpqc.doxa.shared.reader.plainTextCharacterCount
 
 object PageCountEstimator {
     /**
@@ -42,7 +42,7 @@ object PageCountEstimator {
         } else {
             fontSizePx * 1.4f
         }
-        return com.aryan.reader.shared.reader.estimateSharedChapterPageCount(
+        return io.github.fpqc.doxa.shared.reader.estimateSharedChapterPageCount(
             htmlLength = chapter.htmlContent.length,
             viewportWidthPx = constraints.maxWidth,
             viewportHeightPx = constraints.maxHeight,

@@ -1,4 +1,4 @@
-package com.aryan.reader.shared.reader
+package io.github.fpqc.doxa.shared.reader
 
 import kotlinx.serialization.json.Json
 import kotlinx.serialization.json.JsonElement

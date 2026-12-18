@@ -1,7 +1,7 @@
-package com.aryan.reader.shared
+package io.github.fpqc.doxa.shared
 
 import android.content.Context
-import com.aryan.reader.shared.ui.sharedAndroidMobileApplicationContext
+import io.github.fpqc.doxa.shared.ui.sharedAndroidMobileApplicationContext
 
 /**
  * SharedPreferences file backing [readerLookupUsesAiDictionary]. Every writer

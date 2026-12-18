@@ -17,7 +17,7 @@
  *
  * mail: epistemereader@gmail.com
  */
-package com.aryan.reader.epub
+package io.github.fpqc.doxa.epub
 
 import android.content.Context
 import android.graphics.Bitmap
@@ -44,41 +44,41 @@ import kotlinx.coroutines.async
 import kotlinx.coroutines.awaitAll
 import kotlinx.coroutines.sync.Semaphore
 import kotlinx.coroutines.sync.withPermit
-import com.aryan.reader.shared.reader.MobileEpubNcxNavigationNode
-import com.aryan.reader.shared.reader.epub3TocNodes
-import com.aryan.reader.shared.reader.flattenMobileEpubNcxNavigation
-import com.aryan.reader.shared.reader.MobileEpubNcxChapterMetadata as NcxMetadata
-import com.aryan.reader.shared.reader.mobileEpubNcxChapterMetadata
-import com.aryan.reader.shared.reader.MobileEpubMetaElement
-import com.aryan.reader.shared.reader.resolveMobileEpubMetadata
-import com.aryan.reader.shared.reader.MobileEpubManifestItem as EpubManifestItem
-import com.aryan.reader.shared.reader.mobileEpubSpineItemIds
-import com.aryan.reader.shared.reader.resolveMobileEpubNcxManifestId
-import com.aryan.reader.shared.reader.resolveMobileEpubOpfPath
-import com.aryan.reader.shared.reader.MobileEpubSpineResourceKind
-import com.aryan.reader.shared.reader.mobileEpubSpineResourceKind
-import com.aryan.reader.shared.reader.resolveMobileEpubChapterNavigation
-import com.aryan.reader.shared.reader.MobileEpubNcxPageNode
-import com.aryan.reader.shared.reader.mobileEpubPageTargets
-import com.aryan.reader.shared.reader.decodeMobileEpubUrl
-import com.aryan.reader.shared.reader.mobileEpubImages
-import com.aryan.reader.shared.reader.mobileEpubCoverCandidates
-import com.aryan.reader.shared.reader.mobileEpubCoverBitmapSampleSize
-import com.aryan.reader.shared.reader.mobileEpubCssPaths
-import com.aryan.reader.shared.reader.resolveMobileEpubReference
-import com.aryan.reader.shared.reader.resolveMobileEpubSpineChapterTitle
-import com.aryan.reader.shared.reader.MobileEpubExtractionAction
-import com.aryan.reader.shared.reader.mobileEpubExtractionAction
-import com.aryan.reader.shared.reader.MOBILE_EPUB_MAX_METADATA_ENTRY_BYTES
-import com.aryan.reader.shared.reader.MOBILE_EPUB_MAX_CACHED_BOOK_METADATA_BYTES
-import com.aryan.reader.shared.reader.MobileEpubExtractionCacheManifest
-import com.aryan.reader.shared.reader.MOBILE_EPUB_EXTRACTION_CACHE_VERSION
-import com.aryan.reader.shared.reader.matchesMobileEpubExtractionCache
-import com.aryan.reader.shared.reader.sharedMediaOverlayIndex
-import com.aryan.reader.shared.reader.toMobileEpubExtractionCacheChapter
-import com.aryan.reader.shared.reader.MobileEpubExtractionDirectoryMode
-import com.aryan.reader.shared.reader.mobileEpubExtractionLifecycle
-import com.aryan.reader.shared.reader.filteredMobileEpubTocRows
+import io.github.fpqc.doxa.shared.reader.MobileEpubNcxNavigationNode
+import io.github.fpqc.doxa.shared.reader.epub3TocNodes
+import io.github.fpqc.doxa.shared.reader.flattenMobileEpubNcxNavigation
+import io.github.fpqc.doxa.shared.reader.MobileEpubNcxChapterMetadata as NcxMetadata
+import io.github.fpqc.doxa.shared.reader.mobileEpubNcxChapterMetadata
+import io.github.fpqc.doxa.shared.reader.MobileEpubMetaElement
+import io.github.fpqc.doxa.shared.reader.resolveMobileEpubMetadata
+import io.github.fpqc.doxa.shared.reader.MobileEpubManifestItem as EpubManifestItem
+import io.github.fpqc.doxa.shared.reader.mobileEpubSpineItemIds
+import io.github.fpqc.doxa.shared.reader.resolveMobileEpubNcxManifestId
+import io.github.fpqc.doxa.shared.reader.resolveMobileEpubOpfPath
+import io.github.fpqc.doxa.shared.reader.MobileEpubSpineResourceKind
+import io.github.fpqc.doxa.shared.reader.mobileEpubSpineResourceKind
+import io.github.fpqc.doxa.shared.reader.resolveMobileEpubChapterNavigation
+import io.github.fpqc.doxa.shared.reader.MobileEpubNcxPageNode
+import io.github.fpqc.doxa.shared.reader.mobileEpubPageTargets
+import io.github.fpqc.doxa.shared.reader.decodeMobileEpubUrl
+import io.github.fpqc.doxa.shared.reader.mobileEpubImages
+import io.github.fpqc.doxa.shared.reader.mobileEpubCoverCandidates
+import io.github.fpqc.doxa.shared.reader.mobileEpubCoverBitmapSampleSize
+import io.github.fpqc.doxa.shared.reader.mobileEpubCssPaths
+import io.github.fpqc.doxa.shared.reader.resolveMobileEpubReference
+import io.github.fpqc.doxa.shared.reader.resolveMobileEpubSpineChapterTitle
+import io.github.fpqc.doxa.shared.reader.MobileEpubExtractionAction
+import io.github.fpqc.doxa.shared.reader.mobileEpubExtractionAction
+import io.github.fpqc.doxa.shared.reader.MOBILE_EPUB_MAX_METADATA_ENTRY_BYTES
+import io.github.fpqc.doxa.shared.reader.MOBILE_EPUB_MAX_CACHED_BOOK_METADATA_BYTES
+import io.github.fpqc.doxa.shared.reader.MobileEpubExtractionCacheManifest
+import io.github.fpqc.doxa.shared.reader.MOBILE_EPUB_EXTRACTION_CACHE_VERSION
+import io.github.fpqc.doxa.shared.reader.matchesMobileEpubExtractionCache
+import io.github.fpqc.doxa.shared.reader.sharedMediaOverlayIndex
+import io.github.fpqc.doxa.shared.reader.toMobileEpubExtractionCacheChapter
+import io.github.fpqc.doxa.shared.reader.MobileEpubExtractionDirectoryMode
+import io.github.fpqc.doxa.shared.reader.mobileEpubExtractionLifecycle
+import io.github.fpqc.doxa.shared.reader.filteredMobileEpubTocRows
 
 class EpubParser(private val context: Context) {
     // The comparison reader must never populate the native extraction cache.

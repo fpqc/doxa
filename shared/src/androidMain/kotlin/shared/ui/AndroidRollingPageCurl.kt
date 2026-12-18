@@ -1,4 +1,4 @@
-package com.aryan.reader.shared.ui
+package io.github.fpqc.doxa.shared.ui
 
 import android.graphics.Bitmap
 import android.graphics.BitmapShader

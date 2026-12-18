@@ -1,4 +1,4 @@
-package com.aryan.reader
+package io.github.fpqc.doxa
 
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Info
@@ -8,7 +8,7 @@ import androidx.compose.ui.test.junit4.createComposeRule
 import androidx.compose.ui.test.onNodeWithContentDescription
 import androidx.compose.ui.test.performClick
 import androidx.test.ext.junit.runners.AndroidJUnit4
-import com.aryan.reader.shared.ui.SharedTooltipIconButton
+import io.github.fpqc.doxa.shared.ui.SharedTooltipIconButton
 import com.google.common.truth.Truth.assertThat
 import org.junit.Rule
 import org.junit.Test

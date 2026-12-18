@@ -1,4 +1,4 @@
-package com.aryan.reader.shared.reader
+package io.github.fpqc.doxa.shared.reader
 
 enum class MobileEpubReaderBackAction {
     CLOSE_DRAWER,

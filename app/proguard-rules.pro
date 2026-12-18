@@ -29,7 +29,7 @@
 
 # IMPORTANT: Keep all your data model classes that you use with Firestore.
 # The following rule covers all classes in your 'data' package.
--keep class com.aryan.reader.data.** {
+-keep class io.github.fpqc.doxa.data.** {
     <init>();
     *;
 }
@@ -37,7 +37,7 @@
 # Keep MobiParser inner classes that are accessed from JNI.
 # ProGuard/R8 can't detect this usage, so we must keep them explicitly
 # to prevent renaming/removal in release builds.
--keep class com.aryan.reader.epub.MobiParser$* {
+-keep class io.github.fpqc.doxa.epub.MobiParser$* {
     <init>(...);
     *;
 }
@@ -65,19 +65,19 @@
 -keep class com.google.gson.reflect.TypeToken { *; }
 -keep class * extends com.google.gson.reflect.TypeToken
 
--keep class com.aryan.reader.paginatedreader.Woff2Converter { *; }
+-keep class io.github.fpqc.doxa.paginatedreader.Woff2Converter { *; }
 
 # Keep the large EPUB Compose host out of optimizer folding to avoid oversized ART methods.
--keep class com.aryan.reader.epubreader.EpubReaderScreenKt { *; }
--keep class com.aryan.reader.epubreader.EpubReaderScreenKt$* { *; }
+-keep class io.github.fpqc.doxa.epubreader.EpubReaderScreenKt { *; }
+-keep class io.github.fpqc.doxa.epubreader.EpubReaderScreenKt$* { *; }
 
 # The PDF reader is another very large Compose surface. Keeping its file facade
 # out of release optimizer folding avoids ART's compiler instruction-limit path
 # and preserves the private pdfium wrapper fields read for native pointer access.
--keep class com.aryan.reader.pdf.PdfViewerScreenKt { *; }
--keep class com.aryan.reader.pdf.PdfViewerScreenKt$* { *; }
--keep class com.aryan.reader.pdf.PdfPageComposableKt { *; }
--keep class com.aryan.reader.pdf.PdfPageComposableKt$* { *; }
+-keep class io.github.fpqc.doxa.pdf.PdfViewerScreenKt { *; }
+-keep class io.github.fpqc.doxa.pdf.PdfViewerScreenKt$* { *; }
+-keep class io.github.fpqc.doxa.pdf.PdfPageComposableKt { *; }
+-keep class io.github.fpqc.doxa.pdf.PdfPageComposableKt$* { *; }
 -keep class io.legere.pdfiumandroid.** { *; }
 
 -dontwarn com.gemalto.jp2.**
@@ -92,7 +92,7 @@
 
 -keepattributes Signature, EnclosingMethod, InnerClasses, *Annotation*
 
--keep class com.aryan.reader.pdf.NativePdfiumBridge {
+-keep class io.github.fpqc.doxa.pdf.NativePdfiumBridge {
     *;
 }
 
@@ -102,12 +102,12 @@
 -keepclassmembers class ai.onnxruntime.** { *; }
 
 # md4c JNI bridge: native method names must match the JNI symbols in native-lib.
--keepclasseswithmembers class com.aryan.reader.shared.docparse.Md4cJni {
+-keepclasseswithmembers class io.github.fpqc.doxa.shared.docparse.Md4cJni {
     native <methods>;
 }
 
 # office_oxide_bridge JNI bridge: same constraint, symbols live in
 # app/src/main/cpp/office_oxide_bridge_jni.cpp.
--keepclasseswithmembers class com.aryan.reader.shared.office.SharedOfficeOxideJni {
+-keepclasseswithmembers class io.github.fpqc.doxa.shared.office.SharedOfficeOxideJni {
     native <methods>;
 }

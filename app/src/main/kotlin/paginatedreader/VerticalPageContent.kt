@@ -1,4 +1,4 @@
-package com.aryan.reader.paginatedreader
+package io.github.fpqc.doxa.paginatedreader
 
 import androidx.compose.foundation.gestures.detectTapGestures
 import androidx.compose.foundation.layout.Arrangement
@@ -32,12 +32,12 @@ import androidx.compose.ui.unit.LayoutDirection
 import androidx.compose.ui.unit.dp
 import coil.compose.AsyncImage
 import coil.request.ImageRequest.Builder
-import com.aryan.reader.epubreader.UserHighlight
+import io.github.fpqc.doxa.epubreader.UserHighlight
 import java.io.File
 import timber.log.Timber
-import com.aryan.reader.shared.LocalEInkImageColorFilter
-import com.aryan.reader.shared.reader.SharedPlaybackFragment
-import com.aryan.reader.shared.reader.sharedPlaybackFragmentRangeInBlock
+import io.github.fpqc.doxa.shared.LocalEInkImageColorFilter
+import io.github.fpqc.doxa.shared.reader.SharedPlaybackFragment
+import io.github.fpqc.doxa.shared.reader.sharedPlaybackFragmentRangeInBlock
 
 /**
  * Native vertical-rl (`tategaki`) page renderer for paginated EPUB chapters.

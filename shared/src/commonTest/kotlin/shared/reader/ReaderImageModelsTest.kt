@@ -1,9 +1,9 @@
-package com.aryan.reader.shared.reader
+package io.github.fpqc.doxa.shared.reader
 
-import com.aryan.reader.paginatedreader.CssStyle
-import com.aryan.reader.paginatedreader.SemanticFlexContainer
-import com.aryan.reader.paginatedreader.SemanticImage
-import com.aryan.reader.paginatedreader.SemanticParagraph
+import io.github.fpqc.doxa.paginatedreader.CssStyle
+import io.github.fpqc.doxa.paginatedreader.SemanticFlexContainer
+import io.github.fpqc.doxa.paginatedreader.SemanticImage
+import io.github.fpqc.doxa.paginatedreader.SemanticParagraph
 import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertContentEquals
@@ -36,7 +36,7 @@ class ReaderImageModelsTest {
             cfi = null,
             intrinsicWidth = null,
             intrinsicHeight = null,
-            locator = com.aryan.reader.shared.ReaderLocator(chapterIndex = 0)
+            locator = io.github.fpqc.doxa.shared.ReaderLocator(chapterIndex = 0)
         )
 
         assertContentEquals("Hi".encodeToByteArray(), reference.downloadBytes())

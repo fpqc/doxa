@@ -17,10 +17,10 @@
  *
  * mail: epistemereader@gmail.com
  */
-package com.aryan.reader.data
+package io.github.fpqc.doxa.data
 
 import androidx.room.TypeConverter
-import com.aryan.reader.FileType
+import io.github.fpqc.doxa.FileType
 
 class FileTypeConverter {
     @TypeConverter

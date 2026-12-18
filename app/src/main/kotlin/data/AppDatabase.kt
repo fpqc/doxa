@@ -17,7 +17,7 @@
  *
  * mail: epistemereader@gmail.com
  */
-package com.aryan.reader.data
+package io.github.fpqc.doxa.data
 
 import android.content.Context
 import androidx.room.Database
@@ -26,11 +26,11 @@ import androidx.room.RoomDatabase
 import androidx.room.TypeConverters
 import androidx.room.migration.Migration
 import androidx.sqlite.db.SupportSQLiteDatabase
-import com.aryan.reader.audiobook.BookTtsListeningProgressDao
-import com.aryan.reader.audiobook.BookTtsListeningProgressEntity
-import com.aryan.reader.mediaoverlay.MediaOverlayNarrationProgressDao
-import com.aryan.reader.mediaoverlay.MediaOverlayNarrationProgressEntity
-import com.aryan.reader.shared.compareNatural
+import io.github.fpqc.doxa.audiobook.BookTtsListeningProgressDao
+import io.github.fpqc.doxa.audiobook.BookTtsListeningProgressEntity
+import io.github.fpqc.doxa.mediaoverlay.MediaOverlayNarrationProgressDao
+import io.github.fpqc.doxa.mediaoverlay.MediaOverlayNarrationProgressEntity
+import io.github.fpqc.doxa.shared.compareNatural
 
 @Database(
     entities =[

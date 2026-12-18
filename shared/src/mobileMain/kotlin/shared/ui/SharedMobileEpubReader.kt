@@ -1,6 +1,6 @@
-package com.aryan.reader.shared.ui
+package io.github.fpqc.doxa.shared.ui
 
-import com.aryan.reader.shared.ui.SharedDrawerScrollbar
+import io.github.fpqc.doxa.shared.ui.SharedDrawerScrollbar
 import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.core.Animatable
 import androidx.compose.animation.core.AnimationEndReason
@@ -45,9 +45,9 @@ import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.ModalBottomSheet
 import androidx.compose.material3.ModalNavigationDrawer
 import androidx.compose.material3.ScrollableTabRow
-import com.aryan.reader.shared.epub.EpubDrawerCapabilities
-import com.aryan.reader.shared.epub.EpubDrawerSection
-import com.aryan.reader.shared.epub.epubDrawerSections
+import io.github.fpqc.doxa.shared.epub.EpubDrawerCapabilities
+import io.github.fpqc.doxa.shared.epub.EpubDrawerSection
+import io.github.fpqc.doxa.shared.epub.epubDrawerSections
 import androidx.compose.material3.Tab
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
@@ -78,132 +78,132 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.rememberTextMeasurer
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
-import com.aryan.reader.shared.BookItem
-import com.aryan.reader.shared.SystemUiMode
-import com.aryan.reader.shared.isReaderOwnedTtsSession
-import com.aryan.reader.shared.Tag
-import com.aryan.reader.shared.CustomFontItem
-import com.aryan.reader.shared.LocalEInkDisplay
-import com.aryan.reader.shared.forEInk
-import com.aryan.reader.shared.ReaderLocator
-import com.aryan.reader.shared.reader.logSharedReaderDiagnostic
-import com.aryan.reader.paginatedreader.EpubChapterTextIndex
-import com.aryan.reader.shared.ReaderAiFeature
-import com.aryan.reader.shared.ReaderAiResultState
-import com.aryan.reader.shared.ReaderRecapRequest
-import com.aryan.reader.shared.ReaderRecapSection
-import com.aryan.reader.shared.SharedSummaryCache
-import com.aryan.reader.shared.ReaderExtrasState
-import com.aryan.reader.shared.ReaderTheme
-import com.aryan.reader.shared.ReaderTtsPlanner
-import com.aryan.reader.shared.ReaderTtsChainDecision
-import com.aryan.reader.shared.decideReaderTtsChain
-import com.aryan.reader.shared.reader.ReaderTtsStartTag
-import com.aryan.reader.shared.reader.epubPositionSummary
-import com.aryan.reader.shared.reader.logEpubPositionSave
-import com.aryan.reader.shared.reader.shouldDropPreRestoreBridgePosition
-import com.aryan.reader.shared.ReaderTtsChunk
-import com.aryan.reader.shared.ReaderLifecycleAction
-import com.aryan.reader.shared.ReaderAutoScrollProfile
-import com.aryan.reader.shared.ReaderAutoScrollBoundaryAction
-import com.aryan.reader.shared.ReaderMusicianGesturePlan
-import com.aryan.reader.shared.ReaderMusicianNavigationTarget
-import com.aryan.reader.shared.planReaderMusicianGesture
-import com.aryan.reader.shared.readerSearchDelayMillis
-import com.aryan.reader.shared.ReaderExternalLookupAction
-import com.aryan.reader.shared.readerExternalLookupActionForSelectionId
-import com.aryan.reader.shared.ReaderHighlightPalette
-import com.aryan.reader.shared.UserHighlight
-import com.aryan.reader.shared.PageInfoPosition
-import com.aryan.reader.shared.ReaderTool
-import com.aryan.reader.shared.ReaderToolbarPreferences
-import com.aryan.reader.shared.migrateReaderBottomToolIds
-import com.aryan.reader.shared.SharedNowListeningBarState
-import com.aryan.reader.shared.SharedReaderTtsAvailability
-import com.aryan.reader.shared.SharedReaderTtsMiniBarState
-import com.aryan.reader.shared.sharedReaderTtsAvailability
-import com.aryan.reader.shared.ReaderTtsReplacementPreferences
-import com.aryan.reader.shared.ReaderTtsOverlaySize
-import com.aryan.reader.shared.readerTtsOverlayAlignmentBias
-import com.aryan.reader.shared.ReaderBookReplacementEngine
-import com.aryan.reader.shared.ReaderBookReplacementPreferences
-import com.aryan.reader.shared.cardTitle
-import com.aryan.reader.shared.isDerivedReflowBookId
-import com.aryan.reader.shared.currentTimestamp
-import com.aryan.reader.shared.matchingReaderBookmark
-import com.aryan.reader.shared.withoutMatchingReaderBookmarks
-import com.aryan.reader.shared.readerLifecycleAction
-import com.aryan.reader.shared.readerAutoScrollPixelsPerSecond
-import com.aryan.reader.shared.readerAutoScrollBoundaryAction
-import com.aryan.reader.shared.readerAutoScrollManualStartAdvancesChapter
-import com.aryan.reader.shared.migrateLegacyIosReaderAutoScrollSpeed
-import com.aryan.reader.shared.migrateAndroidEpubFormatSettings
-import com.aryan.reader.shared.shouldFollowReaderTtsChunk
-import com.aryan.reader.shared.shouldRefreshReaderNavigationOnTtsSessionEnd
-import com.aryan.reader.shared.pageInfoBarBottomReserve
-import com.aryan.reader.shared.shouldReserveEpubPageInfoBarSpace
-import com.aryan.reader.shared.shouldShowEpubPageInfoBar
-import com.aryan.reader.shared.withTtsReplacements
-import com.aryan.reader.shared.withReaderFormatFrom
-import com.aryan.reader.shared.withReaderThemeFrom
-import com.aryan.reader.shared.reader.ReaderBookmark
-import com.aryan.reader.shared.reader.ReaderEngine
-import com.aryan.reader.shared.reader.ReaderJumpHistory
-import com.aryan.reader.shared.reader.ReaderPerceptionLinesSettings
-import com.aryan.reader.shared.reader.PaginatedReaderState
-import com.aryan.reader.shared.reader.ReaderSessionState
-import com.aryan.reader.shared.reader.SharedEpubBook
-import com.aryan.reader.shared.reader.sharedEpubSearchHighlightsApplyScript
-import com.aryan.reader.shared.reader.SharedMediaOverlayDocumentCache
-import com.aryan.reader.shared.reader.SharedMediaOverlayEngine
-import com.aryan.reader.shared.reader.SharedMediaOverlayIndex
-import com.aryan.reader.shared.reader.SharedMediaOverlayNarrationProgressStore
-import com.aryan.reader.shared.reader.SharedMediaOverlayPlaybackState
-import com.aryan.reader.shared.reader.SharedMediaOverlayPlaybackBand
-import com.aryan.reader.shared.reader.SharedMediaOverlayProjection
-import com.aryan.reader.shared.reader.SharedMediaOverlayProjector
-import com.aryan.reader.shared.reader.SharedMediaOverlaySession
-import com.aryan.reader.shared.reader.rememberSharedMediaOverlaySmilReader
-import com.aryan.reader.shared.reader.sharedMediaOverlayIsOffered
-import com.aryan.reader.shared.reader.sharedMediaOverlayPageForFragment
-import com.aryan.reader.shared.reader.sharedMediaOverlayPlaybackBand
-import com.aryan.reader.shared.reader.sharedMediaOverlaySpineItemIndexByChapter
-import com.aryan.reader.shared.reader.sharedMediaOverlaySpineItemsInReadingOrder
-import com.aryan.reader.shared.reader.sharedMediaOverlayTextQuote
-import com.aryan.reader.shared.reader.captureReaderJumpHistoryOrigin
-import com.aryan.reader.shared.search.SharedLibrarySearchDeepLink
-import com.aryan.reader.shared.search.bestReaderResultForLibraryHit
-import com.aryan.reader.shared.search.navigationQuote
-import com.aryan.reader.shared.reader.ReaderHtmlDocumentBuilder
-import com.aryan.reader.shared.reader.ReaderPage
-import com.aryan.reader.shared.reader.sharedReaderPageInfo
-import com.aryan.reader.shared.reader.ReaderReadingMode
-import com.aryan.reader.shared.reader.SharedReaderTextAlign
-import com.aryan.reader.shared.reader.ReaderScreenOrientationMode
-import com.aryan.reader.shared.reader.SharedReaderOrientationRestoreDelayMillis
-import com.aryan.reader.shared.reader.sharedReaderViewportFlippedOrientation
-import com.aryan.reader.shared.reader.ReaderSearchOptions
-import com.aryan.reader.shared.reader.ReaderSettings
-import com.aryan.reader.shared.reader.ReaderSpreadLayout
-import com.aryan.reader.shared.reader.isTwoPageSpreadEnabled
-import com.aryan.reader.shared.reader.sharedPaginatedSpreadChapterIndex
-import com.aryan.reader.shared.reader.sharedPaginatedSpreadPositionLabel
-import com.aryan.reader.shared.reader.ReaderViewportSpec
-import com.aryan.reader.shared.reader.SharedEpubPaginationCache
-import com.aryan.reader.shared.reader.SharedMeasuredEpubPaginator
-import com.aryan.reader.shared.reader.sharedEpubOpenTrace
-import com.aryan.reader.shared.reader.sharedEpubOpenTraceElapsedMs
-import com.aryan.reader.shared.reader.sharedEpubOpenTraceMark
-import com.aryan.reader.shared.reader.sharedEpubOpenTraceMs
-import com.aryan.reader.shared.reader.effectiveReaderTocEntries
-import com.aryan.reader.shared.reader.findPageIndexForLocator
-import com.aryan.reader.shared.reader.layoutSignature
-import com.aryan.reader.shared.reader.withUncappedPageWidth
-import com.aryan.reader.shared.reader.readerImageReferences
-import com.aryan.reader.shared.reader.toDrawerImage
-import com.aryan.reader.shared.reader.readerTocActiveIndex
-import com.aryan.reader.shared.reader.pullToTurnEnabled
-import com.aryan.reader.shared.reader.seamlessChapterTransitionEnabled
+import io.github.fpqc.doxa.shared.BookItem
+import io.github.fpqc.doxa.shared.SystemUiMode
+import io.github.fpqc.doxa.shared.isReaderOwnedTtsSession
+import io.github.fpqc.doxa.shared.Tag
+import io.github.fpqc.doxa.shared.CustomFontItem
+import io.github.fpqc.doxa.shared.LocalEInkDisplay
+import io.github.fpqc.doxa.shared.forEInk
+import io.github.fpqc.doxa.shared.ReaderLocator
+import io.github.fpqc.doxa.shared.reader.logSharedReaderDiagnostic
+import io.github.fpqc.doxa.paginatedreader.EpubChapterTextIndex
+import io.github.fpqc.doxa.shared.ReaderAiFeature
+import io.github.fpqc.doxa.shared.ReaderAiResultState
+import io.github.fpqc.doxa.shared.ReaderRecapRequest
+import io.github.fpqc.doxa.shared.ReaderRecapSection
+import io.github.fpqc.doxa.shared.SharedSummaryCache
+import io.github.fpqc.doxa.shared.ReaderExtrasState
+import io.github.fpqc.doxa.shared.ReaderTheme
+import io.github.fpqc.doxa.shared.ReaderTtsPlanner
+import io.github.fpqc.doxa.shared.ReaderTtsChainDecision
+import io.github.fpqc.doxa.shared.decideReaderTtsChain
+import io.github.fpqc.doxa.shared.reader.ReaderTtsStartTag
+import io.github.fpqc.doxa.shared.reader.epubPositionSummary
+import io.github.fpqc.doxa.shared.reader.logEpubPositionSave
+import io.github.fpqc.doxa.shared.reader.shouldDropPreRestoreBridgePosition
+import io.github.fpqc.doxa.shared.ReaderTtsChunk
+import io.github.fpqc.doxa.shared.ReaderLifecycleAction
+import io.github.fpqc.doxa.shared.ReaderAutoScrollProfile
+import io.github.fpqc.doxa.shared.ReaderAutoScrollBoundaryAction
+import io.github.fpqc.doxa.shared.ReaderMusicianGesturePlan
+import io.github.fpqc.doxa.shared.ReaderMusicianNavigationTarget
+import io.github.fpqc.doxa.shared.planReaderMusicianGesture
+import io.github.fpqc.doxa.shared.readerSearchDelayMillis
+import io.github.fpqc.doxa.shared.ReaderExternalLookupAction
+import io.github.fpqc.doxa.shared.readerExternalLookupActionForSelectionId
+import io.github.fpqc.doxa.shared.ReaderHighlightPalette
+import io.github.fpqc.doxa.shared.UserHighlight
+import io.github.fpqc.doxa.shared.PageInfoPosition
+import io.github.fpqc.doxa.shared.ReaderTool
+import io.github.fpqc.doxa.shared.ReaderToolbarPreferences
+import io.github.fpqc.doxa.shared.migrateReaderBottomToolIds
+import io.github.fpqc.doxa.shared.SharedNowListeningBarState
+import io.github.fpqc.doxa.shared.SharedReaderTtsAvailability
+import io.github.fpqc.doxa.shared.SharedReaderTtsMiniBarState
+import io.github.fpqc.doxa.shared.sharedReaderTtsAvailability
+import io.github.fpqc.doxa.shared.ReaderTtsReplacementPreferences
+import io.github.fpqc.doxa.shared.ReaderTtsOverlaySize
+import io.github.fpqc.doxa.shared.readerTtsOverlayAlignmentBias
+import io.github.fpqc.doxa.shared.ReaderBookReplacementEngine
+import io.github.fpqc.doxa.shared.ReaderBookReplacementPreferences
+import io.github.fpqc.doxa.shared.cardTitle
+import io.github.fpqc.doxa.shared.isDerivedReflowBookId
+import io.github.fpqc.doxa.shared.currentTimestamp
+import io.github.fpqc.doxa.shared.matchingReaderBookmark
+import io.github.fpqc.doxa.shared.withoutMatchingReaderBookmarks
+import io.github.fpqc.doxa.shared.readerLifecycleAction
+import io.github.fpqc.doxa.shared.readerAutoScrollPixelsPerSecond
+import io.github.fpqc.doxa.shared.readerAutoScrollBoundaryAction
+import io.github.fpqc.doxa.shared.readerAutoScrollManualStartAdvancesChapter
+import io.github.fpqc.doxa.shared.migrateLegacyIosReaderAutoScrollSpeed
+import io.github.fpqc.doxa.shared.migrateAndroidEpubFormatSettings
+import io.github.fpqc.doxa.shared.shouldFollowReaderTtsChunk
+import io.github.fpqc.doxa.shared.shouldRefreshReaderNavigationOnTtsSessionEnd
+import io.github.fpqc.doxa.shared.pageInfoBarBottomReserve
+import io.github.fpqc.doxa.shared.shouldReserveEpubPageInfoBarSpace
+import io.github.fpqc.doxa.shared.shouldShowEpubPageInfoBar
+import io.github.fpqc.doxa.shared.withTtsReplacements
+import io.github.fpqc.doxa.shared.withReaderFormatFrom
+import io.github.fpqc.doxa.shared.withReaderThemeFrom
+import io.github.fpqc.doxa.shared.reader.ReaderBookmark
+import io.github.fpqc.doxa.shared.reader.ReaderEngine
+import io.github.fpqc.doxa.shared.reader.ReaderJumpHistory
+import io.github.fpqc.doxa.shared.reader.ReaderPerceptionLinesSettings
+import io.github.fpqc.doxa.shared.reader.PaginatedReaderState
+import io.github.fpqc.doxa.shared.reader.ReaderSessionState
+import io.github.fpqc.doxa.shared.reader.SharedEpubBook
+import io.github.fpqc.doxa.shared.reader.sharedEpubSearchHighlightsApplyScript
+import io.github.fpqc.doxa.shared.reader.SharedMediaOverlayDocumentCache
+import io.github.fpqc.doxa.shared.reader.SharedMediaOverlayEngine
+import io.github.fpqc.doxa.shared.reader.SharedMediaOverlayIndex
+import io.github.fpqc.doxa.shared.reader.SharedMediaOverlayNarrationProgressStore
+import io.github.fpqc.doxa.shared.reader.SharedMediaOverlayPlaybackState
+import io.github.fpqc.doxa.shared.reader.SharedMediaOverlayPlaybackBand
+import io.github.fpqc.doxa.shared.reader.SharedMediaOverlayProjection
+import io.github.fpqc.doxa.shared.reader.SharedMediaOverlayProjector
+import io.github.fpqc.doxa.shared.reader.SharedMediaOverlaySession
+import io.github.fpqc.doxa.shared.reader.rememberSharedMediaOverlaySmilReader
+import io.github.fpqc.doxa.shared.reader.sharedMediaOverlayIsOffered
+import io.github.fpqc.doxa.shared.reader.sharedMediaOverlayPageForFragment
+import io.github.fpqc.doxa.shared.reader.sharedMediaOverlayPlaybackBand
+import io.github.fpqc.doxa.shared.reader.sharedMediaOverlaySpineItemIndexByChapter
+import io.github.fpqc.doxa.shared.reader.sharedMediaOverlaySpineItemsInReadingOrder
+import io.github.fpqc.doxa.shared.reader.sharedMediaOverlayTextQuote
+import io.github.fpqc.doxa.shared.reader.captureReaderJumpHistoryOrigin
+import io.github.fpqc.doxa.shared.search.SharedLibrarySearchDeepLink
+import io.github.fpqc.doxa.shared.search.bestReaderResultForLibraryHit
+import io.github.fpqc.doxa.shared.search.navigationQuote
+import io.github.fpqc.doxa.shared.reader.ReaderHtmlDocumentBuilder
+import io.github.fpqc.doxa.shared.reader.ReaderPage
+import io.github.fpqc.doxa.shared.reader.sharedReaderPageInfo
+import io.github.fpqc.doxa.shared.reader.ReaderReadingMode
+import io.github.fpqc.doxa.shared.reader.SharedReaderTextAlign
+import io.github.fpqc.doxa.shared.reader.ReaderScreenOrientationMode
+import io.github.fpqc.doxa.shared.reader.SharedReaderOrientationRestoreDelayMillis
+import io.github.fpqc.doxa.shared.reader.sharedReaderViewportFlippedOrientation
+import io.github.fpqc.doxa.shared.reader.ReaderSearchOptions
+import io.github.fpqc.doxa.shared.reader.ReaderSettings
+import io.github.fpqc.doxa.shared.reader.ReaderSpreadLayout
+import io.github.fpqc.doxa.shared.reader.isTwoPageSpreadEnabled
+import io.github.fpqc.doxa.shared.reader.sharedPaginatedSpreadChapterIndex
+import io.github.fpqc.doxa.shared.reader.sharedPaginatedSpreadPositionLabel
+import io.github.fpqc.doxa.shared.reader.ReaderViewportSpec
+import io.github.fpqc.doxa.shared.reader.SharedEpubPaginationCache
+import io.github.fpqc.doxa.shared.reader.SharedMeasuredEpubPaginator
+import io.github.fpqc.doxa.shared.reader.sharedEpubOpenTrace
+import io.github.fpqc.doxa.shared.reader.sharedEpubOpenTraceElapsedMs
+import io.github.fpqc.doxa.shared.reader.sharedEpubOpenTraceMark
+import io.github.fpqc.doxa.shared.reader.sharedEpubOpenTraceMs
+import io.github.fpqc.doxa.shared.reader.effectiveReaderTocEntries
+import io.github.fpqc.doxa.shared.reader.findPageIndexForLocator
+import io.github.fpqc.doxa.shared.reader.layoutSignature
+import io.github.fpqc.doxa.shared.reader.withUncappedPageWidth
+import io.github.fpqc.doxa.shared.reader.readerImageReferences
+import io.github.fpqc.doxa.shared.reader.toDrawerImage
+import io.github.fpqc.doxa.shared.reader.readerTocActiveIndex
+import io.github.fpqc.doxa.shared.reader.pullToTurnEnabled
+import io.github.fpqc.doxa.shared.reader.seamlessChapterTransitionEnabled
 import kotlin.math.abs
 import kotlin.time.TimeSource
 import kotlinx.coroutines.CancellationException
@@ -215,13 +215,13 @@ import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.isActive
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
-import com.aryan.reader.shared.reader.mobileEpubSystemBarsVisibility
-import com.aryan.reader.shared.reader.writeSharedReaderDiagnostic
-import com.aryan.reader.shared.deduplicatedReaderBookmarks
-import com.aryan.reader.shared.ui.LocalSharedStringResolver
-import com.aryan.reader.shared.ui.SharedEpubBookmarkRow
-import com.aryan.reader.shared.ui.SharedEpubBookmarkStrings
-import com.aryan.reader.shared.ui.SharedEpubBookmarksList
+import io.github.fpqc.doxa.shared.reader.mobileEpubSystemBarsVisibility
+import io.github.fpqc.doxa.shared.reader.writeSharedReaderDiagnostic
+import io.github.fpqc.doxa.shared.deduplicatedReaderBookmarks
+import io.github.fpqc.doxa.shared.ui.LocalSharedStringResolver
+import io.github.fpqc.doxa.shared.ui.SharedEpubBookmarkRow
+import io.github.fpqc.doxa.shared.ui.SharedEpubBookmarkStrings
+import io.github.fpqc.doxa.shared.ui.SharedEpubBookmarksList
 
 data class SharedMobileEpubReaderSnapshot(
     val locator: ReaderLocator,
@@ -295,12 +295,12 @@ fun SharedMobileEpubReaderScreen(
     cloudTts: SharedMobileEpubCloudTts? = null,
     cloudTtsModeEnabled: Boolean = false,
     onCloudTtsModeChange: (Boolean) -> Unit = {},
-    cloudTtsVoiceId: String = com.aryan.reader.shared.DEFAULT_CLOUD_TTS_SPEAKER_ID,
+    cloudTtsVoiceId: String = io.github.fpqc.doxa.shared.DEFAULT_CLOUD_TTS_SPEAKER_ID,
     onCloudTtsVoiceChange: (String) -> Unit = {},
     onClearCloudTtsCache: () -> Unit = {},
     // Android benchmark (AiVoicesTab): Fish catalog + favorites + language
     // filter for the reader TTS sheet. Defaulted; iOS passes live values.
-    cloudFishVoices: List<com.aryan.reader.shared.ReaderFishVoice> = emptyList(),
+    cloudFishVoices: List<io.github.fpqc.doxa.shared.ReaderFishVoice> = emptyList(),
     expectCloudFishVoices: Boolean = false,
     cloudFishVoicesLoading: Boolean = false,
     favoriteCloudVoiceIds: Set<String> = emptySet(),
@@ -321,7 +321,7 @@ fun SharedMobileEpubReaderScreen(
     walletMicros: Long = 0L,
     walletMigrated: Boolean = false,
     readerBrightness: Float? = null,
-    readerCustomBrightness: Float = com.aryan.reader.shared.DefaultReaderCustomBrightness,
+    readerCustomBrightness: Float = io.github.fpqc.doxa.shared.DefaultReaderCustomBrightness,
     readerBrightnessSupported: Boolean = false,
     onReaderBrightnessChange: (Float?) -> Unit = {},
     readerAutoScrollProfile: ReaderAutoScrollProfile = ReaderAutoScrollProfile(),

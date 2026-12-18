@@ -1,4 +1,4 @@
-package com.aryan.reader.desktop
+package io.github.fpqc.doxa.desktop
 
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
@@ -31,25 +31,25 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
-import com.aryan.reader.shared.AppAction
-import com.aryan.reader.shared.BannerMessage
-import com.aryan.reader.shared.BookItem
-import com.aryan.reader.shared.ReaderPlatform
-import com.aryan.reader.shared.SharedFileCapabilities
-import com.aryan.reader.shared.SharedFolderPathResolver
-import com.aryan.reader.shared.SharedReaderScreenState
-import com.aryan.reader.shared.Shelf
-import com.aryan.reader.shared.SmartCollectionDefinition
-import com.aryan.reader.shared.SmartField
-import com.aryan.reader.shared.SmartOperator
-import com.aryan.reader.shared.SmartRule
-import com.aryan.reader.shared.Tag
-import com.aryan.reader.shared.reader.ReaderSettings
-import com.aryan.reader.shared.reduce
-import com.aryan.reader.shared.ui.NonReaderLibraryTab
-import com.aryan.reader.shared.ui.SharedLibraryScreen
-import com.aryan.reader.shared.ui.SharedStableOutlinedTextField
-import com.aryan.reader.shared.ui.readerString
+import io.github.fpqc.doxa.shared.AppAction
+import io.github.fpqc.doxa.shared.BannerMessage
+import io.github.fpqc.doxa.shared.BookItem
+import io.github.fpqc.doxa.shared.ReaderPlatform
+import io.github.fpqc.doxa.shared.SharedFileCapabilities
+import io.github.fpqc.doxa.shared.SharedFolderPathResolver
+import io.github.fpqc.doxa.shared.SharedReaderScreenState
+import io.github.fpqc.doxa.shared.Shelf
+import io.github.fpqc.doxa.shared.SmartCollectionDefinition
+import io.github.fpqc.doxa.shared.SmartField
+import io.github.fpqc.doxa.shared.SmartOperator
+import io.github.fpqc.doxa.shared.SmartRule
+import io.github.fpqc.doxa.shared.Tag
+import io.github.fpqc.doxa.shared.reader.ReaderSettings
+import io.github.fpqc.doxa.shared.reduce
+import io.github.fpqc.doxa.shared.ui.NonReaderLibraryTab
+import io.github.fpqc.doxa.shared.ui.SharedLibraryScreen
+import io.github.fpqc.doxa.shared.ui.SharedStableOutlinedTextField
+import io.github.fpqc.doxa.shared.ui.readerString
 import java.io.File
 
 internal fun BookItem.hasEmbeddedMetadataChange(updated: BookItem): Boolean {

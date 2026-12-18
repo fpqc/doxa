@@ -1,4 +1,4 @@
-package com.aryan.reader
+package io.github.fpqc.doxa
 
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
@@ -32,9 +32,9 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import coil.compose.AsyncImage
 import coil.request.ImageRequest
-import com.aryan.reader.data.RecentFileItem
-import com.aryan.reader.shared.LocalEInkDisplay
-import com.aryan.reader.shared.LocalEInkImageColorFilter
+import io.github.fpqc.doxa.data.RecentFileItem
+import io.github.fpqc.doxa.shared.LocalEInkDisplay
+import io.github.fpqc.doxa.shared.LocalEInkImageColorFilter
 import java.io.File
 import kotlin.math.absoluteValue
 

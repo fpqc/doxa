@@ -1,8 +1,8 @@
-package com.aryan.reader.paginatedreader
+package io.github.fpqc.doxa.paginatedreader
 
 import androidx.compose.ui.text.AnnotatedString
 import androidx.compose.ui.text.buildAnnotatedString
-import com.aryan.reader.shared.SearchResult
+import io.github.fpqc.doxa.shared.SearchResult
 import kotlin.test.Test
 import kotlin.test.assertEquals
 

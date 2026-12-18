@@ -1,5 +1,5 @@
 // MediaNotificationPinning.kt
-package com.aryan.reader
+package io.github.fpqc.doxa
 
 import android.app.Notification
 import android.app.NotificationManager

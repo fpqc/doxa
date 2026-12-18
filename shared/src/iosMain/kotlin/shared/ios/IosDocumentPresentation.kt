@@ -1,10 +1,10 @@
-package com.aryan.reader.shared.ios
+package io.github.fpqc.doxa.shared.ios
 
-import com.aryan.reader.shared.BookItem
-import com.aryan.reader.shared.FileType
-import com.aryan.reader.shared.SharedDocumentMetadata
-import com.aryan.reader.shared.parseSharedDocumentXmlMetadata
-import com.aryan.reader.shared.parseSharedFb2Metadata
+import io.github.fpqc.doxa.shared.BookItem
+import io.github.fpqc.doxa.shared.FileType
+import io.github.fpqc.doxa.shared.SharedDocumentMetadata
+import io.github.fpqc.doxa.shared.parseSharedDocumentXmlMetadata
+import io.github.fpqc.doxa.shared.parseSharedFb2Metadata
 
 internal val IosPresentationMetadataTypes = setOf(
     FileType.PDF, FileType.EPUB, FileType.MOBI, FileType.FB2,

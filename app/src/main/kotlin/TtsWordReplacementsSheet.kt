@@ -1,10 +1,10 @@
-package com.aryan.reader
+package io.github.fpqc.doxa
 
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.res.stringResource
-import com.aryan.reader.shared.ReaderTtsReplacementPreferences
-import com.aryan.reader.shared.ui.SharedTtsWordReplacementLabels
-import com.aryan.reader.shared.ui.SharedTtsWordReplacementsSheet
+import io.github.fpqc.doxa.shared.ReaderTtsReplacementPreferences
+import io.github.fpqc.doxa.shared.ui.SharedTtsWordReplacementLabels
+import io.github.fpqc.doxa.shared.ui.SharedTtsWordReplacementsSheet
 
 @Composable
 fun TtsWordReplacementsSheet(

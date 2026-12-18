@@ -1,4 +1,4 @@
-package com.aryan.reader.paginatedreader
+package io.github.fpqc.doxa.paginatedreader
 
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.isSpecified
@@ -12,8 +12,8 @@ import androidx.compose.ui.text.style.LineBreak
 import androidx.compose.ui.unit.Density
 import androidx.compose.ui.unit.sp
 import androidx.compose.ui.unit.em
-import com.aryan.reader.shared.reader.ReaderTypographyLayer
-import com.aryan.reader.shared.reader.SharedReaderTextAlign
+import io.github.fpqc.doxa.shared.reader.ReaderTypographyLayer
+import io.github.fpqc.doxa.shared.reader.SharedReaderTextAlign
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertTrue

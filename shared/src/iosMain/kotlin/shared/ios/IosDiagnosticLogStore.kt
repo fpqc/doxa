@@ -1,8 +1,8 @@
-package com.aryan.reader.shared.ios
+package io.github.fpqc.doxa.shared.ios
 
-import com.aryan.reader.shared.SharedDiagnosticLogBuffer
-import com.aryan.reader.shared.currentTimestamp
-import com.aryan.reader.shared.pdf.IosPdfOcrMetrics
+import io.github.fpqc.doxa.shared.SharedDiagnosticLogBuffer
+import io.github.fpqc.doxa.shared.currentTimestamp
+import io.github.fpqc.doxa.shared.pdf.IosPdfOcrMetrics
 import platform.Foundation.NSLock
 import platform.Foundation.NSLog
 

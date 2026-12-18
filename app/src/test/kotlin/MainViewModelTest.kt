@@ -1,4 +1,4 @@
-package com.aryan.reader
+package io.github.fpqc.doxa
 
 import android.app.Application
 import android.content.ContentResolver
@@ -11,17 +11,17 @@ import androidx.compose.ui.graphics.toArgb
 import androidx.credentials.CredentialManager
 import androidx.lifecycle.ViewModel
 import androidx.work.WorkManager
-import com.aryan.reader.shared.DoxaThemeSeed
-import com.aryan.reader.data.*
-import com.aryan.reader.paginatedreader.Locator
-import com.aryan.reader.paginatedreader.data.BookCacheDao
-import com.aryan.reader.paginatedreader.data.BookCacheDatabase
-import com.aryan.reader.pdf.data.PdfMetaDao
-import com.aryan.reader.pdf.data.PdfTextDao
-import com.aryan.reader.pdf.data.PdfTextDatabase
-import com.aryan.reader.pdf.data.VirtualPage
-import com.aryan.reader.tts.TtsController
-import com.aryan.reader.tts.TtsPlaybackManager
+import io.github.fpqc.doxa.shared.DoxaThemeSeed
+import io.github.fpqc.doxa.data.*
+import io.github.fpqc.doxa.paginatedreader.Locator
+import io.github.fpqc.doxa.paginatedreader.data.BookCacheDao
+import io.github.fpqc.doxa.paginatedreader.data.BookCacheDatabase
+import io.github.fpqc.doxa.pdf.data.PdfMetaDao
+import io.github.fpqc.doxa.pdf.data.PdfTextDao
+import io.github.fpqc.doxa.pdf.data.PdfTextDatabase
+import io.github.fpqc.doxa.pdf.data.VirtualPage
+import io.github.fpqc.doxa.tts.TtsController
+import io.github.fpqc.doxa.tts.TtsPlaybackManager
 import io.mockk.*
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.ExperimentalCoroutinesApi
@@ -123,7 +123,7 @@ class MainViewModelTest {
         every { mockApplication.applicationContext } returns mockApplication
         every { mockApplication.getSharedPreferences(any(), any()) } returns mockPrefs
         every { mockApplication.resources } returns mockResources
-        every { mockApplication.packageName } returns "com.aryan.reader"
+        every { mockApplication.packageName } returns "io.github.fpqc.doxa"
         every { mockApplication.filesDir } returns filesDir
         every { mockApplication.cacheDir } returns cacheDir
         every { mockApplication.getExternalFilesDir(any()) } returns externalFilesDir
@@ -562,7 +562,7 @@ class MainViewModelTest {
 
     @Test
     fun `startup removes pending external always-remove file before restoring session`() = runTest(testDispatcher) {
-        val pendingUri = "file:///data/user/0/com.aryan.reader/files/books/external.epub"
+        val pendingUri = "file:///data/user/0/io.github.fpqc.doxa/files/books/external.epub"
         val pendingEntry = """{"bookId":"external-book","uriString":"$pendingUri"}"""
         prefsStringSets["pending_external_file_removals"] = setOf(pendingEntry)
         every { mockPrefs.getString("last_open_book_id", null) } returns "external-book"
@@ -746,7 +746,7 @@ class MainViewModelTest {
 
             val state = viewModel.uiState.first {
                 it.unifiedLibrarySection ==
-                    com.aryan.reader.shared.ui.MobileUnifiedLibrarySection.FOLDERS.persistedValue
+                    io.github.fpqc.doxa.shared.ui.MobileUnifiedLibrarySection.FOLDERS.persistedValue
             }
             assertEquals(0, state.libraryScreenStartPage)
         }
@@ -1009,7 +1009,7 @@ class MainViewModelTest {
 
     @Test
     fun `tags unified library section survives restore`() = runTest(testDispatcher) {
-        val tagsSection = com.aryan.reader.shared.ui.MobileUnifiedLibrarySection.TAGS.persistedValue
+        val tagsSection = io.github.fpqc.doxa.shared.ui.MobileUnifiedLibrarySection.TAGS.persistedValue
         every { mockPrefs.getInt(KEY_UNIFIED_LIBRARY_SECTION, 0) } returns tagsSection
 
         val restored = TestMainViewModel(mockApplication)

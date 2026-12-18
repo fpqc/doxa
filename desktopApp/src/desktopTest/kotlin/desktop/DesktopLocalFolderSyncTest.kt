@@ -1,11 +1,11 @@
-package com.aryan.reader.desktop
+package io.github.fpqc.doxa.desktop
 
-import com.aryan.reader.shared.BookItem
-import com.aryan.reader.shared.FileType
-import com.aryan.reader.shared.LOCAL_FOLDER_SYNC_DATA_DIR
-import com.aryan.reader.shared.SharedFolderBookMetadata
-import com.aryan.reader.shared.SharedReaderScreenState
-import com.aryan.reader.shared.SyncedFolder
+import io.github.fpqc.doxa.shared.BookItem
+import io.github.fpqc.doxa.shared.FileType
+import io.github.fpqc.doxa.shared.LOCAL_FOLDER_SYNC_DATA_DIR
+import io.github.fpqc.doxa.shared.SharedFolderBookMetadata
+import io.github.fpqc.doxa.shared.SharedReaderScreenState
+import io.github.fpqc.doxa.shared.SyncedFolder
 import java.io.File
 import java.nio.file.Files
 import kotlin.test.Test

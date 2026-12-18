@@ -1,4 +1,4 @@
-package com.aryan.reader.paginatedreader
+package io.github.fpqc.doxa.paginatedreader
 
 /** Parsed once per declaration. The empty list implements none while depth still changes. */
 class CssQuotationPairs private constructor(private val marks: List<String>) {

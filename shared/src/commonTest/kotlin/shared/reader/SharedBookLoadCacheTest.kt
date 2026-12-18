@@ -1,9 +1,9 @@
-package com.aryan.reader.shared.reader
+package io.github.fpqc.doxa.shared.reader
 
 import androidx.compose.ui.unit.sp
-import com.aryan.reader.paginatedreader.CssStyle
-import com.aryan.reader.paginatedreader.SemanticParagraph
-import com.aryan.reader.shared.FileType
+import io.github.fpqc.doxa.paginatedreader.CssStyle
+import io.github.fpqc.doxa.paginatedreader.SemanticParagraph
+import io.github.fpqc.doxa.shared.FileType
 import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertNotEquals

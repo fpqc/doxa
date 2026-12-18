@@ -1,4 +1,4 @@
-package com.aryan.reader.shared
+package io.github.fpqc.doxa.shared
 
 import kotlinx.serialization.decodeFromString
 import kotlinx.serialization.encodeToString

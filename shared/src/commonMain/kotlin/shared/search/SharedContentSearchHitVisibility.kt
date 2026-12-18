@@ -1,4 +1,4 @@
-package com.aryan.reader.shared.search
+package io.github.fpqc.doxa.shared.search
 
 /**
  * Decides how much of a book's content matches a single library row shows.

@@ -1,15 +1,15 @@
-package com.aryan.reader
+package io.github.fpqc.doxa
 
-import com.aryan.reader.data.BookTagCrossRef
-import com.aryan.reader.data.RecentFileItem
-import com.aryan.reader.data.TagEntity
-import com.aryan.reader.data.toBookMetadata
-import com.aryan.reader.data.toRecentFileItem
-import com.aryan.reader.shared.ReaderFeatureSurface
-import com.aryan.reader.shared.AppTabState
-import com.aryan.reader.shared.LibraryFeatureState
-import com.aryan.reader.shared.Shelf as SharedShelf
-import com.aryan.reader.shared.ShelfType as SharedShelfType
+import io.github.fpqc.doxa.data.BookTagCrossRef
+import io.github.fpqc.doxa.data.RecentFileItem
+import io.github.fpqc.doxa.data.TagEntity
+import io.github.fpqc.doxa.data.toBookMetadata
+import io.github.fpqc.doxa.data.toRecentFileItem
+import io.github.fpqc.doxa.shared.ReaderFeatureSurface
+import io.github.fpqc.doxa.shared.AppTabState
+import io.github.fpqc.doxa.shared.LibraryFeatureState
+import io.github.fpqc.doxa.shared.Shelf as SharedShelf
+import io.github.fpqc.doxa.shared.ShelfType as SharedShelfType
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertSame

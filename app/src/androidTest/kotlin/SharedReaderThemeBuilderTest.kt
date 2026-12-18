@@ -1,4 +1,4 @@
-package com.aryan.reader
+package io.github.fpqc.doxa
 
 import androidx.compose.foundation.layout.Box
 import androidx.compose.material3.MaterialTheme
@@ -6,9 +6,9 @@ import androidx.compose.ui.test.junit4.createComposeRule
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
 import androidx.test.ext.junit.runners.AndroidJUnit4
-import com.aryan.reader.shared.ReaderTheme
-import com.aryan.reader.shared.ui.SharedReaderThemeBuilder
-import com.aryan.reader.shared.ui.SharedReaderThemeBuilderLabels
+import io.github.fpqc.doxa.shared.ReaderTheme
+import io.github.fpqc.doxa.shared.ui.SharedReaderThemeBuilder
+import io.github.fpqc.doxa.shared.ui.SharedReaderThemeBuilderLabels
 import com.google.common.truth.Truth.assertThat
 import org.junit.Rule
 import org.junit.Test

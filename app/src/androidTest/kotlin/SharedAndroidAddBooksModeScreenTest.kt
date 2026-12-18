@@ -1,14 +1,14 @@
-package com.aryan.reader
+package io.github.fpqc.doxa
 
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.ui.test.junit4.createComposeRule
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
 import androidx.test.ext.junit.runners.AndroidJUnit4
-import com.aryan.reader.shared.AddBooksSource
-import com.aryan.reader.shared.SortOrder
-import com.aryan.reader.shared.ui.SharedAndroidAddBooksModeScreen
-import com.aryan.reader.shared.ui.SharedAndroidShelfScreenStrings
+import io.github.fpqc.doxa.shared.AddBooksSource
+import io.github.fpqc.doxa.shared.SortOrder
+import io.github.fpqc.doxa.shared.ui.SharedAndroidAddBooksModeScreen
+import io.github.fpqc.doxa.shared.ui.SharedAndroidShelfScreenStrings
 import com.google.common.truth.Truth.assertThat
 import org.junit.Rule
 import org.junit.Test

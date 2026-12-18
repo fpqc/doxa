@@ -1,4 +1,4 @@
-package com.aryan.reader.pdf
+package io.github.fpqc.doxa.pdf
 
 import kotlinx.coroutines.runBlocking
 import org.junit.After

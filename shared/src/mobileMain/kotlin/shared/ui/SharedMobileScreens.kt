@@ -1,4 +1,4 @@
-package com.aryan.reader.shared.ui
+package io.github.fpqc.doxa.shared.ui
 
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.text.ClickableText
@@ -51,7 +51,7 @@ import androidx.compose.ui.text.buildAnnotatedString
 import androidx.compose.ui.text.style.TextDecoration
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
-import com.aryan.reader.shared.UserData
+import io.github.fpqc.doxa.shared.UserData
 
 @Composable
 fun SharedMobileAppDrawerContent(
@@ -218,7 +218,7 @@ fun SharedMobileAppDrawerContent(
                                                 modifier = Modifier.size(14.dp),
                                             )
                                             Text(
-                                                text = com.aryan.reader.shared.spendableDisplayText(
+                                                text = io.github.fpqc.doxa.shared.spendableDisplayText(
                                                     credits,
                                                     walletMicros,
                                                     walletMigrated,

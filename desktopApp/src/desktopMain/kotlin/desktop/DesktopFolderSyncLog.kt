@@ -1,4 +1,4 @@
-package com.aryan.reader.desktop
+package io.github.fpqc.doxa.desktop
 
 private const val DesktopFolderSyncLogTag = "EpistemeFolderSync"
 

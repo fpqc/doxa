@@ -1,4 +1,4 @@
-package com.aryan.reader.shared
+package io.github.fpqc.doxa.shared
 
 /**
  * Engine-agnostic snapshot of a TTS session, used to project engine state into the

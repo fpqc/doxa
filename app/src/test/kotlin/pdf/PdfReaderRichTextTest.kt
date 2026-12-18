@@ -1,4 +1,4 @@
-package com.aryan.reader.pdf
+package io.github.fpqc.doxa.pdf
 
 import android.content.Context
 import androidx.compose.ui.graphics.Color
@@ -10,7 +10,7 @@ import androidx.compose.ui.text.font.FontStyle
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextDecoration
 import androidx.compose.ui.unit.sp
-import com.aryan.reader.pdf.data.VirtualPage
+import io.github.fpqc.doxa.pdf.data.VirtualPage
 import io.mockk.every
 import io.mockk.mockk
 import kotlinx.coroutines.test.runTest

@@ -1,8 +1,8 @@
-package com.aryan.reader.data
+package io.github.fpqc.doxa.data
 
 import androidx.room.Room
 import androidx.room.Transaction
-import com.aryan.reader.FileType
+import io.github.fpqc.doxa.FileType
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.test.runTest
 import org.junit.After

@@ -5,26 +5,26 @@
 //
 // Geometry lives shared-first in SharedPdfSelectionGeometry.kt; this file adapts
 // it to the Android PdfAnnotation model and hosts selection session helpers.
-package com.aryan.reader.pdf
+package io.github.fpqc.doxa.pdf
 
 import androidx.compose.ui.geometry.Rect
-import com.aryan.reader.pdf.data.PdfAnnotation
-import com.aryan.reader.shared.pdf.PdfPageBounds
-import com.aryan.reader.shared.pdf.PdfPagePoint
-import com.aryan.reader.shared.pdf.movedPdfPointsBy
-import com.aryan.reader.shared.pdf.pdfAngleAroundCenterDegrees
-import com.aryan.reader.shared.pdf.pdfCappedNonUniformScale
-import com.aryan.reader.shared.pdf.pdfCappedUniformScale
-import com.aryan.reader.shared.pdf.pdfClampedMoveDelta
-import com.aryan.reader.shared.pdf.pdfDistSqToSegment
-import com.aryan.reader.shared.pdf.pdfInkPointsBounds
-import com.aryan.reader.shared.pdf.pdfInkUnionBounds
-import com.aryan.reader.shared.pdf.pdfIsStrokeTapHit
-import com.aryan.reader.shared.pdf.pdfIsStrokeTouchedByPolyline
-import com.aryan.reader.shared.pdf.pdfSnappedRotationDegrees
-import com.aryan.reader.shared.pdf.pdfUniformScaleForCornerDrag
-import com.aryan.reader.shared.pdf.rotatedPdfPointsAround
-import com.aryan.reader.shared.pdf.scaledPdfPointsAround
+import io.github.fpqc.doxa.pdf.data.PdfAnnotation
+import io.github.fpqc.doxa.shared.pdf.PdfPageBounds
+import io.github.fpqc.doxa.shared.pdf.PdfPagePoint
+import io.github.fpqc.doxa.shared.pdf.movedPdfPointsBy
+import io.github.fpqc.doxa.shared.pdf.pdfAngleAroundCenterDegrees
+import io.github.fpqc.doxa.shared.pdf.pdfCappedNonUniformScale
+import io.github.fpqc.doxa.shared.pdf.pdfCappedUniformScale
+import io.github.fpqc.doxa.shared.pdf.pdfClampedMoveDelta
+import io.github.fpqc.doxa.shared.pdf.pdfDistSqToSegment
+import io.github.fpqc.doxa.shared.pdf.pdfInkPointsBounds
+import io.github.fpqc.doxa.shared.pdf.pdfInkUnionBounds
+import io.github.fpqc.doxa.shared.pdf.pdfIsStrokeTapHit
+import io.github.fpqc.doxa.shared.pdf.pdfIsStrokeTouchedByPolyline
+import io.github.fpqc.doxa.shared.pdf.pdfSnappedRotationDegrees
+import io.github.fpqc.doxa.shared.pdf.pdfUniformScaleForCornerDrag
+import io.github.fpqc.doxa.shared.pdf.rotatedPdfPointsAround
+import io.github.fpqc.doxa.shared.pdf.scaledPdfPointsAround
 import kotlin.math.abs
 import kotlin.math.roundToInt
 import kotlin.math.sqrt

@@ -1,13 +1,13 @@
-package com.aryan.reader.pdf
+package io.github.fpqc.doxa.pdf
 
 import android.content.Context
 import android.content.SharedPreferences
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.toArgb
-import com.aryan.reader.shared.HighlightStyle
-import com.aryan.reader.epubreader.SystemUiMode
-import com.aryan.reader.shared.reader.ReaderPageSpreadMode
+import io.github.fpqc.doxa.shared.HighlightStyle
+import io.github.fpqc.doxa.epubreader.SystemUiMode
+import io.github.fpqc.doxa.shared.reader.ReaderPageSpreadMode
 import io.mockk.every
 import io.mockk.mockk
 import org.junit.Assert.assertEquals

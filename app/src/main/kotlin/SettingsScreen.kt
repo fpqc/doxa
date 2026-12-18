@@ -1,4 +1,4 @@
-package com.aryan.reader
+package io.github.fpqc.doxa
 
 import androidx.activity.compose.BackHandler
 import androidx.activity.compose.rememberLauncherForActivityResult
@@ -34,67 +34,67 @@ import androidx.compose.ui.res.stringResource
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.media3.common.util.UnstableApi
 import androidx.navigation.NavHostController
-import com.aryan.reader.data.CustomFontEntity
-import com.aryan.reader.epubreader.FormatSettings as AndroidFormatSettings
-import com.aryan.reader.epubreader.FontSelectionSheetContent
-import com.aryan.reader.epubreader.ReaderFont as AndroidReaderFont
-import com.aryan.reader.epubreader.ReaderTextAlign as AndroidReaderTextAlign
-import com.aryan.reader.epubreader.loadBottomTools
-import com.aryan.reader.epubreader.loadFormatSettings
-import com.aryan.reader.epubreader.loadHiddenTools
-import com.aryan.reader.epubreader.loadToolOrder
-import com.aryan.reader.epubreader.loadPageInfoMode
-import com.aryan.reader.epubreader.loadPageInfoPosition
-import com.aryan.reader.epubreader.loadSystemUiMode
-import com.aryan.reader.epubreader.loadTapToNavigateSetting
-import com.aryan.reader.epubreader.saveBottomTools
-import com.aryan.reader.epubreader.saveHiddenTools
-import com.aryan.reader.epubreader.savePageInfoMode
-import com.aryan.reader.epubreader.savePageInfoPosition
-import com.aryan.reader.epubreader.saveToolOrder
-import com.aryan.reader.epubreader.saveReaderSettings
-import com.aryan.reader.epubreader.saveSystemUiMode
-import com.aryan.reader.epubreader.saveTapToNavigateSetting
-import com.aryan.reader.pdf.savePdfSystemUiMode
-import com.aryan.reader.pdf.savePdfThemeId
-import com.aryan.reader.pdf.savePdfVerticalPageGapVisible
-import com.aryan.reader.pdf.savePdfPageNumberOverlayVisible
-import com.aryan.reader.pdf.loadPdfSystemUiMode
-import com.aryan.reader.pdf.loadPdfThemeId
-import com.aryan.reader.pdf.loadPdfVerticalPageGapVisible
-import com.aryan.reader.pdf.loadPdfPageNumberOverlayVisible
-import com.aryan.reader.loadPdfReverseColorMode
-import com.aryan.reader.savePdfReverseColorMode
-import com.aryan.reader.shared.BuiltInPdfReaderThemes
-import com.aryan.reader.shared.CloudFolderSyncSelection
-import com.aryan.reader.shared.CustomFontItem
-import com.aryan.reader.shared.ReaderTheme
-import com.aryan.reader.shared.ReaderTool
-import com.aryan.reader.shared.ReaderToolbarPreferences
-import com.aryan.reader.shared.SharedSettingsAction
-import com.aryan.reader.shared.MobileSettingsMutation
-import com.aryan.reader.shared.MobileSettingsMutationState
-import com.aryan.reader.shared.MobileStrictFileFilterEffect
-import com.aryan.reader.shared.planMobileSettingsMutation
-import com.aryan.reader.shared.SharedSettingsDestination
-import com.aryan.reader.shared.parentDestination
-import com.aryan.reader.shared.toReaderSettingsFontFamily
-import com.aryan.reader.shared.toSharedReaderTextAlign
-import com.aryan.reader.shared.reader.ReaderReadingMode
-import com.aryan.reader.shared.reader.ReaderSettings
-import com.aryan.reader.shared.reader.SharedReaderTextAlign
-import com.aryan.reader.shared.readerThemeById
-import com.aryan.reader.shared.sharedSettingsHubModel
-import com.aryan.reader.shared.toReaderSettings
-import com.aryan.reader.shared.ui.DebugMarketingThemeState
-import com.aryan.reader.shared.ui.SharedSettingsHub
-import com.aryan.reader.shared.ui.rememberSharedSettingsItemValues
-import com.aryan.reader.shared.ui.rememberStartupBehaviorValue
-import com.aryan.reader.shared.ui.rememberReaderMotionPolicy
-import com.aryan.reader.shared.ui.LocalSharedStringResolver
-import com.aryan.reader.shared.ui.sharedFadeThrough
-import com.aryan.reader.tts.isReaderTtsVoiceChangeLocked
-import com.aryan.reader.tts.loadTtsMode
+import io.github.fpqc.doxa.data.CustomFontEntity
+import io.github.fpqc.doxa.epubreader.FormatSettings as AndroidFormatSettings
+import io.github.fpqc.doxa.epubreader.FontSelectionSheetContent
+import io.github.fpqc.doxa.epubreader.ReaderFont as AndroidReaderFont
+import io.github.fpqc.doxa.epubreader.ReaderTextAlign as AndroidReaderTextAlign
+import io.github.fpqc.doxa.epubreader.loadBottomTools
+import io.github.fpqc.doxa.epubreader.loadFormatSettings
+import io.github.fpqc.doxa.epubreader.loadHiddenTools
+import io.github.fpqc.doxa.epubreader.loadToolOrder
+import io.github.fpqc.doxa.epubreader.loadPageInfoMode
+import io.github.fpqc.doxa.epubreader.loadPageInfoPosition
+import io.github.fpqc.doxa.epubreader.loadSystemUiMode
+import io.github.fpqc.doxa.epubreader.loadTapToNavigateSetting
+import io.github.fpqc.doxa.epubreader.saveBottomTools
+import io.github.fpqc.doxa.epubreader.saveHiddenTools
+import io.github.fpqc.doxa.epubreader.savePageInfoMode
+import io.github.fpqc.doxa.epubreader.savePageInfoPosition
+import io.github.fpqc.doxa.epubreader.saveToolOrder
+import io.github.fpqc.doxa.epubreader.saveReaderSettings
+import io.github.fpqc.doxa.epubreader.saveSystemUiMode
+import io.github.fpqc.doxa.epubreader.saveTapToNavigateSetting
+import io.github.fpqc.doxa.pdf.savePdfSystemUiMode
+import io.github.fpqc.doxa.pdf.savePdfThemeId
+import io.github.fpqc.doxa.pdf.savePdfVerticalPageGapVisible
+import io.github.fpqc.doxa.pdf.savePdfPageNumberOverlayVisible
+import io.github.fpqc.doxa.pdf.loadPdfSystemUiMode
+import io.github.fpqc.doxa.pdf.loadPdfThemeId
+import io.github.fpqc.doxa.pdf.loadPdfVerticalPageGapVisible
+import io.github.fpqc.doxa.pdf.loadPdfPageNumberOverlayVisible
+import io.github.fpqc.doxa.loadPdfReverseColorMode
+import io.github.fpqc.doxa.savePdfReverseColorMode
+import io.github.fpqc.doxa.shared.BuiltInPdfReaderThemes
+import io.github.fpqc.doxa.shared.CloudFolderSyncSelection
+import io.github.fpqc.doxa.shared.CustomFontItem
+import io.github.fpqc.doxa.shared.ReaderTheme
+import io.github.fpqc.doxa.shared.ReaderTool
+import io.github.fpqc.doxa.shared.ReaderToolbarPreferences
+import io.github.fpqc.doxa.shared.SharedSettingsAction
+import io.github.fpqc.doxa.shared.MobileSettingsMutation
+import io.github.fpqc.doxa.shared.MobileSettingsMutationState
+import io.github.fpqc.doxa.shared.MobileStrictFileFilterEffect
+import io.github.fpqc.doxa.shared.planMobileSettingsMutation
+import io.github.fpqc.doxa.shared.SharedSettingsDestination
+import io.github.fpqc.doxa.shared.parentDestination
+import io.github.fpqc.doxa.shared.toReaderSettingsFontFamily
+import io.github.fpqc.doxa.shared.toSharedReaderTextAlign
+import io.github.fpqc.doxa.shared.reader.ReaderReadingMode
+import io.github.fpqc.doxa.shared.reader.ReaderSettings
+import io.github.fpqc.doxa.shared.reader.SharedReaderTextAlign
+import io.github.fpqc.doxa.shared.readerThemeById
+import io.github.fpqc.doxa.shared.sharedSettingsHubModel
+import io.github.fpqc.doxa.shared.toReaderSettings
+import io.github.fpqc.doxa.shared.ui.DebugMarketingThemeState
+import io.github.fpqc.doxa.shared.ui.SharedSettingsHub
+import io.github.fpqc.doxa.shared.ui.rememberSharedSettingsItemValues
+import io.github.fpqc.doxa.shared.ui.rememberStartupBehaviorValue
+import io.github.fpqc.doxa.shared.ui.rememberReaderMotionPolicy
+import io.github.fpqc.doxa.shared.ui.LocalSharedStringResolver
+import io.github.fpqc.doxa.shared.ui.sharedFadeThrough
+import io.github.fpqc.doxa.tts.isReaderTtsVoiceChangeLocked
+import io.github.fpqc.doxa.tts.loadTtsMode
 import kotlinx.coroutines.launch
 import kotlin.math.max
 import kotlin.math.roundToInt
@@ -111,7 +111,7 @@ fun SettingsScreen(
     modifier: Modifier = Modifier,
 ) {
     val context = LocalContext.current
-    val stringResolver = com.aryan.reader.shared.ui.LocalSharedStringResolver.current
+    val stringResolver = io.github.fpqc.doxa.shared.ui.LocalSharedStringResolver.current
     val scope = rememberCoroutineScope()
     val uiState by viewModel.uiState.collectAsStateWithLifecycle()
     val cloudFolderRootStats by viewModel.cloudFolderRootStats.collectAsStateWithLifecycle()
@@ -396,7 +396,7 @@ fun SettingsScreen(
                         }
                         viewModel.showBanner(context.getString(messageRes))
                     }
-                    SharedSettingsAction.CUSTOM_FONTS -> navController.navigateIfReady(com.aryan.reader.shared.ui.SharedMobileAppDestination.FONTS)
+                    SharedSettingsAction.CUSTOM_FONTS -> navController.navigateIfReady(io.github.fpqc.doxa.shared.ui.SharedMobileAppDestination.FONTS)
                     SharedSettingsAction.SIGN_IN -> {
                         scope.launch {
                             context.findActivity()?.let { activity -> viewModel.signIn(activity) }
@@ -412,7 +412,7 @@ fun SettingsScreen(
                         showCloudFolderSyncDialog = true
                     }
                     SharedSettingsAction.DEVICE_MANAGEMENT -> viewModel.showDeviceManagementForDebug()
-                    SharedSettingsAction.AI_SETTINGS -> navController.navigateIfReady(com.aryan.reader.shared.ui.SharedMobileAppDestination.AI_SETTINGS)
+                    SharedSettingsAction.AI_SETTINGS -> navController.navigateIfReady(io.github.fpqc.doxa.shared.ui.SharedMobileAppDestination.AI_SETTINGS)
                     SharedSettingsAction.HIDE_READER_AI -> Unit
                     SharedSettingsAction.TTS_SETTINGS -> showTtsSettingsSheet = true
                     SharedSettingsAction.CLEAR_BOOK_CACHE -> showClearBookCacheDialog = true
@@ -425,8 +425,8 @@ fun SettingsScreen(
                         DebugFpsStore.setEnabled(context, !fpsOverlayEnabled)
                     SharedSettingsAction.DEBUG_MARKETING_THEME ->
                         DebugMarketingThemeStore.setEnabled(context, !debugMarketingThemeEnabled)
-                    SharedSettingsAction.HELP_FEEDBACK -> navController.navigateIfReady(com.aryan.reader.shared.ui.SharedMobileAppDestination.FEEDBACK)
-                    SharedSettingsAction.SUPPORT -> navController.navigateIfReady(com.aryan.reader.shared.ui.SharedMobileAppDestination.SUPPORT_PROJECT)
+                    SharedSettingsAction.HELP_FEEDBACK -> navController.navigateIfReady(io.github.fpqc.doxa.shared.ui.SharedMobileAppDestination.FEEDBACK)
+                    SharedSettingsAction.SUPPORT -> navController.navigateIfReady(io.github.fpqc.doxa.shared.ui.SharedMobileAppDestination.SUPPORT_PROJECT)
                     SharedSettingsAction.ABOUT -> showAboutDialog = true
                     SharedSettingsAction.PDF_READER_DEFAULTS -> viewModel.showBanner(context.getString(R.string.pdf_specific_settings_existing_reader))
                     SharedSettingsAction.TEXT_READER_DEFAULTS,

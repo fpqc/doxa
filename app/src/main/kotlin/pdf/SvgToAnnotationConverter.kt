@@ -19,14 +19,14 @@
  */
 @file:Suppress("SameParameterValue")
 
-package com.aryan.reader.pdf
+package io.github.fpqc.doxa.pdf
 
 import android.content.Context
 import android.graphics.Path
 import android.util.Xml
 import androidx.compose.ui.graphics.Color
 import androidx.core.graphics.PathParser
-import com.aryan.reader.pdf.data.PdfAnnotation
+import io.github.fpqc.doxa.pdf.data.PdfAnnotation
 import org.xmlpull.v1.XmlPullParser
 import timber.log.Timber
 import java.util.Stack

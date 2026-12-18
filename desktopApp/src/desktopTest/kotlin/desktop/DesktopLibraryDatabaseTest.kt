@@ -1,7 +1,7 @@
-package com.aryan.reader.desktop
+package io.github.fpqc.doxa.desktop
 
-import com.aryan.reader.shared.SharedLibrarySnapshot
-import com.aryan.reader.shared.SharedLibrarySnapshotJson
+import io.github.fpqc.doxa.shared.SharedLibrarySnapshot
+import io.github.fpqc.doxa.shared.SharedLibrarySnapshotJson
 import java.nio.file.Files
 import kotlin.test.Test
 import kotlin.test.assertEquals

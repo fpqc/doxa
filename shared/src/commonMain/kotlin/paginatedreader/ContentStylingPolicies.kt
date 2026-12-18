@@ -1,4 +1,4 @@
-package com.aryan.reader.paginatedreader
+package io.github.fpqc.doxa.paginatedreader
 
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.isSpecified
@@ -21,8 +21,8 @@ import androidx.compose.ui.unit.em
 import androidx.compose.ui.unit.isUnspecified
 import androidx.compose.ui.unit.sp
 import androidx.compose.ui.unit.isSpecified
-import com.aryan.reader.shared.reader.resolvePaginatedReaderTextAlign
-import com.aryan.reader.shared.ui.sharedNativeBaselineShift
+import io.github.fpqc.doxa.shared.reader.resolvePaginatedReaderTextAlign
+import io.github.fpqc.doxa.shared.ui.sharedNativeBaselineShift
 
 /**
  * The paragraph style a block is laid out with.

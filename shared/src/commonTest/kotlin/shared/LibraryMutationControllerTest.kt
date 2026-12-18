@@ -1,4 +1,4 @@
-package com.aryan.reader.shared
+package io.github.fpqc.doxa.shared
 
 import kotlinx.coroutines.test.runTest
 import kotlin.test.Test

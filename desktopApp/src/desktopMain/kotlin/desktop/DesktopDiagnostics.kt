@@ -1,4 +1,4 @@
-package com.aryan.reader.desktop
+package io.github.fpqc.doxa.desktop
 
 internal const val DesktopDiagnosticsProperty = "episteme.desktop.diagnostics"
 private const val DesktopDiagnosticsTagsProperty = "episteme.desktop.diagnostics.tags"

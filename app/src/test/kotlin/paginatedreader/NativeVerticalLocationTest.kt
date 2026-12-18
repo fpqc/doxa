@@ -1,4 +1,4 @@
-package com.aryan.reader.paginatedreader
+package io.github.fpqc.doxa.paginatedreader
 
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertNotNull

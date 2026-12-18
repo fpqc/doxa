@@ -1,7 +1,7 @@
-package com.aryan.reader.desktop
+package io.github.fpqc.doxa.desktop
 
-import com.aryan.reader.shared.CloudBookTombstone
-import com.aryan.reader.shared.mergeCloudBookTombstones
+import io.github.fpqc.doxa.shared.CloudBookTombstone
+import io.github.fpqc.doxa.shared.mergeCloudBookTombstones
 import kotlinx.serialization.json.Json
 import kotlinx.serialization.json.JsonArray
 import kotlinx.serialization.json.JsonObject

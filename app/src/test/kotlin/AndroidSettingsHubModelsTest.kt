@@ -1,11 +1,11 @@
-package com.aryan.reader
+package io.github.fpqc.doxa
 
-import com.aryan.reader.shared.SharedSettingsAction
-import com.aryan.reader.shared.SharedSettingsDestination
-import com.aryan.reader.shared.SharedFeaturePolicy
-import com.aryan.reader.shared.SharedSettingsHubModel
-import com.aryan.reader.shared.SharedSettingsItemModel
-import com.aryan.reader.shared.sharedSettingsHubModel
+import io.github.fpqc.doxa.shared.SharedSettingsAction
+import io.github.fpqc.doxa.shared.SharedSettingsDestination
+import io.github.fpqc.doxa.shared.SharedFeaturePolicy
+import io.github.fpqc.doxa.shared.SharedSettingsHubModel
+import io.github.fpqc.doxa.shared.SharedSettingsItemModel
+import io.github.fpqc.doxa.shared.sharedSettingsHubModel
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertTrue

@@ -1,4 +1,4 @@
-package com.aryan.reader.shared.ui
+package io.github.fpqc.doxa.shared.ui
 
 import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.fadeIn
@@ -77,22 +77,22 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.zIndex
-import com.aryan.reader.shared.HighlightStyle
-import com.aryan.reader.shared.ReaderAiByokSettings
-import com.aryan.reader.shared.ReaderAiFeature
-import com.aryan.reader.shared.ReaderAiResultState
-import com.aryan.reader.shared.ReaderContextExtractor
-import com.aryan.reader.shared.ReaderExtrasState
-import com.aryan.reader.shared.ReaderExternalLookupAction
-import com.aryan.reader.shared.ReaderAction
-import com.aryan.reader.shared.ReaderHighlightPalette
-import com.aryan.reader.shared.ReaderTool
-import com.aryan.reader.shared.ReaderToolbarPreferences
-import com.aryan.reader.shared.ReaderTtsChunk
-import com.aryan.reader.shared.ReaderTtsPlanner
-import com.aryan.reader.shared.ReaderTtsReadScope
-import com.aryan.reader.shared.UserHighlight
-import com.aryan.reader.shared.reader.ReaderSessionState
+import io.github.fpqc.doxa.shared.HighlightStyle
+import io.github.fpqc.doxa.shared.ReaderAiByokSettings
+import io.github.fpqc.doxa.shared.ReaderAiFeature
+import io.github.fpqc.doxa.shared.ReaderAiResultState
+import io.github.fpqc.doxa.shared.ReaderContextExtractor
+import io.github.fpqc.doxa.shared.ReaderExtrasState
+import io.github.fpqc.doxa.shared.ReaderExternalLookupAction
+import io.github.fpqc.doxa.shared.ReaderAction
+import io.github.fpqc.doxa.shared.ReaderHighlightPalette
+import io.github.fpqc.doxa.shared.ReaderTool
+import io.github.fpqc.doxa.shared.ReaderToolbarPreferences
+import io.github.fpqc.doxa.shared.ReaderTtsChunk
+import io.github.fpqc.doxa.shared.ReaderTtsPlanner
+import io.github.fpqc.doxa.shared.ReaderTtsReadScope
+import io.github.fpqc.doxa.shared.UserHighlight
+import io.github.fpqc.doxa.shared.reader.ReaderSessionState
 import kotlinx.coroutines.delay
 
 @Composable

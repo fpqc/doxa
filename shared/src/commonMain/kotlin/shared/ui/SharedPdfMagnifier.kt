@@ -1,4 +1,4 @@
-package com.aryan.reader.shared.ui
+package io.github.fpqc.doxa.shared.ui
 
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.layout.Box
@@ -20,13 +20,13 @@ import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.IntOffset
 import androidx.compose.ui.unit.IntSize
 import androidx.compose.ui.unit.dp
-import com.aryan.reader.pdf.MagnifierContentSource
-import com.aryan.reader.pdf.MagnifierTileSource
-import com.aryan.reader.pdf.calculateMagnifierSampleGeometry
-import com.aryan.reader.pdf.magnifierTileIndexAt
-import com.aryan.reader.pdf.mapContentBoundsToMagnifier
-import com.aryan.reader.shared.readerShadowColor
-import com.aryan.reader.shared.pdf.PdfZoomTileRequest
+import io.github.fpqc.doxa.pdf.MagnifierContentSource
+import io.github.fpqc.doxa.pdf.MagnifierTileSource
+import io.github.fpqc.doxa.pdf.calculateMagnifierSampleGeometry
+import io.github.fpqc.doxa.pdf.magnifierTileIndexAt
+import io.github.fpqc.doxa.pdf.mapContentBoundsToMagnifier
+import io.github.fpqc.doxa.shared.readerShadowColor
+import io.github.fpqc.doxa.shared.pdf.PdfZoomTileRequest
 import kotlin.math.roundToInt
 
 /**

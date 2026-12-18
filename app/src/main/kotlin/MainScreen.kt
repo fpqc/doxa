@@ -18,7 +18,7 @@
  * mail: epistemereader@gmail.com
  */
 // MainScreen.kt
-package com.aryan.reader
+package io.github.fpqc.doxa
 
 import androidx.activity.ComponentActivity
 import androidx.annotation.OptIn
@@ -33,12 +33,12 @@ import androidx.compose.ui.platform.LocalContext
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.media3.common.util.UnstableApi
 import androidx.navigation.NavHostController
-import com.aryan.reader.audiobook.NowListeningHost
-import com.aryan.reader.shared.SharedLibraryEditor
-import com.aryan.reader.shared.ui.DebugMarketingThemeState
-import com.aryan.reader.shared.ui.SharedAddToShelfDialog
-import com.aryan.reader.shared.ui.SharedMobileMainScaffold
-import com.aryan.reader.shared.ui.SharedMobileTagSheet
+import io.github.fpqc.doxa.audiobook.NowListeningHost
+import io.github.fpqc.doxa.shared.SharedLibraryEditor
+import io.github.fpqc.doxa.shared.ui.DebugMarketingThemeState
+import io.github.fpqc.doxa.shared.ui.SharedAddToShelfDialog
+import io.github.fpqc.doxa.shared.ui.SharedMobileMainScaffold
+import io.github.fpqc.doxa.shared.ui.SharedMobileTagSheet
 
 @OptIn(UnstableApi::class)
 @Composable

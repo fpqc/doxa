@@ -1,9 +1,9 @@
-package com.aryan.reader.audiobook
+package io.github.fpqc.doxa.audiobook
 
 import android.content.Context
-import com.aryan.reader.shared.SharedListeningActivity
-import com.aryan.reader.shared.SharedNowListeningBarState
-import com.aryan.reader.shared.sharedNowListeningBarState
+import io.github.fpqc.doxa.shared.SharedListeningActivity
+import io.github.fpqc.doxa.shared.SharedNowListeningBarState
+import io.github.fpqc.doxa.shared.sharedNowListeningBarState
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.SupervisorJob
@@ -46,7 +46,7 @@ class NowListeningHost(
     /**
      * The Listen TTS controller, shared with the sheet that starts these sessions.
      *
-     * A second instance would talk to the same [com.aryan.reader.tts.TtsService] but would only
+     * A second instance would talk to the same [io.github.fpqc.doxa.tts.TtsService] but would only
      * learn a session exists by connecting, and connecting to that service binds it and raises
      * its "preparing" notification at app start. One instance, connected by the sheet when a
      * session actually starts, keeps the reader's view of Listen free of side effects.

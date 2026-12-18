@@ -1,4 +1,4 @@
-package com.aryan.reader.shared.docparse
+package io.github.fpqc.doxa.shared.docparse
 
 /**
  * Hook the native md4c binding consults while rendering, so markdown footnotes reach the

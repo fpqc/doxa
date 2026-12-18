@@ -1,6 +1,6 @@
-package com.aryan.reader.shared
+package io.github.fpqc.doxa.shared
 
-import com.aryan.reader.shared.reader.ReaderBookmark
+import io.github.fpqc.doxa.shared.reader.ReaderBookmark
 import kotlin.math.abs
 
 /**

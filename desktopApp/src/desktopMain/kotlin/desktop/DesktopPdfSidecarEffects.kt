@@ -1,16 +1,16 @@
-package com.aryan.reader.desktop
+package io.github.fpqc.doxa.desktop
 
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
-import com.aryan.reader.shared.pdf.SharedPdfAnnotation
-import com.aryan.reader.shared.pdf.SharedPdfAnnotationSerializer
-import com.aryan.reader.shared.pdf.SharedPdfBookmark
-import com.aryan.reader.shared.pdf.SharedPdfBookmarkSerializer
-import com.aryan.reader.shared.pdf.SharedPdfRichDocument
-import com.aryan.reader.shared.pdf.SharedPdfRichTextController
-import com.aryan.reader.shared.pdf.SharedPdfRichTextLog
-import com.aryan.reader.shared.pdf.SharedPdfRichTextSerializer
-import com.aryan.reader.shared.pdf.SharedPdfSearchResult
+import io.github.fpqc.doxa.shared.pdf.SharedPdfAnnotation
+import io.github.fpqc.doxa.shared.pdf.SharedPdfAnnotationSerializer
+import io.github.fpqc.doxa.shared.pdf.SharedPdfBookmark
+import io.github.fpqc.doxa.shared.pdf.SharedPdfBookmarkSerializer
+import io.github.fpqc.doxa.shared.pdf.SharedPdfRichDocument
+import io.github.fpqc.doxa.shared.pdf.SharedPdfRichTextController
+import io.github.fpqc.doxa.shared.pdf.SharedPdfRichTextLog
+import io.github.fpqc.doxa.shared.pdf.SharedPdfRichTextSerializer
+import io.github.fpqc.doxa.shared.pdf.SharedPdfSearchResult
 import java.io.File
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.isActive

@@ -18,7 +18,7 @@
  * mail: epistemereader@gmail.com
  */
 // FolderSyncWorker.kt
-package com.aryan.reader
+package io.github.fpqc.doxa
 
 import android.content.Context
 import timber.log.Timber
@@ -29,31 +29,31 @@ import androidx.work.CoroutineWorker
 import androidx.work.ExistingWorkPolicy
 import androidx.work.OneTimeWorkRequestBuilder
 import androidx.work.WorkerParameters
-import com.aryan.reader.data.AudiobookImporter
-import com.aryan.reader.data.FolderAudioFile
-import com.aryan.reader.data.RecentFileItem
-import com.aryan.reader.data.RecentFilesRepository
-import com.aryan.reader.data.AndroidBookArtifactPaths
+import io.github.fpqc.doxa.data.AudiobookImporter
+import io.github.fpqc.doxa.data.FolderAudioFile
+import io.github.fpqc.doxa.data.RecentFileItem
+import io.github.fpqc.doxa.data.RecentFilesRepository
+import io.github.fpqc.doxa.data.AndroidBookArtifactPaths
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.sync.withLock
 import kotlinx.coroutines.withContext
 import androidx.core.content.edit
-import com.aryan.reader.data.LocalSyncUtils
-import com.aryan.reader.data.FolderBookMetadata
-import com.aryan.reader.data.effectiveReadingPositionModifiedTimestamp
-import com.aryan.reader.data.toSharedFolderBookMetadata
-import com.aryan.reader.shared.keepNonEmptyJson
-import com.aryan.reader.shared.BookItem as SharedBookItem
-import com.aryan.reader.shared.EpubAnnotationSerializer
-import com.aryan.reader.shared.EpubBookmark
-import com.aryan.reader.shared.LOCAL_FOLDER_SYNC_DATA_DIR
-import com.aryan.reader.shared.LocalFolderSyncEngine
-import com.aryan.reader.shared.LocalFolderScanStatus
-import com.aryan.reader.shared.ReaderLocator
-import com.aryan.reader.shared.SharedFolderScannedFile
-import com.aryan.reader.shared.SharedReaderScreenState
-import com.aryan.reader.shared.reader.ReaderBookmark
+import io.github.fpqc.doxa.data.LocalSyncUtils
+import io.github.fpqc.doxa.data.FolderBookMetadata
+import io.github.fpqc.doxa.data.effectiveReadingPositionModifiedTimestamp
+import io.github.fpqc.doxa.data.toSharedFolderBookMetadata
+import io.github.fpqc.doxa.shared.keepNonEmptyJson
+import io.github.fpqc.doxa.shared.BookItem as SharedBookItem
+import io.github.fpqc.doxa.shared.EpubAnnotationSerializer
+import io.github.fpqc.doxa.shared.EpubBookmark
+import io.github.fpqc.doxa.shared.LOCAL_FOLDER_SYNC_DATA_DIR
+import io.github.fpqc.doxa.shared.LocalFolderSyncEngine
+import io.github.fpqc.doxa.shared.LocalFolderScanStatus
+import io.github.fpqc.doxa.shared.ReaderLocator
+import io.github.fpqc.doxa.shared.SharedFolderScannedFile
+import io.github.fpqc.doxa.shared.SharedReaderScreenState
+import io.github.fpqc.doxa.shared.reader.ReaderBookmark
 import java.io.File
 import java.util.concurrent.TimeUnit
 import android.provider.DocumentsContract
@@ -104,7 +104,7 @@ class FolderSyncWorker(
 
     private val recentFilesRepository = RecentFilesRepository(appContext)
     private val pendingAnnotationExports =
-        com.aryan.reader.data.AppDatabase.getDatabase(appContext).pendingFolderAnnotationExportDao()
+        io.github.fpqc.doxa.data.AppDatabase.getDatabase(appContext).pendingFolderAnnotationExportDao()
 
     /**
      * Run-scoped set of linked folder URIs, built once in [doWork] from the

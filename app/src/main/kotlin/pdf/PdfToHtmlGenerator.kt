@@ -1,15 +1,15 @@
-package com.aryan.reader.pdf
+package io.github.fpqc.doxa.pdf
 
 import android.content.Context
 import android.graphics.Bitmap
 import android.net.Uri
 import android.util.Base64
-import com.aryan.reader.shared.pdf.SharedPdfReflowHtml
-import com.aryan.reader.shared.pdf.SharedPdfReflowImageElement
-import com.aryan.reader.shared.pdf.SharedPdfReflowPage
-import com.aryan.reader.shared.pdf.SharedPdfReflowPageElement
-import com.aryan.reader.shared.pdf.SharedPdfReflowTextElement
-import com.aryan.reader.shared.pdf.buildReaderReflowTextLines
+import io.github.fpqc.doxa.shared.pdf.SharedPdfReflowHtml
+import io.github.fpqc.doxa.shared.pdf.SharedPdfReflowImageElement
+import io.github.fpqc.doxa.shared.pdf.SharedPdfReflowPage
+import io.github.fpqc.doxa.shared.pdf.SharedPdfReflowPageElement
+import io.github.fpqc.doxa.shared.pdf.SharedPdfReflowTextElement
+import io.github.fpqc.doxa.shared.pdf.buildReaderReflowTextLines
 import io.legere.pdfiumandroid.suspend.PdfDocumentKt
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext

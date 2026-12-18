@@ -1,19 +1,19 @@
-package com.aryan.reader.desktop
+package io.github.fpqc.doxa.desktop
 
-import com.aryan.reader.shared.pptx.SharedPptxCharBox as DesktopPptxCharBox
-import com.aryan.reader.shared.pptx.SharedPptxDeck as DesktopPptxDeck
-import com.aryan.reader.shared.pptx.SharedPptxDeckCache
-import com.aryan.reader.shared.pptx.SharedPptxImageCrop as DesktopPptxImageCrop
-import com.aryan.reader.shared.pptx.SharedPptxImageElement as DesktopPptxImageElement
-import com.aryan.reader.shared.pptx.SharedPptxParagraph as DesktopPptxParagraph
-import com.aryan.reader.shared.pptx.SharedPptxRect as DesktopPptxRect
-import com.aryan.reader.shared.pptx.SharedPptxShapeElement as DesktopPptxShapeElement
-import com.aryan.reader.shared.pptx.SharedPptxSlide as DesktopPptxSlide
-import com.aryan.reader.shared.pptx.SharedPptxTableCell as DesktopPptxTableCell
-import com.aryan.reader.shared.pptx.SharedPptxTableElement as DesktopPptxTableElement
-import com.aryan.reader.shared.pptx.SharedPptxTextAlign as DesktopPptxTextAlign
-import com.aryan.reader.shared.pptx.SharedPptxTextInsets as DesktopPptxTextInsets
-import com.aryan.reader.shared.pptx.SharedPptxVerticalAnchor as DesktopPptxVerticalAnchor
+import io.github.fpqc.doxa.shared.pptx.SharedPptxCharBox as DesktopPptxCharBox
+import io.github.fpqc.doxa.shared.pptx.SharedPptxDeck as DesktopPptxDeck
+import io.github.fpqc.doxa.shared.pptx.SharedPptxDeckCache
+import io.github.fpqc.doxa.shared.pptx.SharedPptxImageCrop as DesktopPptxImageCrop
+import io.github.fpqc.doxa.shared.pptx.SharedPptxImageElement as DesktopPptxImageElement
+import io.github.fpqc.doxa.shared.pptx.SharedPptxParagraph as DesktopPptxParagraph
+import io.github.fpqc.doxa.shared.pptx.SharedPptxRect as DesktopPptxRect
+import io.github.fpqc.doxa.shared.pptx.SharedPptxShapeElement as DesktopPptxShapeElement
+import io.github.fpqc.doxa.shared.pptx.SharedPptxSlide as DesktopPptxSlide
+import io.github.fpqc.doxa.shared.pptx.SharedPptxTableCell as DesktopPptxTableCell
+import io.github.fpqc.doxa.shared.pptx.SharedPptxTableElement as DesktopPptxTableElement
+import io.github.fpqc.doxa.shared.pptx.SharedPptxTextAlign as DesktopPptxTextAlign
+import io.github.fpqc.doxa.shared.pptx.SharedPptxTextInsets as DesktopPptxTextInsets
+import io.github.fpqc.doxa.shared.pptx.SharedPptxVerticalAnchor as DesktopPptxVerticalAnchor
 import java.awt.AlphaComposite
 import java.awt.BasicStroke
 import java.awt.Color

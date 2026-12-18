@@ -1,10 +1,10 @@
-package com.aryan.reader.paginatedreader
+package io.github.fpqc.doxa.paginatedreader
 
 import androidx.compose.ui.text.AnnotatedString
-import com.aryan.reader.shared.HighlightColor
-import com.aryan.reader.shared.HighlightStyle
-import com.aryan.reader.shared.ReaderLocator
-import com.aryan.reader.shared.UserHighlight
+import io.github.fpqc.doxa.shared.HighlightColor
+import io.github.fpqc.doxa.shared.HighlightStyle
+import io.github.fpqc.doxa.shared.ReaderLocator
+import io.github.fpqc.doxa.shared.UserHighlight
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue

@@ -1,14 +1,14 @@
-package com.aryan.reader.epubreader
+package io.github.fpqc.doxa.epubreader
 
 import androidx.compose.ui.text.SpanStyle
 import androidx.compose.ui.text.buildAnnotatedString
 import androidx.compose.ui.text.font.FontWeight
-import com.aryan.reader.epub.SourcePoint
-import com.aryan.reader.shared.SourceMatch
-import com.aryan.reader.paginatedreader.data.LayoutSources
-import com.aryan.reader.shared.SearchResult
-import com.aryan.reader.shared.readerSearchMatchQuote
-import com.aryan.reader.shared.readerWordStartMatchOffsets
+import io.github.fpqc.doxa.epub.SourcePoint
+import io.github.fpqc.doxa.shared.SourceMatch
+import io.github.fpqc.doxa.paginatedreader.data.LayoutSources
+import io.github.fpqc.doxa.shared.SearchResult
+import io.github.fpqc.doxa.shared.readerSearchMatchQuote
+import io.github.fpqc.doxa.shared.readerWordStartMatchOffsets
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.ensureActive
 import kotlinx.coroutines.withContext

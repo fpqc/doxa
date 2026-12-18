@@ -1,8 +1,8 @@
-package com.aryan.reader.data
+package io.github.fpqc.doxa.data
 
-import com.aryan.reader.shared.CloudFolderManifest
-import com.aryan.reader.shared.canonicalCloudFolderContentHash
-import com.aryan.reader.shared.isCloudFolderSha256
+import io.github.fpqc.doxa.shared.CloudFolderManifest
+import io.github.fpqc.doxa.shared.canonicalCloudFolderContentHash
+import io.github.fpqc.doxa.shared.isCloudFolderSha256
 import java.nio.charset.StandardCharsets
 import java.security.MessageDigest
 

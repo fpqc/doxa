@@ -17,7 +17,7 @@
  *
  * mail: epistemereader@gmail.com
  */
-package com.aryan.reader.pdf
+package io.github.fpqc.doxa.pdf
 
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
@@ -58,7 +58,7 @@ import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import com.aryan.reader.R
+import io.github.fpqc.doxa.R
 import androidx.compose.ui.focus.FocusRequester
 import androidx.compose.ui.focus.focusRequester
 import androidx.compose.ui.focus.onFocusChanged
@@ -87,17 +87,17 @@ import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextDecoration
 import androidx.compose.ui.unit.IntOffset
 import androidx.compose.ui.unit.dp
-import com.aryan.reader.pdf.data.PdfTextBox
-import com.aryan.reader.shared.pdf.RichParagraphUiState
-import com.aryan.reader.shared.pdf.SharedPdfRichListType
-import com.aryan.reader.shared.pdf.SharedPdfRichParagraph
-import com.aryan.reader.shared.pdf.SharedPdfRichTextAlign
-import com.aryan.reader.shared.pdf.sharedPdfTextBoxAnnotatedString
-import com.aryan.reader.shared.pdf.sharedPdfTextBoxDockState
-import com.aryan.reader.shared.pdf.sharedPdfTextBoxKeystroke
-import com.aryan.reader.shared.pdf.sharedPdfTextBoxParagraphCount
-import com.aryan.reader.shared.pdf.toComposeTextAlign
-import com.aryan.reader.shared.pdf.trimmedRichParagraphs
+import io.github.fpqc.doxa.pdf.data.PdfTextBox
+import io.github.fpqc.doxa.shared.pdf.RichParagraphUiState
+import io.github.fpqc.doxa.shared.pdf.SharedPdfRichListType
+import io.github.fpqc.doxa.shared.pdf.SharedPdfRichParagraph
+import io.github.fpqc.doxa.shared.pdf.SharedPdfRichTextAlign
+import io.github.fpqc.doxa.shared.pdf.sharedPdfTextBoxAnnotatedString
+import io.github.fpqc.doxa.shared.pdf.sharedPdfTextBoxDockState
+import io.github.fpqc.doxa.shared.pdf.sharedPdfTextBoxKeystroke
+import io.github.fpqc.doxa.shared.pdf.sharedPdfTextBoxParagraphCount
+import io.github.fpqc.doxa.shared.pdf.toComposeTextAlign
+import io.github.fpqc.doxa.shared.pdf.trimmedRichParagraphs
 import timber.log.Timber
 import kotlin.math.roundToInt
 

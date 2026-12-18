@@ -1,4 +1,4 @@
-package com.aryan.reader.shared.ui
+package io.github.fpqc.doxa.shared.ui
 
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.background
@@ -30,11 +30,11 @@ import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
-import com.aryan.reader.shared.ui.readerColorWheelBackground
-import com.aryan.reader.shared.pdf.parsePdfTextDockHexColorOrNull
-import com.aryan.reader.shared.pdf.pdfTextDockColorToHsv
-import com.aryan.reader.shared.pdf.pdfTextDockRgbHex
-import com.aryan.reader.shared.pdf.pdfTextDockHsvColor
+import io.github.fpqc.doxa.shared.ui.readerColorWheelBackground
+import io.github.fpqc.doxa.shared.pdf.parsePdfTextDockHexColorOrNull
+import io.github.fpqc.doxa.shared.pdf.pdfTextDockColorToHsv
+import io.github.fpqc.doxa.shared.pdf.pdfTextDockRgbHex
+import io.github.fpqc.doxa.shared.pdf.pdfTextDockHsvColor
 import kotlin.math.roundToInt
 
 data class SharedPdfTextDockColorPickerLabels(

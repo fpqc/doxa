@@ -1,4 +1,4 @@
-package com.aryan.reader.shared.reader
+package io.github.fpqc.doxa.shared.reader
 
 /** One on-disk book-load cache record, used by the shared eviction policy. */
 internal data class SharedBookLoadCacheFile(

@@ -1,6 +1,6 @@
-package com.aryan.reader.shared.reader
+package io.github.fpqc.doxa.shared.reader
 
-import com.aryan.reader.shared.ReaderLocator
+import io.github.fpqc.doxa.shared.ReaderLocator
 
 /**
  * A TOC row after the common projection has applied search and expansion state.

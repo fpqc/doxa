@@ -17,7 +17,7 @@
  *
  * mail: epistemereader@gmail.com
  */
-package com.aryan.reader.epubreader
+package io.github.fpqc.doxa.epubreader
 
 import timber.log.Timber
 import androidx.compose.foundation.interaction.DragInteraction
@@ -30,15 +30,15 @@ import androidx.compose.ui.focus.FocusRequester
 import androidx.compose.ui.text.SpanStyle
 import androidx.compose.ui.text.buildAnnotatedString
 import androidx.compose.ui.text.font.FontWeight
-import com.aryan.reader.applyBookReplacementsToHtmlDocument
-import com.aryan.reader.shared.READER_SEARCH_BLOCK_BOUNDARY_TAGS
-import com.aryan.reader.shared.READER_SEARCH_SKIPPED_TAGS
-import com.aryan.reader.shared.ReaderBookReplacementPreferences
-import com.aryan.reader.shared.SearchResult
-import com.aryan.reader.epub.EpubBook
-import com.aryan.reader.epub.contentFilePath
-import com.aryan.reader.shared.readerSearchMatchQuote
-import com.aryan.reader.shared.readerWordStartMatchOffsets
+import io.github.fpqc.doxa.applyBookReplacementsToHtmlDocument
+import io.github.fpqc.doxa.shared.READER_SEARCH_BLOCK_BOUNDARY_TAGS
+import io.github.fpqc.doxa.shared.READER_SEARCH_SKIPPED_TAGS
+import io.github.fpqc.doxa.shared.ReaderBookReplacementPreferences
+import io.github.fpqc.doxa.shared.SearchResult
+import io.github.fpqc.doxa.epub.EpubBook
+import io.github.fpqc.doxa.epub.contentFilePath
+import io.github.fpqc.doxa.shared.readerSearchMatchQuote
+import io.github.fpqc.doxa.shared.readerWordStartMatchOffsets
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.currentCoroutineContext
 import kotlinx.coroutines.ensureActive

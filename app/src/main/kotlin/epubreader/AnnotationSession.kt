@@ -1,7 +1,7 @@
-package com.aryan.reader.epubreader
+package io.github.fpqc.doxa.epubreader
 
 import androidx.compose.runtime.*
-import com.aryan.reader.paginatedreader.data.LayoutSources
+import io.github.fpqc.doxa.paginatedreader.data.LayoutSources
 import kotlinx.coroutines.*
 
 /** Main-thread submissions outlive the composable. A tab switch waits for

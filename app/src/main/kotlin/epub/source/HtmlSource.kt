@@ -1,9 +1,9 @@
-package com.aryan.reader.epub.source
+package io.github.fpqc.doxa.epub.source
 
-import com.aryan.reader.epub.HTML_IMPORT_BASE_URI
-import com.aryan.reader.epub.SourceSpine
-import com.aryan.reader.epub.toEpubTocEntries
-import com.aryan.reader.shared.docparse.SharedDocumentOutline
+import io.github.fpqc.doxa.epub.HTML_IMPORT_BASE_URI
+import io.github.fpqc.doxa.epub.SourceSpine
+import io.github.fpqc.doxa.epub.toEpubTocEntries
+import io.github.fpqc.doxa.shared.docparse.SharedDocumentOutline
 import org.jsoup.nodes.Document
 import org.jsoup.nodes.Element
 import org.jsoup.parser.Parser

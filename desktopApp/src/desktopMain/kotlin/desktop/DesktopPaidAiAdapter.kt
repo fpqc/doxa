@@ -1,9 +1,9 @@
-package com.aryan.reader.desktop
+package io.github.fpqc.doxa.desktop
 
-import com.aryan.reader.shared.AiAdapter
-import com.aryan.reader.shared.AiDefinitionResult
-import com.aryan.reader.shared.RecapResult
-import com.aryan.reader.shared.SummarizationResult
+import io.github.fpqc.doxa.shared.AiAdapter
+import io.github.fpqc.doxa.shared.AiDefinitionResult
+import io.github.fpqc.doxa.shared.RecapResult
+import io.github.fpqc.doxa.shared.SummarizationResult
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
 import kotlinx.serialization.json.Json

@@ -1,5 +1,5 @@
 // src\oss
-package com.aryan.reader.data
+package io.github.fpqc.doxa.data
 
 import android.content.Context
 import androidx.work.CoroutineWorker

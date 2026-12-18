@@ -1,6 +1,6 @@
-package com.aryan.reader
+package io.github.fpqc.doxa
 
-import com.aryan.reader.shared.SharedFileCapabilities
+import io.github.fpqc.doxa.shared.SharedFileCapabilities
 
 internal fun resolveFileTypeFromName(fileName: String?): FileType? {
     return SharedFileCapabilities.resolveFileTypeForName(fileName)

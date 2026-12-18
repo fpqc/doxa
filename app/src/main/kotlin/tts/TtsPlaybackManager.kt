@@ -17,7 +17,7 @@
  *
  * mail: epistemereader@gmail.com
  */
-package com.aryan.reader.tts
+package io.github.fpqc.doxa.tts
 
 import android.app.PendingIntent
 import android.content.Context
@@ -35,12 +35,12 @@ import androidx.media3.session.CommandButton
 import androidx.media3.session.MediaSession
 import androidx.media3.session.SessionCommand
 import androidx.media3.session.SessionResult
-import com.aryan.reader.MainActivity
-import com.aryan.reader.MediaButtonRouting
-import com.aryan.reader.R
-import com.aryan.reader.logMediaTransport
-import com.aryan.reader.mediaButtonKeyEventDetails
-import com.aryan.reader.playerTransportSnapshot
+import io.github.fpqc.doxa.MainActivity
+import io.github.fpqc.doxa.MediaButtonRouting
+import io.github.fpqc.doxa.R
+import io.github.fpqc.doxa.logMediaTransport
+import io.github.fpqc.doxa.mediaButtonKeyEventDetails
+import io.github.fpqc.doxa.playerTransportSnapshot
 import com.google.common.util.concurrent.Futures
 import com.google.common.util.concurrent.ListenableFuture
 import kotlinx.coroutines.CoroutineScope
@@ -57,14 +57,14 @@ import kotlinx.coroutines.withContext
 import java.io.File
 import java.util.concurrent.atomic.AtomicInteger
 import androidx.core.net.toUri
-import com.aryan.reader.paginatedreader.TimedWord
-import com.aryan.reader.paginatedreader.TtsChunk
-import com.aryan.reader.shared.LocalTtsInterruptionAction
-import com.aryan.reader.shared.LocalTtsInterruptionEvent
-import com.aryan.reader.shared.LocalTtsInterruptionState
-import com.aryan.reader.shared.TTS_PLAYBACK_SOURCE_AUDIOBOOK
-import com.aryan.reader.shared.parseSpendGuardSentinel
-import com.aryan.reader.shared.reduce
+import io.github.fpqc.doxa.paginatedreader.TimedWord
+import io.github.fpqc.doxa.paginatedreader.TtsChunk
+import io.github.fpqc.doxa.shared.LocalTtsInterruptionAction
+import io.github.fpqc.doxa.shared.LocalTtsInterruptionEvent
+import io.github.fpqc.doxa.shared.LocalTtsInterruptionState
+import io.github.fpqc.doxa.shared.TTS_PLAYBACK_SOURCE_AUDIOBOOK
+import io.github.fpqc.doxa.shared.parseSpendGuardSentinel
+import io.github.fpqc.doxa.shared.reduce
 import kotlinx.coroutines.delay
 import kotlin.math.roundToInt
 
@@ -170,7 +170,7 @@ internal fun buildTtsNotificationContextLabel(
 internal fun shouldGiveUpTtsChunkGeneration(
     failureCount: Int,
     maxFailures: Int = MAX_CHUNK_GENERATION_FAILURES
-): Boolean = com.aryan.reader.shared.shouldGiveUpSharedTtsChunkGeneration(
+): Boolean = io.github.fpqc.doxa.shared.shouldGiveUpSharedTtsChunkGeneration(
     failureCount = failureCount,
     maxFailures = maxFailures,
 )
@@ -197,12 +197,12 @@ internal fun shouldRetryPrematureTtsStreamTransition(
 }
 
 internal fun resolveTtsStreamPcmDurationMs(totalBytes: Long): Long? =
-    com.aryan.reader.shared.resolveSharedTtsStreamPcmDurationMs(totalBytes)
+    io.github.fpqc.doxa.shared.resolveSharedTtsStreamPcmDurationMs(totalBytes)
 
 internal fun estimateTtsNotificationDurationMs(
     text: String,
     currentPositionMs: Long = 0L
-): Long? = com.aryan.reader.shared.estimateSharedTtsNotificationDurationMs(
+): Long? = io.github.fpqc.doxa.shared.estimateSharedTtsNotificationDurationMs(
     text = text,
     currentPositionMs = currentPositionMs,
 )
@@ -379,8 +379,8 @@ class TtsPlaybackManager(
     }
 
     fun startBookListeningChapter(
-        book: com.aryan.reader.audiobook.ListeningBook,
-        content: com.aryan.reader.audiobook.ListeningChapterContent,
+        book: io.github.fpqc.doxa.audiobook.ListeningBook,
+        content: io.github.fpqc.doxa.audiobook.ListeningChapterContent,
         startChunkIndex: Int,
         continueSession: Boolean,
         speechRate: Float,
@@ -406,7 +406,7 @@ class TtsPlaybackManager(
             coverImageUri = book.coverPath?.let { File(it).toURI().toString() },
             chapterIndex = content.chapter.index,
             totalChapters = book.chapters.size,
-            pageIndex = if (book.type == com.aryan.reader.FileType.PDF) content.chapter.index else null,
+            pageIndex = if (book.type == io.github.fpqc.doxa.FileType.PDF) content.chapter.index else null,
             startChunkIndex = startChunkIndex,
             ttsMode = ttsMode,
             playbackSource = TTS_PLAYBACK_SOURCE_AUDIOBOOK,
@@ -1251,7 +1251,7 @@ class TtsPlaybackManager(
         // Prewarm the notification artwork on IO: the loader serves
         // synchronously on Main, and chapter turns otherwise pay a
         // content-resolver read + double decode per chunk.
-        com.aryan.reader.MediaNotificationBitmapLoader.prewarm(appContext, coverImageUri?.toUri())
+        io.github.fpqc.doxa.MediaNotificationBitmapLoader.prewarm(appContext, coverImageUri?.toUri())
         val metadata = MediaMetadata.Builder()
             .setTitle(bookTitle)
             .setDisplayTitle(bookTitle)
@@ -2896,7 +2896,7 @@ class TtsPlaybackManager(
         // Same prewarm as updateLocalMediaItem: playlist items are built
         // ahead of playback, so the cover is usually cached before Media3
         // asks for it on Main.
-        com.aryan.reader.MediaNotificationBitmapLoader.prewarm(appContext, coverImageUri?.toUri())
+        io.github.fpqc.doxa.MediaNotificationBitmapLoader.prewarm(appContext, coverImageUri?.toUri())
         val chapterLabel = buildTtsNotificationContextLabel(
             chapterTitle = chunk.sectionTitle ?: chapterTitle,
             chapterIndex = chunk.sourceIndex ?: chapterIndex,

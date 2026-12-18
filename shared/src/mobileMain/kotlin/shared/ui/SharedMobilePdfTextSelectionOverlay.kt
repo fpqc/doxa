@@ -1,6 +1,6 @@
 @file:OptIn(androidx.compose.foundation.ExperimentalFoundationApi::class)
 
-package com.aryan.reader.shared.ui
+package io.github.fpqc.doxa.shared.ui
 
 import androidx.compose.animation.core.RepeatMode
 import androidx.compose.animation.core.animateFloat
@@ -85,34 +85,34 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.window.Popup
 import androidx.compose.ui.window.PopupPositionProvider
 import androidx.compose.ui.window.PopupProperties
-import com.aryan.reader.shared.BookItem
-import com.aryan.reader.shared.HighlightStyle
-import com.aryan.reader.shared.LocalEInkDisplay
-import com.aryan.reader.shared.ReaderExternalLookupAction
-import com.aryan.reader.shared.readerExternalLookupActionsAvailable
-import com.aryan.reader.shared.readerLookupUsesAiDictionary
-import com.aryan.reader.shared.pdf.SharedPdfAndroidHighlightColors
-import com.aryan.reader.shared.pdf.SharedPdfAnnotation
-import com.aryan.reader.shared.pdf.PdfInkTool
-import com.aryan.reader.shared.pdf.PdfLinkTarget
-import com.aryan.reader.shared.pdf.PdfPageBounds
-import com.aryan.reader.shared.pdf.PdfSelectionHandle
-import com.aryan.reader.shared.pdf.PdfTextPageSession
-import com.aryan.reader.shared.pdf.PdfTextSelectionEngine
-import com.aryan.reader.shared.pdf.PdfTextProcessing
-import com.aryan.reader.shared.pdf.PdfTextSelectionRange
-import com.aryan.reader.shared.pdf.pdfLinkLog
-import com.aryan.reader.shared.currentTimestamp
-import com.aryan.reader.shared.generated.resources.Res
-import com.aryan.reader.shared.generated.resources.copy
-import com.aryan.reader.shared.generated.resources.font_background
-import com.aryan.reader.pdf.MagnifierTileSource
-import com.aryan.reader.shared.generated.resources.format_underlined
-import com.aryan.reader.shared.generated.resources.format_underlined_squiggle
-import com.aryan.reader.shared.generated.resources.select_all
-import com.aryan.reader.shared.generated.resources.strikethrough
-import com.aryan.reader.shared.generated.resources.teardrop
-import com.aryan.reader.shared.generated.resources.translate
+import io.github.fpqc.doxa.shared.BookItem
+import io.github.fpqc.doxa.shared.HighlightStyle
+import io.github.fpqc.doxa.shared.LocalEInkDisplay
+import io.github.fpqc.doxa.shared.ReaderExternalLookupAction
+import io.github.fpqc.doxa.shared.readerExternalLookupActionsAvailable
+import io.github.fpqc.doxa.shared.readerLookupUsesAiDictionary
+import io.github.fpqc.doxa.shared.pdf.SharedPdfAndroidHighlightColors
+import io.github.fpqc.doxa.shared.pdf.SharedPdfAnnotation
+import io.github.fpqc.doxa.shared.pdf.PdfInkTool
+import io.github.fpqc.doxa.shared.pdf.PdfLinkTarget
+import io.github.fpqc.doxa.shared.pdf.PdfPageBounds
+import io.github.fpqc.doxa.shared.pdf.PdfSelectionHandle
+import io.github.fpqc.doxa.shared.pdf.PdfTextPageSession
+import io.github.fpqc.doxa.shared.pdf.PdfTextSelectionEngine
+import io.github.fpqc.doxa.shared.pdf.PdfTextProcessing
+import io.github.fpqc.doxa.shared.pdf.PdfTextSelectionRange
+import io.github.fpqc.doxa.shared.pdf.pdfLinkLog
+import io.github.fpqc.doxa.shared.currentTimestamp
+import io.github.fpqc.doxa.shared.generated.resources.Res
+import io.github.fpqc.doxa.shared.generated.resources.copy
+import io.github.fpqc.doxa.shared.generated.resources.font_background
+import io.github.fpqc.doxa.pdf.MagnifierTileSource
+import io.github.fpqc.doxa.shared.generated.resources.format_underlined
+import io.github.fpqc.doxa.shared.generated.resources.format_underlined_squiggle
+import io.github.fpqc.doxa.shared.generated.resources.select_all
+import io.github.fpqc.doxa.shared.generated.resources.strikethrough
+import io.github.fpqc.doxa.shared.generated.resources.teardrop
+import io.github.fpqc.doxa.shared.generated.resources.translate
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.channels.Channel
@@ -136,7 +136,7 @@ internal fun SharedMobilePdfTextSelectionOverlay(
     book: BookItem,
     pageIndex: Int,
     password: String? = null,
-    textSession: com.aryan.reader.shared.pdf.PdfTextPageSession?,
+    textSession: io.github.fpqc.doxa.shared.pdf.PdfTextPageSession?,
     canvasSize: IntSize,
     selectedTool: PdfInkTool,
     pageRender: SharedMobilePdfPageRender?,

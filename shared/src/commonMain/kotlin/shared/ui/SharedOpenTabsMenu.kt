@@ -1,4 +1,4 @@
-package com.aryan.reader.shared.ui
+package io.github.fpqc.doxa.shared.ui
 
 import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.foundation.background
@@ -61,12 +61,12 @@ import androidx.compose.ui.unit.DpOffset
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.compose.ui.zIndex
-import com.aryan.reader.shared.BookItem
-import com.aryan.reader.shared.ReaderTabKind
-import com.aryan.reader.shared.SharedReaderScreenState
-import com.aryan.reader.shared.cardTitle
-import com.aryan.reader.shared.movedItem
-import com.aryan.reader.shared.readerTabKind
+import io.github.fpqc.doxa.shared.BookItem
+import io.github.fpqc.doxa.shared.ReaderTabKind
+import io.github.fpqc.doxa.shared.SharedReaderScreenState
+import io.github.fpqc.doxa.shared.cardTitle
+import io.github.fpqc.doxa.shared.movedItem
+import io.github.fpqc.doxa.shared.readerTabKind
 import kotlin.math.roundToInt
 
 /**

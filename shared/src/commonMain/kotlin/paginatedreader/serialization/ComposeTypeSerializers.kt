@@ -18,7 +18,7 @@
  * mail: epistemereader@gmail.com
  */
 @file:OptIn(ExperimentalSerializationApi::class)
-package com.aryan.reader.paginatedreader.serialization
+package io.github.fpqc.doxa.paginatedreader.serialization
 
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.text.font.FontFamily
@@ -43,7 +43,7 @@ import androidx.compose.ui.unit.TextUnit
 import androidx.compose.ui.unit.TextUnitType
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.isSpecified
-import com.aryan.reader.paginatedreader.FontFamilyMapper
+import io.github.fpqc.doxa.paginatedreader.FontFamilyMapper
 import kotlinx.serialization.ExperimentalSerializationApi
 import kotlinx.serialization.KSerializer
 import kotlinx.serialization.SerialName

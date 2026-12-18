@@ -1,6 +1,6 @@
-package com.aryan.reader.shared.ui
+package io.github.fpqc.doxa.shared.ui
 
-import com.aryan.reader.shared.SharedText
+import io.github.fpqc.doxa.shared.SharedText
 import kotlin.test.Test
 import kotlin.test.assertEquals
 

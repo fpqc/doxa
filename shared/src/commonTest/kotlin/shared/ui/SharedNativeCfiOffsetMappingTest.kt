@@ -1,6 +1,6 @@
-package com.aryan.reader.shared.ui
+package io.github.fpqc.doxa.shared.ui
 
-import com.aryan.reader.paginatedreader.ReaderCfiPoint
+import io.github.fpqc.doxa.paginatedreader.ReaderCfiPoint
 import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertNull

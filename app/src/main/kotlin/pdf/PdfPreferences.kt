@@ -1,4 +1,4 @@
-package com.aryan.reader.pdf
+package io.github.fpqc.doxa.pdf
 
 import android.content.Context
 import androidx.annotation.StringRes
@@ -6,15 +6,15 @@ import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.toArgb
 import androidx.core.content.edit
-import com.aryan.reader.BuildConfig
-import com.aryan.reader.R
-import com.aryan.reader.epubreader.SystemUiMode
-import com.aryan.reader.shared.BuiltInPdfReaderThemes
-import com.aryan.reader.shared.HighlightStyle
-import com.aryan.reader.shared.PdfToolbarPreferences
-import com.aryan.reader.shared.loadAndroidReaderLookupUsesAiDictionary
-import com.aryan.reader.shared.saveAndroidReaderLookupUsesAiDictionary
-import com.aryan.reader.shared.reader.ReaderPageSpreadMode
+import io.github.fpqc.doxa.BuildConfig
+import io.github.fpqc.doxa.R
+import io.github.fpqc.doxa.epubreader.SystemUiMode
+import io.github.fpqc.doxa.shared.BuiltInPdfReaderThemes
+import io.github.fpqc.doxa.shared.HighlightStyle
+import io.github.fpqc.doxa.shared.PdfToolbarPreferences
+import io.github.fpqc.doxa.shared.loadAndroidReaderLookupUsesAiDictionary
+import io.github.fpqc.doxa.shared.saveAndroidReaderLookupUsesAiDictionary
+import io.github.fpqc.doxa.shared.reader.ReaderPageSpreadMode
 
 internal const val VERTICAL_SCROLL_TAG = "PdfVerticalScroll"
 internal const val SETTINGS_PREFS_NAME = "epub_reader_settings"
@@ -61,7 +61,7 @@ internal const val PDF_LAYOUT_DEBUG_TAG = "PdfLayoutDebug"
 private const val PDF_HIDDEN_TOOLS_DEFAULTS_VERSION_KEY = "pdf_hidden_tools_defaults_version"
 private const val PDF_HIDDEN_TOOLS_DEFAULTS_VERSION = 3
 
-typealias PdfReaderTool = com.aryan.reader.shared.PdfReaderTool
+typealias PdfReaderTool = io.github.fpqc.doxa.shared.PdfReaderTool
 
 @get:StringRes
 val PdfReaderTool.titleRes: Int

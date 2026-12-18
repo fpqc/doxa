@@ -1,6 +1,6 @@
-package com.aryan.reader.data
+package io.github.fpqc.doxa.data
 
-import com.aryan.reader.FileType
+import io.github.fpqc.doxa.FileType
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue

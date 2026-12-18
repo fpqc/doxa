@@ -1,6 +1,6 @@
-package com.aryan.reader.shared.search
+package io.github.fpqc.doxa.shared.search
 
-import com.aryan.reader.shared.reader.ReaderLocator
+import io.github.fpqc.doxa.shared.reader.ReaderLocator
 import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertTrue

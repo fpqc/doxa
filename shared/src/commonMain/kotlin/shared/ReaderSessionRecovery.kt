@@ -1,4 +1,4 @@
-package com.aryan.reader.shared
+package io.github.fpqc.doxa.shared
 
 /**
  * Applies a crash-recovery reader snapshot only when its reading clock is newer.

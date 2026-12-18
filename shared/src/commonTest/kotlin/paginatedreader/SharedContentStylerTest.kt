@@ -1,4 +1,4 @@
-package com.aryan.reader.paginatedreader
+package io.github.fpqc.doxa.paginatedreader
 
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.isSpecified
@@ -12,11 +12,11 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.Density
 import androidx.compose.ui.unit.sp
-import com.aryan.reader.shared.reader.ReaderPaintOnlyColorRange
-import com.aryan.reader.shared.reader.paintOnlyColorOverlayText
-import com.aryan.reader.shared.reader.ReaderTypographyLayer
-import com.aryan.reader.shared.reader.paintOnlyColorRanges
-import com.aryan.reader.shared.reader.withoutForegroundColorSpans
+import io.github.fpqc.doxa.shared.reader.ReaderPaintOnlyColorRange
+import io.github.fpqc.doxa.shared.reader.paintOnlyColorOverlayText
+import io.github.fpqc.doxa.shared.reader.ReaderTypographyLayer
+import io.github.fpqc.doxa.shared.reader.paintOnlyColorRanges
+import io.github.fpqc.doxa.shared.reader.withoutForegroundColorSpans
 import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertIs

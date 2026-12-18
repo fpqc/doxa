@@ -1,6 +1,6 @@
-package com.aryan.reader
+package io.github.fpqc.doxa
 
-import com.aryan.reader.data.CustomFontEntity
+import io.github.fpqc.doxa.data.CustomFontEntity
 import org.junit.Assert.assertNull
 import org.junit.Test
 

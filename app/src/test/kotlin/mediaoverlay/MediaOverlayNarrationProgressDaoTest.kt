@@ -1,10 +1,10 @@
-package com.aryan.reader.mediaoverlay
+package io.github.fpqc.doxa.mediaoverlay
 
 import androidx.room.Room
-import com.aryan.reader.FileType
-import com.aryan.reader.data.AppDatabase
-import com.aryan.reader.data.RecentFileEntity
-import com.aryan.reader.shared.reader.SharedMediaOverlayNarrationProgress
+import io.github.fpqc.doxa.FileType
+import io.github.fpqc.doxa.data.AppDatabase
+import io.github.fpqc.doxa.data.RecentFileEntity
+import io.github.fpqc.doxa.shared.reader.SharedMediaOverlayNarrationProgress
 import kotlinx.coroutines.test.runTest
 import org.junit.After
 import org.junit.Assert.assertEquals

@@ -14,7 +14,7 @@
  * of review on its own. Do it when one of these symbols next needs to move for a real reason.
  */
 
-package com.aryan.reader
+package io.github.fpqc.doxa
 
 import android.net.Uri
 import androidx.activity.compose.BackHandler
@@ -61,21 +61,21 @@ import androidx.lifecycle.viewmodel.compose.viewModel
 import coil.ImageLoader
 import coil.compose.AsyncImage
 import coil.decode.SvgDecoder
-import com.aryan.reader.data.RecentFileItem
-import com.aryan.reader.data.TagEntity
-import com.aryan.reader.opds.OpdsCatalog
-import com.aryan.reader.opds.OpdsEntry
-import com.aryan.reader.opds.OpdsRepository
-import com.aryan.reader.opds.OpdsViewModel
-import com.aryan.reader.shared.CloudFolderSyncSelection
-import com.aryan.reader.shared.LOCAL_FOLDER_SYNC_DATA_DIR
-import com.aryan.reader.shared.Tag
-import com.aryan.reader.shared.ui.SharedAndroidFolderStats
-import com.aryan.reader.shared.ui.SharedAndroidFolderSyncScreen
-import com.aryan.reader.shared.ui.SharedAndroidFolderSyncStrings
-import com.aryan.reader.shared.ui.SharedMobileLibraryBookListCardFrame
-import com.aryan.reader.shared.ui.SharedMobileLibraryFilterDialog
-import com.aryan.reader.shared.ui.SharedMobileLibraryFilterLabels
+import io.github.fpqc.doxa.data.RecentFileItem
+import io.github.fpqc.doxa.data.TagEntity
+import io.github.fpqc.doxa.opds.OpdsCatalog
+import io.github.fpqc.doxa.opds.OpdsEntry
+import io.github.fpqc.doxa.opds.OpdsRepository
+import io.github.fpqc.doxa.opds.OpdsViewModel
+import io.github.fpqc.doxa.shared.CloudFolderSyncSelection
+import io.github.fpqc.doxa.shared.LOCAL_FOLDER_SYNC_DATA_DIR
+import io.github.fpqc.doxa.shared.Tag
+import io.github.fpqc.doxa.shared.ui.SharedAndroidFolderStats
+import io.github.fpqc.doxa.shared.ui.SharedAndroidFolderSyncScreen
+import io.github.fpqc.doxa.shared.ui.SharedAndroidFolderSyncStrings
+import io.github.fpqc.doxa.shared.ui.SharedMobileLibraryBookListCardFrame
+import io.github.fpqc.doxa.shared.ui.SharedMobileLibraryFilterDialog
+import io.github.fpqc.doxa.shared.ui.SharedMobileLibraryFilterLabels
 import java.text.SimpleDateFormat
 import java.util.Date
 import java.util.Locale
@@ -232,18 +232,18 @@ internal fun FolderSyncScreen(
             .filter { it.sourceFolderUri != null }
             .groupBy { it.sourceFolderUri!! }
             .mapValues { (_, files) ->
-                com.aryan.reader.shared.ui.SharedAndroidFolderStats(
+                io.github.fpqc.doxa.shared.ui.SharedAndroidFolderStats(
                     totalBooks = files.size,
                     countsByType = files.groupingBy { it.type }.eachCount(),
                 )
             }
     }
-    com.aryan.reader.shared.ui.SharedAndroidFolderSyncScreen(
+    io.github.fpqc.doxa.shared.ui.SharedAndroidFolderSyncScreen(
         folders = syncedFolders,
         statsByFolderUri = folderStatsByUri,
         syncableFileTypes = ANDROID_SYNCABLE_FILE_TYPES.toList(),
         isLoading = isLoading,
-        strings = com.aryan.reader.shared.ui.SharedAndroidFolderSyncStrings(
+        strings = io.github.fpqc.doxa.shared.ui.SharedAndroidFolderSyncStrings(
             addFolder = stringResource(R.string.fab_add_folder),
             addDescription = stringResource(R.string.action_add),
             scanning = stringResource(R.string.scanning),
@@ -347,7 +347,7 @@ fun OpdsTab(
         opdsViewModel.navigateBack()
     }
 
-    com.aryan.reader.shared.ui.SharedOpdsScreen(
+    io.github.fpqc.doxa.shared.ui.SharedOpdsScreen(
         state = uiState,
         localLibraryBooks = sharedLibraryBooks,
         onOpenCatalog = opdsViewModel::openCatalog,

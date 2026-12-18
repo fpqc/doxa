@@ -1,4 +1,4 @@
-package com.aryan.reader
+package io.github.fpqc.doxa
 
 import androidx.compose.foundation.layout.Column
 import androidx.compose.material3.MaterialTheme
@@ -8,8 +8,8 @@ import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.onNodeWithTag
 import androidx.compose.ui.test.performClick
 import androidx.test.ext.junit.runners.AndroidJUnit4
-import com.aryan.reader.shared.ui.SharedSelectionOverflowItems
-import com.aryan.reader.shared.ui.SharedSelectionToolbar
+import io.github.fpqc.doxa.shared.ui.SharedSelectionOverflowItems
+import io.github.fpqc.doxa.shared.ui.SharedSelectionToolbar
 import com.google.common.truth.Truth.assertThat
 import org.junit.Rule
 import org.junit.Test

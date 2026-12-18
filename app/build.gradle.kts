@@ -66,7 +66,7 @@ kotlin {
 }
 
 android {
-    namespace = "com.aryan.reader"
+    namespace = "io.github.fpqc.doxa"
     compileSdk = 37
     compileSdkMinor = 0
     ndkVersion = androidNdkVersion

@@ -1,10 +1,10 @@
-package com.aryan.reader.pdf
+package io.github.fpqc.doxa.pdf
 
 import android.graphics.Bitmap
 import android.graphics.Rect
-import com.aryan.reader.OcrEngine
-import com.aryan.reader.shared.pdf.PdfPageBounds
-import com.aryan.reader.shared.ui.SharedAndroidPdfOcrAdapter
+import io.github.fpqc.doxa.OcrEngine
+import io.github.fpqc.doxa.shared.pdf.PdfPageBounds
+import io.github.fpqc.doxa.shared.ui.SharedAndroidPdfOcrAdapter
 
 internal object SharedMobilePdfOcrAdapter : SharedAndroidPdfOcrAdapter {
     override suspend fun textLineBounds(bitmap: Bitmap): List<PdfPageBounds> {

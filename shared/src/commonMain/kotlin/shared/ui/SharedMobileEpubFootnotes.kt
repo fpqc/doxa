@@ -1,11 +1,11 @@
-package com.aryan.reader.shared.ui
+package io.github.fpqc.doxa.shared.ui
 
-import com.aryan.reader.shared.sharedHtmlToPlainText
-import com.aryan.reader.shared.reader.SharedEpubBook
-import com.aryan.reader.shared.reader.SharedXmlDocumentNode
-import com.aryan.reader.shared.reader.normalizeMobileEpubPath
-import com.aryan.reader.shared.reader.parseSharedXmlDocumentFragment
-import com.aryan.reader.shared.reader.percentDecodeMobileEpubPath
+import io.github.fpqc.doxa.shared.sharedHtmlToPlainText
+import io.github.fpqc.doxa.shared.reader.SharedEpubBook
+import io.github.fpqc.doxa.shared.reader.SharedXmlDocumentNode
+import io.github.fpqc.doxa.shared.reader.normalizeMobileEpubPath
+import io.github.fpqc.doxa.shared.reader.parseSharedXmlDocumentFragment
+import io.github.fpqc.doxa.shared.reader.percentDecodeMobileEpubPath
 
 /**
  * A note resolved from an EPUB `noteref`/footnote link.

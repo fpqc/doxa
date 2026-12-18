@@ -1,4 +1,4 @@
-package com.aryan.reader
+package io.github.fpqc.doxa
 
 import android.content.Context
 import android.content.SharedPreferences
@@ -11,15 +11,15 @@ import androidx.work.NetworkType
 import androidx.work.OneTimeWorkRequestBuilder
 import androidx.work.OutOfQuotaPolicy
 import androidx.work.WorkerParameters
-import com.aryan.reader.data.CloudBookDeleteIntentEntity
-import com.aryan.reader.data.CloudBookDeletePersistence
-import com.aryan.reader.data.DriveFile
-import com.aryan.reader.data.FirestoreRepository
-import com.aryan.reader.data.GoogleDriveRepository
-import com.aryan.reader.data.RecentFilesRepository
-import com.aryan.reader.data.claimedLocalGeneration
-import com.aryan.reader.data.matchesCloudBookLocalGeneration
-import com.aryan.reader.shared.CloudBookTombstone
+import io.github.fpqc.doxa.data.CloudBookDeleteIntentEntity
+import io.github.fpqc.doxa.data.CloudBookDeletePersistence
+import io.github.fpqc.doxa.data.DriveFile
+import io.github.fpqc.doxa.data.FirestoreRepository
+import io.github.fpqc.doxa.data.GoogleDriveRepository
+import io.github.fpqc.doxa.data.RecentFilesRepository
+import io.github.fpqc.doxa.data.claimedLocalGeneration
+import io.github.fpqc.doxa.data.matchesCloudBookLocalGeneration
+import io.github.fpqc.doxa.shared.CloudBookTombstone
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.async

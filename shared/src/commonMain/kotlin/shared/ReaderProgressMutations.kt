@@ -1,4 +1,4 @@
-package com.aryan.reader.shared
+package io.github.fpqc.doxa.shared
 
 fun pdfReadingProgressPercentage(pageIndex: Int, totalPages: Int): Float {
     return if (totalPages > 0) {

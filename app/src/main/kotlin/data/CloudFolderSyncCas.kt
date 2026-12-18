@@ -1,4 +1,4 @@
-package com.aryan.reader.data
+package io.github.fpqc.doxa.data
 
 /**
  * The Firestore document is the commit pointer for a cloud-folder root. Drive

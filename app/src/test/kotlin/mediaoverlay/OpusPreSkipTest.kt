@@ -1,4 +1,4 @@
-package com.aryan.reader.mediaoverlay
+package io.github.fpqc.doxa.mediaoverlay
 
 import androidx.media3.common.Format
 import androidx.media3.common.MimeTypes

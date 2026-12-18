@@ -1,19 +1,19 @@
-package com.aryan.reader
+package io.github.fpqc.doxa
 
-import com.aryan.reader.data.BookShelfCrossRef
-import com.aryan.reader.data.BookTagCrossRef
-import com.aryan.reader.data.RecentFileItem
-import com.aryan.reader.data.ShelfEntity
-import com.aryan.reader.data.TagEntity
-import com.aryan.reader.shared.BookItem as SharedBookItem
-import com.aryan.reader.shared.BookShelfRef as SharedBookShelfRef
-import com.aryan.reader.shared.EpubAnnotationSerializer
-import com.aryan.reader.shared.LibraryFeatureState
-import com.aryan.reader.shared.ReaderLocator as SharedReaderLocator
-import com.aryan.reader.shared.Shelf as SharedShelf
-import com.aryan.reader.shared.ShelfRecord
-import com.aryan.reader.shared.Tag as SharedTag
-import com.aryan.reader.shared.toStablePositionCfi
+import io.github.fpqc.doxa.data.BookShelfCrossRef
+import io.github.fpqc.doxa.data.BookTagCrossRef
+import io.github.fpqc.doxa.data.RecentFileItem
+import io.github.fpqc.doxa.data.ShelfEntity
+import io.github.fpqc.doxa.data.TagEntity
+import io.github.fpqc.doxa.shared.BookItem as SharedBookItem
+import io.github.fpqc.doxa.shared.BookShelfRef as SharedBookShelfRef
+import io.github.fpqc.doxa.shared.EpubAnnotationSerializer
+import io.github.fpqc.doxa.shared.LibraryFeatureState
+import io.github.fpqc.doxa.shared.ReaderLocator as SharedReaderLocator
+import io.github.fpqc.doxa.shared.Shelf as SharedShelf
+import io.github.fpqc.doxa.shared.ShelfRecord
+import io.github.fpqc.doxa.shared.Tag as SharedTag
+import io.github.fpqc.doxa.shared.toStablePositionCfi
 import java.util.LinkedHashMap
 
 fun RecentFileItem.toSharedBookItem(): SharedBookItem {

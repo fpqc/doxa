@@ -1,9 +1,9 @@
-package com.aryan.reader.tts
+package io.github.fpqc.doxa.tts
 
-import com.aryan.reader.paginatedreader.SpeechMask
-import com.aryan.reader.paginatedreader.TtsChunk
-import com.aryan.reader.shared.ReaderTtsReplacementPreferences
-import com.aryan.reader.withTtsReplacements
+import io.github.fpqc.doxa.paginatedreader.SpeechMask
+import io.github.fpqc.doxa.paginatedreader.TtsChunk
+import io.github.fpqc.doxa.shared.ReaderTtsReplacementPreferences
+import io.github.fpqc.doxa.withTtsReplacements
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.first
 

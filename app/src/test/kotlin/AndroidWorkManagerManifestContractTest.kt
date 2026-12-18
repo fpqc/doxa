@@ -1,4 +1,4 @@
-package com.aryan.reader
+package io.github.fpqc.doxa
 
 import java.io.File
 import javax.xml.parsers.DocumentBuilderFactory

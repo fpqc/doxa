@@ -1,13 +1,13 @@
 // PdfTextBoxCreate.kt
-package com.aryan.reader.pdf
+package io.github.fpqc.doxa.pdf
 
 import androidx.compose.ui.geometry.Rect
 import androidx.compose.ui.graphics.Color
-import com.aryan.reader.pdf.data.PdfTextBox
-import com.aryan.reader.pdf.data.TextStyleConfig
-import com.aryan.reader.shared.pdf.SharedPdfTextAnnotationDefaults
-import com.aryan.reader.shared.pdf.SharedPdfTextBoxSpec
-import com.aryan.reader.shared.pdf.trimmedRichParagraphs
+import io.github.fpqc.doxa.pdf.data.PdfTextBox
+import io.github.fpqc.doxa.pdf.data.TextStyleConfig
+import io.github.fpqc.doxa.shared.pdf.SharedPdfTextAnnotationDefaults
+import io.github.fpqc.doxa.shared.pdf.SharedPdfTextBoxSpec
+import io.github.fpqc.doxa.shared.pdf.trimmedRichParagraphs
 
 /**
  * Text-box construction (page rich text is retired: boxes are the only text

@@ -1,4 +1,4 @@
-package com.aryan.reader.paginatedreader
+package io.github.fpqc.doxa.paginatedreader
 
 internal data class TextRangeIndex(
     val pageInChapter: Int,

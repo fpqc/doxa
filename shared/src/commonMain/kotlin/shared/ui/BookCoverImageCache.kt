@@ -1,11 +1,11 @@
-package com.aryan.reader.shared.ui
+package io.github.fpqc.doxa.shared.ui
 
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.graphics.ImageBitmap
-import com.aryan.reader.shared.LIBRARY_COVER_LOG_TAG
-import com.aryan.reader.shared.reader.writeSharedReaderDiagnostic
+import io.github.fpqc.doxa.shared.LIBRARY_COVER_LOG_TAG
+import io.github.fpqc.doxa.shared.reader.writeSharedReaderDiagnostic
 import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.sync.Semaphore
 import kotlinx.coroutines.sync.withLock

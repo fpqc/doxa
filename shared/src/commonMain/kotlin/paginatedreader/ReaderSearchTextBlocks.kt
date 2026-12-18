@@ -1,10 +1,10 @@
-package com.aryan.reader.paginatedreader
+package io.github.fpqc.doxa.paginatedreader
 
-import com.aryan.reader.shared.READER_SEARCH_QUOTE_CONTEXT_CHARS
-import com.aryan.reader.shared.readerSearchCompactText
-import com.aryan.reader.shared.readerSearchCommonPrefixLength
-import com.aryan.reader.shared.readerSearchCommonSuffixLength
-import com.aryan.reader.shared.readerWordStartMatchOffsets
+import io.github.fpqc.doxa.shared.READER_SEARCH_QUOTE_CONTEXT_CHARS
+import io.github.fpqc.doxa.shared.readerSearchCompactText
+import io.github.fpqc.doxa.shared.readerSearchCommonPrefixLength
+import io.github.fpqc.doxa.shared.readerSearchCommonSuffixLength
+import io.github.fpqc.doxa.shared.readerWordStartMatchOffsets
 import kotlin.math.abs
 
 /**

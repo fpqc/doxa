@@ -1,9 +1,9 @@
-package com.aryan.reader.pdf
+package io.github.fpqc.doxa.pdf
 
-import com.aryan.reader.shared.pdf.PdfPageBounds
-import com.aryan.reader.shared.pdf.SharedPdfAndroidHighlightColors
-import com.aryan.reader.shared.pdf.SharedPdfAnnotation
-import com.aryan.reader.shared.pdf.sharedPdfHighlightAnnotation
+import io.github.fpqc.doxa.shared.pdf.PdfPageBounds
+import io.github.fpqc.doxa.shared.pdf.SharedPdfAndroidHighlightColors
+import io.github.fpqc.doxa.shared.pdf.SharedPdfAnnotation
+import io.github.fpqc.doxa.shared.pdf.sharedPdfHighlightAnnotation
 
 internal fun PdfUserHighlight.toSharedPdfHighlightAnnotation(
     normalizedBounds: List<PdfPageBounds> = emptyList(),

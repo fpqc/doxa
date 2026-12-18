@@ -1,4 +1,4 @@
-package com.aryan.reader.shared.ui
+package io.github.fpqc.doxa.shared.ui
 
 import androidx.compose.animation.core.RepeatMode
 import androidx.compose.animation.core.animateFloat
@@ -36,12 +36,12 @@ import androidx.compose.ui.unit.IntOffset
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.isSpecified
 import androidx.compose.ui.unit.sp
-import com.aryan.reader.shared.LocalEInkDisplay
-import com.aryan.reader.shared.pdf.SharedPdfRichLayoutDiag
-import com.aryan.reader.shared.pdf.SharedPdfRichTextController
-import com.aryan.reader.shared.pdf.SharedPdfRichTextLog
-import com.aryan.reader.shared.pdf.sharedPdfRichTextSelectionBounds
-import com.aryan.reader.shared.pdf.withoutTrailingSharedPdfPageBreak
+import io.github.fpqc.doxa.shared.LocalEInkDisplay
+import io.github.fpqc.doxa.shared.pdf.SharedPdfRichLayoutDiag
+import io.github.fpqc.doxa.shared.pdf.SharedPdfRichTextController
+import io.github.fpqc.doxa.shared.pdf.SharedPdfRichTextLog
+import io.github.fpqc.doxa.shared.pdf.sharedPdfRichTextSelectionBounds
+import io.github.fpqc.doxa.shared.pdf.withoutTrailingSharedPdfPageBreak
 import kotlin.math.roundToInt
 
 @Composable

@@ -1,16 +1,16 @@
-package com.aryan.reader.epubreader
+package io.github.fpqc.doxa.epubreader
 
 import android.content.Context
 import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.unit.Constraints
 import androidx.compose.ui.unit.Density
 import androidx.compose.ui.unit.sp
-import com.aryan.reader.applyBookReplacementsToHtmlDocument
-import com.aryan.reader.epub.EpubBook
-import com.aryan.reader.epub.contentFilePath
-import com.aryan.reader.loadBookReplacementPreferences
-import com.aryan.reader.paginatedreader.*
-import com.aryan.reader.shared.ReaderLocator
+import io.github.fpqc.doxa.applyBookReplacementsToHtmlDocument
+import io.github.fpqc.doxa.epub.EpubBook
+import io.github.fpqc.doxa.epub.contentFilePath
+import io.github.fpqc.doxa.loadBookReplacementPreferences
+import io.github.fpqc.doxa.paginatedreader.*
+import io.github.fpqc.doxa.shared.ReaderLocator
 import java.io.File
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Dispatchers

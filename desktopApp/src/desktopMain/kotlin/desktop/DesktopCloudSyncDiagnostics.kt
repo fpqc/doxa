@@ -1,8 +1,8 @@
-package com.aryan.reader.desktop
+package io.github.fpqc.doxa.desktop
 
-import com.aryan.reader.shared.BookItem
-import com.aryan.reader.shared.FileType
-import com.aryan.reader.shared.SharedFileCapabilities
+import io.github.fpqc.doxa.shared.BookItem
+import io.github.fpqc.doxa.shared.FileType
+import io.github.fpqc.doxa.shared.SharedFileCapabilities
 
 internal const val DesktopCloudSyncLogTag = "EpistemeCloudSync"
 internal const val DesktopCloudAnnotationSyncLogTag = "EpistemeCloudAnnotations"
@@ -63,7 +63,7 @@ internal fun BookItem.hasSameCloudReaderPosition(other: BookItem): Boolean {
         progressMatches
 }
 
-private fun com.aryan.reader.shared.FileType.usesCloudLocatorForDiagnostics(): Boolean {
+private fun io.github.fpqc.doxa.shared.FileType.usesCloudLocatorForDiagnostics(): Boolean {
     return this != FileType.PDF && this != FileType.PPTX && !SharedFileCapabilities.isComicArchive(this)
 }
 

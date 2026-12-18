@@ -1,4 +1,4 @@
-package com.aryan.reader.paginatedreader
+package io.github.fpqc.doxa.paginatedreader
 
 /**
  * Fragmentation plan for a vertically stacked list of blocks that share one height budget

@@ -1,4 +1,4 @@
-package com.aryan.reader.pdf
+package io.github.fpqc.doxa.pdf
 
 import android.content.Context
 import android.graphics.Bitmap
@@ -13,8 +13,8 @@ import android.print.PrintDocumentInfo
 import android.provider.OpenableColumns
 import android.util.LruCache
 import androidx.core.graphics.createBitmap
-import com.aryan.reader.pdf.data.PdfAnnotation
-import com.aryan.reader.pdf.data.PdfTextBox
+import io.github.fpqc.doxa.pdf.data.PdfAnnotation
+import io.github.fpqc.doxa.pdf.data.PdfTextBox
 import io.legere.pdfiumandroid.suspend.PdfiumCoreKt
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
@@ -252,7 +252,7 @@ internal fun generateShortId(): String {
 internal fun getSuggestedFilename(originalName: String?, isAnnotated: Boolean): String {
     // Single source of truth lives in shared (SharedPdfExportFilenames) so iOS share/save uses
     // the identical suggested-name logic; Android remains the benchmark behavior.
-    return com.aryan.reader.shared.pdf.suggestSharedPdfExportFilename(
+    return io.github.fpqc.doxa.shared.pdf.suggestSharedPdfExportFilename(
         originalName = originalName,
         isAnnotated = isAnnotated,
         randomSuffix = Random.nextInt(1000, 9999),

@@ -1,9 +1,9 @@
-package com.aryan.reader.shared.ios
+package io.github.fpqc.doxa.shared.ios
 
-import com.aryan.reader.shared.BookItem
-import com.aryan.reader.shared.search.SharedGlobalSearchBookResult
-import com.aryan.reader.shared.search.SharedGlobalSearchCoordinator
-import com.aryan.reader.shared.search.SharedGlobalSearchStorage
+import io.github.fpqc.doxa.shared.BookItem
+import io.github.fpqc.doxa.shared.search.SharedGlobalSearchBookResult
+import io.github.fpqc.doxa.shared.search.SharedGlobalSearchCoordinator
+import io.github.fpqc.doxa.shared.search.SharedGlobalSearchStorage
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.sync.withLock

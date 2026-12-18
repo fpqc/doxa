@@ -1,8 +1,8 @@
-package com.aryan.reader.desktop
+package io.github.fpqc.doxa.desktop
 
-import com.aryan.reader.shared.BookItem
-import com.aryan.reader.shared.FileType
-import com.aryan.reader.shared.pdf.SharedPdfReflowHtml
+import io.github.fpqc.doxa.shared.BookItem
+import io.github.fpqc.doxa.shared.FileType
+import io.github.fpqc.doxa.shared.pdf.SharedPdfReflowHtml
 import java.io.File
 
 private const val DesktopPdfReflowSuffix = "_reflow"

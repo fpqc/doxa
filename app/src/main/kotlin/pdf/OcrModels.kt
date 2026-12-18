@@ -17,7 +17,7 @@
  *
  * mail: epistemereader@gmail.com
  */
-package com.aryan.reader.pdf.ocr
+package io.github.fpqc.doxa.pdf.ocr
 
 import android.graphics.Rect
 

@@ -1,4 +1,4 @@
-package com.aryan.reader.shared.opds
+package io.github.fpqc.doxa.shared.opds
 
 import kotlin.test.Test
 import kotlin.test.assertEquals

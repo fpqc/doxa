@@ -1,9 +1,9 @@
-package com.aryan.reader.shared
+package io.github.fpqc.doxa.shared
 
 import androidx.compose.ui.graphics.Color
-import com.aryan.reader.shared.pdf.SharedPdfHighlighterPalette
-import com.aryan.reader.shared.reader.ReaderSettings
-import com.aryan.reader.shared.reader.ReaderSearchOptions
+import io.github.fpqc.doxa.shared.pdf.SharedPdfHighlighterPalette
+import io.github.fpqc.doxa.shared.reader.ReaderSettings
+import io.github.fpqc.doxa.shared.reader.ReaderSearchOptions
 
 sealed interface LibraryAction {
     data class SearchChanged(val query: String) : LibraryAction

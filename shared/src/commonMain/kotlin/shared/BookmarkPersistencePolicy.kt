@@ -1,4 +1,4 @@
-package com.aryan.reader.shared
+package io.github.fpqc.doxa.shared
 
 /**
  * Shared bookmark/highlight persistence policy for mobile readers (Android

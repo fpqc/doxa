@@ -1,4 +1,4 @@
-package com.aryan.reader.search
+package io.github.fpqc.doxa.search
 
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertTrue

@@ -1,4 +1,4 @@
-package com.aryan.reader.shared.ui
+package io.github.fpqc.doxa.shared.ui
 
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.background
@@ -80,10 +80,10 @@ import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
-import com.aryan.reader.shared.AppFontPreference
-import com.aryan.reader.shared.CustomFontItem
-import com.aryan.reader.shared.SharedGoogleFontsDownloadOutcome
-import com.aryan.reader.shared.googleFontFamilyName
+import io.github.fpqc.doxa.shared.AppFontPreference
+import io.github.fpqc.doxa.shared.CustomFontItem
+import io.github.fpqc.doxa.shared.SharedGoogleFontsDownloadOutcome
+import io.github.fpqc.doxa.shared.googleFontFamilyName
 
 data class SharedAndroidUtilityLinkStrings(
     val title: String,

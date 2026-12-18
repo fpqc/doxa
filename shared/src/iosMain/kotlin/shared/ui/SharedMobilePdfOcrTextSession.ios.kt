@@ -1,9 +1,9 @@
-package com.aryan.reader.shared.ui
+package io.github.fpqc.doxa.shared.ui
 
-import com.aryan.reader.shared.BookItem
-import com.aryan.reader.shared.pdf.IosPdfOcrLanguagePreferences
-import com.aryan.reader.shared.pdf.IosPdfOcrTextPageSession
-import com.aryan.reader.shared.pdf.PdfTextPageSession
+import io.github.fpqc.doxa.shared.BookItem
+import io.github.fpqc.doxa.shared.pdf.IosPdfOcrLanguagePreferences
+import io.github.fpqc.doxa.shared.pdf.IosPdfOcrTextPageSession
+import io.github.fpqc.doxa.shared.pdf.PdfTextPageSession
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
 

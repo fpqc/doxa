@@ -1,10 +1,10 @@
-package com.aryan.reader.desktop
+package io.github.fpqc.doxa.desktop
 
-import com.aryan.reader.shared.ReaderAiByokSettings
-import com.aryan.reader.shared.SharedFeaturePolicy
-import com.aryan.reader.shared.SharedLegalLinks
-import com.aryan.reader.shared.SharedLegalProfile
-import com.aryan.reader.shared.sharedLegalLinksForProfile
+import io.github.fpqc.doxa.shared.ReaderAiByokSettings
+import io.github.fpqc.doxa.shared.SharedFeaturePolicy
+import io.github.fpqc.doxa.shared.SharedLegalLinks
+import io.github.fpqc.doxa.shared.SharedLegalProfile
+import io.github.fpqc.doxa.shared.sharedLegalLinksForProfile
 
 internal const val DesktopFlavorProperty = "episteme.desktop.flavor"
 internal const val DesktopVersionProperty = "episteme.desktop.version"

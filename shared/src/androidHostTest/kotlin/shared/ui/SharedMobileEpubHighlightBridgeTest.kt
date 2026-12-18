@@ -1,9 +1,9 @@
-package com.aryan.reader.shared.ui
+package io.github.fpqc.doxa.shared.ui
 
 import androidx.compose.ui.graphics.toArgb
-import com.aryan.reader.shared.HighlightColor
-import com.aryan.reader.shared.HighlightStyle
-import com.aryan.reader.shared.UserHighlight
+import io.github.fpqc.doxa.shared.HighlightColor
+import io.github.fpqc.doxa.shared.HighlightStyle
+import io.github.fpqc.doxa.shared.UserHighlight
 import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertFalse
@@ -76,7 +76,7 @@ class SharedMobileEpubHighlightBridgeTest {
             colorArgb = 0xFF388E3C.toInt(),
             chapterIndex = 3,
             style = HighlightStyle.UNDERLINE,
-            locator = com.aryan.reader.shared.ReaderLocator(
+            locator = io.github.fpqc.doxa.shared.ReaderLocator(
                 chapterIndex = 3,
                 pageIndex = 7,
                 startOffset = 100,

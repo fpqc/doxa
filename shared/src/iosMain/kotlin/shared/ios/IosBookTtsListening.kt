@@ -4,71 +4,71 @@
     ExperimentalCoroutinesApi::class,
 )
 
-package com.aryan.reader.shared.ios
+package io.github.fpqc.doxa.shared.ios
 
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateMapOf
 import androidx.compose.runtime.derivedStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
-import com.aryan.reader.shared.BookItem
-import com.aryan.reader.shared.FileType
-import com.aryan.reader.shared.ReaderTtsReplacementEngine
-import com.aryan.reader.shared.ReaderTtsReplacementPreferences
-import com.aryan.reader.shared.SharedListenAudioSource
-import com.aryan.reader.shared.SharedListenMediaOverlayInfo
-import com.aryan.reader.shared.isOverlay
-import com.aryan.reader.shared.toSharedListenTtsSnapshot
-import com.aryan.reader.shared.resolveSharedListenAudioSource
-import com.aryan.reader.shared.sharedListenMediaOverlayInfo
-import com.aryan.reader.shared.reader.SharedMediaOverlayDocument
-import com.aryan.reader.shared.reader.SharedMediaOverlayDocumentCache
-import com.aryan.reader.shared.reader.SharedMediaOverlayIndex
-import com.aryan.reader.shared.reader.SharedMediaOverlayPlayback
-import com.aryan.reader.shared.reader.SharedMediaOverlayPlaybackState
-import com.aryan.reader.shared.reader.SharedMediaOverlayProjection
-import com.aryan.reader.shared.reader.SharedMediaOverlayProjectionSource
-import com.aryan.reader.shared.reader.SharedMediaOverlaySession
-import com.aryan.reader.shared.reader.IosMediaOverlayNarrationProgressStore
-import com.aryan.reader.shared.reader.IosSharedMediaOverlayPlayback
-import com.aryan.reader.shared.reader.iosMediaOverlaySmilReaderFor
-import com.aryan.reader.shared.reader.loadSharedEpubMediaOverlayIndex
-import com.aryan.reader.shared.reader.sharedMediaOverlaySpineItemIndexByChapter
-import com.aryan.reader.shared.reader.sharedMediaOverlaySpineItemsInReadingOrder
-import com.aryan.reader.shared.LocalTtsInterruptionAction
-import com.aryan.reader.shared.LocalTtsInterruptionEvent
-import com.aryan.reader.shared.LocalTtsInterruptionState
-import com.aryan.reader.shared.SharedBookTtsListenState
-import com.aryan.reader.shared.SharedBookTtsListeningProgress
-import com.aryan.reader.shared.SharedTtsListenStartPolicy
-import com.aryan.reader.shared.calculateSharedTtsAudiobookProgress
-import com.aryan.reader.shared.currentTimestamp
-import com.aryan.reader.shared.advanceSharedSleepTimer
-import com.aryan.reader.shared.reduce
-import com.aryan.reader.shared.splitSharedTtsListenChunks
-import com.aryan.reader.shared.reader.loadSharedEpubTtsChapters
-import com.aryan.reader.shared.pdf.IosPdfiumRuntime
-import com.aryan.reader.shared.pdf.PdfTextProcessing
-import com.aryan.reader.shared.pdfium.c.FPDF_DOCUMENT
-import com.aryan.reader.shared.pdfium.c.FPDF_CloseDocument
-import com.aryan.reader.shared.pdfium.c.FPDF_ClosePage
-import com.aryan.reader.shared.pdfium.c.FPDF_GetPageCount
-import com.aryan.reader.shared.pdfium.c.FPDF_LoadDocument
-import com.aryan.reader.shared.pdfium.c.FPDF_LoadPage
-import com.aryan.reader.shared.pdfium.c.FPDFText_ClosePage
-import com.aryan.reader.shared.pdfium.c.FPDFText_CountChars
-import com.aryan.reader.shared.pdfium.c.FPDFText_GetText
-import com.aryan.reader.shared.pdfium.c.FPDFText_LoadPage
-import com.aryan.reader.shared.ReaderTtsProgress
-import com.aryan.reader.shared.SHARED_TTS_PLAYBACK_SOURCE_AUDIOBOOK
-import com.aryan.reader.shared.SharedTtsEngine
-import com.aryan.reader.shared.SharedTtsListenSavedProgress
-import com.aryan.reader.shared.SharedTtsPlaybackSnapshot
-import com.aryan.reader.shared.toSharedBookTtsListenState
-import com.aryan.reader.shared.SharedOverlayClipChunkSpan
-import com.aryan.reader.shared.sharedOverlayClipChunkSpans
-import com.aryan.reader.shared.sharedOverlayTranscriptChunkIndex
-import com.aryan.reader.shared.sharedTtsTranscriptWindow
+import io.github.fpqc.doxa.shared.BookItem
+import io.github.fpqc.doxa.shared.FileType
+import io.github.fpqc.doxa.shared.ReaderTtsReplacementEngine
+import io.github.fpqc.doxa.shared.ReaderTtsReplacementPreferences
+import io.github.fpqc.doxa.shared.SharedListenAudioSource
+import io.github.fpqc.doxa.shared.SharedListenMediaOverlayInfo
+import io.github.fpqc.doxa.shared.isOverlay
+import io.github.fpqc.doxa.shared.toSharedListenTtsSnapshot
+import io.github.fpqc.doxa.shared.resolveSharedListenAudioSource
+import io.github.fpqc.doxa.shared.sharedListenMediaOverlayInfo
+import io.github.fpqc.doxa.shared.reader.SharedMediaOverlayDocument
+import io.github.fpqc.doxa.shared.reader.SharedMediaOverlayDocumentCache
+import io.github.fpqc.doxa.shared.reader.SharedMediaOverlayIndex
+import io.github.fpqc.doxa.shared.reader.SharedMediaOverlayPlayback
+import io.github.fpqc.doxa.shared.reader.SharedMediaOverlayPlaybackState
+import io.github.fpqc.doxa.shared.reader.SharedMediaOverlayProjection
+import io.github.fpqc.doxa.shared.reader.SharedMediaOverlayProjectionSource
+import io.github.fpqc.doxa.shared.reader.SharedMediaOverlaySession
+import io.github.fpqc.doxa.shared.reader.IosMediaOverlayNarrationProgressStore
+import io.github.fpqc.doxa.shared.reader.IosSharedMediaOverlayPlayback
+import io.github.fpqc.doxa.shared.reader.iosMediaOverlaySmilReaderFor
+import io.github.fpqc.doxa.shared.reader.loadSharedEpubMediaOverlayIndex
+import io.github.fpqc.doxa.shared.reader.sharedMediaOverlaySpineItemIndexByChapter
+import io.github.fpqc.doxa.shared.reader.sharedMediaOverlaySpineItemsInReadingOrder
+import io.github.fpqc.doxa.shared.LocalTtsInterruptionAction
+import io.github.fpqc.doxa.shared.LocalTtsInterruptionEvent
+import io.github.fpqc.doxa.shared.LocalTtsInterruptionState
+import io.github.fpqc.doxa.shared.SharedBookTtsListenState
+import io.github.fpqc.doxa.shared.SharedBookTtsListeningProgress
+import io.github.fpqc.doxa.shared.SharedTtsListenStartPolicy
+import io.github.fpqc.doxa.shared.calculateSharedTtsAudiobookProgress
+import io.github.fpqc.doxa.shared.currentTimestamp
+import io.github.fpqc.doxa.shared.advanceSharedSleepTimer
+import io.github.fpqc.doxa.shared.reduce
+import io.github.fpqc.doxa.shared.splitSharedTtsListenChunks
+import io.github.fpqc.doxa.shared.reader.loadSharedEpubTtsChapters
+import io.github.fpqc.doxa.shared.pdf.IosPdfiumRuntime
+import io.github.fpqc.doxa.shared.pdf.PdfTextProcessing
+import io.github.fpqc.doxa.shared.pdfium.c.FPDF_DOCUMENT
+import io.github.fpqc.doxa.shared.pdfium.c.FPDF_CloseDocument
+import io.github.fpqc.doxa.shared.pdfium.c.FPDF_ClosePage
+import io.github.fpqc.doxa.shared.pdfium.c.FPDF_GetPageCount
+import io.github.fpqc.doxa.shared.pdfium.c.FPDF_LoadDocument
+import io.github.fpqc.doxa.shared.pdfium.c.FPDF_LoadPage
+import io.github.fpqc.doxa.shared.pdfium.c.FPDFText_ClosePage
+import io.github.fpqc.doxa.shared.pdfium.c.FPDFText_CountChars
+import io.github.fpqc.doxa.shared.pdfium.c.FPDFText_GetText
+import io.github.fpqc.doxa.shared.pdfium.c.FPDFText_LoadPage
+import io.github.fpqc.doxa.shared.ReaderTtsProgress
+import io.github.fpqc.doxa.shared.SHARED_TTS_PLAYBACK_SOURCE_AUDIOBOOK
+import io.github.fpqc.doxa.shared.SharedTtsEngine
+import io.github.fpqc.doxa.shared.SharedTtsListenSavedProgress
+import io.github.fpqc.doxa.shared.SharedTtsPlaybackSnapshot
+import io.github.fpqc.doxa.shared.toSharedBookTtsListenState
+import io.github.fpqc.doxa.shared.SharedOverlayClipChunkSpan
+import io.github.fpqc.doxa.shared.sharedOverlayClipChunkSpans
+import io.github.fpqc.doxa.shared.sharedOverlayTranscriptChunkIndex
+import io.github.fpqc.doxa.shared.sharedTtsTranscriptWindow
 import kotlinx.cinterop.ExperimentalForeignApi
 import kotlinx.cinterop.ObjCSignatureOverride
 import kotlinx.cinterop.CValue
@@ -101,16 +101,16 @@ import kotlinx.serialization.json.jsonObject
 import kotlinx.serialization.json.longOrNull
 import kotlinx.serialization.json.put
 import kotlinx.serialization.serializer
-import com.aryan.reader.shared.ReaderTtsVoiceOverride
-import com.aryan.reader.shared.ui.SharedMobileEpubLocalTtsState
-import com.aryan.reader.shared.ui.SharedMobileEpubVoice
-import com.aryan.reader.shared.ui.iosTtsLanguageDisplayName
-import com.aryan.reader.shared.ui.iosTtsVoiceQuality
-import com.aryan.reader.shared.ui.sortedForTtsDisplay
-import com.aryan.reader.shared.ui.SHARED_MOBILE_TTS_SAMPLE_DEFAULT
-import com.aryan.reader.shared.ui.effectiveSharedMobileTtsSampleText
-import com.aryan.reader.shared.ui.sanitizeSharedMobileTtsSampleText
-import com.aryan.reader.shared.ui.toggleSharedMobileTtsVoiceFavorite
+import io.github.fpqc.doxa.shared.ReaderTtsVoiceOverride
+import io.github.fpqc.doxa.shared.ui.SharedMobileEpubLocalTtsState
+import io.github.fpqc.doxa.shared.ui.SharedMobileEpubVoice
+import io.github.fpqc.doxa.shared.ui.iosTtsLanguageDisplayName
+import io.github.fpqc.doxa.shared.ui.iosTtsVoiceQuality
+import io.github.fpqc.doxa.shared.ui.sortedForTtsDisplay
+import io.github.fpqc.doxa.shared.ui.SHARED_MOBILE_TTS_SAMPLE_DEFAULT
+import io.github.fpqc.doxa.shared.ui.effectiveSharedMobileTtsSampleText
+import io.github.fpqc.doxa.shared.ui.sanitizeSharedMobileTtsSampleText
+import io.github.fpqc.doxa.shared.ui.toggleSharedMobileTtsVoiceFavorite
 import platform.AVFAudio.AVSpeechBoundary
 import platform.AVFAudio.AVSpeechSynthesizer
 import platform.AVFAudio.AVSpeechSynthesizerDelegateProtocol
@@ -224,7 +224,7 @@ internal class IosBookTtsListeningController(
      * it owns content, resume policy, per-book progress and the sleep timer, and delegates all
      * synthesis to [localEngine].
      */
-    private val localEngine: com.aryan.reader.shared.ui.SharedMobileEpubLocalTts,
+    private val localEngine: io.github.fpqc.doxa.shared.ui.SharedMobileEpubLocalTts,
     /**
      * The app's cloud engine, the same instance the in-book reader drives.
      *
@@ -233,7 +233,7 @@ internal class IosBookTtsListeningController(
      * objects, so Listen picks which one to drive. Null means this build serves no cloud speech,
      * and every session falls back to the device engine.
      */
-    private val cloudTts: com.aryan.reader.shared.ui.SharedMobileEpubCloudTts? = null,
+    private val cloudTts: io.github.fpqc.doxa.shared.ui.SharedMobileEpubCloudTts? = null,
     /**
      * Cloud voice id for a Listen session, from the shared cloud settings.
      *
@@ -245,7 +245,7 @@ internal class IosBookTtsListeningController(
     initialCloudVoiceIdentifier: String? = null,
     /**
      * Whether Listen speaks with cloud speech, already resolved from the tri-state rule in
-     * [com.aryan.reader.shared.ReaderTtsEngineOverride] by the host (which owns the store).
+     * [io.github.fpqc.doxa.shared.ReaderTtsEngineOverride] by the host (which owns the store).
      */
     initialCloudModeEnabled: Boolean = false,
     /** Persists a Listen engine-mode change. The host owns the backing store. */
@@ -1368,7 +1368,7 @@ internal class IosBookTtsListeningController(
         if (chunks.isEmpty()) return
         val safeChunk = chunkIndex.coerceIn(0, chunks.lastIndex)
         val engineChunks = chunks.map { chunk ->
-            com.aryan.reader.shared.ReaderTtsChunk(
+            io.github.fpqc.doxa.shared.ReaderTtsChunk(
                 index = 0,
                 pageIndex = 0,
                 chapterIndex = currentChapterIndex,

@@ -1,4 +1,4 @@
-package com.aryan.reader.paginatedreader
+package io.github.fpqc.doxa.paginatedreader
 
 import org.jsoup.nodes.Element
 import org.jsoup.nodes.Node

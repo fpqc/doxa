@@ -3,9 +3,9 @@
     "UnusedVariable", "Unused", "SimplifyBooleanWithConstants", "KotlinConstantConditions"
 )
 
-package com.aryan.reader.epubreader
+package io.github.fpqc.doxa.epubreader
 
-import com.aryan.reader.isModBuild
+import io.github.fpqc.doxa.isModBuild
 import kotlinx.serialization.ExperimentalSerializationApi
 
 import android.content.Context
@@ -24,9 +24,9 @@ import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.unit.Dp
 import androidx.core.content.edit
 import androidx.media3.common.util.UnstableApi
-import com.aryan.reader.BuildConfig
-import com.aryan.reader.shared.loadAndroidReaderLookupUsesAiDictionary
-import com.aryan.reader.shared.saveAndroidReaderLookupUsesAiDictionary
+import io.github.fpqc.doxa.BuildConfig
+import io.github.fpqc.doxa.shared.loadAndroidReaderLookupUsesAiDictionary
+import io.github.fpqc.doxa.shared.saveAndroidReaderLookupUsesAiDictionary
 import kotlinx.coroutines.flow.filter
 import kotlin.math.max
 import kotlin.math.min

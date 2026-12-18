@@ -1,4 +1,4 @@
-package com.aryan.reader.shared.ui
+package io.github.fpqc.doxa.shared.ui
 
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.height
@@ -25,29 +25,29 @@ import androidx.compose.ui.unit.IntOffset
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.isSpecified
 import androidx.compose.ui.unit.sp
-import com.aryan.reader.paginatedreader.EpubChapterTextIndex
-import com.aryan.reader.paginatedreader.ReaderCfiPoint
-import com.aryan.reader.paginatedreader.SemanticBlock
-import com.aryan.reader.paginatedreader.SemanticHeader
-import com.aryan.reader.paginatedreader.SemanticImage
-import com.aryan.reader.paginatedreader.SemanticList
-import com.aryan.reader.paginatedreader.SemanticMath
-import com.aryan.reader.paginatedreader.SemanticParagraph
-import com.aryan.reader.paginatedreader.SemanticTable
-import com.aryan.reader.paginatedreader.SemanticTextBlock
-import com.aryan.reader.paginatedreader.readerCfiPathStrictlyBetween
-import com.aryan.reader.paginatedreader.readerCfiPointOrNull
-import com.aryan.reader.shared.HighlightStyle
-import com.aryan.reader.shared.ReaderLocator
-import com.aryan.reader.shared.UserHighlight
-import com.aryan.reader.shared.epubHighlightColorTag
-import com.aryan.reader.shared.legacyEpubHighlightColorForArgb
-import com.aryan.reader.shared.reader.ReaderPage
-import com.aryan.reader.shared.reader.ReaderSettings
-import com.aryan.reader.shared.sharedNativeFontSizeSp
-import com.aryan.reader.shared.reader.SharedEpubCutoffDiagnosticsTag
-import com.aryan.reader.shared.reader.SharedReaderTextAlign
-import com.aryan.reader.shared.reader.logSharedReaderDiagnostic
+import io.github.fpqc.doxa.paginatedreader.EpubChapterTextIndex
+import io.github.fpqc.doxa.paginatedreader.ReaderCfiPoint
+import io.github.fpqc.doxa.paginatedreader.SemanticBlock
+import io.github.fpqc.doxa.paginatedreader.SemanticHeader
+import io.github.fpqc.doxa.paginatedreader.SemanticImage
+import io.github.fpqc.doxa.paginatedreader.SemanticList
+import io.github.fpqc.doxa.paginatedreader.SemanticMath
+import io.github.fpqc.doxa.paginatedreader.SemanticParagraph
+import io.github.fpqc.doxa.paginatedreader.SemanticTable
+import io.github.fpqc.doxa.paginatedreader.SemanticTextBlock
+import io.github.fpqc.doxa.paginatedreader.readerCfiPathStrictlyBetween
+import io.github.fpqc.doxa.paginatedreader.readerCfiPointOrNull
+import io.github.fpqc.doxa.shared.HighlightStyle
+import io.github.fpqc.doxa.shared.ReaderLocator
+import io.github.fpqc.doxa.shared.UserHighlight
+import io.github.fpqc.doxa.shared.epubHighlightColorTag
+import io.github.fpqc.doxa.shared.legacyEpubHighlightColorForArgb
+import io.github.fpqc.doxa.shared.reader.ReaderPage
+import io.github.fpqc.doxa.shared.reader.ReaderSettings
+import io.github.fpqc.doxa.shared.sharedNativeFontSizeSp
+import io.github.fpqc.doxa.shared.reader.SharedEpubCutoffDiagnosticsTag
+import io.github.fpqc.doxa.shared.reader.SharedReaderTextAlign
+import io.github.fpqc.doxa.shared.reader.logSharedReaderDiagnostic
 import kotlin.math.abs
 import kotlin.math.roundToInt
 
@@ -1315,7 +1315,7 @@ internal fun SharedNativeReaderTextSelection.toReaderLocator(): ReaderLocator {
 }
 
 internal fun sharedNativeListMarker(index: Int, isOrdered: Boolean, listStyleType: String?): String {
-    return com.aryan.reader.paginatedreader.readerListMarker(listStyleType, index + 1, isOrdered)
+    return io.github.fpqc.doxa.paginatedreader.readerListMarker(listStyleType, index + 1, isOrdered)
         ?.trimEnd()
         .orEmpty()
 }

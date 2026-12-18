@@ -1,4 +1,4 @@
-package com.aryan.reader.shared.ui
+package io.github.fpqc.doxa.shared.ui
 
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
@@ -64,17 +64,17 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.compose.ui.window.Dialog
 import androidx.compose.ui.window.DialogProperties
-import com.aryan.reader.shared.DoxaThemeSeed
-import com.aryan.reader.shared.AppContrastOption
-import com.aryan.reader.shared.AppThemeMode
-import com.aryan.reader.shared.CustomAppTheme
-import com.aryan.reader.shared.EInkAppearance
-import com.aryan.reader.shared.EInkPanelType
-import com.aryan.reader.shared.LocalEInkDisplay
-import com.aryan.reader.shared.LocalEInkDisplayController
-import com.aryan.reader.shared.toEInkGrey
-import com.aryan.reader.shared.SharedEInkTheme
-import com.aryan.reader.shared.rememberEInkDisplayController
+import io.github.fpqc.doxa.shared.DoxaThemeSeed
+import io.github.fpqc.doxa.shared.AppContrastOption
+import io.github.fpqc.doxa.shared.AppThemeMode
+import io.github.fpqc.doxa.shared.CustomAppTheme
+import io.github.fpqc.doxa.shared.EInkAppearance
+import io.github.fpqc.doxa.shared.EInkPanelType
+import io.github.fpqc.doxa.shared.LocalEInkDisplay
+import io.github.fpqc.doxa.shared.LocalEInkDisplayController
+import io.github.fpqc.doxa.shared.toEInkGrey
+import io.github.fpqc.doxa.shared.SharedEInkTheme
+import io.github.fpqc.doxa.shared.rememberEInkDisplayController
 import com.materialkolor.PaletteStyle
 import com.materialkolor.dynamicColorScheme
 import kotlin.random.Random

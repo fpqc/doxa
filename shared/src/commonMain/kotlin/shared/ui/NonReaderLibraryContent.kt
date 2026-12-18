@@ -1,4 +1,4 @@
-package com.aryan.reader.shared.ui
+package io.github.fpqc.doxa.shared.ui
 
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.ExperimentalFoundationApi
@@ -75,17 +75,17 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
-import com.aryan.reader.shared.BookItem
-import com.aryan.reader.shared.FileType
-import com.aryan.reader.shared.LibraryFilters
-import com.aryan.reader.shared.ReadStatusFilter
-import com.aryan.reader.shared.Shelf
-import com.aryan.reader.shared.ShelfType
-import com.aryan.reader.shared.SortOrder
-import com.aryan.reader.shared.cardAuthor
-import com.aryan.reader.shared.cardTitle
-import com.aryan.reader.shared.isOpdsStream
-import com.aryan.reader.shared.progressPercentValue
+import io.github.fpqc.doxa.shared.BookItem
+import io.github.fpqc.doxa.shared.FileType
+import io.github.fpqc.doxa.shared.LibraryFilters
+import io.github.fpqc.doxa.shared.ReadStatusFilter
+import io.github.fpqc.doxa.shared.Shelf
+import io.github.fpqc.doxa.shared.ShelfType
+import io.github.fpqc.doxa.shared.SortOrder
+import io.github.fpqc.doxa.shared.cardAuthor
+import io.github.fpqc.doxa.shared.cardTitle
+import io.github.fpqc.doxa.shared.isOpdsStream
+import io.github.fpqc.doxa.shared.progressPercentValue
 
 
 @Composable

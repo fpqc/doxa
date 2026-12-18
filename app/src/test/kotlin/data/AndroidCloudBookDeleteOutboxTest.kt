@@ -1,6 +1,6 @@
-package com.aryan.reader.data
+package io.github.fpqc.doxa.data
 
-import com.aryan.reader.shared.CloudBookTombstone
+import io.github.fpqc.doxa.shared.CloudBookTombstone
 import io.mockk.every
 import io.mockk.mockk
 import io.mockk.verify

@@ -1,4 +1,4 @@
-package com.aryan.reader.shared.reader
+package io.github.fpqc.doxa.shared.reader
 
 import androidx.compose.ui.text.ParagraphStyle
 import androidx.compose.ui.text.SpanStyle
@@ -10,15 +10,15 @@ import androidx.compose.ui.text.style.LineBreak
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.em
 import androidx.compose.ui.unit.sp
-import com.aryan.reader.paginatedreader.CssStyle
-import com.aryan.reader.paginatedreader.SemanticHeader
-import com.aryan.reader.paginatedreader.SemanticParagraph
-import com.aryan.reader.paginatedreader.lineHeightWithRubyReserve
-import com.aryan.reader.paginatedreader.resolveReaderBlockFontFamily
-import com.aryan.reader.paginatedreader.resolveReaderBlockFontWeight
-import com.aryan.reader.shared.sharedNativeFontSizeSp
-import com.aryan.reader.shared.sharedPaginationLineHeightMultiplier
-import com.aryan.reader.shared.ui.sharedNativeParagraphStyle
+import io.github.fpqc.doxa.paginatedreader.CssStyle
+import io.github.fpqc.doxa.paginatedreader.SemanticHeader
+import io.github.fpqc.doxa.paginatedreader.SemanticParagraph
+import io.github.fpqc.doxa.paginatedreader.lineHeightWithRubyReserve
+import io.github.fpqc.doxa.paginatedreader.resolveReaderBlockFontFamily
+import io.github.fpqc.doxa.paginatedreader.resolveReaderBlockFontWeight
+import io.github.fpqc.doxa.shared.sharedNativeFontSizeSp
+import io.github.fpqc.doxa.shared.sharedPaginationLineHeightMultiplier
+import io.github.fpqc.doxa.shared.ui.sharedNativeParagraphStyle
 import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertNull

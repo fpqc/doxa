@@ -1,8 +1,8 @@
-package com.aryan.reader.desktop
+package io.github.fpqc.doxa.desktop
 
-import com.aryan.reader.shared.CloudBookTombstone
-import com.aryan.reader.shared.FileType
-import com.aryan.reader.shared.sharedCloudBookContentFileName
+import io.github.fpqc.doxa.shared.CloudBookTombstone
+import io.github.fpqc.doxa.shared.FileType
+import io.github.fpqc.doxa.shared.sharedCloudBookContentFileName
 import kotlinx.coroutines.runBlocking
 import java.io.File
 import java.nio.file.Files

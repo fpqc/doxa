@@ -1,14 +1,14 @@
-package com.aryan.reader
+package io.github.fpqc.doxa
 
-import com.aryan.reader.data.BookShelfCrossRef
-import com.aryan.reader.data.BookTagCrossRef
-import com.aryan.reader.data.RecentFileItem
-import com.aryan.reader.data.ShelfEntity
-import com.aryan.reader.data.TagEntity
-import com.aryan.reader.shared.LibraryFeatureState
-import com.aryan.reader.shared.applyLibraryFilters as sharedApplyLibraryFilters
-import com.aryan.reader.shared.filterBySearch as sharedFilterBySearch
-import com.aryan.reader.shared.sortBooks as sharedSortBooks
+import io.github.fpqc.doxa.data.BookShelfCrossRef
+import io.github.fpqc.doxa.data.BookTagCrossRef
+import io.github.fpqc.doxa.data.RecentFileItem
+import io.github.fpqc.doxa.data.ShelfEntity
+import io.github.fpqc.doxa.data.TagEntity
+import io.github.fpqc.doxa.shared.LibraryFeatureState
+import io.github.fpqc.doxa.shared.applyLibraryFilters as sharedApplyLibraryFilters
+import io.github.fpqc.doxa.shared.filterBySearch as sharedFilterBySearch
+import io.github.fpqc.doxa.shared.sortBooks as sharedSortBooks
 
 fun interface FolderPathResolver {
     fun relativeFolderSegments(item: RecentFileItem): List<String>
@@ -192,6 +192,6 @@ internal fun sortFiles(
     files.mapSharedResults(sharedSortBooks(mapper.map(files), sortOrder), byId)
 
 private fun List<RecentFileItem>.mapSharedResults(
-    sharedBooks: List<com.aryan.reader.shared.BookItem>,
+    sharedBooks: List<io.github.fpqc.doxa.shared.BookItem>,
     byId: Map<String, RecentFileItem> = associateBy { it.bookId },
 ): List<RecentFileItem> = sharedBooks.mapNotNull { byId[it.id] }

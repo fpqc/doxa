@@ -1,7 +1,7 @@
-package com.aryan.reader
+package io.github.fpqc.doxa
 
-import com.aryan.reader.data.BookMetadata
-import com.aryan.reader.data.RecentFileItem
+import io.github.fpqc.doxa.data.BookMetadata
+import io.github.fpqc.doxa.data.RecentFileItem
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertTrue

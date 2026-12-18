@@ -1,4 +1,4 @@
-package com.aryan.reader.shared.ui
+package io.github.fpqc.doxa.shared.ui
 
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.size
@@ -8,20 +8,20 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.layout.LayoutCoordinates
 import androidx.compose.ui.layout.positionInRoot
 import androidx.compose.ui.text.TextLayoutResult
-import com.aryan.reader.paginatedreader.SemanticBlock
-import com.aryan.reader.paginatedreader.SemanticFlexContainer
-import com.aryan.reader.paginatedreader.SemanticHeader
-import com.aryan.reader.paginatedreader.SemanticImage
-import com.aryan.reader.paginatedreader.SemanticList
-import com.aryan.reader.paginatedreader.SemanticListItem
-import com.aryan.reader.paginatedreader.SemanticMath
-import com.aryan.reader.paginatedreader.SemanticParagraph
-import com.aryan.reader.paginatedreader.SemanticSpacer
-import com.aryan.reader.paginatedreader.SemanticTable
-import com.aryan.reader.paginatedreader.SemanticTextBlock
-import com.aryan.reader.paginatedreader.SemanticWrappingBlock
-import com.aryan.reader.shared.UserHighlight
-import com.aryan.reader.shared.reader.ReaderPage
+import io.github.fpqc.doxa.paginatedreader.SemanticBlock
+import io.github.fpqc.doxa.paginatedreader.SemanticFlexContainer
+import io.github.fpqc.doxa.paginatedreader.SemanticHeader
+import io.github.fpqc.doxa.paginatedreader.SemanticImage
+import io.github.fpqc.doxa.paginatedreader.SemanticList
+import io.github.fpqc.doxa.paginatedreader.SemanticListItem
+import io.github.fpqc.doxa.paginatedreader.SemanticMath
+import io.github.fpqc.doxa.paginatedreader.SemanticParagraph
+import io.github.fpqc.doxa.paginatedreader.SemanticSpacer
+import io.github.fpqc.doxa.paginatedreader.SemanticTable
+import io.github.fpqc.doxa.paginatedreader.SemanticTextBlock
+import io.github.fpqc.doxa.paginatedreader.SemanticWrappingBlock
+import io.github.fpqc.doxa.shared.UserHighlight
+import io.github.fpqc.doxa.shared.reader.ReaderPage
 import kotlin.math.roundToInt
 
 internal data class SharedNativeContentFit(

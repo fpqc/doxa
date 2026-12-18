@@ -1,10 +1,10 @@
-package com.aryan.reader.pdf
+package io.github.fpqc.doxa.pdf
 
 import androidx.compose.ui.graphics.Color
-import com.aryan.reader.pdf.data.VirtualPage
-import com.aryan.reader.shared.ReaderTheme
-import com.aryan.reader.shared.pdf.PdfReverseColorMode
-import com.aryan.reader.shared.pdf.pdfThumbnailNeedsBakedPreserve
+import io.github.fpqc.doxa.pdf.data.VirtualPage
+import io.github.fpqc.doxa.shared.ReaderTheme
+import io.github.fpqc.doxa.shared.pdf.PdfReverseColorMode
+import io.github.fpqc.doxa.shared.pdf.pdfThumbnailNeedsBakedPreserve
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertNotNull

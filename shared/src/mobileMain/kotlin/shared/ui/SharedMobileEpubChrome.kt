@@ -1,4 +1,4 @@
-package com.aryan.reader.shared.ui
+package io.github.fpqc.doxa.shared.ui
 
 import androidx.compose.animation.AnimatedContent
 import androidx.compose.animation.animateContentSize
@@ -115,24 +115,24 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
-import com.aryan.reader.shared.ReaderTool
-import com.aryan.reader.shared.ReaderToolbarPreferences
-import com.aryan.reader.shared.ReaderCloudTtsState
-import com.aryan.reader.shared.DEFAULT_CLOUD_TTS_SPEAKER_ID
-import com.aryan.reader.shared.SharedReaderTtsAvailability
-import com.aryan.reader.shared.ReaderFishVoice
-import com.aryan.reader.shared.ReaderBookReplacementPreferences
-import com.aryan.reader.shared.ReaderCloudTtsVoices
-import com.aryan.reader.shared.ReaderTtsOverlaySize
-import com.aryan.reader.shared.formatReaderTtsBytes
-import com.aryan.reader.shared.formatMicrosUsd
-import com.aryan.reader.shared.formatSpendGuardCountdown
-import com.aryan.reader.shared.parseSpendGuardSentinel
-import com.aryan.reader.shared.spendableDisplayText
-import com.aryan.reader.shared.ReaderWordReplacementEngine
-import com.aryan.reader.shared.ReaderWordReplacementRule
-import com.aryan.reader.shared.currentTimestamp
-import com.aryan.reader.shared.reader.ReaderReadingMode
+import io.github.fpqc.doxa.shared.ReaderTool
+import io.github.fpqc.doxa.shared.ReaderToolbarPreferences
+import io.github.fpqc.doxa.shared.ReaderCloudTtsState
+import io.github.fpqc.doxa.shared.DEFAULT_CLOUD_TTS_SPEAKER_ID
+import io.github.fpqc.doxa.shared.SharedReaderTtsAvailability
+import io.github.fpqc.doxa.shared.ReaderFishVoice
+import io.github.fpqc.doxa.shared.ReaderBookReplacementPreferences
+import io.github.fpqc.doxa.shared.ReaderCloudTtsVoices
+import io.github.fpqc.doxa.shared.ReaderTtsOverlaySize
+import io.github.fpqc.doxa.shared.formatReaderTtsBytes
+import io.github.fpqc.doxa.shared.formatMicrosUsd
+import io.github.fpqc.doxa.shared.formatSpendGuardCountdown
+import io.github.fpqc.doxa.shared.parseSpendGuardSentinel
+import io.github.fpqc.doxa.shared.spendableDisplayText
+import io.github.fpqc.doxa.shared.ReaderWordReplacementEngine
+import io.github.fpqc.doxa.shared.ReaderWordReplacementRule
+import io.github.fpqc.doxa.shared.currentTimestamp
+import io.github.fpqc.doxa.shared.reader.ReaderReadingMode
 import kotlin.math.roundToInt
 
 /** Stable identifiers for the EPUB reader chrome (automation + accessibility). */

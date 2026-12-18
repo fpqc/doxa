@@ -3,7 +3,7 @@
     androidx.compose.ui.ExperimentalComposeUiApi::class
 )
 
-package com.aryan.reader.shared.ui
+package io.github.fpqc.doxa.shared.ui
 
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.DisposableEffect
@@ -19,37 +19,37 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.viewinterop.UIKitInteropInteractionMode
 import androidx.compose.ui.viewinterop.UIKitInteropProperties
 import androidx.compose.ui.viewinterop.UIKitView
-import com.aryan.reader.shared.BookItem
-import com.aryan.reader.shared.ReaderTtsChunk
-import com.aryan.reader.shared.ReaderTtsProgress
-import com.aryan.reader.shared.READER_TTS_AUDIO_SESSION_HANDOFF_GRACE_MS
-import com.aryan.reader.shared.ReaderExternalLookupAction
-import com.aryan.reader.shared.ReaderExternalLookupService
-import com.aryan.reader.shared.ReaderDefaultDictionaryLookupService
-import com.aryan.reader.shared.isReaderExternalHref
-import com.aryan.reader.shared.normalizeReaderHref
-import com.aryan.reader.shared.LocalTtsInterruptionAction
-import com.aryan.reader.shared.LocalTtsInterruptionEvent
-import com.aryan.reader.shared.LocalTtsInterruptionState
-import com.aryan.reader.shared.appScheme
-import com.aryan.reader.shared.externalLookupUrl
-import com.aryan.reader.shared.readerExternalLookupAppUrl
-import com.aryan.reader.shared.ios.loadIosEpubBook
-import com.aryan.reader.shared.ios.IosEpubResourceStore
-import com.aryan.reader.shared.ios.IosTtsAudioInterruption
-import com.aryan.reader.shared.ios.IosTtsAudioInterruptionMonitor
-import com.aryan.reader.shared.ios.IosTtsAudioSessionTeardown
-import com.aryan.reader.shared.ios.iosTtsStartLog
-import com.aryan.reader.shared.opds.SharedOpdsStreamRequest
-import com.aryan.reader.shared.reader.SharedEpubResourceScheme
-import com.aryan.reader.shared.reader.parseSharedEpubResourceUrl
-import com.aryan.reader.shared.reader.sharedEpubResourceMimeType
-import com.aryan.reader.shared.reader.sharedEpubOpenTrace
-import com.aryan.reader.shared.reader.sharedEpubOpenTraceElapsedMs
-import com.aryan.reader.shared.reader.sharedEpubOpenTraceMark
-import com.aryan.reader.shared.reader.logEpubPositionSave
-import com.aryan.reader.shared.reader.sharedEpubOpenTraceMs
-import com.aryan.reader.shared.reduce
+import io.github.fpqc.doxa.shared.BookItem
+import io.github.fpqc.doxa.shared.ReaderTtsChunk
+import io.github.fpqc.doxa.shared.ReaderTtsProgress
+import io.github.fpqc.doxa.shared.READER_TTS_AUDIO_SESSION_HANDOFF_GRACE_MS
+import io.github.fpqc.doxa.shared.ReaderExternalLookupAction
+import io.github.fpqc.doxa.shared.ReaderExternalLookupService
+import io.github.fpqc.doxa.shared.ReaderDefaultDictionaryLookupService
+import io.github.fpqc.doxa.shared.isReaderExternalHref
+import io.github.fpqc.doxa.shared.normalizeReaderHref
+import io.github.fpqc.doxa.shared.LocalTtsInterruptionAction
+import io.github.fpqc.doxa.shared.LocalTtsInterruptionEvent
+import io.github.fpqc.doxa.shared.LocalTtsInterruptionState
+import io.github.fpqc.doxa.shared.appScheme
+import io.github.fpqc.doxa.shared.externalLookupUrl
+import io.github.fpqc.doxa.shared.readerExternalLookupAppUrl
+import io.github.fpqc.doxa.shared.ios.loadIosEpubBook
+import io.github.fpqc.doxa.shared.ios.IosEpubResourceStore
+import io.github.fpqc.doxa.shared.ios.IosTtsAudioInterruption
+import io.github.fpqc.doxa.shared.ios.IosTtsAudioInterruptionMonitor
+import io.github.fpqc.doxa.shared.ios.IosTtsAudioSessionTeardown
+import io.github.fpqc.doxa.shared.ios.iosTtsStartLog
+import io.github.fpqc.doxa.shared.opds.SharedOpdsStreamRequest
+import io.github.fpqc.doxa.shared.reader.SharedEpubResourceScheme
+import io.github.fpqc.doxa.shared.reader.parseSharedEpubResourceUrl
+import io.github.fpqc.doxa.shared.reader.sharedEpubResourceMimeType
+import io.github.fpqc.doxa.shared.reader.sharedEpubOpenTrace
+import io.github.fpqc.doxa.shared.reader.sharedEpubOpenTraceElapsedMs
+import io.github.fpqc.doxa.shared.reader.sharedEpubOpenTraceMark
+import io.github.fpqc.doxa.shared.reader.logEpubPositionSave
+import io.github.fpqc.doxa.shared.reader.sharedEpubOpenTraceMs
+import io.github.fpqc.doxa.shared.reduce
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Job
@@ -143,8 +143,8 @@ import androidx.compose.foundation.layout.safeDrawing
 import androidx.compose.ui.unit.LayoutDirection
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.LocalLayoutDirection
-import com.aryan.reader.shared.ReaderPageInfoCornerClearance
-import com.aryan.reader.shared.readerPageInfoCornerClearance
+import io.github.fpqc.doxa.shared.ReaderPageInfoCornerClearance
+import io.github.fpqc.doxa.shared.readerPageInfoCornerClearance
 
 @Composable
 internal actual fun rememberSharedMobileEpubLoadState(book: BookItem): SharedMobileEpubLoadState {

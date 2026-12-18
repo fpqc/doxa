@@ -17,9 +17,9 @@
  *
  * mail: epistemereader@gmail.com
  */
-package com.aryan.reader.epub
+package io.github.fpqc.doxa.epub
 
-import com.aryan.reader.shared.reader.MobileEpubImage
+import io.github.fpqc.doxa.shared.reader.MobileEpubImage
 
 /**
  * Represents an image in an epub book.

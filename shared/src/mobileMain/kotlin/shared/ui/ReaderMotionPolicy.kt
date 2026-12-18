@@ -1,8 +1,8 @@
-package com.aryan.reader.shared.ui
+package io.github.fpqc.doxa.shared.ui
 
 import androidx.compose.runtime.Composable
-import com.aryan.reader.shared.LocalEInkDisplay
-import com.aryan.reader.shared.ReaderMotionPolicy
+import io.github.fpqc.doxa.shared.LocalEInkDisplay
+import io.github.fpqc.doxa.shared.ReaderMotionPolicy
 
 /**
  * Reads the current platform accessibility/animation setting for the reader.

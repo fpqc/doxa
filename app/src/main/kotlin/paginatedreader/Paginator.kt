@@ -17,11 +17,11 @@
  *
  * mail: epistemereader@gmail.com
  */
-package com.aryan.reader.paginatedreader
+package io.github.fpqc.doxa.paginatedreader
 
 import android.os.Build
 import android.util.Log
-import com.aryan.reader.BuildConfig
+import io.github.fpqc.doxa.BuildConfig
 import timber.log.Timber
 import androidx.annotation.RequiresApi
 import androidx.compose.ui.text.AnnotatedString
@@ -38,7 +38,7 @@ import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.isSpecified
 import androidx.compose.ui.unit.sp
-import com.aryan.reader.shared.reader.withoutForegroundColorSpans
+import io.github.fpqc.doxa.shared.reader.withoutForegroundColorSpans
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.ensureActive
 import kotlinx.coroutines.withContext

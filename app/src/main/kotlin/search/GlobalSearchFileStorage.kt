@@ -1,12 +1,12 @@
-package com.aryan.reader.search
+package io.github.fpqc.doxa.search
 
-import com.aryan.reader.data.AndroidBookArtifactPaths
-import com.aryan.reader.shared.search.SharedGlobalSearchPersistedBookIndex
-import com.aryan.reader.shared.search.SharedGlobalSearchPersistedMetadata
-import com.aryan.reader.shared.search.SharedGlobalSearchStorage
-import com.aryan.reader.shared.search.toMetadata
-import com.aryan.reader.search.GlobalSearchLog
-import com.aryan.reader.search.brief
+import io.github.fpqc.doxa.data.AndroidBookArtifactPaths
+import io.github.fpqc.doxa.shared.search.SharedGlobalSearchPersistedBookIndex
+import io.github.fpqc.doxa.shared.search.SharedGlobalSearchPersistedMetadata
+import io.github.fpqc.doxa.shared.search.SharedGlobalSearchStorage
+import io.github.fpqc.doxa.shared.search.toMetadata
+import io.github.fpqc.doxa.search.GlobalSearchLog
+import io.github.fpqc.doxa.search.brief
 import kotlinx.serialization.ExperimentalSerializationApi
 import kotlinx.serialization.json.Json
 import kotlinx.serialization.json.decodeFromStream

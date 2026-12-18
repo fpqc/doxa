@@ -1,4 +1,4 @@
-package com.aryan.reader
+package io.github.fpqc.doxa
 
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.ui.graphics.Color
@@ -7,8 +7,8 @@ import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
 import androidx.compose.ui.unit.dp
 import androidx.test.ext.junit.runners.AndroidJUnit4
-import com.aryan.reader.shared.ui.SharedReaderThemeColorPickerDialog
-import com.aryan.reader.shared.ui.SharedReaderThemeColorPickerLabels
+import io.github.fpqc.doxa.shared.ui.SharedReaderThemeColorPickerDialog
+import io.github.fpqc.doxa.shared.ui.SharedReaderThemeColorPickerLabels
 import com.google.common.truth.Truth.assertThat
 import org.junit.Rule
 import org.junit.Test

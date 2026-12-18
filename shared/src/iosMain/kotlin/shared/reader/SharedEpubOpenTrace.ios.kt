@@ -1,6 +1,6 @@
-package com.aryan.reader.shared.reader
+package io.github.fpqc.doxa.shared.reader
 
-import com.aryan.reader.shared.ios.IosDiagnosticLogStore
+import io.github.fpqc.doxa.shared.ios.IosDiagnosticLogStore
 
 // Android benchmark: Log.isLoggable(TAG, DEBUG) — opt-in, default off.
 // Gate on the same diagnostics flag so release builds pay no trace-string cost.

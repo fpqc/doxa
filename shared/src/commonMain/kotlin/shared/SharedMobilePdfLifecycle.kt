@@ -1,4 +1,4 @@
-package com.aryan.reader.shared
+package io.github.fpqc.doxa.shared
 
 /** Lifecycle boundary shared by mobile PDF hosts. */
 enum class MobilePdfLifecycleAction {

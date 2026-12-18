@@ -1,13 +1,13 @@
-package com.aryan.reader
+package io.github.fpqc.doxa
 
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.ui.test.junit4.createComposeRule
 import androidx.compose.ui.test.isToggleable
 import androidx.compose.ui.test.performClick
 import androidx.test.ext.junit.runners.AndroidJUnit4
-import com.aryan.reader.shared.ReaderTtsReplacementPreferences
-import com.aryan.reader.shared.ui.SharedTtsWordReplacementLabels
-import com.aryan.reader.shared.ui.SharedTtsWordReplacementsSheet
+import io.github.fpqc.doxa.shared.ReaderTtsReplacementPreferences
+import io.github.fpqc.doxa.shared.ui.SharedTtsWordReplacementLabels
+import io.github.fpqc.doxa.shared.ui.SharedTtsWordReplacementsSheet
 import com.google.common.truth.Truth.assertThat
 import org.junit.Rule
 import org.junit.Test

@@ -1,4 +1,4 @@
-package com.aryan.reader.shared.ui
+package io.github.fpqc.doxa.shared.ui
 
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.ProvidableCompositionLocal
@@ -8,11 +8,11 @@ import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.isSpecified
 import androidx.compose.ui.unit.sp
-import com.aryan.reader.paginatedreader.SemanticImage
-import com.aryan.reader.paginatedreader.imagePageHeightBudgetPx
-import com.aryan.reader.shared.reader.sharedNativeImageBaseWidthPx
-import com.aryan.reader.shared.reader.ReaderSettings
-import com.aryan.reader.shared.sharedNativeFontSizeSp
+import io.github.fpqc.doxa.paginatedreader.SemanticImage
+import io.github.fpqc.doxa.paginatedreader.imagePageHeightBudgetPx
+import io.github.fpqc.doxa.shared.reader.sharedNativeImageBaseWidthPx
+import io.github.fpqc.doxa.shared.reader.ReaderSettings
+import io.github.fpqc.doxa.shared.sharedNativeFontSizeSp
 import kotlin.math.roundToInt
 
 /*

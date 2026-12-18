@@ -1,18 +1,18 @@
-package com.aryan.reader.epubreader
+package io.github.fpqc.doxa.epubreader
 
 import androidx.compose.foundation.lazy.LazyListState
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
-import com.aryan.reader.paginatedreader.BookPaginator
-import com.aryan.reader.paginatedreader.EpubSearchMark
-import com.aryan.reader.paginatedreader.Locator
-import com.aryan.reader.paginatedreader.NativeSearchJump
-import com.aryan.reader.shared.recordedJumpQuote
-import com.aryan.reader.shared.search.bestReaderResultForLibraryHit
-import com.aryan.reader.shared.ReaderLocator
-import com.aryan.reader.shared.ReaderSearchState
-import com.aryan.reader.shared.SearchResult
+import io.github.fpqc.doxa.paginatedreader.BookPaginator
+import io.github.fpqc.doxa.paginatedreader.EpubSearchMark
+import io.github.fpqc.doxa.paginatedreader.Locator
+import io.github.fpqc.doxa.paginatedreader.NativeSearchJump
+import io.github.fpqc.doxa.shared.recordedJumpQuote
+import io.github.fpqc.doxa.shared.search.bestReaderResultForLibraryHit
+import io.github.fpqc.doxa.shared.ReaderLocator
+import io.github.fpqc.doxa.shared.ReaderSearchState
+import io.github.fpqc.doxa.shared.SearchResult
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Job
@@ -115,9 +115,9 @@ internal class EpubSearchSession(
     var pendingPreview by mutableStateOf<Int?>(null)
         private set
 
-    private var lastLayout: com.aryan.reader.paginatedreader.data.LayoutSources? = null
+    private var lastLayout: io.github.fpqc.doxa.paginatedreader.data.LayoutSources? = null
 
-    suspend fun refresh(layout: com.aryan.reader.paginatedreader.data.LayoutSources) {
+    suspend fun refresh(layout: io.github.fpqc.doxa.paginatedreader.data.LayoutSources) {
         if (lastLayout === layout) return
         val previous = lastLayout
         lastLayout = layout

@@ -17,7 +17,7 @@
  *
  * mail: epistemereader@gmail.com
  */
-package com.aryan.reader.pdf
+package io.github.fpqc.doxa.pdf
 
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Modifier
@@ -28,8 +28,8 @@ import androidx.compose.ui.graphics.ImageBitmap
 import androidx.compose.ui.graphics.asImageBitmap
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
-import com.aryan.reader.pdf.MagnifierTileSource
-import com.aryan.reader.shared.ui.SharedPdfMagnifier
+import io.github.fpqc.doxa.pdf.MagnifierTileSource
+import io.github.fpqc.doxa.shared.ui.SharedPdfMagnifier
 import timber.log.Timber
 
 /**

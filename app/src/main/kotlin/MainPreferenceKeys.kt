@@ -1,4 +1,4 @@
-package com.aryan.reader
+package io.github.fpqc.doxa
 
 internal val isModBuild: Boolean get() = BuildConfig.FLAVOR == "oss"
 

@@ -1,10 +1,10 @@
-package com.aryan.reader.shared.reader
+package io.github.fpqc.doxa.shared.reader
 
 import androidx.compose.ui.unit.Constraints
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
-import com.aryan.reader.paginatedreader.SemanticHeader
-import com.aryan.reader.paginatedreader.SemanticParagraph
+import io.github.fpqc.doxa.paginatedreader.SemanticHeader
+import io.github.fpqc.doxa.paginatedreader.SemanticParagraph
 import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertTrue
@@ -124,7 +124,7 @@ class LivePaginationStylingTest {
             SemanticParagraph(
                 text = "Cached",
                 spans = emptyList(),
-                style = com.aryan.reader.paginatedreader.CssStyle(),
+                style = io.github.fpqc.doxa.paginatedreader.CssStyle(),
                 elementId = null,
                 cfi = null
             )

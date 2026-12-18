@@ -1,4 +1,4 @@
-package com.aryan.reader.shared
+package io.github.fpqc.doxa.shared
 
 /**
  * AVFoundation has no OGG/Opus demuxer, so those imports cannot play on iOS even

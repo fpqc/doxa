@@ -1,16 +1,16 @@
-package com.aryan.reader
+package io.github.fpqc.doxa
 
 import android.content.Context
 import androidx.room.withTransaction
 import androidx.core.content.edit
-import com.aryan.reader.data.AppDatabase
-import com.aryan.reader.data.BookShelfCrossRef
-import com.aryan.reader.data.BookTagCrossRef
-import com.aryan.reader.data.ShelfEntity
-import com.aryan.reader.data.TagEntity
-import com.aryan.reader.shared.LibraryMutationStore
-import com.aryan.reader.shared.ShelfRecord
-import com.aryan.reader.shared.Tag
+import io.github.fpqc.doxa.data.AppDatabase
+import io.github.fpqc.doxa.data.BookShelfCrossRef
+import io.github.fpqc.doxa.data.BookTagCrossRef
+import io.github.fpqc.doxa.data.ShelfEntity
+import io.github.fpqc.doxa.data.TagEntity
+import io.github.fpqc.doxa.shared.LibraryMutationStore
+import io.github.fpqc.doxa.shared.ShelfRecord
+import io.github.fpqc.doxa.shared.Tag
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
 import java.util.UUID

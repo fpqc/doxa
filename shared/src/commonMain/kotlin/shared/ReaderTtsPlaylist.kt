@@ -1,4 +1,4 @@
-package com.aryan.reader.shared
+package io.github.fpqc.doxa.shared
 
 /**
  * TTS playlist and stream bookkeeping, lifted verbatim from Android's

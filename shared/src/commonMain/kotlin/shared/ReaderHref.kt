@@ -1,4 +1,4 @@
-package com.aryan.reader.shared
+package io.github.fpqc.doxa.shared
 
 /**
  * Normalizes a reader hyperlink without resolving it against an EPUB chapter.

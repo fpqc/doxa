@@ -1,4 +1,4 @@
-package com.aryan.reader.shared.ui
+package io.github.fpqc.doxa.shared.ui
 
 import android.content.Context
 import android.graphics.Bitmap
@@ -11,14 +11,14 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.graphics.asImageBitmap
 import androidx.compose.ui.platform.LocalContext
-import com.aryan.reader.shared.BookItem
-import com.aryan.reader.shared.pdf.PdfPageBounds
-import com.aryan.reader.shared.pdf.PdfReverseColorMode
-import com.aryan.reader.shared.pdf.invertPdfArgb
-import com.aryan.reader.shared.pdf.PDF_ZOOM_RENDER_SETTLE_MILLIS
-import com.aryan.reader.shared.pdf.PDF_ZOOM_TILE_CACHE_MAX_BYTES
-import com.aryan.reader.shared.pdf.PdfTileLruCache
-import com.aryan.reader.shared.pdf.planPdfZoomTiles
+import io.github.fpqc.doxa.shared.BookItem
+import io.github.fpqc.doxa.shared.pdf.PdfPageBounds
+import io.github.fpqc.doxa.shared.pdf.PdfReverseColorMode
+import io.github.fpqc.doxa.shared.pdf.invertPdfArgb
+import io.github.fpqc.doxa.shared.pdf.PDF_ZOOM_RENDER_SETTLE_MILLIS
+import io.github.fpqc.doxa.shared.pdf.PDF_ZOOM_TILE_CACHE_MAX_BYTES
+import io.github.fpqc.doxa.shared.pdf.PdfTileLruCache
+import io.github.fpqc.doxa.shared.pdf.planPdfZoomTiles
 import io.legere.pdfiumandroid.suspend.PdfiumCoreKt
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.delay
@@ -199,7 +199,7 @@ private object AndroidPdfTileCache {
         password: String?,
         reverseColorMode: PdfReverseColorMode,
         preserveImageColors: Boolean,
-        requests: List<com.aryan.reader.shared.pdf.PdfZoomTileRequest>,
+        requests: List<io.github.fpqc.doxa.shared.pdf.PdfZoomTileRequest>,
     ): List<SharedMobilePdfTileRender> = synchronized(this) {
         requests.mapNotNull { entries.get(key(book, pageIndex, password, reverseColorMode, preserveImageColors, it)) }
     }
@@ -227,7 +227,7 @@ private object AndroidPdfTileCache {
         password: String?,
         reverseColorMode: PdfReverseColorMode,
         preserveImageColors: Boolean,
-        request: com.aryan.reader.shared.pdf.PdfZoomTileRequest,
+        request: io.github.fpqc.doxa.shared.pdf.PdfZoomTileRequest,
     ) = "${book.path.orEmpty()}|${book.fileContentModifiedTimestamp}|$pageIndex|${password.hashCode()}|" +
         "${reverseColorMode.id}|$preserveImageColors|${request.fullWidthPx}x${request.fullHeightPx}|${request.id}"
 }
@@ -344,7 +344,7 @@ private object AndroidSharedPdfiumRenderer {
         context: Context,
         book: BookItem,
         pageIndex: Int,
-        requests: List<com.aryan.reader.shared.pdf.PdfZoomTileRequest>,
+        requests: List<io.github.fpqc.doxa.shared.pdf.PdfZoomTileRequest>,
         password: String?,
         reverseColorMode: PdfReverseColorMode = PdfReverseColorMode.RGB,
         preserveImageColors: Boolean = false,

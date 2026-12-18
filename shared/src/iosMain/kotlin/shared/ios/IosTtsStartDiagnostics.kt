@@ -1,8 +1,8 @@
-package com.aryan.reader.shared.ios
+package io.github.fpqc.doxa.shared.ios
 
-import com.aryan.reader.shared.currentTimestamp
-import com.aryan.reader.shared.reader.ReaderCloudTtsTraceTag
-import com.aryan.reader.shared.reader.ReaderTtsStartTag
+import io.github.fpqc.doxa.shared.currentTimestamp
+import io.github.fpqc.doxa.shared.reader.ReaderCloudTtsTraceTag
+import io.github.fpqc.doxa.shared.reader.ReaderTtsStartTag
 import platform.posix.pthread_main_np
 import kotlin.time.TimeMark
 

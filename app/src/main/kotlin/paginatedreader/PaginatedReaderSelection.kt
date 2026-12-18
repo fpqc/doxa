@@ -1,7 +1,7 @@
 // PaginatedReader.kt
 @file:Suppress("VariableNeverRead")
 
-package com.aryan.reader.paginatedreader
+package io.github.fpqc.doxa.paginatedreader
 
 import android.os.Build
 import androidx.compose.ui.unit.isSpecified
@@ -74,21 +74,21 @@ import androidx.compose.ui.window.PopupPositionProvider
 import androidx.core.net.toUri
 import coil.compose.AsyncImage
 import coil.request.ImageRequest.Builder
-import com.aryan.reader.epub.EpubBook
-import com.aryan.reader.epub.plainTextCharacterCount
-import com.aryan.reader.epubreader.UserHighlight
-import com.aryan.reader.shared.AndroidEpubFormatBenchmark
-import com.aryan.reader.shared.ReaderLocator as SharedReaderLocator
-import com.aryan.reader.shared.SharedNativePaginationNormalLineHeightMultiplier
-import com.aryan.reader.shared.sharedPaginationLineHeightMultiplier
-import com.aryan.reader.shared.isReaderExternalHref as sharedIsReaderExternalHref
-import com.aryan.reader.shared.normalizeReaderHref
-import com.aryan.reader.shared.reader.SharedPlaybackFragment
-import com.aryan.reader.shared.reader.paintOnlyColorOverlayText
-import com.aryan.reader.shared.reader.sharedHeadingFontScale
-import com.aryan.reader.shared.reader.sharedNativeImageBaseWidthPx
-import com.aryan.reader.shared.reader.withPlaybackFragmentBackground
-import com.aryan.reader.shared.reader.withoutForegroundColorSpans
+import io.github.fpqc.doxa.epub.EpubBook
+import io.github.fpqc.doxa.epub.plainTextCharacterCount
+import io.github.fpqc.doxa.epubreader.UserHighlight
+import io.github.fpqc.doxa.shared.AndroidEpubFormatBenchmark
+import io.github.fpqc.doxa.shared.ReaderLocator as SharedReaderLocator
+import io.github.fpqc.doxa.shared.SharedNativePaginationNormalLineHeightMultiplier
+import io.github.fpqc.doxa.shared.sharedPaginationLineHeightMultiplier
+import io.github.fpqc.doxa.shared.isReaderExternalHref as sharedIsReaderExternalHref
+import io.github.fpqc.doxa.shared.normalizeReaderHref
+import io.github.fpqc.doxa.shared.reader.SharedPlaybackFragment
+import io.github.fpqc.doxa.shared.reader.paintOnlyColorOverlayText
+import io.github.fpqc.doxa.shared.reader.sharedHeadingFontScale
+import io.github.fpqc.doxa.shared.reader.sharedNativeImageBaseWidthPx
+import io.github.fpqc.doxa.shared.reader.withPlaybackFragmentBackground
+import io.github.fpqc.doxa.shared.reader.withoutForegroundColorSpans
 import kotlinx.coroutines.flow.filter
 import kotlinx.coroutines.flow.first
 import org.jsoup.Jsoup
@@ -1273,7 +1273,7 @@ internal class SmartPopupPositionProvider(
 
 /**
  * Android-side alias for the shared CFI path/offset arithmetic (parity item B1). The bodies live
- * in `com.aryan.reader.paginatedreader.ReaderCfiPaths.kt` so the iOS reader cannot drift from these.
+ * in `io.github.fpqc.doxa.paginatedreader.ReaderCfiPaths.kt` so the iOS reader cannot drift from these.
  */
 internal object CfiUtils {
     fun compare(cfi1: String, cfi2: String): Int = readerCompareCfi(cfi1, cfi2)

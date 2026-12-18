@@ -1,10 +1,10 @@
-package com.aryan.reader.shared
+package io.github.fpqc.doxa.shared
 
-import com.aryan.reader.shared.pdf.DEFAULT_SHARED_PDF_COMMENT_AUTHOR
-import com.aryan.reader.shared.pdf.PdfAnnotationKind
-import com.aryan.reader.shared.pdf.SharedPdfAnnotation
-import com.aryan.reader.shared.pdf.SharedPdfAnnotationComment
-import com.aryan.reader.shared.pdf.visiblePdfAnnotationComments
+import io.github.fpqc.doxa.shared.pdf.DEFAULT_SHARED_PDF_COMMENT_AUTHOR
+import io.github.fpqc.doxa.shared.pdf.PdfAnnotationKind
+import io.github.fpqc.doxa.shared.pdf.SharedPdfAnnotation
+import io.github.fpqc.doxa.shared.pdf.SharedPdfAnnotationComment
+import io.github.fpqc.doxa.shared.pdf.visiblePdfAnnotationComments
 import kotlinx.serialization.json.Json
 import kotlinx.serialization.json.JsonObject
 import kotlinx.serialization.json.add

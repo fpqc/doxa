@@ -1,4 +1,4 @@
-package com.aryan.reader.shared.ui
+package io.github.fpqc.doxa.shared.ui
 
 import androidx.compose.foundation.background
 import androidx.compose.foundation.gestures.detectTapGestures
@@ -55,51 +55,51 @@ import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.isSpecified
 import androidx.compose.ui.unit.sp
-import com.aryan.reader.shared.eInkImageColorMatrix
-import com.aryan.reader.paginatedreader.EpubChapterTextIndex
-import com.aryan.reader.paginatedreader.CssStyle
-import com.aryan.reader.paginatedreader.BlockStyle
-import com.aryan.reader.paginatedreader.SemanticBlock
-import com.aryan.reader.paginatedreader.SemanticFlexContainer
-import com.aryan.reader.paginatedreader.SemanticHeader
-import com.aryan.reader.paginatedreader.SemanticImage
-import com.aryan.reader.paginatedreader.SemanticList
-import com.aryan.reader.paginatedreader.SemanticListItem
-import com.aryan.reader.paginatedreader.SemanticMath
-import com.aryan.reader.paginatedreader.SemanticParagraph
-import com.aryan.reader.paginatedreader.SemanticSpacer
-import com.aryan.reader.paginatedreader.SemanticTable
-import com.aryan.reader.paginatedreader.SemanticTextBlock
-import com.aryan.reader.paginatedreader.SemanticWrappingBlock
-import com.aryan.reader.paginatedreader.hasSelfAlignment
-import com.aryan.reader.paginatedreader.imagePageHeightBudgetPx
-import com.aryan.reader.paginatedreader.nativeFlexColumnChildAlignment
-import com.aryan.reader.paginatedreader.nativeFlexRowChildVerticalAlignment
-import com.aryan.reader.paginatedreader.isFlexRow
-import com.aryan.reader.paginatedreader.NATIVE_LIST_MARKER_AREA_WIDTH_DP
-import com.aryan.reader.paginatedreader.NATIVE_LIST_MARKER_END_PADDING_DP
-import com.aryan.reader.paginatedreader.nativeImageContentAlignment
-import com.aryan.reader.paginatedreader.nativeImageContentScale
-import com.aryan.reader.paginatedreader.nativeInvertColorMatrix
-import com.aryan.reader.paginatedreader.nativeMathSvgDimensionDp
-import com.aryan.reader.paginatedreader.nativeTableCellWeight
-import com.aryan.reader.paginatedreader.nativeListMarkerImageSizeSp
-import com.aryan.reader.paginatedreader.nativeVerticalBlockKey
-import com.aryan.reader.paginatedreader.nativeVerticalEmptyKey
-import com.aryan.reader.paginatedreader.nativeVerticalGapKey
-import com.aryan.reader.paginatedreader.nativeVerticalPageKey
-import com.aryan.reader.paginatedreader.nativeVerticalSyntheticTextKey
-import com.aryan.reader.paginatedreader.nativeVerticalTextRangeFromOffsets
-import com.aryan.reader.paginatedreader.pickNativeVerticalFirstTextUnit
-import com.aryan.reader.paginatedreader.resolveNativeVerticalFlowIndexInOrder
-import com.aryan.reader.paginatedreader.shouldInsertNativeVerticalGap
-import com.aryan.reader.shared.ReaderLocator
-import com.aryan.reader.shared.UserHighlight
-import com.aryan.reader.shared.reader.ReaderPage
-import com.aryan.reader.shared.reader.ReaderSettings
-import com.aryan.reader.shared.sharedNativeFontSizeSp
-import com.aryan.reader.shared.reader.SharedEpubBook
-import com.aryan.reader.shared.reader.SharedEpubChapter
+import io.github.fpqc.doxa.shared.eInkImageColorMatrix
+import io.github.fpqc.doxa.paginatedreader.EpubChapterTextIndex
+import io.github.fpqc.doxa.paginatedreader.CssStyle
+import io.github.fpqc.doxa.paginatedreader.BlockStyle
+import io.github.fpqc.doxa.paginatedreader.SemanticBlock
+import io.github.fpqc.doxa.paginatedreader.SemanticFlexContainer
+import io.github.fpqc.doxa.paginatedreader.SemanticHeader
+import io.github.fpqc.doxa.paginatedreader.SemanticImage
+import io.github.fpqc.doxa.paginatedreader.SemanticList
+import io.github.fpqc.doxa.paginatedreader.SemanticListItem
+import io.github.fpqc.doxa.paginatedreader.SemanticMath
+import io.github.fpqc.doxa.paginatedreader.SemanticParagraph
+import io.github.fpqc.doxa.paginatedreader.SemanticSpacer
+import io.github.fpqc.doxa.paginatedreader.SemanticTable
+import io.github.fpqc.doxa.paginatedreader.SemanticTextBlock
+import io.github.fpqc.doxa.paginatedreader.SemanticWrappingBlock
+import io.github.fpqc.doxa.paginatedreader.hasSelfAlignment
+import io.github.fpqc.doxa.paginatedreader.imagePageHeightBudgetPx
+import io.github.fpqc.doxa.paginatedreader.nativeFlexColumnChildAlignment
+import io.github.fpqc.doxa.paginatedreader.nativeFlexRowChildVerticalAlignment
+import io.github.fpqc.doxa.paginatedreader.isFlexRow
+import io.github.fpqc.doxa.paginatedreader.NATIVE_LIST_MARKER_AREA_WIDTH_DP
+import io.github.fpqc.doxa.paginatedreader.NATIVE_LIST_MARKER_END_PADDING_DP
+import io.github.fpqc.doxa.paginatedreader.nativeImageContentAlignment
+import io.github.fpqc.doxa.paginatedreader.nativeImageContentScale
+import io.github.fpqc.doxa.paginatedreader.nativeInvertColorMatrix
+import io.github.fpqc.doxa.paginatedreader.nativeMathSvgDimensionDp
+import io.github.fpqc.doxa.paginatedreader.nativeTableCellWeight
+import io.github.fpqc.doxa.paginatedreader.nativeListMarkerImageSizeSp
+import io.github.fpqc.doxa.paginatedreader.nativeVerticalBlockKey
+import io.github.fpqc.doxa.paginatedreader.nativeVerticalEmptyKey
+import io.github.fpqc.doxa.paginatedreader.nativeVerticalGapKey
+import io.github.fpqc.doxa.paginatedreader.nativeVerticalPageKey
+import io.github.fpqc.doxa.paginatedreader.nativeVerticalSyntheticTextKey
+import io.github.fpqc.doxa.paginatedreader.nativeVerticalTextRangeFromOffsets
+import io.github.fpqc.doxa.paginatedreader.pickNativeVerticalFirstTextUnit
+import io.github.fpqc.doxa.paginatedreader.resolveNativeVerticalFlowIndexInOrder
+import io.github.fpqc.doxa.paginatedreader.shouldInsertNativeVerticalGap
+import io.github.fpqc.doxa.shared.ReaderLocator
+import io.github.fpqc.doxa.shared.UserHighlight
+import io.github.fpqc.doxa.shared.reader.ReaderPage
+import io.github.fpqc.doxa.shared.reader.ReaderSettings
+import io.github.fpqc.doxa.shared.sharedNativeFontSizeSp
+import io.github.fpqc.doxa.shared.reader.SharedEpubBook
+import io.github.fpqc.doxa.shared.reader.SharedEpubChapter
 import kotlin.io.encoding.Base64
 import kotlin.io.encoding.ExperimentalEncodingApi
 import kotlin.math.abs
@@ -293,7 +293,7 @@ internal fun ReaderPage.toNativeReaderLocator(): ReaderLocator {
     // Field mapping lives in the shared conversion pair so pagination → canonical
     // cannot drift between the ContentBlock and SemanticBlock stacks. Null block
     // position is preserved so flow-item `withFallbacks` can still fill it.
-    return com.aryan.reader.paginatedreader.buildNativeReaderLocator(
+    return io.github.fpqc.doxa.paginatedreader.buildNativeReaderLocator(
         chapterIndex = chapterIndex,
         pageIndex = pageIndex,
         startOffset = startOffset,

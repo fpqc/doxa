@@ -17,7 +17,7 @@
  *
  * mail: epistemereader@gmail.com
  */
-package com.aryan.reader.paginatedreader
+package io.github.fpqc.doxa.paginatedreader
 
 import android.annotation.SuppressLint
 import android.content.Context
@@ -29,7 +29,7 @@ import android.webkit.JavascriptInterface
 import android.webkit.WebChromeClient
 import android.webkit.WebView
 import android.webkit.WebViewClient
-import com.aryan.reader.BuildConfig
+import io.github.fpqc.doxa.BuildConfig
 import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.suspendCancellableCoroutine
 import kotlinx.coroutines.withTimeoutOrNull
@@ -41,7 +41,7 @@ sealed class RenderResult {
 }
 
 internal fun readerMathLiteral(value: String): String =
-    "'${com.aryan.reader.shared.escapeJsString(value)}'"
+    "'${io.github.fpqc.doxa.shared.escapeJsString(value)}'"
 
 class MathMLRenderer(private val context: Context) {
 

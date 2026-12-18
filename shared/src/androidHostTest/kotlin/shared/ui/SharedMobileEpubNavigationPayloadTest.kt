@@ -1,9 +1,9 @@
-package com.aryan.reader.shared.ui
+package io.github.fpqc.doxa.shared.ui
 
-import com.aryan.reader.shared.READER_SEARCH_BLOCK_BOUNDARY_TAGS
-import com.aryan.reader.shared.READER_SEARCH_SKIPPED_TAGS
-import com.aryan.reader.shared.ReaderLocator
-import com.aryan.reader.shared.reader.ReaderHtmlDocumentBuilder
+import io.github.fpqc.doxa.shared.READER_SEARCH_BLOCK_BOUNDARY_TAGS
+import io.github.fpqc.doxa.shared.READER_SEARCH_SKIPPED_TAGS
+import io.github.fpqc.doxa.shared.ReaderLocator
+import io.github.fpqc.doxa.shared.reader.ReaderHtmlDocumentBuilder
 import kotlin.test.Test
 import kotlin.test.assertFalse
 import kotlin.test.assertTrue

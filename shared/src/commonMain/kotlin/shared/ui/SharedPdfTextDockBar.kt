@@ -1,4 +1,4 @@
-package com.aryan.reader.shared.ui
+package io.github.fpqc.doxa.shared.ui
 
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
@@ -23,10 +23,10 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
-import com.aryan.reader.shared.DockLocation
-import com.aryan.reader.shared.pdf.RichParagraphUiState
-import com.aryan.reader.shared.pdf.SharedPdfRichTextAlign
-import com.aryan.reader.shared.pdf.isPdfTextDockSideDocked
+import io.github.fpqc.doxa.shared.DockLocation
+import io.github.fpqc.doxa.shared.pdf.RichParagraphUiState
+import io.github.fpqc.doxa.shared.pdf.SharedPdfRichTextAlign
+import io.github.fpqc.doxa.shared.pdf.isPdfTextDockSideDocked
 
 data class SharedPdfTextDockBarLabels(
     val selectFontFamily: String,

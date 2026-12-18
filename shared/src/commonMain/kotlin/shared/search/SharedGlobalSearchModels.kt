@@ -1,7 +1,7 @@
-package com.aryan.reader.shared.search
+package io.github.fpqc.doxa.shared.search
 
-import com.aryan.reader.shared.FileType
-import com.aryan.reader.shared.ReaderLocator
+import io.github.fpqc.doxa.shared.FileType
+import io.github.fpqc.doxa.shared.ReaderLocator
 import kotlinx.serialization.Serializable
 
 /**

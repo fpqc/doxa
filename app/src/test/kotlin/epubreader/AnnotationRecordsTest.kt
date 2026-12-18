@@ -1,7 +1,7 @@
-package com.aryan.reader.epubreader
+package io.github.fpqc.doxa.epubreader
 
-import com.aryan.reader.shared.HighlightColor
-import com.aryan.reader.shared.ReaderLocator
+import io.github.fpqc.doxa.shared.HighlightColor
+import io.github.fpqc.doxa.shared.ReaderLocator
 import kotlinx.coroutines.runBlocking
 import org.junit.Assert.*
 import org.junit.Test

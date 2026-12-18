@@ -1,9 +1,9 @@
-package com.aryan.reader.pdf
+package io.github.fpqc.doxa.pdf
 
 import android.graphics.Bitmap
 import android.graphics.RectF
 import androidx.core.graphics.createBitmap
-import com.aryan.reader.ml.SpeechBubble
+import io.github.fpqc.doxa.ml.SpeechBubble
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
 import timber.log.Timber

@@ -1,4 +1,4 @@
-package com.aryan.reader.data
+package io.github.fpqc.doxa.data
 
 import android.app.Activity
 import android.content.Context

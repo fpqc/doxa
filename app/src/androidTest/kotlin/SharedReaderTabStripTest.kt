@@ -1,4 +1,4 @@
-package com.aryan.reader
+package io.github.fpqc.doxa
 
 import androidx.compose.foundation.layout.Column
 import androidx.compose.ui.test.assertIsDisplayed
@@ -7,8 +7,8 @@ import androidx.compose.ui.test.assertIsNotSelected
 import androidx.compose.ui.test.junit4.createComposeRule
 import androidx.compose.ui.test.onNodeWithTag
 import androidx.compose.ui.test.performClick
-import com.aryan.reader.shared.ui.SharedReaderTab
-import com.aryan.reader.shared.ui.SharedReaderTabStrip
+import io.github.fpqc.doxa.shared.ui.SharedReaderTab
+import io.github.fpqc.doxa.shared.ui.SharedReaderTabStrip
 import org.junit.Assert.assertEquals
 import org.junit.Rule
 import org.junit.Test

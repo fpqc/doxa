@@ -1,9 +1,9 @@
-package com.aryan.reader.shared.pdf
+package io.github.fpqc.doxa.shared.pdf
 
-import com.aryan.reader.shared.PdfDisplayMode
-import com.aryan.reader.shared.SharedLibrarySnapshot
-import com.aryan.reader.shared.SharedLibrarySnapshotJson
-import com.aryan.reader.shared.reader.DefaultPdfReaderSettings
+import io.github.fpqc.doxa.shared.PdfDisplayMode
+import io.github.fpqc.doxa.shared.SharedLibrarySnapshot
+import io.github.fpqc.doxa.shared.SharedLibrarySnapshotJson
+import io.github.fpqc.doxa.shared.reader.DefaultPdfReaderSettings
 import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertFalse

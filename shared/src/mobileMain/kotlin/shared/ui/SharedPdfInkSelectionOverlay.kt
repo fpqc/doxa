@@ -1,4 +1,4 @@
-package com.aryan.reader.shared.ui
+package io.github.fpqc.doxa.shared.ui
 
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.background
@@ -62,11 +62,11 @@ import androidx.compose.ui.unit.IntOffset
 import androidx.compose.ui.unit.IntSize
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
-import com.aryan.reader.shared.pdf.SharedPdfAnnotation
-import com.aryan.reader.shared.pdf.SharedPdfSelectionHandle
-import com.aryan.reader.shared.pdf.sharedPdfNormalizeRotationDisplay
-import com.aryan.reader.shared.pdf.sharedPdfSelectionHandlePositions
-import com.aryan.reader.shared.pdf.sharedPdfSelectionUnionBounds
+import io.github.fpqc.doxa.shared.pdf.SharedPdfAnnotation
+import io.github.fpqc.doxa.shared.pdf.SharedPdfSelectionHandle
+import io.github.fpqc.doxa.shared.pdf.sharedPdfNormalizeRotationDisplay
+import io.github.fpqc.doxa.shared.pdf.sharedPdfSelectionHandlePositions
+import io.github.fpqc.doxa.shared.pdf.sharedPdfSelectionUnionBounds
 import kotlin.math.roundToInt
 
 internal val SharedPdfSelectionBoxColor = Color(0xFF64B5F6)

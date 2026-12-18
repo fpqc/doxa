@@ -1,4 +1,4 @@
-package com.aryan.reader.desktop
+package io.github.fpqc.doxa.desktop
 
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.Canvas
@@ -52,15 +52,15 @@ import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.IntOffset
 import androidx.compose.ui.unit.IntSize
 import androidx.compose.ui.unit.dp
-import com.aryan.reader.shared.HighlightStyle
-import com.aryan.reader.shared.pdf.PdfPageBounds
-import com.aryan.reader.shared.pdf.SharedPdfHighlighterPalette
-import com.aryan.reader.shared.ui.SharedHsvColorPickerDialog
-import com.aryan.reader.shared.ui.SharedSelectionMenuRect
-import com.aryan.reader.shared.ui.SharedSelectionMenuSize
-import com.aryan.reader.shared.ui.SharedSelectionMenuViewport
-import com.aryan.reader.shared.ui.readerString
-import com.aryan.reader.shared.ui.sharedSelectionMenuPlacement
+import io.github.fpqc.doxa.shared.HighlightStyle
+import io.github.fpqc.doxa.shared.pdf.PdfPageBounds
+import io.github.fpqc.doxa.shared.pdf.SharedPdfHighlighterPalette
+import io.github.fpqc.doxa.shared.ui.SharedHsvColorPickerDialog
+import io.github.fpqc.doxa.shared.ui.SharedSelectionMenuRect
+import io.github.fpqc.doxa.shared.ui.SharedSelectionMenuSize
+import io.github.fpqc.doxa.shared.ui.SharedSelectionMenuViewport
+import io.github.fpqc.doxa.shared.ui.readerString
+import io.github.fpqc.doxa.shared.ui.sharedSelectionMenuPlacement
 import kotlin.math.roundToInt
 
 internal data class DesktopPdfTextSelection(

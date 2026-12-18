@@ -1,10 +1,10 @@
 @file:OptIn(ExperimentalMaterial3Api::class) @file:Suppress("KotlinConstantConditions")
 
-package com.aryan.reader
+package io.github.fpqc.doxa
 
-import com.aryan.reader.shared.ReaderTheme
+import io.github.fpqc.doxa.shared.ReaderTheme
 
-import com.aryan.reader.shared.ReaderTexture
+import io.github.fpqc.doxa.shared.ReaderTexture
 
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
@@ -52,10 +52,10 @@ import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.core.content.edit
 import androidx.media3.common.util.UnstableApi
-import com.aryan.reader.pdf.PdfHighlightColor
-import com.aryan.reader.shared.pdf.PdfReverseColorMode
-import com.aryan.reader.shared.ui.SharedHighlightPaletteSlotDialog
-import com.aryan.reader.shared.ReaderTextureFilePrefix
+import io.github.fpqc.doxa.pdf.PdfHighlightColor
+import io.github.fpqc.doxa.shared.pdf.PdfReverseColorMode
+import io.github.fpqc.doxa.shared.ui.SharedHighlightPaletteSlotDialog
+import io.github.fpqc.doxa.shared.ReaderTextureFilePrefix
 import kotlinx.coroutines.launch
 import org.commonmark.node.Text
 import kotlin.math.roundToInt
@@ -87,7 +87,7 @@ fun ReaderThemePanel(
     selectModeLabel: String? = null
 ) {
     val context = LocalContext.current
-    com.aryan.reader.shared.ui.SharedReaderThemePanel(
+    io.github.fpqc.doxa.shared.ui.SharedReaderThemePanel(
         isVisible = isVisible,
         currentThemeId = currentThemeId,
         excludeImages = excludeImages,
@@ -103,7 +103,7 @@ fun ReaderThemePanel(
         onThemeSelected = onThemeSelected,
         onCustomThemesUpdated = onCustomThemesUpdated,
         onDismiss = onDismiss,
-        labels = com.aryan.reader.shared.ui.SharedReaderThemePanelLabels(
+        labels = io.github.fpqc.doxa.shared.ui.SharedReaderThemePanelLabels(
             title = stringResource(R.string.reading_themes),
             solidColors = stringResource(R.string.theme_solid_colors),
             textured = stringResource(R.string.theme_textured),
@@ -151,7 +151,7 @@ fun ReaderThemePanel(
         },
         isLocalMode = isLocalMode,
         onLocalModeChange = onLocalModeChange,
-        modeLabels = com.aryan.reader.shared.ui.SharedReaderThemeModeLabels(
+        modeLabels = io.github.fpqc.doxa.shared.ui.SharedReaderThemeModeLabels(
             global = globalLabel ?: stringResource(R.string.theme_global),
             local = localLabel ?: stringResource(R.string.theme_local),
             globalDescription = globalDescription ?: stringResource(R.string.auto_scroll_applies_all_files),
@@ -172,12 +172,12 @@ fun ThemeBuilderView(
     val context = LocalContext.current
     var importedTextures by remember { mutableStateOf(getImportedTextures(context)) }
 
-    com.aryan.reader.shared.ui.SharedReaderThemeBuilder(
+    io.github.fpqc.doxa.shared.ui.SharedReaderThemeBuilder(
         initialTheme = initialTheme,
         isTexturedMode = isTexturedMode,
         globalTextureAlpha = globalTextureAlpha,
         defaultTextureId = importedTextures.firstOrNull(),
-        labels = com.aryan.reader.shared.ui.SharedReaderThemeBuilderLabels(
+        labels = io.github.fpqc.doxa.shared.ui.SharedReaderThemeBuilderLabels(
             customTexturedDefault = stringResource(R.string.theme_custom_textured_default),
             customSolidDefault = stringResource(R.string.theme_custom_solid_default),
             newTheme = stringResource(R.string.theme_new),
@@ -227,7 +227,7 @@ fun ThemeBuilderView(
             )
         },
         colorPickerContent = { target, initialColor, backgroundColor, textColor, onDismiss, onColorChanged ->
-            val isBackground = target == com.aryan.reader.shared.ui.SharedReaderThemeColorTarget.BACKGROUND
+            val isBackground = target == io.github.fpqc.doxa.shared.ui.SharedReaderThemeColorTarget.BACKGROUND
             ThemeColorPickerDialog(
                 initialColor = initialColor,
                 title = stringResource(if (isBackground) R.string.theme_page_color else R.string.theme_text_color),
@@ -303,14 +303,14 @@ fun ThemeColorPickerDialog(
     onColorChanged: (Color) -> Unit
 ) {
     val configuration = LocalConfiguration.current
-    com.aryan.reader.shared.ui.SharedReaderThemeColorPickerDialog(
+    io.github.fpqc.doxa.shared.ui.SharedReaderThemeColorPickerDialog(
         initialColor = initialColor,
         title = title,
         backgroundColor = bgColor,
         textColor = textColor,
         editingBackground = editingColorType == "bg",
         maxDialogHeight = readerModalMaxHeightDp(configuration.screenHeightDp).dp,
-        labels = com.aryan.reader.shared.ui.SharedReaderThemeColorPickerLabels(
+        labels = io.github.fpqc.doxa.shared.ui.SharedReaderThemeColorPickerLabels(
             livePreview = stringResource(R.string.theme_color_live_preview),
             previewText = stringResource(R.string.theme_color_preview_text),
             hex = stringResource(R.string.theme_color_hex),

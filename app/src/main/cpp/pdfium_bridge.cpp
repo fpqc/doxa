@@ -421,14 +421,14 @@ static ScopedPdfAnnot get_annot_checked(void* page, jint index) {
 }
 
 extern "C" JNIEXPORT jdouble JNICALL
-Java_com_aryan_reader_pdf_NativePdfiumBridge_getFontSize(JNIEnv *env, jclass clazz, jlong textPagePtr, jint index) {
+Java_io_github_fpqc_doxa_pdf_NativePdfiumBridge_getFontSize(JNIEnv *env, jclass clazz, jlong textPagePtr, jint index) {
     std::lock_guard<std::recursive_mutex> lock(g_pdfium_mutex);
     if (!init_pdfium() || !get_font_size_func || textPagePtr == 0 || index < 0) return 0.0;
     return get_font_size_func(reinterpret_cast<void*>(textPagePtr), index);
 }
 
 extern "C" JNIEXPORT jint JNICALL
-Java_com_aryan_reader_pdf_NativePdfiumBridge_getFontWeight(JNIEnv *env, jclass clazz, jlong textPagePtr, jint index) {
+Java_io_github_fpqc_doxa_pdf_NativePdfiumBridge_getFontWeight(JNIEnv *env, jclass clazz, jlong textPagePtr, jint index) {
     std::lock_guard<std::recursive_mutex> lock(g_pdfium_mutex);
     if (!init_pdfium() || !get_font_weight_func || textPagePtr == 0 || index < 0) return 0;
     return get_font_weight_func(reinterpret_cast<void*>(textPagePtr), index);
@@ -436,7 +436,7 @@ Java_com_aryan_reader_pdf_NativePdfiumBridge_getFontWeight(JNIEnv *env, jclass c
 
 // Bulk extraction for blazing fast formatting processing
 extern "C" JNIEXPORT jfloatArray JNICALL
-Java_com_aryan_reader_pdf_NativePdfiumBridge_getPageFontSizes(JNIEnv *env, jclass clazz, jlong textPagePtr, jint count) {
+Java_io_github_fpqc_doxa_pdf_NativePdfiumBridge_getPageFontSizes(JNIEnv *env, jclass clazz, jlong textPagePtr, jint count) {
     std::lock_guard<std::recursive_mutex> lock(g_pdfium_mutex);
     if (!init_pdfium() || !get_font_size_func || textPagePtr == 0 || count <= 0) return nullptr;
 
@@ -451,7 +451,7 @@ Java_com_aryan_reader_pdf_NativePdfiumBridge_getPageFontSizes(JNIEnv *env, jclas
 }
 
 extern "C" JNIEXPORT jintArray JNICALL
-Java_com_aryan_reader_pdf_NativePdfiumBridge_getPageFontWeights(JNIEnv *env, jclass clazz, jlong textPagePtr, jint count) {
+Java_io_github_fpqc_doxa_pdf_NativePdfiumBridge_getPageFontWeights(JNIEnv *env, jclass clazz, jlong textPagePtr, jint count) {
     std::lock_guard<std::recursive_mutex> lock(g_pdfium_mutex);
     if (!init_pdfium() || !get_font_weight_func || textPagePtr == 0 || count <= 0) return nullptr;
 
@@ -466,7 +466,7 @@ Java_com_aryan_reader_pdf_NativePdfiumBridge_getPageFontWeights(JNIEnv *env, jcl
 }
 
 extern "C" JNIEXPORT jintArray JNICALL
-Java_com_aryan_reader_pdf_NativePdfiumBridge_getPageFontFlags(JNIEnv *env, jclass clazz, jlong textPagePtr, jint count) {
+Java_io_github_fpqc_doxa_pdf_NativePdfiumBridge_getPageFontFlags(JNIEnv *env, jclass clazz, jlong textPagePtr, jint count) {
     std::lock_guard<std::recursive_mutex> lock(g_pdfium_mutex);
     if (!init_pdfium() || !get_font_info_func || textPagePtr == 0 || count <= 0) return nullptr;
 
@@ -483,7 +483,7 @@ Java_com_aryan_reader_pdf_NativePdfiumBridge_getPageFontFlags(JNIEnv *env, jclas
 }
 
 extern "C" JNIEXPORT jfloatArray JNICALL
-Java_com_aryan_reader_pdf_NativePdfiumBridge_getPageCharBoxes(JNIEnv *env, jclass clazz, jlong textPagePtr, jint count) {
+Java_io_github_fpqc_doxa_pdf_NativePdfiumBridge_getPageCharBoxes(JNIEnv *env, jclass clazz, jlong textPagePtr, jint count) {
     std::lock_guard<std::recursive_mutex> lock(g_pdfium_mutex);
     if (!init_pdfium() || !get_char_box_func || textPagePtr == 0 || count <= 0) return nullptr;
 
@@ -505,7 +505,7 @@ Java_com_aryan_reader_pdf_NativePdfiumBridge_getPageCharBoxes(JNIEnv *env, jclas
 }
 
 extern "C" JNIEXPORT jstring JNICALL
-Java_com_aryan_reader_pdf_NativePdfiumBridge_getAnnotString(JNIEnv *env, jclass clazz, jlong pagePtr, jint index, jstring key) {
+Java_io_github_fpqc_doxa_pdf_NativePdfiumBridge_getAnnotString(JNIEnv *env, jclass clazz, jlong pagePtr, jint index, jstring key) {
     std::lock_guard<std::recursive_mutex> lock(g_pdfium_mutex);
     if (!init_pdfium() || !get_annot_string_func || pagePtr == 0 || key == nullptr) return nullptr;
 
@@ -553,14 +553,14 @@ Java_com_aryan_reader_pdf_NativePdfiumBridge_getAnnotString(JNIEnv *env, jclass 
 }
 
 extern "C" JNIEXPORT jint JNICALL
-Java_com_aryan_reader_pdf_NativePdfiumBridge_getPageObjectCount(JNIEnv *env, jclass clazz, jlong pagePtr) {
+Java_io_github_fpqc_doxa_pdf_NativePdfiumBridge_getPageObjectCount(JNIEnv *env, jclass clazz, jlong pagePtr) {
     std::lock_guard<std::recursive_mutex> lock(g_pdfium_mutex);
     if (!init_pdfium() || !count_objects_func || pagePtr == 0) return 0;
     return count_objects_func(reinterpret_cast<void*>(pagePtr));
 }
 
 extern "C" JNIEXPORT jint JNICALL
-Java_com_aryan_reader_pdf_NativePdfiumBridge_getPageObjectType(JNIEnv *env, jclass clazz, jlong pagePtr, jint index) {
+Java_io_github_fpqc_doxa_pdf_NativePdfiumBridge_getPageObjectType(JNIEnv *env, jclass clazz, jlong pagePtr, jint index) {
     std::lock_guard<std::recursive_mutex> lock(g_pdfium_mutex);
     if (!init_pdfium() || !get_object_func || !get_object_type_func || pagePtr == 0 || index < 0) return 0;
     void* obj = get_object_func(reinterpret_cast<void*>(pagePtr), index);
@@ -568,7 +568,7 @@ Java_com_aryan_reader_pdf_NativePdfiumBridge_getPageObjectType(JNIEnv *env, jcla
 }
 
 extern "C" JNIEXPORT jboolean JNICALL
-Java_com_aryan_reader_pdf_NativePdfiumBridge_getPageObjectBoundingBox(JNIEnv *env, jclass clazz, jlong pagePtr, jint index, jfloatArray outRect) {
+Java_io_github_fpqc_doxa_pdf_NativePdfiumBridge_getPageObjectBoundingBox(JNIEnv *env, jclass clazz, jlong pagePtr, jint index, jfloatArray outRect) {
     std::lock_guard<std::recursive_mutex> lock(g_pdfium_mutex);
     if (!init_pdfium() || !get_object_func || !get_object_bounds_func || pagePtr == 0 || index < 0 || outRect == nullptr) return JNI_FALSE;
     void* obj = get_object_func(reinterpret_cast<void*>(pagePtr), index);
@@ -584,7 +584,7 @@ Java_com_aryan_reader_pdf_NativePdfiumBridge_getPageObjectBoundingBox(JNIEnv *en
 }
 
 extern "C" JNIEXPORT jintArray JNICALL
-Java_com_aryan_reader_pdf_NativePdfiumBridge_extractImagePixels(JNIEnv *env, jclass clazz, jlong pagePtr, jint index, jintArray dimens) {
+Java_io_github_fpqc_doxa_pdf_NativePdfiumBridge_extractImagePixels(JNIEnv *env, jclass clazz, jlong pagePtr, jint index, jintArray dimens) {
     std::lock_guard<std::recursive_mutex> lock(g_pdfium_mutex);
     if (!init_pdfium() || !get_object_func || !get_object_type_func || !get_image_bitmap_func ||
         !bitmap_get_width_func || !bitmap_get_height_func || !bitmap_get_stride_func ||
@@ -1289,7 +1289,7 @@ static bool insert_text_line_object(
 // document here instead of trusting PdfRenderer's page dimensions.
 // Returns [width, height, rotationDegrees] per page, or null when unavailable.
 extern "C" JNIEXPORT jintArray JNICALL
-Java_com_aryan_reader_pdf_NativePdfiumBridge_readPageGeometry(
+Java_io_github_fpqc_doxa_pdf_NativePdfiumBridge_readPageGeometry(
         JNIEnv *env,
         jclass clazz,
         jstring sourcePath) {
@@ -1334,7 +1334,7 @@ Java_com_aryan_reader_pdf_NativePdfiumBridge_readPageGeometry(
 }
 
 extern "C" JNIEXPORT jboolean JNICALL
-Java_com_aryan_reader_pdf_NativePdfiumBridge_exportAnnotatedPdf(
+Java_io_github_fpqc_doxa_pdf_NativePdfiumBridge_exportAnnotatedPdf(
         JNIEnv *env,
         jclass clazz,
         jstring sourcePath,
@@ -2195,7 +2195,7 @@ Java_com_aryan_reader_pdf_NativePdfiumBridge_exportAnnotatedPdf(
 }
 
 extern "C" JNIEXPORT jboolean JNICALL
-Java_com_aryan_reader_pdf_NativePdfiumBridge_checkActionSupport(JNIEnv *env, jclass clazz) {
+Java_io_github_fpqc_doxa_pdf_NativePdfiumBridge_checkActionSupport(JNIEnv *env, jclass clazz) {
     std::lock_guard<std::recursive_mutex> lock(g_pdfium_mutex);
     init_pdfium();
     // Return true if we have ANY way to handle actions
@@ -2203,7 +2203,7 @@ Java_com_aryan_reader_pdf_NativePdfiumBridge_checkActionSupport(JNIEnv *env, jcl
 }
 
 extern "C" JNIEXPORT jint JNICALL
-Java_com_aryan_reader_pdf_NativePdfiumBridge_getAnnotSubtypeAtPoint(JNIEnv *env, jclass clazz, jlong pagePtr, jdouble x, jdouble y) {
+Java_io_github_fpqc_doxa_pdf_NativePdfiumBridge_getAnnotSubtypeAtPoint(JNIEnv *env, jclass clazz, jlong pagePtr, jdouble x, jdouble y) {
     std::lock_guard<std::recursive_mutex> lock(g_pdfium_mutex);
     if (!init_pdfium() || !get_annot_func || !get_annot_rect_func || !get_annot_subtype_func || pagePtr == 0) return -1;
 
@@ -2233,7 +2233,7 @@ Java_com_aryan_reader_pdf_NativePdfiumBridge_getAnnotSubtypeAtPoint(JNIEnv *env,
 }
 
 extern "C" JNIEXPORT jfloatArray JNICALL
-Java_com_aryan_reader_pdf_NativePdfiumBridge_getAnnotRectAtPoint(JNIEnv *env, jclass clazz, jlong pagePtr, jdouble x, jdouble y) {
+Java_io_github_fpqc_doxa_pdf_NativePdfiumBridge_getAnnotRectAtPoint(JNIEnv *env, jclass clazz, jlong pagePtr, jdouble x, jdouble y) {
     std::lock_guard<std::recursive_mutex> lock(g_pdfium_mutex);
     if (!init_pdfium() || !get_annot_func || !get_annot_rect_func || pagePtr == 0) return nullptr;
 
@@ -2261,14 +2261,14 @@ Java_com_aryan_reader_pdf_NativePdfiumBridge_getAnnotRectAtPoint(JNIEnv *env, jc
 }
 
 extern "C" JNIEXPORT jint JNICALL
-Java_com_aryan_reader_pdf_NativePdfiumBridge_getAnnotCount(JNIEnv *env, jclass clazz, jlong pagePtr) {
+Java_io_github_fpqc_doxa_pdf_NativePdfiumBridge_getAnnotCount(JNIEnv *env, jclass clazz, jlong pagePtr) {
     std::lock_guard<std::recursive_mutex> lock(g_pdfium_mutex);
     if (!init_pdfium() || !get_annot_count_func || pagePtr == 0) return 0;
     return get_safe_annot_count(reinterpret_cast<void*>(pagePtr));
 }
 
 extern "C" JNIEXPORT jint JNICALL
-Java_com_aryan_reader_pdf_NativePdfiumBridge_getAnnotSubtype(JNIEnv *env, jclass clazz, jlong pagePtr, jint index) {
+Java_io_github_fpqc_doxa_pdf_NativePdfiumBridge_getAnnotSubtype(JNIEnv *env, jclass clazz, jlong pagePtr, jint index) {
     std::lock_guard<std::recursive_mutex> lock(g_pdfium_mutex);
     if (!init_pdfium() || !get_annot_subtype_func || pagePtr == 0) return 0;
     ScopedPdfAnnot annot = get_annot_checked(reinterpret_cast<void*>(pagePtr), index);
@@ -2276,7 +2276,7 @@ Java_com_aryan_reader_pdf_NativePdfiumBridge_getAnnotSubtype(JNIEnv *env, jclass
 }
 
 extern "C" JNIEXPORT jfloatArray JNICALL
-Java_com_aryan_reader_pdf_NativePdfiumBridge_getAnnotRect(JNIEnv *env, jclass clazz, jlong pagePtr, jint index) {
+Java_io_github_fpqc_doxa_pdf_NativePdfiumBridge_getAnnotRect(JNIEnv *env, jclass clazz, jlong pagePtr, jint index) {
     std::lock_guard<std::recursive_mutex> lock(g_pdfium_mutex);
     if (!init_pdfium() || !get_annot_rect_func || pagePtr == 0) return nullptr;
     ScopedPdfAnnot annot = get_annot_checked(reinterpret_cast<void*>(pagePtr), index);
@@ -2291,7 +2291,7 @@ Java_com_aryan_reader_pdf_NativePdfiumBridge_getAnnotRect(JNIEnv *env, jclass cl
 }
 
 extern "C" JNIEXPORT jboolean JNICALL
-Java_com_aryan_reader_pdf_NativePdfiumBridge_performClick(JNIEnv *env, jclass clazz, jlong pagePtr, jdouble x, jdouble y) {
+Java_io_github_fpqc_doxa_pdf_NativePdfiumBridge_performClick(JNIEnv *env, jclass clazz, jlong pagePtr, jdouble x, jdouble y) {
     std::lock_guard<std::recursive_mutex> lock(g_pdfium_mutex);
     if (!init_pdfium() || !get_annot_func || !get_annot_rect_func || !get_annot_subtype_func || pagePtr == 0) return JNI_FALSE;
 
@@ -2355,7 +2355,7 @@ Java_com_aryan_reader_pdf_NativePdfiumBridge_performClick(JNIEnv *env, jclass cl
 }
 
 extern "C" JNIEXPORT jstring JNICALL
-Java_com_aryan_reader_pdf_NativePdfiumBridge_getLinkInfoAtPoint(JNIEnv *env, jclass clazz, jlong docPtr, jlong pagePtr, jdouble x, jdouble y) {
+Java_io_github_fpqc_doxa_pdf_NativePdfiumBridge_getLinkInfoAtPoint(JNIEnv *env, jclass clazz, jlong docPtr, jlong pagePtr, jdouble x, jdouble y) {
     std::lock_guard<std::recursive_mutex> lock(g_pdfium_mutex);
     if (!init_pdfium()) {
         LOGE("PdfLinkDiagnostic: init_pdfium failed.");

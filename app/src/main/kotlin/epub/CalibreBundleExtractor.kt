@@ -1,13 +1,13 @@
 // CalibreBundleExtractor.kt
-package com.aryan.reader.epub
+package io.github.fpqc.doxa.epub
 
 import android.content.Context
 import android.graphics.BitmapFactory
 import android.net.Uri
 import androidx.core.net.toUri
-import com.aryan.reader.BookImporter
-import com.aryan.reader.FileType
-import com.aryan.reader.data.AndroidBookArtifactStore
+import io.github.fpqc.doxa.BookImporter
+import io.github.fpqc.doxa.FileType
+import io.github.fpqc.doxa.data.AndroidBookArtifactStore
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
 import org.w3c.dom.Element

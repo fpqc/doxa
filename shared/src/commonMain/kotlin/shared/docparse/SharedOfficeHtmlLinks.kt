@@ -1,4 +1,4 @@
-package com.aryan.reader.shared.docparse
+package io.github.fpqc.doxa.shared.docparse
 
 /**
  * Audit of the fragment links an office conversion emits.

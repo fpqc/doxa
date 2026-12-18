@@ -1,4 +1,4 @@
-package com.aryan.reader.epubreader
+package io.github.fpqc.doxa.epubreader
 
 import org.junit.Assert.assertEquals
 import org.junit.Test
@@ -17,7 +17,7 @@ class EpubReaderSliderMappingTest {
             Bookmark("/4/2", "Chapter", null, "Page $i", null, null, i,
                 createdAtMillis = if (i < 4) 0 else (20L - i))
         }
-        val restored = com.aryan.reader.shared.EpubAnnotationSerializer.parseBookmarksJson(bookmarksToJson(marks))
+        val restored = io.github.fpqc.doxa.shared.EpubAnnotationSerializer.parseBookmarksJson(bookmarksToJson(marks))
         val pages = marks.mapIndexed { page, mark -> mark.locationKey to page }.toMap()
         assertEquals(12, restored.size)
         assertEquals((2..11).toList(), recentEpubBookmarkPages(restored, pages))

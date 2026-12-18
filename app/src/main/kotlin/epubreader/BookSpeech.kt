@@ -1,13 +1,13 @@
-package com.aryan.reader.epubreader
+package io.github.fpqc.doxa.epubreader
 
-import com.aryan.reader.epub.SourcePoint
-import com.aryan.reader.paginatedreader.NativeSpeechLine
-import com.aryan.reader.paginatedreader.data.RenderedSource
-import com.aryan.reader.epub.TocSection
-import com.aryan.reader.paginatedreader.data.IndexedBook
-import com.aryan.reader.paginatedreader.data.IndexedSource
-import com.aryan.reader.paginatedreader.data.PageSentence
-import com.aryan.reader.paginatedreader.data.SourcePageMap
+import io.github.fpqc.doxa.epub.SourcePoint
+import io.github.fpqc.doxa.paginatedreader.NativeSpeechLine
+import io.github.fpqc.doxa.paginatedreader.data.RenderedSource
+import io.github.fpqc.doxa.epub.TocSection
+import io.github.fpqc.doxa.paginatedreader.data.IndexedBook
+import io.github.fpqc.doxa.paginatedreader.data.IndexedSource
+import io.github.fpqc.doxa.paginatedreader.data.PageSentence
+import io.github.fpqc.doxa.paginatedreader.data.SourcePageMap
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.ensureActive
 import kotlinx.coroutines.withContext

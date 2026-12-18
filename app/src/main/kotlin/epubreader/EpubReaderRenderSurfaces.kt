@@ -5,7 +5,7 @@
 // some verifiers reject at class load (VerifyError). State objects created in
 // the host are passed in and re-delegated locally so the moved body keeps its
 // original spelling.
-package com.aryan.reader.epubreader
+package io.github.fpqc.doxa.epubreader
 
 
 import androidx.compose.animation.core.animateDpAsState
@@ -39,28 +39,28 @@ import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.IntOffset
-import com.aryan.reader.shared.ui.SharedReaderEpubBottomBarHeight
+import io.github.fpqc.doxa.shared.ui.SharedReaderEpubBottomBarHeight
 import androidx.compose.ui.unit.dp
-import com.aryan.reader.BuildConfig
-import com.aryan.reader.R
-import com.aryan.reader.RenderMode
-import com.aryan.reader.epub.EpubBook
-import com.aryan.reader.epub.EpubChapter
-import com.aryan.reader.paginatedreader.BookPaginator
-import com.aryan.reader.paginatedreader.IPaginator
-import com.aryan.reader.paginatedreader.Locator
-import com.aryan.reader.paginatedreader.NativeVerticalLocation
-import com.aryan.reader.paginatedreader.NativeVerticalReaderScreen
-import com.aryan.reader.paginatedreader.PaginatedReaderScreen
-import com.aryan.reader.paginatedreader.rememberChapterHighlightIndexes
-import com.aryan.reader.paginatedreader.locatorForPersistence
-import com.aryan.reader.shared.LocalEInkDisplay
-import com.aryan.reader.shared.LocalEInkDisplayController
-import com.aryan.reader.shared.ReaderBookReplacementPreferences
-import com.aryan.reader.shared.ReaderLocator as SharedReaderLocator
-import com.aryan.reader.shared.ReaderMotionPolicy
-import com.aryan.reader.shared.reader.SharedPlaybackFragment
-import com.aryan.reader.tts.TtsPlaybackManager
+import io.github.fpqc.doxa.BuildConfig
+import io.github.fpqc.doxa.R
+import io.github.fpqc.doxa.RenderMode
+import io.github.fpqc.doxa.epub.EpubBook
+import io.github.fpqc.doxa.epub.EpubChapter
+import io.github.fpqc.doxa.paginatedreader.BookPaginator
+import io.github.fpqc.doxa.paginatedreader.IPaginator
+import io.github.fpqc.doxa.paginatedreader.Locator
+import io.github.fpqc.doxa.paginatedreader.NativeVerticalLocation
+import io.github.fpqc.doxa.paginatedreader.NativeVerticalReaderScreen
+import io.github.fpqc.doxa.paginatedreader.PaginatedReaderScreen
+import io.github.fpqc.doxa.paginatedreader.rememberChapterHighlightIndexes
+import io.github.fpqc.doxa.paginatedreader.locatorForPersistence
+import io.github.fpqc.doxa.shared.LocalEInkDisplay
+import io.github.fpqc.doxa.shared.LocalEInkDisplayController
+import io.github.fpqc.doxa.shared.ReaderBookReplacementPreferences
+import io.github.fpqc.doxa.shared.ReaderLocator as SharedReaderLocator
+import io.github.fpqc.doxa.shared.ReaderMotionPolicy
+import io.github.fpqc.doxa.shared.reader.SharedPlaybackFragment
+import io.github.fpqc.doxa.tts.TtsPlaybackManager
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.flow.filter
 import kotlinx.coroutines.flow.first

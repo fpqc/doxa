@@ -1,4 +1,4 @@
-package com.aryan.reader
+package io.github.fpqc.doxa
 
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
@@ -42,19 +42,19 @@ import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.tooling.preview.Preview
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
-import com.aryan.reader.shared.CloudFolderIncomingChoice
-import com.aryan.reader.shared.CloudFolderIncomingFolderPrompt
-import com.aryan.reader.shared.CloudFolderConflictResolution
-import com.aryan.reader.shared.CloudFolderConflictUiItem
-import com.aryan.reader.shared.CloudFolderMaterializationMode
-import com.aryan.reader.shared.CloudFolderRoot
-import com.aryan.reader.shared.CloudFolderRootStats
-import com.aryan.reader.shared.CloudFolderSyncFolderOption
-import com.aryan.reader.shared.CloudFolderSyncSelection
-import com.aryan.reader.shared.CloudFolderSyncSelectionMode
-import com.aryan.reader.shared.CloudFolderSyncSettingsUiState
-import com.aryan.reader.shared.effectiveResolution
-import com.aryan.reader.shared.supportsKeepBoth
+import io.github.fpqc.doxa.shared.CloudFolderIncomingChoice
+import io.github.fpqc.doxa.shared.CloudFolderIncomingFolderPrompt
+import io.github.fpqc.doxa.shared.CloudFolderConflictResolution
+import io.github.fpqc.doxa.shared.CloudFolderConflictUiItem
+import io.github.fpqc.doxa.shared.CloudFolderMaterializationMode
+import io.github.fpqc.doxa.shared.CloudFolderRoot
+import io.github.fpqc.doxa.shared.CloudFolderRootStats
+import io.github.fpqc.doxa.shared.CloudFolderSyncFolderOption
+import io.github.fpqc.doxa.shared.CloudFolderSyncSelection
+import io.github.fpqc.doxa.shared.CloudFolderSyncSelectionMode
+import io.github.fpqc.doxa.shared.CloudFolderSyncSettingsUiState
+import io.github.fpqc.doxa.shared.effectiveResolution
+import io.github.fpqc.doxa.shared.supportsKeepBoth
 import kotlinx.coroutines.flow.collect
 
 /** Cloud-folder settings are available only in the Pro build and for a
@@ -483,8 +483,8 @@ private fun CloudFolderConflictRow(
             style = MaterialTheme.typography.bodySmall,
             color = MaterialTheme.colorScheme.onSurfaceVariant,
         )
-        if (conflict.type == com.aryan.reader.shared.CloudFolderConflictType.DELETE_VS_UPDATE ||
-            conflict.type == com.aryan.reader.shared.CloudFolderConflictType.UPDATE_VS_DELETE
+        if (conflict.type == io.github.fpqc.doxa.shared.CloudFolderConflictType.DELETE_VS_UPDATE ||
+            conflict.type == io.github.fpqc.doxa.shared.CloudFolderConflictType.UPDATE_VS_DELETE
         ) {
             Text(
                 "Both versions cannot be retained because one side deleted this item. Choose the local version or the cloud update.",
@@ -586,17 +586,17 @@ private fun CloudFolderSyncFolderRow(
 }
 
 @Composable
-private fun CloudFolderSyncProgressIndicator(progress: com.aryan.reader.shared.CloudFolderSyncProgress?) {
+private fun CloudFolderSyncProgressIndicator(progress: io.github.fpqc.doxa.shared.CloudFolderSyncProgress?) {
     val current = progress ?: return
     when (current.phase) {
-        com.aryan.reader.shared.CloudFolderSyncPhase.SCANNING -> {
+        io.github.fpqc.doxa.shared.CloudFolderSyncPhase.SCANNING -> {
             // SAF enumeration has no reliable total until it completes.
             CircularProgressIndicator(
                 modifier = Modifier.size(24.dp),
                 strokeWidth = 2.dp,
             )
         }
-        com.aryan.reader.shared.CloudFolderSyncPhase.UPLOADING -> {
+        io.github.fpqc.doxa.shared.CloudFolderSyncPhase.UPLOADING -> {
             val fraction = current.fraction
             if (fraction == null) {
                 CircularProgressIndicator(
@@ -618,20 +618,20 @@ private fun CloudFolderSyncProgressIndicator(progress: com.aryan.reader.shared.C
                 }
             }
         }
-        com.aryan.reader.shared.CloudFolderSyncPhase.FINALIZING -> {
+        io.github.fpqc.doxa.shared.CloudFolderSyncPhase.FINALIZING -> {
             CircularProgressIndicator(
                 modifier = Modifier.size(24.dp),
                 strokeWidth = 2.dp,
             )
         }
-        com.aryan.reader.shared.CloudFolderSyncPhase.SUCCEEDED,
-        com.aryan.reader.shared.CloudFolderSyncPhase.FAILED -> Unit
+        io.github.fpqc.doxa.shared.CloudFolderSyncPhase.SUCCEEDED,
+        io.github.fpqc.doxa.shared.CloudFolderSyncPhase.FAILED -> Unit
     }
 }
 
 private fun cloudFolderDisplayError(
     fallback: String,
-    progress: com.aryan.reader.shared.CloudFolderSyncProgress?,
+    progress: io.github.fpqc.doxa.shared.CloudFolderSyncProgress?,
 ): String {
     val status = progress?.errorStatus
     return when (status) {

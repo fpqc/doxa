@@ -1,8 +1,8 @@
-package com.aryan.reader.shared.ui
+package io.github.fpqc.doxa.shared.ui
 
-import com.aryan.reader.shared.BookItem
-import com.aryan.reader.shared.pdf.SharedPdfSearchIndex
-import com.aryan.reader.shared.pdf.SharedPdfSearchResult
+import io.github.fpqc.doxa.shared.BookItem
+import io.github.fpqc.doxa.shared.pdf.SharedPdfSearchIndex
+import io.github.fpqc.doxa.shared.pdf.SharedPdfSearchResult
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.currentCoroutineContext
 import kotlinx.coroutines.ensureActive

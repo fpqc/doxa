@@ -1,10 +1,10 @@
-package com.aryan.reader.shared.ui
+package io.github.fpqc.doxa.shared.ui
 
 import androidx.compose.ui.geometry.Offset
-import com.aryan.reader.pdf.MagnifierContentSource
-import com.aryan.reader.pdf.calculateMagnifierSampleGeometry
-import com.aryan.reader.pdf.magnifierTileIndexAt
-import com.aryan.reader.pdf.mapContentBoundsToMagnifier
+import io.github.fpqc.doxa.pdf.MagnifierContentSource
+import io.github.fpqc.doxa.pdf.calculateMagnifierSampleGeometry
+import io.github.fpqc.doxa.pdf.magnifierTileIndexAt
+import io.github.fpqc.doxa.pdf.mapContentBoundsToMagnifier
 import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertNull
@@ -155,7 +155,7 @@ class SharedPdfMagnifierTest {
      * production path rather than a reimplementation of it.
      */
     private fun lookup(
-        requests: List<com.aryan.reader.shared.pdf.PdfZoomTileRequest>,
+        requests: List<io.github.fpqc.doxa.shared.pdf.PdfZoomTileRequest>,
         center: Offset,
         currentScale: Float,
         contentWidthPx: Int,
@@ -285,7 +285,7 @@ class SharedPdfMagnifierTest {
         heightPx: Int,
         fullWidthPx: Int = 200,
         fullHeightPx: Int = 200
-    ) = com.aryan.reader.shared.pdf.PdfZoomTileRequest(
+    ) = io.github.fpqc.doxa.shared.pdf.PdfZoomTileRequest(
         id = id,
         column = 0,
         row = 0,

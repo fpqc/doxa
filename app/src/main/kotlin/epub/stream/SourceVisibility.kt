@@ -1,6 +1,6 @@
-package com.aryan.reader.epub.stream
+package io.github.fpqc.doxa.epub.stream
 
-import com.aryan.reader.epub.SourcePoint
+import io.github.fpqc.doxa.epub.SourcePoint
 import java.util.BitSet
 
 /** A projection never removes or renumbers source ranges. */

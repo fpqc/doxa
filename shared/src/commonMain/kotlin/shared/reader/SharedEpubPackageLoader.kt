@@ -1,10 +1,10 @@
 @file:OptIn(ExperimentalEncodingApi::class)
 
-package com.aryan.reader.shared.reader
+package io.github.fpqc.doxa.shared.reader
 
 import kotlin.io.encoding.Base64
 import kotlin.io.encoding.ExperimentalEncodingApi
-import com.aryan.reader.shared.sharedHtmlToPlainText
+import io.github.fpqc.doxa.shared.sharedHtmlToPlainText
 
 /**
  * Platform-neutral view of an EPUB ZIP archive. Platform source sets only provide archive I/O;

@@ -1,15 +1,15 @@
-package com.aryan.reader.pdf
+package io.github.fpqc.doxa.pdf
 
 import android.content.Context
-import com.aryan.reader.shared.SearchResult
-import com.aryan.reader.pdf.data.PdfMetaDao
-import com.aryan.reader.pdf.data.PdfMetadata
-import com.aryan.reader.pdf.data.PdfSearchIndex
-import com.aryan.reader.pdf.data.PdfSearchMatch
-import com.aryan.reader.pdf.data.PdfTextDao
-import com.aryan.reader.pdf.data.PdfTextDatabase
-import com.aryan.reader.pdf.data.PdfTextRepository
-import com.aryan.reader.pdf.data.SmartSearchResult
+import io.github.fpqc.doxa.shared.SearchResult
+import io.github.fpqc.doxa.pdf.data.PdfMetaDao
+import io.github.fpqc.doxa.pdf.data.PdfMetadata
+import io.github.fpqc.doxa.pdf.data.PdfSearchIndex
+import io.github.fpqc.doxa.pdf.data.PdfSearchMatch
+import io.github.fpqc.doxa.pdf.data.PdfTextDao
+import io.github.fpqc.doxa.pdf.data.PdfTextDatabase
+import io.github.fpqc.doxa.pdf.data.PdfTextRepository
+import io.github.fpqc.doxa.pdf.data.SmartSearchResult
 import io.mockk.coEvery
 import io.mockk.coVerify
 import io.mockk.coVerifyOrder

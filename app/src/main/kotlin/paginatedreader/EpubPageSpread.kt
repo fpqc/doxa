@@ -1,7 +1,7 @@
 // EpubPageSpread.kt
-package com.aryan.reader.paginatedreader
+package io.github.fpqc.doxa.paginatedreader
 
-import com.aryan.reader.shared.reader.ReaderSpreadMath
+import io.github.fpqc.doxa.shared.reader.ReaderSpreadMath
 
 /**
  * Shared log tag for diagnosing page-blink / flash issues in the paginated
@@ -14,7 +14,7 @@ const val EpubSpreadBlinkTag = "EpubSpreadBlink"
  * Spread math for the Android EPUB paginated reader's two-page split view.
  *
  * Thin adapter over shared's [ReaderSpreadMath], which is also what shared's own
- * [com.aryan.reader.shared.reader.ReaderSpreadLayout] delegates to (parity item B5).
+ * [io.github.fpqc.doxa.shared.reader.ReaderSpreadLayout] delegates to (parity item B5).
  * Both surfaces used to carry a separate copy of this arithmetic.
  *
  * The index bases intentionally differ and must not be unified: Android's pager

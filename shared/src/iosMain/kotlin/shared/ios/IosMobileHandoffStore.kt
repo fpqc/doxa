@@ -1,7 +1,7 @@
-package com.aryan.reader.shared.ios
+package io.github.fpqc.doxa.shared.ios
 
-import com.aryan.reader.shared.MobileHandoffCodec
-import com.aryan.reader.shared.MobileHandoffEnvelope
+import io.github.fpqc.doxa.shared.MobileHandoffCodec
+import io.github.fpqc.doxa.shared.MobileHandoffEnvelope
 import platform.Foundation.NSUserDefaults
 
 private const val IOS_MOBILE_HANDOFF_DEFAULTS_KEY = "reader.ios.mobile_handoff.v1"

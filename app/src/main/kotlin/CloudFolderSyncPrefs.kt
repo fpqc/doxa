@@ -1,8 +1,8 @@
-package com.aryan.reader
+package io.github.fpqc.doxa
 
 import android.content.Context
 import androidx.core.content.edit
-import com.aryan.reader.shared.CloudFolderSyncSelection
+import io.github.fpqc.doxa.shared.CloudFolderSyncSelection
 import java.nio.charset.StandardCharsets
 import java.security.MessageDigest
 import kotlinx.serialization.json.Json

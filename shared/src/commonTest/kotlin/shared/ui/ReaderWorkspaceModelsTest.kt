@@ -1,15 +1,15 @@
-package com.aryan.reader.shared.ui
+package io.github.fpqc.doxa.shared.ui
 
-import com.aryan.reader.shared.PdfDisplayMode
-import com.aryan.reader.shared.ReaderAutoScrollState
-import com.aryan.reader.shared.ReaderCloudTtsState
-import com.aryan.reader.shared.ReaderExtrasState
-import com.aryan.reader.shared.ReaderTool
-import com.aryan.reader.shared.ReaderToolbarPreferences
-import com.aryan.reader.shared.pdf.SharedPdfReaderState
-import com.aryan.reader.shared.reader.ReaderEngine
-import com.aryan.reader.shared.reader.SharedEpubBook
-import com.aryan.reader.shared.reader.SharedEpubChapter
+import io.github.fpqc.doxa.shared.PdfDisplayMode
+import io.github.fpqc.doxa.shared.ReaderAutoScrollState
+import io.github.fpqc.doxa.shared.ReaderCloudTtsState
+import io.github.fpqc.doxa.shared.ReaderExtrasState
+import io.github.fpqc.doxa.shared.ReaderTool
+import io.github.fpqc.doxa.shared.ReaderToolbarPreferences
+import io.github.fpqc.doxa.shared.pdf.SharedPdfReaderState
+import io.github.fpqc.doxa.shared.reader.ReaderEngine
+import io.github.fpqc.doxa.shared.reader.SharedEpubBook
+import io.github.fpqc.doxa.shared.reader.SharedEpubChapter
 import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertFalse

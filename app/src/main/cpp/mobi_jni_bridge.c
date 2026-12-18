@@ -52,7 +52,7 @@ jstring new_string_utf(JNIEnv *env, const char *str) {
 
 // Main JNI function
 JNIEXPORT jobject JNICALL
-Java_com_aryan_reader_epub_MobiParser_parseMobiFile(JNIEnv *env, jobject thiz, jstring file_path) {
+Java_io_github_fpqc_doxa_epub_MobiParser_parseMobiFile(JNIEnv *env, jobject thiz, jstring file_path) {
     const char *native_file_path = (*env)->GetStringUTFChars(env, file_path, 0);
     LOGD("Starting to parse file: %s", native_file_path);
 
@@ -116,9 +116,9 @@ Java_com_aryan_reader_epub_MobiParser_parseMobiFile(JNIEnv *env, jobject thiz, j
     LOGD("Successfully parsed MOBI file.");
 
     // Find Kotlin data classes
-    jclass parsed_data_class = find_class(env, "com/aryan/reader/epub/MobiParser$ParsedMobiData");
-    jclass resource_class = find_class(env, "com/aryan/reader/epub/MobiParser$ParsedMobiResource");
-    jclass toc_entry_class = find_class(env, "com/aryan/reader/epub/MobiParser$ParsedMobiTocEntry");
+    jclass parsed_data_class = find_class(env, "io/github/fpqc/doxa/epub/MobiParser$ParsedMobiData");
+    jclass resource_class = find_class(env, "io/github/fpqc/doxa/epub/MobiParser$ParsedMobiResource");
+    jclass toc_entry_class = find_class(env, "io/github/fpqc/doxa/epub/MobiParser$ParsedMobiTocEntry");
 
 
     if (!parsed_data_class || !resource_class || !toc_entry_class) {
@@ -130,7 +130,7 @@ Java_com_aryan_reader_epub_MobiParser_parseMobiFile(JNIEnv *env, jobject thiz, j
     }
 
     // Get constructors for data classes (NOTE THE NEW SIGNATURE for ParsedMobiData)
-    jmethodID parsed_data_ctor = (*env)->GetMethodID(env, parsed_data_class, "<init>", "(Ljava/lang/String;Ljava/lang/String;Ljava/lang/String;Ljava/lang/String;[Lcom/aryan/reader/epub/MobiParser$ParsedMobiResource;[Lcom/aryan/reader/epub/MobiParser$ParsedMobiTocEntry;I)V");
+    jmethodID parsed_data_ctor = (*env)->GetMethodID(env, parsed_data_class, "<init>", "(Ljava/lang/String;Ljava/lang/String;Ljava/lang/String;Ljava/lang/String;[Lio/github/fpqc/doxa/epub/MobiParser$ParsedMobiResource;[Lio/github/fpqc/doxa/epub/MobiParser$ParsedMobiTocEntry;I)V");
     jmethodID resource_ctor = (*env)->GetMethodID(env, resource_class, "<init>", "(ILjava/lang/String;[BLjava/lang/String;)V");
     jmethodID toc_entry_ctor = (*env)->GetMethodID(env, toc_entry_class, "<init>", "(Ljava/lang/String;I)V");
 

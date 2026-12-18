@@ -1,4 +1,4 @@
-package com.aryan.reader.shared.ios
+package io.github.fpqc.doxa.shared.ios
 
 /**
  * Native presentation selected for each iOS file-transfer intent.

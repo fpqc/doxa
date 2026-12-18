@@ -1,7 +1,7 @@
-package com.aryan.reader.shared.pdf
+package io.github.fpqc.doxa.shared.pdf
 
 import androidx.compose.ui.input.key.Key
-import com.aryan.reader.shared.PdfDisplayMode
+import io.github.fpqc.doxa.shared.PdfDisplayMode
 
 enum class PdfNavigationReason {
     INITIAL,

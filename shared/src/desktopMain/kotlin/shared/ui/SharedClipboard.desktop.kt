@@ -1,4 +1,4 @@
-package com.aryan.reader.shared.ui
+package io.github.fpqc.doxa.shared.ui
 
 import java.awt.Toolkit
 import java.awt.datatransfer.StringSelection

@@ -1,4 +1,4 @@
-package com.aryan.reader.shared
+package io.github.fpqc.doxa.shared
 
 enum class PdfReaderTool(val id: String, val title: String, val category: String) {
     DICTIONARY("dictionary", "External Apps", "Top Bar"),

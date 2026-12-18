@@ -1,8 +1,8 @@
-package com.aryan.reader
+package io.github.fpqc.doxa
 
-import com.aryan.reader.data.BookMetadata
-import com.aryan.reader.data.DriveFile
-import com.aryan.reader.shared.CloudBookTombstone
+import io.github.fpqc.doxa.data.BookMetadata
+import io.github.fpqc.doxa.data.DriveFile
+import io.github.fpqc.doxa.shared.CloudBookTombstone
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertTrue
 import org.junit.Test

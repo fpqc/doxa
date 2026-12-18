@@ -1,6 +1,6 @@
-package com.aryan.reader.shared.ios
+package io.github.fpqc.doxa.shared.ios
 
-import com.aryan.reader.shared.ui.iosReaderMotionPolicy
+import io.github.fpqc.doxa.shared.ui.iosReaderMotionPolicy
 import kotlin.test.Test
 import kotlin.test.assertFalse
 import kotlin.test.assertTrue

@@ -1,7 +1,7 @@
-package com.aryan.reader.epubreader
+package io.github.fpqc.doxa.epubreader
 
-import com.aryan.reader.isModBuild
-import com.aryan.reader.shared.readerTtsChunkLabel
+import io.github.fpqc.doxa.isModBuild
+import io.github.fpqc.doxa.shared.readerTtsChunkLabel
 import androidx.annotation.StringRes
 import androidx.compose.foundation.lazy.LazyListState
 import androidx.compose.animation.AnimatedContent
@@ -112,52 +112,52 @@ import androidx.compose.ui.window.Dialog
 import androidx.compose.ui.window.DialogProperties
 import androidx.compose.ui.zIndex
 import androidx.media3.common.util.UnstableApi
-import com.aryan.reader.BuildConfig
-import com.aryan.reader.R
-import com.aryan.reader.RenderMode
-import com.aryan.reader.shared.ReaderMotionPolicy
-import com.aryan.reader.shared.SharedReaderTtsAvailability
-import com.aryan.reader.shared.formatMicrosUsd
-import com.aryan.reader.shared.formatSpendGuardCountdown
-import com.aryan.reader.shared.parseSpendGuardSentinel
-import com.aryan.reader.shared.spendableDisplayText
-import com.aryan.reader.shared.ReaderSearchState as SearchState
-import com.aryan.reader.SearchTopBar
-import com.aryan.reader.TooltipIconButton
-import com.aryan.reader.areReaderAiFeaturesEnabled
-import com.aryan.reader.androidSharedStringResolver
+import io.github.fpqc.doxa.BuildConfig
+import io.github.fpqc.doxa.R
+import io.github.fpqc.doxa.RenderMode
+import io.github.fpqc.doxa.shared.ReaderMotionPolicy
+import io.github.fpqc.doxa.shared.SharedReaderTtsAvailability
+import io.github.fpqc.doxa.shared.formatMicrosUsd
+import io.github.fpqc.doxa.shared.formatSpendGuardCountdown
+import io.github.fpqc.doxa.shared.parseSpendGuardSentinel
+import io.github.fpqc.doxa.shared.spendableDisplayText
+import io.github.fpqc.doxa.shared.ReaderSearchState as SearchState
+import io.github.fpqc.doxa.SearchTopBar
+import io.github.fpqc.doxa.TooltipIconButton
+import io.github.fpqc.doxa.areReaderAiFeaturesEnabled
+import io.github.fpqc.doxa.androidSharedStringResolver
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.mutableStateOf
-import com.aryan.reader.shared.ReaderHiddenToolsDefaultsVersion
-import com.aryan.reader.shared.ReaderToolbarPreferences
-import com.aryan.reader.shared.ui.LocalSharedStringResolver
-import com.aryan.reader.shared.ui.SharedMobileEpubBottomBar
-import com.aryan.reader.shared.ui.SharedMobileEpubLocalTtsState
-import com.aryan.reader.shared.ui.SharedMobileEpubToolbarTools
-import com.aryan.reader.shared.ui.SharedMobileEpubTopBar
-import com.aryan.reader.shared.ui.SharedReaderIcons
-import com.aryan.reader.shared.ui.SharedReaderBarEdge
-import com.aryan.reader.shared.ui.SharedReaderBarVisibility
-import com.aryan.reader.shared.ui.SharedReaderToolbarPlacement
-import com.aryan.reader.shared.ui.sharedEpubToolbarTools
-import com.aryan.reader.loadNativeVoice
-import com.aryan.reader.paginatedreader.EpubPageSpread
-import com.aryan.reader.shared.ui.SharedMobileAutoScrollControls
-import com.aryan.reader.shared.ui.SharedMobileAutoScrollHelpLabels
-import com.aryan.reader.shared.ui.SharedMobileAutoScrollLabels
-import com.aryan.reader.shared.ui.SharedMobileEpubJumpHistoryBar
-import com.aryan.reader.shared.ui.SharedMobileEpubScrubBubble
-import com.aryan.reader.shared.ui.SharedMobileEpubSlider
-import com.aryan.reader.tts.GEMINI_TTS_SPEAKERS
-import com.aryan.reader.tts.isFishReferenceId
-import com.aryan.reader.tts.loadTtsSpeaker
-import com.aryan.reader.tts.loadTtsSpeakerName
-import com.aryan.reader.tts.normalizeTtsSpeakerId
-import com.aryan.reader.tts.ReaderTtsOverlaySize
-import com.aryan.reader.tts.TtsPlaybackManager.TtsState
+import io.github.fpqc.doxa.shared.ReaderHiddenToolsDefaultsVersion
+import io.github.fpqc.doxa.shared.ReaderToolbarPreferences
+import io.github.fpqc.doxa.shared.ui.LocalSharedStringResolver
+import io.github.fpqc.doxa.shared.ui.SharedMobileEpubBottomBar
+import io.github.fpqc.doxa.shared.ui.SharedMobileEpubLocalTtsState
+import io.github.fpqc.doxa.shared.ui.SharedMobileEpubToolbarTools
+import io.github.fpqc.doxa.shared.ui.SharedMobileEpubTopBar
+import io.github.fpqc.doxa.shared.ui.SharedReaderIcons
+import io.github.fpqc.doxa.shared.ui.SharedReaderBarEdge
+import io.github.fpqc.doxa.shared.ui.SharedReaderBarVisibility
+import io.github.fpqc.doxa.shared.ui.SharedReaderToolbarPlacement
+import io.github.fpqc.doxa.shared.ui.sharedEpubToolbarTools
+import io.github.fpqc.doxa.loadNativeVoice
+import io.github.fpqc.doxa.paginatedreader.EpubPageSpread
+import io.github.fpqc.doxa.shared.ui.SharedMobileAutoScrollControls
+import io.github.fpqc.doxa.shared.ui.SharedMobileAutoScrollHelpLabels
+import io.github.fpqc.doxa.shared.ui.SharedMobileAutoScrollLabels
+import io.github.fpqc.doxa.shared.ui.SharedMobileEpubJumpHistoryBar
+import io.github.fpqc.doxa.shared.ui.SharedMobileEpubScrubBubble
+import io.github.fpqc.doxa.shared.ui.SharedMobileEpubSlider
+import io.github.fpqc.doxa.tts.GEMINI_TTS_SPEAKERS
+import io.github.fpqc.doxa.tts.isFishReferenceId
+import io.github.fpqc.doxa.tts.loadTtsSpeaker
+import io.github.fpqc.doxa.tts.loadTtsSpeakerName
+import io.github.fpqc.doxa.tts.normalizeTtsSpeakerId
+import io.github.fpqc.doxa.tts.ReaderTtsOverlaySize
+import io.github.fpqc.doxa.tts.TtsPlaybackManager.TtsState
 import kotlin.math.roundToInt
 
-typealias ReaderTool = com.aryan.reader.shared.ReaderTool
+typealias ReaderTool = io.github.fpqc.doxa.shared.ReaderTool
 
 val ReaderTool.titleRes: Int
     @StringRes get() = when (this) {
@@ -195,7 +195,7 @@ val ReaderTool.titleRes: Int
  */
 internal val epubToolbarTools: Set<ReaderTool> = SharedMobileEpubToolbarTools
 
-internal typealias EpubOverflowMenuSection = com.aryan.reader.shared.EpubOverflowMenuSection
+internal typealias EpubOverflowMenuSection = io.github.fpqc.doxa.shared.EpubOverflowMenuSection
 
 internal fun epubOverflowMenuSections(
     hiddenTools: Set<String>,
@@ -204,7 +204,7 @@ internal fun epubOverflowMenuSections(
     hasDeleteReflow: Boolean,
     hasFileInfo: Boolean = true,
     hasExportAnnotations: Boolean = false,
-): List<EpubOverflowMenuSection> = com.aryan.reader.shared.epubOverflowMenuSections(
+): List<EpubOverflowMenuSection> = io.github.fpqc.doxa.shared.epubOverflowMenuSections(
     hiddenTools = hiddenTools,
     hasHiddenToolbarTools = hasHiddenToolbarTools,
     hasToggleReflow = hasToggleReflow,
@@ -447,16 +447,16 @@ fun EpubReaderTopBar(
                     )
                 },
                 readingMode = if (currentRenderMode == RenderMode.PAGINATED) {
-                    com.aryan.reader.shared.reader.ReaderReadingMode.PAGINATED
+                    io.github.fpqc.doxa.shared.reader.ReaderReadingMode.PAGINATED
                 } else {
-                    com.aryan.reader.shared.reader.ReaderReadingMode.VERTICAL
+                    io.github.fpqc.doxa.shared.reader.ReaderReadingMode.VERTICAL
                 },
                 rightToLeftPagination = isRightToLeftPagination,
                 tapToNavigateEnabled = tapToNavigateEnabled,
                 pageTurnAnimationEnabled = isPageTurnAnimationEnabled,
                 onReadingModeChange = { mode ->
                     onChangeRenderMode(
-                        if (mode == com.aryan.reader.shared.reader.ReaderReadingMode.PAGINATED) {
+                        if (mode == io.github.fpqc.doxa.shared.reader.ReaderReadingMode.PAGINATED) {
                             RenderMode.PAGINATED
                         } else {
                             RenderMode.VERTICAL_SCROLL
@@ -879,14 +879,14 @@ fun CustomizeToolsSheet(
     onDismiss: () -> Unit
 ) {
     val context = LocalContext.current
-    com.aryan.reader.shared.ui.SharedEpubToolbarCustomizationDialog(
+    io.github.fpqc.doxa.shared.ui.SharedEpubToolbarCustomizationDialog(
         defaults = epubReaderToolbarPreferences(defaultReaderHiddenTools(), defaultReaderToolOrder(), defaultReaderBottomTools()),
         hiddenToolIds = hiddenTools.mapNotNullTo(mutableSetOf()) { ReaderTool.fromId(it)?.id },
         toolOrder = toolOrder,
         bottomToolIds = bottomTools.mapNotNullTo(mutableSetOf()) { ReaderTool.fromId(it)?.id },
         toolbarTools = epubToolbarTools,
         availableTools = ReaderTool.entries.toSet(),
-        labels = com.aryan.reader.shared.ui.SharedEpubToolbarCustomizationLabels(
+        labels = io.github.fpqc.doxa.shared.ui.SharedEpubToolbarCustomizationLabels(
             title = stringResource(R.string.title_customize_toolbar),
             reset = stringResource(R.string.action_reset),
             close = stringResource(R.string.action_close),
@@ -952,7 +952,7 @@ private fun HiddenEpubToolMenuItem(
     onOpenScreenOrientation: () -> Unit,
     onOpenPerceptionLines: () -> Unit,
 ) {
-    com.aryan.reader.shared.ui.SharedReaderToolSheetRowItem(
+    io.github.fpqc.doxa.shared.ui.SharedReaderToolSheetRowItem(
         text = { Text(stringResource(tool.titleRes)) },
         onClick = {
             showMoreMenu()
@@ -984,9 +984,9 @@ private fun HiddenEpubToolMenuItem(
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
 fun TtsOverlayControls(
-    ttsController: com.aryan.reader.tts.TtsController,
+    ttsController: io.github.fpqc.doxa.tts.TtsController,
     ttsState: TtsState,
-    currentTtsMode: com.aryan.reader.tts.TtsPlaybackManager.TtsMode,
+    currentTtsMode: io.github.fpqc.doxa.tts.TtsPlaybackManager.TtsMode,
     overlaySize: ReaderTtsOverlaySize,
     onOverlaySizeChange: (ReaderTtsOverlaySize) -> Unit,
     syncEnabled: Boolean = false,
@@ -1004,7 +1004,7 @@ fun TtsOverlayControls(
     var rate by remember { mutableFloatStateOf(loadTtsSpeechRate(context)) }
     var pitch by remember { mutableFloatStateOf(loadTtsPitch(context)) }
 
-    val activeMode = try { com.aryan.reader.tts.TtsPlaybackManager.TtsMode.valueOf(ttsState.ttsMode) } catch(_: Exception) { com.aryan.reader.tts.TtsPlaybackManager.TtsMode.CLOUD }
+    val activeMode = try { io.github.fpqc.doxa.tts.TtsPlaybackManager.TtsMode.valueOf(ttsState.ttsMode) } catch(_: Exception) { io.github.fpqc.doxa.tts.TtsPlaybackManager.TtsMode.CLOUD }
     val progressPercent = ttsState.bookProgressPercent
     val cleanChapterTitle = remember(ttsState.chapterTitle) {
         ttsState.chapterTitle
@@ -1200,7 +1200,7 @@ fun TtsOverlayControls(
                                 shape = RoundedCornerShape(8.dp)
                             ) {
                                 Text(
-                                    if (activeMode == com.aryan.reader.tts.TtsPlaybackManager.TtsMode.CLOUD) {
+                                    if (activeMode == io.github.fpqc.doxa.tts.TtsPlaybackManager.TtsMode.CLOUD) {
                                         stringResource(R.string.tts_mode_cloud_ai)
                                     } else {
                                         stringResource(R.string.tts_mode_device_native)
@@ -1216,7 +1216,7 @@ fun TtsOverlayControls(
                                 color = MaterialTheme.colorScheme.secondaryContainer,
                                 shape = RoundedCornerShape(8.dp)
                             ) {
-                                val voiceName = if (activeMode == com.aryan.reader.tts.TtsPlaybackManager.TtsMode.CLOUD) {
+                                val voiceName = if (activeMode == io.github.fpqc.doxa.tts.TtsPlaybackManager.TtsMode.CLOUD) {
                                     val speakerId = ttsState.speakerId
                                     val savedName =
                                         // Saved at pick time; guarded by id so a stale name
@@ -1240,7 +1240,7 @@ fun TtsOverlayControls(
                                 )
                             }
 
-                            if (BuildConfig.FLAVOR != "oss" && activeMode == com.aryan.reader.tts.TtsPlaybackManager.TtsMode.CLOUD) {
+                            if (BuildConfig.FLAVOR != "oss" && activeMode == io.github.fpqc.doxa.tts.TtsPlaybackManager.TtsMode.CLOUD) {
                                 Surface(
                                     color = MaterialTheme.colorScheme.tertiaryContainer,
                                     shape = RoundedCornerShape(8.dp)
@@ -1289,7 +1289,7 @@ fun TtsOverlayControls(
                     // Spend-guard notice (rate-limit countdown / daily cap) and the
                     // live session-spend line for the USD wallet. Compact by design:
                     // one caption row, no extra sections.
-                    val isCloudSpendable = BuildConfig.FLAVOR != "oss" && activeMode == com.aryan.reader.tts.TtsPlaybackManager.TtsMode.CLOUD
+                    val isCloudSpendable = BuildConfig.FLAVOR != "oss" && activeMode == io.github.fpqc.doxa.tts.TtsPlaybackManager.TtsMode.CLOUD
                     val spendGuard = remember(ttsState.errorMessage) { parseSpendGuardSentinel(ttsState.errorMessage) }
                     if (spendGuard != null && isCloudSpendable) {
                         Surface(

@@ -1,9 +1,9 @@
-package com.aryan.reader
+package io.github.fpqc.doxa
 
 import android.content.ComponentCallbacks2
 import android.graphics.Bitmap
-import com.aryan.reader.data.RecentFileItem
-import com.aryan.reader.pdf.PdfThumbnailCache
+import io.github.fpqc.doxa.data.RecentFileItem
+import io.github.fpqc.doxa.pdf.PdfThumbnailCache
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertNotNull
 import org.junit.Assert.assertNull

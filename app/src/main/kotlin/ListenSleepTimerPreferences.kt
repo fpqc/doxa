@@ -1,7 +1,7 @@
-package com.aryan.reader
+package io.github.fpqc.doxa
 
 import android.content.Context
-import com.aryan.reader.shared.sanitizeCustomSleepTimerMinutes
+import io.github.fpqc.doxa.shared.sanitizeCustomSleepTimerMinutes
 
 private const val LISTEN_SLEEP_TIMER_PREFS = "listen_sleep_timer_preferences"
 private const val CUSTOM_SLEEP_TIMERS = "custom_sleep_timers"

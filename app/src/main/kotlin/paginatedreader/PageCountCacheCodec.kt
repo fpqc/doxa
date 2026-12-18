@@ -1,12 +1,12 @@
-package com.aryan.reader.paginatedreader
+package io.github.fpqc.doxa.paginatedreader
 
 internal typealias PageCountCacheSnapshot =
-    com.aryan.reader.shared.reader.SharedPageCountCacheSnapshot
+    io.github.fpqc.doxa.shared.reader.SharedPageCountCacheSnapshot
 
 internal object PageCountCacheCodec {
     fun encode(counts: Map<Int, Int>, finalizedChapters: Set<Int>): String =
-        com.aryan.reader.shared.reader.SharedPageCountCacheCodec.encode(counts, finalizedChapters)
+        io.github.fpqc.doxa.shared.reader.SharedPageCountCacheCodec.encode(counts, finalizedChapters)
 
     fun decode(raw: String?): PageCountCacheSnapshot =
-        com.aryan.reader.shared.reader.SharedPageCountCacheCodec.decode(raw)
+        io.github.fpqc.doxa.shared.reader.SharedPageCountCacheCodec.decode(raw)
 }

@@ -1,4 +1,4 @@
-package com.aryan.reader.shared.ui
+package io.github.fpqc.doxa.shared.ui
 
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
@@ -27,8 +27,8 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextDecoration
 import androidx.compose.ui.text.withStyle
 import androidx.compose.ui.unit.dp
-import com.aryan.reader.shared.ReaderMarkdownBlock
-import com.aryan.reader.shared.ReaderMarkdownParser
+import io.github.fpqc.doxa.shared.ReaderMarkdownBlock
+import io.github.fpqc.doxa.shared.ReaderMarkdownParser
 
 @Composable
 fun SharedMarkdownText(

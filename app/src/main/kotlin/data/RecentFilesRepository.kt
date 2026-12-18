@@ -18,38 +18,38 @@
  * mail: epistemereader@gmail.com
  */
 // RecentFilesRepository.kt
-package com.aryan.reader.data
+package io.github.fpqc.doxa.data
 
 import android.content.Context
 import android.graphics.Bitmap
 import android.graphics.BitmapFactory
 import android.net.Uri
 import androidx.core.net.toUri
-import com.aryan.reader.FileType
-import com.aryan.reader.ReaderPerfLog
-import com.aryan.reader.SyncedFolderPrefs
-import com.aryan.reader.cloudSyncPreview
-import com.aryan.reader.cloudSyncTraceSummary
-import com.aryan.reader.logCloudAnnotationSyncTrace
-import com.aryan.reader.logCloudSyncTrace
-import com.aryan.reader.scaledToCanvasLimit
+import io.github.fpqc.doxa.FileType
+import io.github.fpqc.doxa.ReaderPerfLog
+import io.github.fpqc.doxa.SyncedFolderPrefs
+import io.github.fpqc.doxa.cloudSyncPreview
+import io.github.fpqc.doxa.cloudSyncTraceSummary
+import io.github.fpqc.doxa.logCloudAnnotationSyncTrace
+import io.github.fpqc.doxa.logCloudSyncTrace
+import io.github.fpqc.doxa.scaledToCanvasLimit
 import timber.log.Timber
-import com.aryan.reader.BookImporter
-import com.aryan.reader.AuthRepository
-import com.aryan.reader.CloudFolderAppStoragePrefs
-import com.aryan.reader.CloudFolderMetadataSyncScheduler
-import com.aryan.reader.cloudFolderAppRootDirectory
-import com.aryan.reader.cloudFolderLogD
-import com.aryan.reader.cloudFolderSafeId
-import com.aryan.reader.cloudFolderSafeUri
-import com.aryan.reader.cloudFolderSidecarPayloadInfo
-import com.aryan.reader.cloudFolderLogW
-import com.aryan.reader.toLogFields
-import com.aryan.reader.cloudSyncAnnotationSummary
-import com.aryan.reader.paginatedreader.Locator
-import com.aryan.reader.paginatedreader.data.BookCacheDatabase
-import com.aryan.reader.pdf.PdfRichTextRepository
-import com.aryan.reader.epub.ImportedFileCache
+import io.github.fpqc.doxa.BookImporter
+import io.github.fpqc.doxa.AuthRepository
+import io.github.fpqc.doxa.CloudFolderAppStoragePrefs
+import io.github.fpqc.doxa.CloudFolderMetadataSyncScheduler
+import io.github.fpqc.doxa.cloudFolderAppRootDirectory
+import io.github.fpqc.doxa.cloudFolderLogD
+import io.github.fpqc.doxa.cloudFolderSafeId
+import io.github.fpqc.doxa.cloudFolderSafeUri
+import io.github.fpqc.doxa.cloudFolderSidecarPayloadInfo
+import io.github.fpqc.doxa.cloudFolderLogW
+import io.github.fpqc.doxa.toLogFields
+import io.github.fpqc.doxa.cloudSyncAnnotationSummary
+import io.github.fpqc.doxa.paginatedreader.Locator
+import io.github.fpqc.doxa.paginatedreader.data.BookCacheDatabase
+import io.github.fpqc.doxa.pdf.PdfRichTextRepository
+import io.github.fpqc.doxa.epub.ImportedFileCache
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.flowOn
@@ -57,13 +57,13 @@ import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.withContext
 import java.io.File
 import java.io.FileOutputStream
-import com.aryan.reader.pdf.data.PdfAnnotationRepository
-import com.aryan.reader.pdf.data.PageLayoutRepository
-import com.aryan.reader.pdf.data.PdfTextBoxRepository
-import com.aryan.reader.pdf.data.PdfTextRepository
-import com.aryan.reader.shared.SharedAnnotationSidecarExportDecision
-import com.aryan.reader.shared.decideSharedAnnotationSidecarExport
-import com.aryan.reader.shared.pdf.SharedPdfAnnotationSidecarCodec
+import io.github.fpqc.doxa.pdf.data.PdfAnnotationRepository
+import io.github.fpqc.doxa.pdf.data.PageLayoutRepository
+import io.github.fpqc.doxa.pdf.data.PdfTextBoxRepository
+import io.github.fpqc.doxa.pdf.data.PdfTextRepository
+import io.github.fpqc.doxa.shared.SharedAnnotationSidecarExportDecision
+import io.github.fpqc.doxa.shared.decideSharedAnnotationSidecarExport
+import io.github.fpqc.doxa.shared.pdf.SharedPdfAnnotationSidecarCodec
 import org.json.JSONObject
 import org.json.JSONArray
 import androidx.room.withTransaction
@@ -123,7 +123,7 @@ class RecentFilesRepository(
     private val pdfRichTextRepository = PdfRichTextRepository(context)
     private val pageLayoutRepository = PageLayoutRepository(context)
     private val pdfTextBoxRepository = PdfTextBoxRepository(context)
-    private val pdfHighlightRepository = com.aryan.reader.pdf.data.PdfHighlightRepository(context)
+    private val pdfHighlightRepository = io.github.fpqc.doxa.pdf.data.PdfHighlightRepository(context)
     private val pdfTextRepository by lazy { PdfTextRepository(context) }
     private val bookCacheDao by lazy { BookCacheDatabase.getDatabase(context).bookCacheDao() }
     private val authRepository by lazy { AuthRepository(context) }
@@ -823,8 +823,8 @@ class RecentFilesRepository(
         progress: Float,
     ): Boolean = withContext(Dispatchers.IO) {
         val currentTime = System.currentTimeMillis()
-        val operation = com.aryan.reader.cloudFolderOperationId("reader-position", bookId, currentTime)
-        val correlation = com.aryan.reader.cloudFolderSyncCorrelationId("reader-position", bookId, currentTime)
+        val operation = io.github.fpqc.doxa.cloudFolderOperationId("reader-position", bookId, currentTime)
+        val correlation = io.github.fpqc.doxa.cloudFolderSyncCorrelationId("reader-position", bookId, currentTime)
         cloudFolderLogD(
             "event=room_position_write_start operation=$operation correlation=$correlation " +
                 "book=${cloudFolderSafeId(bookId)} kind=epub " +
@@ -838,7 +838,7 @@ class RecentFilesRepository(
                 ReadingProgressEntity(
                     bookId = bookId,
                     lastChapterIndex = locator.chapterIndex,
-                    lastPositionCfi = com.aryan.reader.SourceResume(locator, positionCfi).encode(),
+                    lastPositionCfi = io.github.fpqc.doxa.SourceResume(locator, positionCfi).encode(),
                     progressPercentage = progress,
                     locatorBlockIndex = locator.blockIndex,
                     locatorCharOffset = locator.charOffset,
@@ -955,8 +955,8 @@ class RecentFilesRepository(
     override suspend fun updateBookmarks(bookId: String, bookmarksJson: String) = withContext(Dispatchers.IO) {
         val currentTime = System.currentTimeMillis()
         val before = recentFileDao.getFileByBookId(bookId)
-        val operation = com.aryan.reader.cloudFolderOperationId("reader-bookmarks", bookId, currentTime)
-        val correlation = com.aryan.reader.cloudFolderSyncCorrelationId("reader-bookmarks", bookId, currentTime)
+        val operation = io.github.fpqc.doxa.cloudFolderOperationId("reader-bookmarks", bookId, currentTime)
+        val correlation = io.github.fpqc.doxa.cloudFolderSyncCorrelationId("reader-bookmarks", bookId, currentTime)
         cloudFolderLogD(
             "event=room_bookmarks_write_start operation=$operation correlation=$correlation " +
                 "book=${cloudFolderSafeId(bookId)} beforeTs=${before?.lastModifiedTimestamp ?: 0L} " +
@@ -979,8 +979,8 @@ class RecentFilesRepository(
         progress: Float,
     ): Boolean = withContext(Dispatchers.IO) {
         val currentTime = System.currentTimeMillis()
-        val operation = com.aryan.reader.cloudFolderOperationId("reader-position", bookId, currentTime)
-        val correlation = com.aryan.reader.cloudFolderSyncCorrelationId("reader-position", bookId, currentTime)
+        val operation = io.github.fpqc.doxa.cloudFolderOperationId("reader-position", bookId, currentTime)
+        val correlation = io.github.fpqc.doxa.cloudFolderSyncCorrelationId("reader-position", bookId, currentTime)
         cloudFolderLogD(
             "event=room_position_write_start operation=$operation correlation=$correlation " +
                 "book=${cloudFolderSafeId(bookId)} kind=pdf " +

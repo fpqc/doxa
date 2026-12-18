@@ -1,6 +1,6 @@
-package com.aryan.reader.shared.reader
+package io.github.fpqc.doxa.shared.reader
 
-import com.aryan.reader.shared.HighlightColor
+import io.github.fpqc.doxa.shared.HighlightColor
 
 internal fun readerDocumentStyles(
     settings: ReaderSettings,

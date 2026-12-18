@@ -17,7 +17,7 @@
  *
  * mail: epistemereader@gmail.com
  */
-package com.aryan.reader.ui.theme
+package io.github.fpqc.doxa.ui.theme
 
 import androidx.compose.material3.Typography
 

@@ -1,4 +1,4 @@
-package com.aryan.reader.desktop
+package io.github.fpqc.doxa.desktop
 
 internal data class DesktopCloudConfig(
     val aiWorkerUrl: String,

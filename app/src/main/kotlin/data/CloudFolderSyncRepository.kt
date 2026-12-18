@@ -1,37 +1,37 @@
-package com.aryan.reader.data
+package io.github.fpqc.doxa.data
 
 import android.content.Context
 import android.provider.Settings
 import androidx.core.content.edit
-import com.aryan.reader.CloudFolderSyncPrefs
-import com.aryan.reader.cloudFolderErrorStatus
-import com.aryan.reader.cloudFolderLogD
-import com.aryan.reader.cloudFolderLogW
-import com.aryan.reader.cloudFolderOperationId
-import com.aryan.reader.cloudFolderSafeId
-import com.aryan.reader.cloudFolderSyncCorrelationId
-import com.aryan.reader.shared.CloudFolderDeviceBinding
-import com.aryan.reader.shared.compareNatural
-import com.aryan.reader.shared.CloudFolderConflict
-import com.aryan.reader.shared.CloudFolderConflictRecord
-import com.aryan.reader.shared.CloudFolderConflictResolution
-import com.aryan.reader.shared.CloudFolderManifest
-import com.aryan.reader.shared.CloudFolderMaterializationMode
-import com.aryan.reader.shared.CloudFolderNode
-import com.aryan.reader.shared.CloudFolderNodeKind
-import com.aryan.reader.shared.CloudFolderPermissionState
-import com.aryan.reader.shared.CloudFolderRoot
-import com.aryan.reader.shared.CloudFolderRootStats
-import com.aryan.reader.shared.CloudFolderSyncOperation
-import com.aryan.reader.shared.CloudFolderSyncOperationKind
-import com.aryan.reader.shared.CloudFolderSyncDirection
-import com.aryan.reader.shared.CloudFolderSyncSelection
-import com.aryan.reader.shared.CloudFolderTombstone
-import com.aryan.reader.shared.CloudFolderConflictUiItem
-import com.aryan.reader.shared.CloudFolderSyncPhase
-import com.aryan.reader.shared.CloudFolderSyncProgress
-import com.aryan.reader.shared.cloudFolderRootId
-import com.aryan.reader.shared.validationIssues
+import io.github.fpqc.doxa.CloudFolderSyncPrefs
+import io.github.fpqc.doxa.cloudFolderErrorStatus
+import io.github.fpqc.doxa.cloudFolderLogD
+import io.github.fpqc.doxa.cloudFolderLogW
+import io.github.fpqc.doxa.cloudFolderOperationId
+import io.github.fpqc.doxa.cloudFolderSafeId
+import io.github.fpqc.doxa.cloudFolderSyncCorrelationId
+import io.github.fpqc.doxa.shared.CloudFolderDeviceBinding
+import io.github.fpqc.doxa.shared.compareNatural
+import io.github.fpqc.doxa.shared.CloudFolderConflict
+import io.github.fpqc.doxa.shared.CloudFolderConflictRecord
+import io.github.fpqc.doxa.shared.CloudFolderConflictResolution
+import io.github.fpqc.doxa.shared.CloudFolderManifest
+import io.github.fpqc.doxa.shared.CloudFolderMaterializationMode
+import io.github.fpqc.doxa.shared.CloudFolderNode
+import io.github.fpqc.doxa.shared.CloudFolderNodeKind
+import io.github.fpqc.doxa.shared.CloudFolderPermissionState
+import io.github.fpqc.doxa.shared.CloudFolderRoot
+import io.github.fpqc.doxa.shared.CloudFolderRootStats
+import io.github.fpqc.doxa.shared.CloudFolderSyncOperation
+import io.github.fpqc.doxa.shared.CloudFolderSyncOperationKind
+import io.github.fpqc.doxa.shared.CloudFolderSyncDirection
+import io.github.fpqc.doxa.shared.CloudFolderSyncSelection
+import io.github.fpqc.doxa.shared.CloudFolderTombstone
+import io.github.fpqc.doxa.shared.CloudFolderConflictUiItem
+import io.github.fpqc.doxa.shared.CloudFolderSyncPhase
+import io.github.fpqc.doxa.shared.CloudFolderSyncProgress
+import io.github.fpqc.doxa.shared.cloudFolderRootId
+import io.github.fpqc.doxa.shared.validationIssues
 import java.nio.charset.StandardCharsets
 import java.security.MessageDigest
 import java.util.UUID
@@ -882,7 +882,7 @@ class CloudFolderSyncRepository(
      * match; changed bytes always reset the decision to DEFER.
      */
     suspend fun reconcileConflicts(
-        plan: com.aryan.reader.shared.CloudFolderSyncPlan,
+        plan: io.github.fpqc.doxa.shared.CloudFolderSyncPlan,
         now: Long = System.currentTimeMillis(),
     ): List<CloudFolderConflictRecord> {
         if (plan.conflicts.isEmpty()) {

@@ -1,4 +1,4 @@
-package com.aryan.reader.shared.pdf
+package io.github.fpqc.doxa.shared.pdf
 
 /**
  * PDF text-page compatible adapter for Vision OCR. It intentionally exposes the same normalized

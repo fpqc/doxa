@@ -1,9 +1,9 @@
-package com.aryan.reader.desktop
+package io.github.fpqc.doxa.desktop
 
-import com.aryan.reader.shared.FileType
-import com.aryan.reader.shared.ImportedBookFile
-import com.aryan.reader.shared.ReaderPlatform
-import com.aryan.reader.shared.SharedFileCapabilities
+import io.github.fpqc.doxa.shared.FileType
+import io.github.fpqc.doxa.shared.ImportedBookFile
+import io.github.fpqc.doxa.shared.ReaderPlatform
+import io.github.fpqc.doxa.shared.SharedFileCapabilities
 import java.awt.FileDialog
 import java.awt.Frame
 import java.io.File

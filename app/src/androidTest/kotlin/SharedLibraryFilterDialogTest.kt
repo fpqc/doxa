@@ -1,15 +1,15 @@
-package com.aryan.reader
+package io.github.fpqc.doxa
 
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.ui.test.junit4.createComposeRule
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
 import androidx.test.ext.junit.runners.AndroidJUnit4
-import com.aryan.reader.shared.FileType
-import com.aryan.reader.shared.LibraryFilters
-import com.aryan.reader.shared.ReadStatusFilter
-import com.aryan.reader.shared.ui.SharedMobileLibraryFilterDialog
-import com.aryan.reader.shared.ui.SharedMobileLibraryFilterLabels
+import io.github.fpqc.doxa.shared.FileType
+import io.github.fpqc.doxa.shared.LibraryFilters
+import io.github.fpqc.doxa.shared.ReadStatusFilter
+import io.github.fpqc.doxa.shared.ui.SharedMobileLibraryFilterDialog
+import io.github.fpqc.doxa.shared.ui.SharedMobileLibraryFilterLabels
 import com.google.common.truth.Truth.assertThat
 import org.junit.Rule
 import org.junit.Test

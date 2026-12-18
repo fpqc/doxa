@@ -1,8 +1,8 @@
-package com.aryan.reader.shared.ios
+package io.github.fpqc.doxa.shared.ios
 
-import com.aryan.reader.shared.LOCAL_FOLDER_SCAN_LOG_TAG
-import com.aryan.reader.shared.LocalFolderSidecars
-import com.aryan.reader.shared.SharedFolderBookMetadata
+import io.github.fpqc.doxa.shared.LOCAL_FOLDER_SCAN_LOG_TAG
+import io.github.fpqc.doxa.shared.LocalFolderSidecars
+import io.github.fpqc.doxa.shared.SharedFolderBookMetadata
 import kotlinx.cinterop.ExperimentalForeignApi
 import kotlinx.cinterop.addressOf
 import kotlinx.cinterop.convert

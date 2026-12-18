@@ -1,4 +1,4 @@
-package com.aryan.reader.shared.ui
+package io.github.fpqc.doxa.shared.ui
 
 /** Android keeps its established PDF diagnostics; this port adds no new runtime work there. */
 internal actual fun recordSharedPdfInteraction() = Unit

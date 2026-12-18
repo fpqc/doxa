@@ -1,4 +1,4 @@
-package com.aryan.reader
+package io.github.fpqc.doxa
 
 import kotlinx.coroutines.sync.Mutex
 import java.util.concurrent.ConcurrentHashMap

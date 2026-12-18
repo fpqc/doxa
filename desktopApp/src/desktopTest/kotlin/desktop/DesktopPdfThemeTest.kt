@@ -1,10 +1,10 @@
-package com.aryan.reader.desktop
+package io.github.fpqc.doxa.desktop
 
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.unit.dp
-import com.aryan.reader.shared.PdfDisplayMode
-import com.aryan.reader.shared.ReaderTheme
-import com.aryan.reader.shared.reader.ReaderSettings
+import io.github.fpqc.doxa.shared.PdfDisplayMode
+import io.github.fpqc.doxa.shared.ReaderTheme
+import io.github.fpqc.doxa.shared.reader.ReaderSettings
 import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertNotNull

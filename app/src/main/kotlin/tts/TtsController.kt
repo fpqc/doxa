@@ -17,7 +17,7 @@
  *
  * mail: epistemereader@gmail.com
  */
-package com.aryan.reader.tts
+package io.github.fpqc.doxa.tts
 
 import android.content.ComponentName
 import android.content.Context
@@ -35,11 +35,11 @@ import androidx.media3.common.Player
 import androidx.media3.common.util.UnstableApi
 import androidx.media3.session.MediaController
 import androidx.media3.session.SessionToken
-import com.aryan.reader.BuildConfig
-import com.aryan.reader.epubreader.loadTtsPitch
-import com.aryan.reader.epubreader.loadTtsSpeechRate
-import com.aryan.reader.isByokCloudTtsAvailable
-import com.aryan.reader.tts.TtsPlaybackManager.TtsState
+import io.github.fpqc.doxa.BuildConfig
+import io.github.fpqc.doxa.epubreader.loadTtsPitch
+import io.github.fpqc.doxa.epubreader.loadTtsSpeechRate
+import io.github.fpqc.doxa.isByokCloudTtsAvailable
+import io.github.fpqc.doxa.tts.TtsPlaybackManager.TtsState
 import com.google.common.util.concurrent.ListenableFuture
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
@@ -207,7 +207,7 @@ class TtsController(context: Context) : Player.Listener {
     }
 
     fun start(
-        chunks: List<com.aryan.reader.paginatedreader.TtsChunk>,
+        chunks: List<io.github.fpqc.doxa.paginatedreader.TtsChunk>,
         bookTitle: String,
         chapterTitle: String?,
         coverImageUri: String?,

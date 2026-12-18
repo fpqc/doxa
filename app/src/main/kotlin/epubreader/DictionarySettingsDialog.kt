@@ -1,4 +1,4 @@
-package com.aryan.reader.epubreader
+package io.github.fpqc.doxa.epubreader
 
 import androidx.compose.foundation.Image
 import androidx.compose.foundation.layout.size
@@ -15,12 +15,12 @@ import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.dp
 import androidx.core.graphics.drawable.toBitmap
-import com.aryan.reader.R
-import com.aryan.reader.areReaderAiFeaturesEnabled
-import com.aryan.reader.readerModalMaxHeightDp
-import com.aryan.reader.shared.ui.SharedDictionarySettingsLabels
-import com.aryan.reader.shared.ui.SharedDictionarySettingsSheet
-import com.aryan.reader.shared.ui.SharedExternalAppOption
+import io.github.fpqc.doxa.R
+import io.github.fpqc.doxa.areReaderAiFeaturesEnabled
+import io.github.fpqc.doxa.readerModalMaxHeightDp
+import io.github.fpqc.doxa.shared.ui.SharedDictionarySettingsLabels
+import io.github.fpqc.doxa.shared.ui.SharedDictionarySettingsSheet
+import io.github.fpqc.doxa.shared.ui.SharedExternalAppOption
 
 @Suppress("KotlinConstantConditions")
 @Composable

@@ -47,8 +47,8 @@ from pathlib import Path
 
 
 DEXDUMP = Path(sys.argv[1])
-TARGET_PREFIX = "Lcom/aryan/reader/pdf/PdfViewerScreenKt"
-TARGET_CLASS = "Lcom/aryan/reader/pdf/PdfViewerScreenKt;"
+TARGET_PREFIX = "Lio/github/fpqc/doxa/pdf/PdfViewerScreenKt"
+TARGET_CLASS = "Lio/github/fpqc/doxa/pdf/PdfViewerScreenKt;"
 MAX_CAPTURE_FIELDS = 200
 MAX_LAMBDA_REGISTERS = 240
 

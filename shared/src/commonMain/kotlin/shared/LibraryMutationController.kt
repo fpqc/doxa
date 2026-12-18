@@ -1,4 +1,4 @@
-package com.aryan.reader.shared
+package io.github.fpqc.doxa.shared
 
 /** Persistence boundary for library mutations. Platform implementations own transactions and storage types. */
 interface LibraryMutationStore {

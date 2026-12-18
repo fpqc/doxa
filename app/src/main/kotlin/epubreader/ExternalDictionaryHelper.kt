@@ -1,5 +1,5 @@
 // ExternalDictionaryHelper.kt
-package com.aryan.reader.epubreader
+package io.github.fpqc.doxa.epubreader
 
 import android.app.SearchManager
 import android.content.Context
@@ -12,7 +12,7 @@ import android.os.Build
 import android.widget.Toast
 import timber.log.Timber
 import androidx.core.net.toUri
-import com.aryan.reader.R
+import io.github.fpqc.doxa.R
 
 data class ExternalDictionaryApp(
     val label: String,

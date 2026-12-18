@@ -1,24 +1,24 @@
-package com.aryan.reader
+package io.github.fpqc.doxa
 
-import com.aryan.reader.data.RecentFileItem
-import com.aryan.reader.shared.ReaderFeatureSurface
-import com.aryan.reader.shared.ReaderPlatform
-import com.aryan.reader.shared.SharedFileCapabilities
+import io.github.fpqc.doxa.data.RecentFileItem
+import io.github.fpqc.doxa.shared.ReaderFeatureSurface
+import io.github.fpqc.doxa.shared.ReaderPlatform
+import io.github.fpqc.doxa.shared.SharedFileCapabilities
 
-typealias AddBooksSource = com.aryan.reader.shared.AddBooksSource
-typealias FileType = com.aryan.reader.shared.FileType
-typealias RenderMode = com.aryan.reader.shared.RenderMode
-typealias SortOrder = com.aryan.reader.shared.SortOrder
-typealias ReadStatusFilter = com.aryan.reader.shared.ReadStatusFilter
-typealias LibraryFilters = com.aryan.reader.shared.LibraryFilters
-typealias SyncedFolder = com.aryan.reader.shared.SyncedFolder
-typealias ShelfType = com.aryan.reader.shared.ShelfType
+typealias AddBooksSource = io.github.fpqc.doxa.shared.AddBooksSource
+typealias FileType = io.github.fpqc.doxa.shared.FileType
+typealias RenderMode = io.github.fpqc.doxa.shared.RenderMode
+typealias SortOrder = io.github.fpqc.doxa.shared.SortOrder
+typealias ReadStatusFilter = io.github.fpqc.doxa.shared.ReadStatusFilter
+typealias LibraryFilters = io.github.fpqc.doxa.shared.LibraryFilters
+typealias SyncedFolder = io.github.fpqc.doxa.shared.SyncedFolder
+typealias ShelfType = io.github.fpqc.doxa.shared.ShelfType
 
 internal val ANDROID_READABLE_FILE_TYPES = SharedFileCapabilities.readableTypesFor(ReaderPlatform.ANDROID)
 internal val ANDROID_SYNCABLE_FILE_TYPES = SharedFileCapabilities.syncableTypesFor(ReaderPlatform.ANDROID)
 internal val COMIC_ARCHIVE_FILE_TYPES = SharedFileCapabilities.comicArchiveTypes
-internal val PDF_VIEWER_FILE_TYPES = com.aryan.reader.shared.PDF_VIEWER_FILE_TYPES
-internal val EPUB_READER_FILE_TYPES = com.aryan.reader.shared.EPUB_READER_FILE_TYPES
+internal val PDF_VIEWER_FILE_TYPES = io.github.fpqc.doxa.shared.PDF_VIEWER_FILE_TYPES
+internal val EPUB_READER_FILE_TYPES = io.github.fpqc.doxa.shared.EPUB_READER_FILE_TYPES
 
 internal fun FileType.readerSurfaceOnAndroid(): ReaderFeatureSurface? {
     return SharedFileCapabilities.surfaceFor(this, ReaderPlatform.ANDROID)

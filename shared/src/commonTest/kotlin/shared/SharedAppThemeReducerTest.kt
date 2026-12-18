@@ -1,8 +1,8 @@
-package com.aryan.reader.shared
+package io.github.fpqc.doxa.shared
 
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.luminance
-import com.aryan.reader.shared.ui.sharedAppColorScheme
+import io.github.fpqc.doxa.shared.ui.sharedAppColorScheme
 import androidx.compose.ui.text.font.FontFamily
 import kotlin.test.Test
 import kotlin.test.assertEquals

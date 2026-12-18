@@ -1,10 +1,10 @@
 @file:OptIn(kotlinx.cinterop.ExperimentalForeignApi::class)
 
-package com.aryan.reader.shared.ios
+package io.github.fpqc.doxa.shared.ios
 
-import com.aryan.reader.shared.opds.OpdsCatalog
-import com.aryan.reader.shared.opds.OpdsStreamReference
-import com.aryan.reader.shared.opds.SharedOpdsStreamRequest
+import io.github.fpqc.doxa.shared.opds.OpdsCatalog
+import io.github.fpqc.doxa.shared.opds.OpdsStreamReference
+import io.github.fpqc.doxa.shared.opds.SharedOpdsStreamRequest
 import kotlinx.cinterop.addressOf
 import kotlinx.cinterop.pin
 import platform.Foundation.NSData
@@ -25,7 +25,7 @@ class IosOpdsStreamPageLoaderTest {
         val key = "reader_ios_opds_catalogs_json"
         val defaults = NSUserDefaults.standardUserDefaults
         val previousCatalogs = defaults.stringForKey(key)
-        val catalogId = "stream-test-${com.aryan.reader.shared.currentTimestamp()}"
+        val catalogId = "stream-test-${io.github.fpqc.doxa.shared.currentTimestamp()}"
         val catalog = OpdsCatalog(
             id = catalogId,
             title = "Authenticated catalog",

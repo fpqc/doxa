@@ -1,8 +1,8 @@
-package com.aryan.reader.tts
+package io.github.fpqc.doxa.tts
 
 import android.content.Intent
-import com.aryan.reader.shared.MobileHandoffRequestKind
-import com.aryan.reader.shared.TTS_PLAYBACK_SOURCE_AUDIOBOOK
+import io.github.fpqc.doxa.shared.MobileHandoffRequestKind
+import io.github.fpqc.doxa.shared.TTS_PLAYBACK_SOURCE_AUDIOBOOK
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertNotNull

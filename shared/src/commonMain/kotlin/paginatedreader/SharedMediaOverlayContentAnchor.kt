@@ -1,7 +1,7 @@
-package com.aryan.reader.paginatedreader
+package io.github.fpqc.doxa.paginatedreader
 
-import com.aryan.reader.shared.reader.SharedMediaOverlayDocument
-import com.aryan.reader.shared.reader.SharedPlaybackFragment
+import io.github.fpqc.doxa.shared.reader.SharedMediaOverlayDocument
+import io.github.fpqc.doxa.shared.reader.SharedPlaybackFragment
 
 /**
  * Resolving a media overlay clip's element id against **styled content blocks**.

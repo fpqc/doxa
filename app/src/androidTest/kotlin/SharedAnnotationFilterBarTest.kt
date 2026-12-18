@@ -1,4 +1,4 @@
-package com.aryan.reader
+package io.github.fpqc.doxa
 
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.ui.Modifier
@@ -12,12 +12,12 @@ import androidx.compose.ui.test.onNodeWithTag
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
 import androidx.test.ext.junit.runners.AndroidJUnit4
-import com.aryan.reader.shared.HighlightColor
-import com.aryan.reader.shared.ReaderHighlightPalette
-import com.aryan.reader.shared.UserHighlight
-import com.aryan.reader.shared.ui.SharedAndroidPdfHighlightStrings
-import com.aryan.reader.shared.ui.SharedAndroidPdfHighlightsList
-import com.aryan.reader.shared.ui.SharedMobileEpubHighlights
+import io.github.fpqc.doxa.shared.HighlightColor
+import io.github.fpqc.doxa.shared.ReaderHighlightPalette
+import io.github.fpqc.doxa.shared.UserHighlight
+import io.github.fpqc.doxa.shared.ui.SharedAndroidPdfHighlightStrings
+import io.github.fpqc.doxa.shared.ui.SharedAndroidPdfHighlightsList
+import io.github.fpqc.doxa.shared.ui.SharedMobileEpubHighlights
 import org.junit.Rule
 import org.junit.Test
 import org.junit.runner.RunWith

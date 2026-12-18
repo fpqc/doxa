@@ -1,4 +1,4 @@
-package com.aryan.reader.mediaoverlay
+package io.github.fpqc.doxa.mediaoverlay
 
 import android.Manifest
 import android.content.Context
@@ -6,9 +6,9 @@ import android.os.Build
 import androidx.test.core.app.ApplicationProvider
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import androidx.test.platform.app.InstrumentationRegistry
-import com.aryan.reader.shared.reader.SharedMediaOverlayPlaybackRequest
-import com.aryan.reader.shared.reader.parseSharedMediaOverlayXml
-import com.aryan.reader.shared.reader.sharedMediaOverlayPlaybackPlan
+import io.github.fpqc.doxa.shared.reader.SharedMediaOverlayPlaybackRequest
+import io.github.fpqc.doxa.shared.reader.parseSharedMediaOverlayXml
+import io.github.fpqc.doxa.shared.reader.sharedMediaOverlayPlaybackPlan
 import org.junit.After
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertNotNull
@@ -142,7 +142,7 @@ class AndroidMediaOverlayPlaybackInstrumentedTest {
     }
 
     private fun request(
-        clips: List<com.aryan.reader.shared.reader.SharedMediaOverlayClip>,
+        clips: List<io.github.fpqc.doxa.shared.reader.SharedMediaOverlayClip>,
         startPlaybackIndex: Int = 0
     ) = SharedMediaOverlayPlaybackRequest(
         sourceId = "media-overlay-engine-test",
@@ -162,7 +162,7 @@ class AndroidMediaOverlayPlaybackInstrumentedTest {
     private fun awaitState(
         engine: AndroidSharedMediaOverlayPlayback,
         timeoutMs: Long = 20_000,
-        predicate: (com.aryan.reader.shared.reader.SharedMediaOverlayPlaybackState) -> Boolean
+        predicate: (io.github.fpqc.doxa.shared.reader.SharedMediaOverlayPlaybackState) -> Boolean
     ): Boolean {
         val deadline = System.currentTimeMillis() + timeoutMs
         while (System.currentTimeMillis() < deadline) {

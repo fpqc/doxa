@@ -1,13 +1,13 @@
-package com.aryan.reader
+package io.github.fpqc.doxa
 
 import android.app.Activity
 import android.content.Context
 import android.content.Intent
 import android.os.Bundle
 import android.widget.Toast
-import com.aryan.reader.shared.MobileExternalOpenAction
-import com.aryan.reader.shared.ExternalDocumentOpenMode
-import com.aryan.reader.shared.mobileExternalOpenAction
+import io.github.fpqc.doxa.shared.MobileExternalOpenAction
+import io.github.fpqc.doxa.shared.ExternalDocumentOpenMode
+import io.github.fpqc.doxa.shared.mobileExternalOpenAction
 import timber.log.Timber
 
 const val EXTRA_TEMPORARY_EXTERNAL_OPEN = "com.aryan.reader.extra.TEMPORARY_EXTERNAL_OPEN"

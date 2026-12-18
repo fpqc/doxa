@@ -1,8 +1,8 @@
-package com.aryan.reader.tts
+package io.github.fpqc.doxa.tts
 
 import android.os.Looper
 import android.speech.tts.TextToSpeech
-import com.aryan.reader.shared.tts.createTextToSpeechOrNull
+import io.github.fpqc.doxa.shared.tts.createTextToSpeechOrNull
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertNotEquals
 import org.junit.Assert.assertNull

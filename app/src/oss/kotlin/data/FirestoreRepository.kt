@@ -1,9 +1,9 @@
 // src\oss
 @file:Suppress("unused", "RedundantSuspendModifier")
 
-package com.aryan.reader.data
+package io.github.fpqc.doxa.data
 
-import com.aryan.reader.CloudFolderHeadSnapshot
+import io.github.fpqc.doxa.CloudFolderHeadSnapshot
 import java.util.Date
 
 // --- Data Classes used by ViewModel ---

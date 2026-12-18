@@ -1,16 +1,16 @@
-package com.aryan.reader.shared.reader
+package io.github.fpqc.doxa.shared.reader
 
-import com.aryan.reader.shared.pdf.HIGHLIGHT_NOTE_BADGE_END_OVERHANG_FRACTION
-import com.aryan.reader.shared.pdf.HIGHLIGHT_NOTE_BADGE_HEIGHT_FRACTION
-import com.aryan.reader.shared.pdf.HIGHLIGHT_NOTE_BADGE_LIFT_FRACTION
-import com.aryan.reader.shared.pdf.HIGHLIGHT_NOTE_BADGE_PROTRUSION_FRACTION
-import com.aryan.reader.shared.ui.HIGHLIGHT_NOTE_MARK_CSS_COLOR
-import com.aryan.reader.shared.ui.HIGHLIGHT_NOTE_MARK_CSS_FOLD
-import com.aryan.reader.shared.ui.HIGHLIGHT_NOTE_MARK_CSS_OUTLINE
-import com.aryan.reader.shared.ui.HIGHLIGHT_NOTE_MARK_FOLD_OUTLINE_WIDTH
-import com.aryan.reader.shared.ui.HIGHLIGHT_NOTE_MARK_OUTLINE_WIDTH
-import com.aryan.reader.shared.ui.SHARED_NOTE_MARK_BODY_PATH_DATA
-import com.aryan.reader.shared.ui.SHARED_NOTE_MARK_FOLD_PATH_DATA
+import io.github.fpqc.doxa.shared.pdf.HIGHLIGHT_NOTE_BADGE_END_OVERHANG_FRACTION
+import io.github.fpqc.doxa.shared.pdf.HIGHLIGHT_NOTE_BADGE_HEIGHT_FRACTION
+import io.github.fpqc.doxa.shared.pdf.HIGHLIGHT_NOTE_BADGE_LIFT_FRACTION
+import io.github.fpqc.doxa.shared.pdf.HIGHLIGHT_NOTE_BADGE_PROTRUSION_FRACTION
+import io.github.fpqc.doxa.shared.ui.HIGHLIGHT_NOTE_MARK_CSS_COLOR
+import io.github.fpqc.doxa.shared.ui.HIGHLIGHT_NOTE_MARK_CSS_FOLD
+import io.github.fpqc.doxa.shared.ui.HIGHLIGHT_NOTE_MARK_CSS_OUTLINE
+import io.github.fpqc.doxa.shared.ui.HIGHLIGHT_NOTE_MARK_FOLD_OUTLINE_WIDTH
+import io.github.fpqc.doxa.shared.ui.HIGHLIGHT_NOTE_MARK_OUTLINE_WIDTH
+import io.github.fpqc.doxa.shared.ui.SHARED_NOTE_MARK_BODY_PATH_DATA
+import io.github.fpqc.doxa.shared.ui.SHARED_NOTE_MARK_FOLD_PATH_DATA
 
 internal fun readerHtmlAnnotationScript(): String = """
               function wrapRangeTextSegments(range, markerFactory, shiftContext) {

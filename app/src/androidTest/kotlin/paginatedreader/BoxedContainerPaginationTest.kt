@@ -1,5 +1,5 @@
 // BoxedContainerPaginationTest.kt
-package com.aryan.reader.paginatedreader
+package io.github.fpqc.doxa.paginatedreader
 
 import android.os.Build
 import androidx.compose.runtime.LaunchedEffect

@@ -1,8 +1,8 @@
-package com.aryan.reader
+package io.github.fpqc.doxa
 
-import com.aryan.reader.audiobook.AudiobookPlaybackService
-import com.aryan.reader.mediaoverlay.MediaOverlayPlaybackService
-import com.aryan.reader.tts.TtsService
+import io.github.fpqc.doxa.audiobook.AudiobookPlaybackService
+import io.github.fpqc.doxa.mediaoverlay.MediaOverlayPlaybackService
+import io.github.fpqc.doxa.tts.TtsService
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertTrue
 import org.junit.Test

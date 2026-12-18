@@ -1,4 +1,4 @@
-package com.aryan.reader.epub
+package io.github.fpqc.doxa.epub
 
 import org.jsoup.Jsoup
 import org.junit.Assert.assertEquals

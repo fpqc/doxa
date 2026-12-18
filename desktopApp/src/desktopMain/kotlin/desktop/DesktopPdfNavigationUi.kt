@@ -1,4 +1,4 @@
-package com.aryan.reader.desktop
+package io.github.fpqc.doxa.desktop
 
 import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.fadeIn
@@ -65,15 +65,15 @@ import androidx.compose.ui.text.font.FontStyle
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
-import com.aryan.reader.shared.PdfTocEntry
-import com.aryan.reader.shared.filterReaderTocEntries
-import com.aryan.reader.shared.pdf.PdfAnnotationKind
-import com.aryan.reader.shared.pdf.SharedPdfAnnotation
-import com.aryan.reader.shared.pdf.SharedPdfBookmark
-import com.aryan.reader.shared.ui.SharedReaderVerticalScrollbar
-import com.aryan.reader.shared.ui.SharedStableOutlinedTextField
-import com.aryan.reader.shared.ui.readerString
-import com.aryan.reader.shared.ui.sharedAcceleratedLazyWheelScroll
+import io.github.fpqc.doxa.shared.PdfTocEntry
+import io.github.fpqc.doxa.shared.filterReaderTocEntries
+import io.github.fpqc.doxa.shared.pdf.PdfAnnotationKind
+import io.github.fpqc.doxa.shared.pdf.SharedPdfAnnotation
+import io.github.fpqc.doxa.shared.pdf.SharedPdfBookmark
+import io.github.fpqc.doxa.shared.ui.SharedReaderVerticalScrollbar
+import io.github.fpqc.doxa.shared.ui.SharedStableOutlinedTextField
+import io.github.fpqc.doxa.shared.ui.readerString
+import io.github.fpqc.doxa.shared.ui.sharedAcceleratedLazyWheelScroll
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch

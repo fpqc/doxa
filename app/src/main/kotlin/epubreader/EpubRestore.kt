@@ -1,10 +1,10 @@
-package com.aryan.reader.epubreader
+package io.github.fpqc.doxa.epubreader
 
 import androidx.compose.runtime.snapshotFlow
-import com.aryan.reader.paginatedreader.BookPaginator
-import com.aryan.reader.paginatedreader.EpubPageSpread
-import com.aryan.reader.paginatedreader.EpubSpreadBlinkTag
-import com.aryan.reader.paginatedreader.Locator
+import io.github.fpqc.doxa.paginatedreader.BookPaginator
+import io.github.fpqc.doxa.paginatedreader.EpubPageSpread
+import io.github.fpqc.doxa.paginatedreader.EpubSpreadBlinkTag
+import io.github.fpqc.doxa.paginatedreader.Locator
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.withTimeoutOrNull
 import timber.log.Timber

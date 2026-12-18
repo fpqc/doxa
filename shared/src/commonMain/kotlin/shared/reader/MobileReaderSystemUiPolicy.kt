@@ -1,8 +1,8 @@
-package com.aryan.reader.shared.reader
+package io.github.fpqc.doxa.shared.reader
 
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.luminance
-import com.aryan.reader.shared.SystemUiMode
+import io.github.fpqc.doxa.shared.SystemUiMode
 
 data class MobileReaderSystemBarsVisibility(
     val statusBarsVisible: Boolean,

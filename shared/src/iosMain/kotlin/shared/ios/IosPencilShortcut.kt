@@ -1,4 +1,4 @@
-package com.aryan.reader.shared.ios
+package io.github.fpqc.doxa.shared.ios
 
 /**
  * The iOS Pencil interaction is a discrete system gesture, while Android

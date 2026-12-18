@@ -18,7 +18,7 @@
  * mail: epistemereader@gmail.com
  */
 // SharedComposables.kt
-package com.aryan.reader
+package io.github.fpqc.doxa
 
 import android.content.ClipData
 import android.content.ClipboardManager
@@ -43,7 +43,7 @@ import androidx.compose.animation.slideOutVertically
 import androidx.compose.ui.state.ToggleableState
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
-import com.aryan.reader.data.TagEntity
+import io.github.fpqc.doxa.data.TagEntity
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
@@ -147,19 +147,19 @@ import androidx.core.net.toUri
 import androidx.core.text.HtmlCompat
 import coil.compose.AsyncImage
 import coil.request.ImageRequest
-import com.aryan.reader.shared.SharedFileCapabilities
-import com.aryan.reader.shared.SharedFontFiles
-import com.aryan.reader.shared.SharedLegalLinks
-import com.aryan.reader.shared.SharedLegalProfile
-import com.aryan.reader.data.BookMetadataEdit
-import com.aryan.reader.data.RecentFileItem
-import com.aryan.reader.shared.SharedText
-import com.aryan.reader.shared.sharedLegalLinksForProfile
-import com.aryan.reader.shared.ui.SharedMarkdownText
-import com.aryan.reader.shared.ui.SharedBookInfoDialog
-import com.aryan.reader.shared.ui.SharedMobileEmptyLibrary
-import com.aryan.reader.shared.ui.SharedMobileTopBanner
-import com.aryan.reader.shared.ui.SharedMobileTopAppBar
+import io.github.fpqc.doxa.shared.SharedFileCapabilities
+import io.github.fpqc.doxa.shared.SharedFontFiles
+import io.github.fpqc.doxa.shared.SharedLegalLinks
+import io.github.fpqc.doxa.shared.SharedLegalProfile
+import io.github.fpqc.doxa.data.BookMetadataEdit
+import io.github.fpqc.doxa.data.RecentFileItem
+import io.github.fpqc.doxa.shared.SharedText
+import io.github.fpqc.doxa.shared.sharedLegalLinksForProfile
+import io.github.fpqc.doxa.shared.ui.SharedMarkdownText
+import io.github.fpqc.doxa.shared.ui.SharedBookInfoDialog
+import io.github.fpqc.doxa.shared.ui.SharedMobileEmptyLibrary
+import io.github.fpqc.doxa.shared.ui.SharedMobileTopBanner
+import io.github.fpqc.doxa.shared.ui.SharedMobileTopAppBar
 import timber.log.Timber
 import java.io.File
 import java.text.SimpleDateFormat
@@ -609,8 +609,8 @@ private fun SharedText.resolveAndroidText(context: Context): String {
 fun AboutDialog(onDismiss: () -> Unit) {
     val uriHandler = LocalUriHandler.current
     val isOss = BuildConfig.FLAVOR == "oss"
-    com.aryan.reader.shared.ui.SharedAndroidAboutDialog(
-        strings = com.aryan.reader.shared.ui.SharedAndroidAboutStrings(
+    io.github.fpqc.doxa.shared.ui.SharedAndroidAboutDialog(
+        strings = io.github.fpqc.doxa.shared.ui.SharedAndroidAboutStrings(
             appName = stringResource(R.string.about_app_name),
             flavorLabel = if (isOss) stringResource(R.string.about_oss_version) else stringResource(R.string.about_play_version),
             versionLabel = stringResource(R.string.about_version_name, BuildConfig.VERSION_NAME),
@@ -957,7 +957,7 @@ fun ReadingProgressSection(
             }
         }
         Spacer(modifier = Modifier.height(if (compact) 6.dp else 8.dp))
-        com.aryan.reader.shared.ui.SharedProgressBar(
+        io.github.fpqc.doxa.shared.ui.SharedProgressBar(
             progress = progress,
             modifier = Modifier.fillMaxWidth(),
             trackColor = MaterialTheme.colorScheme.primaryContainer.copy(alpha = 0.4f),

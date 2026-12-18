@@ -1,9 +1,9 @@
-package com.aryan.reader.tts
+package io.github.fpqc.doxa.tts
 
-import com.aryan.reader.shared.reduce
-import com.aryan.reader.shared.LocalTtsInterruptionAction
-import com.aryan.reader.shared.LocalTtsInterruptionState
-import com.aryan.reader.shared.LocalTtsInterruptionEvent
+import io.github.fpqc.doxa.shared.reduce
+import io.github.fpqc.doxa.shared.LocalTtsInterruptionAction
+import io.github.fpqc.doxa.shared.LocalTtsInterruptionState
+import io.github.fpqc.doxa.shared.LocalTtsInterruptionEvent
 import android.media.AudioManager
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertNull

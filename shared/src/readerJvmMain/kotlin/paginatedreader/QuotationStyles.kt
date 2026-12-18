@@ -1,4 +1,4 @@
-package com.aryan.reader.paginatedreader
+package io.github.fpqc.doxa.paginatedreader
 
 // HTML user-agent defaults precede every author declaration, including none.
 internal val emptyPseudoStyle = CssStyle()

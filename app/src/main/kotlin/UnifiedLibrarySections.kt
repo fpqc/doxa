@@ -1,4 +1,4 @@
-package com.aryan.reader
+package io.github.fpqc.doxa
 
 import android.view.View
 import androidx.compose.foundation.background
@@ -39,12 +39,12 @@ import androidx.compose.ui.res.pluralStringResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.LayoutDirection
 import androidx.compose.ui.unit.dp
-import com.aryan.reader.data.RecentFileItem
-import com.aryan.reader.shared.CloudFolderSyncSelection
-import com.aryan.reader.shared.SortOrder
-import com.aryan.reader.shared.search.SharedGlobalSearchBookResult
-import com.aryan.reader.shared.search.SharedGlobalSearchHit
-import com.aryan.reader.shared.ui.AppIcon
+import io.github.fpqc.doxa.data.RecentFileItem
+import io.github.fpqc.doxa.shared.CloudFolderSyncSelection
+import io.github.fpqc.doxa.shared.SortOrder
+import io.github.fpqc.doxa.shared.search.SharedGlobalSearchBookResult
+import io.github.fpqc.doxa.shared.search.SharedGlobalSearchHit
+import io.github.fpqc.doxa.shared.ui.AppIcon
 
 /**
  * Section-level composables for Library Beta.
@@ -108,10 +108,10 @@ internal fun UnifiedFoldersSection(
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
 internal fun UnifiedLibraryControlsSheet(currentFilter: UnifiedLibraryFilter, currentSortOrder: SortOrder, onFilterChanged: (UnifiedLibraryFilter) -> Unit, onSortChanged: (SortOrder) -> Unit, onAdvancedFiltersClick: () -> Unit, onDismiss: () -> Unit) {
-    com.aryan.reader.shared.ui.SharedAndroidUnifiedLibraryControlsSheet(
+    io.github.fpqc.doxa.shared.ui.SharedAndroidUnifiedLibraryControlsSheet(
         currentFilter = currentFilter,
         currentSortOrder = currentSortOrder,
-        strings = com.aryan.reader.shared.ui.SharedAndroidUnifiedControlsStrings(
+        strings = io.github.fpqc.doxa.shared.ui.SharedAndroidUnifiedControlsStrings(
             title = stringResource(R.string.unified_library_sort_filter),
             readStatus = stringResource(R.string.filter_read_status),
             sort = stringResource(R.string.content_desc_sort),
@@ -128,7 +128,7 @@ internal fun UnifiedLibraryControlsSheet(currentFilter: UnifiedLibraryFilter, cu
 
 @Composable
 internal fun UnifiedCreateShelfDialog(onConfirm: (String) -> Unit, onDismiss: () -> Unit) {
-    com.aryan.reader.shared.ui.SharedAndroidUnifiedCreateShelfDialog(
+    io.github.fpqc.doxa.shared.ui.SharedAndroidUnifiedCreateShelfDialog(
         title = stringResource(R.string.create_new_shelf),
         nameLabel = stringResource(R.string.shelf_name_hint),
         createLabel = stringResource(R.string.action_create),
@@ -149,7 +149,7 @@ internal fun UnifiedContinueReadingCard(item: RecentFileItem, onClick: () -> Uni
     } else {
         LayoutDirection.Ltr
     }
-    com.aryan.reader.shared.ui.SharedAndroidUnifiedContinueCard(
+    io.github.fpqc.doxa.shared.ui.SharedAndroidUnifiedContinueCard(
         sectionLabel = stringResource(R.string.unified_library_continue_reading),
         title = item.cardTitle(),
         author = item.cardAuthor(),
@@ -195,10 +195,10 @@ internal fun UnifiedLibraryTopBar(
      */
     titleOverride: String? = null,
     /** Open reader tabs, text first, as the shared tab switcher lists them. */
-    openTabs: List<com.aryan.reader.shared.ui.SharedOpenTab> = emptyList(),
+    openTabs: List<io.github.fpqc.doxa.shared.ui.SharedOpenTab> = emptyList(),
     onOpenTabSelected: (bookId: String) -> Unit = {},
     onOpenTabClosed: (bookId: String) -> Unit = {},
-    onTabOrderCommitted: ((kind: com.aryan.reader.shared.ReaderTabKind, orderedBookIds: List<String>) -> Unit)? = null,
+    onTabOrderCommitted: ((kind: io.github.fpqc.doxa.shared.ReaderTabKind, orderedBookIds: List<String>) -> Unit)? = null,
     onCloseAllTabs: (() -> Unit)? = null,
 ) {
     val title = selectedShelf?.name ?: titleOverride ?: when (section) {
@@ -209,7 +209,7 @@ internal fun UnifiedLibraryTopBar(
         UnifiedLibrarySection.FOLDERS -> stringResource(R.string.tab_folders)
         UnifiedLibrarySection.CATALOGS -> stringResource(R.string.tab_catalogs)
     }
-    com.aryan.reader.shared.ui.SharedAndroidUnifiedTopBar(
+    io.github.fpqc.doxa.shared.ui.SharedAndroidUnifiedTopBar(
         title = title,
         showingShelf = selectedShelf != null || titleOverride != null,
         drawerDescription = stringResource(R.string.unified_library_drawer_title),
@@ -235,7 +235,7 @@ internal fun UnifiedLibraryTopBar(
                 val booksById = remember(uiState.textOpenTabs, uiState.openTabs) {
                     (uiState.textOpenTabs + uiState.openTabs).associateBy { it.bookId }
                 }
-                com.aryan.reader.shared.ui.SharedTabsMenuButton(
+                io.github.fpqc.doxa.shared.ui.SharedTabsMenuButton(
                     tabs = openTabs,
                     label = stringResource(R.string.home_tabs_title),
                     openTabsDescription = stringResource(R.string.content_desc_open_tabs),
@@ -327,14 +327,14 @@ internal fun UnifiedLibraryHome(
     // Content search replaces the grid: one row per matching book, its matched
     // text, and an expand affordance for the rest of that book's matches.
     val contentSearchActive = searchInsideFiles && query.isNotBlank()
-    com.aryan.reader.shared.ui.SharedAndroidUnifiedLibraryHome(
+    io.github.fpqc.doxa.shared.ui.SharedAndroidUnifiedLibraryHome(
         books = books,
         continueReading = continueReading.takeIf { filter == UnifiedLibraryFilter.ALL && query.isBlank() },
         filter = filter,
         sortLabel = stringResource(sortOrder.labelRes),
         advancedFilterCount = advancedFilterCount,
         useListView = useListView,
-        strings = com.aryan.reader.shared.ui.SharedAndroidUnifiedHomeStrings(
+        strings = io.github.fpqc.doxa.shared.ui.SharedAndroidUnifiedHomeStrings(
             noBooks = if (contentSearchActive) {
                 stringResource(R.string.library_content_search_no_results)
             } else {
@@ -389,9 +389,9 @@ internal fun UnifiedLibraryHome(
             )
         },
         widthClass = when (widthSizeClass) {
-            WindowWidthSizeClass.Compact -> com.aryan.reader.shared.ui.SharedAndroidHomeWidthClass.COMPACT
-            WindowWidthSizeClass.Medium -> com.aryan.reader.shared.ui.SharedAndroidHomeWidthClass.MEDIUM
-            else -> com.aryan.reader.shared.ui.SharedAndroidHomeWidthClass.EXPANDED
+            WindowWidthSizeClass.Compact -> io.github.fpqc.doxa.shared.ui.SharedAndroidHomeWidthClass.COMPACT
+            WindowWidthSizeClass.Medium -> io.github.fpqc.doxa.shared.ui.SharedAndroidHomeWidthClass.MEDIUM
+            else -> io.github.fpqc.doxa.shared.ui.SharedAndroidHomeWidthClass.EXPANDED
         },
         isLoading = isLoading,
         // Only a filtered/searched view has something to clear; a genuinely empty library keeps the
@@ -433,7 +433,7 @@ internal fun UnifiedShelvesSection(
         selectedShelf?.childShelfIds?.mapNotNull { childId -> shelves.find { it.id == childId } } ?: emptyList()
     }
     val breadcrumbEntries = remember(shelves, selectedShelfId) {
-        com.aryan.reader.shared.ui.genericShelfBreadcrumbPath(
+        io.github.fpqc.doxa.shared.ui.genericShelfBreadcrumbPath(
             currentShelfId = selectedShelfId,
             lookup = { id -> shelves.find { it.id == id } },
             idOf = { it.id },
@@ -441,7 +441,7 @@ internal fun UnifiedShelvesSection(
             parentIdOf = { it.parentShelfId },
         )
     }
-    com.aryan.reader.shared.ui.SharedAndroidUnifiedShelves(
+    io.github.fpqc.doxa.shared.ui.SharedAndroidUnifiedShelves(
         visibleShelves = visibleShelves,
         selectedShelf = selectedShelf,
         selectedBooks = selectedShelf?.directBooks.orEmpty(),
@@ -452,9 +452,9 @@ internal fun UnifiedShelvesSection(
         bookKey = { it.bookId },
         onShelfSelected = onShelfSelected,
         widthClass = when (widthSizeClass) {
-            WindowWidthSizeClass.Compact -> com.aryan.reader.shared.ui.SharedAndroidHomeWidthClass.COMPACT
-            WindowWidthSizeClass.Medium -> com.aryan.reader.shared.ui.SharedAndroidHomeWidthClass.MEDIUM
-            else -> com.aryan.reader.shared.ui.SharedAndroidHomeWidthClass.EXPANDED
+            WindowWidthSizeClass.Compact -> io.github.fpqc.doxa.shared.ui.SharedAndroidHomeWidthClass.COMPACT
+            WindowWidthSizeClass.Medium -> io.github.fpqc.doxa.shared.ui.SharedAndroidHomeWidthClass.MEDIUM
+            else -> io.github.fpqc.doxa.shared.ui.SharedAndroidHomeWidthClass.EXPANDED
         },
         modifier = modifier,
         childShelves = childShelves,
@@ -462,7 +462,7 @@ internal fun UnifiedShelvesSection(
         selectedShelfActions = { shelf ->
             UnifiedShelfActionsMenu(
                 canMutate = shelf.type == ShelfType.MANUAL &&
-                    com.aryan.reader.shared.SharedLibraryEditor.canMutateShelf(shelf.id),
+                    io.github.fpqc.doxa.shared.SharedLibraryEditor.canMutateShelf(shelf.id),
                 onAddBooks = { onAddBooks(shelf.id) },
                 onRename = { onRenameShelf(shelf.id) },
                 onDelete = { onDeleteShelf(shelf.id) },
@@ -473,7 +473,7 @@ internal fun UnifiedShelvesSection(
         emptyShelfLabel = stringResource(R.string.shelf_empty),
         breadcrumbContent = {
             if (selectedShelf != null) {
-                com.aryan.reader.shared.ui.SharedMobileShelfBreadcrumb(
+                io.github.fpqc.doxa.shared.ui.SharedMobileShelfBreadcrumb(
                     entries = breadcrumbEntries,
                     onNavigate = { entry -> onBreadcrumbNavigate(entry.id) },
                     homeContentDescription = stringResource(R.string.tab_shelves),
@@ -524,7 +524,7 @@ internal fun UnifiedShelvesSection(
 @Composable
 internal fun UnifiedTagsSection(
     modifier: Modifier,
-    tags: List<com.aryan.reader.data.TagEntity>,
+    tags: List<io.github.fpqc.doxa.data.TagEntity>,
     books: List<RecentFileItem>,
     selectedTagId: String?,
     selectedBookIds: Set<String>,
@@ -541,7 +541,7 @@ internal fun UnifiedTagsSection(
 ) {
     val selectedTag = selectedTagId?.let { id -> tags.find { it.id == id } }
     if (selectedTag == null) {
-        com.aryan.reader.shared.ui.SharedAndroidUnifiedTags(
+        io.github.fpqc.doxa.shared.ui.SharedAndroidUnifiedTags(
             tags = tags.map { it.toSharedTag() },
             bookCountLabel = { tag ->
                 val count = books.count { book -> book.tags.any { it.id == tag.id } }
@@ -570,7 +570,7 @@ internal fun UnifiedTagsSection(
         )
     }
 
-    com.aryan.reader.shared.ui.SharedAndroidUnifiedShelves(
+    io.github.fpqc.doxa.shared.ui.SharedAndroidUnifiedShelves(
         visibleShelves = emptyList(),
         selectedShelf = tagShelf,
         selectedBooks = tagBooks,
@@ -583,9 +583,9 @@ internal fun UnifiedTagsSection(
         bookKey = { it.bookId },
         onShelfSelected = {},
         widthClass = when (widthSizeClass) {
-            WindowWidthSizeClass.Compact -> com.aryan.reader.shared.ui.SharedAndroidHomeWidthClass.COMPACT
-            WindowWidthSizeClass.Medium -> com.aryan.reader.shared.ui.SharedAndroidHomeWidthClass.MEDIUM
-            else -> com.aryan.reader.shared.ui.SharedAndroidHomeWidthClass.EXPANDED
+            WindowWidthSizeClass.Compact -> io.github.fpqc.doxa.shared.ui.SharedAndroidHomeWidthClass.COMPACT
+            WindowWidthSizeClass.Medium -> io.github.fpqc.doxa.shared.ui.SharedAndroidHomeWidthClass.MEDIUM
+            else -> io.github.fpqc.doxa.shared.ui.SharedAndroidHomeWidthClass.EXPANDED
         },
         modifier = modifier,
         emptyShelfLabel = stringResource(R.string.shelf_empty),

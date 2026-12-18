@@ -1,4 +1,4 @@
-package com.aryan.reader
+package io.github.fpqc.doxa
 
 import java.io.File
 import javax.xml.parsers.DocumentBuilderFactory
@@ -93,6 +93,6 @@ class AndroidTaskRecentsManifestContractTest {
         ?.replace("\${applicationId}", APPLICATION_ID)
 
     private companion object {
-        const val APPLICATION_ID = "com.aryan.reader"
+        const val APPLICATION_ID = "io.github.fpqc.doxa"
     }
 }

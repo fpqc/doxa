@@ -1,21 +1,21 @@
-package com.aryan.reader.shared.reader
+package io.github.fpqc.doxa.shared.reader
 
-import com.aryan.reader.paginatedreader.SemanticBlock
-import com.aryan.reader.paginatedreader.SemanticFlexContainer
-import com.aryan.reader.paginatedreader.SemanticImage
-import com.aryan.reader.paginatedreader.SemanticList
-import com.aryan.reader.paginatedreader.SemanticMath
-import com.aryan.reader.paginatedreader.SemanticSpacer
-import com.aryan.reader.paginatedreader.SemanticTable
-import com.aryan.reader.paginatedreader.SemanticTextBlock
-import com.aryan.reader.paginatedreader.SemanticWrappingBlock
-import com.aryan.reader.shared.HighlightColor
-import com.aryan.reader.shared.HighlightStyle
-import com.aryan.reader.shared.UserHighlight
-import com.aryan.reader.shared.isReaderExternalHref
-import com.aryan.reader.shared.normalizeReaderHref
-import com.aryan.reader.shared.readerHrefScheme
-import com.aryan.reader.shared.toStableReaderPositionCfi
+import io.github.fpqc.doxa.paginatedreader.SemanticBlock
+import io.github.fpqc.doxa.paginatedreader.SemanticFlexContainer
+import io.github.fpqc.doxa.paginatedreader.SemanticImage
+import io.github.fpqc.doxa.paginatedreader.SemanticList
+import io.github.fpqc.doxa.paginatedreader.SemanticMath
+import io.github.fpqc.doxa.paginatedreader.SemanticSpacer
+import io.github.fpqc.doxa.paginatedreader.SemanticTable
+import io.github.fpqc.doxa.paginatedreader.SemanticTextBlock
+import io.github.fpqc.doxa.paginatedreader.SemanticWrappingBlock
+import io.github.fpqc.doxa.shared.HighlightColor
+import io.github.fpqc.doxa.shared.HighlightStyle
+import io.github.fpqc.doxa.shared.UserHighlight
+import io.github.fpqc.doxa.shared.isReaderExternalHref
+import io.github.fpqc.doxa.shared.normalizeReaderHref
+import io.github.fpqc.doxa.shared.readerHrefScheme
+import io.github.fpqc.doxa.shared.toStableReaderPositionCfi
 
 sealed interface ReaderLinkTarget {
     data class External(val url: String) : ReaderLinkTarget

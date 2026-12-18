@@ -1,12 +1,12 @@
-package com.aryan.reader.shared.ios
+package io.github.fpqc.doxa.shared.ios
 
-import com.aryan.reader.shared.pptx.SharedPptxColor
-import com.aryan.reader.shared.pptx.SharedPptxGradientFill
-import com.aryan.reader.shared.pptx.SharedPptxParagraph
-import com.aryan.reader.shared.pptx.SharedPptxRect
-import com.aryan.reader.shared.pptx.SharedPptxShapeElement
-import com.aryan.reader.shared.pptx.SharedPptxSlide
-import com.aryan.reader.shared.pptx.SharedPptxTextRun
+import io.github.fpqc.doxa.shared.pptx.SharedPptxColor
+import io.github.fpqc.doxa.shared.pptx.SharedPptxGradientFill
+import io.github.fpqc.doxa.shared.pptx.SharedPptxParagraph
+import io.github.fpqc.doxa.shared.pptx.SharedPptxRect
+import io.github.fpqc.doxa.shared.pptx.SharedPptxShapeElement
+import io.github.fpqc.doxa.shared.pptx.SharedPptxSlide
+import io.github.fpqc.doxa.shared.pptx.SharedPptxTextRun
 import kotlin.test.Test
 import kotlin.test.assertContains
 

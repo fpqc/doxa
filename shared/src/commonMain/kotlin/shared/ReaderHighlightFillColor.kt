@@ -1,9 +1,9 @@
-package com.aryan.reader.shared
+package io.github.fpqc.doxa.shared
 
 import androidx.compose.ui.graphics.Color
 import kotlin.math.roundToInt
-import com.aryan.reader.shared.ui.SharedNativeHighlightPaintPlan
-import com.aryan.reader.shared.ui.debugMarketingHighlightColorOrNull
+import io.github.fpqc.doxa.shared.ui.SharedNativeHighlightPaintPlan
+import io.github.fpqc.doxa.shared.ui.debugMarketingHighlightColorOrNull
 
 /**
  * The CSS a renderer should fill a highlight with, as `rgba(r, g, b, a)`.

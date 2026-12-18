@@ -1,5 +1,5 @@
 // app/src/androidTest/kotlin/pdf/PdfHelperTest.kt
-package com.aryan.reader.pdf
+package io.github.fpqc.doxa.pdf
 
 import android.graphics.Rect
 import androidx.test.ext.junit.runners.AndroidJUnit4

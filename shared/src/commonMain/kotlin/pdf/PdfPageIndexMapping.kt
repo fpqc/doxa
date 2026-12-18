@@ -1,4 +1,4 @@
-package com.aryan.reader.pdf
+package io.github.fpqc.doxa.pdf
 
 sealed interface PdfPageIdentity {
     data class Pdf(val pdfIndex: Int) : PdfPageIdentity

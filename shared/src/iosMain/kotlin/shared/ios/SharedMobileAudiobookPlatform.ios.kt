@@ -1,6 +1,6 @@
-package com.aryan.reader.shared.ios
+package io.github.fpqc.doxa.shared.ios
 
-import com.aryan.reader.shared.SharedAudiobookPlaybackRequest
+import io.github.fpqc.doxa.shared.SharedAudiobookPlaybackRequest
 import kotlinx.serialization.json.add
 import kotlinx.serialization.json.buildJsonArray
 import kotlinx.serialization.json.buildJsonObject

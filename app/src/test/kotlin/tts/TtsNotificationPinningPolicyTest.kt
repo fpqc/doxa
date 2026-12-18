@@ -1,13 +1,13 @@
-package com.aryan.reader.tts
+package io.github.fpqc.doxa.tts
 
 import android.app.Notification
 import android.app.NotificationManager
 import android.content.Context
 import androidx.media3.common.Player
 import org.robolectric.RuntimeEnvironment
-import com.aryan.reader.isPlaybackNotificationPinned
-import com.aryan.reader.pinPostedPlaybackNotification
-import com.aryan.reader.shouldIgnoreDismissedTransportStop
+import io.github.fpqc.doxa.isPlaybackNotificationPinned
+import io.github.fpqc.doxa.pinPostedPlaybackNotification
+import io.github.fpqc.doxa.shouldIgnoreDismissedTransportStop
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertNotNull
 import org.junit.Assert.assertTrue

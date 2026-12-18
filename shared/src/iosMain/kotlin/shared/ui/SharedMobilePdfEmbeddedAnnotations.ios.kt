@@ -1,4 +1,4 @@
-package com.aryan.reader.shared.ui
+package io.github.fpqc.doxa.shared.ui
 
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
@@ -6,9 +6,9 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
-import com.aryan.reader.shared.BookItem
-import com.aryan.reader.shared.pdf.SharedPdfEmbeddedAnnotation
-import com.aryan.reader.shared.pdf.loadIosPdfEmbeddedAnnotations
+import io.github.fpqc.doxa.shared.BookItem
+import io.github.fpqc.doxa.shared.pdf.SharedPdfEmbeddedAnnotation
+import io.github.fpqc.doxa.shared.pdf.loadIosPdfEmbeddedAnnotations
 
 @Composable
 internal actual fun rememberSharedMobilePdfEmbeddedAnnotations(

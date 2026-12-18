@@ -1,4 +1,4 @@
-package com.aryan.reader.opds
+package io.github.fpqc.doxa.opds
 
 import android.app.Application
 import android.content.Context
@@ -11,12 +11,12 @@ import androidx.work.Data
 import androidx.work.ExistingWorkPolicy
 import androidx.work.BackoffPolicy
 import androidx.work.OneTimeWorkRequestBuilder
-import com.aryan.reader.FolderSyncWorker
-import com.aryan.reader.SafeWorkManager
-import com.aryan.reader.R
-import com.aryan.reader.shared.opds.SharedOpdsController
-import com.aryan.reader.shared.opds.SharedOpdsDownloadLocation
-import com.aryan.reader.shared.opds.SharedOpdsDownloadNamer
+import io.github.fpqc.doxa.FolderSyncWorker
+import io.github.fpqc.doxa.SafeWorkManager
+import io.github.fpqc.doxa.R
+import io.github.fpqc.doxa.shared.opds.SharedOpdsController
+import io.github.fpqc.doxa.shared.opds.SharedOpdsDownloadLocation
+import io.github.fpqc.doxa.shared.opds.SharedOpdsDownloadNamer
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow

@@ -1,4 +1,4 @@
-package com.aryan.reader.data
+package io.github.fpqc.doxa.data
 
 import android.content.Context
 import android.media.MediaMetadataRetriever
@@ -17,19 +17,19 @@ import androidx.room.Query
 import androidx.room.Relation
 import androidx.room.Transaction
 import androidx.room.withTransaction
-import com.aryan.reader.shared.SharedAudiobook
-import com.aryan.reader.shared.SharedAudiobookChapter
-import com.aryan.reader.shared.SharedAudiobookChapterSource
-import com.aryan.reader.shared.SharedAudiobookGroupingMode
-import com.aryan.reader.shared.SharedAudiobookPart
-import com.aryan.reader.shared.SharedAudiobookPlannedBook
-import com.aryan.reader.shared.SharedAudiobookProbe
-import com.aryan.reader.shared.SharedAudiobookTagRoleConvention
-import com.aryan.reader.shared.mergeSharedAudiobook
-import com.aryan.reader.shared.planSharedAudiobookImport
-import com.aryan.reader.shared.sharedAudiobookBaseTitleKey
-import com.aryan.reader.shared.sharedAudiobookSeriesKey
-import com.aryan.reader.shared.toSharedAudiobook as toSharedAudiobookModel
+import io.github.fpqc.doxa.shared.SharedAudiobook
+import io.github.fpqc.doxa.shared.SharedAudiobookChapter
+import io.github.fpqc.doxa.shared.SharedAudiobookChapterSource
+import io.github.fpqc.doxa.shared.SharedAudiobookGroupingMode
+import io.github.fpqc.doxa.shared.SharedAudiobookPart
+import io.github.fpqc.doxa.shared.SharedAudiobookPlannedBook
+import io.github.fpqc.doxa.shared.SharedAudiobookProbe
+import io.github.fpqc.doxa.shared.SharedAudiobookTagRoleConvention
+import io.github.fpqc.doxa.shared.mergeSharedAudiobook
+import io.github.fpqc.doxa.shared.planSharedAudiobookImport
+import io.github.fpqc.doxa.shared.sharedAudiobookBaseTitleKey
+import io.github.fpqc.doxa.shared.sharedAudiobookSeriesKey
+import io.github.fpqc.doxa.shared.toSharedAudiobook as toSharedAudiobookModel
 import java.io.File
 import java.util.UUID
 import kotlinx.coroutines.Dispatchers

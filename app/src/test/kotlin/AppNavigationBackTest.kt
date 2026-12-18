@@ -1,6 +1,6 @@
-package com.aryan.reader
+package io.github.fpqc.doxa
 
-import com.aryan.reader.shared.ui.SharedMobileAppDestination
+import io.github.fpqc.doxa.shared.ui.SharedMobileAppDestination
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertTrue
 import org.junit.Test

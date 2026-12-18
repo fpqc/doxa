@@ -1,4 +1,4 @@
-package com.aryan.reader.shared.ui
+package io.github.fpqc.doxa.shared.ui
 
 /**
  * Capabilities exposed by the contextual book-selection bar in Library Beta.

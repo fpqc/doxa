@@ -1,11 +1,11 @@
-package com.aryan.reader
+package io.github.fpqc.doxa
 
 import androidx.test.ext.junit.runners.AndroidJUnit4
-import com.aryan.reader.shared.FileType
-import com.aryan.reader.shared.ReaderFeatureSurface
-import com.aryan.reader.shared.ReaderPlatform
-import com.aryan.reader.shared.SharedFileCapabilities
-import com.aryan.reader.shared.ui.SharedMobileAppDestination
+import io.github.fpqc.doxa.shared.FileType
+import io.github.fpqc.doxa.shared.ReaderFeatureSurface
+import io.github.fpqc.doxa.shared.ReaderPlatform
+import io.github.fpqc.doxa.shared.SharedFileCapabilities
+import io.github.fpqc.doxa.shared.ui.SharedMobileAppDestination
 import com.google.common.truth.Truth.assertThat
 import org.junit.Test
 import org.junit.runner.RunWith

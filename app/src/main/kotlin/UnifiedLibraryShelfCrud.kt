@@ -1,4 +1,4 @@
-package com.aryan.reader
+package io.github.fpqc.doxa
 
 import androidx.compose.foundation.layout.size
 import androidx.compose.material3.AlertDialog
@@ -13,9 +13,9 @@ import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.pluralStringResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.dp
-import com.aryan.reader.data.RecentFileItem
-import com.aryan.reader.shared.AddBooksSource
-import com.aryan.reader.shared.SortOrder
+import io.github.fpqc.doxa.data.RecentFileItem
+import io.github.fpqc.doxa.shared.AddBooksSource
+import io.github.fpqc.doxa.shared.SortOrder
 
 /**
  * Shelf CRUD dialogs, relocated from the retired Library screen.
@@ -29,7 +29,7 @@ internal fun ShelfRenameDialog(
     onConfirm: (String) -> Unit,
     onDismiss: () -> Unit,
 ) {
-    com.aryan.reader.shared.ui.SharedRenameShelfDialog(
+    io.github.fpqc.doxa.shared.ui.SharedRenameShelfDialog(
         initialName = initialName,
         title = stringResource(R.string.menu_rename_shelf),
         namePlaceholder = stringResource(R.string.shelf_name_hint),
@@ -46,7 +46,7 @@ internal fun ShelfDeleteDialog(
     onConfirm: () -> Unit,
     onDismiss: () -> Unit,
 ) {
-    com.aryan.reader.shared.ui.SharedShelfConfirmationDialog(
+    io.github.fpqc.doxa.shared.ui.SharedShelfConfirmationDialog(
         title = stringResource(R.string.dialog_delete_shelf),
         body = stringResource(R.string.dialog_delete_shelf_desc, shelfName),
         confirmLabel = stringResource(R.string.action_delete),
@@ -63,7 +63,7 @@ internal fun ShelfRemoveSelectedDialog(
     onConfirm: () -> Unit,
     onDismiss: () -> Unit,
 ) {
-    com.aryan.reader.shared.ui.SharedShelfConfirmationDialog(
+    io.github.fpqc.doxa.shared.ui.SharedShelfConfirmationDialog(
         title = stringResource(R.string.dialog_remove_from_shelf),
         body = pluralStringResource(R.plurals.dialog_remove_from_shelf_desc, count, count, shelfName),
         confirmLabel = stringResource(R.string.action_remove),
@@ -74,9 +74,9 @@ internal fun ShelfRemoveSelectedDialog(
 }
 
 @Composable
-private fun unifiedShelfScreenStrings(): com.aryan.reader.shared.ui.SharedAndroidShelfScreenStrings {
+private fun unifiedShelfScreenStrings(): io.github.fpqc.doxa.shared.ui.SharedAndroidShelfScreenStrings {
     val context = androidx.compose.ui.platform.LocalContext.current
-    return com.aryan.reader.shared.ui.SharedAndroidShelfScreenStrings(
+    return io.github.fpqc.doxa.shared.ui.SharedAndroidShelfScreenStrings(
         back = stringResource(R.string.action_back),
         closeSearch = stringResource(R.string.content_desc_close_search),
         clearQuery = stringResource(R.string.content_desc_clear_query),
@@ -143,7 +143,7 @@ internal fun UnifiedAddBooksSection(
     onAddSelectedBooks: () -> Unit,
     onBack: () -> Unit,
 ) {
-    com.aryan.reader.shared.ui.SharedAndroidAddBooksModeScreen(
+    io.github.fpqc.doxa.shared.ui.SharedAndroidAddBooksModeScreen(
         modifier = modifier,
         shelfName = shelf.name,
         books = availableBooks,

@@ -1,11 +1,11 @@
-package com.aryan.reader
+package io.github.fpqc.doxa
 
 import android.os.ParcelFileDescriptor
-import com.aryan.reader.pdf.ArchiveSupport
-import com.aryan.reader.shared.SharedComicInfoMetadata
-import com.aryan.reader.shared.SharedFileCapabilities
-import com.aryan.reader.shared.isComicInfoArchivePath
-import com.aryan.reader.shared.parseSharedComicInfoXml
+import io.github.fpqc.doxa.pdf.ArchiveSupport
+import io.github.fpqc.doxa.shared.SharedComicInfoMetadata
+import io.github.fpqc.doxa.shared.SharedFileCapabilities
+import io.github.fpqc.doxa.shared.isComicInfoArchivePath
+import io.github.fpqc.doxa.shared.parseSharedComicInfoXml
 import me.zhanghai.android.libarchive.Archive
 import me.zhanghai.android.libarchive.ArchiveEntry
 import java.io.ByteArrayOutputStream

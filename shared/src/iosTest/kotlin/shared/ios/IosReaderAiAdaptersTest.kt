@@ -1,10 +1,10 @@
-package com.aryan.reader.shared.ios
+package io.github.fpqc.doxa.shared.ios
 
-import com.aryan.reader.shared.ReaderAiByokSettings
-import com.aryan.reader.shared.ReaderRecapRequest
-import com.aryan.reader.shared.ReaderRecapSection
-import com.aryan.reader.shared.SharedSummaryCache
-import com.aryan.reader.shared.SharedSummaryCacheStorage
+import io.github.fpqc.doxa.shared.ReaderAiByokSettings
+import io.github.fpqc.doxa.shared.ReaderRecapRequest
+import io.github.fpqc.doxa.shared.ReaderRecapSection
+import io.github.fpqc.doxa.shared.SharedSummaryCache
+import io.github.fpqc.doxa.shared.SharedSummaryCacheStorage
 import kotlinx.coroutines.test.runTest
 import kotlin.test.Test
 import kotlin.test.assertEquals

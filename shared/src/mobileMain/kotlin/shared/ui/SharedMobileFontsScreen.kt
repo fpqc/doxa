@@ -1,4 +1,4 @@
-package com.aryan.reader.shared.ui
+package io.github.fpqc.doxa.shared.ui
 
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -34,14 +34,14 @@ import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
-import com.aryan.reader.shared.AppFontPreference
-import com.aryan.reader.shared.CustomFontFamilyItem
-import com.aryan.reader.shared.CustomFontItem
-import com.aryan.reader.shared.CustomFontVariantItem
-import com.aryan.reader.shared.fontFaceLabel
-import com.aryan.reader.shared.fontFaceSummary
-import com.aryan.reader.shared.groupByFamily
-import com.aryan.reader.shared.hasVariableWeightFace
+import io.github.fpqc.doxa.shared.AppFontPreference
+import io.github.fpqc.doxa.shared.CustomFontFamilyItem
+import io.github.fpqc.doxa.shared.CustomFontItem
+import io.github.fpqc.doxa.shared.CustomFontVariantItem
+import io.github.fpqc.doxa.shared.fontFaceLabel
+import io.github.fpqc.doxa.shared.fontFaceSummary
+import io.github.fpqc.doxa.shared.groupByFamily
+import io.github.fpqc.doxa.shared.hasVariableWeightFace
 
 data class SharedMobileFontsStrings(
     val title: String,

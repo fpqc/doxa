@@ -1,4 +1,4 @@
-package com.aryan.reader
+package io.github.fpqc.doxa
 
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertEquals
@@ -16,7 +16,7 @@ class MetadataExtractionWorkerTest {
             localSyncEnabled = true,
         )
         val enabledAppFolder = SyncedFolder(
-            uriString = "file:///data/user/0/com.aryan.reader/files/cloud-folder-sync/root-1",
+            uriString = "file:///data/user/0/io.github.fpqc.doxa/files/cloud-folder-sync/root-1",
             name = "Synced books",
             lastScanTime = 0L,
             localSyncEnabled = true,

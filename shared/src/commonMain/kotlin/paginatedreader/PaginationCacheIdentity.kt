@@ -1,4 +1,4 @@
-package com.aryan.reader.paginatedreader
+package io.github.fpqc.doxa.paginatedreader
 
 /** Stable content identity; extracted-file timestamps are intentionally excluded. */
 fun sharedPaginationChapterContentVersion(

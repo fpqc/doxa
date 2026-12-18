@@ -17,7 +17,7 @@
  *
  * mail: epistemereader@gmail.com
  */
-package com.aryan.reader
+package io.github.fpqc.doxa
 
 import android.content.Intent
 import android.net.Uri
@@ -45,12 +45,12 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalUriHandler
 import androidx.lifecycle.lifecycleScope
 import androidx.navigation.compose.rememberNavController
-import com.aryan.reader.data.PlatformFeaturesRepository
-import com.aryan.reader.shared.EInkAppearance
-import com.aryan.reader.shared.readAndroidEInkDisplayProfile
-import com.aryan.reader.shared.ui.DebugMarketingTheme
-import com.aryan.reader.shared.ui.DebugMarketingThemeState
-import com.aryan.reader.ui.theme.AppTheme
+import io.github.fpqc.doxa.data.PlatformFeaturesRepository
+import io.github.fpqc.doxa.shared.EInkAppearance
+import io.github.fpqc.doxa.shared.readAndroidEInkDisplayProfile
+import io.github.fpqc.doxa.shared.ui.DebugMarketingTheme
+import io.github.fpqc.doxa.shared.ui.DebugMarketingThemeState
+import io.github.fpqc.doxa.ui.theme.AppTheme
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
@@ -59,25 +59,25 @@ import timber.log.Timber
 import androidx.compose.foundation.isSystemInDarkTheme
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
-import com.aryan.reader.shared.ui.LocalPageTurnStyle
-import com.aryan.reader.shared.ui.PageTurnStyle
-import com.aryan.reader.shared.ui.PageTurnStylePreference
+import io.github.fpqc.doxa.shared.ui.LocalPageTurnStyle
+import io.github.fpqc.doxa.shared.ui.PageTurnStyle
+import io.github.fpqc.doxa.shared.ui.PageTurnStylePreference
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.produceState
 import androidx.compose.ui.Alignment
 import androidx.core.splashscreen.SplashScreen.Companion.installSplashScreen
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.media3.common.util.UnstableApi
-import com.aryan.reader.tts.ACTION_OPEN_TTS_SESSION
-import com.aryan.reader.tts.EXTRA_TTS_BOOK_ID
-import com.aryan.reader.tts.EXTRA_TTS_CHAPTER_INDEX
-import com.aryan.reader.tts.EXTRA_TTS_PAGE_INDEX
-import com.aryan.reader.tts.EXTRA_TTS_SOURCE_CFI
-import com.aryan.reader.tts.EXTRA_TTS_START_OFFSET
-import com.aryan.reader.tts.toMobileTtsHandoffRequest
-import com.aryan.reader.shared.ExternalDocumentIntakeRequest
-import com.aryan.reader.shared.ExternalDocumentOpenMode
-import com.aryan.reader.shared.ui.LocalSharedStringResolver
+import io.github.fpqc.doxa.tts.ACTION_OPEN_TTS_SESSION
+import io.github.fpqc.doxa.tts.EXTRA_TTS_BOOK_ID
+import io.github.fpqc.doxa.tts.EXTRA_TTS_CHAPTER_INDEX
+import io.github.fpqc.doxa.tts.EXTRA_TTS_PAGE_INDEX
+import io.github.fpqc.doxa.tts.EXTRA_TTS_SOURCE_CFI
+import io.github.fpqc.doxa.tts.EXTRA_TTS_START_OFFSET
+import io.github.fpqc.doxa.tts.toMobileTtsHandoffRequest
+import io.github.fpqc.doxa.shared.ExternalDocumentIntakeRequest
+import io.github.fpqc.doxa.shared.ExternalDocumentOpenMode
+import io.github.fpqc.doxa.shared.ui.LocalSharedStringResolver
 
 @UnstableApi
 open class MainActivity : AppCompatActivity() {

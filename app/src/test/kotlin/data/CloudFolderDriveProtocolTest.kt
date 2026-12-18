@@ -1,12 +1,12 @@
-package com.aryan.reader.data
+package io.github.fpqc.doxa.data
 
-import com.aryan.reader.shared.CloudFolderManifest
-import com.aryan.reader.shared.CloudFolderNode
-import com.aryan.reader.shared.CloudFolderNodeKind
-import com.aryan.reader.shared.CloudFolderRoot
-import com.aryan.reader.shared.CloudFolderSyncDirection
-import com.aryan.reader.shared.CloudFolderSyncOperation
-import com.aryan.reader.shared.CloudFolderSyncOperationKind
+import io.github.fpqc.doxa.shared.CloudFolderManifest
+import io.github.fpqc.doxa.shared.CloudFolderNode
+import io.github.fpqc.doxa.shared.CloudFolderNodeKind
+import io.github.fpqc.doxa.shared.CloudFolderRoot
+import io.github.fpqc.doxa.shared.CloudFolderSyncDirection
+import io.github.fpqc.doxa.shared.CloudFolderSyncOperation
+import io.github.fpqc.doxa.shared.CloudFolderSyncOperationKind
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertNotEquals
 import org.junit.Assert.assertNull

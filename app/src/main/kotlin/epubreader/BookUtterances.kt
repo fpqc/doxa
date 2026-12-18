@@ -1,15 +1,15 @@
-package com.aryan.reader.epubreader
+package io.github.fpqc.doxa.epubreader
 
-import com.aryan.reader.epub.SourcePoint
-import com.aryan.reader.epub.SourceToc
-import com.aryan.reader.paginatedreader.TtsChunk
-import com.aryan.reader.paginatedreader.SpeechRange
-import com.aryan.reader.paginatedreader.data.IndexedBook
-import com.aryan.reader.paginatedreader.data.IndexedSource
-import com.aryan.reader.paginatedreader.data.SourcePageMap
-import com.aryan.reader.tts.TTS_CHUNK_MAX_LENGTH
-import com.aryan.reader.tts.TTS_SENTENCE_GROUP_TARGET
-import com.aryan.reader.tts.splitLongTtsSentence
+import io.github.fpqc.doxa.epub.SourcePoint
+import io.github.fpqc.doxa.epub.SourceToc
+import io.github.fpqc.doxa.paginatedreader.TtsChunk
+import io.github.fpqc.doxa.paginatedreader.SpeechRange
+import io.github.fpqc.doxa.paginatedreader.data.IndexedBook
+import io.github.fpqc.doxa.paginatedreader.data.IndexedSource
+import io.github.fpqc.doxa.paginatedreader.data.SourcePageMap
+import io.github.fpqc.doxa.tts.TTS_CHUNK_MAX_LENGTH
+import io.github.fpqc.doxa.tts.TTS_SENTENCE_GROUP_TARGET
+import io.github.fpqc.doxa.tts.splitLongTtsSentence
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.ensureActive
 import kotlinx.coroutines.withContext
@@ -52,7 +52,7 @@ internal class BookUtterances private constructor(val units: List<TtsChunk>) {
     companion object {
         suspend fun assemble(book: IndexedBook, current: () -> Boolean): BookUtterances? = withContext(Dispatchers.IO) {
             val result = mutableListOf<TtsChunk>()
-            val masks = mutableSetOf<com.aryan.reader.paginatedreader.SpeechMask>()
+            val masks = mutableSetOf<io.github.fpqc.doxa.paginatedreader.SpeechMask>()
             for (index in 0 until book.sourceCount) {
                 ensureActive()
                 if (!current()) return@withContext null
@@ -78,7 +78,7 @@ private fun MutableList<TtsChunk>.appendSource(source: IndexedSource, map: Sourc
         var start = -1
         var end = -1
         var id = -1L
-        var section: com.aryan.reader.epub.TocSection? = null
+        var section: io.github.fpqc.doxa.epub.TocSection? = null
         fun flush() {
             if (start < 0) return
             val text = view.text.substring(start, end)

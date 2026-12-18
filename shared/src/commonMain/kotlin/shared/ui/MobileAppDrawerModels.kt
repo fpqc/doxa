@@ -1,7 +1,7 @@
-package com.aryan.reader.shared.ui
+package io.github.fpqc.doxa.shared.ui
 
-import com.aryan.reader.shared.AccountAuthProvider
-import com.aryan.reader.shared.UserData
+import io.github.fpqc.doxa.shared.AccountAuthProvider
+import io.github.fpqc.doxa.shared.UserData
 
 /**
  * Rows that may be exposed by the mobile account/global drawer.

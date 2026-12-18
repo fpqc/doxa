@@ -1,4 +1,4 @@
-package com.aryan.reader.desktop
+package io.github.fpqc.doxa.desktop
 
 import kotlin.io.path.createTempFile
 import kotlin.test.Test

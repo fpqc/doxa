@@ -7,11 +7,11 @@
 // the box shows. While a rotation drag runs, the box + handles hide and a
 // small degree pill shows pinned to the rotation-start center. Lasso loops draw as
 // plain open polylines with no area fill and no auto-closing segment.
-package com.aryan.reader.pdf
+package io.github.fpqc.doxa.pdf
 
-import com.aryan.reader.shared.ui.readerColorWheelBackground
-import com.aryan.reader.shared.ui.SharedPdfStyledPropertySlider
-import com.aryan.reader.shared.ui.SharedHsvColorPickerDialog
+import io.github.fpqc.doxa.shared.ui.readerColorWheelBackground
+import io.github.fpqc.doxa.shared.ui.SharedPdfStyledPropertySlider
+import io.github.fpqc.doxa.shared.ui.SharedHsvColorPickerDialog
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
@@ -62,8 +62,8 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.sp
-import com.aryan.reader.R
-import com.aryan.reader.pdf.data.PdfAnnotation
+import io.github.fpqc.doxa.R
+import io.github.fpqc.doxa.pdf.data.PdfAnnotation
 import kotlin.math.roundToInt
 
 internal val PdfSelectionBoxColor = Color(0xFF64B5F6)

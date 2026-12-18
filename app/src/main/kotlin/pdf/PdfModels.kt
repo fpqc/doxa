@@ -1,4 +1,4 @@
-package com.aryan.reader.pdf
+package io.github.fpqc.doxa.pdf
 
 import android.content.Context
 import androidx.annotation.OptIn
@@ -6,12 +6,12 @@ import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import androidx.core.content.edit
 import androidx.media3.common.util.UnstableApi
-import com.aryan.reader.pdf.data.PdfAnnotation
-import com.aryan.reader.tts.TtsPlaybackManager
+import io.github.fpqc.doxa.pdf.data.PdfAnnotation
+import io.github.fpqc.doxa.tts.TtsPlaybackManager
 
-internal typealias SaveMode = com.aryan.reader.shared.SaveMode
+internal typealias SaveMode = io.github.fpqc.doxa.shared.SaveMode
 
-typealias SearchHighlightMode = com.aryan.reader.shared.SearchHighlightMode
+typealias SearchHighlightMode = io.github.fpqc.doxa.shared.SearchHighlightMode
 
 internal sealed interface HistoryAction {
     data class Add(val pageIndex: Int, val annotation: PdfAnnotation) : HistoryAction
@@ -58,9 +58,9 @@ internal fun removedPdfAnnotations(
     annotations.filterNot { it.id in survivingIds }
 }
 
-internal typealias DockLocation = com.aryan.reader.shared.DockLocation
+internal typealias DockLocation = io.github.fpqc.doxa.shared.DockLocation
 
-internal typealias DisplayMode = com.aryan.reader.shared.PdfDisplayMode
+internal typealias DisplayMode = io.github.fpqc.doxa.shared.PdfDisplayMode
 
 /** Height of the main pen annotation dock; shared so stacked chrome (e.g. a top-docked text dock) can clear it. */
 internal val PdfMainDockHeight: Dp = 64.dp

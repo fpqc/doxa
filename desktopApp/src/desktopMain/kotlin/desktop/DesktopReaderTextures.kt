@@ -1,11 +1,11 @@
-package com.aryan.reader.desktop
+package io.github.fpqc.doxa.desktop
 
 import androidx.compose.ui.graphics.ImageBitmap
 import androidx.compose.ui.graphics.toComposeImageBitmap
-import com.aryan.reader.shared.ReaderTexture
-import com.aryan.reader.shared.ReaderTextureFilePrefix
-import com.aryan.reader.shared.ReaderTextureImportExtensions
-import com.aryan.reader.shared.readerTextureMimeTypeForExtension
+import io.github.fpqc.doxa.shared.ReaderTexture
+import io.github.fpqc.doxa.shared.ReaderTextureFilePrefix
+import io.github.fpqc.doxa.shared.ReaderTextureImportExtensions
+import io.github.fpqc.doxa.shared.readerTextureMimeTypeForExtension
 import java.io.ByteArrayInputStream
 import java.io.File
 import java.util.Base64

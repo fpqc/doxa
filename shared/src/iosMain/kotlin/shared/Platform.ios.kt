@@ -1,7 +1,7 @@
-package com.aryan.reader.shared
+package io.github.fpqc.doxa.shared
 
 import androidx.compose.ui.input.pointer.PointerEvent
-import com.aryan.reader.shared.ios.isIosPencilEraserOverrideEnabled
+import io.github.fpqc.doxa.shared.ios.isIosPencilEraserOverrideEnabled
 import kotlinx.cinterop.alloc
 import kotlinx.cinterop.memScoped
 import kotlinx.cinterop.ptr

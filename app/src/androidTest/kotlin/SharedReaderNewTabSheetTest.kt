@@ -1,12 +1,12 @@
-package com.aryan.reader
+package io.github.fpqc.doxa
 
 import androidx.compose.ui.test.assertIsDisplayed
 import androidx.compose.ui.test.junit4.createComposeRule
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
 import androidx.test.ext.junit.runners.AndroidJUnit4
-import com.aryan.reader.shared.ui.SharedReaderNewTabCandidate
-import com.aryan.reader.shared.ui.SharedReaderNewTabSheetContent
+import io.github.fpqc.doxa.shared.ui.SharedReaderNewTabCandidate
+import io.github.fpqc.doxa.shared.ui.SharedReaderNewTabSheetContent
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertTrue
 import org.junit.Rule

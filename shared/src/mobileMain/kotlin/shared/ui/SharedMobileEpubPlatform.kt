@@ -1,19 +1,19 @@
-package com.aryan.reader.shared.ui
+package io.github.fpqc.doxa.shared.ui
 
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.unit.Dp
-import com.aryan.reader.shared.BookItem
-import com.aryan.reader.shared.ReaderAiByokSettings
-import com.aryan.reader.shared.ReaderCloudTtsState
-import com.aryan.reader.shared.ReaderTtsCacheChapter
-import com.aryan.reader.shared.ReaderTtsChunk
-import com.aryan.reader.shared.ReaderTtsProgress
-import com.aryan.reader.shared.ReaderVoiceSampleState
-import com.aryan.reader.shared.ReaderExternalLookupAction
-import com.aryan.reader.shared.reader.SharedEpubBook
-import com.aryan.reader.shared.ReaderLocator
-import com.aryan.reader.shared.ReaderPageInfoCornerClearance
+import io.github.fpqc.doxa.shared.BookItem
+import io.github.fpqc.doxa.shared.ReaderAiByokSettings
+import io.github.fpqc.doxa.shared.ReaderCloudTtsState
+import io.github.fpqc.doxa.shared.ReaderTtsCacheChapter
+import io.github.fpqc.doxa.shared.ReaderTtsChunk
+import io.github.fpqc.doxa.shared.ReaderTtsProgress
+import io.github.fpqc.doxa.shared.ReaderVoiceSampleState
+import io.github.fpqc.doxa.shared.ReaderExternalLookupAction
+import io.github.fpqc.doxa.shared.reader.SharedEpubBook
+import io.github.fpqc.doxa.shared.ReaderLocator
+import io.github.fpqc.doxa.shared.ReaderPageInfoCornerClearance
 
 internal data class SharedMobileEpubLoadState(
     val isLoading: Boolean = true,

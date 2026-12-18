@@ -1,6 +1,6 @@
-package com.aryan.reader.shared.ios
+package io.github.fpqc.doxa.shared.ios
 
-import com.aryan.reader.shared.SharedSettingsAction
+import io.github.fpqc.doxa.shared.SharedSettingsAction
 
 /**
  * iOS parity scope for every action exposed by the shared settings model.

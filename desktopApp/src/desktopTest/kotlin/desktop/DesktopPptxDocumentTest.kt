@@ -1,6 +1,6 @@
-package com.aryan.reader.desktop
+package io.github.fpqc.doxa.desktop
 
-import com.aryan.reader.shared.pptx.SharedPptxDeckCache
+import io.github.fpqc.doxa.shared.pptx.SharedPptxDeckCache
 import java.io.File
 import java.nio.file.Files
 import java.util.zip.ZipEntry

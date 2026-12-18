@@ -1,4 +1,4 @@
-package com.aryan.reader.shared
+package io.github.fpqc.doxa.shared
 
 /**
  * Reads and writes the in-folder sidecars that carry a folder book's reading

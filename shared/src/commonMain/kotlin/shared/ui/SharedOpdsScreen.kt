@@ -1,4 +1,4 @@
-package com.aryan.reader.shared.ui
+package io.github.fpqc.doxa.shared.ui
 
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
@@ -78,17 +78,17 @@ import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
-import com.aryan.reader.shared.BookItem
-import com.aryan.reader.shared.SyncedFolder
-import com.aryan.reader.shared.opds.OpdsAcquisition
-import com.aryan.reader.shared.opds.OpdsCatalog
-import com.aryan.reader.shared.opds.OpdsEntry
-import com.aryan.reader.shared.opds.SharedOpdsDownloadLocation
-import com.aryan.reader.shared.opds.SharedOpdsDownloadState
-import com.aryan.reader.shared.opds.SharedOpdsLocalBookMatcher
-import com.aryan.reader.shared.opds.SharedOpdsScreenState
-import com.aryan.reader.shared.opds.SharedOpdsText
-import com.aryan.reader.shared.opds.opdsStreamBooksForCatalog
+import io.github.fpqc.doxa.shared.BookItem
+import io.github.fpqc.doxa.shared.SyncedFolder
+import io.github.fpqc.doxa.shared.opds.OpdsAcquisition
+import io.github.fpqc.doxa.shared.opds.OpdsCatalog
+import io.github.fpqc.doxa.shared.opds.OpdsEntry
+import io.github.fpqc.doxa.shared.opds.SharedOpdsDownloadLocation
+import io.github.fpqc.doxa.shared.opds.SharedOpdsDownloadState
+import io.github.fpqc.doxa.shared.opds.SharedOpdsLocalBookMatcher
+import io.github.fpqc.doxa.shared.opds.SharedOpdsScreenState
+import io.github.fpqc.doxa.shared.opds.SharedOpdsText
+import io.github.fpqc.doxa.shared.opds.opdsStreamBooksForCatalog
 import kotlinx.coroutines.delay
 
 @Composable
@@ -878,7 +878,7 @@ private fun SharedOpdsEmptyState(onAddCatalog: () -> Unit, modifier: Modifier = 
 @Composable
 private fun SharedOpdsFacetMenu(
     groupName: String,
-    facets: List<com.aryan.reader.shared.opds.OpdsFacet>,
+    facets: List<io.github.fpqc.doxa.shared.opds.OpdsFacet>,
     onOpenFeedUrl: (String) -> Unit
 ) {
     var expanded by remember { mutableStateOf(false) }

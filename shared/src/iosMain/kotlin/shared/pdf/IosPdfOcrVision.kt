@@ -1,20 +1,20 @@
 @file:OptIn(kotlinx.cinterop.ExperimentalForeignApi::class)
 
-package com.aryan.reader.shared.pdf
+package io.github.fpqc.doxa.shared.pdf
 
-import com.aryan.reader.shared.pdfium.c.FPDFBitmap_Create
-import com.aryan.reader.shared.pdfium.c.FPDFBitmap_Destroy
-import com.aryan.reader.shared.pdfium.c.FPDFBitmap_FillRect
-import com.aryan.reader.shared.pdfium.c.FPDFBitmap_GetBuffer
-import com.aryan.reader.shared.pdfium.c.FPDFBitmap_GetStride
-import com.aryan.reader.shared.pdfium.c.FPDF_CloseDocument
-import com.aryan.reader.shared.pdfium.c.FPDF_ClosePage
-import com.aryan.reader.shared.pdfium.c.FPDF_GetPageCount
-import com.aryan.reader.shared.pdfium.c.FPDF_GetPageHeightF
-import com.aryan.reader.shared.pdfium.c.FPDF_GetPageWidthF
-import com.aryan.reader.shared.pdfium.c.FPDF_LoadDocument
-import com.aryan.reader.shared.pdfium.c.FPDF_LoadPage
-import com.aryan.reader.shared.pdfium.c.FPDF_RenderPageBitmap
+import io.github.fpqc.doxa.shared.pdfium.c.FPDFBitmap_Create
+import io.github.fpqc.doxa.shared.pdfium.c.FPDFBitmap_Destroy
+import io.github.fpqc.doxa.shared.pdfium.c.FPDFBitmap_FillRect
+import io.github.fpqc.doxa.shared.pdfium.c.FPDFBitmap_GetBuffer
+import io.github.fpqc.doxa.shared.pdfium.c.FPDFBitmap_GetStride
+import io.github.fpqc.doxa.shared.pdfium.c.FPDF_CloseDocument
+import io.github.fpqc.doxa.shared.pdfium.c.FPDF_ClosePage
+import io.github.fpqc.doxa.shared.pdfium.c.FPDF_GetPageCount
+import io.github.fpqc.doxa.shared.pdfium.c.FPDF_GetPageHeightF
+import io.github.fpqc.doxa.shared.pdfium.c.FPDF_GetPageWidthF
+import io.github.fpqc.doxa.shared.pdfium.c.FPDF_LoadDocument
+import io.github.fpqc.doxa.shared.pdfium.c.FPDF_LoadPage
+import io.github.fpqc.doxa.shared.pdfium.c.FPDF_RenderPageBitmap
 import kotlinx.cinterop.addressOf
 import kotlinx.cinterop.autoreleasepool
 import kotlinx.cinterop.convert
@@ -48,9 +48,9 @@ import platform.Vision.VNRequest
 import platform.Vision.VNRequestTextRecognitionLevelAccurate
 import platform.posix.memcpy
 import kotlin.math.roundToInt
-import com.aryan.reader.shared.ios.acquireScopeForBookPath
-import com.aryan.reader.shared.ios.resolveIosReadablePath
-import com.aryan.reader.shared.ios.withResolvedIosBookPath
+import io.github.fpqc.doxa.shared.ios.acquireScopeForBookPath
+import io.github.fpqc.doxa.shared.ios.resolveIosReadablePath
+import io.github.fpqc.doxa.shared.ios.withResolvedIosBookPath
 
 /** A Vision result expressed in the same top-left normalized coordinate space as PDF overlays. */
 internal data class IosPdfOcrWord(

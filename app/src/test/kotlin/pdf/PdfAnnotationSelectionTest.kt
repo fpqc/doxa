@@ -1,9 +1,9 @@
-package com.aryan.reader.pdf
+package io.github.fpqc.doxa.pdf
 
 import androidx.compose.ui.geometry.Rect
 import androidx.compose.ui.graphics.Color
-import com.aryan.reader.pdf.data.PdfAnnotation
-import com.aryan.reader.shared.pdf.sharedPdfSelectionDispatchSlopPx
+import io.github.fpqc.doxa.pdf.data.PdfAnnotation
+import io.github.fpqc.doxa.shared.pdf.sharedPdfSelectionDispatchSlopPx
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertNotNull

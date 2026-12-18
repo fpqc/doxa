@@ -1,12 +1,12 @@
 @file:OptIn(ExperimentalForeignApi::class)
 
-package com.aryan.reader.shared.ios
+package io.github.fpqc.doxa.shared.ios
 
-import com.aryan.reader.shared.CustomFontItem
-import com.aryan.reader.shared.currentTimestamp
-import com.aryan.reader.shared.googleFontDownloadExtension
-import com.aryan.reader.shared.googleFontDownloadUrlFromCss
-import com.aryan.reader.shared.generated.resources.Res
+import io.github.fpqc.doxa.shared.CustomFontItem
+import io.github.fpqc.doxa.shared.currentTimestamp
+import io.github.fpqc.doxa.shared.googleFontDownloadExtension
+import io.github.fpqc.doxa.shared.googleFontDownloadUrlFromCss
+import io.github.fpqc.doxa.shared.generated.resources.Res
 import kotlinx.cinterop.ExperimentalForeignApi
 import kotlinx.serialization.json.Json
 import kotlinx.serialization.json.jsonArray

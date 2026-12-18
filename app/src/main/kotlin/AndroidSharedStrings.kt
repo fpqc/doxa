@@ -1,7 +1,7 @@
-package com.aryan.reader
+package io.github.fpqc.doxa
 
 import android.content.Context
-import com.aryan.reader.shared.ui.SharedStringResolver
+import io.github.fpqc.doxa.shared.ui.SharedStringResolver
 
 /**
  * Android's side of the shared string boundary.

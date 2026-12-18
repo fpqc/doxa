@@ -1,4 +1,4 @@
-package com.aryan.reader.shared.reader
+package io.github.fpqc.doxa.shared.reader
 
 /** Android-benchmark policy for deciding when a paginated open position is stable enough to save. */
 fun shouldSaveSharedPaginatedOpenPosition(

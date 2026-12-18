@@ -17,10 +17,10 @@
  *
  * mail: epistemereader@gmail.com
  */
-package com.aryan.reader.data
+package io.github.fpqc.doxa.data
 
 import androidx.compose.runtime.Immutable
-import com.aryan.reader.FileType
+import io.github.fpqc.doxa.FileType
 
 /**
  * Immutable library row. Instances are never mutated in place — updates go

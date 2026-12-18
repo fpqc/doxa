@@ -1,10 +1,10 @@
-package com.aryan.reader
+package io.github.fpqc.doxa
 
-import com.aryan.reader.data.RecentFileItem
-import com.aryan.reader.shared.AppTabGroup
-import com.aryan.reader.shared.AppTabState
-import com.aryan.reader.shared.FileType
-import com.aryan.reader.shared.ReaderTabKind
+import io.github.fpqc.doxa.data.RecentFileItem
+import io.github.fpqc.doxa.shared.AppTabGroup
+import io.github.fpqc.doxa.shared.AppTabState
+import io.github.fpqc.doxa.shared.FileType
+import io.github.fpqc.doxa.shared.ReaderTabKind
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue

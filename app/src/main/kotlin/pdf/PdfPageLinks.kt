@@ -1,7 +1,7 @@
-package com.aryan.reader.pdf
+package io.github.fpqc.doxa.pdf
 
 import android.graphics.Rect
-import com.aryan.reader.pdf.data.VirtualPage
+import io.github.fpqc.doxa.pdf.data.VirtualPage
 
 internal fun pdfRenderPageId(documentKey: String, pageIndex: Int, virtualPage: VirtualPage?): String {
     return pdfRenderPageId(

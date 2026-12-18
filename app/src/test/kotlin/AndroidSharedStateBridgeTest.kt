@@ -1,16 +1,16 @@
-package com.aryan.reader
+package io.github.fpqc.doxa
 
-import com.aryan.reader.data.BookTagCrossRef
-import com.aryan.reader.data.RecentFileItem
-import com.aryan.reader.data.TagEntity
-import com.aryan.reader.shared.AppAction as SharedAppAction
-import com.aryan.reader.shared.AppFontPreference as SharedAppFontPreference
-import com.aryan.reader.shared.AppThemeMode as SharedAppThemeMode
-import com.aryan.reader.shared.LibraryAction as SharedLibraryAction
-import com.aryan.reader.shared.AppReaderSessionPhase
-import com.aryan.reader.shared.AppTabGroup
-import com.aryan.reader.shared.ReaderTabKind
-import com.aryan.reader.shared.reduce
+import io.github.fpqc.doxa.data.BookTagCrossRef
+import io.github.fpqc.doxa.data.RecentFileItem
+import io.github.fpqc.doxa.data.TagEntity
+import io.github.fpqc.doxa.shared.AppAction as SharedAppAction
+import io.github.fpqc.doxa.shared.AppFontPreference as SharedAppFontPreference
+import io.github.fpqc.doxa.shared.AppThemeMode as SharedAppThemeMode
+import io.github.fpqc.doxa.shared.LibraryAction as SharedLibraryAction
+import io.github.fpqc.doxa.shared.AppReaderSessionPhase
+import io.github.fpqc.doxa.shared.AppTabGroup
+import io.github.fpqc.doxa.shared.ReaderTabKind
+import io.github.fpqc.doxa.shared.reduce
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertTrue
 import org.junit.Test

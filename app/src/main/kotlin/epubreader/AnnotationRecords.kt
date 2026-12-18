@@ -1,7 +1,7 @@
-package com.aryan.reader.epubreader
+package io.github.fpqc.doxa.epubreader
 
-import com.aryan.reader.paginatedreader.data.LayoutSources
-import com.aryan.reader.shared.ReaderLocator
+import io.github.fpqc.doxa.paginatedreader.data.LayoutSources
+import io.github.fpqc.doxa.shared.ReaderLocator
 
 /** A snapshot of either the entire book or just the records shown by one layout.
  * Only a difference between two snapshots of the SAME layout is an edit. */

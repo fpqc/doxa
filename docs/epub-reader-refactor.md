@@ -545,6 +545,12 @@ Moved 2,061 Kotlin files with packages unchanged. Updated source-contract tests,
 
 Next preserve component, worker and serialized identifiers through the package move and verify an in-place upgrade. Then address warnings collected on 9.3.1. Before host extraction trace large single-file warm reopen. Measure cache admission, hits, bytes, decoding, index rebuilds and layout calls separately from first readable page and final counts at the beginning, middle and end. If full-list decoding dominates, separate compact page metadata from independently loadable groups with stable source coordinates.
 
+### Doxa package checkpoint
+
+Kotlin, Android namespaces, component declarations, native symbols, rules and tooling now use `io.github.fpqc.doxa`. Production and debug install IDs are unchanged. Keep legacy activity aliases, the ten-name WorkManager adapter, remembered media service mapping, explicit serialized block tags and existing external protocol strings across updates. Retain platform bundle identities and upstream attribution.
+
+Gradle 9.3.1 passed architecture, debug, instrumentation compilation, 1,700 app and 3,223 shared tests and optimized release. Pixel Test queue #880–881 verified the signed in-place update, installed digest and old activity alias. War and Peace reopened at the identical chapter XXVI page 6/7 (7.7%). Desktop and iOS were not built.
+
 ## Android reading surface retirement · decision and validation
 
 Baseline 1271e796 on Doxa supersedes earlier instructions to decompose or improve the browser paths. Freeze the remaining search extraction here. Phases five through eight isolated browser capture, lifetime, turns and exit. Removing those dependencies first avoids splitting them again across search, navigation, speech and overlays. Keep the optimized render callback outside Scaffold, book identity, local pager reads and UI-thread save ordering. Keep shared renderer work easy to merge.

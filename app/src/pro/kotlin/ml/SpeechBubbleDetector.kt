@@ -1,4 +1,4 @@
-package com.aryan.reader.ml
+package io.github.fpqc.doxa.ml
 
 import ai.onnxruntime.OnnxTensor
 import ai.onnxruntime.OrtEnvironment

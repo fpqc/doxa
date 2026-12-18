@@ -1,9 +1,9 @@
-package com.aryan.reader.paginatedreader
+package io.github.fpqc.doxa.paginatedreader
 
 import androidx.compose.ui.text.AnnotatedString
 import androidx.compose.ui.text.buildAnnotatedString
-import com.aryan.reader.shared.reader.SharedMediaOverlayClip
-import com.aryan.reader.shared.reader.SharedMediaOverlayDocument
+import io.github.fpqc.doxa.shared.reader.SharedMediaOverlayClip
+import io.github.fpqc.doxa.shared.reader.SharedMediaOverlayDocument
 import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertTrue

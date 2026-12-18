@@ -17,7 +17,7 @@
  *
  * mail: epistemereader@gmail.com
  */
-package com.aryan.reader.epubreader
+package io.github.fpqc.doxa.epubreader
 
 import android.content.Context
 import android.content.ActivityNotFoundException
@@ -63,34 +63,34 @@ import androidx.compose.ui.platform.LocalContext
 import androidx.core.content.edit
 import androidx.core.text.HtmlCompat
 import androidx.core.net.toUri
-import com.aryan.reader.R
-import com.aryan.reader.copyPlainTextToClipboard
-import com.aryan.reader.epub.EpubChapter
-import com.aryan.reader.shared.EpubAnnotationSerializer
-import com.aryan.reader.shared.ReaderHighlightPalette
-import com.aryan.reader.shared.epubHighlightColorFromToken
-import com.aryan.reader.shared.ui.SharedMobileEpubAnnotationLabels
-import com.aryan.reader.shared.ui.SharedMobileEpubAnnotationSheet
-import com.aryan.reader.shared.ui.SharedMobileEpubHighlightColorRow
-import com.aryan.reader.shared.ui.SharedMobileEpubHighlightStyleRow
-import com.aryan.reader.shared.ui.SharedReaderHighlightPaletteDialog
-import com.aryan.reader.shared.ReaderLocator
-import com.aryan.reader.shared.DefaultEpubHighlightPaletteArgb
-import com.aryan.reader.shared.sanitizeEpubHighlightPalette
-import com.aryan.reader.shared.legacyEpubHighlightColorForArgb
-import com.aryan.reader.shared.legacyEpubHighlightColorOrNull
-import com.aryan.reader.shared.epubHighlightColorTag
-import com.aryan.reader.shared.epubHighlightColorFromToken
-import com.aryan.reader.paginatedreader.isReaderExternalHref
-import com.aryan.reader.paginatedreader.readerExternalHrefForDisplay
-import com.aryan.reader.readerModalMaxHeightDp
+import io.github.fpqc.doxa.R
+import io.github.fpqc.doxa.copyPlainTextToClipboard
+import io.github.fpqc.doxa.epub.EpubChapter
+import io.github.fpqc.doxa.shared.EpubAnnotationSerializer
+import io.github.fpqc.doxa.shared.ReaderHighlightPalette
+import io.github.fpqc.doxa.shared.epubHighlightColorFromToken
+import io.github.fpqc.doxa.shared.ui.SharedMobileEpubAnnotationLabels
+import io.github.fpqc.doxa.shared.ui.SharedMobileEpubAnnotationSheet
+import io.github.fpqc.doxa.shared.ui.SharedMobileEpubHighlightColorRow
+import io.github.fpqc.doxa.shared.ui.SharedMobileEpubHighlightStyleRow
+import io.github.fpqc.doxa.shared.ui.SharedReaderHighlightPaletteDialog
+import io.github.fpqc.doxa.shared.ReaderLocator
+import io.github.fpqc.doxa.shared.DefaultEpubHighlightPaletteArgb
+import io.github.fpqc.doxa.shared.sanitizeEpubHighlightPalette
+import io.github.fpqc.doxa.shared.legacyEpubHighlightColorForArgb
+import io.github.fpqc.doxa.shared.legacyEpubHighlightColorOrNull
+import io.github.fpqc.doxa.shared.epubHighlightColorTag
+import io.github.fpqc.doxa.shared.epubHighlightColorFromToken
+import io.github.fpqc.doxa.paginatedreader.isReaderExternalHref
+import io.github.fpqc.doxa.paginatedreader.readerExternalHrefForDisplay
+import io.github.fpqc.doxa.readerModalMaxHeightDp
 
 private const val BOOKMARK_PREFS_NAME = "epub_reader_bookmarks"
 
-typealias Bookmark = com.aryan.reader.shared.EpubBookmark
-typealias HighlightColor = com.aryan.reader.shared.HighlightColor
-typealias HighlightStyle = com.aryan.reader.shared.HighlightStyle
-typealias UserHighlight = com.aryan.reader.shared.UserHighlight
+typealias Bookmark = io.github.fpqc.doxa.shared.EpubBookmark
+typealias HighlightColor = io.github.fpqc.doxa.shared.HighlightColor
+typealias HighlightStyle = io.github.fpqc.doxa.shared.HighlightStyle
+typealias UserHighlight = io.github.fpqc.doxa.shared.UserHighlight
 
 private val DefaultHighlightPaletteArgb: List<Int>
     get() = DefaultEpubHighlightPaletteArgb

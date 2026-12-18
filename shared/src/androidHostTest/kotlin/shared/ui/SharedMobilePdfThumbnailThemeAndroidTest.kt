@@ -1,4 +1,4 @@
-package com.aryan.reader.shared.ui
+package io.github.fpqc.doxa.shared.ui
 
 import androidx.compose.runtime.AbstractApplier
 import androidx.compose.runtime.Composable
@@ -7,8 +7,8 @@ import androidx.compose.runtime.Recomposer
 import androidx.compose.ui.graphics.BlendMode
 import kotlin.coroutines.EmptyCoroutineContext
 import androidx.compose.ui.graphics.Color
-import com.aryan.reader.shared.ReaderTheme
-import com.aryan.reader.shared.pdf.PdfReverseColorMode
+import io.github.fpqc.doxa.shared.ReaderTheme
+import io.github.fpqc.doxa.shared.pdf.PdfReverseColorMode
 import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertNotNull

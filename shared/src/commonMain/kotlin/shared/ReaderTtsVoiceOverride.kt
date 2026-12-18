@@ -1,4 +1,4 @@
-package com.aryan.reader.shared
+package io.github.fpqc.doxa.shared
 
 /**
  * Voice selection for surfaces that have their own voice but should follow the reader's until the

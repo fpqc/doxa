@@ -1,4 +1,4 @@
-package com.aryan.reader.desktop
+package io.github.fpqc.doxa.desktop
 
 import java.awt.Canvas
 import java.awt.event.KeyEvent

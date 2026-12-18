@@ -1,9 +1,9 @@
-package com.aryan.reader.shared.ios
+package io.github.fpqc.doxa.shared.ios
 
-import com.aryan.reader.shared.ReaderTtsProgress
-import com.aryan.reader.shared.ui.SharedMobileEpubLocalTts
-import com.aryan.reader.shared.ui.SharedMobileEpubLocalTtsState
-import com.aryan.reader.shared.ui.SharedMobileEpubVoice
+import io.github.fpqc.doxa.shared.ReaderTtsProgress
+import io.github.fpqc.doxa.shared.ui.SharedMobileEpubLocalTts
+import io.github.fpqc.doxa.shared.ui.SharedMobileEpubLocalTtsState
+import io.github.fpqc.doxa.shared.ui.SharedMobileEpubVoice
 
 /**
  * Exposes the audiobook Listen controller through the shared local-TTS interface so the shared
@@ -78,7 +78,7 @@ internal class IosListenLocalTtsAdapter(
     override fun prepare() = unsupported("prepare")
 
     override fun start(
-        chunks: List<com.aryan.reader.shared.ReaderTtsChunk>,
+        chunks: List<io.github.fpqc.doxa.shared.ReaderTtsChunk>,
         bookTitle: String,
         bookId: String?,
         startChunkIndex: Int,

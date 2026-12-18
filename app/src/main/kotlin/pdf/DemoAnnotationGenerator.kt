@@ -17,12 +17,12 @@
  *
  * mail: epistemereader@gmail.com
  */
-package com.aryan.reader.pdf
+package io.github.fpqc.doxa.pdf
 
 import android.graphics.Path
 import androidx.compose.ui.graphics.Color
 import androidx.core.graphics.PathParser
-import com.aryan.reader.pdf.data.PdfAnnotation
+import io.github.fpqc.doxa.pdf.data.PdfAnnotation
 
 object DemoAnnotationGenerator {
 

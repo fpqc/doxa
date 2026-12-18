@@ -1,10 +1,10 @@
-package com.aryan.reader.desktop
+package io.github.fpqc.doxa.desktop
 
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.window.WindowPlacement
-import com.aryan.reader.shared.FileType
-import com.aryan.reader.shared.reader.ReaderReadingMode
-import com.aryan.reader.shared.ui.SharedAppTab
+import io.github.fpqc.doxa.shared.FileType
+import io.github.fpqc.doxa.shared.reader.ReaderReadingMode
+import io.github.fpqc.doxa.shared.ui.SharedAppTab
 import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertFalse

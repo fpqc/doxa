@@ -1,8 +1,8 @@
-package com.aryan.reader.data
+package io.github.fpqc.doxa.data
 
 import android.content.SharedPreferences
-import com.aryan.reader.shared.CloudBookTombstone
-import com.aryan.reader.shared.mergeCloudBookTombstones
+import io.github.fpqc.doxa.shared.CloudBookTombstone
+import io.github.fpqc.doxa.shared.mergeCloudBookTombstones
 import org.json.JSONArray
 import org.json.JSONObject
 

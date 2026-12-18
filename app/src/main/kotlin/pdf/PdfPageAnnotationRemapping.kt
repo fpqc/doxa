@@ -1,8 +1,8 @@
-package com.aryan.reader.pdf
+package io.github.fpqc.doxa.pdf
 
-import com.aryan.reader.pdf.data.PdfAnnotation
-import com.aryan.reader.pdf.data.PdfTextBox
-import com.aryan.reader.pdf.data.VirtualPage
+import io.github.fpqc.doxa.pdf.data.PdfAnnotation
+import io.github.fpqc.doxa.pdf.data.PdfTextBox
+import io.github.fpqc.doxa.pdf.data.VirtualPage
 import org.json.JSONArray
 import org.json.JSONObject
 

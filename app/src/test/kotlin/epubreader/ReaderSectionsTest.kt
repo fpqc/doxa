@@ -1,6 +1,6 @@
-package com.aryan.reader.epubreader
+package io.github.fpqc.doxa.epubreader
 
-import com.aryan.reader.epub.*
+import io.github.fpqc.doxa.epub.*
 import org.junit.Assert.*
 import org.junit.Test
 

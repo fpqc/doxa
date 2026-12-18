@@ -1,6 +1,6 @@
-package com.aryan.reader.shared
+package io.github.fpqc.doxa.shared
 
-import com.aryan.reader.shared.ui.mobileAccountSignInLabel
+import io.github.fpqc.doxa.shared.ui.mobileAccountSignInLabel
 import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertFalse

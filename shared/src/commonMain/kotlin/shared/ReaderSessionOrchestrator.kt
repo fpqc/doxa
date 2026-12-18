@@ -1,4 +1,4 @@
-package com.aryan.reader.shared
+package io.github.fpqc.doxa.shared
 
 /** Portable intent to open a reader. [sourceToken] is resolved to a Uri/file handle only by the platform adapter. */
 data class ReaderOpenCommand(

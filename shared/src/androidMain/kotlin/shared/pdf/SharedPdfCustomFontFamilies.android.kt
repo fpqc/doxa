@@ -1,8 +1,8 @@
-package com.aryan.reader.shared.pdf
+package io.github.fpqc.doxa.shared.pdf
 
 import androidx.compose.ui.text.font.Font
 import androidx.compose.ui.text.font.FontFamily
-import com.aryan.reader.shared.CustomFontItem
+import io.github.fpqc.doxa.shared.CustomFontItem
 import java.io.File
 
 internal actual fun loadSharedPdfCustomFontFamilies(

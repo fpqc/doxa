@@ -1,6 +1,6 @@
-package com.aryan.reader.shared
+package io.github.fpqc.doxa.shared
 
-import com.aryan.reader.shared.reader.SharedMediaOverlayClip
+import io.github.fpqc.doxa.shared.reader.SharedMediaOverlayClip
 import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertTrue

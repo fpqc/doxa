@@ -1,4 +1,4 @@
-package com.aryan.reader.shared.pdf
+package io.github.fpqc.doxa.shared.pdf
 
 const val FOLDER_ANNOTATION_EXPORT_QUIET_MILLIS = 2_000L
 const val FOLDER_ANNOTATION_EXPORT_MAX_DIRTY_MILLIS = 10_000L

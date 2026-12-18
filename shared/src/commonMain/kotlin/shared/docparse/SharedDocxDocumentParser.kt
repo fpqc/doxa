@@ -1,9 +1,9 @@
-package com.aryan.reader.shared.docparse
+package io.github.fpqc.doxa.shared.docparse
 
-import com.aryan.reader.shared.reader.SharedXmlDocumentContent
-import com.aryan.reader.shared.reader.SharedXmlDocumentNode
-import com.aryan.reader.shared.reader.decodeEpubEntities
-import com.aryan.reader.shared.reader.parseSharedXmlDocument
+import io.github.fpqc.doxa.shared.reader.SharedXmlDocumentContent
+import io.github.fpqc.doxa.shared.reader.SharedXmlDocumentNode
+import io.github.fpqc.doxa.shared.reader.decodeEpubEntities
+import io.github.fpqc.doxa.shared.reader.parseSharedXmlDocument
 
 /**
  * Portable DOCX reader producing semantic HTML comparable to Android's mammoth

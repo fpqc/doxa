@@ -1,7 +1,7 @@
-package com.aryan.reader.pdf
+package io.github.fpqc.doxa.pdf
 
 import androidx.compose.ui.geometry.Offset
-import com.aryan.reader.shared.reader.ReaderSettings
+import io.github.fpqc.doxa.shared.reader.ReaderSettings
 
 internal fun currentPageScaleAfterPdfPageChange(
     displayMode: DisplayMode,

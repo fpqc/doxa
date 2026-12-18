@@ -1,9 +1,9 @@
-package com.aryan.reader.shared.ios
+package io.github.fpqc.doxa.shared.ios
 
-import com.aryan.reader.shared.pdf.SharedPdfOcrLanguage
-import com.aryan.reader.shared.pdf.filterIosVisionLanguages
-import com.aryan.reader.shared.pdf.isSupportedOnPlatform
-import com.aryan.reader.shared.pdf.supportedIosVisionLanguages
+import io.github.fpqc.doxa.shared.pdf.SharedPdfOcrLanguage
+import io.github.fpqc.doxa.shared.pdf.filterIosVisionLanguages
+import io.github.fpqc.doxa.shared.pdf.isSupportedOnPlatform
+import io.github.fpqc.doxa.shared.pdf.supportedIosVisionLanguages
 import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertTrue

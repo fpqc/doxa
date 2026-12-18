@@ -17,13 +17,13 @@
  *
  * mail: epistemereader@gmail.com
  */
-package com.aryan.reader.pdf.data
+package io.github.fpqc.doxa.pdf.data
 
 import android.content.Context
-import com.aryan.reader.pdf.PDF_BLANK_PAGE_PERSISTENCE_TAG
-import com.aryan.reader.pdf.pdfLayoutDebugSummary
-import com.aryan.reader.data.writeJsonAtomically
-import com.aryan.reader.data.withSidecarIoLock
+import io.github.fpqc.doxa.pdf.PDF_BLANK_PAGE_PERSISTENCE_TAG
+import io.github.fpqc.doxa.pdf.pdfLayoutDebugSummary
+import io.github.fpqc.doxa.data.writeJsonAtomically
+import io.github.fpqc.doxa.data.withSidecarIoLock
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
 import org.json.JSONArray

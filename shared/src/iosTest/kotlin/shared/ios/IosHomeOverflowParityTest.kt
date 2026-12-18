@@ -1,9 +1,9 @@
-package com.aryan.reader.shared.ios
+package io.github.fpqc.doxa.shared.ios
 
-import com.aryan.reader.shared.ui.SharedMobileHomeOverflowAction
-import com.aryan.reader.shared.ui.SharedMobileHomeOverflowCapabilities
-import com.aryan.reader.shared.ui.SharedMobileHomeOverflowState
-import com.aryan.reader.shared.ui.sharedMobileHomeOverflowItems
+import io.github.fpqc.doxa.shared.ui.SharedMobileHomeOverflowAction
+import io.github.fpqc.doxa.shared.ui.SharedMobileHomeOverflowCapabilities
+import io.github.fpqc.doxa.shared.ui.SharedMobileHomeOverflowState
+import io.github.fpqc.doxa.shared.ui.sharedMobileHomeOverflowItems
 import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertFalse

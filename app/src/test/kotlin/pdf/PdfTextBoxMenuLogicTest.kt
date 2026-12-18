@@ -1,8 +1,8 @@
-package com.aryan.reader.pdf
+package io.github.fpqc.doxa.pdf
 
 import androidx.compose.ui.geometry.Rect
 import androidx.compose.ui.graphics.Color
-import com.aryan.reader.pdf.data.PdfTextBox
+import io.github.fpqc.doxa.pdf.data.PdfTextBox
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertTrue

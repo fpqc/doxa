@@ -1,6 +1,6 @@
-package com.aryan.reader.epub
+package io.github.fpqc.doxa.epub
 
-import com.aryan.reader.shared.reader.MobileEpubChapter
+import io.github.fpqc.doxa.shared.reader.MobileEpubChapter
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertNull
 import org.junit.Rule

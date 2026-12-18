@@ -1,14 +1,14 @@
-package com.aryan.reader.audiobook
+package io.github.fpqc.doxa.audiobook
 
 import android.content.Context
-import com.aryan.reader.shared.SharedListenAudioSource
+import io.github.fpqc.doxa.shared.SharedListenAudioSource
 
 /**
  * Listen's explicit audio-source choice per book: generated TTS or the
  * publisher's media overlay narration.
  *
  * Persisted per book and resolved with
- * [com.aryan.reader.shared.resolveSharedListenAudioSource], which prefers
+ * [io.github.fpqc.doxa.shared.resolveSharedListenAudioSource], which prefers
  * narration when present. An explicit pick always wins afterwards — switching
  * sources never happens silently.
  */

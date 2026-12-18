@@ -1,4 +1,4 @@
-package com.aryan.reader.paginatedreader
+package io.github.fpqc.doxa.paginatedreader
 
 import androidx.compose.animation.core.CubicBezierEasing
 import androidx.compose.animation.core.animate

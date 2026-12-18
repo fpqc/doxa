@@ -1,6 +1,6 @@
-package com.aryan.reader.shared.reader
+package io.github.fpqc.doxa.shared.reader
 
-import com.aryan.reader.shared.ReaderHighlightPalette
+import io.github.fpqc.doxa.shared.ReaderHighlightPalette
 
 internal fun document(
     title: String,

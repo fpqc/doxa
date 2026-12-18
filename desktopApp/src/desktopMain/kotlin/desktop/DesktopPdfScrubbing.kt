@@ -1,8 +1,8 @@
-package com.aryan.reader.desktop
+package io.github.fpqc.doxa.desktop
 
-import com.aryan.reader.shared.PdfDisplayMode
-import com.aryan.reader.shared.pdf.PdfSpreadLayout
-import com.aryan.reader.shared.reader.ReaderSettings
+import io.github.fpqc.doxa.shared.PdfDisplayMode
+import io.github.fpqc.doxa.shared.pdf.PdfSpreadLayout
+import io.github.fpqc.doxa.shared.reader.ReaderSettings
 import kotlin.math.roundToInt
 
 internal fun desktopPdfPageScrubTarget(

@@ -1,8 +1,8 @@
 @file:OptIn(ExperimentalMaterial3Api::class)
 
-package com.aryan.reader.pdf
+package io.github.fpqc.doxa.pdf
 
-import com.aryan.reader.shared.ui.SharedReaderIcons
+import io.github.fpqc.doxa.shared.ui.SharedReaderIcons
 import androidx.compose.foundation.clickable
 import androidx.annotation.StringRes
 import androidx.compose.foundation.gestures.detectDragGesturesAfterLongPress
@@ -74,14 +74,14 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.window.Dialog
 import androidx.compose.ui.window.DialogProperties
-import com.aryan.reader.R
-import com.aryan.reader.epubreader.OptionSegmentedControl
-import com.aryan.reader.epubreader.SystemUiMode
-import com.aryan.reader.epubreader.titleRes
-import com.aryan.reader.readerModalMaxHeightDp
-import com.aryan.reader.shared.reader.ReaderPageSpreadMode
-import com.aryan.reader.shared.ui.SharedPdfVisualOptionsLabels
-import com.aryan.reader.shared.ui.SharedPdfVisualOptionsSheet
+import io.github.fpqc.doxa.R
+import io.github.fpqc.doxa.epubreader.OptionSegmentedControl
+import io.github.fpqc.doxa.epubreader.SystemUiMode
+import io.github.fpqc.doxa.epubreader.titleRes
+import io.github.fpqc.doxa.readerModalMaxHeightDp
+import io.github.fpqc.doxa.shared.reader.ReaderPageSpreadMode
+import io.github.fpqc.doxa.shared.ui.SharedPdfVisualOptionsLabels
+import io.github.fpqc.doxa.shared.ui.SharedPdfVisualOptionsSheet
 
 
 @OptIn(ExperimentalMaterial3Api::class)
@@ -97,12 +97,12 @@ fun PdfCustomizeToolsSheet(
 ) {
     val availableTools = defaultPdfToolOrder().toSet()
     val context = androidx.compose.ui.platform.LocalContext.current
-    com.aryan.reader.shared.ui.SharedPdfToolbarCustomizationDialog(
+    io.github.fpqc.doxa.shared.ui.SharedPdfToolbarCustomizationDialog(
         hiddenToolIds = hiddenTools.mapNotNullTo(mutableSetOf()) { PdfReaderTool.fromId(it)?.id },
         toolOrder = toolOrder,
         bottomToolIds = bottomTools.mapNotNullTo(mutableSetOf()) { PdfReaderTool.fromId(it)?.id },
         availableTools = availableTools,
-        labels = com.aryan.reader.shared.ui.SharedPdfToolbarCustomizationLabels(
+        labels = io.github.fpqc.doxa.shared.ui.SharedPdfToolbarCustomizationLabels(
             title = stringResource(R.string.title_customize_toolbar),
             reset = stringResource(R.string.action_reset),
             close = stringResource(R.string.action_close),

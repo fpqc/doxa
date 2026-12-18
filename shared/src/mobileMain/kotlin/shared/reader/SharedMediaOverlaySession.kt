@@ -1,9 +1,9 @@
-package com.aryan.reader.shared.reader
+package io.github.fpqc.doxa.shared.reader
 
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
-import com.aryan.reader.shared.currentTimestamp
+import io.github.fpqc.doxa.shared.currentTimestamp
 
 /**
  * The reader-side half of media overlay narration: one engine, one projector, and the decisions that

@@ -1,4 +1,4 @@
-package com.aryan.reader.data
+package io.github.fpqc.doxa.data
 
 import androidx.room.Room
 import kotlinx.coroutines.test.runTest

@@ -1,4 +1,4 @@
-package com.aryan.reader.shared.office
+package io.github.fpqc.doxa.shared.office
 
 import android.util.Log
 

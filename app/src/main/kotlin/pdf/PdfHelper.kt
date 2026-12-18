@@ -17,7 +17,7 @@
  *
  * mail: epistemereader@gmail.com
  */
-package com.aryan.reader.pdf
+package io.github.fpqc.doxa.pdf
 
 import android.graphics.Bitmap
 import android.graphics.Rect
@@ -96,28 +96,28 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.window.Popup
 import androidx.compose.ui.window.PopupPositionProvider
 import androidx.compose.ui.window.PopupProperties
-import com.aryan.reader.OcrEngine
-import com.aryan.reader.R
-import com.aryan.reader.pdf.ocr.OcrElement
-import com.aryan.reader.pdf.ocr.OcrLine
-import com.aryan.reader.pdf.ocr.OcrResult
-import com.aryan.reader.pdf.ocr.OcrSymbol
-import com.aryan.reader.shared.HighlightStyle
-import com.aryan.reader.shared.pdf.DEFAULT_SHARED_PDF_COMMENT_AUTHOR
-import com.aryan.reader.shared.pdf.PdfOcrWord
-import com.aryan.reader.shared.pdf.PdfPageBounds
-import com.aryan.reader.shared.pdf.PdfProcessedText
-import com.aryan.reader.shared.pdf.PdfTextProcessing
-import com.aryan.reader.shared.pdf.PdfTextSelectionEngine
-import com.aryan.reader.shared.pdf.SharedPdfAnnotationComment
-import com.aryan.reader.shared.pdf.pdfCommentChildren
-import com.aryan.reader.shared.pdf.visiblePdfAnnotationComments
-import com.aryan.reader.shared.pdf.withoutPdfCommentThread
-import com.aryan.reader.shared.readerPaletteSwatchColor
-import com.aryan.reader.shared.ui.readerColorWheelBackground
-import com.aryan.reader.shared.ui.SharedReaderNoteAutosave
-import com.aryan.reader.shared.ui.debugMarketingHighlightColorOrNull
-import com.aryan.reader.shared.ui.sharedMobileAnnotationSheetLayout
+import io.github.fpqc.doxa.OcrEngine
+import io.github.fpqc.doxa.R
+import io.github.fpqc.doxa.pdf.ocr.OcrElement
+import io.github.fpqc.doxa.pdf.ocr.OcrLine
+import io.github.fpqc.doxa.pdf.ocr.OcrResult
+import io.github.fpqc.doxa.pdf.ocr.OcrSymbol
+import io.github.fpqc.doxa.shared.HighlightStyle
+import io.github.fpqc.doxa.shared.pdf.DEFAULT_SHARED_PDF_COMMENT_AUTHOR
+import io.github.fpqc.doxa.shared.pdf.PdfOcrWord
+import io.github.fpqc.doxa.shared.pdf.PdfPageBounds
+import io.github.fpqc.doxa.shared.pdf.PdfProcessedText
+import io.github.fpqc.doxa.shared.pdf.PdfTextProcessing
+import io.github.fpqc.doxa.shared.pdf.PdfTextSelectionEngine
+import io.github.fpqc.doxa.shared.pdf.SharedPdfAnnotationComment
+import io.github.fpqc.doxa.shared.pdf.pdfCommentChildren
+import io.github.fpqc.doxa.shared.pdf.visiblePdfAnnotationComments
+import io.github.fpqc.doxa.shared.pdf.withoutPdfCommentThread
+import io.github.fpqc.doxa.shared.readerPaletteSwatchColor
+import io.github.fpqc.doxa.shared.ui.readerColorWheelBackground
+import io.github.fpqc.doxa.shared.ui.SharedReaderNoteAutosave
+import io.github.fpqc.doxa.shared.ui.debugMarketingHighlightColorOrNull
+import io.github.fpqc.doxa.shared.ui.sharedMobileAnnotationSheetLayout
 import timber.log.Timber
 import java.text.DateFormat
 import java.util.Date
@@ -145,7 +145,7 @@ private class MenuActionItem(
     val isError: Boolean = false
 )
 
-typealias PdfHighlightColor = com.aryan.reader.shared.pdf.PdfHighlightColor
+typealias PdfHighlightColor = io.github.fpqc.doxa.shared.pdf.PdfHighlightColor
 
 data class PdfUserHighlight(
     val id: String = UUID.randomUUID().toString(),

@@ -1,8 +1,8 @@
-package com.aryan.reader.paginatedreader.data
+package io.github.fpqc.doxa.paginatedreader.data
 
-import com.aryan.reader.epub.SourcePoint
-import com.aryan.reader.epub.stream.SourceRange
-import com.aryan.reader.paginatedreader.TextContentBlock
+import io.github.fpqc.doxa.epub.SourcePoint
+import io.github.fpqc.doxa.epub.stream.SourceRange
+import io.github.fpqc.doxa.paginatedreader.TextContentBlock
 
 /** The same text block can be a whole vertical item or just a page continuation.
  * Compose line bounds are local to that fragment. Parser offsets include the

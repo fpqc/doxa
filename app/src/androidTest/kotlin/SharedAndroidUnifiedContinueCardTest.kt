@@ -1,4 +1,4 @@
-package com.aryan.reader
+package io.github.fpqc.doxa
 
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Box
@@ -16,8 +16,8 @@ import androidx.compose.ui.test.onNodeWithTag
 import androidx.compose.ui.unit.LayoutDirection
 import androidx.compose.ui.unit.dp
 import androidx.test.ext.junit.runners.AndroidJUnit4
-import com.aryan.reader.shared.ui.SharedAndroidHomeDensity
-import com.aryan.reader.shared.ui.SharedAndroidUnifiedContinueCard
+import io.github.fpqc.doxa.shared.ui.SharedAndroidHomeDensity
+import io.github.fpqc.doxa.shared.ui.SharedAndroidUnifiedContinueCard
 import com.google.common.truth.Truth.assertThat
 import kotlin.math.abs
 import org.junit.Rule

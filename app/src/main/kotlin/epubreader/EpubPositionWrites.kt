@@ -1,6 +1,6 @@
-package com.aryan.reader.epubreader
+package io.github.fpqc.doxa.epubreader
 
-import com.aryan.reader.paginatedreader.Locator
+import io.github.fpqc.doxa.paginatedreader.Locator
 
 /**
  * Main-thread record of positions handed to the save callback in this book session.

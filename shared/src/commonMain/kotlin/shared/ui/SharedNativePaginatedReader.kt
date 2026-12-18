@@ -1,4 +1,4 @@
-package com.aryan.reader.shared.ui
+package io.github.fpqc.doxa.shared.ui
 
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
@@ -61,20 +61,20 @@ import androidx.compose.ui.zIndex
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.em
 import androidx.compose.ui.unit.sp
-import com.aryan.reader.paginatedreader.SemanticBlock
-import com.aryan.reader.paginatedreader.SemanticImage
-import com.aryan.reader.shared.ReaderExternalLookupAction
-import com.aryan.reader.shared.sharedNativeFontSizeSp
-import com.aryan.reader.shared.sharedPaginationBaseLineHeightSp
-import com.aryan.reader.shared.ReaderLocator
-import com.aryan.reader.shared.readerLookupUsesAiDictionary
+import io.github.fpqc.doxa.paginatedreader.SemanticBlock
+import io.github.fpqc.doxa.paginatedreader.SemanticImage
+import io.github.fpqc.doxa.shared.ReaderExternalLookupAction
+import io.github.fpqc.doxa.shared.sharedNativeFontSizeSp
+import io.github.fpqc.doxa.shared.sharedPaginationBaseLineHeightSp
+import io.github.fpqc.doxa.shared.ReaderLocator
+import io.github.fpqc.doxa.shared.readerLookupUsesAiDictionary
 
-import com.aryan.reader.shared.UserHighlight
-import com.aryan.reader.shared.epubHighlightColorTag
-import com.aryan.reader.shared.reader.ReaderPage
-import com.aryan.reader.shared.reader.ReaderSettings
-import com.aryan.reader.shared.reader.isTwoPageSpreadEnabled
-import com.aryan.reader.shared.reader.logSharedReaderDiagnostic
+import io.github.fpqc.doxa.shared.UserHighlight
+import io.github.fpqc.doxa.shared.epubHighlightColorTag
+import io.github.fpqc.doxa.shared.reader.ReaderPage
+import io.github.fpqc.doxa.shared.reader.ReaderSettings
+import io.github.fpqc.doxa.shared.reader.isTwoPageSpreadEnabled
+import io.github.fpqc.doxa.shared.reader.logSharedReaderDiagnostic
 import kotlinx.coroutines.flow.collectLatest
 import kotlinx.coroutines.flow.distinctUntilChanged
 import kotlinx.coroutines.isActive

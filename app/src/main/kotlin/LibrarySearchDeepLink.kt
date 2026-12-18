@@ -1,8 +1,8 @@
-package com.aryan.reader
+package io.github.fpqc.doxa
 
-import com.aryan.reader.data.RecentFileItem
-import com.aryan.reader.shared.ReaderLocator as SharedReaderLocator
-import com.aryan.reader.shared.search.SharedGlobalSearchHit
+import io.github.fpqc.doxa.data.RecentFileItem
+import io.github.fpqc.doxa.shared.ReaderLocator as SharedReaderLocator
+import io.github.fpqc.doxa.shared.search.SharedGlobalSearchHit
 
 /**
  * Pure mapping for library inside-files deep-links ([MainViewModel.openLibrarySearchHit]).

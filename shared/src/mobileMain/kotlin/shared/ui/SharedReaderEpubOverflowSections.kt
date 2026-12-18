@@ -1,4 +1,4 @@
-package com.aryan.reader.shared.ui
+package io.github.fpqc.doxa.shared.ui
 
 import androidx.compose.foundation.layout.size
 import androidx.compose.material.icons.Icons
@@ -27,11 +27,11 @@ import androidx.compose.ui.draw.rotate
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.unit.dp
-import com.aryan.reader.shared.EpubOverflowMenuSection
-import com.aryan.reader.shared.LocalEInkDisplay
-import com.aryan.reader.shared.ReaderTool
-import com.aryan.reader.shared.epubOverflowMenuSections
-import com.aryan.reader.shared.reader.ReaderReadingMode
+import io.github.fpqc.doxa.shared.EpubOverflowMenuSection
+import io.github.fpqc.doxa.shared.LocalEInkDisplay
+import io.github.fpqc.doxa.shared.ReaderTool
+import io.github.fpqc.doxa.shared.epubOverflowMenuSections
+import io.github.fpqc.doxa.shared.reader.ReaderReadingMode
 
 /**
  * Platform-neutral reader state the EPUB overflow menu renders from.
@@ -176,7 +176,7 @@ data class SharedReaderEpubOverflowCallbacks(
  * selected/enabled descriptions on the toggle rows, and error colouring on the destructive reflow
  * delete.
  *
- * Both hosts render the same section list — [com.aryan.reader.shared.epubOverflowMenuSections] — so an
+ * Both hosts render the same section list — [io.github.fpqc.doxa.shared.epubOverflowMenuSections] — so an
  * item can only be added, gated or reordered in one place. `state` and `labels` are the host's own;
  * this renderer never reads a setting or a string resource itself.
  */

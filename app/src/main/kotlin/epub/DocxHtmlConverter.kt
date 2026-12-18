@@ -1,7 +1,7 @@
-package com.aryan.reader.epub
+package io.github.fpqc.doxa.epub
 
-import com.aryan.reader.shared.docparse.SharedOfficeHtmlLinks
-import com.aryan.reader.shared.office.SharedOfficeOxide
+import io.github.fpqc.doxa.shared.docparse.SharedOfficeHtmlLinks
+import io.github.fpqc.doxa.shared.office.SharedOfficeOxide
 import org.zwobble.mammoth.DocumentConverter
 import timber.log.Timber
 import java.io.File

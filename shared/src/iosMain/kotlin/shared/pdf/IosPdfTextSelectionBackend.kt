@@ -1,48 +1,48 @@
 @file:OptIn(kotlinx.cinterop.ExperimentalForeignApi::class)
 
-package com.aryan.reader.shared.pdf
+package io.github.fpqc.doxa.shared.pdf
 
-import com.aryan.reader.shared.pdfium.c.FPDFAction_GetDest
-import com.aryan.reader.shared.pdfium.c.FPDFAction_GetFilePath
-import com.aryan.reader.shared.pdfium.c.FPDFAction_GetType
-import com.aryan.reader.shared.pdfium.c.FPDFAction_GetURIPath
-import com.aryan.reader.shared.pdfium.c.FPDFDest_GetDestPageIndex
-import com.aryan.reader.shared.pdfium.c.FPDFLink_GetAction
-import com.aryan.reader.shared.pdfium.c.FPDFLink_GetDest
-import com.aryan.reader.shared.pdfium.c.FPDFLink_GetLinkAtPoint
-import com.aryan.reader.shared.pdfium.c.FPDFLink_Enumerate
-import com.aryan.reader.shared.pdfium.c.FPDFLink_GetAnnotRect
-import com.aryan.reader.shared.pdfium.c.FPDFLink_CloseWebLinks
-import com.aryan.reader.shared.pdfium.c.FPDFLink_CountRects
-import com.aryan.reader.shared.pdfium.c.FPDFLink_CountWebLinks
-import com.aryan.reader.shared.pdfium.c.FPDFLink_GetRect
-import com.aryan.reader.shared.pdfium.c.FPDFLink_GetURL
-import com.aryan.reader.shared.pdfium.c.FPDFLink_LoadWebLinks
-import com.aryan.reader.shared.pdfium.c.PDFACTION_GOTO
-import com.aryan.reader.shared.pdfium.c.PDFACTION_LAUNCH
-import com.aryan.reader.shared.pdfium.c.PDFACTION_REMOTEGOTO
-import com.aryan.reader.shared.pdfium.c.PDFACTION_URI
-import com.aryan.reader.shared.pdfium.c.FPDF_CloseDocument
-import com.aryan.reader.shared.pdfium.c.FPDF_ClosePage
-import com.aryan.reader.shared.pdfium.c.FPDF_DOCUMENT
-import com.aryan.reader.shared.pdfium.c.FPDF_GetPageCount
-import com.aryan.reader.shared.pdfium.c.FPDF_GetPageHeightF
-import com.aryan.reader.shared.pdfium.c.FPDF_GetPageWidthF
-import com.aryan.reader.shared.pdfium.c.FPDF_LoadDocument
-import com.aryan.reader.shared.pdfium.c.FPDF_LoadPage
-import com.aryan.reader.shared.pdfium.c.FPDF_PAGE
-import com.aryan.reader.shared.pdfium.c.FPDFText_ClosePage
-import com.aryan.reader.shared.pdfium.c.FPDFText_CountChars
-import com.aryan.reader.shared.pdfium.c.FPDFText_CountRects
-import com.aryan.reader.shared.pdfium.c.FPDFText_GetCharBox
-import com.aryan.reader.shared.pdfium.c.FPDFText_GetCharIndexAtPos
-import com.aryan.reader.shared.pdfium.c.FPDFText_GetRect
-import com.aryan.reader.shared.pdfium.c.FPDFText_GetText
-import com.aryan.reader.shared.pdfium.c.FPDFText_GetUnicode
-import com.aryan.reader.shared.pdfium.c.FPDFText_LoadPage
-import com.aryan.reader.shared.pdfium.c.FPDF_TEXTPAGE
-import com.aryan.reader.shared.pdfium.c.FPDF_LINKVar
-import com.aryan.reader.shared.pdfium.c.FS_RECTF
+import io.github.fpqc.doxa.shared.pdfium.c.FPDFAction_GetDest
+import io.github.fpqc.doxa.shared.pdfium.c.FPDFAction_GetFilePath
+import io.github.fpqc.doxa.shared.pdfium.c.FPDFAction_GetType
+import io.github.fpqc.doxa.shared.pdfium.c.FPDFAction_GetURIPath
+import io.github.fpqc.doxa.shared.pdfium.c.FPDFDest_GetDestPageIndex
+import io.github.fpqc.doxa.shared.pdfium.c.FPDFLink_GetAction
+import io.github.fpqc.doxa.shared.pdfium.c.FPDFLink_GetDest
+import io.github.fpqc.doxa.shared.pdfium.c.FPDFLink_GetLinkAtPoint
+import io.github.fpqc.doxa.shared.pdfium.c.FPDFLink_Enumerate
+import io.github.fpqc.doxa.shared.pdfium.c.FPDFLink_GetAnnotRect
+import io.github.fpqc.doxa.shared.pdfium.c.FPDFLink_CloseWebLinks
+import io.github.fpqc.doxa.shared.pdfium.c.FPDFLink_CountRects
+import io.github.fpqc.doxa.shared.pdfium.c.FPDFLink_CountWebLinks
+import io.github.fpqc.doxa.shared.pdfium.c.FPDFLink_GetRect
+import io.github.fpqc.doxa.shared.pdfium.c.FPDFLink_GetURL
+import io.github.fpqc.doxa.shared.pdfium.c.FPDFLink_LoadWebLinks
+import io.github.fpqc.doxa.shared.pdfium.c.PDFACTION_GOTO
+import io.github.fpqc.doxa.shared.pdfium.c.PDFACTION_LAUNCH
+import io.github.fpqc.doxa.shared.pdfium.c.PDFACTION_REMOTEGOTO
+import io.github.fpqc.doxa.shared.pdfium.c.PDFACTION_URI
+import io.github.fpqc.doxa.shared.pdfium.c.FPDF_CloseDocument
+import io.github.fpqc.doxa.shared.pdfium.c.FPDF_ClosePage
+import io.github.fpqc.doxa.shared.pdfium.c.FPDF_DOCUMENT
+import io.github.fpqc.doxa.shared.pdfium.c.FPDF_GetPageCount
+import io.github.fpqc.doxa.shared.pdfium.c.FPDF_GetPageHeightF
+import io.github.fpqc.doxa.shared.pdfium.c.FPDF_GetPageWidthF
+import io.github.fpqc.doxa.shared.pdfium.c.FPDF_LoadDocument
+import io.github.fpqc.doxa.shared.pdfium.c.FPDF_LoadPage
+import io.github.fpqc.doxa.shared.pdfium.c.FPDF_PAGE
+import io.github.fpqc.doxa.shared.pdfium.c.FPDFText_ClosePage
+import io.github.fpqc.doxa.shared.pdfium.c.FPDFText_CountChars
+import io.github.fpqc.doxa.shared.pdfium.c.FPDFText_CountRects
+import io.github.fpqc.doxa.shared.pdfium.c.FPDFText_GetCharBox
+import io.github.fpqc.doxa.shared.pdfium.c.FPDFText_GetCharIndexAtPos
+import io.github.fpqc.doxa.shared.pdfium.c.FPDFText_GetRect
+import io.github.fpqc.doxa.shared.pdfium.c.FPDFText_GetText
+import io.github.fpqc.doxa.shared.pdfium.c.FPDFText_GetUnicode
+import io.github.fpqc.doxa.shared.pdfium.c.FPDFText_LoadPage
+import io.github.fpqc.doxa.shared.pdfium.c.FPDF_TEXTPAGE
+import io.github.fpqc.doxa.shared.pdfium.c.FPDF_LINKVar
+import io.github.fpqc.doxa.shared.pdfium.c.FS_RECTF
 import kotlinx.cinterop.ByteVar
 import kotlinx.cinterop.DoubleVar
 import kotlinx.cinterop.UShortVar
@@ -62,9 +62,9 @@ import kotlinx.coroutines.withContext
 import platform.Foundation.NSFileManager
 import platform.Foundation.NSLock
 import platform.Foundation.NSURL
-import com.aryan.reader.shared.ios.IosFolderScopeToken
-import com.aryan.reader.shared.ios.acquireScopeForBookPath
-import com.aryan.reader.shared.ios.resolveIosReadablePath
+import io.github.fpqc.doxa.shared.ios.IosFolderScopeToken
+import io.github.fpqc.doxa.shared.ios.acquireScopeForBookPath
+import io.github.fpqc.doxa.shared.ios.resolveIosReadablePath
 
 /**
  * Lifecycle-managed handle to a PDF document together with the loaded text
@@ -259,7 +259,7 @@ internal class IosPdfTextPage internal constructor(
         }
     }
 
-    private fun readUriPath(doc: FPDF_DOCUMENT, action: com.aryan.reader.shared.pdfium.c.FPDF_ACTION): String? {
+    private fun readUriPath(doc: FPDF_DOCUMENT, action: io.github.fpqc.doxa.shared.pdfium.c.FPDF_ACTION): String? {
         // First call to get the byte length (incl. NUL), second call fills.
         val len = FPDFAction_GetURIPath(doc, action, null, 0u)
         if (len <= 0u) return null
@@ -270,7 +270,7 @@ internal class IosPdfTextPage internal constructor(
         }
     }
 
-    private fun readFilePath(action: com.aryan.reader.shared.pdfium.c.FPDF_ACTION): String? {
+    private fun readFilePath(action: io.github.fpqc.doxa.shared.pdfium.c.FPDF_ACTION): String? {
         val len = FPDFAction_GetFilePath(action, null, 0u)
         if (len <= 0u) return null
         return memScoped {

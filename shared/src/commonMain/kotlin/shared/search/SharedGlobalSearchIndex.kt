@@ -1,4 +1,4 @@
-package com.aryan.reader.shared.search
+package io.github.fpqc.doxa.shared.search
 
 import kotlin.math.ln
 

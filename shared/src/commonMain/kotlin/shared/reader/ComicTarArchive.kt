@@ -1,4 +1,4 @@
-package com.aryan.reader.shared.reader
+package io.github.fpqc.doxa.shared.reader
 
 internal fun ByteArray.readComicTarEntries(): List<Pair<String, ByteArray>> {
     val entries = mutableListOf<Pair<String, ByteArray>>()

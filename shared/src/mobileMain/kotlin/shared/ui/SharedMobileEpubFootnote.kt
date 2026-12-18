@@ -1,4 +1,4 @@
-package com.aryan.reader.shared.ui
+package io.github.fpqc.doxa.shared.ui
 
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.border
@@ -34,7 +34,7 @@ import androidx.compose.ui.unit.dp
 @Composable
 internal fun SharedMobileEpubFootnoteSheet(
     footnote: SharedMobileEpubFootnote,
-    settings: com.aryan.reader.shared.reader.ReaderSettings,
+    settings: io.github.fpqc.doxa.shared.reader.ReaderSettings,
     onCopyText: (String) -> Unit,
     onDismiss: () -> Unit,
 ) {

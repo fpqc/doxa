@@ -1,10 +1,10 @@
-package com.aryan.reader.tts
+package io.github.fpqc.doxa.tts
 
 internal fun resolveTtsChunkSkipTarget(
     currentChunkIndex: Int,
     totalChunks: Int,
     direction: Int
-): Int? = com.aryan.reader.shared.resolveSharedTtsChunkSkipTarget(
+): Int? = io.github.fpqc.doxa.shared.resolveSharedTtsChunkSkipTarget(
     currentChunkIndex = currentChunkIndex,
     totalChunks = totalChunks,
     direction = direction,
@@ -13,15 +13,15 @@ internal fun resolveTtsChunkSkipTarget(
 internal fun resolveTtsStartChunkIndex(
     requestedChunkIndex: Int,
     totalChunks: Int
-): Int = com.aryan.reader.shared.resolveSharedTtsStartChunkIndex(requestedChunkIndex, totalChunks)
+): Int = io.github.fpqc.doxa.shared.resolveSharedTtsStartChunkIndex(requestedChunkIndex, totalChunks)
 
 internal fun resolveTtsTranscriptWindow(currentIndex: Int, chunkCount: Int): Pair<Int, IntRange> =
-    com.aryan.reader.shared.resolveSharedTtsTranscriptWindow(currentIndex, chunkCount)
+    io.github.fpqc.doxa.shared.resolveSharedTtsTranscriptWindow(currentIndex, chunkCount)
 
 internal fun resolveReusableTtsPlaylistIndex(
     playlistIndex: Int?,
     direction: Int
-): Int? = com.aryan.reader.shared.resolveSharedTtsReusablePlaylistIndex(
+): Int? = io.github.fpqc.doxa.shared.resolveSharedTtsReusablePlaylistIndex(
     playlistIndex = playlistIndex,
     direction = direction,
 )
@@ -67,7 +67,7 @@ internal fun shouldSkipExistingTtsPrefetchLoop(
 internal fun canExposeTtsChunkInPlaylist(
     targetChunkIndex: Int,
     playlistChunkIds: List<Int>
-): Boolean = com.aryan.reader.shared.canExposeSharedTtsChunkInPlaylist(
+): Boolean = io.github.fpqc.doxa.shared.canExposeSharedTtsChunkInPlaylist(
     targetChunkIndex = targetChunkIndex,
     playlistChunkIds = playlistChunkIds,
 )
@@ -75,7 +75,7 @@ internal fun canExposeTtsChunkInPlaylist(
 internal fun resolveContiguousTtsPlaylistInsertPosition(
     targetChunkIndex: Int,
     playlistChunkIds: List<Int>
-): Int? = com.aryan.reader.shared.resolveSharedTtsContiguousPlaylistInsertPosition(
+): Int? = io.github.fpqc.doxa.shared.resolveSharedTtsContiguousPlaylistInsertPosition(
     targetChunkIndex = targetChunkIndex,
     playlistChunkIds = playlistChunkIds,
 )
@@ -84,7 +84,7 @@ internal fun shouldWaitForInFlightTtsSkip(
     direction: Int,
     isTargetPrefetching: Boolean,
     targetPlaylistIndex: Int?
-): Boolean = com.aryan.reader.shared.shouldWaitForSharedInFlightTtsSkip(
+): Boolean = io.github.fpqc.doxa.shared.shouldWaitForSharedInFlightTtsSkip(
     direction = direction,
     isTargetPrefetching = isTargetPrefetching,
     targetPlaylistIndex = targetPlaylistIndex,

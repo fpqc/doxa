@@ -1,4 +1,4 @@
-package com.aryan.reader.shared
+package io.github.fpqc.doxa.shared
 
 import androidx.compose.runtime.Stable
 import androidx.compose.runtime.derivedStateOf

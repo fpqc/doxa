@@ -1,4 +1,4 @@
-package com.aryan.reader.pdf
+package io.github.fpqc.doxa.pdf
 
 import android.Manifest
 import android.content.Context
@@ -20,7 +20,7 @@ import androidx.test.core.app.ApplicationProvider
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import androidx.test.platform.app.InstrumentationRegistry
 import androidx.test.rule.GrantPermissionRule
-import com.aryan.reader.MainActivity
+import io.github.fpqc.doxa.MainActivity
 import com.google.common.truth.Truth.assertThat
 import org.junit.After
 import org.junit.Before

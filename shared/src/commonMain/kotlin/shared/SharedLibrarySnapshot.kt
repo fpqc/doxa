@@ -1,4 +1,4 @@
-package com.aryan.reader.shared
+package io.github.fpqc.doxa.shared
 
 import kotlinx.serialization.json.Json
 import kotlinx.serialization.json.JsonArray
@@ -16,16 +16,16 @@ import kotlinx.serialization.json.jsonPrimitive
 import kotlinx.serialization.json.longOrNull
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.toArgb
-import com.aryan.reader.shared.pdf.SharedPdfHighlighterPalette
-import com.aryan.reader.shared.pdf.SharedPdfCloudSidecarSnapshot
-import com.aryan.reader.shared.pdf.SharedPdfReaderViewport
-import com.aryan.reader.shared.pdf.PdfReverseColorMode
-import com.aryan.reader.shared.reader.ReaderBookmark
-import com.aryan.reader.shared.reader.DefaultPdfReaderSettings
-import com.aryan.reader.shared.reader.ReaderPageSpreadMode
-import com.aryan.reader.shared.reader.ReaderReadingMode
-import com.aryan.reader.shared.reader.ReaderSettings
-import com.aryan.reader.shared.reader.SharedReaderTextAlign
+import io.github.fpqc.doxa.shared.pdf.SharedPdfHighlighterPalette
+import io.github.fpqc.doxa.shared.pdf.SharedPdfCloudSidecarSnapshot
+import io.github.fpqc.doxa.shared.pdf.SharedPdfReaderViewport
+import io.github.fpqc.doxa.shared.pdf.PdfReverseColorMode
+import io.github.fpqc.doxa.shared.reader.ReaderBookmark
+import io.github.fpqc.doxa.shared.reader.DefaultPdfReaderSettings
+import io.github.fpqc.doxa.shared.reader.ReaderPageSpreadMode
+import io.github.fpqc.doxa.shared.reader.ReaderReadingMode
+import io.github.fpqc.doxa.shared.reader.ReaderSettings
+import io.github.fpqc.doxa.shared.reader.SharedReaderTextAlign
 
 data class SharedLibrarySnapshot(
     val books: List<BookItem> = emptyList(),

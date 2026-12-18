@@ -1,6 +1,6 @@
-package com.aryan.reader.pdf
+package io.github.fpqc.doxa.pdf
 
-import com.aryan.reader.shared.pdf.PdfiumAnnotationSubtype
+import io.github.fpqc.doxa.shared.pdf.PdfiumAnnotationSubtype
 import timber.log.Timber
 
 object NativePdfiumBridge {

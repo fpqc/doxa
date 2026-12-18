@@ -1,8 +1,8 @@
 @file:OptIn(kotlinx.cinterop.ExperimentalForeignApi::class)
 
-package com.aryan.reader.shared.reader
+package io.github.fpqc.doxa.shared.reader
 
-import com.aryan.reader.shared.generated.resources.Res
+import io.github.fpqc.doxa.shared.generated.resources.Res
 import platform.Foundation.NSData
 import platform.Foundation.NSLock
 import platform.Foundation.NSURL

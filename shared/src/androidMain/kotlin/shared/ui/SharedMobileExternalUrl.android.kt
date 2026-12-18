@@ -1,8 +1,8 @@
-package com.aryan.reader.shared.ui
+package io.github.fpqc.doxa.shared.ui
 
 import android.content.Intent
 import android.net.Uri
-import com.aryan.reader.shared.normalizeReaderHref
+import io.github.fpqc.doxa.shared.normalizeReaderHref
 internal actual fun openSharedMobileExternalUrl(url: String): Boolean = openAndroidUrl(url)
 
 internal fun openAndroidUrl(url: String): Boolean {

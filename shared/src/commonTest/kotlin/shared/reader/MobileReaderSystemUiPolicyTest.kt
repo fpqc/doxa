@@ -1,7 +1,7 @@
-package com.aryan.reader.shared.reader
+package io.github.fpqc.doxa.shared.reader
 
 import androidx.compose.ui.graphics.Color
-import com.aryan.reader.shared.SystemUiMode
+import io.github.fpqc.doxa.shared.SystemUiMode
 import kotlin.test.Test
 import kotlin.test.assertEquals
 

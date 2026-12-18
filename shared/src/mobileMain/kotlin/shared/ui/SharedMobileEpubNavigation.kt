@@ -1,4 +1,4 @@
-package com.aryan.reader.shared.ui
+package io.github.fpqc.doxa.shared.ui
 
 import androidx.compose.foundation.background
 import androidx.compose.foundation.text.KeyboardActions
@@ -53,28 +53,28 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.text.input.ImeAction
 import androidx.compose.ui.unit.dp
-import com.aryan.reader.shared.ReaderLocator
-import com.aryan.reader.shared.ReaderSearchFocusDelayMillis
-import com.aryan.reader.shared.HighlightColor
-import com.aryan.reader.shared.HighlightStyle
-import com.aryan.reader.shared.UserHighlight
-import com.aryan.reader.shared.fillCssColor
-import com.aryan.reader.shared.readerWordStartMatchOffsets
-import com.aryan.reader.shared.readerSearchHtmlToText
-import com.aryan.reader.shared.readerSearchMatchQuote
-import com.aryan.reader.paginatedreader.readerSearchMatchIndex
-import com.aryan.reader.paginatedreader.readerSearchTarget
-import com.aryan.reader.paginatedreader.readerSearchTextBlocksFromSemanticBlocks
-import com.aryan.reader.shared.reader.ReaderHtmlDocumentBuilder
-import com.aryan.reader.shared.reader.ReaderPage
-import com.aryan.reader.shared.reader.ReaderSettings
-import com.aryan.reader.shared.reader.SharedEpubBook
-import com.aryan.reader.shared.reader.SharedEpubTocEntry
-import com.aryan.reader.shared.reader.SharedMediaOverlayProjection
-import com.aryan.reader.shared.reader.findElementOffset
-import com.aryan.reader.shared.reader.normalizeMobileEpubPath
-import com.aryan.reader.shared.reader.percentDecodeMobileEpubPath
-import com.aryan.reader.paginatedreader.SemanticTextBlock
+import io.github.fpqc.doxa.shared.ReaderLocator
+import io.github.fpqc.doxa.shared.ReaderSearchFocusDelayMillis
+import io.github.fpqc.doxa.shared.HighlightColor
+import io.github.fpqc.doxa.shared.HighlightStyle
+import io.github.fpqc.doxa.shared.UserHighlight
+import io.github.fpqc.doxa.shared.fillCssColor
+import io.github.fpqc.doxa.shared.readerWordStartMatchOffsets
+import io.github.fpqc.doxa.shared.readerSearchHtmlToText
+import io.github.fpqc.doxa.shared.readerSearchMatchQuote
+import io.github.fpqc.doxa.paginatedreader.readerSearchMatchIndex
+import io.github.fpqc.doxa.paginatedreader.readerSearchTarget
+import io.github.fpqc.doxa.paginatedreader.readerSearchTextBlocksFromSemanticBlocks
+import io.github.fpqc.doxa.shared.reader.ReaderHtmlDocumentBuilder
+import io.github.fpqc.doxa.shared.reader.ReaderPage
+import io.github.fpqc.doxa.shared.reader.ReaderSettings
+import io.github.fpqc.doxa.shared.reader.SharedEpubBook
+import io.github.fpqc.doxa.shared.reader.SharedEpubTocEntry
+import io.github.fpqc.doxa.shared.reader.SharedMediaOverlayProjection
+import io.github.fpqc.doxa.shared.reader.findElementOffset
+import io.github.fpqc.doxa.shared.reader.normalizeMobileEpubPath
+import io.github.fpqc.doxa.shared.reader.percentDecodeMobileEpubPath
+import io.github.fpqc.doxa.paginatedreader.SemanticTextBlock
 import kotlinx.coroutines.delay
 import kotlinx.serialization.json.Json
 import kotlinx.serialization.json.JsonObject
@@ -737,18 +737,18 @@ internal fun ReaderPage.toMobileEpubLocator(book: SharedEpubBook?): ReaderLocato
     )
 }
 
-private fun com.aryan.reader.paginatedreader.SemanticBlock.flattenForLocator(): List<com.aryan.reader.paginatedreader.SemanticBlock> {
+private fun io.github.fpqc.doxa.paginatedreader.SemanticBlock.flattenForLocator(): List<io.github.fpqc.doxa.paginatedreader.SemanticBlock> {
     return when (this) {
-        is com.aryan.reader.paginatedreader.SemanticList -> listOf(this) + items
-        is com.aryan.reader.paginatedreader.SemanticTable -> listOf(this) +
+        is io.github.fpqc.doxa.paginatedreader.SemanticList -> listOf(this) + items
+        is io.github.fpqc.doxa.paginatedreader.SemanticTable -> listOf(this) +
             rows.flatMap { row -> row.flatMap { cell -> cell.content.flattenAllForLocator() } }
-        is com.aryan.reader.paginatedreader.SemanticFlexContainer -> listOf(this) + children.flatMap { it.flattenForLocator() }
-        is com.aryan.reader.paginatedreader.SemanticWrappingBlock -> listOf(this, floatedImage) + paragraphsToWrap
+        is io.github.fpqc.doxa.paginatedreader.SemanticFlexContainer -> listOf(this) + children.flatMap { it.flattenForLocator() }
+        is io.github.fpqc.doxa.paginatedreader.SemanticWrappingBlock -> listOf(this, floatedImage) + paragraphsToWrap
         else -> listOf(this)
     }
 }
 
-private fun List<com.aryan.reader.paginatedreader.SemanticBlock>.flattenAllForLocator(): List<com.aryan.reader.paginatedreader.SemanticBlock> {
+private fun List<io.github.fpqc.doxa.paginatedreader.SemanticBlock>.flattenAllForLocator(): List<io.github.fpqc.doxa.paginatedreader.SemanticBlock> {
     return flatMap { it.flattenForLocator() }
 }
 

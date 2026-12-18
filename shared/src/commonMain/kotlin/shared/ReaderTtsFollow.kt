@@ -1,6 +1,6 @@
-package com.aryan.reader.shared
+package io.github.fpqc.doxa.shared
 
-import com.aryan.reader.shared.reader.ReaderReadingMode
+import io.github.fpqc.doxa.shared.reader.ReaderReadingMode
 
 /**
  * Android lets manual reader navigation temporarily detach from active speech.

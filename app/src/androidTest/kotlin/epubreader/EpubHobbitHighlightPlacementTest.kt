@@ -1,4 +1,4 @@
-package com.aryan.reader.epubreader
+package io.github.fpqc.doxa.epubreader
 
 import android.content.Context
 import android.content.Intent
@@ -9,15 +9,15 @@ import androidx.test.core.app.ActivityScenario
 import androidx.test.core.app.ApplicationProvider
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import androidx.test.platform.app.InstrumentationRegistry
-import com.aryan.reader.FileHasher
-import com.aryan.reader.MainActivity
-import com.aryan.reader.data.AppDatabase
-import com.aryan.reader.pdf.copyAssetToShareableCache
-import com.aryan.reader.pdf.shareableCacheUri
-import com.aryan.reader.shared.EpubAnnotationSerializer
-import com.aryan.reader.shared.HighlightColor
-import com.aryan.reader.shared.ReaderLocator
-import com.aryan.reader.shared.UserHighlight
+import io.github.fpqc.doxa.FileHasher
+import io.github.fpqc.doxa.MainActivity
+import io.github.fpqc.doxa.data.AppDatabase
+import io.github.fpqc.doxa.pdf.copyAssetToShareableCache
+import io.github.fpqc.doxa.pdf.shareableCacheUri
+import io.github.fpqc.doxa.shared.EpubAnnotationSerializer
+import io.github.fpqc.doxa.shared.HighlightColor
+import io.github.fpqc.doxa.shared.ReaderLocator
+import io.github.fpqc.doxa.shared.UserHighlight
 import kotlinx.coroutines.runBlocking
 import org.junit.After
 import org.junit.Assume.assumeTrue

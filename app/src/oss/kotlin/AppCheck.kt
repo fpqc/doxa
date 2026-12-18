@@ -1,5 +1,5 @@
 // src\oss
-package com.aryan.reader
+package io.github.fpqc.doxa
 
 /** Header name the workers check for the Firebase App Check token. */
 internal const val APP_CHECK_HEADER = "X-Firebase-AppCheck"

@@ -1,12 +1,12 @@
-package com.aryan.reader
+package io.github.fpqc.doxa
 
-import com.aryan.reader.data.BookShelfCrossRef
-import com.aryan.reader.data.BookTagCrossRef
-import com.aryan.reader.data.RecentFileItem
-import com.aryan.reader.data.ShelfEntity
-import com.aryan.reader.data.TagEntity
-import com.aryan.reader.shared.AddBooksSource
-import com.aryan.reader.shared.SortOrder
+import io.github.fpqc.doxa.data.BookShelfCrossRef
+import io.github.fpqc.doxa.data.BookTagCrossRef
+import io.github.fpqc.doxa.data.RecentFileItem
+import io.github.fpqc.doxa.data.ShelfEntity
+import io.github.fpqc.doxa.data.TagEntity
+import io.github.fpqc.doxa.shared.AddBooksSource
+import io.github.fpqc.doxa.shared.SortOrder
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertNull

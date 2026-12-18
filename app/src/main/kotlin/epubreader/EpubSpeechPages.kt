@@ -1,7 +1,7 @@
-package com.aryan.reader.epubreader
+package io.github.fpqc.doxa.epubreader
 
-import com.aryan.reader.paginatedreader.BookPaginator
-import com.aryan.reader.paginatedreader.EpubPageSpread
+import io.github.fpqc.doxa.paginatedreader.BookPaginator
+import io.github.fpqc.doxa.paginatedreader.EpubPageSpread
 import kotlinx.coroutines.delay
 
 /** Null means unresolved, never interpret a cache miss as an illustration. */

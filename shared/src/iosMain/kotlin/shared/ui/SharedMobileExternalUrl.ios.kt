@@ -1,7 +1,7 @@
-package com.aryan.reader.shared.ui
+package io.github.fpqc.doxa.shared.ui
 
-import com.aryan.reader.shared.pdf.pdfLinkLog
-import com.aryan.reader.shared.normalizeReaderHref
+import io.github.fpqc.doxa.shared.pdf.pdfLinkLog
+import io.github.fpqc.doxa.shared.normalizeReaderHref
 import platform.Foundation.NSURL
 import platform.UIKit.UIApplication
 

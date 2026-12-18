@@ -1,4 +1,4 @@
-package com.aryan.reader.shared.ui
+package io.github.fpqc.doxa.shared.ui
 
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
@@ -6,10 +6,10 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.text.SpanStyle
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
-import com.aryan.reader.shared.pdf.PdfTextDockColorMenuMode
-import com.aryan.reader.shared.pdf.PdfTextDockPopup
-import com.aryan.reader.shared.pdf.PdfTextDockState
-import com.aryan.reader.shared.pdf.replacePdfTextDockPaletteColor
+import io.github.fpqc.doxa.shared.pdf.PdfTextDockColorMenuMode
+import io.github.fpqc.doxa.shared.pdf.PdfTextDockPopup
+import io.github.fpqc.doxa.shared.pdf.PdfTextDockState
+import io.github.fpqc.doxa.shared.pdf.replacePdfTextDockPaletteColor
 
 data class SharedPdfTextDockPopupLabels(
     val fontColor: String,

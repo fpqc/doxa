@@ -1,8 +1,8 @@
 @file:OptIn(ExperimentalMaterial3Api::class) @file:Suppress("KotlinConstantConditions")
 
-package com.aryan.reader
+package io.github.fpqc.doxa
 
-import com.aryan.reader.shared.ReaderAiFeature as AiFeature
+import io.github.fpqc.doxa.shared.ReaderAiFeature as AiFeature
 
 import android.content.Context
 import androidx.compose.foundation.background
@@ -124,7 +124,7 @@ suspend fun fetchAiDefinition(
                     connection.errorStream?.bufferedReader()?.use { it.readText() }
                 } catch (_: Exception) { null }
                 onError(
-                    com.aryan.reader.epubreader.mapAiHttpError(responseCode, errorBody)
+                    io.github.fpqc.doxa.epubreader.mapAiHttpError(responseCode, errorBody)
                         ?: "INSUFFICIENT_CREDITS"
                 )
                 onFinish()
@@ -145,7 +145,7 @@ suspend fun fetchAiDefinition(
                                 hasReceivedData = true
                             }
                             jsonResponse.optString("error").takeIf { it.isNotEmpty() }?.let {
-                                onError(com.aryan.reader.epubreader.mapAiStreamError(jsonResponse))
+                                onError(io.github.fpqc.doxa.epubreader.mapAiStreamError(jsonResponse))
                             }
                         } catch (e: Exception) {
                             Timber.w(e, "Could not parse stream line: $line")
@@ -695,7 +695,7 @@ suspend fun fetchRecap(
                     connection.errorStream?.bufferedReader()?.use { it.readText() }
                 } catch (_: Exception) { null }
                 onError(
-                    com.aryan.reader.epubreader.mapAiHttpError(responseCode, errorBody)
+                    io.github.fpqc.doxa.epubreader.mapAiHttpError(responseCode, errorBody)
                         ?: "INSUFFICIENT_CREDITS"
                 )
                 onFinish()
@@ -716,7 +716,7 @@ suspend fun fetchRecap(
                                 hasReceivedData = true
                             }
                             jsonResponse.optString("error").takeIf { it.isNotEmpty() }?.let {
-                                onError(com.aryan.reader.epubreader.mapAiStreamError(jsonResponse))
+                                onError(io.github.fpqc.doxa.epubreader.mapAiStreamError(jsonResponse))
                             }
                         } catch (e: Exception) {
                             Timber.w(e, "Could not parse stream line: $line")

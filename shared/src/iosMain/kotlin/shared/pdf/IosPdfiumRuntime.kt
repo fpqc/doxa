@@ -1,8 +1,8 @@
 @file:OptIn(kotlinx.cinterop.ExperimentalForeignApi::class)
 
-package com.aryan.reader.shared.pdf
+package io.github.fpqc.doxa.shared.pdf
 
-import com.aryan.reader.shared.pdfium.c.FPDF_InitLibrary
+import io.github.fpqc.doxa.shared.pdfium.c.FPDF_InitLibrary
 import platform.Foundation.NSLock
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.sync.Mutex

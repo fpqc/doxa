@@ -1,4 +1,4 @@
-package com.aryan.reader.data
+package io.github.fpqc.doxa.data
 
 /**
  * Private app-owned paths that may be removed by the destructive cloud/local

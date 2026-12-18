@@ -1,7 +1,7 @@
-package com.aryan.reader.desktop
+package io.github.fpqc.doxa.desktop
 
-import com.aryan.reader.shared.GEMINI_CLOUD_TTS_MODEL_ID
-import com.aryan.reader.shared.ReaderAiByokSettings
+import io.github.fpqc.doxa.shared.GEMINI_CLOUD_TTS_MODEL_ID
+import io.github.fpqc.doxa.shared.ReaderAiByokSettings
 import java.nio.file.Files
 import kotlin.io.path.readText
 import kotlin.io.path.writeText

@@ -1,13 +1,13 @@
-package com.aryan.reader
+package io.github.fpqc.doxa
 
 import android.content.BroadcastReceiver
 import android.content.ComponentName
 import android.content.Context
 import android.content.Intent
 import androidx.core.content.ContextCompat
-import com.aryan.reader.audiobook.AudiobookPlaybackService
-import com.aryan.reader.mediaoverlay.MediaOverlayPlaybackService
-import com.aryan.reader.tts.TtsService
+import io.github.fpqc.doxa.audiobook.AudiobookPlaybackService
+import io.github.fpqc.doxa.mediaoverlay.MediaOverlayPlaybackService
+import io.github.fpqc.doxa.tts.TtsService
 import timber.log.Timber
 
 /**
@@ -61,7 +61,9 @@ object MediaButtonRouting {
  */
 internal fun resolveMediaButtonTargetServiceClassName(storedClassName: String?): String {
     return when (storedClassName) {
+        "com.aryan.reader.audiobook.AudiobookPlaybackService",
         MediaButtonRouting.AUDIOBOOK_SERVICE_CLASS_NAME -> MediaButtonRouting.AUDIOBOOK_SERVICE_CLASS_NAME
+        "com.aryan.reader.mediaoverlay.MediaOverlayPlaybackService",
         MediaButtonRouting.MEDIA_OVERLAY_SERVICE_CLASS_NAME -> MediaButtonRouting.MEDIA_OVERLAY_SERVICE_CLASS_NAME
         else -> MediaButtonRouting.TTS_SERVICE_CLASS_NAME
     }

@@ -1,10 +1,10 @@
 @file:OptIn(ExperimentalSerializationApi::class)
 
-package com.aryan.reader.shared.reader
+package io.github.fpqc.doxa.shared.reader
 
-import com.aryan.reader.paginatedreader.SemanticBlock
-import com.aryan.reader.paginatedreader.semanticBlockModule
-import com.aryan.reader.shared.FileType
+import io.github.fpqc.doxa.paginatedreader.SemanticBlock
+import io.github.fpqc.doxa.paginatedreader.semanticBlockModule
+import io.github.fpqc.doxa.shared.FileType
 import kotlinx.serialization.ExperimentalSerializationApi
 import kotlinx.serialization.Serializable
 import kotlinx.serialization.decodeFromByteArray

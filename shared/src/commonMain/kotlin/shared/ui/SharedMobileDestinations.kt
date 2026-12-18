@@ -1,4 +1,4 @@
-package com.aryan.reader.shared.ui
+package io.github.fpqc.doxa.shared.ui
 
 /** Stable, typed application destinations shared by the mobile hosts. */
 enum class SharedMobileAppDestination(val route: String) {

@@ -1,4 +1,4 @@
-package com.aryan.reader.shared.epub
+package io.github.fpqc.doxa.shared.epub
 
 import kotlin.test.Test
 import kotlin.test.assertEquals

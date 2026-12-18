@@ -1,5 +1,5 @@
 // StyleUtilsTest.kt
-package com.aryan.reader.paginatedreader
+package io.github.fpqc.doxa.paginatedreader
 
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.isUnspecified

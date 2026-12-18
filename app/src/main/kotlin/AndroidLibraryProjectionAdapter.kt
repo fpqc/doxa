@@ -1,12 +1,12 @@
-package com.aryan.reader
+package io.github.fpqc.doxa
 
-import com.aryan.reader.data.RecentFileItem
-import com.aryan.reader.data.TagEntity
-import com.aryan.reader.shared.SharedFolderPathResolver
-import com.aryan.reader.shared.LibraryFeatureState
-import com.aryan.reader.shared.SharedLibraryProjectionInput
-import com.aryan.reader.shared.SharedLibraryStateProjector
-import com.aryan.reader.shared.folderDisplayName
+import io.github.fpqc.doxa.data.RecentFileItem
+import io.github.fpqc.doxa.data.TagEntity
+import io.github.fpqc.doxa.shared.SharedFolderPathResolver
+import io.github.fpqc.doxa.shared.LibraryFeatureState
+import io.github.fpqc.doxa.shared.SharedLibraryProjectionInput
+import io.github.fpqc.doxa.shared.SharedLibraryStateProjector
+import io.github.fpqc.doxa.shared.folderDisplayName
 
 /** Android persistence/model conversion around the shared library projector. */
 internal object AndroidLibraryProjectionAdapter {

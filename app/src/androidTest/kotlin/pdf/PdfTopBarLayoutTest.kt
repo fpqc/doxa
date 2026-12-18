@@ -1,4 +1,4 @@
-package com.aryan.reader.pdf
+package io.github.fpqc.doxa.pdf
 
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.width
@@ -15,10 +15,10 @@ import androidx.compose.ui.test.onNodeWithContentDescription
 import androidx.compose.ui.test.onNodeWithTag
 import androidx.compose.ui.unit.dp
 import androidx.test.ext.junit.runners.AndroidJUnit4
-import com.aryan.reader.FileType
-import com.aryan.reader.R
-import com.aryan.reader.shared.ReaderSearchState as SearchState
-import com.aryan.reader.epubreader.SystemUiMode
+import io.github.fpqc.doxa.FileType
+import io.github.fpqc.doxa.R
+import io.github.fpqc.doxa.shared.ReaderSearchState as SearchState
+import io.github.fpqc.doxa.epubreader.SystemUiMode
 import com.google.common.truth.Truth.assertThat
 import org.junit.Rule
 import org.junit.Test

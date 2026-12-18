@@ -17,10 +17,10 @@
  *
  * mail: epistemereader@gmail.com
  */
-package com.aryan.reader.paginatedreader
+package io.github.fpqc.doxa.paginatedreader
 
 import android.content.Context
-import com.aryan.reader.shared.reader.ReaderTypographyLayer
+import io.github.fpqc.doxa.shared.reader.ReaderTypographyLayer
 import android.os.Build
 import timber.log.Timber
 import androidx.annotation.RequiresApi
@@ -38,29 +38,29 @@ import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.Constraints
 import androidx.compose.ui.unit.Density
 import androidx.compose.ui.unit.isSpecified
-import com.aryan.reader.shared.AndroidEpubFormatBenchmark
-import com.aryan.reader.shared.SearchResult
-import com.aryan.reader.applyBookReplacementsToHtmlDocument
-import com.aryan.reader.epub.EpubChapter
-import com.aryan.reader.epub.matches
-import com.aryan.reader.epub.EpubFragmentLookup
-import com.aryan.reader.epub.contentFilePath
-import com.aryan.reader.epub.plainTextCharacterCount
-import com.aryan.reader.paginatedreader.data.BookCacheDao
-import com.aryan.reader.paginatedreader.data.BookProcessingInput
-import com.aryan.reader.paginatedreader.data.SourceArtifacts
-import com.aryan.reader.paginatedreader.data.IndexedBook
-import com.aryan.reader.paginatedreader.data.BookProcessingWorker
-import com.aryan.reader.paginatedreader.data.ConfigurationCache
-import com.aryan.reader.paginatedreader.data.LATEST_PAGE_CACHE_VERSION
-import com.aryan.reader.paginatedreader.data.LATEST_PROCESSING_VERSION
-import com.aryan.reader.paginatedreader.data.PageCacheEntry
-import com.aryan.reader.paginatedreader.data.PageIndexEntry
-import com.aryan.reader.paginatedreader.data.ProcessedChapter
-import com.aryan.reader.paginatedreader.data.SerializableEpubChapter
-import com.aryan.reader.shared.ReaderBookReplacementPreferences
-import com.aryan.reader.shared.ReaderBookReplacementPreferencesJson
-import com.aryan.reader.tts.PageCharacterRange
+import io.github.fpqc.doxa.shared.AndroidEpubFormatBenchmark
+import io.github.fpqc.doxa.shared.SearchResult
+import io.github.fpqc.doxa.applyBookReplacementsToHtmlDocument
+import io.github.fpqc.doxa.epub.EpubChapter
+import io.github.fpqc.doxa.epub.matches
+import io.github.fpqc.doxa.epub.EpubFragmentLookup
+import io.github.fpqc.doxa.epub.contentFilePath
+import io.github.fpqc.doxa.epub.plainTextCharacterCount
+import io.github.fpqc.doxa.paginatedreader.data.BookCacheDao
+import io.github.fpqc.doxa.paginatedreader.data.BookProcessingInput
+import io.github.fpqc.doxa.paginatedreader.data.SourceArtifacts
+import io.github.fpqc.doxa.paginatedreader.data.IndexedBook
+import io.github.fpqc.doxa.paginatedreader.data.BookProcessingWorker
+import io.github.fpqc.doxa.paginatedreader.data.ConfigurationCache
+import io.github.fpqc.doxa.paginatedreader.data.LATEST_PAGE_CACHE_VERSION
+import io.github.fpqc.doxa.paginatedreader.data.LATEST_PROCESSING_VERSION
+import io.github.fpqc.doxa.paginatedreader.data.PageCacheEntry
+import io.github.fpqc.doxa.paginatedreader.data.PageIndexEntry
+import io.github.fpqc.doxa.paginatedreader.data.ProcessedChapter
+import io.github.fpqc.doxa.paginatedreader.data.SerializableEpubChapter
+import io.github.fpqc.doxa.shared.ReaderBookReplacementPreferences
+import io.github.fpqc.doxa.shared.ReaderBookReplacementPreferencesJson
+import io.github.fpqc.doxa.tts.PageCharacterRange
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Dispatchers
@@ -196,7 +196,7 @@ class BookPaginator(
     private val verticalMarginMultiplier: Float,
     private val bookReplacementPreferences: ReaderBookReplacementPreferences = ReaderBookReplacementPreferences(),
     private val bookReplacementFileId: String? = null,
-    private val sourceSpine: com.aryan.reader.epub.SourceSpine? = null,
+    private val sourceSpine: io.github.fpqc.doxa.epub.SourceSpine? = null,
     private val bookLanguage: String = ""
 ) : IPaginator {
     override var totalPageCount by mutableIntStateOf(0)
@@ -881,7 +881,7 @@ class BookPaginator(
 
     internal val layoutSources by lazy {
         sourceSpine?.takeIf { it.matches(chapters) }?.let {
-            com.aryan.reader.paginatedreader.data.LayoutSources(
+            io.github.fpqc.doxa.paginatedreader.data.LayoutSources(
                 context.cacheDir, bookId, processingInput(emptyList()), java.io.File(extractionBasePath)
             )
         }

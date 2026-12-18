@@ -25,7 +25,7 @@
 #include <woff2/decode.h>
 
 extern "C" JNIEXPORT jbyteArray JNICALL
-Java_com_aryan_reader_paginatedreader_Woff2Converter_convertWoff2ToTtf(
+Java_io_github_fpqc_doxa_paginatedreader_Woff2Converter_convertWoff2ToTtf(
         JNIEnv *env,
         jobject /* this */,
         jbyteArray woff2_data) {

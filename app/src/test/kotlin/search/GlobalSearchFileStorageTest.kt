@@ -1,7 +1,7 @@
-package com.aryan.reader.search
+package io.github.fpqc.doxa.search
 
-import com.aryan.reader.shared.search.SharedGlobalSearchIndex
-import com.aryan.reader.shared.search.SharedSearchChunk
+import io.github.fpqc.doxa.shared.search.SharedGlobalSearchIndex
+import io.github.fpqc.doxa.shared.search.SharedSearchChunk
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
@@ -31,7 +31,7 @@ class GlobalSearchFileStorageTest {
         assertEquals("h1", loaded.contentHash)
         assertEquals(listOf("hello world"), loaded.chunkTexts)
         val restored = SharedGlobalSearchIndex.fromPersisted(loaded)
-        assertEquals(1, restored.search(com.aryan.reader.shared.search.parseSharedSearchQuery("hello")).size)
+        assertEquals(1, restored.search(io.github.fpqc.doxa.shared.search.parseSharedSearchQuery("hello")).size)
     }
 
     @Test

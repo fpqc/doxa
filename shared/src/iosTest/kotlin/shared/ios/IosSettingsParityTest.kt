@@ -1,13 +1,13 @@
-package com.aryan.reader.shared.ios
+package io.github.fpqc.doxa.shared.ios
 
-import com.aryan.reader.shared.CloudSyncSetupIntent
-import com.aryan.reader.shared.CloudSyncSetupRoute
-import com.aryan.reader.shared.SharedSettingsAction
-import com.aryan.reader.shared.SharedSettingsHubInput
-import com.aryan.reader.shared.SharedSettingsHubModel
-import com.aryan.reader.shared.SharedSettingsPlatform
-import com.aryan.reader.shared.cloudSyncSetupRoute
-import com.aryan.reader.shared.sharedSettingsHubModel
+import io.github.fpqc.doxa.shared.CloudSyncSetupIntent
+import io.github.fpqc.doxa.shared.CloudSyncSetupRoute
+import io.github.fpqc.doxa.shared.SharedSettingsAction
+import io.github.fpqc.doxa.shared.SharedSettingsHubInput
+import io.github.fpqc.doxa.shared.SharedSettingsHubModel
+import io.github.fpqc.doxa.shared.SharedSettingsPlatform
+import io.github.fpqc.doxa.shared.cloudSyncSetupRoute
+import io.github.fpqc.doxa.shared.sharedSettingsHubModel
 import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertFalse

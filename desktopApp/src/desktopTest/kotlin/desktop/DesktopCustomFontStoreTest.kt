@@ -1,8 +1,8 @@
-package com.aryan.reader.desktop
+package io.github.fpqc.doxa.desktop
 
-import com.aryan.reader.shared.CustomFontItem
-import com.aryan.reader.shared.googleFontDownloadExtension
-import com.aryan.reader.shared.googleFontDownloadUrlFromCss
+import io.github.fpqc.doxa.shared.CustomFontItem
+import io.github.fpqc.doxa.shared.googleFontDownloadExtension
+import io.github.fpqc.doxa.shared.googleFontDownloadUrlFromCss
 import java.io.File
 import java.nio.file.Files
 import kotlin.test.Test

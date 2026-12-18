@@ -17,18 +17,18 @@
  *
  * mail: epistemereader@gmail.com
  */
-package com.aryan.reader.tts
+package io.github.fpqc.doxa.tts
 
 import android.content.Context
 import android.os.Bundle
-import com.aryan.reader.shared.tts.createTextToSpeechOrNull
+import io.github.fpqc.doxa.shared.tts.createTextToSpeechOrNull
 import android.speech.tts.TextToSpeech
 import android.speech.tts.UtteranceProgressListener
 import android.speech.tts.Voice
-import com.aryan.reader.BuildConfig
-import com.aryan.reader.epubreader.loadTtsPitch
-import com.aryan.reader.epubreader.loadTtsSpeechRate
-import com.aryan.reader.loadNativeVoice
+import io.github.fpqc.doxa.BuildConfig
+import io.github.fpqc.doxa.epubreader.loadTtsPitch
+import io.github.fpqc.doxa.epubreader.loadTtsSpeechRate
+import io.github.fpqc.doxa.loadNativeVoice
 import timber.log.Timber
 import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.TimeoutCancellationException

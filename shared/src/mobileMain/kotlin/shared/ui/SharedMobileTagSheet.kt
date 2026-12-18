@@ -1,4 +1,4 @@
-package com.aryan.reader.shared.ui
+package io.github.fpqc.doxa.shared.ui
 
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
@@ -46,8 +46,8 @@ import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.state.ToggleableState
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
-import com.aryan.reader.shared.BookItem
-import com.aryan.reader.shared.Tag
+import io.github.fpqc.doxa.shared.BookItem
+import io.github.fpqc.doxa.shared.Tag
 
 /**
  * The one tag apply/delete sheet used by both platforms.

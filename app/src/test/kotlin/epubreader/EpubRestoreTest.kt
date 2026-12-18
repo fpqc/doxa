@@ -1,9 +1,9 @@
-package com.aryan.reader.epubreader
+package io.github.fpqc.doxa.epubreader
 
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.snapshots.Snapshot
-import com.aryan.reader.paginatedreader.BookPaginator
-import com.aryan.reader.paginatedreader.Locator
+import io.github.fpqc.doxa.paginatedreader.BookPaginator
+import io.github.fpqc.doxa.paginatedreader.Locator
 import io.mockk.coEvery
 import io.mockk.coVerify
 import io.mockk.every

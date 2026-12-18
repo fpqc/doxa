@@ -1,4 +1,4 @@
-package com.aryan.reader.desktop
+package io.github.fpqc.doxa.desktop
 
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.background
@@ -20,11 +20,11 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.zIndex
-import com.aryan.reader.shared.ImportedBookFile
-import com.aryan.reader.shared.ReaderPlatform
-import com.aryan.reader.shared.SharedFileCapabilities
-import com.aryan.reader.shared.ui.readerQuantityString
-import com.aryan.reader.shared.ui.readerString
+import io.github.fpqc.doxa.shared.ImportedBookFile
+import io.github.fpqc.doxa.shared.ReaderPlatform
+import io.github.fpqc.doxa.shared.SharedFileCapabilities
+import io.github.fpqc.doxa.shared.ui.readerQuantityString
+import io.github.fpqc.doxa.shared.ui.readerString
 import java.awt.Component
 import java.awt.Container
 import java.awt.EventQueue

@@ -1,9 +1,9 @@
-package com.aryan.reader
+package io.github.fpqc.doxa
 
-import com.aryan.reader.data.RecentFileItem
-import com.aryan.reader.shared.ReaderTabKind
-import com.aryan.reader.shared.readerTabKind
-import com.aryan.reader.shared.ui.SharedOpenTab
+import io.github.fpqc.doxa.data.RecentFileItem
+import io.github.fpqc.doxa.shared.ReaderTabKind
+import io.github.fpqc.doxa.shared.readerTabKind
+import io.github.fpqc.doxa.shared.ui.SharedOpenTab
 import kotlin.math.roundToInt
 
 /**

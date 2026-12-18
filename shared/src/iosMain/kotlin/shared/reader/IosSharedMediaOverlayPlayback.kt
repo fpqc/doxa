@@ -1,8 +1,8 @@
-package com.aryan.reader.shared.reader
+package io.github.fpqc.doxa.shared.reader
 
-import com.aryan.reader.shared.BookItem
-import com.aryan.reader.shared.ios.ReaderIosBridge
-import com.aryan.reader.shared.ios.resolveIosEpubSourcePath
+import io.github.fpqc.doxa.shared.BookItem
+import io.github.fpqc.doxa.shared.ios.ReaderIosBridge
+import io.github.fpqc.doxa.shared.ios.resolveIosEpubSourcePath
 import kotlinx.cinterop.ExperimentalForeignApi
 import kotlinx.cinterop.addressOf
 import kotlinx.cinterop.usePinned

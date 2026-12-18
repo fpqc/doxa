@@ -1,7 +1,7 @@
-package com.aryan.reader.data
+package io.github.fpqc.doxa.data
 
 import android.content.Context
-import com.aryan.reader.FileType
+import io.github.fpqc.doxa.FileType
 import io.mockk.Runs
 import io.mockk.coEvery
 import io.mockk.coVerify

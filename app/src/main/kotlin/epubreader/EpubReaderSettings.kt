@@ -17,9 +17,9 @@
  *
  * mail: epistemereader@gmail.com
  */
-package com.aryan.reader.epubreader
+package io.github.fpqc.doxa.epubreader
 
-import com.aryan.reader.isModBuild
+import io.github.fpqc.doxa.isModBuild
 import android.content.Context
 import android.net.Uri
 import androidx.annotation.StringRes
@@ -109,41 +109,41 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.em
 import androidx.compose.ui.unit.sp
 import androidx.core.content.edit
-import com.aryan.reader.R
-import com.aryan.reader.ReaderFontDiagnosticsTag
-import com.aryan.reader.data.CustomFontEntity
-import com.aryan.reader.readerModalMaxHeightDp
-import com.aryan.reader.readerFontDiagnosticSummary
-import com.aryan.reader.supportedFontMimeTypes
-import com.aryan.reader.shared.CustomFontItem
-import com.aryan.reader.shared.reader.DefaultPerceptionLinesColorArgb
-import com.aryan.reader.shared.reader.DefaultPerceptionLinesInsetFraction
-import com.aryan.reader.shared.reader.DefaultPerceptionLinesOpacity
-import com.aryan.reader.shared.reader.DefaultPerceptionLinesWidthDp
-import com.aryan.reader.shared.detectFontVariant
-import com.aryan.reader.shared.fontFaceSummary
-import com.aryan.reader.shared.familyFilenameSignature
-import com.aryan.reader.shared.groupByFamily
-import com.aryan.reader.shared.hasVariableWeightFace
-import com.aryan.reader.shared.supportsVariableWeightAxis
-import com.aryan.reader.shared.ui.SharedReaderVisualOptionsLabels
-import com.aryan.reader.shared.ui.SharedReaderVisualOptionsSheet
-import com.aryan.reader.shared.ui.SharedReaderFormatStepperRow
-import com.aryan.reader.shared.ui.SharedReaderFormatAdjustmentDialog
-import com.aryan.reader.shared.ui.SharedReaderTextFormatSheet
-import com.aryan.reader.shared.ui.SharedReaderTextFormatSheetLabels
+import io.github.fpqc.doxa.R
+import io.github.fpqc.doxa.ReaderFontDiagnosticsTag
+import io.github.fpqc.doxa.data.CustomFontEntity
+import io.github.fpqc.doxa.readerModalMaxHeightDp
+import io.github.fpqc.doxa.readerFontDiagnosticSummary
+import io.github.fpqc.doxa.supportedFontMimeTypes
+import io.github.fpqc.doxa.shared.CustomFontItem
+import io.github.fpqc.doxa.shared.reader.DefaultPerceptionLinesColorArgb
+import io.github.fpqc.doxa.shared.reader.DefaultPerceptionLinesInsetFraction
+import io.github.fpqc.doxa.shared.reader.DefaultPerceptionLinesOpacity
+import io.github.fpqc.doxa.shared.reader.DefaultPerceptionLinesWidthDp
+import io.github.fpqc.doxa.shared.detectFontVariant
+import io.github.fpqc.doxa.shared.fontFaceSummary
+import io.github.fpqc.doxa.shared.familyFilenameSignature
+import io.github.fpqc.doxa.shared.groupByFamily
+import io.github.fpqc.doxa.shared.hasVariableWeightFace
+import io.github.fpqc.doxa.shared.supportsVariableWeightAxis
+import io.github.fpqc.doxa.shared.ui.SharedReaderVisualOptionsLabels
+import io.github.fpqc.doxa.shared.ui.SharedReaderVisualOptionsSheet
+import io.github.fpqc.doxa.shared.ui.SharedReaderFormatStepperRow
+import io.github.fpqc.doxa.shared.ui.SharedReaderFormatAdjustmentDialog
+import io.github.fpqc.doxa.shared.ui.SharedReaderTextFormatSheet
+import io.github.fpqc.doxa.shared.ui.SharedReaderTextFormatSheetLabels
 import timber.log.Timber
 import java.io.File
 import kotlin.math.roundToInt
 
-typealias ReaderFont = com.aryan.reader.shared.ReaderFont
-typealias ReaderTextAlign = com.aryan.reader.shared.ReaderTextAlign
-typealias SystemUiMode = com.aryan.reader.shared.SystemUiMode
-typealias PageInfoMode = com.aryan.reader.shared.PageInfoMode
-typealias PageInfoPosition = com.aryan.reader.shared.PageInfoPosition
-typealias ReaderPageSpreadMode = com.aryan.reader.shared.reader.ReaderPageSpreadMode
-typealias ReaderPerceptionLinesSettings = com.aryan.reader.shared.reader.ReaderPerceptionLinesSettings
-typealias FormatSettings = com.aryan.reader.shared.FormatSettings
+typealias ReaderFont = io.github.fpqc.doxa.shared.ReaderFont
+typealias ReaderTextAlign = io.github.fpqc.doxa.shared.ReaderTextAlign
+typealias SystemUiMode = io.github.fpqc.doxa.shared.SystemUiMode
+typealias PageInfoMode = io.github.fpqc.doxa.shared.PageInfoMode
+typealias PageInfoPosition = io.github.fpqc.doxa.shared.PageInfoPosition
+typealias ReaderPageSpreadMode = io.github.fpqc.doxa.shared.reader.ReaderPageSpreadMode
+typealias ReaderPerceptionLinesSettings = io.github.fpqc.doxa.shared.reader.ReaderPerceptionLinesSettings
+typealias FormatSettings = io.github.fpqc.doxa.shared.FormatSettings
 
 const val SETTINGS_PREFS_NAME = "epub_reader_settings"
 private const val TEXT_ALIGN_KEY = "reader_text_align"
@@ -680,7 +680,7 @@ fun saveVolumeScrollSetting(context: Context, enabled: Boolean) {
 
 /**
  * Perception lines are an overlay, not a format: global like [loadVolumeScrollSetting] rather than
- * per-book, and deliberately outside [com.aryan.reader.shared.reader.ReaderSettings] so tweaking
+ * per-book, and deliberately outside [io.github.fpqc.doxa.shared.reader.ReaderSettings] so tweaking
  * the rails can never invalidate a pagination or measurement cache.
  */
 fun loadPerceptionLinesSettings(context: Context): ReaderPerceptionLinesSettings {
@@ -983,10 +983,10 @@ internal fun stepFormatValue(
     minimum: Float,
     maximum: Float,
     precision: Float = 10f
-): Float = com.aryan.reader.shared.stepEpubFormatValue(value, delta, minimum, maximum, precision)
+): Float = io.github.fpqc.doxa.shared.stepEpubFormatValue(value, delta, minimum, maximum, precision)
 
-internal fun nextFontWeight(value: Int): Int = com.aryan.reader.shared.nextEpubFontWeight(value)
-internal fun previousFontWeight(value: Int): Int = com.aryan.reader.shared.previousEpubFontWeight(value)
+internal fun nextFontWeight(value: Int): Int = io.github.fpqc.doxa.shared.nextEpubFontWeight(value)
+internal fun previousFontWeight(value: Int): Int = io.github.fpqc.doxa.shared.previousEpubFontWeight(value)
 internal fun formatFontWeight(value: Int): String = if (value <= 0) "Original" else value.toString()
 internal fun formatLetterSpacing(value: Float): String =
     if (kotlin.math.abs(value) < 0.001f) "Original" else "%+.2fem".format(value)

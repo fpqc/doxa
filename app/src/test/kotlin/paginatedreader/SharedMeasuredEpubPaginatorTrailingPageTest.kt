@@ -1,16 +1,16 @@
-package com.aryan.reader.paginatedreader
+package io.github.fpqc.doxa.paginatedreader
 
 import android.content.Context
 import androidx.compose.ui.text.TextMeasurer
 import androidx.compose.ui.text.font.createFontFamilyResolver
 import androidx.compose.ui.unit.Density
 import androidx.compose.ui.unit.LayoutDirection
-import com.aryan.reader.shared.reader.ReaderReadingMode
-import com.aryan.reader.shared.reader.ReaderSettings
-import com.aryan.reader.shared.reader.ReaderViewportSpec
-import com.aryan.reader.shared.reader.SharedEpubBook
-import com.aryan.reader.shared.reader.SharedEpubChapter
-import com.aryan.reader.shared.reader.SharedMeasuredEpubPaginator
+import io.github.fpqc.doxa.shared.reader.ReaderReadingMode
+import io.github.fpqc.doxa.shared.reader.ReaderSettings
+import io.github.fpqc.doxa.shared.reader.ReaderViewportSpec
+import io.github.fpqc.doxa.shared.reader.SharedEpubBook
+import io.github.fpqc.doxa.shared.reader.SharedEpubChapter
+import io.github.fpqc.doxa.shared.reader.SharedMeasuredEpubPaginator
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.test.UnconfinedTestDispatcher
@@ -30,7 +30,7 @@ import org.robolectric.RuntimeEnvironment
  * `SharedMeasuredEpubPaginator` accumulated a chapter's blocks in `pageBlocks` and returned
  * without committing the last partial page, while the Android benchmark commits it
  * (`paginateReaderBlocks`'s `commitPage("final")`, `paginateVerticalFlow`'s trailing `emit()`).
- * Anything left pending existed on no [com.aryan.reader.shared.reader.ReaderPage] at all, so the
+ * Anything left pending existed on no [io.github.fpqc.doxa.shared.reader.ReaderPage] at all, so the
  * reader rendered the chapter's tail as missing text and reported a page count one short —
  * every sonnet in the Sonnets fixture lost its last quarter that way.
  *

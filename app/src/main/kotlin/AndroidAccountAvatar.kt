@@ -1,4 +1,4 @@
-package com.aryan.reader
+package io.github.fpqc.doxa
 
 import android.net.Uri
 import androidx.compose.foundation.layout.Box

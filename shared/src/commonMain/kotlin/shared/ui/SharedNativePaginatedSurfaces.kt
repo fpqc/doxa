@@ -1,4 +1,4 @@
-package com.aryan.reader.shared.ui
+package io.github.fpqc.doxa.shared.ui
 
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.background
@@ -68,16 +68,16 @@ import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.em
 import androidx.compose.ui.unit.sp
-import com.aryan.reader.paginatedreader.SemanticImage
-import com.aryan.reader.shared.HighlightStyle
-import com.aryan.reader.shared.LocalEInkDisplay
-import com.aryan.reader.shared.sharedNativeFontSizeSp
-import com.aryan.reader.shared.sharedPaginationBaseLineHeightSp
-import com.aryan.reader.shared.ReaderHighlightPalette
-import com.aryan.reader.shared.reader.ReaderPage
-import com.aryan.reader.shared.reader.paintOnlyColorOverlayText
-import com.aryan.reader.shared.reader.withoutForegroundColorSpans
-import com.aryan.reader.shared.reader.logSharedReaderDiagnostic
+import io.github.fpqc.doxa.paginatedreader.SemanticImage
+import io.github.fpqc.doxa.shared.HighlightStyle
+import io.github.fpqc.doxa.shared.LocalEInkDisplay
+import io.github.fpqc.doxa.shared.sharedNativeFontSizeSp
+import io.github.fpqc.doxa.shared.sharedPaginationBaseLineHeightSp
+import io.github.fpqc.doxa.shared.ReaderHighlightPalette
+import io.github.fpqc.doxa.shared.reader.ReaderPage
+import io.github.fpqc.doxa.shared.reader.paintOnlyColorOverlayText
+import io.github.fpqc.doxa.shared.reader.withoutForegroundColorSpans
+import io.github.fpqc.doxa.shared.reader.logSharedReaderDiagnostic
 import kotlin.math.roundToInt
 
 @Composable

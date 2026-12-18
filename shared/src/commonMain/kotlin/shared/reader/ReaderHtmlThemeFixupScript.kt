@@ -1,9 +1,9 @@
-package com.aryan.reader.shared.reader
+package io.github.fpqc.doxa.shared.reader
 
 /**
  * Contrast fixup for WebView rendering.
  *
- * Pagination adapts author colors per-span via [com.aryan.reader.paginatedreader.CssParser.adaptColorForTheme]:
+ * Pagination adapts author colors per-span via [io.github.fpqc.doxa.paginatedreader.CssParser.adaptColorForTheme]:
  * neutral low-contrast foregrounds become the theme text color, light backgrounds on dark theme
  * (and vice versa) become transparent, saturated author colors are preserved.
  *

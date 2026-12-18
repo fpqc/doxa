@@ -1,6 +1,6 @@
-package com.aryan.reader.shared.ios
+package io.github.fpqc.doxa.shared.ios
 
-import com.aryan.reader.shared.ui.MobileAppDrawerCapabilities
+import io.github.fpqc.doxa.shared.ui.MobileAppDrawerCapabilities
 
 /**
  * Drawer variants used by the iOS host.

@@ -1,15 +1,15 @@
-package com.aryan.reader
+package io.github.fpqc.doxa
 
-import com.aryan.reader.data.toSharedAudiobook
-import com.aryan.reader.shared.calculateSharedTtsAudiobookProgress
-import com.aryan.reader.shared.chapterAt
-import com.aryan.reader.shared.compareByNatural
-import com.aryan.reader.shared.compareNatural
-import com.aryan.reader.shared.effectiveDurationMs
-import com.aryan.reader.shared.effectiveParts
-import com.aryan.reader.shared.isOverlay
-import com.aryan.reader.shared.progressFraction
-import com.aryan.reader.shared.toPlaybackRequest
+import io.github.fpqc.doxa.data.toSharedAudiobook
+import io.github.fpqc.doxa.shared.calculateSharedTtsAudiobookProgress
+import io.github.fpqc.doxa.shared.chapterAt
+import io.github.fpqc.doxa.shared.compareByNatural
+import io.github.fpqc.doxa.shared.compareNatural
+import io.github.fpqc.doxa.shared.effectiveDurationMs
+import io.github.fpqc.doxa.shared.effectiveParts
+import io.github.fpqc.doxa.shared.isOverlay
+import io.github.fpqc.doxa.shared.progressFraction
+import io.github.fpqc.doxa.shared.toPlaybackRequest
 import androidx.annotation.DrawableRes
 import androidx.compose.animation.AnimatedContent
 import androidx.compose.animation.animateColorAsState
@@ -114,25 +114,25 @@ import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.media3.common.util.UnstableApi
 import coil.compose.AsyncImage
-import com.aryan.reader.audiobook.AudiobookController
-import com.aryan.reader.audiobook.AudiobookPlaybackRequest
-import com.aryan.reader.audiobook.BookTtsAudiobookController
-import com.aryan.reader.audiobook.BookTtsListeningProgressEntity
-import com.aryan.reader.tts.loadListenNativeVoice
-import com.aryan.reader.tts.loadListenTtsMode
-import com.aryan.reader.tts.loadListenTtsSpeaker
-import com.aryan.reader.tts.saveListenNativeVoice
-import com.aryan.reader.tts.saveListenTtsMode
-import com.aryan.reader.tts.saveListenTtsSpeaker
-import com.aryan.reader.tts.saveListenTtsSpeakerName
-import com.aryan.reader.data.AudiobookChapterEntity
-import com.aryan.reader.data.AudiobookEntity
-import com.aryan.reader.data.AudiobookImporter
-import com.aryan.reader.data.AudiobookPartEntity
-import com.aryan.reader.data.AudiobookWithParts
-import com.aryan.reader.data.RecentFileItem
-import com.aryan.reader.epubreader.loadTtsPitch
-import com.aryan.reader.epubreader.loadTtsSpeechRate
+import io.github.fpqc.doxa.audiobook.AudiobookController
+import io.github.fpqc.doxa.audiobook.AudiobookPlaybackRequest
+import io.github.fpqc.doxa.audiobook.BookTtsAudiobookController
+import io.github.fpqc.doxa.audiobook.BookTtsListeningProgressEntity
+import io.github.fpqc.doxa.tts.loadListenNativeVoice
+import io.github.fpqc.doxa.tts.loadListenTtsMode
+import io.github.fpqc.doxa.tts.loadListenTtsSpeaker
+import io.github.fpqc.doxa.tts.saveListenNativeVoice
+import io.github.fpqc.doxa.tts.saveListenTtsMode
+import io.github.fpqc.doxa.tts.saveListenTtsSpeaker
+import io.github.fpqc.doxa.tts.saveListenTtsSpeakerName
+import io.github.fpqc.doxa.data.AudiobookChapterEntity
+import io.github.fpqc.doxa.data.AudiobookEntity
+import io.github.fpqc.doxa.data.AudiobookImporter
+import io.github.fpqc.doxa.data.AudiobookPartEntity
+import io.github.fpqc.doxa.data.AudiobookWithParts
+import io.github.fpqc.doxa.data.RecentFileItem
+import io.github.fpqc.doxa.epubreader.loadTtsPitch
+import io.github.fpqc.doxa.epubreader.loadTtsSpeechRate
 
 internal enum class AudiobookUiStatus { ALL, IN_PROGRESS, NOT_STARTED, COMPLETED }
 
@@ -196,7 +196,7 @@ internal data class AudiobookUiItem(
     val autoStart: Boolean = false,
     val addedAt: Long = 0L,
     val lastListenedAt: Long = 0L,
-    val sharedAudiobook: com.aryan.reader.shared.SharedAudiobook? = null,
+    val sharedAudiobook: io.github.fpqc.doxa.shared.SharedAudiobook? = null,
 )
 
 internal fun filterAudiobooks(items: List<AudiobookUiItem>, status: AudiobookUiStatus): List<AudiobookUiItem> =
@@ -344,8 +344,8 @@ internal fun AudiobooksLibrarySection(
     audiobooks: List<AudiobookWithParts>,
     libraryBooks: List<RecentFileItem>,
     ttsProgress: List<BookTtsListeningProgressEntity>,
-    playback: com.aryan.reader.shared.SharedAudiobookPlaybackState,
-    ttsPlayback: com.aryan.reader.shared.SharedBookTtsListenState,
+    playback: io.github.fpqc.doxa.shared.SharedAudiobookPlaybackState,
+    ttsPlayback: io.github.fpqc.doxa.shared.SharedBookTtsListenState,
     activeItemId: String?,
     onAudiobookClick: (AudiobookUiItem) -> Unit,
     onListenWithTtsClick: (RecentFileItem) -> Unit,
@@ -358,10 +358,10 @@ internal fun AudiobooksLibrarySection(
         audiobooks.map(AudiobookWithParts::toSharedAudiobook)
     }
     val sharedTtsItems = remember(libraryBooks, ttsProgress) {
-        com.aryan.reader.shared.buildSharedTtsListenItems(
+        io.github.fpqc.doxa.shared.buildSharedTtsListenItems(
             books = libraryBooks.map(RecentFileItem::toSharedBookItem),
             progress = ttsProgress.map { progress ->
-                com.aryan.reader.shared.SharedBookTtsListeningProgress(
+                io.github.fpqc.doxa.shared.SharedBookTtsListeningProgress(
                     bookId = progress.bookId,
                     chapterIndex = progress.chapterIndex,
                     chunkIndex = progress.chunkIndex,
@@ -378,7 +378,7 @@ internal fun AudiobooksLibrarySection(
         )
     }
 
-    com.aryan.reader.shared.ui.SharedMobileAudiobooksSection(
+    io.github.fpqc.doxa.shared.ui.SharedMobileAudiobooksSection(
         audiobooks = sharedAudiobooks,
         playback = playback,
         ttsItems = sharedTtsItems,
@@ -492,7 +492,7 @@ private fun AudiobookContinueCard(
                     overflow = TextOverflow.Ellipsis
                 )
 
-                com.aryan.reader.shared.ui.SharedProgressBar(
+                io.github.fpqc.doxa.shared.ui.SharedProgressBar(
                     progress = item.progress,
                     modifier = Modifier
                         .fillMaxWidth()
@@ -567,7 +567,7 @@ internal fun AudiobookAddSheet(
     onChooseFolder: () -> Unit,
     onDismiss: () -> Unit
 ) {
-    com.aryan.reader.shared.ui.SharedMobileAudiobookAddSheet(
+    io.github.fpqc.doxa.shared.ui.SharedMobileAudiobookAddSheet(
         onChooseFiles = onChooseFiles,
         onChooseFolder = onChooseFolder,
         onDismiss = onDismiss,
@@ -604,7 +604,7 @@ internal fun AudiobookAddSheet(
     DisposableEffect(controller) { onDispose(controller::release) }
     val request = item.playbackRequest
     val sharedAudiobook = remember(item) {
-        item.sharedAudiobook ?: com.aryan.reader.shared.SharedAudiobook(
+        item.sharedAudiobook ?: io.github.fpqc.doxa.shared.SharedAudiobook(
             bookId = item.id,
             filePath = request?.filePath.orEmpty(),
             format = item.chapter,
@@ -622,7 +622,7 @@ internal fun AudiobookAddSheet(
             chapters = request?.chapters.orEmpty(),
         )
     }
-    com.aryan.reader.shared.ui.SharedMobileAudiobookPlayerSheet(
+    io.github.fpqc.doxa.shared.ui.SharedMobileAudiobookPlayerSheet(
         audiobook = sharedAudiobook,
         playback = playback,
         onTogglePlayback = { controller.togglePlay(onBeforePlay) },
@@ -679,10 +679,10 @@ private fun BookTtsPlayerSheet(
     var adapterRate by remember { mutableFloatStateOf(prepared.savedProgress?.speechRate ?: loadTtsSpeechRate(context)) }
     var adapterPitch by remember { mutableFloatStateOf(prepared.savedProgress?.pitch ?: loadTtsPitch(context)) }
     val sharedItem = remember(sourceBook, prepared.savedProgress, overlayInfo) {
-        com.aryan.reader.shared.SharedTtsListenItem(
+        io.github.fpqc.doxa.shared.SharedTtsListenItem(
             book = sourceBook.toSharedBookItem(),
             progress = prepared.savedProgress?.let { progress ->
-                com.aryan.reader.shared.SharedBookTtsListeningProgress(
+                io.github.fpqc.doxa.shared.SharedBookTtsListeningProgress(
                     bookId = progress.bookId,
                     chapterIndex = progress.chapterIndex,
                     chunkIndex = progress.chunkIndex,
@@ -696,7 +696,7 @@ private fun BookTtsPlayerSheet(
                     updatedAt = progress.updatedAt,
                 )
             },
-            mediaOverlay = com.aryan.reader.shared.SharedListenMediaOverlayInfo(
+            mediaOverlay = io.github.fpqc.doxa.shared.SharedListenMediaOverlayInfo(
                 hasNarration = overlayInfo.hasNarration,
                 narrator = overlayInfo.narrator,
                 narratedChapterIndices = overlayInfo.narratedChapterIndices,
@@ -715,7 +715,7 @@ private fun BookTtsPlayerSheet(
     }
     val adapterChapterIndex = if (isThisBookActive) playback.chapterIndex else prepared.savedProgress?.chapterIndex ?: 0
     val adapterChapterTitle = prepared.book?.chapters?.getOrNull(adapterChapterIndex)?.title ?: item.chapter
-    com.aryan.reader.shared.ui.SharedMobileTtsPlayerSheet(
+    io.github.fpqc.doxa.shared.ui.SharedMobileTtsPlayerSheet(
         item = sharedItem,
         playback = playback.copy(
             speechRate = if (inOverlayMode) overlaySpeed else adapterRate,
@@ -1029,7 +1029,7 @@ internal fun AudiobookMiniPlayer(
     onExpand: () -> Unit,
     onStop: () -> Unit,
 ) {
-    com.aryan.reader.shared.ui.SharedMobileAudiobookMiniPlayerFrame(
+    io.github.fpqc.doxa.shared.ui.SharedMobileAudiobookMiniPlayerFrame(
         title = item.title,
         subtitle = item.chapter,
         progress = progress,
@@ -1082,7 +1082,7 @@ private fun LegacyAudiobookMiniPlayer(
         onClick = onExpand
     ) {
         Column(modifier = Modifier.fillMaxWidth()) {
-            com.aryan.reader.shared.ui.SharedProgressBar(
+            io.github.fpqc.doxa.shared.ui.SharedProgressBar(
                 progress = progress,
                 modifier = Modifier.fillMaxWidth(),
                 trackColor = MaterialTheme.colorScheme.surfaceContainerHighest,
@@ -1606,7 +1606,7 @@ private fun ListenLibraryRow(
                 if (item.progress > 0f) {
                     // Same wavy bar the rest of the library uses, so a half-finished audiobook and a
                     // half-finished book report their position in one visual language.
-                    com.aryan.reader.shared.ui.SharedProgressBar(
+                    io.github.fpqc.doxa.shared.ui.SharedProgressBar(
                         progress = item.progress,
                         modifier = Modifier
                             .fillMaxWidth()

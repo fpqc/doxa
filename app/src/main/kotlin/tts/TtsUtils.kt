@@ -17,7 +17,7 @@
  *
  * mail: epistemereader@gmail.com
  */
-package com.aryan.reader.tts
+package io.github.fpqc.doxa.tts
 
 import android.content.Context
 import android.media.MediaPlayer
@@ -27,13 +27,13 @@ import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
 import androidx.core.content.edit
 import androidx.media3.common.util.UnstableApi
-import com.aryan.reader.BuildConfig
-import com.aryan.reader.R
-import com.aryan.reader.shared.ui.sanitizeSharedMobileTtsSampleText
-import com.aryan.reader.shared.readerTtsSentenceBoundary
-import com.aryan.reader.shared.compareByNatural
-import com.aryan.reader.shared.patchReaderTtsWavHeader
-import com.aryan.reader.shared.createReaderTtsWavHeaderUnknownLength
+import io.github.fpqc.doxa.BuildConfig
+import io.github.fpqc.doxa.R
+import io.github.fpqc.doxa.shared.ui.sanitizeSharedMobileTtsSampleText
+import io.github.fpqc.doxa.shared.readerTtsSentenceBoundary
+import io.github.fpqc.doxa.shared.compareByNatural
+import io.github.fpqc.doxa.shared.patchReaderTtsWavHeader
+import io.github.fpqc.doxa.shared.createReaderTtsWavHeaderUnknownLength
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch

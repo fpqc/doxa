@@ -1,4 +1,4 @@
-package com.aryan.reader.tts
+package io.github.fpqc.doxa.tts
 
 import android.content.BroadcastReceiver
 import android.content.Context
@@ -10,7 +10,7 @@ import android.media.AudioManager
 import android.os.Handler
 import android.os.Looper
 import androidx.core.content.ContextCompat
-import com.aryan.reader.logMediaTransport
+import io.github.fpqc.doxa.logMediaTransport
 import timber.log.Timber
 
 internal enum class DirectLocalTtsFocusChange {

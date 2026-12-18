@@ -1,11 +1,11 @@
-package com.aryan.reader.shared
+package io.github.fpqc.doxa.shared
 
-import com.aryan.reader.shared.ui.SharedReaderBarEdge
-import com.aryan.reader.shared.ui.SharedReaderToolbarPlacement
-import com.aryan.reader.shared.ui.SharedReaderOverflowMenuState
-import com.aryan.reader.shared.ui.sharedEpubToolbarTools
-import com.aryan.reader.shared.ui.sharedPdfToolbarTools
-import com.aryan.reader.shared.ui.sharedReaderBarOffset
+import io.github.fpqc.doxa.shared.ui.SharedReaderBarEdge
+import io.github.fpqc.doxa.shared.ui.SharedReaderToolbarPlacement
+import io.github.fpqc.doxa.shared.ui.SharedReaderOverflowMenuState
+import io.github.fpqc.doxa.shared.ui.sharedEpubToolbarTools
+import io.github.fpqc.doxa.shared.ui.sharedPdfToolbarTools
+import io.github.fpqc.doxa.shared.ui.sharedReaderBarOffset
 import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertFalse

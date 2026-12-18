@@ -1,4 +1,4 @@
-package com.aryan.reader.shared
+package io.github.fpqc.doxa.shared
 
 /**
  * The surfaces in this app that can produce audio, and how they yield to each other.

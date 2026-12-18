@@ -1,4 +1,4 @@
-package com.aryan.reader.shared.pdf
+package io.github.fpqc.doxa.shared.pdf
 
 /**
  * Android actual: ML Kit v2 bundles per-script recognizers for every option the

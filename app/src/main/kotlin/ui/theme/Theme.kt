@@ -17,7 +17,7 @@
  *
  * mail: epistemereader@gmail.com
  */
-package com.aryan.reader.ui.theme
+package io.github.fpqc.doxa.ui.theme
 
 import android.content.Context
 import android.content.res.Resources
@@ -33,14 +33,14 @@ import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.remember
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.text.font.FontFamily
-import com.aryan.reader.shared.EInkFullRefreshDriver
-import com.aryan.reader.shared.SharedEInkTheme
-import com.aryan.reader.shared.rememberEInkDisplayController
-import com.aryan.reader.shared.ui.EInkPanelActions
-import com.aryan.reader.shared.ui.LocalEInkPanelActions
-import com.aryan.reader.shared.ui.sharedAppColorScheme
+import io.github.fpqc.doxa.shared.EInkFullRefreshDriver
+import io.github.fpqc.doxa.shared.SharedEInkTheme
+import io.github.fpqc.doxa.shared.rememberEInkDisplayController
+import io.github.fpqc.doxa.shared.ui.EInkPanelActions
+import io.github.fpqc.doxa.shared.ui.LocalEInkPanelActions
+import io.github.fpqc.doxa.shared.ui.sharedAppColorScheme
 import androidx.compose.ui.platform.LocalContext
-import com.aryan.reader.shared.ui.withAppFontFamily
+import io.github.fpqc.doxa.shared.ui.withAppFontFamily
 import timber.log.Timber
 
 @Composable

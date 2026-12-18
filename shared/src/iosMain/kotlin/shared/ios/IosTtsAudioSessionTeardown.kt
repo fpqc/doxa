@@ -1,6 +1,6 @@
 @file:OptIn(kotlinx.cinterop.ExperimentalForeignApi::class)
 
-package com.aryan.reader.shared.ios
+package io.github.fpqc.doxa.shared.ios
 
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers

@@ -1,8 +1,8 @@
-package com.aryan.reader.shared.search
+package io.github.fpqc.doxa.shared.search
 
-import com.aryan.reader.shared.BookItem
-import com.aryan.reader.shared.FileType
-import com.aryan.reader.shared.reader.ReaderLocator
+import io.github.fpqc.doxa.shared.BookItem
+import io.github.fpqc.doxa.shared.FileType
+import io.github.fpqc.doxa.shared.reader.ReaderLocator
 import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertFalse
@@ -409,17 +409,17 @@ class SharedGlobalSearchLibraryTest {
     @Test
     fun `projector ignores content results when toggle is off`() {
         val books = listOf(book("a", "Alpha"), book("b", "Beta"))
-        val base = com.aryan.reader.shared.SharedLibraryProjectionInput(
-            state = com.aryan.reader.shared.LibraryFeatureState(searchQuery = "alpha"),
+        val base = io.github.fpqc.doxa.shared.SharedLibraryProjectionInput(
+            state = io.github.fpqc.doxa.shared.LibraryFeatureState(searchQuery = "alpha"),
             booksFromStore = books,
             shelfRecords = emptyList(),
             shelfRefs = emptyList(),
             tags = emptyList(),
             contentSearchResults = listOf(contentResult("b")),
         )
-        val off = com.aryan.reader.shared.SharedLibraryStateProjector().project(base)
+        val off = io.github.fpqc.doxa.shared.SharedLibraryStateProjector().project(base)
         assertEquals(listOf("a"), off.libraryBooks.map { it.id })
-        val on = com.aryan.reader.shared.SharedLibraryStateProjector().project(
+        val on = io.github.fpqc.doxa.shared.SharedLibraryStateProjector().project(
             base.copy(state = base.state.copy(searchQuery = "alpha", searchInsideFiles = true)),
         )
         assertEquals(setOf("a", "b"), on.libraryBooks.map { it.id }.toSet())

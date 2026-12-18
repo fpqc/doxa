@@ -1,4 +1,4 @@
-package com.aryan.reader.shared.pdf
+package io.github.fpqc.doxa.shared.pdf
 
 const val PDF_LINK_LOG_TAG = "PdfLinkDiagnostic"
 

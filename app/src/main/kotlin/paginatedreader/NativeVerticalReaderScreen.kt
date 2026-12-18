@@ -1,19 +1,19 @@
 // PaginatedReader.kt
 @file:Suppress("VariableNeverRead")
 
-package com.aryan.reader.paginatedreader
+package io.github.fpqc.doxa.paginatedreader
 
-import com.aryan.reader.epubreader.SourceLanding
+import io.github.fpqc.doxa.epubreader.SourceLanding
 import android.annotation.SuppressLint
-import com.aryan.reader.shared.reader.readerParagraphTypographyLayer
-import com.aryan.reader.shared.toSharedReaderTextAlign
+import io.github.fpqc.doxa.shared.reader.readerParagraphTypographyLayer
+import io.github.fpqc.doxa.shared.toSharedReaderTextAlign
 import android.content.ActivityNotFoundException
 import android.content.Intent
 import android.os.Build
 import android.util.Log
 import android.widget.Toast
-import com.aryan.reader.BuildConfig
-import com.aryan.reader.copyPlainTextToClipboard
+import io.github.fpqc.doxa.BuildConfig
+import io.github.fpqc.doxa.copyPlainTextToClipboard
 import androidx.compose.ui.unit.isSpecified
 import androidx.annotation.RequiresApi
 import androidx.compose.foundation.background
@@ -147,31 +147,31 @@ import coil.ImageLoader
 import coil.compose.AsyncImage
 import coil.imageLoader
 import coil.request.ImageRequest.Builder
-import com.aryan.reader.R
-import com.aryan.reader.loadReaderTextureBitmap
-import com.aryan.reader.countWords
-import com.aryan.reader.shouldOfferSmartDictionaryUpsell
-import com.aryan.reader.epub.EpubBook
-import com.aryan.reader.epub.plainTextCharacterCount
-import com.aryan.reader.epubreader.HighlightColor
-import com.aryan.reader.epubreader.PaginatedTextSelectionMenu
-import com.aryan.reader.epubreader.PaletteManagerDialog
-import com.aryan.reader.epubreader.ReaderTextAlign
-import com.aryan.reader.epubreader.UserHighlight
-import com.aryan.reader.paginatedreader.data.BookCacheDatabase
-import com.aryan.reader.shared.HighlightStyle
-import com.aryan.reader.shared.ReaderBookReplacementPreferences
-import com.aryan.reader.shared.ReaderLocator as SharedReaderLocator
-import com.aryan.reader.shared.reader.SharedPlaybackFragment
-import com.aryan.reader.shared.reader.paintOnlyColorOverlayText
-import com.aryan.reader.shared.reader.withoutForegroundColorSpans
-import com.aryan.reader.shared.pdf.HighlightNoteBadgeBounds
-import com.aryan.reader.shared.pdf.highlightNoteBadgeBounds
-import com.aryan.reader.shared.ui.PaintableHighlight
-import com.aryan.reader.shared.ui.drawHighlightNoteBadge
-import com.aryan.reader.shared.ui.highlightHitsAt
-import com.aryan.reader.shared.ui.SharedNativeHighlightPaintPlan
-import com.aryan.reader.shared.ui.sharedAcceleratedLazyWheelScroll
+import io.github.fpqc.doxa.R
+import io.github.fpqc.doxa.loadReaderTextureBitmap
+import io.github.fpqc.doxa.countWords
+import io.github.fpqc.doxa.shouldOfferSmartDictionaryUpsell
+import io.github.fpqc.doxa.epub.EpubBook
+import io.github.fpqc.doxa.epub.plainTextCharacterCount
+import io.github.fpqc.doxa.epubreader.HighlightColor
+import io.github.fpqc.doxa.epubreader.PaginatedTextSelectionMenu
+import io.github.fpqc.doxa.epubreader.PaletteManagerDialog
+import io.github.fpqc.doxa.epubreader.ReaderTextAlign
+import io.github.fpqc.doxa.epubreader.UserHighlight
+import io.github.fpqc.doxa.paginatedreader.data.BookCacheDatabase
+import io.github.fpqc.doxa.shared.HighlightStyle
+import io.github.fpqc.doxa.shared.ReaderBookReplacementPreferences
+import io.github.fpqc.doxa.shared.ReaderLocator as SharedReaderLocator
+import io.github.fpqc.doxa.shared.reader.SharedPlaybackFragment
+import io.github.fpqc.doxa.shared.reader.paintOnlyColorOverlayText
+import io.github.fpqc.doxa.shared.reader.withoutForegroundColorSpans
+import io.github.fpqc.doxa.shared.pdf.HighlightNoteBadgeBounds
+import io.github.fpqc.doxa.shared.pdf.highlightNoteBadgeBounds
+import io.github.fpqc.doxa.shared.ui.PaintableHighlight
+import io.github.fpqc.doxa.shared.ui.drawHighlightNoteBadge
+import io.github.fpqc.doxa.shared.ui.highlightHitsAt
+import io.github.fpqc.doxa.shared.ui.SharedNativeHighlightPaintPlan
+import io.github.fpqc.doxa.shared.ui.sharedAcceleratedLazyWheelScroll
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.delay
@@ -1665,7 +1665,7 @@ internal fun NativeVerticalPage(
      * Exclusive end offset, in this block's own coordinates, of each highlight that *ends* here. A
      * highlight that merely passes through this block gets nothing, so a note mark never lands in the
      * middle of a paragraph it is still crossing. See
-     * [com.aryan.reader.paginatedreader.PaginatedPageHighlights.noteBadgeEndsForBlock].
+     * [io.github.fpqc.doxa.paginatedreader.PaginatedPageHighlights.noteBadgeEndsForBlock].
      */
     noteBadgeEndOffsets: Map<String, Int> = emptyMap(),
     activeSelection: PaginatedSelection?,
@@ -1743,7 +1743,7 @@ internal fun NativeVerticalContentBlock(
      * Exclusive end offset, in this block's own coordinates, of each highlight that *ends* here. A
      * highlight that merely passes through this block gets nothing, so a note mark never lands in the
      * middle of a paragraph it is still crossing. See
-     * [com.aryan.reader.paginatedreader.PaginatedPageHighlights.noteBadgeEndsForBlock].
+     * [io.github.fpqc.doxa.paginatedreader.PaginatedPageHighlights.noteBadgeEndsForBlock].
      */
     noteBadgeEndOffsets: Map<String, Int> = emptyMap(),
     activeSelection: PaginatedSelection?,
@@ -2685,7 +2685,7 @@ internal fun TextWithEmphasis(
      * Exclusive end offset, in this block's own coordinates, of each highlight that *ends* here. A
      * highlight that merely passes through this block gets nothing, so a note mark never lands in the
      * middle of a paragraph it is still crossing. See
-     * [com.aryan.reader.paginatedreader.PaginatedPageHighlights.noteBadgeEndsForBlock].
+     * [io.github.fpqc.doxa.paginatedreader.PaginatedPageHighlights.noteBadgeEndsForBlock].
      */
     noteBadgeEndOffsets: Map<String, Int> = emptyMap(),
     activeSelection: PaginatedSelection?,

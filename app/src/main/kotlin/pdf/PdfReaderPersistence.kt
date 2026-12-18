@@ -1,13 +1,13 @@
-package com.aryan.reader.pdf
+package io.github.fpqc.doxa.pdf
 
 import android.net.Uri
-import com.aryan.reader.logCloudAnnotationSyncTrace
-import com.aryan.reader.pdf.data.PdfAnnotation
-import com.aryan.reader.pdf.data.PdfAnnotationRepository
-import com.aryan.reader.pdf.data.PdfHighlightRepository
-import com.aryan.reader.pdf.data.PdfTextBox
-import com.aryan.reader.pdf.data.PdfTextBoxRepository
-import com.aryan.reader.shared.pdf.SharedPdfAnnotationSessionState
+import io.github.fpqc.doxa.logCloudAnnotationSyncTrace
+import io.github.fpqc.doxa.pdf.data.PdfAnnotation
+import io.github.fpqc.doxa.pdf.data.PdfAnnotationRepository
+import io.github.fpqc.doxa.pdf.data.PdfHighlightRepository
+import io.github.fpqc.doxa.pdf.data.PdfTextBox
+import io.github.fpqc.doxa.pdf.data.PdfTextBoxRepository
+import io.github.fpqc.doxa.shared.pdf.SharedPdfAnnotationSessionState
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.NonCancellable
 import kotlinx.coroutines.withContext

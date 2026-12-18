@@ -1,13 +1,13 @@
-package com.aryan.reader.desktop
+package io.github.fpqc.doxa.desktop
 
-import com.aryan.reader.shared.opds.OpdsAcquisition
-import com.aryan.reader.shared.opds.OpdsCatalog
-import com.aryan.reader.shared.opds.OpdsEntry
-import com.aryan.reader.shared.opds.OpdsFeed
-import com.aryan.reader.shared.opds.SharedOpdsCatalogs
-import com.aryan.reader.shared.opds.SharedOpdsDownloadNamer
-import com.aryan.reader.shared.opds.SharedOpdsParser
-import com.aryan.reader.shared.opds.SharedOpdsRepository
+import io.github.fpqc.doxa.shared.opds.OpdsAcquisition
+import io.github.fpqc.doxa.shared.opds.OpdsCatalog
+import io.github.fpqc.doxa.shared.opds.OpdsEntry
+import io.github.fpqc.doxa.shared.opds.OpdsFeed
+import io.github.fpqc.doxa.shared.opds.SharedOpdsCatalogs
+import io.github.fpqc.doxa.shared.opds.SharedOpdsDownloadNamer
+import io.github.fpqc.doxa.shared.opds.SharedOpdsParser
+import io.github.fpqc.doxa.shared.opds.SharedOpdsRepository
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
 import java.io.Closeable

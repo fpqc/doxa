@@ -1,17 +1,17 @@
 @file:OptIn(ExperimentalMaterial3Api::class) @file:Suppress("KotlinConstantConditions")
 
-package com.aryan.reader
+package io.github.fpqc.doxa
 
-import com.aryan.reader.shared.ReaderAiByokSettings as AiByokSettings
+import io.github.fpqc.doxa.shared.ReaderAiByokSettings as AiByokSettings
 
-import com.aryan.reader.shared.hasByokModel
-import com.aryan.reader.shared.isFishVoiceListCacheFresh
+import io.github.fpqc.doxa.shared.hasByokModel
+import io.github.fpqc.doxa.shared.isFishVoiceListCacheFresh
 
-import com.aryan.reader.shared.ReaderAiModelOption as AiModelOption
+import io.github.fpqc.doxa.shared.ReaderAiModelOption as AiModelOption
 
-import com.aryan.reader.shared.ReaderAiFeature as AiFeature
+import io.github.fpqc.doxa.shared.ReaderAiFeature as AiFeature
 
-import com.aryan.reader.shared.ReaderFishVoice as FishVoice
+import io.github.fpqc.doxa.shared.ReaderFishVoice as FishVoice
 
 import androidx.compose.material3.ExperimentalMaterial3Api
 
@@ -57,17 +57,17 @@ internal const val PREF_AI_TTS_MODEL = "tts_model"
 internal const val PREF_AI_MODEL_EMPTY_MIGRATION_DONE = "model_empty_migration_done"
 internal const val AI_KEYSTORE_ALIAS = "reader_ai_byok_key_v1"
 internal const val ENCRYPTION_PREFIX = "v1:"
-const val GEMINI_CLOUD_TTS_MODEL = com.aryan.reader.shared.GEMINI_CLOUD_TTS_MODEL
-const val GEMINI_CLOUD_TTS_MODEL_ID = com.aryan.reader.shared.GEMINI_CLOUD_TTS_MODEL_ID
-const val GEMINI_TTS_MODEL_LITE = com.aryan.reader.shared.GEMINI_TTS_MODEL_LITE
-const val GEMINI_TTS_MODEL_PREVIEW = com.aryan.reader.shared.GEMINI_TTS_MODEL_PREVIEW
-const val GEMINI_TTS_MODEL_LITE_ID = com.aryan.reader.shared.GEMINI_TTS_MODEL_LITE_ID
-const val GEMINI_TTS_MODEL_PREVIEW_ID = com.aryan.reader.shared.GEMINI_TTS_MODEL_PREVIEW_ID
-const val FISH_TTS_MODEL = com.aryan.reader.shared.FISH_TTS_MODEL
-const val FISH_TTS_MODEL_ID = com.aryan.reader.shared.FISH_TTS_MODEL_ID
+const val GEMINI_CLOUD_TTS_MODEL = io.github.fpqc.doxa.shared.GEMINI_CLOUD_TTS_MODEL
+const val GEMINI_CLOUD_TTS_MODEL_ID = io.github.fpqc.doxa.shared.GEMINI_CLOUD_TTS_MODEL_ID
+const val GEMINI_TTS_MODEL_LITE = io.github.fpqc.doxa.shared.GEMINI_TTS_MODEL_LITE
+const val GEMINI_TTS_MODEL_PREVIEW = io.github.fpqc.doxa.shared.GEMINI_TTS_MODEL_PREVIEW
+const val GEMINI_TTS_MODEL_LITE_ID = io.github.fpqc.doxa.shared.GEMINI_TTS_MODEL_LITE_ID
+const val GEMINI_TTS_MODEL_PREVIEW_ID = io.github.fpqc.doxa.shared.GEMINI_TTS_MODEL_PREVIEW_ID
+const val FISH_TTS_MODEL = io.github.fpqc.doxa.shared.FISH_TTS_MODEL
+const val FISH_TTS_MODEL_ID = io.github.fpqc.doxa.shared.FISH_TTS_MODEL_ID
 
 /** Manual fallback for the BYOK TTS picker (no prices — never hardcoded). */
-val aiByokTtsModelFallback: List<AiModelOption> = com.aryan.reader.shared.ReaderTtsByokOptions
+val aiByokTtsModelFallback: List<AiModelOption> = io.github.fpqc.doxa.shared.ReaderTtsByokOptions
 
 
 internal fun AiFeature.displayName(context: Context): String {
@@ -87,7 +87,7 @@ internal fun aiProviderDisplayName(context: Context, provider: String): String {
     }
 }
 
-val aiByokModelOptions: List<AiModelOption> = com.aryan.reader.shared.ReaderAiModelOptions
+val aiByokModelOptions: List<AiModelOption> = io.github.fpqc.doxa.shared.ReaderAiModelOptions
 
 internal fun Context.aiPrefs() = getSharedPreferences(AI_PREFS_NAME, Context.MODE_PRIVATE)
 

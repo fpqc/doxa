@@ -1,6 +1,6 @@
-package com.aryan.reader.epub
+package io.github.fpqc.doxa.epub
 
-import com.aryan.reader.shared.docparse.SharedDocumentOutline
+import io.github.fpqc.doxa.shared.docparse.SharedDocumentOutline
 import org.junit.Assert.assertEquals
 import org.junit.Test
 

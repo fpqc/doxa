@@ -1,4 +1,4 @@
-package com.aryan.reader.shared.pdf
+package io.github.fpqc.doxa.shared.pdf
 
 /**
  * Pure-Kotlin helpers that drive PDF text selection on platforms whose PDF

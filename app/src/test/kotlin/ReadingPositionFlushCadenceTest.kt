@@ -1,7 +1,7 @@
-package com.aryan.reader
+package io.github.fpqc.doxa
 
-import com.aryan.reader.shared.shouldApplyRemoteCloudBookUpdate
-import com.aryan.reader.shared.shouldUploadLocalCloudBookMetadataUpdate
+import io.github.fpqc.doxa.shared.shouldApplyRemoteCloudBookUpdate
+import io.github.fpqc.doxa.shared.shouldUploadLocalCloudBookMetadataUpdate
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertTrue

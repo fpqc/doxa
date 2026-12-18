@@ -1,4 +1,4 @@
-package com.aryan.reader.shared.ui
+package io.github.fpqc.doxa.shared.ui
 
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.horizontalScroll
@@ -62,15 +62,15 @@ import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.window.Dialog
 import androidx.compose.ui.window.DialogProperties
-import com.aryan.reader.shared.BookItem
-import com.aryan.reader.shared.FileType
-import com.aryan.reader.shared.Shelf
-import com.aryan.reader.shared.Tag
-import com.aryan.reader.shared.cardAuthor
-import com.aryan.reader.shared.cardTitle
-import com.aryan.reader.shared.canEditEmbeddedFileMetadata
-import com.aryan.reader.shared.formatFileSize
-import com.aryan.reader.shared.parseTagList
+import io.github.fpqc.doxa.shared.BookItem
+import io.github.fpqc.doxa.shared.FileType
+import io.github.fpqc.doxa.shared.Shelf
+import io.github.fpqc.doxa.shared.Tag
+import io.github.fpqc.doxa.shared.cardAuthor
+import io.github.fpqc.doxa.shared.cardTitle
+import io.github.fpqc.doxa.shared.canEditEmbeddedFileMetadata
+import io.github.fpqc.doxa.shared.formatFileSize
+import io.github.fpqc.doxa.shared.parseTagList
 
 @Composable
 fun SharedTextInputDialog(

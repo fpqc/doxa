@@ -1,4 +1,4 @@
-package com.aryan.reader.paginatedreader
+package io.github.fpqc.doxa.paginatedreader
 
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.ui.text.TextStyle

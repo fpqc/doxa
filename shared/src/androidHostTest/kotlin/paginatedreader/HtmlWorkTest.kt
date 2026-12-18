@@ -1,4 +1,4 @@
-package com.aryan.reader.paginatedreader
+package io.github.fpqc.doxa.paginatedreader
 
 import org.jsoup.Jsoup
 import java.util.concurrent.Callable

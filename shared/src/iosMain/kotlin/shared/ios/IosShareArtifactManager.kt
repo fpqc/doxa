@@ -1,10 +1,10 @@
 @file:OptIn(kotlinx.cinterop.ExperimentalForeignApi::class)
 
-package com.aryan.reader.shared.ios
+package io.github.fpqc.doxa.shared.ios
 
-import com.aryan.reader.shared.currentTimestamp
-import com.aryan.reader.shared.pdf.sanitizeSharedPdfExportFilename
-import com.aryan.reader.shared.pdf.suggestSharedPdfExportFilename
+import io.github.fpqc.doxa.shared.currentTimestamp
+import io.github.fpqc.doxa.shared.pdf.sanitizeSharedPdfExportFilename
+import io.github.fpqc.doxa.shared.pdf.suggestSharedPdfExportFilename
 import platform.Foundation.NSDate
 import platform.Foundation.NSFileManager
 import platform.Foundation.NSFileModificationDate

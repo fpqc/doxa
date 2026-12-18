@@ -1,4 +1,4 @@
-package com.aryan.reader.shared.tts
+package io.github.fpqc.doxa.shared.tts
 
 import android.content.Context
 import android.os.Handler

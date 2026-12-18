@@ -1,4 +1,4 @@
-package com.aryan.reader.shared
+package io.github.fpqc.doxa.shared
 
 import androidx.compose.animation.core.snap
 import androidx.compose.foundation.IndicationNodeFactory
@@ -29,7 +29,7 @@ import androidx.compose.ui.platform.LocalCursorBlinkEnabled
 import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.sp
-import com.aryan.reader.shared.reader.ReaderSettings
+import io.github.fpqc.doxa.shared.reader.ReaderSettings
 import kotlin.math.roundToInt
 
 /**

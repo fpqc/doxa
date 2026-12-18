@@ -17,14 +17,14 @@
  *
  * mail: epistemereader@gmail.com
  */
-package com.aryan.reader.epubreader
+package io.github.fpqc.doxa.epubreader
 
 import android.content.Context
-import com.aryan.reader.appCheckHeaderMap
+import io.github.fpqc.doxa.appCheckHeaderMap
 import androidx.compose.foundation.layout.fillMaxWidth
-import com.aryan.reader.shared.parseSpendGuardError
-import com.aryan.reader.shared.parseSpendGuardSentinel
-import com.aryan.reader.shared.spendGuardSentinel
+import io.github.fpqc.doxa.shared.parseSpendGuardError
+import io.github.fpqc.doxa.shared.parseSpendGuardSentinel
+import io.github.fpqc.doxa.shared.spendGuardSentinel
 import timber.log.Timber
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Icon
@@ -35,21 +35,21 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.style.TextAlign
-import com.aryan.reader.AiDefinitionPopup
-import com.aryan.reader.shared.ReaderAiFeature as AiFeature
-import com.aryan.reader.shared.AiDefinitionResult
-import com.aryan.reader.AiHubBottomSheet
-import com.aryan.reader.BuildConfig
-import com.aryan.reader.R
-import com.aryan.reader.shared.SummarizationResult
-import com.aryan.reader.SummaryCacheManager
-import com.aryan.reader.callByokTextAi
-import com.aryan.reader.isByokModelReady
-import com.aryan.reader.epub.EpubBook
-import com.aryan.reader.epub.contentFilePath
-import com.aryan.reader.fetchRecap
-import com.aryan.reader.paginatedreader.IPaginator
-import com.aryan.reader.summarizationUrl
+import io.github.fpqc.doxa.AiDefinitionPopup
+import io.github.fpqc.doxa.shared.ReaderAiFeature as AiFeature
+import io.github.fpqc.doxa.shared.AiDefinitionResult
+import io.github.fpqc.doxa.AiHubBottomSheet
+import io.github.fpqc.doxa.BuildConfig
+import io.github.fpqc.doxa.R
+import io.github.fpqc.doxa.shared.SummarizationResult
+import io.github.fpqc.doxa.SummaryCacheManager
+import io.github.fpqc.doxa.callByokTextAi
+import io.github.fpqc.doxa.isByokModelReady
+import io.github.fpqc.doxa.epub.EpubBook
+import io.github.fpqc.doxa.epub.contentFilePath
+import io.github.fpqc.doxa.fetchRecap
+import io.github.fpqc.doxa.paginatedreader.IPaginator
+import io.github.fpqc.doxa.summarizationUrl
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.withContext

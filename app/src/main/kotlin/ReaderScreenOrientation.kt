@@ -1,4 +1,4 @@
-package com.aryan.reader
+package io.github.fpqc.doxa
 
 import android.app.Activity
 import android.content.Context
@@ -39,13 +39,13 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import androidx.core.content.edit
-import com.aryan.reader.shared.ui.SharedReaderOrientationLabels
-import com.aryan.reader.shared.ui.SharedReaderScreenOrientationSheet
+import io.github.fpqc.doxa.shared.ui.SharedReaderOrientationLabels
+import io.github.fpqc.doxa.shared.ui.SharedReaderScreenOrientationSheet
 
 private const val READER_SCREEN_ORIENTATION_PREFS_NAME = "epub_reader_settings"
 private const val READER_SCREEN_ORIENTATION_KEY = "reader_screen_orientation_mode"
 
-typealias ReaderScreenOrientationMode = com.aryan.reader.shared.reader.ReaderScreenOrientationMode
+typealias ReaderScreenOrientationMode = io.github.fpqc.doxa.shared.reader.ReaderScreenOrientationMode
 
 private val ReaderScreenOrientationMode.persistedId: Int
     get() = when (this) {
@@ -101,7 +101,7 @@ fun ReaderScreenOrientationPicker(
     onModeSelected: (ReaderScreenOrientationMode) -> Unit,
     modifier: Modifier = Modifier
 ) {
-    com.aryan.reader.shared.ui.SharedReaderScreenOrientationPicker(
+    io.github.fpqc.doxa.shared.ui.SharedReaderScreenOrientationPicker(
         selectedMode = selectedMode,
         onModeSelected = onModeSelected,
         labels = ReaderScreenOrientationMode.entries.associateWith { it.title },

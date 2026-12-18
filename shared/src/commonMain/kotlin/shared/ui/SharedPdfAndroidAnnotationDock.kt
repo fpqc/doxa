@@ -1,4 +1,4 @@
-package com.aryan.reader.shared.ui
+package io.github.fpqc.doxa.shared.ui
 
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
@@ -39,18 +39,18 @@ import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.semantics.selected
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.unit.dp
-import com.aryan.reader.shared.DockLocation
-import com.aryan.reader.shared.pdf.PdfInkTool
-import com.aryan.reader.shared.pdf.SharedPdfAnnotationHighlighterTools
-import com.aryan.reader.shared.pdf.SharedPdfAnnotationPenTools
-import com.aryan.reader.shared.pdf.isSharedPdfAnnotationDockFullBar
-import com.aryan.reader.shared.pdf.isSharedPdfAnnotationDockSide
-import com.aryan.reader.shared.pdf.isSharedPdfAnnotationEraserActive
-import com.aryan.reader.shared.pdf.isSharedPdfAnnotationHighlighterActive
-import com.aryan.reader.shared.pdf.isSharedPdfAnnotationPenActive
-import com.aryan.reader.shared.pdf.isSharedPdfAnnotationSelectActive
-import com.aryan.reader.shared.pdf.isSharedPdfAnnotationTextActive
-import com.aryan.reader.shared.pdf.resolveSharedPdfAnnotationDockToolClick
+import io.github.fpqc.doxa.shared.DockLocation
+import io.github.fpqc.doxa.shared.pdf.PdfInkTool
+import io.github.fpqc.doxa.shared.pdf.SharedPdfAnnotationHighlighterTools
+import io.github.fpqc.doxa.shared.pdf.SharedPdfAnnotationPenTools
+import io.github.fpqc.doxa.shared.pdf.isSharedPdfAnnotationDockFullBar
+import io.github.fpqc.doxa.shared.pdf.isSharedPdfAnnotationDockSide
+import io.github.fpqc.doxa.shared.pdf.isSharedPdfAnnotationEraserActive
+import io.github.fpqc.doxa.shared.pdf.isSharedPdfAnnotationHighlighterActive
+import io.github.fpqc.doxa.shared.pdf.isSharedPdfAnnotationPenActive
+import io.github.fpqc.doxa.shared.pdf.isSharedPdfAnnotationSelectActive
+import io.github.fpqc.doxa.shared.pdf.isSharedPdfAnnotationTextActive
+import io.github.fpqc.doxa.shared.pdf.resolveSharedPdfAnnotationDockToolClick
 
 /**
  * Android-parity PDF annotation dock.
@@ -616,7 +616,7 @@ fun SharedPdfAndroidToolSettingsPopup(
     selectedTool: PdfInkTool,
     selectedColor: Int,
     strokeWidth: Float,
-    actualToolConfigs: Map<PdfInkTool, com.aryan.reader.shared.pdf.PdfToolConfig> = emptyMap(),
+    actualToolConfigs: Map<PdfInkTool, io.github.fpqc.doxa.shared.pdf.PdfToolConfig> = emptyMap(),
     penPalette: List<Int>,
     highlighterPalette: List<Int>,
     onToolSelected: (PdfInkTool) -> Unit,

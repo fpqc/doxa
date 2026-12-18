@@ -1,6 +1,6 @@
-package com.aryan.reader.shared.ui
+package io.github.fpqc.doxa.shared.ui
 
-import com.aryan.reader.shared.ReaderCloudTtsState
+import io.github.fpqc.doxa.shared.ReaderCloudTtsState
 import kotlin.test.Test
 import kotlin.test.assertFalse
 import kotlin.test.assertTrue

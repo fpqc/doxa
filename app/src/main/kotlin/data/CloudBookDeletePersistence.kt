@@ -1,4 +1,4 @@
-package com.aryan.reader.data
+package io.github.fpqc.doxa.data
 
 import android.content.Context
 import androidx.room.Dao
@@ -9,7 +9,7 @@ import androidx.room.OnConflictStrategy
 import androidx.room.Query
 import androidx.room.Transaction
 import androidx.room.withTransaction
-import com.aryan.reader.shared.CloudBookTombstone
+import io.github.fpqc.doxa.shared.CloudBookTombstone
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
 import timber.log.Timber

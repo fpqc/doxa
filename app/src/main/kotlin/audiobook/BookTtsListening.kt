@@ -1,4 +1,4 @@
-package com.aryan.reader.audiobook
+package io.github.fpqc.doxa.audiobook
 
 import android.content.Context
 import android.content.Intent
@@ -11,41 +11,41 @@ import androidx.room.ForeignKey
 import androidx.room.PrimaryKey
 import androidx.room.Query
 import androidx.room.Upsert
-import com.aryan.reader.FileType
-import com.aryan.reader.epub.EpubBook
-import com.aryan.reader.epub.EpubParser
-import com.aryan.reader.epub.Fb2Parser
-import com.aryan.reader.epub.MobiParser
-import com.aryan.reader.epub.OdtParser
-import com.aryan.reader.epub.SingleFileImporter
-import com.aryan.reader.loadTtsReplacementPreferences
-import com.aryan.reader.epubreader.loadTtsPitch
-import com.aryan.reader.epubreader.loadTtsSpeechRate
-import com.aryan.reader.paginatedreader.LocatorConverter
-import com.aryan.reader.paginatedreader.TtsChunk
-import com.aryan.reader.paginatedreader.data.BookCacheDatabase
-import com.aryan.reader.paginatedreader.semanticBlockModule
-import com.aryan.reader.pdf.DocumentFactory
-import com.aryan.reader.pdf.PdfiumCoreProvider
-import com.aryan.reader.pdf.data.PdfTextDatabase
-import com.aryan.reader.data.AppDatabase
-import com.aryan.reader.data.RecentFileEntity
-import com.aryan.reader.shared.SharedBookTtsListenState
-import com.aryan.reader.shared.toSharedBookTtsListenState
-import com.aryan.reader.shared.calculateSharedTtsAudiobookProgress
-import com.aryan.reader.shared.SharedListenAudioSource
-import com.aryan.reader.shared.SharedListenMediaOverlayInfo
-import com.aryan.reader.shared.isOverlay
-import com.aryan.reader.shared.resolveSharedListenAudioSource
-import com.aryan.reader.shared.SharedListeningHandoff
-import com.aryan.reader.shared.SharedListeningTarget
-import com.aryan.reader.shared.sharedListeningHandoff
-import com.aryan.reader.shared.SharedTtsListenStartPolicy
-import com.aryan.reader.shared.SharedTtsListenStartPolicyWire
-import com.aryan.reader.shared.resolveSharedTtsListenChapter
-import com.aryan.reader.shared.resolveSharedTtsListenChunk
-import com.aryan.reader.shared.reader.SharedMediaOverlayIndex
-import com.aryan.reader.withTtsReplacements
+import io.github.fpqc.doxa.FileType
+import io.github.fpqc.doxa.epub.EpubBook
+import io.github.fpqc.doxa.epub.EpubParser
+import io.github.fpqc.doxa.epub.Fb2Parser
+import io.github.fpqc.doxa.epub.MobiParser
+import io.github.fpqc.doxa.epub.OdtParser
+import io.github.fpqc.doxa.epub.SingleFileImporter
+import io.github.fpqc.doxa.loadTtsReplacementPreferences
+import io.github.fpqc.doxa.epubreader.loadTtsPitch
+import io.github.fpqc.doxa.epubreader.loadTtsSpeechRate
+import io.github.fpqc.doxa.paginatedreader.LocatorConverter
+import io.github.fpqc.doxa.paginatedreader.TtsChunk
+import io.github.fpqc.doxa.paginatedreader.data.BookCacheDatabase
+import io.github.fpqc.doxa.paginatedreader.semanticBlockModule
+import io.github.fpqc.doxa.pdf.DocumentFactory
+import io.github.fpqc.doxa.pdf.PdfiumCoreProvider
+import io.github.fpqc.doxa.pdf.data.PdfTextDatabase
+import io.github.fpqc.doxa.data.AppDatabase
+import io.github.fpqc.doxa.data.RecentFileEntity
+import io.github.fpqc.doxa.shared.SharedBookTtsListenState
+import io.github.fpqc.doxa.shared.toSharedBookTtsListenState
+import io.github.fpqc.doxa.shared.calculateSharedTtsAudiobookProgress
+import io.github.fpqc.doxa.shared.SharedListenAudioSource
+import io.github.fpqc.doxa.shared.SharedListenMediaOverlayInfo
+import io.github.fpqc.doxa.shared.isOverlay
+import io.github.fpqc.doxa.shared.resolveSharedListenAudioSource
+import io.github.fpqc.doxa.shared.SharedListeningHandoff
+import io.github.fpqc.doxa.shared.SharedListeningTarget
+import io.github.fpqc.doxa.shared.sharedListeningHandoff
+import io.github.fpqc.doxa.shared.SharedTtsListenStartPolicy
+import io.github.fpqc.doxa.shared.SharedTtsListenStartPolicyWire
+import io.github.fpqc.doxa.shared.resolveSharedTtsListenChapter
+import io.github.fpqc.doxa.shared.resolveSharedTtsListenChunk
+import io.github.fpqc.doxa.shared.reader.SharedMediaOverlayIndex
+import io.github.fpqc.doxa.withTtsReplacements
 import java.io.File
 import java.io.InputStream
 import java.util.concurrent.ConcurrentHashMap
@@ -68,19 +68,19 @@ import kotlinx.serialization.ExperimentalSerializationApi
 import kotlinx.serialization.protobuf.ProtoBuf
 import org.jsoup.Jsoup
 import timber.log.Timber
-import com.aryan.reader.tts.TtsController
-import com.aryan.reader.tts.TtsService
-import com.aryan.reader.tts.ACTION_START_BOOK_TTS
-import com.aryan.reader.tts.ACTION_BOOK_TTS_PREVIOUS_CHAPTER
-import com.aryan.reader.tts.ACTION_BOOK_TTS_NEXT_CHAPTER
-import com.aryan.reader.tts.ACTION_BOOK_TTS_SELECT_CHAPTER
-import com.aryan.reader.tts.ACTION_BOOK_TTS_SLEEP_TIMER
-import com.aryan.reader.tts.ACTION_BOOK_TTS_CANCEL_SLEEP_TIMER
-import com.aryan.reader.tts.EXTRA_BOOK_TTS_AUTH_TOKEN
-import com.aryan.reader.tts.EXTRA_BOOK_TTS_BOOK_ID
-import com.aryan.reader.tts.EXTRA_BOOK_TTS_START_POLICY
-import com.aryan.reader.tts.EXTRA_BOOK_TTS_CHAPTER_INDEX
-import com.aryan.reader.tts.EXTRA_BOOK_TTS_SLEEP_MINUTES
+import io.github.fpqc.doxa.tts.TtsController
+import io.github.fpqc.doxa.tts.TtsService
+import io.github.fpqc.doxa.tts.ACTION_START_BOOK_TTS
+import io.github.fpqc.doxa.tts.ACTION_BOOK_TTS_PREVIOUS_CHAPTER
+import io.github.fpqc.doxa.tts.ACTION_BOOK_TTS_NEXT_CHAPTER
+import io.github.fpqc.doxa.tts.ACTION_BOOK_TTS_SELECT_CHAPTER
+import io.github.fpqc.doxa.tts.ACTION_BOOK_TTS_SLEEP_TIMER
+import io.github.fpqc.doxa.tts.ACTION_BOOK_TTS_CANCEL_SLEEP_TIMER
+import io.github.fpqc.doxa.tts.EXTRA_BOOK_TTS_AUTH_TOKEN
+import io.github.fpqc.doxa.tts.EXTRA_BOOK_TTS_BOOK_ID
+import io.github.fpqc.doxa.tts.EXTRA_BOOK_TTS_START_POLICY
+import io.github.fpqc.doxa.tts.EXTRA_BOOK_TTS_CHAPTER_INDEX
+import io.github.fpqc.doxa.tts.EXTRA_BOOK_TTS_SLEEP_MINUTES
 import kotlin.time.Duration.Companion.milliseconds
 
 @Entity(
@@ -156,10 +156,10 @@ data class ListeningBook(
      * overlay session needs, [chapterContentPaths] the Listen-chapter order it
      * maps against.
      */
-    val mediaOverlay: com.aryan.reader.shared.SharedListenMediaOverlayInfo =
-        com.aryan.reader.shared.SharedListenMediaOverlayInfo(),
-    val overlayIndex: com.aryan.reader.shared.reader.SharedMediaOverlayIndex =
-        com.aryan.reader.shared.reader.SharedMediaOverlayIndex.EMPTY,
+    val mediaOverlay: io.github.fpqc.doxa.shared.SharedListenMediaOverlayInfo =
+        io.github.fpqc.doxa.shared.SharedListenMediaOverlayInfo(),
+    val overlayIndex: io.github.fpqc.doxa.shared.reader.SharedMediaOverlayIndex =
+        io.github.fpqc.doxa.shared.reader.SharedMediaOverlayIndex.EMPTY,
     val chapterContentPaths: List<String> = emptyList(),
 )
 
@@ -203,7 +203,7 @@ class BookTtsContentRepository(context: Context) {
      */
     suspend fun loadOverlayArchiveFile(bookId: String): File? = withContext(Dispatchers.IO) {
         val item = database.recentFileDao().getFileByBookId(bookId) ?: return@withContext null
-        com.aryan.reader.epubreader.mediaOverlayArchiveFile(item.uriString)
+        io.github.fpqc.doxa.epubreader.mediaOverlayArchiveFile(item.uriString)
     }
 
     private suspend fun source(bookId: String): ListeningBookSource {
@@ -222,16 +222,16 @@ class BookTtsContentRepository(context: Context) {
             // cache files are shared for identical chunks. Read before close.
             val (count, pdfMetaTitle) = try {
                 document.getPageCount() to
-                    (document as? com.aryan.reader.pdf.PdfDocumentWrapper)
+                    (document as? io.github.fpqc.doxa.pdf.PdfDocumentWrapper)
                         ?.pdfDocument?.getDocumentMeta()?.title?.takeIf { it.isNotBlank() }
             } finally {
                 document.close()
             }
             val cacheTitle = pdfMetaTitle
                 ?: uri.lastPathSegment
-                ?: appContext.getString(com.aryan.reader.R.string.default_document_title)
+                ?: appContext.getString(io.github.fpqc.doxa.R.string.default_document_title)
             val chapters = (0 until count).map { page ->
-                val pageTitle = appContext.getString(com.aryan.reader.R.string.pdf_page_short, page + 1)
+                val pageTitle = appContext.getString(io.github.fpqc.doxa.R.string.pdf_page_short, page + 1)
                 ListeningChapter(page, "page-$page", pageTitle, 0, cacheTitle = pageTitle)
             }
             return ListeningBookSource.Pdf(item.listeningMetadata(chapters, cacheTitle = cacheTitle), uri)
@@ -256,10 +256,10 @@ class BookTtsContentRepository(context: Context) {
         val overlayIndex = if (item.type == FileType.EPUB) {
             book.mediaOverlays
         } else {
-            com.aryan.reader.shared.reader.SharedMediaOverlayIndex.EMPTY
+            io.github.fpqc.doxa.shared.reader.SharedMediaOverlayIndex.EMPTY
         }
         val chapterPaths = book.chapters.map { it.absPath }
-        val overlayInfo = com.aryan.reader.shared.sharedListenMediaOverlayInfo(chapterPaths, overlayIndex)
+        val overlayInfo = io.github.fpqc.doxa.shared.sharedListenMediaOverlayInfo(chapterPaths, overlayIndex)
         // Parsed file title, the same string the Reader EPUB TTS path uses.
         return ListeningBookSource.Reflow(
             item.listeningMetadata(
@@ -307,7 +307,7 @@ class BookTtsContentRepository(context: Context) {
                 epubChapter.plainTextContent.takeIf(String::isNotBlank)
                     ?: Jsoup.parse(epubChapter.htmlContent).text()
             }.orEmpty()
-            chunks = com.aryan.reader.tts.splitTextIntoChunks(raw).mapIndexed { index, text ->
+            chunks = io.github.fpqc.doxa.tts.splitTextIntoChunks(raw).mapIndexed { index, text ->
                 TtsChunk(text = text, sourceCfi = "headless/$chapterIndex/$index", startOffsetInSource = 0)
             }
         }
@@ -338,7 +338,7 @@ class BookTtsContentRepository(context: Context) {
             }
         }
         var searchFrom = 0
-        val chunks = com.aryan.reader.tts.splitTextIntoChunks(text.orEmpty())
+        val chunks = io.github.fpqc.doxa.tts.splitTextIntoChunks(text.orEmpty())
             .map { value ->
                 val offset = text.orEmpty().indexOf(value, startIndex = searchFrom).takeIf { it >= 0 } ?: searchFrom
                 searchFrom = offset + value.length
@@ -358,10 +358,10 @@ class BookTtsContentRepository(context: Context) {
     private fun RecentFileEntity.listeningMetadata(
         chapters: List<ListeningChapter>,
         cacheTitle: String,
-        mediaOverlay: com.aryan.reader.shared.SharedListenMediaOverlayInfo =
-            com.aryan.reader.shared.SharedListenMediaOverlayInfo(),
-        overlayIndex: com.aryan.reader.shared.reader.SharedMediaOverlayIndex =
-            com.aryan.reader.shared.reader.SharedMediaOverlayIndex.EMPTY,
+        mediaOverlay: io.github.fpqc.doxa.shared.SharedListenMediaOverlayInfo =
+            io.github.fpqc.doxa.shared.SharedListenMediaOverlayInfo(),
+        overlayIndex: io.github.fpqc.doxa.shared.reader.SharedMediaOverlayIndex =
+            io.github.fpqc.doxa.shared.reader.SharedMediaOverlayIndex.EMPTY,
         chapterContentPaths: List<String> = emptyList(),
     ) = ListeningBook(
         bookId = bookId,
@@ -419,7 +419,7 @@ internal fun shouldRestartListenForVoiceChange(
 class BookTtsSessionCoordinator(
     context: Context,
     private val scope: CoroutineScope,
-    private val playbackManager: com.aryan.reader.tts.TtsPlaybackManager
+    private val playbackManager: io.github.fpqc.doxa.tts.TtsPlaybackManager
 ) {
     private val appContext = context.applicationContext
     private val repository = BookTtsContentRepository(appContext)
@@ -566,15 +566,15 @@ class BookTtsSessionCoordinator(
             pitch = progress.pitch,
             // Listen voice is independent from the Reader voice: the service
             // must use the Listen prefs, never its Reader-synced state.
-            ttsMode = com.aryan.reader.tts.loadListenTtsMode(appContext),
-            speakerId = com.aryan.reader.tts.loadListenTtsSpeaker(appContext),
+            ttsMode = io.github.fpqc.doxa.tts.loadListenTtsMode(appContext),
+            speakerId = io.github.fpqc.doxa.tts.loadListenTtsSpeaker(appContext),
             authToken = cachedAuthToken
         )
         Timber.tag(TAG).i("Playing book=${book.bookId} chapter=$playableChapterIndex chunk=${progress.chunkIndex}")
     }
 
     @UnstableApi
-    private fun onPlaybackState(state: com.aryan.reader.tts.TtsPlaybackManager.TtsState) {
+    private fun onPlaybackState(state: io.github.fpqc.doxa.tts.TtsPlaybackManager.TtsState) {
         if (state.playbackSource != "AUDIOBOOK_TTS") return
         val book = activeBook ?: return
         val chapterIndex = state.chapterIndex ?: activeProgress?.chapterIndex ?: 0
@@ -610,7 +610,7 @@ class BookTtsSessionCoordinator(
     @androidx.annotation.OptIn(UnstableApi::class)
     private fun buildProgress(
         completed: Boolean,
-        state: com.aryan.reader.tts.TtsPlaybackManager.TtsState
+        state: io.github.fpqc.doxa.tts.TtsPlaybackManager.TtsState
     ): BookTtsListeningProgressEntity? {
         val book = activeBook ?: return null
         val old = activeProgress ?: return null
@@ -650,7 +650,7 @@ class BookTtsSessionCoordinator(
     @androidx.annotation.OptIn(UnstableApi::class)
     private fun persist(
         completed: Boolean,
-        state: com.aryan.reader.tts.TtsPlaybackManager.TtsState
+        state: io.github.fpqc.doxa.tts.TtsPlaybackManager.TtsState
     ) {
         val next = buildProgress(
             completed = completed,
@@ -665,7 +665,7 @@ class BookTtsSessionCoordinator(
     @androidx.annotation.OptIn(UnstableApi::class)
     private suspend fun persistNow(
         completed: Boolean,
-        state: com.aryan.reader.tts.TtsPlaybackManager.TtsState
+        state: io.github.fpqc.doxa.tts.TtsPlaybackManager.TtsState
     ) {
         val next = buildProgress(
             completed = completed,
@@ -725,7 +725,7 @@ class BookTtsAudiobookController(
     ) { playback, prepared, sleepTimerRemainingMs ->
         playback.toSharedTtsPlaybackSnapshot().toSharedBookTtsListenState(
             progress = prepared.savedProgress?.let { entity ->
-                com.aryan.reader.shared.SharedTtsListenSavedProgress(
+                io.github.fpqc.doxa.shared.SharedTtsListenSavedProgress(
                     chapterIndex = entity.chapterIndex,
                     speechRate = entity.speechRate,
                     pitch = entity.pitch,
@@ -1015,8 +1015,8 @@ class BookTtsAudiobookController(
 
     @UnstableApi
     fun setParameters(rate: Float, pitch: Float) {
-        com.aryan.reader.epubreader.saveTtsSpeechRate(appContext, rate)
-        com.aryan.reader.epubreader.saveTtsPitch(appContext, pitch)
+        io.github.fpqc.doxa.epubreader.saveTtsSpeechRate(appContext, rate)
+        io.github.fpqc.doxa.epubreader.saveTtsPitch(appContext, pitch)
         ttsController.setPlaybackParameters(rate, pitch)
         val current = _uiState.value.savedProgress ?: return
         val next = current.copy(speechRate = rate, pitch = pitch, updatedAt = System.currentTimeMillis())
@@ -1064,7 +1064,7 @@ class BookTtsAudiobookController(
                 // The countdown follows real speech on either engine: pausing
                 // narration pauses the timer, matching the TTS contract.
                 val speaking = playbackState.value.isPlaying || overlayHost.playback.value.isPlaying
-                remaining = com.aryan.reader.shared.advanceSharedSleepTimer(remaining, speaking)
+                remaining = io.github.fpqc.doxa.shared.advanceSharedSleepTimer(remaining, speaking)
             }
 
             _sleepTimerRemainingMs.value = 0L
@@ -1095,9 +1095,9 @@ class BookTtsAudiobookController(
 }
 
 @androidx.annotation.OptIn(UnstableApi::class)
-internal fun com.aryan.reader.tts.TtsPlaybackManager.TtsState.toSharedTtsPlaybackSnapshot():
-    com.aryan.reader.shared.SharedTtsPlaybackSnapshot =
-    com.aryan.reader.shared.SharedTtsPlaybackSnapshot(
+internal fun io.github.fpqc.doxa.tts.TtsPlaybackManager.TtsState.toSharedTtsPlaybackSnapshot():
+    io.github.fpqc.doxa.shared.SharedTtsPlaybackSnapshot =
+    io.github.fpqc.doxa.shared.SharedTtsPlaybackSnapshot(
         playbackSource = playbackSource,
         bookId = bookId,
         bookTitle = bookTitle,

@@ -1,4 +1,4 @@
-package com.aryan.reader
+package io.github.fpqc.doxa
 
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.requiredWidth
@@ -15,12 +15,12 @@ import androidx.compose.ui.test.onNodeWithTag
 import androidx.compose.ui.test.performClick
 import androidx.compose.ui.unit.dp
 import androidx.test.ext.junit.runners.AndroidJUnit4
-import com.aryan.reader.shared.ui.MobileUnifiedLibraryDrawerAppearance
-import com.aryan.reader.shared.ui.MobileUnifiedLibraryDrawerCapabilities
-import com.aryan.reader.shared.ui.MobileUnifiedLibraryDrawerDestination
-import com.aryan.reader.shared.ui.SharedAdaptiveLibraryNavigation
-import com.aryan.reader.shared.ui.SharedLibraryNavigationRail
-import com.aryan.reader.shared.ui.mobileUnifiedLibraryDrawerModel
+import io.github.fpqc.doxa.shared.ui.MobileUnifiedLibraryDrawerAppearance
+import io.github.fpqc.doxa.shared.ui.MobileUnifiedLibraryDrawerCapabilities
+import io.github.fpqc.doxa.shared.ui.MobileUnifiedLibraryDrawerDestination
+import io.github.fpqc.doxa.shared.ui.SharedAdaptiveLibraryNavigation
+import io.github.fpqc.doxa.shared.ui.SharedLibraryNavigationRail
+import io.github.fpqc.doxa.shared.ui.mobileUnifiedLibraryDrawerModel
 import com.google.common.truth.Truth.assertThat
 import org.junit.Rule
 import org.junit.Test

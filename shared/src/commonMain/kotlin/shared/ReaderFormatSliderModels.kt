@@ -1,8 +1,8 @@
-package com.aryan.reader.shared
+package io.github.fpqc.doxa.shared
 
-import com.aryan.reader.shared.reader.DefaultReaderPageSpreadGutterDp
-import com.aryan.reader.shared.reader.ReaderSettings
-import com.aryan.reader.shared.reader.readerTypographyLayer
+import io.github.fpqc.doxa.shared.reader.DefaultReaderPageSpreadGutterDp
+import io.github.fpqc.doxa.shared.reader.ReaderSettings
+import io.github.fpqc.doxa.shared.reader.readerTypographyLayer
 import kotlin.math.abs
 import kotlin.math.roundToInt
 

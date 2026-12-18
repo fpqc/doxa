@@ -1,11 +1,11 @@
-package com.aryan.reader.shared.ios
+package io.github.fpqc.doxa.shared.ios
 
-import com.aryan.reader.shared.BookItem
-import com.aryan.reader.shared.FileType
-import com.aryan.reader.shared.PdfSplitWorkspaceAction
-import com.aryan.reader.shared.PdfSplitPaneState
-import com.aryan.reader.shared.PdfSplitWorkspaceState
-import com.aryan.reader.shared.reduce
+import io.github.fpqc.doxa.shared.BookItem
+import io.github.fpqc.doxa.shared.FileType
+import io.github.fpqc.doxa.shared.PdfSplitWorkspaceAction
+import io.github.fpqc.doxa.shared.PdfSplitPaneState
+import io.github.fpqc.doxa.shared.PdfSplitWorkspaceState
+import io.github.fpqc.doxa.shared.reduce
 import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertNotEquals
@@ -17,8 +17,8 @@ class IosPdfSplitWorkspaceTest {
     fun persistedWorkspaceRoundTripsWithoutRendererSessionIds() {
         val original = PdfSplitWorkspaceState().reduce(
             PdfSplitWorkspaceAction.Open(
-                primary = com.aryan.reader.shared.PdfSplitPaneState("one", "/tmp/one.pdf"),
-                secondary = com.aryan.reader.shared.PdfSplitPaneState("two", "/tmp/two.pdf"),
+                primary = io.github.fpqc.doxa.shared.PdfSplitPaneState("one", "/tmp/one.pdf"),
+                secondary = io.github.fpqc.doxa.shared.PdfSplitPaneState("two", "/tmp/two.pdf"),
             ),
         )
 
@@ -73,7 +73,7 @@ class IosPdfSplitWorkspaceTest {
 
         assertEquals("survivor", restored.workspace.primary?.bookId)
         assertNull(restored.workspace.secondary)
-        assertTrue(restored.missingPanes.contains(com.aryan.reader.shared.PdfSplitPane.PRIMARY))
+        assertTrue(restored.missingPanes.contains(io.github.fpqc.doxa.shared.PdfSplitPane.PRIMARY))
     }
 
     @Test
@@ -96,6 +96,6 @@ class IosPdfSplitWorkspaceTest {
 
         assertEquals("survivor", restored.workspace.primary?.bookId)
         assertNull(restored.workspace.secondary)
-        assertTrue(restored.missingPanes.contains(com.aryan.reader.shared.PdfSplitPane.SECONDARY))
+        assertTrue(restored.missingPanes.contains(io.github.fpqc.doxa.shared.PdfSplitPane.SECONDARY))
     }
 }

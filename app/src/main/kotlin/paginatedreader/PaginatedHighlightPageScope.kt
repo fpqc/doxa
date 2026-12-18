@@ -1,7 +1,7 @@
-package com.aryan.reader.paginatedreader
+package io.github.fpqc.doxa.paginatedreader
 
-import com.aryan.reader.epubreader.logHighlightTrace
-import com.aryan.reader.shared.UserHighlight
+import io.github.fpqc.doxa.epubreader.logHighlightTrace
+import io.github.fpqc.doxa.shared.UserHighlight
 import timber.log.Timber
 
 /**

@@ -1,10 +1,10 @@
-package com.aryan.reader
+package io.github.fpqc.doxa
 
 import android.app.Activity
 import android.app.Application
 import android.content.Context
-import com.aryan.reader.data.CloudFolderSyncRepository
-import com.aryan.reader.data.FirestoreRepository
+import io.github.fpqc.doxa.data.CloudFolderSyncRepository
+import io.github.fpqc.doxa.data.FirestoreRepository
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.Job

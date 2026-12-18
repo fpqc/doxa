@@ -1,9 +1,9 @@
-package com.aryan.reader.paginatedreader
+package io.github.fpqc.doxa.paginatedreader
 
 import androidx.compose.ui.text.font.FontStyle
 import androidx.compose.ui.text.font.FontWeight
-import com.aryan.reader.shared.detectFontVariant
-import com.aryan.reader.shared.familyFilenameSignature
+import io.github.fpqc.doxa.shared.detectFontVariant
+import io.github.fpqc.doxa.shared.familyFilenameSignature
 
 data class EpubFontSiblingCandidate(
     val filename: String,

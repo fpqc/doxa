@@ -1,23 +1,23 @@
 @file:OptIn(kotlinx.cinterop.ExperimentalForeignApi::class)
 
-package com.aryan.reader.shared.pdf
+package io.github.fpqc.doxa.shared.pdf
 
-import com.aryan.reader.shared.ios.withResolvedIosBookPathSuspend
-import com.aryan.reader.shared.pdfium.c.FPDFAnnot_GetLinkedAnnot
-import com.aryan.reader.shared.pdfium.c.FPDFAnnot_GetRect
-import com.aryan.reader.shared.pdfium.c.FPDFAnnot_GetStringValue
-import com.aryan.reader.shared.pdfium.c.FPDFAnnot_GetSubtype
-import com.aryan.reader.shared.pdfium.c.FPDFPage_CloseAnnot
-import com.aryan.reader.shared.pdfium.c.FPDFPage_GetAnnot
-import com.aryan.reader.shared.pdfium.c.FPDFPage_GetAnnotCount
-import com.aryan.reader.shared.pdfium.c.FPDF_ANNOT_LINK
-import com.aryan.reader.shared.pdfium.c.FPDF_CloseDocument
-import com.aryan.reader.shared.pdfium.c.FPDF_ClosePage
-import com.aryan.reader.shared.pdfium.c.FPDF_GetPageHeightF
-import com.aryan.reader.shared.pdfium.c.FPDF_GetPageWidthF
-import com.aryan.reader.shared.pdfium.c.FPDF_LoadDocument
-import com.aryan.reader.shared.pdfium.c.FPDF_LoadPage
-import com.aryan.reader.shared.pdfium.c.FS_RECTF
+import io.github.fpqc.doxa.shared.ios.withResolvedIosBookPathSuspend
+import io.github.fpqc.doxa.shared.pdfium.c.FPDFAnnot_GetLinkedAnnot
+import io.github.fpqc.doxa.shared.pdfium.c.FPDFAnnot_GetRect
+import io.github.fpqc.doxa.shared.pdfium.c.FPDFAnnot_GetStringValue
+import io.github.fpqc.doxa.shared.pdfium.c.FPDFAnnot_GetSubtype
+import io.github.fpqc.doxa.shared.pdfium.c.FPDFPage_CloseAnnot
+import io.github.fpqc.doxa.shared.pdfium.c.FPDFPage_GetAnnot
+import io.github.fpqc.doxa.shared.pdfium.c.FPDFPage_GetAnnotCount
+import io.github.fpqc.doxa.shared.pdfium.c.FPDF_ANNOT_LINK
+import io.github.fpqc.doxa.shared.pdfium.c.FPDF_CloseDocument
+import io.github.fpqc.doxa.shared.pdfium.c.FPDF_ClosePage
+import io.github.fpqc.doxa.shared.pdfium.c.FPDF_GetPageHeightF
+import io.github.fpqc.doxa.shared.pdfium.c.FPDF_GetPageWidthF
+import io.github.fpqc.doxa.shared.pdfium.c.FPDF_LoadDocument
+import io.github.fpqc.doxa.shared.pdfium.c.FPDF_LoadPage
+import io.github.fpqc.doxa.shared.pdfium.c.FS_RECTF
 import kotlinx.cinterop.alloc
 import kotlinx.cinterop.addressOf
 import kotlinx.cinterop.memScoped
@@ -101,7 +101,7 @@ private fun FS_RECTF.toSharedPdfBounds(pageWidth: Float, pageHeight: Float): Pdf
     return normalizedPdfPageBounds(left, bottom, right, top, pageWidth, pageHeight)
 }
 
-private fun com.aryan.reader.shared.pdfium.c.FPDF_ANNOTATION.iosPdfString(key: String): String {
+private fun io.github.fpqc.doxa.shared.pdfium.c.FPDF_ANNOTATION.iosPdfString(key: String): String {
     val byteCount = FPDFAnnot_GetStringValue(this, key, null, 0u).toInt()
     if (byteCount <= 2) return ""
     val utf16 = UShortArray((byteCount + 1) / 2)
@@ -112,7 +112,7 @@ private fun com.aryan.reader.shared.pdfium.c.FPDF_ANNOTATION.iosPdfString(key: S
     return utf16.takeWhile { it != 0.toUShort() }.map { it.toInt().toChar() }.joinToString("")
 }
 
-private fun com.aryan.reader.shared.pdfium.c.FPDF_ANNOTATION.iosPdfLinkedName(key: String): String {
+private fun io.github.fpqc.doxa.shared.pdfium.c.FPDF_ANNOTATION.iosPdfLinkedName(key: String): String {
     val linked = FPDFAnnot_GetLinkedAnnot(this, key) ?: return ""
     return try {
         linked.iosPdfString("NM")

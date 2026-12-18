@@ -1,14 +1,14 @@
-package com.aryan.reader
+package io.github.fpqc.doxa
 
 import android.net.Uri
-import com.aryan.reader.data.RecentFileItem
-import com.aryan.reader.epub.CalibreBundleResult
-import com.aryan.reader.shared.ImportResult
-import com.aryan.reader.shared.MobileReaderSessionRestoreAction
-import com.aryan.reader.shared.MobileReaderSessionRestoreCandidate
-import com.aryan.reader.shared.ReaderOpenCommand
-import com.aryan.reader.shared.ReaderSessionOrchestrator
-import com.aryan.reader.shared.mobileReaderSessionRestoreAction
+import io.github.fpqc.doxa.data.RecentFileItem
+import io.github.fpqc.doxa.epub.CalibreBundleResult
+import io.github.fpqc.doxa.shared.ImportResult
+import io.github.fpqc.doxa.shared.MobileReaderSessionRestoreAction
+import io.github.fpqc.doxa.shared.MobileReaderSessionRestoreCandidate
+import io.github.fpqc.doxa.shared.ReaderOpenCommand
+import io.github.fpqc.doxa.shared.ReaderSessionOrchestrator
+import io.github.fpqc.doxa.shared.mobileReaderSessionRestoreAction
 
 data class AndroidPreparedImport(
     val internalUri: Uri,

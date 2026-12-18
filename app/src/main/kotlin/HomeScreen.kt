@@ -16,7 +16,7 @@
  */
 @file:Suppress("DEPRECATION")
 
-package com.aryan.reader
+package io.github.fpqc.doxa
 
 import android.app.Activity
 import android.content.Context
@@ -89,23 +89,23 @@ import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import androidx.core.os.LocaleListCompat
 import androidx.navigation.NavHostController
-import com.aryan.reader.data.RecentFileItem
-import com.aryan.reader.shared.MobileStartupBehavior
-import com.aryan.reader.shared.ui.SharedDrawerAccountFooter
-import com.aryan.reader.shared.ui.SharedDrawerGroupDivider
-import com.aryan.reader.shared.ui.SharedDrawerHeader
-import com.aryan.reader.shared.ui.SharedDrawerItem
-import com.aryan.reader.shared.ui.SharedDrawerLayout
-import com.aryan.reader.shared.ui.readerString
-import com.aryan.reader.shared.ui.SharedDrawerLegalLinks
-import com.aryan.reader.shared.ui.SharedDrawerSectionLabel
-import com.aryan.reader.shared.ui.SharedDrawerSwitchRow
-import com.aryan.reader.shared.ui.SharedSpacing
-import com.aryan.reader.shared.formatMicrosUsd
-import com.aryan.reader.shared.ui.AppIcon
-import com.aryan.reader.shared.ui.SharedMobileAppDestination
-import com.aryan.reader.shared.ui.SharedMobileLanguageSelectionList
-import com.aryan.reader.shared.ui.SharedAppThemeBottomSheet
+import io.github.fpqc.doxa.data.RecentFileItem
+import io.github.fpqc.doxa.shared.MobileStartupBehavior
+import io.github.fpqc.doxa.shared.ui.SharedDrawerAccountFooter
+import io.github.fpqc.doxa.shared.ui.SharedDrawerGroupDivider
+import io.github.fpqc.doxa.shared.ui.SharedDrawerHeader
+import io.github.fpqc.doxa.shared.ui.SharedDrawerItem
+import io.github.fpqc.doxa.shared.ui.SharedDrawerLayout
+import io.github.fpqc.doxa.shared.ui.readerString
+import io.github.fpqc.doxa.shared.ui.SharedDrawerLegalLinks
+import io.github.fpqc.doxa.shared.ui.SharedDrawerSectionLabel
+import io.github.fpqc.doxa.shared.ui.SharedDrawerSwitchRow
+import io.github.fpqc.doxa.shared.ui.SharedSpacing
+import io.github.fpqc.doxa.shared.formatMicrosUsd
+import io.github.fpqc.doxa.shared.ui.AppIcon
+import io.github.fpqc.doxa.shared.ui.SharedMobileAppDestination
+import io.github.fpqc.doxa.shared.ui.SharedMobileLanguageSelectionList
+import io.github.fpqc.doxa.shared.ui.SharedAppThemeBottomSheet
 import java.text.SimpleDateFormat
 import java.util.Locale
 
@@ -129,7 +129,7 @@ fun RecentFileCard(
 ) {
     val progressPercent = item.progressPercentage?.takeIf { it > 0f }?.coerceIn(0f, 100f)?.toInt()
     val authorText = item.author?.takeIf { it.isNotBlank() && !it.equals("Unknown", ignoreCase = true) } ?: " "
-    com.aryan.reader.shared.ui.SharedAndroidHomeRecentCard(
+    io.github.fpqc.doxa.shared.ui.SharedAndroidHomeRecentCard(
         bookId = item.bookId,
         title = item.cardTitle(usePdfFileNameAsDisplayName),
         author = authorText,

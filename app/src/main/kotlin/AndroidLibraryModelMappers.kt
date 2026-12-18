@@ -1,15 +1,15 @@
-package com.aryan.reader
+package io.github.fpqc.doxa
 
-import com.aryan.reader.data.BookTagCrossRef
-import com.aryan.reader.data.RecentFileItem
-import com.aryan.reader.data.TagEntity
-import com.aryan.reader.shared.AddBooksSource
-import com.aryan.reader.shared.AppPinState
-import com.aryan.reader.shared.booksAvailableForShelfAddition
-import com.aryan.reader.shared.BookItem as SharedBookItem
-import com.aryan.reader.shared.LibraryFeatureState
-import com.aryan.reader.shared.Shelf as SharedShelf
-import com.aryan.reader.shared.compareByNatural
+import io.github.fpqc.doxa.data.BookTagCrossRef
+import io.github.fpqc.doxa.data.RecentFileItem
+import io.github.fpqc.doxa.data.TagEntity
+import io.github.fpqc.doxa.shared.AddBooksSource
+import io.github.fpqc.doxa.shared.AppPinState
+import io.github.fpqc.doxa.shared.booksAvailableForShelfAddition
+import io.github.fpqc.doxa.shared.BookItem as SharedBookItem
+import io.github.fpqc.doxa.shared.LibraryFeatureState
+import io.github.fpqc.doxa.shared.Shelf as SharedShelf
+import io.github.fpqc.doxa.shared.compareByNatural
 import java.util.LinkedHashMap
 
 internal fun ReaderScreenState.toSharedLibraryFeatureState(

@@ -1,7 +1,7 @@
-package com.aryan.reader.data
+package io.github.fpqc.doxa.data
 
 import androidx.room.Room
-import com.aryan.reader.FileType
+import io.github.fpqc.doxa.FileType
 import kotlinx.coroutines.test.runTest
 import org.junit.After
 import org.junit.Assert.assertEquals

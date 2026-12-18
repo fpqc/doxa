@@ -1,5 +1,5 @@
 // PdfAnnotationTest.kt
-package com.aryan.reader.pdf
+package io.github.fpqc.doxa.pdf
 
 import android.content.Context
 import android.content.Intent
@@ -19,8 +19,8 @@ import androidx.compose.ui.test.performTouchInput
 import androidx.test.core.app.ActivityScenario
 import androidx.test.core.app.ApplicationProvider
 import androidx.test.ext.junit.runners.AndroidJUnit4
-import com.aryan.reader.MainActivity
-import com.aryan.reader.R
+import io.github.fpqc.doxa.MainActivity
+import io.github.fpqc.doxa.R
 import com.google.common.truth.Truth.assertThat
 import org.junit.After
 import org.junit.Before

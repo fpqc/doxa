@@ -1,18 +1,18 @@
-package com.aryan.reader.pdf
+package io.github.fpqc.doxa.pdf
 
 import android.content.Context
 import android.graphics.RectF
 import android.graphics.Rect
 import android.net.Uri
 import androidx.compose.ui.graphics.Color
-import com.aryan.reader.pdf.data.PdfAnnotation
-import com.aryan.reader.pdf.data.PdfAnnotationRepository
-import com.aryan.reader.pdf.data.PdfTextBox
-import com.aryan.reader.pdf.data.VirtualPage
-import com.aryan.reader.pdf.ocr.OcrBlock
-import com.aryan.reader.pdf.ocr.OcrElement
-import com.aryan.reader.pdf.ocr.OcrLine
-import com.aryan.reader.pdf.ocr.OcrResult
+import io.github.fpqc.doxa.pdf.data.PdfAnnotation
+import io.github.fpqc.doxa.pdf.data.PdfAnnotationRepository
+import io.github.fpqc.doxa.pdf.data.PdfTextBox
+import io.github.fpqc.doxa.pdf.data.VirtualPage
+import io.github.fpqc.doxa.pdf.ocr.OcrBlock
+import io.github.fpqc.doxa.pdf.ocr.OcrElement
+import io.github.fpqc.doxa.pdf.ocr.OcrLine
+import io.github.fpqc.doxa.pdf.ocr.OcrResult
 import kotlinx.coroutines.test.runTest
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse

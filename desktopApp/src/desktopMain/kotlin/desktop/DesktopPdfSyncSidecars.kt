@@ -1,12 +1,12 @@
-package com.aryan.reader.desktop
+package io.github.fpqc.doxa.desktop
 
-import com.aryan.reader.shared.BookItem
-import com.aryan.reader.shared.FileType
-import com.aryan.reader.shared.pdf.SharedPdfAnnotationSerializer
-import com.aryan.reader.shared.pdf.SharedPdfAnnotationSidecarCodec
-import com.aryan.reader.shared.pdf.SharedPdfBookmark
-import com.aryan.reader.shared.pdf.SharedPdfBookmarkSerializer
-import com.aryan.reader.shared.pdf.SharedPdfRichTextSerializer
+import io.github.fpqc.doxa.shared.BookItem
+import io.github.fpqc.doxa.shared.FileType
+import io.github.fpqc.doxa.shared.pdf.SharedPdfAnnotationSerializer
+import io.github.fpqc.doxa.shared.pdf.SharedPdfAnnotationSidecarCodec
+import io.github.fpqc.doxa.shared.pdf.SharedPdfBookmark
+import io.github.fpqc.doxa.shared.pdf.SharedPdfBookmarkSerializer
+import io.github.fpqc.doxa.shared.pdf.SharedPdfRichTextSerializer
 import kotlinx.serialization.encodeToString
 import kotlinx.serialization.json.Json
 import kotlinx.serialization.json.JsonArray

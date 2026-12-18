@@ -1,4 +1,4 @@
-package com.aryan.reader.shared.reader
+package io.github.fpqc.doxa.shared.reader
 
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.text.font.FontWeight
@@ -6,8 +6,8 @@ import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.TextUnitType
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
-import com.aryan.reader.paginatedreader.SemanticParagraph
-import com.aryan.reader.paginatedreader.SemanticSpan
+import io.github.fpqc.doxa.paginatedreader.SemanticParagraph
+import io.github.fpqc.doxa.paginatedreader.SemanticSpan
 import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertTrue
@@ -80,14 +80,14 @@ class SharedSemanticCssCascadeTest {
             parseSharedSemanticCss(
                 mapOf("book.css" to "h1 .ti-first { display: block; } h1 .ti-second { display: block; }")
             )
-        ).single() as com.aryan.reader.paginatedreader.SemanticTextBlock
+        ).single() as io.github.fpqc.doxa.paginatedreader.SemanticTextBlock
 
         assertEquals("Navigation:\nMap & Compass", block.text)
 
         val inline = sharedEpubHtmlToSemanticBlocks(
             """<h1><span class="ti-first">Navigation:</span> <span class="ti-second">Map &amp; Compass</span></h1>""",
             SharedSemanticCssSnapshot.EMPTY
-        ).single() as com.aryan.reader.paginatedreader.SemanticTextBlock
+        ).single() as io.github.fpqc.doxa.paginatedreader.SemanticTextBlock
         assertEquals("Navigation: Map & Compass", inline.text)
     }
 
@@ -307,18 +307,18 @@ class SharedSemanticCssCascadeTest {
         assertEquals(TextAlign.Center, block.style.paragraphStyle.textAlign)
     }
 
-    private fun com.aryan.reader.paginatedreader.SemanticBlock.pageTextForCssStability(): String {
+    private fun io.github.fpqc.doxa.paginatedreader.SemanticBlock.pageTextForCssStability(): String {
         return when (this) {
             is SemanticParagraph -> "$text|$cfi|$startCharOffsetInSource|$blockIndex"
-            is com.aryan.reader.paginatedreader.SemanticHeader -> "$text|$cfi|$startCharOffsetInSource|$blockIndex"
+            is io.github.fpqc.doxa.paginatedreader.SemanticHeader -> "$text|$cfi|$startCharOffsetInSource|$blockIndex"
             else -> "${this::class.simpleName}|$blockIndex"
         }
     }
 
-    private fun com.aryan.reader.paginatedreader.SemanticBlock.blockCfiForCssStability(): String? {
+    private fun io.github.fpqc.doxa.paginatedreader.SemanticBlock.blockCfiForCssStability(): String? {
         return when (this) {
             is SemanticParagraph -> cfi
-            is com.aryan.reader.paginatedreader.SemanticHeader -> cfi
+            is io.github.fpqc.doxa.paginatedreader.SemanticHeader -> cfi
             else -> null
         }
     }

@@ -1,9 +1,9 @@
-package com.aryan.reader.desktop
+package io.github.fpqc.doxa.desktop
 
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.unit.IntOffset
 import androidx.compose.ui.unit.IntSize
-import com.aryan.reader.shared.ReaderLocator
+import io.github.fpqc.doxa.shared.ReaderLocator
 
 private const val PdfZoomPerfLogTag = "EpistemePdfZoomPerf"
 private const val PdfZoomSettleLogTag = "EpistemePdfZoomSettle"

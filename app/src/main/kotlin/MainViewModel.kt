@@ -20,9 +20,9 @@
 // MainViewModel.kt
 @file:Suppress("DEPRECATION", "ANNOTATION_WILL_BE_APPLIED_ALSO_TO_PROPERTY_OR_FIELD")
 
-package com.aryan.reader
+package io.github.fpqc.doxa
 
-import com.aryan.reader.paginatedreader.data.CapturedPosition
+import io.github.fpqc.doxa.paginatedreader.data.CapturedPosition
 import android.app.Activity
 import android.app.Application
 import android.content.Context
@@ -32,8 +32,8 @@ import android.database.Cursor
 import android.graphics.Bitmap
 import android.net.Uri
 import android.os.Build
-import com.aryan.reader.audiobook.NowListeningHost
-import com.aryan.reader.tts.TtsController
+import io.github.fpqc.doxa.audiobook.NowListeningHost
+import io.github.fpqc.doxa.tts.TtsController
 import android.provider.DocumentsContract
 import android.provider.OpenableColumns
 import androidx.annotation.OptIn
@@ -51,154 +51,154 @@ import androidx.media3.common.util.UnstableApi
 import androidx.work.ExistingWorkPolicy
 import androidx.work.OneTimeWorkRequestBuilder
 import androidx.work.WorkInfo
-import com.aryan.reader.data.BookMetadata
-import com.aryan.reader.data.BookMetadataEdit
-import com.aryan.reader.data.CloudBookDeletePersistence
-import com.aryan.reader.data.CloudflareRepository
-import com.aryan.reader.data.AppDatabase
-import com.aryan.reader.data.CloudFolderSyncRepository
-import com.aryan.reader.data.CloudFolderSafScanner
-import com.aryan.reader.data.CloudFolderLocalInventory
-import com.aryan.reader.data.CloudFolderLocalInventoryState
-import com.aryan.reader.data.DriveFile
-import com.aryan.reader.data.CustomFontEntity
-import com.aryan.reader.data.FeedbackRepository
-import com.aryan.reader.data.FirestoreRepository
-import com.aryan.reader.data.FontMetadata
-import com.aryan.reader.data.FontsRepository
-import com.aryan.reader.data.GoogleDriveRepository
-import com.aryan.reader.data.LocalSyncUtils
-import com.aryan.reader.data.PurchaseEntity
-import com.aryan.reader.data.PERSISTED_URI_GRANT_FLAGS
-import com.aryan.reader.data.RecentFileItem
-import com.aryan.reader.data.RecentFilesRepository
-import com.aryan.reader.data.RemoteConfigRepository
-import com.aryan.reader.data.ShelfMetadata
-import com.aryan.reader.data.TagEntity
-import com.aryan.reader.data.effectiveAnnotationModifiedTimestamp
-import com.aryan.reader.data.effectiveReadingPositionModifiedTimestamp
-import com.aryan.reader.data.getUri
-import com.aryan.reader.data.toBookMetadata
-import com.aryan.reader.data.toRecentFileItem
-import com.aryan.reader.epub.CalibreBundleExtractor
-import com.aryan.reader.epub.CalibreBundleResult
-import com.aryan.reader.epub.EpubBook
-import com.aryan.reader.epub.EpubParser
-import com.aryan.reader.epub.ImportedFileCache
-import com.aryan.reader.epub.MobiParser
-import com.aryan.reader.epub.SingleFileImporter
-import com.aryan.reader.search.GlobalSearchIndexRequest
-import com.aryan.reader.search.GlobalSearchIndexer
-import com.aryan.reader.search.GlobalSearchLog
-import com.aryan.reader.search.brief
-import com.aryan.reader.search.GlobalSearchSession
-import com.aryan.reader.shared.search.SharedGlobalSearchBookResult
-import com.aryan.reader.shared.search.SharedGlobalSearchPolicy
-import com.aryan.reader.shared.search.SharedLibrarySearchDeepLink
+import io.github.fpqc.doxa.data.BookMetadata
+import io.github.fpqc.doxa.data.BookMetadataEdit
+import io.github.fpqc.doxa.data.CloudBookDeletePersistence
+import io.github.fpqc.doxa.data.CloudflareRepository
+import io.github.fpqc.doxa.data.AppDatabase
+import io.github.fpqc.doxa.data.CloudFolderSyncRepository
+import io.github.fpqc.doxa.data.CloudFolderSafScanner
+import io.github.fpqc.doxa.data.CloudFolderLocalInventory
+import io.github.fpqc.doxa.data.CloudFolderLocalInventoryState
+import io.github.fpqc.doxa.data.DriveFile
+import io.github.fpqc.doxa.data.CustomFontEntity
+import io.github.fpqc.doxa.data.FeedbackRepository
+import io.github.fpqc.doxa.data.FirestoreRepository
+import io.github.fpqc.doxa.data.FontMetadata
+import io.github.fpqc.doxa.data.FontsRepository
+import io.github.fpqc.doxa.data.GoogleDriveRepository
+import io.github.fpqc.doxa.data.LocalSyncUtils
+import io.github.fpqc.doxa.data.PurchaseEntity
+import io.github.fpqc.doxa.data.PERSISTED_URI_GRANT_FLAGS
+import io.github.fpqc.doxa.data.RecentFileItem
+import io.github.fpqc.doxa.data.RecentFilesRepository
+import io.github.fpqc.doxa.data.RemoteConfigRepository
+import io.github.fpqc.doxa.data.ShelfMetadata
+import io.github.fpqc.doxa.data.TagEntity
+import io.github.fpqc.doxa.data.effectiveAnnotationModifiedTimestamp
+import io.github.fpqc.doxa.data.effectiveReadingPositionModifiedTimestamp
+import io.github.fpqc.doxa.data.getUri
+import io.github.fpqc.doxa.data.toBookMetadata
+import io.github.fpqc.doxa.data.toRecentFileItem
+import io.github.fpqc.doxa.epub.CalibreBundleExtractor
+import io.github.fpqc.doxa.epub.CalibreBundleResult
+import io.github.fpqc.doxa.epub.EpubBook
+import io.github.fpqc.doxa.epub.EpubParser
+import io.github.fpqc.doxa.epub.ImportedFileCache
+import io.github.fpqc.doxa.epub.MobiParser
+import io.github.fpqc.doxa.epub.SingleFileImporter
+import io.github.fpqc.doxa.search.GlobalSearchIndexRequest
+import io.github.fpqc.doxa.search.GlobalSearchIndexer
+import io.github.fpqc.doxa.search.GlobalSearchLog
+import io.github.fpqc.doxa.search.brief
+import io.github.fpqc.doxa.search.GlobalSearchSession
+import io.github.fpqc.doxa.shared.search.SharedGlobalSearchBookResult
+import io.github.fpqc.doxa.shared.search.SharedGlobalSearchPolicy
+import io.github.fpqc.doxa.shared.search.SharedLibrarySearchDeepLink
 import java.util.concurrent.atomic.AtomicInteger
-import com.aryan.reader.epub.hasReadableExtractedContent
-import com.aryan.reader.ml.ISpeechBubbleDetector
-import com.aryan.reader.ml.SpeechBubble
-import com.aryan.reader.ml.SpeechBubbleDetector
-import com.aryan.reader.paginatedreader.Locator
-import com.aryan.reader.paginatedreader.data.BookCacheDatabase
-import com.aryan.reader.shared.search.SharedGlobalSearchHit
-import com.aryan.reader.paginatedreader.data.BookProcessingWorker
-import com.aryan.reader.pdf.PdfCoverGenerator
-import com.aryan.reader.pdf.PDF_BLANK_PAGE_PERSISTENCE_TAG
-import com.aryan.reader.pdf.PdfHighlightColor
-import com.aryan.reader.pdf.PdfUserHighlight
-import com.aryan.reader.pdf.toSharedPdfHighlightAnnotation
-import com.aryan.reader.pdf.PdfiumCoreProvider
-import com.aryan.reader.pdf.PdfiumEngineProvider
-import com.aryan.reader.pdf.PdfiumAnnotationExporter
-import com.aryan.reader.pdf.ReflowWorker
-import com.aryan.reader.pdf.pdfLayoutDebugSummary
-import com.aryan.reader.pdf.remapPdfAnnotationsForLayoutChange
-import com.aryan.reader.pdf.remapPdfBookmarksJsonForLayoutChange
-import com.aryan.reader.pdf.data.PageLayoutRepository
-import com.aryan.reader.pdf.data.PdfAnnotation
-import com.aryan.reader.pdf.data.PdfAnnotationRepository
-import com.aryan.reader.pdf.data.PdfHighlightRepository
-import com.aryan.reader.pdf.data.PdfTextBox
-import com.aryan.reader.pdf.data.PdfTextBoxRepository
-import com.aryan.reader.pdf.data.PdfTextRepository
-import com.aryan.reader.pdf.data.VirtualPage
-import com.aryan.reader.pptx.PptxCoverGenerator
-import com.aryan.reader.shared.AnnotationExportDocument
-import com.aryan.reader.shared.AnnotationExportFormat
-import com.aryan.reader.shared.AnnotationExportFormatter
-import com.aryan.reader.shared.AndroidShareArtifactManager
-import com.aryan.reader.shared.CloudBookTombstone
-import com.aryan.reader.shared.CloudFolderDeviceBinding
-import com.aryan.reader.shared.compareNatural
-import com.aryan.reader.shared.keepNonEmptyJson
-import com.aryan.reader.shared.CloudFolderConflictResolution
-import com.aryan.reader.shared.CloudFolderConflictUiItem
-import com.aryan.reader.shared.CloudFolderIncomingChoice
-import com.aryan.reader.shared.CloudFolderIncomingFolderPrompt
-import com.aryan.reader.shared.CloudFolderMaterializationMode
-import com.aryan.reader.shared.CloudFolderPermissionState
-import com.aryan.reader.shared.CloudFolderRoot
-import com.aryan.reader.shared.CloudFolderRootStats
-import com.aryan.reader.shared.CloudFolderSyncDirection
-import com.aryan.reader.shared.CloudFolderSyncProgress
-import com.aryan.reader.shared.CloudFolderSyncSelection
-import com.aryan.reader.shared.CloudMaintenanceCoordinator
-import com.aryan.reader.shared.CloudMaintenanceIntent
-import com.aryan.reader.shared.CloudMaintenanceResult
-import com.aryan.reader.shared.EpubAnnotationSerializer
-import com.aryan.reader.shared.SharedFileCapabilities
-import com.aryan.reader.shared.SharedGoogleFontsDownloadOutcome
-import com.aryan.reader.shared.googleFontCatalogEntry
-import com.aryan.reader.shared.googleFontDownloadExtension
-import com.aryan.reader.shared.googleFontDownloadUrlFromCss
-import com.aryan.reader.shared.SharedLibraryEditor
-import com.aryan.reader.shared.SharedImportOutcomeCounts
-import com.aryan.reader.shared.SharedImportPlanner
-import com.aryan.reader.shared.MobileStartupBehavior
-import com.aryan.reader.shared.mobileStartupBehaviorAllowsReaderRestore
-import com.aryan.reader.shared.MobileImportOutcome
-import com.aryan.reader.shared.record
-import com.aryan.reader.shared.MobileExternalFileCloseAction
-import com.aryan.reader.shared.mobileExternalFileCloseAction
-import com.aryan.reader.shared.MobileReaderSessionRestoreAction
-import com.aryan.reader.shared.MAX_SYNCED_FOLDER_COUNT
-import com.aryan.reader.shared.AppTabGroup
-import com.aryan.reader.shared.MAX_OPEN_TABS_PER_KIND
-import com.aryan.reader.shared.ReaderTabKind
-import com.aryan.reader.shared.canOpenMobileTab
-import com.aryan.reader.shared.isDerivedReflowBookId
-import com.aryan.reader.shared.readerTabKind
-import com.aryan.reader.shared.SyncedFolderAddDecision
-import com.aryan.reader.shared.AppShelfAction
-import com.aryan.reader.shared.AppReaderSessionAction
-import com.aryan.reader.shared.PdfSplitOrientation
-import com.aryan.reader.shared.PdfSplitPane
-import com.aryan.reader.shared.PdfSplitPaneState
-import com.aryan.reader.shared.PdfSplitWorkspaceAction
-import com.aryan.reader.shared.PdfSplitWorkspaceJson
-import com.aryan.reader.shared.PdfSplitWorkspaceState
-import com.aryan.reader.shared.recoverMissingPanes
-import com.aryan.reader.shared.samePdfDocument
-import com.aryan.reader.shared.cloudFolderRootId
-import com.aryan.reader.shared.syncedFolderAddDecision
-import com.aryan.reader.shared.withSyncedFolder
-import com.aryan.reader.shared.withoutSyncedFolder
-import com.aryan.reader.shared.withSyncedFolderFileTypes
-import com.aryan.reader.shared.withSyncedFolderLocalSync
-import com.aryan.reader.shared.pdf.SharedPdfAnnotationSidecarCodec
-import com.aryan.reader.shared.shouldApplyRemoteCloudBookMetadataUpdate
-import com.aryan.reader.shared.shouldDownloadRemoteCloudBookContent
-import com.aryan.reader.shared.shouldUploadLocalCloudBookContent
-import com.aryan.reader.shared.shouldUploadLocalCloudBookMetadataUpdate
-import com.aryan.reader.shared.sharedCloudBookContentFileName
-import com.aryan.reader.shared.DoxaThemeSeed
-import com.aryan.reader.shared.AppAction as SharedAppAction
-import com.aryan.reader.shared.LibraryAction as SharedLibraryAction
-import com.aryan.reader.shared.LibraryTagPolicy
-import com.aryan.reader.shared.NavigationEvent
-import com.aryan.reader.shared.reduce
+import io.github.fpqc.doxa.epub.hasReadableExtractedContent
+import io.github.fpqc.doxa.ml.ISpeechBubbleDetector
+import io.github.fpqc.doxa.ml.SpeechBubble
+import io.github.fpqc.doxa.ml.SpeechBubbleDetector
+import io.github.fpqc.doxa.paginatedreader.Locator
+import io.github.fpqc.doxa.paginatedreader.data.BookCacheDatabase
+import io.github.fpqc.doxa.shared.search.SharedGlobalSearchHit
+import io.github.fpqc.doxa.paginatedreader.data.BookProcessingWorker
+import io.github.fpqc.doxa.pdf.PdfCoverGenerator
+import io.github.fpqc.doxa.pdf.PDF_BLANK_PAGE_PERSISTENCE_TAG
+import io.github.fpqc.doxa.pdf.PdfHighlightColor
+import io.github.fpqc.doxa.pdf.PdfUserHighlight
+import io.github.fpqc.doxa.pdf.toSharedPdfHighlightAnnotation
+import io.github.fpqc.doxa.pdf.PdfiumCoreProvider
+import io.github.fpqc.doxa.pdf.PdfiumEngineProvider
+import io.github.fpqc.doxa.pdf.PdfiumAnnotationExporter
+import io.github.fpqc.doxa.pdf.ReflowWorker
+import io.github.fpqc.doxa.pdf.pdfLayoutDebugSummary
+import io.github.fpqc.doxa.pdf.remapPdfAnnotationsForLayoutChange
+import io.github.fpqc.doxa.pdf.remapPdfBookmarksJsonForLayoutChange
+import io.github.fpqc.doxa.pdf.data.PageLayoutRepository
+import io.github.fpqc.doxa.pdf.data.PdfAnnotation
+import io.github.fpqc.doxa.pdf.data.PdfAnnotationRepository
+import io.github.fpqc.doxa.pdf.data.PdfHighlightRepository
+import io.github.fpqc.doxa.pdf.data.PdfTextBox
+import io.github.fpqc.doxa.pdf.data.PdfTextBoxRepository
+import io.github.fpqc.doxa.pdf.data.PdfTextRepository
+import io.github.fpqc.doxa.pdf.data.VirtualPage
+import io.github.fpqc.doxa.pptx.PptxCoverGenerator
+import io.github.fpqc.doxa.shared.AnnotationExportDocument
+import io.github.fpqc.doxa.shared.AnnotationExportFormat
+import io.github.fpqc.doxa.shared.AnnotationExportFormatter
+import io.github.fpqc.doxa.shared.AndroidShareArtifactManager
+import io.github.fpqc.doxa.shared.CloudBookTombstone
+import io.github.fpqc.doxa.shared.CloudFolderDeviceBinding
+import io.github.fpqc.doxa.shared.compareNatural
+import io.github.fpqc.doxa.shared.keepNonEmptyJson
+import io.github.fpqc.doxa.shared.CloudFolderConflictResolution
+import io.github.fpqc.doxa.shared.CloudFolderConflictUiItem
+import io.github.fpqc.doxa.shared.CloudFolderIncomingChoice
+import io.github.fpqc.doxa.shared.CloudFolderIncomingFolderPrompt
+import io.github.fpqc.doxa.shared.CloudFolderMaterializationMode
+import io.github.fpqc.doxa.shared.CloudFolderPermissionState
+import io.github.fpqc.doxa.shared.CloudFolderRoot
+import io.github.fpqc.doxa.shared.CloudFolderRootStats
+import io.github.fpqc.doxa.shared.CloudFolderSyncDirection
+import io.github.fpqc.doxa.shared.CloudFolderSyncProgress
+import io.github.fpqc.doxa.shared.CloudFolderSyncSelection
+import io.github.fpqc.doxa.shared.CloudMaintenanceCoordinator
+import io.github.fpqc.doxa.shared.CloudMaintenanceIntent
+import io.github.fpqc.doxa.shared.CloudMaintenanceResult
+import io.github.fpqc.doxa.shared.EpubAnnotationSerializer
+import io.github.fpqc.doxa.shared.SharedFileCapabilities
+import io.github.fpqc.doxa.shared.SharedGoogleFontsDownloadOutcome
+import io.github.fpqc.doxa.shared.googleFontCatalogEntry
+import io.github.fpqc.doxa.shared.googleFontDownloadExtension
+import io.github.fpqc.doxa.shared.googleFontDownloadUrlFromCss
+import io.github.fpqc.doxa.shared.SharedLibraryEditor
+import io.github.fpqc.doxa.shared.SharedImportOutcomeCounts
+import io.github.fpqc.doxa.shared.SharedImportPlanner
+import io.github.fpqc.doxa.shared.MobileStartupBehavior
+import io.github.fpqc.doxa.shared.mobileStartupBehaviorAllowsReaderRestore
+import io.github.fpqc.doxa.shared.MobileImportOutcome
+import io.github.fpqc.doxa.shared.record
+import io.github.fpqc.doxa.shared.MobileExternalFileCloseAction
+import io.github.fpqc.doxa.shared.mobileExternalFileCloseAction
+import io.github.fpqc.doxa.shared.MobileReaderSessionRestoreAction
+import io.github.fpqc.doxa.shared.MAX_SYNCED_FOLDER_COUNT
+import io.github.fpqc.doxa.shared.AppTabGroup
+import io.github.fpqc.doxa.shared.MAX_OPEN_TABS_PER_KIND
+import io.github.fpqc.doxa.shared.ReaderTabKind
+import io.github.fpqc.doxa.shared.canOpenMobileTab
+import io.github.fpqc.doxa.shared.isDerivedReflowBookId
+import io.github.fpqc.doxa.shared.readerTabKind
+import io.github.fpqc.doxa.shared.SyncedFolderAddDecision
+import io.github.fpqc.doxa.shared.AppShelfAction
+import io.github.fpqc.doxa.shared.AppReaderSessionAction
+import io.github.fpqc.doxa.shared.PdfSplitOrientation
+import io.github.fpqc.doxa.shared.PdfSplitPane
+import io.github.fpqc.doxa.shared.PdfSplitPaneState
+import io.github.fpqc.doxa.shared.PdfSplitWorkspaceAction
+import io.github.fpqc.doxa.shared.PdfSplitWorkspaceJson
+import io.github.fpqc.doxa.shared.PdfSplitWorkspaceState
+import io.github.fpqc.doxa.shared.recoverMissingPanes
+import io.github.fpqc.doxa.shared.samePdfDocument
+import io.github.fpqc.doxa.shared.cloudFolderRootId
+import io.github.fpqc.doxa.shared.syncedFolderAddDecision
+import io.github.fpqc.doxa.shared.withSyncedFolder
+import io.github.fpqc.doxa.shared.withoutSyncedFolder
+import io.github.fpqc.doxa.shared.withSyncedFolderFileTypes
+import io.github.fpqc.doxa.shared.withSyncedFolderLocalSync
+import io.github.fpqc.doxa.shared.pdf.SharedPdfAnnotationSidecarCodec
+import io.github.fpqc.doxa.shared.shouldApplyRemoteCloudBookMetadataUpdate
+import io.github.fpqc.doxa.shared.shouldDownloadRemoteCloudBookContent
+import io.github.fpqc.doxa.shared.shouldUploadLocalCloudBookContent
+import io.github.fpqc.doxa.shared.shouldUploadLocalCloudBookMetadataUpdate
+import io.github.fpqc.doxa.shared.sharedCloudBookContentFileName
+import io.github.fpqc.doxa.shared.DoxaThemeSeed
+import io.github.fpqc.doxa.shared.AppAction as SharedAppAction
+import io.github.fpqc.doxa.shared.LibraryAction as SharedLibraryAction
+import io.github.fpqc.doxa.shared.LibraryTagPolicy
+import io.github.fpqc.doxa.shared.NavigationEvent
+import io.github.fpqc.doxa.shared.reduce
 import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.CoroutineStart
 import kotlinx.coroutines.Dispatchers
@@ -423,12 +423,12 @@ open class MainViewModel(application: Application) : AndroidViewModel(applicatio
      * race the bookkeeping itself.
      */
     private val pendingReaderStateSaveJobs = ConcurrentHashMap<String, Job>()
-    internal val annotationWrites = com.aryan.reader.epubreader.AnnotationWrites(viewModelScope)
+    internal val annotationWrites = io.github.fpqc.doxa.epubreader.AnnotationWrites(viewModelScope)
     private val pendingBookmarkSaveJobs = ConcurrentHashMap<String, Job>()
     private val bookmarkSaveMutex = Mutex()
     private val bookmarkSaveRevisions = mutableMapOf<String, Long>()
 
-    private var panelDetector: com.aryan.reader.ml.IPanelDetector? = null
+    private var panelDetector: io.github.fpqc.doxa.ml.IPanelDetector? = null
     private var speechBubbleDetector: ISpeechBubbleDetector? = null
 
     /**
@@ -468,17 +468,17 @@ open class MainViewModel(application: Application) : AndroidViewModel(applicatio
     private val speechBubbleCache = ConcurrentHashMap<SpeechBubbleCacheKey, List<CachedSpeechBubble>>()
     private val speechBubbleDetectionJobs = ConcurrentHashMap<SpeechBubbleCacheKey, Deferred<List<CachedSpeechBubble>>>()
 
-    private fun getOrInitDetector(context: Context): com.aryan.reader.ml.IPanelDetector? {
+    private fun getOrInitDetector(context: Context): io.github.fpqc.doxa.ml.IPanelDetector? {
         if (panelDetector == null && BuildConfig.DEBUG) {
             val modelFile = File(context.getExternalFilesDir(null), "best_float16.tflite")
             if (modelFile.exists()) {
                 try {
                     val clazz = Class.forName(
-                        "com.aryan.reader.ml.ComicPanelDetector",
+                        "io.github.fpqc.doxa.ml.ComicPanelDetector",
                         false,
                         context.classLoader
                     )
-                    panelDetector = clazz.getConstructor(File::class.java).newInstance(modelFile) as com.aryan.reader.ml.IPanelDetector
+                    panelDetector = clazz.getConstructor(File::class.java).newInstance(modelFile) as io.github.fpqc.doxa.ml.IPanelDetector
                 } catch (e: Exception) {
                     Timber.e(e, "Failed to instantiate ComicPanelDetector via reflection")
                 }
@@ -592,7 +592,7 @@ open class MainViewModel(application: Application) : AndroidViewModel(applicatio
                     }
                     Timber.d("CBZ copied to cache successfully. Opening archive...")
 
-                    val archiveDoc = com.aryan.reader.pdf.ArchiveDocumentWrapper(cacheFile)
+                    val archiveDoc = io.github.fpqc.doxa.pdf.ArchiveDocumentWrapper(cacheFile)
                     val totalPages = archiveDoc.getPageCount()
                     Timber.d("Archive opened. Total pages: $totalPages")
 
@@ -808,7 +808,7 @@ open class MainViewModel(application: Application) : AndroidViewModel(applicatio
             ),
             mainScreenStartPage = prefs.getInt(KEY_MAIN_SCREEN_START_PAGE, 0).coerceIn(0, 2),
             unifiedLibrarySection = prefs.getInt(KEY_UNIFIED_LIBRARY_SECTION, 0)
-                .coerceIn(0, com.aryan.reader.shared.ui.MobileUnifiedLibrarySection.MAX_PERSISTED_VALUE),
+                .coerceIn(0, io.github.fpqc.doxa.shared.ui.MobileUnifiedLibrarySection.MAX_PERSISTED_VALUE),
             unifiedLibraryListView = prefs.getBoolean(KEY_UNIFIED_LIBRARY_LIST_VIEW, false),
             unifiedShelfListView = prefs.getBoolean(KEY_UNIFIED_LIBRARY_SHELF_LIST_VIEW, true),
             pdfSplitWorkspace = restoredPdfSplitWorkspace,
@@ -938,7 +938,7 @@ open class MainViewModel(application: Application) : AndroidViewModel(applicatio
             if (bundleResult != null) {
                 return@withContext AndroidPreparedImport(
                     internalUri = bundleResult.internalBookUri,
-                    result = com.aryan.reader.shared.ImportResult(
+                    result = io.github.fpqc.doxa.shared.ImportResult(
                         uriString = bundleResult.internalBookUri.toString(),
                         bookId = hash,
                         type = bundleResult.type,
@@ -956,7 +956,7 @@ open class MainViewModel(application: Application) : AndroidViewModel(applicatio
         val internalUri = internalFile.toUri()
         return@withContext AndroidPreparedImport(
             internalUri = internalUri,
-            result = com.aryan.reader.shared.ImportResult(internalUri.toString(), hash, type),
+            result = io.github.fpqc.doxa.shared.ImportResult(internalUri.toString(), hash, type),
         )
     }
 
@@ -2871,7 +2871,7 @@ open class MainViewModel(application: Application) : AndroidViewModel(applicatio
         device = syncDeviceLogLabel(),
         local = local?.cloudSyncTraceSummary("local"),
         remote = when (remote) {
-            is com.aryan.reader.data.BookMetadata -> remote.cloudSyncTraceSummary("remote")
+            is io.github.fpqc.doxa.data.BookMetadata -> remote.cloudSyncTraceSummary("remote")
             is RecentFileItem -> remote.cloudSyncTraceSummary("remote")
             else -> null
         },
@@ -2910,7 +2910,7 @@ open class MainViewModel(application: Application) : AndroidViewModel(applicatio
         viewModelScope.launch(Dispatchers.IO) {
             try {
                 val token = getAuthToken() ?: return@launch
-                val base = com.aryan.reader.tts.googleCloudWorkerTtsUrl.trim().removeSuffix("/")
+                val base = io.github.fpqc.doxa.tts.googleCloudWorkerTtsUrl.trim().removeSuffix("/")
                 if (base.isBlank()) return@launch
                 val connection = java.net.URL("$base/v2/migrate").openConnection() as java.net.HttpURLConnection
                 try {
@@ -3012,24 +3012,24 @@ open class MainViewModel(application: Application) : AndroidViewModel(applicatio
 
             when (val deviceStatus =
                 firestoreRepository.getDeviceStatus(currentUser.uid, deviceId)) {
-                is com.aryan.reader.data.DeviceStatus.Active -> {
+                is io.github.fpqc.doxa.data.DeviceStatus.Active -> {
                     Timber.d("Device is active. Updating last seen.")
                     firestoreRepository.updateDeviceLastSeen(currentUser.uid, deviceId)
                 }
 
-                is com.aryan.reader.data.DeviceStatus.Revoked -> {
+                is io.github.fpqc.doxa.data.DeviceStatus.Revoked -> {
                     Timber.w("Device has been revoked. Signing out.")
                     firestoreRepository.deleteDevice(currentUser.uid, deviceId) // Clean up
                     signOut()
                     showBanner(appContext.getString(R.string.banner_device_removed))
                 }
 
-                is com.aryan.reader.data.DeviceStatus.NotFound -> {
+                is io.github.fpqc.doxa.data.DeviceStatus.NotFound -> {
                     Timber.d("Device not found during verification. Triggering full registration.")
                     registerOrUpdateDeviceOnSignIn(currentUser.uid)
                 }
 
-                is com.aryan.reader.data.DeviceStatus.Error -> {
+                is io.github.fpqc.doxa.data.DeviceStatus.Error -> {
                     Timber.e(deviceStatus.exception, "Error checking device status.")
                     _internalState.update {
                         it.copy(
@@ -3106,7 +3106,7 @@ open class MainViewModel(application: Application) : AndroidViewModel(applicatio
         sourceUri: Uri,
         destUri: Uri,
         annotations: Map<Int, List<PdfAnnotation>>,
-        richTextPageLayouts: List<com.aryan.reader.pdf.PageTextLayout>? = null,
+        richTextPageLayouts: List<io.github.fpqc.doxa.pdf.PageTextLayout>? = null,
         textBoxes: List<PdfTextBox>? = null,
         highlights: List<PdfUserHighlight>? = null,
         customHighlightColors: Map<PdfHighlightColor, Color> = emptyMap(),
@@ -3328,7 +3328,7 @@ open class MainViewModel(application: Application) : AndroidViewModel(applicatio
         activityContext: Context,
         sourceUri: Uri,
         annotations: Map<Int, List<PdfAnnotation>>,
-        richTextPageLayouts: List<com.aryan.reader.pdf.PageTextLayout>? = null,
+        richTextPageLayouts: List<io.github.fpqc.doxa.pdf.PageTextLayout>? = null,
         textBoxes: List<PdfTextBox>? = null,
         highlights: List<PdfUserHighlight>? = null,
         customHighlightColors: Map<PdfHighlightColor, Color> = emptyMap(),
@@ -4608,7 +4608,7 @@ open class MainViewModel(application: Application) : AndroidViewModel(applicatio
                             cloudFolderAppRootDirectory(appContext.filesDir, rootId)
                         }.getOrNull()
                         if (appRoot == null) {
-                            com.aryan.reader.data.CloudFolderSafInventoryResult(
+                            io.github.fpqc.doxa.data.CloudFolderSafInventoryResult(
                                 fileCount = 0,
                                 directoryCount = 0,
                                 totalBytes = 0L,
@@ -4749,7 +4749,7 @@ open class MainViewModel(application: Application) : AndroidViewModel(applicatio
                     rootId = rootId,
                     // A configured local source is a mirror on this device;
                     // incoming roots choose other materialization modes.
-                    materializationMode = com.aryan.reader.shared.CloudFolderMaterializationMode.LOCAL_MIRROR,
+                    materializationMode = io.github.fpqc.doxa.shared.CloudFolderMaterializationMode.LOCAL_MIRROR,
                 )
             } catch (error: Exception) {
                 Timber.w(error, "Unable to register local cloud-folder root=$rootId")
@@ -4840,7 +4840,7 @@ open class MainViewModel(application: Application) : AndroidViewModel(applicatio
                             localUri = newFolder.uriString,
                             name = newFolder.name,
                             rootId = newFolder.cloudRootId,
-                            materializationMode = com.aryan.reader.shared.CloudFolderMaterializationMode.LOCAL_MIRROR,
+                            materializationMode = io.github.fpqc.doxa.shared.CloudFolderMaterializationMode.LOCAL_MIRROR,
                         )
                         if (!indexInLibrary) {
                             // The cloud-folder picker is an explicit opt-in.
@@ -8671,7 +8671,7 @@ open class MainViewModel(application: Application) : AndroidViewModel(applicatio
                 if (wipeProtection) {
                     val existingResult = runCatching { bookStore.getFileByBookId(bookId)?.bookmarksJson }
                     if (existingResult.isSuccess &&
-                        com.aryan.reader.shared.shouldSkipBookmarkSave(existingResult.getOrNull(), bookmarksJson)
+                        io.github.fpqc.doxa.shared.shouldSkipBookmarkSave(existingResult.getOrNull(), bookmarksJson)
                     ) {
                         Timber.d("Skipping bookmark save bookId=$bookId")
                         return@withLock
@@ -8690,7 +8690,7 @@ open class MainViewModel(application: Application) : AndroidViewModel(applicatio
     }
 
     suspend fun savePdfReadingPosition(uri: Uri, page: Int, totalPages: Int) {
-        val progress = com.aryan.reader.shared.pdfReadingProgressPercentage(page, totalPages)
+        val progress = io.github.fpqc.doxa.shared.pdfReadingProgressPercentage(page, totalPages)
         Timber.tag("PdfPositionDebug").i(
             "ViewModel: Save request triggered | Page: $page | Total: $totalPages | Progress: $progress | URI: ${uri.lastPathSegment}"
         )
@@ -9270,7 +9270,7 @@ open class MainViewModel(application: Application) : AndroidViewModel(applicatio
     }
 
     fun setUnifiedLibrarySection(section: Int) {
-        val sanitizedSection = section.coerceIn(0, com.aryan.reader.shared.ui.MobileUnifiedLibrarySection.MAX_PERSISTED_VALUE)
+        val sanitizedSection = section.coerceIn(0, io.github.fpqc.doxa.shared.ui.MobileUnifiedLibrarySection.MAX_PERSISTED_VALUE)
         if (_internalState.value.unifiedLibrarySection == sanitizedSection) return
         _internalState.update { it.copy(unifiedLibrarySection = sanitizedSection) }
         persistLibraryLandingState()
@@ -9569,7 +9569,7 @@ open class MainViewModel(application: Application) : AndroidViewModel(applicatio
         val currentUser = uiState.value.currentUser ?: return
 
         viewModelScope.launch(Dispatchers.IO) {
-            val db = com.aryan.reader.data.AppDatabase.getDatabase(appContext)
+            val db = io.github.fpqc.doxa.data.AppDatabase.getDatabase(appContext)
             val shelf = db.shelfDao().getShelfById(shelfId) ?: return@launch
             if (shelf.isSmart) return@launch
             val crossRefs = db.shelfDao().getCrossRefsForShelf(shelfId)
@@ -9830,7 +9830,7 @@ open class MainViewModel(application: Application) : AndroidViewModel(applicatio
     /** Library Beta's Folders section is index 2, so this only needs to switch sections. */
     fun navigateToFolderSync() {
         setUnifiedLibrarySection(
-            com.aryan.reader.shared.ui.MobileUnifiedLibrarySection.FOLDERS.persistedValue
+            io.github.fpqc.doxa.shared.ui.MobileUnifiedLibrarySection.FOLDERS.persistedValue
         )
     }
 
@@ -10358,7 +10358,7 @@ open class MainViewModel(application: Application) : AndroidViewModel(applicatio
                     val initDuration = System.currentTimeMillis() - initStartTime
                     Timber.d(">>> [BATCH] Model Initialization: ${initDuration}ms")
 
-                    val archiveDoc = com.aryan.reader.pdf.ArchiveDocumentWrapper(cacheFile)
+                    val archiveDoc = io.github.fpqc.doxa.pdf.ArchiveDocumentWrapper(cacheFile)
                     val totalPages = archiveDoc.getPageCount()
 
                     val startIndex = 3

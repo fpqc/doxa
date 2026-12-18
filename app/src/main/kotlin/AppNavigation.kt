@@ -17,7 +17,7 @@
  *
  * mail: epistemereader@gmail.com
  */
-package com.aryan.reader
+package io.github.fpqc.doxa
 
 import android.content.ActivityNotFoundException
 import android.os.Build
@@ -69,27 +69,27 @@ import androidx.navigation.NavHostController
 import androidx.navigation.compose.NavHost
 import androidx.navigation.compose.composable
 import androidx.navigation.compose.currentBackStackEntryAsState
-import com.aryan.reader.shared.ui.rememberReaderMotionPolicy
-import com.aryan.reader.shared.ui.sharedScreenEnter
-import com.aryan.reader.shared.ui.sharedScreenExit
-import com.aryan.reader.epubreader.EpubReaderScreen
-import com.aryan.reader.feedback.FeedbackScreen
-import com.aryan.reader.feedback.SupportProjectScreen
-import com.aryan.reader.pdf.PdfViewerScreen
-import com.aryan.reader.pdf.PdfSplitPdfPicker
-import com.aryan.reader.pdf.PdfSplitReaderScreen
-import com.aryan.reader.shared.ReaderFeatureSurface
-import com.aryan.reader.shared.CloudFolderIncomingChoice
-import com.aryan.reader.shared.CloudFolderIncomingFolderPrompt
-import com.aryan.reader.shared.PdfSplitPaneState
-import com.aryan.reader.shared.TTS_PLAYBACK_SOURCE_AUDIOBOOK
-import com.aryan.reader.shared.samePdfDocument
-import com.aryan.reader.shared.ui.SharedMobileAppDestination
-import com.aryan.reader.shared.SharedReaderTtsMiniBarState
-import com.aryan.reader.tts.toSharedReaderTtsMiniBarState
-import com.aryan.reader.shared.sharedReaderTtsMiniBarBottomPaddingDp
-import com.aryan.reader.shared.shouldShowSharedReaderTtsMiniBar
-import com.aryan.reader.shared.ui.SharedReaderTtsMiniBar
+import io.github.fpqc.doxa.shared.ui.rememberReaderMotionPolicy
+import io.github.fpqc.doxa.shared.ui.sharedScreenEnter
+import io.github.fpqc.doxa.shared.ui.sharedScreenExit
+import io.github.fpqc.doxa.epubreader.EpubReaderScreen
+import io.github.fpqc.doxa.feedback.FeedbackScreen
+import io.github.fpqc.doxa.feedback.SupportProjectScreen
+import io.github.fpqc.doxa.pdf.PdfViewerScreen
+import io.github.fpqc.doxa.pdf.PdfSplitPdfPicker
+import io.github.fpqc.doxa.pdf.PdfSplitReaderScreen
+import io.github.fpqc.doxa.shared.ReaderFeatureSurface
+import io.github.fpqc.doxa.shared.CloudFolderIncomingChoice
+import io.github.fpqc.doxa.shared.CloudFolderIncomingFolderPrompt
+import io.github.fpqc.doxa.shared.PdfSplitPaneState
+import io.github.fpqc.doxa.shared.TTS_PLAYBACK_SOURCE_AUDIOBOOK
+import io.github.fpqc.doxa.shared.samePdfDocument
+import io.github.fpqc.doxa.shared.ui.SharedMobileAppDestination
+import io.github.fpqc.doxa.shared.SharedReaderTtsMiniBarState
+import io.github.fpqc.doxa.tts.toSharedReaderTtsMiniBarState
+import io.github.fpqc.doxa.shared.sharedReaderTtsMiniBarBottomPaddingDp
+import io.github.fpqc.doxa.shared.shouldShowSharedReaderTtsMiniBar
+import io.github.fpqc.doxa.shared.ui.SharedReaderTtsMiniBar
 import kotlinx.coroutines.delay
 
 fun shouldInterceptAppNavBack(
@@ -517,7 +517,7 @@ fun AppNavigation(
 
                         Box(modifier = Modifier.fillMaxSize()) {
                             val quoteMigration = androidx.compose.runtime.remember(epubBook) {
-                                com.aryan.reader.epubreader.EpubQuoteMigration(epubBook, context, uiState.selectedBookId)
+                                io.github.fpqc.doxa.epubreader.EpubQuoteMigration(epubBook, context, uiState.selectedBookId)
                             }
                             EpubReaderScreen(
                                 quoteMigration = quoteMigration,

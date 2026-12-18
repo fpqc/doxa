@@ -1,8 +1,8 @@
-package com.aryan.reader.desktop
+package io.github.fpqc.doxa.desktop
 
-import com.aryan.reader.shared.FileType
-import com.aryan.reader.shared.SharedFileCapabilities
-import com.aryan.reader.shared.isIdempotentCloudDeleteStatus
+import io.github.fpqc.doxa.shared.FileType
+import io.github.fpqc.doxa.shared.SharedFileCapabilities
+import io.github.fpqc.doxa.shared.isIdempotentCloudDeleteStatus
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
 import kotlinx.serialization.encodeToString

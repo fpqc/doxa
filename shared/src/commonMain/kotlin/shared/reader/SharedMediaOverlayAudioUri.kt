@@ -1,4 +1,4 @@
-package com.aryan.reader.shared.reader
+package io.github.fpqc.doxa.shared.reader
 
 /**
  * The `Uri` scheme media overlay audio is addressed by, and the entry path inside it.

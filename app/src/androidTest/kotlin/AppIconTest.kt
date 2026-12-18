@@ -1,4 +1,4 @@
-package com.aryan.reader
+package io.github.fpqc.doxa
 
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.shape.CircleShape
@@ -15,7 +15,7 @@ import androidx.compose.ui.test.onNodeWithContentDescription
 import androidx.compose.ui.test.onRoot
 import androidx.compose.ui.unit.dp
 import androidx.test.ext.junit.runners.AndroidJUnit4
-import com.aryan.reader.shared.ui.AppIcon
+import io.github.fpqc.doxa.shared.ui.AppIcon
 import com.google.common.truth.Truth.assertThat
 import org.junit.Rule
 import org.junit.Test
@@ -223,7 +223,7 @@ class AppIconTest {
 
     /**
      * The HSL hue in degrees and saturation of a colour. A copy of
-     * [com.aryan.reader.shared.ui.hueAndSaturation], which is `internal` to the
+     * [io.github.fpqc.doxa.shared.ui.hueAndSaturation], which is `internal` to the
      * shared module and therefore out of reach from here. It has to stay a copy
      * -- saturation clamped included -- or the hues asserted on below drift from
      * the ones the icon is actually painted in.

@@ -1,4 +1,4 @@
-package com.aryan.reader
+package io.github.fpqc.doxa
 
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.combinedClickable
@@ -26,11 +26,11 @@ import androidx.compose.ui.res.pluralStringResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
-import com.aryan.reader.data.RecentFileItem
-import com.aryan.reader.shared.search.SharedContentSearchHitVisibility
-import com.aryan.reader.shared.search.SharedGlobalSearchBookResult
-import com.aryan.reader.shared.search.SharedGlobalSearchHit
-import com.aryan.reader.shared.ui.SharedContentSearchSnippet
+import io.github.fpqc.doxa.data.RecentFileItem
+import io.github.fpqc.doxa.shared.search.SharedContentSearchHitVisibility
+import io.github.fpqc.doxa.shared.search.SharedGlobalSearchBookResult
+import io.github.fpqc.doxa.shared.search.SharedGlobalSearchHit
+import io.github.fpqc.doxa.shared.ui.SharedContentSearchSnippet
 
 /**
  * One inside-file content match for Library Beta: book identity, the chunk of

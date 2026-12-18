@@ -1,4 +1,4 @@
-package com.aryan.reader.mediaoverlay
+package io.github.fpqc.doxa.mediaoverlay
 
 import android.content.Context
 import android.content.Intent
@@ -17,11 +17,11 @@ import androidx.media3.session.MediaSession
 import androidx.media3.session.MediaSessionService
 import androidx.media3.session.SessionCommand
 import androidx.media3.session.SessionResult
-import com.aryan.reader.MediaButtonRouting
-import com.aryan.reader.PlaybackForegroundStartGuard
-import com.aryan.reader.R
-import com.aryan.reader.logMediaTransport
-import com.aryan.reader.pinPostedPlaybackNotification
+import io.github.fpqc.doxa.MediaButtonRouting
+import io.github.fpqc.doxa.PlaybackForegroundStartGuard
+import io.github.fpqc.doxa.R
+import io.github.fpqc.doxa.logMediaTransport
+import io.github.fpqc.doxa.pinPostedPlaybackNotification
 import com.google.common.collect.ImmutableList
 import com.google.common.util.concurrent.Futures
 import com.google.common.util.concurrent.ListenableFuture
@@ -49,7 +49,7 @@ import java.io.File
  * Gives narration its own notification identity.
  *
  * [DefaultMediaNotificationProvider] would post this session under Media3's default id `1001`,
- * which is the same id [com.aryan.reader.tts.TtsService] uses for its foreground notification. Two
+ * which is the same id [io.github.fpqc.doxa.tts.TtsService] uses for its foreground notification. Two
  * live sessions sharing one notification id means whichever posts last silently replaces the
  * other's notification — so a listener could start narration and lose the TTS control, or the
  * reverse. A dedicated id (and channel) keeps both in the shade at once, which is exactly why the
@@ -128,7 +128,7 @@ class MediaOverlayPlaybackService : MediaSessionService(), Player.Listener {
 
         session = MediaSession.Builder(this, exoPlayer)
             .setId(MEDIA_OVERLAY_SESSION_ID)
-            .setBitmapLoader(com.aryan.reader.MediaNotificationBitmapLoader(this))
+            .setBitmapLoader(io.github.fpqc.doxa.MediaNotificationBitmapLoader(this))
             .setCallback(MediaOverlaySessionCallback())
             .build()
         player = exoPlayer
@@ -193,7 +193,7 @@ class MediaOverlayPlaybackService : MediaSessionService(), Player.Listener {
     /**
      * Remembers this service as the media-button target once narration actually makes a sound.
      *
-     * [com.aryan.reader.MediaButtonRoutingReceiver] has to pick one service for a media button that
+     * [io.github.fpqc.doxa.MediaButtonRoutingReceiver] has to pick one service for a media button that
      * arrives when no session is alive, and it picks the last one that was playing. Without this the
      * receiver would route a headset resume after a process death back to TTS.
      */
@@ -206,7 +206,7 @@ class MediaOverlayPlaybackService : MediaSessionService(), Player.Listener {
     /**
      * Media3 posts a swipe-dismissible notification; re-posting it as ongoing while narration is
      * active is what stops a swipe from stranding a session that keeps playing silently. Same fix,
-     * and same reasoning, as [com.aryan.reader.tts.TtsService].
+     * and same reasoning, as [io.github.fpqc.doxa.tts.TtsService].
      */
     override fun onUpdateNotification(session: MediaSession, startInForegroundRequired: Boolean) {
         super.onUpdateNotification(session, startInForegroundRequired)

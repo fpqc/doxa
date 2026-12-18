@@ -1,6 +1,6 @@
-package com.aryan.reader.shared.search
+package io.github.fpqc.doxa.shared.search
 
-import com.aryan.reader.shared.BookItem
+import io.github.fpqc.doxa.shared.BookItem
 
 /**
  * Library merge for the "search inside files" toggle. Metadata matching is

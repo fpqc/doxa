@@ -19,7 +19,7 @@
  */
 @file:OptIn(ExperimentalSerializationApi::class)
 
-package com.aryan.reader.paginatedreader
+package io.github.fpqc.doxa.paginatedreader
 
 import kotlinx.serialization.ExperimentalSerializationApi
 import kotlinx.serialization.Serializable
@@ -98,6 +98,7 @@ interface SemanticTextBlock : SemanticBlock {
 }
 
 @Serializable
+@kotlinx.serialization.SerialName("com.aryan.reader.paginatedreader.SemanticParagraph")
 data class SemanticParagraph(
     @ProtoNumber(1) override val text: String,
     @ProtoNumber(2) override val spans: List<SemanticSpan>,
@@ -110,6 +111,7 @@ data class SemanticParagraph(
 ) : SemanticTextBlock
 
 @Serializable
+@kotlinx.serialization.SerialName("com.aryan.reader.paginatedreader.SemanticHeader")
 data class SemanticHeader(
     @ProtoNumber(1) val level: Int,
     @ProtoNumber(2) override val text: String,
@@ -123,6 +125,7 @@ data class SemanticHeader(
 ) : SemanticTextBlock
 
 @Serializable
+@kotlinx.serialization.SerialName("com.aryan.reader.paginatedreader.SemanticListItem")
 data class SemanticListItem(
     @ProtoNumber(1) override val text: String,
     @ProtoNumber(2) override val spans: List<SemanticSpan>,
@@ -137,6 +140,7 @@ data class SemanticListItem(
 ) : SemanticTextBlock
 
 @Serializable
+@kotlinx.serialization.SerialName("com.aryan.reader.paginatedreader.SemanticList")
 data class SemanticList(
     @ProtoNumber(1) val items: List<SemanticListItem>,
     @ProtoNumber(2) val isOrdered: Boolean,
@@ -147,6 +151,7 @@ data class SemanticList(
 ) : SemanticBlock
 
 @Serializable
+@kotlinx.serialization.SerialName("com.aryan.reader.paginatedreader.SemanticImage")
 data class SemanticImage(
     @ProtoNumber(1) val path: String, // Will store the absolute path
     @ProtoNumber(2) val altText: String?,
@@ -159,6 +164,7 @@ data class SemanticImage(
 ) : SemanticBlock
 
 @Serializable
+@kotlinx.serialization.SerialName("com.aryan.reader.paginatedreader.SemanticMath")
 data class SemanticMath(
     @ProtoNumber(1) val svgContent: String?,
     @ProtoNumber(2) val altText: String?,
@@ -173,6 +179,7 @@ data class SemanticMath(
 ) : SemanticBlock
 
 @Serializable
+@kotlinx.serialization.SerialName("com.aryan.reader.paginatedreader.SemanticSpacer")
 data class SemanticSpacer(
     @ProtoNumber(1) override val style: CssStyle,
     @ProtoNumber(2) override val elementId: String?,
@@ -190,6 +197,7 @@ data class SemanticTableCell(
 )
 
 @Serializable
+@kotlinx.serialization.SerialName("com.aryan.reader.paginatedreader.SemanticTable")
 data class SemanticTable(
     @ProtoNumber(1) val rows: List<List<SemanticTableCell>>,
     @ProtoNumber(2) override val style: CssStyle,
@@ -199,6 +207,7 @@ data class SemanticTable(
 ) : SemanticBlock
 
 @Serializable
+@kotlinx.serialization.SerialName("com.aryan.reader.paginatedreader.SemanticFlexContainer")
 data class SemanticFlexContainer(
     @ProtoNumber(1) val children: List<SemanticBlock>,
     @ProtoNumber(2) override val style: CssStyle,
@@ -208,6 +217,7 @@ data class SemanticFlexContainer(
 ) : SemanticBlock
 
 @Serializable
+@kotlinx.serialization.SerialName("com.aryan.reader.paginatedreader.SemanticWrappingBlock")
 data class SemanticWrappingBlock(
     @ProtoNumber(1) val floatedImage: SemanticImage,
     @ProtoNumber(2) val paragraphsToWrap: List<SemanticParagraph>,

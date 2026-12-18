@@ -1,4 +1,4 @@
-package com.aryan.reader.shared.ui
+package io.github.fpqc.doxa.shared.ui
 
 import androidx.compose.animation.AnimatedContent
 import androidx.compose.animation.animateContentSize
@@ -47,11 +47,11 @@ import androidx.compose.ui.draw.clip
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
-import com.aryan.reader.shared.ReaderAiByokSettings
-import com.aryan.reader.shared.ReaderCloudTtsState
-import com.aryan.reader.shared.ReaderTtsReadScope
-import com.aryan.reader.shared.readerCloudTtsControlsModel
-import com.aryan.reader.shared.readerCloudTtsVoiceById
+import io.github.fpqc.doxa.shared.ReaderAiByokSettings
+import io.github.fpqc.doxa.shared.ReaderCloudTtsState
+import io.github.fpqc.doxa.shared.ReaderTtsReadScope
+import io.github.fpqc.doxa.shared.readerCloudTtsControlsModel
+import io.github.fpqc.doxa.shared.readerCloudTtsVoiceById
 
 @Composable
 fun SharedReaderTtsOverlayControls(

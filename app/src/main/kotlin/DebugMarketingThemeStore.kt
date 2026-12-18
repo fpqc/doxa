@@ -1,10 +1,10 @@
-package com.aryan.reader
+package io.github.fpqc.doxa
 
 import android.content.Context
 import androidx.activity.ComponentActivity
 import androidx.activity.SystemBarStyle
 import androidx.activity.enableEdgeToEdge
-import com.aryan.reader.shared.ui.DebugMarketingThemeState
+import io.github.fpqc.doxa.shared.ui.DebugMarketingThemeState
 
 /**
  * Debug-build persistence for the marketing screenshot theme.

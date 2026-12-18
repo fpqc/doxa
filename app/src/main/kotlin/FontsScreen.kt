@@ -1,6 +1,6 @@
 @file:Suppress("KotlinConstantConditions")
 
-package com.aryan.reader
+package io.github.fpqc.doxa
 
 import androidx.activity.compose.BackHandler
 import androidx.compose.foundation.layout.Box
@@ -15,13 +15,13 @@ import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.font.Font
 import androidx.compose.ui.text.font.FontFamily
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
-import com.aryan.reader.data.CustomFontEntity
-import com.aryan.reader.shared.CustomFontItem
-import com.aryan.reader.shared.ui.SharedGoogleFontsBottomSheet
-import com.aryan.reader.shared.SharedGoogleFontsDownloadOutcome
-import com.aryan.reader.shared.ui.SharedGoogleFontsLabels
-import com.aryan.reader.shared.ui.SharedMobileFontsScreen
-import com.aryan.reader.shared.ui.SharedMobileFontsStrings
+import io.github.fpqc.doxa.data.CustomFontEntity
+import io.github.fpqc.doxa.shared.CustomFontItem
+import io.github.fpqc.doxa.shared.ui.SharedGoogleFontsBottomSheet
+import io.github.fpqc.doxa.shared.SharedGoogleFontsDownloadOutcome
+import io.github.fpqc.doxa.shared.ui.SharedGoogleFontsLabels
+import io.github.fpqc.doxa.shared.ui.SharedMobileFontsScreen
+import io.github.fpqc.doxa.shared.ui.SharedMobileFontsStrings
 import java.io.File
 
 @Composable

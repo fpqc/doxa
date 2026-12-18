@@ -1,10 +1,10 @@
-package com.aryan.reader.tts
+package io.github.fpqc.doxa.tts
 
 import android.content.Context
 import android.graphics.Bitmap
 import androidx.media3.common.MediaMetadata
 import androidx.media3.common.util.UnstableApi
-import com.aryan.reader.MediaNotificationBitmapLoader
+import io.github.fpqc.doxa.MediaNotificationBitmapLoader
 import com.google.common.util.concurrent.Futures
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
@@ -67,7 +67,7 @@ class MediaNotificationBitmapLoaderTest {
         MediaNotificationBitmapLoader.prewarm(context, null)
         MediaNotificationBitmapLoader.prewarm(
             context,
-            android.net.Uri.parse("content://com.aryan.reader.missing/artwork.png")
+            android.net.Uri.parse("content://io.github.fpqc.doxa.missing/artwork.png")
         )
     }
 

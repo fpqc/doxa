@@ -1,4 +1,4 @@
-package com.aryan.reader.shared.reader
+package io.github.fpqc.doxa.shared.reader
 
 internal const val SharedEpubResourceScheme = "reader-epub-res"
 private const val SharedEpubResourceHost = "r"

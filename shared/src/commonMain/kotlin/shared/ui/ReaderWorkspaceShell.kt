@@ -1,4 +1,4 @@
-package com.aryan.reader.shared.ui
+package io.github.fpqc.doxa.shared.ui
 
 import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.core.FastOutSlowInEasing
@@ -77,8 +77,8 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.zIndex
-import com.aryan.reader.shared.BannerMessage
-import com.aryan.reader.shared.reader.logSharedReaderDiagnostic
+import io.github.fpqc.doxa.shared.BannerMessage
+import io.github.fpqc.doxa.shared.reader.logSharedReaderDiagnostic
 import kotlinx.coroutines.delay
 import kotlin.math.roundToInt
 

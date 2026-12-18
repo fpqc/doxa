@@ -1,8 +1,8 @@
-package com.aryan.reader.desktop
+package io.github.fpqc.doxa.desktop
 
-import com.aryan.reader.shared.ReaderLocator
-import com.aryan.reader.shared.toStableReaderPositionCfi
-import com.aryan.reader.shared.ui.SharedNativeReaderLinkClick
+import io.github.fpqc.doxa.shared.ReaderLocator
+import io.github.fpqc.doxa.shared.toStableReaderPositionCfi
+import io.github.fpqc.doxa.shared.ui.SharedNativeReaderLinkClick
 import kotlinx.serialization.json.Json
 import kotlinx.serialization.json.JsonNull
 import kotlinx.serialization.json.contentOrNull

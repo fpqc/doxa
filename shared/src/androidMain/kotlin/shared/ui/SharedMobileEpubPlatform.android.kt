@@ -1,4 +1,4 @@
-package com.aryan.reader.shared.ui
+package io.github.fpqc.doxa.shared.ui
 
 import android.content.Context
 import android.content.Intent
@@ -18,17 +18,17 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.viewinterop.AndroidView
-import com.aryan.reader.shared.AndroidShareArtifactManager
-import com.aryan.reader.shared.BookItem
-import com.aryan.reader.shared.ReaderExternalLookupAction
-import com.aryan.reader.shared.externalLookupUrl
-import com.aryan.reader.shared.isReaderExternalHref
-import com.aryan.reader.shared.normalizeReaderHref
-import com.aryan.reader.shared.reader.SharedJvmBookLoader
-import com.aryan.reader.shared.reader.sharedEpubOpenTrace
-import com.aryan.reader.shared.reader.sharedEpubOpenTraceElapsedMs
-import com.aryan.reader.shared.reader.sharedEpubOpenTraceMark
-import com.aryan.reader.shared.reader.sharedEpubOpenTraceMs
+import io.github.fpqc.doxa.shared.AndroidShareArtifactManager
+import io.github.fpqc.doxa.shared.BookItem
+import io.github.fpqc.doxa.shared.ReaderExternalLookupAction
+import io.github.fpqc.doxa.shared.externalLookupUrl
+import io.github.fpqc.doxa.shared.isReaderExternalHref
+import io.github.fpqc.doxa.shared.normalizeReaderHref
+import io.github.fpqc.doxa.shared.reader.SharedJvmBookLoader
+import io.github.fpqc.doxa.shared.reader.sharedEpubOpenTrace
+import io.github.fpqc.doxa.shared.reader.sharedEpubOpenTraceElapsedMs
+import io.github.fpqc.doxa.shared.reader.sharedEpubOpenTraceMark
+import io.github.fpqc.doxa.shared.reader.sharedEpubOpenTraceMs
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.ensureActive
 import kotlinx.coroutines.sync.withLock
@@ -40,7 +40,7 @@ import android.os.Build
 import android.view.RoundedCorner
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.LocalView
-import com.aryan.reader.shared.readerPageInfoCornerClearance
+import io.github.fpqc.doxa.shared.readerPageInfoCornerClearance
 import androidx.compose.foundation.layout.WindowInsets
 import androidx.compose.foundation.layout.WindowInsetsSides
 import androidx.compose.foundation.layout.asPaddingValues
@@ -50,7 +50,7 @@ import androidx.compose.foundation.layout.only
 import androidx.compose.foundation.layout.safeDrawing
 import androidx.compose.ui.platform.LocalLayoutDirection
 import androidx.compose.ui.unit.LayoutDirection
-import com.aryan.reader.shared.ReaderPageInfoCornerClearance
+import io.github.fpqc.doxa.shared.ReaderPageInfoCornerClearance
 @Composable
 internal actual fun rememberSharedMobileEpubLoadState(book: BookItem): SharedMobileEpubLoadState {
     val context = rememberAndroidSharedMobileContext()

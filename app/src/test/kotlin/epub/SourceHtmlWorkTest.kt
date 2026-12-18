@@ -1,10 +1,10 @@
-package com.aryan.reader.epub
+package io.github.fpqc.doxa.epub
 
 import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.unit.Constraints
 import androidx.compose.ui.unit.Density
 import androidx.compose.ui.unit.sp
-import com.aryan.reader.paginatedreader.*
+import io.github.fpqc.doxa.paginatedreader.*
 import org.junit.Assert.*
 import org.junit.Test
 import org.junit.runner.RunWith

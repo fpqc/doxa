@@ -1,7 +1,7 @@
-package com.aryan.reader.shared.pdf
+package io.github.fpqc.doxa.shared.pdf
 
 import androidx.compose.ui.text.font.FontFamily
-import com.aryan.reader.shared.CustomFontItem
+import io.github.fpqc.doxa.shared.CustomFontItem
 
 /**
  * Resolves imported font files for the mobile PDF annotation surface.

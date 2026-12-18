@@ -1,4 +1,4 @@
-package com.aryan.reader.shared
+package io.github.fpqc.doxa.shared
 
 private val DefaultReaderBottomToolIds: Set<String>
     get() = setOf(

@@ -1,4 +1,4 @@
-package com.aryan.reader.ui.theme
+package io.github.fpqc.doxa.ui.theme
 
 import android.content.res.Resources
 import androidx.compose.material3.darkColorScheme

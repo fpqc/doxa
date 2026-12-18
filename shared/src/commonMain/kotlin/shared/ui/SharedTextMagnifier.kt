@@ -1,6 +1,6 @@
-package com.aryan.reader.shared.ui
+package io.github.fpqc.doxa.shared.ui
 
-import com.aryan.reader.shared.readerShadowColor
+import io.github.fpqc.doxa.shared.readerShadowColor
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.fillMaxSize
@@ -18,8 +18,8 @@ import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.IntOffset
 import androidx.compose.ui.unit.IntSize
 import androidx.compose.ui.unit.dp
-import com.aryan.reader.pdf.MagnifierContentSource
-import com.aryan.reader.pdf.calculateMagnifierSampleGeometry
+import io.github.fpqc.doxa.pdf.MagnifierContentSource
+import io.github.fpqc.doxa.pdf.calculateMagnifierSampleGeometry
 import kotlin.math.roundToInt
 
 /**

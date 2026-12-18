@@ -1,4 +1,4 @@
-package com.aryan.reader.pdf
+package io.github.fpqc.doxa.pdf
 
 fun hasExportablePdfAnnotationContent(
     inkAnnotationCounts: Iterable<Int>,

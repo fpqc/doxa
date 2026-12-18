@@ -1,13 +1,13 @@
-package com.aryan.reader.epub
+package io.github.fpqc.doxa.epub
 
 import androidx.compose.ui.unit.Constraints
-import com.aryan.reader.FileType
-import com.aryan.reader.epub.source.sourceHtml
-import com.aryan.reader.epub.source.publishHtmlSource
-import com.aryan.reader.shared.docparse.SharedDocumentOutline
-import com.aryan.reader.epub.source.PlainTextSource
-import com.aryan.reader.epub.source.SourceDocumentWriter
-import com.aryan.reader.paginatedreader.ConditionalSource
+import io.github.fpqc.doxa.FileType
+import io.github.fpqc.doxa.epub.source.sourceHtml
+import io.github.fpqc.doxa.epub.source.publishHtmlSource
+import io.github.fpqc.doxa.shared.docparse.SharedDocumentOutline
+import io.github.fpqc.doxa.epub.source.PlainTextSource
+import io.github.fpqc.doxa.epub.source.SourceDocumentWriter
+import io.github.fpqc.doxa.paginatedreader.ConditionalSource
 import kotlinx.coroutines.runBlocking
 import org.jsoup.Jsoup
 import org.junit.Assert.*

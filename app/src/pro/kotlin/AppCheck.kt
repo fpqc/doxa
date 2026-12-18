@@ -1,5 +1,5 @@
 // src\pro
-package com.aryan.reader
+package io.github.fpqc.doxa
 
 import com.google.android.gms.tasks.Tasks
 import com.google.firebase.appcheck.AppCheckProviderFactory

@@ -1,4 +1,4 @@
-package com.aryan.reader.mediaoverlay
+package io.github.fpqc.doxa.mediaoverlay
 
 import android.content.Context
 import android.net.Uri
@@ -8,8 +8,8 @@ import androidx.media3.datasource.DataSource
 import androidx.media3.datasource.DataSpec
 import androidx.media3.datasource.DefaultDataSource
 import androidx.media3.datasource.TransferListener
-import com.aryan.reader.shared.reader.SharedJvmEpubArchiveReader
-import com.aryan.reader.shared.reader.SharedMediaOverlayAudioUri
+import io.github.fpqc.doxa.shared.reader.SharedJvmEpubArchiveReader
+import io.github.fpqc.doxa.shared.reader.SharedMediaOverlayAudioUri
 import java.io.InputStream
 
 /**

@@ -1,8 +1,8 @@
-package com.aryan.reader
+package io.github.fpqc.doxa
 
-import com.aryan.reader.shared.detectFontVariant
-import com.aryan.reader.shared.familyFilenameSignature
-import com.aryan.reader.shared.supportsVariableWeightAxis
+import io.github.fpqc.doxa.shared.detectFontVariant
+import io.github.fpqc.doxa.shared.familyFilenameSignature
+import io.github.fpqc.doxa.shared.supportsVariableWeightAxis
 
 const val ReaderFontDiagnosticsTag = "ReaderFontDiag"
 

@@ -1,50 +1,50 @@
 @file:OptIn(kotlinx.cinterop.ExperimentalForeignApi::class)
 
-package com.aryan.reader.shared.pdf
+package io.github.fpqc.doxa.shared.pdf
 
-import com.aryan.reader.shared.pdfium.c.FPDFANNOT_COLORTYPE_Color
-import com.aryan.reader.shared.pdfium.c.FPDFBitmap_BGRA
-import com.aryan.reader.shared.pdfium.c.FPDFBitmap_CreateEx
-import com.aryan.reader.shared.pdfium.c.FPDFBitmap_Destroy
-import com.aryan.reader.shared.pdfium.c.FPDFAnnot_AddInkStroke
-import com.aryan.reader.shared.pdfium.c.FPDFAnnot_AppendAttachmentPoints
-import com.aryan.reader.shared.pdfium.c.FPDFAnnot_SetAP
-import com.aryan.reader.shared.pdfium.c.FPDFAnnot_SetBorder
-import com.aryan.reader.shared.pdfium.c.FPDFAnnot_SetColor
-import com.aryan.reader.shared.pdfium.c.FPDFAnnot_SetRect
-import com.aryan.reader.shared.pdfium.c.FPDFAnnot_SetFlags
-import com.aryan.reader.shared.pdfium.c.FPDFAnnot_SetStringValue
-import com.aryan.reader.shared.pdfium.c.FPDF_ANNOT_APPEARANCEMODE_NORMAL
-import com.aryan.reader.shared.pdfium.c.FPDFPage_CloseAnnot
-import com.aryan.reader.shared.pdfium.c.FPDFPage_CreateAnnot
-import com.aryan.reader.shared.pdfium.c.FPDFPage_GenerateContent
-import com.aryan.reader.shared.pdfium.c.FPDFPage_InsertObject
-import com.aryan.reader.shared.pdfium.c.FPDFPageObj_NewImageObj
-import com.aryan.reader.shared.pdfium.c.FPDFPage_GetRotation
-import com.aryan.reader.shared.pdfium.c.FPDFImageObj_SetBitmap
-import com.aryan.reader.shared.pdfium.c.FPDFImageObj_SetMatrix
-import com.aryan.reader.shared.pdfium.c.FPDF_ANNOT_HIGHLIGHT
-import com.aryan.reader.shared.pdfium.c.FPDF_ANNOT_INK
-import com.aryan.reader.shared.pdfium.c.FPDF_ANNOT_SQUIGGLY
-import com.aryan.reader.shared.pdfium.c.FPDF_ANNOT_STRIKEOUT
-import com.aryan.reader.shared.pdfium.c.FPDF_ANNOT_TEXT
-import com.aryan.reader.shared.pdfium.c.FPDF_ANNOT_UNDERLINE
-import com.aryan.reader.shared.pdfium.c.FPDF_CloseDocument
-import com.aryan.reader.shared.pdfium.c.FPDF_ClosePage
-import com.aryan.reader.shared.pdfium.c.FPDF_CreateNewDocument
-import com.aryan.reader.shared.pdfium.c.FPDF_FILEWRITE
-import com.aryan.reader.shared.pdfium.c.FPDF_GetPageCount
-import com.aryan.reader.shared.pdfium.c.FPDF_GetPageHeightF
-import com.aryan.reader.shared.pdfium.c.FPDF_GetPageWidthF
-import com.aryan.reader.shared.pdfium.c.FPDF_LoadDocument
-import com.aryan.reader.shared.pdfium.c.FPDF_LoadPage
-import com.aryan.reader.shared.pdfium.c.FPDFPage_New
-import com.aryan.reader.shared.pdfium.c.FPDF_ImportPagesByIndex
-import com.aryan.reader.shared.pdfium.c.FPDF_NO_INCREMENTAL
-import com.aryan.reader.shared.pdfium.c.FPDF_SaveAsCopy
-import com.aryan.reader.shared.pdfium.c.FS_POINTF
-import com.aryan.reader.shared.pdfium.c.FS_QUADPOINTSF
-import com.aryan.reader.shared.pdfium.c.FS_RECTF
+import io.github.fpqc.doxa.shared.pdfium.c.FPDFANNOT_COLORTYPE_Color
+import io.github.fpqc.doxa.shared.pdfium.c.FPDFBitmap_BGRA
+import io.github.fpqc.doxa.shared.pdfium.c.FPDFBitmap_CreateEx
+import io.github.fpqc.doxa.shared.pdfium.c.FPDFBitmap_Destroy
+import io.github.fpqc.doxa.shared.pdfium.c.FPDFAnnot_AddInkStroke
+import io.github.fpqc.doxa.shared.pdfium.c.FPDFAnnot_AppendAttachmentPoints
+import io.github.fpqc.doxa.shared.pdfium.c.FPDFAnnot_SetAP
+import io.github.fpqc.doxa.shared.pdfium.c.FPDFAnnot_SetBorder
+import io.github.fpqc.doxa.shared.pdfium.c.FPDFAnnot_SetColor
+import io.github.fpqc.doxa.shared.pdfium.c.FPDFAnnot_SetRect
+import io.github.fpqc.doxa.shared.pdfium.c.FPDFAnnot_SetFlags
+import io.github.fpqc.doxa.shared.pdfium.c.FPDFAnnot_SetStringValue
+import io.github.fpqc.doxa.shared.pdfium.c.FPDF_ANNOT_APPEARANCEMODE_NORMAL
+import io.github.fpqc.doxa.shared.pdfium.c.FPDFPage_CloseAnnot
+import io.github.fpqc.doxa.shared.pdfium.c.FPDFPage_CreateAnnot
+import io.github.fpqc.doxa.shared.pdfium.c.FPDFPage_GenerateContent
+import io.github.fpqc.doxa.shared.pdfium.c.FPDFPage_InsertObject
+import io.github.fpqc.doxa.shared.pdfium.c.FPDFPageObj_NewImageObj
+import io.github.fpqc.doxa.shared.pdfium.c.FPDFPage_GetRotation
+import io.github.fpqc.doxa.shared.pdfium.c.FPDFImageObj_SetBitmap
+import io.github.fpqc.doxa.shared.pdfium.c.FPDFImageObj_SetMatrix
+import io.github.fpqc.doxa.shared.pdfium.c.FPDF_ANNOT_HIGHLIGHT
+import io.github.fpqc.doxa.shared.pdfium.c.FPDF_ANNOT_INK
+import io.github.fpqc.doxa.shared.pdfium.c.FPDF_ANNOT_SQUIGGLY
+import io.github.fpqc.doxa.shared.pdfium.c.FPDF_ANNOT_STRIKEOUT
+import io.github.fpqc.doxa.shared.pdfium.c.FPDF_ANNOT_TEXT
+import io.github.fpqc.doxa.shared.pdfium.c.FPDF_ANNOT_UNDERLINE
+import io.github.fpqc.doxa.shared.pdfium.c.FPDF_CloseDocument
+import io.github.fpqc.doxa.shared.pdfium.c.FPDF_ClosePage
+import io.github.fpqc.doxa.shared.pdfium.c.FPDF_CreateNewDocument
+import io.github.fpqc.doxa.shared.pdfium.c.FPDF_FILEWRITE
+import io.github.fpqc.doxa.shared.pdfium.c.FPDF_GetPageCount
+import io.github.fpqc.doxa.shared.pdfium.c.FPDF_GetPageHeightF
+import io.github.fpqc.doxa.shared.pdfium.c.FPDF_GetPageWidthF
+import io.github.fpqc.doxa.shared.pdfium.c.FPDF_LoadDocument
+import io.github.fpqc.doxa.shared.pdfium.c.FPDF_LoadPage
+import io.github.fpqc.doxa.shared.pdfium.c.FPDFPage_New
+import io.github.fpqc.doxa.shared.pdfium.c.FPDF_ImportPagesByIndex
+import io.github.fpqc.doxa.shared.pdfium.c.FPDF_NO_INCREMENTAL
+import io.github.fpqc.doxa.shared.pdfium.c.FPDF_SaveAsCopy
+import io.github.fpqc.doxa.shared.pdfium.c.FS_POINTF
+import io.github.fpqc.doxa.shared.pdfium.c.FS_QUADPOINTSF
+import io.github.fpqc.doxa.shared.pdfium.c.FS_RECTF
 import kotlinx.cinterop.COpaquePointer
 import kotlinx.cinterop.CPointer
 import kotlinx.cinterop.alloc
@@ -67,10 +67,10 @@ import platform.posix.malloc
 import platform.posix.memcpy
 import kotlin.math.max
 import kotlin.math.min
-import com.aryan.reader.shared.pdf.sharedPdfDisplayPointToMediabox
-import com.aryan.reader.shared.pdf.sharedPdfDisplayRectToMediabox
-import com.aryan.reader.shared.pdf.sharedPdfRasterImageMatrix
-import com.aryan.reader.shared.pdf.sharedPdfRotationDegreesFromPdfiumCode
+import io.github.fpqc.doxa.shared.pdf.sharedPdfDisplayPointToMediabox
+import io.github.fpqc.doxa.shared.pdf.sharedPdfDisplayRectToMediabox
+import io.github.fpqc.doxa.shared.pdf.sharedPdfRasterImageMatrix
+import io.github.fpqc.doxa.shared.pdf.sharedPdfRotationDegreesFromPdfiumCode
 
 private const val IOS_PDF_ANNOTATION_FLAG_PRINT = 4
 
@@ -81,7 +81,7 @@ private const val IOS_PDF_ANNOTATION_FLAG_PRINT = 4
  * Mirrors Android `rasterBitmapsToDestroy` and Desktop `DesktopPdfRasterResource`.
  */
 private class IosPdfRasterResource(
-    val bitmap: com.aryan.reader.shared.pdfium.c.FPDF_BITMAP,
+    val bitmap: io.github.fpqc.doxa.shared.pdfium.c.FPDF_BITMAP,
     val nativePixels: CPointer<*>,
 ) {
     fun release() {
@@ -102,7 +102,7 @@ internal suspend fun exportIosPdfAnnotations(
         IosPdfiumRuntime.mutex.withLock {
         IosPdfiumRuntime.ensureInitialized()
         val sourceDocument = FPDF_LoadDocument(sourcePath, password) ?: return@withLock false
-        var destinationDocument: com.aryan.reader.shared.pdfium.c.FPDF_DOCUMENT? = null
+        var destinationDocument: io.github.fpqc.doxa.shared.pdfium.c.FPDF_DOCUMENT? = null
         val retainedRasters = mutableListOf<IosPdfRasterResource>()
         try {
             val pageCount = FPDF_GetPageCount(sourceDocument).coerceAtLeast(0)
@@ -220,8 +220,8 @@ internal suspend fun exportIosPdfAnnotations(
 }
 
 private fun addIosPdfRasterOverlay(
-    document: com.aryan.reader.shared.pdfium.c.FPDF_DOCUMENT,
-    page: com.aryan.reader.shared.pdfium.c.FPDF_PAGE,
+    document: io.github.fpqc.doxa.shared.pdfium.c.FPDF_DOCUMENT,
+    page: io.github.fpqc.doxa.shared.pdfium.c.FPDF_PAGE,
     overlay: IosPdfRasterOverlay,
     pageWidth: Float,
     pageHeight: Float,
@@ -283,7 +283,7 @@ private fun addIosPdfRasterOverlay(
 }
 
 private fun addIosPdfInkAnnotation(
-    page: com.aryan.reader.shared.pdfium.c.FPDF_PAGE,
+    page: io.github.fpqc.doxa.shared.pdfium.c.FPDF_PAGE,
     ink: SharedPdfInkAnnotationExport,
     pageWidth: Float,
     pageHeight: Float,
@@ -355,7 +355,7 @@ private fun addIosPdfInkAnnotation(
 }
 
 private fun setIosPdfAnnotationAppearance(
-    annotation: com.aryan.reader.shared.pdfium.c.FPDF_ANNOTATION,
+    annotation: io.github.fpqc.doxa.shared.pdfium.c.FPDF_ANNOTATION,
     content: String,
 ) {
     // FPDFAnnot_SetAP expects UTF-16LE (NUL-terminated wide string).
@@ -368,16 +368,16 @@ private fun setIosPdfAnnotationAppearance(
 }
 
 private fun addIosPdfHighlightAnnotation(
-    page: com.aryan.reader.shared.pdfium.c.FPDF_PAGE,
+    page: io.github.fpqc.doxa.shared.pdfium.c.FPDF_PAGE,
     highlight: SharedPdfHighlightAnnotationExport,
     pageWidth: Float,
     pageHeight: Float,
 ): Boolean {
     val subtype = when (highlight.style) {
-        com.aryan.reader.shared.HighlightStyle.BACKGROUND -> FPDF_ANNOT_HIGHLIGHT
-        com.aryan.reader.shared.HighlightStyle.UNDERLINE -> FPDF_ANNOT_UNDERLINE
-        com.aryan.reader.shared.HighlightStyle.WAVY_UNDERLINE -> FPDF_ANNOT_SQUIGGLY
-        com.aryan.reader.shared.HighlightStyle.STRIKETHROUGH -> FPDF_ANNOT_STRIKEOUT
+        io.github.fpqc.doxa.shared.HighlightStyle.BACKGROUND -> FPDF_ANNOT_HIGHLIGHT
+        io.github.fpqc.doxa.shared.HighlightStyle.UNDERLINE -> FPDF_ANNOT_UNDERLINE
+        io.github.fpqc.doxa.shared.HighlightStyle.WAVY_UNDERLINE -> FPDF_ANNOT_SQUIGGLY
+        io.github.fpqc.doxa.shared.HighlightStyle.STRIKETHROUGH -> FPDF_ANNOT_STRIKEOUT
     }
     if (highlight.boundsList.isEmpty()) return false
     val rotationDegrees = sharedPdfRotationDegreesFromPdfiumCode(FPDFPage_GetRotation(page))
@@ -448,7 +448,7 @@ private fun addIosPdfHighlightAnnotation(
 }
 
 private fun addIosPdfHighlightComment(
-    page: com.aryan.reader.shared.pdfium.c.FPDF_PAGE,
+    page: io.github.fpqc.doxa.shared.pdfium.c.FPDF_PAGE,
     comment: SharedPdfHighlightCommentExport,
     anchorRight: Float,
     anchorTop: Float,
@@ -499,7 +499,7 @@ private fun addIosPdfHighlightComment(
     }
 }
 
-private fun setIosPdfAnnotationColor(annotation: com.aryan.reader.shared.pdfium.c.FPDF_ANNOTATION, argb: Int) {
+private fun setIosPdfAnnotationColor(annotation: io.github.fpqc.doxa.shared.pdfium.c.FPDF_ANNOTATION, argb: Int) {
     FPDFAnnot_SetColor(
         annotation,
         FPDFANNOT_COLORTYPE_Color,
@@ -511,7 +511,7 @@ private fun setIosPdfAnnotationColor(annotation: com.aryan.reader.shared.pdfium.
 }
 
 private fun setIosPdfAnnotationMetadata(
-    annotation: com.aryan.reader.shared.pdfium.c.FPDF_ANNOTATION,
+    annotation: io.github.fpqc.doxa.shared.pdfium.c.FPDF_ANNOTATION,
     id: String,
     contents: String,
 ) {
@@ -520,7 +520,7 @@ private fun setIosPdfAnnotationMetadata(
 }
 
 private fun setIosPdfAnnotationString(
-    annotation: com.aryan.reader.shared.pdfium.c.FPDF_ANNOTATION,
+    annotation: io.github.fpqc.doxa.shared.pdfium.c.FPDF_ANNOTATION,
     key: String,
     value: String,
 ) {
@@ -532,7 +532,7 @@ private fun setIosPdfAnnotationString(
 
 private var activeIosPdfExportFile: CPointer<FILE>? = null
 
-private fun saveIosPdfDocument(document: com.aryan.reader.shared.pdfium.c.FPDF_DOCUMENT, path: String): Boolean {
+private fun saveIosPdfDocument(document: io.github.fpqc.doxa.shared.pdfium.c.FPDF_DOCUMENT, path: String): Boolean {
     val file = fopen(path, "wb") ?: return false
     activeIosPdfExportFile = file
     return try {

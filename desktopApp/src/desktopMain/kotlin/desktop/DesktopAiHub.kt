@@ -1,4 +1,4 @@
-package com.aryan.reader.desktop
+package io.github.fpqc.doxa.desktop
 
 import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.verticalScroll
@@ -38,10 +38,10 @@ import androidx.compose.ui.text.AnnotatedString
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
-import com.aryan.reader.shared.RecapResult
-import com.aryan.reader.shared.SummarizationResult
-import com.aryan.reader.shared.ui.SharedMarkdownText
-import com.aryan.reader.shared.ui.readerString
+import io.github.fpqc.doxa.shared.RecapResult
+import io.github.fpqc.doxa.shared.SummarizationResult
+import io.github.fpqc.doxa.shared.ui.SharedMarkdownText
+import io.github.fpqc.doxa.shared.ui.readerString
 
 @Composable
 internal fun DesktopAiHubSheet(

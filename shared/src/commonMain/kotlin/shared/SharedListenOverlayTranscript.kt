@@ -1,8 +1,8 @@
-package com.aryan.reader.shared
+package io.github.fpqc.doxa.shared
 
-import com.aryan.reader.shared.reader.SharedMediaOverlayClip
-import com.aryan.reader.shared.reader.SharedSemanticDomElement
-import com.aryan.reader.shared.reader.SharedSemanticHtmlDocument
+import io.github.fpqc.doxa.shared.reader.SharedMediaOverlayClip
+import io.github.fpqc.doxa.shared.reader.SharedSemanticDomElement
+import io.github.fpqc.doxa.shared.reader.SharedSemanticHtmlDocument
 
 /**
  * Which transcript chunks one narration clip covers, as absolute chunk indices.

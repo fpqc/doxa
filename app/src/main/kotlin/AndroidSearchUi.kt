@@ -1,12 +1,12 @@
 @file:OptIn(ExperimentalMaterial3Api::class) @file:Suppress("KotlinConstantConditions")
 
-package com.aryan.reader
+package io.github.fpqc.doxa
 
-import com.aryan.reader.shared.ReaderSearchState as SearchState
+import io.github.fpqc.doxa.shared.ReaderSearchState as SearchState
 
-import com.aryan.reader.shared.AiDefinitionResult
+import io.github.fpqc.doxa.shared.AiDefinitionResult
 
-import com.aryan.reader.shared.SearchResult
+import io.github.fpqc.doxa.shared.SearchResult
 
 import android.content.Context
 import androidx.compose.foundation.background
@@ -83,10 +83,10 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.window.Popup
 import androidx.compose.ui.window.PopupProperties
 import androidx.media3.common.util.UnstableApi
-import com.aryan.reader.paginatedreader.TtsChunk
-import com.aryan.reader.tts.loadTtsMode
-import com.aryan.reader.tts.rememberTtsController
-import com.aryan.reader.tts.splitTextIntoChunks
+import io.github.fpqc.doxa.paginatedreader.TtsChunk
+import io.github.fpqc.doxa.tts.loadTtsMode
+import io.github.fpqc.doxa.tts.rememberTtsController
+import io.github.fpqc.doxa.tts.splitTextIntoChunks
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.launch
 import org.commonmark.node.Text
@@ -202,7 +202,7 @@ fun TooltipIconButton(
     active: Boolean = false,
     content: @Composable () -> Unit
 ) {
-    com.aryan.reader.shared.ui.SharedTooltipIconButton(
+    io.github.fpqc.doxa.shared.ui.SharedTooltipIconButton(
         text = text,
         onClick = onClick,
         modifier = modifier,
@@ -563,7 +563,7 @@ fun SearchResultsPanel(
     modifier: Modifier = Modifier
 ) {
     val resources = LocalContext.current.resources
-    com.aryan.reader.shared.ui.SharedReaderSearchResultsPanel(
+    io.github.fpqc.doxa.shared.ui.SharedReaderSearchResultsPanel(
         results = results,
         isSearching = isSearching,
         noResultsText = stringResource(R.string.search_no_results_simple),

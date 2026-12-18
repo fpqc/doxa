@@ -1,4 +1,4 @@
-package com.aryan.reader.desktop
+package io.github.fpqc.doxa.desktop
 
 internal fun String.logPreview(maxLength: Int = 96): String {
     return replace(Regex("\\s+"), " ")

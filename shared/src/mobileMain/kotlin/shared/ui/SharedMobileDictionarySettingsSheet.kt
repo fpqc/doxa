@@ -1,4 +1,4 @@
-package com.aryan.reader.shared.ui
+package io.github.fpqc.doxa.shared.ui
 
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
@@ -22,11 +22,11 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
-import com.aryan.reader.shared.ReaderDictionaryServiceOptions
-import com.aryan.reader.shared.ReaderExternalLookupService
-import com.aryan.reader.shared.ReaderSearchServiceOptions
-import com.aryan.reader.shared.ReaderTranslateServiceOptions
-import com.aryan.reader.shared.visibleReaderLookupOptions
+import io.github.fpqc.doxa.shared.ReaderDictionaryServiceOptions
+import io.github.fpqc.doxa.shared.ReaderExternalLookupService
+import io.github.fpqc.doxa.shared.ReaderSearchServiceOptions
+import io.github.fpqc.doxa.shared.ReaderTranslateServiceOptions
+import io.github.fpqc.doxa.shared.visibleReaderLookupOptions
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable

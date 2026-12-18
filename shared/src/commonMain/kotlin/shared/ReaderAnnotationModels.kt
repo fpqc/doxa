@@ -1,8 +1,8 @@
-package com.aryan.reader.shared
+package io.github.fpqc.doxa.shared
 
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.toArgb
-import com.aryan.reader.shared.ui.debugMarketingHighlightColorOrNull
+import io.github.fpqc.doxa.shared.ui.debugMarketingHighlightColorOrNull
 import kotlinx.serialization.SerialName
 
 data class EpubBookmark(
@@ -466,7 +466,7 @@ data class UserHighlight(
     /**
      * This highlight recoloured to [argb], with both colour fields moved together.
      *
-     * Android benchmark ([com.aryan.reader.shared.reader.ReaderEngine.updateHighlight]): an ARGB write
+     * Android benchmark ([io.github.fpqc.doxa.shared.reader.ReaderEngine.updateHighlight]): an ARGB write
      * also refreshes the named entry, because plenty of consumers still read [color] rather than
      * [colorArgb] — the WebView's `colorId`, the export label, the CSS class. Writing only the ARGB
      * leaves [color] stale, and the WebView then sends the old `colorId`, which its

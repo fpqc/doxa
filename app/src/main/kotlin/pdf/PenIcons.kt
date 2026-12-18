@@ -17,7 +17,7 @@
  *
  * mail: epistemereader@gmail.com
  */
-package com.aryan.reader.pdf
+package io.github.fpqc.doxa.pdf
 
 import android.graphics.BitmapShader
 import android.graphics.PorterDuff
@@ -46,21 +46,21 @@ import androidx.compose.ui.graphics.drawscope.Stroke as ComposeStroke
 import androidx.compose.ui.graphics.drawscope.drawIntoCanvas
 import androidx.compose.ui.graphics.nativeCanvas
 import androidx.compose.ui.graphics.toArgb
-import com.aryan.reader.pdf.data.PdfAnnotation
-import com.aryan.reader.shared.ui.SharedPdfInkPreviewCommand
-import com.aryan.reader.shared.ui.SharedPdfPenIconInkHeadroomFraction
-import com.aryan.reader.shared.ui.SharedPdfPenIconInkStartXFraction
-import com.aryan.reader.shared.ui.applySharedPdfInkPreview
-import com.aryan.reader.shared.ui.darker
-import com.aryan.reader.shared.ui.drawBrushHead
-import com.aryan.reader.shared.ui.drawFountainNib
-import com.aryan.reader.shared.ui.drawHighlighterChiselParts
-import com.aryan.reader.shared.ui.drawHighlighterRoundParts
-import com.aryan.reader.shared.ui.drawMarkerHead
-import com.aryan.reader.shared.ui.drawMatteCylinder
-import com.aryan.reader.shared.ui.drawPencilHead
-import com.aryan.reader.shared.ui.lighter
-import com.aryan.reader.shared.ui.sharedPdfInkPreviewCommands
+import io.github.fpqc.doxa.pdf.data.PdfAnnotation
+import io.github.fpqc.doxa.shared.ui.SharedPdfInkPreviewCommand
+import io.github.fpqc.doxa.shared.ui.SharedPdfPenIconInkHeadroomFraction
+import io.github.fpqc.doxa.shared.ui.SharedPdfPenIconInkStartXFraction
+import io.github.fpqc.doxa.shared.ui.applySharedPdfInkPreview
+import io.github.fpqc.doxa.shared.ui.darker
+import io.github.fpqc.doxa.shared.ui.drawBrushHead
+import io.github.fpqc.doxa.shared.ui.drawFountainNib
+import io.github.fpqc.doxa.shared.ui.drawHighlighterChiselParts
+import io.github.fpqc.doxa.shared.ui.drawHighlighterRoundParts
+import io.github.fpqc.doxa.shared.ui.drawMarkerHead
+import io.github.fpqc.doxa.shared.ui.drawMatteCylinder
+import io.github.fpqc.doxa.shared.ui.drawPencilHead
+import io.github.fpqc.doxa.shared.ui.lighter
+import io.github.fpqc.doxa.shared.ui.sharedPdfInkPreviewCommands
 import android.graphics.Paint as NativePaint
 
 private val BODY_COLOR = Color(0xFF454545)

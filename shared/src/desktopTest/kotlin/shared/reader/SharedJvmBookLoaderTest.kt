@@ -1,7 +1,7 @@
-package com.aryan.reader.shared.reader
+package io.github.fpqc.doxa.shared.reader
 
-import com.aryan.reader.paginatedreader.SemanticImage
-import com.aryan.reader.shared.FileType
+import io.github.fpqc.doxa.paginatedreader.SemanticImage
+import io.github.fpqc.doxa.shared.FileType
 import java.io.File
 import java.nio.file.Files
 import java.util.Base64

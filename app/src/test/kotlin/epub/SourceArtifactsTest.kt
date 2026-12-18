@@ -1,24 +1,24 @@
-package com.aryan.reader.epub
+package io.github.fpqc.doxa.epub
 
 import androidx.compose.ui.text.AnnotatedString
 import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.unit.Constraints
 import androidx.compose.ui.unit.Density
 import androidx.compose.ui.unit.sp
-import com.aryan.reader.paginatedreader.CssParser
-import com.aryan.reader.paginatedreader.SemanticTextBlock
-import com.aryan.reader.paginatedreader.SourceMedia
-import com.aryan.reader.paginatedreader.UserAgentStylesheet
-import com.aryan.reader.paginatedreader.androidHtmlToSemanticBlocks
-import com.aryan.reader.paginatedreader.data.IndexedBook
-import com.aryan.reader.paginatedreader.ParagraphBlock
-import com.aryan.reader.paginatedreader.Page
-import com.aryan.reader.paginatedreader.data.SerializableEpubChapter
-import com.aryan.reader.paginatedreader.data.BookProcessingInput
-import com.aryan.reader.paginatedreader.data.SourceArtifacts
-import com.aryan.reader.shared.ReaderBookReplacementPreferences
-import com.aryan.reader.shared.ReaderBookReplacementPreferencesJson
-import com.aryan.reader.shared.ReaderWordReplacementRule
+import io.github.fpqc.doxa.paginatedreader.CssParser
+import io.github.fpqc.doxa.paginatedreader.SemanticTextBlock
+import io.github.fpqc.doxa.paginatedreader.SourceMedia
+import io.github.fpqc.doxa.paginatedreader.UserAgentStylesheet
+import io.github.fpqc.doxa.paginatedreader.androidHtmlToSemanticBlocks
+import io.github.fpqc.doxa.paginatedreader.data.IndexedBook
+import io.github.fpqc.doxa.paginatedreader.ParagraphBlock
+import io.github.fpqc.doxa.paginatedreader.Page
+import io.github.fpqc.doxa.paginatedreader.data.SerializableEpubChapter
+import io.github.fpqc.doxa.paginatedreader.data.BookProcessingInput
+import io.github.fpqc.doxa.paginatedreader.data.SourceArtifacts
+import io.github.fpqc.doxa.shared.ReaderBookReplacementPreferences
+import io.github.fpqc.doxa.shared.ReaderBookReplacementPreferencesJson
+import io.github.fpqc.doxa.shared.ReaderWordReplacementRule
 import kotlinx.coroutines.runBlocking
 import kotlinx.serialization.ExperimentalSerializationApi
 import kotlinx.serialization.decodeFromByteArray
@@ -114,7 +114,7 @@ class SourceArtifactsTest {
     @Test fun progressAndTocDoNotBuildMasksOrEvictTheVisibleSource() = runBlocking {
         val root = fixture()
         val cache = temp.newFolder()
-        val layout = com.aryan.reader.paginatedreader.data.LayoutSources(cache, "lengths", input, root)
+        val layout = io.github.fpqc.doxa.paginatedreader.data.LayoutSources(cache, "lengths", input, root)
         val recent = requireNotNull(layout.source(1))
         val first = requireNotNull(layout.toc().target("a", "here"))
         assertTrue(first.start.offset > 0)
@@ -122,7 +122,7 @@ class SourceArtifactsTest {
         assertTrue(progress in 1f..49.99f)
         assertSame(recent, layout.source(1))
         assertEquals(1, cache.walk().count { it.name.startsWith("mask-") })
-        val narrow = com.aryan.reader.paginatedreader.data.LayoutSources(
+        val narrow = io.github.fpqc.doxa.paginatedreader.data.LayoutSources(
             cache, "lengths", input.copy(constraintsMaxWidth = 400), root)
         assertEquals(progress, narrow.progress(SourcePoint(1, 0), false))
         assertEquals(first, narrow.toc().target("a", "here"))

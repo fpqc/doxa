@@ -1,7 +1,7 @@
-package com.aryan.reader.shared.reader
+package io.github.fpqc.doxa.shared.reader
 
-import com.aryan.reader.shared.ReaderHighlightPalette
-import com.aryan.reader.shared.UserHighlight
+import io.github.fpqc.doxa.shared.ReaderHighlightPalette
+import io.github.fpqc.doxa.shared.UserHighlight
 import kotlin.math.abs
 
 object ReaderHtmlDocumentBuilder {

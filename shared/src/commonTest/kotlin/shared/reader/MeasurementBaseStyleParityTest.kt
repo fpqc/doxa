@@ -1,4 +1,4 @@
-package com.aryan.reader.shared.reader
+package io.github.fpqc.doxa.shared.reader
 
 import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.text.font.FontWeight
@@ -6,15 +6,15 @@ import androidx.compose.ui.text.style.LineBreak
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.em
 import androidx.compose.ui.unit.sp
-import com.aryan.reader.paginatedreader.CssStyle
-import com.aryan.reader.paginatedreader.SemanticParagraph
-import com.aryan.reader.shared.AndroidEpubFormatBenchmark
-import com.aryan.reader.shared.SharedNativePaginationBaseFontSizeSp
-import com.aryan.reader.shared.SharedNativePaginationNormalLineHeightMultiplier
-import com.aryan.reader.shared.sharedNativeFontSizeSp
-import com.aryan.reader.shared.sharedNativeParagraphGapMultiplier
-import com.aryan.reader.shared.sharedPaginationBaseLineHeightSp
-import com.aryan.reader.shared.sharedPaginationLineHeightMultiplier
+import io.github.fpqc.doxa.paginatedreader.CssStyle
+import io.github.fpqc.doxa.paginatedreader.SemanticParagraph
+import io.github.fpqc.doxa.shared.AndroidEpubFormatBenchmark
+import io.github.fpqc.doxa.shared.SharedNativePaginationBaseFontSizeSp
+import io.github.fpqc.doxa.shared.SharedNativePaginationNormalLineHeightMultiplier
+import io.github.fpqc.doxa.shared.sharedNativeFontSizeSp
+import io.github.fpqc.doxa.shared.sharedNativeParagraphGapMultiplier
+import io.github.fpqc.doxa.shared.sharedPaginationBaseLineHeightSp
+import io.github.fpqc.doxa.shared.sharedPaginationLineHeightMultiplier
 import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertTrue

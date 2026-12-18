@@ -1,6 +1,6 @@
 @file:OptIn(kotlinx.cinterop.ExperimentalForeignApi::class)
 
-package com.aryan.reader.shared.ios
+package io.github.fpqc.doxa.shared.ios
 
 import kotlin.time.Clock
 import androidx.compose.animation.AnimatedContent
@@ -104,334 +104,334 @@ import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.window.DialogProperties
 import androidx.compose.ui.window.ComposeUIViewController
-import com.aryan.reader.shared.MobileStartupBehavior
-import com.aryan.reader.shared.mobileStartupBehaviorAllowsReaderRestore
-import com.aryan.reader.shared.AppAction
-import com.aryan.reader.shared.parentDestination
-import com.aryan.reader.shared.AddBooksSource
-import com.aryan.reader.shared.AnnotationExportFormat
-import com.aryan.reader.shared.AnnotationExportFormatter
-import com.aryan.reader.shared.sanitizeCustomSleepTimerMinutes
-import com.aryan.reader.shared.AccountAuthProvider
-import com.aryan.reader.shared.BannerMessage
-import com.aryan.reader.shared.BookItem
-import com.aryan.reader.shared.CloudBookTombstone
-import com.aryan.reader.shared.mergeCloudBookTombstones
-import com.aryan.reader.shared.CloudSyncSetupIntent
-import com.aryan.reader.shared.CloudSyncSetupRoute
-import com.aryan.reader.shared.CustomFontItem
-import com.aryan.reader.shared.FileType
-import com.aryan.reader.shared.IosFeatureGating
-import com.aryan.reader.shared.pdf.IosPdfiumRuntime
-import com.aryan.reader.shared.ImportedBookFile
-import com.aryan.reader.shared.LibraryAction
-import com.aryan.reader.shared.LibraryFilters
-import com.aryan.reader.shared.LocalFolderSyncEngine
-import com.aryan.reader.shared.MAX_OPEN_TABS_PER_KIND
-import com.aryan.reader.shared.MobileExternalFileCloseAction
-import com.aryan.reader.shared.MobileHandoffCleanupPolicy
-import com.aryan.reader.shared.MobileHandoffEnvelope
-import com.aryan.reader.shared.MobileHandoffFileIdentity
-import com.aryan.reader.shared.MobileHandoffMapper
-import com.aryan.reader.shared.MobileHandoffOpenMode
-import com.aryan.reader.shared.MobileHandoffReducer
-import com.aryan.reader.shared.MobileHandoffRequest
-import com.aryan.reader.shared.MobileHandoffRequestKind
-import com.aryan.reader.shared.MobileHandoffRequestState
-import com.aryan.reader.shared.MobileHandoffTtsTarget
-import com.aryan.reader.shared.MobilePdfLifecycleAction
-import com.aryan.reader.shared.mobilePdfLifecycleAction
-import com.aryan.reader.shared.SharedLibrarySnapshot
-import com.aryan.reader.shared.SharedListeningActivity
-import com.aryan.reader.shared.SharedLibrarySnapshotJson
-import com.aryan.reader.shared.SharedSummaryCache
-import com.aryan.reader.shared.withoutTags
-import com.aryan.reader.shared.SharedLegalProfile
-import com.aryan.reader.shared.SharedLibraryEditor
-import com.aryan.reader.shared.SharedImportPlanner
-import com.aryan.reader.shared.SharedFileCapabilities
-import com.aryan.reader.shared.SharedFolderScannedFile
-import com.aryan.reader.shared.SharedMobileFolderScanResult
-import com.aryan.reader.shared.availableMobileFolderName
-import com.aryan.reader.shared.SharedReaderScreenState
-import com.aryan.reader.shared.sharedNowListeningBarState
-import com.aryan.reader.shared.SharedSettingsAction
-import com.aryan.reader.shared.SharedSettingsDestination
-import com.aryan.reader.shared.SharedSettingsHubInput
-import com.aryan.reader.shared.SharedSettingsPlatform
-import com.aryan.reader.shared.Shelf
-import com.aryan.reader.shared.ShelfType
-import com.aryan.reader.shared.SharedAudiobook
-import com.aryan.reader.shared.SharedAudiobookGroupingMode
-import com.aryan.reader.shared.SharedAudiobookImportMetadata
-import com.aryan.reader.shared.SharedAudiobookProbe
-import com.aryan.reader.shared.SharedAudiobookTagRoleConvention
-import com.aryan.reader.shared.planSharedAudiobookImport
-import com.aryan.reader.shared.toSharedAudiobook
-import com.aryan.reader.shared.SharedAudiobookImportRequest
-import com.aryan.reader.shared.SharedAudiobookImportStatus
-import com.aryan.reader.shared.SharedAudiobookFormats
-import com.aryan.reader.shared.effectiveParts
-import com.aryan.reader.shared.sortBooks
-import com.aryan.reader.shared.splitFilesByAudiobookDecodability
-import com.aryan.reader.shared.SharedAudiobookPlaybackRequest
-import com.aryan.reader.shared.toPlaybackRequest
-import com.aryan.reader.shared.SharedAudiobookPlaybackState
-import com.aryan.reader.shared.SharedTtsListenStartPolicy
-import com.aryan.reader.shared.isOverlay
-import com.aryan.reader.shared.sharedAudiobookResumePosition
-import com.aryan.reader.shared.SyncedFolder
-import com.aryan.reader.shared.UserData
-import com.aryan.reader.shared.shouldShowDeviceLimitOverlay
-import com.aryan.reader.shared.ReaderPlatform
-import com.aryan.reader.shared.ReaderLocator
-import com.aryan.reader.shared.ReaderAutoScrollProfile
-import com.aryan.reader.shared.ReaderTtsOverlaySize
-import com.aryan.reader.shared.resolveReaderTtsOverlaySize
-import com.aryan.reader.shared.ReaderAiByokSettings
-import com.aryan.reader.shared.ReaderAiFeature
-import com.aryan.reader.shared.ReaderTtsEngineOverride
-import com.aryan.reader.shared.SharedListeningArbiter
-import com.aryan.reader.shared.reader.IosMediaOverlayNarrationProgressStore
-import com.aryan.reader.shared.reader.IosSharedMediaOverlayPlayback
-import com.aryan.reader.shared.reader.SharedMediaOverlayClip
-import com.aryan.reader.shared.SharedListeningSurface
-import com.aryan.reader.shared.SharedTtsEngine
-import com.aryan.reader.shared.sharedListeningSurfaceForTag
-import com.aryan.reader.shared.SHARED_TTS_PLAYBACK_SOURCE_AUDIOBOOK
-import com.aryan.reader.shared.isCloudTtsModelEnabled
-import com.aryan.reader.shared.readerAiModelById
-import com.aryan.reader.shared.hasSpendableBalance
-import com.aryan.reader.shared.parseSpendGuardSentinel
-import com.aryan.reader.shared.formatSpendGuardCountdown
-import com.aryan.reader.shared.formatMicrosUsd
-import com.aryan.reader.shared.SummarizationResult
-import com.aryan.reader.shared.AiDefinitionResult
-import com.aryan.reader.shared.RecapResult
-import com.aryan.reader.shared.ReaderExternalLookupService
-import com.aryan.reader.shared.ReaderDefaultDictionaryLookupService
-import com.aryan.reader.shared.ui.IosReaderLookupServices
-import com.aryan.reader.shared.ui.iosInstalledLookupAppSchemes
-import com.aryan.reader.shared.migrateLegacyIosReaderAutoScrollSpeed
-import com.aryan.reader.shared.migrateAndroidEpubFormatSettings
-import com.aryan.reader.shared.currentTimestamp
-import com.aryan.reader.shared.SharedFontFiles
-import com.aryan.reader.shared.SharedGoogleFontsDownloadOutcome
-import com.aryan.reader.shared.googleFontCatalogEntry
-import com.aryan.reader.shared.canOpenMobileTab
-import com.aryan.reader.shared.canUseCloudSync
-import com.aryan.reader.shared.cloudSyncSetupRoute
-import com.aryan.reader.shared.cloudSnapshotHasLocalUpdates
-import com.aryan.reader.shared.booksRemovedByCloudTombstones
-import com.aryan.reader.shared.mergeCloudLibrarySnapshotWithDownloadedBooks
-import com.aryan.reader.shared.enqueueMobileFolderScan
-import com.aryan.reader.shared.mobileFolderNeedsRelink
-import com.aryan.reader.shared.mobileFolderScanFailureMessage
-import com.aryan.reader.shared.LOCAL_FOLDER_SCAN_LOG_TAG
-import com.aryan.reader.shared.LIBRARY_COVER_LOG_TAG
-import com.aryan.reader.shared.LocalFolderRescanPolicy
-import com.aryan.reader.shared.toSharedFolderBookMetadata
-import com.aryan.reader.shared.effectiveScanStatus
-import com.aryan.reader.shared.parseLocalFolderScanStatus
-import com.aryan.reader.shared.mobileExternalFileCloseAction
-import com.aryan.reader.shared.MobileExternalOpenAction
-import com.aryan.reader.shared.mobileExternalOpenAction
-import com.aryan.reader.shared.MobileSettingsMutation
-import com.aryan.reader.shared.MobileSettingsMutationState
-import com.aryan.reader.shared.MobileStrictFileFilterEffect
-import com.aryan.reader.shared.resolveCloudSyncSetupIntent
-import com.aryan.reader.shared.planMobileSettingsMutation
-import com.aryan.reader.shared.normalizedExternalFileBehavior
-import com.aryan.reader.shared.planMobileImportBatch
-import com.aryan.reader.shared.singleSelectionOpenBook
-import com.aryan.reader.shared.mobileBookOpenPreflightAction
-import com.aryan.reader.shared.MobileBookOpenPreflightAction
-import com.aryan.reader.shared.reduce
-import com.aryan.reader.shared.withMobileBookOpened
-import com.aryan.reader.shared.withMobileBookClosed
-import com.aryan.reader.shared.withMobileTabsReordered
-import com.aryan.reader.shared.withMobileTabsEnabled
-import com.aryan.reader.shared.withReconciledMobileTabs
-import com.aryan.reader.shared.withMobileLibrarySearchActive
-import com.aryan.reader.shared.withMobileLibrarySearchInsideFiles
-import com.aryan.reader.shared.withMobileLibrarySearchQuery
-import com.aryan.reader.shared.withMobileFolderFileTypes
-import com.aryan.reader.shared.withMobileTemporaryBookClosed
-import com.aryan.reader.shared.withMobileTemporaryBookOpened
-import com.aryan.reader.shared.withRestoredMobileReaderSession
-import com.aryan.reader.shared.withRestoredMobileLibraryNavigation
-import com.aryan.reader.shared.withoutMobileReaderSession
-import com.aryan.reader.shared.withMobileImportedBooks
-import com.aryan.reader.shared.withMigratedMobileBookIdentity
-import com.aryan.reader.shared.withAudiobookImported
-import com.aryan.reader.shared.withAudiobookImportedToLibrary
-import com.aryan.reader.shared.withAudiobookPosition
-import com.aryan.reader.shared.withLoadedMetadata
-import com.aryan.reader.shared.cardTitle
-import com.aryan.reader.shared.withUserEditedMetadata
-import com.aryan.reader.shared.DefaultReaderCustomBrightness
-import com.aryan.reader.shared.normalizeReaderBrightness
-import com.aryan.reader.shared.PdfReaderTool
-import com.aryan.reader.shared.PdfToolbarPreferences
-import com.aryan.reader.shared.withNewerReaderSession
-import com.aryan.reader.shared.withPdfReadingProgress
-import com.aryan.reader.shared.withReaderSessionState
-import com.aryan.reader.shared.toSharedMobileLibrarySnapshot
-import com.aryan.reader.shared.preservingSessionFrom
-import com.aryan.reader.shared.toSharedMobileReaderState
-import com.aryan.reader.shared.sharedSettingsHubModel
-import com.aryan.reader.shared.sharedLegalLinksForProfile
-import com.aryan.reader.shared.sharedAppLanguageLabel
-import com.aryan.reader.shared.sharedAppLanguageOption
-import com.aryan.reader.shared.shouldApplyMobileFolderScan
-import com.aryan.reader.shared.shouldRequestCloudSyncAfterFolderSyncChange
-import com.aryan.reader.shared.opds.OpdsEntry
-import com.aryan.reader.shared.opds.OpdsStreamReference
-import com.aryan.reader.shared.opds.SharedOpdsController
-import com.aryan.reader.shared.opds.SharedOpdsDownloadLocation
-import com.aryan.reader.shared.opds.SharedOpdsDownloadState
-import com.aryan.reader.shared.opds.SharedOpdsTransferProgress
-import com.aryan.reader.shared.opds.SharedOpdsStreamUri
-import com.aryan.reader.shared.opds.opdsStreamBooksForCatalog
-import com.aryan.reader.shared.pdf.SharedPdfReaderState
-import com.aryan.reader.shared.pdf.SharedPdfExportSnapshot
-import com.aryan.reader.shared.search.SharedGlobalSearchBookResult
-import com.aryan.reader.shared.search.SharedGlobalSearchHit
-import com.aryan.reader.shared.search.SharedGlobalSearchPolicy
-import com.aryan.reader.shared.search.SharedLibrarySearchDeepLink
-import com.aryan.reader.shared.pdf.SharedPdfReaderStateSerializer
-import com.aryan.reader.shared.pdf.SharedPdfCloudSidecarCodec
-import com.aryan.reader.shared.pdf.SharedPdfCloudSidecarSnapshot
-import com.aryan.reader.shared.pdf.LegacyPdfPageBookmarkCodec
-import com.aryan.reader.shared.pdf.SharedPdfBookmark
-import com.aryan.reader.shared.pdf.IosPdfCloudSidecarStore
-import com.aryan.reader.shared.pdf.SharedPdfOcrGate
-import com.aryan.reader.shared.pdf.loadIosPdfOcrLanguage
-import com.aryan.reader.shared.pdf.persistIosPdfOcrLanguage
-import com.aryan.reader.shared.pdf.SharedPdfReaderHostConfig
-import com.aryan.reader.shared.pdf.SharedPdfReaderGlobalResource
-import com.aryan.reader.shared.pdf.SharedPdfReaderSessionKey
-import com.aryan.reader.shared.pdf.PdfAutoScrollProfile
-import com.aryan.reader.shared.pdf.generateIosPdfReflowHtml
-import com.aryan.reader.shared.ui.SharedAppTheme
-import com.aryan.reader.shared.ui.rememberReaderMotionPolicy
-import com.aryan.reader.shared.ui.SharedAppThemeBottomSheet
-import com.aryan.reader.shared.ui.SharedGoogleFontsBottomSheet
-import com.aryan.reader.shared.ui.SharedGoogleFontsLabels
-import com.aryan.reader.shared.ui.SharedMobileFontsScreen
-import com.aryan.reader.shared.ui.normalizeBookCoverBytesWithSkia
-import com.aryan.reader.shared.ui.SharedMobileFontsStrings
-import com.aryan.reader.shared.ui.SharedMobileLanguageSelectionList
-import com.aryan.reader.shared.ui.SharedMobileTopAppBar
-import com.aryan.reader.shared.ui.resolveSharedAppDarkTheme
-import com.aryan.reader.shared.ui.SharedAboutScreen
-import com.aryan.reader.shared.ui.SharedAnnotationExportFormatDialog
-import com.aryan.reader.shared.ui.SharedCustomFontsScreen
-import com.aryan.reader.shared.ui.SharedHelpFeedbackScreen
-import com.aryan.reader.shared.ui.SharedMobileAppDrawerContent
-import com.aryan.reader.shared.ui.MobileAccountLegalDisclosure
-import com.aryan.reader.shared.ui.MobileAccountPresentation
-import com.aryan.reader.shared.ui.SharedMobileEpubReaderScreen
-import com.aryan.reader.shared.ui.SharedMobileReaderTtsSettingsSheet
-import com.aryan.reader.shared.ui.toggleSharedMobileTtsVoiceFavorite
-import com.aryan.reader.shared.ui.SharedMobilePdfReaderHost
-import com.aryan.reader.shared.ui.SharedMobilePdfReflowUiState
-import com.aryan.reader.shared.ui.SharedPdfTtsOverlaySize
-import com.aryan.reader.shared.ui.SharedReaderTtsMiniBar
-import com.aryan.reader.shared.SharedReaderTtsMiniBarState
-import com.aryan.reader.shared.shouldShowSharedReaderTtsMiniBar
-import com.aryan.reader.shared.sharedReaderTtsMiniBarBottomPaddingDp
-import com.aryan.reader.shared.ui.SharedMobileDictionarySettingsSheet
-import com.aryan.reader.shared.ui.SharedMobileInfoConfirmationDialog
-import com.aryan.reader.shared.ui.SharedAiSettingsScreen
-import com.aryan.reader.shared.ui.SharedAiSettingsStrings
-import com.aryan.reader.shared.ui.IosSharedMobileCloudTts
-import com.aryan.reader.shared.ui.sharedAnnotationExportFormatOptions
-import com.aryan.reader.shared.ui.SharedMobileHomeScreen
-import com.aryan.reader.shared.ui.SharedMobileHomeActions
-import com.aryan.reader.shared.ui.SharedMobileHomeOverflowCapabilities
-import com.aryan.reader.shared.ui.SharedMobileLibraryScreen
-import com.aryan.reader.shared.ui.SharedMobileTagSheet
-import com.aryan.reader.shared.ui.SharedMobileUnifiedLibraryScreen
-import com.aryan.reader.shared.ui.SharedMobileUnifiedLibraryActions
-import com.aryan.reader.shared.ui.SharedMobileBookCover
-import com.aryan.reader.shared.ui.BookCoverImageCache
-import com.aryan.reader.shared.ui.MobileAppDrawerCapabilities
-import com.aryan.reader.shared.ui.MobileUnifiedLibraryDrawerCapabilities
-import com.aryan.reader.shared.ui.SharedOpdsScreen
-import com.aryan.reader.shared.ui.LocalUsePdfFileNameAsDisplayName
-import com.aryan.reader.shared.ui.SharedMobileLibraryTab
-import com.aryan.reader.shared.ui.SharedMobileMainDestination
-import com.aryan.reader.shared.ui.SharedMobileMainScaffold
-import com.aryan.reader.shared.ui.SharedSettingsHub
-import com.aryan.reader.shared.ui.rememberSharedSettingsItemValues
-import com.aryan.reader.shared.ui.rememberStartupBehaviorValue
-import com.aryan.reader.shared.ui.sharedFadeThrough
-import com.aryan.reader.shared.ui.sharedReducedMotionSwap
-import com.aryan.reader.shared.ui.sharedScreenEnter
-import com.aryan.reader.shared.ui.sharedScreenExit
-import com.aryan.reader.shared.ui.DuoLayoutPolicy
-import com.aryan.reader.shared.ui.LocalSharedDeviceLayout
-import com.aryan.reader.shared.ui.LocalSharedStringResolver
-import com.aryan.reader.shared.ui.SharedStringResolver
-import com.aryan.reader.shared.ui.formatSharedMobileDateTime
+import io.github.fpqc.doxa.shared.MobileStartupBehavior
+import io.github.fpqc.doxa.shared.mobileStartupBehaviorAllowsReaderRestore
+import io.github.fpqc.doxa.shared.AppAction
+import io.github.fpqc.doxa.shared.parentDestination
+import io.github.fpqc.doxa.shared.AddBooksSource
+import io.github.fpqc.doxa.shared.AnnotationExportFormat
+import io.github.fpqc.doxa.shared.AnnotationExportFormatter
+import io.github.fpqc.doxa.shared.sanitizeCustomSleepTimerMinutes
+import io.github.fpqc.doxa.shared.AccountAuthProvider
+import io.github.fpqc.doxa.shared.BannerMessage
+import io.github.fpqc.doxa.shared.BookItem
+import io.github.fpqc.doxa.shared.CloudBookTombstone
+import io.github.fpqc.doxa.shared.mergeCloudBookTombstones
+import io.github.fpqc.doxa.shared.CloudSyncSetupIntent
+import io.github.fpqc.doxa.shared.CloudSyncSetupRoute
+import io.github.fpqc.doxa.shared.CustomFontItem
+import io.github.fpqc.doxa.shared.FileType
+import io.github.fpqc.doxa.shared.IosFeatureGating
+import io.github.fpqc.doxa.shared.pdf.IosPdfiumRuntime
+import io.github.fpqc.doxa.shared.ImportedBookFile
+import io.github.fpqc.doxa.shared.LibraryAction
+import io.github.fpqc.doxa.shared.LibraryFilters
+import io.github.fpqc.doxa.shared.LocalFolderSyncEngine
+import io.github.fpqc.doxa.shared.MAX_OPEN_TABS_PER_KIND
+import io.github.fpqc.doxa.shared.MobileExternalFileCloseAction
+import io.github.fpqc.doxa.shared.MobileHandoffCleanupPolicy
+import io.github.fpqc.doxa.shared.MobileHandoffEnvelope
+import io.github.fpqc.doxa.shared.MobileHandoffFileIdentity
+import io.github.fpqc.doxa.shared.MobileHandoffMapper
+import io.github.fpqc.doxa.shared.MobileHandoffOpenMode
+import io.github.fpqc.doxa.shared.MobileHandoffReducer
+import io.github.fpqc.doxa.shared.MobileHandoffRequest
+import io.github.fpqc.doxa.shared.MobileHandoffRequestKind
+import io.github.fpqc.doxa.shared.MobileHandoffRequestState
+import io.github.fpqc.doxa.shared.MobileHandoffTtsTarget
+import io.github.fpqc.doxa.shared.MobilePdfLifecycleAction
+import io.github.fpqc.doxa.shared.mobilePdfLifecycleAction
+import io.github.fpqc.doxa.shared.SharedLibrarySnapshot
+import io.github.fpqc.doxa.shared.SharedListeningActivity
+import io.github.fpqc.doxa.shared.SharedLibrarySnapshotJson
+import io.github.fpqc.doxa.shared.SharedSummaryCache
+import io.github.fpqc.doxa.shared.withoutTags
+import io.github.fpqc.doxa.shared.SharedLegalProfile
+import io.github.fpqc.doxa.shared.SharedLibraryEditor
+import io.github.fpqc.doxa.shared.SharedImportPlanner
+import io.github.fpqc.doxa.shared.SharedFileCapabilities
+import io.github.fpqc.doxa.shared.SharedFolderScannedFile
+import io.github.fpqc.doxa.shared.SharedMobileFolderScanResult
+import io.github.fpqc.doxa.shared.availableMobileFolderName
+import io.github.fpqc.doxa.shared.SharedReaderScreenState
+import io.github.fpqc.doxa.shared.sharedNowListeningBarState
+import io.github.fpqc.doxa.shared.SharedSettingsAction
+import io.github.fpqc.doxa.shared.SharedSettingsDestination
+import io.github.fpqc.doxa.shared.SharedSettingsHubInput
+import io.github.fpqc.doxa.shared.SharedSettingsPlatform
+import io.github.fpqc.doxa.shared.Shelf
+import io.github.fpqc.doxa.shared.ShelfType
+import io.github.fpqc.doxa.shared.SharedAudiobook
+import io.github.fpqc.doxa.shared.SharedAudiobookGroupingMode
+import io.github.fpqc.doxa.shared.SharedAudiobookImportMetadata
+import io.github.fpqc.doxa.shared.SharedAudiobookProbe
+import io.github.fpqc.doxa.shared.SharedAudiobookTagRoleConvention
+import io.github.fpqc.doxa.shared.planSharedAudiobookImport
+import io.github.fpqc.doxa.shared.toSharedAudiobook
+import io.github.fpqc.doxa.shared.SharedAudiobookImportRequest
+import io.github.fpqc.doxa.shared.SharedAudiobookImportStatus
+import io.github.fpqc.doxa.shared.SharedAudiobookFormats
+import io.github.fpqc.doxa.shared.effectiveParts
+import io.github.fpqc.doxa.shared.sortBooks
+import io.github.fpqc.doxa.shared.splitFilesByAudiobookDecodability
+import io.github.fpqc.doxa.shared.SharedAudiobookPlaybackRequest
+import io.github.fpqc.doxa.shared.toPlaybackRequest
+import io.github.fpqc.doxa.shared.SharedAudiobookPlaybackState
+import io.github.fpqc.doxa.shared.SharedTtsListenStartPolicy
+import io.github.fpqc.doxa.shared.isOverlay
+import io.github.fpqc.doxa.shared.sharedAudiobookResumePosition
+import io.github.fpqc.doxa.shared.SyncedFolder
+import io.github.fpqc.doxa.shared.UserData
+import io.github.fpqc.doxa.shared.shouldShowDeviceLimitOverlay
+import io.github.fpqc.doxa.shared.ReaderPlatform
+import io.github.fpqc.doxa.shared.ReaderLocator
+import io.github.fpqc.doxa.shared.ReaderAutoScrollProfile
+import io.github.fpqc.doxa.shared.ReaderTtsOverlaySize
+import io.github.fpqc.doxa.shared.resolveReaderTtsOverlaySize
+import io.github.fpqc.doxa.shared.ReaderAiByokSettings
+import io.github.fpqc.doxa.shared.ReaderAiFeature
+import io.github.fpqc.doxa.shared.ReaderTtsEngineOverride
+import io.github.fpqc.doxa.shared.SharedListeningArbiter
+import io.github.fpqc.doxa.shared.reader.IosMediaOverlayNarrationProgressStore
+import io.github.fpqc.doxa.shared.reader.IosSharedMediaOverlayPlayback
+import io.github.fpqc.doxa.shared.reader.SharedMediaOverlayClip
+import io.github.fpqc.doxa.shared.SharedListeningSurface
+import io.github.fpqc.doxa.shared.SharedTtsEngine
+import io.github.fpqc.doxa.shared.sharedListeningSurfaceForTag
+import io.github.fpqc.doxa.shared.SHARED_TTS_PLAYBACK_SOURCE_AUDIOBOOK
+import io.github.fpqc.doxa.shared.isCloudTtsModelEnabled
+import io.github.fpqc.doxa.shared.readerAiModelById
+import io.github.fpqc.doxa.shared.hasSpendableBalance
+import io.github.fpqc.doxa.shared.parseSpendGuardSentinel
+import io.github.fpqc.doxa.shared.formatSpendGuardCountdown
+import io.github.fpqc.doxa.shared.formatMicrosUsd
+import io.github.fpqc.doxa.shared.SummarizationResult
+import io.github.fpqc.doxa.shared.AiDefinitionResult
+import io.github.fpqc.doxa.shared.RecapResult
+import io.github.fpqc.doxa.shared.ReaderExternalLookupService
+import io.github.fpqc.doxa.shared.ReaderDefaultDictionaryLookupService
+import io.github.fpqc.doxa.shared.ui.IosReaderLookupServices
+import io.github.fpqc.doxa.shared.ui.iosInstalledLookupAppSchemes
+import io.github.fpqc.doxa.shared.migrateLegacyIosReaderAutoScrollSpeed
+import io.github.fpqc.doxa.shared.migrateAndroidEpubFormatSettings
+import io.github.fpqc.doxa.shared.currentTimestamp
+import io.github.fpqc.doxa.shared.SharedFontFiles
+import io.github.fpqc.doxa.shared.SharedGoogleFontsDownloadOutcome
+import io.github.fpqc.doxa.shared.googleFontCatalogEntry
+import io.github.fpqc.doxa.shared.canOpenMobileTab
+import io.github.fpqc.doxa.shared.canUseCloudSync
+import io.github.fpqc.doxa.shared.cloudSyncSetupRoute
+import io.github.fpqc.doxa.shared.cloudSnapshotHasLocalUpdates
+import io.github.fpqc.doxa.shared.booksRemovedByCloudTombstones
+import io.github.fpqc.doxa.shared.mergeCloudLibrarySnapshotWithDownloadedBooks
+import io.github.fpqc.doxa.shared.enqueueMobileFolderScan
+import io.github.fpqc.doxa.shared.mobileFolderNeedsRelink
+import io.github.fpqc.doxa.shared.mobileFolderScanFailureMessage
+import io.github.fpqc.doxa.shared.LOCAL_FOLDER_SCAN_LOG_TAG
+import io.github.fpqc.doxa.shared.LIBRARY_COVER_LOG_TAG
+import io.github.fpqc.doxa.shared.LocalFolderRescanPolicy
+import io.github.fpqc.doxa.shared.toSharedFolderBookMetadata
+import io.github.fpqc.doxa.shared.effectiveScanStatus
+import io.github.fpqc.doxa.shared.parseLocalFolderScanStatus
+import io.github.fpqc.doxa.shared.mobileExternalFileCloseAction
+import io.github.fpqc.doxa.shared.MobileExternalOpenAction
+import io.github.fpqc.doxa.shared.mobileExternalOpenAction
+import io.github.fpqc.doxa.shared.MobileSettingsMutation
+import io.github.fpqc.doxa.shared.MobileSettingsMutationState
+import io.github.fpqc.doxa.shared.MobileStrictFileFilterEffect
+import io.github.fpqc.doxa.shared.resolveCloudSyncSetupIntent
+import io.github.fpqc.doxa.shared.planMobileSettingsMutation
+import io.github.fpqc.doxa.shared.normalizedExternalFileBehavior
+import io.github.fpqc.doxa.shared.planMobileImportBatch
+import io.github.fpqc.doxa.shared.singleSelectionOpenBook
+import io.github.fpqc.doxa.shared.mobileBookOpenPreflightAction
+import io.github.fpqc.doxa.shared.MobileBookOpenPreflightAction
+import io.github.fpqc.doxa.shared.reduce
+import io.github.fpqc.doxa.shared.withMobileBookOpened
+import io.github.fpqc.doxa.shared.withMobileBookClosed
+import io.github.fpqc.doxa.shared.withMobileTabsReordered
+import io.github.fpqc.doxa.shared.withMobileTabsEnabled
+import io.github.fpqc.doxa.shared.withReconciledMobileTabs
+import io.github.fpqc.doxa.shared.withMobileLibrarySearchActive
+import io.github.fpqc.doxa.shared.withMobileLibrarySearchInsideFiles
+import io.github.fpqc.doxa.shared.withMobileLibrarySearchQuery
+import io.github.fpqc.doxa.shared.withMobileFolderFileTypes
+import io.github.fpqc.doxa.shared.withMobileTemporaryBookClosed
+import io.github.fpqc.doxa.shared.withMobileTemporaryBookOpened
+import io.github.fpqc.doxa.shared.withRestoredMobileReaderSession
+import io.github.fpqc.doxa.shared.withRestoredMobileLibraryNavigation
+import io.github.fpqc.doxa.shared.withoutMobileReaderSession
+import io.github.fpqc.doxa.shared.withMobileImportedBooks
+import io.github.fpqc.doxa.shared.withMigratedMobileBookIdentity
+import io.github.fpqc.doxa.shared.withAudiobookImported
+import io.github.fpqc.doxa.shared.withAudiobookImportedToLibrary
+import io.github.fpqc.doxa.shared.withAudiobookPosition
+import io.github.fpqc.doxa.shared.withLoadedMetadata
+import io.github.fpqc.doxa.shared.cardTitle
+import io.github.fpqc.doxa.shared.withUserEditedMetadata
+import io.github.fpqc.doxa.shared.DefaultReaderCustomBrightness
+import io.github.fpqc.doxa.shared.normalizeReaderBrightness
+import io.github.fpqc.doxa.shared.PdfReaderTool
+import io.github.fpqc.doxa.shared.PdfToolbarPreferences
+import io.github.fpqc.doxa.shared.withNewerReaderSession
+import io.github.fpqc.doxa.shared.withPdfReadingProgress
+import io.github.fpqc.doxa.shared.withReaderSessionState
+import io.github.fpqc.doxa.shared.toSharedMobileLibrarySnapshot
+import io.github.fpqc.doxa.shared.preservingSessionFrom
+import io.github.fpqc.doxa.shared.toSharedMobileReaderState
+import io.github.fpqc.doxa.shared.sharedSettingsHubModel
+import io.github.fpqc.doxa.shared.sharedLegalLinksForProfile
+import io.github.fpqc.doxa.shared.sharedAppLanguageLabel
+import io.github.fpqc.doxa.shared.sharedAppLanguageOption
+import io.github.fpqc.doxa.shared.shouldApplyMobileFolderScan
+import io.github.fpqc.doxa.shared.shouldRequestCloudSyncAfterFolderSyncChange
+import io.github.fpqc.doxa.shared.opds.OpdsEntry
+import io.github.fpqc.doxa.shared.opds.OpdsStreamReference
+import io.github.fpqc.doxa.shared.opds.SharedOpdsController
+import io.github.fpqc.doxa.shared.opds.SharedOpdsDownloadLocation
+import io.github.fpqc.doxa.shared.opds.SharedOpdsDownloadState
+import io.github.fpqc.doxa.shared.opds.SharedOpdsTransferProgress
+import io.github.fpqc.doxa.shared.opds.SharedOpdsStreamUri
+import io.github.fpqc.doxa.shared.opds.opdsStreamBooksForCatalog
+import io.github.fpqc.doxa.shared.pdf.SharedPdfReaderState
+import io.github.fpqc.doxa.shared.pdf.SharedPdfExportSnapshot
+import io.github.fpqc.doxa.shared.search.SharedGlobalSearchBookResult
+import io.github.fpqc.doxa.shared.search.SharedGlobalSearchHit
+import io.github.fpqc.doxa.shared.search.SharedGlobalSearchPolicy
+import io.github.fpqc.doxa.shared.search.SharedLibrarySearchDeepLink
+import io.github.fpqc.doxa.shared.pdf.SharedPdfReaderStateSerializer
+import io.github.fpqc.doxa.shared.pdf.SharedPdfCloudSidecarCodec
+import io.github.fpqc.doxa.shared.pdf.SharedPdfCloudSidecarSnapshot
+import io.github.fpqc.doxa.shared.pdf.LegacyPdfPageBookmarkCodec
+import io.github.fpqc.doxa.shared.pdf.SharedPdfBookmark
+import io.github.fpqc.doxa.shared.pdf.IosPdfCloudSidecarStore
+import io.github.fpqc.doxa.shared.pdf.SharedPdfOcrGate
+import io.github.fpqc.doxa.shared.pdf.loadIosPdfOcrLanguage
+import io.github.fpqc.doxa.shared.pdf.persistIosPdfOcrLanguage
+import io.github.fpqc.doxa.shared.pdf.SharedPdfReaderHostConfig
+import io.github.fpqc.doxa.shared.pdf.SharedPdfReaderGlobalResource
+import io.github.fpqc.doxa.shared.pdf.SharedPdfReaderSessionKey
+import io.github.fpqc.doxa.shared.pdf.PdfAutoScrollProfile
+import io.github.fpqc.doxa.shared.pdf.generateIosPdfReflowHtml
+import io.github.fpqc.doxa.shared.ui.SharedAppTheme
+import io.github.fpqc.doxa.shared.ui.rememberReaderMotionPolicy
+import io.github.fpqc.doxa.shared.ui.SharedAppThemeBottomSheet
+import io.github.fpqc.doxa.shared.ui.SharedGoogleFontsBottomSheet
+import io.github.fpqc.doxa.shared.ui.SharedGoogleFontsLabels
+import io.github.fpqc.doxa.shared.ui.SharedMobileFontsScreen
+import io.github.fpqc.doxa.shared.ui.normalizeBookCoverBytesWithSkia
+import io.github.fpqc.doxa.shared.ui.SharedMobileFontsStrings
+import io.github.fpqc.doxa.shared.ui.SharedMobileLanguageSelectionList
+import io.github.fpqc.doxa.shared.ui.SharedMobileTopAppBar
+import io.github.fpqc.doxa.shared.ui.resolveSharedAppDarkTheme
+import io.github.fpqc.doxa.shared.ui.SharedAboutScreen
+import io.github.fpqc.doxa.shared.ui.SharedAnnotationExportFormatDialog
+import io.github.fpqc.doxa.shared.ui.SharedCustomFontsScreen
+import io.github.fpqc.doxa.shared.ui.SharedHelpFeedbackScreen
+import io.github.fpqc.doxa.shared.ui.SharedMobileAppDrawerContent
+import io.github.fpqc.doxa.shared.ui.MobileAccountLegalDisclosure
+import io.github.fpqc.doxa.shared.ui.MobileAccountPresentation
+import io.github.fpqc.doxa.shared.ui.SharedMobileEpubReaderScreen
+import io.github.fpqc.doxa.shared.ui.SharedMobileReaderTtsSettingsSheet
+import io.github.fpqc.doxa.shared.ui.toggleSharedMobileTtsVoiceFavorite
+import io.github.fpqc.doxa.shared.ui.SharedMobilePdfReaderHost
+import io.github.fpqc.doxa.shared.ui.SharedMobilePdfReflowUiState
+import io.github.fpqc.doxa.shared.ui.SharedPdfTtsOverlaySize
+import io.github.fpqc.doxa.shared.ui.SharedReaderTtsMiniBar
+import io.github.fpqc.doxa.shared.SharedReaderTtsMiniBarState
+import io.github.fpqc.doxa.shared.shouldShowSharedReaderTtsMiniBar
+import io.github.fpqc.doxa.shared.sharedReaderTtsMiniBarBottomPaddingDp
+import io.github.fpqc.doxa.shared.ui.SharedMobileDictionarySettingsSheet
+import io.github.fpqc.doxa.shared.ui.SharedMobileInfoConfirmationDialog
+import io.github.fpqc.doxa.shared.ui.SharedAiSettingsScreen
+import io.github.fpqc.doxa.shared.ui.SharedAiSettingsStrings
+import io.github.fpqc.doxa.shared.ui.IosSharedMobileCloudTts
+import io.github.fpqc.doxa.shared.ui.sharedAnnotationExportFormatOptions
+import io.github.fpqc.doxa.shared.ui.SharedMobileHomeScreen
+import io.github.fpqc.doxa.shared.ui.SharedMobileHomeActions
+import io.github.fpqc.doxa.shared.ui.SharedMobileHomeOverflowCapabilities
+import io.github.fpqc.doxa.shared.ui.SharedMobileLibraryScreen
+import io.github.fpqc.doxa.shared.ui.SharedMobileTagSheet
+import io.github.fpqc.doxa.shared.ui.SharedMobileUnifiedLibraryScreen
+import io.github.fpqc.doxa.shared.ui.SharedMobileUnifiedLibraryActions
+import io.github.fpqc.doxa.shared.ui.SharedMobileBookCover
+import io.github.fpqc.doxa.shared.ui.BookCoverImageCache
+import io.github.fpqc.doxa.shared.ui.MobileAppDrawerCapabilities
+import io.github.fpqc.doxa.shared.ui.MobileUnifiedLibraryDrawerCapabilities
+import io.github.fpqc.doxa.shared.ui.SharedOpdsScreen
+import io.github.fpqc.doxa.shared.ui.LocalUsePdfFileNameAsDisplayName
+import io.github.fpqc.doxa.shared.ui.SharedMobileLibraryTab
+import io.github.fpqc.doxa.shared.ui.SharedMobileMainDestination
+import io.github.fpqc.doxa.shared.ui.SharedMobileMainScaffold
+import io.github.fpqc.doxa.shared.ui.SharedSettingsHub
+import io.github.fpqc.doxa.shared.ui.rememberSharedSettingsItemValues
+import io.github.fpqc.doxa.shared.ui.rememberStartupBehaviorValue
+import io.github.fpqc.doxa.shared.ui.sharedFadeThrough
+import io.github.fpqc.doxa.shared.ui.sharedReducedMotionSwap
+import io.github.fpqc.doxa.shared.ui.sharedScreenEnter
+import io.github.fpqc.doxa.shared.ui.sharedScreenExit
+import io.github.fpqc.doxa.shared.ui.DuoLayoutPolicy
+import io.github.fpqc.doxa.shared.ui.LocalSharedDeviceLayout
+import io.github.fpqc.doxa.shared.ui.LocalSharedStringResolver
+import io.github.fpqc.doxa.shared.ui.SharedStringResolver
+import io.github.fpqc.doxa.shared.ui.formatSharedMobileDateTime
 
-import com.aryan.reader.shared.ui.mobileRecentBooks
-import com.aryan.reader.shared.ui.readerBannerMessage
-import com.aryan.reader.shared.ui.readerLiteral
-import com.aryan.reader.shared.ui.readerSharedText
-import com.aryan.reader.shared.ui.readerString
-import com.aryan.reader.shared.ui.openSharedMobileExternalUrl
-import com.aryan.reader.shared.ui.rememberSharedMobileEpubLocalTts
-import com.aryan.reader.shared.ui.SharedMobileEpubLocalTtsState
-import com.aryan.reader.shared.ui.withoutFolderFilter
-import com.aryan.reader.shared.reader.ReaderScreenOrientationMode
-import com.aryan.reader.shared.reader.ReaderPerceptionLinesSettings
-import com.aryan.reader.shared.reader.DefaultPerceptionLinesColorArgb
-import com.aryan.reader.shared.reader.DefaultPerceptionLinesInsetFraction
-import com.aryan.reader.shared.reader.DefaultPerceptionLinesOpacity
-import com.aryan.reader.shared.reader.DefaultPerceptionLinesWidthDp
-import com.aryan.reader.shared.reader.epubPositionSummary
-import com.aryan.reader.shared.reader.logEpubPositionSave
-import com.aryan.reader.shared.reader.sharedEpubOpenTrace
-import com.aryan.reader.shared.reader.sharedEpubOpenTraceElapsedMs
-import com.aryan.reader.shared.reader.sharedEpubOpenTraceMark
-import com.aryan.reader.shared.reader.sharedEpubOpenTraceMs
-import com.aryan.reader.shared.ui.SharedMobilePdfNativeAction
-import com.aryan.reader.shared.CloudFolderConflictResolution
-import com.aryan.reader.shared.compareByNatural
-import com.aryan.reader.shared.compareNatural
-import com.aryan.reader.shared.CloudFolderConflictUiItem
-import com.aryan.reader.shared.CloudFolderDeviceBinding
-import com.aryan.reader.shared.CloudFolderIncomingChoice
-import com.aryan.reader.shared.CloudFolderIncomingFolderPrompt
-import com.aryan.reader.shared.CloudFolderMaterializationMode
-import com.aryan.reader.shared.CloudFolderRoot
-import com.aryan.reader.shared.CloudFolderSyncFolderOption
-import com.aryan.reader.shared.CloudFolderSyncProgress
-import com.aryan.reader.shared.CloudFolderSyncSelection
-import com.aryan.reader.shared.CloudFolderSyncSettingsUiState
-import com.aryan.reader.shared.cloudFolderRootId
-import com.aryan.reader.shared.cloudFolderConflictUiItem
-import com.aryan.reader.shared.decodeCloudFolderBindingsOrNull
-import com.aryan.reader.shared.decodeCloudFolderConflictRecordOrNull
-import com.aryan.reader.shared.decodeCloudFolderProgressMapOrNull
-import com.aryan.reader.shared.decodeCloudFolderRootsOrNull
-import com.aryan.reader.shared.initialAcknowledgedRevisionAfterIncomingChoice
-import com.aryan.reader.shared.nextSelectionAfterIncomingChoice
-import com.aryan.reader.shared.projectCloudFolderSyncOptions
-import com.aryan.reader.shared.selectCloudFolderIncomingPrompt
-import com.aryan.reader.shared.shouldPullAfterIncomingChoice
-import com.aryan.reader.shared.toLocalBindingView
-import com.aryan.reader.shared.PdfSplitPane
-import com.aryan.reader.shared.PdfSplitWorkspaceAction
-import com.aryan.reader.shared.PdfSplitWorkspaceState
-import com.aryan.reader.shared.ReaderTabKind
-import com.aryan.reader.shared.activeTabFor
-import com.aryan.reader.shared.openTabIdsFor
-import com.aryan.reader.shared.isDerivedReflowBookId
-import com.aryan.reader.shared.readerTabKind
-import com.aryan.reader.shared.samePdfDocument
+import io.github.fpqc.doxa.shared.ui.mobileRecentBooks
+import io.github.fpqc.doxa.shared.ui.readerBannerMessage
+import io.github.fpqc.doxa.shared.ui.readerLiteral
+import io.github.fpqc.doxa.shared.ui.readerSharedText
+import io.github.fpqc.doxa.shared.ui.readerString
+import io.github.fpqc.doxa.shared.ui.openSharedMobileExternalUrl
+import io.github.fpqc.doxa.shared.ui.rememberSharedMobileEpubLocalTts
+import io.github.fpqc.doxa.shared.ui.SharedMobileEpubLocalTtsState
+import io.github.fpqc.doxa.shared.ui.withoutFolderFilter
+import io.github.fpqc.doxa.shared.reader.ReaderScreenOrientationMode
+import io.github.fpqc.doxa.shared.reader.ReaderPerceptionLinesSettings
+import io.github.fpqc.doxa.shared.reader.DefaultPerceptionLinesColorArgb
+import io.github.fpqc.doxa.shared.reader.DefaultPerceptionLinesInsetFraction
+import io.github.fpqc.doxa.shared.reader.DefaultPerceptionLinesOpacity
+import io.github.fpqc.doxa.shared.reader.DefaultPerceptionLinesWidthDp
+import io.github.fpqc.doxa.shared.reader.epubPositionSummary
+import io.github.fpqc.doxa.shared.reader.logEpubPositionSave
+import io.github.fpqc.doxa.shared.reader.sharedEpubOpenTrace
+import io.github.fpqc.doxa.shared.reader.sharedEpubOpenTraceElapsedMs
+import io.github.fpqc.doxa.shared.reader.sharedEpubOpenTraceMark
+import io.github.fpqc.doxa.shared.reader.sharedEpubOpenTraceMs
+import io.github.fpqc.doxa.shared.ui.SharedMobilePdfNativeAction
+import io.github.fpqc.doxa.shared.CloudFolderConflictResolution
+import io.github.fpqc.doxa.shared.compareByNatural
+import io.github.fpqc.doxa.shared.compareNatural
+import io.github.fpqc.doxa.shared.CloudFolderConflictUiItem
+import io.github.fpqc.doxa.shared.CloudFolderDeviceBinding
+import io.github.fpqc.doxa.shared.CloudFolderIncomingChoice
+import io.github.fpqc.doxa.shared.CloudFolderIncomingFolderPrompt
+import io.github.fpqc.doxa.shared.CloudFolderMaterializationMode
+import io.github.fpqc.doxa.shared.CloudFolderRoot
+import io.github.fpqc.doxa.shared.CloudFolderSyncFolderOption
+import io.github.fpqc.doxa.shared.CloudFolderSyncProgress
+import io.github.fpqc.doxa.shared.CloudFolderSyncSelection
+import io.github.fpqc.doxa.shared.CloudFolderSyncSettingsUiState
+import io.github.fpqc.doxa.shared.cloudFolderRootId
+import io.github.fpqc.doxa.shared.cloudFolderConflictUiItem
+import io.github.fpqc.doxa.shared.decodeCloudFolderBindingsOrNull
+import io.github.fpqc.doxa.shared.decodeCloudFolderConflictRecordOrNull
+import io.github.fpqc.doxa.shared.decodeCloudFolderProgressMapOrNull
+import io.github.fpqc.doxa.shared.decodeCloudFolderRootsOrNull
+import io.github.fpqc.doxa.shared.initialAcknowledgedRevisionAfterIncomingChoice
+import io.github.fpqc.doxa.shared.nextSelectionAfterIncomingChoice
+import io.github.fpqc.doxa.shared.projectCloudFolderSyncOptions
+import io.github.fpqc.doxa.shared.selectCloudFolderIncomingPrompt
+import io.github.fpqc.doxa.shared.shouldPullAfterIncomingChoice
+import io.github.fpqc.doxa.shared.toLocalBindingView
+import io.github.fpqc.doxa.shared.PdfSplitPane
+import io.github.fpqc.doxa.shared.PdfSplitWorkspaceAction
+import io.github.fpqc.doxa.shared.PdfSplitWorkspaceState
+import io.github.fpqc.doxa.shared.ReaderTabKind
+import io.github.fpqc.doxa.shared.activeTabFor
+import io.github.fpqc.doxa.shared.openTabIdsFor
+import io.github.fpqc.doxa.shared.isDerivedReflowBookId
+import io.github.fpqc.doxa.shared.readerTabKind
+import io.github.fpqc.doxa.shared.samePdfDocument
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.Job
@@ -555,7 +555,7 @@ class ReaderIosBridge internal constructor(
     /**
      * Fold geometry reported by the iOS host (`ReaderStatusBarHostController`), driving
      * the Duo-only layout branches. Stays [IosDeviceLayoutSnapshot]'s default on every
-     * other device, which maps to [com.aryan.reader.shared.ui.SharedDeviceLayout.None].
+     * other device, which maps to [io.github.fpqc.doxa.shared.ui.SharedDeviceLayout.None].
      */
     internal var iosDeviceLayout by mutableStateOf(IosDeviceLayoutSnapshot())
         private set
@@ -590,7 +590,7 @@ class ReaderIosBridge internal constructor(
         private set
     internal var accountState by mutableStateOf(IosAccountState())
         private set
-    internal var registeredDevices by mutableStateOf<List<com.aryan.reader.shared.DeviceItem>>(emptyList())
+    internal var registeredDevices by mutableStateOf<List<io.github.fpqc.doxa.shared.DeviceItem>>(emptyList())
         private set
     internal var isDeviceManagementLoading by mutableStateOf(false)
         private set
@@ -1978,7 +1978,7 @@ class ReaderIosBridge internal constructor(
         status: String?,
     ) {
         registeredDevices = deviceIds.mapIndexed { index, deviceId ->
-            com.aryan.reader.shared.DeviceItem(
+            io.github.fpqc.doxa.shared.DeviceItem(
                 deviceId = deviceId,
                 deviceName = deviceNames.getOrNull(index)?.ifBlank { deviceId } ?: deviceId,
                 lastSeenEpochMillis = lastSeenEpochMillis.getOrNull(index)?.toLongOrNull()?.takeIf { it > 0L },
@@ -3858,7 +3858,7 @@ private fun ReaderIosApp(
     // Android parity (AiVoicesTab catalog): the reader TTS sheet lists the
     // same Fish catalog as AI settings, so the fetch lives at top scope and
     // both surfaces share one cached list, favorites, and language filter.
-    var iosReaderFishVoices by remember { mutableStateOf(emptyList<com.aryan.reader.shared.ReaderFishVoice>()) }
+    var iosReaderFishVoices by remember { mutableStateOf(emptyList<io.github.fpqc.doxa.shared.ReaderFishVoice>()) }
     var iosReaderFishVoicesLoading by remember { mutableStateOf(false) }
     var iosFavoriteCloudVoices by remember { mutableStateOf(iosLoadTtsFavoriteVoices()) }
     var iosCloudVoiceLanguage by remember { mutableStateOf(iosLoadFishLanguageFilter()) }
@@ -3924,7 +3924,7 @@ private fun ReaderIosApp(
         val updated = readerAiSettings.copy(
             ttsModel = if (enabled) {
                 if (isCloudTtsModelEnabled(currentModel)) currentModel
-                else com.aryan.reader.shared.GEMINI_CLOUD_TTS_MODEL_ID
+                else io.github.fpqc.doxa.shared.GEMINI_CLOUD_TTS_MODEL_ID
             } else "",
         ).sanitized()
         readerAiSettings = updated
@@ -3958,7 +3958,7 @@ private fun ReaderIosApp(
             walletMigrated = state.walletMigrated,
         )
     }
-    var readerExtrasState by remember { mutableStateOf(com.aryan.reader.shared.ReaderExtrasState()) }
+    var readerExtrasState by remember { mutableStateOf(io.github.fpqc.doxa.shared.ReaderExtrasState()) }
     var readerAiJob by remember { mutableStateOf<Job?>(null) }
     val readerAiAvailable = readerAiAdapter.isAvailable
     LaunchedEffect(state) {
@@ -4189,14 +4189,14 @@ private fun ReaderIosApp(
         val status = bridge.deviceManagementStatus
         if (status == "device_limit_reached" && !state.deviceLimitState.isLimitReached) {
             state = state.copy(
-                deviceLimitState = com.aryan.reader.shared.DeviceLimitReachedState(
+                deviceLimitState = io.github.fpqc.doxa.shared.DeviceLimitReachedState(
                     isLimitReached = true,
                     registeredDevices = bridge.registeredDevices,
                 ),
             )
         } else if (status == "device_revoked" && state.isReplacingDevice) {
             state = state.copy(
-                deviceLimitState = com.aryan.reader.shared.DeviceLimitReachedState(isLimitReached = false),
+                deviceLimitState = io.github.fpqc.doxa.shared.DeviceLimitReachedState(isLimitReached = false),
                 isReplacingDevice = false,
             )
         } else if (status != null && status != "device_limit_reached" && state.deviceLimitState.isLimitReached &&
@@ -4619,7 +4619,7 @@ private fun ReaderIosApp(
         readerAiJob?.cancel()
         readerAiJob = null
         readerExtrasState = readerExtrasState.copy(
-            aiResult = com.aryan.reader.shared.ReaderAiResultState()
+            aiResult = io.github.fpqc.doxa.shared.ReaderAiResultState()
         )
     }
 
@@ -4678,7 +4678,7 @@ private fun ReaderIosApp(
         val input = text.trim()
         if (input.isBlank()) {
             readerExtrasState = readerExtrasState.copy(
-                aiResult = com.aryan.reader.shared.ReaderAiResultState(
+                aiResult = io.github.fpqc.doxa.shared.ReaderAiResultState(
                     title = feature.displayName,
                     errorMessage = "There is no reading context for this action.",
                 )
@@ -4712,7 +4712,7 @@ private fun ReaderIosApp(
             return
         }
         readerExtrasState = readerExtrasState.copy(
-            aiResult = com.aryan.reader.shared.ReaderAiResultState(
+            aiResult = io.github.fpqc.doxa.shared.ReaderAiResultState(
                 title = feature.displayName,
                 isLoading = true,
                 // Android parity (AiDefinitionPopup word headline): the
@@ -4787,13 +4787,13 @@ private fun ReaderIosApp(
     // backfill it), the final recap streams, and staged progress shows while
     // loading. Gates mirror runReaderAiAction (hidden/offline entry,
     // out-of-balance pre-gate, spend-token routing).
-    fun runReaderRecap(request: com.aryan.reader.shared.ReaderRecapRequest) {
+    fun runReaderRecap(request: io.github.fpqc.doxa.shared.ReaderRecapRequest) {
         readerAiJob?.cancel()
         readerAiJob = null
         if (!readerAiAvailable) return
         if (request.currentText.trim().isBlank() && request.pastSections.all { it.text.isBlank() }) {
             readerExtrasState = readerExtrasState.copy(
-                aiResult = com.aryan.reader.shared.ReaderAiResultState(
+                aiResult = io.github.fpqc.doxa.shared.ReaderAiResultState(
                     title = ReaderAiFeature.RECAP.displayName,
                     errorMessage = "There is no reading context for this action.",
                 )
@@ -4808,7 +4808,7 @@ private fun ReaderIosApp(
             return
         }
         readerExtrasState = readerExtrasState.copy(
-            aiResult = com.aryan.reader.shared.ReaderAiResultState(
+            aiResult = io.github.fpqc.doxa.shared.ReaderAiResultState(
                 title = ReaderAiFeature.RECAP.displayName,
                 isLoading = true,
                 progressMessage = localizeRecapProgress("CHECKING_PAST"),
@@ -5742,7 +5742,7 @@ private fun ReaderIosApp(
                 // StoreKit catalog availability is transient service state,
                 // not an edition signal. Keep edition unknown until the
                 // host exposes a real build-time capability.
-                edition = com.aryan.reader.shared.ui.MobileAppEdition.OPEN_SOURCE,
+                edition = io.github.fpqc.doxa.shared.ui.MobileAppEdition.OPEN_SOURCE,
                 signInLabel = readerString(
                     "account_sign_in",
                     // Intentional temporary iOS scope: Apple-only copy.
@@ -6291,7 +6291,7 @@ private fun ReaderIosApp(
             )
             val bookToOpen = outcome.singleSelectionOpenBook(existingBooks).takeIf { batch.autoOpen }
             val rejectedPaths = outcome.plan.decisions
-                .filterNot { it.status == com.aryan.reader.shared.SharedImportDecisionStatus.IMPORTABLE }
+                .filterNot { it.status == io.github.fpqc.doxa.shared.SharedImportDecisionStatus.IMPORTABLE }
                 .mapNotNull { it.file.localPath }
             if (rejectedPaths.isNotEmpty()) {
                 bridge.removeImportedFiles(rejectedPaths)
@@ -8628,7 +8628,7 @@ private fun ReaderIosApp(
                                 sharedSettingsHubModel(
                                 SharedSettingsHubInput(
                                     platform = SharedSettingsPlatform.IOS,
-                                    featurePolicy = com.aryan.reader.shared.SharedFeaturePolicy.OssOnline,
+                                    featurePolicy = io.github.fpqc.doxa.shared.SharedFeaturePolicy.OssOnline,
                                     isDebugBuild = bridge.isDebugBuild,
                                     isSignedIn = bridge.accountState.uid != null,
                                     isProUser = state.isProUser,
@@ -9619,7 +9619,7 @@ private fun IosExternalFileBehaviorDialog(
 
 @Composable
 private fun IosDeviceLimitReachedOverlay(
-    devices: List<com.aryan.reader.shared.DeviceItem>,
+    devices: List<io.github.fpqc.doxa.shared.DeviceItem>,
     isReplacing: Boolean,
     onRemoveDevice: (String) -> Unit,
 ) {
@@ -9696,14 +9696,14 @@ private fun IosDeviceLimitReachedOverlay(
 
 @Composable
 private fun IosDeviceManagementScreen(
-    devices: List<com.aryan.reader.shared.DeviceItem>,
+    devices: List<io.github.fpqc.doxa.shared.DeviceItem>,
     isLoading: Boolean,
     status: String?,
     onBack: () -> Unit,
     onRefresh: () -> Unit,
     onRevoke: (String) -> Unit,
 ) {
-    var pendingRevoke by remember { mutableStateOf<com.aryan.reader.shared.DeviceItem?>(null) }
+    var pendingRevoke by remember { mutableStateOf<io.github.fpqc.doxa.shared.DeviceItem?>(null) }
     LaunchedEffect(Unit) { onRefresh() }
     IosUtilityPage(title = readerString("settings_device_management_title", "Device management"), onBack = onBack) {
         Column(

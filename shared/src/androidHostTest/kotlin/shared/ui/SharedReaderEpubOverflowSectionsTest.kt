@@ -1,7 +1,7 @@
-package com.aryan.reader.shared.ui
+package io.github.fpqc.doxa.shared.ui
 
-import com.aryan.reader.shared.EpubOverflowMenuSection
-import com.aryan.reader.shared.ReaderTool
+import io.github.fpqc.doxa.shared.EpubOverflowMenuSection
+import io.github.fpqc.doxa.shared.ReaderTool
 import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertFalse

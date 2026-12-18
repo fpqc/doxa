@@ -1,4 +1,4 @@
-package com.aryan.reader.epub
+package io.github.fpqc.doxa.epub
 
 import android.content.Context
 import androidx.compose.ui.graphics.Color
@@ -9,14 +9,14 @@ import androidx.compose.ui.unit.Constraints
 import androidx.compose.ui.unit.Density
 import androidx.compose.ui.unit.LayoutDirection
 import androidx.compose.ui.unit.sp
-import com.aryan.reader.epubreader.BookSpeech
-import com.aryan.reader.epubreader.SpeechRead
-import com.aryan.reader.epub.source.forEachBoundedLine
-import com.aryan.reader.epub.source.publishHtmlSource
-import com.aryan.reader.paginatedreader.*
-import com.aryan.reader.paginatedreader.data.BookProcessingInput
-import com.aryan.reader.paginatedreader.data.SourceArtifacts
-import com.aryan.reader.paginatedreader.data.projectSourcePages
+import io.github.fpqc.doxa.epubreader.BookSpeech
+import io.github.fpqc.doxa.epubreader.SpeechRead
+import io.github.fpqc.doxa.epub.source.forEachBoundedLine
+import io.github.fpqc.doxa.epub.source.publishHtmlSource
+import io.github.fpqc.doxa.paginatedreader.*
+import io.github.fpqc.doxa.paginatedreader.data.BookProcessingInput
+import io.github.fpqc.doxa.paginatedreader.data.SourceArtifacts
+import io.github.fpqc.doxa.paginatedreader.data.projectSourcePages
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.test.UnconfinedTestDispatcher
@@ -44,7 +44,7 @@ class SourceNativeLayoutTest {
         Dispatchers.setMain(Dispatchers.Unconfined)
         val context = RuntimeEnvironment.getApplication() as Context
         val database = androidx.room.Room.inMemoryDatabaseBuilder(context,
-            com.aryan.reader.paginatedreader.data.BookCacheDatabase::class.java).allowMainThreadQueries().build()
+            io.github.fpqc.doxa.paginatedreader.data.BookCacheDatabase::class.java).allowMainThreadQueries().build()
         try {
             kotlinx.coroutines.runBlocking {
                 val fixture = SourceFixture(
@@ -66,7 +66,7 @@ class SourceNativeLayoutTest {
                         book.css, UserAgentStylesheet.default, database.bookCacheDao(),
                         kotlinx.serialization.protobuf.ProtoBuf { serializersModule = semanticBlockModule },
                         emptyList(), context, MathMLRenderer(context),
-                        com.aryan.reader.shared.reader.ReaderTypographyLayer(), 1f, verticalMarginMultiplier = 1f,
+                        io.github.fpqc.doxa.shared.reader.ReaderTypographyLayer(), 1f, verticalMarginMultiplier = 1f,
                         sourceSpine = book.sourceSpine, bookLanguage = book.language)
                     try {
                         kotlinx.coroutines.withTimeout(30_000) {

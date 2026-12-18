@@ -1,4 +1,4 @@
-package com.aryan.reader.shared.docparse
+package io.github.fpqc.doxa.shared.docparse
 
 import kotlin.test.Test
 import kotlin.test.assertEquals

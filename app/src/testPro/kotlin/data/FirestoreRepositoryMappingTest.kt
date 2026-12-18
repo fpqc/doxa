@@ -1,4 +1,4 @@
-package com.aryan.reader.data
+package io.github.fpqc.doxa.data
 
 import com.google.firebase.firestore.IgnoreExtraProperties
 import com.google.firebase.firestore.util.CustomClassMapper

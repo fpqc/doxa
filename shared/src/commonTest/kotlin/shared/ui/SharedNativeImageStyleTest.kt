@@ -1,14 +1,14 @@
-package com.aryan.reader.shared.ui
+package io.github.fpqc.doxa.shared.ui
 
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.unit.Density
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
-import com.aryan.reader.paginatedreader.BlockStyle
-import com.aryan.reader.paginatedreader.CssStyle
-import com.aryan.reader.paginatedreader.ImagePageHeightFraction
-import com.aryan.reader.paginatedreader.SemanticImage
-import com.aryan.reader.paginatedreader.imagePageHeightBudgetPx
+import io.github.fpqc.doxa.paginatedreader.BlockStyle
+import io.github.fpqc.doxa.paginatedreader.CssStyle
+import io.github.fpqc.doxa.paginatedreader.ImagePageHeightFraction
+import io.github.fpqc.doxa.paginatedreader.SemanticImage
+import io.github.fpqc.doxa.paginatedreader.imagePageHeightBudgetPx
 import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertNull

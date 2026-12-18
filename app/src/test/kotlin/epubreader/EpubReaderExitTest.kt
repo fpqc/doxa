@@ -1,4 +1,4 @@
-package com.aryan.reader.epubreader
+package io.github.fpqc.doxa.epubreader
 
 import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.launch

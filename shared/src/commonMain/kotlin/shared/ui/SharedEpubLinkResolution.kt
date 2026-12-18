@@ -1,17 +1,17 @@
-package com.aryan.reader.shared.ui
+package io.github.fpqc.doxa.shared.ui
 
-import com.aryan.reader.shared.ReaderLocator
-import com.aryan.reader.shared.isReaderExternalHref
-import com.aryan.reader.shared.reader.MobileEpubTocChapterRef
-import com.aryan.reader.shared.reader.ReaderPage
-import com.aryan.reader.shared.reader.SharedEpubBook
-import com.aryan.reader.shared.reader.SharedEpubTocEntry
-import com.aryan.reader.shared.reader.findChapterContainingElement
-import com.aryan.reader.shared.reader.findElementOffset
-import com.aryan.reader.shared.reader.mobileEpubTocFallbackRows
-import com.aryan.reader.shared.reader.normalizeMobileEpubPath
-import com.aryan.reader.shared.reader.percentDecodeMobileEpubPath
-import com.aryan.reader.shared.reader.resolveMobileEpubTocChapterIndex
+import io.github.fpqc.doxa.shared.ReaderLocator
+import io.github.fpqc.doxa.shared.isReaderExternalHref
+import io.github.fpqc.doxa.shared.reader.MobileEpubTocChapterRef
+import io.github.fpqc.doxa.shared.reader.ReaderPage
+import io.github.fpqc.doxa.shared.reader.SharedEpubBook
+import io.github.fpqc.doxa.shared.reader.SharedEpubTocEntry
+import io.github.fpqc.doxa.shared.reader.findChapterContainingElement
+import io.github.fpqc.doxa.shared.reader.findElementOffset
+import io.github.fpqc.doxa.shared.reader.mobileEpubTocFallbackRows
+import io.github.fpqc.doxa.shared.reader.normalizeMobileEpubPath
+import io.github.fpqc.doxa.shared.reader.percentDecodeMobileEpubPath
+import io.github.fpqc.doxa.shared.reader.resolveMobileEpubTocChapterIndex
 
 internal fun String.isExternalEpubLink(): Boolean {
     return isReaderExternalHref(this)
@@ -31,7 +31,7 @@ internal fun resolveMobileEpubPath(owner: String, reference: String): String {
 
 /**
  * Resolves a TOC entry to the exact page holding its fragment anchor, mirroring
- * [com.aryan.reader.shared.reader.ReaderEngine.resolveLink] on desktop. Falls back
+ * [io.github.fpqc.doxa.shared.reader.ReaderEngine.resolveLink] on desktop. Falls back
  * to the chapter's first page when no fragment or offset is found.
  */
 internal fun SharedEpubBook.locatorForTocEntry(entry: SharedEpubTocEntry, pages: List<ReaderPage>): ReaderLocator? {
@@ -79,7 +79,7 @@ internal fun SharedEpubBook.resolveTocJump(
 /**
  * Resolves an internal EPUB link (with optional fragment anchor) to the exact
  * page holding the anchor, mirroring
- * [com.aryan.reader.shared.reader.ReaderEngine.resolveLink] on desktop. Falls back
+ * [io.github.fpqc.doxa.shared.reader.ReaderEngine.resolveLink] on desktop. Falls back
  * to the chapter's first page when no fragment or offset is found.
  *
  * [ownerChapterIndex] is the link's source chapter. It matters for documents that

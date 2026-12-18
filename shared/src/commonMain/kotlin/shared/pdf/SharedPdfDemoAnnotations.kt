@@ -1,6 +1,6 @@
-package com.aryan.reader.shared.pdf
+package io.github.fpqc.doxa.shared.pdf
 
-import com.aryan.reader.shared.currentTimestamp
+import io.github.fpqc.doxa.shared.currentTimestamp
 
 /**
  * Shared port of Android's DemoAnnotationGenerator (app DemoAnnotationGenerator.kt)

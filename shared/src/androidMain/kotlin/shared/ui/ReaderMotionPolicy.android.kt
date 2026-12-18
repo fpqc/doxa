@@ -1,4 +1,4 @@
-package com.aryan.reader.shared.ui
+package io.github.fpqc.doxa.shared.ui
 
 import android.animation.ValueAnimator
 import android.database.ContentObserver
@@ -12,7 +12,7 @@ import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.platform.LocalContext
-import com.aryan.reader.shared.ReaderMotionPolicy
+import io.github.fpqc.doxa.shared.ReaderMotionPolicy
 
 @Composable
 internal actual fun rememberPlatformReaderMotionPolicy(): ReaderMotionPolicy {

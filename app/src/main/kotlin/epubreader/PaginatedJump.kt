@@ -1,4 +1,4 @@
-package com.aryan.reader.epubreader
+package io.github.fpqc.doxa.epubreader
 
 import androidx.compose.animation.core.animate
 import androidx.compose.animation.core.tween
@@ -6,7 +6,7 @@ import androidx.compose.foundation.pager.PagerState
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
-import com.aryan.reader.paginatedreader.OverviewSpline
+import io.github.fpqc.doxa.paginatedreader.OverviewSpline
 import kotlin.math.abs
 import kotlin.math.ln
 import kotlin.math.pow

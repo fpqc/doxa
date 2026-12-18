@@ -1,8 +1,8 @@
-package com.aryan.reader.shared
+package io.github.fpqc.doxa.shared
 
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.toArgb
-import com.aryan.reader.shared.ui.SharedNativeHighlightPaintPlan
+import io.github.fpqc.doxa.shared.ui.SharedNativeHighlightPaintPlan
 import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertTrue

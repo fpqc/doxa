@@ -1,8 +1,8 @@
-package com.aryan.reader
+package io.github.fpqc.doxa
 
 import android.content.Context
-import com.aryan.reader.data.CloudFolderMetadataOutboxEntity
-import com.aryan.reader.data.CloudFolderSyncRepository
+import io.github.fpqc.doxa.data.CloudFolderMetadataOutboxEntity
+import io.github.fpqc.doxa.data.CloudFolderSyncRepository
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.withContext
@@ -139,7 +139,7 @@ internal object CloudFolderMetadataSyncScheduler {
             return@withContext SidecarCommitOutcome.RETRY_LATER
         }
         val binding = repository.getBinding(rootId)
-        if (binding == null || binding.materializationMode == com.aryan.reader.shared.CloudFolderMaterializationMode.CLOUD_ONLY) {
+        if (binding == null || binding.materializationMode == io.github.fpqc.doxa.shared.CloudFolderMaterializationMode.CLOUD_ONLY) {
             // A CLOUD_ONLY root intentionally has no local copy, so there is
             // nothing to sync from. A null binding, however, is the same
             // unresolved-registration case as an unbound folder and can resolve
@@ -207,7 +207,7 @@ internal object CloudFolderMetadataSyncScheduler {
                     context = context.applicationContext,
                     accountId = accountId,
                     rootId = rootId,
-                    direction = com.aryan.reader.shared.CloudFolderSyncDirection.NONE,
+                    direction = io.github.fpqc.doxa.shared.CloudFolderSyncDirection.NONE,
                     replace = false,
                     metadataOnly = true,
                 )

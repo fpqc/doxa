@@ -1,8 +1,8 @@
 @file:OptIn(ExperimentalMaterial3Api::class) @file:Suppress("KotlinConstantConditions")
 
-package com.aryan.reader
+package io.github.fpqc.doxa
 
-import com.aryan.reader.shared.ReaderTexture
+import io.github.fpqc.doxa.shared.ReaderTexture
 
 import androidx.compose.material3.ExperimentalMaterial3Api
 
@@ -17,11 +17,11 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.graphics.ImageBitmap
 import androidx.compose.ui.graphics.asImageBitmap
-import com.aryan.reader.shared.BuiltInReaderThemes
-import com.aryan.reader.shared.ReaderTextureFilePrefix
-import com.aryan.reader.shared.normalizeReaderTextureExtension
-import com.aryan.reader.shared.readerTextureDisplayName as sharedReaderTextureDisplayName
-import com.aryan.reader.shared.readerTextureMimeTypeForExtension
+import io.github.fpqc.doxa.shared.BuiltInReaderThemes
+import io.github.fpqc.doxa.shared.ReaderTextureFilePrefix
+import io.github.fpqc.doxa.shared.normalizeReaderTextureExtension
+import io.github.fpqc.doxa.shared.readerTextureDisplayName as sharedReaderTextureDisplayName
+import io.github.fpqc.doxa.shared.readerTextureMimeTypeForExtension
 import timber.log.Timber
 import java.io.ByteArrayOutputStream
 import java.io.File

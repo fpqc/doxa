@@ -1,6 +1,6 @@
-package com.aryan.reader.shared.reader
+package io.github.fpqc.doxa.shared.reader
 
-import com.aryan.reader.shared.SharedListeningSurface
+import io.github.fpqc.doxa.shared.SharedListeningSurface
 
 /**
  * Turning a media overlay playback position into something the reader can paint and follow.

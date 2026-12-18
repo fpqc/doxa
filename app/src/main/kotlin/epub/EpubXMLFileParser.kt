@@ -17,9 +17,9 @@
  *
  * mail: epistemereader@gmail.com
  */
-package com.aryan.reader.epub
+package io.github.fpqc.doxa.epub
 
-import com.aryan.reader.shared.reader.mobileEpubUnlistedChapterClasses
+import io.github.fpqc.doxa.shared.reader.mobileEpubUnlistedChapterClasses
 import org.jsoup.Jsoup
 import org.jsoup.nodes.Document
 

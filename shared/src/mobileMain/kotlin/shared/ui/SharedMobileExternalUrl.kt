@@ -1,4 +1,4 @@
-package com.aryan.reader.shared.ui
+package io.github.fpqc.doxa.shared.ui
 
 /**
  * Opens [url] in the platform's default handler (browser on iOS via

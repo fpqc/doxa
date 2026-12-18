@@ -17,16 +17,16 @@
  *
  * mail: epistemereader@gmail.com
  */
-package com.aryan.reader.paginatedreader
+package io.github.fpqc.doxa.paginatedreader
 
 import timber.log.Timber
 import androidx.compose.ui.text.font.Font
 import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.text.font.FontStyle
 import androidx.compose.ui.text.font.FontWeight
-import com.aryan.reader.ReaderFontDiagnosticsTag
-import com.aryan.reader.readerFontDiagnosticSummary
-import com.aryan.reader.shared.supportsVariableWeightAxis
+import io.github.fpqc.doxa.ReaderFontDiagnosticsTag
+import io.github.fpqc.doxa.readerFontDiagnosticSummary
+import io.github.fpqc.doxa.shared.supportsVariableWeightAxis
 import java.io.File
 import java.security.MessageDigest
 

@@ -1,9 +1,9 @@
-package com.aryan.reader.shared
+package io.github.fpqc.doxa.shared
 
-import com.aryan.reader.shared.pdf.SharedPdfReaderViewport
-import com.aryan.reader.shared.reader.ReaderBookmark
-import com.aryan.reader.shared.reader.ReaderSettings
-import com.aryan.reader.shared.search.SharedGlobalSearchBookResult
+import io.github.fpqc.doxa.shared.pdf.SharedPdfReaderViewport
+import io.github.fpqc.doxa.shared.reader.ReaderBookmark
+import io.github.fpqc.doxa.shared.reader.ReaderSettings
+import io.github.fpqc.doxa.shared.search.SharedGlobalSearchBookResult
 
 enum class FileType {
     PDF, EPUB, MOBI, MD, TXT, HTML, FB2, CBZ, CBR, CB7, CBT, DOCX, DOC, ODT, FODT, PPTX, AUDIOBOOK, UNKNOWN

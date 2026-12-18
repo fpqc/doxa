@@ -17,7 +17,7 @@
  *
  * mail: epistemereader@gmail.com
  */
-package com.aryan.reader
+package io.github.fpqc.doxa
 
 import android.content.Context
 import android.net.Uri
@@ -28,8 +28,8 @@ import java.io.File
 import java.util.UUID
 import kotlin.coroutines.cancellation.CancellationException
 import androidx.core.net.toUri
-import com.aryan.reader.shared.SharedFileCapabilities
-import com.aryan.reader.shared.SharedTransferPlan
+import io.github.fpqc.doxa.shared.SharedFileCapabilities
+import io.github.fpqc.doxa.shared.SharedTransferPlan
 
 private const val BOOKS_DIR = "books"
 

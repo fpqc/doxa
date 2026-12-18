@@ -1,4 +1,4 @@
-package com.aryan.reader
+package io.github.fpqc.doxa
 
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.requiredHeight
@@ -20,14 +20,14 @@ import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
 import androidx.compose.ui.unit.dp
 import androidx.test.ext.junit.runners.AndroidJUnit4
-import com.aryan.reader.shared.SharedSettingsAction
-import com.aryan.reader.shared.SharedSettingsDestination
-import com.aryan.reader.shared.SharedSettingsHubInput
-import com.aryan.reader.shared.SharedSettingsPlatform
-import com.aryan.reader.shared.ReaderTtsReplacementPreferences
-import com.aryan.reader.shared.reader.ReaderSettings
-import com.aryan.reader.shared.sharedSettingsHubModel
-import com.aryan.reader.shared.ui.SharedSettingsHub
+import io.github.fpqc.doxa.shared.SharedSettingsAction
+import io.github.fpqc.doxa.shared.SharedSettingsDestination
+import io.github.fpqc.doxa.shared.SharedSettingsHubInput
+import io.github.fpqc.doxa.shared.SharedSettingsPlatform
+import io.github.fpqc.doxa.shared.ReaderTtsReplacementPreferences
+import io.github.fpqc.doxa.shared.reader.ReaderSettings
+import io.github.fpqc.doxa.shared.sharedSettingsHubModel
+import io.github.fpqc.doxa.shared.ui.SharedSettingsHub
 import com.google.common.truth.Truth.assertThat
 import org.junit.Rule
 import org.junit.Test

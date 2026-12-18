@@ -18,7 +18,7 @@ from pathlib import Path
 
 DEFAULT_CLASS = Path(
     "app/build/intermediates/built_in_kotlinc/ossDebug/"
-    "compileOssDebugKotlin/classes/com/aryan/reader/pdf/PdfViewerScreenKt.class"
+    "compileOssDebugKotlin/classes/io/github/fpqc/doxa/pdf/PdfViewerScreenKt.class"
 )
 SOURCE = Path(__file__).resolve().parents[1] / (
     "app/src/main/kotlin/pdf/PdfViewerScreen.kt"

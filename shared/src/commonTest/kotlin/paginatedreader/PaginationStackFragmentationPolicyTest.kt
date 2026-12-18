@@ -1,4 +1,4 @@
-package com.aryan.reader.paginatedreader
+package io.github.fpqc.doxa.paginatedreader
 
 import kotlinx.coroutines.test.runTest
 import kotlin.test.Test

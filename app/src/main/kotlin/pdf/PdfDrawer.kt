@@ -1,4 +1,4 @@
-package com.aryan.reader.pdf
+package io.github.fpqc.doxa.pdf
 
 import androidx.compose.animation.animateColorAsState
 import androidx.compose.foundation.Image
@@ -85,27 +85,27 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
-import com.aryan.reader.R
+import io.github.fpqc.doxa.R
 import io.legere.pdfiumandroid.api.Bookmark
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 import timber.log.Timber
-import com.aryan.reader.cardTitle
-import com.aryan.reader.data.RecentFileItem
-import com.aryan.reader.pdf.data.VirtualPage
-import com.aryan.reader.shared.ui.SharedDrawerScrollbar
-import com.aryan.reader.shared.filterReaderTocEntries
-import com.aryan.reader.shared.ReaderTheme
-import com.aryan.reader.shared.pdf.LegacyPdfPageBookmark
-import com.aryan.reader.shared.pdf.LegacyPdfPageBookmarkCodec
-import com.aryan.reader.shared.pdf.PdfReverseColorMode
-import com.aryan.reader.shared.pdf.pdfThumbnailNeedsBakedPreserve
-import com.aryan.reader.shared.pdf.PdfDrawerCapabilities
-import com.aryan.reader.shared.pdf.PdfDrawerSection
-import com.aryan.reader.shared.pdf.pdfDrawerSections
-import com.aryan.reader.shared.ui.SharedDrawerTabRow
-import com.aryan.reader.shared.ui.SharedDrawerTabsHeader
+import io.github.fpqc.doxa.cardTitle
+import io.github.fpqc.doxa.data.RecentFileItem
+import io.github.fpqc.doxa.pdf.data.VirtualPage
+import io.github.fpqc.doxa.shared.ui.SharedDrawerScrollbar
+import io.github.fpqc.doxa.shared.filterReaderTocEntries
+import io.github.fpqc.doxa.shared.ReaderTheme
+import io.github.fpqc.doxa.shared.pdf.LegacyPdfPageBookmark
+import io.github.fpqc.doxa.shared.pdf.LegacyPdfPageBookmarkCodec
+import io.github.fpqc.doxa.shared.pdf.PdfReverseColorMode
+import io.github.fpqc.doxa.shared.pdf.pdfThumbnailNeedsBakedPreserve
+import io.github.fpqc.doxa.shared.pdf.PdfDrawerCapabilities
+import io.github.fpqc.doxa.shared.pdf.PdfDrawerSection
+import io.github.fpqc.doxa.shared.pdf.pdfDrawerSections
+import io.github.fpqc.doxa.shared.ui.SharedDrawerTabRow
+import io.github.fpqc.doxa.shared.ui.SharedDrawerTabsHeader
 import org.json.JSONArray
 import org.json.JSONObject
 
@@ -278,7 +278,7 @@ internal fun PdfTocTreeItem(
     onToggleExpand: () -> Unit,
     onClick: () -> Unit
 ) {
-    com.aryan.reader.shared.ui.SharedAndroidReaderTocTreeItem(
+    io.github.fpqc.doxa.shared.ui.SharedAndroidReaderTocTreeItem(
         label = label,
         depth = nestLevel,
         isExpanded = isExpanded,
@@ -748,9 +748,9 @@ internal fun PdfNavigationDrawerContent(
                 PdfDrawerSection.BOOKMARKS -> { // Bookmarks Page
                     val context = LocalContext.current
                     val sortedBookmarks = remember(bookmarks) { bookmarks.sortedBy { it.pageIndex } }
-                    com.aryan.reader.shared.ui.SharedAndroidPdfBookmarksList(
+                    io.github.fpqc.doxa.shared.ui.SharedAndroidPdfBookmarksList(
                         bookmarks = sortedBookmarks,
-                        strings = com.aryan.reader.shared.ui.SharedAndroidPdfBookmarkStrings(
+                        strings = io.github.fpqc.doxa.shared.ui.SharedAndroidPdfBookmarkStrings(
                             empty = stringResource(R.string.no_bookmarks_yet),
                             moreOptionsDescription = stringResource(R.string.content_desc_more_options_bookmark),
                             renameAction = stringResource(R.string.action_rename),
@@ -782,9 +782,9 @@ internal fun PdfNavigationDrawerContent(
                 }
                 PdfDrawerSection.HIGHLIGHTS -> { // Highlights Page
                     val context = LocalContext.current
-                    com.aryan.reader.shared.ui.SharedAndroidPdfHighlightsList(
+                    io.github.fpqc.doxa.shared.ui.SharedAndroidPdfHighlightsList(
                         highlights = userHighlights.toList(),
-                        strings = com.aryan.reader.shared.ui.SharedAndroidPdfHighlightStrings(
+                        strings = io.github.fpqc.doxa.shared.ui.SharedAndroidPdfHighlightStrings(
                             empty = stringResource(R.string.no_highlights_yet),
                             allFilter = stringResource(R.string.read_status_all),
                             withNotesFilter = stringResource(R.string.filter_with_notes),
@@ -835,7 +835,7 @@ internal fun PdfNavigationDrawerContent(
                     }
                     val context = LocalContext.current
                     val pagesTextureBitmap = remember(activeTheme.textureId) {
-                        com.aryan.reader.loadReaderTextureBitmap(context, activeTheme.textureId)
+                        io.github.fpqc.doxa.loadReaderTextureBitmap(context, activeTheme.textureId)
                     }
                     val pagesTextureBlendMode = remember(activeTheme.isDark, activeTheme.id) {
                         if (activeTheme.isDark || activeTheme.id == "reverse") {

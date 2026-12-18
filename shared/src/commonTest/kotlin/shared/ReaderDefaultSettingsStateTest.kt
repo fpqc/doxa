@@ -1,11 +1,11 @@
-package com.aryan.reader.shared
+package io.github.fpqc.doxa.shared
 
-import com.aryan.reader.shared.reader.ReaderReadingMode
-import com.aryan.reader.shared.reader.ReaderSettings
-import com.aryan.reader.shared.reader.SharedReaderTextAlign
-import com.aryan.reader.shared.reader.DefaultIosPdfReaderSettings
-import com.aryan.reader.shared.reader.DefaultPdfReaderSettings
-import com.aryan.reader.shared.pdf.PdfReverseColorMode
+import io.github.fpqc.doxa.shared.reader.ReaderReadingMode
+import io.github.fpqc.doxa.shared.reader.ReaderSettings
+import io.github.fpqc.doxa.shared.reader.SharedReaderTextAlign
+import io.github.fpqc.doxa.shared.reader.DefaultIosPdfReaderSettings
+import io.github.fpqc.doxa.shared.reader.DefaultPdfReaderSettings
+import io.github.fpqc.doxa.shared.pdf.PdfReverseColorMode
 import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertFalse

@@ -1,4 +1,4 @@
-package com.aryan.reader.shared.ui
+package io.github.fpqc.doxa.shared.ui
 
 import androidx.compose.animation.Crossfade
 import androidx.compose.animation.core.tween
@@ -62,12 +62,12 @@ import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
-import com.aryan.reader.shared.AppContrastOption
-import com.aryan.reader.shared.AppThemeMode
-import com.aryan.reader.shared.CustomAppTheme
-import com.aryan.reader.shared.SharedFeaturePolicy
-import com.aryan.reader.shared.UserData
-import com.aryan.reader.shared.accountInitial
+import io.github.fpqc.doxa.shared.AppContrastOption
+import io.github.fpqc.doxa.shared.AppThemeMode
+import io.github.fpqc.doxa.shared.CustomAppTheme
+import io.github.fpqc.doxa.shared.SharedFeaturePolicy
+import io.github.fpqc.doxa.shared.UserData
+import io.github.fpqc.doxa.shared.accountInitial
 
 enum class SharedAppTab {
     LIBRARY,

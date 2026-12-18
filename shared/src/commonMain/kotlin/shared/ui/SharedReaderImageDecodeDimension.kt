@@ -1,4 +1,4 @@
-package com.aryan.reader.shared.ui
+package io.github.fpqc.doxa.shared.ui
 
 internal const val SharedReaderImageMaxDecodeDimensionPx = 2048
 private const val SharedReaderImageMinDecodeDimensionPx = 256

@@ -1,4 +1,4 @@
-package com.aryan.reader.epubreader
+package io.github.fpqc.doxa.epubreader
 
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
@@ -20,7 +20,7 @@ import kotlin.math.roundToInt
 internal data class OverviewPagePosition(val chapter: Int, val offset: Int)
 
 internal class EpubOverviewReturn(val position: OverviewPagePosition) {
-    var anchor: com.aryan.reader.paginatedreader.Locator? = null
+    var anchor: io.github.fpqc.doxa.paginatedreader.Locator? = null
     var thumbnail by mutableStateOf<ImageBitmap?>(null)
         private set
 

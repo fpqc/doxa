@@ -1,4 +1,4 @@
-package com.aryan.reader.data
+package io.github.fpqc.doxa.data
 
 /** Metadata captured from Drive before considering an immutable object for GC. */
 data class CloudFolderDriveObjectRef(

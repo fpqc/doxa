@@ -1,4 +1,4 @@
-package com.aryan.reader.shared.ui
+package io.github.fpqc.doxa.shared.ui
 
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Job

@@ -1,4 +1,4 @@
-package com.aryan.reader
+package io.github.fpqc.doxa
 
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.ui.test.assertIsDisplayed
@@ -11,19 +11,19 @@ import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.performTextInput
 import androidx.compose.ui.test.performTouchInput
 import androidx.test.ext.junit.runners.AndroidJUnit4
-import com.aryan.reader.data.RecentFileItem
-import com.aryan.reader.data.TagEntity
-import com.aryan.reader.shared.BookItem
-import com.aryan.reader.shared.LibraryFilters
-import com.aryan.reader.shared.ReaderPlatform
-import com.aryan.reader.shared.SharedLibraryEditor
-import com.aryan.reader.shared.SharedReaderScreenState
-import com.aryan.reader.shared.SortOrder
-import com.aryan.reader.shared.ShelfType
-import com.aryan.reader.shared.Tag
-import com.aryan.reader.shared.opds.SharedOpdsScreenState
-import com.aryan.reader.shared.ui.SharedMobileLibraryScreen
-import com.aryan.reader.shared.ui.SharedMobileLibraryTab
+import io.github.fpqc.doxa.data.RecentFileItem
+import io.github.fpqc.doxa.data.TagEntity
+import io.github.fpqc.doxa.shared.BookItem
+import io.github.fpqc.doxa.shared.LibraryFilters
+import io.github.fpqc.doxa.shared.ReaderPlatform
+import io.github.fpqc.doxa.shared.SharedLibraryEditor
+import io.github.fpqc.doxa.shared.SharedReaderScreenState
+import io.github.fpqc.doxa.shared.SortOrder
+import io.github.fpqc.doxa.shared.ShelfType
+import io.github.fpqc.doxa.shared.Tag
+import io.github.fpqc.doxa.shared.opds.SharedOpdsScreenState
+import io.github.fpqc.doxa.shared.ui.SharedMobileLibraryScreen
+import io.github.fpqc.doxa.shared.ui.SharedMobileLibraryTab
 import com.google.common.truth.Truth.assertThat
 import org.junit.Rule
 import org.junit.Test
@@ -209,9 +209,9 @@ class SharedMobileLibraryScreenTest {
 
     @Test
     fun shelvesTabShowsShelfRowsAndNewShelfAction() {
-        // Fully qualified: the app keeps its own `com.aryan.reader.Shelf`, and the shared screen
+        // Fully qualified: the app keeps its own `io.github.fpqc.doxa.Shelf`, and the shared screen
         // takes the shared one.
-        val shelf = com.aryan.reader.shared.Shelf(
+        val shelf = io.github.fpqc.doxa.shared.Shelf(
             id = "manual_favorites",
             name = "Manual Favorites",
             type = ShelfType.MANUAL,
@@ -246,12 +246,12 @@ class SharedMobileLibraryScreenTest {
     private fun setLibraryContent(
         initialFilters: LibraryFilters = LibraryFilters(),
         selectedTab: SharedMobileLibraryTab = SharedMobileLibraryTab.BOOKS,
-        shelves: List<com.aryan.reader.shared.Shelf> = emptyList(),
+        shelves: List<io.github.fpqc.doxa.shared.Shelf> = emptyList(),
         onSelectAll: (Set<String>) -> Unit = {},
         onToggleSelectedPins: (Set<String>) -> Unit = {},
         onDeleteBooks: (Set<String>) -> Unit = {},
-        onOpenShelf: (com.aryan.reader.shared.Shelf) -> Unit = {},
-        onLongPressShelf: (com.aryan.reader.shared.Shelf) -> Unit = {},
+        onOpenShelf: (io.github.fpqc.doxa.shared.Shelf) -> Unit = {},
+        onLongPressShelf: (io.github.fpqc.doxa.shared.Shelf) -> Unit = {},
         onNewShelfClick: () -> Unit = {},
     ) {
         val state = mutableStateOf(

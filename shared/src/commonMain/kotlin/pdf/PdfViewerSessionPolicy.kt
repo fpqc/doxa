@@ -1,9 +1,9 @@
-package com.aryan.reader.pdf
+package io.github.fpqc.doxa.pdf
 
-import com.aryan.reader.shared.pdf.SharedPdfAnnotationSessionPhase
-import com.aryan.reader.shared.pdf.SharedPdfAnnotationSessionState
-import com.aryan.reader.shared.pdf.PdfSpreadLayout
-import com.aryan.reader.shared.reader.ReaderSettings
+import io.github.fpqc.doxa.shared.pdf.SharedPdfAnnotationSessionPhase
+import io.github.fpqc.doxa.shared.pdf.SharedPdfAnnotationSessionState
+import io.github.fpqc.doxa.shared.pdf.PdfSpreadLayout
+import io.github.fpqc.doxa.shared.reader.ReaderSettings
 
 fun resolveEraserStrokeWidth(
     isEraserOverride: Boolean,

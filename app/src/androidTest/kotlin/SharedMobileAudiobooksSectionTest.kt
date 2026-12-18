@@ -1,4 +1,4 @@
-package com.aryan.reader
+package io.github.fpqc.doxa
 
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.ui.test.assertCountEquals
@@ -7,14 +7,14 @@ import androidx.compose.ui.test.onAllNodesWithTag
 import androidx.compose.ui.test.onNodeWithTag
 import androidx.compose.ui.test.performClick
 import androidx.test.ext.junit.runners.AndroidJUnit4
-import com.aryan.reader.shared.SharedAudiobook
-import com.aryan.reader.shared.SharedAudiobookPlaybackState
-import com.aryan.reader.shared.SharedBookTtsListenState
-import com.aryan.reader.shared.SharedTtsListenItem
-import com.aryan.reader.shared.BookItem
-import com.aryan.reader.shared.FileType
-import com.aryan.reader.shared.ui.SharedMobileAudiobooksSection
-import com.aryan.reader.shared.ui.SharedMobileAudiobookMiniPlayerFrame
+import io.github.fpqc.doxa.shared.SharedAudiobook
+import io.github.fpqc.doxa.shared.SharedAudiobookPlaybackState
+import io.github.fpqc.doxa.shared.SharedBookTtsListenState
+import io.github.fpqc.doxa.shared.SharedTtsListenItem
+import io.github.fpqc.doxa.shared.BookItem
+import io.github.fpqc.doxa.shared.FileType
+import io.github.fpqc.doxa.shared.ui.SharedMobileAudiobooksSection
+import io.github.fpqc.doxa.shared.ui.SharedMobileAudiobookMiniPlayerFrame
 import org.junit.Assert.assertTrue
 import org.junit.Rule
 import org.junit.Test

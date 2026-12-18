@@ -1,9 +1,9 @@
-package com.aryan.reader.shared.ui
+package io.github.fpqc.doxa.shared.ui
 
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.graphics.ImageBitmap
-import com.aryan.reader.shared.BookItem
-import com.aryan.reader.shared.pdf.PdfReverseColorMode
+import io.github.fpqc.doxa.shared.BookItem
+import io.github.fpqc.doxa.shared.pdf.PdfReverseColorMode
 
 internal data class SharedMobilePdfPageRender(
     val pageCount: Int = 1,
@@ -29,7 +29,7 @@ internal fun sharedMobilePdfOpenErrorForPdfiumCode(code: Long): SharedMobilePdfO
     }
 
 internal data class SharedMobilePdfTileRender(
-    val request: com.aryan.reader.shared.pdf.PdfZoomTileRequest,
+    val request: io.github.fpqc.doxa.shared.pdf.PdfZoomTileRequest,
     val bitmap: ImageBitmap,
     /** Non-null when the reverse transform is already baked into [bitmap]. */
     val rasterizedReverseColorMode: PdfReverseColorMode? = null,
@@ -77,7 +77,7 @@ internal expect fun rememberSharedMobilePdfTileRenders(
     pageIndex: Int,
     pageAspectRatio: Float,
     zoomScale: Float,
-    visibleBounds: com.aryan.reader.shared.pdf.PdfPageBounds?,
+    visibleBounds: io.github.fpqc.doxa.shared.pdf.PdfPageBounds?,
     password: String? = null,
     reverseColorMode: PdfReverseColorMode = PdfReverseColorMode.RGB,
     preserveImageColors: Boolean = false,
@@ -93,4 +93,4 @@ internal expect suspend fun sharedMobilePdfOcrTextBounds(
     book: BookItem,
     pageIndex: Int,
     password: String? = null,
-): List<com.aryan.reader.shared.pdf.PdfPageBounds>
+): List<io.github.fpqc.doxa.shared.pdf.PdfPageBounds>

@@ -1,4 +1,4 @@
-package com.aryan.reader.shared.reader
+package io.github.fpqc.doxa.shared.reader
 
 data class ReaderJumpHistory(
     val locators: List<ReaderLocator> = emptyList(),

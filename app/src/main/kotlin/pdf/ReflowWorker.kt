@@ -1,16 +1,16 @@
 // ReflowWorker.kt
-package com.aryan.reader.pdf
+package io.github.fpqc.doxa.pdf
 
 import android.content.Context
 import androidx.core.net.toUri
 import androidx.work.CoroutineWorker
 import androidx.work.WorkerParameters
-import com.aryan.reader.data.AndroidBookArtifactPaths
+import io.github.fpqc.doxa.data.AndroidBookArtifactPaths
 import androidx.work.workDataOf
-import com.aryan.reader.FileType
-import com.aryan.reader.R
-import com.aryan.reader.data.RecentFileItem
-import com.aryan.reader.data.RecentFilesRepository
+import io.github.fpqc.doxa.FileType
+import io.github.fpqc.doxa.R
+import io.github.fpqc.doxa.data.RecentFileItem
+import io.github.fpqc.doxa.data.RecentFilesRepository
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
 import timber.log.Timber

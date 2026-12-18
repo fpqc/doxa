@@ -1,14 +1,14 @@
-package com.aryan.reader.epubreader
+package io.github.fpqc.doxa.epubreader
 
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.snapshotFlow
-import com.aryan.reader.paginatedreader.BookPaginator
-import com.aryan.reader.shared.ReaderTtsReplacementPreferences
-import com.aryan.reader.tts.ReaderSpeechRequests
-import com.aryan.reader.tts.SpeechDispatch
-import com.aryan.reader.withTtsReplacements
+import io.github.fpqc.doxa.paginatedreader.BookPaginator
+import io.github.fpqc.doxa.shared.ReaderTtsReplacementPreferences
+import io.github.fpqc.doxa.tts.ReaderSpeechRequests
+import io.github.fpqc.doxa.tts.SpeechDispatch
+import io.github.fpqc.doxa.withTtsReplacements
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.flow.first

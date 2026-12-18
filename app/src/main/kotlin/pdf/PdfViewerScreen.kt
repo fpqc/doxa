@@ -22,7 +22,7 @@
     "SimplifyBooleanWithConstants"
 ) @file:kotlin.OptIn(ExperimentalMaterial3Api::class)
 
-package com.aryan.reader.pdf
+package io.github.fpqc.doxa.pdf
 
 import android.Manifest
 import android.annotation.SuppressLint
@@ -37,7 +37,7 @@ import android.net.Uri
 import android.os.Build
 import android.os.ParcelFileDescriptor
 import android.print.PrintManager
-import com.aryan.reader.appCheckHeaderMap
+import io.github.fpqc.doxa.appCheckHeaderMap
 import android.util.Base64
 import android.widget.Toast
 import androidx.activity.compose.BackHandler
@@ -220,184 +220,184 @@ import androidx.lifecycle.viewModelScope
 import androidx.media3.common.util.UnstableApi
 import androidx.paging.compose.collectAsLazyPagingItems
 import androidx.work.WorkInfo
-import com.aryan.reader.AiDefinitionPopup
-import com.aryan.reader.shared.AiDefinitionResult
-import com.aryan.reader.shared.ReaderAiFeature as AiFeature
-import com.aryan.reader.AiHubBottomSheet
-import com.aryan.reader.BuildConfig
-import com.aryan.reader.COMIC_ARCHIVE_FILE_TYPES
-import com.aryan.reader.FileType
-import com.aryan.reader.HighlightColorPickerDialog
-import com.aryan.reader.MainViewModel
-import com.aryan.reader.ReaderScreenState
-import com.aryan.reader.PDF_RENAME_TRACE_TAG
-import com.aryan.reader.R
-import com.aryan.reader.ReaderBrightnessEffect
-import com.aryan.reader.ReaderBrightnessSheet
-import com.aryan.reader.ReaderFileInfoDialogs
-import com.aryan.reader.ReaderScreenOrientationEffect
-import com.aryan.reader.ReaderScreenOrientationSheet
-import com.aryan.reader.ReaderThemePanel
-import com.aryan.reader.shared.SearchResult
-import com.aryan.reader.shared.ReaderSearchState
-import com.aryan.reader.shared.ReaderTabKind
-import com.aryan.reader.shared.ReaderTheme
-import com.aryan.reader.shared.readerTabKind
-import com.aryan.reader.shared.SummarizationResult
-import com.aryan.reader.shared.formatSpendGuardCountdown
-import com.aryan.reader.shared.hasSpendableBalance
-import com.aryan.reader.shared.parseSpendGuardSentinel
-import com.aryan.reader.shared.spendableDisplayText
-import com.aryan.reader.shared.ui.animatedPadding
-import com.aryan.reader.shared.ui.rememberAnimatedDpState
-import com.aryan.reader.shared.ui.DebugMarketingTheme
-import com.aryan.reader.shared.ui.DebugMarketingThemeState
-import com.aryan.reader.shared.ui.launchScrollPhysics
-import com.aryan.reader.SummaryCacheManager
-import com.aryan.reader.TtsSettingsSheet
-import com.aryan.reader.TtsWordReplacementsSheet
-import com.aryan.reader.data.CustomFontEntity
-import com.aryan.reader.data.RecentFileItem
-import com.aryan.reader.areReaderAiFeaturesEnabled
-import com.aryan.reader.callByokGeminiInlineAi
-import com.aryan.reader.isByokModelReady
-import com.aryan.reader.isByokTtsReady
-import com.aryan.reader.cardTitle
-import com.aryan.reader.epubreader.AutoScrollControls
-import com.aryan.reader.epubreader.DictionarySettingsDialog
-import com.aryan.reader.epubreader.ExternalDictionaryHelper
-import com.aryan.reader.epubreader.SystemUiMode
-import com.aryan.reader.epubreader.SpeechReturnButton
-import com.aryan.reader.epubreader.TtsOverlayControls
-import com.aryan.reader.epubreader.loadPageTurnAnimationSetting
-import com.aryan.reader.epubreader.loadTapToNavigateSetting
-import com.aryan.reader.epubreader.savePageTurnAnimationSetting
-import com.aryan.reader.epubreader.saveTapToNavigateSetting
-import com.aryan.reader.fetchAiDefinition
-import com.aryan.reader.isByokCloudTtsAvailable
-import com.aryan.reader.loadCustomThemes
-import com.aryan.reader.loadGlobalTextureTransparency
-import com.aryan.reader.loadPdfRightToLeftPagination
-import com.aryan.reader.loadReaderBrightnessSettings
-import com.aryan.reader.loadReaderScreenOrientationMode
-import com.aryan.reader.loadReaderSliderToggled
-import com.aryan.reader.loadTtsReplacementPreferences
-import com.aryan.reader.logCloudAnnotationSyncTrace
-import com.aryan.reader.ml.SpeechBubble
-import com.aryan.reader.paginatedreader.TtsChunk
-import com.aryan.reader.pdf.data.AnnotationSettingsRepository
-import com.aryan.reader.pdf.data.AnnotationToolSettings
-import com.aryan.reader.pdf.data.PdfAnnotation
-import com.aryan.reader.pdf.data.PdfAnnotationRepository
-import com.aryan.reader.pdf.data.PdfHighlightRepository
-import com.aryan.reader.pdf.data.PdfTextBox
-import com.aryan.reader.pdf.data.PdfTextBoxRepository
-import com.aryan.reader.pdf.PdfTextBoxMenuAction
-import com.aryan.reader.pdf.PDF_TEXT_BOX_DUPLICATE_GAP_REL
-import com.aryan.reader.pdf.data.PdfTextRepository
-import com.aryan.reader.pdf.data.SmartSearchResult
-import com.aryan.reader.pdf.data.TextStyleConfig
-import com.aryan.reader.pdf.data.VirtualPage
-import com.aryan.reader.readerSliderBookmarkPosition
-import com.aryan.reader.readerSliderChromeColors
-import com.aryan.reader.readerSliderStepPage
-import com.aryan.reader.readerSliderToggleState
-import com.aryan.reader.rememberSearchState
-import com.aryan.reader.saveCustomThemes
-import com.aryan.reader.saveGlobalTextureTransparency
-import com.aryan.reader.savePdfRightToLeftPagination
-import com.aryan.reader.saveReaderBrightnessSettings
-import com.aryan.reader.saveReaderScreenOrientationMode
-import com.aryan.reader.saveReaderSliderToggled
-import com.aryan.reader.saveTtsReplacementPreferences
-import com.aryan.reader.scaledToCanvasLimit
-import com.aryan.reader.shared.ReaderTtsReplacementPreferences
-import com.aryan.reader.shared.HighlightStyle
+import io.github.fpqc.doxa.AiDefinitionPopup
+import io.github.fpqc.doxa.shared.AiDefinitionResult
+import io.github.fpqc.doxa.shared.ReaderAiFeature as AiFeature
+import io.github.fpqc.doxa.AiHubBottomSheet
+import io.github.fpqc.doxa.BuildConfig
+import io.github.fpqc.doxa.COMIC_ARCHIVE_FILE_TYPES
+import io.github.fpqc.doxa.FileType
+import io.github.fpqc.doxa.HighlightColorPickerDialog
+import io.github.fpqc.doxa.MainViewModel
+import io.github.fpqc.doxa.ReaderScreenState
+import io.github.fpqc.doxa.PDF_RENAME_TRACE_TAG
+import io.github.fpqc.doxa.R
+import io.github.fpqc.doxa.ReaderBrightnessEffect
+import io.github.fpqc.doxa.ReaderBrightnessSheet
+import io.github.fpqc.doxa.ReaderFileInfoDialogs
+import io.github.fpqc.doxa.ReaderScreenOrientationEffect
+import io.github.fpqc.doxa.ReaderScreenOrientationSheet
+import io.github.fpqc.doxa.ReaderThemePanel
+import io.github.fpqc.doxa.shared.SearchResult
+import io.github.fpqc.doxa.shared.ReaderSearchState
+import io.github.fpqc.doxa.shared.ReaderTabKind
+import io.github.fpqc.doxa.shared.ReaderTheme
+import io.github.fpqc.doxa.shared.readerTabKind
+import io.github.fpqc.doxa.shared.SummarizationResult
+import io.github.fpqc.doxa.shared.formatSpendGuardCountdown
+import io.github.fpqc.doxa.shared.hasSpendableBalance
+import io.github.fpqc.doxa.shared.parseSpendGuardSentinel
+import io.github.fpqc.doxa.shared.spendableDisplayText
+import io.github.fpqc.doxa.shared.ui.animatedPadding
+import io.github.fpqc.doxa.shared.ui.rememberAnimatedDpState
+import io.github.fpqc.doxa.shared.ui.DebugMarketingTheme
+import io.github.fpqc.doxa.shared.ui.DebugMarketingThemeState
+import io.github.fpqc.doxa.shared.ui.launchScrollPhysics
+import io.github.fpqc.doxa.SummaryCacheManager
+import io.github.fpqc.doxa.TtsSettingsSheet
+import io.github.fpqc.doxa.TtsWordReplacementsSheet
+import io.github.fpqc.doxa.data.CustomFontEntity
+import io.github.fpqc.doxa.data.RecentFileItem
+import io.github.fpqc.doxa.areReaderAiFeaturesEnabled
+import io.github.fpqc.doxa.callByokGeminiInlineAi
+import io.github.fpqc.doxa.isByokModelReady
+import io.github.fpqc.doxa.isByokTtsReady
+import io.github.fpqc.doxa.cardTitle
+import io.github.fpqc.doxa.epubreader.AutoScrollControls
+import io.github.fpqc.doxa.epubreader.DictionarySettingsDialog
+import io.github.fpqc.doxa.epubreader.ExternalDictionaryHelper
+import io.github.fpqc.doxa.epubreader.SystemUiMode
+import io.github.fpqc.doxa.epubreader.SpeechReturnButton
+import io.github.fpqc.doxa.epubreader.TtsOverlayControls
+import io.github.fpqc.doxa.epubreader.loadPageTurnAnimationSetting
+import io.github.fpqc.doxa.epubreader.loadTapToNavigateSetting
+import io.github.fpqc.doxa.epubreader.savePageTurnAnimationSetting
+import io.github.fpqc.doxa.epubreader.saveTapToNavigateSetting
+import io.github.fpqc.doxa.fetchAiDefinition
+import io.github.fpqc.doxa.isByokCloudTtsAvailable
+import io.github.fpqc.doxa.loadCustomThemes
+import io.github.fpqc.doxa.loadGlobalTextureTransparency
+import io.github.fpqc.doxa.loadPdfRightToLeftPagination
+import io.github.fpqc.doxa.loadReaderBrightnessSettings
+import io.github.fpqc.doxa.loadReaderScreenOrientationMode
+import io.github.fpqc.doxa.loadReaderSliderToggled
+import io.github.fpqc.doxa.loadTtsReplacementPreferences
+import io.github.fpqc.doxa.logCloudAnnotationSyncTrace
+import io.github.fpqc.doxa.ml.SpeechBubble
+import io.github.fpqc.doxa.paginatedreader.TtsChunk
+import io.github.fpqc.doxa.pdf.data.AnnotationSettingsRepository
+import io.github.fpqc.doxa.pdf.data.AnnotationToolSettings
+import io.github.fpqc.doxa.pdf.data.PdfAnnotation
+import io.github.fpqc.doxa.pdf.data.PdfAnnotationRepository
+import io.github.fpqc.doxa.pdf.data.PdfHighlightRepository
+import io.github.fpqc.doxa.pdf.data.PdfTextBox
+import io.github.fpqc.doxa.pdf.data.PdfTextBoxRepository
+import io.github.fpqc.doxa.pdf.PdfTextBoxMenuAction
+import io.github.fpqc.doxa.pdf.PDF_TEXT_BOX_DUPLICATE_GAP_REL
+import io.github.fpqc.doxa.pdf.data.PdfTextRepository
+import io.github.fpqc.doxa.pdf.data.SmartSearchResult
+import io.github.fpqc.doxa.pdf.data.TextStyleConfig
+import io.github.fpqc.doxa.pdf.data.VirtualPage
+import io.github.fpqc.doxa.readerSliderBookmarkPosition
+import io.github.fpqc.doxa.readerSliderChromeColors
+import io.github.fpqc.doxa.readerSliderStepPage
+import io.github.fpqc.doxa.readerSliderToggleState
+import io.github.fpqc.doxa.rememberSearchState
+import io.github.fpqc.doxa.saveCustomThemes
+import io.github.fpqc.doxa.saveGlobalTextureTransparency
+import io.github.fpqc.doxa.savePdfRightToLeftPagination
+import io.github.fpqc.doxa.saveReaderBrightnessSettings
+import io.github.fpqc.doxa.saveReaderScreenOrientationMode
+import io.github.fpqc.doxa.saveReaderSliderToggled
+import io.github.fpqc.doxa.saveTtsReplacementPreferences
+import io.github.fpqc.doxa.scaledToCanvasLimit
+import io.github.fpqc.doxa.shared.ReaderTtsReplacementPreferences
+import io.github.fpqc.doxa.shared.HighlightStyle
 import androidx.compose.ui.text.TextRange
-import com.aryan.reader.shared.pdf.PdfPageBounds
-import com.aryan.reader.shared.pdf.PdfSpreadLayout
-import com.aryan.reader.shared.pdf.RichParagraphUiState
-import com.aryan.reader.shared.pdf.isSharedPdfTextBoxTapHit
-import com.aryan.reader.shared.pdf.SharedPdfRichDocument
-import com.aryan.reader.shared.pdf.SharedPdfRichListType
-import com.aryan.reader.shared.pdf.sharedPdfRichPagesToTextBoxes
-import com.aryan.reader.shared.pdf.SharedPdfRichTextAlign
-import com.aryan.reader.shared.pdf.sharedPdfTextBoxAnnotatedString
-import com.aryan.reader.shared.pdf.sharedPdfTextBoxDockState
-import com.aryan.reader.shared.pdf.sharedPdfToggleTextBoxList
-import com.aryan.reader.shared.pdf.sharedPdfSetTextBoxAlignmentState
-import com.aryan.reader.shared.pdf.trimmedRichParagraphs
-import com.aryan.reader.shared.pdf.PdfReverseColorMode
-import com.aryan.reader.shared.pdf.PdfNavigationReason
-import com.aryan.reader.shared.pdf.RealisticPdfPageTurnAnimationSpec
-import com.aryan.reader.shared.pdf.pdfPaginatedPagePaperColor
-import com.aryan.reader.shared.pdf.shouldPlayRealisticPdfPageTurn
-import com.aryan.reader.shared.pdf.PDF_MAX_ZOOM_SCALE
-import com.aryan.reader.shared.pdf.pdfDoubleTapTargetScale
-import com.aryan.reader.shared.pdf.isPdfTextDockSideDocked
-import com.aryan.reader.shared.pdf.isPdfTextDockTopAnchored
-import com.aryan.reader.shared.pdf.isSharedPdfAnnotationDockSide
-import com.aryan.reader.shared.pdf.isSharedPdfAnnotationDockSticky
-import com.aryan.reader.shared.pdf.launchSharedPdfDockGlide
-import com.aryan.reader.shared.pdf.SharedPdfSideWheelWidth
-import com.aryan.reader.shared.pdf.SharedPdfSideWheelHeight
-import com.aryan.reader.shared.pdf.resolveSharedPdfBarDropX
-import com.aryan.reader.shared.pdf.resolveSharedPdfDockSnapLocation
-import com.aryan.reader.shared.pdf.resolveSharedPdfSideWheelClearOfBarBand
-import com.aryan.reader.shared.pdf.resolveSharedPdfSideWheelDropY
-import com.aryan.reader.shared.pdf.sharedPdfSideWheelPopupSidePadPx
-import com.aryan.reader.shared.pdf.pdfTextDockKeyboardLiftPx
-import com.aryan.reader.shared.pdf.pdfTextDockRestingBottomPadding
-import com.aryan.reader.shared.pdf.shouldShowPdfTextDock
-import com.aryan.reader.shared.pdf.SharedPdfAnnotationSessionAction
-import com.aryan.reader.shared.pdf.SharedPdfAnnotationSessionState
-import com.aryan.reader.shared.pdf.SharedPdfJumpHistory
-import com.aryan.reader.shared.pdf.reduce
-import com.aryan.reader.shared.pdf.animatesPagination
-import com.aryan.reader.shared.reader.ReaderSettings
-import com.aryan.reader.shared.ui.ReaderMinimalSlider
-import com.aryan.reader.shared.ui.LocalPageTurnStyle
-import com.aryan.reader.shared.ui.PageTurnStyle
-import com.aryan.reader.shared.ui.androidRollingPageCurl
-import com.aryan.reader.shared.ui.realisticPageCurl
-import com.aryan.reader.shared.ui.sharedPaginatedCurlTranslationX
-import com.aryan.reader.shared.ui.sharedPaginatedPagerRightToLeft
-import com.aryan.reader.shared.ui.SharedPdfRichTextHiddenInput
-import com.aryan.reader.shared.ui.SharedMobileReaderDrawer
-import com.aryan.reader.shared.ui.SharedMobileReaderScaffold
-import com.aryan.reader.shared.reader.MobilePdfReaderBackAction
-import com.aryan.reader.shared.reader.MobilePdfReaderBackState
-import com.aryan.reader.shared.reader.selectMobilePdfReaderBackAction
-import com.aryan.reader.shared.reader.mobilePdfSystemBarBackdrops
-import com.aryan.reader.shared.reader.mobilePdfSystemBarsVisibility
-import com.aryan.reader.shared.reader.mobileReaderSystemBarIconFlags
-import com.aryan.reader.shared.reader.shouldPadPdfVerticalContentBelowStatusBar
-import com.aryan.reader.shared.reader.MobileReaderSystemBarsVisibility
-import com.aryan.reader.shared.reader.MobilePdfDocumentPresentation
-import com.aryan.reader.shared.reader.selectMobilePdfDocumentPresentation
-import com.aryan.reader.shared.ui.SharedMobileReaderLoadingIndicator
-import com.aryan.reader.shared.ui.SharedMobileReaderCenteredError
-import com.aryan.reader.shared.ui.SharedMobilePdfPasswordDialog
-import com.aryan.reader.shared.ui.SharedMobilePdfPasswordLabels
-import com.aryan.reader.shared.ui.SharedMobileSingleChoiceDialog
-import com.aryan.reader.shared.ui.SharedMobileSingleChoiceOption
-import com.aryan.reader.shared.ui.SharedMobileInfoConfirmationDialog
-import com.aryan.reader.shared.ui.SharedMobileExternalLinkDialog
-import com.aryan.reader.shared.ui.SharedMobileDocumentFormatDialog
-import com.aryan.reader.shared.ui.SharedPdfAndroidAnnotationDock
-import com.aryan.reader.shared.pdf.SharedPdfInkToolMapping
-import com.aryan.reader.shouldRenderReaderSlider
-import com.aryan.reader.summarizationUrl
-import com.aryan.reader.tts.ReaderTtsOverlaySize
-import com.aryan.reader.tts.SpeakerSamplePlayer
-import com.aryan.reader.tts.TtsController
-import com.aryan.reader.tts.TtsPlaybackManager
-import com.aryan.reader.tts.loadReaderTtsOverlaySize
-import com.aryan.reader.tts.readerTtsOverlayAlignmentBias
-import com.aryan.reader.tts.rememberTtsController
-import com.aryan.reader.tts.saveReaderTtsOverlaySize
-import com.aryan.reader.tts.splitTextIntoChunks
-import com.aryan.reader.withTtsReplacements
+import io.github.fpqc.doxa.shared.pdf.PdfPageBounds
+import io.github.fpqc.doxa.shared.pdf.PdfSpreadLayout
+import io.github.fpqc.doxa.shared.pdf.RichParagraphUiState
+import io.github.fpqc.doxa.shared.pdf.isSharedPdfTextBoxTapHit
+import io.github.fpqc.doxa.shared.pdf.SharedPdfRichDocument
+import io.github.fpqc.doxa.shared.pdf.SharedPdfRichListType
+import io.github.fpqc.doxa.shared.pdf.sharedPdfRichPagesToTextBoxes
+import io.github.fpqc.doxa.shared.pdf.SharedPdfRichTextAlign
+import io.github.fpqc.doxa.shared.pdf.sharedPdfTextBoxAnnotatedString
+import io.github.fpqc.doxa.shared.pdf.sharedPdfTextBoxDockState
+import io.github.fpqc.doxa.shared.pdf.sharedPdfToggleTextBoxList
+import io.github.fpqc.doxa.shared.pdf.sharedPdfSetTextBoxAlignmentState
+import io.github.fpqc.doxa.shared.pdf.trimmedRichParagraphs
+import io.github.fpqc.doxa.shared.pdf.PdfReverseColorMode
+import io.github.fpqc.doxa.shared.pdf.PdfNavigationReason
+import io.github.fpqc.doxa.shared.pdf.RealisticPdfPageTurnAnimationSpec
+import io.github.fpqc.doxa.shared.pdf.pdfPaginatedPagePaperColor
+import io.github.fpqc.doxa.shared.pdf.shouldPlayRealisticPdfPageTurn
+import io.github.fpqc.doxa.shared.pdf.PDF_MAX_ZOOM_SCALE
+import io.github.fpqc.doxa.shared.pdf.pdfDoubleTapTargetScale
+import io.github.fpqc.doxa.shared.pdf.isPdfTextDockSideDocked
+import io.github.fpqc.doxa.shared.pdf.isPdfTextDockTopAnchored
+import io.github.fpqc.doxa.shared.pdf.isSharedPdfAnnotationDockSide
+import io.github.fpqc.doxa.shared.pdf.isSharedPdfAnnotationDockSticky
+import io.github.fpqc.doxa.shared.pdf.launchSharedPdfDockGlide
+import io.github.fpqc.doxa.shared.pdf.SharedPdfSideWheelWidth
+import io.github.fpqc.doxa.shared.pdf.SharedPdfSideWheelHeight
+import io.github.fpqc.doxa.shared.pdf.resolveSharedPdfBarDropX
+import io.github.fpqc.doxa.shared.pdf.resolveSharedPdfDockSnapLocation
+import io.github.fpqc.doxa.shared.pdf.resolveSharedPdfSideWheelClearOfBarBand
+import io.github.fpqc.doxa.shared.pdf.resolveSharedPdfSideWheelDropY
+import io.github.fpqc.doxa.shared.pdf.sharedPdfSideWheelPopupSidePadPx
+import io.github.fpqc.doxa.shared.pdf.pdfTextDockKeyboardLiftPx
+import io.github.fpqc.doxa.shared.pdf.pdfTextDockRestingBottomPadding
+import io.github.fpqc.doxa.shared.pdf.shouldShowPdfTextDock
+import io.github.fpqc.doxa.shared.pdf.SharedPdfAnnotationSessionAction
+import io.github.fpqc.doxa.shared.pdf.SharedPdfAnnotationSessionState
+import io.github.fpqc.doxa.shared.pdf.SharedPdfJumpHistory
+import io.github.fpqc.doxa.shared.pdf.reduce
+import io.github.fpqc.doxa.shared.pdf.animatesPagination
+import io.github.fpqc.doxa.shared.reader.ReaderSettings
+import io.github.fpqc.doxa.shared.ui.ReaderMinimalSlider
+import io.github.fpqc.doxa.shared.ui.LocalPageTurnStyle
+import io.github.fpqc.doxa.shared.ui.PageTurnStyle
+import io.github.fpqc.doxa.shared.ui.androidRollingPageCurl
+import io.github.fpqc.doxa.shared.ui.realisticPageCurl
+import io.github.fpqc.doxa.shared.ui.sharedPaginatedCurlTranslationX
+import io.github.fpqc.doxa.shared.ui.sharedPaginatedPagerRightToLeft
+import io.github.fpqc.doxa.shared.ui.SharedPdfRichTextHiddenInput
+import io.github.fpqc.doxa.shared.ui.SharedMobileReaderDrawer
+import io.github.fpqc.doxa.shared.ui.SharedMobileReaderScaffold
+import io.github.fpqc.doxa.shared.reader.MobilePdfReaderBackAction
+import io.github.fpqc.doxa.shared.reader.MobilePdfReaderBackState
+import io.github.fpqc.doxa.shared.reader.selectMobilePdfReaderBackAction
+import io.github.fpqc.doxa.shared.reader.mobilePdfSystemBarBackdrops
+import io.github.fpqc.doxa.shared.reader.mobilePdfSystemBarsVisibility
+import io.github.fpqc.doxa.shared.reader.mobileReaderSystemBarIconFlags
+import io.github.fpqc.doxa.shared.reader.shouldPadPdfVerticalContentBelowStatusBar
+import io.github.fpqc.doxa.shared.reader.MobileReaderSystemBarsVisibility
+import io.github.fpqc.doxa.shared.reader.MobilePdfDocumentPresentation
+import io.github.fpqc.doxa.shared.reader.selectMobilePdfDocumentPresentation
+import io.github.fpqc.doxa.shared.ui.SharedMobileReaderLoadingIndicator
+import io.github.fpqc.doxa.shared.ui.SharedMobileReaderCenteredError
+import io.github.fpqc.doxa.shared.ui.SharedMobilePdfPasswordDialog
+import io.github.fpqc.doxa.shared.ui.SharedMobilePdfPasswordLabels
+import io.github.fpqc.doxa.shared.ui.SharedMobileSingleChoiceDialog
+import io.github.fpqc.doxa.shared.ui.SharedMobileSingleChoiceOption
+import io.github.fpqc.doxa.shared.ui.SharedMobileInfoConfirmationDialog
+import io.github.fpqc.doxa.shared.ui.SharedMobileExternalLinkDialog
+import io.github.fpqc.doxa.shared.ui.SharedMobileDocumentFormatDialog
+import io.github.fpqc.doxa.shared.ui.SharedPdfAndroidAnnotationDock
+import io.github.fpqc.doxa.shared.pdf.SharedPdfInkToolMapping
+import io.github.fpqc.doxa.shouldRenderReaderSlider
+import io.github.fpqc.doxa.summarizationUrl
+import io.github.fpqc.doxa.tts.ReaderTtsOverlaySize
+import io.github.fpqc.doxa.tts.SpeakerSamplePlayer
+import io.github.fpqc.doxa.tts.TtsController
+import io.github.fpqc.doxa.tts.TtsPlaybackManager
+import io.github.fpqc.doxa.tts.loadReaderTtsOverlaySize
+import io.github.fpqc.doxa.tts.readerTtsOverlayAlignmentBias
+import io.github.fpqc.doxa.tts.rememberTtsController
+import io.github.fpqc.doxa.tts.saveReaderTtsOverlaySize
+import io.github.fpqc.doxa.tts.splitTextIntoChunks
+import io.github.fpqc.doxa.withTtsReplacements
 import io.legere.pdfiumandroid.suspend.PdfDocumentKt
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CoroutineScope
@@ -485,8 +485,8 @@ fun PdfViewerScreen(
     var pageTurnAnimationEnabled by remember { mutableStateOf(loadPageTurnAnimationSetting(context)) }
     var showThemePanel by remember { mutableStateOf(false) }
     var currentThemeId by remember { mutableStateOf(loadPdfThemeId(context)) }
-    var excludeImages by remember { mutableStateOf(com.aryan.reader.loadExcludeImages(context)) }
-    var reverseColorMode by remember { mutableStateOf(com.aryan.reader.loadPdfReverseColorMode(context)) }
+    var excludeImages by remember { mutableStateOf(io.github.fpqc.doxa.loadExcludeImages(context)) }
+    var reverseColorMode by remember { mutableStateOf(io.github.fpqc.doxa.loadPdfReverseColorMode(context)) }
     var customThemes by remember { mutableStateOf(loadCustomThemes(context)) }
     var globalTextureTransparency by remember { mutableFloatStateOf(loadGlobalTextureTransparency(context)) }
     val documentCache = remember { DocumentCache(3) }
@@ -809,14 +809,14 @@ private class PdfViewerScreenContentInputs(
     val pageAspectRatios: PdfViewerMutableValue<List<Float>>,
     val pageTurnAnimationEnabled: PdfViewerMutableValue<Boolean>,
     val pdfFirstPageStandaloneInSpread: PdfViewerMutableValue<Boolean>,
-    val pdfPageSpreadMode: PdfViewerMutableValue<com.aryan.reader.shared.reader.ReaderPageSpreadMode>,
+    val pdfPageSpreadMode: PdfViewerMutableValue<io.github.fpqc.doxa.shared.reader.ReaderPageSpreadMode>,
     val pdfUri: Uri,
     val pendingActionAfterOcrSelection: PdfViewerMutableValue<(() -> Unit)?>,
     val pendingPaginationSpreadRestorePage: PdfViewerMutableValue<Int?>,
     val pendingRestorePage: PdfViewerMutableValue<Int?>,
     val poppedUpPanelBitmap: PdfViewerMutableValue<Bitmap?>,
     val rightToLeftPagination: PdfViewerMutableValue<Boolean>,
-    val screenOrientationMode: PdfViewerMutableValue<com.aryan.reader.shared.reader.ReaderScreenOrientationMode>,
+    val screenOrientationMode: PdfViewerMutableValue<io.github.fpqc.doxa.shared.reader.ReaderScreenOrientationMode>,
     val searchHighlightMode: PdfViewerMutableValue<SearchHighlightMode>,
     val showBars: PdfViewerMutableValue<Boolean>,
     val showCustomizeToolsSheet: PdfViewerMutableValue<Boolean>,
@@ -2416,7 +2416,7 @@ private fun PdfViewerScreenContent(
         val snapshotBookmarks = loadPdfBookmarksFromJson(effectiveInitialBookmarksJson)
         if (snapshotBookmarks.isEmpty()) return@LaunchedEffect
         val cachedBookmarks = surfaceState.bookmarkCache[activeId]
-        if (com.aryan.reader.shared.shouldApplyAnnotationSnapshot(
+        if (io.github.fpqc.doxa.shared.shouldApplyAnnotationSnapshot(
                 hasLocalEdits = false,
                 localCount = cachedBookmarks?.size ?: bookmarks.size,
                 snapshotJson = effectiveInitialBookmarksJson,
@@ -3138,7 +3138,7 @@ private fun PdfViewerScreenContent(
                     } catch (_: Exception) { null }
                     onUpdate(
                         SummarizationResult(
-                            error = com.aryan.reader.epubreader.mapAiHttpError(responseCode, errorBody)
+                            error = io.github.fpqc.doxa.epubreader.mapAiHttpError(responseCode, errorBody)
                                 ?: "INSUFFICIENT_CREDITS"
                         )
                     )
@@ -3174,7 +3174,7 @@ private fun PdfViewerScreenContent(
                                     onUpdate(lastResult!!)
                                 }
                                 jsonResponse.optString("error").takeIf { it.isNotEmpty() }?.let {
-                                    lastResult = SummarizationResult(error = com.aryan.reader.epubreader.mapAiStreamError(jsonResponse), cost = currentCost, freeRemaining = currentFreeRemaining)
+                                    lastResult = SummarizationResult(error = io.github.fpqc.doxa.epubreader.mapAiStreamError(jsonResponse), cost = currentCost, freeRemaining = currentFreeRemaining)
                                     onUpdate(lastResult)
                                 }
                             } catch (e: Exception) {
@@ -3731,7 +3731,7 @@ private fun PdfViewerScreenContent(
             val snapshotBookmarks = loadPdfBookmarksFromJson(effectiveInitialBookmarksJson)
             val restored = if (hasLocalBookmarkEdits && cachedBookmarks != null) {
                 cachedBookmarks
-            } else if (com.aryan.reader.shared.shouldApplyAnnotationSnapshot(
+            } else if (io.github.fpqc.doxa.shared.shouldApplyAnnotationSnapshot(
                     hasLocalEdits = hasLocalBookmarkEdits,
                     localCount = cachedBookmarks?.size ?: bookmarks.size,
                     snapshotJson = effectiveInitialBookmarksJson,
@@ -4768,14 +4768,14 @@ private fun PdfViewerScreenOverlays(surfaceState: PdfViewerSurfaceState) {
             loadPdfLocalThemeId(context, bookId)?.let { currentThemeId = it }
             loadPdfLocalTextureTransparency(context, bookId)?.let { globalTextureTransparency = it }
             loadPdfLocalReverseColorMode(context, bookId)?.let {
-                reverseColorMode = com.aryan.reader.shared.pdf.PdfReverseColorMode.fromId(it)
+                reverseColorMode = io.github.fpqc.doxa.shared.pdf.PdfReverseColorMode.fromId(it)
             }
             loadPdfLocalExcludeImages(context, bookId)?.let { excludeImages = it }
         } else {
             currentThemeId = loadPdfThemeId(context)
-            globalTextureTransparency = com.aryan.reader.loadGlobalTextureTransparency(context)
-            reverseColorMode = com.aryan.reader.loadPdfReverseColorMode(context)
-            excludeImages = com.aryan.reader.loadExcludeImages(context)
+            globalTextureTransparency = io.github.fpqc.doxa.loadGlobalTextureTransparency(context)
+            reverseColorMode = io.github.fpqc.doxa.loadPdfReverseColorMode(context)
+            excludeImages = io.github.fpqc.doxa.loadExcludeImages(context)
         }
     }
     var documentPassword by surfaceState.documentPassword
@@ -5488,7 +5488,7 @@ private fun PdfViewerScreenOverlays(surfaceState: PdfViewerSurfaceState) {
                 if (isPdfThemeLocal) {
                     savePdfLocalExcludeImages(context, bookId, it)
                 } else {
-                    com.aryan.reader.saveExcludeImages(context, it)
+                    io.github.fpqc.doxa.saveExcludeImages(context, it)
                 }
             },
             onReverseColorModeChange = {
@@ -5496,7 +5496,7 @@ private fun PdfViewerScreenOverlays(surfaceState: PdfViewerSurfaceState) {
                 if (isPdfThemeLocal) {
                     savePdfLocalReverseColorMode(context, bookId, it.id)
                 } else {
-                    com.aryan.reader.savePdfReverseColorMode(context, it)
+                    io.github.fpqc.doxa.savePdfReverseColorMode(context, it)
                 }
             },
             showReverseColorOption = true,
@@ -5543,7 +5543,7 @@ private fun PdfViewerScreenOverlays(surfaceState: PdfViewerSurfaceState) {
                         if (loadPdfLocalReverseColorMode(context, bookId) == null) {
                             savePdfLocalReverseColorMode(context, bookId, reverseColorMode.id)
                         } else {
-                            reverseColorMode = com.aryan.reader.shared.pdf.PdfReverseColorMode.fromId(
+                            reverseColorMode = io.github.fpqc.doxa.shared.pdf.PdfReverseColorMode.fromId(
                                 loadPdfLocalReverseColorMode(context, bookId)
                             )
                         }
@@ -5554,9 +5554,9 @@ private fun PdfViewerScreenOverlays(surfaceState: PdfViewerSurfaceState) {
                         }
                     } else {
                         currentThemeId = loadPdfThemeId(context)
-                        globalTextureTransparency = com.aryan.reader.loadGlobalTextureTransparency(context)
-                        reverseColorMode = com.aryan.reader.loadPdfReverseColorMode(context)
-                        excludeImages = com.aryan.reader.loadExcludeImages(context)
+                        globalTextureTransparency = io.github.fpqc.doxa.loadGlobalTextureTransparency(context)
+                        reverseColorMode = io.github.fpqc.doxa.loadPdfReverseColorMode(context)
+                        excludeImages = io.github.fpqc.doxa.loadExcludeImages(context)
                     }
                     isPdfThemeLocal = it
                     savePdfThemeIsLocal(context, bookId, it)
@@ -5774,7 +5774,7 @@ private class PdfViewerDocumentSetupInputs(
     val lockedState: PdfViewerMutableValue<Triple<Float, Float, Float>?>,
     val ocrLanguage: PdfViewerMutableValue<OcrLanguage>,
     val pdfFirstPageStandaloneInSpread: PdfViewerMutableValue<Boolean>,
-    val pdfPageSpreadMode: PdfViewerMutableValue<com.aryan.reader.shared.reader.ReaderPageSpreadMode>,
+    val pdfPageSpreadMode: PdfViewerMutableValue<io.github.fpqc.doxa.shared.reader.ReaderPageSpreadMode>,
     val pendingPaginationSpreadRestorePage: PdfViewerMutableValue<Int?>,
     val pendingRestorePage: PdfViewerMutableValue<Int?>,
     val showBars: PdfViewerMutableValue<Boolean>,
@@ -5975,7 +5975,7 @@ private fun PdfViewerDocumentSetup(
     ttsState.currentText
     var currentTtsMode by remember {
         mutableStateOf(
-            com.aryan.reader.tts.loadTtsMode(context).let {
+            io.github.fpqc.doxa.tts.loadTtsMode(context).let {
                 if (BuildConfig.FLAVOR == "oss" && !isByokCloudTtsAvailable(context)) TtsPlaybackManager.TtsMode.BASE else it
             }
         )
@@ -6216,7 +6216,7 @@ private fun PdfViewerDocumentSetup(
         ReaderBrightnessEffect(window, readerBrightnessSettings)
     }
 
-    val updateReaderBrightness: (com.aryan.reader.ReaderBrightnessSettings) -> Unit = { settings ->
+    val updateReaderBrightness: (io.github.fpqc.doxa.ReaderBrightnessSettings) -> Unit = { settings ->
         readerBrightnessSettings = settings
         saveReaderBrightnessSettings(context, settings)
     }
@@ -7365,9 +7365,9 @@ private class PdfViewerSurfaceState {
     lateinit var onUpdateHiddenTools: (Set<String>) -> Unit
     lateinit var onUpdateToolOrder: (List<PdfReaderTool>) -> Unit
     lateinit var pdfFirstPageStandaloneInSpread: PdfViewerMutableValue<Boolean>
-    lateinit var pdfPageSpreadMode: PdfViewerMutableValue<com.aryan.reader.shared.reader.ReaderPageSpreadMode>
+    lateinit var pdfPageSpreadMode: PdfViewerMutableValue<io.github.fpqc.doxa.shared.reader.ReaderPageSpreadMode>
     lateinit var pendingPaginationSpreadRestorePage: PdfViewerMutableValue<Int?>
-    lateinit var readerBrightnessSettings: PdfViewerMutableValue<com.aryan.reader.ReaderBrightnessSettings>
+    lateinit var readerBrightnessSettings: PdfViewerMutableValue<io.github.fpqc.doxa.ReaderBrightnessSettings>
     lateinit var requestNotificationPermission: () -> Unit
     lateinit var startTtsForOverlay: () -> Unit
     lateinit var clipboardManager: androidx.compose.ui.platform.ClipboardManager
@@ -7392,7 +7392,7 @@ private class PdfViewerSurfaceState {
     lateinit var isDocumentReady: PdfViewerMutableValue<Boolean>
     lateinit var lifecycleOwner: androidx.lifecycle.LifecycleOwner
     lateinit var paginationPagerPageForDisplayPage: (Int) -> Int
-    lateinit var screenOrientationMode: PdfViewerMutableValue<com.aryan.reader.shared.reader.ReaderScreenOrientationMode>
+    lateinit var screenOrientationMode: PdfViewerMutableValue<io.github.fpqc.doxa.shared.reader.ReaderScreenOrientationMode>
     var selectedBookIdForPane: String? = null
     lateinit var selectedDictPackage: PdfViewerMutableValue<String?>
     lateinit var selectedSearchPackage: PdfViewerMutableValue<String?>
@@ -7409,7 +7409,7 @@ private class PdfViewerSurfaceState {
     lateinit var summarizationResult: PdfViewerMutableValue<SummarizationResult?>
     lateinit var summaryCacheManager: SummaryCacheManager
     lateinit var ttsReplacementPreferences: PdfViewerMutableValue<ReaderTtsReplacementPreferences>
-    lateinit var updateReaderBrightness: (com.aryan.reader.ReaderBrightnessSettings) -> Unit
+    lateinit var updateReaderBrightness: (io.github.fpqc.doxa.ReaderBrightnessSettings) -> Unit
     lateinit var updateTtsReplacementPreferences: (ReaderTtsReplacementPreferences) -> Unit
     lateinit var summarizeCurrentPage: suspend (String?, (SummarizationResult) -> Unit, () -> Unit) -> Unit
     lateinit var uriHandler: androidx.compose.ui.platform.UriHandler
@@ -7471,7 +7471,7 @@ private fun applyTextBoxListType(
     textBoxes: androidx.compose.runtime.snapshots.SnapshotStateList<PdfTextBox>,
     selectedTextBoxId: String?,
     surfaceState: PdfViewerSurfaceState,
-    type: com.aryan.reader.shared.pdf.SharedPdfRichListType,
+    type: io.github.fpqc.doxa.shared.pdf.SharedPdfRichListType,
 ) {
     val box = textBoxes.find { it.id == selectedTextBoxId } ?: return
     val selection = if (surfaceState.textBoxSelectionBoxId == box.id) {

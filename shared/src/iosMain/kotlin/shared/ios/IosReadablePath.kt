@@ -1,6 +1,6 @@
-package com.aryan.reader.shared.ios
+package io.github.fpqc.doxa.shared.ios
 
-import com.aryan.reader.shared.LOCAL_FOLDER_SCAN_LOG_TAG
+import io.github.fpqc.doxa.shared.LOCAL_FOLDER_SCAN_LOG_TAG
 import platform.Foundation.NSFileManager
 import platform.Foundation.NSURL
 

@@ -1,6 +1,6 @@
-package com.aryan.reader.epubreader
+package io.github.fpqc.doxa.epubreader
 
-import com.aryan.reader.tts.ReaderSpeechRequests
+import io.github.fpqc.doxa.tts.ReaderSpeechRequests
 import org.junit.Assert.*
 import org.junit.Test
 
@@ -218,7 +218,7 @@ class ReadAloudSyncControllerTest {
     }
 
     @Test fun delayedChapterCompletionCannotStartAnotherChapterAfterPause() {
-        val completion = com.aryan.reader.tts.TtsPlaybackManager.TtsState(
+        val completion = io.github.fpqc.doxa.tts.TtsPlaybackManager.TtsState(
             completionCount = 1, completionRequest = ReaderSpeechRequests.current()
         )
         ReaderSpeechRequests.invalidate()

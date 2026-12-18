@@ -1,4 +1,4 @@
-package com.aryan.reader
+package io.github.fpqc.doxa
 
 import android.content.Context
 import android.graphics.Bitmap
@@ -9,14 +9,14 @@ import android.graphics.Paint
 import android.net.Uri
 import android.util.Xml
 import androidx.core.graphics.createBitmap
-import com.aryan.reader.data.RecentFileItem
-import com.aryan.reader.epub.MobiParser
-import com.aryan.reader.epub.OdtParser
-import com.aryan.reader.pdf.ArchiveDocumentWrapper
-import com.aryan.reader.pdf.PdfCoverGenerator
-import com.aryan.reader.pptx.PptxCoverGenerator
-import com.aryan.reader.shared.reader.SharedTextDecoding
-import com.aryan.reader.shared.office.SharedOfficeOxide
+import io.github.fpqc.doxa.data.RecentFileItem
+import io.github.fpqc.doxa.epub.MobiParser
+import io.github.fpqc.doxa.epub.OdtParser
+import io.github.fpqc.doxa.pdf.ArchiveDocumentWrapper
+import io.github.fpqc.doxa.pdf.PdfCoverGenerator
+import io.github.fpqc.doxa.pptx.PptxCoverGenerator
+import io.github.fpqc.doxa.shared.reader.SharedTextDecoding
+import io.github.fpqc.doxa.shared.office.SharedOfficeOxide
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
 import org.jsoup.Jsoup

@@ -1,4 +1,4 @@
-package com.aryan.reader.shared.ui
+package io.github.fpqc.doxa.shared.ui
 
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
@@ -7,8 +7,8 @@ import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.unit.IntSize
-import com.aryan.reader.shared.pdf.PdfZoomSize
-import com.aryan.reader.shared.pdf.shouldResetPdfZoomForOrientationChange
+import io.github.fpqc.doxa.shared.pdf.PdfZoomSize
+import io.github.fpqc.doxa.shared.pdf.shouldResetPdfZoomForOrientationChange
 
 @Composable
 internal fun SharedMobilePdfOrientationZoomResetEffect(

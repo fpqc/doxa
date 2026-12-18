@@ -1,7 +1,7 @@
-package com.aryan.reader.epubreader
+package io.github.fpqc.doxa.epubreader
 
-import com.aryan.reader.paginatedreader.readerMathLiteral
-import com.aryan.reader.shared.reader.READER_NO_SCRIPT_META
+import io.github.fpqc.doxa.paginatedreader.readerMathLiteral
+import io.github.fpqc.doxa.shared.reader.READER_NO_SCRIPT_META
 import org.json.JSONTokener
 import org.junit.Assert.*
 import org.junit.Test

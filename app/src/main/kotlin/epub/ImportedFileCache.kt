@@ -1,4 +1,4 @@
-package com.aryan.reader.epub
+package io.github.fpqc.doxa.epub
 
 import android.content.Context
 import kotlinx.coroutines.Dispatchers

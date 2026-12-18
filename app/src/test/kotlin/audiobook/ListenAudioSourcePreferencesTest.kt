@@ -1,6 +1,6 @@
-package com.aryan.reader.audiobook
+package io.github.fpqc.doxa.audiobook
 
-import com.aryan.reader.shared.SharedListenAudioSource
+import io.github.fpqc.doxa.shared.SharedListenAudioSource
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertNull
 import org.junit.Test

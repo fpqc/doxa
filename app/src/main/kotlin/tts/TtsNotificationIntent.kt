@@ -1,9 +1,9 @@
-package com.aryan.reader.tts
+package io.github.fpqc.doxa.tts
 
 import android.content.Intent
-import com.aryan.reader.shared.MobileHandoffMapper
-import com.aryan.reader.shared.MobileHandoffRequest
-import com.aryan.reader.shared.MobileHandoffTtsTarget
+import io.github.fpqc.doxa.shared.MobileHandoffMapper
+import io.github.fpqc.doxa.shared.MobileHandoffRequest
+import io.github.fpqc.doxa.shared.MobileHandoffTtsTarget
 
 const val ACTION_OPEN_TTS_SESSION = "com.aryan.reader.tts.OPEN_SESSION"
 const val EXTRA_TTS_BOOK_ID = "com.aryan.reader.tts.extra.BOOK_ID"

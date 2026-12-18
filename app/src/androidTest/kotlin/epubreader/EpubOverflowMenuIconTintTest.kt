@@ -1,4 +1,4 @@
-package com.aryan.reader.epubreader
+package io.github.fpqc.doxa.epubreader
 
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Box
@@ -16,14 +16,14 @@ import androidx.compose.ui.test.onNodeWithTag
 import androidx.compose.ui.unit.dp
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import androidx.test.platform.app.InstrumentationRegistry
-import com.aryan.reader.androidSharedStringResolver
-import com.aryan.reader.shared.EpubOverflowMenuSection
-import com.aryan.reader.shared.ui.LocalSharedStringResolver
-import com.aryan.reader.shared.ui.SharedReaderEpubOverflowCallbacks
-import com.aryan.reader.shared.ui.SharedReaderEpubOverflowSection
-import com.aryan.reader.shared.ui.SharedReaderEpubOverflowState
-import com.aryan.reader.shared.ui.SharedReaderOverflowMenuState
-import com.aryan.reader.shared.ui.sharedReaderEpubOverflowLabels
+import io.github.fpqc.doxa.androidSharedStringResolver
+import io.github.fpqc.doxa.shared.EpubOverflowMenuSection
+import io.github.fpqc.doxa.shared.ui.LocalSharedStringResolver
+import io.github.fpqc.doxa.shared.ui.SharedReaderEpubOverflowCallbacks
+import io.github.fpqc.doxa.shared.ui.SharedReaderEpubOverflowSection
+import io.github.fpqc.doxa.shared.ui.SharedReaderEpubOverflowState
+import io.github.fpqc.doxa.shared.ui.SharedReaderOverflowMenuState
+import io.github.fpqc.doxa.shared.ui.sharedReaderEpubOverflowLabels
 import com.google.common.truth.Truth.assertThat
 import org.junit.Rule
 import org.junit.Test

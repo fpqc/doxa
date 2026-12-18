@@ -1,9 +1,9 @@
-package com.aryan.reader.search
+package io.github.fpqc.doxa.search
 
-import com.aryan.reader.shared.search.SharedGlobalSearchCoordinator
-import com.aryan.reader.shared.search.SharedGlobalSearchPersistedBookIndex
-import com.aryan.reader.shared.search.SharedGlobalSearchStorage
-import com.aryan.reader.shared.search.SharedSearchChunk
+import io.github.fpqc.doxa.shared.search.SharedGlobalSearchCoordinator
+import io.github.fpqc.doxa.shared.search.SharedGlobalSearchPersistedBookIndex
+import io.github.fpqc.doxa.shared.search.SharedGlobalSearchStorage
+import io.github.fpqc.doxa.shared.search.SharedSearchChunk
 import kotlinx.coroutines.test.runTest
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertTrue

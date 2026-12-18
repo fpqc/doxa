@@ -59,6 +59,13 @@
             </intent-filter>
         </activity>
 
+        <!-- Explicit shortcuts and recent tasks from before the package move.
+             Only the new activity advertises a launcher icon. -->
+        <activity-alias
+            android:name="com.aryan.reader.MainActivity"
+            android:targetActivity=".MainActivity"
+            android:exported="true" />
+
         <!-- External-open entry points. They get their own taskAffinity so a task
              rooted here can never be affinity-reused by MainActivity: Recents
              decides visibility from the *base intent* of the task, so an
@@ -354,6 +361,15 @@
 
         </activity>
 
+        <activity-alias
+            android:name="com.aryan.reader.ExternalFileOpenRouterActivity"
+            android:targetActivity=".ExternalFileOpenRouterActivity"
+            android:exported="true" />
+        <activity-alias
+            android:name="com.aryan.reader.TemporaryExternalFileActivity"
+            android:targetActivity=".TemporaryExternalFileActivity"
+            android:exported="false" />
+
         <service
             android:name=".tts.TtsService"
             android:exported="true"
@@ -387,7 +403,7 @@
         </service>
 
         <receiver
-            android:name="com.aryan.reader.MediaButtonRoutingReceiver"
+            android:name="io.github.fpqc.doxa.MediaButtonRoutingReceiver"
             android:exported="true">
             <intent-filter>
                 <action android:name="android.intent.action.MEDIA_BUTTON"/>

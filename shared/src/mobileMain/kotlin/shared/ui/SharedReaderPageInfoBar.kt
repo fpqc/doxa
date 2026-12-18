@@ -1,4 +1,4 @@
-package com.aryan.reader.shared.ui
+package io.github.fpqc.doxa.shared.ui
 
 import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.width
@@ -18,16 +18,16 @@ import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.Constraints
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
-import com.aryan.reader.shared.ReaderPageInfoTitleFontSteps
-import com.aryan.reader.shared.ReaderPageInfoTitleLineHeightEm
-import com.aryan.reader.shared.ReaderPageInfoTitleMaxLines
-import com.aryan.reader.shared.ReaderPageInfoTitleMinGap
-import com.aryan.reader.shared.ReaderPageInfoTitleMinSideReserve
-import com.aryan.reader.shared.ReaderPageInfoTitleSizeRatio
-import com.aryan.reader.shared.readerPageInfoBarContentHeightPx
-import com.aryan.reader.shared.readerPageInfoTitleFontStep
-import com.aryan.reader.shared.readerPageInfoTitleSideReservePx
-import com.aryan.reader.shared.readerPageInfoTitleWidthPx
+import io.github.fpqc.doxa.shared.ReaderPageInfoTitleFontSteps
+import io.github.fpqc.doxa.shared.ReaderPageInfoTitleLineHeightEm
+import io.github.fpqc.doxa.shared.ReaderPageInfoTitleMaxLines
+import io.github.fpqc.doxa.shared.ReaderPageInfoTitleMinGap
+import io.github.fpqc.doxa.shared.ReaderPageInfoTitleMinSideReserve
+import io.github.fpqc.doxa.shared.ReaderPageInfoTitleSizeRatio
+import io.github.fpqc.doxa.shared.readerPageInfoBarContentHeightPx
+import io.github.fpqc.doxa.shared.readerPageInfoTitleFontStep
+import io.github.fpqc.doxa.shared.readerPageInfoTitleSideReservePx
+import io.github.fpqc.doxa.shared.readerPageInfoTitleWidthPx
 
 /** Vertical breathing room above and below the PageInfo bar's text. */
 private val ReaderPageInfoBarVerticalPadding = 3.dp

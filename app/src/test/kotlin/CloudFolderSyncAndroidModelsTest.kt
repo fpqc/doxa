@@ -1,11 +1,11 @@
-package com.aryan.reader
+package io.github.fpqc.doxa
 
-import com.aryan.reader.data.RecentFileItem
-import com.aryan.reader.shared.CloudFolderDeviceBinding
-import com.aryan.reader.shared.CloudFolderMaterializationMode
-import com.aryan.reader.shared.CloudFolderRoot
-import com.aryan.reader.shared.cloudFolderRootId
-import com.aryan.reader.shared.CloudFolderRootStats
+import io.github.fpqc.doxa.data.RecentFileItem
+import io.github.fpqc.doxa.shared.CloudFolderDeviceBinding
+import io.github.fpqc.doxa.shared.CloudFolderMaterializationMode
+import io.github.fpqc.doxa.shared.CloudFolderRoot
+import io.github.fpqc.doxa.shared.cloudFolderRootId
+import io.github.fpqc.doxa.shared.CloudFolderRootStats
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertTrue
@@ -108,7 +108,7 @@ class CloudFolderSyncAndroidModelsTest {
     @Test
     fun `downloaded app-managed roots remain visible as local cloud folders`() {
         val rootId = "remote-books"
-        val uri = "file:///data/user/0/com.aryan.reader/files/cloud-folder-sync/$rootId"
+        val uri = "file:///data/user/0/io.github.fpqc.doxa/files/cloud-folder-sync/$rootId"
         val options = cloudFolderSyncFolderOptions(
             folders = listOf(
                 SyncedFolder(

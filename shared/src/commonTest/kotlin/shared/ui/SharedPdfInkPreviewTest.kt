@@ -1,13 +1,13 @@
-package com.aryan.reader.shared.ui
+package io.github.fpqc.doxa.shared.ui
 
 import androidx.compose.ui.unit.IntSize
-import com.aryan.reader.shared.pdf.PdfAnnotationKind
-import com.aryan.reader.shared.pdf.PdfInkTool
-import com.aryan.reader.shared.pdf.PdfPagePoint
-import com.aryan.reader.shared.pdf.SharedPdfAnnotation
-import com.aryan.reader.shared.pdf.SharedPdfInkRenderData
-import com.aryan.reader.shared.pdf.SharedPdfInkRenderer
-import com.aryan.reader.shared.pdf.buildPdfInkCubicSegments
+import io.github.fpqc.doxa.shared.pdf.PdfAnnotationKind
+import io.github.fpqc.doxa.shared.pdf.PdfInkTool
+import io.github.fpqc.doxa.shared.pdf.PdfPagePoint
+import io.github.fpqc.doxa.shared.pdf.SharedPdfAnnotation
+import io.github.fpqc.doxa.shared.pdf.SharedPdfInkRenderData
+import io.github.fpqc.doxa.shared.pdf.SharedPdfInkRenderer
+import io.github.fpqc.doxa.shared.pdf.buildPdfInkCubicSegments
 import kotlin.math.abs
 import kotlin.test.Test
 import kotlin.test.assertEquals

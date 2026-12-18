@@ -1,9 +1,9 @@
-package com.aryan.reader.shared.epub
+package io.github.fpqc.doxa.shared.epub
 
 /**
  * The ordered sections exposed by the EPUB (text reader) navigation drawer.
  *
- * Mirrors [com.aryan.reader.shared.pdf.PdfDrawerSection]: chapters come first, then the open text
+ * Mirrors [io.github.fpqc.doxa.shared.pdf.PdfDrawerSection]: chapters come first, then the open text
  * tabs when available, followed by bookmarks, annotations, and images. Text tabs use their own
  * section list rather than the PDF one because the two readers expose genuinely different sections
  * past the tabs — a PDF has pages and highlights, a reflowed book has chapters and images.

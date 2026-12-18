@@ -1,8 +1,8 @@
 @file:JvmName("AndroidReaderNavigationTargets")
 
-package com.aryan.reader.paginatedreader
+package io.github.fpqc.doxa.paginatedreader
 
-import com.aryan.reader.shared.SearchResult
+import io.github.fpqc.doxa.shared.SearchResult
 
 internal fun flattenTextContentBlocksForNavigation(blocks: List<ContentBlock>): List<TextContentBlock> {
     return flattenTextContentBlocksForSharedNavigation(blocks)

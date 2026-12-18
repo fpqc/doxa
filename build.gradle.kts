@@ -85,7 +85,7 @@ val verifyCodebaseArchitecture by tasks.registering {
         )
         val retiredDumpingGrounds = setOf("Common.kt")
         val forbiddenPortableImport = Regex("(?m)^import\\s+(android|java|javax)\\.")
-        val forbiddenAndroidDependency = Regex("(?m)^import\\s+com\\.aryan\\.reader\\.(shared\\.ios|desktop)(\\.|$)")
+        val forbiddenAndroidDependency = Regex("(?m)^import\\s+io\\.github\\.fpqc\\.doxa\\.(shared\\.ios|desktop)(\\.|$)")
         val violations = mutableListOf<String>()
 
         inputs.files.files.sortedBy { it.path }.forEach { source ->
@@ -101,15 +101,15 @@ val verifyCodebaseArchitecture by tasks.registering {
 
             val content = source.readText()
             if (relativePath.startsWith("app/src/main/kotlin/epub/stream/")) {
-                val allowed = listOf("kotlin.", "java.text.", "java.util.", "com.aryan.reader.epub.stream.")
-                val forbiddenTypes = Regex("""\b(?:androidx?\.|org\.jetbrains\.compose\.|com\.aryan\.reader\.(?:paginatedreader|epubreader|shared\.ui)\.|[\w]*(?:Paginator|Viewport|Layout|Constraints|Density|PageCount)[\w]*\b)""")
+                val allowed = listOf("kotlin.", "java.text.", "java.util.", "io.github.fpqc.doxa.epub.stream.")
+                val forbiddenTypes = Regex("""\b(?:androidx?\.|org\.jetbrains\.compose\.|io\.github\.fpqc\.doxa\.(?:paginatedreader|epubreader|shared\.ui)\.|[\w]*(?:Paginator|Viewport|Layout|Constraints|Density|PageCount)[\w]*\b)""")
                 if (forbiddenTypes.containsMatchIn(content)) {
                     violations += "$relativePath references a layout or viewport type in the logical source map"
                 }
                 val imports = content.lineSequence().map { it.trim() }.filter { it.startsWith("import ") }
                 for (line in imports) {
                     val name = line.removePrefix("import ").substringBefore(" as ")
-                    if (name != "com.aryan.reader.epub.SourcePoint" && allowed.none { name.startsWith(it) }) {
+                    if (name != "io.github.fpqc.doxa.epub.SourcePoint" && allowed.none { name.startsWith(it) }) {
                         violations += "$relativePath cannot depend on $name in the logical source map"
                     }
                 }

@@ -1,4 +1,4 @@
-package com.aryan.reader.shared.ui
+package io.github.fpqc.doxa.shared.ui
 
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
@@ -101,34 +101,34 @@ import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.em
 import androidx.compose.ui.unit.sp
-import com.aryan.reader.shared.BuiltInReaderThemes
-import com.aryan.reader.shared.LocalEInkDisplay
-import com.aryan.reader.shared.CustomFontItem
-import com.aryan.reader.shared.ReaderTheme
-import com.aryan.reader.shared.ReaderFont
-import com.aryan.reader.shared.AndroidEpubFormatSlider
-import com.aryan.reader.shared.AndroidEpubFormatSliders
-import com.aryan.reader.shared.PageInfoMode
-import com.aryan.reader.shared.PageInfoPosition
-import com.aryan.reader.shared.SystemUiMode
-import com.aryan.reader.shared.currentTimestamp
-import com.aryan.reader.shared.toAndroidEpubFormatSliderValues
-import com.aryan.reader.shared.withAndroidEpubFormatSliderValue
-import com.aryan.reader.shared.reader.ReaderPageInfo
-import com.aryan.reader.shared.reader.ReaderPageSpreadMode
-import com.aryan.reader.shared.ReaderPageInfoTitleMinSideReserve
-import com.aryan.reader.shared.reader.ReaderReadingMode
-import com.aryan.reader.shared.reader.isTwoPageSpreadEnabled
-import com.aryan.reader.shared.reader.ReaderSettings
-import com.aryan.reader.shared.reader.writeSharedReaderDiagnostic
-import com.aryan.reader.shared.reader.pullToTurnEnabled
-import com.aryan.reader.shared.reader.seamlessChapterTransitionEnabled
-import com.aryan.reader.shared.reader.SharedReaderTextAlign
-import com.aryan.reader.shared.toReaderSettings
-import com.aryan.reader.shared.generated.resources.Res
-import com.aryan.reader.shared.generated.resources.format_align_justify
-import com.aryan.reader.shared.generated.resources.format_align_left
-import com.aryan.reader.shared.generated.resources.format_align_right
+import io.github.fpqc.doxa.shared.BuiltInReaderThemes
+import io.github.fpqc.doxa.shared.LocalEInkDisplay
+import io.github.fpqc.doxa.shared.CustomFontItem
+import io.github.fpqc.doxa.shared.ReaderTheme
+import io.github.fpqc.doxa.shared.ReaderFont
+import io.github.fpqc.doxa.shared.AndroidEpubFormatSlider
+import io.github.fpqc.doxa.shared.AndroidEpubFormatSliders
+import io.github.fpqc.doxa.shared.PageInfoMode
+import io.github.fpqc.doxa.shared.PageInfoPosition
+import io.github.fpqc.doxa.shared.SystemUiMode
+import io.github.fpqc.doxa.shared.currentTimestamp
+import io.github.fpqc.doxa.shared.toAndroidEpubFormatSliderValues
+import io.github.fpqc.doxa.shared.withAndroidEpubFormatSliderValue
+import io.github.fpqc.doxa.shared.reader.ReaderPageInfo
+import io.github.fpqc.doxa.shared.reader.ReaderPageSpreadMode
+import io.github.fpqc.doxa.shared.ReaderPageInfoTitleMinSideReserve
+import io.github.fpqc.doxa.shared.reader.ReaderReadingMode
+import io.github.fpqc.doxa.shared.reader.isTwoPageSpreadEnabled
+import io.github.fpqc.doxa.shared.reader.ReaderSettings
+import io.github.fpqc.doxa.shared.reader.writeSharedReaderDiagnostic
+import io.github.fpqc.doxa.shared.reader.pullToTurnEnabled
+import io.github.fpqc.doxa.shared.reader.seamlessChapterTransitionEnabled
+import io.github.fpqc.doxa.shared.reader.SharedReaderTextAlign
+import io.github.fpqc.doxa.shared.toReaderSettings
+import io.github.fpqc.doxa.shared.generated.resources.Res
+import io.github.fpqc.doxa.shared.generated.resources.format_align_justify
+import io.github.fpqc.doxa.shared.generated.resources.format_align_left
+import io.github.fpqc.doxa.shared.generated.resources.format_align_right
 import kotlinx.coroutines.delay
 import kotlin.math.pow
 import kotlin.math.roundToInt
@@ -586,10 +586,10 @@ internal fun SharedMobileEpubFormatAdjustmentDialog(
 }
 
 internal fun sharedMobileStep(value: Float, delta: Float, minimum: Float, maximum: Float, precision: Float = 10f): Float =
-    com.aryan.reader.shared.stepEpubFormatValue(value, delta, minimum, maximum, precision)
+    io.github.fpqc.doxa.shared.stepEpubFormatValue(value, delta, minimum, maximum, precision)
 
-internal fun sharedMobileNextWeight(value: Int): Int = com.aryan.reader.shared.nextEpubFontWeight(value)
-internal fun sharedMobilePreviousWeight(value: Int): Int = com.aryan.reader.shared.previousEpubFontWeight(value)
+internal fun sharedMobileNextWeight(value: Int): Int = io.github.fpqc.doxa.shared.nextEpubFontWeight(value)
+internal fun sharedMobilePreviousWeight(value: Int): Int = io.github.fpqc.doxa.shared.previousEpubFontWeight(value)
 internal fun sharedMobileFormatWeight(value: Int): String = if (value <= 0) "Original" else value.toString()
 internal fun sharedMobileFormatLetterSpacing(value: Float): String =
     if (kotlin.math.abs(value) < 0.001f) "Original" else "${if (value > 0f) "+" else ""}${(value * 100).roundToInt() / 100f}em"

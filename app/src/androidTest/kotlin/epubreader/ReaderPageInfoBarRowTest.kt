@@ -1,4 +1,4 @@
-package com.aryan.reader.epubreader
+package io.github.fpqc.doxa.epubreader
 
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
@@ -18,10 +18,10 @@ import androidx.compose.ui.unit.Density
 import androidx.compose.ui.unit.sp
 import androidx.compose.ui.unit.sp
 import androidx.test.ext.junit.runners.AndroidJUnit4
-import com.aryan.reader.shared.ReaderPageInfoTitleLineHeightEm
-import com.aryan.reader.shared.ReaderPageInfoTitleSizeRatio
-import com.aryan.reader.shared.ui.SharedReaderPageInfoBarRow
-import com.aryan.reader.shared.ui.sharedMobileEpubPageInfoBarContentHeight
+import io.github.fpqc.doxa.shared.ReaderPageInfoTitleLineHeightEm
+import io.github.fpqc.doxa.shared.ReaderPageInfoTitleSizeRatio
+import io.github.fpqc.doxa.shared.ui.SharedReaderPageInfoBarRow
+import io.github.fpqc.doxa.shared.ui.sharedMobileEpubPageInfoBarContentHeight
 import com.google.common.truth.Truth.assertThat
 import kotlin.math.roundToInt
 import org.junit.Rule

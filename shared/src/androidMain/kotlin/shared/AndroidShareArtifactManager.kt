@@ -1,4 +1,4 @@
-package com.aryan.reader.shared
+package io.github.fpqc.doxa.shared
 
 import android.content.ClipData
 import android.content.Context
@@ -131,7 +131,7 @@ object AndroidShareArtifactManager {
     fun sanitizeFileName(requestedFileName: String): String =
         // Single source of truth lives in shared (SharedPdfExportFilenames) so iOS uses the
         // identical sanitization; Android behavior unchanged (benchmark).
-        com.aryan.reader.shared.pdf.sanitizeSharedPdfExportFilename(requestedFileName)
+        io.github.fpqc.doxa.shared.pdf.sanitizeSharedPdfExportFilename(requestedFileName)
 
     private data class PreparedArtifact(
         val requestId: String,

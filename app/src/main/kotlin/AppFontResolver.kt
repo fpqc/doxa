@@ -1,9 +1,9 @@
-package com.aryan.reader
+package io.github.fpqc.doxa
 
 import androidx.compose.ui.text.font.Font
 import androidx.compose.ui.text.font.FontFamily
-import com.aryan.reader.data.CustomFontEntity
-import com.aryan.reader.shared.toBaselineAppFontFamily
+import io.github.fpqc.doxa.data.CustomFontEntity
+import io.github.fpqc.doxa.shared.toBaselineAppFontFamily
 import java.io.File
 
 fun AppFontPreference.toAndroidAppFontFamily(customFonts: List<CustomFontEntity>): FontFamily? {

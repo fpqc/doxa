@@ -1,4 +1,4 @@
-package com.aryan.reader.shared.reader
+package io.github.fpqc.doxa.shared.reader
 
 data class SharedPageCountCacheSnapshot(
     val counts: Map<Int, Int>,

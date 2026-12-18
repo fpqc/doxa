@@ -1,4 +1,4 @@
-package com.aryan.reader.desktop
+package io.github.fpqc.doxa.desktop
 
 import androidx.compose.foundation.gestures.awaitEachGesture
 import androidx.compose.foundation.gestures.awaitFirstDown
@@ -8,22 +8,22 @@ import androidx.compose.ui.input.pointer.PointerInputScope
 import androidx.compose.ui.input.pointer.changedToUp
 import androidx.compose.ui.input.pointer.isSecondaryPressed
 import androidx.compose.ui.unit.IntSize
-import com.aryan.reader.shared.pdf.PdfAnnotationKind
-import com.aryan.reader.shared.pdf.PdfInkTool
-import com.aryan.reader.shared.pdf.PdfNormalizedPoint
-import com.aryan.reader.shared.pdf.PdfPageBounds
-import com.aryan.reader.shared.pdf.PdfPagePoint
-import com.aryan.reader.shared.pdf.PdfSelectionGeometry
-import com.aryan.reader.shared.pdf.PdfTextCharBounds
-import com.aryan.reader.shared.pdf.PdfZoomSpec
-import com.aryan.reader.shared.pdf.SharedPdfAnnotation
-import com.aryan.reader.shared.pdf.SharedPdfInkRenderer
-import com.aryan.reader.shared.pdf.SharedPdfReaderAction
-import com.aryan.reader.shared.pdf.SharedPdfReaderState
-import com.aryan.reader.shared.pdf.SharedPdfTextDraft
-import com.aryan.reader.shared.pdf.reduce
-import com.aryan.reader.shared.ui.sharedPdfHitTest
-import com.aryan.reader.shared.ui.toSharedPdfPoint
+import io.github.fpqc.doxa.shared.pdf.PdfAnnotationKind
+import io.github.fpqc.doxa.shared.pdf.PdfInkTool
+import io.github.fpqc.doxa.shared.pdf.PdfNormalizedPoint
+import io.github.fpqc.doxa.shared.pdf.PdfPageBounds
+import io.github.fpqc.doxa.shared.pdf.PdfPagePoint
+import io.github.fpqc.doxa.shared.pdf.PdfSelectionGeometry
+import io.github.fpqc.doxa.shared.pdf.PdfTextCharBounds
+import io.github.fpqc.doxa.shared.pdf.PdfZoomSpec
+import io.github.fpqc.doxa.shared.pdf.SharedPdfAnnotation
+import io.github.fpqc.doxa.shared.pdf.SharedPdfInkRenderer
+import io.github.fpqc.doxa.shared.pdf.SharedPdfReaderAction
+import io.github.fpqc.doxa.shared.pdf.SharedPdfReaderState
+import io.github.fpqc.doxa.shared.pdf.SharedPdfTextDraft
+import io.github.fpqc.doxa.shared.pdf.reduce
+import io.github.fpqc.doxa.shared.ui.sharedPdfHitTest
+import io.github.fpqc.doxa.shared.ui.toSharedPdfPoint
 
 internal val PdfInkTool.isDesktopHighlighter: Boolean
     get() = this == PdfInkTool.HIGHLIGHTER || this == PdfInkTool.HIGHLIGHTER_ROUND

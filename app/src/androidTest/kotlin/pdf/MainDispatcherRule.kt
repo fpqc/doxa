@@ -1,5 +1,5 @@
 // MainDispatcherRule.kt
-package com.aryan.reader.pdf
+package io.github.fpqc.doxa.pdf
 
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.ExperimentalCoroutinesApi

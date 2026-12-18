@@ -1,7 +1,7 @@
 // PaginatedReader.kt
 @file:Suppress("VariableNeverRead")
 
-package com.aryan.reader.paginatedreader
+package io.github.fpqc.doxa.paginatedreader
 
 import android.annotation.SuppressLint
 import android.content.ActivityNotFoundException
@@ -9,8 +9,8 @@ import android.content.Intent
 import android.os.Build
 import android.util.Log
 import android.widget.Toast
-import com.aryan.reader.epubreader.PaginatedJump
-import com.aryan.reader.copyPlainTextToClipboard
+import io.github.fpqc.doxa.epubreader.PaginatedJump
+import io.github.fpqc.doxa.copyPlainTextToClipboard
 import androidx.compose.ui.unit.isSpecified
 import androidx.annotation.RequiresApi
 import androidx.compose.foundation.ExperimentalFoundationApi
@@ -72,7 +72,7 @@ import androidx.compose.ui.graphics.BlendMode
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.ColorFilter
-import com.aryan.reader.shared.LocalEInkImageColorFilter
+import io.github.fpqc.doxa.shared.LocalEInkImageColorFilter
 import androidx.compose.ui.graphics.ColorMatrix
 import androidx.compose.ui.graphics.ImageBitmap
 import androidx.compose.ui.graphics.ImageShader
@@ -125,24 +125,24 @@ import coil.ImageLoader
 import coil.compose.AsyncImage
 import coil.imageLoader
 import coil.request.ImageRequest.Builder
-import com.aryan.reader.BuildConfig
-import com.aryan.reader.R
-import com.aryan.reader.countWords
-import com.aryan.reader.shouldOfferSmartDictionaryUpsell
-import com.aryan.reader.epubreader.HighlightColor
-import com.aryan.reader.epubreader.PaginatedTextSelectionMenu
-import com.aryan.reader.epubreader.PaletteManagerDialog
-import com.aryan.reader.epubreader.UserHighlight
-import com.aryan.reader.shared.HighlightStyle
-import com.aryan.reader.shared.ReaderLocator as SharedReaderLocator
-import com.aryan.reader.shared.ui.drawSharedSpreadSpineCrease
-import com.aryan.reader.shared.ui.sharedNativeCssBox
-import com.aryan.reader.shared.ui.LocalPageTurnStyle
-import com.aryan.reader.shared.ui.PageTurnStyle
-import com.aryan.reader.shared.ui.androidRollingPageCurl
-import com.aryan.reader.shared.ui.sharedPaginatedCurlTranslationX
-import com.aryan.reader.shared.ui.sharedPaginatedPagerRightToLeft
-import com.aryan.reader.shared.ui.spreadPageCurlFold
+import io.github.fpqc.doxa.BuildConfig
+import io.github.fpqc.doxa.R
+import io.github.fpqc.doxa.countWords
+import io.github.fpqc.doxa.shouldOfferSmartDictionaryUpsell
+import io.github.fpqc.doxa.epubreader.HighlightColor
+import io.github.fpqc.doxa.epubreader.PaginatedTextSelectionMenu
+import io.github.fpqc.doxa.epubreader.PaletteManagerDialog
+import io.github.fpqc.doxa.epubreader.UserHighlight
+import io.github.fpqc.doxa.shared.HighlightStyle
+import io.github.fpqc.doxa.shared.ReaderLocator as SharedReaderLocator
+import io.github.fpqc.doxa.shared.ui.drawSharedSpreadSpineCrease
+import io.github.fpqc.doxa.shared.ui.sharedNativeCssBox
+import io.github.fpqc.doxa.shared.ui.LocalPageTurnStyle
+import io.github.fpqc.doxa.shared.ui.PageTurnStyle
+import io.github.fpqc.doxa.shared.ui.androidRollingPageCurl
+import io.github.fpqc.doxa.shared.ui.sharedPaginatedCurlTranslationX
+import io.github.fpqc.doxa.shared.ui.sharedPaginatedPagerRightToLeft
+import io.github.fpqc.doxa.shared.ui.spreadPageCurlFold
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.filter
 import kotlinx.coroutines.flow.first
@@ -151,8 +151,8 @@ import timber.log.Timber
 import java.io.File
 import kotlin.math.abs
 import kotlin.math.roundToInt
-import com.aryan.reader.shared.reader.SharedPlaybackFragment
-import com.aryan.reader.shared.reader.withPlaybackFragmentBackground
+import io.github.fpqc.doxa.shared.reader.SharedPlaybackFragment
+import io.github.fpqc.doxa.shared.reader.withPlaybackFragmentBackground
 
 
 /**
@@ -2787,7 +2787,7 @@ internal fun RenderFlexChildBlock(
      * Exclusive end offset, in this block's own coordinates, of each highlight that *ends* here. A
      * highlight that merely passes through this block gets nothing, so a note mark never lands in the
      * middle of a paragraph it is still crossing. See
-     * [com.aryan.reader.paginatedreader.PaginatedPageHighlights.noteBadgeEndsForBlock].
+     * [io.github.fpqc.doxa.paginatedreader.PaginatedPageHighlights.noteBadgeEndsForBlock].
      */
     noteBadgeEndOffsets: Map<String, Int> = emptyMap(),
     activeSelection: PaginatedSelection?,

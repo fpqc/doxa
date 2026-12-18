@@ -1,8 +1,8 @@
-package com.aryan.reader.shared.docparse
+package io.github.fpqc.doxa.shared.docparse
 
-import com.aryan.reader.shared.reader.SharedXmlDocumentNode
-import com.aryan.reader.shared.reader.decodeEpubEntities
-import com.aryan.reader.shared.reader.parseSharedXmlDocument
+import io.github.fpqc.doxa.shared.reader.SharedXmlDocumentNode
+import io.github.fpqc.doxa.shared.reader.decodeEpubEntities
+import io.github.fpqc.doxa.shared.reader.parseSharedXmlDocument
 
 /**
  * Portable FB2 (FictionBook 2) parser producing the same chapter structure and
@@ -227,7 +227,7 @@ internal object SharedFb2DocumentParser {
     private fun walkChildren(node: SharedXmlDocumentNode, state: ParseState) {
         node.content.forEach { part ->
             when (part) {
-                is com.aryan.reader.shared.reader.SharedXmlDocumentContent.Text -> {
+                is io.github.fpqc.doxa.shared.reader.SharedXmlDocumentContent.Text -> {
                     // The XML tree keeps raw entities in text; decode them before
                     // re-escaping for HTML output.
                     val text = part.value.toString().decodeEpubEntities()
@@ -241,7 +241,7 @@ internal object SharedFb2DocumentParser {
                         }
                     }
                 }
-                is com.aryan.reader.shared.reader.SharedXmlDocumentContent.Child -> walk(part.node, state)
+                is io.github.fpqc.doxa.shared.reader.SharedXmlDocumentContent.Child -> walk(part.node, state)
             }
         }
     }

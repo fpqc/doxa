@@ -1,4 +1,4 @@
-package com.aryan.reader.pdf
+package io.github.fpqc.doxa.pdf
 
 import java.io.File
 import org.junit.Assert.assertTrue
@@ -10,10 +10,10 @@ class PdfReleaseRulesTest {
     fun `release rules keep pdf reader and pdfium internals`() {
         val rules = readProguardRules()
 
-        assertTrue(rules.contains("-keep class com.aryan.reader.pdf.PdfViewerScreenKt"))
-        assertTrue(rules.contains("-keep class com.aryan.reader.pdf.PdfPageComposableKt"))
+        assertTrue(rules.contains("-keep class io.github.fpqc.doxa.pdf.PdfViewerScreenKt"))
+        assertTrue(rules.contains("-keep class io.github.fpqc.doxa.pdf.PdfPageComposableKt"))
         assertTrue(rules.contains("-keep class io.legere.pdfiumandroid.**"))
-        assertTrue(rules.contains("-keep class com.aryan.reader.pdf.NativePdfiumBridge"))
+        assertTrue(rules.contains("-keep class io.github.fpqc.doxa.pdf.NativePdfiumBridge"))
     }
 
     @Test

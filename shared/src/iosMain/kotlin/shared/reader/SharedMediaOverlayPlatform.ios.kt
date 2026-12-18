@@ -1,4 +1,4 @@
-package com.aryan.reader.shared.reader
+package io.github.fpqc.doxa.shared.reader
 
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.remember
@@ -7,7 +7,7 @@ import androidx.compose.runtime.remember
  * iOS's SMIL reader: a reader over the archive the book was loaded through.
  *
  * Borrowed rather than opened — see [SharedMediaOverlayArchiveReader] for why a second
- * [com.aryan.reader.shared.ios.IosZipEpubArchive] over a 124 MB book is not a cost worth paying for
+ * [io.github.fpqc.doxa.shared.ios.IosZipEpubArchive] over a 124 MB book is not a cost worth paying for
  * a feature the book may never use.
  *
  * The lookup runs on every SMIL read rather than once at composition, because composition runs

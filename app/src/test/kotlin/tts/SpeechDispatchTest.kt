@@ -1,8 +1,8 @@
-package com.aryan.reader.tts
+package io.github.fpqc.doxa.tts
 
-import com.aryan.reader.paginatedreader.SpeechRange
-import com.aryan.reader.paginatedreader.TtsChunk
-import com.aryan.reader.shared.ReaderTtsReplacementPreferences
+import io.github.fpqc.doxa.paginatedreader.SpeechRange
+import io.github.fpqc.doxa.paginatedreader.TtsChunk
+import io.github.fpqc.doxa.shared.ReaderTtsReplacementPreferences
 import kotlinx.coroutines.async
 import kotlinx.coroutines.runBlocking
 import kotlinx.coroutines.yield

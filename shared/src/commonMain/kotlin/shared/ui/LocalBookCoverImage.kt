@@ -1,4 +1,4 @@
-package com.aryan.reader.shared.ui
+package io.github.fpqc.doxa.shared.ui
 
 import androidx.compose.foundation.Image
 import androidx.compose.foundation.layout.BoxWithConstraints
@@ -12,8 +12,8 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.platform.LocalDensity
-import com.aryan.reader.shared.LIBRARY_COVER_LOG_TAG
-import com.aryan.reader.shared.reader.writeSharedReaderDiagnostic
+import io.github.fpqc.doxa.shared.LIBRARY_COVER_LOG_TAG
+import io.github.fpqc.doxa.shared.reader.writeSharedReaderDiagnostic
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
 import kotlin.math.roundToInt

@@ -1,11 +1,11 @@
-package com.aryan.reader.desktop
+package io.github.fpqc.doxa.desktop
 
-import com.aryan.reader.shared.reader.ReaderPage
-import com.aryan.reader.shared.reader.ReaderPageSpreadMode
-import com.aryan.reader.shared.reader.ReaderReadingMode
-import com.aryan.reader.shared.reader.ReaderSettings
-import com.aryan.reader.shared.reader.ReaderViewportSpec
-import com.aryan.reader.shared.reader.layoutSignature
+import io.github.fpqc.doxa.shared.reader.ReaderPage
+import io.github.fpqc.doxa.shared.reader.ReaderPageSpreadMode
+import io.github.fpqc.doxa.shared.reader.ReaderReadingMode
+import io.github.fpqc.doxa.shared.reader.ReaderSettings
+import io.github.fpqc.doxa.shared.reader.ReaderViewportSpec
+import io.github.fpqc.doxa.shared.reader.layoutSignature
 import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertFalse
@@ -188,10 +188,10 @@ class DesktopEpubPaginationTest {
             startOffset = 0,
             endOffset = text.length,
             semanticBlocks = if (exact) listOf(
-                com.aryan.reader.paginatedreader.SemanticParagraph(
+                io.github.fpqc.doxa.paginatedreader.SemanticParagraph(
                     text = text,
                     spans = emptyList(),
-                    style = com.aryan.reader.paginatedreader.CssStyle(),
+                    style = io.github.fpqc.doxa.paginatedreader.CssStyle(),
                     elementId = null,
                     cfi = null
                 )

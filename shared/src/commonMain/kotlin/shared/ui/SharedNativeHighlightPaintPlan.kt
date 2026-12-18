@@ -1,9 +1,9 @@
-package com.aryan.reader.shared.ui
+package io.github.fpqc.doxa.shared.ui
 
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.toArgb
-import com.aryan.reader.shared.HighlightStyle
-import com.aryan.reader.shared.UserHighlight
+import io.github.fpqc.doxa.shared.HighlightStyle
+import io.github.fpqc.doxa.shared.UserHighlight
 
 /**
  * One highlight's claim on a block: the character ranges it covers, plus who made it.

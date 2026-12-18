@@ -1,5 +1,5 @@
 // UniversalDocument.kt
-package com.aryan.reader.pdf
+package io.github.fpqc.doxa.pdf
 
 import android.content.Context
 import android.graphics.Bitmap
@@ -13,17 +13,17 @@ import android.graphics.Rect
 import android.graphics.RectF
 import android.net.Uri
 import android.os.Build
-import com.aryan.reader.COMIC_ARCHIVE_FILE_TYPES
-import com.aryan.reader.FileType
-import com.aryan.reader.R
-import com.aryan.reader.pptx.PptxDocumentWrapper
-import com.aryan.reader.shared.opds.OpdsStreamReference
-import com.aryan.reader.shared.compareNatural
-import com.aryan.reader.shared.opds.SharedOpdsStreamRequest
-import com.aryan.reader.shared.pdf.sharedPdfEmbeddedAnnotationRichText
+import io.github.fpqc.doxa.COMIC_ARCHIVE_FILE_TYPES
+import io.github.fpqc.doxa.FileType
+import io.github.fpqc.doxa.R
+import io.github.fpqc.doxa.pptx.PptxDocumentWrapper
+import io.github.fpqc.doxa.shared.opds.OpdsStreamReference
+import io.github.fpqc.doxa.shared.compareNatural
+import io.github.fpqc.doxa.shared.opds.SharedOpdsStreamRequest
+import io.github.fpqc.doxa.shared.pdf.sharedPdfEmbeddedAnnotationRichText
 import io.legere.pdfiumandroid.api.Bookmark
 import io.legere.pdfiumandroid.suspend.PdfDocumentKt
-import com.aryan.reader.shared.ui.getAndroidCompatiblePdfTableOfContents
+import io.github.fpqc.doxa.shared.ui.getAndroidCompatiblePdfTableOfContents
 import io.legere.pdfiumandroid.suspend.PdfPageKt
 import io.legere.pdfiumandroid.suspend.PdfTextPageKt
 import io.legere.pdfiumandroid.suspend.PdfiumCoreKt
@@ -903,7 +903,7 @@ class OpdsStreamDocumentWrapper(
 ) : ReaderDocument {
     private val cacheDir = File(context.cacheDir, "opds_stream_${bookId.hashCode()}").apply { mkdirs() }
 
-    private val repository = com.aryan.reader.opds.OpdsRepository(context)
+    private val repository = io.github.fpqc.doxa.opds.OpdsRepository(context)
 
     /**
      * Credentials are resolved per request (not cached at construction) so
@@ -961,7 +961,7 @@ class OpdsStreamDocumentWrapper(
         // authenticator below stays as a fallback (e.g. Digest).
         val client = repository.getAuthenticatedClient(username, password)
         val request = Request.Builder().url(url).apply {
-            com.aryan.reader.opds.OpdsRepository.preemptiveBasicAuthHeader(username, password)?.let {
+            io.github.fpqc.doxa.opds.OpdsRepository.preemptiveBasicAuthHeader(username, password)?.let {
                 header("Authorization", it)
             }
         }.build()

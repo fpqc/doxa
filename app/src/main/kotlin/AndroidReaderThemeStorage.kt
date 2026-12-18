@@ -1,8 +1,8 @@
 @file:OptIn(ExperimentalMaterial3Api::class) @file:Suppress("KotlinConstantConditions")
 
-package com.aryan.reader
+package io.github.fpqc.doxa
 
-import com.aryan.reader.shared.ReaderTheme
+import io.github.fpqc.doxa.shared.ReaderTheme
 
 import android.content.Context
 import androidx.compose.material3.ExperimentalMaterial3Api
@@ -11,10 +11,10 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.toArgb
 import androidx.core.content.edit
-import com.aryan.reader.epubreader.PREF_CUSTOM_THEMES
-import com.aryan.reader.epubreader.PREF_READER_THEME
-import com.aryan.reader.shared.ReaderTextureFilePrefix
-import com.aryan.reader.shared.pdf.PdfReverseColorMode
+import io.github.fpqc.doxa.epubreader.PREF_CUSTOM_THEMES
+import io.github.fpqc.doxa.epubreader.PREF_READER_THEME
+import io.github.fpqc.doxa.shared.ReaderTextureFilePrefix
+import io.github.fpqc.doxa.shared.pdf.PdfReverseColorMode
 import org.json.JSONArray
 import org.json.JSONObject
 import timber.log.Timber

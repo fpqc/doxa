@@ -1,15 +1,15 @@
-package com.aryan.reader
+package io.github.fpqc.doxa
 
-import com.aryan.reader.data.RecentFileItem
-import com.aryan.reader.data.CloudFolderLocalInventory
-import com.aryan.reader.data.CloudFolderLocalInventoryState
-import com.aryan.reader.shared.CloudFolderDeviceBinding
-import com.aryan.reader.shared.CloudFolderMaterializationMode
-import com.aryan.reader.shared.CloudFolderRoot
-import com.aryan.reader.shared.CloudFolderSyncFolderOption
-import com.aryan.reader.shared.CloudFolderSyncProgress
-import com.aryan.reader.shared.CloudFolderRootStats
-import com.aryan.reader.shared.cloudFolderRootId
+import io.github.fpqc.doxa.data.RecentFileItem
+import io.github.fpqc.doxa.data.CloudFolderLocalInventory
+import io.github.fpqc.doxa.data.CloudFolderLocalInventoryState
+import io.github.fpqc.doxa.shared.CloudFolderDeviceBinding
+import io.github.fpqc.doxa.shared.CloudFolderMaterializationMode
+import io.github.fpqc.doxa.shared.CloudFolderRoot
+import io.github.fpqc.doxa.shared.CloudFolderSyncFolderOption
+import io.github.fpqc.doxa.shared.CloudFolderSyncProgress
+import io.github.fpqc.doxa.shared.CloudFolderRootStats
+import io.github.fpqc.doxa.shared.cloudFolderRootId
 
 /**
  * Builds the settings projection from the actual local folder bindings and

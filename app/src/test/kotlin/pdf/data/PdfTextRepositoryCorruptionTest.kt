@@ -1,4 +1,4 @@
-package com.aryan.reader.pdf.data
+package io.github.fpqc.doxa.pdf.data
 
 import android.database.sqlite.SQLiteDatabaseCorruptException
 import androidx.room.RoomDatabase

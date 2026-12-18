@@ -1,8 +1,8 @@
-package com.aryan.reader.paginatedreader
+package io.github.fpqc.doxa.paginatedreader
 
-import com.aryan.reader.shared.AndroidEpubFormatBenchmark
-import com.aryan.reader.shared.SharedNativePaginationNormalLineHeightMultiplier
-import com.aryan.reader.shared.sharedPaginationLineHeightMultiplier
+import io.github.fpqc.doxa.shared.AndroidEpubFormatBenchmark
+import io.github.fpqc.doxa.shared.SharedNativePaginationNormalLineHeightMultiplier
+import io.github.fpqc.doxa.shared.sharedPaginationLineHeightMultiplier
 import org.junit.Assert.assertEquals
 import org.junit.Test
 

@@ -1,4 +1,4 @@
-package com.aryan.reader.shared.reader
+package io.github.fpqc.doxa.shared.reader
 
 /** Android-benchmark budget for a virtualized vertical restore scroll before it is assumed dead. */
 const val SHARED_VERTICAL_RESTORE_SETTLE_TIMEOUT_MILLIS = 6_000L

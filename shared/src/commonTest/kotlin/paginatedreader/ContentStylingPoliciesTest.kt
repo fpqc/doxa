@@ -1,4 +1,4 @@
-package com.aryan.reader.paginatedreader
+package io.github.fpqc.doxa.paginatedreader
 
 import androidx.compose.ui.text.AnnotatedString
 import androidx.compose.ui.graphics.Color
@@ -18,7 +18,7 @@ import androidx.compose.ui.text.style.BaselineShift
 import androidx.compose.ui.text.style.TextDecoration
 import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.unit.sp
-import com.aryan.reader.shared.reader.ReaderTypographyLayer
+import io.github.fpqc.doxa.shared.reader.ReaderTypographyLayer
 import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertIs

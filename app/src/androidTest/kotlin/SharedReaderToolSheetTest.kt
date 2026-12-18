@@ -1,4 +1,4 @@
-package com.aryan.reader
+package io.github.fpqc.doxa
 
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.size
@@ -19,11 +19,11 @@ import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
 import androidx.compose.ui.unit.dp
 import androidx.test.ext.junit.runners.AndroidJUnit4
-import com.aryan.reader.shared.ui.SharedReaderOverflowMenu
-import com.aryan.reader.shared.ui.SharedReaderOverflowMenuState
-import com.aryan.reader.shared.ui.SharedReaderToolSheetRow
-import com.aryan.reader.shared.ui.SharedReaderToolSheetRowItem
-import com.aryan.reader.shared.ui.SharedReaderToolSheetSectionHeader
+import io.github.fpqc.doxa.shared.ui.SharedReaderOverflowMenu
+import io.github.fpqc.doxa.shared.ui.SharedReaderOverflowMenuState
+import io.github.fpqc.doxa.shared.ui.SharedReaderToolSheetRow
+import io.github.fpqc.doxa.shared.ui.SharedReaderToolSheetRowItem
+import io.github.fpqc.doxa.shared.ui.SharedReaderToolSheetSectionHeader
 import com.google.common.truth.Truth.assertThat
 import org.junit.Rule
 import org.junit.Test

@@ -1,7 +1,7 @@
-package com.aryan.reader.paginatedreader.data
+package io.github.fpqc.doxa.paginatedreader.data
 
 import androidx.room.Room
-import com.aryan.reader.paginatedreader.Page
+import io.github.fpqc.doxa.paginatedreader.Page
 import kotlinx.serialization.ExperimentalSerializationApi
 import kotlinx.serialization.encodeToByteArray
 import kotlinx.serialization.protobuf.ProtoBuf

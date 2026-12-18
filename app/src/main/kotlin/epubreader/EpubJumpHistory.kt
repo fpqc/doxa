@@ -1,8 +1,8 @@
-package com.aryan.reader.epubreader
+package io.github.fpqc.doxa.epubreader
 
-import com.aryan.reader.paginatedreader.EpubPageSpread
-import com.aryan.reader.paginatedreader.Locator
-import com.aryan.reader.shared.ReaderLocator
+import io.github.fpqc.doxa.paginatedreader.EpubPageSpread
+import io.github.fpqc.doxa.paginatedreader.Locator
+import io.github.fpqc.doxa.shared.ReaderLocator
 
 /**
  * Returns the page that represents the reader position at the moment an explicit jump starts.

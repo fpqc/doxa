@@ -1,12 +1,12 @@
-package com.aryan.reader.shared.ios
+package io.github.fpqc.doxa.shared.ios
 
-import com.aryan.reader.shared.LibraryTagPolicy
-import com.aryan.reader.shared.SharedLibrarySnapshot
-import com.aryan.reader.shared.SharedLibrarySnapshotJson
-import com.aryan.reader.shared.SharedReaderScreenState
-import com.aryan.reader.shared.migrateAndroidEpubFormatSettings
-import com.aryan.reader.shared.reader.DefaultIosPdfReaderSettings
-import com.aryan.reader.shared.toSharedMobileLibrarySnapshot
+import io.github.fpqc.doxa.shared.LibraryTagPolicy
+import io.github.fpqc.doxa.shared.SharedLibrarySnapshot
+import io.github.fpqc.doxa.shared.SharedLibrarySnapshotJson
+import io.github.fpqc.doxa.shared.SharedReaderScreenState
+import io.github.fpqc.doxa.shared.migrateAndroidEpubFormatSettings
+import io.github.fpqc.doxa.shared.reader.DefaultIosPdfReaderSettings
+import io.github.fpqc.doxa.shared.toSharedMobileLibrarySnapshot
 import kotlinx.coroutines.CoroutineStart
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.delay

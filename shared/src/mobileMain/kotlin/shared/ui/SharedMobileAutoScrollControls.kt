@@ -2,7 +2,7 @@
     androidx.compose.material3.ExperimentalMaterial3Api::class
 )
 
-package com.aryan.reader.shared.ui
+package io.github.fpqc.doxa.shared.ui
 
 import androidx.compose.animation.AnimatedContent
 import androidx.compose.animation.EnterTransition
@@ -76,7 +76,7 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
-import com.aryan.reader.shared.ReaderMotionPolicy
+import io.github.fpqc.doxa.shared.ReaderMotionPolicy
 import kotlin.math.roundToInt
 
 /**
@@ -230,7 +230,7 @@ data class SharedMobileAutoScrollChapterAdvance(
  * One auto-scroll control surface for every vertical reader (EPUB WebView,
  * native vertical EPUB, PDF). Android shares a single `AutoScrollControls`
  * composable between its EPUB and PDF readers (PdfViewerScreen imports
- * `com.aryan.reader.epubreader.AutoScrollControls`); iOS used to have two
+ * `io.github.fpqc.doxa.epubreader.AutoScrollControls`); iOS used to have two
  * drifting copies, which is what made the PDF and EPUB overlays look and behave
  * differently.
  *

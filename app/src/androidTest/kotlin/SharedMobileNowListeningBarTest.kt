@@ -1,4 +1,4 @@
-package com.aryan.reader
+package io.github.fpqc.doxa
 
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.ui.test.junit4.createComposeRule
@@ -6,10 +6,10 @@ import androidx.compose.ui.test.onNodeWithContentDescription
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
 import androidx.test.ext.junit.runners.AndroidJUnit4
-import com.aryan.reader.shared.SharedListeningActivity
-import com.aryan.reader.shared.SharedNowListeningAction
-import com.aryan.reader.shared.SharedNowListeningBarState
-import com.aryan.reader.shared.ui.SharedMobileNowListeningBar
+import io.github.fpqc.doxa.shared.SharedListeningActivity
+import io.github.fpqc.doxa.shared.SharedNowListeningAction
+import io.github.fpqc.doxa.shared.SharedNowListeningBarState
+import io.github.fpqc.doxa.shared.ui.SharedMobileNowListeningBar
 import com.google.common.truth.Truth.assertThat
 import org.junit.Rule
 import org.junit.Test

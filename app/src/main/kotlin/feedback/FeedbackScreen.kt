@@ -17,7 +17,7 @@
  *
  * mail: epistemereader@gmail.com
  */
-package com.aryan.reader.feedback
+package io.github.fpqc.doxa.feedback
 
 import androidx.compose.foundation.layout.size
 import androidx.compose.material.icons.Icons
@@ -30,15 +30,15 @@ import androidx.compose.ui.platform.LocalUriHandler
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.dp
-import com.aryan.reader.R
+import io.github.fpqc.doxa.R
 
 @Composable
 fun FeedbackScreen(
     onNavigateBack: () -> Unit,
 ) {
     val uriHandler = LocalUriHandler.current
-    com.aryan.reader.shared.ui.SharedAndroidUtilityLinkScreen(
-        strings = com.aryan.reader.shared.ui.SharedAndroidUtilityLinkStrings(
+    io.github.fpqc.doxa.shared.ui.SharedAndroidUtilityLinkScreen(
+        strings = io.github.fpqc.doxa.shared.ui.SharedAndroidUtilityLinkStrings(
             title = stringResource(R.string.drawer_help_feedback),
             backDescription = stringResource(R.string.action_back),
             heading = stringResource(R.string.get_in_touch),

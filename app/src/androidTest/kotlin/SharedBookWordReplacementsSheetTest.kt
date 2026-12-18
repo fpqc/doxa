@@ -1,4 +1,4 @@
-package com.aryan.reader
+package io.github.fpqc.doxa
 
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.ui.test.junit4.createComposeRule
@@ -6,9 +6,9 @@ import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.performTextInput
 import androidx.test.ext.junit.runners.AndroidJUnit4
-import com.aryan.reader.shared.ReaderBookReplacementPreferences
-import com.aryan.reader.shared.ui.SharedBookWordReplacementLabels
-import com.aryan.reader.shared.ui.SharedBookWordReplacementsSheet
+import io.github.fpqc.doxa.shared.ReaderBookReplacementPreferences
+import io.github.fpqc.doxa.shared.ui.SharedBookWordReplacementLabels
+import io.github.fpqc.doxa.shared.ui.SharedBookWordReplacementsSheet
 import com.google.common.truth.Truth.assertThat
 import org.junit.Rule
 import org.junit.Test

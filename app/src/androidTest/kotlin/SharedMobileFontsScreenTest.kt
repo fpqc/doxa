@@ -1,4 +1,4 @@
-package com.aryan.reader
+package io.github.fpqc.doxa
 
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.ui.test.hasSetTextAction
@@ -8,13 +8,13 @@ import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.performTextInput
 import androidx.test.ext.junit.runners.AndroidJUnit4
-import com.aryan.reader.shared.AppFontPreference
-import com.aryan.reader.shared.CustomFontItem
-import com.aryan.reader.shared.SharedGoogleFontsDownloadOutcome
-import com.aryan.reader.shared.ui.SharedGoogleFontsBottomSheet
-import com.aryan.reader.shared.ui.SharedGoogleFontsLabels
-import com.aryan.reader.shared.ui.SharedMobileFontsScreen
-import com.aryan.reader.shared.ui.SharedMobileFontsStrings
+import io.github.fpqc.doxa.shared.AppFontPreference
+import io.github.fpqc.doxa.shared.CustomFontItem
+import io.github.fpqc.doxa.shared.SharedGoogleFontsDownloadOutcome
+import io.github.fpqc.doxa.shared.ui.SharedGoogleFontsBottomSheet
+import io.github.fpqc.doxa.shared.ui.SharedGoogleFontsLabels
+import io.github.fpqc.doxa.shared.ui.SharedMobileFontsScreen
+import io.github.fpqc.doxa.shared.ui.SharedMobileFontsStrings
 import com.google.common.truth.Truth.assertThat
 import org.junit.Rule
 import org.junit.Test

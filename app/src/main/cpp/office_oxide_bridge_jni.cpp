@@ -1,7 +1,7 @@
 /*
  * JNI bridge for office_oxide_bridge.
  *
- * Kotlin side: com.aryan.reader.shared.office.SharedOfficeOxideJni in
+ * Kotlin side: io.github.fpqc.doxa.shared.office.SharedOfficeOxideJni in
  * shared/src/androidMain. The native implementation of the bridge itself lives
  * in rust/office-oxide-bridge and is linked here as a shared library.
  *
@@ -42,7 +42,7 @@ jbyteArray toJavaBytes(JNIEnv* env, const char* data, size_t len) {
 
 extern "C"
 JNIEXPORT jbyteArray JNICALL
-Java_com_aryan_reader_shared_office_SharedOfficeOxideJni_render(
+Java_io_github_fpqc_doxa_shared_office_SharedOfficeOxideJni_render(
         JNIEnv* env, jobject /*thiz*/, jbyteArray data, jstring ext, jint mode) {
     if (data == nullptr || ext == nullptr) {
         return nullptr;
@@ -74,7 +74,7 @@ Java_com_aryan_reader_shared_office_SharedOfficeOxideJni_render(
 
 extern "C"
 JNIEXPORT jboolean JNICALL
-Java_com_aryan_reader_shared_office_SharedOfficeOxideJni_supports(
+Java_io_github_fpqc_doxa_shared_office_SharedOfficeOxideJni_supports(
         JNIEnv* env, jobject /*thiz*/, jstring ext) {
     if (ext == nullptr) {
         return JNI_FALSE;
@@ -90,7 +90,7 @@ Java_com_aryan_reader_shared_office_SharedOfficeOxideJni_supports(
 
 extern "C"
 JNIEXPORT jint JNICALL
-Java_com_aryan_reader_shared_office_SharedOfficeOxideJni_lastError(
+Java_io_github_fpqc_doxa_shared_office_SharedOfficeOxideJni_lastError(
         JNIEnv* /*env*/, jobject /*thiz*/) {
     return static_cast<jint>(office_bridge_last_error());
 }

@@ -1,11 +1,11 @@
-package com.aryan.reader
+package io.github.fpqc.doxa
 
 import android.content.Context
 import androidx.core.content.edit
-import com.aryan.reader.paginatedreader.TtsChunk
-import com.aryan.reader.shared.ReaderTtsReplacementEngine
-import com.aryan.reader.shared.ReaderTtsReplacementPreferences
-import com.aryan.reader.shared.ReaderTtsReplacementPreferencesJson
+import io.github.fpqc.doxa.paginatedreader.TtsChunk
+import io.github.fpqc.doxa.shared.ReaderTtsReplacementEngine
+import io.github.fpqc.doxa.shared.ReaderTtsReplacementPreferences
+import io.github.fpqc.doxa.shared.ReaderTtsReplacementPreferencesJson
 
 private const val READER_PREFS_NAME = "reader_prefs"
 private const val TTS_REPLACEMENTS_KEY = "tts_word_replacements_json"

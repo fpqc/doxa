@@ -1,6 +1,6 @@
-package com.aryan.reader.desktop
+package io.github.fpqc.doxa.desktop
 
-import com.aryan.reader.shared.ui.SharedStringResolver
+import io.github.fpqc.doxa.shared.ui.SharedStringResolver
 import org.w3c.dom.Element
 import java.io.InputStream
 import java.util.Locale

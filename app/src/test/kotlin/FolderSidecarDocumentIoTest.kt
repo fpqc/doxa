@@ -1,4 +1,4 @@
-package com.aryan.reader
+package io.github.fpqc.doxa
 
 import android.content.ContentProvider
 import android.content.ContentValues
@@ -10,16 +10,16 @@ import android.net.Uri
 import android.os.Bundle
 import android.os.ParcelFileDescriptor
 import android.provider.DocumentsContract
-import com.aryan.reader.data.FolderBookMetadata
-import com.aryan.reader.data.LocalSyncUtils
-import com.aryan.reader.shared.LOCAL_FOLDER_SYNC_DATA_DIR
-import com.aryan.reader.shared.localFolderSyncAnnotationFileName
-import com.aryan.reader.shared.localFolderSyncMetadataFileName
-import com.aryan.reader.shared.pdf.PdfAnnotationKind
-import com.aryan.reader.shared.pdf.PdfInkTool
-import com.aryan.reader.shared.pdf.PdfPagePoint
-import com.aryan.reader.shared.pdf.SharedPdfAnnotation
-import com.aryan.reader.shared.pdf.SharedPdfAnnotationSidecarCodec
+import io.github.fpqc.doxa.data.FolderBookMetadata
+import io.github.fpqc.doxa.data.LocalSyncUtils
+import io.github.fpqc.doxa.shared.LOCAL_FOLDER_SYNC_DATA_DIR
+import io.github.fpqc.doxa.shared.localFolderSyncAnnotationFileName
+import io.github.fpqc.doxa.shared.localFolderSyncMetadataFileName
+import io.github.fpqc.doxa.shared.pdf.PdfAnnotationKind
+import io.github.fpqc.doxa.shared.pdf.PdfInkTool
+import io.github.fpqc.doxa.shared.pdf.PdfPagePoint
+import io.github.fpqc.doxa.shared.pdf.SharedPdfAnnotation
+import io.github.fpqc.doxa.shared.pdf.SharedPdfAnnotationSidecarCodec
 import java.io.File
 import java.io.FileNotFoundException
 import kotlinx.coroutines.runBlocking
@@ -598,7 +598,7 @@ class FolderSidecarDocumentIoTest {
     }
 
     companion object {
-        private const val AUTHORITY = "com.aryan.reader.test.documents"
+        private const val AUTHORITY = "io.github.fpqc.doxa.test.documents"
         private const val ROOT_ID = "primary:Books"
         private const val JSON_MIME = "application/json"
     }

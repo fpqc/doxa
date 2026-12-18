@@ -1,13 +1,13 @@
-package com.aryan.reader.paginatedreader
+package io.github.fpqc.doxa.paginatedreader
 
 import androidx.compose.ui.text.AnnotatedString
-import com.aryan.reader.epub.SourceDocument
-import com.aryan.reader.epub.SourceSpine
-import com.aryan.reader.epubreader.BookSpeech
-import com.aryan.reader.epubreader.BookUtterances
-import com.aryan.reader.epubreader.SpeechRead
-import com.aryan.reader.paginatedreader.data.BookProcessingInput
-import com.aryan.reader.paginatedreader.data.SourceArtifacts
+import io.github.fpqc.doxa.epub.SourceDocument
+import io.github.fpqc.doxa.epub.SourceSpine
+import io.github.fpqc.doxa.epubreader.BookSpeech
+import io.github.fpqc.doxa.epubreader.BookUtterances
+import io.github.fpqc.doxa.epubreader.SpeechRead
+import io.github.fpqc.doxa.paginatedreader.data.BookProcessingInput
+import io.github.fpqc.doxa.paginatedreader.data.SourceArtifacts
 import kotlinx.coroutines.runBlocking
 import org.junit.Assert.assertEquals
 import org.junit.Test

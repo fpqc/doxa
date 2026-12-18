@@ -1,4 +1,4 @@
-package com.aryan.reader.shared.ui
+package io.github.fpqc.doxa.shared.ui
 
 import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.EnterTransition
@@ -50,9 +50,9 @@ import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
-import com.aryan.reader.shared.PdfReaderTool
-import com.aryan.reader.shared.ReaderMotionPolicy
-import com.aryan.reader.shared.ReaderTool
+import io.github.fpqc.doxa.shared.PdfReaderTool
+import io.github.fpqc.doxa.shared.ReaderMotionPolicy
+import io.github.fpqc.doxa.shared.ReaderTool
 
 enum class SharedReaderBarEdge { TOP, BOTTOM }
 enum class SharedReaderToolbarPlacement { TOP, BOTTOM }

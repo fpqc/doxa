@@ -1,4 +1,4 @@
-package com.aryan.reader.epub
+package io.github.fpqc.doxa.epub
 
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.text.AnnotatedString
@@ -9,26 +9,26 @@ import androidx.compose.ui.unit.Constraints
 import androidx.compose.ui.unit.Density
 import androidx.compose.ui.unit.LayoutDirection
 import androidx.compose.ui.unit.sp
-import com.aryan.reader.paginatedreader.*
-import com.aryan.reader.epubreader.searchVisible
-import com.aryan.reader.epubreader.AnnotationSession
-import com.aryan.reader.epubreader.AnnotationRecords
-import com.aryan.reader.epubreader.AnnotationWrites
-import com.aryan.reader.epubreader.storeAnnotation
-import com.aryan.reader.epubreader.sourceAddress
-import com.aryan.reader.epubreader.showAnnotation
-import com.aryan.reader.shared.ReaderLocator
-import com.aryan.reader.shared.EpubAnnotationSerializer
-import com.aryan.reader.shared.EpubBookmark
-import com.aryan.reader.shared.UserHighlight
-import com.aryan.reader.shared.HighlightColor
-import com.aryan.reader.paginatedreader.data.BookProcessingInput
-import com.aryan.reader.paginatedreader.data.SourceArtifacts
-import com.aryan.reader.paginatedreader.data.projectSourcePages
-import com.aryan.reader.paginatedreader.data.locate
-import com.aryan.reader.paginatedreader.data.point
-import com.aryan.reader.paginatedreader.data.LayoutSources
-import com.aryan.reader.paginatedreader.data.CapturedPosition
+import io.github.fpqc.doxa.paginatedreader.*
+import io.github.fpqc.doxa.epubreader.searchVisible
+import io.github.fpqc.doxa.epubreader.AnnotationSession
+import io.github.fpqc.doxa.epubreader.AnnotationRecords
+import io.github.fpqc.doxa.epubreader.AnnotationWrites
+import io.github.fpqc.doxa.epubreader.storeAnnotation
+import io.github.fpqc.doxa.epubreader.sourceAddress
+import io.github.fpqc.doxa.epubreader.showAnnotation
+import io.github.fpqc.doxa.shared.ReaderLocator
+import io.github.fpqc.doxa.shared.EpubAnnotationSerializer
+import io.github.fpqc.doxa.shared.EpubBookmark
+import io.github.fpqc.doxa.shared.UserHighlight
+import io.github.fpqc.doxa.shared.HighlightColor
+import io.github.fpqc.doxa.paginatedreader.data.BookProcessingInput
+import io.github.fpqc.doxa.paginatedreader.data.SourceArtifacts
+import io.github.fpqc.doxa.paginatedreader.data.projectSourcePages
+import io.github.fpqc.doxa.paginatedreader.data.locate
+import io.github.fpqc.doxa.paginatedreader.data.point
+import io.github.fpqc.doxa.paginatedreader.data.LayoutSources
+import io.github.fpqc.doxa.paginatedreader.data.CapturedPosition
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.test.resetMain
 import kotlinx.coroutines.test.setMain
@@ -166,7 +166,7 @@ class SourceBindingTest {
         val dir = temp.newFolder()
         val cache = temp.newFolder()
         File(dir, file.path).writeText("""<p>Start</p><p class="wide">Hidden</p><p>Target</p><p>Decoy!</p>""")
-        suspend fun projected(width: Int): com.aryan.reader.paginatedreader.data.IndexedSource {
+        suspend fun projected(width: Int): io.github.fpqc.doxa.paginatedreader.data.IndexedSource {
             val config = input.copy(constraintsMaxWidth = width,
                 bookCss = mapOf("style" to "@media (max-width: 400px) { p.wide { display: none } }"))
             val store = SourceArtifacts(cache, "delayed", config)
@@ -197,17 +197,17 @@ class SourceBindingTest {
         assertEquals(Locator(0, 1, 1), saved.project(afterRotation))
         assertNull(afterRotation.capture(Locator(9, 0, 0)))
 
-        val fresh = com.aryan.reader.epubreader.SourceLanding(null)
+        val fresh = io.github.fpqc.doxa.epubreader.SourceLanding(null)
         fresh.attach(saved.layout, null, freshPager = true)
         assertEquals(point, fresh.capture(queued)?.point())
         fresh.leave(queued)
         fresh.attach(afterRotation, null, freshPager = true)
         assertFalse(fresh.accepting)
         assertNull(fresh.capture(queued))
-        val seeded = com.aryan.reader.epubreader.SourceLanding(point)
+        val seeded = io.github.fpqc.doxa.epubreader.SourceLanding(point)
         seeded.attach(saved.layout, null, freshPager = true)
         assertFalse(seeded.accepting)
-        val landing = com.aryan.reader.epubreader.SourceLanding(point)
+        val landing = io.github.fpqc.doxa.epubreader.SourceLanding(point)
         landing.attach(saved.layout, null)
         val interrupted = requireNotNull(landing.destination(saved.layout, null))
         assertEquals(queued, interrupted.locator)
@@ -227,7 +227,7 @@ class SourceBindingTest {
         assertNull(landing.capture(target))
         landing.attach(saved.layout, target)
         assertEquals(queued, landing.destination(saved.layout, target)?.locator)
-        val missing = com.aryan.reader.epubreader.SourceLanding(SourcePoint(9, 0))
+        val missing = io.github.fpqc.doxa.epubreader.SourceLanding(SourcePoint(9, 0))
         missing.attach(saved.layout, null)
         assertFalse(requireNotNull(missing.destination(saved.layout, queued)).complete())
         assertNull(missing.capture(queued))
@@ -296,7 +296,7 @@ class SourceBindingTest {
         val valid = requireNotNull(book.pages(0))
         assertNull(projectSourcePages(source.copy(visible = source.visible.copy(runs = emptyList())), pages))
         assertNull(projectSourcePages(source.copy(logical = source.logical.let {
-            com.aryan.reader.epub.stream.SourceText.restore(0, it.text,
+            io.github.fpqc.doxa.epub.stream.SourceText.restore(0, it.text,
                 it.blocks.map { block -> block.endExclusive }.toIntArray(), intArrayOf())
         }), pages))
         val mask = cache.walk().single { it.name.startsWith("mask-") }

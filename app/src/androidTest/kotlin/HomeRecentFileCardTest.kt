@@ -1,4 +1,4 @@
-package com.aryan.reader
+package io.github.fpqc.doxa
 
 import android.content.Context
 import androidx.compose.foundation.background
@@ -22,8 +22,8 @@ import androidx.compose.ui.test.performTouchInput
 import androidx.compose.ui.unit.dp
 import androidx.test.core.app.ApplicationProvider
 import androidx.test.ext.junit.runners.AndroidJUnit4
-import com.aryan.reader.data.RecentFileItem
-import com.aryan.reader.shared.ui.SharedAndroidHomeRecentCard
+import io.github.fpqc.doxa.data.RecentFileItem
+import io.github.fpqc.doxa.shared.ui.SharedAndroidHomeRecentCard
 import com.google.common.truth.Truth.assertThat
 import org.junit.Rule
 import org.junit.Test

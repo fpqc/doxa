@@ -1,6 +1,6 @@
-package com.aryan.reader.shared.ui
+package io.github.fpqc.doxa.shared.ui
 
-import com.aryan.reader.shared.BookItem
+import io.github.fpqc.doxa.shared.BookItem
 
 /**
  * Platform effects for Library Beta contextual book selection.

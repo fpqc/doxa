@@ -1,7 +1,7 @@
-package com.aryan.reader.paginatedreader.data
+package io.github.fpqc.doxa.paginatedreader.data
 
-import com.aryan.reader.epub.SourcePoint
-import com.aryan.reader.epub.SourceToc
+import io.github.fpqc.doxa.epub.SourcePoint
+import io.github.fpqc.doxa.epub.SourceToc
 
 /** The ordered manifest owns only addresses, cumulative page starts and section markers.
  * An evicted record is a cache miss. Never substitute a materialized section. */
@@ -54,7 +54,7 @@ internal class IndexedBook(
 internal fun LongArray.sourceProgress(point: SourcePoint, end: Boolean): Float? {
     val i = point.sourceIndex
     if (i !in 0 until lastIndex || point.offset > this[i + 1] - this[i]) return null
-    return com.aryan.reader.shared.reader.mobileEpubCharacterProgress(
+    return io.github.fpqc.doxa.shared.reader.mobileEpubCharacterProgress(
         last(), this[i], point.offset.toLong(), end
     )
 }

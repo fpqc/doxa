@@ -2,12 +2,12 @@
 @file:Suppress(
     "RemoveRedundantQualifierName", "COMPOSE_APPLIER_CALL_MISMATCH", "UnusedVariable", "unused"
 )
-package com.aryan.reader.pdf
+package io.github.fpqc.doxa.pdf
 
-import com.aryan.reader.shared.ReaderTheme
-import com.aryan.reader.shared.pdf.PDF_MAX_ZOOM_SCALE
-import com.aryan.reader.shared.pdf.pdfDoubleTapTargetScale
-import com.aryan.reader.shared.pdf.pdfZoomRenderScale
+import io.github.fpqc.doxa.shared.ReaderTheme
+import io.github.fpqc.doxa.shared.pdf.PDF_MAX_ZOOM_SCALE
+import io.github.fpqc.doxa.shared.pdf.pdfDoubleTapTargetScale
+import io.github.fpqc.doxa.shared.pdf.pdfZoomRenderScale
 
 import android.graphics.Bitmap
 import android.graphics.Rect
@@ -90,30 +90,30 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.util.lerp
 import androidx.core.graphics.createBitmap
 import androidx.core.graphics.scale
-import com.aryan.reader.R
-import com.aryan.reader.shared.SearchResult
-import com.aryan.reader.loadReaderTextureBitmap
-import com.aryan.reader.ml.SpeechBubble
-import com.aryan.reader.pdf.data.PdfAnnotation
-import com.aryan.reader.pdf.data.PdfTextBox
-import com.aryan.reader.pdf.data.VirtualPage
-import com.aryan.reader.pdf.ocr.OcrElement
-import com.aryan.reader.pdf.ocr.OcrResult
+import io.github.fpqc.doxa.R
+import io.github.fpqc.doxa.shared.SearchResult
+import io.github.fpqc.doxa.loadReaderTextureBitmap
+import io.github.fpqc.doxa.ml.SpeechBubble
+import io.github.fpqc.doxa.pdf.data.PdfAnnotation
+import io.github.fpqc.doxa.pdf.data.PdfTextBox
+import io.github.fpqc.doxa.pdf.data.VirtualPage
+import io.github.fpqc.doxa.pdf.ocr.OcrElement
+import io.github.fpqc.doxa.pdf.ocr.OcrResult
 import androidx.compose.ui.text.TextRange
-import com.aryan.reader.shared.HighlightStyle
-import com.aryan.reader.shared.pdf.RichParagraphUiState
-import com.aryan.reader.shared.pdf.PdfSelectionHandle
-import com.aryan.reader.shared.pdf.PdfReverseColorMode
-import com.aryan.reader.shared.pdf.PdfSelectionGeometry
-import com.aryan.reader.shared.pdf.PdfTextSelectionEngine
-import com.aryan.reader.shared.pdf.PdfTextSelectionRange
-import com.aryan.reader.shared.pdf.sharedPdfInkSamplesForChange
-import com.aryan.reader.shared.pdf.sharedPdfInkEventTimeOrigin
-import com.aryan.reader.shared.pdf.sharedPdfIsEraserOverride
-import com.aryan.reader.shared.pdf.SHARED_PDF_INK_MIN_SAMPLE_DISTANCE_PX
-import com.aryan.reader.shared.pdf.SharedPdfInkSample
-import com.aryan.reader.shared.sharedPdfStylusBarrelPressed
-import com.aryan.reader.shared.ui.launchScrollPhysics
+import io.github.fpqc.doxa.shared.HighlightStyle
+import io.github.fpqc.doxa.shared.pdf.RichParagraphUiState
+import io.github.fpqc.doxa.shared.pdf.PdfSelectionHandle
+import io.github.fpqc.doxa.shared.pdf.PdfReverseColorMode
+import io.github.fpqc.doxa.shared.pdf.PdfSelectionGeometry
+import io.github.fpqc.doxa.shared.pdf.PdfTextSelectionEngine
+import io.github.fpqc.doxa.shared.pdf.PdfTextSelectionRange
+import io.github.fpqc.doxa.shared.pdf.sharedPdfInkSamplesForChange
+import io.github.fpqc.doxa.shared.pdf.sharedPdfInkEventTimeOrigin
+import io.github.fpqc.doxa.shared.pdf.sharedPdfIsEraserOverride
+import io.github.fpqc.doxa.shared.pdf.SHARED_PDF_INK_MIN_SAMPLE_DISTANCE_PX
+import io.github.fpqc.doxa.shared.pdf.SharedPdfInkSample
+import io.github.fpqc.doxa.shared.sharedPdfStylusBarrelPressed
+import io.github.fpqc.doxa.shared.ui.launchScrollPhysics
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.FlowPreview
 import kotlinx.coroutines.Job
@@ -1722,7 +1722,7 @@ internal fun PdfPageComposable(
         return PdfSelectionGeometry.nearestBoundsIndex(
             bounds = symbols.map { info ->
                 info.symbol.boundingBox?.let { box ->
-                    com.aryan.reader.shared.pdf.PdfPageBounds(
+                    io.github.fpqc.doxa.shared.pdf.PdfPageBounds(
                         box.left.toFloat(), box.top.toFloat(), box.right.toFloat(), box.bottom.toFloat()
                     )
                 }

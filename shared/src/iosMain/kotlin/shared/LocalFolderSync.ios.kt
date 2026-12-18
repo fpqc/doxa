@@ -1,4 +1,4 @@
-package com.aryan.reader.shared
+package io.github.fpqc.doxa.shared
 
 internal actual fun localFolderSyncSha256Hex(value: String): String {
     return sha256(value.encodeToByteArray()).joinToString("") { byte ->

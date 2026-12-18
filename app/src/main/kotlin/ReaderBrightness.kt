@@ -1,4 +1,4 @@
-package com.aryan.reader
+package io.github.fpqc.doxa
 
 import android.content.Context
 import android.view.Window
@@ -33,29 +33,29 @@ import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.core.content.edit
-import com.aryan.reader.shared.ui.ReaderMinimalSlider
-import com.aryan.reader.shared.ui.SharedReaderBrightnessLabels
-import com.aryan.reader.shared.ui.SharedReaderBrightnessSheet
+import io.github.fpqc.doxa.shared.ui.ReaderMinimalSlider
+import io.github.fpqc.doxa.shared.ui.SharedReaderBrightnessLabels
+import io.github.fpqc.doxa.shared.ui.SharedReaderBrightnessSheet
 import kotlin.math.roundToInt
 
 private const val READER_PREFS_NAME = "reader_prefs"
 private const val PREF_READER_BRIGHTNESS_USE_SYSTEM = "reader_brightness_use_system"
 private const val PREF_READER_BRIGHTNESS_VALUE = "reader_brightness_value"
-typealias ReaderBrightnessSettings = com.aryan.reader.shared.ReaderBrightnessSettings
+typealias ReaderBrightnessSettings = io.github.fpqc.doxa.shared.ReaderBrightnessSettings
 
 internal fun normalizeReaderBrightness(brightness: Float): Float {
-    return com.aryan.reader.shared.normalizeReaderBrightness(brightness)
+    return io.github.fpqc.doxa.shared.normalizeReaderBrightness(brightness)
 }
 
 internal fun stepReaderBrightness(brightness: Float, percentDelta: Int): Float {
-    return com.aryan.reader.shared.stepReaderBrightness(brightness, percentDelta)
+    return io.github.fpqc.doxa.shared.stepReaderBrightness(brightness, percentDelta)
 }
 
 fun loadReaderBrightnessSettings(context: Context): ReaderBrightnessSettings {
     val prefs = context.getSharedPreferences(READER_PREFS_NAME, Context.MODE_PRIVATE)
     return ReaderBrightnessSettings(
         useSystemBrightness = prefs.getBoolean(PREF_READER_BRIGHTNESS_USE_SYSTEM, true),
-        customBrightness = prefs.getFloat(PREF_READER_BRIGHTNESS_VALUE, com.aryan.reader.shared.DefaultReaderCustomBrightness)
+        customBrightness = prefs.getFloat(PREF_READER_BRIGHTNESS_VALUE, io.github.fpqc.doxa.shared.DefaultReaderCustomBrightness)
             .let(::normalizeReaderBrightness)
     )
 }

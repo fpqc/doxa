@@ -1,4 +1,4 @@
-package com.aryan.reader.shared.ui
+package io.github.fpqc.doxa.shared.ui
 
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
@@ -48,34 +48,34 @@ import androidx.compose.ui.unit.TextUnit
 import androidx.compose.ui.unit.em
 import androidx.compose.ui.unit.isSpecified
 import androidx.compose.ui.unit.sp
-import com.aryan.reader.shared.sharedNativeFontSizeSp
-import com.aryan.reader.shared.sharedPaginationBaseLineHeightSp
-import com.aryan.reader.paginatedreader.EpubChapterTextIndex
-import com.aryan.reader.paginatedreader.CssStyle
-import com.aryan.reader.paginatedreader.resolveReaderLineHeight
-import com.aryan.reader.paginatedreader.sharedPublicationLineHeight
-import com.aryan.reader.paginatedreader.nativeFlexColumnHorizontalAlignment
-import com.aryan.reader.paginatedreader.nativeFlexColumnVerticalArrangement
-import com.aryan.reader.paginatedreader.nativeFlexRowHorizontalArrangement
-import com.aryan.reader.paginatedreader.nativeFlexRowVerticalAlignment
-import com.aryan.reader.paginatedreader.MATH_PLACEHOLDER_CHAR
-import com.aryan.reader.paginatedreader.BlockStyle
-import com.aryan.reader.paginatedreader.BorderStyle
-import com.aryan.reader.paginatedreader.CssParser
-import com.aryan.reader.paginatedreader.SemanticHeader
-import com.aryan.reader.paginatedreader.SemanticTextBlock
-import com.aryan.reader.paginatedreader.isVerticalWriting
-import com.aryan.reader.paginatedreader.lineHeightWithRubyReserve
-import com.aryan.reader.paginatedreader.resolveReaderBlockFontFamily
-import com.aryan.reader.paginatedreader.flexMainAxisGap
-import com.aryan.reader.paginatedreader.isVisuallyHidden
-import com.aryan.reader.paginatedreader.resolveReaderBlockFontWeight
-import com.aryan.reader.shared.UserHighlight
-import com.aryan.reader.shared.reader.ReaderPage
-import com.aryan.reader.shared.reader.ReaderSettings
-import com.aryan.reader.shared.reader.sharedHeadingFontScale
-import com.aryan.reader.shared.reader.resolveSharedReaderFontFeatureSettings
-import com.aryan.reader.shared.reader.resolveSharedReaderTextAlign
+import io.github.fpqc.doxa.shared.sharedNativeFontSizeSp
+import io.github.fpqc.doxa.shared.sharedPaginationBaseLineHeightSp
+import io.github.fpqc.doxa.paginatedreader.EpubChapterTextIndex
+import io.github.fpqc.doxa.paginatedreader.CssStyle
+import io.github.fpqc.doxa.paginatedreader.resolveReaderLineHeight
+import io.github.fpqc.doxa.paginatedreader.sharedPublicationLineHeight
+import io.github.fpqc.doxa.paginatedreader.nativeFlexColumnHorizontalAlignment
+import io.github.fpqc.doxa.paginatedreader.nativeFlexColumnVerticalArrangement
+import io.github.fpqc.doxa.paginatedreader.nativeFlexRowHorizontalArrangement
+import io.github.fpqc.doxa.paginatedreader.nativeFlexRowVerticalAlignment
+import io.github.fpqc.doxa.paginatedreader.MATH_PLACEHOLDER_CHAR
+import io.github.fpqc.doxa.paginatedreader.BlockStyle
+import io.github.fpqc.doxa.paginatedreader.BorderStyle
+import io.github.fpqc.doxa.paginatedreader.CssParser
+import io.github.fpqc.doxa.paginatedreader.SemanticHeader
+import io.github.fpqc.doxa.paginatedreader.SemanticTextBlock
+import io.github.fpqc.doxa.paginatedreader.isVerticalWriting
+import io.github.fpqc.doxa.paginatedreader.lineHeightWithRubyReserve
+import io.github.fpqc.doxa.paginatedreader.resolveReaderBlockFontFamily
+import io.github.fpqc.doxa.paginatedreader.flexMainAxisGap
+import io.github.fpqc.doxa.paginatedreader.isVisuallyHidden
+import io.github.fpqc.doxa.paginatedreader.resolveReaderBlockFontWeight
+import io.github.fpqc.doxa.shared.UserHighlight
+import io.github.fpqc.doxa.shared.reader.ReaderPage
+import io.github.fpqc.doxa.shared.reader.ReaderSettings
+import io.github.fpqc.doxa.shared.reader.sharedHeadingFontScale
+import io.github.fpqc.doxa.shared.reader.resolveSharedReaderFontFeatureSettings
+import io.github.fpqc.doxa.shared.reader.resolveSharedReaderTextAlign
 import kotlin.math.abs
 
 @Composable
@@ -83,7 +83,7 @@ internal fun SharedSemanticTextView(
     block: SemanticTextBlock,
     page: ReaderPage,
     modifier: Modifier,
-    imageContent: (@Composable (com.aryan.reader.paginatedreader.SemanticImage, Modifier) -> Unit)?,
+    imageContent: (@Composable (io.github.fpqc.doxa.paginatedreader.SemanticImage, Modifier) -> Unit)?,
     background: Color,
     foreground: Color,
     searchQuery: String,
@@ -928,7 +928,7 @@ internal fun String.sharedNativeInlineMathMetrics(fontSizeSp: Float): SharedNati
 internal fun SharedNativeInlineMathImage(
     svg: String,
     fontSizeSp: Float,
-    imageContent: (@Composable (com.aryan.reader.paginatedreader.SemanticImage, Modifier) -> Unit)?,
+    imageContent: (@Composable (io.github.fpqc.doxa.paginatedreader.SemanticImage, Modifier) -> Unit)?,
     modifier: Modifier = Modifier
 ) {
     val metrics = svg.sharedNativeInlineMathMetrics(fontSizeSp)
@@ -940,12 +940,12 @@ internal fun SharedNativeInlineMathImage(
         val encoded = with(kotlin.io.encoding.Base64.Default) {
             encode(svg.encodeToByteArray())
         }
-        com.aryan.reader.paginatedreader.SemanticImage(
+        io.github.fpqc.doxa.paginatedreader.SemanticImage(
             path = "data:image/svg+xml;base64,$encoded",
             altText = null,
             intrinsicWidth = metrics.widthSp,
             intrinsicHeight = metrics.heightSp,
-            style = com.aryan.reader.paginatedreader.CssStyle(),
+            style = io.github.fpqc.doxa.paginatedreader.CssStyle(),
             elementId = null,
             cfi = null,
             blockIndex = 0
@@ -961,7 +961,7 @@ internal fun SharedNativeInlineMathImage(
 @Composable
 internal fun SemanticTextBlock.sharedNativeInlineMathContents(
     blockFontSizeSp: Float,
-    imageContent: (@Composable (com.aryan.reader.paginatedreader.SemanticImage, Modifier) -> Unit)?
+    imageContent: (@Composable (io.github.fpqc.doxa.paginatedreader.SemanticImage, Modifier) -> Unit)?
 ): Map<String, InlineTextContent> {
     return remember(spans, blockFontSizeSp, imageContent) {
         val map = mutableMapOf<String, InlineTextContent>()

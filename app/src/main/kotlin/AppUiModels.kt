@@ -1,34 +1,34 @@
-package com.aryan.reader
+package io.github.fpqc.doxa
 
 import android.net.Uri
-import com.aryan.reader.data.RecentFileItem
-import com.aryan.reader.data.TagEntity
-import com.aryan.reader.epub.EpubBook
-import com.aryan.reader.paginatedreader.Locator
-import com.aryan.reader.shared.AppAction as SharedAppAction
-import com.aryan.reader.shared.LibraryAction as SharedLibraryAction
-import com.aryan.reader.shared.search.SharedLibrarySearchDeepLink
-import com.aryan.reader.shared.MobileStartupBehavior
-import com.aryan.reader.shared.ReaderTabKind
-import com.aryan.reader.shared.reconcileAvailableBooks
-import com.aryan.reader.shared.reduce
-import com.aryan.reader.shared.toggleSelection
-import com.aryan.reader.shared.PdfSplitWorkspaceState
+import io.github.fpqc.doxa.data.RecentFileItem
+import io.github.fpqc.doxa.data.TagEntity
+import io.github.fpqc.doxa.epub.EpubBook
+import io.github.fpqc.doxa.paginatedreader.Locator
+import io.github.fpqc.doxa.shared.AppAction as SharedAppAction
+import io.github.fpqc.doxa.shared.LibraryAction as SharedLibraryAction
+import io.github.fpqc.doxa.shared.search.SharedLibrarySearchDeepLink
+import io.github.fpqc.doxa.shared.MobileStartupBehavior
+import io.github.fpqc.doxa.shared.ReaderTabKind
+import io.github.fpqc.doxa.shared.reconcileAvailableBooks
+import io.github.fpqc.doxa.shared.reduce
+import io.github.fpqc.doxa.shared.toggleSelection
+import io.github.fpqc.doxa.shared.PdfSplitWorkspaceState
 import java.util.Date
 
-typealias BannerMessage = com.aryan.reader.shared.BannerMessage
-typealias UserData = com.aryan.reader.shared.UserData
-typealias AppThemeMode = com.aryan.reader.shared.AppThemeMode
-typealias AppContrastOption = com.aryan.reader.shared.AppContrastOption
-typealias AppFontPreference = com.aryan.reader.shared.AppFontPreference
-typealias AppFontPreferenceKind = com.aryan.reader.shared.AppFontPreferenceKind
-typealias CustomAppTheme = com.aryan.reader.shared.CustomAppTheme
-typealias AppAppearanceState = com.aryan.reader.shared.AppAppearanceState
-typealias AppReaderSessionState = com.aryan.reader.shared.AppReaderSessionState
-typealias AppTabState = com.aryan.reader.shared.AppTabState
-typealias AppShelfState = com.aryan.reader.shared.AppShelfState
-typealias AppPinState = com.aryan.reader.shared.AppPinState
-typealias LibraryState = com.aryan.reader.shared.LibraryState
+typealias BannerMessage = io.github.fpqc.doxa.shared.BannerMessage
+typealias UserData = io.github.fpqc.doxa.shared.UserData
+typealias AppThemeMode = io.github.fpqc.doxa.shared.AppThemeMode
+typealias AppContrastOption = io.github.fpqc.doxa.shared.AppContrastOption
+typealias AppFontPreference = io.github.fpqc.doxa.shared.AppFontPreference
+typealias AppFontPreferenceKind = io.github.fpqc.doxa.shared.AppFontPreferenceKind
+typealias CustomAppTheme = io.github.fpqc.doxa.shared.CustomAppTheme
+typealias AppAppearanceState = io.github.fpqc.doxa.shared.AppAppearanceState
+typealias AppReaderSessionState = io.github.fpqc.doxa.shared.AppReaderSessionState
+typealias AppTabState = io.github.fpqc.doxa.shared.AppTabState
+typealias AppShelfState = io.github.fpqc.doxa.shared.AppShelfState
+typealias AppPinState = io.github.fpqc.doxa.shared.AppPinState
+typealias LibraryState = io.github.fpqc.doxa.shared.LibraryState
 
 data class DeviceItem(val deviceId: String, val deviceName: String, val lastSeen: Date?)
 

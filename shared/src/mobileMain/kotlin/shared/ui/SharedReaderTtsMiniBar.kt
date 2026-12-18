@@ -1,4 +1,4 @@
-package com.aryan.reader.shared.ui
+package io.github.fpqc.doxa.shared.ui
 
 import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.fadeIn
@@ -40,9 +40,9 @@ import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.width
 import androidx.compose.material3.IconButtonDefaults
-import com.aryan.reader.shared.SharedReaderTtsMiniBarState
-import com.aryan.reader.shared.chunkLabel
-import com.aryan.reader.shared.subtitle
+import io.github.fpqc.doxa.shared.SharedReaderTtsMiniBarState
+import io.github.fpqc.doxa.shared.chunkLabel
+import io.github.fpqc.doxa.shared.subtitle
 
 /**
  * Global reader TTS mini bar. Layout mirrors Android

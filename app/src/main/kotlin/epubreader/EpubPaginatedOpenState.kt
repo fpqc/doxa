@@ -1,4 +1,4 @@
-package com.aryan.reader.epubreader
+package io.github.fpqc.doxa.epubreader
 
 internal const val TAG_EPUB_PAGINATED_OPEN_DIAG = "EpubPaginatedOpenDiag"
 
@@ -9,7 +9,7 @@ internal fun shouldSavePaginatedOpenPosition(
     isReconfigurationRestoring: Boolean,
     pageCount: Int,
     pageToSave: Int
-): Boolean = com.aryan.reader.shared.reader.shouldSaveSharedPaginatedOpenPosition(
+): Boolean = io.github.fpqc.doxa.shared.reader.shouldSaveSharedPaginatedOpenPosition(
     isPaginatedMode = isPaginatedMode,
     hasPaginator = hasPaginator,
     isPagerInitialized = isPagerInitialized,

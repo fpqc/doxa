@@ -1,4 +1,4 @@
-package com.aryan.reader.shared
+package io.github.fpqc.doxa.shared
 
 data class LocalTtsInterruptionState(
     val resumeWhenInterruptionEnds: Boolean = false,

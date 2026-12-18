@@ -1697,7 +1697,7 @@ kotlin {
 
 compose.desktop {
     application {
-        mainClass = "com.aryan.reader.desktop.LauncherKt"
+        mainClass = "io.github.fpqc.doxa.desktop.LauncherKt"
         desktopPackagingJavaHome?.let { javaHome = it }
 
         jvmArgs("--add-opens", "java.desktop/sun.awt=ALL-UNNAMED")
