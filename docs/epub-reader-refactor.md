@@ -6,7 +6,7 @@ Baseline c17bbbf4. This replaces the standalone chapter-boundary Previous projec
 
 ## Book-wide stream · Stage 3
 
-**Current checkpoint.** Through 3.8 integrated. 3.9 optimized comparison next. Keep Stage 4 gated.
+**Current checkpoint.** Stage 3 implemented and 3.9 measured through 658bcf0c. Keep Stage 4 gated on active memory during matched overview swipes and single-file peaks. See the 3.9 comparison below.
 
 Work on Doxa in small, independently tested commits. Update the tracker and report each completed step in chat. Schedule ordinary bugs at the relevant step and tell the owner where they fit. Interrupt for an explicit urgent request. Resolve regressions introduced by the current change before accepting it.
 
@@ -472,6 +472,34 @@ The change exceeds an offset conversion. Keep live writes unchanged until the fo
 **3.8d · Sync drag regression.** Reopened during optimized validation. The previous illustration test used taps. Actual drags paused the player and left it on the old passage on both builds, with a fresh import on the Pixel 8 and a migrated library on the Pixel 11. No library reset. #802–805 verified the tap versus swipe distinction and restored the original bookmarked chapter. #813–814 reproduced in debug and traced a correct settle followed by an abandoned start. A local function reference compares equal even after composition captures a different speech book. Structural equality kept the callback from before the paginator was ready. Refresh retained Sync callbacks by identity without cancelling the active gesture collector or relaxing request validation. The regression test exercises equal references with different captures and superseded requests.
 
 585 selected app and 3,223 shared tests passed with architecture and debug assembly. Pixel Test #818–821 verified swipes in both directions between text pages, cancelled drag, controls pause, manual wait on an illustration and automatic resumption on swiping back to text. Keep a real drag in future validation. #823 crossed the same illustration in both directions, pausing on the picture and starting at the first words on each side.
+
+### 3.9 · Signed production comparison
+
+Pixel 8 Pro, Test profile only. Retained reference debe8dd7, first candidate a5540bc7, corrected candidate 658bcf0c. The corrected build passed architecture, 1,694 app and 3,223 shared tests, instrumentation compilation, optimized assembly, ARM bridge packaging, signer and 16 KB alignment checks. #825 verified the installed digest. #826–827 retested Sync swipes across text and illustrations in both directions. SHA-256 3ec767d834499a172ba2bf636979d29bf51f240cee2afaf069cbb9de088c9a32. Version 0.9.5-oss (74), local only.
+
+Synthetic 300-section book, same body in one XHTML or 300. Different metadata IDs. Device times in seconds from picker selection to final counts for a fresh import, or from process launch with existing caches to final counts. The number in parentheses is the pagination start-to-ready interval. Peak app PSS is sampled in MiB and may miss short peaks. No frame measurements during preparation. #817 and #828 rejected at the tab limit before pagination, closed only test tabs and retried.
+
+| Structure | Revision | Cold | Reopen | Sampled peak cold / reopen |
+| --- | --- | --- | --- | --- |
+| Single | debe8dd7 | 7.43 (6.94) | 7.36 (6.58) | 264 / 164 |
+| Single | 658bcf0c | 6.94 (6.43) | 7.78 (6.98) | 302 / 182 |
+| 300 | debe8dd7 | 13.46 (12.94) | 1.20 (0.43) | 344 / 122 |
+| 300 | 658bcf0c | 13.41 (12.61) | 1.25 (0.41) | 354 / 151 |
+| Single repeat | 658bcf0c | 7.45 (7.03) | 7.09 (6.28) | 279 / 182 |
+
+The single-file reopen has little benefit on either revision. Verify cache admission and full-list decoding separately before changing partition persistence. These timings cannot distinguish decoding from repagination. Single-file cold elapsed time did not consistently increase. Sampled peaks were higher in both candidate runs. One reference sample is insufficient to establish the size of that difference.
+
+**Settled overview.** War and Peace from cover, 2,097 pages, idle pagination token checked throughout. 80 warmup flings then 4 × 20 recorded with resets and matching return gestures. Thermal status zero. No frames collected during page preparation.
+
+| Pixel session | Janky frames | Batch p99 in ms | App PSS range in MiB |
+| --- | --- | --- | --- |
+| #779 debe8dd7 | 11 / 4,916 (0.22%) | 12, 12, 14, 14 | 164–170 |
+| #792 a5540bc7 | 13 / 4,845 (0.27%) | 14, 14, 14, 13 | 177–225 |
+| #840 658bcf0c | 19 / 5,033 (0.38%) | 14, 16, 14, 14 | 202–236 |
+
+**Keep Stage 4 gated.** Both candidates showed higher active memory. The final build's Java heap fluctuated between 76 and 103 MiB versus 50–55 on the reference, graphics 59–75 versus 59, native 30–32 versus 29–30. Same process idle after the final batch measured 148 MiB total with 24 MiB Java heap (#842). These samples show temporary pressure and do not establish a leak. The jank counts are small. Do not claim a statistically reliable slowdown. Before removing the old path, trace allocations during matched reversals and repeat the reference. In particular check ReaderSections.at resolving both current and next markers through LayoutSources.source, which keeps just one indexed source. Alternating files can cause repeated reads and decoding. Confirm the cause before retaining more objects or changing invalidation. Speech projection requires a matching active session and the overview test began after process restart without speech.
+
+**Other workloads.** Reference vs first candidate, median/p95/p99 ms. Twelve ordinary page turns 10/17/20 vs 10/16/21 (11/589 vs 11/591 janky). Vertical swipes 5/13/15 vs 5/13/16 (7/1,620 vs 12/1,575). Sparse playback updates 27/48/53 vs 26/40/44 (64/72 vs 70/78). These samples span different passages. Treat playback updates as a separate profiling task. #781 lacked a ready token and #799 disconnected, both excluded. The final build repeated the overview and functional playback checks only for these interaction workloads. #845 restored the original words and page 172, now shown as 7.7% rather than 7.6% with source progress.
 
 ## Android reading surface retirement · decision and validation
 
