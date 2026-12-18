@@ -83,7 +83,9 @@ class CssQuoteKeywordsReproTest {
                 style, emptyMap(), density, false, Color.White, Color.Black,
                 "chapter.xhtml", "", ReaderTypographyLayer()
             ).style(blocks)
-            return blocks.filterIsInstance<SemanticTextBlock>().single() to paginatedTtsChunks(styled, emptyList())
+            return blocks.filterIsInstance<SemanticTextBlock>().single() to streamSpeech(
+                html, listOf(Page(styled)), css = mapOf("q.css" to css)
+            )
         }
 
         // Force both layouts so the audit remains meaningful when bare q defaults change.

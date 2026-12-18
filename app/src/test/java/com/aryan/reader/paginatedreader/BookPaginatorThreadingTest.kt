@@ -51,17 +51,10 @@ class BookPaginatorThreadingTest {
             ensureBody.indexOf("withContext(Dispatchers.IO)") < ensureBody.indexOf("paginateChapter(chapterIndex)")
         )
 
-        val ttsBody = source.substringAfter("suspend fun getTtsChunksForChapter")
-            .substringBefore("private fun enqueueBookProcessingWork")
-        assertTrue(
-            "getTtsChunksForChapter must pin its whole body with withContext(Dispatchers.IO)",
-            ttsBody.contains("withContext(Dispatchers.IO)")
-        )
-        assertTrue(
-            "the chunking pass must run inside the pinned block",
-            ttsBody.indexOf("withContext(Dispatchers.IO)") <
-                ttsBody.indexOf("paginatedTtsChunks(chapterBlocks, pages, startingFromPageInChapter)")
-        )
+        assertTrue(source.contains("prepareSourceBook(): IndexedBook? = withContext(Dispatchers.IO)"))
+        val assembler = sourceFile("com/aryan/reader/epubreader/BookUtterances.kt").readText()
+        assertTrue(assembler.substringAfter("suspend fun assemble(").substringBefore("{")
+            .contains("withContext(Dispatchers.IO)"))
     }
 
     @Test

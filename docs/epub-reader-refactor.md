@@ -511,6 +511,8 @@ The single-file reopen has little benefit on either revision. Verify cache admis
 
 **4d.** One service stream owns EPUB playback. Removed the closed-book reference, startup collector and both per-renderer continuation chains. Kept completion fencing, trailing illustration dwell and dedicated audiobook handling. Debug, architecture, instrumentation compile, 695 app and 3,223 shared tests passed. Pixel Test #852 verified active playback, pause on the plate, resume at Chapter 4 and the reverse back to Chapter 3.
 
+**4e.** Removed paginator chapter speech construction. Midword page splits, lowercase continuations, resumed chunk boundaries, quote offsets and off-main dispatch now exercise stream code. The audiobook converter remains in service. Debug assembly, architecture, instrumentation compile and focused Android and shared suites passed.
+
 ## Android reading surface retirement · decision and validation
 
 Baseline 1271e796 on Doxa supersedes earlier instructions to decompose or improve the browser paths. Freeze the remaining search extraction here. Phases five through eight isolated browser capture, lifetime, turns and exit. Removing those dependencies first avoids splitting them again across search, navigation, speech and overlays. Keep the optimized render callback outside Scaffold, book identity, local pager reads and UI-thread save ordering. Keep shared renderer work easy to merge.

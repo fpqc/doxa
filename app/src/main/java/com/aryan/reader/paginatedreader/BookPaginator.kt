@@ -61,7 +61,6 @@ import com.aryan.reader.paginatedreader.data.SerializableEpubChapter
 import com.aryan.reader.shared.ReaderBookReplacementPreferences
 import com.aryan.reader.shared.ReaderBookReplacementPreferencesJson
 import com.aryan.reader.tts.PageCharacterRange
-import com.aryan.reader.tts.splitTextIntoChunksWithSourceOffsets
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Dispatchers
@@ -114,43 +113,6 @@ data class TtsChunk(
     val masks: Set<SpeechMask> = emptySet()
 ) {
     val sourceIndex: Int? get() = sentenceId?.ushr(32)?.toInt()
-}
-
-internal fun paginatedTtsChunks(
-    chapterBlocks: List<ContentBlock>,
-    pages: List<Page>,
-    startingPage: Int = 0
-): List<TtsChunk> {
-    // Only an explicit start on a later page can truncate a source chunk.
-    val firstVisible = if (startingPage > 0) {
-        pages.asSequence().drop(startingPage)
-            .flatMap { flattenTextContentBlocksForNavigation(it.content) }
-            .firstOrNull { it.cfi != null && it.content.isNotBlank() } ?: return emptyList()
-    } else null
-
-    var seeking = firstVisible != null
-    return buildList {
-        for (block in flattenTextContentBlocksForNavigation(chapterBlocks)) {
-            val cfi = block.cfi ?: continue
-            val text = block.content.text
-            var from = 0
-            if (seeking && firstVisible != null) {
-                from = firstVisible.startCharOffsetInSource - block.startCharOffsetInSource
-                if (block.blockIndex != firstVisible.blockIndex || cfi != firstVisible.cfi || from !in text.indices) continue
-                seeking = false
-            }
-            val spans = splitTextIntoChunksWithSourceOffsets(text)
-            for ((index, span) in spans.withIndex()) {
-                val end = spans.getOrNull(index + 1)?.startOffsetInSource ?: text.length
-                var start = maxOf(from, span.startOffsetInSource)
-                while (start < end && text[start].isWhitespace()) start++
-                if (start >= end) continue
-                // Keep exact source spacing for highlight ranges and manual page starts.
-                val chunkText = text.substring(start, end).trimEnd()
-                add(TtsChunk(chunkText, cfi, block.startCharOffsetInSource + start))
-            }
-        }
-    }
 }
 
 private data class PaginationRequest(val chapterIndex: Int, val priority: Int) : Comparable<PaginationRequest> {
@@ -889,28 +851,6 @@ class BookPaginator(
             ?: return@withContext null
         targetPage to locator
     }
-
-    /**
-     * Every TTS chunk of [chapterIndex], built off the caller's dispatcher.
-     *
-     * Both halves are heavy - pagination, then splitting every text block into chunks - and the
-     * callers are UI coroutines (`rememberCoroutineScope()` in EpubReaderScreen, viewModelScope
-     * elsewhere), so the whole body is pinned rather than just the pagination it happens to start
-     * with. A chunk list is only ever consumed after this returns, so nothing needs main.
-     */
-    suspend fun getTtsChunksForChapter(chapterIndex: Int, startingFromPageInChapter: Int = 0): List<TtsChunk>? =
-        withContext(Dispatchers.IO) {
-            val pages = ensureChapterPaginated(chapterIndex)
-            if (pages.isNullOrEmpty()) {
-                Timber.w("PAGINATOR: Chapter $chapterIndex has no pages or could not be paginated.")
-                return@withContext null
-            }
-
-            val chapterBlocks = getCachedBlocksForChapter(chapters[chapterIndex], chapterIndex)
-            val allTtsChunks = paginatedTtsChunks(chapterBlocks, pages, startingFromPageInChapter)
-            Timber.i("PAGINATOR: Generated ${allTtsChunks.size} TTS chunks for chapter $chapterIndex starting from page $startingFromPageInChapter.")
-            allTtsChunks
-        }
 
     /** Unknown while layout is unavailable. Only confirmed blank pages may hold speech. */
     internal suspend fun speechOnPage(page: Int): Boolean? {

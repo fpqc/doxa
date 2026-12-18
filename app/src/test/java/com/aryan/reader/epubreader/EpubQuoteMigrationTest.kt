@@ -60,7 +60,7 @@ class EpubQuoteMigrationTest {
             paragraph.blockIndex, paragraph.cfi, 0, 6, paragraph.blockIndex, paragraph.cfi, 0, 18))
         val query = "Alpha”. Next"
         assertEquals(query, text.substring(anchor.absoluteStart, anchor.absoluteEnd))
-        val speech = paginatedTtsChunks(styled, emptyList())
+        val speech = streamSpeech(html, listOf(Page(styled)))
         assertEquals(14, speech.last().startOffsetInSource + speech.last().text.indexOf("Next"))
         File(context.cacheDir, "test.xhtml").writeText(html)
         val hit = createEpubSearcher(book, nativeText = { listOf(text) })(query).single()
