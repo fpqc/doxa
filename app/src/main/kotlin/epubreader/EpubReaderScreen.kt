@@ -152,7 +152,6 @@ import io.github.fpqc.doxa.ReaderBrightnessEffect
 import io.github.fpqc.doxa.ReaderFileInfoDialogs
 import io.github.fpqc.doxa.ReaderBrightnessSheet
 import io.github.fpqc.doxa.ReaderScreenOrientationEffect
-import io.github.fpqc.doxa.ReaderScreenOrientationSheet
 import io.github.fpqc.doxa.RenderMode
 import io.github.fpqc.doxa.audiobook.ACTION_AUDIOBOOK_STOP
 import io.github.fpqc.doxa.audiobook.AudiobookPlaybackService
@@ -204,7 +203,6 @@ import io.github.fpqc.doxa.paginatedreader.nativeVerticalChapterPageInfo
 import io.github.fpqc.doxa.paginatedreader.semanticBlockModule
 import io.github.fpqc.doxa.saveBookReplacementPreferences
 import io.github.fpqc.doxa.saveReaderBrightnessSettings
-import io.github.fpqc.doxa.saveReaderScreenOrientationMode
 import io.github.fpqc.doxa.saveEpubRightToLeftPagination
 import io.github.fpqc.doxa.saveReaderSliderToggled
 import io.github.fpqc.doxa.saveTtsReplacementPreferences
@@ -241,7 +239,6 @@ import io.github.fpqc.doxa.shared.ui.SharedMobileReaderScaffold
 import io.github.fpqc.doxa.shared.ui.SharedMobileReaderRecoveryGate
 import io.github.fpqc.doxa.shared.ui.rememberReaderMotionPolicy
 import io.github.fpqc.doxa.shared.ui.SharedPerceptionLinesOverlay
-import io.github.fpqc.doxa.shared.ui.SharedPerceptionLinesSheet
 import io.github.fpqc.doxa.shared.ui.SharedReaderPageInfoBarSidePadding
 import io.github.fpqc.doxa.shared.ui.SharedReaderEpubBottomBarHeight
 import io.github.fpqc.doxa.shared.ui.sharedMobileEpubSliderBottomPadding
@@ -464,18 +461,6 @@ internal fun EpubReaderHost(
     var readerBrightnessSettings by remember { mutableStateOf(loadReaderBrightnessSettings(context)) }
     var showBrightnessSheet by remember { mutableStateOf(false) }
     ReaderBrightnessEffect(window, readerBrightnessSettings)
-
-    // Perception lines: a global, host-persisted overlay preference (not a format setting), so the
-    // reader can flip it per page without touching a single pagination key.
-    var perceptionLines by remember { mutableStateOf(loadPerceptionLinesSettings(context)) }
-    var showPerceptionLinesSheet by remember { mutableStateOf(false) }
-    val updatePerceptionLines: (ReaderPerceptionLinesSettings) -> Unit = { settings ->
-        val sanitized = settings.sanitized()
-        if (sanitized != perceptionLines) {
-            perceptionLines = sanitized
-            savePerceptionLinesSettings(context, sanitized)
-        }
-    }
 
     val updateReaderBrightness: (io.github.fpqc.doxa.ReaderBrightnessSettings) -> Unit = { settings ->
         readerBrightnessSettings = settings
@@ -3703,7 +3688,7 @@ internal fun EpubReaderHost(
                 renderSurfaces()
 
                 SharedPerceptionLinesOverlay(
-                    settings = perceptionLines,
+                    settings = prefs.perceptionLines,
                     modifier = Modifier.fillMaxSize()
                 )
 
@@ -4200,8 +4185,8 @@ internal fun EpubReaderHost(
                     onOpenBrightness = { showBrightnessSheet = true },
                     onOpenVisualOptions = { prefs.showVisualOptionsSheet = true },
                     onOpenScreenOrientation = { prefs.showScreenOrientationSheet = true },
-                    onOpenPerceptionLines = { showPerceptionLinesSheet = true },
-                    perceptionLinesVisible = perceptionLines.enabled,
+                    onOpenPerceptionLines = { prefs.showPerceptionLinesSheet = true },
+                    perceptionLinesVisible = prefs.perceptionLines.enabled,
                     onOpenAiHub = { showAiHubSheet = true },
                     onOpenSlider = ::toggleEpubPageSlider,
                     onOpenDrawer = openChapters,
@@ -4518,8 +4503,8 @@ internal fun EpubReaderHost(
                     onOpenSlider = ::toggleEpubPageSlider,
                     onOpenDrawer = openChapters,
                     onOpenScreenOrientation = { prefs.showScreenOrientationSheet = true },
-                    onOpenPerceptionLines = { showPerceptionLinesSheet = true },
-                    perceptionLinesVisible = perceptionLines.enabled,
+                    onOpenPerceptionLines = { prefs.showPerceptionLinesSheet = true },
+                    perceptionLinesVisible = prefs.perceptionLines.enabled,
                     onToggleFormat = {
                         navigation.showFormatAdjustmentBars = !navigation.showFormatAdjustmentBars
                         if (navigation.showFormatAdjustmentBars) {
@@ -4807,56 +4792,7 @@ internal fun EpubReaderHost(
             )
         }
 
-        if (prefs.showVisualOptionsSheet) {
-            VisualOptionsSheet(
-                systemUiMode = prefs.systemUiMode,
-                onSystemUiModeChange = {
-                    prefs.systemUiMode = it
-                    saveSystemUiMode(context, it)
-                },
-                pageInfoMode = prefs.pageInfoMode,
-                onPageInfoModeChange = {
-                    prefs.pageInfoMode = it
-                    savePageInfoMode(context, it)
-                },
-                pageInfoPosition = prefs.pageInfoPosition,
-                onPageInfoPositionChange = {
-                    prefs.pageInfoPosition = it
-                    savePageInfoPosition(context, it)
-                },
-                hideImages = prefs.hideImages,
-                onHideImagesChange = {
-                    prefs.hideImages = it
-                    saveHideImages(context, it)
-                },
-                pageSpreadMode = prefs.pageSpreadMode,
-                onPageSpreadModeChange = {
-                    prefs.pageSpreadMode = it
-                    savePageSpreadMode(context, it)
-                },
-                isPaginated = currentRenderMode == RenderMode.PAGINATED,
-                onDismiss = { prefs.showVisualOptionsSheet = false }
-            )
-        }
-
-        if (showPerceptionLinesSheet) {
-            SharedPerceptionLinesSheet(
-                settings = perceptionLines,
-                onSettingsChange = updatePerceptionLines,
-                onDismiss = { showPerceptionLinesSheet = false },
-            )
-        }
-
-        if (prefs.showScreenOrientationSheet) {
-            ReaderScreenOrientationSheet(
-                selectedMode = prefs.screenOrientationMode,
-                onModeSelected = {
-                    prefs.screenOrientationMode = it
-                    saveReaderScreenOrientationMode(context, it)
-                },
-                onDismiss = { prefs.showScreenOrientationSheet = false }
-            )
-        }
+        EpubDisplaySheets(prefs, paginated = currentRenderMode == RenderMode.PAGINATED)
 
         if (showNewTabSheet) {
             EpubNewTabSheet(

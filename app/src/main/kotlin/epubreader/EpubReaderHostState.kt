@@ -14,6 +14,8 @@ import androidx.compose.ui.text.font.FontFamily
 import io.github.fpqc.doxa.BuildConfig
 import io.github.fpqc.doxa.isByokCloudTtsAvailable
 import io.github.fpqc.doxa.loadEpubRightToLeftPagination
+import io.github.fpqc.doxa.ReaderScreenOrientationMode
+import io.github.fpqc.doxa.saveReaderScreenOrientationMode
 import io.github.fpqc.doxa.loadReaderScreenOrientationMode
 import io.github.fpqc.doxa.paginatedreader.Locator
 import io.github.fpqc.doxa.shared.AiDefinitionResult
@@ -211,13 +213,19 @@ internal fun rememberEpubReaderDictionaryToolsState(
  */
 internal class EpubReaderReadingPrefsState(private val context: Context) {
     var systemUiMode by mutableStateOf(loadSystemUiMode(context))
+        private set
     var pageInfoMode by mutableStateOf(loadPageInfoMode(context))
+        private set
     var pageInfoPosition by mutableStateOf(loadPageInfoPosition(context))
+        private set
     var screenOrientationMode by mutableStateOf(loadReaderScreenOrientationMode(context))
+        private set
     var rightToLeftPagination by mutableStateOf(loadEpubRightToLeftPagination(context))
     var showScreenOrientationSheet by mutableStateOf(false)
     var hideImages by mutableStateOf(loadHideImages(context))
+        private set
     var pageSpreadMode by mutableStateOf(loadPageSpreadMode(context))
+        private set
     var showVisualOptionsSheet by mutableStateOf(false)
     var volumeScrollEnabled by mutableStateOf(loadVolumeScrollSetting(context))
     var tapToNavigateEnabled by mutableStateOf(loadTapToNavigateSetting(context))
@@ -227,6 +235,47 @@ internal class EpubReaderReadingPrefsState(private val context: Context) {
             if (BuildConfig.FLAVOR == "oss" && !isByokCloudTtsAvailable(context)) TtsPlaybackManager.TtsMode.BASE else it
         }
     )
+    // Perception lines are a global overlay and never enter a layout signature.
+    var perceptionLines by mutableStateOf(loadPerceptionLinesSettings(context))
+        private set
+    var showPerceptionLinesSheet by mutableStateOf(false)
+
+    fun changePerceptionLines(value: ReaderPerceptionLinesSettings) {
+        val sanitized = value.sanitized()
+        if (sanitized == perceptionLines) return
+        perceptionLines = sanitized
+        savePerceptionLinesSettings(context, sanitized)
+    }
+
+    fun changeSystemUiMode(value: SystemUiMode) {
+        systemUiMode = value
+        saveSystemUiMode(context, value)
+    }
+
+    fun changePageInfoMode(value: PageInfoMode) {
+        pageInfoMode = value
+        savePageInfoMode(context, value)
+    }
+
+    fun changePageInfoPosition(value: PageInfoPosition) {
+        pageInfoPosition = value
+        savePageInfoPosition(context, value)
+    }
+
+    fun changeHideImages(value: Boolean) {
+        hideImages = value
+        saveHideImages(context, value)
+    }
+
+    fun changePageSpreadMode(value: ReaderPageSpreadMode) {
+        pageSpreadMode = value
+        savePageSpreadMode(context, value)
+    }
+
+    fun changeScreenOrientationMode(value: ReaderScreenOrientationMode) {
+        screenOrientationMode = value
+        saveReaderScreenOrientationMode(context, value)
+    }
 }
 
 @Composable

@@ -16,14 +16,15 @@ flowchart TD
     T --> R["Read Aloud notification prompt"]
     R --> X["Annotation export"]
     X --> Y["Book and global themes"]
-    Y --> H["Next · Display preferences"]
+    Y --> V["Display preferences"]
+    V --> H["Next · Highlight palette"]
     H --> I["Signed validation in both modes and settled performance"]
     I --> J["Document boundaries and close the refactor"]
     J -.-> K["Review AOSP and discuss editing both reader bars"]
     K --> M["Implement Quick Settings shade"]
     classDef done fill:#d9f4ea,stroke:#14876b,color:#083e32
     classDef next fill:#ffebcc,stroke:#c46b0c,color:#6b3806,stroke-width:3px
-    class A,B,C,D,E,F,G,L,P,T,R,X,Y done
+    class A,B,C,D,E,F,G,L,P,T,R,X,Y,V done
     class H next
 ```
 
@@ -37,8 +38,11 @@ flowchart TD
 8. **Read Aloud notification prompt.** EpubSpeechPermission owns the launcher and explanation. PendingSpeechPermission keeps the explanation with the book request, so dismissal or disposal clears both. A running reader session or an existing grant bypasses the prompt. Either Android result and Not now resume the queued start only once the lifecycle is resumed. Keep the service generation check and Sync detach handling.
 9. **Annotation export.** EpubAnnotationExport keeps the four Android document launchers registered after the format dialog closes. Both entry points use the same selection, annotation drain, snapshot and completion. PendingAnnotationExport drops cancelled or unavailable picker requests and prevents duplicate writes.
 10. **Book and global themes.** EpubTheme owns theme and texture preferences for a book, the custom list and the panel. Load each local field independently. Seed missing fields on first switch and keep prior choices when returning to global settings. The host still applies e-ink, system and marketing overrides.
-11. **Next · display preferences.** Keep visual, orientation and perception settings with the state that saves them. Review font and palette ownership. Keep rendering outside Scaffold. Close with signed verification in both modes and a settled performance comparison.
-12. **After host closeout, before shade implementation.** Review the AOSP SystemUI references and discuss [how the editor places buttons in the top and bottom bars](quick-settings/README.md#pre-implementation-editor-review) with the owner before prototyping.
+11. **Display preferences.** EpubDisplaySheets renders visual options, orientation and perception lines. EpubReaderReadingPrefsState now owns the updates alongside the existing loads. Sheet visibility is transient and perception lines remain a draw-only preference.
+12. **Next · highlight palette.** Commit the four colors together while retaining individual selection changes. Review the font picker with format persistence. Keep rendering outside Scaffold. Close with signed verification in both modes and a settled performance comparison.
+13. **After host closeout, before shade implementation.** Review the AOSP SystemUI references and discuss [how the editor places buttons in the top and bottom bars](quick-settings/README.md#pre-implementation-editor-review) with the owner before prototyping.
+
+Display validation. Architecture (4,932 screen lines), both debug builds, 682 reader tests and 3,223 up-to-date shared tests passed. Robolectric checked live and reopened settings, sanitized values and transient sheets. Pixel Test #1003-1004 opened all three sheets and changed progress placement to Top and back. Overview remained on 94/271. Top moved the overview down but the label was not visible with tabs open. Check possible toolbar overlap at host closeout. Restored Bottom, original reading crop and production focus.
 
 Theme validation. Architecture (4,996 screen lines), both debug builds, 680 reader tests and 3,223 up-to-date shared tests passed. Robolectric verified first switch, independent books, partially populated preferences and switching back and forth. Pixel Test #998-1002 switched System to Sepia at page 94 of 271 and restored System. The original 336px reading crop matched. Restored production focus.
 
