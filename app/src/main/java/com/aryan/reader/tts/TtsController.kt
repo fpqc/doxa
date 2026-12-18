@@ -234,16 +234,8 @@ class TtsController(context: Context) : Player.Listener {
             "TtsController.start. hasController=${mediaController != null}, chunks=${chunks.size}, continueSession=$continueSession, source=$playbackSource, mode=$effectiveTtsMode, requestedMode=$ttsMode, book='${bookTitle.take(60)}', chapter='${chapterTitle.orEmpty().take(60)}', chapterIndex=$chapterIndex, totalChapters=$totalChapters"
         )
 
-        val textList = ArrayList(chunks.map { it.text })
-        val spokenTextList = ArrayList(chunks.map { it.spokenText.ifBlank { it.text } })
-        val cfiList = ArrayList(chunks.map { it.sourceCfi })
-        val offsetList = ArrayList(chunks.map { it.startOffsetInSource })
-
         val args = Bundle().apply {
-            putStringArrayList(KEY_TEXT_CHUNKS, textList)
-            putStringArrayList(KEY_SPOKEN_TEXT_CHUNKS, spokenTextList)
-            putStringArrayList(KEY_SOURCE_CFIS, cfiList)
-            putIntegerArrayList(KEY_START_OFFSETS, offsetList)
+            speechInput = SpeechInput(chunks)
             putString(KEY_SPEAKER_ID, _ttsState.value.speakerId)
             putString(KEY_BOOK_TITLE, bookTitle)
             putString(KEY_CHAPTER_TITLE, chapterTitle)
@@ -519,7 +511,7 @@ class TtsController(context: Context) : Player.Listener {
     private fun sendStartCommand(controller: MediaController, args: Bundle) {
         Timber.tag("TTS_CLOUD_DIAG").d(
             "TtsController sending START. Mode: ${args.getString(KEY_TTS_MODE)}, " +
-                "Chunks: ${args.getStringArrayList(KEY_TEXT_CHUNKS)?.size ?: 0}, " +
+                "Chunks: ${args.speechInput?.units?.size ?: 0}, " +
                 "Token present: ${!args.getString(KEY_AUTH_TOKEN).isNullOrBlank()}"
         )
         val result = controller.sendCustomCommand(START_TTS_COMMAND, args)

@@ -336,6 +336,12 @@ Reproduced in Pixel Test 588. From War and Peace 172, a manual turn to 171 expos
 
 Architecture, instrumentation compilation, 805 selected app and 3,223 shared tests passed. Corpus 8851778058541026174 bound 1,592 pages in 111 Gutenberg files. Optimized signed aligned 0.9.5 SHA-256 1768a10002ef3cc9d18ea8e4e9eb322a32edbe0ba7a21af511e2b889333bf13b. Pixel Test 595–602 verified digest and repeated the turn. Page 171 remained visible while speech advanced. Explicit return located the later highlighted words on 172. Vertical scrolling also stayed away through advancing speech and returned only on tap. Stopped playback, restored Sync, paginated mode and the original passage. File transition and lifecycle guards were reviewed in code. The full queued speech matrix remains due at the transport switch. No performance testing.
 
+### 3.1 · service transport
+
+The controller sends a local Binder reference with a snapshot of playback units. The command retains its existing request token, metadata and start index. No registry survives a canceled connection. Foreign or missing handles are rejected. This depends on TtsService staying in the application process. The producer still supplies finite lists until 3.2.
+
+Architecture, Android test compilation, debug assembly, 656 selected app tests and 3,223 shared tests passed. A 20,000-unit round trip kept the parcel below 4 KiB. Pixel Test #609 verified the debug install and unchanged production APK. Discarded #610 at the notification prompt. Sessions #611–612 confirmed active playback, successive highlights, overview pause and stop on Source continuity pages.
+
 ## Android reading surface retirement · decision and validation
 
 Baseline 1271e796 on Doxa supersedes earlier instructions to decompose or improve the browser paths. Freeze the remaining search extraction here. Phases five through eight isolated browser capture, lifetime, turns and exit. Removing those dependencies first avoids splitting them again across search, navigation, speech and overlays. Keep the optimized render callback outside Scaffold, book identity, local pager reads and UI-thread save ordering. Keep shared renderer work easy to merge.

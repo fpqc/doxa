@@ -100,10 +100,6 @@ val SKIP_TO_NEXT_TTS_CHUNK_COMMAND: SessionCommand
 const val TTS_NOTIFICATION_DIAG_TAG = "TTS_NOTIFICATION_DIAG"
 const val TTS_CHUNK_NAV_DIAG_TAG = "TTS_CHUNK_NAV_DIAG"
 
-const val KEY_TEXT_CHUNKS = "KEY_TEXT_CHUNKS"
-const val KEY_SPOKEN_TEXT_CHUNKS = "KEY_SPOKEN_TEXT_CHUNKS"
-const val KEY_SOURCE_CFIS = "KEY_SOURCE_CFIS"
-const val KEY_START_OFFSETS = "KEY_START_OFFSETS"
 const val KEY_SPEAKER_ID = "KEY_SPEAKER_ID"
 const val KEY_BOOK_TITLE = "KEY_BOOK_TITLE"
 const val KEY_CHAPTER_TITLE = "KEY_CHAPTER_TITLE"
@@ -676,14 +672,12 @@ class TtsPlaybackManager(
                 if (args.containsKey(KEY_READER_REQUEST) && !ReaderSpeechRequests.valid(args.getLong(KEY_READER_REQUEST))) {
                     return Futures.immediateFuture(SessionResult(SessionResult.RESULT_SUCCESS))
                 }
-                val chunks = args.getStringArrayList(KEY_TEXT_CHUNKS) ?: emptyList()
+                val chunks = args.speechInput?.units?.takeIf { it.isNotEmpty() }
+                    ?: return Futures.immediateFuture(SessionResult(SessionResult.RESULT_ERROR_BAD_VALUE))
                 Timber.d("TtsService: START command received. Size: ${chunks.size}")
                 Timber.tag(TTS_NOTIFICATION_DIAG_TAG).i(
                     "START command received. chunks=${chunks.size}, continueSession=${args.getBoolean(KEY_CONTINUE_SESSION, false)}, source=${args.getString(KEY_PLAYBACK_SOURCE)}, mode=${args.getString(KEY_TTS_MODE)}, chapterIndex=${args.getInt(KEY_CHAPTER_INDEX, -1)}, totalChapters=${args.getInt(KEY_TOTAL_CHAPTERS, -1)}"
                 )
-                val cfis = args.getStringArrayList(KEY_SOURCE_CFIS)
-                val offsets = args.getIntegerArrayList(KEY_START_OFFSETS)
-                val spokenTexts = args.getStringArrayList(KEY_SPOKEN_TEXT_CHUNKS)
                 val speakerId = args.getString(KEY_SPEAKER_ID, DEFAULT_SPEAKER_ID)
                 val bookTitle = args.getString(KEY_BOOK_TITLE)
                 val chapterTitle = args.getString(KEY_CHAPTER_TITLE)
@@ -697,31 +691,9 @@ class TtsPlaybackManager(
                 val playbackSource = args.getString(KEY_PLAYBACK_SOURCE)
                 val ttsMode = resolveTtsModeForCurrentBuild(appContext, ttsModeName)
 
-                val richChunks = if (cfis != null && offsets != null && chunks.size == cfis.size && chunks.size == offsets.size) {
-                    chunks.mapIndexed { index, text ->
-                        val safeOffset = offsets.getOrNull(index) ?: -1
-                        val spokenText = spokenTexts?.getOrNull(index)?.ifBlank { text } ?: text
-                        TtsChunk(
-                            text = text,
-                            sourceCfi = cfis[index],
-                            startOffsetInSource = safeOffset,
-                            spokenText = spokenText,
-                        )
-                    }
-                } else {
-                    chunks.mapIndexed { index, text ->
-                        TtsChunk(
-                            text = text,
-                            sourceCfi = "",
-                            startOffsetInSource = -1,
-                            spokenText = spokenTexts?.getOrNull(index)?.ifBlank { text } ?: text,
-                        )
-                    }
-                }
-
                 val authToken = args.getString(KEY_AUTH_TOKEN)
                 Timber.tag("TTS_CLOUD_DIAG").d("TtsPlaybackManager received START. Token present: ${!authToken.isNullOrBlank()}")
-                handleStartTts(richChunks, speakerId, bookId, bookTitle, chapterTitle, coverImageUri, chapterIndex, totalChapters, pageIndex, startChunkIndex, ttsMode, playbackSource, args)
+                handleStartTts(chunks, speakerId, bookId, bookTitle, chapterTitle, coverImageUri, chapterIndex, totalChapters, pageIndex, startChunkIndex, ttsMode, playbackSource, args)
             }
             STOP_TTS_COMMAND -> {
                 notifyReaderStop()
