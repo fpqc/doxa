@@ -18,6 +18,10 @@ Work on Doxa in small, independently tested commits. Update the tracker and repo
 - 3.8 Validate the complete flow in both modes with automated tests and queued Pixel Test interactions.
 - 3.9 Run the first performance comparison on signed optimized production against the retained reference before deleting old infrastructure. Separate cold import and pagination from warm reopen. Include a large single file and hundreds of tiny files, peak memory and the repeated overview swipes. Confirm final page counts and an empty pagination queue, warm up and reset before measuring jank, p99 and PSS. Discard interrupted samples. Investigate repeatable regressions before Stage 4. Run a short confirmation after removal.
 
+**After Stage 4, before resuming host extraction.** Review the source tree. Inventory active Gradle targets and source-set consumers. Consider flattening redundant directories and moving owned Kotlin packages from com.aryan.reader to io.github.fpqc.doxa in reviewable steps. Keep production and debug application IDs unchanged. Audit manifest components, saved component and worker names, serialization, reflection, JNI, R8, tests and tooling. Preserve licensing, attribution, shared code still in use and practical renderer integration. Verify an in-place upgrade before accepting a rename.
+
+**3.9 ordinary reading sample.** Report isolated page turns, steady vertical scrolling and Read Aloud following separately from the overview stress run. Record refresh rate and frame distribution for each after settlement.
+
 Use the separate OSS debug app for functional checkpoints through 3.8. This schedule supersedes earlier validation dates below.
 
 ### 1. Inventory and corrections
