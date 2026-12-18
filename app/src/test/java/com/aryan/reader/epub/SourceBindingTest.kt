@@ -11,6 +11,8 @@ import com.aryan.reader.paginatedreader.data.SourceArtifacts
 import com.aryan.reader.paginatedreader.data.projectSourcePages
 import com.aryan.reader.paginatedreader.data.locate
 import com.aryan.reader.paginatedreader.data.point
+import com.aryan.reader.paginatedreader.data.LayoutSources
+import com.aryan.reader.paginatedreader.data.CapturedPosition
 import kotlinx.coroutines.runBlocking
 import org.junit.Assert.*
 import org.junit.Rule
@@ -66,6 +68,14 @@ class SourceBindingTest {
         val reboundTooLate = requireNotNull(narrow.point(queued))
         assertEquals(wide.logical.text.indexOf("Decoy!") + 1, reboundTooLate.offset)
         assertNotEquals(point, reboundTooLate)
+        fun layout(width: Int) = LayoutSources(cache, "delayed", input.copy(constraintsMaxWidth = width,
+            bookCss = mapOf("style" to "@media (max-width: 400px) { p.wide { display: none } }")), dir)
+        val saved = CapturedPosition(layout(600), queued)
+        val afterRotation = layout(300)
+        assertEquals(reboundTooLate, afterRotation.capture(queued))
+        assertEquals(point, saved.point())
+        assertEquals(Locator(0, 1, 1), saved.project(afterRotation))
+        assertNull(afterRotation.capture(Locator(9, 0, 0)))
     }
 
     @Test fun nestedListPrecedesTheRestOfItsParentOnPageAndInSpeech() = runBlocking {

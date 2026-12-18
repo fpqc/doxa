@@ -164,7 +164,7 @@ internal class SourceArtifacts(cache: File, bookId: String, private val input: B
         key
     }
 
-    private suspend fun prepareFile(file: SourceDocument, html: String, directory: File, workers: Int): SourceAddress {
+    internal suspend fun prepareFile(file: SourceDocument, html: String, directory: File, workers: Int): SourceAddress {
         val id = sourceKey(identity, file.index.toString(), file.path, html)
         val cached = read<LogicalFile>("text-$id")
         var source: ConditionalSource? = null

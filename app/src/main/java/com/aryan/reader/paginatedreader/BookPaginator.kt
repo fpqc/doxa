@@ -935,6 +935,14 @@ class BookPaginator(
             bookReplacementFileId = bookReplacementFileId.orEmpty()
         )
 
+    internal val layoutSources by lazy {
+        sourceSpine?.takeIf { it.matches(chapters) }?.let {
+            com.aryan.reader.paginatedreader.data.LayoutSources(
+                context.cacheDir, bookId, processingInput(emptyList()), java.io.File(extractionBasePath)
+            )
+        }
+    }
+
     private fun enqueueBookProcessingWork() {
         if (isDisposed()) return
         val serializableChapters = chapters.map {

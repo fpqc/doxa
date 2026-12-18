@@ -393,6 +393,10 @@ Stopped at the live persistence boundary under the larger-change rule. No new st
 3. Test a delayed save across resize, split-screen entry, immediate exit, tab switch and a cold reopen in each renderer. Verify that a font-only change leaves current audio untouched. Bind a changed mask to an active playback request and invalidate obsolete lookahead without replaying the current sentence.
 4. Continue 3.6–3.8, including authored audio, spread following, detached reading position and long-book checks. Only then run 3.9. Keep the old infrastructure through the optimized comparison.
 
+### 3.5b.1 · capture the producing layout
+
+LayoutSources retains the source inputs outside the screen lifetime and serializes access to one recently used document. CapturedPosition converts with those inputs even after the replacement layout resolves the same block to different words. SourceBindingTest exercises both directions across the 400 px breakpoint. The save callback still uses the old format at this boundary. Debug assembly, architecture, instrumentation compilation, 664 selected app tests (including the pending tag tests) and 3,223 shared tests passed, no skips.
+
 ## Android reading surface retirement · decision and validation
 
 Baseline 1271e796 on Doxa supersedes earlier instructions to decompose or improve the browser paths. Freeze the remaining search extraction here. Phases five through eight isolated browser capture, lifetime, turns and exit. Removing those dependencies first avoids splitting them again across search, navigation, speech and overlays. Keep the optimized render callback outside Scaffold, book identity, local pager reads and UI-thread save ordering. Keep shared renderer work easy to merge.
