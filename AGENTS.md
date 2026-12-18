@@ -2,6 +2,20 @@
 
 [Doxa](https://github.com/fpqc/doxa) is an independent fork of [Episteme](https://github.com/Aryan-Raj3112/episteme). Work on the existing Doxa branch by default. Respect any work already in the checkout.
 
+## Book-wide stream · Stage 3
+
+Work on Doxa in small, independently tested commits. Update the tracker and report each completed step in chat. Schedule ordinary bugs at the relevant step and tell the owner where they fit. Interrupt for an explicit urgent request. Resolve regressions introduced by the current change before accepting it.
+
+- 3.1 Replace chapter-based service transport. Keep the playback cursor independent of the viewport.
+- 3.2 Connect continuous speech, play-time utterance assembly and reverse skip across files.
+- 3.3 Fix [issue #1](https://github.com/fpqc/doxa/issues/1). With Sync off, follow speech even in overview until manual browsing detaches the view. Back to Read Aloud reattaches it without enabling Sync.
+- 3.4 Verify Sync retargeting, silent illustrations in both directions and authored media overlays.
+- 3.5 Move positions, persistence and progress to source coordinates.
+- 3.6 Move search, selection and annotations to the same coordinates.
+- 3.7 Finish TOC navigation, logical chapter labels and section boundaries.
+- 3.8 Validate the complete flow in both modes with automated tests and queued Pixel Test interactions.
+- 3.9 Run the first performance comparison on signed optimized production against the retained reference before deleting old infrastructure. Separate cold import and pagination from warm reopen. Include a large single file and hundreds of tiny files, peak memory and the repeated overview swipes. Confirm final page counts and an empty pagination queue, warm up and reset before measuring jank, p99 and PSS. Discard interrupted samples. Investigate repeatable regressions before Stage 4. Run a short confirmation after removal.
+
 ## Git workflow
 
 Keep `main` aligned with `upstream/main` by fast-forward only. Make Doxa-specific changes on `Doxa`. Review upstream renderer fixes and their tests individually before integrating them.
@@ -12,7 +26,7 @@ Ask the user before creating any branch, including temporary branches and branch
 
 Follow Doxa’s own interaction design and architecture. Keep useful upstream HTML, CSS, layout, pagination and renderer improvements practical to adapt. Review related tests when bringing over a fix. Preserve attribution, licensing and Git ancestry.
 
-See the [reader architecture and validation record](docs/epub-reader-refactor.md) for the current host refactor. For the book-wide stream conversion, defer all performance tests and optimization until after Stage 4 is complete. Continue functional validation throughout. When profiling resumes, validate reader changes against the same settled workload. Keep cold pagination measurements separate. Before collecting frame times, verify that all page counts are final and the pagination queue has drained for the active layout. Warm up without recording frame data, reset frame statistics, then measure. A visible first page, elapsed delay or swipe count alone cannot establish readiness. Discard samples after layout changes, process restarts or interrupted sessions.
+See the [reader architecture and validation record](docs/epub-reader-refactor.md) for the current host refactor. For the book-wide stream conversion, defer all performance tests and optimization until Stage 3.9. Continue functional validation throughout. When profiling resumes, validate reader changes against the same settled workload. Keep cold pagination measurements separate. Before collecting frame times, verify that all page counts are final and the pagination queue has drained for the active layout. Warm up without recording frame data, reset frame statistics, then measure. A visible first page, elapsed delay or swipe count alone cannot establish readiness. Discard samples after layout changes, process restarts or interrupted sessions.
 
 - Preserve the book-keyed composition, UI thread position writes and same-chapter CFI rule. Exact saves can refine a fallback. Tab changes await capture and pending writes.
 - Keep hot pager and thumb reads local. Preserve cached preview lookups, page identity and the separate render callback outside Scaffold. An optimized build once failed ART verification on EPUB open.
@@ -40,6 +54,6 @@ Only accept a zero exit **and** a matching SUCCESSFUL request. Discard incomplet
 
 On the Pixel 8 Pro, run every test in the secondary Test profile. Use the runner’s profile preflight before any test interaction. Use explicit user targeting where supported. If the profile is unavailable, stop device testing. Keep the primary profile untouched. Restore the test profile’s reader preferences and reading position afterward. Leave Test active between sessions without signing out or returning to the primary profile.
 
-Through Stage 4 use :app:assembleOssDebug for functional checkpoints. Install Doxa Debug (io.github.fpqc.doxa.debug, red DEBUG badge) with the debug key beside production in the queued Pixel 8 Pro Test profile. Check the package before each interaction. Its library and preferences are independent. Do not use reader-check.gradle. Defer performance testing and optimized builds until after Stage 4 unless a release is requested. Use the current revision and official signing identity for production io.github.fpqc.doxa. Never publish a debug APK. Keep the signed APK, SHA-256, source revision and version metadata outside Gradle outputs. For an authorized release reuse those exact tested bytes if the version and sources match. Never publish automatically.
+Through Stage 3.8 use :app:assembleOssDebug for functional checkpoints. Install Doxa Debug (io.github.fpqc.doxa.debug, red DEBUG badge) with the debug key beside production in the queued Pixel 8 Pro Test profile. Check the package before each interaction. Its library and preferences are independent. Do not use reader-check.gradle. Defer performance testing and optimized builds until Stage 3.9 unless a release is requested. Use the current revision and official signing identity for production io.github.fpqc.doxa. Never publish a debug APK. Keep the signed APK, SHA-256, source revision and version metadata outside Gradle outputs. For an authorized release reuse those exact tested bytes if the version and sources match. Never publish automatically.
 
 Follow the [build guide](README.md#android-release). Validate optimized releases by opening an actual EPUB. Check affected interactions on hardware as well as running relevant automated tests.

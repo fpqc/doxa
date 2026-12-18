@@ -4,7 +4,21 @@
 
 Baseline c17bbbf4. This replaces the standalone chapter-boundary Previous project and precedes host extraction. Keep search, both native presentations, MathJax and authored narration. **Run-specific exception:** The owner accepts breaking changes to saved data for this stream conversion. The usual migration rules remain in force for other work. Steps 1 and 2 still leave runtime behavior and storage unchanged. Later changes may start a new coordinate namespace without translating legacy records. Reject incompatible caches and avoid attaching stale records to unrelated text. Previous and Next move by speakable item in stream order. Explicit chapter commands move by TOC markers. Do not ship the staged per-chapter workaround.
 
-**Current validation override.** No performance tests or optimization through the end of Stage 4, including the removal checkpoint. This supersedes earlier performance gates in this plan. Keep deterministic correctness checks, tests, architecture checks and queued functional checks. After debe8dd7 use the side-by-side OSS debug app for these checkpoints. Build the latest optimized revision for post-Stage 4 validation or a requested release. After Stage 4, revisit cold and warm preparation, peak memory and explicitly settled overview workloads.
+## Book-wide stream · Stage 3
+
+Work on Doxa in small, independently tested commits. Update the tracker and report each completed step in chat. Schedule ordinary bugs at the relevant step and tell the owner where they fit. Interrupt for an explicit urgent request. Resolve regressions introduced by the current change before accepting it.
+
+- 3.1 Replace chapter-based service transport. Keep the playback cursor independent of the viewport.
+- 3.2 Connect continuous speech, play-time utterance assembly and reverse skip across files.
+- 3.3 Fix [issue #1](https://github.com/fpqc/doxa/issues/1). With Sync off, follow speech even in overview until manual browsing detaches the view. Back to Read Aloud reattaches it without enabling Sync.
+- 3.4 Verify Sync retargeting, silent illustrations in both directions and authored media overlays.
+- 3.5 Move positions, persistence and progress to source coordinates.
+- 3.6 Move search, selection and annotations to the same coordinates.
+- 3.7 Finish TOC navigation, logical chapter labels and section boundaries.
+- 3.8 Validate the complete flow in both modes with automated tests and queued Pixel Test interactions.
+- 3.9 Run the first performance comparison on signed optimized production against the retained reference before deleting old infrastructure. Separate cold import and pagination from warm reopen. Include a large single file and hundreds of tiny files, peak memory and the repeated overview swipes. Confirm final page counts and an empty pagination queue, warm up and reset before measuring jank, p99 and PSS. Discard interrupted samples. Investigate repeatable regressions before Stage 4. Run a short confirmation after removal.
+
+Use the separate OSS debug app for functional checkpoints through 3.8. This schedule supersedes earlier validation dates below.
 
 ### 1. Inventory and corrections
 
@@ -67,11 +81,11 @@ This supersedes the 3a pause below. Keep the reader on the legacy path as the re
 
    Existing TOC materialization can incidentally divide a large source when multiple usable fragments occur. It gives no general bound for a large file without those anchors. Replace this work distribution with internal block-boundary partitions sized from measured time and memory budgets for parallel parsing, pagination and loading. Preserve inherited styles, quotation depth, sentence continuity and page fill across seams. A worker boundary must never force a page break. Only original spine occurrence and full-text UTF-16 offset identify a point. Partition choices must be invisible to cache identity, persistence, search, labels and TOC markers.
 
-   Compare identical large single-file inputs with partitions disabled and enabled, varying worker count and budget. Require exact text, sentence IDs and projected pages including boundary offsets in every run. Include a multi-anchor source that exercises the old split and an unsplit control, plus hundreds of tiny files. After Stage 4, compare baseline and candidate cold import time and peak memory separately from warm reopen and settled overview. Preserve the signed reference for that comparison.
+   Compare identical large single-file inputs with partitions disabled and enabled, varying worker count and budget. Require exact text, sentence IDs and projected pages including boundary offsets in every run. Include a multi-anchor source that exercises the old split and an unsplit control, plus hundreds of tiny files. At Stage 3.9, compare baseline and candidate cold import time and peak memory separately from warm reopen and settled overview. Preserve the signed reference for that comparison.
 3. **Consumer checkpoints.** First switch speech and transport, including notification actions, manual and automatic Sync, both directions over two illustrations, media overlays, request validation and return. Check rotation, resize and font changes during playback. Preserve the sentence unless hidden, then advance once without rewinding. Next switch positions, progress, history, bookmarks and notes. Then switch search, highlights, section labels and drawer. Search only visible text and preserve whole-source occurrence numbers. SourceToc supplies logical chapters.
-4. **Removal gate.** Retain materializeTocSections, synthetic files and cloning and folding until Stage 2 partitions are in place and single-file correctness checks pass. The owner moved performance validation to after Stage 4. After consumer cutover remove obsolete visible-offset calculations, chapter queues and size limits. Update architecture notes and report production and test deltas separately.
+4. **Removal gate.** Retain materializeTocSections, synthetic files and cloning and folding until Stage 2 partitions are in place and single-file correctness checks pass. Require Stage 3.9 validation before removal. After consumer cutover remove obsolete visible-offset calculations, chapter queues and size limits. Update architecture notes and report production and test deltas separately.
 
-Each checkpoint requires unit tests, the architecture guard including qualified layout references, aligned signed optimized APK and exclusive queued Pixel Test validation. Only after Stage 4, measure the same long book cold and warm, then the established overview workload with jank, p99, PSS and thermal state. Discard interrupted samples. Keep all library material outside Git.
+Each checkpoint requires unit tests, the architecture guard including qualified layout references, the applicable APK and exclusive queued Pixel Test validation. At Stage 3.9, measure the same long book cold and warm, then the established overview workload with jank, p99, PSS and thermal state. Discard interrupted samples. Keep all library material outside Git.
 
 ### 3a. Full-source coordinates and the visibility boundary
 
@@ -183,7 +197,7 @@ The dormant sentence index shares one full string across bounded worker batches.
 
 Architecture, instrumentation compilation, 738 selected app tests (development sample 7649675403016955673), 3,221 shared tests and aligned signed release passed. Pixel Test 522 verified 73ac758ae66a2d92fd1bfa3bd9450bde3da2dc9a52e0aa3b139a59c400cd01cd. Only 522 qualified under the explicit completion rule. Previous runs based solely on warmup count cannot establish settled performance. Confirm final counts and drained queue, run warmup without frame logging, then reset and measure. Discard any interrupted run. 523 lost confirmation. 526 stopped by owner, queue recovered. Device state after interruption unverified.
 
-**Owner direction:** Stop performance runs. Defer optimization and further timing, memory and swipe profiling until after Stage 4 is complete. Continue correctness work without benchmark loops. Next connect the worker and independent artifacts, then check integrated partition equivalence before consumer cutover. Do not delete synthetic sections.
+**Historical direction, superseded by Stage 3.9.** Stop performance runs. Defer optimization and further timing, memory and swipe profiling until Stage 3.9. Continue correctness work without benchmark loops. Next connect the worker and independent artifacts, then check integrated partition equivalence before consumer cutover. Do not delete synthetic sections.
 
 ### Stage 2d · worker text and visibility records
 
@@ -303,7 +317,7 @@ Gutenberg 10814 exposed a real source-order error in files 2 and 3. A parent lis
 
 Architecture, instrumentation compilation, 804 selected app tests and 3,223 shared tests passed. Signed aligned APK de984057e769d08943947831273fa8e06fc061e5e5d45e9de002f37429a4142a. Pixel Test 593–594 verified installed bytes, War and Peace reopen, vertical text and paginated return to the same passage. No performance testing. Address issue #1 before changing the speech transport.
 
-### Next round first · [issue #1](https://github.com/fpqc/doxa/issues/1) remains open
+### Stage 3.3 · [issue #1](https://github.com/fpqc/doxa/issues/1) remains open
 
 The owner clarified the interaction after debe8dd7. That interim change stops the unwanted jump but also disables ordinary following. Track whether the viewport is following separately from the Sync setting.
 
@@ -314,7 +328,7 @@ The owner clarified the interaction after debe8dd7. That interim change stops th
 
 Cover both modes, spreads and overview in tests. On Pixel Test, play across a boundary while attached and again with overview open. Browse away, let speech cross several chunks and a file boundary, verify the chosen view stays put, tap return and let speech cross another page without further input. Verify a second detachment. Check the saved reading position while detached. Prior sessions 596 and 599 verified only staying away and one explicit return. They do not prove automatic following after return.
 
-Then resume Stage 3a at the service transport switch. Both native surfaces use original files. The cursor and line mapping have host coverage, but service playback still uses per-file arrays. Do not send a whole book in a Bundle. Keep performance testing deferred until after Stage 4.
+The original-file renderer and vertical line mapping are available. Replace per-file service arrays in 3.1 before implementing the interaction above.
 
 ### Issue #1 · interim behavior at debe8dd7, superseded above
 
