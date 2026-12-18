@@ -83,6 +83,22 @@ class SourceSpeechTest {
         }
     }
 
+    @Test fun decorativePauseDoesNotBecomeASpeechStopAfterReflow() = runBlocking {
+        val cache = temp.newFolder()
+        val first = "One step! ――! Why?"
+        for (split in listOf(true, false)) {
+            val book = indexed(cache, split = split, first = first)
+            val speech = BookSpeech(book)
+            val opening = speech.onPage(0) { true } as SpeechRead.Sentence
+            val next = speech.move(opening, SpeechMove.Next) { true } as SpeechRead.Sentence
+            assertEquals("One step! ――!", opening.text.trim())
+            assertEquals("Why?", next.text.trim())
+            assertEquals(first.indexOf("Why"), next.visibleStart)
+            assertEquals(opening.id, (speech.move(next, SpeechMove.Previous) { true } as SpeechRead.Sentence).id)
+            assertEquals(first, requireNotNull(BookUtterances.assemble(book) { true }).units.first().text)
+        }
+    }
+
     @Test fun markerInsideSentenceSplitsPlaybackWithoutChangingSentenceOrWords() = runBlocking {
         for (split in listOf(false, true)) {
             val book = indexed(temp.newFolder(), split = split, first = """One long <span id="two">sentence.</span>""")

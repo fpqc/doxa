@@ -1,13 +1,18 @@
 ar	وصل د. أحمد اليوم.	ثم غادر.
 ar	ثم غادر.	وصل د. أحمد اليوم.
 ar	راجع ص. ٣ من الكتاب.	ثم أجب.
+ar	وصل جورج و. بوش.	ثم غادر.
+ar	عاد مساء.	وقال إنه بخير.
 be	На вул. Купалы ціха.	Ужо ноч.
 be	Ужо ноч.	На вул. Купалы ціха.
 be	Фільм зняў рэж. Іван Іваноў.	Гэта камедыя.
+be	Сп. Павел прыйшоў.	Ён сеў.
 de	Frau Dr. Müller wartet.	Sie kommt gleich.
 de	Sie kommt gleich.	Frau Dr. Müller wartet.
 de	Am 3. März kamen ca. 20 Leute.	Alle blieben.
 de	Das war ein Parfümeur.	Ich kenne ihn.
+de	Wir besuchten St. Gallen.	Dort regnete es.
+de	Hilfe! schrie Karl.	Er lief.
 en	We met St. John at dawn.	He waved.
 en	Messrs. Smith and Jones arrived.	Lieut. Dan waited.
 en	Read vol. II first.	Then return it.
@@ -17,52 +22,115 @@ en	Supt. Jones visited.	He left.
 en	The court cited Wade v. Jacobs.	The ruling stood.
 en	See Lynch v. Overholser for details.	Read the opinion.
 en	She chose love.	Jacobs agreed.
+en	They left. [12]	He stayed.
+en	No one saw. [7]	Then we left. [103]
+en	He met [John F.] Smith.	We left.
+en	The play ended.	[Applause] The lights came up.
+en	This is the end.	[1984] A new chapter begins.
+en	“Are we ready?” Pete asked.	We nodded.
+en	“Are we ready?”	Pete nodded.	We left.
+en	7. The voyage began.	We sailed.
+en	She was 72.	Then she retired.
+en	Visit https://example.org/book?part=2 now.	Later we left.
+en	"Where?" inquired the visitor.	We showed him.
+en	"Surely!" repeated our friend.	She smiled.
+en	"Ready?"	The captain nodded.
+en	"Ready?"	Returned books filled the counter.
+en	"...Hello.	Next.
+en	“—? What happened?	She turned.
+en	Hello. ↩
+en	Stop! ――!	Why?
+en	??? & ???: “――”
+en	Really?	“Yes!”
 es	La Dra. López espera.	Ella sonríe.
 es	Ella sonríe.	La Dra. López espera.
 es	La Lic. García habló.	Todos escucharon.
+es	¡Basta! exclamó Ana.	Se marchó.
 et	Kohtasin hr. Tamme.	Ta naeratas.
 et	Ta naeratas.	Kohtasin hr. Tamme.
 et	Vaata lk. 12 ja joon. 3.	Seal on kaart.
 et	Ta vastas.	- Ma ei tea.
+et	Ta elas aastal 10 e. Kr. siin.	See on lugu.
+et	See on nn. Suur Maja.	Ta tuli.
 fr	Mme Dupont voit le Dr. Martin.	Il sourit.
 fr	Il sourit.	Mme Dupont voit le Dr. Martin.
 fr	Mgr. Dupont est arrivé.	Il attend.
+fr	« Pourquoi ? »	Elle part.
+fr	Il est arrivé.	je pars.
+fr	Vers 50 av. J.-C. déjà.	Il continue.
+fr	Voir cf. Martin dans ce livre.	Il écrit.
+fr	« Stop ! »	12 Elle repart.
+fr	« Stop ! »	Paul court.
+fr	« Stop ! » dit-il.	Puis elle part.
+fr	Pourquoi ? demanda-t-elle.	Elle attend.
+fr	Au secours ! s’écria Jean.	On accourut.
+fr	Au secours ! s'écria Jean.	On accourut.
+fr	Pourquoi ?	S’il vient, dis-le.
+fr	Pourquoi ?	Dit autrement, il hésite.
+fr	Elle le dit !	Je le crois.
 hi	मैं डॉ. शर्मा से मिला।	वे घर गए।
 hi	वे घर गए।	मैं डॉ. शर्मा से मिला।
 hi	एन. सी. शर्मा आए।	हम मिले।
+hi	जॉर्ज डब्लू. बुश आए।	वे रुके।
+hi	डा. कुमार आए।	हम गए।
 id	Saya bertemu Dr. Budi.	Dia tersenyum.
 id	Dia tersenyum.	Saya bertemu Dr. Budi.
 id	Drs. Ahmad tiba.	Kami pulang.
+id	Saya bertemu Mrs. Smith.	Dia pulang.
+id	Pdt. Daniel datang.	Kami masuk.
 it	Il Dott. Rossi arriva.	Ora possiamo iniziare.
 it	Ora possiamo iniziare.	Il Dott. Rossi arriva.
 it	L'Avv. Rossi legge il cap. II.	Ha finito.
+it	Si veda att. 157 nel testo.	Basta.
+it	Siamo arrivati.	il cielo è sereno.
+it	Vedi Cod. Proc. Civ. 769 qui.	Basta.
+it	Aiuto! esclamò Paolo.	Poi corse.
 ko	Dr. 김이 왔다.	그는 웃었다.
 ko	그는 웃었다.	Dr. 김이 왔다.
 ko	어디야? 하고 물었다.	대답이 없었다.
 ko	오늘은 맑아요	내일은 비가 와요
 ko	그가 했다 해도 괜찮아요.	우리는 갑니다.
+ko	그는 맛있다 하더라도 먹지 않았다.
+ko	그렇게 했다 한다.	우리는 웃었다.
+ko	주를 찾나이다	12 주께서 오셨다.
+ko	그가 왔나이다	2 우리가 기뻐했다.
 nl	Ik zag dhr. Jansen.	Hij lachte.
 nl	Hij lachte.	Ik zag dhr. Jansen.
 nl	Ik sprak met drs. Bakker.	Hij bleef.
 nl	Het ging goed.	,,Toen viel ik.''
+nl	Drs. Bakker sprak met Mr. Janssen.	Hij glimlachte.
+nl	Waarom? vroeg Anna.	Ik zweeg.
 pl	To jest prof. Kowalski.	On czeka.
 pl	On czeka.	To jest prof. Kowalski.
 pl	Mieszkam przy ul. Długiej.	Lubię ją.
 pl	Odpowiedział.	- Nie wiem.
+pl	Czy wiesz?	—Tak, wiem.
+pl	Nie wiem.	–Wrócę jutro.
+pl	Kto tam? spytała Maria.	Zapadła cisza.
+pl	„Brawo!” zawołał Jan.	Wstałem.
+pl	Gotowe!	Zawołał mnie do domu.
 pt	A Dra. Silva chegou.	Ela sorriu.
 pt	Ela sorriu.	A Dra. Silva chegou.
 pt	O Exmo. Senhor chegou.	Ele entrou.
+pt	Onde? perguntou Ana.	Saímos.
 ru	На ул. Пушкина тихо.	Уже ночь.
 ru	Уже ночь.	На ул. Пушкина тихо.
 ru	Читайте табл. 2 внимательно.	Затем ответьте.
 ru	Я хотел сказать…	Но он ушёл.
+ru	Длина была 30 см.	Потом он ушёл.
+ru	Дж. Смит пришёл.	Он сел.
 tr	Prof. Demir geldi.	Herkes sustu.
 tr	Herkes sustu.	Prof. Demir geldi.
 tr	Neredesin? diye sordu.	Cevap gelmedi.
+tr	Ona sordu.	-Biliyor musun?
+tr	?imsiniz diye sordu.	Ben sustum.
+tr	Bitti mi?	Gidelim.
+tr	Geldin mi? dediler.	Geldim.
 uk	На вул. Шевченка тихо.	Настала ніч.
 uk	Настала ніч.	На вул. Шевченка тихо.
 uk	Дивіться мал. 8 нижче.	Це приклад.
 uk	Він думав…	Але вже пізно.
+uk	Мр. Морріс увійшов.	Він сів.
 vi	Tôi gặp TS. Minh.	Ông ấy mỉm cười.
 vi	Ông ấy mỉm cười.	Tôi gặp TS. Minh.
 vi	Anh sống ở tp. HCM.	Anh đi làm.
