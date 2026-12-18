@@ -286,45 +286,18 @@ private fun ChaptersList(
     onNavigateToTocEntry: (Int, EpubTocEntry) -> Unit,
     onNavigateToChapter: (Int) -> Unit
 ) {
-    // Chapters the book marks as unlisted keep their place in the reading order but
-    // belong to no TOC row; leaving them in drew those rows as gaps. The book's own
-    // TOC has already dropped the rows that point at them.
-    val effectiveToc = remember(tocEntries, chapters) {
-        tocEntries.ifEmpty {
-            chapters.filter { it.isInToc }.map { EpubTocEntry(it.title, it.absPath, null, it.depth) }
-        }
+    val contents = remember(tocEntries, chapters) { DrawerContents(tocEntries, chapters) }
+    val current = when (renderMode) {
+        RenderMode.PAGINATED -> currentChapterInPaginatedMode ?: -1
+        RenderMode.VERTICAL_SCROLL -> currentChapterIndex
     }
-
-    val currentChapterPath = remember(chapters, currentChapterIndex, currentChapterInPaginatedMode, renderMode) {
-        val idx = when (renderMode) {
-            RenderMode.PAGINATED -> currentChapterInPaginatedMode ?: -1
-            RenderMode.VERTICAL_SCROLL -> currentChapterIndex
-        }
-        chapters.getOrNull(idx)?.absPath
-    }
-
-    // A fragment supplied by the renderer wins; otherwise fall back to the first entry that
-    // points at the current chapter.
-    val activeIndex = remember(effectiveToc, currentChapterPath, activeFragmentId) {
-        val exact = effectiveToc.indexOfFirst {
-            it.absolutePath == currentChapterPath && it.fragmentId == activeFragmentId
-        }
-        if (exact >= 0) {
-            exact
-        } else {
-            effectiveToc.indexOfFirst { it.absolutePath == currentChapterPath }.takeIf { it >= 0 }
-        }
-    }
-
+    val activeIndex = remember(contents, current, activeFragmentId) { contents.active(current, activeFragmentId) }
     io.github.fpqc.doxa.shared.ui.SharedMobileEpubToc(
-        entries = effectiveToc,
+        entries = contents.rows,
         activeIndex = activeIndex,
         onEntryClick = { originalIndex, entry ->
-            if (tocEntries.isEmpty()) {
-                onNavigateToChapter(originalIndex)
-            } else {
-                onNavigateToTocEntry(originalIndex, entry)
-            }
+            val chapter = contents.fallbackChapter(originalIndex)
+            if (chapter != null) onNavigateToChapter(chapter) else onNavigateToTocEntry(originalIndex, entry)
         },
         labelOf = { it.label },
         depthOf = { it.depth },

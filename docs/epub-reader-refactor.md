@@ -9,21 +9,22 @@ flowchart TD
     C --> D["TOC rows and landing points"]
     D --> E["Bookmarks and highlights"]
     E --> F["Vertical restore at short document endings"]
-    F --> G["Next · Image and chapter navigation"]
-    G --> H["Review lifecycle and overlay ownership"]
+    F --> G["Image and chapter navigation"]
+    G --> H["Next · Lifecycle and overlay ownership"]
     H --> I["Signed validation in both modes and settled performance"]
     I --> J["Document boundaries and close the refactor"]
     J -.-> K["Separate menu redesign"]
     classDef done fill:#d9f4ea,stroke:#14876b,color:#083e32
     classDef next fill:#ffebcc,stroke:#c46b0c,color:#6b3806,stroke-width:3px
-    class A,B,C,D,E,F done
-    class G next
+    class A,B,C,D,E,F,G done
+    class H next
 ```
 
 1. **TOC destinations.** EpubTocJump owns row fallback, source markers and native landing lookup. Only missing documents allow parent or adjacent rows. Exact offsets win, vertical can use inline anchors and paginated can land on a page start. The screen owns the current paginator check, scroll, overlay lifetime, spread mapping and jump history. A suspended lookup cannot apply to a replacement paginator or a changed mode. Screen budget reduced from 5,567 to 5,508 lines.
 2. **Saved destinations.** EpubSavedJump replaces the four duplicated bookmark and highlight lookup paths. The screen keeps drawer closing, history and scrolling. Preserve the legacy bookmark locator, vertical locator without a known page, paginated document-start fallback and each mode's chrome behavior.
 3. **Mode handoff.** The active section follows the exact entry until the viewport moves. At a short ending, delay accepting the initial scroll while a visible preceding placeholder loads. A successful load changes the flow and reruns placement. A failed one leaves the fallback usable. When loading a document above a stationary viewport later, retain the first block and scroll offset across the insertion. Only adjust a matching live key. A placeholder becomes one empty item or N blocks and the document gap stays in place. Avoid interrupting an active scroll.
-4. **Next · drawer navigation.** Evaluate image and chapter jumps together. Preserve vertical image TTS relocation cancellation, image ordinal and element identity, paginated same-chapter suppression and the overview return thumbnail. Then review lifecycle and overlay coordination. Keep UI effects in Compose. Close with signed native mode verification and settled interaction comparison. Menu redesign stays separate.
+4. **Drawer navigation.** DrawerContents keeps original file indices alongside synthesized rows. Hidden files and repeated paths no longer redirect a tap or select a different row. Publisher rows retain their original order and fragment priority. Image resolution uses path, element and ordinal. A missing image falls back to page scrolling vertically and document start in the pager. The screen retains the same-document guard, TTS relocation cancellation, history writes, scroll execution and overview return.
+5. **Next · lifecycle and overlays.** Start with the pause, stop, resume and disposal callbacks alongside EpubPositionWrites. Pause flushes the current view synchronously before scheduling any attached speech save. Stop retries the latest position. Resume locates only active followed speech. Disposal cancels autoscroll resumption. Check callback freshness on mode and book changes and avoid holding a paginator in a long-lived observer. Validate background/resume, tab change and process reopen with speech attached and detached. Preserve the distinct disposal and save-before-exit paths. Then review overlay coordination, leaving the hot renderer callback outside Scaffold. Close with signed native mode verification and settled interaction comparison. Menu redesign stays separate.
 
 TOC validation passed architecture, debug and instrumentation builds, 1,712 app tests and 3,223 shared host tests (up to date). Five new tests cover broken paths, missing anchors, two headings on a shared page, mode-specific landing and cancellation. Pixel Test #930 verified the installed debug digest. #931 and #934–935 reached Final with the correct drawer row in both modes. #937–939 restored Opening, paginated mode and the original active book at chapter 3 page 21/22, then restored production focus. Excluded failed setup #925 (incorrect activity namespace).
 
@@ -33,9 +34,11 @@ Vertical restore evidence. Pixel Test #933–934 switched from Final to Opening 
 
 Final vertical build passed architecture, debug and instrumentation builds, 651 focused reader tests and 3,223 up-to-date shared tests. #955 verified the installed debug APK and retained source 12 offset 34,535 across both switches despite the same 378-block prefetch. The 336px-wide reading crop matched the starting page exactly after returning to paginated. #956 repeated the short case and kept Final 1/1 at 100% both ways. No performance claim or active-fling test in this functional pass.
 
+Drawer validation. Architecture, OSS debug and instrumentation builds and 1,723 app tests passed with 3,223 up-to-date shared tests, no failures or skips. The screen fell from 5,567 to 5,350 lines across these navigation checkpoints. The architecture cap follows the measured size. The 655 focused tests include repeated file paths after hidden rows, published fragment priority, image identity and missing targets. Pixel Test #958–964 verified the installed debug digest, Chapter 3 selection, paginated frontispiece and vertical map jumps. Both history returns reached the original passage. After switching back to paginated, the reading area matched the original downsampled capture at page 94/271. Production focus restored. Hidden fallback rows were covered on the JVM only.
+
 ## Integrated sentence boundaries
 
-Doxa fast-forwarded through c173356b and consumes [Heurisplit 489c144](https://github.com/fpqc/heurisplit/commit/489c1449b4131fd016e8ce7ec335c7fc33708ba8) via a [pinned Kotlin module](../third_party/heurisplit/README.md). The [upstream parity run](https://github.com/fpqc/heurisplit/actions/runs/50353551357) checks Kotlin against Rust, C, Zig and Odin. Android packages only the Kotlin library.
+Doxa fast-forwarded through [c173356b](https://github.com/fpqc/doxa/actions/runs/50361648497) and consumes [Heurisplit 489c144](https://github.com/fpqc/heurisplit/commit/489c1449b4131fd016e8ce7ec335c7fc33708ba8) via a [pinned Kotlin module](../third_party/heurisplit/README.md). The [upstream parity run](https://github.com/fpqc/heurisplit/actions/runs/50353551357) checks Kotlin against Rust, C, Zig and Odin. Android packages only the Kotlin library.
 
 SourceText uses one platform sentence iterator per partition with the book language. Heurisplit filters starts and restores selected missing breaks. In English it also folds decorative punctuation into adjacent speech within the same block. It never sees layout, text replacements remain upstream and the original UTF-16 source offsets remain authoritative. Generation 47 rejects older logical and page artifacts. Warm reflow restores stored IDs. Short sentences may still share one synthesis request while Previous and Next use the individual logical sentences.
 

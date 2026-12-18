@@ -2859,24 +2859,38 @@ internal fun EpubReaderHost(
         }
     }
 
-    fun navigateVerticalToImage(image: EpubReaderImageReference) {
+    fun navigateToDrawerItem(index: Int, image: EpubReaderImageReference? = null) {
         scope.launch {
-            recordEpubJump(chapterStartJumpLocator(image.chapterIndex))
-            clearPendingTtsRelocationState("sidebar_image_vertical")
-            val bookPaginator = paginator as? BookPaginator
-            val imagePage = bookPaginator?.findStablePageForImageSource(
-                chapterIndex = image.chapterIndex,
-                sourcePath = image.sourcePath,
-                elementId = image.elementId,
-                ordinalInChapter = image.ordinalInChapter
-            )
-            val targetPage = imagePage?.first
-                ?: bookPaginator?.findStableChapterStartPage(image.chapterIndex)
-            requestNativeVerticalLocatorScroll(
-                locator = imagePage?.second,
-                fallbackPage = targetPage,
-                fallbackChapterIndex = image.chapterIndex
-            )
+            drawerState.close()
+            val mode = currentRenderMode
+            val paged = mode == RenderMode.PAGINATED
+            val book = paginator as? BookPaginator
+            if (image == null && paged && book?.findChapterIndexForPage(currentSpreadFirstBookPage()) == index) return@launch
+            if (image != null && !paged) {
+                recordEpubJump(chapterStartJumpLocator(index))
+                clearPendingTtsRelocationState("sidebar_image_vertical")
+            }
+            if (paged && book != null) navigation.isNavigatingByToc = true
+            try {
+                val target = if (image == null) book?.drawerChapter(index, mode) else book?.drawerImage(image, mode)
+                if (mode != currentRenderMode || (book != null && book !== paginator)) return@launch
+                if (image != null && !paged) {
+                    requestNativeVerticalLocatorScroll(target?.locator, target?.page, index)
+                } else if (target != null) {
+                    val origin = visiblePageReturn
+                    when {
+                        image == null && paged && origin != null -> setSliderJumpOrigin(origin)
+                        target.chapterStart -> recordEpubJump(chapterStartJumpLocator(index).copy(pageIndex = target.page))
+                        else -> paginatedJumpLocatorForPage(target.page, target.locator, allowPageFallback = true)
+                            ?.let { recordEpubJump(it) }
+                    }
+                    if (paged) scrollPaginatedToJumpPage(target.page, target.locator, fallbackToChapterStart = target.chapterStart)
+                    else requestNativeVerticalLocatorScroll(target.locator, target.page, index)
+                }
+                if ((image != null || target != null) && showBars) showBars = false
+            } finally {
+                if (paged && book != null) navigation.isNavigatingByToc = false
+            }
         }
     }
 
@@ -3322,52 +3336,7 @@ internal fun EpubReaderHost(
                 },
                 onTextTabClosed = { tabBookId -> viewModel.closeTab(tabBookId) },
                 onNewTextTab = { showNewTabSheet = true },
-                onNavigateToImage = { image ->
-                    scope.launch {
-                        drawerState.close()
-                        when (currentRenderMode) {
-                            RenderMode.VERTICAL_SCROLL -> {
-                                navigateVerticalToImage(image)
-                            }
-                            RenderMode.PAGINATED -> {
-                                val bookPaginator = paginator as? BookPaginator
-                                if (bookPaginator != null) {
-                                    navigation.isNavigatingByToc = true
-                                    try {
-                                        val imagePage = bookPaginator.findStablePageForImageSource(
-                                            chapterIndex = image.chapterIndex,
-                                            sourcePath = image.sourcePath,
-                                            elementId = image.elementId,
-                                            ordinalInChapter = image.ordinalInChapter
-                                        )
-                                        if (imagePage != null) {
-                                            val (pageIndex, locator) = imagePage
-                                            paginatedJumpLocatorForPage(
-                                                pageIndex = pageIndex,
-                                                targetLocator = locator,
-                                                allowPageFallback = true
-                                            )?.let { recordEpubJump(it) }
-                                            scrollPaginatedToJumpPage(pageIndex, locator)
-                                        } else {
-                                            val fallbackPage = bookPaginator.findStableChapterStartPage(image.chapterIndex)
-                                            if (fallbackPage != null) {
-                                                recordEpubJump(chapterStartJumpLocator(image.chapterIndex).copy(pageIndex = fallbackPage))
-                                                scrollPaginatedToJumpPage(
-                                                    fallbackPage,
-                                                    Locator(image.chapterIndex, 0, 0),
-                                                    fallbackToChapterStart = true
-                                                )
-                                            }
-                                        }
-                                    } finally {
-                                        navigation.isNavigatingByToc = false
-                                    }
-                                }
-                            }
-                        }
-                        if (showBars) showBars = false
-                    }
-                },
+                onNavigateToImage = { navigateToDrawerItem(it.chapterIndex, it) },
                 onDownloadImage = { image ->
                     pendingImageDownload = image
                     imageSaveLauncher.launch(image.suggestedDownloadFileName())
@@ -3379,50 +3348,7 @@ internal fun EpubReaderHost(
                         if (showBars) showBars = false
                     }
                 },
-                onNavigateToChapter = { index ->
-                    scope.launch {
-                        drawerState.close()
-                        when (currentRenderMode) {
-                            RenderMode.VERTICAL_SCROLL -> {
-                                val bookPaginator = paginator as? BookPaginator
-                                val targetPage = bookPaginator?.findStableChapterStartPage(index)
-                                if (targetPage != null) {
-                                    recordEpubJump(chapterStartJumpLocator(index).copy(pageIndex = targetPage))
-                                    requestNativeVerticalLocatorScroll(
-                                        locator = bookPaginator.getLocatorForPage(targetPage) ?: Locator(index, 0, 0),
-                                        fallbackPage = targetPage,
-                                        fallbackChapterIndex = index
-                                    )
-                                    if (showBars) showBars = false
-                                }
-                                return@launch
-                            }
-                            RenderMode.PAGINATED -> {
-                                val bookPaginator = paginator as? BookPaginator
-                                if (bookPaginator != null) {
-                                    val currentFromPager = bookPaginator.findChapterIndexForPage(currentSpreadFirstBookPage())
-                                    if (index != currentFromPager) {
-                                        navigation.isNavigatingByToc = true
-                                        try {
-                                            val targetPage = bookPaginator.findStableChapterStartPage(index)
-                                            if (targetPage != null) {
-                                                val origin = visiblePageReturn
-                                                if (origin != null) setSliderJumpOrigin(origin)
-                                                else recordEpubJump(chapterStartJumpLocator(index).copy(pageIndex = targetPage))
-                                                Timber.tag(TAG_LINK_NAV)
-                                                    .d("[CHAPTER-NAV] source=SIDEBAR_CHAPTER_PAGINATED, from=$currentFromPager, to=$index, page=$targetPage")
-                                                scrollPaginatedToJumpPage(targetPage, Locator(index, 0, 0), fallbackToChapterStart = true)
-                                                if (showBars) showBars = false
-                                            }
-                                        } finally {
-                                            navigation.isNavigatingByToc = false
-                                        }
-                                    }
-                                }
-                            }
-                        }
-                    }
-                },
+                onNavigateToChapter = { navigateToDrawerItem(it) },
                 onNavigateToBookmark = { navigateToSaved(EpubSavedJump(it)) },
                 onNavigateToHighlight = { navigateToSaved(EpubSavedJump(it)) },
                 onDeleteBookmark = { bookmarkToDelete ->
