@@ -88,21 +88,20 @@ internal class SourceArtifacts(cache: File, bookId: String, private val input: B
         spine: SourceSpine, directory: File, current: suspend () -> Boolean,
         verifyLayout: Boolean = false, layout: suspend (SourceDocument, String) -> List<Page>?
     ): IndexedBook? {
-        val key = prepare(spine, directory, 1, originalLayout = layout, verifyLayout = verifyLayout, current = current) ?: return null
-        val records = addresses(key) ?: return null
-        if (records.size != spine.files.size) return null
-        val starts = IntArray(records.size + 1)
-        val textStarts = LongArray(records.size + 1)
+        val starts = IntArray(spine.files.size + 1)
+        val textStarts = LongArray(spine.files.size + 1)
         val targets = spine.navigation.mapNotNull { it.fragmentId }.toSet()
         val anchors = mutableMapOf<Int, List<Pair<String, Int>>>()
-        for ((index, address) in records.withIndex()) {
-            coroutineContext.ensureActive()
-            val pages = cachedPages(address) ?: return null
-            val original = load(index, address) ?: return null
-            textStarts[index + 1] = textStarts[index] + original.logical.text.length
-            anchors[index] = original.anchors.filterKeys { it in targets }.toList()
-            starts[index + 1] = Math.addExact(starts[index], pages.pages.size)
-        }
+        // This pass is ordered and single-worker. Keep only the prefix counts
+        // and requested anchors as each validated source and page map goes by.
+        val key = prepareFiles(spine, directory, 1, originalLayout = layout, verifyLayout = verifyLayout,
+            current = current, onBound = { index, address, ids, pages ->
+                textStarts[index + 1] = textStarts[index] + address.length
+                anchors[index] = ids.filterKeys { it in targets }.toList()
+                starts[index + 1] = Math.addExact(starts[index], pages.pages.size)
+            }) ?: return null
+        val records = addresses(key) ?: return null
+        if (records.size != spine.files.size) return null
         val toc = SourceToc.resolve(spine.files, spine.navigation, emptyList()) {
             anchors[it.index].orEmpty().asSequence()
         }
@@ -112,6 +111,13 @@ internal class SourceArtifacts(cache: File, bookId: String, private val input: B
 
     suspend fun prepare(
         spine: SourceSpine, directory: File, workers: Int,
+        measured: suspend (Int, ByteArray) -> List<Page>? = { _, _ -> null },
+        current: suspend () -> Boolean
+    ) = prepareFiles(spine, directory, workers, measured = measured, current = current)
+
+    private suspend fun prepareFiles(
+        spine: SourceSpine, directory: File, workers: Int,
+        onBound: (Int, SourceAddress, Map<String, Int>, SourcePageMap) -> Unit = { _, _, _, _ -> },
         originalLayout: (suspend (SourceDocument, String) -> List<Page>?)? = null,
         verifyLayout: Boolean = false,
         measured: suspend (Int, ByteArray) -> List<Page>? = { _, _ -> null },
@@ -141,19 +147,19 @@ internal class SourceArtifacts(cache: File, bookId: String, private val input: B
                     require(path.toPath().startsWith(base.toPath()))
                     val bytes = path.readBytes()
                     val html = bytes.toString(Charsets.UTF_8)
-                    val address = prepareFile(file, html, base, if (files.size == 1) workers else 1)
-                    if (originalLayout != null) {
-                        if (verifyLayout || cachedPages(address) == null) {
-                            val pages = originalLayout(file, html) ?: return@async null
-                            ensureActive()
-                            if (!current() || pageMap(index, address, pages) == null) return@async null
-                        }
-                    } else matches[index]?.let { slot ->
-                        if (cachedPages(address) == null) measured(slot, bytes)?.let { pages ->
-                            ensureActive()
-                            if (current()) pageMap(index, address, pages)
-                        }
+                    val (address, ids) = prepareProjection(file, html, base, if (files.size == 1) workers else 1)
+                        .let { it.address to it.raw.anchors }
+                    val cached = if (verifyLayout) null else cachedPages(address)
+                    val map = cached ?: run {
+                        val pages = if (originalLayout != null) originalLayout(file, html)
+                            else matches[index]?.let { measured(it, bytes) }
+                        ensureActive()
+                        if (pages != null && current()) {
+                            // Layout suspends. Revalidate both records before publishing a new binding.
+                            pageMap(index, address, pages)
+                        } else null
                     }
+                    if (originalLayout != null) onBound(index, address, ids, map ?: return@async null)
                     address
                 }
             }.awaitAll().map { it ?: return@coroutineScope null }
@@ -167,9 +173,6 @@ internal class SourceArtifacts(cache: File, bookId: String, private val input: B
     }
 
     private class Prepared(val address: SourceAddress, val raw: LogicalFile, val view: VisibleFile)
-
-    internal suspend fun prepareFile(file: SourceDocument, html: String, directory: File, workers: Int) =
-        prepareProjection(file, html, directory, workers).address
 
     // The reader already decoded and verified both records while preparing the
     // projection. Use the same snapshot instead of reading both files again.

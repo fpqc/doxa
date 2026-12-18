@@ -515,6 +515,8 @@ The single-file reopen has little benefit on either revision. Verify cache admis
 
 **4f.** Random dev seed 4583326902809441064 caught a repeated word in Gutenberg 73455, source 8. Reproduced red with a three-paragraph cell. Stop after transferring the whole tail. Page cache 20 rejects old fragments, processing generation 45 unchanged. The same 178 documents across 12 Gutenberg books now bind, including all 22 pages of the failing source. Full integrated build and tests passed.
 
+**4g.** Build index prefixes and TOC markers while each verified binding is in hand. Release raw records before layout and revalidate on return. Deleting the mask during suspension must still fail the binding. Tightened three file limits and removed two obsolete exceptions. Android 1,698 including local corpus, shared 3,223, architecture, instrumentation compilation, debug and optimized OSS builds passed. All 12 library and 12 Gutenberg samples passed, six of eight W3C examples yielded text with the two known SVG gaps.
+
 ## Android reading surface retirement · decision and validation
 
 Baseline 1271e796 on Doxa supersedes earlier instructions to decompose or improve the browser paths. Freeze the remaining search extraction here. Phases five through eight isolated browser capture, lifetime, turns and exit. Removing those dependencies first avoids splitting them again across search, navigation, speech and overlays. Keep the optimized render callback outside Scaffold, book identity, local pager reads and UI-thread save ordering. Keep shared renderer work easy to merge.

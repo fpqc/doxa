@@ -270,7 +270,16 @@ class SourceArtifactsTest {
         assertEquals(2, book.pageAt(target))
         assertEquals(6, book.pageAt(target.copy(sourceIndex = 2)))
         assertNotEquals(book.sentencesOn(0)?.first()?.sentenceId, book.sentencesOn(4)?.first()?.sentenceId)
-        assertNotNull(store.complete(spine, dir, { true }) { _, _ -> error("warm layout") })
+        val warm = requireNotNull(store.complete(spine, dir, { true }) { _, _ -> error("warm layout") })
+        assertEquals(book.toc.rows, warm.toc.rows)
+        val total = raw.sumOf { it.logical.text.length }
+        for (index in raw.indices) {
+            assertEquals(book.firstPage(index), warm.firstPage(index))
+            val point = SourcePoint(index, 0)
+            val expected = raw.take(index).sumOf { it.logical.text.length } * 100f / total
+            assertEquals(expected, requireNotNull(warm.progress(point)), .00001f)
+            assertEquals(book.progress(point), warm.progress(point))
+        }
         val next = SourceArtifacts(cache, "book", input.copy(styleConfigHash = 11))
         assertNull(next.complete(spine, dir, { true }) { _, _ -> emptyList() })
         var valid = true
