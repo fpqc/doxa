@@ -9,6 +9,8 @@ import com.aryan.reader.paginatedreader.*
 import com.aryan.reader.paginatedreader.data.BookProcessingInput
 import com.aryan.reader.paginatedreader.data.SourceArtifacts
 import com.aryan.reader.paginatedreader.data.projectSourcePages
+import com.aryan.reader.paginatedreader.data.locate
+import com.aryan.reader.paginatedreader.data.point
 import kotlinx.coroutines.runBlocking
 import org.junit.Assert.*
 import org.junit.Rule
@@ -41,6 +43,29 @@ class SourceBindingTest {
         val styler = SharedContentStyler(style, emptyMap(), density, false, Color.White, Color.Black,
             applyThemeToSvg = { it }, embedImagesInSvg = { it })
         return styler.style(blocks).map { Page(listOf(it)) }
+    }
+
+    @Test fun delayedSaveNeedsTheProjectionThatProducedTheBlock() = runBlocking {
+        val dir = temp.newFolder()
+        val cache = temp.newFolder()
+        File(dir, file.path).writeText("""<p>Start</p><p class="wide">Hidden</p><p>Target</p><p>Decoy!</p>""")
+        suspend fun projected(width: Int): com.aryan.reader.paginatedreader.data.IndexedSource {
+            val config = input.copy(constraintsMaxWidth = width,
+                bookCss = mapOf("style" to "@media (max-width: 400px) { p.wide { display: none } }"))
+            val store = SourceArtifacts(cache, "delayed", config)
+            val index = requireNotNull(store.prepare(spine, dir, 1) { true })
+            return requireNotNull(store.load(0, requireNotNull(store.addresses(index)).single()))
+        }
+        val wide = projected(600)
+        val narrow = projected(300)
+        val queued = Locator(0, 2, 1)
+        val point = requireNotNull(wide.point(queued))
+        assertEquals(wide.logical.text.indexOf("Target") + 1, point.offset)
+        assertEquals(point, narrow.point(requireNotNull(narrow.locate(point))))
+        assertEquals(Locator(0, 1, 1), narrow.locate(point))
+        val reboundTooLate = requireNotNull(narrow.point(queued))
+        assertEquals(wide.logical.text.indexOf("Decoy!") + 1, reboundTooLate.offset)
+        assertNotEquals(point, reboundTooLate)
     }
 
     @Test fun nestedListPrecedesTheRestOfItsParentOnPageAndInSpeech() = runBlocking {

@@ -6,6 +6,8 @@ Baseline c17bbbf4. This replaces the standalone chapter-boundary Previous projec
 
 ## Book-wide stream · Stage 3
 
+**Current checkpoint.** 3.1–3.4 integrated. 3.5a conversion tested. See 3.5b below before changing persistence.
+
 Work on Doxa in small, independently tested commits. Update the tracker and report each completed step in chat. Schedule ordinary bugs at the relevant step and tell the owner where they fit. Interrupt for an explicit urgent request. Resolve regressions introduced by the current change before accepting it.
 
 - 3.1 Replace chapter-based service transport. Keep the playback cursor independent of the viewport.
@@ -332,7 +334,7 @@ The owner clarified the interaction after debe8dd7. That interim change stops th
 
 Cover both modes, spreads and overview in tests. On Pixel Test, play across a boundary while attached and again with overview open. Browse away, let speech cross several chunks and a file boundary, verify the chosen view stays put, tap return and let speech cross another page without further input. Verify a second detachment. Check the saved reading position while detached. Prior sessions 596 and 599 verified only staying away and one explicit return. They do not prove automatic following after return.
 
-The 3.1 transport and 3.2 book session are live. The 3.3 attachment change passed paginated and vertical checks. Include spreads and lifecycle persistence in the 3.8 matrix. Next validate Sync in 3.4.
+The 3.1 transport and 3.2 book session are live. The 3.3 attachment change passed paginated and vertical checks. Include spreads and lifecycle persistence in the 3.8 matrix. Sync passed the illustration and vertical retarget checks in 3.4.
 
 ### Issue #1 · interim behavior at debe8dd7, superseded above
 
@@ -375,6 +377,21 @@ Architecture, debug assembly, instrumentation compilation, 659 selected app test
 Map displayed block offsets through their slice origin and visibility runs. Only reading callers may explicitly request a nearby landing for a hidden point. Exact lookup returns no match for hidden text. Preserve illustrated objects and generated punctuation anchors. Accumulate full logical lengths as Long while validating the index. Use the existing 0–100 progress convention including the final-page override.
 
 Debug build, architecture check, Android test compilation, 660 selected app tests and 3,223 shared tests passed. The host test compares a wide and narrow projection, a hidden paragraph, a quoted passage, an illustration and out-of-range inputs. Persistence still uses the original-file block namespace. No disk format or reader behavior change here.
+
+### 3.5b · larger change required before enabling source saves
+
+Stopped at the live persistence boundary under the larger-change rule. No new stored records were enabled. This is a correctness problem for fresh saves even with the old-data migration waiver.
+
+**Evidence.** SourceBindingTest.delayedSaveNeedsTheProjectionThatProducedTheBlock projects the same file at 600 and 300 px. When the second paragraph disappears, native locator (0, 2, 1) remains valid but changes from Target to Decoy! Capturing the authored point with the original projection and restoring it with the new one yields (0, 1, 1) in Target. The test isolates this aliasing. It does not claim an observed corrupt Room write. The debug build, architecture check, Android test compilation, 661 selected app and 3,223 shared tests passed without skips.
+
+**Why the planned converter is insufficient.** EpubPositionWrites retains only the displayed locator and CFI. AppNavigation passes EpubQuoteMigration.store to MainViewModel.saveEpubReadingPosition, which can run later in the per-URI queue. A renderer switch can already have cleared the paginator. In the other direction QuoteOpening currently resolves the position, bookmarks and highlights before either renderer has supplied its actual media environment. Waiting for the paginator inside QuoteOpening would prevent its own creation. Reconstructing the mask from display metrics fails in split screen. BookSpeech and the service also need a coordinated update for an actual change of visible text. An already queued local utterance or prefetched cloud item can refer to hidden content. The existing service start command resets playback.
+
+**Next dependency order**
+
+1. Capture the immutable source and mask identity with each position at the producing surface, including reconfiguration, tab close, pending flush and mode switch. Carry it through the existing ordered save queue without retaining the screen or guessing from a replacement paginator. Preserve the last exact point on unresolved reads.
+2. Split opening into a source-only seed and an exact landing against the actual native projection. Gate first writes until that landing, with cancellation for replacement books and newer requests. Add a versioned source namespace to SourceResume and the library-search history seed together. No reuse of the source-block tag. Keep hidden anchors exact when a nearby visible reading landing is needed.
+3. Test a delayed save across resize, split-screen entry, immediate exit, tab switch and a cold reopen in each renderer. Verify that a font-only change leaves current audio untouched. Bind a changed mask to an active playback request and invalidate obsolete lookahead without replaying the current sentence.
+4. Continue 3.6–3.8, including authored audio, spread following, detached reading position and long-book checks. Only then run 3.9. Keep the old infrastructure through the optimized comparison.
 
 ## Android reading surface retirement · decision and validation
 
