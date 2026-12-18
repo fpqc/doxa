@@ -60,6 +60,7 @@ internal class EpubSearchSession(
     private var request = 0L
     private var queryJob: Job? = null
 
+    var sliderHeightPx by mutableStateOf(0)
     var readingSpread by mutableStateOf<Int?>(null)
         private set
 
@@ -70,7 +71,7 @@ internal class EpubSearchSession(
         canRead: () -> Boolean,
         hideBars: () -> Unit,
     ) {
-        if (!state.isSearchActive || state.currentSearchResultIndex !in state.searchResults.indices) return
+        if (!state.isSearchActive) return
         if (move) interrupt()
         navigation = scope.launch {
             if (move) scroll(spread)
@@ -80,7 +81,7 @@ internal class EpubSearchSession(
     }
 
     fun readPreview(spread: Int): Boolean {
-        if (!state.isSearchActive || state.currentSearchResultIndex !in state.searchResults.indices) return false
+        if (!state.isSearchActive) return false
         autoFocus = false
         readingSpread = spread
         state.isSearchActive = false

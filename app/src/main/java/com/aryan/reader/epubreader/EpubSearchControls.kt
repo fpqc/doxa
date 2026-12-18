@@ -115,6 +115,7 @@ internal fun EpubReaderSearchOverlay(
     onDone: (Int) -> Unit,
     visiblePage: () -> Int,
     bottomInset: androidx.compose.ui.unit.Dp,
+    abovePreview: Boolean,
 ) {
     val state = session.state
     if (!state.isSearchActive) return
@@ -127,7 +128,19 @@ internal fun EpubReaderSearchOverlay(
         focus.clearFocus()
         onNavigateResult(i)
     }
-    if (state.showSearchResultsPanel) {
+    // Use the free space below the search field when the slider occupies
+    // the bottom of the overview. Keep the last line of the preview readable.
+    fun BoxScope.strip() = if (abovePreview) Modifier.align(Alignment.TopCenter).padding(top = SharedReaderEpubTopBarHeight)
+        else Modifier.align(Alignment.BottomCenter)
+    if (state.showSearchResultsPanel && hits.isEmpty() && !state.isSearchInProgress) {
+        Box(Modifier.fillMaxSize()) {
+            Surface(strip().fillMaxWidth()) {
+                Text(stringResource(if (session.failed) R.string.epub_query_failed else R.string.epub_query_empty),
+                    Modifier.padding(bottom = bottomInset).padding(16.dp)
+                        .semantics { liveRegion = LiveRegionMode.Polite })
+            }
+        }
+    } else if (state.showSearchResultsPanel) {
         Surface(Modifier.padding(top = SharedReaderEpubTopBarHeight).fillMaxSize()) {
             Column(Modifier.padding(bottom = bottomInset)) {
                 Row(Modifier.fillMaxWidth().heightIn(min = 48.dp).padding(horizontal = 24.dp)
@@ -138,13 +151,6 @@ internal fun EpubReaderSearchOverlay(
                         CircularProgressIndicator(Modifier.size(24.dp))
                     } else if (!session.failed) {
                         Text(pluralStringResource(R.plurals.library_content_search_match_count, hits.size, hits.size))
-                    }
-                }
-                if (hits.isEmpty() && !state.isSearchInProgress) {
-                    Column(Modifier.fillMaxWidth().padding(32.dp), horizontalAlignment = Alignment.CenterHorizontally) {
-                        Icon(Icons.Default.Search, null, Modifier.size(72.dp), tint = MaterialTheme.colorScheme.primary)
-                        Spacer(Modifier.height(16.dp))
-                        Text(stringResource(if (session.failed) R.string.epub_query_failed else R.string.epub_query_empty))
                     }
                 }
                 LazyColumn(state = session.list) {
@@ -182,7 +188,7 @@ internal fun EpubReaderSearchOverlay(
     } else if (index in hits.indices) {
         val hit = hits[index]
         Box(Modifier.fillMaxSize()) {
-            Surface(Modifier.fillMaxWidth().align(Alignment.BottomCenter)) {
+            Surface(strip().fillMaxWidth()) {
                 Column(Modifier.padding(bottom = bottomInset).semantics { liveRegion = LiveRegionMode.Polite },
                     horizontalAlignment = Alignment.CenterHorizontally) {
                     val location = if (session.dragged) {

@@ -17,6 +17,29 @@ class EpubSearchSessionTest {
     private fun hit(query: String, ordinal: Int) =
         SearchResult(1, "Section", AnnotatedString(query), query, ordinal, 0)
 
+    @Test fun pageTapCanTemporarilyHideAnEmptySearch() = runTest {
+        val session = EpubSearchSession(this) { emptyList() }
+        session.open(null, null)
+        var hidden = false
+        session.enterPreview(4, false, { error("center") }, { true }) { hidden = true }
+        testScheduler.advanceUntilIdle()
+        assertTrue(hidden)
+        assertFalse(session.state.isSearchActive)
+        session.resumeMatch(4)
+        assertTrue(session.state.isSearchActive)
+        session.draft = "absent"
+        session.submit()
+        testScheduler.advanceUntilIdle()
+        assertTrue(session.readPreview(4))
+        session.resumeMatch(4)
+        assertEquals("absent", session.draft)
+        assertTrue(session.readPreview(4))
+        session.settleReading(5)
+        session.resumeMatch(5)
+        assertFalse(session.state.isSearchActive)
+        assertEquals("", session.draft)
+    }
+
     @Test fun draftAndClearPreserveSelectionOriginAndList() = runTest {
         val calls = mutableListOf<String>()
         val session = EpubSearchSession(this) { calls += it; listOf(hit(it, 0), hit(it, 1)) }

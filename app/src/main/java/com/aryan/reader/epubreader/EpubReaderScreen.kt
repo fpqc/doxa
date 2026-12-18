@@ -112,6 +112,7 @@ import androidx.compose.runtime.snapshotFlow
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.BiasAlignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.layout.onSizeChanged
 import androidx.compose.ui.draw.alpha
 import androidx.compose.ui.draw.drawBehind
 import androidx.compose.ui.focus.FocusRequester
@@ -225,7 +226,6 @@ import com.aryan.reader.saveEpubRightToLeftPagination
 import com.aryan.reader.saveReaderThemeId
 import com.aryan.reader.saveReaderSliderToggled
 import com.aryan.reader.saveTtsReplacementPreferences
-import com.aryan.reader.shouldRenderReaderSlider
 import com.aryan.reader.shared.ReaderBookReplacementPreferences
 import com.aryan.reader.shared.ReaderTtsReplacementPreferences
 import com.aryan.reader.shared.ReaderLocator as SharedReaderLocator
@@ -1140,11 +1140,8 @@ internal fun EpubReaderHost(
     val returnBookPage = resolvedReturnPage ?: overviewReturn?.position?.let { position ->
         (paginator as? BookPaginator)?.chapterStartPageIndices?.get(position.chapter)?.plus(position.offset)
     }
-    val epubSliderChromeVisible = shouldRenderReaderSlider(
-        isToggledOn = isPageSliderVisible,
-        isBottomChromeVisible = showBars,
-        isSearchActive = searchState.isSearchActive
-    ) && isEpubSliderReady && !navigation.showFormatAdjustmentBars
+    val epubSliderChromeVisible = isPageSliderVisible && showBars &&
+        isEpubSliderReady && !navigation.showFormatAdjustmentBars
     val speakerPlayer = remember(context, scope) {
         SpeakerSamplePlayer(context, scope, getAuthToken = { viewModel.getAuthToken() })
     }
@@ -4058,7 +4055,8 @@ internal fun EpubReaderHost(
                 pageInfoBarHeight = pageInfoBarHeight,
                 colors = epubReaderSliderColors,
                 motionPolicy = motionPolicy,
-                modifier = Modifier.align(Alignment.BottomCenter),
+                modifier = Modifier.align(Alignment.BottomCenter)
+                    .onSizeChanged { search.sliderHeightPx = it.height },
                 currentJumpLocator = { currentEpubJumpLocator() },
                 recordJump = { target, origin -> recordEpubJump(target, origin) },
                 jumpTargetForPage = { page -> sliderJumpTargetForPage(page) },
@@ -4542,14 +4540,16 @@ internal fun EpubReaderHost(
                     )
                 }
 
-                Box(modifier = Modifier.fillMaxSize()) {
+                val searchInset = if (epubSliderChromeVisible) with(density) { search.sliderHeightPx.toDp() } else 0.dp
+                Box(modifier = Modifier.fillMaxSize().padding(bottom = searchInset)) {
                     EpubReaderSearchOverlay(
                         session = search,
                         book = paginator as? BookPaginator,
                         onNavigateResult = searchActions.preview,
                         onDone = searchActions.done,
                         visiblePage = searchActions.visiblePage,
-                        bottomInset = bottomPadding,
+                        abovePreview = epubSliderChromeVisible && pageOverviewOpen,
+                        bottomInset = if (searchInset > 0.dp) 0.dp else bottomPadding,
                     )
                 }
 
