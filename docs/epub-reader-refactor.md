@@ -10,13 +10,14 @@ flowchart TD
     D --> E["Bookmarks and highlights"]
     E --> F["Vertical restore at short document endings"]
     F --> G["Image and chapter navigation"]
-    G --> H["Next · Lifecycle and overlay ownership"]
+    G --> L["Reader lifecycle"]
+    L --> H["Next · Position capture and overlay ownership"]
     H --> I["Signed validation in both modes and settled performance"]
     I --> J["Document boundaries and close the refactor"]
     J -.-> K["Separate menu redesign"]
     classDef done fill:#d9f4ea,stroke:#14876b,color:#083e32
     classDef next fill:#ffebcc,stroke:#c46b0c,color:#6b3806,stroke-width:3px
-    class A,B,C,D,E,F,G done
+    class A,B,C,D,E,F,G,L done
     class H next
 ```
 
@@ -24,7 +25,10 @@ flowchart TD
 2. **Saved destinations.** EpubSavedJump replaces the four duplicated bookmark and highlight lookup paths. The screen keeps drawer closing, history and scrolling. Preserve the legacy bookmark locator, vertical locator without a known page, paginated document-start fallback and each mode's chrome behavior.
 3. **Mode handoff.** The active section follows the exact entry until the viewport moves. At a short ending, delay accepting the initial scroll while a visible preceding placeholder loads. A successful load changes the flow and reruns placement. A failed one leaves the fallback usable. When loading a document above a stationary viewport later, retain the first block and scroll offset across the insertion. Only adjust a matching live key. A placeholder becomes one empty item or N blocks and the document gap stays in place. Avoid interrupting an active scroll.
 4. **Drawer navigation.** DrawerContents keeps original file indices alongside synthesized rows. Hidden files and repeated paths no longer redirect a tap or select a different row. Publisher rows retain their original order and fragment priority. Image resolution uses path, element and ordinal. A missing image falls back to page scrolling vertically and document start in the pager. The screen retains the same-document guard, TTS relocation cancellation, history writes, scroll execution and overview return.
-5. **Next · lifecycle and overlays.** Start with the pause, stop, resume and disposal callbacks alongside EpubPositionWrites. Pause flushes the current view synchronously before scheduling any attached speech save. Stop retries the latest position. Resume locates only active followed speech. Disposal cancels autoscroll resumption. Check callback freshness on mode and book changes and avoid holding a paginator in a long-lived observer. Validate background/resume, tab change and process reopen with speech attached and detached. Preserve the distinct disposal and save-before-exit paths. Then review overlay coordination, leaving the hot renderer callback outside Scaffold. Close with signed native mode verification and settled interaction comparison. Menu redesign stays separate.
+5. **Lifecycle.** ReaderPositionEffects uses current book callbacks even on disposal. ReaderPositionObserver flushes on pause before starting any attached speech save, retries on stop, cancels obsolete work on resume or detach and locates only followed speech. A lifecycle owner change detaches the observer without running the separate book cleanup. The independent Sync binding stays in place.
+6. **Next · position capture.** Share the measured page calculation across autosave, tab capture and exit. Keep the exact reflow fallback, vertical viewport precedence, main-thread emission and the annotation and save barriers before reopening a tab. Then review overlay coordination and leave the hot renderer callback outside Scaffold. Close with signed native mode verification and settled interaction comparison. Menu redesign stays separate.
+
+Lifecycle validation. Replaced two assertions tied to the old observer location with wiring checks and added four lifecycle tests covering suspended saves, detachment, callback freshness, stop and resume. Architecture (5,309 screen lines), both debug APKs, 659 reader tests and 3,223 up-to-date shared tests passed. Pixel Test #967–975 matched the original reading crop at 336px width after Home, process restart and a tab round trip. Attached speech retained the highlight. Detached browsing stayed on Final while device speech was in Opening. Restored Sync, stopped speech, restored both pages and returned production to the foreground.
 
 TOC validation passed architecture, debug and instrumentation builds, 1,712 app tests and 3,223 shared host tests (up to date). Five new tests cover broken paths, missing anchors, two headings on a shared page, mode-specific landing and cancellation. Pixel Test #930 verified the installed debug digest. #931 and #934–935 reached Final with the correct drawer row in both modes. #937–939 restored Opening, paginated mode and the original active book at chapter 3 page 21/22, then restored production focus. Excluded failed setup #925 (incorrect activity namespace).
 

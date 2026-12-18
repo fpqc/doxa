@@ -7,24 +7,23 @@ import java.io.File
 class EpubReaderPositionDurabilityTest {
 
     @Test
-    fun `lifecycle observer flushes the resolved position on pause and stop`() {
-        val source = readEpubReaderScreenSource()
-        val observer = source.substringAfter("val observer = LifecycleEventObserver")
-            .substringBefore("lifecycleOwner.lifecycle.addObserver(observer)")
-
-        assertTrue(observer.contains("Lifecycle.Event.ON_PAUSE"))
-        assertTrue(observer.contains("Lifecycle.Event.ON_STOP"))
-        assertTrue(observer.contains("latestFlushInMemoryReadingPosition(\"lifecycle_pause\")"))
-        assertTrue(observer.contains("latestFlushInMemoryReadingPosition(\"lifecycle_stop\")"))
+    fun screenBindsCurrentPositionAndSpeechToTheReaderLifecycle() {
+        val screen = readEpubReaderScreenSource()
+        val binding = screen.substringAfter("ReaderPositionEffects(").substringBefore("val runRecap =")
+        assertTrue(binding.contains("flush = ::flushInMemoryReadingPosition"))
+        assertTrue(binding.contains("followsSpeech = followsSpeech && isActiveReaderTtsForCurrentBook()"))
+        val effects = readSource("epubreader/EpubReaderLifecycle.kt")
+        assertTrue(effects.contains("lifecycle.addObserver(observer)"))
+        assertTrue(effects.contains("observer.detach(lifecycle)"))
     }
 
     @Test
-    fun `reader teardown flushes the resolved position`() {
-        val source = readEpubReaderScreenSource()
-        val dispose = source.substringAfter("DisposableEffect(Unit) {")
-            .substringBefore("val runRecap =")
-
-        assertTrue(dispose.contains("flushInMemoryReadingPosition(\"reader_dispose\")"))
+    fun disposalFlushesTheLatestSurfaceAndCancelsAutoScroll() {
+        val effects = readSource("epubreader/EpubReaderLifecycle.kt")
+        assertTrue(effects.contains("val latest by rememberUpdatedState(actions)"))
+        val dispose = effects.substringAfter("DisposableEffect(Unit) {")
+        assertTrue(dispose.contains("latest.flush(\"reader_dispose\")"))
+        assertTrue(dispose.contains("latest.cancelAutoScrollResume()"))
     }
 
     @Test

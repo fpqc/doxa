@@ -2255,7 +2255,6 @@ internal fun EpubReaderHost(
         }
     }
 
-    val latestChapterIndex by rememberUpdatedState(currentChapterIndex)
 
     LaunchedEffect(ttsState.bookTitle, ttsState.chapterIndex, ttsState.sourceCfi, ttsState.playbackSource) {
         if (!hasQueuedInitialTtsLocate && isActiveReaderTtsForCurrentBook()) {
@@ -2297,59 +2296,19 @@ internal fun EpubReaderHost(
         }
     }
 
-    val lifecycleOwner = LocalLifecycleOwner.current
-    val latestFlushInMemoryReadingPosition by rememberUpdatedState<(String) -> Unit>({ reason ->
-        flushInMemoryReadingPosition(reason)
-    })
-    val latestFollowSpeech by rememberUpdatedState(followsSpeech && isActiveReaderTtsForCurrentBook())
-    val latestSaveActiveTtsPosition by rememberUpdatedState<suspend (String) -> Boolean>({ reason ->
-        saveActiveTtsPosition(reason)
-    })
-    val latestQueueLifecycleTtsLocate by rememberUpdatedState({
-        queuePendingTtsLocate(TTS_LOCATE_REASON_LIFECYCLE_RESUME)
-    })
-
-    DisposableEffect(lifecycleOwner) {
-        val observer = LifecycleEventObserver { _, event ->
-            when (event) {
-                Lifecycle.Event.ON_PAUSE -> {
-                    latestFlushInMemoryReadingPosition("lifecycle_pause")
-                    if (latestFollowSpeech) {
-                        scope.launch { latestSaveActiveTtsPosition("lifecycle_pause") }
-                    }
-                }
-
-                Lifecycle.Event.ON_STOP -> {
-                    // ON_PAUSE is not guaranteed to reach the persistence layer before Android
-                    // freezes the process, so the last in-memory position is written again here.
-                    latestFlushInMemoryReadingPosition("lifecycle_stop")
-                }
-
-                Lifecycle.Event.ON_RESUME -> {
-                    if (latestFollowSpeech) {
-                        latestQueueLifecycleTtsLocate()
-                    }
-                }
-
-                else -> Unit
+    ReaderPositionEffects(
+        syncLifecycle, scope,
+        ReaderLifecycleActions(
+            followsSpeech = followsSpeech && isActiveReaderTtsForCurrentBook(),
+            flush = ::flushInMemoryReadingPosition,
+            saveSpeech = { reason -> saveActiveTtsPosition(reason) },
+            locateSpeech = { queuePendingTtsLocate(TTS_LOCATE_REASON_LIFECYCLE_RESUME) },
+            cancelAutoScrollResume = {
+                autoScrollResumeJob.value?.cancel()
+                autoScrollResumeJob.value = null
             }
-        }
-
-        lifecycleOwner.lifecycle.addObserver(observer)
-
-        onDispose {
-            lifecycleOwner.lifecycle.removeObserver(observer)
-        }
-    }
-
-    DisposableEffect(Unit) {
-        onDispose {
-            Timber.d("Disposing reader. Last known chapter was ${latestChapterIndex}. Position saved periodically.")
-            flushInMemoryReadingPosition("reader_dispose")
-            autoScrollResumeJob.value?.cancel()
-            autoScrollResumeJob.value = null
-        }
-    }
+        )
+    )
 
     val runRecap = { chapterIdx: Int, charLimit: Int ->
         showAiHubSheet = true
