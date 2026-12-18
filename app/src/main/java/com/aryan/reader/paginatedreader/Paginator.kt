@@ -1540,7 +1540,6 @@ private suspend fun splitStackedTableRow(
     val part1Content = mutableListOf<ContentBlock>()
     val part2Content = mutableListOf<ContentBlock>()
     var consumedHeight = 0
-    var splitOccurred = false
     val cellConstraints = constraints.copy(maxWidth = constraints.maxWidth.coerceAtLeast(0))
 
     val measurableContent = cell.contentForStackedPaginationMeasurement()
@@ -1548,11 +1547,6 @@ private suspend fun splitStackedTableRow(
     val cellHeaderStyle = headerStyle.copy(textAlign = TextAlign.Left)
     for ((index, child) in measurableContent.withIndex()) {
         coroutineContext.ensureActive()
-        if (splitOccurred) {
-            part2Content.add(child)
-            continue
-        }
-
         val childHeight = measureBlockHeight(
             block = child,
             textMeasurer = textMeasurer,
@@ -1591,10 +1585,10 @@ private suspend fun splitStackedTableRow(
         if (part1Content.isEmpty()) return null
         part2Content.add(child)
         part2Content.addAll(measurableContent.drop(index + 1))
-        splitOccurred = true
+        break
     }
 
-    if (!splitOccurred || part1Content.isEmpty() || part2Content.isEmpty()) return null
+    if (part1Content.isEmpty() || part2Content.isEmpty()) return null
     return listOf(cell.copy(content = part1Content)) to listOf(cell.withoutStackedDramaCellTopGap().copy(content = part2Content))
 }
 private suspend fun splitTextContentBlock(

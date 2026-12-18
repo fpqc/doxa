@@ -513,6 +513,8 @@ The single-file reopen has little benefit on either revision. Verify cache admis
 
 **4e.** Removed paginator chapter speech construction. Midword page splits, lowercase continuations, resumed chunk boundaries, quote offsets and off-main dispatch now exercise stream code. The audiobook converter remains in service. Debug assembly, architecture, instrumentation compile and focused Android and shared suites passed.
 
+**4f.** Random dev seed 4583326902809441064 caught a repeated word in Gutenberg 73455, source 8. Reproduced red with a three-paragraph cell. Stop after transferring the whole tail. Page cache 20 rejects old fragments, processing generation 45 unchanged. The same 178 documents across 12 Gutenberg books now bind, including all 22 pages of the failing source. Full integrated build and tests passed.
+
 ## Android reading surface retirement · decision and validation
 
 Baseline 1271e796 on Doxa supersedes earlier instructions to decompose or improve the browser paths. Freeze the remaining search extraction here. Phases five through eight isolated browser capture, lifetime, turns and exit. Removing those dependencies first avoids splitting them again across search, navigation, speech and overlays. Keep the optimized render callback outside Scaffold, book identity, local pager reads and UI-thread save ordering. Keep shared renderer work easy to merge.

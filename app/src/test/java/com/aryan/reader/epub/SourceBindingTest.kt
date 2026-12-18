@@ -1,9 +1,13 @@
 package com.aryan.reader.epub
 
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.text.AnnotatedString
+import androidx.compose.ui.text.TextMeasurer
 import androidx.compose.ui.text.TextStyle
+import androidx.compose.ui.text.font.createFontFamilyResolver
 import androidx.compose.ui.unit.Constraints
 import androidx.compose.ui.unit.Density
+import androidx.compose.ui.unit.LayoutDirection
 import androidx.compose.ui.unit.sp
 import com.aryan.reader.paginatedreader.*
 import com.aryan.reader.epubreader.searchVisible
@@ -25,6 +29,9 @@ import com.aryan.reader.paginatedreader.data.locate
 import com.aryan.reader.paginatedreader.data.point
 import com.aryan.reader.paginatedreader.data.LayoutSources
 import com.aryan.reader.paginatedreader.data.CapturedPosition
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.test.resetMain
+import kotlinx.coroutines.test.setMain
 import kotlinx.coroutines.runBlocking
 import org.junit.Assert.*
 import org.junit.Rule
@@ -32,6 +39,7 @@ import org.junit.Test
 import org.junit.rules.TemporaryFolder
 import org.junit.runner.RunWith
 import org.robolectric.RobolectricTestRunner
+import org.robolectric.RuntimeEnvironment
 import org.robolectric.annotation.Config
 import java.io.File
 import java.util.Base64
@@ -308,6 +316,34 @@ class SourceBindingTest {
             assertTrue(mask.delete())
             pages
         })
+    }
+
+    @OptIn(kotlinx.coroutines.ExperimentalCoroutinesApi::class)
+    @Test fun stackedTableBreakKeepsEachRemainingParagraphExactlyOnce() {
+        Dispatchers.setMain(kotlinx.coroutines.test.UnconfinedTestDispatcher())
+        try {
+            runBlocking {
+                val density = Density(1f)
+                val style = TextStyle(fontSize = 16.sp, lineHeight = 24.sp, color = Color.Black)
+                val fonts = createFontFamilyResolver(RuntimeEnvironment.getApplication())
+                val provider = SuspendingAndroidBlockMeasurementProvider(
+                    TextMeasurer(fonts, density, LayoutDirection.Ltr), Constraints(maxWidth = 400, maxHeight = 480),
+                    style, density, 1f)
+                fun cell(vararg texts: String) = TableCell(content = texts.map {
+                    ParagraphBlock(content = AnnotatedString(it), blockIndex = it.hashCode())
+                }, style = CssStyle())
+                val rows = listOf(listOf(cell("First", "Second", "Third"))) +
+                    List(8) { listOf(cell("A long illustration caption number $it")) }
+                val table = TableBlock(rows = rows, blockIndex = 0)
+                fun text(block: TableBlock) = block.rows.flatten().flatMap { it.content }
+                    .map { (it as ParagraphBlock).content.text }
+                val (head, tail) = requireNotNull(provider.split(table, 36))
+                assertEquals(listOf("First"), text(head))
+                assertEquals(text(table), text(head) + text(tail))
+            }
+        } finally {
+            Dispatchers.resetMain()
+        }
     }
 
     @Test fun imageOnlySourceRetainsItsPlaceInTheBook() = runBlocking {
