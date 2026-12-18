@@ -569,6 +569,8 @@ Next move TOC row fallback and destination lookup out of the host. Keep overview
 
 Host extraction paused on experiment/sentence-boundaries at 1d57add8. See [offline results and setup](../scripts/sentence_probe/README.md). Pixel Test #907 and #911–914 validated the current splitter and measured a test-only CPU model. The speech-rule veto led the weighted English challenge, with no advantage over plain ICU on two independent fiction texts. Keep production unchanged while evaluating. No runtime or models bundled in Doxa.
 
+**English veto experiment 80f237c6, test sources only.** Pixel Test #916 and #917 and desktop ICU4J yielded zero extra and four missed splits on the 64 development passages. Across 563 labeled GUM paragraphs, extra/missed fell from 32/65 to 31/47. The six-worker EPUB sweep finished 17,987 inventory books in 193.5 s plus 16 supplementary fixtures separately. See [method and limitations](../scripts/sentence_probe/README.md#english-context-veto). Review disagreements before any production integration. TOC extraction remains paused on Doxa.
+
 ## Android reading surface retirement · decision and validation
 
 Baseline 1271e796 on Doxa supersedes earlier instructions to decompose or improve the browser paths. Freeze the remaining search extraction here. Phases five through eight isolated browser capture, lifetime, turns and exit. Removing those dependencies first avoids splitting them again across search, navigation, speech and overlays. Keep the optimized render callback outside Scaffold, book identity, local pager reads and UI-thread save ordering. Keep shared renderer work easy to merge.

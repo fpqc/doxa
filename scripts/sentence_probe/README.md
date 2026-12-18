@@ -22,7 +22,7 @@ The veto removes existing boundaries only at short capitalized words or dotted i
 
 ## Cost
 
-Pixel Test #911Ã¢â‚¬â€œ913 ran the English model in debug instrumentation with ONNX Runtime Android 1.32.0 CPU, one intra/inter-op thread, separate instrumentation processes. Setup took 124, 107 and 94 ms. After 10 warmups, 100 calls per size included tensor creation and reading the float buffer. The median of run medians was 5.64 / 10.97 / 21.09 ms for 128 / 256 / 500 padded bytes. Corresponding median p95 was 5.74 / 11.12 / 21.28 ms. These are isolated timings, excluding book parsing, feature selection, scheduling and text conversion. No GPU, energy or reader frame measurements. Pre-load PSS was unstable. Two runs gained about 44 MiB from before setup to after inference, one gained 87 MiB. Do not interpret this as a precise model footprint.
+Pixel Test #911–913 ran the English model in debug instrumentation with ONNX Runtime Android 1.32.0 CPU, one intra/inter-op thread, separate instrumentation processes. Setup took 124, 107 and 94 ms. After 10 warmups, 100 calls per size included tensor creation and reading the float buffer. The median of run medians was 5.64 / 10.97 / 21.09 ms for 128 / 256 / 500 padded bytes. Corresponding median p95 was 5.74 / 11.12 / 21.28 ms. These are isolated timings, excluding book parsing, feature selection, scheduling and text conversion. No GPU, energy or reader frame measurements. Pre-load PSS was unstable. Two runs gained about 44 MiB from before setup to after inference, one gained 87 MiB. Do not interpret this as a precise model footprint.
 
 The uncompressed native libraries in the test APK total 36,399,584 bytes for ARM64 and 25,852,580 bytes for ARMv7. Model asset 4,063,047 bytes, 3,782,717 compressed. The test APK also includes x86 targets. A reduced operator build could be smaller. The ordinary test APK was restored in #914.
 
@@ -44,15 +44,15 @@ Run `python scripts/sentence_probe/compare.py --pixel build/sbd/pixel.txt`. Omit
 
 ## English context veto
 
-Use `python scripts/sentence_probe/compare.py --pixel build/sbd/pixel.txt --all-genres --errors` with a JDK on PATH. The comparison compiles the same test-only Java filter used in Android instrumentation. Pixel Test #916â€“917 verified the original fixture. The additional Android assertions check decisions independently of the platform's own candidate list. There is no production integration or model dependency.
+Use `python scripts/sentence_probe/compare.py --pixel build/sbd/pixel.txt --all-genres --errors` with a JDK on PATH. The comparison compiles the same test-only Java filter used in Android instrumentation. Pixel Test #916–917 verified the original fixture. The additional Android assertions check decisions independently of the platform's own candidate list. There is no production integration or model dependency.
 
 The earlier speech veto tested short capitalized tokens and dotted uppercase initials only. It missed volume numbers (vol. II), lowercase abbreviations (e.g. Apples) and two speech attributions after quoted ! and ?. It also vetoed real endings after short names. The new candidate uses English ICU standard filtering followed by recognized titles, initials, reference markers followed by numbers, e.g./i.e. and common attribution words. It preserves every source character and only removes proposed breaks. Do not apply these English rules to other languages.
 
-| Sample | Old extra / missed | New extra / missed | Old â†’ new loss |
+| Sample | Old extra / missed | New extra / missed | Old → new loss |
 | --- | ---: | ---: | ---: |
-| 64 development passages | 4 / 12 | 0 / 4 | 7.6 â†’ 1.2 |
-| 45 GUM fiction paragraphs | 1 / 8 | 0 / 8 | 3.4 â†’ 2.4 |
-| 518 additional GUM paragraphs | 31 / 57 | 31 / 39 | 48.1 â†’ 42.7 |
+| 64 development passages | 4 / 12 | 0 / 4 | 7.6 → 1.2 |
+| 45 GUM fiction paragraphs | 1 / 8 | 0 / 8 | 3.4 → 2.4 |
+| 518 additional GUM paragraphs | 31 / 57 | 31 / 39 | 48.1 → 42.7 |
 
 The development cases and fiction errors informed the filter. The other genres were first scored after writing it. Remaining challenge misses involve street addresses ending in St. twice, U.S. followed by Army and a standalone A. before B. The additional genres expose bracketed citations, numbered lists, legal cases and disputed spoken punctuation. Do not assume zero errors in books.
 
