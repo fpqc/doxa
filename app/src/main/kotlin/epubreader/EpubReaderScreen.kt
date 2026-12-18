@@ -27,17 +27,14 @@ package io.github.fpqc.doxa.epubreader
 import io.github.fpqc.doxa.paginatedreader.data.CapturedPosition
 import io.github.fpqc.doxa.SourceResume
 import io.github.fpqc.doxa.isModBuild
-import androidx.lifecycle.withResumed
 import io.github.fpqc.doxa.tts.ReaderSpeechRequests
 import kotlinx.serialization.ExperimentalSerializationApi
 
-import android.Manifest
 import android.annotation.SuppressLint
 import android.app.Activity
 import android.content.Intent
 import android.content.Context
 import androidx.compose.foundation.interaction.DragInteraction
-import android.content.pm.PackageManager
 import android.media.AudioManager
 import android.net.Uri
 import android.os.Build
@@ -131,7 +128,6 @@ import androidx.compose.ui.platform.LocalView
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.dp
-import androidx.core.content.ContextCompat
 import androidx.core.view.ViewCompat
 import androidx.core.view.WindowCompat
 import androidx.core.view.WindowInsetsCompat
@@ -1126,7 +1122,6 @@ internal fun EpubReaderHost(
         }
     }
 
-    var showPermissionRationaleDialog by remember { mutableStateOf(false) }
     var showTtsSettingsSheet by remember { mutableStateOf(false) }
     var showTtsReplacementsSheet by remember { mutableStateOf(false) }
     var showBookReplacementsSheet by remember { mutableStateOf(false) }
@@ -1690,28 +1685,8 @@ internal fun EpubReaderHost(
     }
 
     val permissionStart = remember(bookId) { PendingSpeechPermission() }
-    fun completePermissionStart() {
-        scope.launch {
-            syncLifecycle.withResumed { permissionStart.complete() }
-        }
-    }
-    val permissionLauncher = rememberLauncherForActivityResult(ActivityResultContracts.RequestPermission()) {
-        completePermissionStart()
-    }
-    fun requestSpeechPermission(start: () -> Unit) {
-        // A scroll or long press during playback retargets the existing session.
-        if (isActiveReaderTtsForCurrentBook() && !ttsState.sessionEndedByStop && !ttsState.sessionFinished) {
-            start()
-            return
-        }
-        if (ContextCompat.checkSelfPermission(context, Manifest.permission.POST_NOTIFICATIONS) == PackageManager.PERMISSION_GRANTED) {
-            start()
-        } else {
-            permissionStart.queue(start)
-            if (activity?.shouldShowRequestPermissionRationale(Manifest.permission.POST_NOTIFICATIONS) == true)
-                showPermissionRationaleDialog = true
-            else permissionLauncher.launch(Manifest.permission.POST_NOTIFICATIONS)
-        }
+    val requestSpeechPermission = rememberSpeechPermissionRequest(permissionStart) {
+        isActiveReaderTtsForCurrentBook() && !ttsState.sessionEndedByStop && !ttsState.sessionFinished
     }
 
     fun startTtsFromSelectionPaginated(
@@ -4768,34 +4743,6 @@ internal fun EpubReaderHost(
 
                 if (navigation.isNavigatingToPosition && currentRenderMode == RenderMode.PAGINATED && !searchState.isSearchActive) {
                     SharedMobileEpubLoading(label = stringResource(R.string.navigating_to_position))
-                }
-
-                if (showPermissionRationaleDialog) {
-                    AlertDialog(
-                        onDismissRequest = { showPermissionRationaleDialog = false; permissionStart.clear() },
-                        title = { Text(stringResource(R.string.dialog_permission_required)) },
-                        text = { Text(stringResource(R.string.dialog_permission_notification_desc)) },
-                        confirmButton = {
-                            TextButton(
-                                onClick = {
-                                    showPermissionRationaleDialog = false
-                                    permissionLauncher.launch(Manifest.permission.POST_NOTIFICATIONS)
-                                }
-                            ) {
-                                Text(stringResource(R.string.action_continue))
-                            }
-                        },
-                        dismissButton = {
-                            TextButton(
-                                onClick = {
-                                    showPermissionRationaleDialog = false
-                                    completePermissionStart()
-                                }
-                            ) {
-                                Text(stringResource(R.string.action_not_now))
-                            }
-                        }
-                    )
                 }
 
                 if (navigation.showJustifyWarningDialog) {
