@@ -6,6 +6,7 @@ import androidx.compose.ui.unit.Constraints
 import androidx.compose.ui.unit.Density
 import androidx.compose.ui.unit.sp
 import com.aryan.reader.paginatedreader.*
+import com.aryan.reader.epubreader.searchVisible
 import com.aryan.reader.paginatedreader.data.BookProcessingInput
 import com.aryan.reader.paginatedreader.data.SourceArtifacts
 import com.aryan.reader.paginatedreader.data.projectSourcePages
@@ -45,6 +46,25 @@ class SourceBindingTest {
         val styler = SharedContentStyler(style, emptyMap(), density, false, Color.White, Color.Black,
             applyThemeToSvg = { it }, embedImagesInSvg = { it })
         return styler.style(blocks).map { Page(listOf(it)) }
+    }
+
+    @Test fun searchKeepsSourceIdentityAcrossSectionsAndHiddenDuplicates() = runBlocking {
+        val dir = temp.newFolder()
+        val cache = temp.newFolder()
+        File(dir, file.path).writeText("""<p id="plate">Find early.</p><p class="wide">Find hidden.</p>
+            <p>Find again. <span id="tail">Find last.</span></p>""")
+        fun layout(width: Int) = LayoutSources(cache, "hits", input.copy(constraintsMaxWidth = width,
+            bookCss = mapOf("style" to "@media (max-width: 400px) { p.wide { display: none } }")), dir)
+        val wide = layout(600)
+        val narrow = layout(300)
+        val all = wide.searchVisible("find")
+        val hits = narrow.searchVisible("find")
+        assertEquals(listOf("plate", "plate", "plate", "tail"), all.map { it.locationTitle })
+        assertEquals(listOf(0, 1, 2), hits.map { it.occurrenceIndexInLocation })
+        assertEquals(all.last().sourceMatch?.offset, hits.last().sourceMatch?.offset)
+        assertNull(narrow.searchTarget(all[1]))
+        assertEquals(narrow.searchTarget(hits.last()), narrow.searchTarget(all.last()))
+        assertNotEquals(wide.searchTarget(all.last()), narrow.searchTarget(all.last()))
     }
 
     @Test fun delayedSaveNeedsTheProjectionThatProducedTheBlock() = runBlocking {

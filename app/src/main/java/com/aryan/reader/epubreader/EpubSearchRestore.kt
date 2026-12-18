@@ -26,6 +26,7 @@ internal fun EpubSearchSession.saveSearch(bookId: String): Map<String, Any?> {
     return mapOf(
         "book" to bookId, "draft" to draft, "query" to state.searchQuery,
         "row" to list.firstVisibleItemIndex, "pixels" to list.firstVisibleItemScrollOffset,
+        "source" to hit?.sourceMatch?.offset,
         "chapter" to hit?.locationInSource, "occurrence" to hit?.occurrenceIndexInLocation,
         "marker" to thumbnail?.position?.chapter, "offset" to thumbnail?.position?.offset,
         "origin" to origin?.chapterIndex, "page" to origin?.pageIndex,

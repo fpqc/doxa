@@ -1054,7 +1054,7 @@ internal fun EpubReaderHost(
         }
     }
 
-    val epubSearcher = remember(epubBook) {
+    val fallbackSearcher = remember(epubBook) {
         createEpubSearcher(
             epubBook = epubBook,
             replacementPreferences = { bookReplacementPreferences },
@@ -1065,6 +1065,13 @@ internal fun EpubReaderHost(
         )
     }
 
+    val epubSearcher = remember(epubBook) {
+        suspend fun runSearch(query: String): List<com.aryan.reader.shared.SearchResult> {
+            val book = snapshotFlow { paginator as? BookPaginator }.first { it != null }
+            return book?.layoutSources?.searchVisible(query) ?: fallbackSearcher(query)
+        }
+        ::runSearch
+    }
     val search = rememberBookSearch(readerCacheBookId, scope, epubSearcher)
     val searchState = search.state
     val isEpubSliderReady = when {
@@ -3057,6 +3064,8 @@ internal fun EpubReaderHost(
     }
 
     LaunchedEffect(paginator, isTwoPageSpread, navigation.isPaginatedReconfigurationRestoring) {
+        val layout = (paginator as? BookPaginator)?.layoutSources
+        if (layout != null && !navigation.isPaginatedReconfigurationRestoring) search.refresh(layout)
         if (!navigation.isPaginatedReconfigurationRestoring && paginator != null &&
             currentRenderMode == RenderMode.PAGINATED && searchState.isSearchActive && !search.atOrigin && !search.dragged &&
             searchState.currentSearchResultIndex >= 0) {

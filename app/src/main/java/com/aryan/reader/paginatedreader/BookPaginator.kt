@@ -1905,6 +1905,7 @@ class BookPaginator(
     }
 
     suspend fun findStableLocatorForSearchResult(result: SearchResult): Locator? = withContext(Dispatchers.IO) {
+        if (result.sourceMatch != null) return@withContext layoutSources?.searchTarget(result)
         val chapter = chapters.getOrNull(result.locationInSource) ?: return@withContext null
         val blocks = getCachedBlocksForChapter(chapter, result.locationInSource)
         findLocatorForSearchResultInBlocks(result, blocks)

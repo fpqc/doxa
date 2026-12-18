@@ -2,6 +2,11 @@ package com.aryan.reader.shared
 
 import androidx.compose.ui.text.AnnotatedString
 
+/** Authored identity plus a disposable native placement for this projection only. */
+data class SourceMatch(
+    val offset: Int, val length: Int, val block: Int, val character: Int, val projection: String
+)
+
 data class SearchResult(
     val locationInSource: Int,
     val locationTitle: String,
@@ -19,6 +24,7 @@ data class SearchResult(
      * Blank when the producer has no context to offer.
      */
     val matchQuote: String = "",
+    val sourceMatch: SourceMatch? = null,
 )
 
 /**

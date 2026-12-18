@@ -114,7 +114,40 @@ internal class EpubSearchSession(
     var pendingPreview by mutableStateOf<Int?>(null)
         private set
 
-    fun submit(libraryQuote: String? = null, libraryChapter: Int? = null, resume: Pair<Int, Int>? = null) {
+    private var lastLayout: com.aryan.reader.paginatedreader.data.LayoutSources? = null
+
+    suspend fun refresh(layout: com.aryan.reader.paginatedreader.data.LayoutSources) {
+        if (lastLayout === layout) return
+        val previous = lastLayout
+        lastLayout = layout
+        if (previous == null || !state.isSearchActive || state.searchQuery.isBlank()) return
+        val ticket = request
+        queryJob?.join()
+        if (ticket != request || failed) return
+        val selected = state.searchResults.getOrNull(state.currentSearchResultIndex)
+        val next = try {
+            layout.searchVisible(state.searchQuery)
+        } catch (cancel: CancellationException) {
+            throw cancel
+        } catch (_: Exception) {
+            if (ticket == request) failed = true
+            return
+        }
+        if (ticket != request || previous === lastLayout || lastLayout !== layout) return
+        val index = next.indexOfFirst { hit ->
+            selected != null && hit.locationInSource == selected.locationInSource &&
+                hit.sourceMatch?.offset == selected.sourceMatch?.offset
+        }
+        state.searchResults = next
+        state.currentSearchResultIndex = index
+        mark = next.getOrNull(index)?.let { hit ->
+            val match = hit.sourceMatch ?: return@let null
+            EpubSearchMark(Locator(hit.locationInSource, match.block, match.character), match.length)
+        }
+    }
+
+    fun submit(libraryQuote: String? = null, libraryChapter: Int? = null,
+               resume: Pair<Int, Int>? = null, authored: Int? = null) {
         val query = draft.trim()
         if (query.isEmpty() || !state.isSearchActive) return
         pendingPreview = null
@@ -140,7 +173,8 @@ internal class EpubSearchSession(
                 state.searchResults = hits
                 if (resume != null) {
                     pendingPreview = hits.indexOfFirst {
-                        it.locationInSource == resume.first && it.occurrenceIndexInLocation == resume.second
+                        it.locationInSource == resume.first && (if (authored != null) it.sourceMatch?.offset == authored
+                            else it.occurrenceIndexInLocation == resume.second)
                     }.takeIf { it >= 0 }
                 } else if (libraryQuote != null) {
                     pendingPreview = bestReaderResultForLibraryHit(libraryQuote, hits.map { it.snippet.text })
@@ -283,6 +317,7 @@ internal class EpubSearchSession(
     ) {
         navigation = scope.launch {
             val exact = book.findStableLocatorForSearchResult(hit)
+            if (exact == null && hit.sourceMatch != null) return@launch
             val page = exact?.let { book.findStablePageForLocator(it) }
                 ?: book.findStableChapterStartPage(hit.locationInSource) ?: return@launch
             val target = exact ?: book.getLocatorForPage(page) ?: Locator(hit.locationInSource, 0, 0)
@@ -301,7 +336,7 @@ internal class EpubSearchSession(
 
     internal fun nativeLanding(hit: SearchResult, target: Locator, page: Int, exact: Boolean) {
         landing = target.toEpubJumpLocator(page).copy(textQuote = hit.recordedJumpQuote())
-        mark = if (exact) EpubSearchMark(target, hit.query.trim().length) else null
+        mark = if (exact) EpubSearchMark(target, hit.sourceMatch?.length ?: hit.query.trim().length) else null
     }
 
     var pendingRestore: Map<String, Any?>? = null
@@ -317,7 +352,7 @@ internal class EpubSearchSession(
         draft = saved["query"] as String
         if (draft.isNotEmpty()) {
             val chapter = saved["chapter"] as? Int
-            submit(resume = chapter?.let { it to (saved["occurrence"] as Int) })
+            submit(resume = chapter?.let { it to (saved["occurrence"] as Int) }, authored = saved["source"] as? Int)
             list = LazyListState(saved["row"] as Int, saved["pixels"] as Int)
         }
         draft = saved["draft"] as String

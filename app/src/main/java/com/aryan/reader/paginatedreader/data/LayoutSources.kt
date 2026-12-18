@@ -1,6 +1,7 @@
 package com.aryan.reader.paginatedreader.data
 
 import com.aryan.reader.epub.SourcePoint
+import com.aryan.reader.epub.SourceToc
 import com.aryan.reader.paginatedreader.Locator
 import java.io.File
 import kotlinx.coroutines.CancellationException
@@ -17,6 +18,33 @@ internal class LayoutSources(
 ) {
     private val spine = requireNotNull(input.sourceSpine)
     private val files = spine.files
+    val documents get() = files
+    private val tocLock = Mutex()
+    private var sections: SourceToc? = null
+
+    suspend fun toc(): SourceToc = tocLock.withLock {
+        sections ?: run {
+            val wanted = spine.navigation.filter { !it.fragmentId.isNullOrBlank() }
+                .groupBy { it.absolutePath }
+            val ids = mutableMapOf<Int, Map<String, Int>>()
+            for (file in files) {
+                val targets = wanted[file.path]?.mapNotNull { it.fragmentId }?.toSet() ?: continue
+                ids[file.index] = requireNotNull(source(file.index)).anchors.filterKeys { it in targets }
+            }
+            SourceToc.resolve(files, spine.navigation, emptyList()) {
+                ids[it.index].orEmpty().asSequence().map { entry -> entry.toPair() }
+            }.also { sections = it }
+        }
+    }
+
+    suspend fun searchTarget(result: com.aryan.reader.shared.SearchResult): Locator? {
+        val match = result.sourceMatch ?: return null
+        val file = result.locationInSource
+        val doc = source(file) ?: return null
+        return if (doc.address.visible == match.projection) Locator(file, match.block, match.character)
+            else doc.locate(SourcePoint(file, match.offset))
+    }
+
     private val indexLock = Mutex()
     private var starts: LongArray? = null
     private val artifacts = SourceArtifacts(cache, bookId, input)
