@@ -28,9 +28,13 @@ internal class SourceLanding(private var seed: SourcePoint?) {
         revision++
     }
 
-    fun attach(layout: LayoutSources?, last: Locator?) {
+    fun attach(layout: LayoutSources?, last: Locator?, freshPager: Boolean = false) {
+        // A new paginated book has no restore scroll. Only its initial
+        // attachment can bypass Destination.complete, never a later reflow.
+        val first = revision == 0L && seed == null && last == null
         if (layout !== active) leave(last)
         active = layout
+        if (freshPager && first) ready = true
     }
 
     fun observe(locator: Locator) {

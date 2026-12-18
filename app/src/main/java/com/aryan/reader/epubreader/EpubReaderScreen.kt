@@ -2513,7 +2513,8 @@ internal fun EpubReaderHost(
         navigation.isPaginatedReconfigurationRestoring,
         isPagerInitialized,
         currentRenderMode,
-        paginatedPagerState.pageCount
+        // A count refinement elsewhere in the book must not starve autosave.
+        paginatedPagerState.pageCount > 0
     ) {
         val pageAtLaunch = paginatedPagerState.currentPage
         if (!shouldSavePaginatedOpenPosition(

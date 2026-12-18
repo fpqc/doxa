@@ -529,7 +529,7 @@ internal fun EpubRenderState.EpubReaderRenderSurfaces(
                                 },
                                 modifier = Modifier.alpha(if (isPagerInitialized && !navigation.isPaginatedReconfigurationRestoring) 1f else 0f),
                                 onPaginatorReady = { newPaginator ->
-                                    landing.attach((newPaginator as? BookPaginator)?.layoutSources, lastKnownLocator)
+                                    landing.attach((newPaginator as? BookPaginator)?.layoutSources, lastKnownLocator, freshPager = isPagerInitialized)
                                     paginator = newPaginator
                                 },
                                 onTap = { tapOffset ->
