@@ -507,6 +507,8 @@ The single-file reopen has little benefit on either revision. Verify cache admis
 
 **4b.** Progress and TOC lookups reuse compact document summaries. Reading length and anchor metadata no longer constructs every visibility mask or evicts the actively projected document. Repeated targets and responsive text covered. Debug assembly, architecture, instrumentation compilation, 695 Android unit and 3,223 shared tests passed.
 
+**4c.** Removed the Android parser's legacy splitter and cloned documents. Production already used original files with internal work partitions. The independent shared mobile implementation remains. Warm reopen, nested fragments and original markup checked. Debug assembly, architecture, instrumentation compilation, 694 app and 3,223 shared tests passed.
+
 ## Android reading surface retirement · decision and validation
 
 Baseline 1271e796 on Doxa supersedes earlier instructions to decompose or improve the browser paths. Freeze the remaining search extraction here. Phases five through eight isolated browser capture, lifetime, turns and exit. Removing those dependencies first avoids splitting them again across search, navigation, speech and overlays. Keep the optimized render callback outside Scaffold, book identity, local pager reads and UI-thread save ordering. Keep shared renderer work easy to merge.

@@ -4,12 +4,10 @@ import android.content.Context
 import io.mockk.every
 import io.mockk.mockk
 import kotlinx.coroutines.test.runTest
-import org.jsoup.Jsoup
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertNull
 import org.junit.Assert.assertNotNull
-import org.junit.Assert.assertSame
 import org.junit.Assert.assertTrue
 import org.junit.Rule
 import org.junit.Test
@@ -191,8 +189,8 @@ class EpubParserUnitTest {
     }
 
     @Test
-    fun `original spine and inline navigation survive a materialized warm reopen`() = runTest {
-        val parser = EpubParser(contextWithCache(temp.newFolder("spine-cache")), legacySections = true)
+    fun `original spine and inline navigation survive a warm reopen`() = runTest {
+        val parser = EpubParser(contextWithCache(temp.newFolder("spine-cache")))
         suspend fun open(bytes: ByteArray) = parser.createEpubBook(
             inputStream = ByteArrayInputStream(bytes), bookId = "spine",
             shouldUseToc = true, originalBookNameHint = "spine.epub"
@@ -200,8 +198,8 @@ class EpubParserUnitTest {
         val first = open(sameFileNestedTocEpubBytes())
         val original = requireNotNull(first.sourceSpine)
         val source = original.files.single()
-        assertEquals(2, first.chapters.size)
-        assertTrue(first.chapters.none { it.absPath == source.path })
+        assertEquals(source.path, first.chapters.single().absPath)
+        assertEquals(first.chapters, first.chaptersForPagination)
         assertEquals(listOf("book", "nested", "later"), original.navigation.map { it.fragmentId })
         assertTrue(original.navigation.all { it.absolutePath == source.path })
         val file = File(first.extractionBasePath, source.contentPath)
@@ -216,7 +214,7 @@ class EpubParserUnitTest {
 
     @Test
     fun `nested fragment toc entries do not overwrite their spine document title`() = runTest {
-        val parser = EpubParser(contextWithCache(temp.newFolder("cache-fragment-toc")), legacySections = true)
+        val parser = EpubParser(contextWithCache(temp.newFolder("cache-fragment-toc")))
         val book = parser.createEpubBook(
             inputStream = ByteArrayInputStream(sameFileNestedTocEpubBytes()),
             bookId = "fragment-toc",
@@ -225,35 +223,21 @@ class EpubParserUnitTest {
             extractionDirOverride = temp.newFolder("extract-fragment-toc")
         )
 
-        // The one-word "Book title" section folds forward into its nested child instead of
-        // standing as its own chapter; titles, TOC rows and depths are preserved.
-        assertEquals(listOf("Book title", "Later section"), book.chapters.map { it.title })
-        assertEquals(listOf(0, 0), book.chapters.map { it.depth })
-        assertTrue(book.chapters.all { File(book.extractionBasePath, it.htmlFilePath).isFile })
-        assertTrue(book.chapters[0].plainTextContent.contains("Nested"))
+        val original = book.chapters.single()
+        assertTrue(original.title.isNotBlank())
+        assertTrue(original.plainTextContent.contains("Nested"))
         assertEquals(listOf("Book title", "Nested section", "Later section"), book.tableOfContents.map { it.label })
         assertEquals(listOf(0, 1, 0), book.tableOfContents.map { it.depth })
-        // Absorbed rows remap to their merged section file so TOC taps keep working.
-        assertEquals(
-            listOf(book.chapters[0].absPath, book.chapters[0].absPath, book.chapters[1].absPath),
-            book.tableOfContents.map { it.absolutePath }
-        )
-
-        // Materialized section files keep the source shell (doctype, head) and only their own
-        // body content — regression cover for the shell-only clone in materializeTocSections.
-        val sectionHtmlFiles = book.chapters.map { File(book.extractionBasePath, it.htmlFilePath).readText() }
-        assertTrue(sectionHtmlFiles.all { it.contains("head-marker") })
-        assertTrue(sectionHtmlFiles.all { it.contains("<!doctype html>", ignoreCase = true) })
-        assertTrue(sectionHtmlFiles[0].contains("id=\"book\""))
-        assertTrue(sectionHtmlFiles[0].contains("id=\"nested\""))
-        assertFalse(sectionHtmlFiles[0].contains("id=\"later\""))
-        assertTrue(sectionHtmlFiles[1].contains("id=\"later\""))
-        assertFalse(sectionHtmlFiles[1].contains("id=\"book\""))
+        assertTrue(book.tableOfContents.all { it.absolutePath == original.absPath })
+        val html = File(book.extractionBasePath, original.htmlFilePath).readText()
+        assertTrue(html.contains("head-marker"))
+        assertTrue(html.contains("<!doctype html>", ignoreCase = true))
+        for (id in listOf("book", "nested", "later")) assertTrue(html.contains("id=\"$id\""))
     }
 
     @Test
-    fun `toc rows of a split document remap to section files and keep the document opening`() = runTest {
-        val parser = EpubParser(contextWithCache(temp.newFolder("cache-split-document-toc")), legacySections = true)
+    fun `unfragmented parent and nested scenes share the original opening`() = runTest {
+        val parser = EpubParser(contextWithCache(temp.newFolder("cache-split-document-toc")))
         val book = parser.createEpubBook(
             inputStream = ByteArrayInputStream(splitDocumentTocEpubBytes()),
             bookId = "split-document-toc",
@@ -267,32 +251,20 @@ class EpubParserUnitTest {
         // now-missing original file, so tapping it did nothing at all.
         assertEquals(listOf("Chapter One", "Scene Two", "Scene Three"), book.tableOfContents.map { it.label })
         assertEquals(listOf(0, 1, 1), book.tableOfContents.map { it.depth })
-        assertEquals(2, book.chapters.size)
-        val chapterPaths = book.chapters.map { it.absPath }.toSet()
-        assertTrue(
-            "every TOC row must resolve to an extracted chapter: " +
-                book.tableOfContents.map { it.absolutePath },
-            book.tableOfContents.all { it.absolutePath in chapterPaths }
-        )
-        assertEquals(
-            listOf(book.chapters[0].absPath, book.chapters[0].absPath, book.chapters[1].absPath),
-            book.tableOfContents.map { it.absolutePath }
-        )
-
-        // The pre-anchor document opening belongs to the first section instead of being dropped.
-        assertTrue(book.chapters[0].plainTextContent.contains("Opening paragraph"))
-        assertTrue(book.chapters[0].plainTextContent.contains("Second part text"))
-        assertFalse(book.chapters[0].plainTextContent.contains("Third part text"))
-        assertTrue(book.chapters[1].plainTextContent.contains("Third part text"))
-        val sectionHtmlFiles = book.chapters.map { File(book.extractionBasePath, it.htmlFilePath).readText() }
-        assertTrue(sectionHtmlFiles[0].contains("id=\"s2\""))
-        assertFalse(sectionHtmlFiles[0].contains("id=\"s3\""))
-        assertTrue(sectionHtmlFiles[1].contains("id=\"s3\""))
+        val original = book.chapters.single()
+        assertTrue(book.tableOfContents.all { it.absolutePath == original.absPath })
+        assertTrue(book.tableOfContents.first().fragmentId.isNullOrBlank())
+        assertEquals(listOf("s2", "s3"), book.tableOfContents.drop(1).map { it.fragmentId })
+        val html = File(book.extractionBasePath, original.htmlFilePath).readText()
+        for (text in listOf("Opening paragraph", "Second part text", "Third part text")) {
+            assertTrue(original.plainTextContent.contains(text))
+        }
+        assertTrue(html.contains("id=\"s2\"") && html.contains("id=\"s3\""))
     }
 
     @Test
-    fun `toc rows whose anchors share one body child stay resolvable after sectioning`() = runTest {
-        val parser = EpubParser(contextWithCache(temp.newFolder("cache-shared-anchor-toc")), legacySections = true)
+    fun `toc rows whose anchors share one body child retain distinct targets`() = runTest {
+        val parser = EpubParser(contextWithCache(temp.newFolder("cache-shared-anchor-toc")))
         val book = parser.createEpubBook(
             inputStream = ByteArrayInputStream(sharedAnchorTocEpubBytes()),
             bookId = "shared-anchor-toc",
@@ -301,59 +273,13 @@ class EpubParserUnitTest {
             extractionDirOverride = temp.newFolder("extract-shared-anchor-toc")
         )
 
-        // "Part A note" anchors inside Part A's body child, so both rows are cut at the same
-        // child and only one of them can own the section boundary.
         assertEquals(listOf("Part A", "Part A note", "Part B"), book.tableOfContents.map { it.label })
-        // Both anchors sit in the same body child, so only one of them can title the section.
-        assertEquals(2, book.chapters.size)
-        assertTrue(book.chapters.all { it.title.isNotBlank() })
-        val chapterPaths = book.chapters.map { it.absPath }.toSet()
-        assertTrue(
-            "every TOC row must resolve to an extracted chapter: " +
-                book.tableOfContents.map { it.absolutePath },
-            book.tableOfContents.all { it.absolutePath in chapterPaths }
-        )
-        assertEquals(
-            listOf(book.chapters[0].absPath, book.chapters[0].absPath, book.chapters[1].absPath),
-            book.tableOfContents.map { it.absolutePath }
-        )
-
-        // The nested anchor stays in the section it is read from, so the page-level anchor
-        // lookup still finds it when the row is tapped.
-        val firstSectionHtml = File(book.extractionBasePath, book.chapters[0].htmlFilePath).readText()
-        assertTrue(firstSectionHtml.contains("id=\"part-a\""))
-        assertTrue(firstSectionHtml.contains("id=\"note\""))
-        assertFalse(firstSectionHtml.contains("id=\"part-b\""))
-    }
-
-    @Test
-    fun `cloneDocumentShell skips the body copy without changing shell output or the source document`() {
-        val source = Jsoup.parse(
-            """
-                <!DOCTYPE html>
-                <html lang="en">
-                    <head><title>Section</title><meta name="head-marker" content="kept"/></head>
-                    <body><h1 id="one">One</h1><p id="two">Two</p></body>
-                </html>
-            """.trimIndent(),
-            "UTF-8"
-        )
-        val originalHtml = source.outerHtml()
-        val originalBodyChildren = source.body().childNodes().toList()
-
-        val shell = cloneDocumentShell(source)
-
-        // Same output as the previous full clone followed by emptying the body.
-        val fullCloneWithEmptyBody = source.clone().apply { body().empty() }
-        assertEquals(0, shell.body().childNodes().size)
-        assertEquals(fullCloneWithEmptyBody.outerHtml(), shell.outerHtml())
-        assertTrue(shell.outerHtml().contains("head-marker"))
-        assertTrue(shell.outerHtml().contains("<!doctype html>", ignoreCase = true))
-
-        // The source document is restored exactly: same markup, same nodes, same parents.
-        assertEquals(originalHtml, source.outerHtml())
-        assertEquals(originalBodyChildren, source.body().childNodes())
-        source.body().childNodes().forEach { assertSame(source.body(), it.parent()) }
+        val original = book.chapters.single()
+        assertTrue(book.tableOfContents.all { it.absolutePath == original.absPath })
+        val html = File(book.extractionBasePath, original.htmlFilePath).readText()
+        val ids = listOf("part-a", "note", "part-b")
+        assertEquals(ids, book.tableOfContents.map { it.fragmentId })
+        for (id in ids) assertTrue(html.contains("id=\"$id\""))
     }
 
     @Test

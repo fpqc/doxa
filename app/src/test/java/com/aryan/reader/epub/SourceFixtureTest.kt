@@ -93,11 +93,11 @@ internal object SourceFixtures {
 class SourceFixtureTest {
     @get:Rule val temp = TemporaryFolder()
 
-    private suspend fun parse(fixture: SourceFixture, legacy: Boolean = false): EpubBook {
+    private suspend fun parse(fixture: SourceFixture): EpubBook {
         val root = temp.newFolder()
         val context = mockk<Context>()
         every { context.cacheDir } returns root
-        return EpubParser(context, legacySections = legacy).createEpubBook(
+        return EpubParser(context).createEpubBook(
             fixture.epub().inputStream(), root.name, extractionDirOverride = temp.newFolder()
         )
     }
@@ -109,11 +109,7 @@ class SourceFixtureTest {
         assertEquals(live.chapters, live.chaptersForPagination)
         assertEquals(original.navigation, live.tableOfContents)
         assertEquals(3, live.tableOfContents.size)
-        val book = parse(SourceFixtures.three, legacy = true)
-        assertEquals(3, book.chapters.size)
-        assertEquals(book.chapters, book.chaptersForPagination)
-        assertEquals(book.chapters.map { it.absPath }, book.tableOfContents.map { it.absolutePath })
-        assertTrue(book.chapters.all { ".episteme-section-" in it.absPath })
+        assertTrue(java.io.File(live.extractionBasePath).walk().none { ".episteme-section-" in it.name })
     }
 
     @Test fun directImageSpineItemHasReadableHtmlEvenAfterMetadataReopen() = runTest {

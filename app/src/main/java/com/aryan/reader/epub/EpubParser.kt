@@ -31,7 +31,6 @@ import kotlinx.serialization.encodeToString
 import kotlinx.serialization.json.Json
 import kotlinx.serialization.json.encodeToStream
 import org.jsoup.Jsoup
-import org.jsoup.nodes.Document
 import org.w3c.dom.Element
 import org.w3c.dom.Node
 import java.io.File
@@ -68,7 +67,6 @@ import com.aryan.reader.shared.reader.mobileEpubCoverBitmapSampleSize
 import com.aryan.reader.shared.reader.mobileEpubCssPaths
 import com.aryan.reader.shared.reader.resolveMobileEpubReference
 import com.aryan.reader.shared.reader.resolveMobileEpubSpineChapterTitle
-import com.aryan.reader.shared.reader.mobileEpubMergedChapterSections
 import com.aryan.reader.shared.reader.MobileEpubExtractionAction
 import com.aryan.reader.shared.reader.mobileEpubExtractionAction
 import com.aryan.reader.shared.reader.MOBILE_EPUB_MAX_METADATA_ENTRY_BYTES
@@ -82,9 +80,8 @@ import com.aryan.reader.shared.reader.MobileEpubExtractionDirectoryMode
 import com.aryan.reader.shared.reader.mobileEpubExtractionLifecycle
 import com.aryan.reader.shared.reader.filteredMobileEpubTocRows
 
-class EpubParser(private val context: Context, private val legacySections: Boolean = false) {
+class EpubParser(private val context: Context) {
     // The comparison reader must never populate the native extraction cache.
-    private val manifestName get() = if (legacySections) "section-oracle.json" else CACHE_MANIFEST_FILE
     private val jsonSerializer = Json { ignoreUnknownKeys = true; encodeDefaults = true }
 
     data class EpubDocument(
@@ -121,8 +118,6 @@ class EpubParser(private val context: Context, private val legacySections: Boole
         const val TAG = "EpubParser"
         private const val BOOK_METADATA_FILE = "book_metadata.json"
         private const val CACHE_MANIFEST_FILE = "epub_cache_manifest.json"
-        // v3 also materializes fragment-based navigation sections as reader
-        // chapters, rather than treating a large shared spine file as one page.
     }
 
     internal val String.decodedURL: String
@@ -252,7 +247,7 @@ class EpubParser(private val context: Context, private val legacySections: Boole
         sourceFingerprint: String?
     ): EpubBook? {
         val metadataFile = File(extractionDir, BOOK_METADATA_FILE)
-        val manifestFile = File(extractionDir, manifestName)
+        val manifestFile = File(extractionDir, CACHE_MANIFEST_FILE)
         if (!metadataFile.isFile || !manifestFile.isFile) return null
 
         return try {
@@ -303,7 +298,7 @@ class EpubParser(private val context: Context, private val legacySections: Boole
     ) {
         try {
             val metadataFile = File(extractionDir, BOOK_METADATA_FILE)
-            val manifestFile = File(extractionDir, manifestName)
+            val manifestFile = File(extractionDir, CACHE_MANIFEST_FILE)
             val metadataWritten = writeCachedBookMetadata(metadataFile, book.toExtractionMetadataCache())
             if (!metadataWritten) {
                 manifestFile.delete()
@@ -324,7 +319,7 @@ class EpubParser(private val context: Context, private val legacySections: Boole
         } catch (e: OutOfMemoryError) {
             Timber.e(e, "Failed to write EPUB extraction cache without exhausting memory for bookId=$bookId")
             File(extractionDir, BOOK_METADATA_FILE).delete()
-            File(extractionDir, manifestName).delete()
+            File(extractionDir, CACHE_MANIFEST_FILE).delete()
         } catch (e: Exception) {
             Timber.e(e, "Failed to write EPUB extraction cache for bookId=$bookId")
         }
@@ -577,17 +572,6 @@ class EpubParser(private val context: Context, private val legacySections: Boole
             },
             navigation = tableOfContents
         )
-        val logicalBookContent = if (!legacySections) LogicalBookContent(chaptersFromSpine, tableOfContents)
-        else materializeTocSections(
-            spineChapters = chaptersFromSpine,
-            tableOfContents = tableOfContents,
-            extractionRoot = extractionRoot
-        )
-
-        Timber.d(
-            "EpubBook created with ${logicalBookContent.chapters.size} reader chapters " +
-                "from ${chaptersFromSpine.size} spine documents."
-        )
         return@withContext EpubBook(
             fileName = metadata.fileName,
             title = metadata.title,
@@ -595,12 +579,12 @@ class EpubParser(private val context: Context, private val legacySections: Boole
             language = metadata.language,
             coverImage = coverImage,
             sourceSpine = spine,
-            chapters = logicalBookContent.chapters, chaptersForPagination = logicalBookContent.chapters,
+            chapters = chaptersFromSpine, chaptersForPagination = chaptersFromSpine,
             images = images,
             pageList = pageTargets,
             tableOfContents = filteredMobileEpubTocRows(
-                entries = logicalBookContent.tableOfContents,
-                hiddenChapterPaths = logicalBookContent.chapters.filterNot { it.isInToc }.map { it.absPath }.toSet()
+                entries = tableOfContents,
+                hiddenChapterPaths = chaptersFromSpine.filterNot { it.isInToc }.map { it.absPath }.toSet()
             ),
             extractionBasePath = extractionBasePath,
             css = cssContent,
@@ -608,134 +592,6 @@ class EpubParser(private val context: Context, private val legacySections: Boole
             seriesIndex = metadata.seriesIndex,
             description = metadata.description,
             mediaOverlays = mediaOverlays
-        )
-    }
-
-    private data class LogicalBookContent(
-        val chapters: List<EpubChapter>,
-        val tableOfContents: List<EpubTocEntry>
-    )
-
-    /** Materialize fragment TOC entries so reader chapters follow the EPUB's navigation structure. */
-    private fun materializeTocSections(
-        spineChapters: List<EpubChapter>,
-        tableOfContents: List<EpubTocEntry>,
-        extractionRoot: File
-    ): LogicalBookContent {
-        if (spineChapters.isEmpty() || tableOfContents.isEmpty()) {
-            return LogicalBookContent(spineChapters, tableOfContents)
-        }
-
-        // Every row of a document is tracked, not only the ones that carry a fragment: a parent
-        // row without a fragment still names the document and must follow it into its sections.
-        val tocByPath = tableOfContents.groupBy { it.absolutePath }
-        val remappedEntries = mutableMapOf<EpubTocEntry, EpubTocEntry>()
-        val logicalChapters = mutableListOf<EpubChapter>()
-
-        spineChapters.forEach { spineChapter ->
-            val documentEntries = tocByPath[spineChapter.absPath].orEmpty()
-            val entries = documentEntries.distinctBy { it.fragmentId }
-                .filter { !it.fragmentId.isNullOrBlank() }
-            val sourceFile = File(extractionRoot, spineChapter.contentFilePath())
-            if (entries.size < 2 || !sourceFile.isFile) {
-                logicalChapters += spineChapter
-                return@forEach
-            }
-
-            val sourceDocument = runCatching { Jsoup.parse(sourceFile, "UTF-8") }.getOrNull()
-            val body = sourceDocument?.body()
-            if (sourceDocument == null || body == null) {
-                logicalChapters += spineChapter
-                return@forEach
-            }
-
-            val bodyChildren = body.children().toList()
-            val idChildIndices = mutableMapOf<String, Int>()
-            val nameChildIndices = mutableMapOf<String, Int>()
-            entries.forEach { entry ->
-                val fragmentId = entry.fragmentId ?: return@forEach
-                fun directChildIndex(target: org.jsoup.nodes.Element?): Int? = target?.let { targetElement ->
-                    generateSequence(targetElement) { it.parent() }
-                        .firstOrNull { it.parent() == body }
-                }?.let(bodyChildren::indexOf)?.takeIf { it >= 0 }
-                directChildIndex(body.getElementById(fragmentId))?.let { idChildIndices.putIfAbsent(fragmentId, it) }
-                directChildIndex(body.selectFirst("[name='$fragmentId']"))?.let { nameChildIndices.putIfAbsent(fragmentId, it) }
-            }
-            val mergedSections = mobileEpubMergedChapterSections(
-                entries = entries,
-                bodyChildCount = bodyChildren.size,
-                fragmentId = EpubTocEntry::fragmentId,
-                idChildIndex = idChildIndices::get,
-                nameChildIndex = nameChildIndices::get,
-                depthOf = EpubTocEntry::depth,
-                sectionTextLength = { startChild, endChild ->
-                    bodyChildren.subList(startChild, endChild).joinToString(" ") { it.text() }.length
-                },
-                sectionHasMedia = { startChild, endChild ->
-                    bodyChildren.subList(startChild, endChild).any { child ->
-                        child.select("img, table, svg, video, audio").isNotEmpty()
-                    }
-                }
-            )
-
-            if (mergedSections.isEmpty()) {
-                logicalChapters += spineChapter
-                return@forEach
-            }
-
-            val sectionRanges = mutableListOf<Pair<String, IntRange>>()
-            mergedSections.forEach { section ->
-                val entry = section.entry
-                // Only the shell (doctype, <html> attributes, <head>) is kept from the clone;
-                // the body is rebuilt from the section's children below.
-                val sectionDocument = cloneDocumentShell(sourceDocument)
-                val sectionBody = sectionDocument.body()
-                bodyChildren.subList(section.startChildIndex, section.endChildIndexExclusive)
-                    .forEach { sectionBody.appendChild(it.clone()) }
-
-                val sourcePath = spineChapter.contentFilePath()
-                val extension = sourcePath.substringAfterLast('.', "xhtml")
-                val baseName = sourcePath.substringBeforeLast('.', sourcePath)
-                val sectionPath = "${baseName}.episteme-section-${section.materializationIndex + 1}.$extension"
-                val sectionFile = File(extractionRoot, sectionPath)
-                sectionFile.parentFile?.mkdirs()
-                sectionFile.writeText(sectionDocument.outerHtml())
-
-                logicalChapters += spineChapter.copy(
-                    chapterId = generateId(),
-                    absPath = sectionPath,
-                    htmlFilePath = sectionPath,
-                    title = entry.label,
-                    plainTextContent = sectionBody.text(),
-                    plainTextLength = sectionBody.text().length,
-                    depth = entry.depth,
-                    isInToc = true
-                )
-                sectionRanges += sectionPath to (section.startChildIndex until section.endChildIndexExclusive)
-            }
-
-            // A row means "this document, from this anchor". Point each row at the section that
-            // actually holds its anchor — absorbed rows to their merged section, rows whose anchor
-            // collides with an earlier one to the section owning that child, and rows with no
-            // anchor at all to the document's first section. Leaving any row on the original
-            // document path orphaned it: no chapter kept that path once the file was split, so a
-            // tap found no chapter and the reader stayed exactly where it was.
-            documentEntries.forEach { documentEntry ->
-                val anchorChildIndex = documentEntry.fragmentId?.let { fragmentId ->
-                    idChildIndices[fragmentId] ?: nameChildIndices[fragmentId]
-                }
-                val targetSection = anchorChildIndex
-                    ?.let { childIndex -> sectionRanges.lastOrNull { childIndex in it.second } }
-                    ?: sectionRanges.firstOrNull()
-                if (targetSection != null) {
-                    remappedEntries[documentEntry] = documentEntry.copy(absolutePath = targetSection.first)
-                }
-            }
-        }
-
-        return LogicalBookContent(
-            chapters = logicalChapters.ifEmpty { spineChapters },
-            tableOfContents = tableOfContents.map { remappedEntries[it] ?: it }
         )
     }
 
@@ -1001,23 +857,4 @@ class EpubParser(private val context: Context, private val legacySections: Boole
         return BitmapFactory.decodeFile(file.absolutePath, options)
     }
 
-}
-
-/**
- * Deep-clones [source] but skips its body content. Section materialization replaces the body
- * right after cloning, so copying it would only add a second full copy of the parsed chapter
- * on the heap (see the `EpubParser.materializeTocSections` OOM reports). The result is
- * otherwise identical to [Document.clone]: doctype, `<html>` attributes, `<head>` and output
- * settings. The source body is detached only while the clone runs and restored before
- * returning, preserving child order and node identity.
- */
-internal fun cloneDocumentShell(source: Document): Document {
-    val body = source.body()
-    val bodyContents = body.childNodes().toList()
-    body.empty()
-    return try {
-        source.clone()
-    } finally {
-        body.appendChildren(bodyContents)
-    }
 }
