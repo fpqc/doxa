@@ -4,7 +4,7 @@
 
 Baseline c17bbbf4. This replaces the standalone chapter-boundary Previous project and precedes host extraction. Keep search, both native presentations, MathJax and authored narration. **Run-specific exception:** The owner accepts breaking changes to saved data for this stream conversion. The usual migration rules remain in force for other work. Steps 1 and 2 still leave runtime behavior and storage unchanged. Later changes may start a new coordinate namespace without translating legacy records. Reject incompatible caches and avoid attaching stale records to unrelated text. Previous and Next move by speakable item in stream order. Explicit chapter commands move by TOC markers. Do not ship the staged per-chapter workaround.
 
-**Current validation override.** No performance tests or optimization through the end of Stage 4, including the removal checkpoint. This supersedes earlier performance gates in this plan. Keep deterministic correctness checks, tests, architecture checks, signed optimized builds and queued functional checks. After Stage 4, revisit cold and warm preparation, peak memory and explicitly settled overview workloads.
+**Current validation override.** No performance tests or optimization through the end of Stage 4, including the removal checkpoint. This supersedes earlier performance gates in this plan. Keep deterministic correctness checks, tests, architecture checks and queued functional checks. After debe8dd7 use the side-by-side OSS debug app for these checkpoints. Build the latest optimized revision for post-Stage 4 validation or a requested release. After Stage 4, revisit cold and warm preparation, peak memory and explicitly settled overview workloads.
 
 ### 1. Inventory and corrections
 

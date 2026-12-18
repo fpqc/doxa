@@ -1,0 +1,16 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- DEBUG lettering stays inside the adaptive icon's central safe zone. -->
+<vector xmlns:android="http://schemas.android.com/apk/res/android"
+    android:width="108dp" android:height="108dp"
+    android:viewportWidth="108" android:viewportHeight="108">
+    <path android:fillColor="#D11125" android:strokeColor="#FFFFFF" android:strokeWidth="1.25"
+        android:pathData="M35,60 H73 Q78,60 78,65 V72 Q78,77 73,77 H35 Q30,77 30,72 V65 Q30,60 35,60 Z" />
+    <path android:fillColor="@android:color/transparent" android:strokeColor="#FFFFFF"
+        android:strokeWidth="2.2" android:strokeLineJoin="round" android:strokeLineCap="square"
+        android:pathData="M34.5,64.5 V72.5 H37 Q40,72.5 40,68.5 Q40,64.5 37,64.5 Z
+            M48,64.5 H43.5 V72.5 H48 M43.5,68.5 H47
+            M51.5,64.5 V72.5 H55 Q57,72.5 57,70.5 Q57,68.5 55,68.5 H51.5
+            M51.5,64.5 H54.5 Q56.5,64.5 56.5,66.5 Q56.5,68.5 54.5,68.5
+            M60,64.5 V70 Q60,72.5 62.5,72.5 Q65,72.5 65,70 V64.5
+            M73.5,65 Q68,63 68,68.5 Q68,73.5 73.5,72 V69 H72" />
+</vector>

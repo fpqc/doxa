@@ -72,6 +72,8 @@ Build either optimized release from the repository root. Both use R8 and resourc
 | OSS offline release | `./gradlew :app:assembleOssReleaseOffline` | `app/build/outputs/renamed-apk/ossReleaseOffline/` |
 | OSS debug | `./gradlew :app:assembleOssDebug` | `app/build/outputs/renamed-apk/ossDebug/` |
 
+Doxa Debug (`io.github.fpqc.doxa.debug`) uses a red DEBUG launcher badge and a separate library. It installs alongside Doxa.
+
 The [Rolling Curl spline model](shared/src/buildTools/java/GenerateRollingPageSamples.java) is the source of truth for its geometry. Gradle samples the model into `shared/build/generated/rollingPageSamples/` for the reader and shader. Edit the model when changing the curl.
 
 **Signing.** By default the release APK is unsigned. To produce an installable release, put the following entries in the root `local.properties`, substitute your own values, and run the release command above. Keep this file and your keystore private. Use the same signing key for future updates to that installation.
