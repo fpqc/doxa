@@ -269,9 +269,6 @@ import io.github.fpqc.doxa.shared.SharedNowListeningBarState
 import io.github.fpqc.doxa.shared.ui.SharedMobileEpubLoading
 import io.github.fpqc.doxa.shared.ui.SharedMobileNowListeningBarHost
 import io.github.fpqc.doxa.shared.reader.MobileEpubReaderBackAction
-import io.github.fpqc.doxa.shared.reader.MobileEpubTocChapterRef
-import io.github.fpqc.doxa.shared.reader.mobileEpubTocFallbackRows
-import io.github.fpqc.doxa.shared.reader.resolveMobileEpubTocChapterIndex
 import io.github.fpqc.doxa.shared.reader.selectMobileEpubReaderBackAction
 import timber.log.Timber
 import java.io.File
@@ -300,7 +297,6 @@ private const val TTS_LOCATE_REASON_LIFECYCLE_RESUME = "lifecycle_resume"
 private const val TTS_LOCATE_REASON_OVERLAY = "overlay"
 
 private const val TAG_LINK_NAV = "LINK_NAV"
-private const val TAG_TOC_NAV = "TOC_NAV_DEBUG"
 private const val TAG_VERTICAL_JITTER = "EpubVerticalJitter"
 private const val TAG_STABLE_PAGE_NAV = "StablePageNav"
 private const val TAG_PAGINATED_HIGHLIGHT_DIAG = "PaginatedHighlightDiag"
@@ -3068,110 +3064,55 @@ internal fun EpubReaderHost(
         }
     }
 
-    /**
-     * Moves the reader to [chapterIndex] and, when the row names one, to [fragmentId]. Returns
-     * false only when the active renderer cannot produce a destination at all.
-     */
-    suspend fun jumpToTocTarget(chapterIndex: Int, fragmentId: String?, targetPath: String): Boolean {
+    suspend fun jumpToTocRow(tocIndex: Int): Boolean {
+        val jump = epubBook.tocJump(tocIndex) ?: return false
+        val chapterIndex = jump.chapter
+        val fragmentId = jump.row.fragmentId
+        val targetPath = jump.row.absolutePath
         val origin = currentEpubJumpLocator()
         val returnPage = visiblePageReturn
-        val targetBook = awaitBookPaginator() ?: return false
-        val source = targetBook.layoutSources
-        val marker = try {
-            source?.toc()?.target(targetPath, fragmentId)
-        } catch (cancel: kotlinx.coroutines.CancellationException) {
-            throw cancel
-        } catch (error: Exception) {
-            Timber.w(error, "Section unavailable, trying native anchor")
-            null
-        }
-        val exact = marker?.let { source?.resolve(it.start, nearest = true) }
-        if (targetBook !== paginator) return false
-        when (currentRenderMode) {
-            RenderMode.VERTICAL_SCROLL -> {
-                val bookPaginator = awaitBookPaginator() ?: return false
-                val targetLocator = exact ?: bookPaginator.findStableLocatorForAnchor(chapterIndex, fragmentId)
-                val targetPage = targetLocator?.let { bookPaginator.findStablePageForLocator(it) }
-                    ?: bookPaginator.findStablePageForAnchor(chapterIndex, fragmentId)
-                    ?: bookPaginator.findStableChapterStartPage(chapterIndex)
-                    ?: return false
-                recordEpubJump(
-                    exact?.toEpubJumpLocator(targetPage) ?: fragmentJumpLocator(chapterIndex, fragmentId, targetPath).copy(pageIndex = targetPage),
-                    currentLocator = origin
+        val book = awaitBookPaginator() ?: return false
+        val anchor = jump.anchor(book)
+        if (book !== paginator) return false
+        val mode = currentRenderMode
+        val paged = mode == RenderMode.PAGINATED
+        if (paged) navigation.isNavigatingByToc = true
+        try {
+            val landing = jump.landing(book, mode, anchor)
+            if (book !== paginator || mode != currentRenderMode) return false
+            if (landing == null) {
+                Timber.tag("TOC_NAV_DEBUG").w("No reachable page for TOC row '%s'", jump.row.label)
+                return false
+            }
+            val targetPage = landing.page
+            fun recordTarget() = recordEpubJump(
+                anchor.exact?.toEpubJumpLocator(targetPage)
+                    ?: fragmentJumpLocator(chapterIndex, fragmentId, targetPath).copy(pageIndex = targetPage),
+                currentLocator = origin
+            )
+            if (paged) {
+                val scrolled = scrollPaginatedToJumpPage(
+                    targetPage, landing.locator, fallbackToChapterStart = fragmentId == null
                 )
+                if (!scrolled || paginator !== book) return false
+                sectionJump = anchor.marker?.let { spreadToBookPage(bookPageToSpread(targetPage)) to it }
+                if (returnPage != null) setSliderJumpOrigin(returnPage) else recordTarget()
+                Timber.tag(TAG_LINK_NAV)
+                    .d("[CHAPTER-NAV] source=TOC_ENTRY_PAGINATED, from=$currentChapterIndex, to=$chapterIndex, page=$targetPage, anchor='$fragmentId', path='$targetPath'")
+            } else {
+                recordTarget()
                 requestNativeVerticalLocatorScroll(
-                    locator = targetLocator ?: bookPaginator.getLocatorForPage(targetPage),
+                    locator = landing.locator,
                     fallbackPage = targetPage,
                     fallbackChapterIndex = chapterIndex
                 )
-                // A short document may not scroll at all. The chosen marker
-                // still wins until the next browse or locator request.
-                sectionJump = marker?.let { targetPage to it.start }
-                return true
+                // A short document may not scroll at all. Keep the chosen marker until browsing.
+                sectionJump = anchor.marker?.let { targetPage to it }
             }
-            RenderMode.PAGINATED -> {
-                val bookPaginator = awaitBookPaginator() ?: return false
-                navigation.isNavigatingByToc = true
-                try {
-                    val targetPage = exact?.let { bookPaginator.findStablePageForLocator(it) }
-                        ?: bookPaginator.findStablePageForAnchor(chapterIndex, fragmentId)
-                        ?: bookPaginator.findStableChapterStartPage(chapterIndex)
-                        ?: return false
-                    val targetLocator = exact ?: bookPaginator.getLocatorForPage(targetPage)
-                        ?: if (fragmentId == null) Locator(chapterIndex, 0, 0) else null
-                    val scrolled = scrollPaginatedToJumpPage(
-                        targetPage,
-                        targetLocator,
-                        fallbackToChapterStart = fragmentId == null
-                    )
-                    if (!scrolled || paginator !== targetBook) return false
-                    sectionJump = marker?.let { spreadToBookPage(bookPageToSpread(targetPage)) to it.start }
-                    if (returnPage != null) setSliderJumpOrigin(returnPage) else recordEpubJump(
-                        exact?.toEpubJumpLocator(targetPage) ?: fragmentJumpLocator(chapterIndex, fragmentId, targetPath).copy(pageIndex = targetPage),
-                        currentLocator = origin
-                    )
-                    Timber.tag(TAG_LINK_NAV)
-                        .d("[CHAPTER-NAV] source=TOC_ENTRY_PAGINATED, from=$currentChapterIndex, to=$chapterIndex, page=$targetPage, anchor='$fragmentId', path='$targetPath'")
-                    return true
-                } finally {
-                    navigation.isNavigatingByToc = false
-                }
-            }
+            return true
+        } finally {
+            if (paged) navigation.isNavigatingByToc = false
         }
-    }
-
-    /**
-     * Resolves a TOC row and jumps to it. A row that names a document the spine does not contain
-     * must not answer the tap with silence: the row's parent heading, then its neighbours, are
-     * tried in turn, which is what a reader expects from a broken-but-recoverable navigation file.
-     */
-    suspend fun jumpToTocRow(tocIndex: Int): Boolean {
-        val tocEntries = epubBook.tableOfContents
-        if (tocIndex !in tocEntries.indices) return false
-        val chapterRefs = chapters.map { MobileEpubTocChapterRef(it.absPath) }
-        val candidates = buildList {
-            add(tocIndex)
-            addAll(mobileEpubTocFallbackRows(tocEntries, tocIndex) { it.depth })
-        }
-        for (candidate in candidates) {
-            val row = tocEntries.getOrNull(candidate) ?: continue
-            val chapterIndex = resolveMobileEpubTocChapterIndex(chapterRefs, row.absolutePath, row.fragmentId)
-            if (chapterIndex < 0) continue
-            if (candidate != tocIndex) {
-                Timber.tag(TAG_TOC_NAV).w(
-                    "TOC row '${tocEntries[tocIndex].label}' points at an unknown document; using row '${row.label}'."
-                )
-            }
-            val jumped = jumpToTocTarget(chapterIndex, row.fragmentId, row.absolutePath)
-            if (!jumped) {
-                Timber.tag(TAG_TOC_NAV).w("TOC navigation failed: chapter $chapterIndex for row '${row.label}' has no reachable page.")
-            }
-            return jumped
-        }
-        Timber.tag(TAG_TOC_NAV).w(
-            "TOC navigation failed: no chapter resolves row '${tocEntries[tocIndex].label}' (${tocEntries[tocIndex].absolutePath})."
-        )
-        return false
     }
 
     // Read-aloud entry point, built once for both reading modes. Hoisted out of the page chrome

@@ -1,8 +1,17 @@
 # Doxa EPUB reader host refactoring guide
 
-## Experimental sentence boundaries
+## Native host extraction after the book-wide stream
 
-Branch `experiment/sentence-boundaries` consumes [Heurisplit 489c144](https://github.com/fpqc/heurisplit/commit/489c1449b4131fd016e8ce7ec335c7fc33708ba8) via a [pinned Kotlin module](../third_party/heurisplit/README.md). The [upstream parity run](https://github.com/fpqc/heurisplit/actions/runs/50353551357) checks Kotlin against Rust, C, Zig and Odin. Android packages only the Kotlin library. Keep this experiment off Doxa until the owner decides to merge.
+1. **TOC destinations.** EpubTocJump owns row fallback, source markers and native landing lookup. Only missing documents allow parent or adjacent rows. Exact offsets win, vertical can use inline anchors and paginated can land on a page start. The screen owns the current paginator check, scroll, overlay lifetime, spread mapping and jump history. A suspended lookup cannot apply to a replacement paginator or a changed mode. Screen budget reduced from 5,567 to 5,508 lines.
+2. **Saved destinations next.** Remove the four duplicated bookmark and highlight lookup paths. Preserve the legacy bookmark locator, vertical locator without a known page, paginated document-start fallback and each mode's chrome behavior.
+3. **Mode handoff.** Investigate the short Source continuity pages fixture. Pixel #933–934 switched from paginated Final to vertical Opening and stayed there. #936 reproduced it after edge taps without using TOC navigation. Compare the requested locator, first visible line and clamping at the document end. Retest short and long sources both ways before changing position ownership.
+4. Review remaining drawer and image navigation, then reader lifecycle and overlay coordination. Keep UI effects in Compose. Close with signed native mode verification and settled interaction comparison. Menu redesign stays separate.
+
+TOC validation passed architecture, debug and instrumentation builds, 1,712 app tests and 3,223 shared host tests (up to date). Five new tests cover broken paths, missing anchors, two headings on a shared page, mode-specific landing and cancellation. Pixel Test #930 verified the installed debug digest. #931 and #934–935 reached Final with the correct drawer row in both modes. #937–939 restored Opening, paginated mode and the original active book at chapter 3 page 21/22, then restored production focus. Excluded failed setup #925 (incorrect activity namespace).
+
+## Integrated sentence boundaries
+
+Doxa fast-forwarded through c173356b and consumes [Heurisplit 489c144](https://github.com/fpqc/heurisplit/commit/489c1449b4131fd016e8ce7ec335c7fc33708ba8) via a [pinned Kotlin module](../third_party/heurisplit/README.md). The [upstream parity run](https://github.com/fpqc/heurisplit/actions/runs/50353551357) checks Kotlin against Rust, C, Zig and Odin. Android packages only the Kotlin library.
 
 SourceText uses one platform sentence iterator per partition with the book language. Heurisplit filters starts and restores selected missing breaks. In English it also folds decorative punctuation into adjacent speech within the same block. It never sees layout, text replacements remain upstream and the original UTF-16 source offsets remain authoritative. Generation 47 rejects older logical and page artifacts. Warm reflow restores stored IDs. Short sentences may still share one synthesis request while Previous and Next use the individual logical sentences.
 
@@ -14,7 +23,7 @@ Local JVM replay used the same compiled Doxa SourceText and 347,551 private Engl
 
 Earlier baseline (05c39b5, generation 46). Validation passed for the architecture gate, 1,705 app tests, 3,223 shared host tests (up to date), and both OSS debug APKs. The speech regression covers forward and reverse navigation through a legal citation after warm reflow while preserving short-sentence grouping. The Pixel 8 Pro Test profile passed queue request #922 on Doxa Debug. All 68 marked examples across 18 languages passed through SourceText. On the separate 64-case English challenge, standard Android ICU made 25 extra breaks and missed none. The integrated splitter made zero extra breaks and missed four on each English locale tested. The English GUM test on desktop instead had 29 extra splits and 43 misses. These checks exercise text and boundaries. They do not assess voice quality or Android throughput. See [the probe guide](../scripts/sentence_probe/README.md).
 
-## Book-wide source stream (current priority)
+## Book-wide source stream (completed)
 
 Baseline c17bbbf4. This replaces the standalone chapter-boundary Previous project and precedes host extraction. Keep search, both native presentations, MathJax and authored narration. **Run-specific exception:** The owner accepts breaking changes to saved data for this stream conversion. The usual migration rules remain in force for other work. Steps 1 and 2 still leave runtime behavior and storage unchanged. Later changes may start a new coordinate namespace without translating legacy records. Reject incompatible caches and avoid attaching stale records to unrelated text. Previous and Next move by speakable item in stream order. Explicit chapter commands move by TOC markers. Do not ship the staged per-chapter workaround.
 
@@ -577,9 +586,9 @@ Debug Pixel Test #892–894 showed 485 measured pages saved, rejected as stale o
 
 Signed Pixel Test #897 versus #899, identical 1,078,208-byte XHTML with distinct fixture identities. Cold import through readiness 6.268 vs 3.891 s. First process reopen 6.073 vs 1.263 s including 5.299 vs 0.501 s pagination. One pair, variable cold conditions. #901 and #904 reopened at 50.6% and 100% in 1.294 and 1.218 s, pixel-identical before/after each restart. These are final counts and drained queue, not first paint. No isolated decoder/index timings or frame benchmark. Earlier failed picker sessions excluded. Architecture, debug and optimized builds, both packaged ARM libraries and 1,702 app + 3,223 shared tests passed.
 
-Next move TOC row fallback and destination lookup out of the host. Keep overview return state, scroll execution, composition and history writes with the UI. Validate missing targets, shared-page markers and both native presentations.
+The first post-stream extraction moved TOC row fallback and destination lookup out of the host. Keep overview return state, scroll execution, composition and history writes with the UI. Validate missing targets, shared-page markers and both native presentations.
 
-### Experimental sentence boundaries
+### Sentence experiment history before integration
 
 Host extraction paused on experiment/sentence-boundaries at 1d57add8. See [offline results and setup](../scripts/sentence_probe/README.md). Pixel Test #907 and #911–914 validated the current splitter and measured a test-only CPU model. The speech-rule veto led the weighted English challenge, with no advantage over plain ICU on two independent fiction texts. Keep production unchanged while evaluating. No runtime or models bundled in Doxa.
 
