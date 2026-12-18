@@ -61,6 +61,10 @@ This example fits 14 tools in ten rows. Keep tool identity independent of positi
 
 Give every tile an accessible name, role and current state at both sizes. Offer a long-press name tooltip for compact tiles. Announce size changes in the editor. Test with TalkBack, light and dark themes, long translations and large text.
 
+## Pre-implementation editor review
+
+After the reader host refactor, review the AOSP SystemUI examples below and discuss the editor with the owner before building the shade. Walk through dragging a tool from the editor into the top bar, moving it to the bottom bar and returning it to the shade. Decide how to show available slots, what happens when a bar is full, whether a tool can appear in multiple places and how the accessible Move action offers the same destinations. Confirm how Done and Cancel affect existing bar assignments.
+
 ## Implementation option · Reuse AOSP Quick Settings code
 
 Doxa may be able to copy or adapt parts of the AOSP Quick Settings shade and tile editor directly. Before writing new Compose components, compare these two files from the same SystemUI revision.

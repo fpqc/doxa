@@ -17,7 +17,8 @@ flowchart TD
     R --> H["Next · Annotation export and display overlays"]
     H --> I["Signed validation in both modes and settled performance"]
     I --> J["Document boundaries and close the refactor"]
-    J -.-> K["Separate menu redesign"]
+    J -.-> K["Review AOSP and discuss editing both reader bars"]
+    K --> M["Implement Quick Settings shade"]
     classDef done fill:#d9f4ea,stroke:#14876b,color:#083e32
     classDef next fill:#ffebcc,stroke:#c46b0c,color:#6b3806,stroke-width:3px
     class A,B,C,D,E,F,G,L,P,T,R done
@@ -33,6 +34,7 @@ flowchart TD
 7. **Tab changes.** Drawer, strip and picker use switchReaderTab. Dismiss the picker, capture annotations, drain writes and capture the viewport before switching. An unrestored pager flushes the in-memory position. Cancellation prevents the switch. MainViewModel drains queued writes and mirrors the outgoing progress into recent_files once at tab departure. A fresh database read on reopen otherwise gets the previous library position even after the queue has finished. EpubNewTabSheet owns filtering, ordering and display of unopened text books.
 8. **Read Aloud notification prompt.** EpubSpeechPermission owns the launcher and explanation. PendingSpeechPermission keeps the explanation with the book request, so dismissal or disposal clears both. A running reader session or an existing grant bypasses the prompt. Either Android result and Not now resume the queued start only once the lifecycle is resumed. Keep the service generation check and Sync detach handling.
 9. **Next · annotation export and display overlays.** Group export launchers with format selection and unavailable-picker handling. Review font, theme, palette and visual setting callbacks by ownership. Keep rendering outside Scaffold and avoid a generic overlay controller. Then verify both native modes on signed production, compare settled performance and document the remaining host boundaries. Menu redesign stays separate.
+10. **After host closeout, before shade implementation.** Review the AOSP SystemUI references and discuss [how the editor places buttons in the top and bottom bars](quick-settings/README.md#pre-implementation-editor-review) with the owner before prototyping.
 
 Permission validation. Architecture (5,146 screen lines), both debug builds, 673 reader tests and 3,223 up-to-date shared tests passed. Four new JVM tests cover bypass, system completion, deferral and cancellation. Pixel Test #988–989 verified an existing grant, started device speech on Opening, observed the highlight and active session in the controls, stopped playback and restored page 94 and production focus. Rationale and denial paths have JVM coverage only. No permission settings changed.
 
