@@ -65,6 +65,18 @@ class SourceSpeechTest {
     private suspend fun open(cache: File, width: Int = 600, split: Boolean = true) =
         BookSpeech(indexed(cache, width, split))
 
+    @Test fun markerInsideSentenceSplitsPlaybackWithoutChangingSentenceOrWords() = runBlocking {
+        for (split in listOf(false, true)) {
+            val book = indexed(temp.newFolder(), split = split, first = """One long <span id="two">sentence.</span>""")
+            val units = requireNotNull(BookUtterances.assemble(book) { true }).units
+            assertEquals(listOf("Opening", "Second"), units.take(2).map { it.sectionTitle })
+            assertEquals(units[0].sentenceId, units[1].sentenceId)
+            assertEquals("One long", units[0].text.trim())
+            assertEquals("sentence.", units[1].text)
+            assertEquals(9, units[1].visibleOffset)
+        }
+    }
+
     @Test fun sessionOrderAndUnitsIgnorePageBreaksAndSkipSilentFiles() = runBlocking {
         val book = indexed(temp.newFolder())
         val stream = requireNotNull(BookUtterances.assemble(book) { true })

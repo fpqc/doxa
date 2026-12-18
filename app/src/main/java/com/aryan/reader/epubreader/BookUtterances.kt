@@ -72,13 +72,13 @@ internal class BookUtterances private constructor(val units: List<TtsChunk>) {
 private fun MutableList<TtsChunk>.appendSource(source: IndexedSource, map: SourcePageMap, toc: SourceToc) {
     val view = source.visible
     val spans = map.pages.asSequence().flatten().groupBy { it.sentenceId }.values
-        .map { it.first().copy(visibleEnd = it.last().visibleEnd) }.iterator()
+        .map { it.first().copy(visibleEnd = it.last().visibleEnd, sourceEnd = it.last().sourceEnd) }.iterator()
     var next = if (spans.hasNext()) spans.next() else null
     for (block in view.blocks) {
         var start = -1
         var end = -1
         var id = -1L
-        var title: String? = null
+        var section: com.aryan.reader.epub.TocSection? = null
         fun flush() {
             if (start < 0) return
             val text = view.text.substring(start, end)
@@ -88,7 +88,7 @@ private fun MutableList<TtsChunk>.appendSource(source: IndexedSource, map: Sourc
                 check(at >= pos)
                 val offset = start + at
                 add(TtsChunk(part, map.cfis[block.index].orEmpty(), block.origin + offset - block.start,
-                    sentenceId = id, visibleOffset = offset, sectionTitle = title,
+                    sentenceId = id, visibleOffset = offset, sectionTitle = section?.title,
                     authored = SpeechRange.clip(view.runs, offset, offset + part.length)))
                 pos = at + part.length
             }
@@ -98,15 +98,36 @@ private fun MutableList<TtsChunk>.appendSource(source: IndexedSource, map: Sourc
             val span = next ?: break
             if (span.visibleStart >= block.end) break
             val limit = minOf(span.visibleEnd, block.end)
-            val section = toc.active(SourcePoint(source.logical.sourceIndex, span.sourceStart))?.title
-            if (start >= 0 && (title != section ||
-                    (span.sentenceId != id && limit - start > TTS_SENTENCE_GROUP_TARGET))) flush()
-            if (start < 0) {
-                start = maxOf(block.start, span.visibleStart)
-                id = span.sentenceId
-                title = section
+            var left = maxOf(block.start, span.visibleStart)
+            val file = source.logical.sourceIndex
+            var point = SourcePoint(file, span.sourceStart)
+            var current = toc.active(point)
+            // A publisher can put a marker inside a single sentence. Keep
+            // the logical sentence ID while splitting its playback range.
+            fun appendUntil(right: Int) {
+                if (right <= left) return
+                if (start >= 0 && (section != current ||
+                        (span.sentenceId != id && right - start > TTS_SENTENCE_GROUP_TARGET))) flush()
+                if (start < 0) {
+                    start = left
+                    id = span.sentenceId
+                    section = current
+                }
+                end = right
+                left = right
             }
-            end = limit
+            while (true) {
+                val nextSection = toc.next(point) ?: break
+                point = nextSection.start
+                if (point.sourceIndex != file || point.offset >= span.sourceEnd) break
+                val boundary = view.runs.firstNotNullOfOrNull {
+                    it.displayed(point.offset, point.offset + 1)?.first
+                } ?: continue
+                if (boundary >= limit) break
+                appendUntil(boundary)
+                current = nextSection
+            }
+            appendUntil(limit)
             if (span.visibleEnd > block.end) break
             next = if (spans.hasNext()) spans.next() else null
         }
