@@ -6,7 +6,7 @@ Baseline c17bbbf4. This replaces the standalone chapter-boundary Previous projec
 
 ## Book-wide stream · Stage 3
 
-**Current checkpoint.** Stage 4 underway. Resolve repeated source work, retire Android-only leftovers in checkpoints and repeat the optimized comparison before accepting the result.
+**Current checkpoint.** Stage 4 structural retirement and Sync correction complete. See 4h for remaining memory work and 4i for the final verification. Next review the source tree before resuming host extraction.
 
 Work on Doxa in small, independently tested commits. Update the tracker and report each completed step in chat. Schedule ordinary bugs at the relevant step and tell the owner where they fit. Interrupt for an explicit urgent request. Resolve regressions introduced by the current change before accepting it.
 
@@ -534,6 +534,8 @@ On warm caches Java heap was 44–62 MiB versus 70–95 in #847. Native heap rem
 The many-file cold peak exceeded 354 MiB in Stage 3. Repeat in matched processes before attributing the difference. Profile transient worker memory, retained native resources after cache rebuild and the cost of decoding large single-file page lists. Avoid changing the partition budget based on a single peak.
 
 **4i.** #865 frames 95–97 showed Chapter 4, the opening of Chapter 3, then Chapter 4 again. Media-item text and offsets can arrive before the service source index. Send the active book-stream text with its source, CFI and offset, and follow only a complete service position. Keep ordinary media and audiobook handling unchanged. Debug #868 and #870 showed clean landings both ways. #869 excluded for incorrect gestures. Architecture, instrumentation compile, debug and optimized builds, 1,699 Android and 3,223 shared tests passed.
+
+**Stage 4 closeout.** Pixel Test #877 installed signed optimized c78551c3, SHA-256 3b665840ae61076c0c841085a6970b0e6e93bd6c848ad299a3516f0f2855e9bc. The recording showed Chapter 4 → plate → Chapter 3 last text → plate → Chapter 4 without a wrong-page frame. #879 restored War and Peace p172. Performance samples above precede the final controller correction. Against 1e2baa5a the Android production delta is +215/−927 (−712 net) and tests +224/−140 (+84 net), excluding build configuration and docs. The native reader uses original documents, internal partitions, TOC markers, and one service speech stream. Physical file indexes remain for page storage, authored overlays and locator compatibility. Keep display estimates for pending projections and formats without a matching source spine. Separate audiobook, PDF and shared mobile processing remain independent. Next review source organization before resuming host decomposition.
 
 ## Android reading surface retirement · decision and validation
 
