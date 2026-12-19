@@ -4,6 +4,8 @@
 
 1. The shared horizontal page builder exposes an optional callback after closing each page. The callback observes the exact immutable page added to the result, including split blocks and final margins. It does not start a second traversal or change cache formats. The shared host suite, SourceNativeLayoutTest, architecture check and OSS debug build passed. Partition tests compare emitted pages in order across batch sizes and worker counts. No Android surface consumes these pages yet.
 
+2. BookPaginator prioritizes nearby files. OpeningPages holds committed pages outside the final page cache and matches a source block and character range. ReadingSpreads keeps a presentation origin separate from the stored layout. Focused paginator and spread tests, architecture and OSS debug build passed. The tests cover both signs of prefix corrections, RTL, first and last singletons, explicit retargeting and split paragraphs. Surface activation follows separately.
+
 ## Explicit Sync starts on silent pages
 
 In paginated Sync, explicit Play probes forward across confirmed silent spreads and animates directly to the first readable spread. Manual browsing onto an illustration still waits for the next manual turn. Natural playback keeps its one-second dwell. A newer request supersedes a pending jump. Preparation is shared for one layout, cancellable on layout disposal, and shows a dismissible status while the service is starting. Cancelling the request prevents playback but allows the layout to finish preparing for reuse.

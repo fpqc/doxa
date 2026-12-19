@@ -62,6 +62,7 @@ import io.github.fpqc.doxa.shared.ReaderBookReplacementPreferences
 import io.github.fpqc.doxa.shared.ReaderBookReplacementPreferencesJson
 import io.github.fpqc.doxa.tts.PageCharacterRange
 import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.async
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.Job
@@ -197,8 +198,18 @@ class BookPaginator(
     private val bookReplacementPreferences: ReaderBookReplacementPreferences = ReaderBookReplacementPreferences(),
     private val bookReplacementFileId: String? = null,
     private val sourceSpine: io.github.fpqc.doxa.epub.SourceSpine? = null,
-    private val bookLanguage: String = ""
+    private val bookLanguage: String = "",
+    reflowTarget: Locator? = null,
 ) : IPaginator {
+    internal val spreads = ReadingSpreads()
+    internal val opening = reflowTarget?.let { OpeningPages(it, 3) }
+    internal val sourceCount get() = chapters.size
+    internal fun layoutAsync(file: Int) = paginatorScope.async { ensureChapterPaginated(file) }
+    internal fun reserveOpening(file: Int, count: Int) {
+        if (!isDisposed() && file !in finalizedChapterCounts && count > (chapterPageCounts[file] ?: 0)) {
+            updatePageCounts(file, count, provisional = true)
+        }
+    }
     override var totalPageCount by mutableIntStateOf(0)
         private set
 
@@ -358,7 +369,7 @@ class BookPaginator(
                 // A navigation request can promote any of these queued chapters.
                 for (chapter in chapters.indices) {
                     if (chapter != startChapter && chapter !in finalizedChapterCounts) {
-                        triggerPagination(chapter, PRIORITY_LOW)
+                        triggerPagination(chapter, PRIORITY_LOW + kotlin.math.abs(chapter - startChapter))
                     }
                 }
                 initialWorkScheduled = true
@@ -371,7 +382,6 @@ class BookPaginator(
     private fun seedEstimatedPageCounts() {
         var runningTotal = 0
 
-        // This loop is extremely fast (math only)
         chapters.forEachIndexed { index, chapter ->
             val estimatedCount = PageCountEstimator.estimateChapterPageCount(
                 chapter = chapter,
@@ -519,15 +529,7 @@ class BookPaginator(
         }
     }
 
-    /**
-     * Loads a chapter's measured pages from the persistent cache, pinned off the caller's dispatcher.
-     *
-     * Decoding the cached [Page] list is whole-chapter work (protobuf + [applyPageRuntimeIndexes]),
-     * and [chapterContentVersion] CRCs the chapter's backing file first, so this must never run on the
-     * caller's dispatcher: `BookPaginator`'s init coroutine inherits the reader's
-     * `rememberCoroutineScope()` and therefore resumes on `AndroidUiDispatcher.Main`
-     * (docs/crashlytics-triage.md#139). Same reasoning as [ensureChapterPaginated] in #97.
-     */
+    // Decoding and file CRCs must stay off the main dispatcher.
     private suspend fun loadCachedPagesForChapter(chapter: EpubChapter, chapterIndex: Int): List<Page>? =
         withContext(Dispatchers.IO) {
             val cachedPages = bookCacheDao.getPageCache(bookId, currentConfigHash, chapterIndex) ?: run {
@@ -1233,7 +1235,7 @@ class BookPaginator(
         }
     }
 
-    private fun updatePageCounts(chapterIndex: Int, actualPageCount: Int) {
+    private fun updatePageCounts(chapterIndex: Int, actualPageCount: Int, provisional: Boolean = false) {
         val estimatedPageCount = chapterPageCounts[chapterIndex] ?: actualPageCount
         val difference = actualPageCount - estimatedPageCount
 
@@ -1243,6 +1245,7 @@ class BookPaginator(
         chapterPageCounts[chapterIndex] = actualPageCount
 
         synchronized(this) {
+            spreads.correct(chapterIndex, difference)
             totalPageCount += difference
 
             // Shift all SUBSEQUENT chapters
@@ -1256,7 +1259,7 @@ class BookPaginator(
             Timber.tag(TAG_STABLE_PAGE_NAV).d(
                 "page_count_update chapter=$chapterIndex estimated=$estimatedPageCount actual=$actualPageCount diff=$difference currentUserChapter=$currentUserChapter shiftCurrent=$shouldShiftCurrentPage total=$totalPageCount"
             )
-            if (shouldShiftCurrentPage) {
+            if (shouldShiftCurrentPage && !spreads.active) {
                 val emitted = pageShiftRequest.tryEmit(difference)
                 Timber.tag(TAG_STABLE_PAGE_NAV).d(
                     "page_shift_emit chapter=$chapterIndex diff=$difference currentUserChapter=$currentUserChapter emitted=$emitted"
@@ -1264,7 +1267,7 @@ class BookPaginator(
             }
         }
 
-        if (!pageCountsAreAccurate) {
+        if (!provisional && !pageCountsAreAccurate) {
             if (finalizedChapterCounts.add(chapterIndex)) {
                 DurablePaginationCacheWriteScope.launch {
                     updateAndSaveConfigurationCache()
@@ -1312,7 +1315,7 @@ class BookPaginator(
         if (isDisposed()) return null
         val chapter = findChapterIndexForPage(pageIndex) ?: return null
         val start = chapterStartPageIndices[chapter] ?: return null
-        return pageCache[chapter]?.getOrNull(pageIndex - start)
+        return pageCache[chapter]?.getOrNull(pageIndex - start) ?: opening?.takeIf { it.target.chapterIndex == chapter }?.page(pageIndex - start)
     }
 
     override fun getPageContent(pageIndex: Int): Page? {
@@ -1324,6 +1327,7 @@ class BookPaginator(
         }
 
         val chapterPages = pageCache[chapterIndex]
+        if (chapterPages == null) cachedPage(pageIndex)?.let { return it }
         if (chapterPages != null) {
             val pageInChapterIndex = pageIndex - (chapterStartPageIndices[chapterIndex] ?: 0)
             prefetchChapters(chapterIndex)
@@ -1366,15 +1370,8 @@ class BookPaginator(
             }
         }
 
-        val entry = chapterStartPageIndices.entries
-            .filter { it.value <= pageIndex }
-            .maxWithOrNull(compareBy({ it.value }, { it.key }))
-
-        if (entry == null) {
-            Timber.e("findChapterIndexForPage: Could not find a start page index for page $pageIndex. This is a critical error."
-            )
-        }
-        return entry?.key
+        return chapterStartPageIndices.maxByOrNull { if (it.value <= pageIndex) it.value else -1 }
+            ?.takeIf { it.value <= pageIndex }?.key
     }
 
     override fun getCfiForPage(pageIndex: Int): String? {
@@ -1453,6 +1450,7 @@ class BookPaginator(
 
         updatePageCountsOnMain(chapterIndex, pages.size)
         pageCache.put(chapterIndex, pages)
+        opening?.takeIf { it.target.chapterIndex == chapterIndex }?.clear()
         if (enqueueDeferredBookProcessing.compareAndSet(true, false)) {
             enqueueBookProcessingWork()
         }
@@ -1472,7 +1470,18 @@ class BookPaginator(
     ): List<Page> {
         var consumed = 0
         suspend fun horizontal(part: List<ContentBlock>) = if (sourceSpine != null) {
-            paginateSourceBlocks(part, SOURCE_WORK_BUDGET, constraints.maxHeight, measurementProvider, density) {
+            val stream = opening?.takeIf { it.target.chapterIndex == chapterIndex && part.size == blocks.size && chapterIndex !in finalizedChapterCounts }
+            paginateSourceBlocks(part, SOURCE_WORK_BUDGET, constraints.maxHeight, measurementProvider, density,
+                onPageCommitted = { page ->
+                    if (stream != null) {
+                        stream.append(page)
+                        val count = stream.size()
+                        if (count % 8 == 0 && stream.ready.isCompleted) paginatorScope.launch(Dispatchers.Main) {
+                            reserveOpening(chapterIndex, count)
+                            generation++
+                        }
+                    }
+                }) {
                 paginationProgress.consumed(chapterIndex, consumed + it, blocks.size)
             }
         } else paginate(part, constraints.maxHeight, measurementProvider, density)
@@ -1551,31 +1560,15 @@ class BookPaginator(
     }
 
     private fun triggerPagination(chapterIndex: Int, priority: Int) {
-        if (isDisposed()) return
-        if (chapterIndex !in chapters.indices) {
-            Timber.w("Trigger: Ignoring invalid chapter index $chapterIndex. Chapter count: ${chapters.size}.")
-            return
-        }
-        if (pageCache[chapterIndex] != null) {
-            return
-        }
-        if (chaptersBeingProcessed.contains(chapterIndex)) {
-            return
-        }
+        if (isDisposed() || chapterIndex !in chapters.indices || pageCache[chapterIndex] != null ||
+            chaptersBeingProcessed.contains(chapterIndex)) return
 
         synchronized(paginationQueue) {
             val existingRequest = paginationQueue.find { it.chapterIndex == chapterIndex }
 
-            if (existingRequest != null) {
-                if (priority < existingRequest.priority) { // Lower number = higher priority
-                    Timber.d("Upgrading priority for queued chapter $chapterIndex from ${existingRequest.priority} to $priority")
-                    paginationQueue.remove(existingRequest)
-                    paginationQueue.offer(PaginationRequest(chapterIndex, priority))
-                }
-            } else {
-                Timber.d("Queued chapter $chapterIndex for pagination with priority $priority.")
-                paginationQueue.offer(PaginationRequest(chapterIndex, priority))
-            }
+            if (existingRequest != null && priority >= existingRequest.priority) return
+            if (existingRequest != null) paginationQueue.remove(existingRequest)
+            paginationQueue.offer(PaginationRequest(chapterIndex, priority))
         }
     }
 
