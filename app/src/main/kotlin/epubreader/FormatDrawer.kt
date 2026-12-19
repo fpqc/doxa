@@ -136,16 +136,8 @@ internal fun <T : Enum<T>> ReaderToolDrawer(
                     Column(if (side) Modifier.absolutePadding(left = 36.dp)
                         else if (top) Modifier.padding(bottom = 40.dp) else Modifier.padding(top = 40.dp)) {
                         Row(Modifier.fillMaxWidth().padding(horizontal = 8.dp), verticalAlignment = Alignment.CenterVertically) {
-                            var menu by remember { mutableStateOf(false) }
-                            Box(Modifier.weight(1f)) {
-                                TextButton({ menu = true }) {
-                                    Text(stringResource(if (local(tab)) localLabel else globalLabel) + " ▾")
-                                }
-                                DropdownMenu(menu, { menu = false }) {
-                                    for (choice in listOf(true, false)) DropdownMenuItem(
-                                        text = { Text(stringResource(if (choice) localLabel else globalLabel)) },
-                                        onClick = { menu = false; changeLocal(tab, choice) })
-                                }
+                            ScopePicker(local(tab), localLabel, globalLabel, Modifier.weight(1f)) {
+                                changeLocal(tab, it)
                             }
                             reset(tab)?.let { action ->
                                 TextButton({ action(tab) }) { Text(stringResource(R.string.action_reset)) }
@@ -177,6 +169,27 @@ internal fun <T : Enum<T>> ReaderToolDrawer(
                     }
                 }
             }
+        }
+    }
+}
+
+@Composable
+internal fun ScopePicker(
+    local: Boolean,
+    localLabel: Int,
+    globalLabel: Int,
+    modifier: Modifier = Modifier,
+    changeLocal: (Boolean) -> Unit,
+) {
+    var menu by remember { mutableStateOf(false) }
+    Box(modifier) {
+        TextButton({ menu = true }) {
+            Text(stringResource(if (local) localLabel else globalLabel) + " ▾")
+        }
+        DropdownMenu(menu, { menu = false }) {
+            for (choice in listOf(true, false)) DropdownMenuItem(
+                text = { Text(stringResource(if (choice) localLabel else globalLabel)) },
+                onClick = { menu = false; changeLocal(choice) })
         }
     }
 }

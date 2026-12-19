@@ -16,6 +16,8 @@ The default shade starts with a full-width Visual options tile in either orienta
 
 Visual options groups Orientation, Page spread, Page turn style and Hide images first. Status bar and its position, Navigation slider (On, Off) and System UI follow. A long press on Orientation highlights that setting once the sheet opens. Read Aloud opens a dedicated sheet, so its heading gets the cue. Opening the same destinations directly does not flash them.
 
+**Checkpoint 6.** Formatting options opens Character, Paragraph and Reading themes using the same panels as Aa. Library edits are global. Reader settings use the active book and saved scope. Architecture and debug builds passed with 105 app, 128 shared and 25 queued Pixel tests, including all three pages in both scopes.
+
 ## Where readers enter
 
 Today the Android OSS root has EPUB & Text, PDF & Comics, App & Library, Speech & AI, Storage & Privacy and Help & About. Sync & Account is conditional. Keep a single searchable root. Put format-specific options inside their respective subject areas and use text and PDF labels where they differ.

@@ -121,8 +121,11 @@ internal class EpubReaderFormatState(
 internal fun rememberEpubReaderFormatState(
     context: Context,
     bookId: String,
+    globalOnly: Boolean = false,
 ): MutableState<EpubReaderFormatState> {
-    val profile = remember(context, bookId) { mutableStateOf(EpubReaderFormatState(context, bookId)) }
+    val profile = remember(context, bookId, globalOnly) {
+        mutableStateOf(EpubReaderFormatState(context, bookId, !globalOnly && loadFormatIsLocal(context, bookId)))
+    }
     val active = profile.value
     // Observe edits away from the host. Keep one write for a multi-field reset.
     LaunchedEffect(active) {

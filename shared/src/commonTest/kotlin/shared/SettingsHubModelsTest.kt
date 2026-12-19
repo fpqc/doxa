@@ -16,6 +16,26 @@ class SettingsHubModelsTest {
     }
 
     @Test
+    fun androidFormattingUsesOneCategoryAndThreeSearchablePages() {
+        val hub = model(SharedSettingsPlatform.ANDROID) { copy(unifiedFormatting = true) }
+        val parent = SharedSettingsDestination.FORMATTING_OPTIONS
+        assertEquals(1, hub.rootCategories.count { it.destination == parent })
+        val targets = mapOf(
+            "tracking" to SharedSettingsDestination.CHARACTER,
+            "justify" to SharedSettingsDestination.PARAGRAPH,
+            "sepia" to SharedSettingsDestination.READING_THEMES,
+        )
+        assertEquals(targets.values.toList(), hub.page(parent).items.map { it.destination })
+        targets.forEach { (query, page) ->
+            assertEquals(parent, hub.page(page).parent)
+            assertTrue(hub.searchResults(query).any { it.destination == page })
+        }
+        assertTrue(hub.page(SharedSettingsDestination.EPUB_TEXT).items.none {
+            it.destination == SharedSettingsDestination.EPUB_FORMAT || it.destination == SharedSettingsDestination.EPUB_THEME_TEXTURE
+        })
+    }
+
+    @Test
     fun `root lists the seven settings categories in user-facing order`() {
         val root = model().page(SharedSettingsDestination.ROOT)
 

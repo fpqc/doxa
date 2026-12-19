@@ -4,50 +4,40 @@ import androidx.activity.compose.BackHandler
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.animation.AnimatedContent
-import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.WindowInsets
 import androidx.compose.foundation.layout.fillMaxSize
-import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.navigationBars
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.ArrowBack
 import android.content.Context
-import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
-import androidx.compose.material3.ModalBottomSheet
 import androidx.compose.material3.Scaffold
 import androidx.compose.material3.Text
-import androidx.compose.material3.TextButton
-import androidx.compose.material3.rememberModalBottomSheetState
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.setValue
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
-import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
-import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.stringResource
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.media3.common.util.UnstableApi
 import androidx.navigation.NavHostController
-import io.github.fpqc.doxa.data.CustomFontEntity
+import io.github.fpqc.doxa.epubreader.FormatSettingsPage
+import io.github.fpqc.doxa.epubreader.formatBookId
+import io.github.fpqc.doxa.epubreader.loadPageSpreadMode
+import io.github.fpqc.doxa.epubreader.savePageSpreadMode
 import io.github.fpqc.doxa.epubreader.FormatSettings as AndroidFormatSettings
-import io.github.fpqc.doxa.epubreader.FontSelectionSheetContent
-import io.github.fpqc.doxa.epubreader.ReaderFont as AndroidReaderFont
-import io.github.fpqc.doxa.epubreader.ReaderTextAlign as AndroidReaderTextAlign
 import io.github.fpqc.doxa.epubreader.loadFormatSettings
 import io.github.fpqc.doxa.epubreader.loadPageInfoMode
 import io.github.fpqc.doxa.epubreader.loadPageInfoPosition
 import io.github.fpqc.doxa.epubreader.loadSystemUiMode
 import io.github.fpqc.doxa.epubreader.loadTapToNavigateSetting
-import io.github.fpqc.doxa.epubreader.savePageInfoMode
-import io.github.fpqc.doxa.epubreader.savePageInfoPosition
-import io.github.fpqc.doxa.epubreader.saveReaderSettings
-import io.github.fpqc.doxa.epubreader.saveSystemUiMode
 import io.github.fpqc.doxa.epubreader.saveTapToNavigateSetting
 import io.github.fpqc.doxa.pdf.savePdfSystemUiMode
 import io.github.fpqc.doxa.pdf.savePdfThemeId
@@ -61,8 +51,6 @@ import io.github.fpqc.doxa.loadPdfReverseColorMode
 import io.github.fpqc.doxa.savePdfReverseColorMode
 import io.github.fpqc.doxa.shared.BuiltInPdfReaderThemes
 import io.github.fpqc.doxa.shared.CloudFolderSyncSelection
-import io.github.fpqc.doxa.shared.CustomFontItem
-import io.github.fpqc.doxa.shared.ReaderTheme
 import io.github.fpqc.doxa.epubreader.SettingsControlEditor
 import io.github.fpqc.doxa.epubreader.placedCount
 import io.github.fpqc.doxa.epubreader.rememberReaderControls
@@ -78,7 +66,6 @@ import io.github.fpqc.doxa.shared.toReaderSettingsFontFamily
 import io.github.fpqc.doxa.shared.toSharedReaderTextAlign
 import io.github.fpqc.doxa.shared.reader.ReaderReadingMode
 import io.github.fpqc.doxa.shared.reader.ReaderSettings
-import io.github.fpqc.doxa.shared.reader.SharedReaderTextAlign
 import io.github.fpqc.doxa.shared.readerThemeById
 import io.github.fpqc.doxa.shared.sharedSettingsHubModel
 import io.github.fpqc.doxa.shared.toReaderSettings
@@ -116,6 +103,11 @@ fun SettingsScreen(
     val cloudFolderBindings by viewModel.cloudFolderBindings.collectAsStateWithLifecycle()
     val cloudFolderSyncProgress by viewModel.cloudFolderSyncProgress.collectAsStateWithLifecycle()
     val cloudFolderConflicts by viewModel.cloudFolderConflicts.collectAsStateWithLifecycle()
+    val fromReader = remember(navController) {
+        navController.previousBackStackEntry?.destination?.route == io.github.fpqc.doxa.shared.ui.SharedMobileAppDestination.EPUB_READER.route
+    }
+    val book = uiState.selectedEpubBook.takeIf { fromReader }
+    val formatBook = book?.let { formatBookId(uiState.selectedBookId, it.fileName, it.title) }
     val customFonts by viewModel.customFonts.collectAsStateWithLifecycle()
     val ttsState by viewModel.ttsController.ttsState.collectAsStateWithLifecycle()
 
@@ -169,17 +161,6 @@ fun SettingsScreen(
     LaunchedEffect(uiState.renderMode) {
         epubReaderDefaults = loadAndroidEpubReaderDefaultSettings(context, uiState.renderMode)
     }
-
-    val sharedFonts = remember(customFonts) {
-        customFonts.toSharedCustomFontItems()
-    }
-
-    // D1: the shared Format page disables its "Choose" button unless a picker is supplied, and
-    // expects it to synchronously return the chosen font path. Reuse the reader's own
-    // font-selection sheet so Settings and the reader cannot drift apart; importing a new file
-    // from inside it goes through the same MainViewModel path the reader uses.
-    var showFontSelectionSheet by remember { mutableStateOf(false) }
-    val fontSelectionSheetState = rememberModalBottomSheetState()
 
     val controls = rememberReaderControls(context)
     val aiAvailable = areReaderAiFeaturesEnabled(context)
@@ -310,9 +291,12 @@ fun SettingsScreen(
             onQueryChange = { query = it },
             readerDefaultSettings = epubReaderDefaults,
             onReaderDefaultSettingsChange = { settings ->
+                val previous = epubReaderDefaults
+                if (previous.readingMode != settings.readingMode) viewModel.setRenderMode(settings.toAndroidRenderMode())
+                if (previous.rightToLeftPagination != settings.rightToLeftPagination)
+                    saveEpubRightToLeftPagination(context, settings.rightToLeftPagination)
+                if (previous.pageSpreadMode != settings.pageSpreadMode) savePageSpreadMode(context, settings.pageSpreadMode)
                 epubReaderDefaults = settings
-                saveAndroidEpubReaderDefaultSettings(context, settings)
-                viewModel.setRenderMode(settings.toAndroidRenderMode())
             },
             pdfReaderDefaultSettings = pdfReaderDefaults,
             onPdfReaderDefaultSettingsChange = { settings ->
@@ -324,12 +308,8 @@ fun SettingsScreen(
                 ttsReplacementPreferences = preferences
                 saveTtsReplacementPreferences(context, preferences)
             },
-            customFonts = sharedFonts,
-            // The shared control applies a *synchronously returned* path, but a picker sheet is
-            // asynchronous. So this only requests the sheet and returns blank to opt out of the
-            // shared write-back; the chosen font is applied below from the sheet's own callback.
-            onPickCustomFont = if (showFontSelectionSheet) null else {
-                { showFontSelectionSheet = true; "" }
+            formatContent = { destination ->
+                FormatSettingsPage(destination, formatBook, book?.title, customFonts.filterNot { it.isDeleted }, viewModel::importFonts)
             },
             customReaderThemes = customThemes,
             onCustomReaderThemesChange = { themes ->
@@ -593,6 +573,8 @@ private fun loadAndroidEpubReaderDefaultSettings(
         lineSpacing = (1.45f * format.lineHeight).coerceIn(1.0f, 2.8f),
         margin = max(horizontalMargin, verticalMargin),
         readingMode = renderMode.toSharedReaderReadingMode(),
+        rightToLeftPagination = loadEpubRightToLeftPagination(context),
+        pageSpreadMode = loadPageSpreadMode(context),
         textAlign = format.textAlign.toSharedReaderTextAlign(),
         fontFamily = format.toSharedFontFamilyName(),
         paragraphSpacing = format.paragraphGap.coerceIn(0.5f, 2.5f),
@@ -625,31 +607,6 @@ private fun loadAndroidPdfReaderDefaultSettings(
     return BuiltInPdfReaderThemes.firstOrNull { it.id == base.themeId }?.toReaderSettings(base) ?: base
 }
 
-private fun saveAndroidEpubReaderDefaultSettings(
-    context: Context,
-    settings: ReaderSettings
-) {
-    saveReaderSettings(
-        context = context,
-        fontSize = (settings.fontSize / 18f).coerceIn(0.65f, 2.4f),
-        lineHeight = (settings.lineSpacing / 1.45f).coerceIn(0.7f, 2.0f),
-        paragraphGap = settings.paragraphSpacing.coerceIn(0.5f, 2.5f),
-        imageSize = settings.imageScale.coerceIn(0.5f, 2.0f),
-        horizontalMargin = (settings.resolvedHorizontalMargin / 48f).coerceIn(0f, 3.4f),
-        verticalMargin = (settings.resolvedVerticalMargin / 48f).coerceIn(0f, 3.4f),
-        fontFamily = settings.toAndroidReaderFont(),
-        customFontPath = settings.customFontPath,
-        textAlign = settings.textAlign.toAndroidTextAlign(),
-        fontWeight = settings.fontWeight,
-        letterSpacing = settings.letterSpacing
-    )
-    saveSystemUiMode(context, settings.systemUiMode)
-    savePageInfoMode(context, settings.pageInfoMode)
-    savePageInfoPosition(context, settings.pageInfoPosition)
-    saveReaderThemeId(context, settings.themeId ?: "system")
-    saveGlobalTextureTransparency(context, 1f - settings.textureAlpha.coerceIn(0f, 1f))
-}
-
 private fun saveAndroidPdfReaderDefaultSettings(
     context: Context,
     settings: ReaderSettings
@@ -664,44 +621,9 @@ private fun saveAndroidPdfReaderDefaultSettings(
     saveGlobalTextureTransparency(context, 1f - settings.textureAlpha.coerceIn(0f, 1f))
 }
 
-private fun List<CustomFontEntity>.toSharedCustomFontItems(): List<CustomFontItem> {
-    return filterNot { it.isDeleted }
-        .sortedBy { it.displayName.lowercase() }
-        .map { font ->
-            CustomFontItem(
-                id = font.id,
-                displayName = font.displayName,
-                fileName = font.fileName,
-                fileExtension = font.fileExtension,
-                path = font.path,
-                timestamp = font.timestamp,
-                isDeleted = font.isDeleted
-            )
-        }
-}
-
 private fun AndroidFormatSettings.toSharedFontFamilyName(): String {
     return customPath?.substringAfterLast('/')?.substringAfterLast('\\')?.takeIf { it.isNotBlank() }
         ?: font.toReaderSettingsFontFamily()
-}
-
-private fun ReaderSettings.toAndroidReaderFont(): AndroidReaderFont {
-    return when (fontFamily) {
-        "Serif" -> AndroidReaderFont.LORA
-        "Sans" -> AndroidReaderFont.LATO
-        "Mono" -> AndroidReaderFont.ROBOTO_MONO
-        else -> AndroidReaderFont.ORIGINAL
-    }
-}
-
-private fun SharedReaderTextAlign.toAndroidTextAlign(): AndroidReaderTextAlign {
-    return when (this) {
-        SharedReaderTextAlign.JUSTIFY -> AndroidReaderTextAlign.JUSTIFY
-        SharedReaderTextAlign.RIGHT -> AndroidReaderTextAlign.RIGHT
-        SharedReaderTextAlign.LEFT -> AndroidReaderTextAlign.LEFT
-        SharedReaderTextAlign.START -> AndroidReaderTextAlign.DEFAULT
-        SharedReaderTextAlign.CENTER -> AndroidReaderTextAlign.LEFT
-    }
 }
 
 private fun RenderMode.toSharedReaderReadingMode(): ReaderReadingMode {

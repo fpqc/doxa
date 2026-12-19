@@ -489,7 +489,7 @@ internal fun EpubReaderHost(
     val dictTools = rememberEpubReaderDictionaryToolsState(context)
 
     val readerCacheBookId = remember(stableBookId, epubBook.title, epubBook.fileName) {
-        stableBookId ?: if (epubBook.fileName.length > 20) epubBook.fileName else getBookIdForPrefs(epubBook.title)
+        formatBookId(stableBookId, epubBook.fileName, epubBook.title)
     }
     val bookId = readerCacheBookId
 

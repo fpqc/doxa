@@ -23,6 +23,17 @@ class EpubThemeTest {
         saveGlobalTextureTransparency(context, 0.25f)
     }
 
+    @Test fun libraryThemeCannotSwitchToOrOverwriteBookScope() {
+        val book = EpubTheme(context, "scoped")
+        book.select("night")
+        val library = EpubTheme(context, "", globalOnly = true)
+        library.useLocal(true)
+        assertTrue(!library.local)
+        library.select("sepia")
+        assertEquals("night", EpubTheme(context, "scoped").id)
+        assertEquals("sepia", EpubTheme(context, "new-book").id)
+    }
+
     @Test fun defaultThemeEditsArePrivateToThisBook() {
         val state = EpubTheme(context, "new")
         assertTrue(state.local)

@@ -159,7 +159,8 @@ fun SharedSettingsHub(
     destination: SharedSettingsDestination = SharedSettingsDestination.ROOT,
     onDestinationChange: (SharedSettingsDestination) -> Unit = {},
     contentPadding: PaddingValues = PaddingValues(0.dp),
-    reduceMotion: Boolean = false
+    reduceMotion: Boolean = false,
+    formatContent: (@Composable (SharedSettingsDestination) -> Unit)? = null,
 ) {
     val page = remember(model, destination) { model.page(destination) }
     val searchResults = remember(model, query) { model.searchResults(query) }
@@ -187,7 +188,12 @@ fun SharedSettingsHub(
     // page composed while it animates out, and that page must render its own controls, not the
     // incoming page's.
     val detailContent: @Composable (SharedSettingsPageModel) -> Unit = { detailPage ->
-        SettingsDetailPage(
+        if (formatContent != null && detailPage.destination in setOf(
+                SharedSettingsDestination.CHARACTER, SharedSettingsDestination.PARAGRAPH,
+                SharedSettingsDestination.READING_THEMES
+            )) {
+            formatContent(detailPage.destination)
+        } else SettingsDetailPage(
             page = detailPage,
             settings = readerDefaultSettings,
             onSettingsChange = onReaderDefaultSettingsChange,
@@ -1171,6 +1177,10 @@ private fun SettingsToggleLine(
 
 private fun SharedSettingsDestination.iconForSettingsDestination(): ImageVector {
     return when (this) {
+        SharedSettingsDestination.FORMATTING_OPTIONS,
+        SharedSettingsDestination.CHARACTER,
+        SharedSettingsDestination.PARAGRAPH,
+        SharedSettingsDestination.READING_THEMES -> Icons.Default.Tune
         SharedSettingsDestination.EPUB_TEXT -> Icons.AutoMirrored.Filled.MenuBook
         SharedSettingsDestination.PDF_COMICS -> Icons.Default.Description
         SharedSettingsDestination.APP_LIBRARY -> Icons.Default.Palette

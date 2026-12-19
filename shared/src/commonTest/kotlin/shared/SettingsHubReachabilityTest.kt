@@ -15,8 +15,7 @@ import kotlin.test.assertTrue
  */
 class SettingsHubReachabilityTest {
 
-    private val model = sharedSettingsHubModel(
-        SharedSettingsHubInput(
+    private val input = SharedSettingsHubInput(
             platform = SharedSettingsPlatform.ANDROID,
             featurePolicy = SharedFeaturePolicy.Standard,
             aiSettingsAvailable = true,
@@ -24,11 +23,17 @@ class SettingsHubReachabilityTest {
             isProUser = true,
             syncAvailable = true,
             folderSyncAvailable = true,
-        ),
-    )
+        )
+    private val model = sharedSettingsHubModel(input)
 
     @Test
     fun `every destination is reachable by navigating from the root`() {
+        val reachable = listOf(model, sharedSettingsHubModel(input.copy(unifiedFormatting = true)))
+            .flatMap { destinationsFromRoot(it) }.toSet()
+        assertEquals(SharedSettingsDestination.entries.toSet(), reachable)
+    }
+
+    private fun destinationsFromRoot(model: SharedSettingsHubModel): Set<SharedSettingsDestination> {
         val reachable = mutableSetOf<SharedSettingsDestination>()
         val queue = ArrayDeque<SharedSettingsDestination>()
 
@@ -43,14 +48,7 @@ class SettingsHubReachabilityTest {
         visit(SharedSettingsDestination.ROOT)
         while (queue.isNotEmpty()) visit(queue.removeFirst())
 
-        // Detail pages are entered from their parent category's rows, so a destination with no
-        // incoming navigation row is the bug this file exists for.
-        val unreachable = SharedSettingsDestination.entries.filter { it !in reachable }
-        assertEquals(
-            emptyList(),
-            unreachable,
-            "unreachable destinations:\n" + unreachable.joinToString("\n") { "  $it" },
-        )
+        return reachable
     }
 
     @Test

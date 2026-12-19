@@ -27,6 +27,7 @@ import androidx.test.ext.junit.runners.AndroidJUnit4
 import org.junit.Assert.*
 import org.junit.Rule
 import org.junit.Test
+import io.github.fpqc.doxa.shared.SharedSettingsDestination
 import org.junit.runner.RunWith
 
 @RunWith(AndroidJUnit4::class)
@@ -38,6 +39,28 @@ class ReaderControlTest {
     private val layout = ControlLayout(Place.entries.associateWith {
         if (it == Place.SHADE) listOf(a, b) else emptyList()
     }, setOf(a, b))
+
+    @Test fun formattingPagesExposeLibraryOrBookScope() {
+        var page by mutableStateOf(SharedSettingsDestination.CHARACTER)
+        var book by mutableStateOf<String?>(null)
+        ui.setContent {
+            MaterialTheme {
+                androidx.compose.foundation.lazy.LazyColumn {
+                    item { FormatSettingsPage(page, book, "Test title", emptyList()) {} }
+                }
+            }
+        }
+        for (destination in listOf(SharedSettingsDestination.CHARACTER, SharedSettingsDestination.PARAGRAPH,
+                SharedSettingsDestination.READING_THEMES)) {
+            ui.runOnIdle { page = destination }
+            ui.onNodeWithText("Global Format").assertIsDisplayed()
+            ui.onNodeWithText("Test title").assertDoesNotExist()
+            ui.runOnIdle { book = "test-format-scope" }
+            ui.onNodeWithText("Local Format", substring = true).assertIsDisplayed()
+            ui.onNodeWithText("Test title").assertIsDisplayed()
+            ui.runOnIdle { book = null }
+        }
+    }
 
     @Test fun visualOptionsGroupLayoutBeforeBarsAndUseDefaultFirstSegments() {
         var slider by mutableStateOf(true)

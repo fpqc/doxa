@@ -22,6 +22,10 @@ private fun t(key: String, fallback: String): SharedText =
  */
 enum class SharedSettingsDestination {
     ROOT,
+    FORMATTING_OPTIONS,
+    CHARACTER,
+    PARAGRAPH,
+    READING_THEMES,
     EPUB_TEXT,
     PDF_COMICS,
     APP_LIBRARY,
@@ -40,6 +44,10 @@ enum class SharedSettingsDestination {
 fun SharedSettingsDestination.parentDestination(): SharedSettingsDestination? {
     return when (this) {
         SharedSettingsDestination.ROOT -> null
+        SharedSettingsDestination.CHARACTER,
+        SharedSettingsDestination.PARAGRAPH,
+        SharedSettingsDestination.READING_THEMES -> SharedSettingsDestination.FORMATTING_OPTIONS
+        SharedSettingsDestination.FORMATTING_OPTIONS,
         SharedSettingsDestination.EPUB_TEXT,
         SharedSettingsDestination.PDF_COMICS,
         SharedSettingsDestination.APP_LIBRARY,
@@ -298,6 +306,12 @@ class SharedSettingsHubModel internal constructor(
 
 private fun detailPage(destination: SharedSettingsDestination): SharedSettingsPageModel {
     val (title, summary) = when (destination) {
+        SharedSettingsDestination.CHARACTER -> t("character", "Character") to
+            t("character_summary", "Font, size, weight and letter spacing")
+        SharedSettingsDestination.PARAGRAPH -> t("paragraph", "Paragraph") to
+            t("paragraph_summary", "Alignment, spacing, margins, spread gap and image size")
+        SharedSettingsDestination.READING_THEMES -> t("reading_themes", "Reading themes") to
+            t("reading_themes_summary", "Paper, colors and texture strength")
         SharedSettingsDestination.EPUB_FORMAT -> t("detail_format_title", "Format Defaults") to
             t("detail_format_summary", "Font, size, spacing, margins, alignment, and reading mode")
         SharedSettingsDestination.EPUB_THEME_TEXTURE -> t("detail_theme_title", "EPUB Theme & Texture") to
@@ -431,11 +445,13 @@ data class SharedSettingsHubInput(
      * Current-value previews keyed by row id (see [SharedSettingsItemModel.id]), supplied by the
      * host because only the host knows its persisted state. Missing entries render as a plain row.
      */
-    val itemValues: Map<String, String> = emptyMap()
+    val itemValues: Map<String, String> = emptyMap(),
+    val unifiedFormatting: Boolean = false,
 )
 
 fun sharedSettingsHubModel(input: SharedSettingsHubInput): SharedSettingsHubModel {
-    val specs = listOf(
+    val specs = listOfNotNull(
+        if (input.unifiedFormatting) input.formattingCategory() else null,
         input.epubTextCategory(),
         input.pdfComicsCategory(),
         input.appLibraryCategory(),
@@ -472,26 +488,48 @@ private fun SharedSettingsHubInput.item(
     )
 }
 
+private fun SharedSettingsHubInput.formattingCategory() = SharedSettingsCategorySpec(
+    destination = SharedSettingsDestination.FORMATTING_OPTIONS,
+    title = t("formatting_options", "Formatting options"),
+    summary = t("formatting_summary", "Character, paragraph and reading themes"),
+    groups = listOf(SharedSettingsItemGroup(
+        header = t("section_text", "Text"),
+        items = listOf(
+            formatItem(SharedSettingsDestination.CHARACTER, listOf("font", "typeface", "font size", "weight", "tracking", "letter spacing")),
+            formatItem(SharedSettingsDestination.PARAGRAPH, listOf("line height", "line spacing", "justify", "margin", "alignment", "image size", "gutter")),
+            formatItem(SharedSettingsDestination.READING_THEMES, listOf("paper", "texture", "sepia", "dark", "background")),
+        ),
+    )),
+)
+
+private fun SharedSettingsHubInput.formatItem(destination: SharedSettingsDestination, keywords: List<String>): SharedSettingsItemModel {
+    val detail = detailPage(destination)
+    return item(SharedSettingsAction.TEXT_READER_DEFAULTS, detail.title, detail.summary,
+        destination = destination, keywords = keywords)
+}
+
 private fun SharedSettingsHubInput.epubTextCategory(): SharedSettingsCategorySpec {
     val textRows = buildList {
-        add(
-            item(
-                action = SharedSettingsAction.TEXT_READER_DEFAULTS,
-                title = t("epub_format_title", "Text and layout"),
-                summary = t("epub_format_summary", "Font, size, spacing, margins, alignment, and reading mode"),
-                destination = SharedSettingsDestination.EPUB_FORMAT,
-                keywords = listOf("font", "font size", "line spacing", "margin", "alignment", "justify", "indent")
+        if (!unifiedFormatting) {
+            add(
+                item(
+                    action = SharedSettingsAction.TEXT_READER_DEFAULTS,
+                    title = t("epub_format_title", "Text and layout"),
+                    summary = t("epub_format_summary", "Font, size, spacing, margins, alignment, and reading mode"),
+                    destination = SharedSettingsDestination.EPUB_FORMAT,
+                    keywords = listOf("font", "font size", "line spacing", "margin", "alignment", "justify", "indent")
+                )
             )
-        )
-        add(
-            item(
-                action = SharedSettingsAction.TEXT_READER_DEFAULTS,
-                title = t("epub_theme_title", "Theme and texture"),
-                summary = t("epub_theme_summary", "Reading theme, paper texture, and texture strength"),
-                destination = SharedSettingsDestination.EPUB_THEME_TEXTURE,
-                keywords = listOf("theme", "texture", "sepia", "dark", "paper")
+            add(
+                item(
+                    action = SharedSettingsAction.TEXT_READER_DEFAULTS,
+                    title = t("epub_theme_title", "Theme and texture"),
+                    summary = t("epub_theme_summary", "Reading theme, paper texture, and texture strength"),
+                    destination = SharedSettingsDestination.EPUB_THEME_TEXTURE,
+                    keywords = listOf("theme", "texture", "sepia", "dark", "paper")
+                )
             )
-        )
+        }
         add(
             item(
                 action = SharedSettingsAction.TEXT_READER_DEFAULTS,
@@ -510,7 +548,7 @@ private fun SharedSettingsHubInput.epubTextCategory(): SharedSettingsCategorySpe
                     title = t("reader_toolbar_title", "Reader toolbar"),
                     summary = t("reader_toolbar_summary", "Visible tools, bottom-bar actions, and overflow tools"),
                     destination = SharedSettingsDestination.READER_TOOLBAR_DEFAULTS,
-                    keywords = listOf("toolbar", "tools", "bottom bar", "overflow")
+                    keywords = listOf("toolbar", "tools", "bottom bar", "overflow", "customize", "quick settings", "shade", "top bar")
                 )
             )
         }

@@ -1345,6 +1345,14 @@
     <string name="settings_hub_delete_account_title">Delete account</string>
     <string name="settings_hub_devices_summary">Inspect registered devices for this account</string>
     <string name="settings_hub_devices_title">Device management</string>
+    <string name="settings_hub_character">Character</string>
+    <string name="settings_hub_character_summary">Font, size, weight and letter spacing</string>
+    <string name="settings_hub_paragraph">Paragraph</string>
+    <string name="settings_hub_paragraph_summary">Alignment, spacing, margins, spread gap and image size</string>
+    <string name="settings_hub_reading_themes">Reading themes</string>
+    <string name="settings_hub_reading_themes_summary">Paper, colors and texture strength</string>
+    <string name="settings_hub_formatting_options">Formatting options</string>
+    <string name="settings_hub_formatting_summary">Character, paragraph and reading themes</string>
     <string name="settings_hub_epub_format_summary">Font, size, spacing, margins, alignment, and reading mode</string>
     <string name="settings_hub_epub_format_title">Text and layout</string>
     <string name="settings_hub_epub_text_summary">Default text layout, EPUB appearance, and reader tools</string>

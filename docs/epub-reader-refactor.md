@@ -141,6 +141,8 @@ flowchart TD
 
 **Settings checkpoint 5.** Android Settings and the shade pencil share the EPUB control editor and persisted layout. Changes propagate to an open reader. Architecture, debug APKs, 104 app and 71 shared focused tests, 24 Pixel Test checks passed. Queued gear to editor and Back restored Chapter 4 pages 4-5 at 35.7%, with the custom layout intact.
 
+**Settings checkpoint 6.** Formatting options opens Character, Paragraph and Reading themes using the same panels as Aa. Library edits are global. Reader settings use the active book and saved scope. Architecture and debug builds passed with 105 app, 128 shared and 25 queued Pixel tests, including all three pages in both scopes.
+
 ### Reader ownership at closeout
 
 | Change | Start here | Host integration |
