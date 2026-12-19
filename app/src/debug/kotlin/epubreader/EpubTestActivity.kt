@@ -26,6 +26,7 @@ class EpubTestActivity : ComponentActivity() {
                 initialBookmarksJson = null,
                 isProUser = false,
                 onNavigateBack = {},
+                onOpenAppSettings = {},
                 onSavePosition = { _, _, _, _ -> },
                 onBookmarksChanged = {},
                 coverImagePath = null,

@@ -32,6 +32,8 @@ Next, verify remaining signed reflow cases, distinguish spine file names in the 
 
 Do not resolve or display provisional hit page numbers in search. Keep source navigation live and resolve the label after counts settle, resetting it across changes to the paginator or selected hit. Architecture, debug APKs, 122 targeted tests and #1309 (four device tests) passed. Signed verification follows.
 
+10. The shade gear opens the same application Settings route as the library. Show Auto first where supported, keeping enum storage and two-choice surfaces unchanged. Architecture, debug and instrumentation builds, focused app and shared host tests passed. On signed e008d736 #1310 and #1311 retained River 182 through margin and font changes. The 427 and 315 encoded frames stayed within six mean grayscale levels of the final reading crop from frame 37 and 35 respectively. #1312 rotated at 36% in single-page mode, advanced while paginating and returned to the same passage. Restored rotation and font. These captures are functional checks only.
+
 ## Explicit Sync starts on silent pages
 
 In paginated Sync, explicit Play probes forward across confirmed silent spreads and animates directly to the first readable spread. Manual browsing onto an illustration still waits for the next manual turn. Natural playback keeps its one-second dwell. A newer request supersedes a pending jump. Preparation is shared for one layout, cancellable on layout disposal, and shows a dismissible status while the service is starting. Cancelling the request prevents playback but allows the layout to finish preparing for reuse.

@@ -290,6 +290,7 @@ internal fun EpubReaderScreen(
     initialBookmarksJson: String?,
     isProUser: Boolean,
     onNavigateBack: () -> Unit,
+    onOpenAppSettings: () -> Unit,
     onSavePosition: (locator: Locator, sourceCfi: String?, progress: Float, captured: CapturedPosition?) -> Unit,
     onBookmarksChanged: (bookmarksJson: String) -> Unit,
     coverImagePath: String?,
@@ -396,6 +397,7 @@ internal fun EpubReaderScreen(
         walletMicros = uiState.walletMicros,
         walletMigrated = uiState.walletMigrated,
         onNavigateBack = onNavigateBack,
+        onOpenAppSettings = onOpenAppSettings,
         onSavePosition = onSavePosition,
         onBookmarksChanged = onBookmarksChanged,
         coverImagePath = coverImagePath,
@@ -437,6 +439,7 @@ internal fun EpubReaderHost(
     walletMicros: Long = 0L,
     walletMigrated: Boolean = false,
     onNavigateBack: () -> Unit,
+    onOpenAppSettings: () -> Unit,
     onSavePosition: (locator: Locator, sourceCfi: String?, progress: Float, captured: CapturedPosition?) -> Unit,
     onBookmarksChanged: (bookmarksJson: String) -> Unit,
     coverImagePath: String?,
@@ -4093,6 +4096,7 @@ internal fun EpubReaderHost(
                     bottomTools = dictTools.bottomTools,
                     onCustomizeTools = { dictTools.showCustomizeToolsSheet = true },
                     onNavigateBack = { triggerSaveAndExit() },
+                    onOpenAppSettings = onOpenAppSettings,
                     isKeepScreenOn = isKeepScreenOn,
                     onToggleKeepScreenOn = { enabled ->
                         isKeepScreenOn = enabled

@@ -161,7 +161,7 @@ fun SharedReaderVisualOptionsSheet(
                     Spacer(Modifier.height(12.dp))
                 }
                 SharedReaderOptionSegmentedControl(
-                    ReaderPageSpreadMode.entries.filter { it != ReaderPageSpreadMode.AUTO || it in labels.spreadOptions },
+                    pageSpreadOptions(labels.spreadOptions),
                     pageSpreadMode, onPageSpreadModeChange
                 ) {
                     labels.spreadOptions[it] ?: it.name
@@ -474,7 +474,7 @@ fun SharedPdfVisualOptionsSheet(
                 Text(labels.pageSpread, style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
                 Spacer(Modifier.height(8.dp))
                 SharedReaderOptionSegmentedControl(
-                    ReaderPageSpreadMode.entries.filter { it != ReaderPageSpreadMode.AUTO || it in labels.spreadOptions },
+                    pageSpreadOptions(labels.spreadOptions),
                     pageSpreadMode, onPageSpreadModeChange
                 ) {
                     labels.spreadOptions.getValue(it)
@@ -775,4 +775,11 @@ private fun SharedReaderFormatSectionLabel(text: String, bottomPadding: Dp) {
         fontWeight = FontWeight.Bold,
         modifier = Modifier.padding(start = 4.dp, bottom = bottomPadding)
     )
+}
+
+// Keep the serialized enum order independent of the order of the controls.
+internal fun pageSpreadOptions(labels: Map<ReaderPageSpreadMode, String>) = buildList {
+    if (ReaderPageSpreadMode.AUTO in labels) add(ReaderPageSpreadMode.AUTO)
+    add(ReaderPageSpreadMode.SINGLE)
+    add(ReaderPageSpreadMode.TWO_PAGE)
 }

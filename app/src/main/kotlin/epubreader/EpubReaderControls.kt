@@ -301,6 +301,7 @@ internal fun EpubReaderTopBar(
     isPageTurnAnimationEnabled: Boolean,
     isRightToLeftPagination: Boolean,
     onNavigateBack: () -> Unit,
+    onOpenAppSettings: () -> Unit,
     isKeepScreenOn: Boolean,
     onToggleKeepScreenOn: (Boolean) -> Unit,
     onCloseSearch: () -> Unit,
@@ -361,7 +362,6 @@ internal fun EpubReaderTopBar(
     val context = LocalContext.current
     // The popup's own state: Android has always owned it inside the bar (there is no screen-level
     // menu flag to mirror), so the adapter keeps it local and hands the shared bar both halves.
-    var showMore by remember { mutableStateOf(false) }
     val toolbarPreferences = remember(hiddenTools, toolOrder, bottomTools) {
         epubReaderToolbarPreferences(
             hiddenTools = hiddenTools,
@@ -474,7 +474,7 @@ internal fun EpubReaderTopBar(
             }
         }
         QuickShade(panel, extras, topInset + SharedReaderEpubTopBarHeight,
-            readerMotionPolicy.durationMillis(210), { showShade = false }, onCustomizeTools, { showMore = true })
+            readerMotionPolicy.durationMillis(210), { showShade = false }, onCustomizeTools, onOpenAppSettings)
     }
     SharedReaderBarVisibility(
         visible = isVisible,
@@ -494,8 +494,8 @@ internal fun EpubReaderTopBar(
                 topTools = emptyList(),
                 barActions = { BarActions(panel.at(Place.TOP)) },
                 topInset = topInset,
-                showMore = showMore,
-                onShowMoreChange = { if (it) showShade = true else showMore = false },
+                showMore = false,
+                onShowMoreChange = { if (it) showShade = true },
                 onBack = onNavigateBack,
                 onTheme = onOpenThemeSettings,
                 onFormat = onToggleFormat,

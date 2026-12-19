@@ -145,6 +145,7 @@ class EpubChromeSystemBarInsetsTest {
                                 isPageTurnAnimationEnabled = false,
                                 isRightToLeftPagination = false,
                                 onNavigateBack = {},
+                                onOpenAppSettings = {},
                                 isKeepScreenOn = false,
                                 onToggleKeepScreenOn = {},
                                 onCloseSearch = {},

@@ -520,6 +520,7 @@ fun AppNavigation(
                                 io.github.fpqc.doxa.epubreader.EpubQuoteMigration(epubBook, context, uiState.selectedBookId)
                             }
                             EpubReaderScreen(
+                                onOpenAppSettings = { navController.navigateIfReady(SharedMobileAppDestination.SETTINGS) },
                                 quoteMigration = quoteMigration,
                                 epubBook = epubBook,
                                 renderMode = renderMode,
