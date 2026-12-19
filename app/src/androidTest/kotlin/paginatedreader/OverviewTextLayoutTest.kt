@@ -20,6 +20,39 @@ class OverviewTextLayoutTest {
     @get:Rule val compose = createComposeRule()
 
     @Test
+    fun prefixChangesDoNotReplaceVisibleTextOrFlipThePair() {
+        val view = ReadingSpreads().apply { attach(7) }
+        var prefix by mutableStateOf(20)
+        val frames = mutableListOf<List<Int>>()
+        lateinit var pager: androidx.compose.foundation.pager.PagerState
+        compose.setContent {
+            pager = androidx.compose.foundation.pager.rememberPagerState(initialPage = 12) {
+                view.spreadCount(prefix + 40, true)
+            }
+            androidx.compose.foundation.pager.HorizontalPager(state = pager) { spread ->
+                val local = view.visibleBookPages(spread, prefix + 40, true).map { it - prefix }
+                androidx.compose.material3.Text(local.joinToString())
+                SideEffect { if (spread == pager.currentPage) frames.add(local) }
+            }
+        }
+        for (delta in listOf(9, -4, 8, -2)) {
+            compose.runOnIdle {
+                prefix += delta
+                view.correct(3, delta)
+            }
+            compose.onNodeWithText("4, 5").assertIsDisplayed()
+        }
+        compose.runOnIdle {
+            pager.requestScrollToPage(view.settle(pager.currentPage, true))
+        }
+        compose.onNodeWithText("4, 5").assertIsDisplayed()
+        compose.runOnIdle {
+            assertTrue(frames.isNotEmpty())
+            assertTrue(frames.toString(), frames.all { it == listOf(4, 5) })
+        }
+    }
+
+    @Test
     fun cachedPreviewRefreshesAcrossReflowAndBackgroundPagination() {
         fun page(label: String) = Page(listOf(ParagraphBlock(AnnotatedString(label), blockIndex = 0)))
         val original = page("original")

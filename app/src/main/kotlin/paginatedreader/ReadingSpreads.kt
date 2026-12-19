@@ -14,12 +14,15 @@ import kotlinx.coroutines.selects.select
  */
 internal class OpeningPages(val target: Locator, private val lookahead: Int) {
     private val pages = ArrayList<Page>()
+    private val characters = ArrayList<Long>()
     private var match = -1
     val ready = CompletableDeferred<Int>()
 
     @Synchronized
     fun append(page: Page) {
-        if (match < 0 && flattenTextContentBlocksForSharedNavigation(page.content).any {
+        val text = flattenTextContentBlocksForSharedNavigation(page.content)
+        characters.add((characters.lastOrNull() ?: 0L) + text.sumOf { it.content.length })
+        if (match < 0 && text.any {
                 it.blockIndex == target.blockIndex &&
                     target.charOffset - it.startCharOffsetInSource in it.content.text.indices
             }) match = pages.size
@@ -29,7 +32,8 @@ internal class OpeningPages(val target: Locator, private val lookahead: Int) {
 
     @Synchronized fun page(index: Int) = pages.getOrNull(index)
     @Synchronized fun size() = pages.size
-    @Synchronized fun clear() = pages.clear()
+    @Synchronized fun before(page: Int) = characters.getOrNull(page - 1) ?: 0L
+    @Synchronized fun clear() { pages.clear(); characters.clear() }
 }
 
 /**
@@ -42,11 +46,23 @@ internal class ReadingSpreads {
     var origin by mutableIntStateOf(0)
         private set
     private var anchor = -1
+    private var limit by mutableIntStateOf(Int.MAX_VALUE)
+
+    fun published(file: Int, start: Int, pages: Int) {
+        if (file == anchor) limit = start + pages
+    }
+
+    fun finished(file: Int) {
+        if (file == anchor) limit = Int.MAX_VALUE
+    }
     val active get() = anchor >= 0
 
     fun attach(document: Int) { anchor = document }
     fun correct(document: Int, delta: Int) {
-        if (document < anchor) origin += delta
+        if (document < anchor) {
+            origin += delta
+            if (limit != Int.MAX_VALUE) limit += delta
+        }
     }
 
     fun settle(spread: Int, paired: Boolean): Int {
@@ -59,11 +75,12 @@ internal class ReadingSpreads {
 
     fun retarget(document: Int) {
         anchor = document
+        limit = Int.MAX_VALUE
         origin = 0
     }
 
     fun spreadCount(totalBookPages: Int, isTwoPageSpread: Boolean) =
-        EpubPageSpread.spreadCount((totalBookPages - origin).coerceAtLeast(0), isTwoPageSpread)
+        EpubPageSpread.spreadCount((minOf(limit, totalBookPages) - origin).coerceAtLeast(0), isTwoPageSpread)
 
     fun spreadToBookPage(spreadIndex: Int, totalBookPages: Int, isTwoPageSpread: Boolean) =
         (spreadIndex * (if (isTwoPageSpread) 2 else 1) + origin).coerceIn(0, (totalBookPages - 1).coerceAtLeast(0))
@@ -104,7 +121,7 @@ internal suspend fun BookPaginator.readablePage(target: Locator, paired: Boolean
     while (needed > 0 && next < sourceCount) {
         needed -= ensureChapterPaginated(next++)?.size ?: break
     }
-    if (local != null) reserveOpening(file, available)
     spreads.attach(file)
+    if (local != null) reserveOpening(file, available)
     (chapterStartPageIndices[file] ?: return@coroutineScope null) + page
 }

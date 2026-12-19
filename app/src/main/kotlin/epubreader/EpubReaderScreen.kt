@@ -777,19 +777,21 @@ internal fun EpubReaderHost(
         currentRenderMode == RenderMode.PAGINATED
     val currentSpread = rememberUpdatedState(isTwoPageSpread)
     val paginatedPagerState = rememberPagerState(pageCount = {
-        EpubPageSpread.spreadCount((paginator as? BookPaginator)?.totalPageCount ?: 0, currentSpread.value)
+        (paginator as? BookPaginator)?.let { it.spreads.spreadCount(it.totalPageCount, currentSpread.value) } ?: 0
     })
     val paginatedJump = remember(paginatedPagerState, readerCacheBookId, isTwoPageSpread, motionPolicy.animationsEnabled) {
         PaginatedJump(paginatedPagerState, motionPolicy.animationsEnabled)
     }
+    val canonicalSpreads = remember { io.github.fpqc.doxa.paginatedreader.ReadingSpreads() }
+    fun spreads() = (paginator as? BookPaginator)?.spreads ?: canonicalSpreads
     fun totalBookPageCount(): Int = (paginator as? BookPaginator)?.totalPageCount ?: 0
     fun spreadToBookPage(spreadIndex: Int): Int =
-        EpubPageSpread.spreadToBookPage(spreadIndex, totalBookPageCount(), isTwoPageSpread)
+        spreads().spreadToBookPage(spreadIndex, totalBookPageCount(), isTwoPageSpread)
     fun bookPageToSpread(bookPage: Int): Int =
-        EpubPageSpread.bookPageToSpread(bookPage, totalBookPageCount(), isTwoPageSpread)
+        spreads().bookPageToSpread(bookPage, totalBookPageCount(), isTwoPageSpread)
     fun currentSpreadFirstBookPage(): Int = spreadToBookPage(paginatedPagerState.currentPage)
     fun currentSpreadBookPages(): List<Int> =
-        EpubPageSpread.visibleBookPages(paginatedPagerState.currentPage, totalBookPageCount(), isTwoPageSpread)
+        spreads().visibleBookPages(paginatedPagerState.currentPage, totalBookPageCount(), isTwoPageSpread)
     val isPagerInitializedState = remember(initialLocator) { mutableStateOf(initialLocator == null) }
     var isPagerInitialized by isPagerInitializedState
     val paginatedExplicitNavigationEpochState = remember(epubBook) { mutableLongStateOf(0L) }
@@ -1254,7 +1256,7 @@ internal fun EpubReaderHost(
      */
     fun savePaginatedPositionAt(spreadIndex: Int, spreadPageCount: Int): Boolean {
         val position = bookProgress.pagedPosition(
-            paginator as? BookPaginator, spreadToBookPage(spreadIndex), spreadIndex == spreadPageCount - 1
+            paginator as? BookPaginator, spreadToBookPage(spreadIndex), pageWaitState == PageWait.NONE && spreadIndex == spreadPageCount - 1
         )
         if (position?.percent == null) {
             Timber.tag(TAG_EPUB_PAGINATED_OPEN_DIAG).w("save_failed spread=$spreadIndex locator=${position?.locator}")
@@ -1459,7 +1461,7 @@ internal fun EpubReaderHost(
         val currentPage = if (syncSpeechOnTurn && currentRenderMode == RenderMode.PAGINATED) {
             val page = destinationPage ?: currentSpreadFirstBookPage()
             val active = { ReaderSpeechRequests.valid(request) && paginator === bookPaginator }
-            speechLanding(bookPageToSpread(page), EpubPageSpread.spreadCount(bookPaginator.totalPageCount, isTwoPageSpread),
+            speechLanding(bookPageToSpread(page), spreads().spreadCount(bookPaginator.totalPageCount, isTwoPageSpread),
                 destinationPage == null, active, { bookPaginator.firstSpeechOnSpread(it, isTwoPageSpread) },
                 paginatedJump::toSpread) ?: run {
                 if (active()) syncController.waitForText(request, page)
@@ -1918,16 +1920,8 @@ internal fun EpubReaderHost(
         val pag = paginator ?: return@LaunchedEffect
         val targetPage = pag.findPageForCfiAndOffset(chapterIndex, cfi, fragment.startAbs) ?: return@LaunchedEffect
         val totalBookPages = totalBookPageCount()
-        val targetPagerPage = if (isTwoPageSpread && totalBookPages > 0) {
-            EpubPageSpread.bookPageToSpread(targetPage, totalBookPages, true)
-        } else {
-            targetPage
-        }
-        val isVisible = if (isTwoPageSpread && totalBookPages > 0) {
-            targetPage in EpubPageSpread.visibleBookPages(paginatedPagerState.currentPage, totalBookPages, true)
-        } else {
-            targetPage == paginatedPagerState.currentPage
-        }
+        val targetPagerPage = bookPageToSpread(targetPage)
+        val isVisible = targetPage in currentSpreadBookPages()
         if (!isVisible) {
             paginatedPagerState.scrollToPage(targetPagerPage)
         }
@@ -2042,7 +2036,7 @@ internal fun EpubReaderHost(
         return when (currentRenderMode) {
             RenderMode.VERTICAL_SCROLL ->
                 (nativeVerticalCurrentPage + 1).coerceAtLeast(1)
-            RenderMode.PAGINATED -> (paginatedPagerState.currentPage + 1).coerceAtLeast(1)
+            RenderMode.PAGINATED -> canonicalSpreads.bookPageToSpread(currentSpreadFirstBookPage(), totalBookPageCount(), isTwoPageSpread) + 1
         }
     }
 
@@ -2337,7 +2331,7 @@ internal fun EpubReaderHost(
     }
 
     fun bookmarkOnSpread(spread: Int): Bookmark? {
-        val pages = EpubPageSpread.visibleBookPages(spread, totalBookPageCount(), isTwoPageSpread)
+        val pages = spreads().visibleBookPages(spread, totalBookPageCount(), isTwoPageSpread)
         return bookmarks.firstOrNull { bookmarkPageMap[it.locationKey] in pages }
     }
 
@@ -2453,7 +2447,7 @@ internal fun EpubReaderHost(
             val position = when (currentRenderMode) {
                 RenderMode.PAGINATED -> bookProgress.pagedPosition(
                     book, currentSpreadFirstBookPage(),
-                    lastSpread = paginatedPagerState.currentPage == paginatedPagerState.pageCount - 1,
+                    lastSpread = pageWaitState == PageWait.NONE && paginatedPagerState.currentPage == paginatedPagerState.pageCount - 1,
                     restoring = navigation.isPaginatedReconfigurationRestoring,
                     fallback = navigation.paginatedReconfigurationAnchor ?: lastKnownLocator,
                 )
@@ -2577,6 +2571,7 @@ internal fun EpubReaderHost(
         Timber.tag(TAG_STABLE_PAGE_NAV).d(
             "external_scroll_request requestedPage=$pageIndex targetPage=$targetPageIndex anchor=$resolvedLocator fallbackToChapterStart=$fallbackToChapterStart pageCount=${paginatedPagerState.pageCount} epoch=$navigationEpoch"
         )
+        spreads().retarget(bookPaginator?.findChapterIndexForPage(targetPageIndex) ?: -1)
         bookPaginator?.onUserScrolledTo(targetPageIndex)
         val spread = bookPageToSpread(targetPageIndex)
         paginatedJump.toSpread(spread)
@@ -2727,7 +2722,7 @@ internal fun EpubReaderHost(
         val book = paginator as? BookPaginator ?: return
         search.previewNative(hit, book, vertical = isNativeVerticalMode) { page, locator ->
             val spread = bookPageToSpread(page)
-            if (paginatedPagerState.currentPage != spread || paginatedPagerState.isScrollInProgress) {
+            if (spreads().origin != 0 || paginatedPagerState.currentPage != spread || paginatedPagerState.isScrollInProgress) {
                 navigation.isNavigatingToPosition = true
                 try {
                     scrollPaginatedToJumpPage(page, locator)
@@ -2995,6 +2990,7 @@ internal fun EpubReaderHost(
             paginatedJump = paginatedJump,
             captureOverviewPage = { spread ->
                 val page = when {
+                    pageWaitState != PageWait.NONE -> null
                     !paginatedPagerState.isScrollInProgress && spread == paginatedPagerState.settledPage && visiblePageReturn != null -> visiblePageReturn
                     pageOverviewOpen && returnBookPage != null && spread == bookPageToSpread(returnBookPage) -> overviewReturn
                     else -> null
@@ -3002,7 +2998,7 @@ internal fun EpubReaderHost(
                 androidx.compose.runtime.key(page) { page?.capture() ?: Modifier }
             },
             bookmarkCorner = { spread ->
-                EpubBookmarkRibbon(bookmarkOnSpread(spread) != null, motionPolicy.reduceMotion) {
+                if (pageWaitState == PageWait.NONE) EpubBookmarkRibbon(bookmarkOnSpread(spread) != null, motionPolicy.reduceMotion) {
                     toggleSpreadBookmark(spread)
                 }
             },
@@ -3423,6 +3419,7 @@ internal fun EpubReaderHost(
             },
             overviewJump = { page ->
                 scope.launch(start = CoroutineStart.UNDISPATCHED) {
+                    spreads().retarget((paginator as? BookPaginator)?.findChapterIndexForPage(page) ?: -1)
                     val spread = bookPageToSpread(page)
                     paginatedJump.toSpread(spread)
                     if (page == returnBookPage && paginatedPagerState.currentPage == spread && searchReturn != null) {
@@ -3488,11 +3485,13 @@ internal fun EpubReaderHost(
                 !navigation.showFormatAdjustmentBars
             ) {
                 PaginationStatus((paginator as? BookPaginator)?.paginationProgress,
-                    Modifier.align(Alignment.BottomCenter).padding(bottom = paddingAboveJumpBar).fillMaxWidth(), showLabel = false
+                    Modifier.align(Alignment.BottomCenter).padding(horizontal = 56.dp)
+                        .padding(bottom = paddingAboveJumpBar + 28.dp + if (isPageInfoVisible && prefs.pageInfoPosition == PageInfoPosition.BOTTOM) pageInfoBarHeight else 0.dp)
+                        .fillMaxWidth(), showLabel = false
                 )
             }
             EpubReaderPageSliderLayer(
-                returnPage = returnBookPage.takeIf { pageOverviewOpen },
+                returnPage = returnBookPage.takeIf { pageOverviewOpen && isEpubSliderReady },
                 returnImage = overviewReturn?.thumbnail,
                 onOverviewBookmark = searchActions.overviewJump,
                 bookmarkPages = if (currentRenderMode == RenderMode.PAGINATED) recentBookmarkPages else emptyList(),
@@ -3503,7 +3502,7 @@ internal fun EpubReaderHost(
                 overviewOpen = pageOverviewOpen,
                 totalPages = when {
                     isNativeVerticalMode -> nativeVerticalTotalPages
-                    else -> paginatedPagerState.pageCount
+                    else -> canonicalSpreads.spreadCount(totalBookPageCount(), isTwoPageSpread)
                 },
                 isTwoPageSpread = isTwoPageSpread,
                 totalBookPageCount = totalBookPageCount(),
@@ -3522,20 +3521,22 @@ internal fun EpubReaderHost(
                 jumpTargetForPage = { page -> sliderJumpTargetForPage(page) },
                 scrollNativeProgress = { progress -> browseAway(); requestNativeVerticalProgressScroll(progress) },
                 jumpToOverviewSpread = { spread ->
+                    spreads().retarget(-1)
                     browseAway()
                     scope.launch(start = CoroutineStart.UNDISPATCHED) { paginatedJump.toSpread(spread) }
                 },
                 scrollToPaginatedPage = { page ->
+                    spreads().retarget(-1)
                     browseAway()
                     if (pageOverviewOpen) paginatedPagerState.requestScrollToPage(page)
                     else scope.launch { paginatedPagerState.scrollToPage(page) }
                 },
                 paginatedJumpLocatorForPage = { spread ->
-                    (paginator as? BookPaginator)?.getLocatorForPage(spreadToBookPage(spread))
+                    (paginator as? BookPaginator)?.getLocatorForPage(EpubPageSpread.spreadToBookPage(spread, totalBookPageCount(), isTwoPageSpread))
                 },
                 jumpPaginatedToPage = { spread, targetLocator ->
                     browseAway()
-                    scrollPaginatedToJumpPage(spreadToBookPage(spread), targetLocator)
+                    scrollPaginatedToJumpPage(EpubPageSpread.spreadToBookPage(spread, totalBookPageCount(), isTwoPageSpread), targetLocator)
                 }
             )
         }
@@ -3920,6 +3921,12 @@ internal fun EpubReaderHost(
                         val bookPaginator = paginator as? BookPaginator
                         val chapterIndex = currentChapterInPaginatedMode
 
+                        if (pageWaitState != PageWait.NONE) {
+                            val started = (paginator as? BookPaginator)?.paginationProgress?.started == true
+                            Text(stringResource(if (started) R.string.paginating_stream else R.string.preparing_stream),
+                                style = MaterialTheme.typography.labelMedium, color = effectiveText.copy(alpha = 0.8f))
+                            return@Box
+                        }
                         val textToShow = if (showingBookPages && totalBookPageCount() > 0) {
                             val pages = currentSpreadBookPages()
                             val first = currentSpreadFirstBookPage() + 1

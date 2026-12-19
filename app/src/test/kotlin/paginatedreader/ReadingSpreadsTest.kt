@@ -15,6 +15,15 @@ class ReadingSpreadsTest {
         assertEquals(3, kotlinx.coroutines.runBlocking { opening.ready.await() })
         assertEquals(30, (opening.page(3)!!.content.first() as ParagraphBlock).startCharOffsetInSource)
         assertNull(opening.page(6))
+        assertEquals(30L, opening.before(3))
+        val view = ReadingSpreads()
+        view.attach(4)
+        view.published(4, 20, opening.size())
+        assertEquals(26, view.spreadCount(500, false))
+        view.correct(1, 7)
+        assertEquals(26, view.spreadCount(507, false))
+        view.finished(4)
+        assertEquals(500, view.spreadCount(507, false))
     }
 
     @Test fun priorCorrectionsPreserveBothPagesAndAutomaticTurns() {

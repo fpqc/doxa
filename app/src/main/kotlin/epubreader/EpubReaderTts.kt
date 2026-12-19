@@ -135,20 +135,9 @@ fun TtsHighlightHandler(
         if (targetPage != null) {
             // In split view the pager speaks spreads: follow only when the
             // target book page is outside the visible spread.
-            val targetPagerPage = if (isTwoPageSpread && totalBookPageCount > 0) {
-                EpubPageSpread.bookPageToSpread(targetPage, totalBookPageCount, true)
-            } else {
-                targetPage
-            }
-            val isVisible = if (isTwoPageSpread && totalBookPageCount > 0) {
-                targetPage in EpubPageSpread.visibleBookPages(
-                    pagerState.currentPage,
-                    totalBookPageCount,
-                    true
-                )
-            } else {
-                targetPage == pagerState.currentPage
-            }
+            val targetPagerPage = (pag as? BookPaginator)?.spreads
+                ?.bookPageToSpread(targetPage, totalBookPageCount, isTwoPageSpread) ?: targetPage
+            val isVisible = pagerState.currentPage == targetPagerPage
             if (!isVisible && !manualSpeechTurnActive() && beforeFollow(targetPagerPage)) {
                 pagerState.scrollToPage(targetPagerPage)
             }

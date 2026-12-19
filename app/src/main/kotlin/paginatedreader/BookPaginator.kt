@@ -71,6 +71,7 @@ import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.channels.BufferOverflow
 import kotlinx.coroutines.flow.MutableSharedFlow
 import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.cancel
 import kotlinx.coroutines.ensureActive
 import kotlinx.coroutines.isActive
@@ -202,12 +203,14 @@ class BookPaginator(
     reflowTarget: Locator? = null,
 ) : IPaginator {
     internal val spreads = ReadingSpreads()
+    internal val browsing = MutableStateFlow(false)
     internal val opening = reflowTarget?.let { OpeningPages(it, 3) }
     internal val sourceCount get() = chapters.size
     internal fun layoutAsync(file: Int) = paginatorScope.async { ensureChapterPaginated(file) }
     internal fun reserveOpening(file: Int, count: Int) {
-        if (!isDisposed() && file !in finalizedChapterCounts && count > (chapterPageCounts[file] ?: 0)) {
-            updatePageCounts(file, count, provisional = true)
+        if (!isDisposed() && file !in finalizedChapterCounts && count > 0) {
+            if (count > (chapterPageCounts[file] ?: 0)) updatePageCounts(file, count, provisional = true)
+            spreads.published(file, chapterStartPageIndices[file] ?: 0, count)
         }
     }
     override var totalPageCount by mutableIntStateOf(0)
@@ -294,8 +297,7 @@ class BookPaginator(
     internal fun getCharactersScrolledInChapter(chapterIndex: Int, pageInChapter: Int): Long {
         val cumulativeCharsList = chapterCumulativeChars[chapterIndex]
         if (cumulativeCharsList.isNullOrEmpty()) {
-            Timber.w("[Paginator] getCharactersScrolledInChapter: No cumulative char index found for chapter $chapterIndex.")
-            return 0L
+            return opening?.takeIf { it.target.chapterIndex == chapterIndex }?.before(pageInChapter) ?: 0L
         }
 
         val scrolledChars = if (pageInChapter > 0) {
@@ -711,6 +713,7 @@ class BookPaginator(
             } else if (finalizedChapterCounts.add(chapterIndex)) {
                 DurablePaginationCacheWriteScope.launch { updateAndSaveConfigurationCache() }
             }
+            spreads.finished(chapterIndex)
             paginationProgress.finalized(chapterIndex)
             generation++
         }
@@ -1178,6 +1181,12 @@ class BookPaginator(
             var request: PaginationRequest? = null
             try {
                 request = paginationQueue.poll(250, TimeUnit.MILLISECONDS) ?: continue
+                if (request.priority >= PRIORITY_LOW && browsing.value) {
+                    paginationQueue.offer(request)
+                    request = null
+                    kotlinx.coroutines.withTimeoutOrNull(120L) { browsing.first { !it } }
+                    continue
+                }
                 val chapterIndex = request.chapterIndex
                 Timber.d("Worker: Took chapter $chapterIndex from queue with priority ${request.priority}.")
 

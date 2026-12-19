@@ -48,7 +48,9 @@ internal fun BoxScope.EpubSpeechReturn(
             val page = remember(paginator, paginator?.generation, chapter, cfi, offset) {
                 paginator?.findPageForCfiAndOffset(chapter, cfi, offset)
             } ?: return
-            pager.settledPage != EpubPageSpread.rawBookPageToSpread(page, paired)
+            pager.settledPage != ((paginator as? io.github.fpqc.doxa.paginatedreader.BookPaginator)
+                ?.spreads?.bookPageToSpread(page, paginator.totalPageCount, paired)
+                ?: EpubPageSpread.rawBookPageToSpread(page, paired))
         }
         else -> {
             val block by produceState<Int?>(null, chapter, cfi) { value = resolve()?.blockIndex }

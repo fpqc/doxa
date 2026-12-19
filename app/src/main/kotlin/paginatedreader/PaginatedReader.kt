@@ -285,7 +285,7 @@ internal fun PaginatedReaderScreen(
             val activePaginator = currentPaginatorRef.value
             val currentPage = pagerState.currentPage
             val totalBookPages = (activePaginator as? BookPaginator)?.totalPageCount ?: 0
-            val bookPage = EpubPageSpread.spreadToBookPage(currentPage, totalBookPages, isTwoPageSpread)
+            val bookPage = (activePaginator as? BookPaginator)?.spreads?.spreadToBookPage(currentPage, totalBookPages, isTwoPageSpread) ?: currentPage
             val locator = resolvePaginatedReconfigurationAnchor(
                 currentPageLocator = (activePaginator as? BookPaginator)?.getLocatorForPage(bookPage),
                 fallbackLocator = fallbackLocatorForReconfiguration()
@@ -311,7 +311,7 @@ internal fun PaginatedReaderScreen(
             val activePaginator = currentPaginatorRef.value
             val oldSpread = pagerState.currentPage
             val totalBookPages = (activePaginator as? BookPaginator)?.totalPageCount ?: 0
-            val bookPage = EpubPageSpread.spreadToBookPage(oldSpread, totalBookPages, previousTwoPageSpread)
+            val bookPage = (activePaginator as? BookPaginator)?.spreads?.spreadToBookPage(oldSpread, totalBookPages, previousTwoPageSpread) ?: oldSpread
             val locator = resolvePaginatedReconfigurationAnchor(
                 currentPageLocator = (activePaginator as? BookPaginator)?.getLocatorForPage(bookPage),
                 fallbackLocator = fallbackLocatorForReconfiguration()
@@ -395,7 +395,7 @@ internal fun PaginatedReaderScreen(
                 val activePaginator = currentPaginatorRef.value
                 val currentPage = pagerState.currentPage
                 val totalBookPages = (activePaginator as? BookPaginator)?.totalPageCount ?: 0
-                val bookPage = EpubPageSpread.spreadToBookPage(currentPage, totalBookPages, isTwoPageSpread)
+                val bookPage = (activePaginator as? BookPaginator)?.spreads?.spreadToBookPage(currentPage, totalBookPages, isTwoPageSpread) ?: currentPage
                 val locator = resolvePaginatedReconfigurationAnchor(
                     currentPageLocator = (activePaginator as? BookPaginator)?.getLocatorForPage(bookPage),
                     fallbackLocator = fallbackLocatorForReconfiguration()
@@ -567,7 +567,7 @@ internal fun PaginatedReaderScreen(
                 bookId = uniqueBookId,
                 bookCacheDao = bookCacheDao,
                 proto = proto,
-                initialChapterToPaginate = effectiveInitialChapter,
+                initialChapterToPaginate = effectiveInitialChapter, reflowTarget = anchorLocatorForReconfig,
                 bookCss = book.css,
                 userAgentStylesheet = userAgentStylesheet, bookLanguage = book.language,
                 allFontFaces = allFontFaces,
@@ -609,25 +609,20 @@ internal fun PaginatedReaderScreen(
                     ) ?: return@LaunchedEffect
                     val targetLocator = destination.locator
                     if (targetLocator != null) {
-                        // A change to any earlier file can flip the parity of the entire
-                        // spread. Resolve once after its prefix settles, before observing saves.
-                        if (paginator is BookPaginator) snapshotFlow {
-                            !paginator.preparingPageCounts ||
-                                paginator.paginationProgress.hasStableStart(targetLocator.chapterIndex)
-                        }.first { it }
-                        val page = paginator.findStablePageForLocator(targetLocator)
+                        val page = paginator.readablePage(targetLocator, isTwoPageSpread)
+                            ?: paginator.findStablePageForLocator(targetLocator)
 
                         Timber.tag("POS_DIAG").d("Restoration Result: Paginator resolved locator to page: $page")
 
                         if (page != null) {
                             val totalBookPages = (paginator as? BookPaginator)?.totalPageCount ?: 0
-                            val spread = EpubPageSpread.bookPageToSpread(page, totalBookPages, isTwoPageSpread)
+                            val spread = paginator.spreads.bookPageToSpread(page, totalBookPages, isTwoPageSpread)
                             Timber.tag(EpubSpreadBlinkTag).d(
                                 "restore book=$page spread=$spread totalBook=$totalBookPages twoPage=$isTwoPageSpread"
                             )
                             pagerState.scrollToPage(spread)
                             paginator.onUserScrolledTo(page)
-                            val head = EpubPageSpread.spreadToBookPage(spread, totalBookPages, isTwoPageSpread)
+                            val head = paginator.spreads.spreadToBookPage(spread, totalBookPages, isTwoPageSpread)
                             destination.complete(paginator.getLocatorForPage(head))
                             Timber.tag("POS_DIAG").i("Restoration: Pager scrolled to $spread (book page $page)")
                         } else {
@@ -635,7 +630,7 @@ internal fun PaginatedReaderScreen(
                             if (startPage != null) {
                                 Timber.tag("POS_DIAG").w("Restoration: Precise page not found, falling back to chapter start: $startPage")
                                 val totalBookPages = (paginator as? BookPaginator)?.totalPageCount ?: 0
-                                pagerState.scrollToPage(EpubPageSpread.bookPageToSpread(startPage, totalBookPages, isTwoPageSpread))
+                                pagerState.scrollToPage(paginator.spreads.bookPageToSpread(startPage, totalBookPages, isTwoPageSpread))
                                 paginator.onUserScrolledTo(startPage)
                                 destination.complete()
                             }
@@ -644,6 +639,25 @@ internal fun PaginatedReaderScreen(
                     anchorLocatorForReconfig = null
                 } finally {
                     onReconfigurationRestoreActiveChanged(false)
+                }
+            }
+        }
+
+        LaunchedEffect(paginator, pagerState) {
+            snapshotFlow { pagerState.isScrollInProgress }.collect { paginator.browsing.value = it }
+        }
+        // Prefix corrections are synchronous with count changes. Never cancel a
+        // gesture to renumber, and keep the facing pair on an odd correction.
+        LaunchedEffect(paginator, pagerState) {
+            snapshotFlow {
+                val origin = paginator.spreads.origin
+                val idle = !pagerState.isScrollInProgress && pagerState.currentPageOffsetFraction == 0f
+                if (idle && (!paginator.preparingPageCounts || pagerState.currentPage < 4))
+                    origin else 0
+            }.collect { origin ->
+                if (origin != 0 && !(origin == -1 && isTwoPageSpread)) {
+                    val target = paginator.spreads.settle(pagerState.currentPage, isTwoPageSpread)
+                    pagerState.requestScrollToPage(target)
                 }
             }
         }
@@ -662,7 +676,7 @@ internal fun PaginatedReaderScreen(
                     Timber.tag("ReflowPaginationDiag").d("PaginatedReaderScreen: paginator.totalPageCount=$newTotalPageCount")
                     Timber.tag(EpubSpreadBlinkTag).d(
                         "paginator_total book=$newTotalPageCount " +
-                            "spreads=${EpubPageSpread.spreadCount(newTotalPageCount, isTwoPageSpread)} " +
+                            "spreads=${paginator.spreads.spreadCount(newTotalPageCount, isTwoPageSpread)} " +
                             "twoPage=$isTwoPageSpread"
                     )
                     totalPageCount = newTotalPageCount
@@ -681,7 +695,7 @@ internal fun PaginatedReaderScreen(
                     if (anchorLocatorForReconfig == null) {
                         val totalBookPages = (paginator as? BookPaginator)?.totalPageCount ?: 0
                         paginator.onUserScrolledTo(
-                            EpubPageSpread.spreadToBookPage(spread, totalBookPages, isTwoPageSpread)
+                            paginator.spreads.spreadToBookPage(spread, totalBookPages, isTwoPageSpread)
                         )
                     }
                 }
@@ -689,7 +703,7 @@ internal fun PaginatedReaderScreen(
 
         LaunchedEffect(paginator, pagerState) {
             paginator.pageShiftRequest.collect { shiftAmount ->
-                if (anchorLocatorForReconfig != null) return@collect
+                if (anchorLocatorForReconfig != null || paginator.spreads.active) return@collect
                 if (pagerState.pageCount <= 0) {
                     Timber.tag(READER_UI_STABLE_PAGE_NAV_TAG)
                         .w("shift_drop reason=emptyPager shift=$shiftAmount")
@@ -699,7 +713,7 @@ internal fun PaginatedReaderScreen(
                 val bookPaginator = paginator as? BookPaginator
                 val currentSpreadBeforeShift = pagerState.currentPage
                 val totalBookPagesForShift = bookPaginator?.totalPageCount ?: 0
-                val currentPageBeforeShift = EpubPageSpread.spreadToBookPage(
+                val currentPageBeforeShift = paginator.spreads.spreadToBookPage(
                     currentSpreadBeforeShift, totalBookPagesForShift, isTwoPageSpread
                 )
                 val now = System.currentTimeMillis()
@@ -777,7 +791,7 @@ internal fun PaginatedReaderScreen(
                         "shift_apply_stable shift=$shiftAmount from=$currentPageBeforeShift to=$resolvedPage anchorSource=$anchorSource anchor=$anchor"
                     )
                     val totalBookPages = bookPaginator?.totalPageCount ?: 0
-                    val targetSpread = EpubPageSpread.bookPageToSpread(
+                    val targetSpread = paginator.spreads.bookPageToSpread(
                         resolvedPage, totalBookPages, isTwoPageSpread
                     )
                     val pageCountBeforeScroll = pagerState.pageCount
@@ -792,7 +806,7 @@ internal fun PaginatedReaderScreen(
                     val totalBookPages = bookPaginator?.totalPageCount ?: 0
                     val shiftedBookPage = (currentPageBeforeShift + shiftAmount)
                         .coerceIn(0, (totalBookPages - 1).coerceAtLeast(0))
-                    val newPage = EpubPageSpread.bookPageToSpread(shiftedBookPage, totalBookPages, isTwoPageSpread)
+                    val newPage = paginator.spreads.bookPageToSpread(shiftedBookPage, totalBookPages, isTwoPageSpread)
                         .coerceIn(0, maxPage)
                     Timber.tag(READER_UI_STABLE_PAGE_NAV_TAG).w(
                         "shift_apply_relative shift=$shiftAmount from=$currentPageBeforeShift to=$newPage anchorSource=$anchorSource anchor=$anchor"
@@ -808,7 +822,7 @@ internal fun PaginatedReaderScreen(
         )
 
         PaginatedReaderContent(
-            uiState = uiState,
+            uiState = uiState, spreads = paginator.spreads,
             pagerState = pagerState,
             isPageTurnAnimationEnabled = isPageTurnAnimationEnabled && onOverviewPageSelected == null,
             paginatedJump = paginatedJump,
@@ -818,7 +832,7 @@ internal fun PaginatedReaderScreen(
             overviewAnimationMillis = overviewAnimationMillis,
             isRightToLeftPagination = isRightToLeftPagination,
             isTwoPageSpread = isTwoPageSpread,
-            totalBookPageCount = totalPageCount,
+            totalBookPageCount = paginator.totalPageCount,
             spreadGutterDp = pageSpreadGutterDp,
             effectiveBg = effectiveBg,
             selectedMark = searchMark,

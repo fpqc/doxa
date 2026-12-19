@@ -170,7 +170,7 @@ internal fun rememberPaginatedPage(
     // A cache hit lets lazy precomposition measure real text. Keep the normal
     // request after composition for misses, revalidation and chapter prefetch.
     var pageContent by remember(onGetCachedPage, bookPageIndex) {
-        mutableStateOf(if (preview) onGetCachedPage(bookPageIndex) else null)
+        mutableStateOf(onGetCachedPage(bookPageIndex))
     }
     LaunchedEffect(onGetCachedPage, bookPageIndex, generation) {
         if (DEBUG_PAGE_TURN_DIAG) {
@@ -201,6 +201,7 @@ internal fun rememberPaginatedPage(
 @RequiresApi(Build.VERSION_CODES.UPSIDE_DOWN_CAKE)
 @Composable
 internal fun PaginatedReaderContent(
+    spreads: ReadingSpreads,
     uiState: PaginatedReaderUiState,
     pagerState: PagerState,
     isPageTurnAnimationEnabled: Boolean,
@@ -379,15 +380,15 @@ internal fun PaginatedReaderContent(
             val turnTwoPage = latestTwoPageSpread.value
             Timber.tag(EpubSpreadBlinkTag).d(
                 "spread_turn fromSpread=$previousSpread toSpread=$newSpread " +
-                    "fromBooks=${EpubPageSpread.visibleBookPages(previousSpread, turnTotalBook, turnTwoPage)} " +
-                    "toBooks=${EpubPageSpread.visibleBookPages(newSpread, turnTotalBook, turnTwoPage)} " +
+                    "fromBooks=${spreads.visibleBookPages(previousSpread, turnTotalBook, turnTwoPage)} " +
+                    "toBooks=${spreads.visibleBookPages(newSpread, turnTotalBook, turnTwoPage)} " +
                     "totalBook=$turnTotalBook twoPage=$turnTwoPage"
             )
             if (newSpread == previousSpread + 1) {
                 // Book-space anchor: the selection continues from the last book
                 // page of the outgoing spread (identical to the outgoing page
                 // itself when split view is off).
-                val fromBookPage = EpubPageSpread.visibleBookPages(
+                val fromBookPage = spreads.visibleBookPages(
                     previousSpread,
                     turnTotalBook,
                     turnTwoPage
@@ -641,8 +642,9 @@ internal fun PaginatedReaderContent(
                             Timber.tag(READER_UI_STABLE_PAGE_NAV_TAG).d(
                                 "link_scroll targetPage=$targetPageIndex currentPage=${pagerState.currentPage}"
                             )
+                            spreads.retarget(onGetChapterIndex(targetPageIndex) ?: -1)
                             paginatedJump.toSpread(
-                                EpubPageSpread.bookPageToSpread(
+                                spreads.bookPageToSpread(
                                     targetPageIndex,
                                     totalBookPageCount,
                                     isTwoPageSpread
@@ -2062,7 +2064,7 @@ internal fun PaginatedReaderContent(
                             )
                         } else Modifier
 
-                        val spreadBookPages = EpubPageSpread.visibleBookPagesForDisplay(
+                        val spreadBookPages = spreads.visibleBookPagesForDisplay(
                             spreadIndex = spreadIndex,
                             totalBookPages = totalBookPageCount,
                             isTwoPageSpread = isTwoPageSpread,
@@ -2074,8 +2076,8 @@ internal fun PaginatedReaderContent(
                             )
                         }
                         if (!isTwoPageSpread) {
-                            SpreadBookPage(
-                                bookPageIndex = spreadIndex,
+                            if (spreadBookPages.isNotEmpty()) SpreadBookPage(
+                                bookPageIndex = spreadBookPages.first(),
                                 spreadPageModifier = spreadPageModifier,
                                 containerModifier = Modifier.fillMaxSize(),
                                 readingBookmarkSpread = spreadIndex.takeIf { reading }
@@ -2113,7 +2115,7 @@ internal fun PaginatedReaderContent(
                     // pager speaks spreads while selection state speaks book
                     // pages, so every overlay below considers all visible book
                     // pages (identical to the single current page when off).
-                    val spreadVisibleBookPages = EpubPageSpread.visibleBookPages(
+                    val spreadVisibleBookPages = spreads.visibleBookPages(
                         pagerState.currentPage,
                         totalBookPageCount,
                         isTwoPageSpread

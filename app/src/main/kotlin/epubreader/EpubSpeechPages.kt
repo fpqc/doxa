@@ -11,7 +11,7 @@ internal suspend fun firstSpeechPage(pages: List<Int>, readable: suspend (Int) -
 }
 
 internal suspend fun BookPaginator.firstSpeechOnSpread(spread: Int, paired: Boolean): Int? =
-    firstSpeechPage(EpubPageSpread.visibleBookPages(spread, totalPageCount, paired), ::speechOnPage)
+    firstSpeechPage(spreads.visibleBookPages(spread, totalPageCount, paired), ::speechOnPage)
 
 /** Explicit Play skips silent spreads in one jump. A manual turn examines only its destination. */
 internal suspend fun speechLanding(
