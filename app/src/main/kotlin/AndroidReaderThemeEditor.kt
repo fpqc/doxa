@@ -85,12 +85,14 @@ fun ReaderThemePanel(
     localDescription: String? = null,
     globalDescription: String? = null,
     selectModeLabel: String? = null,
-    embedded: Boolean = false
+    embedded: Boolean = false,
+    gridHeader: (@Composable () -> Unit)? = null,
 ) {
     val context = LocalContext.current
     io.github.fpqc.doxa.shared.ui.SharedReaderThemePanel(
         isVisible = isVisible,
         embedded = embedded,
+        gridHeader = gridHeader,
         currentThemeId = currentThemeId,
         excludeImages = excludeImages,
         onExcludeImagesChange = onExcludeImagesChange,

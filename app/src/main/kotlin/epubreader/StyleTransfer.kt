@@ -126,7 +126,9 @@ internal fun StyleTransfer(
                     items(filtered, key = { it.id }) { item ->
                         Column(Modifier.fillMaxWidth().clickable { choice = item.id }.padding(vertical = 12.dp)) {
                             Text(item.title, style = MaterialTheme.typography.titleSmall)
-                            Text(item.detail, style = MaterialTheme.typography.bodySmall)
+                            if (item.detail.isNotBlank() && item.detail != item.title) {
+                                Text(item.detail, style = MaterialTheme.typography.bodySmall)
+                            }
                             if (route == CopyRoute.ChooseSource) {
                                 val sample = remember(item.id) { store.base(item.id) }
                                 StyleSample(sample)

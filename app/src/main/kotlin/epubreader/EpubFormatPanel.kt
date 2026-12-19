@@ -57,9 +57,14 @@ internal fun FormatSection(
     warnJustify: () -> Unit,
 ) {
     if (tab == FormatTab.Themes) {
-        OverrideMarker(StyleField.Theme)
-        OverrideMarker(StyleField.Transparency)
-        theme.Panel()
+        val editor = LocalStyleEditor.current
+        if (editor != null && (editor.global || editor.overrides.keys.any { it.tab == tab })) {
+            theme.Panel {
+                if (editor.global) OverrideOptions(editor, tab)
+                OverrideMarker(StyleField.Theme)
+                OverrideMarker(StyleField.Transparency)
+            }
+        } else theme.Panel()
     } else ReaderTextFormatPanel(
         tab = tab,
         currentFontSize = format.currentFontSizeEm,

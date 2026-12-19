@@ -167,6 +167,8 @@ flowchart TD
 
 **Settings checkpoint 18.** Aa copies a style to another book or a shelf. The shelf menu also offers a source picker. Preview direct members, skip existing local changes by default on shelves and undo the batch from the receipt. Copies exclude Global overrides and never follow later edits. Architecture, debug APKs, 145 app, 70 shared and 28 Pixel checks passed (#1392), including Apply and Undo for all three routes.
 
+**Settings checkpoint 19.** Put overrides inside scrollable controls, clarify the scope labels and verify that edits to the source or one recipient cannot propagate to another. The landscape reading crop matched after closing Styles (#1395). Architecture, 146 app and 70 shared tests, debug APKs and 28 Pixel checks passed (#1396).
+
 ### Reader ownership at closeout
 
 | Change | Start here | Host integration |

@@ -1098,7 +1098,8 @@
     <string name="replacement_dont_warn">Don\'t warn me again</string>
     <string name="replacement_global_confirm">Save for every book?</string>
     <string name="replacement_speech_master">Enable all speech replacements</string>
-    <string name="format_local">This book’s style</string>
+    <string name="format_local">Local Format</string>
+    <string name="style_this_book">This book’s style</string>
     <string name="style_actions">Style actions</string>
     <string name="style_copy_book">Copy to book…</string>
     <string name="style_apply_shelf">Apply style to shelf…</string>
@@ -1117,7 +1118,8 @@
     <string name="style_skip">Skip books with local changes</string>
     <string name="style_changed">Settings changed. Review the updated counts before applying again.</string>
     <!-- "Global Format" = text formatting settings that apply to all books. -->
-    <string name="format_global">Global overrides</string>
+    <string name="format_global">Global Format</string>
+    <string name="style_global_overrides">Global overrides</string>
     <string name="style_masked_edit">Saved for this book. Clear the global override to see the change.</string>
     <string name="style_overridden">%1$s · Global override</string>
     <string name="style_clear">Clear</string>

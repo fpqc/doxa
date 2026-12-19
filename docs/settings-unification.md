@@ -30,11 +30,9 @@ Page layout & display groups Orientation, Page spread, Page turn style and Hide 
 
 **Checkpoint 11.** Release-only label fix. While testing signed 907d6010 on the Pixel, the editor link fell back to Reader toolbar. Preserve settings_hub_* resources resolved by name. Release lint, architecture, 10 app and 59 shared settings tests passed. The optimized APK now includes all 270 Settings strings and the expected Customize reader controls title.
 
-## Formatting follow-up · Apply to shelf (proposal)
+## Styles and Apply to shelf
 
-Call the Aa menu **Styles**. Character, Paragraph and Reading theme together form **This book’s style**. From Aa choose a shelf. From each shelf’s overflow choose **Apply style to shelf…**, then require a source. Offer a preview of a book’s style and later allow named saved styles in the same picker. Both entry points use the same confirmation and Undo.
-
-Offer a one-time copy from the current book to the other books on a chosen shelf. Start with Character, Paragraph and Reading theme selected. Copy the effective values of the selected groups into independent local settings. Keep the source book, unselected groups, library defaults and future shelf additions unchanged. Preview existing local overrides, offer to skip them and support Undo. Invalidate affected layouts for the next open instead of repaginating the whole shelf immediately. No additional inheritance or shelf precedence rules.
+See the [settings guide](settings-guide.md#which-books-will-i-change) for the copy and Global override rules. Copy from Aa to a book or shelf, or choose a source book from the shelf menu. All three paths share preview and Undo. A copy writes independent local values for the selected tabs. No continuing relationship exists between books or shelves. Layouts are prepared on demand. Named presets remain a future option.
 
 **Checkpoint 12.** The default shade groups Rotation and Spread, Reading mode, Bookmark and Keep awake under Brightness. Vertical replaces Spread with access to Auto-scroll. Hold Rotation or Spread for the matching Page layout & display field. The title opens File information. Keep saved placements and filter only the live layout. Architecture, 101 app and 70 shared tests, debug APKs and 24 Pixel checks passed (#1379).
 
@@ -50,6 +48,8 @@ Offer a one-time copy from the current book to the other books on a chosen shelf
 
 **Checkpoint 18.** Aa copies a style to another book or a shelf. The shelf menu also offers a source picker. Preview direct members, skip existing local changes by default on shelves and undo the batch from the receipt. Copies exclude Global overrides and never follow later edits. Architecture, debug APKs, 145 app, 70 shared and 28 Pixel checks passed (#1392), including Apply and Undo for all three routes.
 
+**Checkpoint 19.** Put overrides inside scrollable controls, clarify the scope labels and verify that edits to the source or one recipient cannot propagate to another. The landscape reading crop matched after closing Styles (#1395). Architecture, 146 app and 70 shared tests, debug APKs and 28 Pixel checks passed (#1396).
+
 ## Where readers enter
 
 Android OSS groups settings under Formatting options, Reader controls, PDF & Comics, App & Library, Speech & AI, Storage & Privacy and Help & About. Sync & Account is conditional. The library navigation drawer and the reader shade gear open the same searchable root. Reader shortcuts open their controls directly over the book. The library also has shortcuts for app theme, custom fonts and AI keys when available.
@@ -63,7 +63,7 @@ Android OSS groups settings under Formatting options, Reader controls, PDF & Com
 ```text
 Main Settings                         Quick menu over the book
 └─ Formatting options                 ┌──────────────────────────────────────┐
-   ├─ Character                 →     │ Local Format ▾         This book    ×│
+   ├─ Character                 →     │ This book’s style ▾      Reset  ⋮  ×│
    ├─ Paragraph                 →     │ Character   Paragraph   Reading themes│
    └─ Reading themes            →     │                                      │
                                       │ Controls for the selected tab        │
@@ -72,11 +72,10 @@ Main Settings                         Quick menu over the book
 ```
 
 - Start on **Character** on first use. Remember the last deliberately selected quick tab across closing, rotating, restarting and opening another book on this device. A direct visit from Settings or search should not overwrite the quick button's memory.
-- Default all three tabs to **Local Format**. Remember the tab independently of the edit scope. An explicit Global Format choice applies only to the selected section for this visit. Mark it clearly as affecting other books. Keep scope separate from the saved values.
-- Local initially displays inherited values. Opening the panel, switching tabs or selecting a scope writes no book override. The first edit changes only the chosen field. **Use default** restores inheritance in that section. Preserve existing book choices. A local font change must not freeze theme or paragraph defaults. Editing a shared custom theme from Local Format should make a book-specific copy.
+- Open on the book’s local values. The scope selector chooses the editing target. A Global override stays in force for its field until cleared, regardless of scope. Preserve local edits underneath it.
+- Copy selections once, without incorporating overrides. Local custom theme edits create a separate swatch. Shared fonts, textures and library theme management remain device resources.
 - Character controls the glyphs. Paragraph controls the arrangement of lines, blocks and margins. Reading themes controls the reading surface. Keep app colors and the app font elsewhere. Use the reference image for grouping. Kerning, glyph scaling, baseline shift, hyphenation and other new typesetting features are outside this inventory.
 - Fixed-layout PDF pages keep a direct Reading themes shortcut. In a generated text view, use the three-tab Aa panel. Opening a fixed-layout PDF must not erase the last text tab.
-- The existing text reader defaults its local format and theme flags to false and groups many format values. The proposed local-first behavior needs explicit inheritance tests, not just a change to the two fallback booleans. Test switching from local to global, an older local book, an untouched book, resetting only Paragraph, and a custom theme shared across books.
 
 ## Original inventory and proposed hierarchy
 
@@ -86,9 +85,9 @@ Each row lists existing choices at its proposed permanent address. The grouping 
 
 | Submenu and quick tab | Existing controls | Proposed edit scope |
 |---|---|---|
-| Character | Original, bundled or imported font, size, weight and letter spacing. Link to the shared custom font manager. | Local Format by default |
-| Paragraph | Publisher/default, left, right or justified alignment, line height, paragraph gap, horizontal and vertical margins, two-page gap | Local Format by default |
-| Reading themes | System, built-in and custom themes, background and text colors, light/dark appearance, texture selection/import and transparency. PDF adds original colors, reverse-color algorithm and preserve image colors. | Local Format by default |
+| Character | Original, bundled or imported font, size, weight and letter spacing. Link to the shared custom font manager. | This book’s style by default |
+| Paragraph | Publisher/default, left, right or justified alignment, line height, paragraph gap, horizontal and vertical margins, two-page gap | This book’s style by default |
+| Reading themes | System, built-in and custom themes, background and text colors, light/dark appearance, texture selection/import and transparency. PDF adds original colors, reverse-color algorithm and preserve image colors. | This book’s style by default |
 
 ### 2. Reading
 

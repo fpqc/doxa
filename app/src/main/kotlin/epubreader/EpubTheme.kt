@@ -56,7 +56,7 @@ internal class EpubTheme(private val context: Context, private val bookId: Strin
     }
 
     @Composable
-    fun Panel() {
+    fun Panel(gridHeader: (@Composable () -> Unit)? = null) {
         ReaderThemePanel(
             isVisible = true,
             currentThemeId = id,
@@ -65,6 +65,7 @@ internal class EpubTheme(private val context: Context, private val bookId: Strin
             onThemeSelected = ::select,
             onDismiss = {},
             embedded = true,
+            gridHeader = gridHeader,
             customThemes = custom,
             onCustomThemesUpdated = {
                 custom = it

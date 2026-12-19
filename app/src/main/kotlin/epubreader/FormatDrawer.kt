@@ -50,13 +50,15 @@ internal fun FormatDrawer(
 ) {
     ReaderToolDrawer(
         place, R.string.content_desc_text_formatting, "Format", "epub_format_tab",
-        FormatTab.entries, { it.label }, R.string.format_local, R.string.format_global,
+        FormatTab.entries, { it.label }, R.string.style_this_book, R.string.style_global_overrides,
         local, changeLocal, dismiss, actions = actions, reset = { if (it == FormatTab.Themes || styleEditor?.global == true) null else reset }
     ) { tab ->
-        if (styleEditor?.global == true) OverrideOptions(styleEditor, tab)
         if (tab == FormatTab.Themes) content(tab)
         else Column(Modifier.fillMaxWidth().verticalScroll(rememberScrollState()).padding(16.dp),
-            verticalArrangement = Arrangement.spacedBy(8.dp)) { content(tab) }
+            verticalArrangement = Arrangement.spacedBy(8.dp)) {
+            if (styleEditor?.global == true) OverrideOptions(styleEditor, tab)
+            content(tab)
+        }
     }
 }
 

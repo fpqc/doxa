@@ -488,7 +488,7 @@ class EpubReaderScreenTest {
 
         composeTestRule.onAllNodesWithContentDescription(text(R.string.content_desc_select_mode))[0]
             .performClick()
-        clickText(text(R.string.format_local))
+        clickText(text(R.string.style_this_book))
 
         composeTestRule.waitUntil(timeoutMillis = 5_000) {
             targetContext.getSharedPreferences("epub_reader_settings", Context.MODE_PRIVATE)

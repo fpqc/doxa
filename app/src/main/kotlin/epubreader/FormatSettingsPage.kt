@@ -36,9 +36,9 @@ internal fun FormatSettingsPage(
     val local = !styles.global
     Column(Modifier.fillMaxWidth(), verticalArrangement = Arrangement.spacedBy(8.dp)) {
         Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
-            if (bookId == null) Text(stringResource(R.string.format_global), Modifier.weight(1f))
+            if (bookId == null) Text(stringResource(R.string.style_global_overrides), Modifier.weight(1f))
             else {
-                ScopePicker(local, R.string.format_local, R.string.format_global) {
+                ScopePicker(local, R.string.style_this_book, R.string.style_global_overrides) {
                     styles.editGlobal(!it)
                 }
                 Text(if (local) title.orEmpty() else "", Modifier.weight(1f), maxLines = 1, overflow = TextOverflow.Ellipsis)

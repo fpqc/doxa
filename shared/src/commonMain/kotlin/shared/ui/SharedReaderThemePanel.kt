@@ -93,6 +93,7 @@ fun SharedReaderThemePanel(
     onLocalModeChange: (Boolean) -> Unit = {},
     modeLabels: SharedReaderThemeModeLabels = SharedReaderThemeModeLabels(),
     embedded: Boolean = false,
+    gridHeader: (@Composable () -> Unit)? = null,
 ) {
     if (!isVisible) return
     // A texture is dithering on a mono panel, so the whole textured half of this panel is
@@ -248,6 +249,9 @@ fun SharedReaderThemePanel(
                         horizontalArrangement = Arrangement.spacedBy(16.dp),
                         verticalArrangement = Arrangement.spacedBy(16.dp),
                     ) {
+                        if (gridHeader != null) item(span = { GridItemSpan(maxLineSpan) }) {
+                            Column { gridHeader() }
+                        }
                         if (showReverseColorOption && currentThemeId == "reverse") {
                             item(span = { GridItemSpan(maxLineSpan) }) {
                                 Column(

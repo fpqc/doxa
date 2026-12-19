@@ -126,7 +126,7 @@ internal fun OverrideOptions(editor: StyleEditor, tab: FormatTab) {
     }
     if (open) AlertDialog(
         onDismissRequest = { open = false },
-        title = { Text(stringResource(R.string.format_global)) },
+        title = { Text(stringResource(R.string.style_global_overrides)) },
         text = {
             Column(Modifier.verticalScroll(rememberScrollState())) {
                 Text(stringResource(R.string.style_scope_help))

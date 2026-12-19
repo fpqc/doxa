@@ -36,6 +36,17 @@ class BookStylesTest {
         assertEquals(0, styles.preview("a", source, shelf.directBooks, all).customized)
     }
 
+    @Test fun copiesNeverTrackSourceOrSiblingEdits() {
+        saveLocalThemeId(context, "a", "paper")
+        val plan = styles.preview("a", styles.base("a"), shelf.directBooks, all)
+        assertEquals(2, requireNotNull(plan.applyToBooks(true)).count)
+        saveLocalThemeId(context, "a", "sepia")
+        assertEquals("paper", styles.base("b").themeId)
+        saveLocalThemeId(context, "b", "dark")
+        assertEquals("paper", styles.base("c").themeId)
+        assertEquals("sepia", styles.base("a").themeId)
+    }
+
     @Test fun skipProtectsEvenUnrelatedLocalValuesAndUndoDoesNotReplaceNewEdits() {
         saveLocalThemeId(context, "b", "paper")
         val source = styles.base(null).copy(themeId = "sepia")
