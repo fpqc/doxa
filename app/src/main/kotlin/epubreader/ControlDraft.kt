@@ -39,6 +39,8 @@ internal class ControlDraft(val original: ControlLayout) {
         if (canUndo) layout = history.removeAt(history.lastIndex)
     }
 
+    fun showCompactLabels(show: Boolean) = update(layout.copy(compactLabels = show))
+
     fun resize(c: Control) {
         if (layout.home(c) == Place.SHADE) update(layout.resize(c))
     }

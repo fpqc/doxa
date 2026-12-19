@@ -14,6 +14,20 @@ class EpubControlLayoutTest {
         hiddenToolIds = setOf("brightness", "bookmark"), bottomToolIds = setOf("toc")
     ))
 
+    @Test fun labelsAreOptInUndoableAndSavedWithPlacement() {
+        val store = ControlStore(RuntimeEnvironment.getApplication())
+        val draft = ControlDraft(initial)
+        assertFalse(initial.compactLabels)
+        draft.showCompactLabels(true)
+        assertTrue(draft.changed)
+        assertFalse(store.load { ReaderToolbarPreferences() }.compactLabels)
+        draft.undo()
+        assertEquals(initial, draft.layout)
+        draft.showCompactLabels(true)
+        store.save(initial.withEdits(draft.layout))
+        assertEquals(initial.copy(compactLabels = true), store.load { error("legacy read") })
+    }
+
     @Test fun legacyPreservesBarsAndOverflow() {
         assertEquals(listOf(ReaderTool.TOC.control), initial[Place.BOTTOM])
         assertEquals(Place.TOP, initial.home(ReaderTool.SEARCH.control))

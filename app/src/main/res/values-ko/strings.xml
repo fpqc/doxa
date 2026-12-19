@@ -2052,6 +2052,8 @@
     <string name="tts_wait_for_text">글자가 있는 페이지로 이동하면 읽어 줍니다.</string>
     <string name="qs_edit">버튼 편집</string>
     <string name="qs_settings">독서 설정</string>
+    <string name="qs_compact_labels">작은 버튼에 라벨 표시</string>
+    <string name="qs_on">켜짐</string>
     <string name="qs_off">꺼짐</string>
     <string name="qs_top">상단 바</string>
     <string name="qs_bottom">하단 바</string>

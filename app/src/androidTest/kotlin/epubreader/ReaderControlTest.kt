@@ -32,6 +32,33 @@ class ReaderControlTest {
         if (it == Place.SHADE) listOf(a, b) else emptyList()
     }, setOf(a, b))
 
+    @Test fun compactNamesAreOptionalAndWideValuesStayVisible() {
+        val draft = ControlDraft(layout.resize(a))
+        val entries = mapOf(
+            a to ReaderAction(a, "Small", Icons.Default.Info) { fail() },
+            b to ReaderAction(b, "Wide", Icons.Default.Info, value = "Current") { fail() }
+        )
+        var editing by mutableStateOf(true)
+        ui.setContent {
+            MaterialTheme {
+                val panel = ControlPanel(draft.layout, entries)
+                if (editing) EditorContent("Reader", panel, BarSpace(2, 3), draft, {}, { editing = false })
+                else ShadeContent(panel, emptyList(), 0.dp, 0, {}, {}, {})
+            }
+        }
+        val context = androidx.test.platform.app.InstrumentationRegistry.getInstrumentation().targetContext
+        val toggle = ui.onNodeWithText(context.getString(io.github.fpqc.doxa.R.string.qs_compact_labels))
+        toggle.assertIsOff().performClick()
+        toggle.assertIsOn()
+        ui.onNodeWithText(context.getString(io.github.fpqc.doxa.R.string.action_done)).performClick()
+        val small = ui.onNodeWithContentDescription("Small")
+        val labelled = small.assertIsDisplayed().fetchSemanticsNode().boundsInRoot.height
+        ui.onNodeWithText("Current").assertIsDisplayed()
+        ui.runOnIdle { draft.undo() }
+        assertTrue(small.assertIsDisplayed().fetchSemanticsNode().boundsInRoot.height < labelled)
+        ui.onNodeWithText("Current").assertIsDisplayed()
+    }
+
     @Test fun resizeArrowAndDragToTopAndBack() {
         val draft = ControlDraft(layout)
         val entries = mapOf(

@@ -2052,6 +2052,8 @@
     <string name="tts_wait_for_text">Chuyển đến trang có văn bản để nghe đọc.</string>
     <string name="qs_edit">Chỉnh sửa nút</string>
     <string name="qs_settings">Cài đặt đọc</string>
+    <string name="qs_compact_labels">Hiện nhãn nút nhỏ</string>
+    <string name="qs_on">Bật</string>
     <string name="qs_off">Tắt</string>
     <string name="qs_top">Thanh trên</string>
     <string name="qs_bottom">Thanh dưới</string>

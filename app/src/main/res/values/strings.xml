@@ -2962,6 +2962,8 @@
     </plurals>
     <string name="qs_edit">Edit controls</string>
     <string name="qs_settings">Reader settings</string>
+    <string name="qs_compact_labels">Show compact labels</string>
+    <string name="qs_on">On</string>
     <string name="qs_off">Off</string>
     <string name="qs_top">Top bar</string>
     <string name="qs_bottom">Bottom bar</string>

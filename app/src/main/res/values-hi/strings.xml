@@ -2051,6 +2051,8 @@
     <string name="tts_wait_for_text">सुनने के लिए टेक्स्ट वाले पेज पर जाएँ।</string>
     <string name="qs_edit">कंट्रोल बदलें</string>
     <string name="qs_settings">पढ़ने की सेटिंग</string>
+    <string name="qs_compact_labels">छोटे बटनों के लेबल दिखाएँ</string>
+    <string name="qs_on">चालू</string>
     <string name="qs_off">बंद</string>
     <string name="qs_top">ऊपरी बार</string>
     <string name="qs_bottom">निचला बार</string>

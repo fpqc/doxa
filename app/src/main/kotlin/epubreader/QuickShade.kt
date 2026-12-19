@@ -120,9 +120,30 @@ internal fun ControlGrid(
     }
 }
 
+@Composable
+internal fun WideTileContent(a: ReaderAction) {
+    val subtitle = a.value ?: a.checked?.let { stringResource(if (it) R.string.qs_on else R.string.qs_off) }
+    Box(Modifier.size(44.dp).background(LocalContentColor.current.copy(alpha = .12f),
+        androidx.compose.foundation.shape.CircleShape), contentAlignment = Alignment.Center) {
+        Icon(a.icon, null, Modifier.size(24.dp))
+    }
+    Column(Modifier.padding(start = 8.dp)) {
+        Text(a.label, style = MaterialTheme.typography.labelLarge)
+        if (subtitle != null) Text(subtitle, style = MaterialTheme.typography.bodySmall,
+            modifier = if (a.value == null) Modifier.clearAndSetSemantics {} else Modifier)
+    }
+}
+
+@Composable
+internal fun CompactLabel(label: String) {
+    Text(label, Modifier.fillMaxWidth().padding(top = 4.dp).clearAndSetSemantics {},
+        textAlign = androidx.compose.ui.text.style.TextAlign.Center, style = MaterialTheme.typography.labelSmall,
+        maxLines = 2, overflow = androidx.compose.ui.text.style.TextOverflow.Ellipsis)
+}
+
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
-private fun QuickTile(a: ReaderAction, wide: Boolean, duration: Int, close: () -> Unit) {
+private fun QuickTile(a: ReaderAction, wide: Boolean, labels: Boolean, duration: Int, close: () -> Unit) {
     val colors = MaterialTheme.colorScheme
     val on = a.active && a.enabled
     val radius by animateDpAsState(if (on) 24.dp else 36.dp, tween(duration), label = "Tile radius")
@@ -141,22 +162,16 @@ private fun QuickTile(a: ReaderAction, wide: Boolean, duration: Int, close: () -
         tooltip = { PlainTooltip { Text(a.label) } },
         state = rememberTooltipState()
     ) {
-        Surface(
-            shape = RoundedCornerShape(radius),
-            color = fill,
-            contentColor = ink.copy(alpha = disabled),
-        ) {
-            Row(Modifier.fillMaxWidth().heightIn(min = 72.dp).then(interaction)
-                .semantics { if (!wide) a.value?.let { stateDescription = it } }
-                .padding(horizontal = if (wide) 12.dp else 0.dp, vertical = 10.dp),
-                verticalAlignment = Alignment.CenterVertically,
-                horizontalArrangement = if (wide) Arrangement.Start else Arrangement.Center) {
-                Icon(a.icon, if (wide) null else a.label, Modifier.size(22.dp))
-                if (wide) Column(Modifier.padding(start = 8.dp)) {
-                    Text(a.label, style = MaterialTheme.typography.labelLarge)
-                    a.value?.let { Text(it, style = MaterialTheme.typography.bodySmall) }
+        Column(interaction.semantics { if (!wide) a.value?.let { stateDescription = it } }) {
+            Surface(shape = RoundedCornerShape(radius), color = fill, contentColor = ink.copy(alpha = disabled)) {
+                Row(Modifier.fillMaxWidth().heightIn(min = 72.dp)
+                    .padding(horizontal = if (wide) 10.dp else 0.dp, vertical = 10.dp),
+                    verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = if (wide) Arrangement.Start else Arrangement.Center) {
+                    if (wide) WideTileContent(a) else Icon(a.icon, a.label, Modifier.size(24.dp))
                 }
             }
+            if (!wide && labels) CompactLabel(a.label)
         }
     }
 }
@@ -208,7 +223,7 @@ internal fun ShadeContent(
                 WindowInsetsSides.Bottom + WindowInsetsSides.Right)).padding(horizontal = 8.dp)) {
                 Column(Modifier.weight(1f).verticalScroll(rememberScrollState()).padding(vertical = 8.dp)) {
                     ControlGrid(panel.at(Place.SHADE) + extras, panel.layout.wide + extras.map { it.key }) { a, wide ->
-                        QuickTile(a, wide, duration, close)
+                        QuickTile(a, wide, panel.layout.compactLabels, duration, close)
                     }
                 }
                 HorizontalDivider()

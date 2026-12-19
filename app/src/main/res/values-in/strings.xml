@@ -2053,6 +2053,8 @@ Pengguna Pro mendapat 10 ringkasan gratis per hari.</string>
     <string name="tts_wait_for_text">Buka halaman berisi teks untuk mendengarkan bacaan.</string>
     <string name="qs_edit">Edit kontrol</string>
     <string name="qs_settings">Setelan membaca</string>
+    <string name="qs_compact_labels">Tampilkan label tombol kecil</string>
+    <string name="qs_on">Aktif</string>
     <string name="qs_off">Nonaktif</string>
     <string name="qs_top">Bilah atas</string>
     <string name="qs_bottom">Bilah bawah</string>

@@ -2052,6 +2052,8 @@
     <string name="tts_wait_for_text">読み上げるには文字のあるページに移動してください</string>
     <string name="qs_edit">操作ボタンを編集</string>
     <string name="qs_settings">読書設定</string>
+    <string name="qs_compact_labels">小さいボタンにラベルを表示</string>
+    <string name="qs_on">オン</string>
     <string name="qs_off">オフ</string>
     <string name="qs_top">上部バー</string>
     <string name="qs_bottom">下部バー</string>

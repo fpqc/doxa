@@ -2054,6 +2054,8 @@
     <string name="tts_wait_for_text">Перайдзіце на старонку з тэкстам для чытання ўслых.</string>
     <string name="qs_edit">Змяніць кнопкі</string>
     <string name="qs_settings">Налады чытання</string>
+    <string name="qs_compact_labels">Паказваць подпісы малых кнопак</string>
+    <string name="qs_on">Уключана</string>
     <string name="qs_off">Выкл.</string>
     <string name="qs_top">Верхняя панэль</string>
     <string name="qs_bottom">Ніжняя панэль</string>

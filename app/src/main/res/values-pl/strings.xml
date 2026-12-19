@@ -2053,6 +2053,8 @@
     <string name="tts_wait_for_text">Przejdź do strony z tekstem, aby włączyć czytanie na głos.</string>
     <string name="qs_edit">Edytuj przyciski</string>
     <string name="qs_settings">Ustawienia czytania</string>
+    <string name="qs_compact_labels">Pokaż etykiety małych przycisków</string>
+    <string name="qs_on">Wł.</string>
     <string name="qs_off">Wył.</string>
     <string name="qs_top">Górny pasek</string>
     <string name="qs_bottom">Dolny pasek</string>

@@ -2047,6 +2047,8 @@
     <string name="tts_wait_for_text">Passez à une page avec du texte pour écouter la lecture.</string>
     <string name="qs_edit">Modifier les commandes</string>
     <string name="qs_settings">Paramètres de lecture</string>
+    <string name="qs_compact_labels">Afficher les libellés des petits boutons</string>
+    <string name="qs_on">Activé</string>
     <string name="qs_off">Désactivé</string>
     <string name="qs_top">Barre supérieure</string>
     <string name="qs_bottom">Barre inférieure</string>

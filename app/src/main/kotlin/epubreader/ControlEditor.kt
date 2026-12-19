@@ -1,6 +1,7 @@
 package io.github.fpqc.doxa.epubreader
 
 import androidx.compose.foundation.*
+import androidx.compose.foundation.selection.toggleable
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
@@ -66,7 +67,8 @@ private fun Item(
     val colors = MaterialTheme.colorScheme
     val selected = d.selected == key && d.grabbed == null
     val highlight = preview && (key == d.grabbed || key == d.target?.swap)
-    val shape = RoundedCornerShape(32.dp)
+    val active = tile && a.active && a.enabled
+    val shape = RoundedCornerShape(if (active) 24.dp else 36.dp)
     val move = stringResource(R.string.qs_move)
     val resize = stringResource(if (wide) R.string.qs_shrink else R.string.qs_expand)
     val sizeLabel = if (wide) "1 × 2" else "1 × 1"
@@ -114,25 +116,35 @@ private fun Item(
         Column(horizontalAlignment = Alignment.CenterHorizontally) {
             Row(
                 Modifier.then(if (tile || !placed) Modifier.fillMaxWidth() else Modifier.width(48.dp))
-                    .heightIn(min = if (tile) 68.dp else 48.dp)
+                    .heightIn(min = if (tile) 72.dp else 48.dp)
                     .background(when {
                         highlight -> colors.primaryContainer
+                        active -> colors.primary
                         tile || !placed || d.grabbed == key -> colors.surfaceContainerHighest
                         else -> Color.Transparent
                     }, shape)
                     .border(if (selected || highlight) 2.dp else 0.dp,
                         if (selected || highlight) colors.primary else Color.Transparent, shape)
-                    .padding(horizontal = if (wide) 12.dp else 0.dp, vertical = 6.dp),
+                    .padding(horizontal = if (wide) 10.dp else 0.dp, vertical = 6.dp),
                 horizontalArrangement = Arrangement.Center,
                 verticalAlignment = Alignment.CenterVertically,
             ) {
                 if (preview || d.grabbed != key) {
-                    Icon(a.icon, null, Modifier.size(22.dp))
-                    if (wide) Text(a.label, Modifier.padding(start = 8.dp, end = if (selected && tile) 36.dp else 0.dp).weight(1f),
-                        style = MaterialTheme.typography.labelMedium)
+                    val ink = when {
+                        highlight -> colors.onPrimaryContainer
+                        active -> colors.onPrimary
+                        else -> colors.onSurface
+                    }
+                    CompositionLocalProvider(LocalContentColor provides ink) {
+                        if (wide) Row(Modifier.fillMaxWidth().clearAndSetSemantics {},
+                            verticalAlignment = Alignment.CenterVertically) {
+                            WideTileContent(a)
+                        } else Icon(a.icon, null, Modifier.size(24.dp))
+                    }
                 }
             }
-            if (tile && selected && !wide) Spacer(Modifier.height(38.dp))
+            if (tile && !wide && d.layout.compactLabels) CompactLabel(a.label)
+            if (tile && selected) Spacer(Modifier.height(42.dp))
             if (!placed) Text(a.label, Modifier.padding(top = 4.dp), textAlign = TextAlign.Center,
                 style = MaterialTheme.typography.labelSmall)
         }
@@ -142,7 +154,7 @@ private fun Item(
             val rtl = LocalLayoutDirection.current == LayoutDirection.Rtl
             IconButton(
                 onClick = { d.resize(key) },
-                modifier = Modifier.align(if (wide) Alignment.CenterEnd else Alignment.BottomCenter)
+                modifier = Modifier.align(Alignment.BottomCenter)
                     .testTag("TileResize")
                     .pointerInput(wide, rtl, key) {
                         var distance = 0f
@@ -373,6 +385,10 @@ internal fun EditorContent(
                     } else TextButton(onClick = cancel) { Text(stringResource(R.string.action_cancel)) }
                     Text(stringResource(R.string.qs_edit), Modifier.weight(1f), textAlign = TextAlign.Center,
                         maxLines = 1, overflow = TextOverflow.Ellipsis, style = MaterialTheme.typography.titleMedium)
+                    if (compact) IconToggleButton(d.layout.compactLabels, d::showCompactLabels) {
+                        Icon(Icons.Default.TextFields,
+                            stringResource(R.string.qs_compact_labels))
+                    }
                     IconButton(onClick = d::undo, enabled = d.canUndo) {
                         Icon(Icons.AutoMirrored.Filled.Undo, stringResource(R.string.qs_undo))
                     }
@@ -384,6 +400,13 @@ internal fun EditorContent(
                 Row(Modifier.weight(1f).padding(horizontal = 8.dp), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                     ControlList(Modifier.weight(1f), Place.AVAILABLE, current, d, space)
                     ControlList(Modifier.weight(1f), Place.SHADE, current, d, space)
+                }
+                if (!compact) Row(Modifier.fillMaxWidth()
+                    .toggleable(d.layout.compactLabels, role = Role.Switch, onValueChange = d::showCompactLabels)
+                    .padding(horizontal = 16.dp), verticalAlignment = Alignment.CenterVertically) {
+                    Text(stringResource(R.string.qs_compact_labels), Modifier.weight(1f),
+                        style = MaterialTheme.typography.bodyMedium)
+                    Switch(d.layout.compactLabels, onCheckedChange = null)
                 }
                 ControlBar(Place.BOTTOM, current, d, space, title, compact)
                 Row(Modifier.fillMaxWidth().heightIn(min = if (compact) 48.dp else 64.dp).background(colors.surfaceContainer)
@@ -444,7 +467,7 @@ private fun EditableTiles(items: List<ReaderAction>, wideKeys: Set<Control>, dra
                     key(action.key) {
                         val wide = action.key in wideKeys
                         Box(Modifier.animateBounds(this@LookaheadScope, boundsTransform = { _, _ ->
-                            androidx.compose.animation.core.tween(180)
+                            androidx.compose.animation.core.spring(dampingRatio = .8f, stiffness = 700f)
                         }).width(if (wide || full < 104.dp) full else half)) {
                             Item(action, Place.SHADE, draft, space, wide)
                         }

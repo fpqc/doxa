@@ -31,6 +31,7 @@ internal data class BarSpace(val top: Int, val bottom: Int) {
 internal data class ControlLayout(
     val groups: Map<Place, List<Control>>,
     val wide: Set<Control>,
+    val compactLabels: Boolean = false,
 ) {
     operator fun get(p: Place) = groups.getValue(p)
     fun home(c: Control) = Place.entries.first { c in get(it) }
@@ -115,9 +116,11 @@ internal data class ControlLayout(
 internal class ControlStore(context: Context) {
     private val prefs = context.getSharedPreferences("reader_prefs", Context.MODE_PRIVATE)
     fun load(legacy: () -> ReaderToolbarPreferences) =
-        prefs.getString("epub_controls_v1", null)?.let(ControlLayout::decode) ?: ControlLayout.fromLegacy(legacy())
+        (prefs.getString("epub_controls_v1", null)?.let(ControlLayout::decode) ?: ControlLayout.fromLegacy(legacy()))
+            .copy(compactLabels = prefs.getBoolean("epub_compact_labels", false))
 
     fun save(layout: ControlLayout) {
-        prefs.edit().putString("epub_controls_v1", layout.encode()).apply()
+        prefs.edit().putString("epub_controls_v1", layout.encode())
+            .putBoolean("epub_compact_labels", layout.compactLabels).apply()
     }
 }

@@ -2053,6 +2053,8 @@
     <string name="tts_wait_for_text">Ga naar een pagina met tekst om te laten voorlezen.</string>
     <string name="qs_edit">Bediening bewerken</string>
     <string name="qs_settings">Leesinstellingen</string>
+    <string name="qs_compact_labels">Labels bij kleine knoppen tonen</string>
+    <string name="qs_on">Aan</string>
     <string name="qs_off">Uit</string>
     <string name="qs_top">Bovenbalk</string>
     <string name="qs_bottom">Onderbalk</string>

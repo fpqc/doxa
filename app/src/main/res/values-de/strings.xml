@@ -2055,6 +2055,8 @@
     <string name="tts_wait_for_text">Zum Vorlesen zu einer Seite mit Text wechseln.</string>
     <string name="qs_edit">Steuerelemente bearbeiten</string>
     <string name="qs_settings">Leseeinstellungen</string>
+    <string name="qs_compact_labels">Kleine Schaltflächen beschriften</string>
+    <string name="qs_on">Ein</string>
     <string name="qs_off">Aus</string>
     <string name="qs_top">Obere Leiste</string>
     <string name="qs_bottom">Untere Leiste</string>

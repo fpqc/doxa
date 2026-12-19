@@ -2056,6 +2056,8 @@
     <string name="tts_wait_for_text">Ettelugemiseks ava tekstiga lehekülg.</string>
     <string name="qs_edit">Muuda nuppe</string>
     <string name="qs_settings">Lugemisseaded</string>
+    <string name="qs_compact_labels">Näita väikeste nuppude silte</string>
+    <string name="qs_on">Sees</string>
     <string name="qs_off">Väljas</string>
     <string name="qs_top">Ülemine riba</string>
     <string name="qs_bottom">Alumine riba</string>

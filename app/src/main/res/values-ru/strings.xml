@@ -2434,6 +2434,8 @@
     <string name="tts_wait_for_text">Перейдите на страницу с текстом для чтения вслух.</string>
     <string name="qs_edit">Изменить кнопки</string>
     <string name="qs_settings">Настройки чтения</string>
+    <string name="qs_compact_labels">Показывать подписи маленьких кнопок</string>
+    <string name="qs_on">Вкл.</string>
     <string name="qs_off">Выкл.</string>
     <string name="qs_top">Верхняя панель</string>
     <string name="qs_bottom">Нижняя панель</string>
