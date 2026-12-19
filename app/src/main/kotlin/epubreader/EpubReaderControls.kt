@@ -374,11 +374,7 @@ internal fun EpubReaderTopBar(
     val aiAvailable = areReaderAiFeaturesEnabled(context)
     var showShade by remember { mutableStateOf(false) }
     val paged = currentRenderMode == RenderMode.PAGINATED
-    val mode = when {
-        !paged -> R.string.menu_reading_mode_vertical
-        isRightToLeftPagination -> R.string.menu_right_to_left_pagination
-        else -> R.string.menu_reading_mode_paginated
-    }
+    val mode = readerModeLabel(paged, isRightToLeftPagination)
     var picker by remember { mutableStateOf<Control?>(null) }
     val landscape = LocalConfiguration.current.orientation == android.content.res.Configuration.ORIENTATION_LANDSCAPE
     val entries = buildList {
@@ -440,16 +436,7 @@ internal fun EpubReaderTopBar(
     when (picker) {
         gesturesControl -> ReaderGestures(paged, tapToNavigateEnabled, volumeScrollEnabled,
             onToggleTapToNavigate, onToggleVolumeScroll) { picker = null }
-        ReaderTool.READING_MODE.control -> ControlPicker(R.string.tool_reading_mode, mode, listOf(
-            R.string.menu_reading_mode_vertical, R.string.menu_reading_mode_paginated,
-            R.string.menu_right_to_left_pagination
-        ), { picker = null }) { choice ->
-            if (choice == R.string.menu_reading_mode_vertical) onChangeRenderMode(RenderMode.VERTICAL_SCROLL)
-            else {
-                onSetRightToLeftPagination(choice == R.string.menu_right_to_left_pagination)
-                onChangeRenderMode(RenderMode.PAGINATED)
-            }
-        }
+        ReaderTool.READING_MODE.control -> ReadingModePicker(mode, onChangeRenderMode, onSetRightToLeftPagination) { picker = null }
     }
     val layout = (controls ?: ControlLayout.fromLegacy(toolbarPreferences)).available(entries.keys)
     val panel = ControlPanel(layout.fit(rememberBarSpace(hasMediaOverlayNarration)), entries)

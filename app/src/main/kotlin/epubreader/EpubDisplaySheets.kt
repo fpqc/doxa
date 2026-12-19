@@ -17,7 +17,8 @@ import io.github.fpqc.doxa.shared.ui.SharedPerceptionLinesSheet
 
 @Composable
 internal fun EpubDisplaySheets(
-    prefs: EpubReaderReadingPrefsState, paginated: Boolean, sliderVisible: Boolean, toggleSlider: () -> Unit
+    prefs: EpubReaderReadingPrefsState, paginated: Boolean, sliderVisible: Boolean, onClose: (() -> Unit)? = null,
+    toggleSlider: () -> Unit,
 ) {
     if (prefs.showVisualOptionsSheet || prefs.showScreenOrientationSheet) {
         VisualOptionsSheet(
@@ -46,6 +47,7 @@ internal fun EpubDisplaySheets(
             onDismiss = {
                 prefs.showVisualOptionsSheet = false
                 prefs.showScreenOrientationSheet = false
+                onClose?.invoke()
             }
         )
     }
@@ -54,7 +56,7 @@ internal fun EpubDisplaySheets(
         SharedPerceptionLinesSheet(
             settings = prefs.perceptionLines,
             onSettingsChange = prefs::changePerceptionLines,
-            onDismiss = { prefs.showPerceptionLinesSheet = false },
+            onDismiss = { prefs.showPerceptionLinesSheet = false; onClose?.invoke() },
         )
     }
 

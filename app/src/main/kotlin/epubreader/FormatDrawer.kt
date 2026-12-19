@@ -71,11 +71,13 @@ internal fun <T : Enum<T>> ReaderToolDrawer(
     changeLocal: (T, Boolean) -> Unit,
     dismiss: () -> Unit,
     reset: (T) -> ((T) -> Unit)? = { null },
+    initialTab: T? = null,
+    globalOnly: Boolean = false,
     content: @Composable (T) -> Unit,
 ) {
     val context = LocalContext.current
     val prefs = remember(context) { context.getSharedPreferences("reader_prefs", Context.MODE_PRIVATE) }
-    var tab by remember { mutableStateOf(tabs.find {
+    var tab by remember { mutableStateOf(initialTab ?: tabs.find {
         it.name == prefs.getString(preference, null)
     } ?: tabs.first()) }
     val edge = remember { place }
@@ -136,7 +138,8 @@ internal fun <T : Enum<T>> ReaderToolDrawer(
                     Column(if (side) Modifier.absolutePadding(left = 36.dp)
                         else if (top) Modifier.padding(bottom = 40.dp) else Modifier.padding(top = 40.dp)) {
                         Row(Modifier.fillMaxWidth().padding(horizontal = 8.dp), verticalAlignment = Alignment.CenterVertically) {
-                            ScopePicker(local(tab), localLabel, globalLabel, Modifier.weight(1f)) {
+                            if (globalOnly) Text(stringResource(globalLabel), Modifier.weight(1f))
+                            else ScopePicker(local(tab), localLabel, globalLabel, Modifier.weight(1f)) {
                                 changeLocal(tab, it)
                             }
                             reset(tab)?.let { action ->
@@ -147,7 +150,7 @@ internal fun <T : Enum<T>> ReaderToolDrawer(
                         PrimaryTabRow(selectedTabIndex = tab.ordinal, containerColor = Color.Transparent) {
                             for (item in tabs) Tab(selected = tab == item, onClick = {
                                 tab = item
-                                prefs.edit().putString(preference, item.name).apply()
+                                if (initialTab == null) prefs.edit().putString(preference, item.name).apply()
                             }, text = { Text(stringResource(label(item)), style = MaterialTheme.typography.labelMedium) })
                         }
                         key(tab) { content(tab) }

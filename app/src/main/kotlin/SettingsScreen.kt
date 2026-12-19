@@ -28,6 +28,8 @@ import androidx.compose.ui.res.stringResource
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.media3.common.util.UnstableApi
 import androidx.navigation.NavHostController
+import io.github.fpqc.doxa.epubreader.ReaderSettingsDialog
+import io.github.fpqc.doxa.epubreader.opensReaderDialog
 import io.github.fpqc.doxa.epubreader.FormatSettingsPage
 import io.github.fpqc.doxa.epubreader.formatBookId
 import io.github.fpqc.doxa.epubreader.loadPageSpreadMode
@@ -38,8 +40,6 @@ import io.github.fpqc.doxa.epubreader.loadPageInfoMode
 import io.github.fpqc.doxa.epubreader.loadPageInfoPosition
 import io.github.fpqc.doxa.epubreader.loadSystemUiMode
 import io.github.fpqc.doxa.epubreader.loadTapToNavigateSetting
-import io.github.fpqc.doxa.epubreader.saveTapToNavigateSetting
-import io.github.fpqc.doxa.pdf.savePdfSystemUiMode
 import io.github.fpqc.doxa.pdf.savePdfThemeId
 import io.github.fpqc.doxa.pdf.savePdfVerticalPageGapVisible
 import io.github.fpqc.doxa.pdf.savePdfPageNumberOverlayVisible
@@ -48,7 +48,6 @@ import io.github.fpqc.doxa.pdf.loadPdfThemeId
 import io.github.fpqc.doxa.pdf.loadPdfVerticalPageGapVisible
 import io.github.fpqc.doxa.pdf.loadPdfPageNumberOverlayVisible
 import io.github.fpqc.doxa.loadPdfReverseColorMode
-import io.github.fpqc.doxa.savePdfReverseColorMode
 import io.github.fpqc.doxa.shared.BuiltInPdfReaderThemes
 import io.github.fpqc.doxa.shared.CloudFolderSyncSelection
 import io.github.fpqc.doxa.epubreader.SettingsControlEditor
@@ -168,6 +167,8 @@ fun SettingsScreen(
         settingsPanel(controls.layout, aiAvailable, context::getString)
     }
     var editingControls by remember { mutableStateOf(false) }
+    var readerDialog by remember { mutableStateOf<SharedSettingsDestination?>(null) }
+    val modeLocked = (ttsState.currentText != null || ttsState.isLoading) && ttsState.playbackSource == "READER"
 
     // D2: custom themes are stored per-platform; the shared Theme page needs them to show the
     // custom entries and to let them be created and edited.
@@ -205,6 +206,7 @@ fun SettingsScreen(
     // Model build allocates section/item lists; remember on its real inputs
     // so unrelated uiState emissions (progress, sync ticks) skip it.
     val settingsModel = remember(
+        modeLocked,
         uiState,
         hideReaderAi,
         fpsOverlayEnabled,
@@ -217,7 +219,7 @@ fun SettingsScreen(
                 hideReaderAi = hideReaderAi,
                 fpsOverlayEnabled = fpsOverlayEnabled,
                 debugMarketingThemeEnabled = debugMarketingThemeEnabled,
-            ).copy(itemValues = settingsItemValues)
+            ).copy(itemValues = settingsItemValues, readingModeLocked = modeLocked)
         )
     }
     val settingsPage = remember(settingsModel, settingsDestination) {
@@ -300,8 +302,8 @@ fun SettingsScreen(
             },
             pdfReaderDefaultSettings = pdfReaderDefaults,
             onPdfReaderDefaultSettingsChange = { settings ->
+                saveAndroidPdfReaderDefaultSettings(context, pdfReaderDefaults, settings)
                 pdfReaderDefaults = settings
-                saveAndroidPdfReaderDefaultSettings(context, settings)
             },
             ttsReplacementPreferences = ttsReplacementPreferences,
             onTtsReplacementPreferencesChange = { preferences ->
@@ -324,6 +326,7 @@ fun SettingsScreen(
             destination = settingsDestination,
             onDestinationChange = {
                 if (it == SharedSettingsDestination.READER_TOOLBAR_DEFAULTS) editingControls = true
+                else if (it.opensReaderDialog) readerDialog = it
                 else settingsDestination = it
             },
             contentPadding = padding,
@@ -422,6 +425,14 @@ fun SettingsScreen(
                 }
             }
         )
+    }
+
+    readerDialog?.let { destination ->
+        ReaderSettingsDialog(
+            destination, uiState.renderMode, viewModel::setRenderMode, modeLocked, uiState.isProUser,
+            formatBook, book?.title, ttsReplacementPreferences,
+            { ttsReplacementPreferences = it; saveTtsReplacementPreferences(context, it) },
+        ) { readerDialog = null }
     }
 
     if (editingControls) SettingsControlEditor(panel, controls) { editingControls = false }
@@ -591,11 +602,12 @@ private fun loadAndroidEpubReaderDefaultSettings(
     return readerThemeById(base.themeId)?.toReaderSettings(base) ?: base
 }
 
-private fun loadAndroidPdfReaderDefaultSettings(
+internal fun loadAndroidPdfReaderDefaultSettings(
     context: Context
 ): ReaderSettings {
     val base = ReaderSettings(
         themeId = loadPdfThemeId(context),
+        rightToLeftPagination = loadPdfRightToLeftPagination(context),
         textureAlpha = (1f - loadGlobalTextureTransparency(context)).coerceIn(0f, 1f),
         systemUiMode = loadPdfSystemUiMode(context),
         pdfVerticalPageGapVisible = loadPdfVerticalPageGapVisible(context),
@@ -607,18 +619,20 @@ private fun loadAndroidPdfReaderDefaultSettings(
     return BuiltInPdfReaderThemes.firstOrNull { it.id == base.themeId }?.toReaderSettings(base) ?: base
 }
 
-private fun saveAndroidPdfReaderDefaultSettings(
+internal fun saveAndroidPdfReaderDefaultSettings(
     context: Context,
-    settings: ReaderSettings
+    previous: ReaderSettings,
+    settings: ReaderSettings,
 ) {
-    savePdfSystemUiMode(context, settings.systemUiMode)
-    savePdfThemeId(context, settings.themeId ?: "no_theme")
-    savePdfVerticalPageGapVisible(context, settings.pdfVerticalPageGapVisible)
-    savePdfPageNumberOverlayVisible(context, settings.pdfPageNumberOverlayVisible)
-    savePdfReverseColorMode(context, settings.pdfReverseColorMode)
-    saveExcludeImages(context, settings.pdfPreserveImageColors)
-    saveTapToNavigateSetting(context, settings.tapToNavigateEnabled)
-    saveGlobalTextureTransparency(context, 1f - settings.textureAlpha.coerceIn(0f, 1f))
+    if (previous.rightToLeftPagination != settings.rightToLeftPagination)
+        savePdfRightToLeftPagination(context, settings.rightToLeftPagination)
+    if (previous.themeId != settings.themeId) savePdfThemeId(context, settings.themeId ?: "no_theme")
+    if (previous.pdfVerticalPageGapVisible != settings.pdfVerticalPageGapVisible)
+        savePdfVerticalPageGapVisible(context, settings.pdfVerticalPageGapVisible)
+    if (previous.pdfPageNumberOverlayVisible != settings.pdfPageNumberOverlayVisible)
+        savePdfPageNumberOverlayVisible(context, settings.pdfPageNumberOverlayVisible)
+    if (previous.textureAlpha != settings.textureAlpha)
+        saveGlobalTextureTransparency(context, 1f - settings.textureAlpha.coerceIn(0f, 1f))
 }
 
 private fun AndroidFormatSettings.toSharedFontFamilyName(): String {

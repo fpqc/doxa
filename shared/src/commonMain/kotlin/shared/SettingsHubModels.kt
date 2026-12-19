@@ -35,6 +35,12 @@ enum class SharedSettingsDestination {
     HELP_ABOUT,
     EPUB_FORMAT,
     EPUB_THEME_TEXTURE,
+    READER_MODE,
+    VISUAL_OPTIONS,
+    GESTURES,
+    PERCEPTION_LINES,
+    DICTIONARY_APPS,
+    TEXT_REPLACEMENTS,
     EPUB_VISUAL_DEFAULTS,
     PDF_APPEARANCE_DEFAULTS,
     READER_TOOLBAR_DEFAULTS,
@@ -57,6 +63,12 @@ fun SharedSettingsDestination.parentDestination(): SharedSettingsDestination? {
         SharedSettingsDestination.HELP_ABOUT -> SharedSettingsDestination.ROOT
         SharedSettingsDestination.EPUB_FORMAT,
         SharedSettingsDestination.EPUB_THEME_TEXTURE,
+        SharedSettingsDestination.READER_MODE,
+        SharedSettingsDestination.VISUAL_OPTIONS,
+        SharedSettingsDestination.GESTURES,
+        SharedSettingsDestination.PERCEPTION_LINES,
+        SharedSettingsDestination.DICTIONARY_APPS,
+        SharedSettingsDestination.TEXT_REPLACEMENTS,
         SharedSettingsDestination.EPUB_VISUAL_DEFAULTS,
         SharedSettingsDestination.READER_TOOLBAR_DEFAULTS -> SharedSettingsDestination.EPUB_TEXT
         SharedSettingsDestination.PDF_APPEARANCE_DEFAULTS -> SharedSettingsDestination.PDF_COMICS
@@ -306,6 +318,18 @@ class SharedSettingsHubModel internal constructor(
 
 private fun detailPage(destination: SharedSettingsDestination): SharedSettingsPageModel {
     val (title, summary) = when (destination) {
+        SharedSettingsDestination.READER_MODE -> t("reader_mode", "Reading mode") to
+            t("reader_mode_summary", "Paginated left to right, right to left or vertical scrolling")
+        SharedSettingsDestination.VISUAL_OPTIONS -> t("reader_visual", "Visual options") to
+            t("reader_visual_summary", "Orientation, page spread, page turns, images and bars")
+        SharedSettingsDestination.GESTURES -> t("reader_gestures", "Gestures") to
+            t("reader_gestures_summary", "Tap to turn pages and use volume buttons to navigate")
+        SharedSettingsDestination.PERCEPTION_LINES -> t("lines", "Perception lines") to
+            t("lines_summary", "Set up reading guides over the page")
+        SharedSettingsDestination.DICTIONARY_APPS -> t("lookup", "Dictionary and translation") to
+            t("lookup_summary", "Choose apps for definitions, translation and search")
+        SharedSettingsDestination.TEXT_REPLACEMENTS -> t("text_rules", "Text replacements") to
+            t("text_rules_summary", "Change the words shown in books and read aloud")
         SharedSettingsDestination.CHARACTER -> t("character", "Character") to
             t("character_summary", "Font, size, weight and letter spacing")
         SharedSettingsDestination.PARAGRAPH -> t("paragraph", "Paragraph") to
@@ -446,13 +470,14 @@ data class SharedSettingsHubInput(
      * host because only the host knows its persisted state. Missing entries render as a plain row.
      */
     val itemValues: Map<String, String> = emptyMap(),
-    val unifiedFormatting: Boolean = false,
+    val unifiedReaderSettings: Boolean = false,
+    val readingModeLocked: Boolean = false,
 )
 
 fun sharedSettingsHubModel(input: SharedSettingsHubInput): SharedSettingsHubModel {
     val specs = listOfNotNull(
-        if (input.unifiedFormatting) input.formattingCategory() else null,
-        input.epubTextCategory(),
+        if (input.unifiedReaderSettings) input.formattingCategory() else null,
+        if (input.unifiedReaderSettings) input.readerCategory() else input.epubTextCategory(),
         input.pdfComicsCategory(),
         input.appLibraryCategory(),
         input.speechAndAiCategory(),
@@ -494,42 +519,77 @@ private fun SharedSettingsHubInput.formattingCategory() = SharedSettingsCategory
     summary = t("formatting_summary", "Character, paragraph and reading themes"),
     groups = listOf(SharedSettingsItemGroup(
         header = t("section_text", "Text"),
-        items = listOf(
-            formatItem(SharedSettingsDestination.CHARACTER, listOf("font", "typeface", "font size", "weight", "tracking", "letter spacing")),
-            formatItem(SharedSettingsDestination.PARAGRAPH, listOf("line height", "line spacing", "justify", "margin", "alignment", "image size", "gutter")),
-            formatItem(SharedSettingsDestination.READING_THEMES, listOf("paper", "texture", "sepia", "dark", "background")),
+        items = listOfNotNull(
+            readerItem(SharedSettingsDestination.CHARACTER, listOf("font", "typeface", "font size", "weight", "tracking", "letter spacing")),
+            readerItem(SharedSettingsDestination.PARAGRAPH, listOf("line height", "line spacing", "justify", "margin", "alignment", "image size", "gutter")),
+            readerItem(SharedSettingsDestination.READING_THEMES, listOf("paper", "texture", "sepia", "dark", "background")),
+            if (includeCustomFonts) item(SharedSettingsAction.CUSTOM_FONTS, t("custom_fonts_title", "Custom fonts"),
+                t("custom_fonts_summary", "Import, manage, and reuse reading fonts"), keywords = listOf("typeface", "import")) else null,
         ),
     )),
 )
 
-private fun SharedSettingsHubInput.formatItem(destination: SharedSettingsDestination, keywords: List<String>): SharedSettingsItemModel {
+private fun SharedSettingsHubInput.readerItem(destination: SharedSettingsDestination, keywords: List<String>): SharedSettingsItemModel {
     val detail = detailPage(destination)
     return item(SharedSettingsAction.TEXT_READER_DEFAULTS, detail.title, detail.summary,
+        enabled = destination != SharedSettingsDestination.READER_MODE || !readingModeLocked,
         destination = destination, keywords = keywords)
 }
 
+private fun SharedSettingsHubInput.toolbarRows() = buildList {
+    if (includeReaderToolbar) {
+        add(
+            item(
+                action = SharedSettingsAction.READER_TOOLBAR,
+                title = t("reader_toolbar_title", "Reader toolbar"),
+                summary = t("reader_toolbar_summary", "Visible tools, bottom-bar actions, and overflow tools"),
+                destination = SharedSettingsDestination.READER_TOOLBAR_DEFAULTS,
+                keywords = listOf("toolbar", "tools", "bottom bar", "overflow", "customize", "quick settings", "shade", "top bar")
+            )
+        )
+    }
+}
+
+private fun SharedSettingsHubInput.readerCategory() = SharedSettingsCategorySpec(
+    destination = SharedSettingsDestination.EPUB_TEXT,
+    title = t("reader_controls", "Reader controls"),
+    summary = t("reader_controls_summary", "Reading mode, visual options, gestures and quick settings"),
+    groups = listOf(
+        SharedSettingsItemGroup(t("section_pages", "Pages"), listOf(
+            readerItem(SharedSettingsDestination.READER_MODE, listOf("vertical", "scrolling", "rtl", "direction")),
+            readerItem(SharedSettingsDestination.VISUAL_OPTIONS, listOf("landscape", "rotate", "orientation", "curl", "status bar", "navigation slider", "images", "spread", "system UI")),
+            readerItem(SharedSettingsDestination.PERCEPTION_LINES, listOf("guide", "overlay")),
+        )),
+        SharedSettingsItemGroup(t("section_controls", "Controls"), listOf(
+            readerItem(SharedSettingsDestination.GESTURES, listOf("tap", "volume", "buttons")),
+        ) + toolbarRows()),
+        SharedSettingsItemGroup(t("section_words", "Words"), listOf(
+            readerItem(SharedSettingsDestination.DICTIONARY_APPS, listOf("dictionary", "translate", "lookup")),
+            readerItem(SharedSettingsDestination.TEXT_REPLACEMENTS, listOf("replace", "regex", "corrections")),
+        )),
+    ),
+)
+
 private fun SharedSettingsHubInput.epubTextCategory(): SharedSettingsCategorySpec {
     val textRows = buildList {
-        if (!unifiedFormatting) {
-            add(
-                item(
-                    action = SharedSettingsAction.TEXT_READER_DEFAULTS,
-                    title = t("epub_format_title", "Text and layout"),
-                    summary = t("epub_format_summary", "Font, size, spacing, margins, alignment, and reading mode"),
-                    destination = SharedSettingsDestination.EPUB_FORMAT,
-                    keywords = listOf("font", "font size", "line spacing", "margin", "alignment", "justify", "indent")
-                )
+        add(
+            item(
+                action = SharedSettingsAction.TEXT_READER_DEFAULTS,
+                title = t("epub_format_title", "Text and layout"),
+                summary = t("epub_format_summary", "Font, size, spacing, margins, alignment, and reading mode"),
+                destination = SharedSettingsDestination.EPUB_FORMAT,
+                keywords = listOf("font", "font size", "line spacing", "margin", "alignment", "justify", "indent")
             )
-            add(
-                item(
-                    action = SharedSettingsAction.TEXT_READER_DEFAULTS,
-                    title = t("epub_theme_title", "Theme and texture"),
-                    summary = t("epub_theme_summary", "Reading theme, paper texture, and texture strength"),
-                    destination = SharedSettingsDestination.EPUB_THEME_TEXTURE,
-                    keywords = listOf("theme", "texture", "sepia", "dark", "paper")
-                )
+        )
+        add(
+            item(
+                action = SharedSettingsAction.TEXT_READER_DEFAULTS,
+                title = t("epub_theme_title", "Theme and texture"),
+                summary = t("epub_theme_summary", "Reading theme, paper texture, and texture strength"),
+                destination = SharedSettingsDestination.EPUB_THEME_TEXTURE,
+                keywords = listOf("theme", "texture", "sepia", "dark", "paper")
             )
-        }
+        )
         add(
             item(
                 action = SharedSettingsAction.TEXT_READER_DEFAULTS,
@@ -540,19 +600,7 @@ private fun SharedSettingsHubInput.epubTextCategory(): SharedSettingsCategorySpe
             )
         )
     }
-    val toolRows = buildList {
-        if (includeReaderToolbar) {
-            add(
-                item(
-                    action = SharedSettingsAction.READER_TOOLBAR,
-                    title = t("reader_toolbar_title", "Reader toolbar"),
-                    summary = t("reader_toolbar_summary", "Visible tools, bottom-bar actions, and overflow tools"),
-                    destination = SharedSettingsDestination.READER_TOOLBAR_DEFAULTS,
-                    keywords = listOf("toolbar", "tools", "bottom bar", "overflow", "customize", "quick settings", "shade", "top bar")
-                )
-            )
-        }
-    }
+    val toolRows = toolbarRows()
     return SharedSettingsCategorySpec(
         destination = SharedSettingsDestination.EPUB_TEXT,
         title = t("epub_text_title", "EPUB & Text"),
@@ -644,7 +692,7 @@ private fun SharedSettingsHubInput.appLibraryCategory(): SharedSettingsCategoryS
                 )
             )
         }
-        if (includeCustomFonts) {
+        if (includeCustomFonts && !unifiedReaderSettings) {
             add(
                 item(
                     action = SharedSettingsAction.CUSTOM_FONTS,

@@ -44,7 +44,7 @@ fun androidSettingsHubInput(
         ttsSettingsAvailable = true,
         includePdfReaderDefaults = true,
         includeReaderToolbar = true,
-        unifiedFormatting = true,
+        unifiedReaderSettings = true,
         includeLanguage = true,
         includeScreenCaptureProtection = true,
         includeExternalFileBehavior = true,

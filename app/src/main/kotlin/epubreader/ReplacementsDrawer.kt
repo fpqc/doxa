@@ -21,6 +21,8 @@ internal fun ReplacementsDrawer(
     saveText: (ReaderBookReplacementPreferences) -> Unit,
     applyText: (ReaderBookReplacementPreferences) -> Unit,
     updateSpeech: (ReaderTtsReplacementPreferences) -> Unit,
+    fromSettings: Boolean = false,
+    speechFirst: Boolean = true,
     dismiss: () -> Unit,
 ) {
     // Persist each Save immediately, but publish only the final list to the renderer.
@@ -41,9 +43,11 @@ internal fun ReplacementsDrawer(
         local = { global != it },
         changeLocal = { tab, local -> global = if (local) null else tab },
         dismiss = close,
+        initialTab = if (!fromSettings) null else if (speechFirst) RulesTab.Speech else RulesTab.Text,
+        globalOnly = bookId.isBlank(),
     ) { tab ->
         DisposableEffect(tab) { onDispose { global = null } }
-        val local = global != tab
+        val local = bookId.isNotBlank() && global != tab
         key(bookId, local) {
             when (tab) {
                 RulesTab.Text -> BookWordReplacementsSheet(true, bookId, title, draft, updateText, close, local)

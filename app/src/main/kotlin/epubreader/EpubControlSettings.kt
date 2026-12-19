@@ -73,7 +73,7 @@ internal val ControlPanel.placedCount: Int
 @Composable
 internal fun SettingsControlEditor(panel: ControlPanel, controls: ReaderControls, close: () -> Unit) {
     ControlEditor(
-        stringResource(R.string.settings_hub_epub_text_title), panel, rememberBarSpace(),
+        stringResource(R.string.settings_hub_reader_controls), panel, rememberBarSpace(),
         close = close, save = controls::save,
     )
 }

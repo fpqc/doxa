@@ -28,7 +28,7 @@ class SettingsHubReachabilityTest {
 
     @Test
     fun `every destination is reachable by navigating from the root`() {
-        val reachable = listOf(model, sharedSettingsHubModel(input.copy(unifiedFormatting = true)))
+        val reachable = listOf(model, sharedSettingsHubModel(input.copy(unifiedReaderSettings = true)))
             .flatMap { destinationsFromRoot(it) }.toSet()
         assertEquals(SharedSettingsDestination.entries.toSet(), reachable)
     }

@@ -1191,6 +1191,12 @@ private fun SharedSettingsDestination.iconForSettingsDestination(): ImageVector 
         SharedSettingsDestination.ROOT -> Icons.Default.Settings
         SharedSettingsDestination.EPUB_FORMAT,
         SharedSettingsDestination.EPUB_THEME_TEXTURE,
+        SharedSettingsDestination.READER_MODE,
+        SharedSettingsDestination.VISUAL_OPTIONS,
+        SharedSettingsDestination.GESTURES,
+        SharedSettingsDestination.PERCEPTION_LINES,
+        SharedSettingsDestination.DICTIONARY_APPS,
+        SharedSettingsDestination.TEXT_REPLACEMENTS,
         SharedSettingsDestination.EPUB_VISUAL_DEFAULTS,
         SharedSettingsDestination.PDF_APPEARANCE_DEFAULTS,
         SharedSettingsDestination.READER_TOOLBAR_DEFAULTS,

@@ -4664,34 +4664,10 @@ internal fun EpubReaderHost(
         }
 
         if (dictTools.showDictionarySettingsSheet) {
-            DictionarySettingsDialog(
-                isVisible = true,
-                onDismiss = { dictTools.showDictionarySettingsSheet = false },
-                isProUser = isProUser,
-                useOnlineDictionary = dictTools.useOnlineDictionary,
-                onToggleOnlineDictionary = { newState ->
-                    dictTools.useOnlineDictionary = newState
-                    saveUseOnlineDict(context, newState)
-                },
-                selectedDictionaryPackageName = dictTools.selectedDictPackage,
-                onSelectDictionaryPackage = { pkg ->
-                    dictTools.selectedDictPackage = pkg
-                    saveExternalDictPackage(context, pkg)
-                },
-                selectedTranslatePackageName = dictTools.selectedTranslatePackage,
-                onSelectTranslatePackage = { pkg ->
-                    dictTools.selectedTranslatePackage = pkg
-                    saveExternalTranslatePackage(context, pkg)
-                },
-                selectedSearchPackageName = dictTools.selectedSearchPackage,
-                onSelectSearchPackage = { pkg ->
-                    dictTools.selectedSearchPackage = pkg
-                    saveExternalSearchPackage(context, pkg)
-                }
-            )
+            ReaderLookupSettings(dictTools, isProUser) { dictTools.showDictionarySettingsSheet = false }
         }
 
-        EpubDisplaySheets(prefs, currentRenderMode == RenderMode.PAGINATED, isPageSliderVisible, ::toggleEpubPageSlider)
+        EpubDisplaySheets(prefs, currentRenderMode == RenderMode.PAGINATED, isPageSliderVisible, toggleSlider = ::toggleEpubPageSlider)
 
         if (showNewTabSheet) {
             EpubNewTabSheet(

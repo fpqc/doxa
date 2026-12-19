@@ -26,6 +26,7 @@ import androidx.compose.ui.semantics.Role
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import org.junit.Assert.*
 import org.junit.Rule
+import io.github.fpqc.doxa.R
 import org.junit.Test
 import io.github.fpqc.doxa.shared.SharedSettingsDestination
 import org.junit.runner.RunWith
@@ -39,6 +40,23 @@ class ReaderControlTest {
     private val layout = ControlLayout(Place.entries.associateWith {
         if (it == Place.SHADE) listOf(a, b) else emptyList()
     }, setOf(a, b))
+
+    @Test fun settingsOpensTheRequestedRulesTabWithoutAnEmptyBookProfile() {
+        val context = androidx.test.platform.app.InstrumentationRegistry.getInstrumentation().targetContext
+        var destination by mutableStateOf(SharedSettingsDestination.TEXT_REPLACEMENTS)
+        ui.setContent {
+            MaterialTheme {
+                key(destination) {
+                    ReaderSettingsDialog(destination, io.github.fpqc.doxa.RenderMode.PAGINATED, {}, false, false,
+                        null, null, io.github.fpqc.doxa.shared.ReaderTtsReplacementPreferences(), {}) {}
+                }
+            }
+        }
+        ui.onNodeWithText(context.getString(R.string.replacement_global)).assertIsDisplayed()
+        ui.onNodeWithText(context.getString(R.string.replacement_text)).assertIsSelected()
+        ui.runOnIdle { destination = SharedSettingsDestination.GLOBAL_TTS_REPLACEMENTS }
+        ui.onNodeWithText(context.getString(R.string.action_read_aloud)).assertIsSelected()
+    }
 
     @Test fun formattingPagesExposeLibraryOrBookScope() {
         var page by mutableStateOf(SharedSettingsDestination.CHARACTER)

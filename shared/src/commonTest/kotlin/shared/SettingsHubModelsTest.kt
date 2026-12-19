@@ -16,8 +16,23 @@ class SettingsHubModelsTest {
     }
 
     @Test
+    fun readerSettingsAreReachableOnceAndRespectPlayback() {
+        val hub = model(SharedSettingsPlatform.ANDROID) {
+            copy(unifiedReaderSettings = true, includeReaderToolbar = true, readingModeLocked = true)
+        }
+        val reader = hub.page(SharedSettingsDestination.EPUB_TEXT)
+        assertEquals(7, reader.items.mapNotNull { it.destination }.distinct().size)
+        assertTrue(reader.items.all { it.destination?.parentDestination() == reader.destination })
+        assertEquals(listOf(SharedSettingsDestination.READER_MODE), reader.items.filterNot { it.enabled }.map { it.destination })
+        assertTrue(hub.searchResults("curl").any { it.destination == SharedSettingsDestination.VISUAL_OPTIONS })
+        assertTrue(hub.searchResults("volume").any { it.destination == SharedSettingsDestination.GESTURES })
+        val fontPages = hub.rootCategories.filter { hub.page(it.destination).item(SharedSettingsAction.CUSTOM_FONTS) != null }
+        assertEquals(listOf(SharedSettingsDestination.FORMATTING_OPTIONS), fontPages.map { it.destination })
+    }
+
+    @Test
     fun androidFormattingUsesOneCategoryAndThreeSearchablePages() {
-        val hub = model(SharedSettingsPlatform.ANDROID) { copy(unifiedFormatting = true) }
+        val hub = model(SharedSettingsPlatform.ANDROID) { copy(unifiedReaderSettings = true) }
         val parent = SharedSettingsDestination.FORMATTING_OPTIONS
         assertEquals(1, hub.rootCategories.count { it.destination == parent })
         val targets = mapOf(
@@ -25,7 +40,7 @@ class SettingsHubModelsTest {
             "justify" to SharedSettingsDestination.PARAGRAPH,
             "sepia" to SharedSettingsDestination.READING_THEMES,
         )
-        assertEquals(targets.values.toList(), hub.page(parent).items.map { it.destination })
+        assertEquals(targets.values.toList(), hub.page(parent).items.mapNotNull { it.destination })
         targets.forEach { (query, page) ->
             assertEquals(parent, hub.page(page).parent)
             assertTrue(hub.searchResults(query).any { it.destination == page })

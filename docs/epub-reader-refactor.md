@@ -143,6 +143,8 @@ flowchart TD
 
 **Settings checkpoint 6.** Formatting options opens Character, Paragraph and Reading themes using the same panels as Aa. Library edits are global. Reader settings use the active book and saved scope. Architecture and debug builds passed with 105 app, 128 shared and 25 queued Pixel tests, including all three pages in both scopes.
 
+**Settings checkpoint 7.** Reader controls groups pages, controls and words. Custom fonts moved to Formatting options. Direct links use the same dialogs as the reader, preserve the drawer tab and open global rules from the library. PDF direction round-trips independently. Architecture and debug APKs, 105 focused app tests plus the two Android settings classes by exact name, 129 shared tests and 26 Pixel Test checks passed. All three formatting pages opened from the gear and Back restored the same spread.
+
 ### Reader ownership at closeout
 
 | Change | Start here | Host integration |
