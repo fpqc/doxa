@@ -4,6 +4,14 @@ import androidx.compose.runtime.*
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.Rect
 
+// Logical speed in pixels per second, scaled to the density of the edge band.
+internal fun dragScrollSpeed(area: Rect, point: Offset, edge: Float): Float {
+    if (!area.contains(point)) return 0f
+    val band = minOf(area.height / 2, edge)
+    val distance = point.y - point.y.coerceIn(area.top + band, area.bottom - band)
+    return distance * 8
+}
+
 internal data class ControlSlot(val place: Place, val item: Control? = null)
 internal data class Placement(val place: Place, val index: Int, val swap: Control? = null)
 
@@ -52,6 +60,15 @@ internal class ControlDraft(val original: ControlLayout) {
             return item?.let { Placement(dest, row.indexOf(it), it) }
         }
         return Placement(dest, if (item == null) row.size.coerceAtMost(limit - 1) else row.indexOf(item))
+    }
+
+    // Keep hit testing on the original slots. Repacking the targets themselves
+    // makes a stationary finger alternate between two insertion points.
+    fun preview(place: Place, space: BarSpace): ControlLayout? {
+        val c = grabbed ?: return null
+        val dest = target ?: return null
+        if (place != dest.place && (dest.swap == null || place != layout.home(c))) return null
+        return layout.move(c, dest.place, dest.index, space)
     }
 
     fun release(space: BarSpace) {

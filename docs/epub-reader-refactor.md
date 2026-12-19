@@ -41,12 +41,14 @@ flowchart TD
     W --> H["Top progress label"]
     H --> I["Signed validation in both modes and settled performance"]
     I --> J["Document boundaries and close the refactor"]
-    J -.-> K["Next · Review AOSP and discuss editing both reader bars"]
-    K --> M["Implement Quick Settings shade"]
+    J --> K["AOSP study and exclusive placement across both bars"]
+    K --> M["Quick settings shade and editor"]
+    M --> N["Optimization pass on the signed reader"]
+    N --> O["Unify the settings menu and entry points"]
     classDef done fill:#d9f4ea,stroke:#14876b,color:#083e32
     classDef next fill:#ffebcc,stroke:#c46b0c,color:#6b3806,stroke-width:3px
-    class A,B,C,D,E,F,G,L,P,T,R,X,Y,V,Q,U,W,H,I,J done
-    class K next
+    class A,B,C,D,E,F,G,L,P,T,R,X,Y,V,Q,U,W,H,I,J,K done
+    class M next
 ```
 
 1. **TOC destinations.** EpubTocJump owns row fallback, source markers and native landing lookup. Only missing documents allow parent or adjacent rows. Exact offsets win, vertical can use inline anchors and paginated can land on a page start. The screen owns the current paginator check, scroll, overlay lifetime, spread mapping and jump history. A suspended lookup cannot apply to a replacement paginator or a changed mode. Screen budget reduced from 5,567 to 5,508 lines.
@@ -65,7 +67,9 @@ flowchart TD
 14. **Format persistence.** EpubReaderFormatState owns one book and preference scope. Observe complete FormatSettings snapshots away from the host. Flush before switching or leaving the book. Local settings inherit missing global fields, then keep their own snapshot. Stored keys, custom font paths and renderer properties are unchanged.
 15. **Top progress label.** The same toolbar and tab visibility now control the label padding and actual controls. Include SharedReaderTabStripHeight only with visible tabs. Search hides tabs. The two modes reserve the same page space as before.
 16. **Host extraction complete.** The screen budget fell from 5,567 to 4,834 lines in this round. Keep live composition, Android lifecycle wiring, the active pager or vertical viewport, overlay visibility and execution of scroll and history changes together. Recheck the current book, renderer and paginator after suspended lookups. A destination resolved against a discarded layout cannot authorize a jump.
-17. **After host closeout, before shade implementation.** Review the AOSP SystemUI references and discuss [how the editor places buttons in the top and bottom bars](quick-settings/README.md#pre-implementation-editor-review) with the owner before prototyping.
+17. **Quick settings.** The [Pixel study](quick-settings/Pixel-editor-study.md) and owner review settled exclusive placement. Track the live shade, editor and remaining acceptance checks in the [implementation record](quick-settings/README.md#implementation-record).
+18. **Optimization before menu unification.** Use the retained signed a344d120 build as the reference. Compare cold import, warm reopen and first local utterance separately. Include large single files, many small files, peak and settled memory, normal page turns and repeated overview flings. Only collect frame timings after pagination settles. Keep existing speech latency acceptable and prioritize repeatable user-visible problems. Check both native modes and avoid changing the menu during the comparison.
+19. **Unified settings.** Keep a single home for each setting and allow multiple entry points. Revise the action catalogue independently of placement and preserve saved tool IDs where possible. Smoke-test interaction smoothness after integration.
 
 ### Reader ownership at closeout
 
@@ -78,7 +82,7 @@ flowchart TD
 
 For upstream renderer fixes, start at the corresponding file under `app/src/main/kotlin`. Changes to the former `com/aryan/reader/epubreader/EpubReaderScreen.kt` now span [EpubReaderScreen](../app/src/main/kotlin/epubreader/EpubReaderScreen.kt), the owners above, EpubSearchSession, ReadAloudSyncController and [EpubReaderRenderSurfaces](../app/src/main/kotlin/epubreader/EpubReaderRenderSurfaces.kt). Keep EpubRenderState and the separate render callback for optimized Android builds. Map the former `paginatedreader` files directly to [BookPaginator](../app/src/main/kotlin/paginatedreader/BookPaginator.kt) and [PaginatedReader](../app/src/main/kotlin/paginatedreader/PaginatedReader.kt). Check source offsets and cache-only previews when porting changes. SharedNativePaginatedReader lives in `shared/src/commonMain/kotlin/shared/ui`. WebView reader fixes have no Android destination.
 
-The host still coordinates several asynchronous operations. Test tab departure with outstanding writes, destination changes during reflow and the last edit before disposal when changing those boundaries. Keep the upcoming shade editor separate from settings persistence.
+The host still coordinates several asynchronous operations. Test tab departure with outstanding writes, destination changes during reflow and the last edit before disposal when changing those boundaries. Keep the shade editor separate from settings persistence.
 
 ### Validation for this round
 

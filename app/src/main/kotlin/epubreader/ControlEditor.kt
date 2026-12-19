@@ -21,6 +21,10 @@ import androidx.compose.foundation.gestures.detectDragGesturesAfterLongPress
 import androidx.compose.foundation.gestures.detectHorizontalDragGestures
 import androidx.compose.material.icons.automirrored.filled.Undo
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.draw.alpha
+import androidx.compose.foundation.gestures.scrollBy
+import androidx.compose.foundation.relocation.BringIntoViewRequester
+import androidx.compose.foundation.relocation.bringIntoViewRequester
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.layout.boundsInRoot
@@ -51,20 +55,33 @@ private fun Item(
     d: ControlDraft,
     space: BarSpace,
     wide: Boolean = false,
+    preview: Boolean = false,
 ) {
     val key = a.key
     val placed = p != Place.AVAILABLE
     val tile = p == Place.SHADE
     val colors = MaterialTheme.colorScheme
     val selected = d.selected == key && d.grabbed == null
-    val highlight = d.target?.let { it.place == p && d.layout[p].getOrNull(it.index) == key } == true
+    val highlight = preview && (key == d.grabbed || key == d.target?.swap)
     val shape = RoundedCornerShape(32.dp)
     val move = stringResource(R.string.qs_move)
     val resize = stringResource(if (wide) R.string.qs_shrink else R.string.qs_expand)
-    val body = Modifier.destination(d, p, key)
+    val sizeLabel = if (wide) "1 × 2" else "1 × 1"
+    val reveal = remember(key) { BringIntoViewRequester() }
+    if (selected && !preview) LaunchedEffect(d.layout, p) {
+        // Dropping or undoing can repack rows after the finger has left the viewport.
+        withFrameNanos { }
+        reveal.bringIntoView()
+    }
+    val body = if (preview) Modifier.clearAndSetSemantics {} else Modifier.destination(d, p, key)
+        .bringIntoViewRequester(reveal)
         .semantics(mergeDescendants = true) {
             contentDescription = a.label
             this.selected = selected
+            if (tile) {
+                stateDescription = sizeLabel
+                liveRegion = LiveRegionMode.Polite
+            }
             customActions = buildList {
                 add(CustomAccessibilityAction(move) { d.chooser = key; true })
                 if (tile) add(CustomAccessibilityAction(resize) { d.resize(key); true })
@@ -103,7 +120,7 @@ private fun Item(
                 horizontalArrangement = Arrangement.Center,
                 verticalAlignment = Alignment.CenterVertically,
             ) {
-                if (d.grabbed != key) {
+                if (preview || d.grabbed != key) {
                     Icon(a.icon, null, Modifier.size(22.dp))
                     if (wide) Text(a.label, Modifier.padding(start = 8.dp).weight(1f),
                         style = MaterialTheme.typography.labelMedium)
@@ -136,13 +153,27 @@ private fun Item(
 private fun ControlBar(
     p: Place, panel: ControlPanel, d: ControlDraft, space: BarSpace, title: String, compact: Boolean,
 ) {
-    val top = p == Place.TOP
     val colors = MaterialTheme.colorScheme
     if (!compact) Text(p.title(), Modifier.padding(start = 6.dp, top = 6.dp, bottom = 4.dp),
         style = MaterialTheme.typography.labelMedium, color = colors.onSurfaceVariant)
-    val overflow = d.layout[p].size > space.capacity(p)
-    Row(Modifier.fillMaxWidth().destination(d, p)
-        .then(if (overflow) Modifier.horizontalScroll(rememberScrollState()) else Modifier)
+    val draft = d.preview(p, space)
+    Box {
+        BarRow(p, panel, d, space, title, compact, preview = false, hidden = draft != null)
+        if (draft != null) BarRow(p, panel.copy(layout = draft), d, space, title, compact, preview = true)
+    }
+}
+
+@Composable
+private fun BarRow(
+    p: Place, panel: ControlPanel, d: ControlDraft, space: BarSpace, title: String,
+    compact: Boolean, preview: Boolean, hidden: Boolean = false,
+) {
+    val top = p == Place.TOP
+    val colors = MaterialTheme.colorScheme
+    val overflow = panel.layout[p].size > space.capacity(p)
+    Row(Modifier.fillMaxWidth().alpha(if (hidden) 0f else 1f)
+        .then(if (preview) Modifier.clearAndSetSemantics {} else Modifier.destination(d, p))
+        .then(if (overflow && !preview) Modifier.horizontalScroll(rememberScrollState()) else Modifier)
         .background(if (d.target?.place == p) colors.secondaryContainer else colors.surfaceContainer,
             RoundedCornerShape(24.dp)).padding(horizontal = 4.dp, vertical = if (compact) 0.dp else 6.dp),
         verticalAlignment = Alignment.CenterVertically,
@@ -152,13 +183,11 @@ private fun ControlBar(
             Text(title, Modifier.weight(1f).padding(horizontal = 6.dp), maxLines = 1,
                 overflow = TextOverflow.Ellipsis, style = MaterialTheme.typography.labelMedium)
         }
-        panel.at(p).forEach { a -> key(a.key) { Item(a, p, d, space) } }
-        repeat((space.capacity(p) - d.layout[p].size).coerceAtLeast(0)) { i ->
-            val target = d.target
-            IconButton(onClick = { d.addTo = p }) {
+        panel.at(p).forEach { a -> key(a.key) { Item(a, p, d, space, preview = preview) } }
+        repeat((space.capacity(p) - panel.layout[p].size).coerceAtLeast(0)) {
+            IconButton(enabled = !preview, onClick = { d.addTo = p }) {
                 Box(Modifier.size(36.dp).background(
-                    if (target?.place == p && target.index == d.layout[p].size && i == 0)
-                        colors.primaryContainer else Color.Transparent, RoundedCornerShape(18.dp))
+                    Color.Transparent, RoundedCornerShape(18.dp))
                     .border(1.dp, colors.outline, RoundedCornerShape(18.dp)),
                     contentAlignment = Alignment.Center) {
                     Icon(Icons.Default.Add, stringResource(R.string.qs_add), tint = colors.primary)
@@ -227,15 +256,40 @@ private fun ControlList(
     val border = if (d.target?.place == p || (d.grabbed == null && d.selected?.let { d.layout.home(it) } == p))
         colors.primary else Color.Transparent
     val shape = RoundedCornerShape(22.dp)
+    val scroll = rememberScrollState()
+    val edge = with(LocalDensity.current) { 40.dp.toPx() }
+    val grabbed = d.grabbed
+    if (grabbed != null) LaunchedEffect(d, grabbed, p, edge, space) {
+        var last = withFrameNanos { it }
+        while (d.grabbed == grabbed) {
+            val now = withFrameNanos { it }
+            val seconds = ((now - last) / 1e9f).coerceAtMost(.05f)
+            last = now
+            val area = d.bounds[ControlSlot(p)] ?: continue
+            val speed = dragScrollSpeed(area, d.point, edge)
+            if (speed != 0f && scroll.scrollBy(speed * seconds) != 0f) {
+                // Wait for the item bounds resulting from this scroll.
+                withFrameNanos { }
+                if (d.grabbed == grabbed) d.target = d.locate(grabbed, d.point, space)
+            }
+        }
+    }
     Column(modifier) {
         Text(p.title(), Modifier.padding(horizontal = 6.dp, vertical = 6.dp), style = MaterialTheme.typography.titleSmall)
-        Column(Modifier.fillMaxSize().destination(d, p).clip(shape)
+        Box(Modifier.fillMaxSize().destination(d, p).clip(shape)
             .background(colors.surfaceContainer).border(1.5.dp, border, shape)
-            .verticalScroll(rememberScrollState()).padding(8.dp)) {
-            val items = panel.at(p)
-            if (items.isEmpty()) Text(stringResource(R.string.qs_empty), Modifier.padding(8.dp))
-            ControlGrid(items, if (p == Place.SHADE) panel.layout.wide else emptySet()) { a, wide ->
-                Item(a, p, d, space, wide)
+            .verticalScroll(scroll).padding(8.dp)) {
+            val draft = d.preview(p, space)
+            val wideKeys = if (p == Place.SHADE) panel.layout.wide else emptySet()
+            Box(Modifier.alpha(if (draft == null) 1f else 0f)) {
+                val items = panel.at(p)
+                if (items.isEmpty()) Text(stringResource(R.string.qs_empty), Modifier.padding(8.dp))
+                ControlGrid(items, wideKeys) { a, wide -> Item(a, p, d, space, wide) }
+            }
+            if (draft != null) {
+                ControlGrid(panel.copy(layout = draft).at(p), wideKeys) { a, wide ->
+                    Item(a, p, d, space, wide, preview = true)
+                }
             }
         }
     }

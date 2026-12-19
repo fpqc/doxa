@@ -35,6 +35,32 @@ class ControlDraftTest {
         assertFalse(d.canUndo)
     }
 
+    @Test fun listPreviewsUseTheSavedWidthAndNeverMutateTheDraft() {
+        val key = ReaderTool.TOC.control
+        val before = original.resize(key)
+        val drag = ControlDraft(before)
+        drag.grabbed = key
+        drag.target = Placement(Place.SHADE, 1)
+        val preview = requireNotNull(drag.preview(Place.SHADE, space))
+        assertEquals(key, preview[Place.SHADE][1])
+        assertTrue(key in preview.wide)
+        assertEquals(before, drag.layout)
+        assertFalse(drag.canUndo)
+        assertNull(drag.preview(Place.BOTTOM, space))
+        drag.release(space)
+        assertEquals(preview, drag.layout)
+        drag.undo()
+        assertEquals(before, drag.layout)
+    }
+
+    @Test fun dragScrollDependsOnEdgeAndStaysInsideTheTarget() {
+        val area = Rect(0f, 30f, 180f, 200f)
+        assertTrue(dragScrollSpeed(area, Offset(50f, 33f), 40f) < 0)
+        assertTrue(dragScrollSpeed(area, Offset(50f, 199f), 40f) > 0)
+        assertEquals(0f, dragScrollSpeed(area, Offset(190f, 199f), 40f))
+        assertEquals(0f, dragScrollSpeed(area, Offset(50f, 100f), 40f))
+    }
+
     @Test fun swapOnlyOverOccupiedButtonAndUndoRestoresBothTools() {
         val full = BarSpace(4, 1)
         val bar = Place.BOTTOM
@@ -45,6 +71,11 @@ class ControlDraftTest {
         d.grabbed = c
         d.target = d.locate(c, Offset(140f, 123f), full)
         assertEquals(toc, d.target?.swap)
+        val swap = requireNotNull(d.preview(bar, full))
+        assertEquals(swap, d.preview(Place.SHADE, full))
+        assertEquals(Place.SHADE, swap.home(toc))
+        assertEquals(Place.BOTTOM, swap.home(c))
+        assertEquals(original, d.layout)
         d.release(full)
         assertEquals(Place.BOTTOM, d.layout.home(c))
         assertEquals(Place.SHADE, d.layout.home(toc))

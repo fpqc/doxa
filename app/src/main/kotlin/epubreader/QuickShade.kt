@@ -17,6 +17,7 @@ import androidx.compose.ui.unit.*
 import androidx.compose.ui.window.Dialog
 import androidx.compose.ui.window.DialogProperties
 import io.github.fpqc.doxa.R
+import androidx.compose.animation.animateColorAsState
 import androidx.compose.animation.core.Animatable
 import androidx.compose.animation.core.animateDpAsState
 import androidx.compose.animation.core.tween
@@ -121,9 +122,14 @@ internal fun ControlGrid(
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
-private fun QuickTile(a: ReaderAction, wide: Boolean, close: () -> Unit) {
+private fun QuickTile(a: ReaderAction, wide: Boolean, duration: Int, close: () -> Unit) {
     val colors = MaterialTheme.colorScheme
-    val radius by animateDpAsState(if (a.active) 24.dp else 36.dp, label = "Tile radius")
+    val on = a.active && a.enabled
+    val radius by animateDpAsState(if (on) 24.dp else 36.dp, tween(duration), label = "Tile radius")
+    val fill by animateColorAsState(if (on) colors.primary else colors.surfaceContainerHighest,
+        tween(duration), label = "Tile background")
+    val ink by animateColorAsState(if (on) colors.onPrimary else colors.onSurface,
+        tween(duration), label = "Tile foreground")
     val disabled = if (a.enabled) 1f else .38f
     val interaction = if (a.checked != null) {
         Modifier.toggleable(a.checked, enabled = a.enabled, role = Role.Switch) { a.click() }
@@ -137,8 +143,8 @@ private fun QuickTile(a: ReaderAction, wide: Boolean, close: () -> Unit) {
     ) {
         Surface(
             shape = RoundedCornerShape(radius),
-            color = if (a.active && a.enabled) colors.primary else colors.surfaceContainerHighest,
-            contentColor = (if (a.active && a.enabled) colors.onPrimary else colors.onSurface).copy(alpha = disabled),
+            color = fill,
+            contentColor = ink.copy(alpha = disabled),
         ) {
             Row(Modifier.fillMaxWidth().heightIn(min = 72.dp).then(interaction)
                 .padding(horizontal = if (wide) 12.dp else 0.dp, vertical = 10.dp),
@@ -193,7 +199,7 @@ internal fun QuickShade(
                     WindowInsetsSides.Bottom + WindowInsetsSides.Right)).padding(horizontal = 8.dp)) {
                     Column(Modifier.weight(1f).verticalScroll(rememberScrollState()).padding(vertical = 8.dp)) {
                         ControlGrid(panel.at(Place.SHADE) + extras, panel.layout.wide + extras.map { it.key }) { a, wide ->
-                            QuickTile(a, wide, close)
+                            QuickTile(a, wide, duration, close)
                         }
                     }
                     HorizontalDivider()
