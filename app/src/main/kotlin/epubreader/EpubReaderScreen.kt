@@ -57,7 +57,6 @@ import androidx.compose.foundation.focusable
 import androidx.compose.foundation.isSystemInDarkTheme
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.BoxScope
-import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.WindowInsets
 import androidx.compose.foundation.layout.WindowInsetsSides
 import androidx.compose.foundation.layout.asPaddingValues
@@ -81,7 +80,6 @@ import androidx.compose.material3.DrawerValue
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.ModalBottomSheet
 import androidx.compose.material3.SnackbarHost
 import androidx.compose.material3.SnackbarHostState
 import androidx.compose.material3.Text
@@ -881,7 +879,6 @@ internal fun EpubReaderHost(
     val format = remember(isFormatLocal, bookId) { EpubReaderFormatState(context, bookId, isFormatLocal) }
 
     var showFontSelectionSheet by remember { mutableStateOf(false) }
-    val fontSheetState = rememberModalBottomSheetState()
     var showNewTabSheet by remember { mutableStateOf(false) }
     val newTabSheetState = rememberModalBottomSheetState()
 
@@ -4508,60 +4505,20 @@ internal fun EpubReaderHost(
                     readerMotionPolicy = motionPolicy
                 )
 
-                ReaderTextFormatPanel(
-                    isVisible = navigation.showFormatAdjustmentBars,
-                    currentFontSize = format.currentFontSizeEm,
-                    onFontSizeChange = { format.currentFontSizeEm = it },
-                    currentLineHeight = format.currentLineHeight,
-                    onLineHeightChange = { format.currentLineHeight = it },
-                    currentParagraphGap = format.currentParagraphGap,
-                    onParagraphGapChange = { format.currentParagraphGap = it },
-                    currentImageSize = format.currentImageSize,
-                    onImageSizeChange = { format.currentImageSize = it },
-                    currentHorizontalMargin = format.currentHorizontalMargin,
-                    onHorizontalMarginChange = { format.currentHorizontalMargin = it },
-                    currentVerticalMargin = format.currentVerticalMargin,
-                    onVerticalMarginChange = { format.currentVerticalMargin = it },
-                    currentSpreadGapDp = format.currentSpreadGapDp,
-                    onSpreadGapChange = { format.currentSpreadGapDp = it },
+                EpubFormatPanel(
+                    format = format,
+                    visible = navigation.showFormatAdjustmentBars,
+                    customFonts = customFonts,
                     isTwoPageSpread = isTwoPageSpread,
-                    currentFont = format.currentFontFamily,
-                    currentFontWeight = format.currentFontWeight,
-                    onFontWeightChange = { format.currentFontWeight = it },
-                    currentLetterSpacing = format.currentLetterSpacing,
-                    onLetterSpacingChange = { format.currentLetterSpacing = it },
-                    previewFontFamily = format.activeFontFamily,
-                    currentCustomFontName = if(format.currentCustomFontPath != null) {
-                        customFonts.find { it.path == format.currentCustomFontPath }?.displayName ?: stringResource(R.string.custom_font_fallback)
-                    } else null,
-                    onFontOptionClick = { showFontSelectionSheet = true },
-                    currentTextAlign = format.currentTextAlign,
-                    onTextAlignChange = { newAlign ->
-                        format.currentTextAlign = newAlign
-                        if (newAlign == ReaderTextAlign.JUSTIFY && currentRenderMode == RenderMode.PAGINATED) {
-                            navigation.showJustifyWarningDialog = true
-                        }
-                    },
-                    onReset = {
-                        format.currentFontSizeEm = DEFAULT_FONT_SIZE_VAL
-                        format.currentLineHeight = DEFAULT_LINE_HEIGHT_VAL
-                        format.currentParagraphGap = DEFAULT_PARAGRAPH_GAP_VAL
-                        format.currentImageSize = DEFAULT_IMAGE_SIZE_VAL
-                        format.currentHorizontalMargin = DEFAULT_HORIZONTAL_MARGIN_VAL
-                        format.currentVerticalMargin = DEFAULT_VERTICAL_MARGIN_VAL
-                        format.currentSpreadGapDp = DEFAULT_SPREAD_GAP_DP_VAL
-                        format.currentFontWeight = DEFAULT_FONT_WEIGHT_VAL
-                        format.currentLetterSpacing = DEFAULT_LETTER_SPACING_VAL
-                        format.currentFontFamily = ReaderFont.ORIGINAL
-                        format.currentCustomFontPath = null
-                        format.currentTextAlign = ReaderTextAlign.DEFAULT
-                    },
-                    isLocalMode = isFormatLocal,
+                    paginated = currentRenderMode == RenderMode.PAGINATED,
+                    openFonts = { showFontSelectionSheet = true },
+                    warnJustify = { navigation.showJustifyWarningDialog = true },
+                    isLocal = isFormatLocal,
                     onLocalModeToggle = {
                         isFormatLocal = it
                         saveFormatIsLocal(context, bookId, it)
                     },
-                    onClose = { navigation.showFormatAdjustmentBars = false }
+                    onClose = { navigation.showFormatAdjustmentBars = false },
                 )
 
                 val effectiveCurrentChapterIndex = if (showAiHubSheet && currentRenderMode == RenderMode.PAGINATED) {
@@ -4793,25 +4750,7 @@ internal fun EpubReaderHost(
         }
 
         if (showFontSelectionSheet) {
-            ModalBottomSheet(
-                onDismissRequest = { showFontSelectionSheet = false },
-                sheetState = fontSheetState,
-                containerColor = MaterialTheme.colorScheme.surface,
-                contentWindowInsets = { WindowInsets.navigationBars }
-            ) {
-                FontSelectionSheetContent(
-                    currentFont = format.currentFontFamily,
-                    currentCustomFontPath = format.currentCustomFontPath,
-                    onFontSelected = { font, path ->
-                        format.currentFontFamily = font
-                        format.currentCustomFontPath = path
-                    },
-                    customFonts = customFonts,
-                    onImportFonts = onImportFonts,
-                    onDismiss = { showFontSelectionSheet = false }
-                )
-                Spacer(Modifier.height(16.dp))
-            }
+            EpubFontPicker(format, customFonts, onImportFonts) { showFontSelectionSheet = false }
         }
 
         if (showThemePanel) {

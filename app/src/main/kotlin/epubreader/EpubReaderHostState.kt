@@ -51,7 +51,28 @@ internal class EpubReaderFormatState(
     var currentSpreadGapDp by mutableFloatStateOf(initialFormatSettings.spreadGapDp)
     var currentTextAlign by mutableStateOf(initialFormatSettings.textAlign)
     var currentFontFamily by mutableStateOf(initialFormatSettings.font)
+        private set
     var currentCustomFontPath by mutableStateOf(initialFormatSettings.customPath)
+        private set
+
+    fun selectFont(font: ReaderFont, path: String?) {
+        currentFontFamily = font
+        currentCustomFontPath = path
+    }
+
+    fun reset() {
+        currentFontSizeEm = DEFAULT_FONT_SIZE_VAL
+        currentLineHeight = DEFAULT_LINE_HEIGHT_VAL
+        currentParagraphGap = DEFAULT_PARAGRAPH_GAP_VAL
+        currentImageSize = DEFAULT_IMAGE_SIZE_VAL
+        currentHorizontalMargin = DEFAULT_HORIZONTAL_MARGIN_VAL
+        currentVerticalMargin = DEFAULT_VERTICAL_MARGIN_VAL
+        currentSpreadGapDp = DEFAULT_SPREAD_GAP_DP_VAL
+        currentFontWeight = DEFAULT_FONT_WEIGHT_VAL
+        currentLetterSpacing = DEFAULT_LETTER_SPACING_VAL
+        selectFont(ReaderFont.ORIGINAL, null)
+        currentTextAlign = ReaderTextAlign.DEFAULT
+    }
 
     val activeFontFamily: FontFamily by derivedStateOf {
         getComposeFontFamily(

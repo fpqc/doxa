@@ -1,0 +1,95 @@
+package io.github.fpqc.doxa.epubreader
+
+import android.net.Uri
+import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.WindowInsets
+import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.navigationBars
+import androidx.compose.material3.ExperimentalMaterial3Api
+import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.ModalBottomSheet
+import androidx.compose.runtime.Composable
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.unit.dp
+import io.github.fpqc.doxa.R
+import io.github.fpqc.doxa.data.CustomFontEntity
+
+@Composable
+internal fun EpubFormatPanel(
+    format: EpubReaderFormatState,
+    visible: Boolean,
+    customFonts: List<CustomFontEntity>,
+    isTwoPageSpread: Boolean,
+    paginated: Boolean,
+    openFonts: () -> Unit,
+    warnJustify: () -> Unit,
+    isLocal: Boolean,
+    onLocalModeToggle: (Boolean) -> Unit,
+    onClose: () -> Unit,
+) {
+    ReaderTextFormatPanel(
+        isVisible = visible,
+        currentFontSize = format.currentFontSizeEm,
+        onFontSizeChange = { format.currentFontSizeEm = it },
+        currentLineHeight = format.currentLineHeight,
+        onLineHeightChange = { format.currentLineHeight = it },
+        currentParagraphGap = format.currentParagraphGap,
+        onParagraphGapChange = { format.currentParagraphGap = it },
+        currentImageSize = format.currentImageSize,
+        onImageSizeChange = { format.currentImageSize = it },
+        currentHorizontalMargin = format.currentHorizontalMargin,
+        onHorizontalMarginChange = { format.currentHorizontalMargin = it },
+        currentVerticalMargin = format.currentVerticalMargin,
+        onVerticalMarginChange = { format.currentVerticalMargin = it },
+        currentSpreadGapDp = format.currentSpreadGapDp,
+        onSpreadGapChange = { format.currentSpreadGapDp = it },
+        isTwoPageSpread = isTwoPageSpread,
+        currentFont = format.currentFontFamily,
+        currentFontWeight = format.currentFontWeight,
+        onFontWeightChange = { format.currentFontWeight = it },
+        currentLetterSpacing = format.currentLetterSpacing,
+        onLetterSpacingChange = { format.currentLetterSpacing = it },
+        previewFontFamily = format.activeFontFamily,
+        currentCustomFontName = if (format.currentCustomFontPath != null) {
+            customFonts.find { it.path == format.currentCustomFontPath }?.displayName ?: stringResource(R.string.custom_font_fallback)
+        } else null,
+        onFontOptionClick = openFonts,
+        currentTextAlign = format.currentTextAlign,
+        onTextAlignChange = { newAlign ->
+            format.currentTextAlign = newAlign
+            if (newAlign == ReaderTextAlign.JUSTIFY && paginated) {
+                warnJustify()
+            }
+        },
+        onReset = format::reset,
+        isLocalMode = isLocal,
+        onLocalModeToggle = onLocalModeToggle,
+        onClose = onClose,
+    )
+}
+
+@OptIn(ExperimentalMaterial3Api::class)
+@Composable
+internal fun EpubFontPicker(
+    format: EpubReaderFormatState,
+    customFonts: List<CustomFontEntity>,
+    onImportFonts: (List<Uri>) -> Unit,
+    dismiss: () -> Unit,
+) {
+    ModalBottomSheet(
+        onDismissRequest = dismiss,
+        containerColor = MaterialTheme.colorScheme.surface,
+        contentWindowInsets = { WindowInsets.navigationBars },
+    ) {
+        FontSelectionSheetContent(
+            currentFont = format.currentFontFamily,
+            currentCustomFontPath = format.currentCustomFontPath,
+            onFontSelected = format::selectFont,
+            customFonts = customFonts,
+            onImportFonts = onImportFonts,
+            onDismiss = dismiss,
+        )
+        Spacer(Modifier.height(16.dp))
+    }
+}

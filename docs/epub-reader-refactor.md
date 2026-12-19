@@ -18,14 +18,15 @@ flowchart TD
     X --> Y["Book and global themes"]
     Y --> V["Display preferences"]
     V --> Q["One highlight palette editor"]
-    Q --> H["Next · Font selection and format persistence"]
+    Q --> U["Font selection and reset"]
+    U --> H["Next · Format persistence"]
     H --> I["Signed validation in both modes and settled performance"]
     I --> J["Document boundaries and close the refactor"]
     J -.-> K["Review AOSP and discuss editing both reader bars"]
     K --> M["Implement Quick Settings shade"]
     classDef done fill:#d9f4ea,stroke:#14876b,color:#083e32
     classDef next fill:#ffebcc,stroke:#c46b0c,color:#6b3806,stroke-width:3px
-    class A,B,C,D,E,F,G,L,P,T,R,X,Y,V,Q done
+    class A,B,C,D,E,F,G,L,P,T,R,X,Y,V,Q,U done
     class H next
 ```
 
@@ -41,8 +42,11 @@ flowchart TD
 10. **Book and global themes.** EpubTheme owns theme and texture preferences for a book, the custom list and the panel. Load each local field independently. Seed missing fields on first switch and keep prior choices when returning to global settings. The host still applies e-ink, system and marketing overrides.
 11. **Display preferences.** EpubDisplaySheets renders visual options, orientation and perception lines. EpubReaderReadingPrefsState now owns the updates alongside the existing loads. Sheet visibility is transient and perception lines remain a draw-only preference.
 12. **Highlight palette.** EpubHighlightPalette holds the book session's copy of the global ARGB list. Drawer, notes and both native selection menus open one dialog. The renderers read colors and request editing. A changed palette writes one complete snapshot. Dismissal, invalid lengths and unchanged colors do not write. Individual annotation color changes remain separate.
-13. **Next · font selection and format persistence.** Review picker, reset and import together with local and global format changes. Verify progress label placement with tabs open in both modes. Keep the hot render callback outside Scaffold. Close with signed validation in both modes, a settled performance comparison and remaining host boundaries.
-14. **After host closeout, before shade implementation.** Review the AOSP SystemUI references and discuss [how the editor places buttons in the top and bottom bars](quick-settings/README.md#pre-implementation-editor-review) with the owner before prototyping.
+13. **Font selection and reset.** EpubFormatPanel and EpubFontPicker keep the typography controls together. EpubReaderFormatState owns the font family and optional path as a pair and resets all twelve fields. Retain the file importer, preview, two-page controls and paginated-only justification warning.
+14. **Next · format persistence.** Save the current profile before changing scope. Preserve per-field fallback, custom paths and the spread gutter. Check progress labels under the tab strip in both modes and close with signed validation, settled measurements and a review of the host boundaries.
+15. **After host closeout, before shade implementation.** Review the AOSP SystemUI references and discuss [how the editor places buttons in the top and bottom bars](quick-settings/README.md#pre-implementation-editor-review) with the owner before prototyping.
+
+Font validation. Architecture (4,852 screen lines), both debug APKs, 687 reader tests and 3,223 up-to-date shared tests passed. Robolectric checked imported to built-in selection and reset. Pixel Test #1013-1015 inspected the empty Imported tab, changed Original to Lora and back, and matched the opening 336px crop at page 94/271. Reflow returned to source 12 offset 34,535. No font file was added. Restored production focus.
 
 Palette validation. Architecture (4,913 screen lines), both debug builds, 1,754 app tests and 3,223 up-to-date shared tests passed. JVM tests verify one copied snapshot per changed palette, dismissal and invalid edits. Pixel Test #1005-1008 captured the prior paginated editor. #1009-1012 on the final debug APK matched the prior selection, dialog and dismissal at 336px. Vertical Save without edits retained the same selection. Returned to paginated Opening, page 94 in the original book and production focus.
 
