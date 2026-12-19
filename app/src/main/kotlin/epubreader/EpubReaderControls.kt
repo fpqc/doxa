@@ -462,7 +462,8 @@ internal fun EpubReaderTopBar(
             onTogglePageTurnAnimation(choice != R.string.qs_off)
         }
     }
-    val panel = ControlPanel(controls ?: ControlLayout.fromLegacy(toolbarPreferences), entries)
+    val layout = (controls ?: ControlLayout.fromLegacy(toolbarPreferences)).available(entries.keys)
+    val panel = ControlPanel(layout.fit(rememberBarSpace(hasMediaOverlayNarration)), entries)
     if (showShade && isVisible && !searchState.isSearchActive) {
         val extras = buildList {
             onToggleReflow?.let {

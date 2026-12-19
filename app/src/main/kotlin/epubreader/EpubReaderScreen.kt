@@ -4013,7 +4013,7 @@ internal fun EpubReaderHost(
 
                 // Animated Top Bar
                 val controlPanel = EpubReaderTopBar(
-                    controls = controlLayout.fit(rememberBarSpace(mediaOverlaySession != null)),
+                    controls = controlLayout,
                     isVisible = topBarVisible,
                     searchState = searchState,
                     bookTitle = epubBook.title,

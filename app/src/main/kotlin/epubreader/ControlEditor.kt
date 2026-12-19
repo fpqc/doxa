@@ -140,7 +140,9 @@ private fun ControlBar(
     val colors = MaterialTheme.colorScheme
     if (!compact) Text(p.title(), Modifier.padding(start = 6.dp, top = 6.dp, bottom = 4.dp),
         style = MaterialTheme.typography.labelMedium, color = colors.onSurfaceVariant)
+    val overflow = d.layout[p].size > space.capacity(p)
     Row(Modifier.fillMaxWidth().destination(d, p)
+        .then(if (overflow) Modifier.horizontalScroll(rememberScrollState()) else Modifier)
         .background(if (d.target?.place == p) colors.secondaryContainer else colors.surfaceContainer,
             RoundedCornerShape(24.dp)).padding(horizontal = 4.dp, vertical = if (compact) 0.dp else 6.dp),
         verticalAlignment = Alignment.CenterVertically,
@@ -150,7 +152,7 @@ private fun ControlBar(
             Text(title, Modifier.weight(1f).padding(horizontal = 6.dp), maxLines = 1,
                 overflow = TextOverflow.Ellipsis, style = MaterialTheme.typography.labelMedium)
         }
-        panel.at(p).take(space.capacity(p)).forEach { a -> key(a.key) { Item(a, p, d, space) } }
+        panel.at(p).forEach { a -> key(a.key) { Item(a, p, d, space) } }
         repeat((space.capacity(p) - d.layout[p].size).coerceAtLeast(0)) { i ->
             val target = d.target
             IconButton(onClick = { d.addTo = p }) {
@@ -257,7 +259,7 @@ internal fun ControlEditor(
     close: () -> Unit,
     save: (ControlLayout) -> Unit,
 ) {
-    val d = remember(panel.layout) { ControlDraft(panel.layout) }
+    val d = remember(panel.layout, panel.entries.keys) { ControlDraft(panel.layout.available(panel.entries.keys)) }
     var discard by remember { mutableStateOf(false) }
     val cancel = {
         when {
@@ -281,7 +283,7 @@ internal fun ControlEditor(
                         IconButton(onClick = d::undo, enabled = d.canUndo) {
                             Icon(Icons.AutoMirrored.Filled.Undo, stringResource(R.string.qs_undo))
                         }
-                        Button(onClick = { save(d.layout); close() }) { Text(stringResource(R.string.action_done)) }
+                        Button(onClick = { save(panel.layout.withEdits(d.layout)); close() }) { Text(stringResource(R.string.action_done)) }
                     }
                     ControlBar(Place.TOP, current, d, space, title, compact)
                     Row(Modifier.weight(1f).padding(horizontal = 8.dp), horizontalArrangement = Arrangement.spacedBy(8.dp)) {

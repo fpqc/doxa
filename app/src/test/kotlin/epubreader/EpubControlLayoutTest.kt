@@ -53,6 +53,20 @@ class EpubControlLayoutTest {
         }
     }
 
+    @Test fun absentToolsConsumeNoSlotsAndSurviveEdits() {
+        val a = Control("a")
+        val b = Control("b")
+        val c = Control("c")
+        val saved = requireNotNull(ControlLayout.decode("a,b||c||a", listOf(a,b,c)))
+        val draft = saved.available(setOf(b, c))
+        assertEquals(listOf(b), draft.fit(BarSpace(1, 1))[Place.TOP])
+        assertEquals(saved, saved.withEdits(draft))
+        val updated = saved.withEdits(draft.move(c, Place.TOP, 0, BarSpace(1, 1)))
+        assertEquals(listOf(a,c), updated[Place.TOP])
+        assertEquals(listOf(b), updated[Place.SHADE])
+        assertTrue(a in updated.wide)
+    }
+
     @Test fun narrowWindowIsTemporary() {
         val original = initial.encode()
         assertEquals(0, initial.fit(BarSpace.measured(160, true))[Place.TOP].size)

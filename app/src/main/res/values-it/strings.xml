@@ -2050,4 +2050,24 @@
         <item quantity="other">Risultato %1$d di %2$d</item>
     </plurals>
     <string name="tts_wait_for_text">Passa a una pagina con testo per ascoltare la lettura.</string>
+    <string name="qs_edit">Modifica comandi</string>
+    <string name="qs_settings">Impostazioni di lettura</string>
+    <string name="qs_off">Disattivato</string>
+    <string name="qs_top">Barra superiore</string>
+    <string name="qs_bottom">Barra inferiore</string>
+    <string name="qs_shade">Impostazioni rapide</string>
+    <string name="qs_available">Disponibili</string>
+    <string name="qs_expand">Espandi</string>
+    <string name="qs_shrink">Riduci</string>
+    <string name="qs_move">Sposta</string>
+    <string name="qs_add">Aggiungi comando</string>
+    <string name="qs_undo">Annulla</string>
+    <string name="qs_discard">Scartare le modifiche?</string>
+    <string name="qs_drop">Rilascia per inserire in %1$s</string>
+    <string name="qs_swap">Scambia con %1$s</string>
+    <string name="qs_before">Prima di %1$s</string>
+    <string name="qs_after">Dopo %1$s</string>
+    <string name="qs_empty">Rilascia qui</string>
+    <string name="qs_hint">Seleziona un comando o tienilo premuto e trascinalo.</string>
+    <string name="qs_discard_action">Scarta</string>
 </resources>

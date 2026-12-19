@@ -2054,4 +2054,24 @@
         <item quantity="other">Vaste %1$d/%2$d</item>
     </plurals>
     <string name="tts_wait_for_text">Ettelugemiseks ava tekstiga lehekülg.</string>
+    <string name="qs_edit">Muuda nuppe</string>
+    <string name="qs_settings">Lugemisseaded</string>
+    <string name="qs_off">Väljas</string>
+    <string name="qs_top">Ülemine riba</string>
+    <string name="qs_bottom">Alumine riba</string>
+    <string name="qs_shade">Kiirseaded</string>
+    <string name="qs_available">Saadaval</string>
+    <string name="qs_expand">Laienda</string>
+    <string name="qs_shrink">Kahanda</string>
+    <string name="qs_move">Teisalda</string>
+    <string name="qs_add">Lisa nupp</string>
+    <string name="qs_undo">Võta tagasi</string>
+    <string name="qs_discard">Kas loobuda muudatustest?</string>
+    <string name="qs_drop">Vabasta sihtkohas %1$s</string>
+    <string name="qs_swap">Vaheta nupuga %1$s</string>
+    <string name="qs_before">Enne nuppu %1$s</string>
+    <string name="qs_after">Pärast nuppu %1$s</string>
+    <string name="qs_empty">Lohista siia</string>
+    <string name="qs_hint">Vali nupp või hoia seda all ja lohista.</string>
+    <string name="qs_discard_action">Loobu</string>
 </resources>

@@ -2052,4 +2052,24 @@
         <item quantity="other">Збіг %1$d з %2$d</item>
     </plurals>
     <string name="tts_wait_for_text">Перейдіть на сторінку з текстом для читання вголос.</string>
+    <string name="qs_edit">Змінити кнопки</string>
+    <string name="qs_settings">Налаштування читання</string>
+    <string name="qs_off">Вимк.</string>
+    <string name="qs_top">Верхня панель</string>
+    <string name="qs_bottom">Нижня панель</string>
+    <string name="qs_shade">Швидкі налаштування</string>
+    <string name="qs_available">Доступні</string>
+    <string name="qs_expand">Розгорнути</string>
+    <string name="qs_shrink">Згорнути</string>
+    <string name="qs_move">Перемістити</string>
+    <string name="qs_add">Додати кнопку</string>
+    <string name="qs_undo">Скасувати</string>
+    <string name="qs_discard">Відхилити зміни?</string>
+    <string name="qs_drop">Відпустіть, щоб перемістити в «%1$s»</string>
+    <string name="qs_swap">Поміняти місцями з «%1$s»</string>
+    <string name="qs_before">Перед «%1$s»</string>
+    <string name="qs_after">Після «%1$s»</string>
+    <string name="qs_empty">Перетягніть сюди</string>
+    <string name="qs_hint">Виберіть кнопку або натисніть і утримуйте її, щоб перетягнути.</string>
+    <string name="qs_discard_action">Відхилити</string>
 </resources>

@@ -2051,4 +2051,24 @@ Pengguna Pro mendapat 10 ringkasan gratis per hari.</string>
         <item quantity="other">Hasil %1$d dari %2$d</item>
     </plurals>
     <string name="tts_wait_for_text">Buka halaman berisi teks untuk mendengarkan bacaan.</string>
+    <string name="qs_edit">Edit kontrol</string>
+    <string name="qs_settings">Setelan membaca</string>
+    <string name="qs_off">Nonaktif</string>
+    <string name="qs_top">Bilah atas</string>
+    <string name="qs_bottom">Bilah bawah</string>
+    <string name="qs_shade">Setelan cepat</string>
+    <string name="qs_available">Tersedia</string>
+    <string name="qs_expand">Perbesar</string>
+    <string name="qs_shrink">Perkecil</string>
+    <string name="qs_move">Pindah</string>
+    <string name="qs_add">Tambah kontrol</string>
+    <string name="qs_undo">Urungkan</string>
+    <string name="qs_discard">Buang perubahan?</string>
+    <string name="qs_drop">Lepas untuk menaruh di %1$s</string>
+    <string name="qs_swap">Tukar dengan %1$s</string>
+    <string name="qs_before">Sebelum %1$s</string>
+    <string name="qs_after">Setelah %1$s</string>
+    <string name="qs_empty">Lepas di sini</string>
+    <string name="qs_hint">Pilih kontrol atau tekan lama lalu seret untuk memindahkannya.</string>
+    <string name="qs_discard_action">Buang</string>
 </resources>

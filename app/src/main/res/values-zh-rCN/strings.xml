@@ -2049,4 +2049,24 @@
         <item quantity="other">第 %1$d 项，共 %2$d 项</item>
     </plurals>
     <string name="tts_wait_for_text">请翻到有文字的页面以开始朗读。</string>
+    <string name="qs_edit">编辑控件</string>
+    <string name="qs_settings">阅读设置</string>
+    <string name="qs_off">关闭</string>
+    <string name="qs_top">顶部栏</string>
+    <string name="qs_bottom">底部栏</string>
+    <string name="qs_shade">快捷设置</string>
+    <string name="qs_available">可用控件</string>
+    <string name="qs_expand">展开</string>
+    <string name="qs_shrink">缩小</string>
+    <string name="qs_move">移动</string>
+    <string name="qs_add">添加控件</string>
+    <string name="qs_undo">撤销</string>
+    <string name="qs_discard">放弃更改？</string>
+    <string name="qs_drop">松开即可放入“%1$s”</string>
+    <string name="qs_swap">与“%1$s”交换</string>
+    <string name="qs_before">在“%1$s”之前</string>
+    <string name="qs_after">在“%1$s”之后</string>
+    <string name="qs_empty">拖放到这里</string>
+    <string name="qs_hint">选择控件，或长按并拖动以移动控件。</string>
+    <string name="qs_discard_action">放弃</string>
 </resources>

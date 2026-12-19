@@ -2050,4 +2050,24 @@
         <item quantity="other">%2$d 件中 %1$d 件目</item>
     </plurals>
     <string name="tts_wait_for_text">読み上げるには文字のあるページに移動してください</string>
+    <string name="qs_edit">操作ボタンを編集</string>
+    <string name="qs_settings">読書設定</string>
+    <string name="qs_off">オフ</string>
+    <string name="qs_top">上部バー</string>
+    <string name="qs_bottom">下部バー</string>
+    <string name="qs_shade">クイック設定</string>
+    <string name="qs_available">追加可能</string>
+    <string name="qs_expand">拡大</string>
+    <string name="qs_shrink">縮小</string>
+    <string name="qs_move">移動</string>
+    <string name="qs_add">ボタンを追加</string>
+    <string name="qs_undo">元に戻す</string>
+    <string name="qs_discard">変更を破棄しますか？</string>
+    <string name="qs_drop">離すと「%1$s」に配置されます</string>
+    <string name="qs_swap">「%1$s」と入れ替え</string>
+    <string name="qs_before">「%1$s」の前</string>
+    <string name="qs_after">「%1$s」の後</string>
+    <string name="qs_empty">ここにドロップ</string>
+    <string name="qs_hint">ボタンを選択するか、長押ししてドラッグします。</string>
+    <string name="qs_discard_action">破棄</string>
 </resources>

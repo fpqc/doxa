@@ -2049,4 +2049,24 @@
         <item quantity="other">%2$d में से %1$d</item>
     </plurals>
     <string name="tts_wait_for_text">सुनने के लिए टेक्स्ट वाले पेज पर जाएँ।</string>
+    <string name="qs_edit">कंट्रोल बदलें</string>
+    <string name="qs_settings">पढ़ने की सेटिंग</string>
+    <string name="qs_off">बंद</string>
+    <string name="qs_top">ऊपरी बार</string>
+    <string name="qs_bottom">निचला बार</string>
+    <string name="qs_shade">झटपट सेटिंग</string>
+    <string name="qs_available">उपलब्ध</string>
+    <string name="qs_expand">बड़ा करें</string>
+    <string name="qs_shrink">छोटा करें</string>
+    <string name="qs_move">ले जाएँ</string>
+    <string name="qs_add">कंट्रोल जोड़ें</string>
+    <string name="qs_undo">पहले जैसा करें</string>
+    <string name="qs_discard">बदलाव हटाएँ?</string>
+    <string name="qs_drop">%1$s में रखने के लिए छोड़ें</string>
+    <string name="qs_swap">%1$s से बदलें</string>
+    <string name="qs_before">%1$s से पहले</string>
+    <string name="qs_after">%1$s के बाद</string>
+    <string name="qs_empty">यहाँ छोड़ें</string>
+    <string name="qs_hint">कंट्रोल चुनें या उसे दबाकर रखें और खींचें।</string>
+    <string name="qs_discard_action">हटाएँ</string>
 </resources>

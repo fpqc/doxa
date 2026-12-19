@@ -2432,4 +2432,24 @@
         <item quantity="other">Совпадение %1$d из %2$d</item>
     </plurals>
     <string name="tts_wait_for_text">Перейдите на страницу с текстом для чтения вслух.</string>
+    <string name="qs_edit">Изменить кнопки</string>
+    <string name="qs_settings">Настройки чтения</string>
+    <string name="qs_off">Выкл.</string>
+    <string name="qs_top">Верхняя панель</string>
+    <string name="qs_bottom">Нижняя панель</string>
+    <string name="qs_shade">Быстрые настройки</string>
+    <string name="qs_available">Доступные</string>
+    <string name="qs_expand">Развернуть</string>
+    <string name="qs_shrink">Свернуть</string>
+    <string name="qs_move">Переместить</string>
+    <string name="qs_add">Добавить кнопку</string>
+    <string name="qs_undo">Отменить</string>
+    <string name="qs_discard">Отменить изменения?</string>
+    <string name="qs_drop">Отпустите для перемещения в «%1$s»</string>
+    <string name="qs_swap">Поменять местами с «%1$s»</string>
+    <string name="qs_before">Перед «%1$s»</string>
+    <string name="qs_after">После «%1$s»</string>
+    <string name="qs_empty">Перетащите сюда</string>
+    <string name="qs_hint">Выберите кнопку или нажмите и удерживайте её, чтобы перетащить.</string>
+    <string name="qs_discard_action">Отменить изменения</string>
 </resources>

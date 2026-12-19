@@ -2053,4 +2053,24 @@
         <item quantity="other">Treffer %1$d von %2$d</item>
     </plurals>
     <string name="tts_wait_for_text">Zum Vorlesen zu einer Seite mit Text wechseln.</string>
+    <string name="qs_edit">Steuerelemente bearbeiten</string>
+    <string name="qs_settings">Leseeinstellungen</string>
+    <string name="qs_off">Aus</string>
+    <string name="qs_top">Obere Leiste</string>
+    <string name="qs_bottom">Untere Leiste</string>
+    <string name="qs_shade">Schnelleinstellungen</string>
+    <string name="qs_available">Verfügbar</string>
+    <string name="qs_expand">Vergrößern</string>
+    <string name="qs_shrink">Verkleinern</string>
+    <string name="qs_move">Verschieben</string>
+    <string name="qs_add">Steuerelement hinzufügen</string>
+    <string name="qs_undo">Rückgängig</string>
+    <string name="qs_discard">Änderungen verwerfen?</string>
+    <string name="qs_drop">Zum Platzieren in %1$s loslassen</string>
+    <string name="qs_swap">Mit %1$s tauschen</string>
+    <string name="qs_before">Vor %1$s</string>
+    <string name="qs_after">Nach %1$s</string>
+    <string name="qs_empty">Hier ablegen</string>
+    <string name="qs_hint">Zum Verschieben ein Element auswählen oder gedrückt halten und ziehen.</string>
+    <string name="qs_discard_action">Verwerfen</string>
 </resources>

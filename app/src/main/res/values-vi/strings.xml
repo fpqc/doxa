@@ -2050,4 +2050,24 @@
         <item quantity="other">Kết quả %1$d/%2$d</item>
     </plurals>
     <string name="tts_wait_for_text">Chuyển đến trang có văn bản để nghe đọc.</string>
+    <string name="qs_edit">Chỉnh sửa nút</string>
+    <string name="qs_settings">Cài đặt đọc</string>
+    <string name="qs_off">Tắt</string>
+    <string name="qs_top">Thanh trên</string>
+    <string name="qs_bottom">Thanh dưới</string>
+    <string name="qs_shade">Cài đặt nhanh</string>
+    <string name="qs_available">Có sẵn</string>
+    <string name="qs_expand">Mở rộng</string>
+    <string name="qs_shrink">Thu nhỏ</string>
+    <string name="qs_move">Di chuyển</string>
+    <string name="qs_add">Thêm nút</string>
+    <string name="qs_undo">Hoàn tác</string>
+    <string name="qs_discard">Bỏ các thay đổi?</string>
+    <string name="qs_drop">Thả để đặt vào %1$s</string>
+    <string name="qs_swap">Đổi chỗ với %1$s</string>
+    <string name="qs_before">Trước %1$s</string>
+    <string name="qs_after">Sau %1$s</string>
+    <string name="qs_empty">Thả vào đây</string>
+    <string name="qs_hint">Chọn một nút hoặc nhấn giữ rồi kéo để di chuyển.</string>
+    <string name="qs_discard_action">Bỏ</string>
 </resources>

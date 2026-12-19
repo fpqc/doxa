@@ -2051,4 +2051,24 @@
         <item quantity="other">Wynik %1$d z %2$d</item>
     </plurals>
     <string name="tts_wait_for_text">Przejdź do strony z tekstem, aby włączyć czytanie na głos.</string>
+    <string name="qs_edit">Edytuj przyciski</string>
+    <string name="qs_settings">Ustawienia czytania</string>
+    <string name="qs_off">Wył.</string>
+    <string name="qs_top">Górny pasek</string>
+    <string name="qs_bottom">Dolny pasek</string>
+    <string name="qs_shade">Szybkie ustawienia</string>
+    <string name="qs_available">Dostępne</string>
+    <string name="qs_expand">Rozwiń</string>
+    <string name="qs_shrink">Zwiń</string>
+    <string name="qs_move">Przenieś</string>
+    <string name="qs_add">Dodaj przycisk</string>
+    <string name="qs_undo">Cofnij</string>
+    <string name="qs_discard">Odrzucić zmiany?</string>
+    <string name="qs_drop">Puść, aby umieścić w %1$s</string>
+    <string name="qs_swap">Zamień z %1$s</string>
+    <string name="qs_before">Przed %1$s</string>
+    <string name="qs_after">Po %1$s</string>
+    <string name="qs_empty">Upuść tutaj</string>
+    <string name="qs_hint">Wybierz przycisk lub przytrzymaj go i przeciągnij.</string>
+    <string name="qs_discard_action">Odrzuć</string>
 </resources>

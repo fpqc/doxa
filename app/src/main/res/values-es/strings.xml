@@ -2049,4 +2049,24 @@
         <item quantity="other">Resultado %1$d de %2$d</item>
     </plurals>
     <string name="tts_wait_for_text">Pasa a una página con texto para escuchar la lectura.</string>
+    <string name="qs_edit">Editar controles</string>
+    <string name="qs_settings">Ajustes de lectura</string>
+    <string name="qs_off">Desactivado</string>
+    <string name="qs_top">Barra superior</string>
+    <string name="qs_bottom">Barra inferior</string>
+    <string name="qs_shade">Ajustes rápidos</string>
+    <string name="qs_available">Disponibles</string>
+    <string name="qs_expand">Ampliar</string>
+    <string name="qs_shrink">Reducir</string>
+    <string name="qs_move">Mover</string>
+    <string name="qs_add">Añadir control</string>
+    <string name="qs_undo">Deshacer</string>
+    <string name="qs_discard">¿Descartar los cambios?</string>
+    <string name="qs_drop">Suelta para colocar en %1$s</string>
+    <string name="qs_swap">Intercambiar con %1$s</string>
+    <string name="qs_before">Antes de %1$s</string>
+    <string name="qs_after">Después de %1$s</string>
+    <string name="qs_empty">Soltar aquí</string>
+    <string name="qs_hint">Selecciona un control o mantenlo pulsado y arrástralo.</string>
+    <string name="qs_discard_action">Descartar</string>
 </resources>

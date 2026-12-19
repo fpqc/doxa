@@ -2052,4 +2052,24 @@
         <item quantity="other">Супадзенне %1$d з %2$d</item>
     </plurals>
     <string name="tts_wait_for_text">Перайдзіце на старонку з тэкстам для чытання ўслых.</string>
+    <string name="qs_edit">Змяніць кнопкі</string>
+    <string name="qs_settings">Налады чытання</string>
+    <string name="qs_off">Выкл.</string>
+    <string name="qs_top">Верхняя панэль</string>
+    <string name="qs_bottom">Ніжняя панэль</string>
+    <string name="qs_shade">Хуткія налады</string>
+    <string name="qs_available">Даступныя</string>
+    <string name="qs_expand">Разгарнуць</string>
+    <string name="qs_shrink">Згарнуць</string>
+    <string name="qs_move">Перамясціць</string>
+    <string name="qs_add">Дадаць кнопку</string>
+    <string name="qs_undo">Адмяніць</string>
+    <string name="qs_discard">Адхіліць змены?</string>
+    <string name="qs_drop">Адпусціце, каб перамясціць у «%1$s»</string>
+    <string name="qs_swap">Памяняць месцамі з «%1$s»</string>
+    <string name="qs_before">Перад «%1$s»</string>
+    <string name="qs_after">Пасля «%1$s»</string>
+    <string name="qs_empty">Перацягніце сюды</string>
+    <string name="qs_hint">Выберыце кнопку або націсніце і ўтрымлівайце яе, каб перацягнуць.</string>
+    <string name="qs_discard_action">Адхіліць</string>
 </resources>

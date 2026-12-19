@@ -53,6 +53,20 @@ internal data class ControlLayout(
         return copy(groups = groups + (from to src) + (to to dest))
     }
 
+    // Keep temporarily unavailable actions in storage, outside the live capacity calculation.
+    fun available(keys: Set<Control>) = copy(groups = groups.mapValues { (_, row) -> row.filter { it in keys } })
+
+    fun withEdits(draft: ControlLayout): ControlLayout {
+        val visible = draft.groups.values.flatten().toSet()
+        return draft.copy(groups = groups.mapValues { (place, original) ->
+            val result = draft[place].toMutableList()
+            original.forEachIndexed { i, c ->
+                if (c !in visible) result.add(i.coerceAtMost(result.size), c)
+            }
+            result
+        })
+    }
+
     // Narrow windows borrow space from the shade without touching the stored order.
     fun fit(space: BarSpace): ControlLayout {
         val overflow = get(Place.TOP).drop(space.top) + get(Place.BOTTOM).drop(space.bottom)

@@ -2051,4 +2051,24 @@
         <item quantity="other">Resultaat %1$d van %2$d</item>
     </plurals>
     <string name="tts_wait_for_text">Ga naar een pagina met tekst om te laten voorlezen.</string>
+    <string name="qs_edit">Bediening bewerken</string>
+    <string name="qs_settings">Leesinstellingen</string>
+    <string name="qs_off">Uit</string>
+    <string name="qs_top">Bovenbalk</string>
+    <string name="qs_bottom">Onderbalk</string>
+    <string name="qs_shade">Snelle instellingen</string>
+    <string name="qs_available">Beschikbaar</string>
+    <string name="qs_expand">Vergroten</string>
+    <string name="qs_shrink">Verkleinen</string>
+    <string name="qs_move">Verplaatsen</string>
+    <string name="qs_add">Knop toevoegen</string>
+    <string name="qs_undo">Ongedaan maken</string>
+    <string name="qs_discard">Wijzigingen verwerpen?</string>
+    <string name="qs_drop">Laat los om in %1$s te plaatsen</string>
+    <string name="qs_swap">Wisselen met %1$s</string>
+    <string name="qs_before">Voor %1$s</string>
+    <string name="qs_after">Na %1$s</string>
+    <string name="qs_empty">Hier neerzetten</string>
+    <string name="qs_hint">Selecteer een knop of houd deze ingedrukt en sleep.</string>
+    <string name="qs_discard_action">Verwerpen</string>
 </resources>

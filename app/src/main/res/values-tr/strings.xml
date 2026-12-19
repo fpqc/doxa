@@ -2052,4 +2052,24 @@
         <item quantity="other">Sonuç %1$d/%2$d</item>
     </plurals>
     <string name="tts_wait_for_text">Sesli okuma için metin içeren bir sayfaya geçin.</string>
+    <string name="qs_edit">Denetimleri düzenle</string>
+    <string name="qs_settings">Okuma ayarları</string>
+    <string name="qs_off">Kapalı</string>
+    <string name="qs_top">Üst çubuk</string>
+    <string name="qs_bottom">Alt çubuk</string>
+    <string name="qs_shade">Hızlı ayarlar</string>
+    <string name="qs_available">Kullanılabilir</string>
+    <string name="qs_expand">Genişlet</string>
+    <string name="qs_shrink">Daralt</string>
+    <string name="qs_move">Taşı</string>
+    <string name="qs_add">Denetim ekle</string>
+    <string name="qs_undo">Geri al</string>
+    <string name="qs_discard">Değişiklikler silinsin mi?</string>
+    <string name="qs_drop">%1$s alanına taşımak için bırakın</string>
+    <string name="qs_swap">%1$s ile değiştir</string>
+    <string name="qs_before">%1$s öncesine</string>
+    <string name="qs_after">%1$s sonrasına</string>
+    <string name="qs_empty">Buraya bırakın</string>
+    <string name="qs_hint">Bir denetim seçin veya basılı tutup sürükleyin.</string>
+    <string name="qs_discard_action">Sil</string>
 </resources>
