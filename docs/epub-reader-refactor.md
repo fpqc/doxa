@@ -137,6 +137,8 @@ flowchart TD
 
 **Backlog for animation polish.** Study Apple Books and older iBooks page turns from recordings. Start by screening the [iPadOS demonstration](https://www.youtube.com/watch?v=F2jUvw_OprI) and [curl example](https://www.youtube.com/watch?v=FvUFFGvsui4) for usable footage. Prioritize a controlled iPad landscape recording with a two-page spread, corner and center drags, a pause at mid-turn, reversals and canceled turns. Compare hinge, tilt, reverse print, shadow, timing and seam occlusion frame by frame. Document observations separately from implementation. The candidate clips have not yet been verified for two-page coverage.
 
+**Settings checkpoint 4.** Put Visual options first and wide by default, preserving saved layouts. Aa keeps the paginated overview and its slider visible. On the Pixel 8 Test profile in landscape the old drawer switched to immersive (#1337). With the correction (#1340), the exposed strip including the slider was pixel-identical during the drawer and the full overview crop matched after dismissal. The final debug build passed architecture, 103 app and 71 shared focused tests including both bar capacities, and all 24 Pixel checks (#1341). The Pixel 11 received the earlier replacements and orientation build only.
+
 ### Reader ownership at closeout### Reader ownership at closeout### Reader ownership at closeout
 
 | Change | Start here | Host integration |

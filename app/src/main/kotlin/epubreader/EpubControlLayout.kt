@@ -116,11 +116,13 @@ internal data class ControlLayout(
                     c.id in prefs.bottomToolIds -> Place.BOTTOM
                     else -> Place.TOP
                 }
-                groups.getValue(place).add(c)
+                val group = groups.getValue(place)
+                if (place == Place.SHADE && c == ReaderTool.VISUAL_OPTIONS.control) group.add(0, c)
+                else group.add(c)
             }
             groups.getValue(Place.SHADE).add(gesturesControl)
             return ControlLayout(groups, setOf(ReaderTool.READING_MODE.control,
-                ReaderTool.AUTO_SCROLL.control, ReaderTool.BOOK_REPLACEMENTS.control))
+                ReaderTool.AUTO_SCROLL.control, ReaderTool.BOOK_REPLACEMENTS.control, ReaderTool.VISUAL_OPTIONS.control))
         }
     }
 }

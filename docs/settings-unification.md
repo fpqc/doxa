@@ -12,6 +12,8 @@ Speech edits do not reflow text. Save each display edit to storage immediately a
 
 Shelf scope remains a design question. Resolve precedence and books on multiple shelves before adding it.
 
+The default shade starts with a full-width Visual options tile in either orientation. Retain customized tile sizes and placements. The formatting drawer keeps the paginated overview and slider in place behind it.
+
 Visual options groups Orientation, Page spread, Page turn style and Hide images first. Status bar and its position, Navigation slider (On, Off) and System UI follow. A long press on Orientation highlights that setting once the sheet opens. Read Aloud opens a dedicated sheet, so its heading gets the cue. Opening the same destinations directly does not flash them.
 
 ## Where readers enter
@@ -131,11 +133,11 @@ The default should fit a phone in portrait and leave the overview as large as po
 EPUB & text                            PDF & comics
 ← Book       Search   Aa   Read   ⋮    ← File       Search   Edit   Read   ⋮
 
-[ Reading mode                   ]     [ Reading mode                   ]
+[ Visual options                 ]     [ Reading mode                   ]
 [ Brightness    ][ Orientation   ]     [ Brightness    ][ Theme         ]
-[ Page spread                    ]     [ Page spread   ][ Orientation   ]
+[ Reading mode                   ]     [ Page spread   ][ Orientation   ]
 [ Bookmark      ][ Keep awake    ]     [ Bookmark      ][ Keep awake    ]
-[ Tap to turn   ][ Volume keys   ]     [ Tap to turn   ][ Lock panning  ]
+[ Gestures      ][ Replacements  ]     [ Tap to turn   ][ Lock panning  ]
 
 Edit                      Settings     Edit                      Settings
 
@@ -175,7 +177,7 @@ Top, Shade and Optional are proposed placements. Optional means available in the
 | `ai_features` | Optional | Open actions for this text or book | Neutral. Only with reader AI available and enabled. No automatic submission |
 | `toc` | Fixed beside slider | Open the existing sidebar with contents and saved items | If the slider is hidden or unavailable, expose the same command in the overflow. Never strand navigation |
 | `slider` | Visual options | No standalone EPUB tool | Global switch |
-| `visual_options` | Settings | Split into Page layout, Page turns and Bars & progress | A category has no single value or sensible toggle |
+| `visual_options` | First wide tile in the EPUB shade | Open Visual options | Neutral. Keep the label visible by default |
 | `dictionary` | Settings | Choose external handlers in Text selection | Actual lookup, translation and web search belong on selected text |
 | `book_replacements` | EPUB drawer | Open Replacements on the last tab, initially Read Aloud | Neutral. Local by default |
 | `tts_replacements` | Merged into Replacements on EPUB | Read Aloud and Text share the drawer | Standalone speech editor remains on PDF |

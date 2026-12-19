@@ -31,6 +31,17 @@ class EpubControlLayoutTest {
         assertEquals(initial, ControlLayout.decode(saved.encode()))
     }
 
+    @Test fun visualOptionsStartsLabeledButHonorsSavedCompactChoice() {
+        val visual = ReaderTool.VISUAL_OPTIONS.control
+        val defaults = ControlLayout.fromLegacy(ReaderToolbarPreferences())
+        assertTrue(visual in defaults.wide)
+        for (space in listOf(BarSpace(1, 1), BarSpace(8, 8))) {
+            assertEquals(visual, defaults.fit(space)[Place.SHADE].first())
+        }
+        val compact = defaults.resize(visual)
+        assertFalse(visual in requireNotNull(ControlLayout.decode(compact.encode())).wide)
+    }
+
     @Test fun previousSpeechShortcutAndBookShortcutMergeIntoOnePlacement() {
         val combined = ReaderTool.BOOK_REPLACEMENTS.control
         val old = ReaderTool.TTS_REPLACEMENTS.id

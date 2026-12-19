@@ -942,8 +942,8 @@ internal fun EpubReaderHost(
         isNativeVerticalMode -> nativeVerticalTotalPages > 0
         else -> pageWaitState == PageWait.NONE && paginatedPagerState.pageCount > 0
     }
-    val pageOverviewOpen = currentRenderMode == RenderMode.PAGINATED && showBars &&
-        !navigation.showFormatAdjustmentBars
+    // The modal formatting drawer covers the overview without changing its geometry.
+    val pageOverviewOpen = currentRenderMode == RenderMode.PAGINATED && showBars
     var searchReturn by remember(readerCacheBookId) { mutableStateOf<EpubOverviewReturn?>(null) }
     var overviewReturn by remember(readerCacheBookId, paginator, isTwoPageSpread) {
         mutableStateOf(searchReturn)
@@ -1006,7 +1006,7 @@ internal fun EpubReaderHost(
     }
     val countingProgress = (paginator as? BookPaginator)?.paginationProgress.takeIf { pageWaitState == PageWait.COUNTING }
     val epubSliderChromeVisible = isPageSliderVisible && showBars &&
-        (isEpubSliderReady || countingProgress != null) && !navigation.showFormatAdjustmentBars
+        (isEpubSliderReady || countingProgress != null) && (pageOverviewOpen || !navigation.showFormatAdjustmentBars)
     val speakerPlayer = remember(context, scope) {
         SpeakerSamplePlayer(context, scope, getAuthToken = { viewModel.getAuthToken() })
     }
