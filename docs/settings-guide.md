@@ -85,6 +85,12 @@ The circular arrow beside Undo previews the suggested layout. The editor also su
 - [Android's settings guidance](https://developer.android.com/design/ui/mobile/guides/patterns/settings) puts frequent adjustments close to the feature. Aa is the fast route while reading. Settings remains the place to discover all three sections.
 - [Nielsen's usability heuristics](https://www.nngroup.com/articles/ten-usability-heuristics/) favor recognition and user control. Showing labels initially helps readers learn the icons. Readers can reclaim visual space later.
 
+## Recognizing settings
+
+Look for the same symbol in the menu and its search result. Aa opens Formatting options, the lines of text mark Paragraph and the palette marks Reading themes. An eye opens Visual options. The half-lit circle adjusts brightness and the pointing hand opens Gestures. The symbols stay beside their labels even if you hide compact tile labels in the shade.
+
+The [Android icon guidance](https://developer.android.com/develop/ui/compose/graphics/images/material) informs the choice of symbols. Doxa uses local vectors on a 24 dp grid. The Paragraph symbol mirrors for right-to-left menus. Settings badges are decorative inside labeled rows, following [Compose accessibility guidance](https://developer.android.com/develop/ui/compose/accessibility/api-defaults). A row has a single tap target at least 56 dp tall. Inline switches report their state on that same target.
+
 ## Review prompts
 
 1. Can you find margin, orientation and pronunciation without using search?

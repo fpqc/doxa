@@ -11,6 +11,10 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.test.assertCountEquals
+import androidx.compose.ui.test.assertHeightIsAtLeast
+import androidx.compose.ui.test.hasClickAction
+import androidx.compose.ui.test.hasText
+import androidx.compose.ui.semantics.SemanticsProperties
 import androidx.compose.ui.test.assertIsSelected
 import androidx.compose.ui.test.isToggleable
 import androidx.compose.ui.test.junit4.createComposeRule
@@ -55,10 +59,13 @@ class SharedSettingsHubSemanticsTest {
     private fun setHub(
         destination: SharedSettingsDestination,
         query: String = "",
+        unified: Boolean = false,
         onAction: (SharedSettingsAction) -> Unit = {},
         onNavigate: (SharedSettingsDestination) -> Unit = {},
     ) {
-        val model = model()
+        val model = if (unified) sharedSettingsHubModel(
+            SharedSettingsHubInput(platform = SharedSettingsPlatform.ANDROID, unifiedReaderSettings = true)
+        ) else model()
         composeTestRule.setContent {
             MaterialTheme {
                 SharedSettingsHub(
@@ -142,6 +149,19 @@ class SharedSettingsHubSemanticsTest {
                 }
             }
         }
+    }
+
+    @Test
+    fun settingsRowKeepsOneTextLabelAndOneFullSizeTarget() {
+        var selected: SharedSettingsDestination? = null
+        setHub(SharedSettingsDestination.EPUB_TEXT, unified = true, onNavigate = { selected = it })
+        val match = hasText("Visual options") and hasClickAction()
+        composeTestRule.onAllNodes(match).assertCountEquals(1)
+        val row = composeTestRule.onNode(match)
+        row.assertHeightIsAtLeast(48.dp)
+        assertThat(row.fetchSemanticsNode().config.contains(SemanticsProperties.ContentDescription)).isFalse()
+        row.performClick()
+        composeTestRule.runOnIdle { assertThat(selected).isEqualTo(SharedSettingsDestination.VISUAL_OPTIONS) }
     }
 
     @Test

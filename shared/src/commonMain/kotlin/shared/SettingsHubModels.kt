@@ -235,7 +235,9 @@ data class SharedSettingsSearchResult(
     val breadcrumb: List<SharedText>,
     val destination: SharedSettingsDestination,
     val kind: SharedSettingsItemKind = SharedSettingsItemKind.NAVIGATION,
-    val enabled: Boolean = true
+    val enabled: Boolean = true,
+    // Inline actions navigate to their parent in search. Keep the row icon on the result.
+    val rowAction: SharedSettingsAction? = null,
 )
 
 class SharedSettingsHubModel internal constructor(
@@ -304,6 +306,7 @@ class SharedSettingsHubModel internal constructor(
                         // A row that opens a dialog has no destination of its own, so the result
                         // lands on its page instead of running the action from a list.
                         destination = item.destination ?: spec.destination,
+                        rowAction = item.action.takeIf { item.destination == null },
                         kind = item.kind,
                         enabled = item.enabled
                     )

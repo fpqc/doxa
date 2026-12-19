@@ -56,6 +56,8 @@ import androidx.compose.material.icons.filled.Sync
 import androidx.compose.material.icons.filled.TextFields
 import androidx.compose.material.icons.filled.Translate
 import androidx.compose.material.icons.filled.Tune
+import androidx.compose.material.icons.filled.Visibility
+import androidx.compose.material.icons.filled.SwapHoriz
 import androidx.compose.material.icons.filled.VisibilityOff
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
@@ -705,7 +707,7 @@ private fun SettingsRow(
         horizontalArrangement = Arrangement.spacedBy(SpaceLg)
     ) {
         SharedTonalIconBadge(
-            icon = item.action.iconForSettings(),
+            icon = item.destination?.iconForSettingsDestination() ?: item.action.iconForSettings(),
             modifier = Modifier.alpha(if (item.enabled) 1f else 0.5f),
             containerColor = if (isDestructive) {
                 MaterialTheme.colorScheme.errorContainer
@@ -859,7 +861,7 @@ private fun SettingsSearchResultRow(
             horizontalArrangement = Arrangement.spacedBy(SpaceLg)
         ) {
             SharedTonalIconBadge(
-                icon = result.destination.iconForSettingsDestination(),
+                icon = result.rowAction?.iconForSettings() ?: result.destination.iconForSettingsDestination(),
                 containerColor = if (result.kind == SharedSettingsItemKind.DESTRUCTIVE) {
                     MaterialTheme.colorScheme.errorContainer
                 } else {
@@ -1175,12 +1177,12 @@ private fun SettingsToggleLine(
     }
 }
 
-private fun SharedSettingsDestination.iconForSettingsDestination(): ImageVector {
+internal fun SharedSettingsDestination.iconForSettingsDestination(): ImageVector {
     return when (this) {
-        SharedSettingsDestination.FORMATTING_OPTIONS,
-        SharedSettingsDestination.CHARACTER,
-        SharedSettingsDestination.PARAGRAPH,
-        SharedSettingsDestination.READING_THEMES -> Icons.Default.Tune
+        SharedSettingsDestination.FORMATTING_OPTIONS -> SharedReaderIcons.FormatSize
+        SharedSettingsDestination.CHARACTER -> Icons.Default.TextFields
+        SharedSettingsDestination.PARAGRAPH -> SharedReaderIcons.Paragraph
+        SharedSettingsDestination.READING_THEMES -> SharedReaderIcons.Palette
         SharedSettingsDestination.EPUB_TEXT -> Icons.AutoMirrored.Filled.MenuBook
         SharedSettingsDestination.PDF_COMICS -> Icons.Default.Description
         SharedSettingsDestination.APP_LIBRARY -> Icons.Default.Palette
@@ -1189,19 +1191,19 @@ private fun SharedSettingsDestination.iconForSettingsDestination(): ImageVector 
         SharedSettingsDestination.STORAGE_PRIVACY -> Icons.Default.Policy
         SharedSettingsDestination.HELP_ABOUT -> Icons.Default.Info
         SharedSettingsDestination.ROOT -> Icons.Default.Settings
-        SharedSettingsDestination.EPUB_FORMAT,
+        SharedSettingsDestination.EPUB_FORMAT -> SharedReaderIcons.FormatSize
         SharedSettingsDestination.EPUB_THEME_TEXTURE,
-        SharedSettingsDestination.READER_SCREEN,
-        SharedSettingsDestination.READER_MODE,
+        SharedSettingsDestination.PDF_APPEARANCE_DEFAULTS -> SharedReaderIcons.Palette
+        SharedSettingsDestination.READER_SCREEN -> SharedReaderIcons.Contrast
+        SharedSettingsDestination.READER_MODE -> SharedReaderIcons.MenuBook
         SharedSettingsDestination.VISUAL_OPTIONS,
-        SharedSettingsDestination.GESTURES,
-        SharedSettingsDestination.PERCEPTION_LINES,
-        SharedSettingsDestination.DICTIONARY_APPS,
-        SharedSettingsDestination.TEXT_REPLACEMENTS,
-        SharedSettingsDestination.EPUB_VISUAL_DEFAULTS,
-        SharedSettingsDestination.PDF_APPEARANCE_DEFAULTS,
-        SharedSettingsDestination.READER_TOOLBAR_DEFAULTS,
-        SharedSettingsDestination.GLOBAL_TTS_REPLACEMENTS -> Icons.Default.Tune
+        SharedSettingsDestination.EPUB_VISUAL_DEFAULTS -> Icons.Default.Visibility
+        SharedSettingsDestination.GESTURES -> SharedReaderIcons.TouchApp
+        SharedSettingsDestination.PERCEPTION_LINES -> SharedReaderIcons.PerceptionLines
+        SharedSettingsDestination.DICTIONARY_APPS -> SharedReaderIcons.ExternalApps
+        SharedSettingsDestination.TEXT_REPLACEMENTS -> Icons.Default.SwapHoriz
+        SharedSettingsDestination.READER_TOOLBAR_DEFAULTS -> Icons.Default.Tune
+        SharedSettingsDestination.GLOBAL_TTS_REPLACEMENTS -> SharedReaderIcons.TextToSpeech
     }
 }
 

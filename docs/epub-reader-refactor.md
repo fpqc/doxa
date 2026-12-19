@@ -147,6 +147,8 @@ flowchart TD
 
 **Settings checkpoint 8.** [Android settings guide](settings-guide.md) documents the menu and suggested layout. Only fresh text layouts start with labels and the suggested placements. Restore in the editor previews the change. Keep Screen On shares a Settings panel with brightness. Architecture, debug APKs, 129 app and 129 shared focused tests, 28 Pixel Test checks passed. Discarded interrupted library run 1356. The repeat showed Global Format and reopened the same spread. Queued editor preview and Undo restored the custom layout and the reader returned to pages 4-5 at 35.7%. Review the defaults before any forced reset.
 
+**Settings checkpoint 9.** Settings rows and search results share destination-specific icons. Labeled rows retain a single accessible target and Paragraph mirrors in RTL layouts. Architecture and debug APKs, 129 app and 130 shared focused tests and 37 Pixel tests passed including nine settings semantics checks. The preceding signed 48c88ce3 build opened War and Peace in production on the Pixel.
+
 ### Reader ownership at closeout
 
 | Change | Start here | Host integration |

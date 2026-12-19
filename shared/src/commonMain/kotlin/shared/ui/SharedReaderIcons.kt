@@ -100,6 +100,10 @@ object SharedReaderIcons {
     val ExternalApps: ImageVector by lazy { iconOf("ReaderExternalApps", APPS_PATH, viewport = 24f) }
     val ScreenRotation: ImageVector by lazy { iconOf("ReaderScreenRotation", SCREENROTATION_PATH) }
     val PinDrop: ImageVector by lazy { iconOf("ReaderPinDrop", PINDROP_PATH) }
+    // Three start-aligned text lines on the same 24 dp grid as the formatting tool.
+    val Paragraph: ImageVector by lazy {
+        iconOf("ReaderParagraph", "M3,5H21V7H3ZM3,11H21V13H3ZM3,17H15V19H3Z", autoMirror = true, viewport = 24f)
+    }
     val FormatSize: ImageVector by lazy { iconOf("ReaderFormatSize", FORMAT_SIZE_PATH) }
     val MusicNote: ImageVector by lazy { iconOf("ReaderMusicNote", MUSIC_NOTE_PATH) }
     val PerceptionLines: ImageVector by lazy { iconOf("ReaderPerceptionLines", PERCEPTION_LINES_PATH) }

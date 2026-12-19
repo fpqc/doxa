@@ -1,5 +1,6 @@
 package io.github.fpqc.doxa.shared
 
+import io.github.fpqc.doxa.shared.ui.iconForSettingsDestination
 import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertFalse
@@ -13,6 +14,22 @@ class SettingsHubModelsTest {
         block: SharedSettingsHubInput.() -> SharedSettingsHubInput = { this }
     ): SharedSettingsHubModel {
         return sharedSettingsHubModel(SharedSettingsHubInput(platform = platform).block())
+    }
+
+    @Test
+    fun settingsRowsKeepDistinctReaderIconsAndSearchIdentity() {
+        val hub = model(SharedSettingsPlatform.ANDROID) {
+            copy(unifiedReaderSettings = true, includeReaderToolbar = true, includeCustomFonts = true)
+        }
+        for (parent in listOf(SharedSettingsDestination.FORMATTING_OPTIONS, SharedSettingsDestination.EPUB_TEXT)) {
+            val icons = hub.page(parent).items.mapNotNull { it.destination?.iconForSettingsDestination() }
+            assertEquals(icons.size, icons.distinct().size)
+        }
+        val font = hub.searchResults("custom fonts").single { it.rowAction == SharedSettingsAction.CUSTOM_FONTS }
+        assertEquals(SharedSettingsDestination.FORMATTING_OPTIONS, font.destination)
+        val curl = hub.searchResults("curl").single { it.destination == SharedSettingsDestination.VISUAL_OPTIONS }
+        assertEquals(null, curl.rowAction)
+        assertTrue(SharedSettingsDestination.PARAGRAPH.iconForSettingsDestination().autoMirror)
     }
 
     @Test
