@@ -99,9 +99,13 @@ internal fun EpubSearchField(
 }
 
 @Composable
-private fun SearchLocation(hit: SearchResult, book: BookPaginator?): String {
-    val page by produceState<Int?>(null, book, hit) {
-        value = book?.findStablePageForSearchResult(hit)
+internal fun SearchLocation(hit: SearchResult, book: BookPaginator?, wait: PageWait): String {
+    if (wait != PageWait.NONE) return stringResource(R.string.paginating_stream)
+    // A hit is stable in source space. Its absolute page number only becomes
+    // meaningful once the earlier files have been counted. Drop the previous
+    // result immediately when changing hits or replacing the paginator.
+    val page by androidx.compose.runtime.key(book, hit) {
+        produceState<Int?>(null, book, hit) { value = book?.findStablePageForSearchResult(hit) }
     }
     return page?.let { stringResource(R.string.library_content_search_page, it + 1) }
         ?: stringResource(R.string.library_content_search_chapter, hit.locationInSource + 1)
@@ -111,6 +115,7 @@ private fun SearchLocation(hit: SearchResult, book: BookPaginator?): String {
 internal fun EpubReaderSearchOverlay(
     session: EpubSearchSession,
     book: BookPaginator?,
+    pageWait: PageWait,
     onNavigateResult: (Int) -> Unit,
     onDone: (Int) -> Unit,
     visiblePage: () -> Int,
@@ -172,7 +177,7 @@ internal fun EpubReaderSearchOverlay(
                             Spacer(Modifier.width(20.dp))
                             Column {
                                 Text(hit.locationTitle, style = MaterialTheme.typography.titleMedium)
-                                Text(SearchLocation(hit, book), style = MaterialTheme.typography.bodySmall,
+                                Text(SearchLocation(hit, book, pageWait), style = MaterialTheme.typography.bodySmall,
                                     color = MaterialTheme.colorScheme.onSurfaceVariant)
                                 Spacer(Modifier.height(12.dp))
                                 Text(snippet, style = MaterialTheme.typography.bodyLarge)
@@ -191,12 +196,14 @@ internal fun EpubReaderSearchOverlay(
             Surface(strip().fillMaxWidth()) {
                 Column(Modifier.padding(bottom = bottomInset).semantics { liveRegion = LiveRegionMode.Polite },
                     horizontalAlignment = Alignment.CenterHorizontally) {
-                    val location = if (session.dragged) {
+                    val location = if (pageWait != PageWait.NONE) {
+                        stringResource(R.string.paginating_stream)
+                    } else if (session.dragged) {
                         stringResource(R.string.library_content_search_page, visiblePage() + 1)
                     } else if (session.atOrigin) {
                         session.origin?.pageIndex?.let { stringResource(R.string.library_content_search_page, it + 1) }
                             ?: stringResource(R.string.library_content_search_chapter, (session.origin?.chapterIndex ?: 0) + 1)
-                    } else SearchLocation(hit, book)
+                    } else SearchLocation(hit, book, pageWait)
                     Text(listOf(if (session.atOrigin || session.dragged) "" else hit.locationTitle, location).filter { it.isNotBlank() }
                         .joinToString("  \u00b7  "), Modifier.padding(horizontal = 16.dp, vertical = 8.dp),
                         style = MaterialTheme.typography.bodyMedium, maxLines = 2)

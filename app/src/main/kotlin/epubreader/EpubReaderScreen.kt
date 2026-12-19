@@ -4009,6 +4009,7 @@ internal fun EpubReaderHost(
                 val searchInset = if (epubSliderChromeVisible) with(density) { search.sliderHeightPx.toDp() } else 0.dp
                 Box(modifier = Modifier.fillMaxSize().padding(bottom = searchInset)) {
                     EpubReaderSearchOverlay(
+                        pageWait = pageWaitState,
                         session = search,
                         book = paginator as? BookPaginator,
                         onNavigateResult = searchActions.preview,

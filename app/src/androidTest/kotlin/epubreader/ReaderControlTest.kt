@@ -53,6 +53,20 @@ class ReaderControlTest {
         ui.onNodeWithText(context.getString(io.github.fpqc.doxa.R.string.loading_page)).assertIsDisplayed()
     }
 
+    @Test fun searchLabelsWaitUntilPageCountsAreFinal() {
+        val hit = io.github.fpqc.doxa.shared.SearchResult(
+            4, "River", androidx.compose.ui.text.AnnotatedString("match"), "match", 0, 0
+        )
+        var wait by mutableStateOf(PageWait.COUNTING)
+        ui.setContent { androidx.compose.material3.Text(SearchLocation(hit, null, wait)) }
+        val pending = context.getString(io.github.fpqc.doxa.R.string.paginating_stream)
+        ui.onNodeWithText(pending).assertIsDisplayed()
+        ui.runOnIdle { wait = PageWait.NONE }
+        ui.onNodeWithText(pending).assertDoesNotExist()
+        ui.runOnIdle { wait = PageWait.RESTORING }
+        ui.onNodeWithText(pending).assertIsDisplayed()
+    }
+
     @Test fun compactNamesAreOptionalAndWideValuesStayVisible() {
         val draft = ControlDraft(layout.resize(a))
         val entries = mapOf(
