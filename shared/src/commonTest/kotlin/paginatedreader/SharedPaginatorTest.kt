@@ -54,9 +54,12 @@ class SharedPaginatorTest {
             val actual = styler.styleSource(blocks, budget, workers)
             assertEquals(styled, actual)
             val consumed = mutableListOf<Int>()
-            assertEquals(reference, paginateSourceBlocks(actual, budget, 200, provider, Density(1f)) {
+            val published = mutableListOf<Page>()
+            assertEquals(reference, paginateSourceBlocks(actual, budget, 200, provider, Density(1f),
+                onPageCommitted = { published.add(it) }) {
                 consumed.add(it)
             })
+            assertEquals(reference, published)
             assertEquals(actual.size, consumed.last())
             assertTrue(consumed.zipWithNext().all { (a, b) -> a < b })
             if (budget == 257) assertTrue(consumed.size > 1)
@@ -82,7 +85,11 @@ class SharedPaginatorTest {
                 val batches = blocks.chunked(batchSize).iterator()
                 val queue = ArrayDeque<kotlinx.coroutines.Deferred<List<ContentBlock>>>()
                 var empty = true
-                val actual = paginateReaderPartitions(100, provider, Density(1f)) {
+                val committed = mutableListOf<Page>()
+                val actual = paginateReaderPartitions(100, provider, Density(1f), onPageCommitted = { page ->
+                    assertEquals(expected[committed.size], page)
+                    committed.add(page)
+                }) {
                     while (queue.size < workers && batches.hasNext()) {
                         val batch = batches.next()
                         queue.addLast(async {
@@ -94,6 +101,7 @@ class SharedPaginatorTest {
                     if (empty) emptyList() else queue.removeFirstOrNull()?.await()
                 }
                 assertEquals(expected, actual)
+                assertEquals(actual, committed)
             }
         }
     }

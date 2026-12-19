@@ -29,6 +29,7 @@ suspend fun paginateReaderPartitions(
     density: Density,
     onCutoffDiagnostic: (String) -> Unit = {},
     onPageGapDiagnostic: (String) -> Unit = {},
+    onPageCommitted: (Page) -> Unit = {},
     next: suspend () -> List<ContentBlock>?
 ): List<Page> {
     val pages = mutableListOf<Page>()
@@ -95,7 +96,9 @@ suspend fun paginateReaderPartitions(
                 "blockCount=${currentPageContent.size} blocks=${blockList()}"
         )
         zeroReaderLastBottomMargin(currentPageContent)
-        pages += Page(currentPageContent.toList())
+        val page = Page(currentPageContent.toList())
+        pages += page
+        onPageCommitted(page)
         pageIndex++
         currentPageContent = mutableListOf()
         remainingHeight = pageHeight

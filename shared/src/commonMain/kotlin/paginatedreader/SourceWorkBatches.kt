@@ -20,13 +20,14 @@ internal fun <T> List<T>.readerBatches(budget: Int, weight: (T) -> Int): Sequenc
 suspend fun paginateSourceBlocks(
     blocks: List<ContentBlock>, budget: Int, pageHeight: Int,
     measurementProvider: BlockMeasurementProvider, density: androidx.compose.ui.unit.Density,
+    onPageCommitted: (Page) -> Unit = {},
     onConsumed: (Int) -> Unit = {},
 ): List<Page> {
     val batches = blocks.readerBatches(budget) {
         (it as? TextContentBlock)?.content?.length ?: budget
     }.iterator()
     var handedOut = 0
-    return paginateReaderPartitions(pageHeight, measurementProvider, density) {
+    return paginateReaderPartitions(pageHeight, measurementProvider, density, onPageCommitted = onPageCommitted) {
         // The partition reader asks for more only after draining the previous batch.
         if (handedOut > 0) onConsumed(handedOut)
         if (batches.hasNext()) batches.next().also { handedOut += it.size } else null
