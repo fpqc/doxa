@@ -3921,9 +3921,9 @@ internal fun EpubReaderHost(
                         val bookPaginator = paginator as? BookPaginator
                         val chapterIndex = currentChapterInPaginatedMode
 
-                        if (pageWaitState != PageWait.NONE) {
-                            val started = (paginator as? BookPaginator)?.paginationProgress?.started == true
-                            Text(stringResource(if (started) R.string.paginating_stream else R.string.preparing_stream),
+                        if (!pageWaitState.showFooter()) return@Box
+                        if (pageWaitState == PageWait.COUNTING) {
+                            Text(stringResource(R.string.paginating_stream),
                                 style = MaterialTheme.typography.labelMedium, color = effectiveText.copy(alpha = 0.8f))
                             return@Box
                         }

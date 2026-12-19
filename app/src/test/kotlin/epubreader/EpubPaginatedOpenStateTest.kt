@@ -5,6 +5,12 @@ import org.junit.Assert.assertTrue
 import org.junit.Test
 
 class EpubPaginatedOpenStateTest {
+    @Test fun onlyOneStatusWhileRebuilding() {
+        assertFalse(PageWait.RESTORING.showFooter())
+        assertTrue(PageWait.COUNTING.showFooter())
+        assertTrue(PageWait.NONE.showFooter())
+    }
+
     @Test
     fun `anchor restoration takes precedence over counting and seeking waits for both`() {
         for (counting in listOf(false, true)) {

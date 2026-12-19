@@ -10,6 +10,9 @@ internal fun pageWait(initialized: Boolean, restoring: Boolean, counting: Boolea
     else -> PageWait.NONE
 }
 
+/** The restoring surface already owns the centered status until reading is possible. */
+internal fun PageWait.showFooter() = this != PageWait.RESTORING
+
 internal fun shouldSavePaginatedOpenPosition(
     isPaginatedMode: Boolean,
     hasPaginator: Boolean,

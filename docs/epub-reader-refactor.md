@@ -10,6 +10,8 @@
 
 Architecture, both debug APKs, 1,796 app and 3,223 shared tests passed. Queued Pixel 8 Pro Test #1221 passed all three OverviewTextLayoutTest cases, including the no-jump check. #1216 exercised a 600 to 900 page font resize. #1223 showed the large single-file overview before completion at the same text as page 579/957, then returned to the original source offset 637199. #1227 turned into the next document and back during Auto landscape pagination, retaining pages 3–4 when counts settled. #1228 confirmed that the blank fifth page at that boundary also occurs in the cached canonical pairing, where the same document opens on pages 2–3. These are functional observations, not frame benchmarks.
 
+4. One waiting label at a time. Keep the page information area empty during the initial centered wait. Once the anchor is readable, show “Paginating…” in the footer and use the slider area for progress. The focused open-state and spread tests, debug build and architecture gate passed.
+
 ## Explicit Sync starts on silent pages
 
 In paginated Sync, explicit Play probes forward across confirmed silent spreads and animates directly to the first readable spread. Manual browsing onto an illustration still waits for the next manual turn. Natural playback keeps its one-second dwell. A newer request supersedes a pending jump. Preparation is shared for one layout, cancellable on layout disposal, and shows a dismissible status while the service is starting. Cancelling the request prevents playback but allows the layout to finish preparing for reuse.
