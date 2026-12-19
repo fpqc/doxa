@@ -230,6 +230,33 @@ class ReaderControlTest {
         }
     }
 
+    @Test fun orientationLockHasDistinctShapesAndReportsStateOnBarsAndTiles() {
+        val modes = io.github.fpqc.doxa.ReaderScreenOrientationMode.entries
+        assertEquals(3, modes.map { it.controlIcon }.distinct().size)
+        var mode by mutableStateOf(io.github.fpqc.doxa.ReaderScreenOrientationMode.FOLLOW_SYSTEM)
+        var bar by mutableStateOf(true)
+        var held = 0
+        ui.setContent {
+            MaterialTheme {
+                val action = ReaderAction(a, "Orientation test", mode.controlIcon, mode.title,
+                    checked = mode.isLocked, hold = { held++ }) { mode = mode.toggled(false) }
+                if (bar) BarActions(listOf(action))
+                else ShadeContent(ControlPanel(layout.copy(wide = emptySet()), mapOf(a to action)),
+                    emptyList(), 0.dp, 0, {}, {}, {})
+            }
+        }
+        for (index in 1..2) {
+            val button = ui.onNodeWithContentDescription("Orientation test")
+            button.assertIsOff().performClick()
+            button.assertIsOn()
+            assertEquals(Role.Switch, button.fetchSemanticsNode().config[SemanticsProperties.Role])
+            button.performTouchInput { longClick() }
+            ui.runOnIdle { assertEquals(index, held); assertTrue(mode.isLocked) }
+            button.performClick()
+            ui.runOnIdle { bar = false }
+        }
+    }
+
     @Test fun readAloudHoldDoesNotStartPlaybackInBarsOrShade() {
         var held = 0
         var clicked = 0

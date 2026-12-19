@@ -149,6 +149,8 @@ flowchart TD
 
 **Settings checkpoint 9.** Settings rows and search results share destination-specific icons. Labeled rows retain a single accessible target and Paragraph mirrors in RTL layouts. Architecture and debug APKs, 129 app and 130 shared focused tests and 37 Pixel tests passed including nine settings semantics checks. The preceding signed 48c88ce3 build opened War and Peace in production on the Pixel.
 
+**Settings checkpoint 10.** Quick controls distinguish portrait and landscape locks, stopped and active speech, and active keep-awake and guide states without relying solely on color. Bar orientation reports a switch with a separate hold action. Architecture and debug builds, 129 app, 130 shared and 38 queued Pixel tests passed. Request 1369 opened the shade, previewed the layout, undid it and returned to the original spread.
+
 ### Reader ownership at closeout
 
 | Change | Start here | Host integration |

@@ -151,7 +151,7 @@ private fun Item(
                             if (wide) Row(Modifier.fillMaxWidth().clearAndSetSemantics {},
                                 verticalAlignment = Alignment.CenterVertically) {
                                 WideTileContent(a)
-                            } else Icon(a.icon, null, Modifier.size(24.dp))
+                            } else ControlIcon(a)
                         }
                     }
                 }
@@ -556,7 +556,7 @@ private fun DraggedControl(action: ReaderAction, draft: ControlDraft) {
                 Row(Modifier.fillMaxWidth().padding(horizontal = 10.dp), verticalAlignment = Alignment.CenterVertically) {
                     WideTileContent(action)
                 }
-            } else Icon(action.icon, null, Modifier.size(24.dp))
+            } else ControlIcon(action)
         }
     }
 }

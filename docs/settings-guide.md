@@ -20,7 +20,7 @@ Open **Library → ☰ → Settings** or use the **gear** in the reader shade. B
 
 **Replacement rules work differently.** Enabled global rules still apply when local rules are enabled. From a book, the drawer opens on local rules. Choose global explicitly for a library-wide correction. The warning can be turned back on in Global rules. Use speech rules for pronunciation. Text rules affect displayed words and can require new pages. Save multiple edits in one visit and close the drawer to apply them together.
 
-**Visual options and gestures** are reader preferences. Orientation, spread, page turns and navigation slider visibility stay set across books. Turning off the slider does not remove access to Contents. The reader supplies a shortcut in the shade if Sidebar has no other placement.
+**Visual options and gestures** are reader preferences. Orientation, spread, page turns and navigation slider visibility stay set across books. Turning off the slider does not remove access to Contents. The reader supplies a shortcut in the shade if Table of Contents has no other placement.
 
 ## Where everything lives
 
@@ -69,12 +69,14 @@ The optional bottom bar starts empty to leave more space for the book. Drag a to
 | --- | --- |
 | Search, Aa, Read Aloud | Search the book, reopen the last formatting tab, or start/stop speech respectively. |
 | Visual options, Brightness, Reading mode | Open the matching panel or picker. |
-| Orientation | Lock the current orientation or return to System. Orange indicates a lock. Hold to open the orientation setting. |
+| Orientation | Lock the current orientation or return to System. The phone outline shows portrait or landscape when locked. System shows the rotation symbol. Hold to open the orientation setting. |
 | Bookmark, Keep screen on | Toggle the current bookmark or the reader's keep-awake preference. |
 | Auto-scroll, File information | Start scrolling in vertical mode when speech is idle, or inspect the open file. |
-| Optional tools in Available | Sidebar opens Contents and book navigation. Gestures, Perception lines, Replacements and External Apps open their respective controls. AI opens the reader AI tools where available. |
+| Optional tools in Available | Table of Contents opens book navigation. Gestures, Perception lines and Replacements open their controls. Dictionary and translation opens the app chooser settings. AI opens the reader AI tools where available. |
 
 Open Aa or Replacements from the top bar and the drawer drops down. Open it from the bottom and it slides up. In the shade it comes from the right. The handle sits on the edge nearest the book.
+
+A filled bookmark marks a saved page. Keep Screen On and Perception lines have a check mark when active. The square on Read aloud stops speech. A short tap on Perception lines still opens the reading guides panel.
 
 The circular arrow beside Undo previews the suggested layout. The editor also supports selecting a tool and a destination without dragging. Restoring changes placement, widths and label visibility only.
 

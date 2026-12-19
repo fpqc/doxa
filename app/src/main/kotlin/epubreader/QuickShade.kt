@@ -10,6 +10,7 @@ import androidx.compose.runtime.*
 import androidx.compose.ui.*
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.luminance
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.platform.*
@@ -73,13 +74,16 @@ internal fun BarActions(actions: List<ReaderAction>) {
         key(a.key) {
             if (a.hold != null) {
                 val colors = MaterialTheme.colorScheme
-                Box(Modifier.size(48.dp).semantics { a.value?.let { stateDescription = it } }.clip(RoundedCornerShape(50))
+                Box(Modifier.size(48.dp).semantics {
+                    a.value?.let { stateDescription = it }
+                    a.checked?.let { toggleableState = androidx.compose.ui.state.ToggleableState(it) }
+                }.clip(RoundedCornerShape(50))
                     .background(if (a.active) colors.secondaryContainer else Color.Transparent)
-                    .combinedClickable(enabled = a.enabled, role = Role.Button,
+                    .combinedClickable(enabled = a.enabled, role = if (a.checked != null) Role.Switch else Role.Button,
                         onLongClickLabel = stringResource(a.holdLabel),
                         onLongClick = a.hold, onClick = a.click),
                     contentAlignment = Alignment.Center) {
-                    Icon(a.icon, a.label, tint = when {
+                    ControlIcon(a, a.label, tint = when {
                         !a.enabled -> colors.onSurface.copy(alpha = .38f)
                         a.active -> colors.primary
                         else -> colors.onSurface
@@ -87,16 +91,19 @@ internal fun BarActions(actions: List<ReaderAction>) {
                 }
             } else SharedTooltipIconButton(
                 text = a.label,
-                description = a.value ?: a.label,
+                description = a.value,
                 onClick = a.click, enabled = a.enabled, active = a.active,
                 modifier = Modifier.semantics {
                     contentDescription = a.label
                     a.value?.let { stateDescription = it }
                     if (!a.enabled) disabled()
-                    a.checked?.let { toggleableState = androidx.compose.ui.state.ToggleableState(it) }
+                    a.checked?.let {
+                        role = Role.Switch
+                        toggleableState = androidx.compose.ui.state.ToggleableState(it)
+                    }
                 }
             ) {
-                Icon(a.icon, null, tint = when {
+                ControlIcon(a, tint = when {
                     !a.enabled -> MaterialTheme.colorScheme.onSurface.copy(alpha = .38f)
                     a.active -> MaterialTheme.colorScheme.primary
                     else -> MaterialTheme.colorScheme.onSurface
@@ -139,11 +146,24 @@ internal fun ControlGrid(
 }
 
 @Composable
+internal fun ControlIcon(a: ReaderAction, label: String? = null, tint: Color = LocalContentColor.current) {
+    // Bookmark, rotation and speech already change glyphs. Other active tools need a visible cue too.
+    Box(Modifier.size(24.dp)) {
+        Icon(a.icon, label, Modifier.fillMaxSize(), tint = tint)
+        if (a.active && (a.key == ReaderTool.KEEP_SCREEN_ON.control || a.key == ReaderTool.PERCEPTION_LINES.control)) {
+            Icon(Icons.Default.Check, null, Modifier.align(Alignment.BottomEnd).offset(6.dp, 6.dp).size(14.dp)
+                .background(tint, androidx.compose.foundation.shape.CircleShape).padding(1.dp),
+                tint = if (tint.luminance() > .18f) Color.Black else Color.White)
+        }
+    }
+}
+
+@Composable
 internal fun WideTileContent(a: ReaderAction) {
     val subtitle = a.value ?: a.checked?.let { stringResource(if (it) R.string.qs_on else R.string.qs_off) }
     Box(Modifier.size(44.dp).background(LocalContentColor.current.copy(alpha = .12f),
         androidx.compose.foundation.shape.CircleShape), contentAlignment = Alignment.Center) {
-        Icon(a.icon, null, Modifier.size(24.dp))
+        ControlIcon(a)
     }
     Column(Modifier.padding(start = 8.dp)) {
         Text(a.label, style = MaterialTheme.typography.labelLarge)
@@ -193,7 +213,7 @@ private fun QuickTile(a: ReaderAction, wide: Boolean, labels: Boolean, duration:
                     .padding(horizontal = if (wide) 10.dp else 0.dp, vertical = 10.dp),
                     verticalAlignment = Alignment.CenterVertically,
                     horizontalArrangement = if (wide) Arrangement.Start else Arrangement.Center) {
-                    if (wide) WideTileContent(a) else Icon(a.icon, a.label, Modifier.size(24.dp))
+                    if (wide) WideTileContent(a) else ControlIcon(a, a.label)
                 }
             }
             if (!wide && labels) CompactLabel(a.label)

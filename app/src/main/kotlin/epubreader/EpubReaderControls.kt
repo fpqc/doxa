@@ -168,15 +168,15 @@ typealias ReaderTool = io.github.fpqc.doxa.shared.ReaderTool
 
 val ReaderTool.titleRes: Int
     @StringRes get() = when (this) {
-        ReaderTool.DICTIONARY -> R.string.tool_external_apps
+        ReaderTool.DICTIONARY -> R.string.settings_hub_lookup
         ReaderTool.THEME -> R.string.tooltip_theme_desc
         ReaderTool.BRIGHTNESS -> R.string.tool_brightness
         ReaderTool.SLIDER -> R.string.tool_navigation_slider
-        ReaderTool.TOC -> R.string.tool_sidebar
+        ReaderTool.TOC -> R.string.content_desc_table_of_contents
         ReaderTool.FORMAT -> R.string.content_desc_text_formatting
         ReaderTool.SEARCH -> R.string.action_search
         ReaderTool.AI_FEATURES -> R.string.ai_features_title
-        ReaderTool.TTS_CONTROLS -> R.string.tool_tts_controls
+        ReaderTool.TTS_CONTROLS -> R.string.action_read_aloud
         ReaderTool.FILE_INFO -> R.string.file_information
         ReaderTool.READING_MODE -> R.string.tool_reading_mode
         ReaderTool.BOOKMARK -> R.string.content_desc_bookmark
@@ -386,10 +386,7 @@ internal fun EpubReaderTopBar(
             picker = ReaderTool.READING_MODE.control
         }
         addTool(ReaderTool.BRIGHTNESS, click = onOpenBrightness)
-        addTool(ReaderTool.SCREEN_ORIENTATION, when (orientation) {
-            ReaderScreenOrientationMode.FOLLOW_SYSTEM -> ReaderTool.SCREEN_ORIENTATION.control.editorIcon()
-            else -> Icons.Default.Lock
-        }, value = when (orientation) {
+        addTool(ReaderTool.SCREEN_ORIENTATION, orientation.controlIcon, value = when (orientation) {
             ReaderScreenOrientationMode.FOLLOW_SYSTEM -> R.string.app_theme_mode_system
             ReaderScreenOrientationMode.PORTRAIT -> R.string.reader_locked_portrait
             ReaderScreenOrientationMode.LANDSCAPE -> R.string.reader_locked_landscape
@@ -412,11 +409,12 @@ internal fun EpubReaderTopBar(
         addTool(ReaderTool.FILE_INFO, click = onOpenFileInfo)
         addTool(ReaderTool.SEARCH, click = onToggleSearch)
         addTool(ReaderTool.FORMAT, click = onToggleFormat)
-        addTool(ReaderTool.TTS_CONTROLS, if (isTtsActive) SharedReaderIcons.Close else ReaderTool.TTS_CONTROLS.control.editorIcon(),
-            label = if (isTtsActive) R.string.content_desc_stop_tts else ReaderTool.TTS_CONTROLS.titleRes,
+        addTool(ReaderTool.TTS_CONTROLS, if (isTtsActive) Icons.Default.Stop else ReaderTool.TTS_CONTROLS.control.editorIcon(),
+            label = if (isTtsActive) R.string.menu_stop_reading else ReaderTool.TTS_CONTROLS.titleRes,
             enabled = isTtsActive || readAloudAvailability == SharedReaderTtsAvailability.AVAILABLE,
             active = isTtsActive, hold = onOpenTtsSettings, click = onToggleTts)
         addTool(ReaderTool.PERCEPTION_LINES,
+            value = if (perceptionLinesVisible) R.string.qs_on else R.string.qs_off,
             active = perceptionLinesVisible, click = onOpenPerceptionLines)
         addTool(ReaderTool.TOC, click = onOpenDrawer)
         addTool(ReaderTool.DICTIONARY, click = onOpenDictionarySettings)
