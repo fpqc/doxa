@@ -893,48 +893,6 @@ fun AutoScrollControls(
     )
 }
 
-@OptIn(ExperimentalMaterial3Api::class)
-@Composable
-fun CustomizeToolsSheet(
-    hiddenTools: Set<String>,
-    toolOrder: List<ReaderTool>,
-    bottomTools: Set<String>,
-    onUpdate: (Set<String>) -> Unit,
-    onOrderUpdate: (List<ReaderTool>) -> Unit,
-    onPlacementUpdate: (Set<String>) -> Unit,
-    onDismiss: () -> Unit
-) {
-    val context = LocalContext.current
-    io.github.fpqc.doxa.shared.ui.SharedEpubToolbarCustomizationDialog(
-        defaults = epubReaderToolbarPreferences(defaultReaderHiddenTools(), defaultReaderToolOrder(), defaultReaderBottomTools()),
-        hiddenToolIds = hiddenTools.mapNotNullTo(mutableSetOf()) { ReaderTool.fromId(it)?.id },
-        toolOrder = toolOrder,
-        bottomToolIds = bottomTools.mapNotNullTo(mutableSetOf()) { ReaderTool.fromId(it)?.id },
-        toolbarTools = epubToolbarTools,
-        availableTools = ReaderTool.entries.toSet(),
-        labels = io.github.fpqc.doxa.shared.ui.SharedEpubToolbarCustomizationLabels(
-            title = stringResource(R.string.title_customize_toolbar),
-            reset = stringResource(R.string.action_reset),
-            close = stringResource(R.string.action_close),
-            topBar = stringResource(R.string.toolbar_top_bar),
-            bottomBar = stringResource(R.string.toolbar_bottom_bar),
-            hiddenTools = stringResource(R.string.toolbar_hidden_tools),
-            dropToolsHere = stringResource(R.string.toolbar_drop_tools_here),
-            moreMenu = stringResource(R.string.toolbar_more_menu),
-        ),
-        toolTitle = { context.getString(it.titleRes) },
-        onHiddenToolsUpdate = { ids ->
-            onUpdate(ids.mapNotNullTo(mutableSetOf()) { ReaderTool.fromId(it)?.name })
-        },
-        onToolOrderUpdate = onOrderUpdate,
-        onBottomToolsUpdate = { ids ->
-            onPlacementUpdate(ids.mapNotNullTo(mutableSetOf()) { ReaderTool.fromId(it)?.name })
-        },
-        onDismiss = onDismiss,
-        toolIcon = { ToolPreviewIcon(it) },
-    )
-}
-
 @Composable
 private fun ToolPreviewIcon(tool: ReaderTool, isSliderActive: Boolean = false) {
     val title = stringResource(tool.titleRes)

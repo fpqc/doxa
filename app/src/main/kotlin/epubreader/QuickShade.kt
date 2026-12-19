@@ -137,8 +137,8 @@ private fun QuickTile(a: ReaderAction, wide: Boolean, close: () -> Unit) {
     ) {
         Surface(
             shape = RoundedCornerShape(radius),
-            color = if (a.active) colors.primary else colors.surfaceContainerHighest,
-            contentColor = (if (a.active) colors.onPrimary else colors.onSurface).copy(alpha = disabled),
+            color = if (a.active && a.enabled) colors.primary else colors.surfaceContainerHighest,
+            contentColor = (if (a.active && a.enabled) colors.onPrimary else colors.onSurface).copy(alpha = disabled),
         ) {
             Row(Modifier.fillMaxWidth().heightIn(min = 72.dp).then(interaction)
                 .padding(horizontal = if (wide) 12.dp else 0.dp, vertical = 10.dp),

@@ -658,9 +658,7 @@ internal fun EpubReaderHost(
     var lastKnownLocator by lastKnownLocatorState
 
     val bottomPadding = WindowInsets.navigationBars.asPaddingValues().calculateBottomPadding()
-    val controlLayout = remember(dictTools.hiddenTools, dictTools.toolOrder, dictTools.bottomTools) {
-        ControlStore(context).load { epubReaderToolbarPreferences(dictTools.hiddenTools, dictTools.toolOrder, dictTools.bottomTools) }
-    }
+    val controlLayout = dictTools.controls
     val barSpace = rememberBarSpace()
     val bottomBarTools = controlLayout.fit(barSpace)[Place.BOTTOM]
     val bottomChromePadding = bottomPadding + if (bottomBarTools.isEmpty()) 0.dp else SharedReaderEpubBottomBarHeight
@@ -4190,6 +4188,15 @@ internal fun EpubReaderHost(
                     tabStrip = textTabStrip,
                 )
 
+                if (dictTools.showCustomizeToolsSheet) {
+                    ControlEditor(
+                        epubBook.title, controlPanel.copy(layout = controlLayout),
+                        rememberBarSpace(mediaOverlaySession != null),
+                        close = { dictTools.showCustomizeToolsSheet = false },
+                        save = dictTools::saveControls,
+                    )
+                }
+
                 val autoScrollPadding = rememberAnimatedDpState(
                     targetValue = if (showBars) (bottomChromePadding + 16.dp) else 32.dp,
                     durationMillis = motionPolicy.durationMillis(200),
@@ -4641,27 +4648,6 @@ internal fun EpubReaderHost(
             save = viewModel::saveAnnotationExport,
             error = { viewModel.showBanner(context.getString(it), isError = true) },
         )
-
-        if (dictTools.showCustomizeToolsSheet) {
-            CustomizeToolsSheet(
-                hiddenTools = dictTools.hiddenTools,
-                toolOrder = dictTools.toolOrder,
-                bottomTools = dictTools.bottomTools,
-                onUpdate = { newHiddenSet ->
-                    dictTools.hiddenTools = newHiddenSet
-                    saveHiddenTools(context, newHiddenSet)
-                },
-                onOrderUpdate = { newOrder ->
-                    dictTools.toolOrder = newOrder
-                    saveToolOrder(context, newOrder)
-                },
-                onPlacementUpdate = { newBottomTools ->
-                    dictTools.bottomTools = newBottomTools
-                    saveBottomTools(context, newBottomTools)
-                },
-                onDismiss = { dictTools.showCustomizeToolsSheet = false }
-            )
-        }
 
         if (showBrightnessSheet) {
             ReaderBrightnessSheet(

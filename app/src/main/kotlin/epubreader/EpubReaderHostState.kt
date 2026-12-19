@@ -149,6 +149,14 @@ internal class EpubReaderDictionaryToolsState(context: Context) {
     var toolOrder by mutableStateOf(loadToolOrder(context))
     var bottomTools by mutableStateOf(loadBottomTools(context))
     var showCustomizeToolsSheet by mutableStateOf(false)
+    private val store = ControlStore(context)
+    var controls by mutableStateOf(store.load { epubReaderToolbarPreferences(hiddenTools, toolOrder, bottomTools) })
+        private set
+
+    fun saveControls(next: ControlLayout) {
+        store.save(next)
+        controls = next
+    }
 }
 
 @Composable
