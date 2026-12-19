@@ -41,7 +41,7 @@ Use the open book for search, Contents, bookmarks, file information and annotati
 
 ## Suggested layout for text books
 
-Existing arrangements stay in place. The gear opens the app menu. The pencil changes tool placement. New layouts start with compact labels visible. Turn them off in the editor for an icon-only compact grid. Wide tiles keep their labels.
+Existing arrangements stay in place. The gear opens the app menu. The pencil changes tool placement. New layouts start with compact labels visible. Turn off **Show labels in shade** and tap **Done** for an icon-only compact grid. The editor always shows compact tool names and Cancel discards the change. Wide tiles keep their labels.
 
 ```text
 ←  Book title                  Search   Aa   Read Aloud   ⋮

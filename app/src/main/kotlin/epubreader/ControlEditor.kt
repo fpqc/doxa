@@ -166,7 +166,8 @@ private fun Item(
                     ) { d.resize(key) }
                 }
             }
-            if (tile && !wide && d.layout.compactLabels) CompactLabel(a.label)
+            // Keep labels and drop targets stable while the shade preference is a draft.
+            if (tile && !wide) CompactLabel(a.label)
             if (!placed) Text(a.label, Modifier.padding(top = 4.dp), textAlign = TextAlign.Center,
                 style = MaterialTheme.typography.labelSmall)
         }

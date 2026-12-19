@@ -329,8 +329,16 @@ class ReaderControlTest {
         }
         val context = androidx.test.platform.app.InstrumentationRegistry.getInstrumentation().targetContext
         val toggle = ui.onNodeWithText(context.getString(io.github.fpqc.doxa.R.string.qs_compact_labels))
+        val compact = ui.onNodeWithContentDescription("Small")
+        val before = compact.fetchSemanticsNode().boundsInRoot
+        // The 72 dp icon surface must already have its name below it when the saved switch is off.
+        assertTrue(before.height > with(ui.density) { 72.dp.toPx() })
         toggle.assertIsOff().performClick()
         toggle.assertIsOn()
+        assertEquals(before, compact.fetchSemanticsNode().boundsInRoot)
+        toggle.performClick().assertIsOff()
+        assertEquals(before, compact.fetchSemanticsNode().boundsInRoot)
+        toggle.performClick().assertIsOn()
         ui.onNodeWithText(context.getString(io.github.fpqc.doxa.R.string.action_done)).performClick()
         val small = ui.onNodeWithContentDescription("Small")
         val labelled = small.assertIsDisplayed().fetchSemanticsNode().boundsInRoot.height
