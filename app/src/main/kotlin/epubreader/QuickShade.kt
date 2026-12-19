@@ -147,6 +147,7 @@ private fun QuickTile(a: ReaderAction, wide: Boolean, duration: Int, close: () -
             contentColor = ink.copy(alpha = disabled),
         ) {
             Row(Modifier.fillMaxWidth().heightIn(min = 72.dp).then(interaction)
+                .semantics { if (!wide) a.value?.let { stateDescription = it } }
                 .padding(horizontal = if (wide) 12.dp else 0.dp, vertical = 10.dp),
                 verticalAlignment = Alignment.CenterVertically,
                 horizontalArrangement = if (wide) Arrangement.Start else Arrangement.Center) {
@@ -181,35 +182,42 @@ internal fun QuickShade(
     edit: () -> Unit,
     settings: () -> Unit,
 ) {
-    ReaderWindow(close) {
-        val slide = remember { Animatable(1f) }
-        LaunchedEffect(Unit) { slide.animateTo(0f, tween(duration)) }
-        Box(Modifier.fillMaxSize()) {
-            Box(Modifier.matchParentSize().clickable(
-                interactionSource = null, indication = null, onClick = close
-            ).clearAndSetSemantics {})
-            Surface(
-                modifier = Modifier.align(AbsoluteAlignment.TopRight).fillMaxWidth(.5f).fillMaxHeight()
-                    .padding(top = top).graphicsLayer { translationX = size.width * slide.value }
-                    .testTag("ReaderQuickShade"),
-                shadowElevation = 12.dp,
-                color = MaterialTheme.colorScheme.surfaceContainer,
-            ) {
-                Column(Modifier.windowInsetsPadding(WindowInsets.safeDrawing.only(
-                    WindowInsetsSides.Bottom + WindowInsetsSides.Right)).padding(horizontal = 8.dp)) {
-                    Column(Modifier.weight(1f).verticalScroll(rememberScrollState()).padding(vertical = 8.dp)) {
-                        ControlGrid(panel.at(Place.SHADE) + extras, panel.layout.wide + extras.map { it.key }) { a, wide ->
-                            QuickTile(a, wide, duration, close)
-                        }
+    ReaderWindow(close) { ShadeContent(panel, extras, top, duration, close, edit, settings) }
+}
+
+@Composable
+internal fun ShadeContent(
+    panel: ControlPanel, extras: List<ReaderAction>, top: Dp, duration: Int,
+    close: () -> Unit, edit: () -> Unit, settings: () -> Unit,
+) {
+    val slide = remember { Animatable(1f) }
+    LaunchedEffect(Unit) { slide.animateTo(0f, tween(duration)) }
+    val title = stringResource(R.string.qs_shade)
+    Box(Modifier.fillMaxSize().semantics { paneTitle = title }) {
+        Box(Modifier.matchParentSize().clickable(
+            interactionSource = null, indication = null, onClick = close
+        ).clearAndSetSemantics {})
+        Surface(
+            modifier = Modifier.align(AbsoluteAlignment.TopRight).fillMaxWidth(.5f).fillMaxHeight()
+                .padding(top = top).graphicsLayer { translationX = size.width * slide.value }
+                .testTag("ReaderQuickShade"),
+            shadowElevation = 12.dp,
+            color = MaterialTheme.colorScheme.surfaceContainer,
+        ) {
+            Column(Modifier.windowInsetsPadding(WindowInsets.safeDrawing.only(
+                WindowInsetsSides.Bottom + WindowInsetsSides.Right)).padding(horizontal = 8.dp)) {
+                Column(Modifier.weight(1f).verticalScroll(rememberScrollState()).padding(vertical = 8.dp)) {
+                    ControlGrid(panel.at(Place.SHADE) + extras, panel.layout.wide + extras.map { it.key }) { a, wide ->
+                        QuickTile(a, wide, duration, close)
                     }
-                    HorizontalDivider()
-                    Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
-                        IconButton(onClick = { close(); edit() }) {
-                            Icon(Icons.Default.Edit, stringResource(R.string.qs_edit))
-                        }
-                        IconButton(onClick = { close(); settings() }) {
-                            Icon(Icons.Default.Settings, stringResource(R.string.qs_settings))
-                        }
+                }
+                HorizontalDivider()
+                Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
+                    IconButton(onClick = { close(); edit() }) {
+                        Icon(Icons.Default.Edit, stringResource(R.string.qs_edit))
+                    }
+                    IconButton(onClick = { close(); settings() }) {
+                        Icon(Icons.Default.Settings, stringResource(R.string.qs_settings))
                     }
                 }
             }

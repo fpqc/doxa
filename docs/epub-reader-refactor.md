@@ -47,8 +47,8 @@ flowchart TD
     N --> O["Unify the settings menu and entry points"]
     classDef done fill:#d9f4ea,stroke:#14876b,color:#083e32
     classDef next fill:#ffebcc,stroke:#c46b0c,color:#6b3806,stroke-width:3px
-    class A,B,C,D,E,F,G,L,P,T,R,X,Y,V,Q,U,W,H,I,J,K done
-    class M next
+    class A,B,C,D,E,F,G,L,P,T,R,X,Y,V,Q,U,W,H,I,J,K,M done
+    class N next
 ```
 
 1. **TOC destinations.** EpubTocJump owns row fallback, source markers and native landing lookup. Only missing documents allow parent or adjacent rows. Exact offsets win, vertical can use inline anchors and paginated can land on a page start. The screen owns the current paginator check, scroll, overlay lifetime, spread mapping and jump history. A suspended lookup cannot apply to a replacement paginator or a changed mode. Screen budget reduced from 5,567 to 5,508 lines.

@@ -275,7 +275,7 @@ private fun ControlList(
         }
     }
     Column(modifier) {
-        Text(p.title(), Modifier.padding(horizontal = 6.dp, vertical = 6.dp), style = MaterialTheme.typography.titleSmall)
+        Text(p.title(), Modifier.padding(horizontal = 6.dp, vertical = 6.dp), maxLines = 1, overflow = TextOverflow.Ellipsis, style = MaterialTheme.typography.titleSmall)
         Box(Modifier.fillMaxSize().destination(d, p).clip(shape)
             .background(colors.surfaceContainer).border(1.5.dp, border, shape)
             .verticalScroll(scroll).padding(8.dp)) {
@@ -296,7 +296,11 @@ private fun ControlList(
 }
 
 @Composable
-private fun EditAction(icon: ImageVector, label: String, click: () -> Unit) {
+private fun EditAction(icons: Boolean, icon: ImageVector, label: String, click: () -> Unit) {
+    if (icons) {
+        IconButton(onClick = click) { Icon(icon, label) }
+        return
+    }
     Column(Modifier.clickable(onClick = click).padding(horizontal = 8.dp, vertical = 6.dp),
         horizontalAlignment = Alignment.CenterHorizontally) {
         Icon(icon, null, Modifier.background(MaterialTheme.colorScheme.surfaceContainerHighest,
@@ -324,71 +328,84 @@ internal fun ControlEditor(
     }
     val current = ControlPanel(d.layout, panel.entries)
     ReaderWindow(cancel) {
-        Surface(Modifier.fillMaxSize()) {
-            BoxWithConstraints(Modifier.fillMaxSize()) {
-                val compact = maxHeight < 540.dp
-                val colors = MaterialTheme.colorScheme
-                val selected = d.selected?.let { panel.entries[it] }
-                Column(Modifier.fillMaxSize().safeDrawingPadding()) {
-                    Row(Modifier.fillMaxWidth().padding(horizontal = 4.dp), verticalAlignment = Alignment.CenterVertically) {
-                        TextButton(onClick = cancel) { Text(stringResource(R.string.action_cancel)) }
-                        Text(stringResource(R.string.qs_edit), Modifier.weight(1f), textAlign = TextAlign.Center,
-                            maxLines = 1, overflow = TextOverflow.Ellipsis, style = MaterialTheme.typography.titleMedium)
-                        IconButton(onClick = d::undo, enabled = d.canUndo) {
-                            Icon(Icons.AutoMirrored.Filled.Undo, stringResource(R.string.qs_undo))
-                        }
-                        Button(onClick = { save(panel.layout.withEdits(d.layout)); close() }) { Text(stringResource(R.string.action_done)) }
-                    }
-                    ControlBar(Place.TOP, current, d, space, title, compact)
-                    Row(Modifier.weight(1f).padding(horizontal = 8.dp), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                        ControlList(Modifier.weight(1f), Place.AVAILABLE, current, d, space)
-                        ControlList(Modifier.weight(1f), Place.SHADE, current, d, space)
-                    }
-                    ControlBar(Place.BOTTOM, current, d, space, title, compact)
-                    Row(Modifier.fillMaxWidth().heightIn(min = 64.dp).background(colors.surfaceContainer)
-                        .padding(horizontal = 8.dp), verticalAlignment = Alignment.CenterVertically) {
-                        if (selected != null) {
-                            val p = d.layout.home(selected.key)
-                            Column(Modifier.weight(1f).semantics { liveRegion = LiveRegionMode.Polite }) {
-                                Text(selected.label, maxLines = 2, overflow = TextOverflow.Ellipsis,
-                                    style = MaterialTheme.typography.labelLarge)
-                                val dest = d.target
-                                val swap = dest?.swap?.let { panel.entries[it] }
-                                Text(when {
-                                    swap != null -> stringResource(R.string.qs_swap, swap.label)
-                                    dest != null -> stringResource(R.string.qs_drop, dest.place.title())
-                                    else -> p.title()
-                                }, color = colors.primary, style = MaterialTheme.typography.labelSmall)
-                            }
-                            if (d.grabbed == null) {
-                                if (p == Place.SHADE) EditAction(Icons.Default.SwapHoriz,
-                                    stringResource(if (selected.key in d.layout.wide) R.string.qs_shrink else R.string.qs_expand)
-                                ) { d.resize(selected.key) }
-                                EditAction(Icons.Default.ImportExport, stringResource(R.string.qs_move)) {
-                                    d.chooser = selected.key
-                                }
-                                if (p != Place.AVAILABLE) EditAction(Icons.Default.Remove,
-                                    stringResource(R.string.action_remove)) {
-                                    d.move(selected.key, Placement(Place.AVAILABLE, 0), space)
-                                }
-                            }
-                        } else Text(stringResource(R.string.qs_hint), style = MaterialTheme.typography.bodyMedium)
-                    }
-                }
-                d.grabbed?.let { c ->
-                    val a = panel.entries.getValue(c)
-                    Box(Modifier.absoluteOffset { IntOffset(d.point.x.roundToInt() - 30.dp.roundToPx(),
-                        d.point.y.roundToInt() - 70.dp.roundToPx()) }.size(60.dp)
-                        .background(colors.primary, RoundedCornerShape(30.dp)), contentAlignment = Alignment.Center) {
-                        Icon(a.icon, null, tint = colors.onPrimary)
-                    }
-                }
-            }
-        }
+        EditorContent(title, current, space, d, cancel) { save(panel.layout.withEdits(d.layout)); close() }
         MoveDialog(d, current, space)
         if (discard) AlertDialog(onDismissRequest = { discard = false },
             title = { Text(stringResource(R.string.qs_discard)) },
             confirmButton = { TextButton(onClick = close) { Text(stringResource(R.string.qs_discard_action)) } },
             dismissButton = { TextButton(onClick = { discard = false }) { Text(stringResource(R.string.action_cancel)) } })
+    }
+}
+
+@Composable
+internal fun EditorContent(
+    title: String, current: ControlPanel, space: BarSpace, d: ControlDraft, cancel: () -> Unit, commit: () -> Unit,
+) {
+    val editorName = stringResource(R.string.qs_edit)
+    Surface(Modifier.fillMaxSize().semantics { paneTitle = editorName }) {
+        BoxWithConstraints(Modifier.fillMaxSize()) {
+            val compact = maxHeight < 540.dp
+            val icons = compact || maxWidth < 360.dp || LocalDensity.current.fontScale > 1.25f
+            val colors = MaterialTheme.colorScheme
+            val selected = d.selected?.let { current.entries[it] }
+            Column(Modifier.fillMaxSize().safeDrawingPadding()) {
+                Row(Modifier.fillMaxWidth().padding(horizontal = 4.dp), verticalAlignment = Alignment.CenterVertically) {
+                    if (icons) IconButton(onClick = cancel) {
+                        Icon(Icons.Default.Close, stringResource(R.string.action_cancel))
+                    } else TextButton(onClick = cancel) { Text(stringResource(R.string.action_cancel)) }
+                    Text(stringResource(R.string.qs_edit), Modifier.weight(1f), textAlign = TextAlign.Center,
+                        maxLines = 1, overflow = TextOverflow.Ellipsis, style = MaterialTheme.typography.titleMedium)
+                    IconButton(onClick = d::undo, enabled = d.canUndo) {
+                        Icon(Icons.AutoMirrored.Filled.Undo, stringResource(R.string.qs_undo))
+                    }
+                    if (icons) IconButton(onClick = commit) {
+                        Icon(Icons.Default.Check, stringResource(R.string.action_done))
+                    } else Button(onClick = commit) { Text(stringResource(R.string.action_done)) }
+                }
+                ControlBar(Place.TOP, current, d, space, title, compact)
+                Row(Modifier.weight(1f).padding(horizontal = 8.dp), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                    ControlList(Modifier.weight(1f), Place.AVAILABLE, current, d, space)
+                    ControlList(Modifier.weight(1f), Place.SHADE, current, d, space)
+                }
+                ControlBar(Place.BOTTOM, current, d, space, title, compact)
+                Row(Modifier.fillMaxWidth().heightIn(min = if (compact) 48.dp else 64.dp).background(colors.surfaceContainer)
+                    .padding(horizontal = 8.dp), verticalAlignment = Alignment.CenterVertically) {
+                    if (selected != null) {
+                        val p = d.layout.home(selected.key)
+                        Column(Modifier.weight(1f).semantics { liveRegion = LiveRegionMode.Polite }) {
+                            Text(selected.label, maxLines = if (icons) 1 else 2, overflow = TextOverflow.Ellipsis,
+                                style = MaterialTheme.typography.labelLarge)
+                            val dest = d.target
+                            val swap = dest?.swap?.let { current.entries[it] }
+                            Text(when {
+                                swap != null -> stringResource(R.string.qs_swap, swap.label)
+                                dest != null -> stringResource(R.string.qs_drop, dest.place.title())
+                                else -> p.title()
+                            }, maxLines = 1, overflow = TextOverflow.Ellipsis, color = colors.primary, style = MaterialTheme.typography.labelSmall)
+                        }
+                        if (d.grabbed == null) {
+                            if (p == Place.SHADE) EditAction(icons, Icons.Default.SwapHoriz,
+                                stringResource(if (selected.key in d.layout.wide) R.string.qs_shrink else R.string.qs_expand)
+                            ) { d.resize(selected.key) }
+                            EditAction(icons, Icons.Default.ImportExport, stringResource(R.string.qs_move)) {
+                                d.chooser = selected.key
+                            }
+                            if (p != Place.AVAILABLE) EditAction(icons, Icons.Default.Remove,
+                                stringResource(R.string.action_remove)) {
+                                d.move(selected.key, Placement(Place.AVAILABLE, 0), space)
+                            }
+                        }
+                    } else Text(stringResource(R.string.qs_hint), maxLines = if (compact) 1 else 2, overflow = TextOverflow.Ellipsis, style = MaterialTheme.typography.bodyMedium)
+                }
+            }
+            d.grabbed?.let { c ->
+                val a = current.entries.getValue(c)
+                Box(Modifier.absoluteOffset { IntOffset(d.point.x.roundToInt() - 30.dp.roundToPx(),
+                    d.point.y.roundToInt() - 70.dp.roundToPx()) }.size(60.dp)
+                    .background(colors.primary, RoundedCornerShape(30.dp)), contentAlignment = Alignment.Center) {
+                    Icon(a.icon, null, tint = colors.onPrimary)
+                }
+            }
+        }
     }
 }

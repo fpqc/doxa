@@ -6,7 +6,16 @@ import androidx.compose.material3.MaterialTheme
 import androidx.compose.runtime.*
 import androidx.compose.ui.test.*
 import androidx.compose.ui.test.junit4.createComposeRule
-import androidx.compose.ui.unit.dp
+import androidx.compose.foundation.layout.*
+import androidx.compose.material3.darkColorScheme
+import androidx.compose.material3.lightColorScheme
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.ui.platform.LocalLayoutDirection
+import androidx.compose.ui.platform.testTag
+import androidx.compose.ui.unit.*
+import androidx.compose.ui.semantics.SemanticsProperties
+import androidx.compose.ui.semantics.Role
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import org.junit.Assert.*
 import org.junit.Rule
@@ -92,5 +101,78 @@ class ReaderControlTest {
         ui.onNodeWithText("Picker").performClick()
         ui.onNodeWithTag("ReaderQuickShade").assertDoesNotExist()
         assertEquals(2, pressed)
+    }
+
+    private val context get() = androidx.test.platform.app.InstrumentationRegistry.getInstrumentation().targetContext
+    private val controls = List(16) { Control("fixture.$it") }
+    private val longLayout = ControlLayout(Place.entries.associateWith {
+        if (it == Place.SHADE) controls else emptyList()
+    }, controls.drop(1).toSet())
+    private val longPanel = ControlPanel(longLayout, controls.associateWith {
+        ReaderAction(it, if (it == controls[1]) "Lautst\u00e4rketasten zum Umblättern verwenden" else it.id,
+            Icons.Default.Info, value = "Reader value", checked = if (it == controls[0]) true else null) {}
+    })
+
+    @Test fun halfWindowAndAccessibleControlsSurviveLargeTextAndRtl() {
+        var width by mutableIntStateOf(360)
+        var rtl by mutableStateOf(false)
+        var edits = 0
+        var settings = 0
+        ui.setContent {
+            CompositionLocalProvider(LocalDensity provides Density(1f, if (rtl) 2f else 1f),
+                LocalLayoutDirection provides if (rtl) LayoutDirection.Rtl else LayoutDirection.Ltr) {
+                MaterialTheme(colorScheme = if (rtl) darkColorScheme() else lightColorScheme()) {
+                    Box(Modifier.requiredSize(width.dp, 320.dp).consumeWindowInsets(WindowInsets.safeDrawing)
+                        .testTag("window")) {
+                        key(width, rtl) {
+                            ShadeContent(longPanel, emptyList(), 48.dp, 0, {}, { edits++ }, { settings++ })
+                        }
+                    }
+                }
+            }
+        }
+        val widths = listOf(360, 412, 432, 321, 801)
+        for (reverse in listOf(false, true)) for (w in widths) {
+            ui.runOnIdle { width = w; rtl = reverse }
+            val frame = ui.onNodeWithTag("window").fetchSemanticsNode().boundsInRoot
+            val shade = ui.onNodeWithTag("ReaderQuickShade").fetchSemanticsNode().boundsInRoot
+            assertEquals(w.toFloat(), frame.width, .1f)
+            assertEquals(frame.center.x, shade.left, .51f)
+            assertEquals(frame.right, shade.right, .1f)
+            ui.onNodeWithContentDescription(controls.first().id).assertIsOn()
+                .assert(SemanticsMatcher.expectValue(SemanticsProperties.Role, Role.Switch))
+                .assert(SemanticsMatcher.expectValue(SemanticsProperties.StateDescription, "Reader value"))
+            ui.onNodeWithText(controls.last().id).performScrollTo().assertIsDisplayed()
+            ui.onNodeWithContentDescription(context.getString(io.github.fpqc.doxa.R.string.qs_edit))
+                .assertIsDisplayed().performClick()
+            ui.onNodeWithContentDescription(context.getString(io.github.fpqc.doxa.R.string.qs_settings))
+                .assertIsDisplayed().performClick()
+        }
+        ui.runOnIdle { assertEquals(10, edits); assertEquals(10, settings) }
+    }
+
+    @Test fun shortEditorKeepsBothBarsAndNonDragActionsAccessible() {
+        val draft = ControlDraft(longLayout)
+        draft.selected = controls.first()
+        var saved = false
+        ui.setContent {
+            CompositionLocalProvider(LocalDensity provides Density(1f, 2f),
+                LocalLayoutDirection provides LayoutDirection.Rtl) {
+                MaterialTheme {
+                    Box(Modifier.requiredSize(321.dp, 340.dp).consumeWindowInsets(WindowInsets.safeDrawing)) {
+                        EditorContent("Reader", longPanel.copy(layout = draft.layout), BarSpace(1, 6), draft, {}, { saved = true })
+                    }
+                }
+            }
+        }
+        ui.onAllNodesWithContentDescription(context.getString(io.github.fpqc.doxa.R.string.qs_add))
+            .assertCountEquals(7).apply { onFirst().assertIsDisplayed(); onLast().assertIsDisplayed() }
+        ui.onNodeWithContentDescription(context.getString(io.github.fpqc.doxa.R.string.qs_expand))
+            .assertIsDisplayed().performClick()
+        ui.onNodeWithContentDescription(controls.first().id).assertIsSelected()
+            .assert(SemanticsMatcher.expectValue(SemanticsProperties.StateDescription, "1 × 2"))
+        ui.onNodeWithContentDescription(context.getString(io.github.fpqc.doxa.R.string.qs_move)).assertIsDisplayed()
+        ui.onNodeWithContentDescription(context.getString(io.github.fpqc.doxa.R.string.action_done)).performClick()
+        ui.runOnIdle { assertTrue(saved) }
     }
 }
