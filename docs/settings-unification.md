@@ -1,0 +1,246 @@
+# Doxa settings and reader tools
+
+Proposal for Android at `6944e431`. No preferences, layouts or defaults have changed. The inventory covers user choices and commands, including the ones accessible only inside a book. File contents, credentials, positions, caches, migration flags and transient dialog state are outside the catalogue.
+
+## Where readers enter
+
+Today the Android OSS root has EPUB & Text, PDF & Comics, App & Library, Speech & AI, Storage & Privacy and Help & About. Sync & Account is conditional. Keep a single searchable root. Put format-specific options inside their respective subject areas and use text and PDF labels where they differ.
+
+The library overflow → Settings and reader shade → gear both open the existing searchable **Settings** root. Keep that destination and its search field. A reader tile can open the relevant control directly over the book. Its details link takes you to the corresponding section in Settings. Back returns by the actual entry path, preserving the book, search, selection, playback and reading position.
+
+The main menu edits defaults for general preferences. Formatting options opens in Local Format when a book is in context. Without a book, show Global Format explicitly. The reader shows the effective value and its scope. For example, a book with custom margins can still inherit a new theme. Use **Use default** to remove an override and **Make default** for the reverse operation. Never promote an override on dismissal. Show the active book title when offering a local choice. Without a book, hide book-only actions and explain how to reach them in search.
+
+## Formatting options · one button, three sections
+
+**Main menu** — Open Settings → Formatting options. This is a single entry in the existing Settings root. It opens a list of three separate destinations, each with its own page, search results and Back behavior.
+
+**Quick menu** — Tap **Aa** from the book. Open one panel over the live page, using tabs for those same three sections. Keep the scope indicator and the preview in place while switching tabs.
+
+```text
+Main Settings                         Quick menu over the book
+└─ Formatting options                 ┌──────────────────────────────────────┐
+   ├─ Character                 →     │ Local Format ▾         This book    ×│
+   ├─ Paragraph                 →     │ Character   Paragraph   Reading themes│
+   └─ Reading themes            →     │                                      │
+                                      │ Controls for the selected tab        │
+                                      │ Use default           More options   │
+                                      └──────────────────────────────────────┘
+```
+
+- Start on **Character** on first use. Remember the last deliberately selected quick tab across closing, rotating, restarting and opening another book on this device. A direct visit from Settings or search should not overwrite the quick button's memory.
+- Default all three tabs to **Local Format**. Remember the tab independently of the edit scope. An explicit Global Format choice applies only to the selected section for this visit. Mark it clearly as affecting other books. Keep scope separate from the saved values.
+- Local initially displays inherited values. Opening the panel, switching tabs or selecting a scope writes no book override. The first edit changes only the chosen field. **Use default** restores inheritance in that section. Preserve existing book choices. A local font change must not freeze theme or paragraph defaults. Editing a shared custom theme from Local Format should make a book-specific copy.
+- Character controls the glyphs. Paragraph controls the arrangement of lines, blocks and margins. Reading themes controls the reading surface. Keep app colors and the app font elsewhere. Use the reference image for grouping. Kerning, glyph scaling, baseline shift, hyphenation and other new typesetting features are outside this inventory.
+- Fixed-layout PDF pages keep a direct Reading themes shortcut. In a generated text view, use the three-tab Aa panel. Opening a fixed-layout PDF must not erase the last text tab.
+- The existing text reader defaults its local format and theme flags to false and groups many format values. The proposed local-first behavior needs explicit inheritance tests, not just a change to the two fallback booleans. Test switching from local to global, an older local book, an untouched book, resetting only Paragraph, and a custom theme shared across books.
+
+## Inventory and proposed hierarchy
+
+Each row lists existing choices at its proposed permanent address. The grouping and names are proposals. **Device** stays on this installation. **Reader** means a reading default, with separate text and PDF values where they already differ. **Book** means an existing document-specific choice. **Live** means a command or current session. A shared page does not require shared storage.
+
+### 1. Formatting options
+
+| Submenu and quick tab | Existing controls | Proposed edit scope |
+|---|---|---|
+| Character | Original, bundled or imported font, size, weight and letter spacing. Link to the shared custom font manager. | Local Format by default |
+| Paragraph | Publisher/default, left, right or justified alignment, line height, paragraph gap, horizontal and vertical margins, two-page gap | Local Format by default |
+| Reading themes | System, built-in and custom themes, background and text colors, light/dark appearance, texture selection/import and transparency. PDF adds original colors, reverse-color algorithm and preserve image colors. | Local Format by default |
+
+### 2. Reading
+
+| Section | Existing choices to bring together | Scope |
+|---|---|---|
+| Page layout | Paginated or vertical, left-to-right or right-to-left pagination, Auto / Single / Two pages where supported, standalone first page for PDF and a link to Paragraph for text spread gap | Reader by format |
+| Illustrations | Image size and hide images. Preserve book-specific image sizing. | Text reader and book where supported |
+| Text replacements | File-specific find/replace, enable individual rules, regex, case and whole-word matching. Explain that changes affect displayed text and can require repagination. | Book only |
+| Page turns | Tap to turn, volume keys for text paging or scrolling, page animation on/off and Classic Curl / Rolling Curl where available. Present animation as one Off / Classic / Rolling choice. | Reader |
+| Screen | Follow system / portrait / landscape, system brightness or manual level, keep screen on | Device, preserve format-specific keep-awake values |
+| Bars & progress | System bars always / with controls / hidden. Text reading progress always / with controls / hidden and top / bottom. PDF page number overlay, tab strip, top and bottom toolbar visibility | Reader by format |
+| Reading guides | Perception lines on/off, color, opacity, width and inset | Text reader |
+| Auto-scroll | Speed, min/max, slider control, musician mode and local settings. Start, pause and stop stay in the reader. | Reader and book, separate text/PDF profiles |
+| PDF & comics | Vertical page gaps, lock panning, saved scale/offset and scroll lock. Split workspace, pane orientation and document selection remain contextual. | Reader, book and live |
+
+### 3. Controls & shortcuts
+
+| Section | Existing choices to bring together | Scope |
+|---|---|---|
+| Customize controls | One editor for top, bottom, shade and available tools, order, compact/wide, optional compact labels, undo, cancel, save and reset. Separate text/PDF layouts. Keep PDF visibility controls linked to Bars & progress. | Device by format |
+| Navigation | Current per-book slider visibility is a legacy choice. Retain until the dedicated retirement step. Keep the track, return thumbnail and bookmarks when usable. | Book |
+| Text selection | Online dictionary preference and external dictionary, translation and search apps | Device |
+| Highlights | Text highlight style and palette, PDF preferred highlight style and custom highlight colors | Reader by format |
+| PDF markup | Stylus-only, pen/highlighter variants, palettes, color, thickness, highlighter snap, text font, size, foreground, background, bold, italic, underline and strike-through. Keep tool and text dock positions in the editor. | Device and editor state |
+| Text recognition | OCR language and existing book language choice. Start OCR from PDF tools. | PDF default and document context |
+
+### 4. Read Aloud & audio
+
+| Section | Existing choices to bring together | Scope |
+|---|---|---|
+| Engine & voice | Device or supported cloud engine, installed voice, cloud speaker and language filter, favorites, sample text and voice preview. Link to credentials under Services. | Reader and Listen have separate saved choices |
+| Playback | Speed, pitch, Sync, controller size (small, medium, large). Expose Sync in the controller as today. Pause, previous, next, return to speech and stop remain live commands. | Reader and live |
+| Pronunciation | Enable speech replacements, global rules, book rules, include/exclude each set, disable individual global rules for this book. Find, replacement, regex, whole word, case and enabled flag. | Reader and book |
+| Listen & narration | Source selection per title, authored narration where present, audiobook or synthetic speech where supported, playback rate including overlay rate and separate Listen voice preferences | Book and player |
+| Sleep timer | Saved custom durations. Start, cancel and stop at end of chapter stay in the player. | Device presets and live timer |
+
+### 5. App & library
+
+| Section | Existing choices to bring together | Scope |
+|---|---|---|
+| App appearance | System/light/dark, standard/medium/high contrast, dynamic or seed color, custom themes, separate light/dark text dimming, interface font and the shared custom font manager for import, inspection and removal | Device |
+| E-ink | Enable profile, monochrome/color panel, paper/ink appearance, periodic ghost refresh where supported. Suppress unavailable motion effects while retaining the chosen style. | Device only |
+| Language & startup | App language, Home or last reading session, tabs | Device |
+| Library display | Section, shelf/list or grid choices, pins, sorting by recent, date added, title, author, percent or size, search inside files, file type, folder, reading status and tag filters. Retain these controls in the library. | Remembered library state |
+| Imports | External opens (ask, keep, delete or temporary), strict file filtering, PDF filename as display name, last source and shelf selection | Device and library |
+| Folders & catalogues | Local folders, scan and sync choices, OPDS catalogues and download destination. Keep add, scan, import and removal in the source manager. | Library |
+
+### 6. Services & privacy
+
+| Section | Existing choices to bring together | Scope |
+|---|---|---|
+| AI features | Hide reader AI, provider keys, common model or separate dictionary, summary and recap models. Keep provider availability checks. | Online builds |
+| Speech services | Cloud speech key, model and voice service setup. Shared key management for Gemini, Groq and Fish where supported. Link here from Engine & voice. | Online builds |
+| Accounts & sync | Sign in/out, cloud sync, folder sync, selected roots and storage choices, device management where enabled. Preserve the existing build and entitlement checks. | Conditional, absent from the normal OSS hub |
+| Privacy | Screen capture protection | Device |
+| Storage | Clear book cache, clear generated text views and, where supported, clear cloud data stored locally. Show consequences and confirm separately. | Device maintenance |
+
+### 7. Help & about
+
+| Section | Existing choices to bring together | Scope |
+|---|---|---|
+| Help | Feedback, support project and About | Build-dependent links |
+| Diagnostics | Export logs, FPS overlay, marketing theme, panel detection and speech-bubble detection tests. Retain each build gate. | Developer tools |
+
+Keep the Settings search index aware of old names such as *EPUB & Text*, *Visual options*, *Speech & AI*, *Page spread*, *Sidebar*, *Replacements* and *PDF & Comics*. Search results should identify both scope and format. A result should open the actual field, with the current value visible.
+
+## Proposed default controls
+
+The default should fit a phone in portrait and leave the overview as large as possible. Keep Back, title, narration when available, overflow, Edit and Settings as fixed navigation. The existing EPUB slider already opens Contents. One tool on the optional bottom bar adds a full row of height, so leave it empty by default. Allow readers to populate it. Place every adjustable tool once per format. If a bar shrinks, move its overflow into the shade for that window only.
+
+```text
+EPUB & text                            PDF & comics
+← Book       Search   Aa   Read   ⋮    ← File       Search   Edit   Read   ⋮
+
+[ Reading mode                   ]     [ Reading mode                   ]
+[ Brightness    ][ Orientation   ]     [ Brightness    ][ Theme         ]
+[ Page spread                    ]     [ Page spread   ][ Orientation   ]
+[ Bookmark      ][ Keep awake    ]     [ Bookmark      ][ Keep awake    ]
+[ Tap to turn   ][ Volume keys   ]     [ Tap to turn   ][ Lock panning  ]
+
+Edit                      Settings     Edit                      Settings
+
+Contents ─────────●──────── 42/160     Contents ─────────●──────── 42/160
+```
+
+The diagram uses names as a key. Compact labels default off in the reader and remain visible in the editor. The PDF column is a target for its eventual editor, not a description of the current PDF toolbar. Keep its existing Contents affordance until the slider can host it. Drop unsupported buttons from the live view without deleting stored placements. For vertical reading, replace the page-only choices with Auto-scroll where supported. Preserve the reader's ordering after customization. Never substitute a different action in a tile the user placed.
+
+**Which buttons earn a place?** A movable tool should perform a frequent reading action or offer a focused adjustment with immediate feedback. A destination that only opens a settings category, manages files, edits rules or configures integrations belongs in the menu for that task. A tile that opens a useful picker can stay neutral. Coloring it as active just because the user has a preference would make almost everything look switched on.
+
+**Every tile has one tap target.** Single-column means compact width. The same tap works on a wide tile and in either bar. Widening adds a label and current value. A switch shows active color only while on. A picker shows the value with its icon and accessibility description. Commands are neutral unless there is a running session. A disabled control explains why. A long press can offer details where meaningful, with an equivalent accessible action. Keep play-button hold for Sync and editor long press for dragging.
+
+## Catalogue decisions
+
+Top, Shade and Optional are proposed placements. Optional means available in the editor. Fixed, Settings, Document and Context are excluded from the movable catalogue. The last column gives a destination for excluded commands and describes the feedback for retained tools. The IDs below refer to the existing definitions unless marked new. Text includes generated text views where applicable.
+
+### Shared and text controls
+
+| ID | Proposed placement | Single-column tap or replacement | Feedback and scope |
+|---|---|---|---|
+| `search` | Top | Open search in the current document | Neutral. Preserve search return behavior |
+| `format` | Top, text | Open Aa on the last Character, Paragraph or Reading themes tab | Neutral. Wide shows last tab and scope. One placement for all three |
+| `tts_controls` | Top | Start Read Aloud, or stop an existing session | Use the current start/stop icons and labels. Play/pause belongs to the controller |
+| `reading_mode` | Shade, wide | Choose paginated LTR, paginated RTL or vertical where supported | Show current value. Disable when switching would interrupt speech |
+| `brightness` | Shade | Open system brightness switch and manual slider | Show System or percent, never jump to a preset |
+| `theme` | Merged into Aa for text, Shade for PDF | Open Reading themes directly on fixed-layout PDF | No duplicate text tile. Show current swatch and name on PDF |
+| `page_spread` (new) | Shade | Pick Auto, Single or Two pages in either reader | Show selected policy even when Auto resolves to Single. Paginated only |
+| `screen_orientation` | Shade | Pick System, Portrait or Landscape | Show current lock. Do not rotate by cycling blindly |
+| `bookmark` | Shade | Add or remove the bookmark at the displayed position | Filled when bookmarked. Offer Undo on removal |
+| `keep_screen_on` | Shade | Toggle keep awake | On/off |
+| `tap_to_turn` | Shade | Toggle edge taps | On/off, paginated only |
+| `volume_scroll` | Shade, text | Toggle volume keys for page turns or scrolling | On/off. Name the active action by mode |
+| `auto_scroll` | Shade in vertical mode | Start or stop automatic scrolling | Running state and speed. Respect speech and mode restrictions |
+| `page_turn_anim` | Optional | Pick Off, Classic Curl or Rolling Curl where supported | Current style. Hide in vertical and respect e-ink |
+| `perception_lines` | Optional, text | Toggle the guides using saved values | Change from today's sheet-only tap. Details adjusts width, inset, opacity and color |
+| `tts_settings` | Optional as Voice | Open the voice picker directly | Show voice. Keep engine configuration in Settings. Respect voice lock during playback |
+| `ai_features` | Optional | Open actions for this text or book | Neutral. Only with reader AI available and enabled. No automatic submission |
+| `toc` | Fixed beside slider | Open the existing sidebar with contents and saved items | If the slider is hidden or unavailable, expose the same command in the overflow. Never strand navigation |
+| `slider` | Retire from editor | No compact switch. Show navigation with controls, progress while counting and neither track in immersive reading | Keep existing preference until the planned retirement. Retain return and bookmark behavior when ready |
+| `visual_options` | Settings | Split into Page layout, Page turns and Bars & progress | A category has no single value or sensible toggle |
+| `dictionary` | Settings | Choose external handlers in Text selection | Actual lookup, translation and web search belong on selected text |
+| `book_replacements` | Settings, text | Edit this book's text rules | Keep a link from selection. No blind rewriting from a tile |
+| `tts_replacements` | Settings | Open Pronunciation | Link from speech and selection. A ruleset has multiple scopes |
+| `file_info` | Document | Open details from the book title or document menu | Neutral inspection, no persistent reader setting |
+| `export_annotations` | Document | Export from annotations or the document menu | Existing additional text action. Require explicit destination |
+
+### PDF-specific controls
+
+| ID | Proposed placement | Single-column tap or replacement | Feedback and scope |
+|---|---|---|---|
+| `edit_mode` | Top | Enter or leave markup mode | Active while editing. Preserve save and discard prompts |
+| `lock_panning` | Shade | Lock or unlock the current view | Show lock state. Preserve zoom and offset |
+| `split_view` | Optional | Open split setup or return to the existing panes | Active for a split. Confirm before discarding a workspace |
+| `highlight_all` | Optional | Toggle highlighting of selectable text | Active while visible. Never create annotations |
+| `ocr_language` | Optional | Pick the recognition language | Show selected language. Changing it must not launch a batch job |
+| `reflow` | Optional | Open an existing text view or show creation options | Show current representation. Keep creation explicit |
+| `page_management` | Document | Open page manager | Structural editing needs context and undo |
+| `share` | Document | Open the share sheet | Explicit file action |
+| `save_copy` | Document | Choose a destination and save a copy | Explicit file action |
+| `print` | Document | Open print preview | Explicit file action |
+
+The generated text reader adds two contextual actions outside the normal catalogue. **Return to original** is the reverse of Text view and should stay reachable in the document menu. **Delete text view** belongs next to the generated copy with confirmation, never in the quick grid. Before removing any current tile, provide its replacement entry even when bars are hidden. Keep the existing fixed controls for editing, closing, returning to speech and managing playback. Do not add a second Sync switch to the default shade.
+
+## Design decisions and validation order
+
+1. **Make the main menu authoritative.** Both entry points already use the app Settings route. Settings currently reads legacy toolbar preferences for its summary, but does not pass a layout to the shared toolbar detail. That detail falls back to a managed-in-reader message. Route the shade pencil and Controls → Customize to one editor with the same persisted layout. Make the editor usable from the library without a live book.
+2. **Connect one section at a time.** Start with the three Formatting options sections and their scope tests. Then reconcile Page layout and screen controls. Android's global EPUB defaults adapter rescales size, spacing and margins and does not carry every live option, including spread selection. PDF and text share some preference helpers such as tap navigation and texture transparency. Verify intentional sharing before changing any key. Edit only changed values so a theme adjustment cannot round unrelated typography.
+3. **Keep controls distinct from settings.** Define each tool once with its stable ID, availability, action, value, accessibility label and optional settings destination. Resolve live state from the reader. The editor should know placement and width only. Preserve the PDF toolbar until feature parity. Add document and selection entry points before retiring shortcuts.
+4. **Reset layout once after agreement.** Version the tool layout independently. Replace only the agreed placements and widths, preserve label preference, and show a one-time explanation with Edit. Handle new installs, old layouts, process restarts and temporary unavailability. Never reset fonts, reading modes, book overrides, voice choices, annotations or library data.
+5. **Check both directions.** Change a default from the library, override it on one book, edit via a compact button and reopen both books. Check reset, search deep links, Back during speech, small windows, landscape, RTL, TalkBack, offline, e-ink and PDF editing. Confirm no unrelated pagination, lost search, duplicate actions or split storage. Compare settled interaction smoothness before and after.
+
+## Current wiring and gaps to verify first
+
+These findings come from reading the Android and shared code at the stated revision. They are not device reproductions.
+
+- [App navigation](../app/src/main/kotlin/AppNavigation.kt) and [Android settings](../app/src/main/kotlin/SettingsScreen.kt) already lead to the same [searchable hub](../shared/src/commonMain/kotlin/shared/ui/SharedSettingsHub.kt). Keep that route and reuse its filter and navigation history. The [hub definitions](../shared/src/commonMain/kotlin/shared/SettingsHubModels.kt) and [Android capability flags](../app/src/main/kotlin/AndroidSettingsHubModels.kt) determine which groups appear.
+- **Page layout has two writers with different coverage.** The [shared visual controls](../shared/src/commonMain/kotlin/shared/ui/SharedReaderTtsControls.kt) offer Single and Two pages in Settings. The [live text reader](../app/src/main/kotlin/epubreader/EpubReaderSettings.kt) and [PDF sheet](../app/src/main/kotlin/pdf/PdfSettingsSheets.kt) both offer Auto first. The Android hub converts the mode to paginated or vertical, but its defaults adapter omits spread and direction. PDF's hub RTL switch changes the shared model while its Android defaults adapter omits that flag. The [PDF reader](../app/src/main/kotlin/pdf/PdfViewerScreen.kt) reads and writes [direction separately](../app/src/main/kotlin/ReaderPaginationPreferences.kt). Prove each choice survives a cold reopen from either entry point before reorganizing the menu.
+- **Two editor models coexist.** The hub computes its summary from [legacy tool order and hidden IDs](../shared/src/commonMain/kotlin/shared/ReaderToolbarModels.kt). The live [layout](../app/src/main/kotlin/epubreader/EpubControlLayout.kt) uses top, bottom, shade and available groups plus widths and a labels preference. The [actual callbacks](../app/src/main/kotlin/epubreader/EpubReaderControls.kt) include start/stop speech, a slider toggle and an additional export action. [PDF](../shared/src/commonMain/kotlin/shared/PdfToolbarModels.kt) currently allows only a subset of its tools on bars. Keep this distinction in the compatibility tests.
+- **Keep storage semantics explicit.** [Reader preferences](../app/src/main/kotlin/epubreader/EpubReaderPreferences.kt), [PDF preferences](../app/src/main/kotlin/pdf/PdfPreferences.kt), [markup](../app/src/main/kotlin/pdf/data/AnnotationSettingsRepository.kt), [global appearance](../shared/src/commonMain/kotlin/shared/ui/SharedAppThemeSettings.kt), [main preferences](../app/src/main/kotlin/MainViewModel.kt), [speech rules](../shared/src/commonMain/kotlin/shared/ReaderTtsReplacements.kt), [display rules](../shared/src/commonMain/kotlin/shared/ReaderWordReplacements.kt) and [Listen voice choices](../app/src/main/kotlin/tts/ListenTtsVoicePreferences.kt) are distinct. A common menu should not collapse those scopes. Existing edge-padding fallback, legacy PDF dark mode and historical toolbar migration values are compatibility details, not new switches.
+
+## Existing main-menu action index
+
+This table maps every declared hub action, including actions excluded from the installed OSS build. Some entries are links, explanations or commands. The comparison is against the definitions at the top of this document.
+
+| Existing action | Proposed destination |
+|---|---|
+| `TEXT_READER_DEFAULTS` | Reading and Formatting options, split by field |
+| `PDF_READER_DEFAULTS` | Reading and Formatting options, PDF sections |
+| `READER_TOOLBAR` | Controls & shortcuts → Customize controls |
+| `TTS_REPLACEMENTS` | Read Aloud & audio → Pronunciation |
+| `LOCAL_OVERRIDE_NOTE` | Inline scope explanation, no separate setting |
+| `APP_THEME` | App & library → App appearance and E-ink |
+| `LANGUAGE` | App & library → Language & startup |
+| `TABS_TOGGLE` | App & library → Language & startup |
+| `STRICT_FILE_FILTER` | App & library → Imports |
+| `PDF_FILENAME_DISPLAY_NAME` | App & library → Imports |
+| `EXTERNAL_FILE_BEHAVIOR` | App & library → Imports |
+| `STARTUP_BEHAVIOR` | App & library → Language & startup |
+| `SCREEN_CAPTURE_PROTECTION` | Services & privacy → Privacy |
+| `CUSTOM_FONTS` | App & library → App appearance, linked from Character |
+| `SIGN_IN` | Services & privacy → Accounts, gated |
+| `SIGN_OUT` | Services & privacy → Accounts, gated |
+| `DELETE_ACCOUNT` | Shared definition only, Android does not expose it |
+| `CLOUD_SYNC` | Services & privacy → Accounts, gated |
+| `FOLDER_SYNC` | Services & privacy → Accounts, gated |
+| `DEVICE_MANAGEMENT` | Services & privacy → Accounts, gated debug action |
+| `AI_SETTINGS` | Services & privacy → AI and speech providers |
+| `HIDE_READER_AI` | Services & privacy → AI features, positive Show reader AI label |
+| `TTS_SETTINGS` | Read Aloud & audio → Engine & voice |
+| `CLEAR_BOOK_CACHE` | Services & privacy → Storage |
+| `CLEAR_REFLOW_CACHE` | Services & privacy → Storage |
+| `CLEAR_CLOUD_LOCAL_DATA` | Services & privacy → Storage, gated debug action |
+| `TEST_PANEL_DETECTION` | Help & about → Diagnostics, gated |
+| `TEST_SPEECH_BUBBLE_DETECTION` | Help & about → Diagnostics, gated |
+| `EXPORT_LOGS` | Help & about → Diagnostics, gated |
+| `FPS_OVERLAY` | Help & about → Diagnostics, debug |
+| `DEBUG_MARKETING_THEME` | Help & about → Diagnostics, debug |
+| `HELP_FEEDBACK` | Help & about → Feedback |
+| `SUPPORT` | Help & about → Support |
+| `ABOUT` | Help & about → About |
