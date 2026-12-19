@@ -159,6 +159,8 @@ flowchart TD
 
 **Settings checkpoint 14.** Keep compact names in the editor and drag preview regardless of the pending shade label preference. Done applies the choice, Cancel discards it. Architecture, 102 app tests, 70 shared tests and debug builds passed. Pixel #1385 passed 25 tests, including saved-off editor labels, invariant switch geometry and the final shade.
 
+**Settings checkpoint 15.** Compact labels move beside their icons when space permits. Only the brightness track requests Android gesture exclusion. System shows a track and handle. Architecture, both debug APKs, 102 app and 70 shared host tests passed. Pixel #1389 passed 26 checks including the exact exclusion rectangle. #1390 verified the default shade in portrait and landscape, a right-edge swipe to 62%, restored preferences and a matching two-page reading crop.
+
 ### Reader ownership at closeout
 
 | Change | Start here | Host integration |

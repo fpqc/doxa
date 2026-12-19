@@ -515,7 +515,9 @@ class ReaderControlTest {
         var setting by mutableStateOf(io.github.fpqc.doxa.ReaderBrightnessSettings())
         var commits = 0
         var details = false
+        lateinit var host: android.view.View
         ui.setContent {
+            host = androidx.compose.ui.platform.LocalView.current
             MaterialTheme {
                 ShadeContent(ControlPanel(ControlLayout.recommended(), mapOf(key to action)),
                     emptyList(), 0.dp, 0, {}, {}, {}, brightnessTile = {
@@ -529,6 +531,14 @@ class ReaderControlTest {
         val track = ui.onNodeWithTag("BrightnessTrack")
         val trackBounds = track.assertIsDisplayed().fetchSemanticsNode().boundsInRoot
         val sliderBounds = slider.assertIsDisplayed().fetchSemanticsNode().boundsInRoot
+        if (android.os.Build.VERSION.SDK_INT >= 29) {
+            ui.runOnIdle {
+                val expected = android.graphics.Rect()
+                android.graphics.RectF(trackBounds.left, trackBounds.top, trackBounds.right, trackBounds.bottom)
+                    .round(expected)
+                assertEquals(setOf(expected), host.systemGestureExclusionRects.toSet())
+            }
+        }
         track.performTouchInput { swipeRight() }
         val end = slider.fetchSemanticsNode().config[SemanticsProperties.ProgressBarRangeInfo]
         assertTrue("Full swipe $trackBounds ($sliderBounds) ended at $end after $commits saves", end.current >= 85f)
@@ -576,6 +586,24 @@ class ReaderControlTest {
         ReaderAction(it, if (it == controls[1]) "Lautst\u00e4rketasten zum Umblättern verwenden" else it.id,
             Icons.Default.Info, value = "Reader value", checked = if (it == controls[0]) true else null) {}
     })
+
+    @Test fun shortWideShadeFitsTheDefaultPagedControlsWithoutScrolling() {
+        val defaults = ControlLayout.recommended().forReadingMode(true)
+        val panel = settingsPanel(defaults, true, context::getString)
+        ui.setContent {
+            CompositionLocalProvider(LocalDensity provides Density(1f)) {
+                Box(Modifier.requiredSize(720.dp, 340.dp).consumeWindowInsets(WindowInsets.safeDrawing)) {
+                    ShadeContent(panel, emptyList(), 0.dp, 0, {}, {}, {}, brightnessTile = {
+                        ShadeBrightness(io.github.fpqc.doxa.ReaderBrightnessSettings(), {}, {})
+                    })
+                }
+            }
+        }
+        val bookmark = ui.onNodeWithContentDescription(panel.entries.getValue(ReaderTool.BOOKMARK.control).label)
+        val edit = ui.onNodeWithContentDescription(context.getString(R.string.qs_edit))
+        assertTrue(bookmark.assertIsDisplayed().fetchSemanticsNode().boundsInRoot.bottom <=
+            edit.assertIsDisplayed().fetchSemanticsNode().boundsInRoot.top)
+    }
 
     @Test fun halfWindowAndAccessibleControlsSurviveLargeTextAndRtl() {
         var width by mutableIntStateOf(360)

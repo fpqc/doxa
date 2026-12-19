@@ -1,6 +1,7 @@
 package io.github.fpqc.doxa.epubreader
 
 import androidx.compose.foundation.background
+import androidx.compose.foundation.systemGestureExclusion
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.material3.*
@@ -58,10 +59,21 @@ internal fun ShadeBrightness(
                 Icon(SharedReaderIcons.Contrast, label, Modifier.background(colors.surfaceContainerHighest,
                     CircleShape).padding(5.dp).size(22.dp), tint = colors.onSurface)
             }
-            Box(Modifier.weight(1f).testTag("BrightnessTrack"), contentAlignment = Alignment.CenterEnd) {
-                Text(value, Modifier.padding(end = 10.dp).background(colors.surfaceContainerHighest, CircleShape)
-                    .padding(horizontal = 8.dp, vertical = 3.dp).clearAndSetSemantics {},
-                    style = MaterialTheme.typography.labelMedium, color = colors.onSurface)
+            // Leave Back available on the rest of the shade, including the details icon.
+            Box(Modifier.weight(1f).systemGestureExclusion().testTag("BrightnessTrack"),
+                contentAlignment = Alignment.CenterEnd) {
+                Row(Modifier.fillMaxWidth().padding(end = 10.dp), verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.End) {
+                    if (preview.useSystemBrightness) {
+                        Box(Modifier.weight(1f), contentAlignment = Alignment.CenterStart) {
+                            Spacer(Modifier.fillMaxWidth().height(3.dp).background(colors.outline, CircleShape))
+                            Spacer(Modifier.size(12.dp).background(colors.primary, CircleShape))
+                        }
+                    }
+                    Text(value, Modifier.background(colors.surfaceContainerHighest, CircleShape)
+                        .padding(horizontal = 8.dp, vertical = 3.dp).clearAndSetSemantics {},
+                        style = MaterialTheme.typography.labelMedium, color = colors.onSurface)
+                }
                 Slider(
                     value = percent.toFloat(), valueRange = 0f..100f, steps = 99,
                     modifier = Modifier.fillMaxWidth().semantics {

@@ -232,7 +232,25 @@ private fun CompactShadeContent(action: ReaderAction, labels: Boolean) {
     val value = action.value ?: if (action.key == ReaderTool.KEEP_SCREEN_ON.control && action.checked != null) {
         stringResource(if (action.checked) R.string.qs_on else R.string.qs_off)
     } else null
-    Column(Modifier.fillMaxWidth().heightIn(min = if (labels) 88.dp else 64.dp)
+    BoxWithConstraints(Modifier.fillMaxWidth()) {
+        if (labels && maxWidth >= 160.dp) {
+            Row(Modifier.fillMaxWidth().heightIn(min = 56.dp).padding(horizontal = 14.dp, vertical = 6.dp),
+                verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+                ControlIcon(action, action.label)
+                Column(Modifier.weight(1f).clearAndSetSemantics {}) {
+                    Text(label, style = MaterialTheme.typography.labelLarge)
+                    if (value != null) Text(value, style = MaterialTheme.typography.bodySmall)
+                }
+            }
+        } else {
+            StackedShadeIcon(action, labels, label, value)
+        }
+    }
+}
+
+@Composable
+private fun StackedShadeIcon(action: ReaderAction, labels: Boolean, label: String, value: String?) {
+    Column(Modifier.fillMaxWidth().heightIn(min = if (labels) 88.dp else 52.dp)
         .padding(horizontal = 3.dp, vertical = 10.dp), horizontalAlignment = Alignment.CenterHorizontally,
         verticalArrangement = Arrangement.Center) {
         ControlIcon(action, action.label)
