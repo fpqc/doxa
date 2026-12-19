@@ -22,6 +22,8 @@ import androidx.compose.foundation.gestures.detectDragGesturesAfterLongPress
 import androidx.compose.foundation.gestures.detectDragGestures
 import androidx.compose.foundation.gestures.detectHorizontalDragGestures
 import androidx.compose.animation.animateBounds
+import androidx.compose.animation.core.animateDpAsState
+import androidx.compose.animation.core.spring
 import androidx.compose.ui.layout.LookaheadScope
 import androidx.compose.material.icons.automirrored.filled.Undo
 import androidx.compose.ui.draw.clip
@@ -483,13 +485,8 @@ internal fun EditorContent(
                     } else Text(stringResource(R.string.qs_hint), maxLines = if (compact) 1 else 2, overflow = TextOverflow.Ellipsis, style = MaterialTheme.typography.bodyMedium)
                 }
             }
-            d.grabbed?.let { c ->
-                val a = current.entries.getValue(c)
-                Box(Modifier.absoluteOffset { IntOffset(d.point.x.roundToInt() - 30.dp.roundToPx(),
-                    d.point.y.roundToInt() - 70.dp.roundToPx()) }.size(60.dp)
-                    .background(colors.primary, RoundedCornerShape(30.dp)), contentAlignment = Alignment.Center) {
-                    Icon(a.icon, null, tint = colors.onPrimary)
-                }
+            d.grabbed?.let { key ->
+                current.entries[key]?.let { DraggedControl(it, d) }
             }
         }
     }
@@ -523,6 +520,40 @@ private fun EditableTiles(
                     }
                 }
             }
+        }
+    }
+}
+
+// Follow the finger without animating its coordinates. Only the shape follows
+// the candidate destination, so an interrupted move can reverse immediately.
+@Composable
+private fun DraggedControl(action: ReaderAction, draft: ControlDraft) {
+    val place = draft.target?.place ?: Place.entries.firstOrNull { action.key in draft.layout[it] } ?: return
+    val bar = place == Place.TOP || place == Place.BOTTOM
+    val wide = place == Place.SHADE && action.key in draft.layout.wide
+    val area = draft.bounds[ControlSlot(place)]
+    val full = with(LocalDensity.current) { ((area?.width ?: 0f).toDp() - 16.dp).coerceAtLeast(0.dp) }
+    val targetWidth = when {
+        bar -> 48.dp
+        full <= 0.dp -> 72.dp
+        wide || full < 104.dp -> full
+        else -> (full - 8.dp) / 2
+    }
+    val motion = spring<Dp>(dampingRatio = .8f, stiffness = 700f)
+    val width by animateDpAsState(targetWidth, motion, label = "Drag width")
+    val height by animateDpAsState(if (place == Place.SHADE) 72.dp else 48.dp, motion, label = "Drag height")
+    val colors = MaterialTheme.colorScheme
+    Box(Modifier.absoluteOffset {
+        IntOffset(draft.point.x.roundToInt() - width.roundToPx() / 2,
+            draft.point.y.roundToInt() - height.roundToPx() / 2 - 40.dp.roundToPx())
+    }.size(width, height).clearAndSetSemantics { testTag = "DraggedControl" }
+        .clip(RoundedCornerShape(50)).background(colors.primary), contentAlignment = Alignment.Center) {
+        CompositionLocalProvider(LocalContentColor provides colors.onPrimary) {
+            if (wide && width >= 104.dp) {
+                Row(Modifier.fillMaxWidth().padding(horizontal = 10.dp), verticalAlignment = Alignment.CenterVertically) {
+                    WideTileContent(action)
+                }
+            } else Icon(action.icon, null, Modifier.size(24.dp))
         }
     }
 }

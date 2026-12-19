@@ -129,6 +129,38 @@ class ReaderControlTest {
         assertEquals(start.height, first.fetchSemanticsNode().boundsInRoot.height, 1f)
     }
 
+    @Test fun floatingTileShrinksOverEitherBarAndExpandsOnReturn() {
+        val draft = ControlDraft(layout)
+        val panel = ControlPanel(layout, mapOf(
+            a to ReaderAction(a, "First", Icons.Default.Info) { fail() },
+            b to ReaderAction(b, "Second", Icons.Default.Info) { fail() }
+        ))
+        ui.setContent { MaterialTheme { EditorContent("Reader", panel, BarSpace(2, 3), draft, {}, {}) } }
+        ui.runOnIdle {
+            draft.point = draft.bounds.getValue(ControlSlot(Place.SHADE, a)).center
+            draft.grabbed = a
+        }
+        val floating = ui.onNodeWithTag("DraggedControl", useUnmergedTree = true)
+        fun width() = floating.fetchSemanticsNode().boundsInRoot.width
+        val full = width()
+        for (bar in listOf(Place.TOP, Place.BOTTOM)) {
+            ui.mainClock.autoAdvance = false
+            ui.runOnIdle { draft.target = Placement(bar, 0) }
+            ui.mainClock.advanceTimeBy(80)
+            val during = width()
+            ui.mainClock.autoAdvance = true
+            ui.waitForIdle()
+            floating.assertWidthIsEqualTo(48.dp).assertHeightIsEqualTo(48.dp)
+            assertTrue(during > width() && during < full)
+            ui.runOnIdle { draft.target = Placement(Place.SHADE, 0) }
+            ui.waitForIdle()
+            assertEquals(full, width(), 1f)
+        }
+        ui.runOnIdle { draft.cancel() }
+        floating.assertDoesNotExist()
+        assertEquals(layout, draft.layout)
+    }
+
     @Test fun resizeArrowAndDragToTopAndBack() {
         val draft = ControlDraft(layout)
         val entries = mapOf(
