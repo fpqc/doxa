@@ -1377,8 +1377,8 @@
     <string name="settings_hub_pdf_tools_title">PDF reader tools</string>
     <string name="settings_hub_per_book_summary">Defaults apply to new books. Changes made inside the reader still win for that book.</string>
     <string name="settings_hub_per_book_title">Per-book overrides</string>
-    <string name="settings_hub_reader_toolbar_summary">Visible tools, bottom-bar actions, and overflow tools</string>
-    <string name="settings_hub_reader_toolbar_title">Reader toolbar</string>
+    <string name="settings_hub_reader_toolbar_summary">Arrange the top bar, bottom bar and quick settings shade</string>
+    <string name="settings_hub_reader_toolbar_title">Customize reader controls</string>
     <string name="settings_hub_root_summary">Reading, app, account, and device preferences</string>
     <string name="settings_hub_root_title">Settings</string>
     <string name="settings_hub_screen_capture_summary">Block screenshots and screen recording on reader screens</string>

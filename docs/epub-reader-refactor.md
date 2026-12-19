@@ -139,7 +139,9 @@ flowchart TD
 
 **Settings checkpoint 4.** Put Visual options first and wide by default, preserving saved layouts. Aa keeps the paginated overview and its slider visible. On the Pixel 8 Test profile in landscape the old drawer switched to immersive (#1337). With the correction (#1340), the exposed strip including the slider was pixel-identical during the drawer and the full overview crop matched after dismissal. The final debug build passed architecture, 103 app and 71 shared focused tests including both bar capacities, and all 24 Pixel checks (#1341). The Pixel 11 received the earlier replacements and orientation build only.
 
-### Reader ownership at closeout### Reader ownership at closeout### Reader ownership at closeout
+**Settings checkpoint 5.** Android Settings and the shade pencil share the EPUB control editor and persisted layout. Changes propagate to an open reader. Architecture, debug APKs, 104 app and 71 shared focused tests, 24 Pixel Test checks passed. Queued gear to editor and Back restored Chapter 4 pages 4-5 at 35.7%, with the custom layout intact.
+
+### Reader ownership at closeout
 
 | Change | Start here | Host integration |
 | --- | --- | --- |

@@ -31,6 +31,29 @@ class EpubControlLayoutTest {
         assertEquals(initial, ControlLayout.decode(saved.encode()))
     }
 
+    @Test fun libraryAndReaderSeeTheSameLayoutAndToolCount() {
+        val context = RuntimeEnvironment.getApplication()
+        val reader = ReaderControls(context)
+        val library = ReaderControls(context)
+        val stop = reader.observe()
+        try {
+            val panel = settingsPanel(library.layout, aiAvailable = false, Int::toString)
+            assertFalse(ReaderTool.AI_FEATURES.control in panel.entries)
+            assertEquals(readerControls.toSet(), settingsPanel(library.layout, true, Int::toString).entries.keys)
+            assertEquals(ReaderTool.FORMAT.titleRes.toString(), panel.entries.getValue(ReaderTool.FORMAT.control).label)
+            val before = panel.placedCount
+            val next = library.layout.move(ReaderTool.VISUAL_OPTIONS.control, Place.AVAILABLE, 0, BarSpace(4, 4))
+                .copy(compactLabels = true)
+            library.save(next)
+            org.robolectric.Shadows.shadowOf(android.os.Looper.getMainLooper()).idle()
+            assertEquals(next, reader.layout)
+            assertEquals(next, ReaderControls(context).layout)
+            assertEquals(before - 1, settingsPanel(reader.layout, false, Int::toString).placedCount)
+        } finally {
+            stop()
+        }
+    }
+
     @Test fun visualOptionsStartsLabeledButHonorsSavedCompactChoice() {
         val visual = ReaderTool.VISUAL_OPTIONS.control
         val defaults = ControlLayout.fromLegacy(ReaderToolbarPreferences())

@@ -656,7 +656,8 @@ internal fun EpubReaderHost(
     var lastKnownLocator by lastKnownLocatorState
 
     val bottomPadding = WindowInsets.navigationBars.asPaddingValues().calculateBottomPadding()
-    val controlLayout = dictTools.controls
+    val readerControlsState = rememberReaderControls(context)
+    val controlLayout = readerControlsState.layout
     val barSpace = rememberBarSpace()
     val bottomBarTools = controlLayout.fit(barSpace)[Place.BOTTOM]
     val bottomChromePadding = bottomPadding + if (bottomBarTools.isEmpty()) 0.dp else SharedReaderEpubBottomBarHeight
@@ -4206,7 +4207,7 @@ internal fun EpubReaderHost(
                         epubBook.title, controlPanel.copy(layout = controlLayout),
                         rememberBarSpace(mediaOverlaySession != null),
                         close = { dictTools.showCustomizeToolsSheet = false },
-                        save = dictTools::saveControls,
+                        save = readerControlsState::save,
                     )
                 }
 

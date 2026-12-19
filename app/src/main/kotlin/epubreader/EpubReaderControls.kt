@@ -384,7 +384,7 @@ internal fun EpubReaderTopBar(
     val entries = buildList {
         fun addTool(
             tool: ReaderTool,
-            icon: ImageVector,
+            icon: ImageVector = tool.control.editorIcon(),
             label: Int = tool.titleRes,
             value: Int? = null,
             enabled: Boolean = true,
@@ -397,12 +397,12 @@ internal fun EpubReaderTopBar(
             add(ReaderAction(tool.control, context.getString(label), icon, value?.let { context.getString(it) },
                 enabled, checked, active, hold, holdLabel, click))
         }
-        addTool(ReaderTool.READING_MODE, SharedReaderIcons.MenuBook, value = mode, enabled = !isTtsActive) {
+        addTool(ReaderTool.READING_MODE, value = mode, enabled = !isTtsActive) {
             picker = ReaderTool.READING_MODE.control
         }
-        addTool(ReaderTool.BRIGHTNESS, SharedReaderIcons.Contrast, click = onOpenBrightness)
+        addTool(ReaderTool.BRIGHTNESS, click = onOpenBrightness)
         addTool(ReaderTool.SCREEN_ORIENTATION, when (orientation) {
-            ReaderScreenOrientationMode.FOLLOW_SYSTEM -> SharedReaderIcons.ScreenRotation
+            ReaderScreenOrientationMode.FOLLOW_SYSTEM -> ReaderTool.SCREEN_ORIENTATION.control.editorIcon()
             else -> Icons.Default.Lock
         }, value = when (orientation) {
             ReaderScreenOrientationMode.FOLLOW_SYSTEM -> R.string.app_theme_mode_system
@@ -412,30 +412,30 @@ internal fun EpubReaderTopBar(
             hold = onOpenScreenOrientation, holdLabel = R.string.menu_screen_orientation) {
             onOrientationChange(orientation.toggled(landscape))
         }
-        add(ReaderAction(gesturesControl, context.getString(R.string.reader_gestures), SharedReaderIcons.TouchApp) {
+        add(ReaderAction(gesturesControl, context.getString(R.string.reader_gestures), gesturesControl.editorIcon()) {
             picker = gesturesControl
         })
-        addTool(ReaderTool.KEEP_SCREEN_ON, SharedReaderIcons.KeepScreenOn, checked = isKeepScreenOn) {
+        addTool(ReaderTool.KEEP_SCREEN_ON, checked = isKeepScreenOn) {
             onToggleKeepScreenOn(!isKeepScreenOn)
         }
-        addTool(ReaderTool.BOOKMARK, if (isBookmarked) Icons.Filled.Bookmark else Icons.Filled.BookmarkBorder,
+        addTool(ReaderTool.BOOKMARK, if (isBookmarked) Icons.Filled.Bookmark else ReaderTool.BOOKMARK.control.editorIcon(),
             checked = isBookmarked, click = onToggleBookmark)
-        addTool(ReaderTool.AUTO_SCROLL, SharedReaderIcons.AutoScroll, enabled = !paged && !isTtsActive,
+        addTool(ReaderTool.AUTO_SCROLL, enabled = !paged && !isTtsActive,
             click = onStartAutoScroll)
-        addTool(ReaderTool.VISUAL_OPTIONS, Icons.Default.Visibility, click = onOpenVisualOptions)
-        addTool(ReaderTool.BOOK_REPLACEMENTS, Icons.Default.SwapHoriz, click = onOpenBookReplacements)
-        addTool(ReaderTool.FILE_INFO, Icons.Default.Info, click = onOpenFileInfo)
-        addTool(ReaderTool.SEARCH, Icons.Default.Search, click = onToggleSearch)
-        addTool(ReaderTool.FORMAT, SharedReaderIcons.FormatSize, click = onToggleFormat)
-        addTool(ReaderTool.TTS_CONTROLS, if (isTtsActive) SharedReaderIcons.Close else SharedReaderIcons.TextToSpeech,
+        addTool(ReaderTool.VISUAL_OPTIONS, click = onOpenVisualOptions)
+        addTool(ReaderTool.BOOK_REPLACEMENTS, click = onOpenBookReplacements)
+        addTool(ReaderTool.FILE_INFO, click = onOpenFileInfo)
+        addTool(ReaderTool.SEARCH, click = onToggleSearch)
+        addTool(ReaderTool.FORMAT, click = onToggleFormat)
+        addTool(ReaderTool.TTS_CONTROLS, if (isTtsActive) SharedReaderIcons.Close else ReaderTool.TTS_CONTROLS.control.editorIcon(),
             label = if (isTtsActive) R.string.content_desc_stop_tts else ReaderTool.TTS_CONTROLS.titleRes,
             enabled = isTtsActive || readAloudAvailability == SharedReaderTtsAvailability.AVAILABLE,
             active = isTtsActive, hold = onOpenTtsSettings, click = onToggleTts)
-        addTool(ReaderTool.PERCEPTION_LINES, SharedReaderIcons.PerceptionLines,
+        addTool(ReaderTool.PERCEPTION_LINES,
             active = perceptionLinesVisible, click = onOpenPerceptionLines)
-        addTool(ReaderTool.TOC, SharedReaderIcons.Chapters, click = onOpenDrawer)
-        addTool(ReaderTool.DICTIONARY, SharedReaderIcons.ExternalApps, click = onOpenDictionarySettings)
-        if (aiAvailable) addTool(ReaderTool.AI_FEATURES, SharedReaderIcons.Ai, click = onOpenAiHub)
+        addTool(ReaderTool.TOC, click = onOpenDrawer)
+        addTool(ReaderTool.DICTIONARY, click = onOpenDictionarySettings)
+        if (aiAvailable) addTool(ReaderTool.AI_FEATURES, click = onOpenAiHub)
     }.associateBy { it.key }
     when (picker) {
         gesturesControl -> ReaderGestures(paged, tapToNavigateEnabled, volumeScrollEnabled,

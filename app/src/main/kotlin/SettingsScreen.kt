@@ -39,19 +39,13 @@ import io.github.fpqc.doxa.epubreader.FormatSettings as AndroidFormatSettings
 import io.github.fpqc.doxa.epubreader.FontSelectionSheetContent
 import io.github.fpqc.doxa.epubreader.ReaderFont as AndroidReaderFont
 import io.github.fpqc.doxa.epubreader.ReaderTextAlign as AndroidReaderTextAlign
-import io.github.fpqc.doxa.epubreader.loadBottomTools
 import io.github.fpqc.doxa.epubreader.loadFormatSettings
-import io.github.fpqc.doxa.epubreader.loadHiddenTools
-import io.github.fpqc.doxa.epubreader.loadToolOrder
 import io.github.fpqc.doxa.epubreader.loadPageInfoMode
 import io.github.fpqc.doxa.epubreader.loadPageInfoPosition
 import io.github.fpqc.doxa.epubreader.loadSystemUiMode
 import io.github.fpqc.doxa.epubreader.loadTapToNavigateSetting
-import io.github.fpqc.doxa.epubreader.saveBottomTools
-import io.github.fpqc.doxa.epubreader.saveHiddenTools
 import io.github.fpqc.doxa.epubreader.savePageInfoMode
 import io.github.fpqc.doxa.epubreader.savePageInfoPosition
-import io.github.fpqc.doxa.epubreader.saveToolOrder
 import io.github.fpqc.doxa.epubreader.saveReaderSettings
 import io.github.fpqc.doxa.epubreader.saveSystemUiMode
 import io.github.fpqc.doxa.epubreader.saveTapToNavigateSetting
@@ -69,8 +63,10 @@ import io.github.fpqc.doxa.shared.BuiltInPdfReaderThemes
 import io.github.fpqc.doxa.shared.CloudFolderSyncSelection
 import io.github.fpqc.doxa.shared.CustomFontItem
 import io.github.fpqc.doxa.shared.ReaderTheme
-import io.github.fpqc.doxa.shared.ReaderTool
-import io.github.fpqc.doxa.shared.ReaderToolbarPreferences
+import io.github.fpqc.doxa.epubreader.SettingsControlEditor
+import io.github.fpqc.doxa.epubreader.placedCount
+import io.github.fpqc.doxa.epubreader.rememberReaderControls
+import io.github.fpqc.doxa.epubreader.settingsPanel
 import io.github.fpqc.doxa.shared.SharedSettingsAction
 import io.github.fpqc.doxa.shared.MobileSettingsMutation
 import io.github.fpqc.doxa.shared.MobileSettingsMutationState
@@ -185,12 +181,12 @@ fun SettingsScreen(
     var showFontSelectionSheet by remember { mutableStateOf(false) }
     val fontSelectionSheetState = rememberModalBottomSheetState()
 
-    // D4: the shared hub prints "managed from the reader on this platform" when this is null,
-    // which made the row a dead end. The reader's own prefs already hold the three fields, so
-    // this bridges the shared model to them instead of inventing a second store.
-    var readerToolbarPreferences by remember(context) {
-        mutableStateOf(loadReaderToolbarPreferences(context))
+    val controls = rememberReaderControls(context)
+    val aiAvailable = areReaderAiFeaturesEnabled(context)
+    val panel = remember(context, controls.layout, aiAvailable) {
+        settingsPanel(controls.layout, aiAvailable, context::getString)
     }
+    var editingControls by remember { mutableStateOf(false) }
 
     // D2: custom themes are stored per-platform; the shared Theme page needs them to show the
     // custom entries and to let them be created and edited.
@@ -214,12 +210,16 @@ fun SettingsScreen(
     val baseItemValues = rememberSharedSettingsItemValues(
         epubDefaults = epubReaderDefaults,
         pdfDefaults = pdfReaderDefaults,
-        toolbarPreferences = readerToolbarPreferences,
+        toolbarPreferences = controls.legacy,
         customFontCount = customFonts.count { !it.isDeleted },
         appVersion = BuildConfig.VERSION_NAME,
     )
-    val settingsItemValues = remember(baseItemValues, startupBehaviorValue) {
-        baseItemValues + (SharedSettingsAction.STARTUP_BEHAVIOR.name to startupBehaviorValue)
+    val toolCount = stringResource(R.string.settings_hub_value_tools, panel.placedCount, panel.entries.size)
+    val settingsItemValues = remember(baseItemValues, startupBehaviorValue, toolCount) {
+        baseItemValues + mapOf(
+            SharedSettingsAction.STARTUP_BEHAVIOR.name to startupBehaviorValue,
+            SharedSettingsDestination.READER_TOOLBAR_DEFAULTS.name to toolCount,
+        )
     }
     // Model build allocates section/item lists; remember on its real inputs
     // so unrelated uiState emissions (progress, sync ticks) skip it.
@@ -342,7 +342,10 @@ fun SettingsScreen(
                 current
             },
             destination = settingsDestination,
-            onDestinationChange = { settingsDestination = it },
+            onDestinationChange = {
+                if (it == SharedSettingsDestination.READER_TOOLBAR_DEFAULTS) editingControls = true
+                else settingsDestination = it
+            },
             contentPadding = padding,
             modifier = Modifier.fillMaxSize(),
             reduceMotion = reduceMotion,
@@ -440,6 +443,8 @@ fun SettingsScreen(
             }
         )
     }
+
+    if (editingControls) SettingsControlEditor(panel, controls) { editingControls = false }
 
     if (showCloudFolderSyncDialog) {
         CloudFolderSyncSettingsDialog(
@@ -711,28 +716,4 @@ private fun ReaderSettings.toAndroidRenderMode(): RenderMode {
         ReaderReadingMode.PAGINATED -> RenderMode.PAGINATED
         ReaderReadingMode.VERTICAL -> RenderMode.VERTICAL_SCROLL
     }
-}
-
-// --- D4: bridge the shared toolbar model to the reader's existing prefs ---
-//
-// The reader persists hidden tools, tool order, and bottom tools as *enum names* under
-// `reader_prefs`; the shared model speaks tool *ids*. `ReaderTool.fromId` resolves both spellings,
-// so this is a rename at the boundary rather than a second store — the reader keeps reading the
-// same prefs it always has, and nothing migrates.
-
-private fun loadReaderToolbarPreferences(context: Context): ReaderToolbarPreferences {
-    return ReaderToolbarPreferences(
-        hiddenToolIds = loadHiddenTools(context).mapNotNullTo(mutableSetOf()) { ReaderTool.fromId(it)?.id },
-        toolOrder = loadToolOrder(context),
-        bottomToolIds = loadBottomTools(context).mapNotNullTo(mutableSetOf()) { ReaderTool.fromId(it)?.id },
-    ).sanitized()
-}
-
-private fun saveReaderToolbarPreferences(context: Context, preferences: ReaderToolbarPreferences) {
-    // Write the sanitized form back so a legacy bottom-bar set is upgraded the moment the user
-    // touches this page, rather than waiting for the reader to migrate it.
-    val sanitized = preferences.sanitized()
-    saveHiddenTools(context, sanitized.hiddenToolIds.toSet())
-    saveToolOrder(context, sanitized.toolOrder)
-    saveBottomTools(context, sanitized.bottomToolIds.toSet())
 }

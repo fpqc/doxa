@@ -9,12 +9,6 @@ internal data class Control(val id: String) {
 
 internal val ReaderTool.control get() = Control(id)
 internal val gesturesControl = Control("gestures")
-internal val readerControls = ReaderTool.entries.filterNot {
-    it == ReaderTool.PAGE_TURN_ANIM || it == ReaderTool.TTS_SETTINGS || it == ReaderTool.THEME ||
-        it == ReaderTool.TAP_TO_TURN || it == ReaderTool.VOLUME_SCROLL || it == ReaderTool.SLIDER ||
-        it == ReaderTool.TTS_REPLACEMENTS
-}.map { it.control } + gesturesControl
-
 internal enum class Place { TOP, BOTTOM, SHADE, AVAILABLE }
 
 internal data class BarSpace(val top: Int, val bottom: Int) {
@@ -132,6 +126,14 @@ internal class ControlStore(context: Context) {
     fun load(legacy: () -> ReaderToolbarPreferences) =
         (prefs.getString("epub_controls_v1", null)?.let(ControlLayout::decode) ?: ControlLayout.fromLegacy(legacy()))
             .copy(compactLabels = prefs.getBoolean("epub_compact_labels", false))
+
+    fun observe(refresh: () -> Unit): () -> Unit {
+        val listener = android.content.SharedPreferences.OnSharedPreferenceChangeListener { _, key ->
+            if (key == "epub_controls_v1" || key == "epub_compact_labels" || key == null) refresh()
+        }
+        prefs.registerOnSharedPreferenceChangeListener(listener)
+        return { prefs.unregisterOnSharedPreferenceChangeListener(listener) }
+    }
 
     fun save(layout: ControlLayout) {
         prefs.edit().putString("epub_controls_v1", layout.encode())
