@@ -6,6 +6,12 @@ Original Android inventory at `6944e431`. The implemented checkpoints below take
 
 Aa opens Character, Paragraph and Reading themes at the last visited tab. New books start in local scope. The drawer enters from the selected bar or from the right for a shade tile, with the handle on the free edge. The main Settings hierarchy remains a proposal. No catalogue reset yet.
 
+Replacements uses the same drawer edges. Each tab edits one scope at a time. Prefer local rules for book-specific names. Reserve global rules for consistent library-wide problems, such as a speech engine mishandling a symbol. Confirm global saves by default. A reader can turn off confirmations when saving and restore them in either global list. Old per-title exclusions no longer suppress global rules. A book can still disable its own local rules.
+
+Speech edits do not reflow text. Save each display edit to storage immediately and update the reader once on close. The layout key depends on the active rules, so disabled drafts and reverted edits do not trigger repagination. Other books use the updated rules when opened.
+
+Shelf scope remains a design question. Resolve precedence and books on multiple shelves before adding it.
+
 ## Where readers enter
 
 Today the Android OSS root has EPUB & Text, PDF & Comics, App & Library, Speech & AI, Storage & Privacy and Help & About. Sync & Account is conditional. Keep a single searchable root. Put format-specific options inside their respective subject areas and use text and PDF labels where they differ.
@@ -56,7 +62,7 @@ Each row lists existing choices at its proposed permanent address. The grouping 
 |---|---|---|
 | Page layout | Paginated or vertical, left-to-right or right-to-left pagination, Auto / Single / Two pages where supported, standalone first page for PDF and a link to Paragraph for text spread gap | Reader by format |
 | Illustrations | Image size and hide images. Preserve book-specific image sizing. | Text reader and book where supported |
-| Text replacements | File-specific find/replace, enable individual rules, regex, case and whole-word matching. Explain that changes affect displayed text and can require repagination. | Book only |
+| Text replacements | Rules can change the displayed text. Apply the final enabled set when leaving the drawer. | Library and book |
 | Page turns | Tap to turn, volume keys for text paging or scrolling, page animation on/off and Classic Curl / Rolling Curl where available. Present animation as one Off / Classic / Rolling choice. | Reader |
 | Screen | Follow system / portrait / landscape, system brightness or manual level, keep screen on | Device, preserve format-specific keep-awake values |
 | Bars & progress | System bars always / with controls / hidden. Text reading progress always / with controls / hidden and top / bottom. PDF page number overlay, tab strip, top and bottom toolbar visibility | Reader by format |
@@ -81,7 +87,7 @@ Each row lists existing choices at its proposed permanent address. The grouping 
 |---|---|---|
 | Engine & voice | Device or supported cloud engine, installed voice, cloud speaker and language filter, favorites, sample text and voice preview. Link to credentials under Services. | Reader and Listen have separate saved choices |
 | Playback | Speed, pitch, Sync, controller size (small, medium, large). Expose Sync in the controller as today. Pause, previous, next, return to speech and stop remain live commands. | Reader and live |
-| Pronunciation | Enable speech replacements, global rules, book rules, include/exclude each set, disable individual global rules for this book. Find, replacement, regex, whole word, case and enabled flag. | Reader and book |
+| Pronunciation | Speech-only rules, master switch and optional local rules. Enabled global rules run first for every book. | Library and book |
 | Listen & narration | Source selection per title, authored narration where present, audiobook or synthetic speech where supported, playback rate including overlay rate and separate Listen voice preferences | Book and player |
 | Sleep timer | Saved custom durations. Start, cancel and stop at end of chapter stay in the player. | Device presets and live timer |
 
@@ -169,8 +175,8 @@ Top, Shade and Optional are proposed placements. Optional means available in the
 | `slider` | Visual options | No standalone EPUB tool | Global switch |
 | `visual_options` | Settings | Split into Page layout, Page turns and Bars & progress | A category has no single value or sensible toggle |
 | `dictionary` | Settings | Choose external handlers in Text selection | Actual lookup, translation and web search belong on selected text |
-| `book_replacements` | Settings, text | Edit this book's text rules | Keep a link from selection. No blind rewriting from a tile |
-| `tts_replacements` | Settings | Open Pronunciation | Link from speech and selection. A ruleset has multiple scopes |
+| `book_replacements` | EPUB drawer | Open Replacements on the last tab, initially Read Aloud | Neutral. Local by default |
+| `tts_replacements` | Merged into Replacements on EPUB | Read Aloud and Text share the drawer | Standalone speech editor remains on PDF |
 | `file_info` | Document | Open details from the book title or document menu | Neutral inspection, no persistent reader setting |
 | `export_annotations` | Annotations | Contents then Annotations then Export | No standalone tool |
 

@@ -6,6 +6,27 @@ import kotlin.test.assertTrue
 
 class ReaderBookReplacementEngineTest {
     @Test
+    fun `global display rules survive worker scoping and run before optional book rules`() {
+        val local = listOf(rule(from = "Mina", to = "Minerva"))
+        val legacy = ReaderBookReplacementPreferencesJson.decodeOrEmpty("""{"fileRules":{}}""")
+        assertTrue(legacy.globalRules.isEmpty())
+        val prefs = legacy.copy(
+            globalRules = listOf(rule(from = "Alice", to = "Mina")),
+            fileRules = mapOf("one" to local, "two" to local),
+            disabledLocalBooks = setOf("two"),
+        )
+        for ((id, expected) in mapOf("one" to "Minerva", "two" to "Mina", "three" to "Mina")) {
+            val scoped = ReaderBookReplacementPreferencesJson.decodeOrEmpty(
+                ReaderBookReplacementPreferencesJson.encode(prefs.scopedToFile(id))
+            )
+            assertTrue(scoped.fileRules.keys.all { it == id })
+            assertEquals(expected, ReaderBookReplacementEngine.apply("Alice", scoped, id).text)
+            assertEquals(prefs.signatureForFile(id), scoped.signatureForFile(id))
+            assertTrue(prefs.signatureForFile(id) != prefs.copy(globalRules = emptyList()).signatureForFile(id))
+        }
+    }
+
+    @Test
     fun `html replacements change visible text without touching markup or scripts`() {
         val preferences = ReaderBookReplacementPreferences(
             fileRules = mapOf("book" to listOf(rule(from = "Alice", to = "Mina"))),
@@ -47,7 +68,7 @@ class ReaderBookReplacementEngineTest {
     }
 
     @Test
-    fun `book replacements have no global fallback`() {
+    fun `legacy empty file id is not a library rule`() {
         val preferences = ReaderBookReplacementPreferences(
             fileRules = mapOf("" to listOf(rule(from = "global", to = "local"))),
         )

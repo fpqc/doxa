@@ -140,7 +140,6 @@ import io.github.fpqc.doxa.shared.EInkAppearance
 import io.github.fpqc.doxa.shared.LocalEInkDisplay
 import io.github.fpqc.doxa.shared.toEInkGrey
 import io.github.fpqc.doxa.BuildConfig
-import io.github.fpqc.doxa.BookWordReplacementsSheet
 import io.github.fpqc.doxa.BuiltInThemes
 import io.github.fpqc.doxa.MainViewModel
 import io.github.fpqc.doxa.R
@@ -162,7 +161,6 @@ import io.github.fpqc.doxa.shared.parseSpendGuardSentinel
 import io.github.fpqc.doxa.shared.formatSpendGuardCountdown
 import io.github.fpqc.doxa.SummaryCacheManager
 import io.github.fpqc.doxa.TtsSettingsSheet
-import io.github.fpqc.doxa.TtsWordReplacementsSheet
 import io.github.fpqc.doxa.areReaderAiFeaturesEnabled
 import io.github.fpqc.doxa.isByokModelReady
 import io.github.fpqc.doxa.isByokTtsReady
@@ -1074,17 +1072,12 @@ internal fun EpubReaderHost(
     }
 
     var showTtsSettingsSheet by remember { mutableStateOf(false) }
-    var showTtsReplacementsSheet by remember { mutableStateOf(false) }
     var showBookReplacementsSheet by remember { mutableStateOf(false) }
     var showTtsControlsSheet by remember { mutableStateOf(false) }
     var ttsReplacementPreferences by remember { mutableStateOf(loadTtsReplacementPreferences(context)) }
     val updateTtsReplacementPreferences: (ReaderTtsReplacementPreferences) -> Unit = { next ->
         ttsReplacementPreferences = next
         saveTtsReplacementPreferences(context, next)
-    }
-    val updateBookReplacementPreferences: (ReaderBookReplacementPreferences) -> Unit = { next ->
-        bookReplacementPreferences = next
-        saveBookReplacementPreferences(context, next)
     }
     val bookReplacementSignature = remember(bookReplacementPreferences, bookId) {
         bookReplacementPreferences.signatureForFile(bookId)
@@ -4163,7 +4156,6 @@ internal fun EpubReaderHost(
                     hostTopInset = effectiveTopPadding,
                     modifier = Modifier.align(Alignment.TopCenter),
                     onOpenTtsSettings = { showTtsSettingsSheet = true },
-                    onOpenTtsReplacements = { showTtsReplacementsSheet = true },
                     onOpenBookReplacements = { showBookReplacementsSheet = true },
                     onOpenDictionarySettings = { dictTools.showDictionarySettingsSheet = true },
                     onOpenBrightness = { showBrightnessSheet = true },
@@ -4500,6 +4492,13 @@ internal fun EpubReaderHost(
                     readerMotionPolicy = motionPolicy
                 )
 
+                if (showBookReplacementsSheet) ReplacementsDrawer(
+                    controlPanel.layout.home(ReaderTool.BOOK_REPLACEMENTS.control),
+                    bookId, epubBook.title, bookReplacementPreferences, ttsReplacementPreferences,
+                    { saveBookReplacementPreferences(context, it) },
+                    { bookReplacementPreferences = it }, updateTtsReplacementPreferences,
+                ) { showBookReplacementsSheet = false }
+
                 EpubFormatPanel(
                     theme = theme,
                     place = controlPanel.layout.home(ReaderTool.FORMAT.control),
@@ -4630,24 +4629,6 @@ internal fun EpubReaderHost(
                 bookTitle = epubBook.title
             )
         }
-
-        TtsWordReplacementsSheet(
-            isVisible = showTtsReplacementsSheet,
-            bookId = bookId,
-            bookTitle = epubBook.title,
-            preferences = ttsReplacementPreferences,
-            onPreferencesChange = updateTtsReplacementPreferences,
-            onDismiss = { showTtsReplacementsSheet = false },
-        )
-
-        BookWordReplacementsSheet(
-            isVisible = showBookReplacementsSheet,
-            bookId = bookId,
-            bookTitle = epubBook.title,
-            preferences = bookReplacementPreferences,
-            onPreferencesChange = updateBookReplacementPreferences,
-            onDismiss = { showBookReplacementsSheet = false },
-        )
 
         ReaderFileInfoDialogs(
             isFileInfoVisible = navigation.showFileInfoDialog,

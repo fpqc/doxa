@@ -56,6 +56,8 @@ class SharedBookWordReplacementsSheetTest {
         close = "Close",
         addRule = "Add rule",
         empty = "No rules",
+        enableLocal = "Enable book rules",
+        localDescription = "Local rules run last",
         previewDefault = "Preview",
         newReplacement = "New replacement",
         editReplacement = "Edit replacement",

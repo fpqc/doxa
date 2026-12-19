@@ -14,9 +14,11 @@ fun BookWordReplacementsSheet(
     preferences: ReaderBookReplacementPreferences,
     onPreferencesChange: (ReaderBookReplacementPreferences) -> Unit,
     onDismiss: () -> Unit,
+    embeddedLocal: Boolean? = null,
 ) {
     SharedBookWordReplacementsSheet(
         isVisible = isVisible,
+        embeddedLocal = embeddedLocal,
         bookId = bookId,
         bookTitle = bookTitle,
         preferences = preferences,
@@ -27,7 +29,9 @@ fun BookWordReplacementsSheet(
             currentBook = stringResource(R.string.book_replacements_current_book),
             close = stringResource(R.string.action_close),
             addRule = stringResource(R.string.book_replacements_add_rule),
-            empty = stringResource(R.string.book_replacements_empty),
+            empty = stringResource(if (embeddedLocal == false) R.string.tts_replacements_empty_global else R.string.book_replacements_empty),
+            enableLocal = stringResource(R.string.tts_replacements_enable_book_rules),
+            localDescription = stringResource(R.string.tts_replacements_enable_book_rules_desc),
             previewDefault = stringResource(R.string.book_replacements_preview_default),
             newReplacement = stringResource(R.string.book_replacements_new_replacement),
             editReplacement = stringResource(R.string.book_replacements_edit_replacement),

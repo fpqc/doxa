@@ -246,7 +246,7 @@ fun SharedReaderTtsReplacementControls(
     onPreferencesChange: (ReaderTtsReplacementPreferences) -> Unit,
     allowBookScope: Boolean = true
 ) {
-    var selectedScope by remember(bookId, allowBookScope) { mutableStateOf(SharedTtsReplacementScope.GLOBAL) }
+    var selectedScope by remember(bookId, allowBookScope) { mutableStateOf(SharedTtsReplacementScope.BOOK) }
     val effectiveScope = if (allowBookScope) selectedScope else SharedTtsReplacementScope.GLOBAL
     var editingRuleId by remember(bookId, effectiveScope) { mutableStateOf<String?>(null) }
     var isAddingRule by remember(bookId, effectiveScope) { mutableStateOf(false) }
@@ -298,15 +298,20 @@ fun SharedReaderTtsReplacementControls(
 
         when (effectiveScope) {
             SharedTtsReplacementScope.GLOBAL -> {
+                val warning = globalWarning()
+                val confirm = confirmGlobalRule(warning)
+                RuleWarningSetting(warning)
                 SharedTtsReplacementSuggestionsRow { suggestion ->
-                    onPreferencesChange(
-                        preferences.copy(
-                            globalRules = preferences.globalRules + suggestion.asDesktopEditableRule(
-                                prefix = "global",
-                                existingRules = preferences.globalRules
+                    confirm {
+                        onPreferencesChange(
+                            preferences.copy(
+                                globalRules = preferences.globalRules + suggestion.asDesktopEditableRule(
+                                    prefix = "global",
+                                    existingRules = preferences.globalRules
+                                )
                             )
                         )
-                    )
+                    }
                 }
                 TextButton(onClick = { isAddingRule = true; editingRuleId = null }) {
                     Icon(Icons.Default.Add, contentDescription = null)
@@ -320,14 +325,16 @@ fun SharedReaderTtsReplacementControls(
                         newRuleId = newSharedReplacementRuleId("global", preferences.globalRules),
                         onCancel = { isAddingRule = false; editingRuleId = null },
                         onSave = { rule ->
-                            val updated = if (editingRule == null) {
-                                preferences.globalRules + rule
-                            } else {
-                                preferences.globalRules.map { if (it.id == editingRule.id) rule else it }
+                            confirm {
+                                val updated = if (editingRule == null) {
+                                    preferences.globalRules + rule
+                                } else {
+                                    preferences.globalRules.map { if (it.id == editingRule.id) rule else it }
+                                }
+                                onPreferencesChange(preferences.copy(globalRules = updated))
+                                isAddingRule = false
+                                editingRuleId = null
                             }
-                            onPreferencesChange(preferences.copy(globalRules = updated))
-                            isAddingRule = false
-                            editingRuleId = null
                         }
                     )
                 }
@@ -335,13 +342,16 @@ fun SharedReaderTtsReplacementControls(
                     rules = preferences.globalRules,
                     emptyText = readerString("tts_replacements_empty_global", "No global replacement rules yet."),
                     onToggle = { rule, enabled ->
-                        onPreferencesChange(
-                            preferences.copy(
-                                globalRules = preferences.globalRules.map {
-                                    if (it.id == rule.id) it.copy(enabled = enabled) else it
-                                }
+                        val save = {
+                            onPreferencesChange(
+                                preferences.copy(
+                                    globalRules = preferences.globalRules.map {
+                                        if (it.id == rule.id) it.copy(enabled = enabled) else it
+                                    }
+                                )
                             )
-                        )
+                        }
+                        if (enabled) confirm(save) else save()
                     },
                     onEdit = { rule -> editingRuleId = rule.id; isAddingRule = false },
                     onDelete = { rule ->
@@ -352,11 +362,6 @@ fun SharedReaderTtsReplacementControls(
 
             SharedTtsReplacementScope.BOOK -> {
                 SharedTtsBookReplacementSettings(
-                    settings = bookSettings,
-                    onSettingsChange = { onPreferencesChange(preferences.withBookSettings(bookId, it)) }
-                )
-                SharedTtsInheritedGlobalRules(
-                    globalRules = preferences.globalRules,
                     settings = bookSettings,
                     onSettingsChange = { onPreferencesChange(preferences.withBookSettings(bookId, it)) }
                 )
@@ -443,64 +448,11 @@ internal fun SharedTtsBookReplacementSettings(
 ) {
     Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
         Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween, verticalAlignment = Alignment.CenterVertically) {
-            Text(readerString("tts_replacements_use_global_here", "Use global rules here"), modifier = Modifier.weight(1f))
-            Switch(
-                checked = settings.globalRulesEnabled,
-                onCheckedChange = { onSettingsChange(settings.copy(globalRulesEnabled = it)) }
-            )
-        }
-        Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween, verticalAlignment = Alignment.CenterVertically) {
             Text(readerString("tts_replacements_enable_book_rules", "Enable book rules"), modifier = Modifier.weight(1f))
             Switch(
                 checked = settings.localRulesEnabled,
                 onCheckedChange = { onSettingsChange(settings.copy(localRulesEnabled = it)) }
             )
-        }
-    }
-}
-
-@Composable
-internal fun SharedTtsInheritedGlobalRules(
-    globalRules: List<ReaderTtsReplacementRule>,
-    settings: ReaderTtsReplacementBookSettings,
-    onSettingsChange: (ReaderTtsReplacementBookSettings) -> Unit
-) {
-    Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
-        Text(readerString("tts_replacements_inherited_global_rules", "Inherited global rules"), style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
-        if (globalRules.isEmpty()) {
-            Text(readerString("tts_replacements_no_global_rules", "No global rules to inherit."), color = MaterialTheme.colorScheme.onSurfaceVariant)
-        } else {
-            globalRules.forEach { rule ->
-                Row(
-                    modifier = Modifier.fillMaxWidth(),
-                    horizontalArrangement = Arrangement.SpaceBetween,
-                    verticalAlignment = Alignment.CenterVertically
-                ) {
-                    Column(modifier = Modifier.weight(1f)) {
-                        Text(rule.desktopSummary(), maxLines = 1, overflow = TextOverflow.Ellipsis)
-                        Text(
-                            if (rule.id in settings.disabledGlobalRuleIds) {
-                                readerString("tts_replacements_disabled_for_book", "Disabled for this book")
-                            } else {
-                                readerString("tts_replacements_allowed_in_book", "Allowed in this book")
-                            },
-                            style = MaterialTheme.typography.bodySmall,
-                            color = MaterialTheme.colorScheme.onSurfaceVariant
-                        )
-                    }
-                    Switch(
-                        checked = rule.id !in settings.disabledGlobalRuleIds,
-                        onCheckedChange = { enabled ->
-                            val disabledIds = if (enabled) {
-                                settings.disabledGlobalRuleIds - rule.id
-                            } else {
-                                settings.disabledGlobalRuleIds + rule.id
-                            }
-                            onSettingsChange(settings.copy(disabledGlobalRuleIds = disabledIds))
-                        }
-                    )
-                }
-            }
         }
     }
 }

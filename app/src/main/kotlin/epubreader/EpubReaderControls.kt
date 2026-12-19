@@ -190,7 +190,7 @@ val ReaderTool.titleRes: Int
         ReaderTool.AUTO_SCROLL -> R.string.menu_auto_scroll
         ReaderTool.TTS_SETTINGS -> R.string.menu_tts_settings
         ReaderTool.TTS_REPLACEMENTS -> R.string.menu_tts_word_replacements
-        ReaderTool.BOOK_REPLACEMENTS -> R.string.menu_book_word_replacements
+        ReaderTool.BOOK_REPLACEMENTS -> R.string.reader_replacements
     }
 
 /**
@@ -315,7 +315,6 @@ internal fun EpubReaderTopBar(
     onSetRightToLeftPagination: (Boolean) -> Unit,
     onStartAutoScroll: () -> Unit,
     onOpenTtsSettings: () -> Unit,
-    onOpenTtsReplacements: () -> Unit,
     onOpenBookReplacements: () -> Unit,
     onOpenDictionarySettings: () -> Unit,
     onOpenBrightness: () -> Unit,
@@ -409,7 +408,7 @@ internal fun EpubReaderTopBar(
             ReaderScreenOrientationMode.FOLLOW_SYSTEM -> R.string.app_theme_mode_system
             ReaderScreenOrientationMode.PORTRAIT -> R.string.reader_locked_portrait
             ReaderScreenOrientationMode.LANDSCAPE -> R.string.reader_locked_landscape
-        }, checked = orientation == ReaderScreenOrientationMode.FOLLOW_SYSTEM,
+        }, checked = orientation.isLocked,
             hold = onOpenScreenOrientation, holdLabel = R.string.menu_screen_orientation) {
             onOrientationChange(orientation.toggled(landscape))
         }
@@ -424,8 +423,7 @@ internal fun EpubReaderTopBar(
         addTool(ReaderTool.AUTO_SCROLL, SharedReaderIcons.AutoScroll, enabled = !paged && !isTtsActive,
             click = onStartAutoScroll)
         addTool(ReaderTool.VISUAL_OPTIONS, Icons.Default.Visibility, click = onOpenVisualOptions)
-        addTool(ReaderTool.BOOK_REPLACEMENTS, Icons.Default.TextFields, click = onOpenBookReplacements)
-        addTool(ReaderTool.TTS_REPLACEMENTS, Icons.Default.SwapHoriz, click = onOpenTtsReplacements)
+        addTool(ReaderTool.BOOK_REPLACEMENTS, Icons.Default.SwapHoriz, click = onOpenBookReplacements)
         addTool(ReaderTool.FILE_INFO, Icons.Default.Info, click = onOpenFileInfo)
         addTool(ReaderTool.SEARCH, Icons.Default.Search, click = onToggleSearch)
         addTool(ReaderTool.FORMAT, SharedReaderIcons.FormatSize, click = onToggleFormat)
@@ -505,7 +503,7 @@ internal fun EpubReaderTopBar(
                 onPerceptionLines = onOpenPerceptionLines,
                 perceptionLinesVisible = perceptionLinesVisible,
                 onTtsSettings = onOpenTtsSettings,
-                onTtsReplacements = onOpenTtsReplacements,
+                onTtsReplacements = onOpenBookReplacements,
                 onBookReplacements = onOpenBookReplacements,
                 onOpenDictionarySettings = onOpenDictionarySettings,
                 onOpenAiHub = onOpenAiHub,

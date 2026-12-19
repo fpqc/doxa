@@ -24,8 +24,6 @@ data class ReaderTtsReplacementRule(
 
 data class ReaderTtsReplacementBookSettings(
     val localRulesEnabled: Boolean = true,
-    val globalRulesEnabled: Boolean = true,
-    val disabledGlobalRuleIds: Set<String> = emptySet(),
 )
 
 data class ReaderTtsReplacementPreferences(
@@ -45,13 +43,8 @@ data class ReaderTtsReplacementPreferences(
     fun activeRulesForBook(bookId: String?): List<ReaderTtsReplacementRule> {
         if (!isEnabled) return emptyList()
         val settings = settingsForBook(bookId)
-        val inherited = if (settings.globalRulesEnabled) {
-            globalRules.filter { it.id !in settings.disabledGlobalRuleIds }
-        } else {
-            emptyList()
-        }
         val local = if (settings.localRulesEnabled) rulesForBook(bookId) else emptyList()
-        return inherited + local
+        return globalRules + local
     }
 
     fun withBookSettings(
@@ -303,8 +296,6 @@ object ReaderTtsReplacementPreferencesJson {
         return JsonObject(
             mapOf(
                 "localRulesEnabled" to JsonPrimitive(settings.localRulesEnabled),
-                "globalRulesEnabled" to JsonPrimitive(settings.globalRulesEnabled),
-                "disabledGlobalRuleIds" to JsonArray(settings.disabledGlobalRuleIds.map(::JsonPrimitive)),
             ),
         )
     }
@@ -313,11 +304,6 @@ object ReaderTtsReplacementPreferencesJson {
         val root = element as? JsonObject ?: return ReaderTtsReplacementBookSettings()
         return ReaderTtsReplacementBookSettings(
             localRulesEnabled = root.booleanValue("localRulesEnabled") ?: true,
-            globalRulesEnabled = root.booleanValue("globalRulesEnabled") ?: true,
-            disabledGlobalRuleIds = root["disabledGlobalRuleIds"]?.jsonArrayOrNull()
-                ?.mapNotNull { it.jsonPrimitiveOrNull()?.contentOrNull }
-                ?.toSet()
-                .orEmpty(),
         )
     }
 

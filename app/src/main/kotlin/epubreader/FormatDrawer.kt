@@ -46,11 +46,38 @@ internal fun FormatDrawer(
     dismiss: () -> Unit,
     content: @Composable (FormatTab) -> Unit
 ) {
+    ReaderToolDrawer(
+        place, R.string.content_desc_text_formatting, "Format", "epub_format_tab",
+        FormatTab.entries, { it.label }, R.string.format_local, R.string.format_global,
+        local, changeLocal, dismiss, reset = { if (it == FormatTab.Themes) null else reset }
+    ) { tab ->
+        if (tab == FormatTab.Themes) content(tab)
+        else Column(Modifier.fillMaxWidth().verticalScroll(rememberScrollState()).padding(16.dp),
+            verticalArrangement = Arrangement.spacedBy(8.dp)) { content(tab) }
+    }
+}
+
+@Composable
+internal fun <T : Enum<T>> ReaderToolDrawer(
+    place: Place,
+    titleId: Int,
+    tag: String,
+    preference: String,
+    tabs: List<T>,
+    label: (T) -> Int,
+    localLabel: Int,
+    globalLabel: Int,
+    local: (T) -> Boolean,
+    changeLocal: (T, Boolean) -> Unit,
+    dismiss: () -> Unit,
+    reset: (T) -> ((T) -> Unit)? = { null },
+    content: @Composable (T) -> Unit,
+) {
     val context = LocalContext.current
     val prefs = remember(context) { context.getSharedPreferences("reader_prefs", Context.MODE_PRIVATE) }
-    var tab by remember { mutableStateOf(FormatTab.entries.find {
-        it.name == prefs.getString("epub_format_tab", null)
-    } ?: FormatTab.Character) }
+    var tab by remember { mutableStateOf(tabs.find {
+        it.name == prefs.getString(preference, null)
+    } ?: tabs.first()) }
     val edge = remember { place }
     val side = edge == Place.SHADE
     val top = edge == Place.TOP
@@ -73,7 +100,7 @@ internal fun FormatDrawer(
         }
     }
     val threshold = with(LocalDensity.current) { 600.dp.toPx() }
-    val title = stringResource(R.string.content_desc_text_formatting)
+    val title = stringResource(titleId)
     val close = stringResource(R.string.action_close)
     ReaderWindow({ settle(true) }) {
         LaunchedEffect(Unit) { offset.animateTo(0f, tween(motion)) }
@@ -91,7 +118,7 @@ internal fun FormatDrawer(
             val dimensions = if (side) Modifier.widthIn(max = 430.dp).fillMaxWidth(.92f).fillMaxHeight()
                 else Modifier.fillMaxWidth().fillMaxHeight(.76f)
             Surface(
-                modifier = dimensions.onSizeChanged { extent = (if (side) it.width else it.height).coerceAtLeast(1).toFloat() }.testTag("FormatDrawer").semantics { paneTitle = title }
+                modifier = dimensions.onSizeChanged { extent = (if (side) it.width else it.height).coerceAtLeast(1).toFloat() }.testTag("${tag}Drawer").semantics { paneTitle = title }
                     .graphicsLayer {
                         val delta = direction * (offset.value + drag).coerceIn(0f, 1f)
                         if (side) translationX = size.width * delta else translationY = size.height * delta
@@ -112,34 +139,32 @@ internal fun FormatDrawer(
                             var menu by remember { mutableStateOf(false) }
                             Box(Modifier.weight(1f)) {
                                 TextButton({ menu = true }) {
-                                    Text(stringResource(if (local(tab)) R.string.format_local else R.string.format_global) + " ▾")
+                                    Text(stringResource(if (local(tab)) localLabel else globalLabel) + " ▾")
                                 }
                                 DropdownMenu(menu, { menu = false }) {
                                     for (choice in listOf(true, false)) DropdownMenuItem(
-                                        text = { Text(stringResource(if (choice) R.string.format_local else R.string.format_global)) },
+                                        text = { Text(stringResource(if (choice) localLabel else globalLabel)) },
                                         onClick = { menu = false; changeLocal(tab, choice) })
                                 }
                             }
-                            if (tab != FormatTab.Themes) TextButton({ reset(tab) }) { Text(stringResource(R.string.action_reset)) }
+                            reset(tab)?.let { action ->
+                                TextButton({ action(tab) }) { Text(stringResource(R.string.action_reset)) }
+                            }
                             IconButton({ settle(true) }) { Icon(Icons.Default.Close, close) }
                         }
                         PrimaryTabRow(selectedTabIndex = tab.ordinal, containerColor = Color.Transparent) {
-                            for (item in FormatTab.entries) Tab(selected = tab == item, onClick = {
+                            for (item in tabs) Tab(selected = tab == item, onClick = {
                                 tab = item
-                                prefs.edit().putString("epub_format_tab", item.name).apply()
-                            }, text = { Text(stringResource(item.label), style = MaterialTheme.typography.labelMedium) })
+                                prefs.edit().putString(preference, item.name).apply()
+                            }, text = { Text(stringResource(label(item)), style = MaterialTheme.typography.labelMedium) })
                         }
-                        key(tab) {
-                            if (tab == FormatTab.Themes) content(tab)
-                            else Column(Modifier.fillMaxWidth().verticalScroll(rememberScrollState()).padding(16.dp),
-                                verticalArrangement = Arrangement.spacedBy(8.dp)) { content(tab) }
-                        }
+                        key(tab) { content(tab) }
                     }
                     Box(grip.align(when {
                         side -> AbsoluteAlignment.CenterLeft
                         top -> Alignment.BottomCenter
                         else -> Alignment.TopCenter
-                    }).testTag("FormatHandle").semantics { onClick(close) { settle(true); true } }
+                    }).testTag("${tag}Handle").semantics { onClick(close) { settle(true); true } }
                         .draggable(rememberDraggableState { delta ->
                             drag = (drag + direction * delta / extent).coerceIn(0f, 1f)
                         }, if (side) Orientation.Horizontal else Orientation.Vertical,

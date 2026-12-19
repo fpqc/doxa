@@ -160,13 +160,16 @@ object ReaderWordReplacementEngine {
 @Serializable
 data class ReaderBookReplacementPreferences(
     val fileRules: Map<String, List<ReaderWordReplacementRule>> = emptyMap(),
+    val globalRules: List<ReaderWordReplacementRule> = emptyList(),
+    val disabledLocalBooks: Set<String> = emptySet(),
 ) {
     fun rulesForFile(fileId: String?): List<ReaderWordReplacementRule> {
         return fileRules[fileId.orEmpty()].orEmpty()
     }
 
     fun activeRulesForFile(fileId: String?): List<ReaderWordReplacementRule> {
-        return rulesForFile(fileId).filter { it.enabled && it.from.isNotBlank() }
+        val local = if (fileId.orEmpty() in disabledLocalBooks) emptyList() else rulesForFile(fileId)
+        return (globalRules + local).filter { it.enabled && it.from.isNotBlank() }
     }
 
     fun withFileRules(
@@ -184,12 +187,10 @@ data class ReaderBookReplacementPreferences(
 
     fun scopedToFile(fileId: String?): ReaderBookReplacementPreferences {
         val key = fileId.orEmpty()
-        val rules = rulesForFile(key)
-        return if (rules.isEmpty()) {
-            ReaderBookReplacementPreferences()
-        } else {
-            ReaderBookReplacementPreferences(fileRules = mapOf(key to rules))
-        }
+        return copy(
+            fileRules = fileRules.filterKeys { it == key },
+            disabledLocalBooks = disabledLocalBooks.intersect(setOf(key)),
+        )
     }
 
     fun signatureForFile(fileId: String?): String {

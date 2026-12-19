@@ -305,7 +305,7 @@ class SharedLibrarySnapshotJsonTest {
                     )
                 ),
                 bookSettings = mapOf(
-                    "book" to ReaderTtsReplacementBookSettings(disabledGlobalRuleIds = setOf("dr"))
+                    "book" to ReaderTtsReplacementBookSettings(localRulesEnabled = false)
                 )
             ),
             readerBookReplacementPreferences = ReaderBookReplacementPreferences(

@@ -2,7 +2,7 @@ package io.github.fpqc.doxa
 
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.ui.test.junit4.createComposeRule
-import androidx.compose.ui.test.isToggleable
+import androidx.compose.ui.test.*
 import androidx.compose.ui.test.performClick
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import io.github.fpqc.doxa.shared.ReaderTtsReplacementPreferences
@@ -42,7 +42,8 @@ class SharedTtsWordReplacementsSheetTest {
         assertThat(enabledBefore).isTrue()
 
         composeTestRule.waitForIdle()
-        composeTestRule.onNode(isToggleable()).performClick()
+        composeTestRule.onNodeWithText("Global").performClick()
+        composeTestRule.onNode(isToggleable() and hasAnySibling(hasText("Enable replacements"))).performClick()
         composeTestRule.runOnIdle { assertThat(updated.isEnabled).isEqualTo(!enabledBefore) }
     }
 
@@ -52,10 +53,7 @@ class SharedTtsWordReplacementsSheetTest {
         enable="Enable replacements", enableDescription="Enable description",
         addRule="Add rule", addBookRule="Add book rule",
         emptyGlobal="No global rules", emptyBook="No book rules",
-        useGlobalHere="Use global", useGlobalHereDescription="Use global description",
         enableBookRules="Enable book rules", enableBookRulesDescription="Book rules description",
-        inheritedGlobalRules="Inherited", noGlobalRules="No inherited rules",
-        allowedInBook="Allowed", disabledForBook="Disabled",
         silence="Silence", suggestions="Suggestions",
         previewDefault="Preview", newReplacement="New replacement", editReplacement="Edit replacement",
         replace="Replace", speakAs="Speak as", enabled="Enabled", regex="Regex",

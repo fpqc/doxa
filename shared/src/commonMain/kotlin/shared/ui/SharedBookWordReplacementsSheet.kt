@@ -58,6 +58,8 @@ data class SharedBookWordReplacementLabels(
     val close: String,
     val addRule: String,
     val empty: String,
+    val enableLocal: String,
+    val localDescription: String,
     val previewDefault: String,
     val newReplacement: String,
     val editReplacement: String,
@@ -93,18 +95,23 @@ fun SharedBookWordReplacementsSheet(
     onDismiss: () -> Unit,
     labels: SharedBookWordReplacementLabels,
     newRuleId: () -> String,
+    embeddedLocal: Boolean? = null,
 ) {
     if (!isVisible) return
 
-    val sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true)
     var editTarget by remember(bookId) { mutableStateOf<BookRuleEditTarget?>(null) }
-    val rules = preferences.rulesForFile(bookId)
+    val warning = globalWarning()
+    val confirm = confirmGlobalRule(warning)
+    val rules = if (embeddedLocal == false) preferences.globalRules else preferences.rulesForFile(bookId)
+    fun saveRules(next: List<ReaderWordReplacementRule>) {
+        onPreferencesChange(
+            if (embeddedLocal == false) preferences.copy(globalRules = next)
+            else preferences.withFileRules(bookId, next)
+        )
+    }
     val editingRule = editTarget?.ruleId?.let { id -> rules.firstOrNull { it.id == id } }
 
-    ModalBottomSheet(
-        onDismissRequest = onDismiss,
-        sheetState = sheetState,
-    ) {
+    ReplacementContainer(embeddedLocal != null, onDismiss) {
         Column(
             modifier = Modifier
                 .fillMaxWidth()
@@ -112,36 +119,55 @@ fun SharedBookWordReplacementsSheet(
                 .imePadding()
                 .padding(horizontal = 20.dp),
         ) {
-            Row(
-                modifier = Modifier.fillMaxWidth(),
-                verticalAlignment = Alignment.CenterVertically,
-                horizontalArrangement = Arrangement.SpaceBetween,
-            ) {
-                Column(modifier = Modifier.weight(1f)) {
-                    Text(
-                        text = labels.title,
-                        style = MaterialTheme.typography.titleLarge,
-                        fontWeight = FontWeight.SemiBold,
-                    )
-                    Text(
-                        text = bookTitle?.takeIf { it.isNotBlank() } ?: labels.currentBook,
-                        style = MaterialTheme.typography.bodyMedium,
-                        color = MaterialTheme.colorScheme.onSurfaceVariant,
-                        maxLines = 1,
-                        overflow = TextOverflow.Ellipsis,
-                    )
+            if (embeddedLocal == null) {
+                Row(
+                    modifier = Modifier.fillMaxWidth(),
+                    verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.SpaceBetween,
+                ) {
+                    Column(modifier = Modifier.weight(1f)) {
+                        Text(
+                            text = labels.title,
+                            style = MaterialTheme.typography.titleLarge,
+                            fontWeight = FontWeight.SemiBold,
+                        )
+                        Text(
+                            text = bookTitle?.takeIf { it.isNotBlank() } ?: labels.currentBook,
+                            style = MaterialTheme.typography.bodyMedium,
+                            color = MaterialTheme.colorScheme.onSurfaceVariant,
+                            maxLines = 1,
+                            overflow = TextOverflow.Ellipsis,
+                        )
+                    }
+                    IconButton(onClick = onDismiss) {
+                        Icon(Icons.Default.Close, contentDescription = labels.close)
+                    }
                 }
-                IconButton(onClick = onDismiss) {
-                    Icon(Icons.Default.Close, contentDescription = labels.close)
-                }
+
+                Spacer(modifier = Modifier.height(12.dp))
             }
-
-            Spacer(modifier = Modifier.height(12.dp))
-
             LazyColumn(
                 modifier = Modifier.heightIn(max = 560.dp),
                 verticalArrangement = Arrangement.spacedBy(12.dp),
             ) {
+                if (embeddedLocal == false) item { RuleWarningSetting(warning) }
+                if (embeddedLocal == true) item {
+                    androidx.compose.material3.ListItem(
+                        headlineContent = { Text(labels.enableLocal) },
+                        supportingContent = { Text(labels.localDescription) },
+                        trailingContent = {
+                            androidx.compose.material3.Switch(
+                                checked = bookId !in preferences.disabledLocalBooks,
+                                onCheckedChange = { enabled ->
+                                    val disabled = preferences.disabledLocalBooks
+                                    onPreferencesChange(preferences.copy(
+                                        disabledLocalBooks = if (enabled) disabled - bookId else disabled + bookId
+                                    ))
+                                },
+                            )
+                        },
+                    )
+                }
                 item {
                     TextButton(
                         onClick = { editTarget = BookRuleEditTarget() },
@@ -164,8 +190,11 @@ fun SharedBookWordReplacementsSheet(
                                 } else {
                                     rules.map { if (it.id == editingRule.id) rule else it }
                                 }
-                                onPreferencesChange(preferences.withFileRules(bookId, updatedRules))
-                                editTarget = null
+                                val save = {
+                                    saveRules(updatedRules)
+                                    editTarget = null
+                                }
+                                if (embeddedLocal == false) confirm(save) else save()
                             },
                         )
                     }
@@ -176,16 +205,12 @@ fun SharedBookWordReplacementsSheet(
                         labels = labels,
                         emptyText = labels.empty,
                         onToggle = { rule, enabled ->
-                            onPreferencesChange(
-                                preferences.withFileRules(
-                                    bookId,
-                                    rules.map { if (it.id == rule.id) it.copy(enabled = enabled) else it },
-                                ),
-                            )
+                            val save = { saveRules(rules.map { if (it.id == rule.id) it.copy(enabled = enabled) else it }) }
+                            if (enabled && embeddedLocal == false) confirm(save) else save()
                         },
                         onEdit = { editTarget = BookRuleEditTarget(it.id) },
                         onDelete = { rule ->
-                            onPreferencesChange(preferences.withFileRules(bookId, rules.filterNot { it.id == rule.id }))
+                            saveRules(rules.filterNot { it.id == rule.id })
                         },
                     )
                 }
@@ -427,3 +452,13 @@ private fun ReaderWordReplacementRule.optionSummary(labels: SharedBookWordReplac
 }
 
 
+
+@OptIn(androidx.compose.material3.ExperimentalMaterial3Api::class)
+@Composable
+internal fun ReplacementContainer(embedded: Boolean, close: () -> Unit, content: @Composable () -> Unit) {
+    if (embedded) content()
+    else ModalBottomSheet(
+        onDismissRequest = close,
+        sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true)
+    ) { content() }
+}

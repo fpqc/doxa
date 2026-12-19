@@ -70,8 +70,10 @@ internal fun EpubDisplaySheets(
 
 }
 
+internal val ReaderScreenOrientationMode.isLocked get() = this != ReaderScreenOrientationMode.FOLLOW_SYSTEM
+
 internal fun ReaderScreenOrientationMode.toggled(landscape: Boolean) = when {
-    this != ReaderScreenOrientationMode.FOLLOW_SYSTEM -> ReaderScreenOrientationMode.FOLLOW_SYSTEM
+    isLocked -> ReaderScreenOrientationMode.FOLLOW_SYSTEM
     landscape -> ReaderScreenOrientationMode.LANDSCAPE
     else -> ReaderScreenOrientationMode.PORTRAIT
 }

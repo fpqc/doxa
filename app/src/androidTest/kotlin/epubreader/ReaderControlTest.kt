@@ -1,5 +1,9 @@
 package io.github.fpqc.doxa.epubreader
 
+import io.github.fpqc.doxa.shared.ReaderBookReplacementPreferences
+import io.github.fpqc.doxa.shared.ReaderTtsReplacementPreferences
+import io.github.fpqc.doxa.shared.ui.GlobalRuleWarning
+import io.github.fpqc.doxa.shared.ui.LocalGlobalRuleWarning
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Info
 import androidx.compose.material3.MaterialTheme
@@ -31,6 +35,51 @@ class ReaderControlTest {
     private val layout = ControlLayout(Place.entries.associateWith {
         if (it == Place.SHADE) listOf(a, b) else emptyList()
     }, setOf(a, b))
+
+    @Test fun multipleTextSavesApplyOnceAndGlobalConfirmationCanBeRestored() {
+        val warning = GlobalRuleWarning()
+        var stored = ReaderBookReplacementPreferences()
+        val published = mutableListOf<ReaderBookReplacementPreferences>()
+        var open by mutableStateOf(true)
+        ui.setContent {
+            CompositionLocalProvider(LocalGlobalRuleWarning provides warning) {
+                MaterialTheme {
+                    if (open) ReplacementsDrawer(
+                        Place.BOTTOM, "fixture", "Fixture", ReaderBookReplacementPreferences(),
+                        ReaderTtsReplacementPreferences(), { stored = it }, { published.add(it) }, {},
+                    ) { open = false }
+                }
+            }
+        }
+        fun add(from: String) {
+            ui.onNodeWithText("Add rule").performClick()
+            ui.onNodeWithText("Replace").performTextInput(from)
+            ui.onNodeWithText("With").performTextInput("Birch")
+            ui.onNodeWithText("Save").performClick()
+        }
+        ui.onNodeWithText("Text").performClick()
+        add("Oak")
+        add("Elm")
+        ui.runOnIdle {
+            assertEquals(2, stored.rulesForFile("fixture").size)
+            assertTrue(published.isEmpty())
+        }
+        ui.onNode(hasText("Local rules ", substring = true) and hasClickAction()).performClick()
+        ui.onNodeWithText("Global rules").performClick()
+        add("Pine")
+        ui.onNodeWithText("Don't warn me again").performClick()
+        ui.onAllNodesWithText("Save").onLast().performClick()
+        ui.runOnIdle {
+            assertFalse(warning.enabled)
+            assertEquals(1, stored.globalRules.size)
+            assertTrue(published.isEmpty())
+        }
+        ui.onNode(isToggleable() and hasAnySibling(hasText("Warn before saving global rules"))).performClick()
+        ui.runOnIdle { assertTrue(warning.enabled) }
+        ui.onNodeWithContentDescription("Close").performClick()
+        ui.waitForIdle()
+        ui.runOnIdle { assertEquals(listOf(stored), published) }
+    }
 
     @Test fun drawerOpensAtEveryEdgeAndClosesFromItsFreeEdge() {
         var edge by mutableStateOf<Place?>(null)

@@ -157,7 +157,6 @@ class EpubChromeSystemBarInsetsTest {
                                 onSetRightToLeftPagination = {},
                                 onStartAutoScroll = {},
                                 onOpenTtsSettings = {},
-                                onOpenTtsReplacements = {},
                                 onOpenBookReplacements = {},
                                 onOpenDictionarySettings = {},
                                 onOpenBrightness = {},

@@ -1089,6 +1089,15 @@
     <string name="reader_locked_landscape">Landscape</string>
     <string name="format_character">Character</string>
     <string name="format_paragraph">Paragraph</string>
+    <string name="reader_replacements">Replacements</string>
+    <string name="replacement_text">Text</string>
+    <string name="replacement_local">Local rules</string>
+    <string name="replacement_global">Global rules</string>
+    <string name="replacement_global_warning">Changes here affect every book. Use local rules for names or wording specific to one title.</string>
+    <string name="replacement_warn">Warn before saving global rules</string>
+    <string name="replacement_dont_warn">Don\'t warn me again</string>
+    <string name="replacement_global_confirm">Save for every book?</string>
+    <string name="replacement_speech_master">Enable all speech replacements</string>
     <string name="format_local">Local Format</string>
     <!-- "Global Format" = text formatting settings that apply to all books. -->
     <string name="format_global">Global Format</string>
@@ -2213,7 +2222,7 @@
     <string name="tts_replacements_tab_global">Global</string>
     <string name="tts_replacements_tab_this_book">This book</string>
     <string name="tts_replacements_enable">Enable replacements</string>
-    <string name="tts_replacements_enable_desc">Rules here apply to every book unless disabled for a specific title.</string>
+    <string name="tts_replacements_enable_desc">Global rules apply to every book. This switch controls all speech replacements.</string>
     <string name="tts_replacements_add_rule">Add rule</string>
     <string name="tts_replacements_add_book_rule">Add book rule</string>
     <string name="tts_replacements_empty_global">No global replacement rules yet.</string>

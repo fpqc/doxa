@@ -96,18 +96,16 @@ class ReaderTtsReplacementEngineTest {
     }
 
     @Test
-    fun `book settings can disable inherited global rules`() {
-        val preferences = ReaderTtsReplacementPreferences(
-            globalRules = listOf(rule(id = "global", from = "Dr.", to = "Doctor", wholeWord = false)),
-            bookSettings = mapOf(
-                "book" to ReaderTtsReplacementBookSettings(disabledGlobalRuleIds = setOf("global"))
-            )
+    fun `old book exclusions cannot silence enabled library rules`() {
+        val prefs = ReaderTtsReplacementPreferencesJson.decodeOrEmpty(
+            """{"globalRules":[{"id":"global","from":"Dr.","to":"Doctor","wholeWord":false}],
+                "bookSettings":{"book":{"localRulesEnabled":false,"globalRulesEnabled":false,
+                "disabledGlobalRuleIds":["global"]}}}"""
         )
-
-        val result = ReaderTtsReplacementEngine.apply("Dr. Smith", preferences, bookId = "book")
-
-        assertEquals("Dr. Smith", result.text)
-        assertTrue(result.appliedRuleIds.isEmpty())
+        assertEquals(false, prefs.settingsForBook("book").localRulesEnabled)
+        for (book in listOf("book", "other")) {
+            assertEquals("Doctor Smith", ReaderTtsReplacementEngine.apply("Dr. Smith", prefs, book).text)
+        }
     }
 
     @Test
@@ -121,8 +119,6 @@ class ReaderTtsReplacementEngineTest {
             bookSettings = mapOf(
                 "book" to ReaderTtsReplacementBookSettings(
                     localRulesEnabled = false,
-                    globalRulesEnabled = true,
-                    disabledGlobalRuleIds = setOf("global")
                 )
             )
         )

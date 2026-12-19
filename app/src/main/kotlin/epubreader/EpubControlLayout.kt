@@ -11,7 +11,8 @@ internal val ReaderTool.control get() = Control(id)
 internal val gesturesControl = Control("gestures")
 internal val readerControls = ReaderTool.entries.filterNot {
     it == ReaderTool.PAGE_TURN_ANIM || it == ReaderTool.TTS_SETTINGS || it == ReaderTool.THEME ||
-        it == ReaderTool.TAP_TO_TURN || it == ReaderTool.VOLUME_SCROLL || it == ReaderTool.SLIDER
+        it == ReaderTool.TAP_TO_TURN || it == ReaderTool.VOLUME_SCROLL || it == ReaderTool.SLIDER ||
+        it == ReaderTool.TTS_REPLACEMENTS
 }.map { it.control } + gesturesControl
 
 internal enum class Place { TOP, BOTTOM, SHADE, AVAILABLE }
@@ -94,6 +95,7 @@ internal data class ControlLayout(
             val rows = fields.map { field -> field.split(',').mapNotNull { id ->
                 ids[id] ?: when (id) {
                     ReaderTool.TAP_TO_TURN.id, ReaderTool.VOLUME_SCROLL.id -> ids[gesturesControl.id]
+                    ReaderTool.TTS_REPLACEMENTS.id -> ids[ReaderTool.BOOK_REPLACEMENTS.id]
                     else -> null
                 }
             } }

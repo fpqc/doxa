@@ -29,10 +29,7 @@ data class SharedTtsWordReplacementLabels(
     val enable: String, val enableDescription: String,
     val addRule: String, val addBookRule: String,
     val emptyGlobal: String, val emptyBook: String,
-    val useGlobalHere: String, val useGlobalHereDescription: String,
     val enableBookRules: String, val enableBookRulesDescription: String,
-    val inheritedGlobalRules: String, val noGlobalRules: String,
-    val allowedInBook: String, val disabledForBook: String,
     val silence: String, val suggestions: String,
     val previewDefault: String, val newReplacement: String, val editReplacement: String,
     val replace: String, val speakAs: String, val enabled: String,
@@ -63,17 +60,14 @@ fun SharedTtsWordReplacementsSheet(
     onDismiss: () -> Unit,
     labels: SharedTtsWordReplacementLabels,
     newRuleId: (String) -> String,
+    embeddedLocal: Boolean? = null,
 ) {
     if (!isVisible) return
 
-    val sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true)
-    var selectedTab by remember { mutableIntStateOf(0) }
+    var selectedTab by remember { mutableIntStateOf(1) }
     var editTarget by remember { mutableStateOf<RuleEditTarget?>(null) }
 
-    ModalBottomSheet(
-        onDismissRequest = onDismiss,
-        sheetState = sheetState,
-    ) {
+    ReplacementContainer(embeddedLocal != null, onDismiss) {
         Column(
             modifier = Modifier
                 .fillMaxWidth()
@@ -81,54 +75,55 @@ fun SharedTtsWordReplacementsSheet(
                 .imePadding()
                 .padding(horizontal = 20.dp),
         ) {
-            Row(
-                modifier = Modifier.fillMaxWidth(),
-                verticalAlignment = Alignment.CenterVertically,
-                horizontalArrangement = Arrangement.SpaceBetween,
-            ) {
-                Column(modifier = Modifier.weight(1f)) {
-                    Text(
-                        text = labels.title,
-                        style = MaterialTheme.typography.titleLarge,
-                        fontWeight = FontWeight.SemiBold,
+            if (embeddedLocal == null) {
+                Row(
+                    modifier = Modifier.fillMaxWidth(),
+                    verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.SpaceBetween,
+                ) {
+                    Column(modifier = Modifier.weight(1f)) {
+                        Text(
+                            text = labels.title,
+                            style = MaterialTheme.typography.titleLarge,
+                            fontWeight = FontWeight.SemiBold,
+                        )
+                        Text(
+                            text = bookTitle?.takeIf { it.isNotBlank() } ?: labels.currentBook,
+                            style = MaterialTheme.typography.bodyMedium,
+                            color = MaterialTheme.colorScheme.onSurfaceVariant,
+                            maxLines = 1,
+                            overflow = TextOverflow.Ellipsis,
+                        )
+                    }
+                    IconButton(onClick = onDismiss) {
+                        Icon(Icons.Default.Close, contentDescription = labels.close)
+                    }
+                }
+
+                Spacer(modifier = Modifier.height(12.dp))
+
+                TabRow(selectedTabIndex = selectedTab) {
+                    Tab(
+                        selected = selectedTab == 0,
+                        onClick = {
+                            selectedTab = 0
+                            editTarget = null
+                        },
+                        text = { Text(labels.globalTab) },
                     )
-                    Text(
-                        text = bookTitle?.takeIf { it.isNotBlank() } ?: labels.currentBook,
-                        style = MaterialTheme.typography.bodyMedium,
-                        color = MaterialTheme.colorScheme.onSurfaceVariant,
-                        maxLines = 1,
-                        overflow = TextOverflow.Ellipsis,
+                    Tab(
+                        selected = selectedTab == 1,
+                        onClick = {
+                            selectedTab = 1
+                            editTarget = null
+                        },
+                        text = { Text(labels.thisBookTab) },
                     )
                 }
-                IconButton(onClick = onDismiss) {
-                    Icon(Icons.Default.Close, contentDescription = labels.close)
-                }
+
+                Spacer(modifier = Modifier.height(12.dp))
             }
-
-            Spacer(modifier = Modifier.height(12.dp))
-
-            TabRow(selectedTabIndex = selectedTab) {
-                Tab(
-                    selected = selectedTab == 0,
-                    onClick = {
-                        selectedTab = 0
-                        editTarget = null
-                    },
-                    text = { Text(labels.globalTab) },
-                )
-                Tab(
-                    selected = selectedTab == 1,
-                    onClick = {
-                        selectedTab = 1
-                        editTarget = null
-                    },
-                    text = { Text(labels.thisBookTab) },
-                )
-            }
-
-            Spacer(modifier = Modifier.height(12.dp))
-
-            when (selectedTab) {
+            when (if (embeddedLocal == null) selectedTab else if (embeddedLocal) 1 else 0) {
                 0 -> GlobalReplacementTab(
                     preferences = preferences,
                     editTarget = editTarget?.takeIf { it.scope == TtsReplacementScope.Global },
@@ -162,11 +157,14 @@ private fun GlobalReplacementTab(
     labels: SharedTtsWordReplacementLabels,
     newRuleId: (String) -> String,
 ) {
+    val warning = globalWarning()
+    val confirm = confirmGlobalRule(warning)
     val editingRule = editTarget?.ruleId?.let { id -> preferences.globalRules.firstOrNull { it.id == id } }
     LazyColumn(
         modifier = Modifier.heightIn(max = 560.dp),
         verticalArrangement = Arrangement.spacedBy(12.dp),
     ) {
+        item { RuleWarningSetting(warning) }
         item {
             ListItem(
                 headlineContent = { Text(labels.enable) },
@@ -183,11 +181,13 @@ private fun GlobalReplacementTab(
             SuggestionChips(
                 labels = labels,
                 onSuggestionClick = { suggestion ->
-                    onPreferencesChange(
-                        preferences.copy(
-                            globalRules = preferences.globalRules + suggestion.asEditableRule(newRuleId("global_${suggestion.id}")),
-                        ),
-                    )
+                    confirm {
+                        onPreferencesChange(
+                            preferences.copy(
+                                globalRules = preferences.globalRules + suggestion.asEditableRule(newRuleId("global_${suggestion.id}")),
+                            ),
+                        )
+                    }
                 },
             )
         }
@@ -208,13 +208,15 @@ private fun GlobalReplacementTab(
                     seedRule = editingRule,
                     onCancel = { onEditTargetChange(null) },
                     onSave = { rule ->
-                        val updatedRules = if (editingRule == null) {
-                            preferences.globalRules + rule
-                        } else {
-                            preferences.globalRules.map { if (it.id == editingRule.id) rule else it }
+                        confirm {
+                            val updatedRules = if (editingRule == null) {
+                                preferences.globalRules + rule
+                            } else {
+                                preferences.globalRules.map { if (it.id == editingRule.id) rule else it }
+                            }
+                            onPreferencesChange(preferences.copy(globalRules = updatedRules))
+                            onEditTargetChange(null)
                         }
-                        onPreferencesChange(preferences.copy(globalRules = updatedRules))
-                        onEditTargetChange(null)
                     },
                 )
             }
@@ -225,13 +227,16 @@ private fun GlobalReplacementTab(
                 rules = preferences.globalRules,
                 emptyText = labels.emptyGlobal,
                 onToggle = { rule, enabled ->
-                    onPreferencesChange(
-                        preferences.copy(
-                            globalRules = preferences.globalRules.map {
-                                if (it.id == rule.id) it.copy(enabled = enabled) else it
-                            },
-                        ),
-                    )
+                    val save = {
+                        onPreferencesChange(
+                            preferences.copy(
+                                globalRules = preferences.globalRules.map {
+                                    if (it.id == rule.id) it.copy(enabled = enabled) else it
+                                },
+                            ),
+                        )
+                    }
+                    if (enabled) confirm(save) else save()
                 },
                 onEdit = { onEditTargetChange(RuleEditTarget(TtsReplacementScope.Global, it.id)) },
                 onDelete = { rule ->
@@ -265,14 +270,6 @@ private fun BookReplacementTab(
         item {
             BookSettingsSwitches(
                 labels = labels,
-                settings = settings,
-                onSettingsChange = { onPreferencesChange(preferences.withBookSettings(bookId, it)) },
-            )
-        }
-        item {
-            InheritedGlobalRules(
-                labels = labels,
-                globalRules = preferences.globalRules,
                 settings = settings,
                 onSettingsChange = { onPreferencesChange(preferences.withBookSettings(bookId, it)) },
             )
@@ -352,68 +349,12 @@ private fun BookSettingsSwitches(
     ) {
         Column(modifier = Modifier.fillMaxWidth()) {
             ListItem(
-                headlineContent = { Text(labels.useGlobalHere) },
-                supportingContent = { Text(labels.useGlobalHereDescription) },
-                trailingContent = {
-                    Switch(
-                        checked = settings.globalRulesEnabled,
-                        onCheckedChange = { onSettingsChange(settings.copy(globalRulesEnabled = it)) },
-                    )
-                },
-            )
-            HorizontalDivider()
-            ListItem(
                 headlineContent = { Text(labels.enableBookRules) },
                 supportingContent = { Text(labels.enableBookRulesDescription) },
                 trailingContent = {
                     Switch(
                         checked = settings.localRulesEnabled,
                         onCheckedChange = { onSettingsChange(settings.copy(localRulesEnabled = it)) },
-                    )
-                },
-            )
-        }
-    }
-}
-
-@Composable
-private fun InheritedGlobalRules(
-    globalRules: List<ReaderTtsReplacementRule>,
-    settings: ReaderTtsReplacementBookSettings,
-    onSettingsChange: (ReaderTtsReplacementBookSettings) -> Unit,
-    labels: SharedTtsWordReplacementLabels,
-) {
-    Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
-        Text(
-            text = labels.inheritedGlobalRules,
-            style = MaterialTheme.typography.titleSmall,
-            fontWeight = FontWeight.SemiBold,
-        )
-        if (globalRules.isEmpty()) {
-            Text(
-                text = labels.noGlobalRules,
-                style = MaterialTheme.typography.bodyMedium,
-                color = MaterialTheme.colorScheme.onSurfaceVariant,
-            )
-            return
-        }
-        globalRules.forEach { rule ->
-            val enabledHere = rule.id !in settings.disabledGlobalRuleIds
-            val silenceLabel = labels.silence
-            ListItem(
-                headlineContent = { Text(rule.summaryText(silenceLabel)) },
-                supportingContent = { Text(if (enabledHere) labels.allowedInBook else labels.disabledForBook) },
-                trailingContent = {
-                    Switch(
-                        checked = enabledHere,
-                        onCheckedChange = { checked ->
-                            val disabledIds = if (checked) {
-                                settings.disabledGlobalRuleIds - rule.id
-                            } else {
-                                settings.disabledGlobalRuleIds + rule.id
-                            }
-                            onSettingsChange(settings.copy(disabledGlobalRuleIds = disabledIds))
-                        },
                     )
                 },
             )

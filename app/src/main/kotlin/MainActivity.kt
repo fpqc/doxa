@@ -77,6 +77,8 @@ import io.github.fpqc.doxa.tts.EXTRA_TTS_START_OFFSET
 import io.github.fpqc.doxa.tts.toMobileTtsHandoffRequest
 import io.github.fpqc.doxa.shared.ExternalDocumentIntakeRequest
 import io.github.fpqc.doxa.shared.ExternalDocumentOpenMode
+import io.github.fpqc.doxa.shared.ui.LocalGlobalRuleWarning
+import io.github.fpqc.doxa.shared.ui.GlobalRuleWarning
 import io.github.fpqc.doxa.shared.ui.LocalSharedStringResolver
 
 @UnstableApi
@@ -175,7 +177,13 @@ open class MainActivity : AppCompatActivity() {
                 mutableStateOf(PageTurnStyle.entries.find { it.name == readerPrefs.getString("page_turn_style", null) }
                     ?: if (isModBuild) PageTurnStyle.PLAY_BOOKS else PageTurnStyle.IBOOKS)
             }
+            val ruleWarning = remember {
+                GlobalRuleWarning(readerPrefs.getBoolean("warn_global_rules", true)) { enabled ->
+                    readerPrefs.edit().putBoolean("warn_global_rules", enabled).apply()
+                }
+            }
             CompositionLocalProvider(
+                LocalGlobalRuleWarning provides ruleWarning,
                 LocalPageTurnStyle provides PageTurnStylePreference(pageTurnStyle) { style ->
                     pageTurnStyle = style
                     readerPrefs.edit().putString("page_turn_style", style.name).apply()

@@ -129,6 +129,8 @@ flowchart TD
 
 **Settings checkpoint 1 complete.** Combined Aa drawer, placement-aware handles, Gestures, Visual options, global navigation slider, Read Aloud hold and large controller gear. See the settings inventory for retired actions and destinations. Architecture and debug assembly passed with 83 focused unit tests and 17 queued Pixel Test instrumentation checks (#1329), including all three drawer edges. Main-menu grouping and catalogue reset remain deferred.
 
+**Settings checkpoint 2.** One Replacements tool, local editing on entry, optional local rules after library rules, shared global confirmation and one text layout update on exit. Corrected orientation state so only locked axes show as active. Architecture, debug assembly and 90 app plus 40 shared focused tests passed. Pixel 11 debug package verified by digest through queue #1331. Pixel 8 instrumentation pending. Shelf scope remains deferred.
+
 ### Reader ownership at closeout
 
 | Change | Start here | Host integration |

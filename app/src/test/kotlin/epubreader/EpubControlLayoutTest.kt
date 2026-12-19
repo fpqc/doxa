@@ -31,6 +31,16 @@ class EpubControlLayoutTest {
         assertEquals(initial, ControlLayout.decode(saved.encode()))
     }
 
+    @Test fun previousSpeechShortcutAndBookShortcutMergeIntoOnePlacement() {
+        val combined = ReaderTool.BOOK_REPLACEMENTS.control
+        val old = ReaderTool.TTS_REPLACEMENTS.id
+        val restored = requireNotNull(ControlLayout.decode("$old||${combined.id}||$old"))
+        assertEquals(Place.TOP, restored.home(combined))
+        assertEquals(1, restored.groups.values.flatten().count { it == combined })
+        assertTrue(combined in restored.wide)
+        assertFalse(ReaderTool.TTS_REPLACEMENTS.control in readerControls)
+    }
+
     @Test fun labelsAreOptInUndoableAndSavedWithPlacement() {
         val store = ControlStore(RuntimeEnvironment.getApplication())
         val draft = ControlDraft(initial)
