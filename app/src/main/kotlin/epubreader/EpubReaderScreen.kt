@@ -1006,8 +1006,9 @@ internal fun EpubReaderHost(
     val returnBookPage = resolvedReturnPage ?: overviewReturn?.position?.let { position ->
         (paginator as? BookPaginator)?.chapterStartPageIndices?.get(position.chapter)?.plus(position.offset)
     }
+    val countingProgress = (paginator as? BookPaginator)?.paginationProgress.takeIf { pageWaitState == PageWait.COUNTING }
     val epubSliderChromeVisible = isPageSliderVisible && showBars &&
-        isEpubSliderReady && !navigation.showFormatAdjustmentBars
+        (isEpubSliderReady || countingProgress != null) && !navigation.showFormatAdjustmentBars
     val speakerPlayer = remember(context, scope) {
         SpeakerSamplePlayer(context, scope, getAuthToken = { viewModel.getAuthToken() })
     }
@@ -2070,10 +2071,11 @@ internal fun EpubReaderHost(
         }
     }
 
-    PagerPageEffect(paginatedPagerState, isPageSliderVisible, epubSliderChromeVisible, currentRenderMode, nativeVerticalCurrentPage, slider.isScrubbing, paginatedJump.sliderTarget) {
-        if (isPageSliderVisible && !epubSliderChromeVisible) {
+    val sliderInteractive = epubSliderChromeVisible && isEpubSliderReady
+    PagerPageEffect(paginatedPagerState, isPageSliderVisible, sliderInteractive, currentRenderMode, nativeVerticalCurrentPage, slider.isScrubbing, paginatedJump.sliderTarget) {
+        if (isPageSliderVisible && !sliderInteractive) {
             resetEpubSliderBookmark()
-        } else if (epubSliderChromeVisible) {
+        } else if (sliderInteractive) {
             slider.syncPage(currentEpubSliderPage(), paginatedJump.sliderTarget.takeIf { pageOverviewOpen })
         }
     }
@@ -3481,17 +3483,9 @@ internal fun EpubReaderHost(
                 },
             )
 
-            if (pageWaitState == PageWait.COUNTING && isPageSliderVisible && showBars &&
-                !navigation.showFormatAdjustmentBars
-            ) {
-                PaginationStatus((paginator as? BookPaginator)?.paginationProgress,
-                    Modifier.align(Alignment.BottomCenter).padding(horizontal = 56.dp)
-                        .padding(bottom = paddingAboveJumpBar + 28.dp + if (isPageInfoVisible && prefs.pageInfoPosition == PageInfoPosition.BOTTOM) pageInfoBarHeight else 0.dp)
-                        .fillMaxWidth(), showLabel = false
-                )
-            }
             EpubReaderPageSliderLayer(
-                returnPage = returnBookPage.takeIf { pageOverviewOpen && isEpubSliderReady },
+                progress = countingProgress?.let { { it.fraction } },
+                returnPage = returnBookPage.takeIf { pageOverviewOpen },
                 returnImage = overviewReturn?.thumbnail,
                 onOverviewBookmark = searchActions.overviewJump,
                 bookmarkPages = if (currentRenderMode == RenderMode.PAGINATED) recentBookmarkPages else emptyList(),
@@ -3923,7 +3917,7 @@ internal fun EpubReaderHost(
 
                         if (!pageWaitState.showFooter()) return@Box
                         if (pageWaitState == PageWait.COUNTING) {
-                            Text(stringResource(R.string.paginating_stream),
+                            Text(paginationLabel(countingProgress),
                                 style = MaterialTheme.typography.labelMedium, color = effectiveText.copy(alpha = 0.8f))
                             return@Box
                         }

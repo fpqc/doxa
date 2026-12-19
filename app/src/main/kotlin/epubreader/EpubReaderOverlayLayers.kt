@@ -266,6 +266,7 @@ internal fun EpubReaderPageSliderLayer(
     onOpenChapters: () -> Unit,
     overviewOpen: Boolean,
     slider: EpubSliderState,
+    progress: (() -> Float)? = null,
     scope: CoroutineScope,
     isVisible: Boolean,
     totalPages: Int,
@@ -305,11 +306,12 @@ internal fun EpubReaderPageSliderLayer(
     // re-key the widget's internal value every frame and make the thumb stutter.
     var scrubStep by remember { mutableStateOf<Int?>(null) }
     EpubReaderPageSlider(
+        progress = progress,
         returnPage = returnPage,
         returnImage = returnImage,
         onOverviewBookmark = onOverviewBookmark.takeIf { overviewOpen },
         bookmarkPages = bookmarkPages,
-        showBookPageCount = (currentRenderMode == RenderMode.PAGINATED && totalBookPageCount > 0) ||
+        showBookPageCount = progress != null || (currentRenderMode == RenderMode.PAGINATED && totalBookPageCount > 0) ||
             (currentRenderMode == RenderMode.VERTICAL_SCROLL && nativeVerticalTotalPages > 0),
         onOpenChapters = onOpenChapters,
         isVisible = isVisible,

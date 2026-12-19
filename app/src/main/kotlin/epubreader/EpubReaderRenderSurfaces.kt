@@ -686,7 +686,7 @@ internal fun EpubRenderState.EpubReaderRenderSurfaces(
                                     androidx.compose.foundation.layout.Column(
                                         horizontalAlignment = Alignment.CenterHorizontally
                                     ) {
-                                        PaginationStatus((paginator as? BookPaginator)?.paginationProgress)
+                                        PaginationStatus((paginator as? BookPaginator)?.paginationProgress, showBars)
                                     }
                                 }
                             }
@@ -696,15 +696,22 @@ internal fun EpubRenderState.EpubReaderRenderSurfaces(
 }
 
 @Composable
-internal fun PaginationStatus(progress: io.github.fpqc.doxa.paginatedreader.PaginationProgress?, bar: Modifier = Modifier,
-    showLabel: Boolean = true) {
+internal fun paginationLabel(progress: io.github.fpqc.doxa.paginatedreader.PaginationProgress?): String {
+    val label = stringResource(R.string.paginating_stream)
+    val percent = remember(progress) { androidx.compose.runtime.derivedStateOf { progress?.percent } }.value
+    return if (percent == null) label else "$label ($percent%)"
+}
+
+@Composable
+private fun PaginationStatus(progress: io.github.fpqc.doxa.paginatedreader.PaginationProgress?, showBar: Boolean) {
     val message = when {
         progress == null || !progress.started -> R.string.preparing_stream
         progress.fraction >= 1f -> R.string.loading_page
         else -> R.string.paginating_stream
     }
-    if (showLabel) Text(stringResource(message), Modifier.padding(bottom = 12.dp))
-    if (message == R.string.paginating_stream && progress != null) {
-        LinearProgressIndicator(progress = { progress.fraction }, modifier = bar)
+    Text(if (message == R.string.paginating_stream) paginationLabel(progress) else stringResource(message),
+        Modifier.padding(bottom = 12.dp))
+    if (showBar && message == R.string.paginating_stream && progress != null) {
+        LinearProgressIndicator(progress = { progress.fraction })
     }
 }

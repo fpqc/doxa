@@ -5,6 +5,17 @@ import org.junit.Assert.*
 import org.junit.Test
 
 class PaginationProgressTest {
+    @Test fun percentageNeverAnnouncesCompletionEarly() {
+        val progress = PaginationProgress(listOf(10000))
+        assertEquals(0, progress.percent)
+        progress.consumed(0, 4, 5)
+        assertEquals(80, progress.percent)
+        progress.consumed(0, 9999, 10000)
+        assertEquals(99, progress.percent)
+        progress.finalized(0)
+        assertEquals(100, progress.percent)
+    }
+
     @Test fun cachedAndOutOfOrderSourcesCountOnceAndSilentFilesCountToo() {
         val progress = PaginationProgress(listOf(1, 1, 1))
         assertFalse(progress.started)

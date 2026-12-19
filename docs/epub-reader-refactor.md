@@ -12,6 +12,10 @@ Architecture, both debug APKs, 1,796 app and 3,223 shared tests passed. Queued P
 
 4. One waiting label at a time. Keep the page information area empty during the initial centered wait. Once the anchor is readable, show “Paginating…” in the footer and use the slider area for progress. The focused open-state and spread tests, debug build and architecture gate passed.
 
+5. The page slider now draws progress on its own canvas. Both states share the chapter button, thumbnail inset and a measured count slot with tabular digits that scales down for long counts. While counting, mute the remaining track, suppress the thumb, markers and input, and expose progress semantics. Show a truncated whole percentage with Paginating… and omit the bar in immersive mode. Architecture, the full app and shared suites (1,798 and 3,223 tests), and subsequent focused progress, spread and slider tests plus debug and optimized builds passed.
+
+Signed Pixel Test 300-file reflow from 600 to 1,200 pages, four font increases around passage 1826, reset gfxinfo before input and poll final counts. Reference 70efdc41 #1235–36 took 16.00/15.29 s with 61/1377 and 91/1220 janky frames and p99 21/21 ms. Readable 886393f9 #1238–39 took 13.18/13.87 s with 119/612 and 143/626 janky frames and p99 24/26 ms. The reference renders an animated wait while the candidate draws live pages. These are pagination-window samples only. Both landed on 730 and restored 366. #1245–46 backgrounded and force-stopped the app during another resize and verified the same passage on reopening and after font restoration.
+
 ## Explicit Sync starts on silent pages
 
 In paginated Sync, explicit Play probes forward across confirmed silent spreads and animates directly to the first readable spread. Manual browsing onto an illustration still waits for the next manual turn. Natural playback keeps its one-second dwell. A newer request supersedes a pending jump. Preparation is shared for one layout, cancellable on layout disposal, and shows a dismissible status while the service is starting. Cancelling the request prevents playback but allows the layout to finish preparing for reuse.

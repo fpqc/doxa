@@ -21,6 +21,9 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.input.pointer.PointerEventPass
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.layout.onSizeChanged
+import androidx.compose.ui.semantics.ProgressBarRangeInfo
+import androidx.compose.ui.semantics.progressBarRangeInfo
+import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.unit.dp
 
 @Composable
@@ -38,6 +41,7 @@ fun ReaderMinimalSlider(
     markerValue: Float? = null,
     markerColor: Color? = null,
     dotFractions: List<Float> = emptyList(),
+    progress: (() -> Float)? = null,
     useTouchSlop: Boolean = false,
 ) {
     var widthPx by remember { mutableFloatStateOf(0f) }
@@ -51,7 +55,9 @@ fun ReaderMinimalSlider(
         return rangeStart + (rangeEnd - rangeStart) * fraction
     }
 
-    val inputModifier = if (enabled) {
+    val inputModifier = if (progress != null) {
+        Modifier.semantics { progressBarRangeInfo = ProgressBarRangeInfo(progress(), 0f..1f) }
+    } else if (enabled) {
         Modifier.pointerInput(rangeStart, rangeEnd, useTouchSlop) {
             awaitEachGesture {
                 val down = awaitFirstDown(requireUnconsumed = false)
@@ -97,7 +103,7 @@ fun ReaderMinimalSlider(
     val effectiveThumbColor = thumbColor ?: MaterialTheme.colorScheme.primary
     val effectiveMarkerColor = markerColor ?: effectiveActiveColor
     val markerFraction = readerMinimalSliderMarkerFraction(markerValue, valueRange)
-    val disabledAlpha = if (enabled) 1f else 0.38f
+    val disabledAlpha = if (enabled || progress != null) 1f else 0.38f
 
     Box(
         modifier = modifier
@@ -108,7 +114,7 @@ fun ReaderMinimalSlider(
         Canvas(Modifier.fillMaxSize()) {
             val range = rangeEnd - rangeStart
             val displayValue = dragValue ?: value
-            val fraction = if (range > 0f) {
+            val fraction = progress?.invoke()?.coerceIn(0f, 1f) ?: if (range > 0f) {
                 ((displayValue.coerceIn(rangeStart, rangeEnd) - rangeStart) / range).coerceIn(0f, 1f)
             } else {
                 0f
@@ -132,6 +138,7 @@ fun ReaderMinimalSlider(
                 cornerRadius = cornerRadius
             )
 
+            if (progress != null) return@Canvas
             markerFraction?.let { fraction ->
                 val markerWidth = 2.dp.toPx()
                 val markerHeight = 12.dp.toPx()

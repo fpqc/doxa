@@ -23,6 +23,8 @@ internal class PaginationProgress(lengths: List<Int>) {
         total = weights.sum()
     }
 
+    val percent get() = (fraction * 100).toInt()
+
     fun begin() { started = true }
     private val credited = DoubleArray(weights.size)
     private var done = 0.0

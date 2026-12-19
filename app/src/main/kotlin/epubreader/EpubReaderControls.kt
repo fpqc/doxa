@@ -689,6 +689,7 @@ fun EpubReaderPageSlider(
     isVisible: Boolean,
     totalPages: Int,
     sliderCurrentPage: Float,
+    progress: (() -> Float)? = null,
     isTwoPageSpread: Boolean,
     totalBookPageCount: Int,
     onScrub: (Float) -> Unit,
@@ -725,6 +726,7 @@ fun EpubReaderPageSlider(
         modifier = modifier
     ) {
         SharedMobileEpubSlider(
+            progress = progress,
             useTouchSlop = onOverviewBookmark != null,
             returnPage = returnPage,
             returnImage = returnImage,

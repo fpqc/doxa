@@ -132,6 +132,7 @@ fun SharedMobileEpubSlider(
     onPageSelected: (Int) -> Unit,
     modifier: Modifier = Modifier,
     showBookPageCount: Boolean = false,
+    progress: (() -> Float)? = null,
     returnPage: Int? = null,
     returnImage: ImageBitmap? = null,
     onBookmarkSelected: (Int) -> Unit = onPageSelected,
@@ -148,8 +149,8 @@ fun SharedMobileEpubSlider(
         .coerceIn(0, lastSliderPosition).toFloat()
     fun sliderStep(page: Int) = ReaderSpreadMath.sliderPositionForPage(page, pageCount, isTwoPageSpread) - 1
     val returnStep = returnPage?.let(::sliderStep)
-    val showReturn = returnImage != null && returnStep != null && returnStep != sliderValue.roundToInt()
-    val visibleBookmarks = bookmarkPages.filter { !showReturn || sliderStep(it) != returnStep }
+    val showReturn = progress == null && returnImage != null && returnStep != null && returnStep != sliderValue.roundToInt()
+    val visibleBookmarks = if (progress != null) emptyList() else bookmarkPages.filter { !showReturn || sliderStep(it) != returnStep }
     val bookmarkFractions = visibleBookmarks.map { sliderStep(it).toFloat() / lastSliderPosition.coerceAtLeast(1) }
     val returnFraction = if (showReturn) returnStep!!.toFloat() / lastSliderPosition.coerceAtLeast(1) else null
     Box(
@@ -185,6 +186,7 @@ fun SharedMobileEpubSlider(
                 val inset = thumbnailWidth / 2
                 val trackWidth = maxWidth - thumbnailWidth
                 ReaderMinimalSlider(
+                    progress = progress,
                     value = sliderValue.coerceIn(0f, lastSliderPosition.coerceAtLeast(1).toFloat()),
                     onValueChange = {
                         scrubValue = it
@@ -212,7 +214,7 @@ fun SharedMobileEpubSlider(
                     valueRange = 0f..lastSliderPosition.coerceAtLeast(1).toFloat(),
                     enabled = sliderStepCount > 1,
                     activeColor = activeColor,
-                    inactiveColor = inactiveColor,
+                    inactiveColor = if (progress == null) inactiveColor else contentColor.copy(alpha = 0.32f),
                     thumbColor = activeColor,
                     dotFractions = if (returnFraction == null) bookmarkFractions else (bookmarkFractions + returnFraction).distinct(),
                     modifier = Modifier.width(trackWidth).height(32.dp),
@@ -265,12 +267,19 @@ fun SharedMobileEpubSlider(
                     pageCount,
                     isTwoPageSpread,
                 )
-                // Reserve the widest page number so changing digit counts cannot move the track.
+                // Measure a stable count slot even when the provisional total crosses a digit boundary.
                 val countStyle = MaterialTheme.typography.labelMedium.copy(fontFeatureSettings = "tnum")
                 Box(contentAlignment = Alignment.CenterEnd) {
-                    Text("$pageCount/$pageCount", Modifier.alpha(0f).clearAndSetSemantics {},
+                    Text("0000/0000", Modifier.alpha(0f).clearAndSetSemantics {},
                         style = countStyle, maxLines = 1)
-                    Text("$bookPage/$pageCount", style = countStyle, color = contentColor, maxLines = 1)
+                    if (progress == null) Box(Modifier.matchParentSize(), contentAlignment = Alignment.CenterEnd) {
+                        androidx.compose.foundation.text.BasicText(
+                            "$bookPage/$pageCount", style = countStyle.copy(color = contentColor), maxLines = 1,
+                            autoSize = androidx.compose.foundation.text.TextAutoSize.StepBased(
+                                minFontSize = countStyle.fontSize / 2, maxFontSize = countStyle.fontSize
+                            )
+                        )
+                    }
                 }
             }
         }
