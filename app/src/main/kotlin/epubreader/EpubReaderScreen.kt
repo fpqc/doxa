@@ -875,24 +875,10 @@ internal fun EpubReaderHost(
     }
 
 
-    var isFormatLocal by remember { mutableStateOf(loadFormatIsLocal(context, bookId)) }
-    val format = remember(isFormatLocal, bookId) { EpubReaderFormatState(context, bookId, isFormatLocal) }
-
+    var format by rememberEpubReaderFormatState(context, bookId)
     var showFontSelectionSheet by remember { mutableStateOf(false) }
     var showNewTabSheet by remember { mutableStateOf(false) }
     val newTabSheetState = rememberModalBottomSheetState()
-
-    LaunchedEffect(format.currentFontSizeEm, format.currentLineHeight, format.currentParagraphGap, format.currentImageSize, format.currentHorizontalMargin, format.currentVerticalMargin, format.currentFontFamily, format.currentCustomFontPath, format.currentTextAlign, format.currentFontWeight, format.currentLetterSpacing, format.currentSpreadGapDp, isFormatLocal) {
-        if (isFormatLocal) {
-            saveLocalReaderSettings(
-                context, bookId, format.currentFontSizeEm, format.currentLineHeight, format.currentParagraphGap, format.currentImageSize, format.currentHorizontalMargin, format.currentVerticalMargin, format.currentFontFamily, format.currentCustomFontPath, format.currentTextAlign, format.currentFontWeight, format.currentLetterSpacing, format.currentSpreadGapDp
-            )
-        } else {
-            saveReaderSettings(
-                context, format.currentFontSizeEm, format.currentLineHeight, format.currentParagraphGap, format.currentImageSize, format.currentHorizontalMargin, format.currentVerticalMargin, format.currentFontFamily, format.currentCustomFontPath, format.currentTextAlign, format.currentFontWeight, format.currentLetterSpacing, format.currentSpreadGapDp
-            )
-        }
-    }
 
     val configuration = LocalConfiguration.current
     LaunchedEffect(ttsState.errorMessage) {
@@ -4513,11 +4499,7 @@ internal fun EpubReaderHost(
                     paginated = currentRenderMode == RenderMode.PAGINATED,
                     openFonts = { showFontSelectionSheet = true },
                     warnJustify = { navigation.showJustifyWarningDialog = true },
-                    isLocal = isFormatLocal,
-                    onLocalModeToggle = {
-                        isFormatLocal = it
-                        saveFormatIsLocal(context, bookId, it)
-                    },
+                    onLocalModeToggle = { format = format.switchTo(it) },
                     onClose = { navigation.showFormatAdjustmentBars = false },
                 )
 

@@ -19,14 +19,15 @@ flowchart TD
     Y --> V["Display preferences"]
     V --> Q["One highlight palette editor"]
     Q --> U["Font selection and reset"]
-    U --> H["Next · Format persistence"]
+    U --> W["Format persistence"]
+    W --> H["Next · Top progress label"]
     H --> I["Signed validation in both modes and settled performance"]
     I --> J["Document boundaries and close the refactor"]
     J -.-> K["Review AOSP and discuss editing both reader bars"]
     K --> M["Implement Quick Settings shade"]
     classDef done fill:#d9f4ea,stroke:#14876b,color:#083e32
     classDef next fill:#ffebcc,stroke:#c46b0c,color:#6b3806,stroke-width:3px
-    class A,B,C,D,E,F,G,L,P,T,R,X,Y,V,Q,U done
+    class A,B,C,D,E,F,G,L,P,T,R,X,Y,V,Q,U,W done
     class H next
 ```
 
@@ -43,8 +44,11 @@ flowchart TD
 11. **Display preferences.** EpubDisplaySheets renders visual options, orientation and perception lines. EpubReaderReadingPrefsState now owns the updates alongside the existing loads. Sheet visibility is transient and perception lines remain a draw-only preference.
 12. **Highlight palette.** EpubHighlightPalette holds the book session's copy of the global ARGB list. Drawer, notes and both native selection menus open one dialog. The renderers read colors and request editing. A changed palette writes one complete snapshot. Dismissal, invalid lengths and unchanged colors do not write. Individual annotation color changes remain separate.
 13. **Font selection and reset.** EpubFormatPanel and EpubFontPicker keep the typography controls together. EpubReaderFormatState owns the font family and optional path as a pair and resets all twelve fields. Retain the file importer, preview, two-page controls and paginated-only justification warning.
-14. **Next · format persistence.** Save the current profile before changing scope. Preserve per-field fallback, custom paths and the spread gutter. Check progress labels under the tab strip in both modes and close with signed validation, settled measurements and a review of the host boundaries.
-15. **After host closeout, before shade implementation.** Review the AOSP SystemUI references and discuss [how the editor places buttons in the top and bottom bars](quick-settings/README.md#pre-implementation-editor-review) with the owner before prototyping.
+14. **Format persistence.** EpubReaderFormatState owns one book and preference scope. Observe complete FormatSettings snapshots away from the host. Flush before switching or leaving the book. Local settings inherit missing global fields, then keep their own snapshot. Stored keys, custom font paths and renderer properties are unchanged.
+15. **Next · top progress label.** Check both modes with the tab strip visible. Keep the label out of the toolbar without changing book layout. Then close with signed validation, settled measurements and a review of remaining host responsibilities.
+16. **After host closeout, before shade implementation.** Review the AOSP SystemUI references and discuss [how the editor places buttons in the top and bottom bars](quick-settings/README.md#pre-implementation-editor-review) with the owner before prototyping.
+
+Format validation. Architecture (4,834 screen lines), both debug APKs, 690 reader tests and 3,223 up-to-date shared tests passed. Three Robolectric cases cover switching before the next observation, reopening, reset isolation and flushing the final edit. Pixel Test #1016-1019 showed Lora only in the local profile of Source continuity pages. Switching back to Global showed Original and returning to Local restored Lora. Restored Original and Global, matched the starting reading crop and returned production to the foreground.
 
 Font validation. Architecture (4,852 screen lines), both debug APKs, 687 reader tests and 3,223 up-to-date shared tests passed. Robolectric checked imported to built-in selection and reset. Pixel Test #1013-1015 inspected the empty Imported tab, changed Original to Lora and back, and matched the opening 336px crop at page 94/271. Reflow returned to source 12 offset 34,535. No font file was added. Restored production focus.
 

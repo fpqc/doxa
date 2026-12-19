@@ -2,15 +2,12 @@ package io.github.fpqc.doxa.epubreader
 
 import android.content.Context
 import androidx.compose.runtime.Composable
-import androidx.compose.runtime.derivedStateOf
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableFloatStateOf
-import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableLongStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
-import androidx.compose.ui.text.font.FontFamily
 import io.github.fpqc.doxa.BuildConfig
 import io.github.fpqc.doxa.isByokCloudTtsAvailable
 import io.github.fpqc.doxa.loadEpubRightToLeftPagination
@@ -22,73 +19,6 @@ import io.github.fpqc.doxa.shared.AiDefinitionResult
 import io.github.fpqc.doxa.tts.TtsPlaybackManager
 import io.github.fpqc.doxa.tts.loadTtsMode
 import kotlinx.coroutines.Job
-
-/**
- * Typed holder for the EPUB reader's typography/format settings.
- *
- * Extracted from [EpubReaderHost] so the giant composable method stays under the
- * ART verifier limits that caused `VerifyError` on device. Behavior mirrors the
- * original inline `remember` block: a new instance is created whenever
- * [EpubReaderHost] recomposes with a different [isLocal] (or book), which reloads
- * the persisted settings exactly like the previous `remember(initialFormatSettings)`
- * keyed states did.
- */
-internal class EpubReaderFormatState(
-    private val context: Context,
-    bookId: String,
-    isLocal: Boolean,
-) {
-    private val initialFormatSettings: FormatSettings = loadFormatSettings(context, bookId, isLocal)
-
-    var currentFontSizeEm by mutableFloatStateOf(initialFormatSettings.fontSize)
-    var currentLineHeight by mutableFloatStateOf(initialFormatSettings.lineHeight)
-    var currentParagraphGap by mutableFloatStateOf(initialFormatSettings.paragraphGap)
-    var currentImageSize by mutableFloatStateOf(initialFormatSettings.imageSize)
-    var currentHorizontalMargin by mutableFloatStateOf(initialFormatSettings.horizontalMargin)
-    var currentVerticalMargin by mutableFloatStateOf(initialFormatSettings.verticalMargin)
-    var currentFontWeight by mutableIntStateOf(initialFormatSettings.fontWeight)
-    var currentLetterSpacing by mutableFloatStateOf(initialFormatSettings.letterSpacing)
-    var currentSpreadGapDp by mutableFloatStateOf(initialFormatSettings.spreadGapDp)
-    var currentTextAlign by mutableStateOf(initialFormatSettings.textAlign)
-    var currentFontFamily by mutableStateOf(initialFormatSettings.font)
-        private set
-    var currentCustomFontPath by mutableStateOf(initialFormatSettings.customPath)
-        private set
-
-    fun selectFont(font: ReaderFont, path: String?) {
-        currentFontFamily = font
-        currentCustomFontPath = path
-    }
-
-    fun reset() {
-        currentFontSizeEm = DEFAULT_FONT_SIZE_VAL
-        currentLineHeight = DEFAULT_LINE_HEIGHT_VAL
-        currentParagraphGap = DEFAULT_PARAGRAPH_GAP_VAL
-        currentImageSize = DEFAULT_IMAGE_SIZE_VAL
-        currentHorizontalMargin = DEFAULT_HORIZONTAL_MARGIN_VAL
-        currentVerticalMargin = DEFAULT_VERTICAL_MARGIN_VAL
-        currentSpreadGapDp = DEFAULT_SPREAD_GAP_DP_VAL
-        currentFontWeight = DEFAULT_FONT_WEIGHT_VAL
-        currentLetterSpacing = DEFAULT_LETTER_SPACING_VAL
-        selectFont(ReaderFont.ORIGINAL, null)
-        currentTextAlign = ReaderTextAlign.DEFAULT
-    }
-
-    val activeFontFamily: FontFamily by derivedStateOf {
-        getComposeFontFamily(
-            font = currentFontFamily,
-            customFontPath = currentCustomFontPath,
-            assetManager = context.assets
-        )
-    }
-}
-
-@Composable
-internal fun rememberEpubReaderFormatState(
-    context: Context,
-    bookId: String,
-    isLocal: Boolean,
-): EpubReaderFormatState = remember(isLocal, bookId) { EpubReaderFormatState(context, bookId, isLocal) }
 
 /**
  * Typed holder for the EPUB reader's auto-scroll speed settings (global vs

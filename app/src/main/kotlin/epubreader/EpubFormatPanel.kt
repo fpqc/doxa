@@ -24,7 +24,6 @@ internal fun EpubFormatPanel(
     paginated: Boolean,
     openFonts: () -> Unit,
     warnJustify: () -> Unit,
-    isLocal: Boolean,
     onLocalModeToggle: (Boolean) -> Unit,
     onClose: () -> Unit,
 ) {
@@ -63,7 +62,7 @@ internal fun EpubFormatPanel(
             }
         },
         onReset = format::reset,
-        isLocalMode = isLocal,
+        isLocalMode = format.isLocal,
         onLocalModeToggle = onLocalModeToggle,
         onClose = onClose,
     )
