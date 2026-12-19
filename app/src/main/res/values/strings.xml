@@ -1351,6 +1351,8 @@
     <string name="settings_hub_paragraph_summary">Alignment, spacing, margins, spread gap and image size</string>
     <string name="settings_hub_reading_themes">Reading themes</string>
     <string name="settings_hub_reading_themes_summary">Paper, colors and texture strength</string>
+    <string name="settings_hub_reader_screen">Brightness and Keep Screen On</string>
+    <string name="settings_hub_reader_screen_summary">Use system brightness or adjust it for reading, and keep the screen on</string>
     <string name="settings_hub_reader_mode">Reading mode</string>
     <string name="settings_hub_reader_mode_summary">Paginated left to right, right to left or vertical scrolling</string>
     <string name="settings_hub_reader_visual">Visual options</string>
@@ -3015,6 +3017,7 @@
     <string name="qs_shrink">Shrink</string>
     <string name="qs_move">Move</string>
     <string name="qs_add">Add control</string>
+    <string name="qs_restore_layout">Restore suggested layout</string>
     <string name="qs_undo">Undo</string>
     <string name="qs_discard">Discard changes?</string>
     <string name="qs_drop">Release to place in %1$s</string>

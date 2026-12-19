@@ -112,6 +112,12 @@ internal fun saveHiddenTools(context: Context, hiddenTools: Set<String>) {
     }
 }
 
+internal fun hasLegacyControls(context: Context): Boolean {
+    val prefs = context.getSharedPreferences("reader_prefs", Context.MODE_PRIVATE)
+    return listOf(HIDDEN_TOOLS_KEY, TOOL_ORDER_KEY, BOTTOM_TOOLS_KEY, HIDDEN_TOOLS_DEFAULTS_VERSION_KEY)
+        .any(prefs::contains)
+}
+
 internal fun loadHiddenTools(context: Context): Set<String> {
     val prefs = context.getSharedPreferences("reader_prefs", Context.MODE_PRIVATE)
     val savedHiddenTools = prefs.getStringSet(HIDDEN_TOOLS_KEY, defaultReaderHiddenTools()).orEmpty()

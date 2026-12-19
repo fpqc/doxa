@@ -37,11 +37,14 @@ internal fun Control.editorIcon() = controlIcons.getValue(this).invoke()
 
 internal class ReaderControls(context: Context) {
     private val store = ControlStore(context)
-    val legacy = epubReaderToolbarPreferences(loadHiddenTools(context), loadToolOrder(context), loadBottomTools(context))
-    var layout by mutableStateOf(store.load { legacy })
+    private val imported = if (hasLegacyControls(context)) {
+        epubReaderToolbarPreferences(loadHiddenTools(context), loadToolOrder(context), loadBottomTools(context))
+    } else null
+    val legacy = imported ?: io.github.fpqc.doxa.shared.ReaderToolbarPreferences()
+    var layout by mutableStateOf(store.loadReaderLayout(imported))
         private set
 
-    fun observe() = store.observe { layout = store.load { legacy } }
+    fun observe() = store.observe { layout = store.loadReaderLayout(imported) }
 
     fun save(next: ControlLayout) {
         store.save(next)

@@ -39,6 +39,14 @@ internal class ControlDraft(val original: ControlLayout) {
         if (canUndo) layout = history.removeAt(history.lastIndex)
     }
 
+    fun restoreLayout() {
+        val keys = original.groups.values.flatten().toSet()
+        val defaults = ControlLayout.recommended()
+        if (!defaults.groups.values.flatten().containsAll(keys)) return
+        selected = null
+        update(defaults.available(keys))
+    }
+
     fun showCompactLabels(show: Boolean) = update(layout.copy(compactLabels = show))
 
     fun resize(c: Control) {

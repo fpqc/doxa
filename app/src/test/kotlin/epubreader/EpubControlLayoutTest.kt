@@ -14,6 +14,36 @@ class EpubControlLayoutTest {
         hiddenToolIds = setOf("brightness", "bookmark"), bottomToolIds = setOf("toc")
     ))
 
+    @Test fun recommendedLayoutIsCompleteAndCanBePreviewedAndUndone() {
+        val suggested = ControlLayout.recommended()
+        assertEquals(readerControls.sortedBy { it.id }, suggested.groups.values.flatten().sortedBy { it.id })
+        assertTrue(suggested[Place.BOTTOM].isEmpty())
+        assertTrue(suggested.compactLabels)
+        assertEquals(ReaderTool.VISUAL_OPTIONS.control, suggested[Place.SHADE].first())
+        assertTrue(ReaderTool.VISUAL_OPTIONS.control in suggested.wide)
+        assertEquals(listOf(ReaderTool.SEARCH, ReaderTool.FORMAT, ReaderTool.TTS_CONTROLS).map { it.control },
+            suggested[Place.TOP])
+        val current = suggested.copy(compactLabels = false).resize(ReaderTool.VISUAL_OPTIONS.control)
+        val draft = ControlDraft(current)
+        draft.restoreLayout()
+        assertEquals(suggested, draft.layout)
+        draft.undo()
+        assertEquals(current, draft.layout)
+        val context: android.content.Context = RuntimeEnvironment.getApplication()
+        val store = ControlStore(context)
+        assertEquals(suggested, ReaderControls(context).layout)
+        store.save(current)
+        assertEquals(current, ReaderControls(context).layout)
+    }
+
+    @Test fun preEditorPlacementsTakePrecedenceOverTheSuggestedLayout() {
+        val context: android.content.Context = RuntimeEnvironment.getApplication()
+        saveToolOrder(context, listOf(ReaderTool.TTS_CONTROLS, ReaderTool.SEARCH, ReaderTool.FORMAT))
+        val state = ReaderControls(context)
+        assertEquals(ControlLayout.fromLegacy(state.legacy), state.layout)
+        assertFalse(state.layout.compactLabels)
+    }
+
     @Test fun legacyGesturesBecomeOneControlAtTheFirstVisiblePlacement() {
         val old = "volume_scroll|tap_to_turn|search||tap_to_turn"
         val migrated = requireNotNull(ControlLayout.decode(old))

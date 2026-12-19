@@ -281,7 +281,7 @@ internal fun epubChromeReadAloudState(isTtsActive: Boolean): SharedMobileEpubLoc
 // The active bar and bottom row share one action catalogue for this composition.
 @Composable
 internal fun EpubReaderTopBar(
-    controls: ControlLayout? = null,
+    controls: ControlLayout,
     isVisible: Boolean,
     searchState: SearchState,
     bookTitle: String,
@@ -335,9 +335,7 @@ internal fun EpubReaderTopBar(
     onToggleMediaOverlay: () -> Unit = {},
     onOpenFileInfo: () -> Unit,
     searchFocusRequester: androidx.compose.ui.focus.FocusRequester,
-    hiddenTools: Set<String>,
-    toolOrder: List<ReaderTool>,
-    bottomTools: Set<String>,
+    toolbarPreferences: ReaderToolbarPreferences,
     onCustomizeTools: () -> Unit,
     /**
      * Chrome-stable status-bar height the bar paints inside its own surface. The reader computes
@@ -362,15 +360,6 @@ internal fun EpubReaderTopBar(
     bookSearch: (@Composable () -> Unit)? = null,
 ): ControlPanel {
     val context = LocalContext.current
-    // The popup's own state: Android has always owned it inside the bar (there is no screen-level
-    // menu flag to mirror), so the adapter keeps it local and hands the shared bar both halves.
-    val toolbarPreferences = remember(hiddenTools, toolOrder, bottomTools) {
-        epubReaderToolbarPreferences(
-            hiddenTools = hiddenTools,
-            toolOrder = toolOrder,
-            bottomTools = bottomTools,
-        )
-    }
     val aiAvailable = areReaderAiFeaturesEnabled(context)
     var showShade by remember { mutableStateOf(false) }
     val paged = currentRenderMode == RenderMode.PAGINATED
@@ -438,7 +427,7 @@ internal fun EpubReaderTopBar(
             onToggleTapToNavigate, onToggleVolumeScroll) { picker = null }
         ReaderTool.READING_MODE.control -> ReadingModePicker(mode, onChangeRenderMode, onSetRightToLeftPagination) { picker = null }
     }
-    val layout = (controls ?: ControlLayout.fromLegacy(toolbarPreferences)).available(entries.keys)
+    val layout = controls.available(entries.keys)
     val panel = ControlPanel(layout.fit(rememberBarSpace(hasMediaOverlayNarration)), entries)
     if (showShade && isVisible && !searchState.isSearchActive) {
         val extras = buildList {

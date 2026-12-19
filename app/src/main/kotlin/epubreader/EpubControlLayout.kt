@@ -100,6 +100,22 @@ internal data class ControlLayout(
             return ControlLayout(groups, rows.last().toSet())
         }
 
+        fun recommended(): ControlLayout {
+            val top = listOf(ReaderTool.SEARCH, ReaderTool.FORMAT, ReaderTool.TTS_CONTROLS).map { it.control }
+            val shade = listOf(
+                ReaderTool.VISUAL_OPTIONS, ReaderTool.BRIGHTNESS, ReaderTool.SCREEN_ORIENTATION,
+                ReaderTool.READING_MODE, ReaderTool.BOOKMARK, ReaderTool.KEEP_SCREEN_ON,
+                ReaderTool.AUTO_SCROLL, ReaderTool.FILE_INFO,
+            ).map { it.control }
+            return ControlLayout(
+                mapOf(Place.TOP to top, Place.BOTTOM to emptyList(), Place.SHADE to shade,
+                    Place.AVAILABLE to readerControls - top.toSet() - shade.toSet()),
+                setOf(ReaderTool.VISUAL_OPTIONS.control, ReaderTool.READING_MODE.control,
+                    ReaderTool.AUTO_SCROLL.control, ReaderTool.FILE_INFO.control),
+                compactLabels = true,
+            )
+        }
+
         fun fromLegacy(prefs: ReaderToolbarPreferences): ControlLayout {
             val order = prefs.toolOrder.map { it.control }.filter { it in readerControls }
             val groups = Place.entries.associateWith { mutableListOf<Control>() }
@@ -123,6 +139,13 @@ internal data class ControlLayout(
 
 internal class ControlStore(context: Context) {
     private val prefs = context.getSharedPreferences("reader_prefs", Context.MODE_PRIVATE)
+    fun loadReaderLayout(legacy: ReaderToolbarPreferences?): ControlLayout {
+        if (legacy != null || prefs.contains("epub_controls_v1")) {
+            return load { legacy ?: ReaderToolbarPreferences() }
+        }
+        return ControlLayout.recommended().copy(compactLabels = prefs.getBoolean("epub_compact_labels", true))
+    }
+
     fun load(legacy: () -> ReaderToolbarPreferences) =
         (prefs.getString("epub_controls_v1", null)?.let(ControlLayout::decode) ?: ControlLayout.fromLegacy(legacy()))
             .copy(compactLabels = prefs.getBoolean("epub_compact_labels", false))

@@ -327,12 +327,13 @@ fun SharedReaderBrightnessSheet(
     settings: ReaderBrightnessSettings,
     onSettingsChange: (ReaderBrightnessSettings) -> Unit,
     labels: SharedReaderBrightnessLabels,
+    extraControls: (@Composable () -> Unit)? = null,
     onDismiss: () -> Unit
 ) {
     val sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true)
     ModalBottomSheet(onDismissRequest = onDismiss, sheetState = sheetState) {
         Column(
-            modifier = Modifier.fillMaxWidth().padding(horizontal = 24.dp, vertical = 8.dp).padding(bottom = 32.dp),
+            modifier = Modifier.fillMaxWidth().verticalScroll(rememberScrollState()).padding(horizontal = 24.dp, vertical = 8.dp).padding(bottom = 32.dp),
             verticalArrangement = Arrangement.spacedBy(16.dp)
         ) {
             Row(Modifier.fillMaxWidth(), Arrangement.SpaceBetween, Alignment.CenterVertically) {
@@ -362,6 +363,7 @@ fun SharedReaderBrightnessSheet(
                 SharedReaderBrightnessControl(settings, onSettingsChange, labels)
                 Text(labels.customDescription, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
             }
+            extraControls?.invoke()
             Spacer(Modifier.height(4.dp))
         }
     }

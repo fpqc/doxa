@@ -435,6 +435,9 @@ internal fun EditorContent(
                         Icon(Icons.Default.TextFields,
                             stringResource(R.string.qs_compact_labels))
                     }
+                    IconButton(onClick = d::restoreLayout, enabled = d.grabbed == null) {
+                        Icon(Icons.Default.Refresh, stringResource(R.string.qs_restore_layout))
+                    }
                     IconButton(onClick = d::undo, enabled = d.canUndo) {
                         Icon(Icons.AutoMirrored.Filled.Undo, stringResource(R.string.qs_undo))
                     }

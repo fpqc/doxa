@@ -3,6 +3,9 @@ package io.github.fpqc.doxa.epubreader
 import androidx.compose.runtime.*
 import androidx.compose.ui.platform.LocalContext
 import io.github.fpqc.doxa.R
+import io.github.fpqc.doxa.ReaderBrightnessSheet
+import io.github.fpqc.doxa.loadReaderBrightnessSettings
+import io.github.fpqc.doxa.saveReaderBrightnessSettings
 import io.github.fpqc.doxa.RenderMode
 import io.github.fpqc.doxa.loadBookReplacementPreferences
 import io.github.fpqc.doxa.saveBookReplacementPreferences
@@ -67,7 +70,7 @@ internal fun ReaderLookupSettings(dictTools: EpubReaderDictionaryToolsState, isP
 }
 
 internal val Destination.opensReaderDialog get() = when (this) {
-    Destination.READER_MODE, Destination.VISUAL_OPTIONS, Destination.GESTURES, Destination.PERCEPTION_LINES,
+    Destination.READER_SCREEN, Destination.READER_MODE, Destination.VISUAL_OPTIONS, Destination.GESTURES, Destination.PERCEPTION_LINES,
     Destination.DICTIONARY_APPS, Destination.TEXT_REPLACEMENTS, Destination.GLOBAL_TTS_REPLACEMENTS -> true
     else -> false
 }
@@ -93,6 +96,19 @@ internal fun ReaderSettingsDialog(
             readerModeLabel(paged, prefs.rightToLeftPagination), setMode,
             { saveEpubRightToLeftPagination(context, it) }, close,
         )
+        Destination.READER_SCREEN -> {
+            var brightness by remember { mutableStateOf(loadReaderBrightnessSettings(context)) }
+            var awake by remember { mutableStateOf(loadKeepScreenOn(context)) }
+            ReaderBrightnessSheet(brightness, {
+                brightness = it
+                saveReaderBrightnessSettings(context, it)
+            }, close) {
+                ReaderPreferenceSwitch(R.string.menu_keep_screen_on, awake) {
+                    awake = it
+                    saveKeepScreenOn(context, it)
+                }
+            }
+        }
         Destination.GESTURES -> ReaderGestures(paged, prefs.tapToNavigateEnabled, prefs.volumeScrollEnabled,
             { prefs.tapToNavigateEnabled = it; saveTapToNavigateSetting(context, it) },
             { prefs.volumeScrollEnabled = it; saveVolumeScrollSetting(context, it) }, close)

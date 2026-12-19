@@ -21,7 +21,7 @@ class SettingsHubModelsTest {
             copy(unifiedReaderSettings = true, includeReaderToolbar = true, readingModeLocked = true)
         }
         val reader = hub.page(SharedSettingsDestination.EPUB_TEXT)
-        assertEquals(7, reader.items.mapNotNull { it.destination }.distinct().size)
+        assertEquals(8, reader.items.mapNotNull { it.destination }.distinct().size)
         assertTrue(reader.items.all { it.destination?.parentDestination() == reader.destination })
         assertEquals(listOf(SharedSettingsDestination.READER_MODE), reader.items.filterNot { it.enabled }.map { it.destination })
         assertTrue(hub.searchResults("curl").any { it.destination == SharedSettingsDestination.VISUAL_OPTIONS })

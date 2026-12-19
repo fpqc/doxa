@@ -95,9 +95,11 @@ fun ReaderBrightnessEffect(
 fun ReaderBrightnessSheet(
     settings: ReaderBrightnessSettings,
     onSettingsChange: (ReaderBrightnessSettings) -> Unit,
-    onDismiss: () -> Unit
+    onDismiss: () -> Unit,
+    extraControls: (@Composable () -> Unit)? = null,
 ) {
     SharedReaderBrightnessSheet(
+        extraControls = extraControls,
         settings = settings,
         onSettingsChange = onSettingsChange,
         labels = SharedReaderBrightnessLabels(

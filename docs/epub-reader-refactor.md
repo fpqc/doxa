@@ -145,6 +145,8 @@ flowchart TD
 
 **Settings checkpoint 7.** Reader controls groups pages, controls and words. Custom fonts moved to Formatting options. Direct links use the same dialogs as the reader, preserve the drawer tab and open global rules from the library. PDF direction round-trips independently. Architecture and debug APKs, 105 focused app tests plus the two Android settings classes by exact name, 129 shared tests and 26 Pixel Test checks passed. All three formatting pages opened from the gear and Back restored the same spread.
 
+**Settings checkpoint 8.** [Android settings guide](settings-guide.md) documents the menu and suggested layout. Only fresh text layouts start with labels and the suggested placements. Restore in the editor previews the change. Keep Screen On shares a Settings panel with brightness. Architecture, debug APKs, 129 app and 129 shared focused tests, 28 Pixel Test checks passed. Discarded interrupted library run 1356. The repeat showed Global Format and reopened the same spread. Queued editor preview and Undo restored the custom layout and the reader returned to pages 4-5 at 35.7%. Review the defaults before any forced reset.
+
 ### Reader ownership at closeout
 
 | Change | Start here | Host integration |

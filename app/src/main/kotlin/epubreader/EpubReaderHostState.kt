@@ -145,9 +145,6 @@ internal class EpubReaderDictionaryToolsState(context: Context) {
     var selectedTranslatePackage by mutableStateOf(loadExternalTranslatePackage(context))
     var selectedSearchPackage by mutableStateOf(loadExternalSearchPackage(context))
 
-    var hiddenTools by mutableStateOf(loadHiddenTools(context))
-    var toolOrder by mutableStateOf(loadToolOrder(context))
-    var bottomTools by mutableStateOf(loadBottomTools(context))
     var showCustomizeToolsSheet by mutableStateOf(false)
 }
 

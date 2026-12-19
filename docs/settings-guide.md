@@ -1,0 +1,93 @@
+# Doxa settings guide
+
+Open **Library → ☰ → Settings** or use the **gear** in the reader shade. Both open the same menu. The library drawer also links directly to App Theme, Custom Fonts and AI keys when available. Search for the thing you want to change, such as *curl*, *tracking*, *volume* or *pronunciation*. Search results open a page or control. Selecting a result never runs a destructive command.
+
+## Five things to try
+
+| I want to… | Go here |
+| --- | --- |
+| Fix a cramped book | Tap **Aa → Paragraph**. Check **Local Format** and the title before changing margins. |
+| Change the paper in every book using the library theme | From the library, open **Formatting options → Reading themes**. Books with local themes keep them. |
+| Stop a landscape spread | **Reader controls → Visual options → Page Spread → Single**. Auto uses one page in portrait and two in landscape. |
+| Correct a pronunciation without changing the printed text | From a book, open **Speech & AI → Speech replacements** and check **Local rules**. |
+| Try the suggested toolbar without losing my own | Open **Reader controls → Customize reader controls** or the shade pencil. Tap the reset arrow, inspect the preview, then **Undo** or **Cancel**. **Done** saves it. |
+
+## Which books will I change?
+
+**From the library**, formatting and replacements show global settings. The last book you read is never a hidden editing target.
+
+**From an EPUB or text book**, formatting starts local on a new book. Character and Paragraph share one formatting scope. Reading themes has its own. Switching scope changes which profile the book uses. Switching back brings back the previous values. The title beside Local Format identifies the target. Selecting Global Format lets this book follow the shared profile and edits that profile for other books using it. Reset affects the current text section. The Aa shortcut remembers its last tab.
+
+**Replacement rules work differently.** Enabled global rules still apply when local rules are enabled. From a book, the drawer opens on local rules. Choose global explicitly for a library-wide correction. The warning can be turned back on in Global rules. Use speech rules for pronunciation. Text rules affect displayed words and can require new pages. Save multiple edits in one visit and close the drawer to apply them together.
+
+**Visual options and gestures** are reader preferences. Orientation, spread, page turns and navigation slider visibility stay set across books. Turning off the slider does not remove access to Contents. The reader supplies a shortcut in the shade if Sidebar has no other placement.
+
+## Where everything lives
+
+| Settings category | What you can change |
+| --- | --- |
+| **Formatting options** | **Character** has font, size, weight and letter spacing. **Paragraph** has alignment, line height, paragraph gap, image size, margins and spread gap. **Reading themes** has colors, textures and custom themes. **Custom fonts** manages the font collection. |
+| **Reader controls** | **Reading mode** chooses paginated reading in either direction or vertical scrolling. **Visual options** has orientation, spread, turn animation, images, status bar, position, navigation slider and system bars. **Brightness and Keep Screen On** adjusts reading brightness and Keep Screen On. **Perception lines** sets up visual guides. **Gestures** groups taps and volume keys. **Customize reader controls** edits both bars and the shade. **Dictionary and translation** selects lookup apps. **Text replacements** edits displayed words. |
+| **PDF & Comics** | Theme, texture, reading direction, page gap and page number overlay. Use the open document for OCR, annotations, text view, page management and other PDF tools. PDF has its own toolbar. |
+| **App & Library** | App appearance, language, reader tabs, startup, opening external files, file filtering and whether to show PDF filenames. Sorting, shelves, search filters and grid/list layout stay in the library. |
+| **Speech & AI** | **Voice and speech** opens speech settings. **Speech replacements** opens the Read Aloud tab. AI keys, model choices and reader AI visibility appear when supported. |
+| **Storage & Privacy** | Clear generated book or PDF text-view caches and change screen capture protection. Some builds include diagnostic exports or cloud cleanup. |
+| **Help & About** | Feedback, project support where available and version details. Debug builds can show the FPS overlay, diagnostic tools and the marketing theme here. |
+| **Sync & Account** | Only in builds with account services. Sign-in, cloud library sync and folder backup depend on the build and account. This group is absent on Doxa OSS. |
+
+### What stays with the book
+
+Use the open book for search, Contents, bookmarks, file information and annotation commands. The quick layout applies to EPUB and other reflowable text readers. PDF keeps its own controls. Playback controls, Sync, return to speech, timer and authored narration depend on a live session. Hold Read Aloud or use the large player's gear to get to voice settings. The reading mode picker is unavailable during an active reader speech session.
+
+## Suggested layout for text books
+
+Existing arrangements stay in place. The gear opens the app menu. The pencil changes tool placement. New layouts start with compact labels visible. Turn them off in the editor for an icon-only compact grid. Wide tiles keep their labels.
+
+```text
+←  Book title                  Search   Aa   Read Aloud   ⋮
+
+                         ┌────────────────────────────────┐
+                         │ Visual options                 │
+                         ├────────────────┬───────────────┤
+                         │ Brightness     │ Orientation   │
+                         ├────────────────┴───────────────┤
+                         │ Reading mode                   │
+                         ├────────────────┬───────────────┤
+                         │ Bookmark       │ Keep screen on│
+                         ├────────────────┴───────────────┤
+                         │ Auto-scroll                    │
+                         │ File information               │
+                         │ Edit                  Settings │
+                         └────────────────────────────────┘
+
+Contents  ─────────────────────●──────────────────  page count
+```
+
+The optional bottom bar starts empty to leave more space for the book. Drag a tool there for thumb access. Tools occupy one editable location each. If a bar is too narrow, overflow moves into the shade for that window. Resizing a tile changes its label and space. The tap action stays the same.
+
+| Compact or wide tool | Tap |
+| --- | --- |
+| Search, Aa, Read Aloud | Search the book, reopen the last formatting tab, or start/stop speech respectively. |
+| Visual options, Brightness, Reading mode | Open the matching panel or picker. |
+| Orientation | Lock the current orientation or return to System. Orange indicates a lock. Hold to open the orientation setting. |
+| Bookmark, Keep screen on | Toggle the current bookmark or the reader's keep-awake preference. |
+| Auto-scroll, File information | Start scrolling in vertical mode when speech is idle, or inspect the open file. |
+| Optional tools in Available | Sidebar opens Contents and book navigation. Gestures, Perception lines, Replacements and External Apps open their respective controls. AI opens the reader AI tools where available. |
+
+Open Aa or Replacements from the top bar and the drawer drops down. Open it from the bottom and it slides up. In the shade it comes from the right. The handle sits on the edge nearest the book.
+
+The circular arrow beside Undo previews the suggested layout. The editor also supports selecting a tool and a destination without dragging. Restoring changes placement, widths and label visibility only.
+
+## Why these defaults
+
+- A known location makes a frequent action easy to repeat. In [Findlater and McGrenere's menu experiment](https://doi.org/10.1145/985692.985704), a stable menu beat automatic reordering on speed. That's a useful reason to let readers choose their own arrangement. The study did not test Doxa.
+- [Bruce Tognazzini's design principles](https://asktog.com/atc/principles-of-interaction-design/) favor understandable defaults that are easy to replace. Auto spread responds to orientation, System respects the device, and the layout preview is reversible.
+- [Android's settings guidance](https://developer.android.com/design/ui/mobile/guides/patterns/settings) puts frequent adjustments close to the feature. Aa is the fast route while reading. Settings remains the place to discover all three sections.
+- [Nielsen's usability heuristics](https://www.nngroup.com/articles/ten-usability-heuristics/) favor recognition and user control. Showing labels initially helps readers learn the icons. Readers can reclaim visual space later.
+
+## Review prompts
+
+1. Can you find margin, orientation and pronunciation without using search?
+2. Is the scope clear before you change a word or a theme?
+3. Would you trade a row of reading space for any permanent bottom-bar action?
+4. Which quick tool would you move up, hide or widen after a day of reading?

@@ -287,7 +287,7 @@ fun SettingsScreen(
         },
         contentWindowInsets = WindowInsets.navigationBars
     ) { padding ->
-            SharedSettingsHub(
+        SharedSettingsHub(
             model = settingsModel,
             query = query,
             onQueryChange = { query = it },

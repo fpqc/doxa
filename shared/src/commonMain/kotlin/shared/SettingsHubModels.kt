@@ -35,6 +35,7 @@ enum class SharedSettingsDestination {
     HELP_ABOUT,
     EPUB_FORMAT,
     EPUB_THEME_TEXTURE,
+    READER_SCREEN,
     READER_MODE,
     VISUAL_OPTIONS,
     GESTURES,
@@ -63,6 +64,7 @@ fun SharedSettingsDestination.parentDestination(): SharedSettingsDestination? {
         SharedSettingsDestination.HELP_ABOUT -> SharedSettingsDestination.ROOT
         SharedSettingsDestination.EPUB_FORMAT,
         SharedSettingsDestination.EPUB_THEME_TEXTURE,
+        SharedSettingsDestination.READER_SCREEN,
         SharedSettingsDestination.READER_MODE,
         SharedSettingsDestination.VISUAL_OPTIONS,
         SharedSettingsDestination.GESTURES,
@@ -318,6 +320,8 @@ class SharedSettingsHubModel internal constructor(
 
 private fun detailPage(destination: SharedSettingsDestination): SharedSettingsPageModel {
     val (title, summary) = when (destination) {
+        SharedSettingsDestination.READER_SCREEN -> t("reader_screen", "Brightness and Keep Screen On") to
+            t("reader_screen_summary", "Use system brightness or adjust it for reading, and keep the screen on")
         SharedSettingsDestination.READER_MODE -> t("reader_mode", "Reading mode") to
             t("reader_mode_summary", "Paginated left to right, right to left or vertical scrolling")
         SharedSettingsDestination.VISUAL_OPTIONS -> t("reader_visual", "Visual options") to
@@ -558,6 +562,7 @@ private fun SharedSettingsHubInput.readerCategory() = SharedSettingsCategorySpec
         SharedSettingsItemGroup(t("section_pages", "Pages"), listOf(
             readerItem(SharedSettingsDestination.READER_MODE, listOf("vertical", "scrolling", "rtl", "direction")),
             readerItem(SharedSettingsDestination.VISUAL_OPTIONS, listOf("landscape", "rotate", "orientation", "curl", "status bar", "navigation slider", "images", "spread", "system UI")),
+            readerItem(SharedSettingsDestination.READER_SCREEN, listOf("keep awake", "screen timeout", "dim", "display")),
             readerItem(SharedSettingsDestination.PERCEPTION_LINES, listOf("guide", "overlay")),
         )),
         SharedSettingsItemGroup(t("section_controls", "Controls"), listOf(

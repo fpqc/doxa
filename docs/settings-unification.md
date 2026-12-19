@@ -1,5 +1,7 @@
 # Doxa settings and reader tools
 
+**[Current Android settings guide](settings-guide.md)** covers the current menu structure, tool behavior and design references. The original proposals below remain a design record. The guide takes precedence for current behavior.
+
 Original Android inventory at `6944e431`. The implemented checkpoints below take precedence over the remaining proposals. The inventory covers user choices and commands, including the ones accessible only inside a book. File contents, credentials, positions, caches, migration flags and transient dialog state are outside the catalogue.
 
 ## Implemented reader controls
@@ -20,13 +22,11 @@ Visual options groups Orientation, Page spread, Page turn style and Hide images 
 
 **Checkpoint 7.** Reader controls groups pages, controls and words. Custom fonts moved to Formatting options. Direct links use the same dialogs as the reader, preserve the drawer tab and open global rules from the library. PDF direction round-trips independently. Architecture and debug APKs, 105 focused app tests plus the two Android settings classes by exact name, 129 shared tests and 26 Pixel Test checks passed. All three formatting pages opened from the gear and Back restored the same spread.
 
+**Checkpoint 8.** [Android settings guide](settings-guide.md) documents the menu and suggested layout. Only fresh text layouts start with labels and the suggested placements. Restore in the editor previews the change. Keep Screen On shares a Settings panel with brightness. Architecture, debug APKs, 129 app and 129 shared focused tests, 28 Pixel Test checks passed. Discarded interrupted library run 1356. The repeat showed Global Format and reopened the same spread. Queued editor preview and Undo restored the custom layout and the reader returned to pages 4-5 at 35.7%. Review the defaults before any forced reset.
+
 ## Where readers enter
 
-Today the Android OSS root has EPUB & Text, PDF & Comics, App & Library, Speech & AI, Storage & Privacy and Help & About. Sync & Account is conditional. Keep a single searchable root. Put format-specific options inside their respective subject areas and use text and PDF labels where they differ.
-
-The library overflow → Settings and reader shade → gear both open the existing searchable **Settings** root. Keep that destination and its search field. A reader tile can open the relevant control directly over the book. Its details link takes you to the corresponding section in Settings. Back returns by the actual entry path, preserving the book, search, selection, playback and reading position.
-
-The main menu edits defaults for general preferences. Formatting options opens in Local Format when a book is in context. Without a book, show Global Format explicitly. The reader shows the effective value and its scope. For example, a book with custom margins can still inherit a new theme. Use **Use default** to remove an override and **Make default** for the reverse operation. Never promote an override on dismissal. Show the active book title when offering a local choice. Without a book, hide book-only actions and explain how to reach them in search.
+Android OSS groups settings under Formatting options, Reader controls, PDF & Comics, App & Library, Speech & AI, Storage & Privacy and Help & About. Sync & Account is conditional. The library navigation drawer and the reader shade gear open the same searchable root. Reader shortcuts open their controls directly over the book. The library also has shortcuts for app theme, custom fonts and AI keys when available.
 
 ## Formatting options · one button, three sections
 
@@ -52,7 +52,7 @@ Main Settings                         Quick menu over the book
 - Fixed-layout PDF pages keep a direct Reading themes shortcut. In a generated text view, use the three-tab Aa panel. Opening a fixed-layout PDF must not erase the last text tab.
 - The existing text reader defaults its local format and theme flags to false and groups many format values. The proposed local-first behavior needs explicit inheritance tests, not just a change to the two fallback booleans. Test switching from local to global, an older local book, an untouched book, resetting only Paragraph, and a custom theme shared across books.
 
-## Inventory and proposed hierarchy
+## Original inventory and proposed hierarchy
 
 Each row lists existing choices at its proposed permanent address. The grouping and names are proposals. **Device** stays on this installation. **Reader** means a reading default, with separate text and PDF values where they already differ. **Book** means an existing document-specific choice. **Live** means a command or current session. A shared page does not require shared storage.
 
@@ -129,7 +129,7 @@ Each row lists existing choices at its proposed permanent address. The grouping 
 
 Keep the Settings search index aware of old names such as *EPUB & Text*, *Visual options*, *Speech & AI*, *Page spread*, *Sidebar*, *Replacements* and *PDF & Comics*. Search results should identify both scope and format. A result should open the actual field, with the current value visible.
 
-## Proposed default controls
+## Initial proposal for default controls
 
 The default should fit a phone in portrait and leave the overview as large as possible. Keep Back, title, narration when available, overflow, Edit and Settings as fixed navigation. The existing EPUB slider already opens Contents. One tool on the optional bottom bar adds a full row of height, so leave it empty by default. Allow readers to populate it. Place every adjustable tool once per format. If a bar shrinks, move its overflow into the shade for that window only.
 
@@ -148,7 +148,7 @@ Edit                      Settings     Edit                      Settings
 Contents ─────────●──────── 42/160     Contents ─────────●──────── 42/160
 ```
 
-The diagram uses names as a key. Compact labels default off in the reader and remain visible in the editor. The PDF column is a target for its eventual editor, not a description of the current PDF toolbar. Keep its existing Contents affordance until the slider can host it. Drop unsupported buttons from the live view without deleting stored placements. For vertical reading, replace the page-only choices with Auto-scroll where supported. Preserve the reader's ordering after customization. Never substitute a different action in a tile the user placed.
+This diagram records the original alternatives, including the proposed PDF toolbar. The current Android text layout uses labeled compact buttons initially. See the guide for current placements.
 
 **Which buttons earn a place?** A movable tool should perform a frequent reading action or offer a focused adjustment with immediate feedback. A destination that only opens a settings category, manages files, edits rules or configures integrations belongs in the menu for that task. A tile that opens a useful picker can stay neutral. Coloring it as active just because the user has a preference would make almost everything look switched on.
 
@@ -208,21 +208,21 @@ The generated text reader adds two contextual actions outside the normal catalog
 ## Design decisions and validation order
 
 1. **One editor, two entrances (complete).** Android Settings and the shade pencil edit the same control layout, including widths and labels, without requiring an open book.
-2. **Connect one section at a time.** Start with the three Formatting options sections and their scope tests. Then reconcile Page layout and screen controls. Android's global EPUB defaults adapter rescales size, spacing and margins and does not carry every live option, including spread selection. PDF and text share some preference helpers such as tap navigation and texture transparency. Verify intentional sharing before changing any key. Edit only changed values so a theme adjustment cannot round unrelated typography.
+2. **Share reader panels (complete for Android text).** Formatting, visual options, screen settings, reading mode, gestures, lookup, perception lines and replacements are linked from Settings. The library targets global formatting and replacements. An open text book supplies its identity. PDF keeps its own direction and writes only changed fields.
 3. **Keep controls distinct from settings.** Define each tool once with its stable ID, availability, action, value, accessibility label and optional settings destination. Resolve live state from the reader. The editor should know placement and width only. Preserve the PDF toolbar until feature parity. Add document and selection entry points before retiring shortcuts.
-4. **Reset layout once after agreement.** Version the tool layout independently. Replace only the agreed placements and widths, preserve label preference, and show a one-time explanation with Edit. Handle new installs, old layouts, process restarts and temporary unavailability. Never reset fonts, reading modes, book overrides, voice choices, annotations or library data.
+4. **Try the suggested layout first.** New installations begin with labeled compact controls. Saved layouts and legacy placements remain intact. Restore suggested layout changes the editor draft. Undo and Cancel remain available until Done. Defer any forced reset until after review.
 5. **Check both directions.** Change a default from the library, override it on one book, edit via a compact button and reopen both books. Check reset, search deep links, Back during speech, small windows, landscape, RTL, TalkBack, offline, e-ink and PDF editing. Confirm no unrelated pagination, lost search, duplicate actions or split storage. Compare settled interaction smoothness before and after.
 
-## Current wiring and gaps to verify first
+## Wiring history and regression risks
 
 These findings come from reading the Android and shared code at the stated revision. They are not device reproductions.
 
 - [App navigation](../app/src/main/kotlin/AppNavigation.kt) and [Android settings](../app/src/main/kotlin/SettingsScreen.kt) already lead to the same [searchable hub](../shared/src/commonMain/kotlin/shared/ui/SharedSettingsHub.kt). Keep that route and reuse its filter and navigation history. The [hub definitions](../shared/src/commonMain/kotlin/shared/SettingsHubModels.kt) and [Android capability flags](../app/src/main/kotlin/AndroidSettingsHubModels.kt) determine which groups appear.
-- **Page layout has two writers with different coverage.** The [shared visual controls](../shared/src/commonMain/kotlin/shared/ui/SharedReaderTtsControls.kt) offer Single and Two pages in Settings. The [live text reader](../app/src/main/kotlin/epubreader/EpubReaderSettings.kt) and [PDF sheet](../app/src/main/kotlin/pdf/PdfSettingsSheets.kt) both offer Auto first. The Android hub converts the mode to paginated or vertical, but its defaults adapter omits spread and direction. PDF's hub RTL switch changes the shared model while its Android defaults adapter omits that flag. The [PDF reader](../app/src/main/kotlin/pdf/PdfViewerScreen.kt) reads and writes [direction separately](../app/src/main/kotlin/ReaderPaginationPreferences.kt). Prove each choice survives a cold reopen from either entry point before reorganizing the menu.
+- **Page layout.** Android Settings uses the live text reader picker and Visual options. PDF direction now has separate read and write coverage. Retain cold-reopen coverage of both modes in release checks.
 - **Editor compatibility.** Android counts placed, available controls using the live layout. Keep legacy ordering for initial import and keep PDF controls independent.
 - **Keep storage semantics explicit.** [Reader preferences](../app/src/main/kotlin/epubreader/EpubReaderPreferences.kt), [PDF preferences](../app/src/main/kotlin/pdf/PdfPreferences.kt), [markup](../app/src/main/kotlin/pdf/data/AnnotationSettingsRepository.kt), [global appearance](../shared/src/commonMain/kotlin/shared/ui/SharedAppThemeSettings.kt), [main preferences](../app/src/main/kotlin/MainViewModel.kt), [speech rules](../shared/src/commonMain/kotlin/shared/ReaderTtsReplacements.kt), [display rules](../shared/src/commonMain/kotlin/shared/ReaderWordReplacements.kt) and [Listen voice choices](../app/src/main/kotlin/tts/ListenTtsVoicePreferences.kt) are distinct. A common menu should not collapse those scopes. Existing edge-padding fallback, legacy PDF dark mode and historical toolbar migration values are compatibility details, not new switches.
 
-## Existing main-menu action index
+## Main-menu action inventory and original proposed homes
 
 This table maps every declared hub action, including actions excluded from the installed OSS build. Some entries are links, explanations or commands. The comparison is against the definitions at the top of this document.
 
@@ -241,7 +241,7 @@ This table maps every declared hub action, including actions excluded from the i
 | `EXTERNAL_FILE_BEHAVIOR` | App & library → Imports |
 | `STARTUP_BEHAVIOR` | App & library → Language & startup |
 | `SCREEN_CAPTURE_PROTECTION` | Services & privacy → Privacy |
-| `CUSTOM_FONTS` | App & library → App appearance, linked from Character |
+| `CUSTOM_FONTS` | Formatting options | Manage the custom font collection. |
 | `SIGN_IN` | Services & privacy → Accounts, gated |
 | `SIGN_OUT` | Services & privacy → Accounts, gated |
 | `DELETE_ACCOUNT` | Shared definition only, Android does not expose it |

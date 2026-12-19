@@ -89,7 +89,7 @@ internal fun ReaderGestures(
 }
 
 @Composable
-private fun ReaderPreferenceSwitch(label: Int, value: Boolean, change: (Boolean) -> Unit) {
+internal fun ReaderPreferenceSwitch(label: Int, value: Boolean, change: (Boolean) -> Unit) {
     Row(Modifier.fillMaxWidth().heightIn(min = 56.dp).toggleable(value, role = Role.Switch, onValueChange = change),
         verticalAlignment = Alignment.CenterVertically) {
         Text(stringResource(label), Modifier.weight(1f).padding(end = 12.dp))

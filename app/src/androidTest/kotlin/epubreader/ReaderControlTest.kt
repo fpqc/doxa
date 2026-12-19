@@ -58,6 +58,39 @@ class ReaderControlTest {
         ui.onNodeWithText(context.getString(R.string.action_read_aloud)).assertIsSelected()
     }
 
+    @Test fun suggestedLayoutIsADraftUntilDone() {
+        val context = androidx.test.platform.app.InstrumentationRegistry.getInstrumentation().targetContext
+        val suggested = ControlLayout.recommended()
+        val old = suggested.copy(compactLabels = false)
+        var saved: ControlLayout? = null
+        ui.setContent {
+            MaterialTheme {
+                val panel = remember { settingsPanel(old, true, context::getString) }
+                ControlEditor("Test", panel, BarSpace(4, 6), {}, { saved = it })
+            }
+        }
+        val restore = ui.onNodeWithContentDescription(context.getString(R.string.qs_restore_layout))
+        restore.performClick()
+        ui.onNodeWithContentDescription(context.getString(R.string.qs_undo)).performClick()
+        ui.runOnIdle { assertNull(saved) }
+        restore.performClick()
+        val done = context.getString(R.string.action_done)
+        ui.onNode(hasText(done) or hasContentDescription(done)).performClick()
+        ui.runOnIdle { assertEquals(suggested, saved) }
+    }
+
+    @Test fun brightnessAndTimeoutAreReachableTogether() {
+        val context = androidx.test.platform.app.InstrumentationRegistry.getInstrumentation().targetContext
+        ui.setContent {
+            MaterialTheme {
+                ReaderSettingsDialog(SharedSettingsDestination.READER_SCREEN, io.github.fpqc.doxa.RenderMode.PAGINATED,
+                    {}, false, false, null, null, ReaderTtsReplacementPreferences(), {}) {}
+            }
+        }
+        ui.onNodeWithText(context.getString(R.string.reader_brightness_system)).assertExists()
+        ui.onNodeWithText(context.getString(R.string.menu_keep_screen_on)).performScrollTo().assertIsDisplayed()
+    }
+
     @Test fun formattingPagesExposeLibraryOrBookScope() {
         var page by mutableStateOf(SharedSettingsDestination.CHARACTER)
         var book by mutableStateOf<String?>(null)
