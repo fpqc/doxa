@@ -1,0 +1,71 @@
+package io.github.fpqc.doxa.epubreader
+
+import io.github.fpqc.doxa.shared.ReaderToolbarPreferences
+import org.junit.Assert.*
+import org.junit.Test
+import org.junit.runner.RunWith
+import org.robolectric.RobolectricTestRunner
+import org.robolectric.RuntimeEnvironment
+
+@RunWith(RobolectricTestRunner::class)
+class EpubControlLayoutTest {
+    private val space = BarSpace(4, 7)
+    private val initial = ControlLayout.fromLegacy(ReaderToolbarPreferences(
+        hiddenToolIds = setOf("brightness", "bookmark"), bottomToolIds = setOf("toc")
+    ))
+
+    @Test fun legacyPreservesBarsAndOverflow() {
+        assertEquals(listOf(ReaderTool.TOC.control), initial[Place.BOTTOM])
+        assertEquals(Place.TOP, initial.home(ReaderTool.SEARCH.control))
+        assertEquals(Place.SHADE, initial.home(ReaderTool.BRIGHTNESS.control))
+        assertEquals(Place.AVAILABLE, initial.home(ReaderTool.BOOKMARK.control))
+    }
+
+    @Test fun moveRoundTripAndReopen() {
+        val c = ReaderTool.BRIGHTNESS.control
+        val draft = initial.resize(c).move(c, Place.BOTTOM, 1, space)
+        val store = ControlStore(RuntimeEnvironment.getApplication())
+        assertEquals(initial, store.load { ReaderToolbarPreferences(setOf("brightness","bookmark"),
+            bottomToolIds = setOf("toc")) })
+        store.save(draft)
+        val saved = ControlStore(RuntimeEnvironment.getApplication()).load { error("legacy read") }
+        assertEquals(draft, saved)
+        assertTrue(c in saved.move(c, Place.SHADE, 0, space).wide)
+    }
+
+    @Test fun fullBarSwapsOnlyWithAnExplicitTarget() {
+        val full = BarSpace(3, 1)
+        val c = ReaderTool.BRIGHTNESS.control
+        assertEquals(initial, initial.move(c, Place.BOTTOM, 1, full))
+        val moved = initial.move(c, Place.BOTTOM, 0, full)
+        assertEquals(Place.SHADE, moved.home(ReaderTool.TOC.control))
+        assertEquals(initial, moved.move(ReaderTool.TOC.control, Place.BOTTOM, 0, full))
+    }
+
+    @Test fun resizingAndArbitraryMovesPreserveAllTools() {
+        var layout = initial
+        for (c in readerControls) for (to in Place.entries) {
+            layout = layout.move(c, to, 0, space).resize(c)
+            val visible = layout.fit(BarSpace(1, 2))
+            assertEquals(readerControls.size, visible.groups.values.flatten().distinct().size)
+            assertEquals(readerControls.size, visible.groups.values.flatten().size)
+            assertEquals(layout, ControlLayout.decode(layout.encode()))
+        }
+    }
+
+    @Test fun narrowWindowIsTemporary() {
+        val original = initial.encode()
+        assertEquals(0, initial.fit(BarSpace.measured(160, true))[Place.TOP].size)
+        assertEquals(original, initial.encode())
+        assertEquals(BarSpace(4, 9), BarSpace.measured(448, false))
+    }
+
+    @Test fun changingCatalogueKeepsExistingAssignmentsAndAddsNewActionsUnplaced() {
+        val custom = Control("reader.custom")
+        val ids = readerControls - ReaderTool.BRIGHTNESS.control + custom
+        val updated = ControlLayout.decode(initial.encode(), ids)!!
+        assertEquals(Place.AVAILABLE, updated.home(custom))
+        assertEquals(initial[Place.BOTTOM], updated[Place.BOTTOM])
+        assertEquals(ids.toSet(), updated.groups.values.flatten().toSet())
+    }
+}

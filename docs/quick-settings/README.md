@@ -89,3 +89,7 @@ For any code brought over, record the upstream path and commit, retain applicabl
 - Is the difference between an off toggle and a command clear enough without text?
 - Is stable order worth occasional gaps after resizing? Try expanding the right tile of a pair.
 - Should a tap on another toolbar action dismiss the shade first or invoke that action immediately?
+
+## Implementation record
+
+1. **Layout and persistence.** Store ordered IDs by location and remember tile width independently. Import current toolbar placements. Repack temporary overflow without rewriting saved positions. The catalogue can change without editing the movement logic. Architecture, both debug APKs, 268 EPUB tests and 3,223 up-to-date shared tests passed, including six layout and persistence tests. No live UI changes yet.
