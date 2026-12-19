@@ -32,6 +32,66 @@ class ReaderControlTest {
         if (it == Place.SHADE) listOf(a, b) else emptyList()
     }, setOf(a, b))
 
+    @Test fun drawerOpensAtEveryEdgeAndClosesFromItsFreeEdge() {
+        var edge by mutableStateOf<Place?>(null)
+        ui.setContent {
+            MaterialTheme {
+                edge?.let { place ->
+                    FormatDrawer(place, { true }, { _, _ -> }, {}, { edge = null }) { selected ->
+                        androidx.compose.material3.Text("Selected " + selected.name)
+                    }
+                }
+            }
+        }
+        val tag = ui.onNodeWithTag("FormatHandle")
+        for (place in listOf(Place.TOP, Place.BOTTOM, Place.SHADE)) {
+            ui.runOnIdle { edge = place }
+            ui.waitForIdle()
+            val handle = tag.fetchSemanticsNode().boundsInRoot
+            val panel = ui.onNodeWithTag("FormatDrawer").fetchSemanticsNode().boundsInRoot
+            when (place) {
+                Place.TOP -> assertTrue(handle.center.y > panel.center.y)
+                Place.BOTTOM -> assertTrue(handle.center.y < panel.center.y)
+                else -> assertTrue(handle.center.x < panel.center.x)
+            }
+            if (place == Place.TOP) {
+                ui.onNodeWithText("Paragraph").performClick()
+            }
+            ui.onNodeWithText("Selected Paragraph").assertIsDisplayed()
+            tag.performTouchInput {
+                val destination = when (place) {
+                    Place.TOP -> center.copy(y = center.y - panel.height * .5f)
+                    Place.BOTTOM -> center.copy(y = center.y + panel.height * .5f)
+                    else -> center.copy(x = center.x + panel.width * .5f)
+                }
+                swipe(center, destination, 350)
+            }
+            ui.waitForIdle()
+            tag.assertDoesNotExist()
+        }
+    }
+
+    @Test fun readAloudHoldDoesNotStartPlaybackInBarsOrShade() {
+        var held = 0
+        var clicked = 0
+        val action = ReaderAction(a, "Voice test", Icons.Default.Info, hold = { held++ }) { clicked++ }
+        var bar by mutableStateOf(true)
+        ui.setContent {
+            MaterialTheme {
+                if (bar) BarActions(listOf(action))
+                else ShadeContent(ControlPanel(layout.copy(wide = emptySet()), mapOf(a to action)),
+                    emptyList(), 0.dp, 0, {}, {}, {})
+            }
+        }
+        for (i in 1..2) {
+            val button = ui.onNodeWithContentDescription("Voice test")
+            button.performTouchInput { longClick() }
+            ui.runOnIdle { assertEquals(i, held); assertEquals(i - 1, clicked) }
+            button.performTouchInput { click() }
+            ui.runOnIdle { assertEquals(i, clicked); bar = false }
+        }
+    }
+
     @Test fun preparationHasNoBarAndPaginationShowsCountedProgress() {
         val progress = io.github.fpqc.doxa.paginatedreader.PaginationProgress(listOf(3, 1))
         var controls by mutableStateOf(true)

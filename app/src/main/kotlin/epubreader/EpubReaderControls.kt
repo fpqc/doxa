@@ -3,7 +3,6 @@ package io.github.fpqc.doxa.epubreader
 import io.github.fpqc.doxa.isModBuild
 import androidx.compose.material.icons.filled.*
 import androidx.compose.ui.graphics.vector.ImageVector
-import io.github.fpqc.doxa.shared.LocalEInkDisplay
 import io.github.fpqc.doxa.shared.ui.*
 
 import io.github.fpqc.doxa.shared.readerTtsChunkLabel
@@ -76,6 +75,7 @@ import androidx.compose.material.icons.filled.Remove
 import androidx.compose.material.icons.filled.Search
 import androidx.compose.material.icons.filled.ScreenRotation
 import androidx.compose.material.icons.filled.Settings
+import androidx.compose.material.icons.filled.Lock
 import androidx.compose.material.icons.filled.Share
 import androidx.compose.material.icons.filled.SkipNext
 import androidx.compose.material.icons.filled.SkipPrevious
@@ -106,6 +106,8 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.platform.LocalConfiguration
+import io.github.fpqc.doxa.ReaderScreenOrientationMode
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.style.TextOverflow
@@ -316,10 +318,11 @@ internal fun EpubReaderTopBar(
     onOpenTtsReplacements: () -> Unit,
     onOpenBookReplacements: () -> Unit,
     onOpenDictionarySettings: () -> Unit,
-    onOpenThemeSettings: () -> Unit,
     onOpenBrightness: () -> Unit,
     onOpenVisualOptions: () -> Unit,
     onOpenScreenOrientation: () -> Unit,
+    orientation: ReaderScreenOrientationMode,
+    onOrientationChange: (ReaderScreenOrientationMode) -> Unit,
     onOpenPerceptionLines: () -> Unit,
     perceptionLinesVisible: Boolean,
     onOpenSlider: () -> Unit,
@@ -372,19 +375,13 @@ internal fun EpubReaderTopBar(
     val aiAvailable = areReaderAiFeaturesEnabled(context)
     var showShade by remember { mutableStateOf(false) }
     val paged = currentRenderMode == RenderMode.PAGINATED
-    val style = LocalPageTurnStyle.current
-    val ink = LocalEInkDisplay.current.enabled
     val mode = when {
         !paged -> R.string.menu_reading_mode_vertical
         isRightToLeftPagination -> R.string.menu_right_to_left_pagination
         else -> R.string.menu_reading_mode_paginated
     }
-    val turn = when {
-        !isPageTurnAnimationEnabled || ink -> R.string.qs_off
-        style?.style == PageTurnStyle.PLAY_BOOKS -> R.string.page_turn_style_play_books
-        else -> R.string.page_turn_style_ibooks
-    }
     var picker by remember { mutableStateOf<Control?>(null) }
+    val landscape = LocalConfiguration.current.orientation == android.content.res.Configuration.ORIENTATION_LANDSCAPE
     val entries = buildList {
         fun addTool(
             tool: ReaderTool,
@@ -394,32 +391,38 @@ internal fun EpubReaderTopBar(
             enabled: Boolean = true,
             checked: Boolean? = null,
             active: Boolean = checked == true,
+            hold: (() -> Unit)? = null,
+            holdLabel: Int = R.string.menu_tts_settings,
             click: () -> Unit,
         ) {
             add(ReaderAction(tool.control, context.getString(label), icon, value?.let { context.getString(it) },
-                enabled, checked, active, click))
+                enabled, checked, active, hold, holdLabel, click))
         }
         addTool(ReaderTool.READING_MODE, SharedReaderIcons.MenuBook, value = mode, enabled = !isTtsActive) {
             picker = ReaderTool.READING_MODE.control
         }
         addTool(ReaderTool.BRIGHTNESS, SharedReaderIcons.Contrast, click = onOpenBrightness)
-        addTool(ReaderTool.SCREEN_ORIENTATION, SharedReaderIcons.ScreenRotation, click = onOpenScreenOrientation)
-        addTool(ReaderTool.TAP_TO_TURN, SharedReaderIcons.TouchApp, enabled = paged, checked = tapToNavigateEnabled) {
-            onToggleTapToNavigate(!tapToNavigateEnabled)
+        addTool(ReaderTool.SCREEN_ORIENTATION, when (orientation) {
+            ReaderScreenOrientationMode.FOLLOW_SYSTEM -> SharedReaderIcons.ScreenRotation
+            else -> Icons.Default.Lock
+        }, value = when (orientation) {
+            ReaderScreenOrientationMode.FOLLOW_SYSTEM -> R.string.app_theme_mode_system
+            ReaderScreenOrientationMode.PORTRAIT -> R.string.reader_locked_portrait
+            ReaderScreenOrientationMode.LANDSCAPE -> R.string.reader_locked_landscape
+        }, checked = orientation == ReaderScreenOrientationMode.FOLLOW_SYSTEM,
+            hold = onOpenScreenOrientation, holdLabel = R.string.menu_screen_orientation) {
+            onOrientationChange(orientation.toggled(landscape))
         }
-        addTool(ReaderTool.VOLUME_SCROLL, SharedReaderIcons.VolumeUp,
-            label = if (paged) R.string.menu_volume_button_page_turn else R.string.menu_volume_button_scrolling,
-            checked = volumeScrollEnabled) { onToggleVolumeScroll(!volumeScrollEnabled) }
+        add(ReaderAction(gesturesControl, context.getString(R.string.reader_gestures), SharedReaderIcons.TouchApp) {
+            picker = gesturesControl
+        })
         addTool(ReaderTool.KEEP_SCREEN_ON, SharedReaderIcons.KeepScreenOn, checked = isKeepScreenOn) {
             onToggleKeepScreenOn(!isKeepScreenOn)
         }
         addTool(ReaderTool.BOOKMARK, if (isBookmarked) Icons.Filled.Bookmark else Icons.Filled.BookmarkBorder,
             checked = isBookmarked, click = onToggleBookmark)
-        addTool(ReaderTool.PAGE_TURN_ANIM, SharedReaderIcons.PageTurn, R.string.page_turn_style,
-            value = turn, enabled = paged && !ink) { picker = ReaderTool.PAGE_TURN_ANIM.control }
         addTool(ReaderTool.AUTO_SCROLL, SharedReaderIcons.AutoScroll, enabled = !paged && !isTtsActive,
             click = onStartAutoScroll)
-        addTool(ReaderTool.TTS_SETTINGS, Icons.Default.GraphicEq, enabled = !isTtsActive, click = onOpenTtsSettings)
         addTool(ReaderTool.VISUAL_OPTIONS, Icons.Default.Visibility, click = onOpenVisualOptions)
         addTool(ReaderTool.BOOK_REPLACEMENTS, Icons.Default.TextFields, click = onOpenBookReplacements)
         addTool(ReaderTool.TTS_REPLACEMENTS, Icons.Default.SwapHoriz, click = onOpenTtsReplacements)
@@ -429,19 +432,16 @@ internal fun EpubReaderTopBar(
         addTool(ReaderTool.TTS_CONTROLS, if (isTtsActive) SharedReaderIcons.Close else SharedReaderIcons.TextToSpeech,
             label = if (isTtsActive) R.string.content_desc_stop_tts else ReaderTool.TTS_CONTROLS.titleRes,
             enabled = isTtsActive || readAloudAvailability == SharedReaderTtsAvailability.AVAILABLE,
-            active = isTtsActive, click = onToggleTts)
+            active = isTtsActive, hold = onOpenTtsSettings, click = onToggleTts)
         addTool(ReaderTool.PERCEPTION_LINES, SharedReaderIcons.PerceptionLines,
             active = perceptionLinesVisible, click = onOpenPerceptionLines)
-        addTool(ReaderTool.SLIDER, SharedReaderIcons.Slider, active = isSliderActive, click = onOpenSlider)
         addTool(ReaderTool.TOC, SharedReaderIcons.Chapters, click = onOpenDrawer)
-        addTool(ReaderTool.THEME, SharedReaderIcons.Palette, R.string.reading_themes, click = onOpenThemeSettings)
         addTool(ReaderTool.DICTIONARY, SharedReaderIcons.ExternalApps, click = onOpenDictionarySettings)
         if (aiAvailable) addTool(ReaderTool.AI_FEATURES, SharedReaderIcons.Ai, click = onOpenAiHub)
-        onExportAnnotations?.let {
-            add(ReaderAction(exportControl, context.getString(R.string.action_export_annotations), Icons.Default.Share, click = it))
-        }
     }.associateBy { it.key }
     when (picker) {
+        gesturesControl -> ReaderGestures(paged, tapToNavigateEnabled, volumeScrollEnabled,
+            onToggleTapToNavigate, onToggleVolumeScroll) { picker = null }
         ReaderTool.READING_MODE.control -> ControlPicker(R.string.tool_reading_mode, mode, listOf(
             R.string.menu_reading_mode_vertical, R.string.menu_reading_mode_paginated,
             R.string.menu_right_to_left_pagination
@@ -452,20 +452,14 @@ internal fun EpubReaderTopBar(
                 onChangeRenderMode(RenderMode.PAGINATED)
             }
         }
-        ReaderTool.PAGE_TURN_ANIM.control -> ControlPicker(R.string.page_turn_style, turn,
-            listOfNotNull(R.string.qs_off, R.string.page_turn_style_ibooks,
-                R.string.page_turn_style_play_books.takeIf { style != null }),
-            { picker = null }) { choice ->
-            if (choice != R.string.qs_off) style?.onChange(
-                if (choice == R.string.page_turn_style_play_books) PageTurnStyle.PLAY_BOOKS else PageTurnStyle.IBOOKS
-            )
-            onTogglePageTurnAnimation(choice != R.string.qs_off)
-        }
     }
     val layout = (controls ?: ControlLayout.fromLegacy(toolbarPreferences)).available(entries.keys)
     val panel = ControlPanel(layout.fit(rememberBarSpace(hasMediaOverlayNarration)), entries)
     if (showShade && isVisible && !searchState.isSearchActive) {
         val extras = buildList {
+            if (!isSliderActive && ReaderTool.TOC.control in layout[Place.AVAILABLE]) {
+                entries[ReaderTool.TOC.control]?.let { add(it) }
+            }
             onToggleReflow?.let {
                 add(ReaderAction(Control("reflow"), context.getString(R.string.revert_to_original), Icons.Default.FileOpen, click = it))
             }
@@ -497,7 +491,7 @@ internal fun EpubReaderTopBar(
                 showMore = false,
                 onShowMoreChange = { if (it) showShade = true },
                 onBack = onNavigateBack,
-                onTheme = onOpenThemeSettings,
+                onTheme = onToggleFormat,
                 onFormat = onToggleFormat,
                 onSearch = onToggleSearch,
                 onBookmark = onToggleBookmark,
@@ -528,7 +522,7 @@ internal fun EpubReaderTopBar(
                         isSliderActive = isSliderActive,
                         showMoreMenu = dismiss,
                         onOpenDictionarySettings = onOpenDictionarySettings,
-                        onOpenThemeSettings = onOpenThemeSettings,
+                        onOpenThemeSettings = onToggleFormat,
                         onOpenBrightness = onOpenBrightness,
                         onOpenSlider = onOpenSlider,
                         onOpenDrawer = onOpenDrawer,
@@ -1245,6 +1239,10 @@ fun TtsOverlayControls(
 
                         Spacer(Modifier.width(8.dp))
 
+                        IconButton(onClick = onOpenTtsSettings, modifier = Modifier.size(36.dp)) {
+                            Icon(Icons.Default.Settings, stringResource(R.string.menu_tts_settings),
+                                modifier = Modifier.size(18.dp), tint = MaterialTheme.colorScheme.onSurfaceVariant)
+                        }
                         IconButton(
                             onClick = { onOverlaySizeChange(ReaderTtsOverlaySize.MEDIUM) },
                             modifier = Modifier.size(36.dp)

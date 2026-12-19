@@ -43,18 +43,22 @@ internal class EpubReaderFormatState(
         currentCustomFontPath = path
     }
 
-    fun reset() {
-        currentFontSizeEm = DEFAULT_FONT_SIZE_VAL
-        currentLineHeight = DEFAULT_LINE_HEIGHT_VAL
-        currentParagraphGap = DEFAULT_PARAGRAPH_GAP_VAL
-        currentImageSize = DEFAULT_IMAGE_SIZE_VAL
-        currentHorizontalMargin = DEFAULT_HORIZONTAL_MARGIN_VAL
-        currentVerticalMargin = DEFAULT_VERTICAL_MARGIN_VAL
-        currentSpreadGapDp = DEFAULT_SPREAD_GAP_DP_VAL
-        currentFontWeight = DEFAULT_FONT_WEIGHT_VAL
-        currentLetterSpacing = DEFAULT_LETTER_SPACING_VAL
-        selectFont(ReaderFont.ORIGINAL, null)
-        currentTextAlign = ReaderTextAlign.DEFAULT
+    fun reset(tab: FormatTab? = null) {
+        if (tab == null || tab == FormatTab.Character) {
+            currentFontSizeEm = DEFAULT_FONT_SIZE_VAL
+            currentFontWeight = DEFAULT_FONT_WEIGHT_VAL
+            currentLetterSpacing = DEFAULT_LETTER_SPACING_VAL
+            selectFont(ReaderFont.ORIGINAL, null)
+        }
+        if (tab == null || tab == FormatTab.Paragraph) {
+            currentLineHeight = DEFAULT_LINE_HEIGHT_VAL
+            currentParagraphGap = DEFAULT_PARAGRAPH_GAP_VAL
+            currentImageSize = DEFAULT_IMAGE_SIZE_VAL
+            currentHorizontalMargin = DEFAULT_HORIZONTAL_MARGIN_VAL
+            currentVerticalMargin = DEFAULT_VERTICAL_MARGIN_VAL
+            currentSpreadGapDp = DEFAULT_SPREAD_GAP_DP_VAL
+            currentTextAlign = ReaderTextAlign.DEFAULT
+        }
     }
 
     // Capture a complete preference record, independent of either renderer.
@@ -73,7 +77,7 @@ internal class EpubReaderFormatState(
         spreadGapDp = currentSpreadGapDp,
     )
 
-    private var saved: FormatSettings? = null
+    private var saved: FormatSettings = initialFormatSettings
 
     fun flush() = persist(snapshot())
 
@@ -83,7 +87,7 @@ internal class EpubReaderFormatState(
             if (isLocal) {
                 saveLocalReaderSettings(
                     context, bookId, fontSize, lineHeight, paragraphGap, imageSize, horizontalMargin,
-                    verticalMargin, font, customPath, textAlign, fontWeight, letterSpacing, spreadGapDp,
+                    verticalMargin, font, customPath, textAlign, fontWeight, letterSpacing, spreadGapDp, previous = saved,
                 )
             } else {
                 saveReaderSettings(
@@ -100,7 +104,6 @@ internal class EpubReaderFormatState(
         // A new local profile inherits missing fields from the current global values.
         flush()
         val next = EpubReaderFormatState(context, bookId, local)
-        next.flush()
         saveFormatIsLocal(context, bookId, local)
         return next
     }

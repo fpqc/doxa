@@ -102,7 +102,10 @@ fun SharedReaderVisualOptionsSheet(
     labels: SharedReaderVisualOptionsLabels,
     onDismiss: () -> Unit,
     pageSpreadMode: ReaderPageSpreadMode? = null,
-    onPageSpreadModeChange: ((ReaderPageSpreadMode) -> Unit)? = null
+    onPageSpreadModeChange: ((ReaderPageSpreadMode) -> Unit)? = null,
+    turnAnimation: Boolean = true,
+    changeTurnAnimation: ((Boolean) -> Unit)? = null,
+    orientationControls: (@Composable () -> Unit)? = null,
 ) {
     val sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true)
     ModalBottomSheet(
@@ -129,7 +132,7 @@ fun SharedReaderVisualOptionsSheet(
                 }
             }
             Spacer(Modifier.height(16.dp))
-            PageTurnStyleOptions()
+            PageTurnStyleOptions(turnAnimation, changeTurnAnimation)
             Text(labels.systemUi, style = MaterialTheme.typography.titleMedium)
             Text(labels.systemUiDescription, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
             Spacer(Modifier.height(12.dp))
@@ -149,6 +152,7 @@ fun SharedReaderVisualOptionsSheet(
             SharedReaderOptionSegmentedControl(PageInfoPosition.entries, pageInfoPosition, onPageInfoPositionChange) {
                 labels.pageInfoPositionOptions.getValue(it)
             }
+            orientationControls?.invoke()
             if (pageSpreadMode != null && onPageSpreadModeChange != null) {
                 Spacer(Modifier.height(24.dp))
                 if (labels.pageSpread.isNotBlank()) {
@@ -192,14 +196,20 @@ fun SharedReaderVisualOptionsSheet(
 }
 
 @Composable
-private fun PageTurnStyleOptions() {
+private fun PageTurnStyleOptions(enabled: Boolean = true, toggle: ((Boolean) -> Unit)? = null) {
     val preference = LocalPageTurnStyle.current ?: return
     Text(readerString("page_turn_style", "Page turn style"), style = MaterialTheme.typography.titleMedium)
     Spacer(Modifier.height(12.dp))
     val iBooksLabel = readerString("page_turn_style_ibooks", "Classic Curl")
     val playBooksLabel = readerString("page_turn_style_play_books", "Rolling Curl")
-    SharedReaderOptionSegmentedControl(PageTurnStyle.entries, preference.style, preference.onChange) {
+    val offLabel = readerString("qs_off", "Off")
+    val options = if (toggle == null) PageTurnStyle.entries else listOf(null) + PageTurnStyle.entries
+    SharedReaderOptionSegmentedControl(options, preference.style.takeIf { enabled }, { choice ->
+        if (choice != null) preference.onChange(choice)
+        toggle?.invoke(choice != null)
+    }) {
         when (it) {
+            null -> offLabel
             PageTurnStyle.IBOOKS -> iBooksLabel
             PageTurnStyle.PLAY_BOOKS -> playBooksLabel
         }

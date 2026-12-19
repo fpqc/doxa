@@ -14,6 +14,23 @@ class EpubControlLayoutTest {
         hiddenToolIds = setOf("brightness", "bookmark"), bottomToolIds = setOf("toc")
     ))
 
+    @Test fun legacyGesturesBecomeOneControlAtTheFirstVisiblePlacement() {
+        val old = "volume_scroll|tap_to_turn|search||tap_to_turn"
+        val migrated = requireNotNull(ControlLayout.decode(old))
+        assertEquals(listOf(gesturesControl), migrated[Place.TOP])
+        assertTrue(migrated[Place.BOTTOM].isEmpty())
+        assertEquals(1, migrated.groups.values.flatten().count { it == gesturesControl })
+        assertEquals(migrated, ControlLayout.decode(migrated.encode()))
+    }
+
+    @Test fun retiredToolsAreRemovedFromLegacyAndSavedLayouts() {
+        val old = ReaderTool.PAGE_TURN_ANIM.control
+        assertFalse(old in initial.groups.values.flatten())
+        assertFalse(old in initial.wide)
+        val saved = initial.copy(groups = initial.groups + (Place.TOP to (initial[Place.TOP] + old + Control("export_annotations") + ReaderTool.TTS_SETTINGS.control + ReaderTool.THEME.control + ReaderTool.SLIDER.control)), wide = initial.wide + old)
+        assertEquals(initial, ControlLayout.decode(saved.encode()))
+    }
+
     @Test fun labelsAreOptInUndoableAndSavedWithPlacement() {
         val store = ControlStore(RuntimeEnvironment.getApplication())
         val draft = ControlDraft(initial)

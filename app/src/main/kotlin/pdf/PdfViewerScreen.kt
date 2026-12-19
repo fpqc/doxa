@@ -281,7 +281,7 @@ import io.github.fpqc.doxa.loadGlobalTextureTransparency
 import io.github.fpqc.doxa.loadPdfRightToLeftPagination
 import io.github.fpqc.doxa.loadReaderBrightnessSettings
 import io.github.fpqc.doxa.loadReaderScreenOrientationMode
-import io.github.fpqc.doxa.loadReaderSliderToggled
+import io.github.fpqc.doxa.rememberReaderSliderVisibility
 import io.github.fpqc.doxa.loadTtsReplacementPreferences
 import io.github.fpqc.doxa.logCloudAnnotationSyncTrace
 import io.github.fpqc.doxa.ml.SpeechBubble
@@ -309,7 +309,6 @@ import io.github.fpqc.doxa.saveGlobalTextureTransparency
 import io.github.fpqc.doxa.savePdfRightToLeftPagination
 import io.github.fpqc.doxa.saveReaderBrightnessSettings
 import io.github.fpqc.doxa.saveReaderScreenOrientationMode
-import io.github.fpqc.doxa.saveReaderSliderToggled
 import io.github.fpqc.doxa.saveTtsReplacementPreferences
 import io.github.fpqc.doxa.scaledToCanvasLimit
 import io.github.fpqc.doxa.shared.ReaderTtsReplacementPreferences
@@ -2793,9 +2792,7 @@ private fun PdfViewerScreenContent(
     var summarizationResult by remember { mutableStateOf<SummarizationResult?>(null) }
     var isSummarizationLoading by remember { mutableStateOf(false) }
 
-    var isPageSliderVisible by remember(bookId) {
-        mutableStateOf(loadReaderSliderToggled(context, bookId))
-    }
+    var isPageSliderVisible by rememberReaderSliderVisibility(context)
     var sliderStartPage by remember { mutableIntStateOf(0) }
     var sliderCurrentPage by remember { mutableFloatStateOf(0f) }
     var isFastScrubbing by remember { mutableStateOf(false) }
@@ -2807,7 +2804,6 @@ private fun PdfViewerScreenContent(
     )
 
     LaunchedEffect(bookId, isPageSliderVisible) {
-        saveReaderSliderToggled(context, bookId, isPageSliderVisible)
         if (isPageSliderVisible) {
             val position = readerSliderBookmarkPosition(currentPage)
             sliderStartPage = position.startPage

@@ -92,6 +92,7 @@ fun SharedReaderThemePanel(
     isLocalMode: Boolean = false,
     onLocalModeChange: (Boolean) -> Unit = {},
     modeLabels: SharedReaderThemeModeLabels = SharedReaderThemeModeLabels(),
+    embedded: Boolean = false,
 ) {
     if (!isVisible) return
     // A texture is dithering on a mono panel, so the whole textured half of this panel is
@@ -115,14 +116,7 @@ fun SharedReaderThemePanel(
     val texturedBuiltInThemes = builtInThemes.filter { it.textureId != null }
     val plainCustomThemes = customThemes.filter { it.textureId == null }
     val texturedCustomThemes = customThemes.filter { it.textureId != null }
-    val sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true)
-
-    ModalBottomSheet(
-        onDismissRequest = onDismiss,
-        sheetState = sheetState,
-        containerColor = MaterialTheme.colorScheme.surface,
-        contentWindowInsets = { WindowInsets.navigationBars },
-    ) {
+    ThemeContainer(embedded, onDismiss) {
         AnimatedContent(targetState = showBuilder, label = "ThemePanelTransition") { isBuilding ->
             if (isBuilding) {
                 builderContent(
@@ -149,10 +143,10 @@ fun SharedReaderThemePanel(
                 Column(
                     modifier = Modifier
                         .fillMaxWidth()
-                        .fillMaxHeight(0.85f)
+                        .fillMaxHeight(if (embedded) 1f else 0.85f)
                         .padding(horizontal = 16.dp),
                 ) {
-                    Row(
+                    if (!embedded) Row(
                         Modifier.fillMaxWidth(),
                         horizontalArrangement = Arrangement.SpaceBetween,
                         verticalAlignment = Alignment.CenterVertically,
@@ -164,7 +158,7 @@ fun SharedReaderThemePanel(
                             modifier = Modifier.padding(bottom = 16.dp, top = 8.dp),
                         )
                     }
-                    Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
+                    if (!embedded) Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
                         Box {
                             var showModeMenu by remember { mutableStateOf(false) }
                             Row(
@@ -405,4 +399,15 @@ private fun SharedReaderThemeGridItem(
             }
         }
     }
+}
+
+@OptIn(ExperimentalMaterial3Api::class)
+@Composable
+private fun ThemeContainer(embedded: Boolean, dismiss: () -> Unit, content: @Composable () -> Unit) {
+    if (embedded) content() else ModalBottomSheet(
+        onDismissRequest = dismiss,
+        sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true),
+        containerColor = MaterialTheme.colorScheme.surface,
+        contentWindowInsets = { WindowInsets.navigationBars },
+    ) { content() }
 }

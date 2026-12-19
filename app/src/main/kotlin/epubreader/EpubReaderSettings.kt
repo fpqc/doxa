@@ -130,8 +130,7 @@ import io.github.fpqc.doxa.shared.ui.SharedReaderVisualOptionsLabels
 import io.github.fpqc.doxa.shared.ui.SharedReaderVisualOptionsSheet
 import io.github.fpqc.doxa.shared.ui.SharedReaderFormatStepperRow
 import io.github.fpqc.doxa.shared.ui.SharedReaderFormatAdjustmentDialog
-import io.github.fpqc.doxa.shared.ui.SharedReaderTextFormatSheet
-import io.github.fpqc.doxa.shared.ui.SharedReaderTextFormatSheetLabels
+import io.github.fpqc.doxa.shared.ui.SharedReaderFormatPreview
 import timber.log.Timber
 import java.io.File
 import kotlin.math.roundToInt
@@ -265,7 +264,7 @@ private const val VERTICAL_MARGIN_KEY = "reader_vertical_margin"
 
 fun loadFormatIsLocal(context: Context, bookId: String): Boolean {
     val prefs = context.getSharedPreferences(SETTINGS_PREFS_NAME, Context.MODE_PRIVATE)
-    return prefs.getBoolean(FORMAT_IS_LOCAL_PREFIX + bookId, false)
+    return prefs.getBoolean(FORMAT_IS_LOCAL_PREFIX + bookId, true)
 }
 
 fun saveFormatIsLocal(context: Context, bookId: String, isLocal: Boolean) {
@@ -275,7 +274,7 @@ fun saveFormatIsLocal(context: Context, bookId: String, isLocal: Boolean) {
 
 fun loadThemeIsLocal(context: Context, bookId: String): Boolean {
     val prefs = context.getSharedPreferences(SETTINGS_PREFS_NAME, Context.MODE_PRIVATE)
-    return prefs.getBoolean(THEME_IS_LOCAL_PREFIX + bookId, false)
+    return prefs.getBoolean(THEME_IS_LOCAL_PREFIX + bookId, true)
 }
 
 fun saveThemeIsLocal(context: Context, bookId: String, isLocal: Boolean) {
@@ -319,25 +318,24 @@ fun saveLocalReaderSettings(
     textAlign: ReaderTextAlign,
     fontWeight: Int = DEFAULT_FONT_WEIGHT_VAL,
     letterSpacing: Float = DEFAULT_LETTER_SPACING_VAL,
-    spreadGapDp: Float = DEFAULT_SPREAD_GAP_DP_VAL
+    spreadGapDp: Float = DEFAULT_SPREAD_GAP_DP_VAL,
+    previous: FormatSettings? = null
 ) {
     val prefs = context.getSharedPreferences(SETTINGS_PREFS_NAME, Context.MODE_PRIVATE)
     prefs.edit {
-        putFloat(LOCAL_FONT_SIZE_PREFIX + bookId, fontSize)
-        putFloat(LOCAL_LINE_HEIGHT_PREFIX + bookId, lineHeight)
-        putFloat(LOCAL_PARAGRAPH_GAP_PREFIX + bookId, paragraphGap)
-        putFloat(LOCAL_IMAGE_SIZE_PREFIX + bookId, imageSize)
-        putFloat(LOCAL_HORIZONTAL_MARGIN_PREFIX + bookId, horizontalMargin)
-        putFloat(LOCAL_VERTICAL_MARGIN_PREFIX + bookId, verticalMargin)
-        if (customFontPath != null) {
-            putString(LOCAL_FONT_FAMILY_PREFIX + bookId, "custom|$customFontPath")
-        } else {
-            putString(LOCAL_FONT_FAMILY_PREFIX + bookId, fontFamily.id)
+        if (previous?.fontSize != fontSize) putFloat(LOCAL_FONT_SIZE_PREFIX + bookId, fontSize)
+        if (previous?.lineHeight != lineHeight) putFloat(LOCAL_LINE_HEIGHT_PREFIX + bookId, lineHeight)
+        if (previous?.paragraphGap != paragraphGap) putFloat(LOCAL_PARAGRAPH_GAP_PREFIX + bookId, paragraphGap)
+        if (previous?.imageSize != imageSize) putFloat(LOCAL_IMAGE_SIZE_PREFIX + bookId, imageSize)
+        if (previous?.horizontalMargin != horizontalMargin) putFloat(LOCAL_HORIZONTAL_MARGIN_PREFIX + bookId, horizontalMargin)
+        if (previous?.verticalMargin != verticalMargin) putFloat(LOCAL_VERTICAL_MARGIN_PREFIX + bookId, verticalMargin)
+        if (previous == null || previous.font != fontFamily || previous.customPath != customFontPath) {
+            putString(LOCAL_FONT_FAMILY_PREFIX + bookId, customFontPath?.let { "custom|$it" } ?: fontFamily.id)
         }
-        putString(LOCAL_TEXT_ALIGN_PREFIX + bookId, textAlign.id)
-        putInt(LOCAL_FONT_WEIGHT_PREFIX + bookId, fontWeight)
-        putFloat(LOCAL_LETTER_SPACING_PREFIX + bookId, letterSpacing)
-        putFloat(LOCAL_SPREAD_GAP_PREFIX + bookId, spreadGapDp)
+        if (previous?.textAlign != textAlign) putString(LOCAL_TEXT_ALIGN_PREFIX + bookId, textAlign.id)
+        if (previous?.fontWeight != fontWeight) putInt(LOCAL_FONT_WEIGHT_PREFIX + bookId, fontWeight)
+        if (previous?.letterSpacing != letterSpacing) putFloat(LOCAL_LETTER_SPACING_PREFIX + bookId, letterSpacing)
+        if (previous?.spreadGapDp != spreadGapDp) putFloat(LOCAL_SPREAD_GAP_PREFIX + bookId, spreadGapDp)
     }
 }
 
@@ -713,8 +711,8 @@ fun loadVolumeScrollSetting(context: Context): Boolean {
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
-fun ReaderTextFormatPanel(
-    isVisible: Boolean,
+internal fun ReaderTextFormatPanel(
+    tab: FormatTab,
     currentFontSize: Float,
     onFontSizeChange: (Float) -> Unit,
     currentLineHeight: Float,
@@ -740,110 +738,85 @@ fun ReaderTextFormatPanel(
     onFontOptionClick: () -> Unit,
     currentTextAlign: ReaderTextAlign,
     onTextAlignChange: (ReaderTextAlign) -> Unit,
-    onReset: () -> Unit,
-    isLocalMode: Boolean,
-    onLocalModeToggle: (Boolean) -> Unit,
-    onClose: () -> Unit
 ) {
-    if (!isVisible) return
     var activeAdjustment by remember { mutableStateOf<ReaderFormatAdjustment?>(null) }
-    val configuration = LocalConfiguration.current
-    SharedReaderTextFormatSheet(
-        isVisible = true,
-        isLocalMode = isLocalMode,
-        onLocalModeToggle = onLocalModeToggle,
-        onReset = onReset,
-        onClose = onClose,
-        maxSheetHeight = (configuration.screenHeightDp * 0.7f).dp,
-        previewFontFamily = previewFontFamily,
-        currentFontSize = currentFontSize,
-        currentFontWeight = currentFontWeight,
-        currentLetterSpacing = currentLetterSpacing,
-        currentLineHeight = currentLineHeight,
-        currentFontName = currentCustomFontName ?: currentFont.displayName,
-        onFontOptionClick = onFontOptionClick,
-        labels = SharedReaderTextFormatSheetLabels(
-            local = stringResource(R.string.format_local),
-            global = stringResource(R.string.format_global),
-            localDescription = stringResource(R.string.auto_scroll_saved_for_file),
-            globalDescription = stringResource(R.string.auto_scroll_applies_all_files),
-            selectMode = stringResource(R.string.content_desc_select_mode),
-            reset = stringResource(R.string.action_reset),
-            close = stringResource(R.string.action_close),
-            fontAlignmentSection = stringResource(R.string.section_font_alignment),
-            typographySection = stringResource(R.string.section_typography),
-            layoutSpacingSection = stringResource(R.string.section_layout_spacing),
-            selectFontFamily = stringResource(R.string.content_desc_select_font_family),
-            fontPreview = stringResource(R.string.label_aa_preview)
-        ),
-        alignmentControl = {
-            Surface(
-                shape = RoundedCornerShape(12.dp),
-                color = MaterialTheme.colorScheme.surfaceVariant,
-                modifier = Modifier.fillMaxWidth().height(48.dp)
-            ) {
-                Row {
-                    ReaderTextAlign.entries.forEach { align ->
-                        val selected = currentTextAlign == align
-                        val displayName = stringResource(align.displayNameRes)
-                        Column(
-                            modifier = Modifier.fillMaxHeight().weight(1f).clip(RoundedCornerShape(12.dp))
-                                .background(if (selected) MaterialTheme.colorScheme.primary else Color.Transparent)
-                                .clickable { onTextAlignChange(align) },
-                            horizontalAlignment = Alignment.CenterHorizontally,
-                            verticalArrangement = Arrangement.Center
-                        ) {
-                            Icon(
-                                painter = painterResource(align.iconResId),
-                                contentDescription = displayName,
-                                tint = if (selected) MaterialTheme.colorScheme.onPrimary else MaterialTheme.colorScheme.onSurfaceVariant,
-                                modifier = Modifier.size(20.dp)
-                            )
-                            Text(
-                                displayName,
-                                style = MaterialTheme.typography.labelSmall,
-                                fontSize = 11.sp,
-                                color = if (selected) MaterialTheme.colorScheme.onPrimary else MaterialTheme.colorScheme.onSurfaceVariant
-                            )
-                        }
+    SharedReaderFormatPreview(previewFontFamily, currentFontSize, currentFontWeight, currentLetterSpacing, currentLineHeight)
+    if (tab == FormatTab.Character) {
+        Surface(
+            onClick = onFontOptionClick,
+            shape = RoundedCornerShape(12.dp),
+            color = MaterialTheme.colorScheme.secondaryContainer,
+            modifier = Modifier.fillMaxWidth().height(52.dp)
+        ) {
+            Row(Modifier.padding(horizontal = 16.dp), verticalAlignment = Alignment.CenterVertically) {
+                Text(stringResource(R.string.label_aa_preview), modifier = Modifier.padding(end = 12.dp))
+                Text(currentCustomFontName ?: currentFont.displayName, Modifier.weight(1f), maxLines = 1)
+                Icon(Icons.Default.ArrowDropDown, stringResource(R.string.content_desc_select_font_family))
+            }
+        }
+        FormatStepperRow(stringResource(R.string.label_font_size), formatMultiplier(currentFontSize),
+            { onFontSizeChange(stepFormatValue(currentFontSize, -0.1f, 0.5f, 3f)) },
+            { onFontSizeChange(stepFormatValue(currentFontSize, 0.1f, 0.5f, 3f)) }) { activeAdjustment = ReaderFormatAdjustment.FONT_SIZE }
+        FormatStepperRow(stringResource(R.string.label_font_weight), formatFontWeight(currentFontWeight),
+            { onFontWeightChange(previousFontWeight(currentFontWeight)) },
+            { onFontWeightChange(nextFontWeight(currentFontWeight)) }) { activeAdjustment = ReaderFormatAdjustment.FONT_WEIGHT }
+        FormatStepperRow(stringResource(R.string.label_letter_spacing), formatLetterSpacing(currentLetterSpacing),
+            { onLetterSpacingChange(stepFormatValue(currentLetterSpacing, -0.01f, -0.10f, 0.50f, 100f)) },
+            { onLetterSpacingChange(stepFormatValue(currentLetterSpacing, 0.01f, -0.10f, 0.50f, 100f)) }) { activeAdjustment = ReaderFormatAdjustment.LETTER_SPACING }
+    } else {
+        Surface(
+            shape = RoundedCornerShape(12.dp),
+            color = MaterialTheme.colorScheme.surfaceVariant,
+            modifier = Modifier.fillMaxWidth().height(48.dp)
+        ) {
+            Row {
+                ReaderTextAlign.entries.forEach { align ->
+                    val selected = currentTextAlign == align
+                    val displayName = stringResource(align.displayNameRes)
+                    Column(
+                        modifier = Modifier.fillMaxHeight().weight(1f).clip(RoundedCornerShape(12.dp))
+                            .background(if (selected) MaterialTheme.colorScheme.primary else Color.Transparent)
+                            .clickable { onTextAlignChange(align) },
+                        horizontalAlignment = Alignment.CenterHorizontally,
+                        verticalArrangement = Arrangement.Center
+                    ) {
+                        Icon(
+                            painter = painterResource(align.iconResId),
+                            contentDescription = displayName,
+                            tint = if (selected) MaterialTheme.colorScheme.onPrimary else MaterialTheme.colorScheme.onSurfaceVariant,
+                            modifier = Modifier.size(20.dp)
+                        )
+                        Text(
+                            displayName,
+                            style = MaterialTheme.typography.labelSmall,
+                            fontSize = 11.sp,
+                            color = if (selected) MaterialTheme.colorScheme.onPrimary else MaterialTheme.colorScheme.onSurfaceVariant
+                        )
                     }
                 }
             }
-        },
-        typographyControls = {
-            FormatStepperRow(stringResource(R.string.label_font_size), formatMultiplier(currentFontSize),
-                { onFontSizeChange(stepFormatValue(currentFontSize, -0.1f, 0.5f, 3f)) },
-                { onFontSizeChange(stepFormatValue(currentFontSize, 0.1f, 0.5f, 3f)) }) { activeAdjustment = ReaderFormatAdjustment.FONT_SIZE }
-            FormatStepperRow(stringResource(R.string.label_font_weight), formatFontWeight(currentFontWeight),
-                { onFontWeightChange(previousFontWeight(currentFontWeight)) },
-                { onFontWeightChange(nextFontWeight(currentFontWeight)) }) { activeAdjustment = ReaderFormatAdjustment.FONT_WEIGHT }
-            FormatStepperRow(stringResource(R.string.label_letter_spacing), formatLetterSpacing(currentLetterSpacing),
-                { onLetterSpacingChange(stepFormatValue(currentLetterSpacing, -0.01f, -0.10f, 0.50f, 100f)) },
-                { onLetterSpacingChange(stepFormatValue(currentLetterSpacing, 0.01f, -0.10f, 0.50f, 100f)) }) { activeAdjustment = ReaderFormatAdjustment.LETTER_SPACING }
-        },
-        layoutControls = {
-            FormatStepperRow(stringResource(R.string.label_line_height), formatMultiplier(currentLineHeight),
-                { onLineHeightChange(stepFormatValue(currentLineHeight, -0.1f, 1f, 3f)) },
-                { onLineHeightChange(stepFormatValue(currentLineHeight, 0.1f, 1f, 3f)) }) { activeAdjustment = ReaderFormatAdjustment.LINE_HEIGHT }
-            FormatStepperRow(stringResource(R.string.label_paragraph_gap), formatMultiplier(currentParagraphGap),
-                { onParagraphGapChange(stepFormatValue(currentParagraphGap, -0.1f, 0f, 3f)) },
-                { onParagraphGapChange(stepFormatValue(currentParagraphGap, 0.1f, 0f, 3f)) }) { activeAdjustment = ReaderFormatAdjustment.PARAGRAPH_GAP }
-            FormatStepperRow(stringResource(R.string.label_image_size), formatMultiplier(currentImageSize),
-                { onImageSizeChange(stepFormatValue(currentImageSize, -0.1f, 0.5f, 2f)) },
-                { onImageSizeChange(stepFormatValue(currentImageSize, 0.1f, 0.5f, 2f)) }) { activeAdjustment = ReaderFormatAdjustment.IMAGE_SIZE }
-            FormatStepperRow(stringResource(R.string.label_horizontal_margin), formatMargin(currentHorizontalMargin),
-                { onHorizontalMarginChange(stepFormatValue(currentHorizontalMargin, -0.1f, 0f, 3f)) },
-                { onHorizontalMarginChange(stepFormatValue(currentHorizontalMargin, 0.1f, 0f, 3f)) }) { activeAdjustment = ReaderFormatAdjustment.HORIZONTAL_MARGIN }
-            FormatStepperRow(stringResource(R.string.label_vertical_margin), formatMargin(currentVerticalMargin),
-                { onVerticalMarginChange(stepFormatValue(currentVerticalMargin, -0.1f, 0f, 3f)) },
-                { onVerticalMarginChange(stepFormatValue(currentVerticalMargin, 0.1f, 0f, 3f)) }) { activeAdjustment = ReaderFormatAdjustment.VERTICAL_MARGIN }
-            if (isTwoPageSpread) {
-                FormatStepperRow(stringResource(R.string.label_spread_gap), formatSpreadGap(currentSpreadGapDp),
-                    { onSpreadGapChange((currentSpreadGapDp - SPREAD_GAP_STEP_DP_VAL).coerceAtLeast(MIN_SPREAD_GAP_DP_VAL)) },
-                    { onSpreadGapChange((currentSpreadGapDp + SPREAD_GAP_STEP_DP_VAL).coerceAtMost(MAX_SPREAD_GAP_DP_VAL)) }) { activeAdjustment = ReaderFormatAdjustment.SPREAD_GAP }
-            }
         }
-    )
+        FormatStepperRow(stringResource(R.string.label_line_height), formatMultiplier(currentLineHeight),
+            { onLineHeightChange(stepFormatValue(currentLineHeight, -0.1f, 1f, 3f)) },
+            { onLineHeightChange(stepFormatValue(currentLineHeight, 0.1f, 1f, 3f)) }) { activeAdjustment = ReaderFormatAdjustment.LINE_HEIGHT }
+        FormatStepperRow(stringResource(R.string.label_paragraph_gap), formatMultiplier(currentParagraphGap),
+            { onParagraphGapChange(stepFormatValue(currentParagraphGap, -0.1f, 0f, 3f)) },
+            { onParagraphGapChange(stepFormatValue(currentParagraphGap, 0.1f, 0f, 3f)) }) { activeAdjustment = ReaderFormatAdjustment.PARAGRAPH_GAP }
+        FormatStepperRow(stringResource(R.string.label_image_size), formatMultiplier(currentImageSize),
+            { onImageSizeChange(stepFormatValue(currentImageSize, -0.1f, 0.5f, 2f)) },
+            { onImageSizeChange(stepFormatValue(currentImageSize, 0.1f, 0.5f, 2f)) }) { activeAdjustment = ReaderFormatAdjustment.IMAGE_SIZE }
+        FormatStepperRow(stringResource(R.string.label_horizontal_margin), formatMargin(currentHorizontalMargin),
+            { onHorizontalMarginChange(stepFormatValue(currentHorizontalMargin, -0.1f, 0f, 3f)) },
+            { onHorizontalMarginChange(stepFormatValue(currentHorizontalMargin, 0.1f, 0f, 3f)) }) { activeAdjustment = ReaderFormatAdjustment.HORIZONTAL_MARGIN }
+        FormatStepperRow(stringResource(R.string.label_vertical_margin), formatMargin(currentVerticalMargin),
+            { onVerticalMarginChange(stepFormatValue(currentVerticalMargin, -0.1f, 0f, 3f)) },
+            { onVerticalMarginChange(stepFormatValue(currentVerticalMargin, 0.1f, 0f, 3f)) }) { activeAdjustment = ReaderFormatAdjustment.VERTICAL_MARGIN }
+        if (isTwoPageSpread) {
+            FormatStepperRow(stringResource(R.string.label_spread_gap), formatSpreadGap(currentSpreadGapDp),
+                { onSpreadGapChange((currentSpreadGapDp - SPREAD_GAP_STEP_DP_VAL).coerceAtLeast(MIN_SPREAD_GAP_DP_VAL)) },
+                { onSpreadGapChange((currentSpreadGapDp + SPREAD_GAP_STEP_DP_VAL).coerceAtMost(MAX_SPREAD_GAP_DP_VAL)) }) { activeAdjustment = ReaderFormatAdjustment.SPREAD_GAP }
+        }
+    }
     activeAdjustment?.let { adjustment ->
         ReaderFormatAdjustmentDialog(
             adjustment, currentFontSize, currentFontWeight, currentLetterSpacing, currentLineHeight,
@@ -1179,6 +1152,9 @@ fun loadRemoveEdgePadding(context: Context): Boolean {
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
 fun VisualOptionsSheet(
+    orientationControls: @Composable () -> Unit,
+    turnAnimation: Boolean,
+    changeTurnAnimation: (Boolean) -> Unit,
     systemUiMode: SystemUiMode,
     onSystemUiModeChange: (SystemUiMode) -> Unit,
     pageInfoMode: PageInfoMode,
@@ -1195,6 +1171,9 @@ fun VisualOptionsSheet(
     val configuration = LocalConfiguration.current
     val maxSheetHeight = readerModalMaxHeightDp(configuration.screenHeightDp).dp
     SharedReaderVisualOptionsSheet(
+        orientationControls = orientationControls,
+        turnAnimation = turnAnimation,
+        changeTurnAnimation = changeTurnAnimation,
         systemUiMode = systemUiMode,
         onSystemUiModeChange = onSystemUiModeChange,
         pageInfoMode = pageInfoMode,

@@ -1,6 +1,10 @@
 # Doxa settings and reader tools
 
-Proposal for Android at `6944e431`. No preferences, layouts or defaults have changed. The inventory covers user choices and commands, including the ones accessible only inside a book. File contents, credentials, positions, caches, migration flags and transient dialog state are outside the catalogue.
+Original Android inventory at `6944e431`. The implemented checkpoints below take precedence over the remaining proposals. The inventory covers user choices and commands, including the ones accessible only inside a book. File contents, credentials, positions, caches, migration flags and transient dialog state are outside the catalogue.
+
+## Implemented reader controls
+
+Aa opens Character, Paragraph and Reading themes at the last visited tab. New books start in local scope. The drawer enters from the selected bar or from the right for a shade tile, with the handle on the free edge. The main Settings hierarchy remains a proposal. No catalogue reset yet.
 
 ## Where readers enter
 
@@ -65,7 +69,7 @@ Each row lists existing choices at its proposed permanent address. The grouping 
 | Section | Existing choices to bring together | Scope |
 |---|---|---|
 | Customize controls | One editor for top, bottom, shade and available tools, order, compact/wide, optional compact labels, undo, cancel, save and reset. Separate text/PDF layouts. Keep PDF visibility controls linked to Bars & progress. | Device by format |
-| Navigation | Current per-book slider visibility is a legacy choice. Retain until the dedicated retirement step. Keep the track, return thumbnail and bookmarks when usable. | Book |
+| Navigation | Navigation slider in Visual options. Obsolete per-book values are discarded. | Global across EPUB and PDF |
 | Text selection | Online dictionary preference and external dictionary, translation and search apps | Device |
 | Highlights | Text highlight style and palette, PDF preferred highlight style and custom highlight colors | Reader by format |
 | PDF markup | Stylus-only, pen/highlighter variants, palettes, color, thickness, highlighter snap, text font, size, foreground, background, bold, italic, underline and strike-through. Keep tool and text dock positions in the editor. | Device and editor state |
@@ -151,24 +155,24 @@ Top, Shade and Optional are proposed placements. Optional means available in the
 | `brightness` | Shade | Open system brightness switch and manual slider | Show System or percent, never jump to a preset |
 | `theme` | Merged into Aa for text, Shade for PDF | Open Reading themes directly on fixed-layout PDF | No duplicate text tile. Show current swatch and name on PDF |
 | `page_spread` (new) | Shade | Pick Auto, Single or Two pages in either reader | Show selected policy even when Auto resolves to Single. Paginated only |
-| `screen_orientation` | Shade | Pick System, Portrait or Landscape | Show current lock. Do not rotate by cycling blindly |
+| `screen_orientation` | Shade | Lock the current axis or return to System | Hold to open Visual options at orientation above page spread |
 | `bookmark` | Shade | Add or remove the bookmark at the displayed position | Filled when bookmarked. Offer Undo on removal |
 | `keep_screen_on` | Shade | Toggle keep awake | On/off |
-| `tap_to_turn` | Shade | Toggle edge taps | On/off, paginated only |
-| `volume_scroll` | Shade, text | Toggle volume keys for page turns or scrolling | On/off. Name the active action by mode |
+| `tap_to_turn` | Gestures | Open Gestures | Toggle taps in paginated mode |
+| `volume_scroll` | Merged into Gestures | Same dialog | Toggle volume navigation |
 | `auto_scroll` | Shade in vertical mode | Start or stop automatic scrolling | Running state and speed. Respect speech and mode restrictions |
-| `page_turn_anim` | Optional | Pick Off, Classic Curl or Rolling Curl where supported | Current style. Hide in vertical and respect e-ink |
+| `page_turn_anim` | Visual options | No standalone tool | Off, Classic Curl or Rolling Curl |
 | `perception_lines` | Optional, text | Toggle the guides using saved values | Change from today's sheet-only tap. Details adjusts width, inset, opacity and color |
-| `tts_settings` | Optional as Voice | Open the voice picker directly | Show voice. Keep engine configuration in Settings. Respect voice lock during playback |
+| `tts_settings` | Read Aloud | Hold Read Aloud or use the large controller gear | Compact controllers omit the gear |
 | `ai_features` | Optional | Open actions for this text or book | Neutral. Only with reader AI available and enabled. No automatic submission |
 | `toc` | Fixed beside slider | Open the existing sidebar with contents and saved items | If the slider is hidden or unavailable, expose the same command in the overflow. Never strand navigation |
-| `slider` | Retire from editor | No compact switch. Show navigation with controls, progress while counting and neither track in immersive reading | Keep existing preference until the planned retirement. Retain return and bookmark behavior when ready |
+| `slider` | Visual options | No standalone EPUB tool | Global switch |
 | `visual_options` | Settings | Split into Page layout, Page turns and Bars & progress | A category has no single value or sensible toggle |
 | `dictionary` | Settings | Choose external handlers in Text selection | Actual lookup, translation and web search belong on selected text |
 | `book_replacements` | Settings, text | Edit this book's text rules | Keep a link from selection. No blind rewriting from a tile |
 | `tts_replacements` | Settings | Open Pronunciation | Link from speech and selection. A ruleset has multiple scopes |
 | `file_info` | Document | Open details from the book title or document menu | Neutral inspection, no persistent reader setting |
-| `export_annotations` | Document | Export from annotations or the document menu | Existing additional text action. Require explicit destination |
+| `export_annotations` | Annotations | Contents then Annotations then Export | No standalone tool |
 
 ### PDF-specific controls
 
@@ -201,7 +205,7 @@ These findings come from reading the Android and shared code at the stated revis
 
 - [App navigation](../app/src/main/kotlin/AppNavigation.kt) and [Android settings](../app/src/main/kotlin/SettingsScreen.kt) already lead to the same [searchable hub](../shared/src/commonMain/kotlin/shared/ui/SharedSettingsHub.kt). Keep that route and reuse its filter and navigation history. The [hub definitions](../shared/src/commonMain/kotlin/shared/SettingsHubModels.kt) and [Android capability flags](../app/src/main/kotlin/AndroidSettingsHubModels.kt) determine which groups appear.
 - **Page layout has two writers with different coverage.** The [shared visual controls](../shared/src/commonMain/kotlin/shared/ui/SharedReaderTtsControls.kt) offer Single and Two pages in Settings. The [live text reader](../app/src/main/kotlin/epubreader/EpubReaderSettings.kt) and [PDF sheet](../app/src/main/kotlin/pdf/PdfSettingsSheets.kt) both offer Auto first. The Android hub converts the mode to paginated or vertical, but its defaults adapter omits spread and direction. PDF's hub RTL switch changes the shared model while its Android defaults adapter omits that flag. The [PDF reader](../app/src/main/kotlin/pdf/PdfViewerScreen.kt) reads and writes [direction separately](../app/src/main/kotlin/ReaderPaginationPreferences.kt). Prove each choice survives a cold reopen from either entry point before reorganizing the menu.
-- **Two editor models coexist.** The hub computes its summary from [legacy tool order and hidden IDs](../shared/src/commonMain/kotlin/shared/ReaderToolbarModels.kt). The live [layout](../app/src/main/kotlin/epubreader/EpubControlLayout.kt) uses top, bottom, shade and available groups plus widths and a labels preference. The [actual callbacks](../app/src/main/kotlin/epubreader/EpubReaderControls.kt) include start/stop speech, a slider toggle and an additional export action. [PDF](../shared/src/commonMain/kotlin/shared/PdfToolbarModels.kt) currently allows only a subset of its tools on bars. Keep this distinction in the compatibility tests.
+- **Two editor models coexist.** The hub computes its summary from [legacy tool order and hidden IDs](../shared/src/commonMain/kotlin/shared/ReaderToolbarModels.kt). The live [layout](../app/src/main/kotlin/epubreader/EpubControlLayout.kt) uses top, bottom, shade and available groups plus widths and a labels preference. The [actual callbacks](../app/src/main/kotlin/epubreader/EpubReaderControls.kt) include start/stop speech, Gestures and a combined formatting drawer. [PDF](../shared/src/commonMain/kotlin/shared/PdfToolbarModels.kt) currently allows only a subset of its tools on bars. Keep this distinction in the compatibility tests.
 - **Keep storage semantics explicit.** [Reader preferences](../app/src/main/kotlin/epubreader/EpubReaderPreferences.kt), [PDF preferences](../app/src/main/kotlin/pdf/PdfPreferences.kt), [markup](../app/src/main/kotlin/pdf/data/AnnotationSettingsRepository.kt), [global appearance](../shared/src/commonMain/kotlin/shared/ui/SharedAppThemeSettings.kt), [main preferences](../app/src/main/kotlin/MainViewModel.kt), [speech rules](../shared/src/commonMain/kotlin/shared/ReaderTtsReplacements.kt), [display rules](../shared/src/commonMain/kotlin/shared/ReaderWordReplacements.kt) and [Listen voice choices](../app/src/main/kotlin/tts/ListenTtsVoicePreferences.kt) are distinct. A common menu should not collapse those scopes. Existing edge-padding fallback, legacy PDF dark mode and historical toolbar migration values are compatibility details, not new switches.
 
 ## Existing main-menu action index

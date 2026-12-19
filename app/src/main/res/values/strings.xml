@@ -1084,6 +1084,11 @@
 
     <!-- EpubReaderSettings.kt -->
     <!-- "Local Format" = text formatting settings saved for the current book only. -->
+    <string name="reader_gestures">Gestures</string>
+    <string name="reader_locked_portrait">Portrait</string>
+    <string name="reader_locked_landscape">Landscape</string>
+    <string name="format_character">Character</string>
+    <string name="format_paragraph">Paragraph</string>
     <string name="format_local">Local Format</string>
     <!-- "Global Format" = text formatting settings that apply to all books. -->
     <string name="format_global">Global Format</string>

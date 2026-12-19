@@ -177,7 +177,7 @@ import io.github.fpqc.doxa.epub.hasReadableExtractedContent
 import io.github.fpqc.doxa.fetchAiDefinition
 import io.github.fpqc.doxa.loadBookReplacementPreferences
 import io.github.fpqc.doxa.loadReaderBrightnessSettings
-import io.github.fpqc.doxa.loadReaderSliderToggled
+import io.github.fpqc.doxa.rememberReaderSliderVisibility
 import io.github.fpqc.doxa.loadReaderTextureBitmap
 import io.github.fpqc.doxa.loadTtsReplacementPreferences
 import io.github.fpqc.doxa.readerSliderBookmarkPosition
@@ -202,7 +202,6 @@ import io.github.fpqc.doxa.paginatedreader.semanticBlockModule
 import io.github.fpqc.doxa.saveBookReplacementPreferences
 import io.github.fpqc.doxa.saveReaderBrightnessSettings
 import io.github.fpqc.doxa.saveEpubRightToLeftPagination
-import io.github.fpqc.doxa.saveReaderSliderToggled
 import io.github.fpqc.doxa.saveTtsReplacementPreferences
 import io.github.fpqc.doxa.shared.ReaderBookReplacementPreferences
 import io.github.fpqc.doxa.shared.ReaderTtsReplacementPreferences
@@ -496,9 +495,7 @@ internal fun EpubReaderHost(
     }
     val bookId = readerCacheBookId
 
-    var isPageSliderVisible by remember(bookId) {
-        mutableStateOf(loadReaderSliderToggled(context, bookId, defaultEnabled = isModBuild))
-    }
+    var isPageSliderVisible by rememberReaderSliderVisibility(context)
 
     val locatorConverter = remember(context, readerCacheBookId) {
         LocatorConverter(
@@ -1080,7 +1077,6 @@ internal fun EpubReaderHost(
     var showTtsReplacementsSheet by remember { mutableStateOf(false) }
     var showBookReplacementsSheet by remember { mutableStateOf(false) }
     var showTtsControlsSheet by remember { mutableStateOf(false) }
-    var showThemePanel by remember { mutableStateOf(false) }
     var ttsReplacementPreferences by remember { mutableStateOf(loadTtsReplacementPreferences(context)) }
     val updateTtsReplacementPreferences: (ReaderTtsReplacementPreferences) -> Unit = { next ->
         ttsReplacementPreferences = next
@@ -2050,7 +2046,6 @@ internal fun EpubReaderHost(
     }
 
     LaunchedEffect(bookId, isPageSliderVisible) {
-        saveReaderSliderToggled(context, bookId, isPageSliderVisible)
         if (isPageSliderVisible) {
             resetEpubSliderBookmark()
         }
@@ -4145,10 +4140,7 @@ internal fun EpubReaderHost(
                         prefs.tapToNavigateEnabled = enabled
                         saveTapToNavigateSetting(context, enabled)
                     },
-                    onTogglePageTurnAnimation = { enabled ->
-                        prefs.isPageTurnAnimationEnabled = enabled
-                        savePageTurnAnimationSetting(context, enabled)
-                    },
+                    onTogglePageTurnAnimation = prefs::changeTurnAnimation,
                     onSetRightToLeftPagination = { enabled ->
                         prefs.rightToLeftPagination = enabled
                         saveEpubRightToLeftPagination(context, enabled)
@@ -4174,9 +4166,10 @@ internal fun EpubReaderHost(
                     onOpenTtsReplacements = { showTtsReplacementsSheet = true },
                     onOpenBookReplacements = { showBookReplacementsSheet = true },
                     onOpenDictionarySettings = { dictTools.showDictionarySettingsSheet = true },
-                    onOpenThemeSettings = { showThemePanel = true },
                     onOpenBrightness = { showBrightnessSheet = true },
                     onOpenVisualOptions = { prefs.showVisualOptionsSheet = true },
+                    orientation = prefs.screenOrientationMode,
+                    onOrientationChange = prefs::changeScreenOrientationMode,
                     onOpenScreenOrientation = { prefs.showScreenOrientationSheet = true },
                     onOpenPerceptionLines = { prefs.showPerceptionLinesSheet = true },
                     perceptionLinesVisible = prefs.perceptionLines.enabled,
@@ -4508,6 +4501,8 @@ internal fun EpubReaderHost(
                 )
 
                 EpubFormatPanel(
+                    theme = theme,
+                    place = controlPanel.layout.home(ReaderTool.FORMAT.control),
                     format = format,
                     visible = navigation.showFormatAdjustmentBars,
                     customFonts = customFonts,
@@ -4712,7 +4707,7 @@ internal fun EpubReaderHost(
             )
         }
 
-        EpubDisplaySheets(prefs, paginated = currentRenderMode == RenderMode.PAGINATED)
+        EpubDisplaySheets(prefs, currentRenderMode == RenderMode.PAGINATED, isPageSliderVisible, ::toggleEpubPageSlider)
 
         if (showNewTabSheet) {
             EpubNewTabSheet(
@@ -4730,9 +4725,7 @@ internal fun EpubReaderHost(
             EpubFontPicker(format, customFonts, onImportFonts) { showFontSelectionSheet = false }
         }
 
-        if (showThemePanel) {
-            theme.Panel { showThemePanel = false }
-        }
+
 
         if (navigation.aiSpendNotice?.first == "DAILY_SPEND_LIMIT") {
             val retryAfter = navigation.aiSpendNotice?.second ?: 0

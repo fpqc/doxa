@@ -1,6 +1,12 @@
 package io.github.fpqc.doxa
 
 import android.content.Context
+import android.content.SharedPreferences
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.DisposableEffect
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import kotlin.reflect.KProperty
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.luminance
 import androidx.core.content.edit
@@ -8,7 +14,7 @@ import kotlin.math.max
 import kotlin.math.min
 
 private const val READER_SLIDER_CHROME_PREFS = "reader_slider_chrome_prefs"
-private const val READER_SLIDER_TOGGLE_PREFIX = "reader_slider_toggle_"
+private const val SLIDER_VISIBLE = "navigation_slider_visible"
 private const val MIN_SLIDER_ACCENT_CONTRAST = 3f
 private const val MIN_SLIDER_CONTENT_CONTRAST = 4.5f
 
@@ -71,23 +77,48 @@ internal fun readerSliderStepPage(
         .toInt()
 }
 
-internal fun readerSliderTogglePreferenceKey(bookId: String): String =
-    READER_SLIDER_TOGGLE_PREFIX + bookId
+// Each reader keeps its own page and bookmark. Only visibility is shared.
+// Write on explicit changes, never when a tab is composed or restored.
+internal class ReaderSliderVisibility(context: Context) : SharedPreferences.OnSharedPreferenceChangeListener {
+    private val prefs = context.getSharedPreferences(READER_SLIDER_CHROME_PREFS, Context.MODE_PRIVATE)
+    init {
+        if (!prefs.contains(SLIDER_VISIBLE)) {
+            val legacy = prefs.all.keys.filter { it.startsWith("reader_slider_toggle_") }
+            prefs.edit {
+                legacy.forEach { remove(it) }
+                putBoolean(SLIDER_VISIBLE, true)
+            }
+        }
+    }
+    private val visible = mutableStateOf(prefs.getBoolean(SLIDER_VISIBLE, true))
 
-internal fun loadReaderSliderToggled(context: Context, bookId: String, defaultEnabled: Boolean = false): Boolean {
-    return context
-        .getSharedPreferences(READER_SLIDER_CHROME_PREFS, Context.MODE_PRIVATE)
-        .getBoolean(readerSliderTogglePreferenceKey(bookId), defaultEnabled)
+    operator fun getValue(owner: Any?, property: KProperty<*>) = visible.value
+
+    operator fun setValue(owner: Any?, property: KProperty<*>, value: Boolean) {
+        visible.value = value
+        prefs.edit { putBoolean(SLIDER_VISIBLE, value) }
+    }
+
+    fun attach() {
+        prefs.registerOnSharedPreferenceChangeListener(this)
+        visible.value = prefs.getBoolean(SLIDER_VISIBLE, true)
+    }
+
+    fun detach() = prefs.unregisterOnSharedPreferenceChangeListener(this)
+
+    override fun onSharedPreferenceChanged(sharedPreferences: SharedPreferences, key: String?) {
+        if (key == SLIDER_VISIBLE || key == null) visible.value = prefs.getBoolean(SLIDER_VISIBLE, true)
+    }
 }
 
-internal fun saveReaderSliderToggled(
-    context: Context,
-    bookId: String,
-    isToggledOn: Boolean
-) {
-    context
-        .getSharedPreferences(READER_SLIDER_CHROME_PREFS, Context.MODE_PRIVATE)
-        .edit { putBoolean(readerSliderTogglePreferenceKey(bookId), isToggledOn) }
+@Composable
+internal fun rememberReaderSliderVisibility(context: Context): ReaderSliderVisibility {
+    val state = remember(context) { ReaderSliderVisibility(context) }
+    DisposableEffect(state) {
+        state.attach()
+        onDispose { state.detach() }
+    }
+    return state
 }
 
 internal fun readerSliderChromeColors(

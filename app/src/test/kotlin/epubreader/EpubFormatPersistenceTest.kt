@@ -16,7 +16,7 @@ class EpubFormatPersistenceTest {
     private fun open(id: String = "a") = EpubReaderFormatState(context, id)
 
     @Test fun immediateSwitchInheritsPendingGlobalChanges() {
-        val global = open()
+        val global = open().switchTo(false)
         global.selectFont(ReaderFont.ORIGINAL, "my fonts/custom.ttf")
         global.currentFontSizeEm = 1.3f
         global.currentHorizontalMargin = 0.9f
@@ -36,7 +36,7 @@ class EpubFormatPersistenceTest {
     }
 
     @Test fun switchingBackKeepsEachBooksChoiceAndResetPrivate() {
-        val global = open()
+        val global = open().switchTo(false)
         global.selectFont(ReaderFont.LORA, null)
         val local = global.switchTo(true)
         local.selectFont(ReaderFont.ORIGINAL, "book.ttf")
@@ -51,7 +51,26 @@ class EpubFormatPersistenceTest {
         again.flush()
         assertEquals(again.snapshot(), open().snapshot())
         assertEquals(ReaderFont.LATO, open("b").currentFontFamily)
-        assertFalse(open("b").isLocal)
+        assertTrue(open("b").isLocal)
+    }
+
+    @Test fun localEditsDoNotFreezeUnrelatedFieldsAndTabResetStaysLocal() {
+        val state = open()
+        assertTrue(state.isLocal)
+        state.currentFontWeight = 700
+        state.flush()
+        val global = open("b").switchTo(false)
+        global.currentLineHeight = 1.8f
+        global.flush()
+        val reopened = open()
+        assertEquals(1.8f, reopened.currentLineHeight)
+        assertEquals(700, reopened.currentFontWeight)
+        reopened.currentParagraphGap = 2f
+        reopened.reset(FormatTab.Character)
+        assertEquals(2f, reopened.currentParagraphGap)
+        reopened.currentFontWeight = 600
+        reopened.reset(FormatTab.Paragraph)
+        assertEquals(600, reopened.currentFontWeight)
     }
 
     @Test fun finalFlushIncludesChangesAfterLastObservedSnapshot() {

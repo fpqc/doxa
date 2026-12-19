@@ -23,7 +23,15 @@ class EpubThemeTest {
         saveGlobalTextureTransparency(context, 0.25f)
     }
 
+    @Test fun defaultThemeEditsArePrivateToThisBook() {
+        val state = EpubTheme(context, "new")
+        assertTrue(state.local)
+        state.select("night")
+        assertEquals("paper", EpubTheme(context, "other").id)
+    }
+
     @Test fun firstLocalSwitchCopiesBothPreferencesAndDoesNotChangeOtherBooks() {
+        saveThemeIsLocal(context, "a", false)
         val state = EpubTheme(context, "a")
         state.useLocal(true)
         assertEquals("paper", loadLocalThemeId(context, "a"))
@@ -35,12 +43,13 @@ class EpubThemeTest {
         assertEquals("night", restored.id)
         assertEquals(0.7f, restored.textureTransparency)
         val other = EpubTheme(context, "b")
-        assertFalse(other.local)
+        assertTrue(other.local)
         assertEquals("paper", other.id)
         assertEquals(0.25f, other.textureTransparency)
     }
 
     @Test fun togglingRestoresEachScopesLastValues() {
+        saveThemeIsLocal(context, "a", false)
         val state = EpubTheme(context, "a")
         state.useLocal(true)
         state.select("night")
@@ -59,6 +68,7 @@ class EpubThemeTest {
 
     @Test fun missingLocalPreferenceIsSeededIndependently() {
         saveLocalThemeId(context, "a", "night")
+        saveThemeIsLocal(context, "a", false)
         val state = EpubTheme(context, "a")
         state.useLocal(true)
         assertEquals("night", state.id)

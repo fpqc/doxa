@@ -73,14 +73,6 @@ class ReaderSliderChromeStateTest {
     }
 
     @Test
-    fun `toggle preference key is scoped to book id`() {
-        assertEquals(
-            "reader_slider_toggle_book-123",
-            readerSliderTogglePreferenceKey("book-123")
-        )
-    }
-
-    @Test
     fun `one based slider stepping clamps to epub page range`() {
         assertEquals(
             1,

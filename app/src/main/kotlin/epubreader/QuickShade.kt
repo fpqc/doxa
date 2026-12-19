@@ -8,6 +8,8 @@ import androidx.compose.material.icons.filled.*
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
 import androidx.compose.ui.*
+import androidx.compose.ui.draw.clip
+import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.platform.*
@@ -33,6 +35,8 @@ internal data class ReaderAction(
     val enabled: Boolean = true,
     val checked: Boolean? = null,
     val active: Boolean = checked == true,
+    val hold: (() -> Unit)? = null,
+    val holdLabel: Int = R.string.menu_tts_settings,
     val click: () -> Unit,
 )
 
@@ -67,7 +71,21 @@ internal fun ControlPicker(title: Int, selected: Int, options: List<Int>, close:
 internal fun BarActions(actions: List<ReaderAction>) {
     actions.forEach { a ->
         key(a.key) {
-            SharedTooltipIconButton(
+            if (a.hold != null) {
+                val colors = MaterialTheme.colorScheme
+                Box(Modifier.size(48.dp).semantics { a.value?.let { stateDescription = it } }.clip(RoundedCornerShape(50))
+                    .background(if (a.active) colors.secondaryContainer else Color.Transparent)
+                    .combinedClickable(enabled = a.enabled, role = Role.Button,
+                        onLongClickLabel = stringResource(a.holdLabel),
+                        onLongClick = a.hold, onClick = a.click),
+                    contentAlignment = Alignment.Center) {
+                    Icon(a.icon, a.label, tint = when {
+                        !a.enabled -> colors.onSurface.copy(alpha = .38f)
+                        a.active -> colors.primary
+                        else -> colors.onSurface
+                    })
+                }
+            } else SharedTooltipIconButton(
                 text = a.label,
                 description = a.value ?: a.label,
                 onClick = a.click, enabled = a.enabled, active = a.active,
@@ -152,14 +170,21 @@ private fun QuickTile(a: ReaderAction, wide: Boolean, labels: Boolean, duration:
     val ink by animateColorAsState(if (on) colors.onPrimary else colors.onSurface,
         tween(duration), label = "Tile foreground")
     val disabled = if (a.enabled) 1f else .38f
-    val interaction = if (a.checked != null) {
+    val interaction = if (a.checked != null && a.hold == null) {
         Modifier.toggleable(a.checked, enabled = a.enabled, role = Role.Switch) { a.click() }
+    } else if (a.hold != null) {
+        Modifier.semantics {
+            a.checked?.let { toggleableState = androidx.compose.ui.state.ToggleableState(it) }
+        }.combinedClickable(enabled = a.enabled, role = if (a.checked != null) Role.Switch else Role.Button,
+            onLongClickLabel = stringResource(a.holdLabel),
+            onLongClick = { close(); a.hold() }, onClick = { if (a.checked == null) close(); a.click() })
     } else {
         Modifier.clickable(enabled = a.enabled, role = Role.Button) { close(); a.click() }
     }
     TooltipBox(
         positionProvider = TooltipDefaults.rememberPlainTooltipPositionProvider(),
         tooltip = { PlainTooltip { Text(a.label) } },
+        enableUserInput = a.hold == null,
         state = rememberTooltipState()
     ) {
         Column(interaction.semantics { if (!wide) a.value?.let { stateDescription = it } }) {

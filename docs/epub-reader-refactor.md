@@ -127,6 +127,8 @@ flowchart TD
 
 20. **Next, unified settings.** Review the [settings inventory, hierarchy and single-column actions](settings-unification.md) before implementation. Under the existing app Settings root, propose Formatting options → Character, Paragraph and Reading themes. The proposal uses those sections as tabs behind one Aa button with last-tab memory and local editing by default. Keep a single home for each setting and allow multiple entry points. At unification, reset existing shade configurations once to the newly agreed default tools. Before implementing the reset, review the tap or toggle action of every control in single-column mode. For shortcuts that only open settings, decide whether each belongs in the shade and whether its appearance should be neutral or reflect an active setting. Keep catalogue and placement independent. Smoke-test interaction smoothness after integration.
 
+**Settings checkpoint 1 complete.** Combined Aa drawer, placement-aware handles, Gestures, Visual options, global navigation slider, Read Aloud hold and large controller gear. See the settings inventory for retired actions and destinations. Architecture and debug assembly passed with 83 focused unit tests and 17 queued Pixel Test instrumentation checks (#1329), including all three drawer edges. Main-menu grouping and catalogue reset remain deferred.
+
 ### Reader ownership at closeout
 
 | Change | Start here | Host integration |

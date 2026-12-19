@@ -8,8 +8,11 @@ internal data class Control(val id: String) {
 }
 
 internal val ReaderTool.control get() = Control(id)
-internal val exportControl = Control("export_annotations")
-internal val readerControls = ReaderTool.entries.map { it.control } + exportControl
+internal val gesturesControl = Control("gestures")
+internal val readerControls = ReaderTool.entries.filterNot {
+    it == ReaderTool.PAGE_TURN_ANIM || it == ReaderTool.TTS_SETTINGS || it == ReaderTool.THEME ||
+        it == ReaderTool.TAP_TO_TURN || it == ReaderTool.VOLUME_SCROLL || it == ReaderTool.SLIDER
+}.map { it.control } + gesturesControl
 
 internal enum class Place { TOP, BOTTOM, SHADE, AVAILABLE }
 
@@ -87,7 +90,13 @@ internal data class ControlLayout(
             val fields = value.split('|')
             if (fields.size != 5) return null
             val ids = catalogue.associateBy { it.id }
-            val rows = fields.map { field -> field.split(',').mapNotNull(ids::get) }
+            // The first placed gesture shortcut wins, even if the other was hidden.
+            val rows = fields.map { field -> field.split(',').mapNotNull { id ->
+                ids[id] ?: when (id) {
+                    ReaderTool.TAP_TO_TURN.id, ReaderTool.VOLUME_SCROLL.id -> ids[gesturesControl.id]
+                    else -> null
+                }
+            } }
             val seen = mutableSetOf<Control>()
             val groups = Place.entries.associateWith { p -> rows[p.ordinal].filter(seen::add) }.toMutableMap()
             if (seen.isEmpty()) return null
@@ -96,7 +105,7 @@ internal data class ControlLayout(
         }
 
         fun fromLegacy(prefs: ReaderToolbarPreferences): ControlLayout {
-            val order = prefs.toolOrder.map { it.control } + exportControl
+            val order = prefs.toolOrder.map { it.control }.filter { it in readerControls }
             val groups = Place.entries.associateWith { mutableListOf<Control>() }
             for (c in order) {
                 val place = when {
@@ -107,8 +116,9 @@ internal data class ControlLayout(
                 }
                 groups.getValue(place).add(c)
             }
-            return ControlLayout(groups, setOf(ReaderTool.READING_MODE.control, ReaderTool.TAP_TO_TURN.control,
-                ReaderTool.VOLUME_SCROLL.control, ReaderTool.PAGE_TURN_ANIM.control, ReaderTool.AUTO_SCROLL.control, ReaderTool.BOOK_REPLACEMENTS.control))
+            groups.getValue(Place.SHADE).add(gesturesControl)
+            return ControlLayout(groups, setOf(ReaderTool.READING_MODE.control,
+                ReaderTool.AUTO_SCROLL.control, ReaderTool.BOOK_REPLACEMENTS.control))
         }
     }
 }

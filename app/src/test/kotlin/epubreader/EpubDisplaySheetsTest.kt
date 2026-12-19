@@ -12,6 +12,14 @@ import org.robolectric.RuntimeEnvironment
 
 @RunWith(RobolectricTestRunner::class)
 class EpubDisplaySheetsTest {
+    @Test fun orientationTapLocksCurrentAxisAndReturnsToSystem() {
+        val system = ReaderScreenOrientationMode.FOLLOW_SYSTEM
+        assertEquals(ReaderScreenOrientationMode.LANDSCAPE, system.toggled(true))
+        assertEquals(ReaderScreenOrientationMode.PORTRAIT, system.toggled(false))
+        assertEquals(system, system.toggled(true).toggled(false))
+        assertEquals(system, system.toggled(false).toggled(true))
+    }
+
     private val context: Context = RuntimeEnvironment.getApplication()
     private fun prefs() = EpubReaderReadingPrefsState(context)
 

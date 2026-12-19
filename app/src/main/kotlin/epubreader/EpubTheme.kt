@@ -6,8 +6,6 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableFloatStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
-import androidx.compose.ui.res.stringResource
-import io.github.fpqc.doxa.R
 import io.github.fpqc.doxa.ReaderThemePanel
 import io.github.fpqc.doxa.loadCustomThemes
 import io.github.fpqc.doxa.loadGlobalTextureTransparency
@@ -56,29 +54,20 @@ internal class EpubTheme(private val context: Context, private val bookId: Strin
     }
 
     @Composable
-    fun Panel(dismiss: () -> Unit) {
+    fun Panel() {
         ReaderThemePanel(
             isVisible = true,
             currentThemeId = id,
             globalTextureTransparency = textureTransparency,
             onGlobalTextureTransparencyChange = ::changeTransparency,
-            onThemeSelected = {
-                select(it)
-                dismiss()
-            },
-            onDismiss = dismiss,
+            onThemeSelected = ::select,
+            onDismiss = {},
+            embedded = true,
             customThemes = custom,
             onCustomThemesUpdated = {
                 custom = it
                 saveCustomThemes(context, it)
             },
-            isLocalMode = local,
-            onLocalModeChange = ::useLocal,
-            localLabel = stringResource(R.string.theme_local),
-            globalLabel = stringResource(R.string.theme_global),
-            localDescription = stringResource(R.string.auto_scroll_saved_for_file),
-            globalDescription = stringResource(R.string.auto_scroll_applies_all_files),
-            selectModeLabel = stringResource(R.string.content_desc_select_mode),
         )
     }
 }

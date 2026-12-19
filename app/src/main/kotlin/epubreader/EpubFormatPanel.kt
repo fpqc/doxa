@@ -17,6 +17,8 @@ import io.github.fpqc.doxa.data.CustomFontEntity
 
 @Composable
 internal fun EpubFormatPanel(
+    theme: EpubTheme,
+    place: Place,
     format: EpubReaderFormatState,
     visible: Boolean,
     customFonts: List<CustomFontEntity>,
@@ -27,45 +29,52 @@ internal fun EpubFormatPanel(
     onLocalModeToggle: (Boolean) -> Unit,
     onClose: () -> Unit,
 ) {
-    ReaderTextFormatPanel(
-        isVisible = visible,
-        currentFontSize = format.currentFontSizeEm,
-        onFontSizeChange = { format.currentFontSizeEm = it },
-        currentLineHeight = format.currentLineHeight,
-        onLineHeightChange = { format.currentLineHeight = it },
-        currentParagraphGap = format.currentParagraphGap,
-        onParagraphGapChange = { format.currentParagraphGap = it },
-        currentImageSize = format.currentImageSize,
-        onImageSizeChange = { format.currentImageSize = it },
-        currentHorizontalMargin = format.currentHorizontalMargin,
-        onHorizontalMarginChange = { format.currentHorizontalMargin = it },
-        currentVerticalMargin = format.currentVerticalMargin,
-        onVerticalMarginChange = { format.currentVerticalMargin = it },
-        currentSpreadGapDp = format.currentSpreadGapDp,
-        onSpreadGapChange = { format.currentSpreadGapDp = it },
-        isTwoPageSpread = isTwoPageSpread,
-        currentFont = format.currentFontFamily,
-        currentFontWeight = format.currentFontWeight,
-        onFontWeightChange = { format.currentFontWeight = it },
-        currentLetterSpacing = format.currentLetterSpacing,
-        onLetterSpacingChange = { format.currentLetterSpacing = it },
-        previewFontFamily = format.activeFontFamily,
-        currentCustomFontName = if (format.currentCustomFontPath != null) {
-            customFonts.find { it.path == format.currentCustomFontPath }?.displayName ?: stringResource(R.string.custom_font_fallback)
-        } else null,
-        onFontOptionClick = openFonts,
-        currentTextAlign = format.currentTextAlign,
-        onTextAlignChange = { newAlign ->
-            format.currentTextAlign = newAlign
-            if (newAlign == ReaderTextAlign.JUSTIFY && paginated) {
-                warnJustify()
-            }
+    if (!visible) return
+    FormatDrawer(
+        place = place,
+        local = { if (it == FormatTab.Themes) theme.local else format.isLocal },
+        changeLocal = { tab, local ->
+            if (tab == FormatTab.Themes) theme.useLocal(local) else onLocalModeToggle(local)
         },
-        onReset = format::reset,
-        isLocalMode = format.isLocal,
-        onLocalModeToggle = onLocalModeToggle,
-        onClose = onClose,
-    )
+        reset = { format.reset(it) },
+        dismiss = onClose
+    ) { tab ->
+        if (tab == FormatTab.Themes) theme.Panel() else ReaderTextFormatPanel(
+            tab = tab,
+            currentFontSize = format.currentFontSizeEm,
+            onFontSizeChange = { format.currentFontSizeEm = it },
+            currentLineHeight = format.currentLineHeight,
+            onLineHeightChange = { format.currentLineHeight = it },
+            currentParagraphGap = format.currentParagraphGap,
+            onParagraphGapChange = { format.currentParagraphGap = it },
+            currentImageSize = format.currentImageSize,
+            onImageSizeChange = { format.currentImageSize = it },
+            currentHorizontalMargin = format.currentHorizontalMargin,
+            onHorizontalMarginChange = { format.currentHorizontalMargin = it },
+            currentVerticalMargin = format.currentVerticalMargin,
+            onVerticalMarginChange = { format.currentVerticalMargin = it },
+            currentSpreadGapDp = format.currentSpreadGapDp,
+            onSpreadGapChange = { format.currentSpreadGapDp = it },
+            isTwoPageSpread = isTwoPageSpread,
+            currentFont = format.currentFontFamily,
+            currentFontWeight = format.currentFontWeight,
+            onFontWeightChange = { format.currentFontWeight = it },
+            currentLetterSpacing = format.currentLetterSpacing,
+            onLetterSpacingChange = { format.currentLetterSpacing = it },
+            previewFontFamily = format.activeFontFamily,
+            currentCustomFontName = if (format.currentCustomFontPath != null) {
+                customFonts.find { it.path == format.currentCustomFontPath }?.displayName ?: stringResource(R.string.custom_font_fallback)
+            } else null,
+            onFontOptionClick = openFonts,
+            currentTextAlign = format.currentTextAlign,
+            onTextAlignChange = { newAlign ->
+                format.currentTextAlign = newAlign
+                if (newAlign == ReaderTextAlign.JUSTIFY && paginated) {
+                    warnJustify()
+                }
+            },
+        )
+    }
 }
 
 @OptIn(ExperimentalMaterial3Api::class)

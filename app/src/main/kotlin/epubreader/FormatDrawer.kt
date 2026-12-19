@@ -1,0 +1,157 @@
+package io.github.fpqc.doxa.epubreader
+
+import android.content.Context
+import androidx.compose.animation.core.Animatable
+import androidx.compose.animation.core.tween
+import androidx.compose.foundation.background
+import androidx.compose.foundation.clickable
+import androidx.compose.foundation.gestures.Orientation
+import androidx.compose.foundation.gestures.draggable
+import androidx.compose.foundation.gestures.rememberDraggableState
+import androidx.compose.foundation.layout.*
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.foundation.verticalScroll
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.filled.Close
+import androidx.compose.material3.*
+import androidx.compose.runtime.*
+import androidx.compose.ui.AbsoluteAlignment
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.graphicsLayer
+import androidx.compose.ui.layout.onSizeChanged
+import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.ui.platform.testTag
+import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.semantics.*
+import androidx.compose.ui.unit.dp
+import io.github.fpqc.doxa.R
+import io.github.fpqc.doxa.shared.ui.rememberReaderMotionPolicy
+import kotlinx.coroutines.launch
+
+internal enum class FormatTab(val label: Int) {
+    Character(R.string.format_character), Paragraph(R.string.format_paragraph), Themes(R.string.reading_themes)
+}
+
+@Composable
+internal fun FormatDrawer(
+    place: Place,
+    local: (FormatTab) -> Boolean,
+    changeLocal: (FormatTab, Boolean) -> Unit,
+    reset: (FormatTab) -> Unit,
+    dismiss: () -> Unit,
+    content: @Composable (FormatTab) -> Unit
+) {
+    val context = LocalContext.current
+    val prefs = remember(context) { context.getSharedPreferences("reader_prefs", Context.MODE_PRIVATE) }
+    var tab by remember { mutableStateOf(FormatTab.entries.find {
+        it.name == prefs.getString("epub_format_tab", null)
+    } ?: FormatTab.Character) }
+    val edge = remember { place }
+    val side = edge == Place.SHADE
+    val top = edge == Place.TOP
+    val direction = if (top) -1f else 1f
+    val motion = rememberReaderMotionPolicy().durationMillis(260)
+    val offset = remember { Animatable(1f) }
+    var drag by remember { mutableFloatStateOf(0f) }
+    var closing by remember { mutableStateOf(false) }
+    var extent by remember { mutableFloatStateOf(1f) }
+    val scope = rememberCoroutineScope()
+    val onDismiss by rememberUpdatedState(dismiss)
+    fun settle(close: Boolean) {
+        if (closing) return
+        closing = close
+        scope.launch {
+            offset.snapTo((offset.value + drag).coerceIn(0f, 1f))
+            drag = 0f
+            offset.animateTo(if (close) 1f else 0f, tween(motion))
+            if (close) onDismiss()
+        }
+    }
+    val threshold = with(LocalDensity.current) { 600.dp.toPx() }
+    val title = stringResource(R.string.content_desc_text_formatting)
+    val close = stringResource(R.string.action_close)
+    ReaderWindow({ settle(true) }) {
+        LaunchedEffect(Unit) { offset.animateTo(0f, tween(motion)) }
+        Box(Modifier.fillMaxSize(), contentAlignment = when {
+            side -> AbsoluteAlignment.CenterRight
+            top -> Alignment.TopCenter
+            else -> Alignment.BottomCenter
+        }) {
+            Box(Modifier.matchParentSize().clickable(interactionSource = null, indication = null) { settle(true) })
+            val shape = when {
+                side -> androidx.compose.foundation.shape.AbsoluteRoundedCornerShape(topLeft = 26.dp, bottomLeft = 26.dp)
+                top -> RoundedCornerShape(bottomStart = 26.dp, bottomEnd = 26.dp)
+                else -> RoundedCornerShape(topStart = 26.dp, topEnd = 26.dp)
+            }
+            val dimensions = if (side) Modifier.widthIn(max = 430.dp).fillMaxWidth(.92f).fillMaxHeight()
+                else Modifier.fillMaxWidth().fillMaxHeight(.76f)
+            Surface(
+                modifier = dimensions.onSizeChanged { extent = (if (side) it.width else it.height).coerceAtLeast(1).toFloat() }.testTag("FormatDrawer").semantics { paneTitle = title }
+                    .graphicsLayer {
+                        val delta = direction * (offset.value + drag).coerceIn(0f, 1f)
+                        if (side) translationX = size.width * delta else translationY = size.height * delta
+                    },
+                shape = shape, color = MaterialTheme.colorScheme.surfaceContainerHigh.copy(alpha = .96f)
+            ) {
+                val grip = if (side) Modifier.width(36.dp).fillMaxHeight() else Modifier.fillMaxWidth().height(40.dp)
+                Box(Modifier.windowInsetsPadding(WindowInsets.safeDrawing.only(
+                    WindowInsetsSides.Horizontal + when {
+                        side -> WindowInsetsSides.Vertical
+                        top -> WindowInsetsSides.Top
+                        else -> WindowInsetsSides.Bottom
+                    }
+                ))) {
+                    Column(if (side) Modifier.absolutePadding(left = 36.dp)
+                        else if (top) Modifier.padding(bottom = 40.dp) else Modifier.padding(top = 40.dp)) {
+                        Row(Modifier.fillMaxWidth().padding(horizontal = 8.dp), verticalAlignment = Alignment.CenterVertically) {
+                            var menu by remember { mutableStateOf(false) }
+                            Box(Modifier.weight(1f)) {
+                                TextButton({ menu = true }) {
+                                    Text(stringResource(if (local(tab)) R.string.format_local else R.string.format_global) + " ▾")
+                                }
+                                DropdownMenu(menu, { menu = false }) {
+                                    for (choice in listOf(true, false)) DropdownMenuItem(
+                                        text = { Text(stringResource(if (choice) R.string.format_local else R.string.format_global)) },
+                                        onClick = { menu = false; changeLocal(tab, choice) })
+                                }
+                            }
+                            if (tab != FormatTab.Themes) TextButton({ reset(tab) }) { Text(stringResource(R.string.action_reset)) }
+                            IconButton({ settle(true) }) { Icon(Icons.Default.Close, close) }
+                        }
+                        PrimaryTabRow(selectedTabIndex = tab.ordinal, containerColor = Color.Transparent) {
+                            for (item in FormatTab.entries) Tab(selected = tab == item, onClick = {
+                                tab = item
+                                prefs.edit().putString("epub_format_tab", item.name).apply()
+                            }, text = { Text(stringResource(item.label), style = MaterialTheme.typography.labelMedium) })
+                        }
+                        key(tab) {
+                            if (tab == FormatTab.Themes) content(tab)
+                            else Column(Modifier.fillMaxWidth().verticalScroll(rememberScrollState()).padding(16.dp),
+                                verticalArrangement = Arrangement.spacedBy(8.dp)) { content(tab) }
+                        }
+                    }
+                    Box(grip.align(when {
+                        side -> AbsoluteAlignment.CenterLeft
+                        top -> Alignment.BottomCenter
+                        else -> Alignment.TopCenter
+                    }).testTag("FormatHandle").semantics { onClick(close) { settle(true); true } }
+                        .draggable(rememberDraggableState { delta ->
+                            drag = (drag + direction * delta / extent).coerceIn(0f, 1f)
+                        }, if (side) Orientation.Horizontal else Orientation.Vertical,
+                            enabled = !closing && !offset.isRunning,
+                            onDragStopped = { velocity ->
+                                settle(drag > .28f || (drag > .02f && direction * velocity > threshold))
+                            }), contentAlignment = Alignment.Center) {
+                        Box((if (side) Modifier.size(4.dp, 34.dp) else Modifier.size(34.dp, 4.dp))
+                            .clip(RoundedCornerShape(2.dp)).background(MaterialTheme.colorScheme.onSurfaceVariant))
+                    }
+                }
+            }
+        }
+    }
+}

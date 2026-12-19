@@ -206,6 +206,11 @@ internal class EpubReaderReadingPrefsState(private val context: Context) {
         savePerceptionLinesSettings(context, sanitized)
     }
 
+    fun changeTurnAnimation(enabled: Boolean) {
+        isPageTurnAnimationEnabled = enabled
+        savePageTurnAnimationSetting(context, enabled)
+    }
+
     fun changeSystemUiMode(value: SystemUiMode) {
         systemUiMode = value
         saveSystemUiMode(context, value)
