@@ -12,6 +12,12 @@ Build the first queue from the requested document using its live pagination, sou
 
 Pixel 8 Pro Test, local engine, same Arc 4 cover. Fresh import #1083 started at chunk zero in 3.667 s with 170 units. Reopen #1085 started in 2.898 s. The trace advanced from 0 through 16 in sequence and paused at 16/38006 after the handoff. Times measure input command to engine start in debug, one observation each. The restart included the scoped TOC lookup. Tests cover reflow, stale and failed work, earlier chapter titles, continuation offsets, normal grouping and forward/reverse joins. Architecture, both debug builds, 590 focused app and 3,223 shared host tests passed.
 
+### Early speech across short documents
+
+While the full queue is pending, a forward or reverse edge request races the background result against a binding of the adjacent document. Cross only confirmed silent files. Reader disposal closes the request channel. An unavailable binding falls back to the verified complete stream. Startup still requires one document's page bindings, so an exceptionally large single-file book may take longer. No live cloud test.
+
+Pixel 8 Pro Test #1089 used a 176-file synthetic EPUB opening with two single sentences, two images and two more sentences. The engine started in 2.042 s from a single ready unit but the buffering cursor could bypass Sync dwell. Treat loading book speech as advancing for automatic illustration handling. #1095 repeated on fresh import after the fix. Engine start 2.322 s. The service paused at 21:44:55.109 and requested the following sentence at 21:44:57.181. Captures confirmed both illustration pages and the following text. The local queue joined the full 6,124 units at index 3. Arc 4 reopen #1091 took 3.211 s before the dwell adjustment. Full suite before that adjustment passed 1,781 app and 3,223 shared tests. The final build passed architecture, both debug APKs, 593 focused tests and 3,223 shared tests. Unit coverage includes reverse requests during preparation, missing bindings and the race with the complete queue.
+
 ## Native host extraction after the book-wide stream
 
 ```mermaid

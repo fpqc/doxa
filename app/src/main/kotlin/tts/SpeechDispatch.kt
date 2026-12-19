@@ -4,17 +4,35 @@ import io.github.fpqc.doxa.paginatedreader.SpeechMask
 import io.github.fpqc.doxa.paginatedreader.TtsChunk
 import io.github.fpqc.doxa.shared.ReaderTtsReplacementPreferences
 import io.github.fpqc.doxa.withTtsReplacements
+import kotlinx.coroutines.CompletableDeferred
+import kotlinx.coroutines.channels.Channel
+import kotlinx.coroutines.selects.select
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.first
 
-// Only immutable units and a completion signal cross into the service. The
-// producer belongs to the layout. No callback here can keep the reader alive.
+internal class SpeechNeighbour(val source: Int, val direction: Int) {
+    val reply = CompletableDeferred<SpeechDispatch.Update?>()
+}
+
+// The service requests neighbours by source index. Layout disposal closes the
+// request channel and completes the signal without passing a paginator to the service.
 internal class StartingSpeech(
     units: List<TtsChunk>,
     val layout: Any,
-    val completion: kotlinx.coroutines.CompletableDeferred<SpeechDispatch.Update?>,
-    val sourceCount: Int
-) : List<TtsChunk> by units
+    val completion: CompletableDeferred<SpeechDispatch.Update?>,
+    val sourceCount: Int,
+    val requests: Channel<SpeechNeighbour>? = null
+) : List<TtsChunk> by units {
+    suspend fun successor(direction: Int): SpeechDispatch.Update? {
+        if (completion.isCompleted || requests == null) return completion.await()
+        val request = SpeechNeighbour(requireNotNull(first().sourceIndex), direction)
+        if (requests.trySend(request).isFailure) return completion.await()
+        return select {
+            completion.onAwait { it }
+            request.reply.onAwait { it }
+        } ?: completion.await()
+    }
+}
 
 /** Main-looper handoff. The service keeps playing its current audio. A new
  * projection can replace the successor only at a dispatch boundary. */
@@ -30,7 +48,7 @@ internal class SpeechDispatch(val book: String, private var currentMasks: Set<Sp
     val masks get() = currentMasks
     fun accepted(units: List<TtsChunk>) {
         units.firstOrNull()?.masks?.let { currentMasks = it }
-        starting = null
+        starting = units as? StartingSpeech
         update = null
         fenced = false
     }
@@ -82,13 +100,15 @@ internal class SpeechDispatch(val book: String, private var currentMasks: Set<Sp
     }
 
     // Never stall a successor inside the ready document. At its edge the
-    // complete stream is required, even for reverse navigation.
-    suspend fun await(edge: Boolean = false): Boolean {
+    // reader can supply an adjacent window before the complete stream.
+    suspend fun await(edge: Boolean = false, direction: Int = 1): Boolean {
         val pending = starting
         if (pending != null && (edge || pending.completion.isCompleted)) {
-            val full = pending.completion.await()
+            val full = pending.successor(direction)
             if (starting === pending) {
                 if (full != null) update = full else if (edge) return false
+            } else if (starting != null) {
+                return false
             }
         }
         while (loading.value) loading.first { !it }

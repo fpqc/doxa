@@ -88,7 +88,7 @@ internal class ReaderSpeechBook(private val paginator: BookPaginator, private va
                 null
             }
             if (!current()) return null
-            if (window != null) return window.extendInBackground(scope, identity, documents.size, preferences, bookId) {
+            if (window != null) return window.extendInBackground(scope, identity, documents.size, preferences, bookId, paginator) {
                 prepare { scope.isActive }?.second
             }.takeIf { current() }
         }

@@ -1323,7 +1323,7 @@ class TtsPlaybackManager(
     ): Int? {
         val gate = dispatch ?: return resolveTtsChunkSkipTarget(index, textChunks.size, direction) ?: textChunks.size
         val current = textChunks.getOrNull(index) ?: return null
-        val ready = gate.await(edge = index + direction !in textChunks.indices)
+        val ready = gate.await(edge = index + direction !in textChunks.indices, direction = direction)
         if (dispatch !== gate || !isPlaybackGenerationActive(generation) || bookId != gate.book || !currentItem()) return null
         if (!ready) {
             if (isDirectLocalPlayback()) pauseLocalSpeech() else player.pause()
@@ -1334,7 +1334,7 @@ class TtsPlaybackManager(
         if (move.index in move.units.indices) {
             textChunks = move.units
             gate.accepted(textChunks)
-            if (gate.masks.isEmpty()) dispatch = null
+            if (gate.masks.isEmpty() && textChunks !is StartingSpeech) dispatch = null
         }
         return move.index.takeIf { it in move.units.indices } ?: textChunks.size
     }

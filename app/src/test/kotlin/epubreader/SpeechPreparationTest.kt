@@ -39,6 +39,22 @@ class SpeechPreparationTest {
         assertEquals(1, builds)
     }
 
+    @Test fun adjacentSpeechCrossesSilentFilesButNeverGuessesAtMissingBindings() = runBlocking {
+        val text = listOf(io.github.fpqc.doxa.paginatedreader.TtsChunk("ok", "", 0))
+        for (direction in listOf(1, -1)) {
+            val request = io.github.fpqc.doxa.tts.SpeechNeighbour(if (direction == 1) 0 else 3, direction)
+            val visits = mutableListOf<Int>()
+            assertEquals(text, adjacentSpeech(request, 4, { true }) {
+                visits.add(it)
+                if (it in 1..2) emptyList() else text
+            })
+            assertEquals(if (direction == 1) listOf(1,2,3) else listOf(2,1,0), visits)
+            assertNull(adjacentSpeech(request, 4, { true }) { if (it in 1..2) null else text })
+            var live = true
+            assertNull(adjacentSpeech(request, 4, { live }) { live = false; text })
+        }
+    }
+
     @Test fun failedPreparationCanRetry() = runBlocking {
         var attempts = 0
         val prep = SpeechPreparation(this) { if (++attempts == 1) null else 7 }

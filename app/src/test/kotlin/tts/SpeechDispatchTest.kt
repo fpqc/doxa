@@ -44,6 +44,32 @@ class SpeechDispatchTest {
         assertNull(gate.move(next, 1))
     }
 
+    @Test fun shortDocumentsCanAdvanceAndReverseBeforeTheBookIsReady() = runBlocking {
+        val signal = kotlinx.coroutines.CompletableDeferred<SpeechDispatch.Update?>()
+        val requests = kotlinx.coroutines.channels.Channel<SpeechNeighbour>(1)
+        fun window(chunk: TtsChunk) = StartingSpeech(listOf(chunk), Any(), signal, 4, requests)
+        val after = c.copy(sentenceId = 3L shl 32)
+        val gate = requireNotNull(SpeechDispatch.forStream("book", window(a)))
+        for (direction in listOf(1, -1)) {
+            val step = async { gate.await(edge = true, direction = direction) }
+            val request = requests.receive()
+            assertEquals(direction, request.direction)
+            assertEquals(if (direction == 1) 0 else 3, request.source)
+            val dest = if (direction == 1) after else a
+            request.reply.complete(SpeechDispatch.Update(window(dest), ReaderTtsReplacementPreferences()))
+            assertTrue(step.await())
+            val move = requireNotNull(gate.move(if (direction == 1) a else after, direction))
+            assertEquals(dest, move.units[move.index])
+            gate.accepted(move.units)
+        }
+        assertFalse(signal.isCompleted)
+        val final = async { gate.await(edge = true) }
+        requests.receive()
+        signal.complete(update(a, after))
+        assertTrue(final.await())
+        assertEquals(1, gate.move(a, 1)?.index)
+    }
+
     @Test fun failedBackgroundPreparationIsNotEndOfBook() = runBlocking {
         val signal = kotlinx.coroutines.CompletableDeferred<SpeechDispatch.Update?>()
         val window = StartingSpeech(listOf(a,b), Any(), signal, 2)

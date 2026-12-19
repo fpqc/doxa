@@ -21,6 +21,18 @@ class EpubSpeechPagesTest {
     }
 
 
+    @androidx.annotation.OptIn(androidx.media3.common.util.UnstableApi::class)
+    @Test fun automaticIllustrationsStillDwellWhileANewSourceIsBuffering() {
+        val pending = io.github.fpqc.doxa.tts.TtsPlaybackManager.TtsState(
+            playbackSource = "READER", bookStream = true, isLoading = true, isPlaying = false
+        )
+        assertTrue(pending.advancingSpeech())
+        assertTrue(pending.copy(isLoading = false, isPlaying = true).advancingSpeech())
+        assertFalse(pending.copy(isLoading = false).advancingSpeech())
+        assertFalse(pending.copy(sessionEndedByStop = true).advancingSpeech())
+        assertFalse(pending.copy(sessionFinished = true).advancingSpeech())
+    }
+
     @Test fun browsingDetachesUntilReturnEvenAcrossChunkAndFileChanges() {
         var view = SpeechViewport.Attached
         assertTrue(view.follows(false))

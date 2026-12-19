@@ -48,6 +48,12 @@ fun saveTtsMode(context: Context, mode: TtsMode) {
     prefs.edit { putString(TTS_MODE_KEY, mode.name) }
 }
 
+// A new document can publish its cursor before Android starts that utterance.
+// The follow effect is keyed by the cursor, so it will not run again on ready.
+@OptIn(UnstableApi::class)
+internal fun TtsPlaybackManager.TtsState.advancingSpeech() =
+    !sessionFinished && !sessionEndedByStop && (isPlaying || (bookStream && isLoading))
+
 @OptIn(UnstableApi::class)
 internal fun TtsPlaybackManager.TtsState.isReaderStream(id: String?): Boolean =
     bookStream && playbackSource == "READER" && bookId == id

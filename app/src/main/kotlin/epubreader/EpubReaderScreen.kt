@@ -1766,7 +1766,7 @@ internal fun EpubReaderHost(
         beforeFollow = follow@{ target ->
             val from = paginatedPagerState.currentPage
             val book = paginator as? BookPaginator ?: return@follow true
-            if (target <= from + 1 || !ttsState.isPlaying || !automaticSpeechActive()) return@follow true
+            if (target <= from + 1 || !ttsState.advancingSpeech() || !automaticSpeechActive()) return@follow true
             val request = ReaderSpeechRequests.current()
             var paused = false
             val active = { ReaderSpeechRequests.valid(request) && automaticSpeechActive() }
