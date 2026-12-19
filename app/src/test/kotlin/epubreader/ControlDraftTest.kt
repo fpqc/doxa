@@ -13,6 +13,25 @@ class ControlDraftTest {
     private val c = ReaderTool.BRIGHTNESS.control
     private val space = BarSpace(12, 7)
 
+    @Test fun insertionUsesRepackedRowCentresAndScrollOrigin() {
+        val a = Control("a")
+        val b = Control("b")
+        val wide = Control("wide")
+        val p = Place.SHADE
+        val drag = ControlDraft(ControlLayout(Place.entries.associateWith {
+            if (it == p) listOf(a, wide, b) else emptyList()
+        }, setOf(wide)))
+        drag.bounds[ControlSlot(p)] = Rect(0f, 0f, 216f, 300f)
+        drag.bounds[ControlSlot(p, a)] = Rect(8f, 8f, 104f, 80f)
+        fun locate(x: Float, y: Float) = drag.locate(b, Offset(x, y), space)?.index
+        assertEquals(1, locate(155f, 44f))
+        assertEquals(2, locate(55f, 198f))
+        drag.rtl = true
+        assertEquals(1, locate(55f, 44f))
+        drag.bounds[ControlSlot(p, a)] = Rect(8f, -148f, 104f, -76f)
+        assertEquals(2, locate(155f, 44f))
+    }
+
     @Test fun cancelDoesNotCommitADrag() {
         d.grabbed = c
         d.target = Placement(Place.TOP, 0)
@@ -68,6 +87,8 @@ class ControlDraftTest {
         val toc = ReaderTool.TOC.control
         d.bounds[ControlSlot(bar, toc)] = Rect(120f, 100f, 168f, 148f)
         assertNull(d.locate(c, Offset(60f, 110f), full))
+        assertEquals(toc, d.locate(c, Offset(174f, 92f), full)?.swap)
+        assertNull(d.locate(c, Offset(174f, 84f), full))
         d.grabbed = c
         d.target = d.locate(c, Offset(140f, 123f), full)
         assertEquals(toc, d.target?.swap)

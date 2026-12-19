@@ -31,6 +31,7 @@ import androidx.compose.foundation.relocation.BringIntoViewRequester
 import androidx.compose.foundation.relocation.bringIntoViewRequester
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.input.pointer.pointerInput
+import androidx.compose.ui.layout.positionInRoot
 import androidx.compose.ui.layout.boundsInRoot
 import androidx.compose.ui.layout.onGloballyPositioned
 import androidx.compose.ui.text.style.TextAlign
@@ -49,7 +50,10 @@ private fun Place.title() = stringResource(when (this) {
 private fun Modifier.destination(d: ControlDraft, p: Place, item: Control? = null): Modifier {
     val slot = ControlSlot(p, item)
     DisposableEffect(slot, d) { onDispose { d.bounds.remove(slot) } }
-    return onGloballyPositioned { d.bounds[slot] = it.boundsInRoot() }
+    return onGloballyPositioned {
+        d.bounds[slot] = if (item == null || p == Place.TOP || p == Place.BOTTOM) it.boundsInRoot()
+            else androidx.compose.ui.geometry.Rect(it.positionInRoot(), it.size.toSize())
+    }
 }
 
 @Composable
@@ -371,6 +375,9 @@ internal fun ControlEditor(
 internal fun EditorContent(
     title: String, current: ControlPanel, space: BarSpace, d: ControlDraft, cancel: () -> Unit, commit: () -> Unit,
 ) {
+    val density = LocalDensity.current.density
+    val rtl = LocalLayoutDirection.current == LayoutDirection.Rtl
+    SideEffect { d.density = density; d.rtl = rtl }
     val editorName = stringResource(R.string.qs_edit)
     Surface(Modifier.fillMaxSize().semantics { paneTitle = editorName }) {
         BoxWithConstraints(Modifier.fillMaxSize()) {
