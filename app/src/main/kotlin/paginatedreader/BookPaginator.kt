@@ -250,11 +250,18 @@ class BookPaginator(
     @Volatile
     private var disposed = false
 
+    // The initial work queue is distinct from later on-demand page loads.
+    @Volatile private var initialWorkScheduled = false
+    internal var preparingPageCounts by mutableStateOf(true)
+        private set
     private val measurement = PaginationMeasurement()
     private fun reportFinalCounts() {
-        if (!isDisposed() && finalizedChapterCounts.size == chapters.size &&
-            paginationQueue.isEmpty() && chaptersBeingProcessed.isEmpty()
-        ) measurement.ready()
+        if (isDisposed() || !initialWorkScheduled || paginationQueue.isNotEmpty() ||
+            chaptersBeingProcessed.isNotEmpty()) return
+        if (finalizedChapterCounts.size == chapters.size) {
+            preparingPageCounts = false
+            measurement.ready()
+        }
     }
 
     override fun dispose() {
@@ -299,6 +306,7 @@ class BookPaginator(
 
                 if (chapters.isEmpty()) {
                     totalPageCount = 0
+                    preparingPageCounts = false
                     pageCountsAreAccurate = true
                     isLoading = false
                     Timber.w("Paginator initialized with no chapters. Skipping pagination startup.")
@@ -354,6 +362,7 @@ class BookPaginator(
                         triggerPagination(chapter, PRIORITY_LOW)
                     }
                 }
+                initialWorkScheduled = true
                 reportFinalCounts()
                 Timber.i("Paginator initialized. UI is ready.")
             }
@@ -1203,6 +1212,8 @@ class BookPaginator(
             } finally {
                 request?.let {
                     chaptersBeingProcessed.remove(it.chapterIndex)
+                    // A failed file must not strand the user behind a loading indicator.
+                    if (initialWorkScheduled && paginationQueue.isEmpty()) preparingPageCounts = false
                     reportFinalCounts()
                     Timber.d("Worker: Chapter ${it.chapterIndex} removed from processing set.")
                 }
@@ -1225,15 +1236,7 @@ class BookPaginator(
         val estimatedPageCount = chapterPageCounts[chapterIndex] ?: actualPageCount
         val difference = actualPageCount - estimatedPageCount
 
-        if (difference == 0) {
-            Timber.tag(TAG_STABLE_PAGE_NAV).d(
-                "page_count_noop chapter=$chapterIndex count=$actualPageCount currentUserChapter=${currentUserChapterIndex.value}"
-            )
-            if (!pageCountsAreAccurate && finalizedChapterCounts.add(chapterIndex)) {
-                DurablePaginationCacheWriteScope.launch { updateAndSaveConfigurationCache() }
-            }
-            return
-        }
+        if (difference == 0) return
 
         // Update the specific chapter
         chapterPageCounts[chapterIndex] = actualPageCount
@@ -1313,7 +1316,6 @@ class BookPaginator(
 
     override fun getPageContent(pageIndex: Int): Page? {
         if (isDisposed()) return null
-        Timber.v("getPageContent requested for pageIndex $pageIndex")
         val chapterIndex = findChapterIndexForPage(pageIndex)
         if (chapterIndex == null) {
             Timber.w("getPageContent: Could not find chapter for pageIndex $pageIndex.")
@@ -1323,7 +1325,6 @@ class BookPaginator(
         val chapterPages = pageCache[chapterIndex]
         if (chapterPages != null) {
             val pageInChapterIndex = pageIndex - (chapterStartPageIndices[chapterIndex] ?: 0)
-            Timber.v("getPageContent: Cache HIT for page $pageIndex (Chapter $chapterIndex, PageInChapter $pageInChapterIndex).")
             prefetchChapters(chapterIndex)
             return chapterPages.getOrNull(pageInChapterIndex)
         } else {
@@ -1554,11 +1555,9 @@ class BookPaginator(
             return
         }
         if (pageCache[chapterIndex] != null) {
-            Timber.v("Trigger: Chapter $chapterIndex is already in cache. Ignoring.")
             return
         }
         if (chaptersBeingProcessed.contains(chapterIndex)) {
-            Timber.v("Trigger: Chapter $chapterIndex is already being processed. Ignoring.")
             return
         }
 
@@ -1570,8 +1569,6 @@ class BookPaginator(
                     Timber.d("Upgrading priority for queued chapter $chapterIndex from ${existingRequest.priority} to $priority")
                     paginationQueue.remove(existingRequest)
                     paginationQueue.offer(PaginationRequest(chapterIndex, priority))
-                } else {
-                    Timber.v("Trigger: Chapter $chapterIndex already in queue with same or higher priority. Ignoring.")
                 }
             } else {
                 Timber.d("Queued chapter $chapterIndex for pagination with priority $priority.")
@@ -1582,7 +1579,6 @@ class BookPaginator(
 
     private fun prefetchChapters(currentChapterIndex: Int) {
         if (isDisposed()) return
-        Timber.v("Prefetching chapters around index $currentChapterIndex.")
         for (offset in 1..2) {
             val nextChapterIndex = currentChapterIndex + offset
             if (nextChapterIndex < chapters.size) {

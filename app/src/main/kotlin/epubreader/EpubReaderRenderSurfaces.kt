@@ -678,12 +678,17 @@ internal fun EpubRenderState.EpubReaderRenderSurfaces(
                                 },
                                 chapterHighlightIndexes = chapterHighlightIndexes
                             )
-                            if (!isPagerInitialized) {
+                            if (!isPagerInitialized || navigation.isPaginatedReconfigurationRestoring) {
                                 Box(
                                     modifier = Modifier.fillMaxSize(),
                                     contentAlignment = Alignment.Center
                                 ) {
-                                    CircularProgressIndicator()
+                                    androidx.compose.foundation.layout.Column(
+                                        horizontalAlignment = Alignment.CenterHorizontally
+                                    ) {
+                                        CircularProgressIndicator()
+                                        Text(stringResource(R.string.loading_page), Modifier.padding(top = 12.dp))
+                                    }
                                 }
                             }
                         }

@@ -937,9 +937,13 @@ internal fun EpubReaderHost(
     }
     val search = rememberBookSearch(readerCacheBookId, scope, epubSearcher)
     val searchState = search.state
+    val pageWaitState = if (currentRenderMode == RenderMode.PAGINATED) pageWait(
+        isPagerInitialized, navigation.isPaginatedReconfigurationRestoring,
+        (paginator as? BookPaginator)?.preparingPageCounts == true
+    ) else PageWait.NONE
     val isEpubSliderReady = when {
         isNativeVerticalMode -> nativeVerticalTotalPages > 0
-        else -> paginatedPagerState.pageCount > 0
+        else -> pageWaitState == PageWait.NONE && paginatedPagerState.pageCount > 0
     }
     val pageOverviewOpen = currentRenderMode == RenderMode.PAGINATED && showBars &&
         !navigation.showFormatAdjustmentBars
@@ -3483,6 +3487,13 @@ internal fun EpubReaderHost(
                 },
             )
 
+            if (pageWaitState == PageWait.COUNTING && isPageSliderVisible && showBars &&
+                !navigation.showFormatAdjustmentBars
+            ) {
+                androidx.compose.material3.LinearProgressIndicator(
+                    Modifier.align(Alignment.BottomCenter).padding(bottom = paddingAboveJumpBar).fillMaxWidth()
+                )
+            }
             EpubReaderPageSliderLayer(
                 returnPage = returnBookPage.takeIf { pageOverviewOpen },
                 returnImage = overviewReturn?.thumbnail,

@@ -5,6 +5,16 @@ import org.junit.Assert.assertTrue
 import org.junit.Test
 
 class EpubPaginatedOpenStateTest {
+    @Test
+    fun `anchor restoration takes precedence over counting and seeking waits for both`() {
+        for (counting in listOf(false, true)) {
+            org.junit.Assert.assertEquals(PageWait.RESTORING, pageWait(false, false, counting))
+            org.junit.Assert.assertEquals(PageWait.RESTORING, pageWait(true, true, counting))
+        }
+        org.junit.Assert.assertEquals(PageWait.COUNTING, pageWait(true, false, true))
+        org.junit.Assert.assertEquals(PageWait.NONE, pageWait(true, false, false))
+    }
+
 
     @Test
     fun `paginated position save waits for initialized stable pager`() {

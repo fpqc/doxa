@@ -2,6 +2,14 @@ package io.github.fpqc.doxa.epubreader
 
 internal const val TAG_EPUB_PAGINATED_OPEN_DIAG = "EpubPaginatedOpenDiag"
 
+internal enum class PageWait { RESTORING, COUNTING, NONE }
+
+internal fun pageWait(initialized: Boolean, restoring: Boolean, counting: Boolean) = when {
+    !initialized || restoring -> PageWait.RESTORING
+    counting -> PageWait.COUNTING
+    else -> PageWait.NONE
+}
+
 internal fun shouldSavePaginatedOpenPosition(
     isPaginatedMode: Boolean,
     hasPaginator: Boolean,
