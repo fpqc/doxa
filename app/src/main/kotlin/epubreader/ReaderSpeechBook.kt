@@ -30,7 +30,7 @@ internal class SpeechPreparation<T : Any>(private val scope: CoroutineScope, pri
         }
     }.also { task = it }
 
-    fun prime() { shared() }
+    val ready get() = synchronized(this) { task?.isCompleted == true }
 
     suspend fun await(current: () -> Boolean): T? {
         if (!current()) return null
@@ -56,7 +56,7 @@ internal class ReaderSpeechBook(private val paginator: BookPaginator, private va
 
     private suspend fun prepare(current: () -> Boolean) = assembly.await(current)
 
-    fun prime() = assembly.prime()
+    val identity = Any()
 
     suspend fun project(current: () -> Boolean) = prepare(current)?.second?.units
 
@@ -73,10 +73,25 @@ internal class ReaderSpeechBook(private val paginator: BookPaginator, private va
 
     suspend fun start(
         request: Long, source: Int, page: Int?, cfi: String?, offset: Int, whole: Boolean,
-        preferences: ReaderTtsReplacementPreferences, bookId: String
+        preferences: ReaderTtsReplacementPreferences, bookId: String, local: Boolean
     ): EpubSpeechStart? {
         val current = { ReaderSpeechRequests.valid(request) }
         if (!current()) return null
+        val documents = paginator.layoutSources?.documents
+        if (local && !assembly.ready && documents != null) {
+            val window = try {
+                paginator.speechWindow(source, page, cfi, offset, whole, current)
+            } catch (cancel: CancellationException) {
+                throw cancel
+            } catch (failure: Exception) {
+                timber.log.Timber.w(failure, "Speech window unavailable")
+                null
+            }
+            if (!current()) return null
+            if (window != null) return window.extendInBackground(scope, identity, documents.size, preferences, bookId) {
+                prepare { scope.isActive }?.second
+            }.takeIf { current() }
+        }
         val (speech, stream) = prepare(current) ?: return null
         val start = withContext(Dispatchers.Default) {
             if (!current()) return@withContext null

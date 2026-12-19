@@ -1028,12 +1028,13 @@ fun TtsOverlayControls(
             chapterLabel?.takeIf { it != miniBarTitle }
         ).joinToString(" - ")
     }
+    val dispatch = io.github.fpqc.doxa.tts.SpeechDispatch.session.value?.takeIf { it.book == ttsState.bookId }
     val canSkipPreviousChunk = !ttsState.isLoading &&
-        ttsState.currentChunkIndex > 0 &&
+        (ttsState.currentChunkIndex > 0 || dispatch?.canExtend(-1) == true) &&
         ttsState.totalChunks > 0
     val canSkipNextChunk = !ttsState.isLoading &&
         ttsState.currentChunkIndex >= 0 &&
-        ttsState.currentChunkIndex < ttsState.totalChunks - 1
+        (ttsState.currentChunkIndex < ttsState.totalChunks - 1 || dispatch?.canExtend(1) == true)
 
     val saveAndApply = {
         saveTtsSpeechRate(context, rate)

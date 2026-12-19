@@ -12,6 +12,16 @@ class SourceTocTest {
             entries(nav), entries(ncx)) { anchors.asSequence() }
     }
 
+    @Test fun startupResolvesOnlyCurrentAndInheritedMarkers() = kotlinx.coroutines.runBlocking {
+        val files = List(100) { SourceDocument(it, "f$it", "file $it") }
+        val nav = files.filter { it.index % 2 == 0 }.reversed().map { EpubTocEntry(it.title, it.path, "middle", 0) }
+        val reads = mutableSetOf<Int>()
+        val toc = SourceToc.window(SourceSpine(files, nav), 50) { reads.add(it); mapOf("middle" to 12) }
+        assertEquals(setOf(48, 50), reads)
+        assertEquals("file 48", toc.active(SourcePoint(50, 11))?.title)
+        assertEquals("file 50", toc.active(SourcePoint(50, 12))?.title)
+    }
+
     @Test fun orderDoesNotRequireLengthsOrOverflowAtEndOfLargeDocument() {
         assertTrue(SourcePoint(0, Int.MAX_VALUE) < SourcePoint(1, 0))
         assertTrue(SourcePoint(Int.MAX_VALUE, Int.MAX_VALUE).ordinal > 0)

@@ -60,6 +60,24 @@ internal class SourceToc private constructor(val rows: List<TocSection>) {
     }
 
     companion object {
+        /** A window needs its own markers and the last section inherited
+         * from an earlier document. Do not resolve unrelated fragments. */
+        suspend fun window(
+            spine: SourceSpine, index: Int, anchors: suspend (Int) -> Map<String, Int>
+        ): SourceToc {
+            val paths = spine.navigation.mapTo(mutableSetOf()) { it.absolutePath }
+            val previous = spine.files.asSequence().take(index)
+                .distinctBy { it.path }.lastOrNull { it.index < index && it.path in paths }?.index
+            val needed = setOfNotNull(index, previous)
+            val resolved = mutableMapOf<Int, Map<String, Int>>()
+            val fragments = spine.navigation.filter { !it.fragmentId.isNullOrBlank() }.map { it.absolutePath }.toSet()
+            for (i in needed) if (spine.files[i].path in fragments) resolved[i] = anchors(i)
+            val toc = resolve(spine.files, spine.navigation, emptyList()) {
+                resolved[it.index].orEmpty().asSequence().map { entry -> entry.toPair() }
+            }
+            return SourceToc(toc.rows.filter { it.start.sourceIndex in needed })
+        }
+
         /** Input paths are archive-absolute, decoded by the package parser.
          * Anchors are offsets in source order, supplied by the text producer.
          * Resolve each referenced file once and retain only its TOC targets. */

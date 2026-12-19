@@ -19,6 +19,52 @@ class SpeechDispatchTest {
     private fun update(vararg units: TtsChunk) =
         SpeechDispatch.Update(units.toList(), ReaderTtsReplacementPreferences())
 
+    @Test fun readyDocumentPlaysWhileTheBookLoadsAndJoinsInBothDirections() = runBlocking {
+        val signal = kotlinx.coroutines.CompletableDeferred<SpeechDispatch.Update?>()
+        val here = a.copy(sentenceId = 1L shl 32)
+        val next = b.copy(sentenceId = (1L shl 32) + 5)
+        val after = c.copy(sentenceId = 2L shl 32)
+        val window = StartingSpeech(listOf(here, next), Any(), signal, 3)
+        val gate = requireNotNull(SpeechDispatch.forStream("book", window))
+        assertTrue(gate.await())
+        assertNull(gate.move(here, 1))
+        assertTrue(gate.canExtend(-1))
+        assertTrue(gate.canExtend(1))
+        val boundary = async { gate.await(edge = true) }
+        yield()
+        assertFalse(boundary.isCompleted)
+        signal.complete(update(a, here, next, after))
+        assertTrue(boundary.await())
+        assertEquals(0, gate.move(here, -1)?.index)
+        assertEquals(2, gate.move(here, 1)?.index)
+        val move = requireNotNull(gate.move(next, 1))
+        assertEquals(3, move.index)
+        gate.accepted(move.units)
+        assertFalse(gate.canExtend(1))
+        assertNull(gate.move(next, 1))
+    }
+
+    @Test fun failedBackgroundPreparationIsNotEndOfBook() = runBlocking {
+        val signal = kotlinx.coroutines.CompletableDeferred<SpeechDispatch.Update?>()
+        val window = StartingSpeech(listOf(a,b), Any(), signal, 2)
+        val gate = requireNotNull(SpeechDispatch.forStream("book", window))
+        signal.complete(null)
+        assertTrue(gate.await())
+        assertFalse(gate.await(edge = true))
+    }
+
+    @Test fun aNewLayoutSupersedesThePendingBook() = runBlocking {
+        val signal = kotlinx.coroutines.CompletableDeferred<SpeechDispatch.Update?>()
+        val window = StartingSpeech(listOf(a), Any(), signal, 2)
+        val gate = requireNotNull(SpeechDispatch.forStream("book", window))
+        val pending = async { gate.await(edge = true) }
+        yield()
+        gate.finish(gate.begin(), update(a, c))
+        signal.complete(update(a, b))
+        assertTrue(pending.await())
+        assertEquals(c, gate.move(a, 1)?.units?.last())
+    }
+
     @Test fun cloudPlaylistKeepsTheDecoderButRejectsReorderedAudioAfterResize() {
         val playlist = mutableListOf(a, b)
         dispatch.onFence = { playlist.subList(1, playlist.size).clear() }

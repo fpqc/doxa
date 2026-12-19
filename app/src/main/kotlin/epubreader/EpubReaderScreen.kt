@@ -1458,7 +1458,6 @@ internal fun EpubReaderHost(
         val currentPage = if (syncSpeechOnTurn && currentRenderMode == RenderMode.PAGINATED) {
             val page = destinationPage ?: currentSpreadFirstBookPage()
             val active = { ReaderSpeechRequests.valid(request) && paginator === bookPaginator }
-            if (destinationPage == null) speech.prime()
             speechLanding(bookPageToSpread(page), EpubPageSpread.spreadCount(bookPaginator.totalPageCount, isTwoPageSpread),
                 destinationPage == null, active, { bookPaginator.firstSpeechOnSpread(it, isTwoPageSpread) },
                 paginatedJump::toSpread) ?: run {
@@ -1477,7 +1476,8 @@ internal fun EpubReaderHost(
         if (chapterIndex != null) {
             val cfi = nativeStartLocator?.let { locatorConverter.getCfiFromLocator(epubBook, it, bookId) }
             val start = speech.start(request, chapterIndex, currentPage, cfi,
-                nativeStartLocator?.charOffset ?: 0, wholeVisibleChunk, ttsReplacementPreferences, bookId)
+                nativeStartLocator?.charOffset ?: 0, wholeVisibleChunk, ttsReplacementPreferences, bookId,
+                prefs.currentTtsMode == TtsPlaybackManager.TtsMode.BASE)
                 ?: return@prepareStart false
             if (!ReaderSpeechRequests.valid(request) || listenUi.readAloudBlocked ||
                 paginator !== bookPaginator) return@prepareStart false
@@ -1597,7 +1597,8 @@ internal fun EpubReaderHost(
                         chapterIndexOverride ?: currentChapterInPaginatedMode ?: return@prepareStart false
                     }
                     val start = speechBook?.start(request, chapterIndex, null, baseCfi,
-                        startOffset, wholeChunk, ttsReplacementPreferences, bookId) ?: return@prepareStart false
+                        startOffset, wholeChunk, ttsReplacementPreferences, bookId,
+                    prefs.currentTtsMode == TtsPlaybackManager.TtsMode.BASE) ?: return@prepareStart false
                     if (paginator !== bookPaginator) return@prepareStart false
                     if (wholeChunk && (!isActiveReaderTtsForCurrentBook() ||
                             ttsState.sessionEndedByStop || ttsState.sessionFinished)) return@prepareStart false

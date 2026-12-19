@@ -6,7 +6,11 @@ In paginated Sync, explicit Play probes forward across confirmed silent spreads 
 
 Pixel 8 Pro Test, debug, local speech on a private 265-file EPUB. Queue #1071 restarted on the cover, jumped without a turn and highlighted the first heading. #1073-1074 repeated on fresh import with a distinct ZIP comment. Both started at chunk zero. Discard #1070 because duplicate detection restored page two. The engine started roughly 20 seconds after the restarted request and 73 seconds on fresh import. These are diagnostic observations, not matched benchmarks. Architecture, both debug builds, 1,774 app and 3,223 shared tests passed. The cache deletion regression test requires revalidation after suspended layout work.
 
-**Follow-up for speech startup.** The existing service expects a complete indexed list. Even after the visible page is ready, prepareSourceBook verifies every file against live pagination, then BookUtterances assembles all 38,006 units in this example. Investigate starting from a verified prefix while extending the queue without invalidating source IDs, skip, sleep boundaries or Sync. Measure first audio separately from landing. Do not assume a missing binding means silence.
+### Progressive local speech startup
+
+Build the first queue from the requested document using its live pagination, source projection, inherited and inline TOC markers, normal grouping and replacements. A partial queue has no book progress percentage. Continue preparing the verified stream in the layout scope. At an utterance boundary remap by source range, release the temporary queue and restore normal lookahead when there are no dynamic masks. Reflow supersedes a pending handoff. A failed binding uses full preparation. Cloud keeps the original full queue because prefetched audio has index-based identities.
+
+Pixel 8 Pro Test, local engine, same Arc 4 cover. Fresh import #1083 started at chunk zero in 3.667 s with 170 units. Reopen #1085 started in 2.898 s. The trace advanced from 0 through 16 in sequence and paused at 16/38006 after the handoff. Times measure input command to engine start in debug, one observation each. The restart included the scoped TOC lookup. Tests cover reflow, stale and failed work, earlier chapter titles, continuation offsets, normal grouping and forward/reverse joins. Architecture, both debug builds, 590 focused app and 3,223 shared host tests passed.
 
 ## Native host extraction after the book-wide stream
 

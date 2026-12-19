@@ -22,7 +22,10 @@ internal class LayoutSources(
     private val targets = spine.navigation.mapNotNull { it.fragmentId?.takeIf(String::isNotBlank) }.toSet()
     private val summaries = arrayOfNulls<Pair<Int, Map<String, Int>>>(files.size)
     private val tocLock = Mutex()
-    private var sections: SourceToc? = null
+    @Volatile private var sections: SourceToc? = null
+
+    suspend fun speechToc(index: Int): SourceToc =
+        sections ?: SourceToc.window(spine, index) { summary(it).second }
 
     suspend fun toc(): SourceToc = tocLock.withLock {
         sections ?: run {

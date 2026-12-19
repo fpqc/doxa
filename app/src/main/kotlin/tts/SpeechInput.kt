@@ -9,7 +9,7 @@ import io.github.fpqc.doxa.paginatedreader.TtsChunk
 private const val INPUT = "doxa.speech.input"
 
 internal class SpeechInput(chunks: List<TtsChunk>) : Binder() {
-    val units = chunks.map {
+    val units = if (chunks is StartingSpeech) chunks else chunks.map {
         if (it.spokenText.isBlank()) it.copy(spokenText = it.text) else it
     }
 }

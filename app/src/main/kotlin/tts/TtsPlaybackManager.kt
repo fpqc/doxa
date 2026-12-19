@@ -812,7 +812,7 @@ class TtsPlaybackManager(
         } else currentChunkIndexFromPlayer()
             .takeIf { it != C.INDEX_UNSET }
             ?: _ttsState.value.currentChunkIndex
-        return resolveTtsChunkSkipTarget(currentIndex, textChunks.size, direction) != null
+        return resolveTtsChunkSkipTarget(currentIndex, textChunks.size, direction) != null || dispatch?.canExtend(direction) == true
     }
 
     private fun fenceCloudSpeech() {
@@ -1323,7 +1323,7 @@ class TtsPlaybackManager(
     ): Int? {
         val gate = dispatch ?: return resolveTtsChunkSkipTarget(index, textChunks.size, direction) ?: textChunks.size
         val current = textChunks.getOrNull(index) ?: return null
-        val ready = gate.await()
+        val ready = gate.await(edge = index + direction !in textChunks.indices)
         if (dispatch !== gate || !isPlaybackGenerationActive(generation) || bookId != gate.book || !currentItem()) return null
         if (!ready) {
             if (isDirectLocalPlayback()) pauseLocalSpeech() else player.pause()
@@ -1334,15 +1334,17 @@ class TtsPlaybackManager(
         if (move.index in move.units.indices) {
             textChunks = move.units
             gate.accepted(textChunks)
+            if (gate.masks.isEmpty()) dispatch = null
         }
         return move.index.takeIf { it in move.units.indices } ?: textChunks.size
     }
 
     private fun handleLocalChunkDone(utterance: LocalTtsUtterance) {
         scope.launch(Dispatchers.Main.immediate) {
+            val queued = dispatch == null
             val next = projectedDestination(utterance.chunkIndex, 1, utterance.generation) ?: return@launch
             if (next !in textChunks.indices) completeLocalSpeech()
-            else if (dispatch == null) enqueueLocalLookahead(utterance.generation)
+            else if (queued) enqueueLocalLookahead(utterance.generation)
             else startLocalChunk(next, 0, advancePlaybackGeneration())
         }
     }
@@ -1812,6 +1814,7 @@ class TtsPlaybackManager(
     }
 
     private fun calculateBookProgressPercent(chunkIndex: Int): Int? {
+        if (textChunks is StartingSpeech) return null
         if (textChunks.firstOrNull()?.sentenceId != null) {
             return (100.0 * (chunkIndex + 1).coerceIn(0, textChunks.size) / textChunks.size).roundToInt()
         }
@@ -3059,7 +3062,7 @@ class TtsPlaybackManager(
             currentChunkIndex = state.currentChunkIndex,
             totalChunks = state.totalChunks,
             direction = -1
-        ) != null
+        ) != null || dispatch?.canExtend(-1) == true
         return CommandButton.Builder(CommandButton.ICON_PREVIOUS)
             .setDisplayName(appContext.getString(R.string.content_desc_tts_previous_chunk))
             .setSessionCommand(SKIP_TO_PREVIOUS_TTS_CHUNK_COMMAND)
@@ -3074,7 +3077,7 @@ class TtsPlaybackManager(
             currentChunkIndex = state.currentChunkIndex,
             totalChunks = state.totalChunks,
             direction = 1
-        ) != null
+        ) != null || dispatch?.canExtend(1) == true
         return CommandButton.Builder(CommandButton.ICON_NEXT)
             .setDisplayName(appContext.getString(R.string.content_desc_tts_next_chunk))
             .setSessionCommand(SKIP_TO_NEXT_TTS_CHUNK_COMMAND)

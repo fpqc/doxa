@@ -120,6 +120,16 @@ class SourceSpeechTest {
         assertEquals(stream.units, BookUtterances.assemble(flow) { true }!!.units)
         val suffix = BookSpeech(book).onPage(1) { true } as SpeechRead.Sentence
         val entered = requireNotNull(stream.atPage(suffix))
+        for (index in listOf(0, 3)) {
+            val local = BookUtterances.window(requireNotNull(book.source(index)), requireNotNull(book.pages(index)), book.toc)
+            assertEquals(stream.units.filter { it.sourceIndex == index }.map { it.copy(masks = emptySet()) },
+                local.units.map { it.copy(masks = emptySet()) })
+            if (index == 0) {
+                val same = requireNotNull(local.atVisible(index, suffix.id, suffix.visibleStart))
+                assertEquals(entered.chunks[entered.index].text, same.chunks[same.index].text)
+                assertEquals(entered.chunks[entered.index].authored, same.chunks[same.index].authored)
+            }
+        }
         assertEquals("long sentence.", entered.chunks[entered.index].text)
         val suffixRange = requireNotNull(entered.chunks[entered.index].authored)
         assertEquals(4, suffixRange.start)

@@ -714,7 +714,7 @@ class BookPaginator(
      * dispatcher must not be able to put a whole chapter's layout on the main thread. Same contract
      * as the parse pipeline in [getBlocksForChapter] (see BookPaginatorThreadingTest).
      */
-    private suspend fun ensureChapterPaginated(chapterIndex: Int): List<Page>? =
+    internal suspend fun ensureChapterPaginated(chapterIndex: Int): List<Page>? =
         withContext(Dispatchers.IO) {
             coroutineContext.ensureActive()
             if (isDisposed()) return@withContext null

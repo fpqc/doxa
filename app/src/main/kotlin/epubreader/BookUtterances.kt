@@ -18,13 +18,17 @@ import kotlinx.coroutines.withContext
  * CFI and displayed offset are retained for the native text highlighter. */
 internal class BookUtterances private constructor(val units: List<TtsChunk>) {
     fun atPage(sentence: SpeechRead.Sentence): EpubSpeechStart? {
+        return atVisible(sentence.start.sourceIndex, sentence.id, sentence.visibleStart)
+    }
+
+    fun atVisible(source: Int, id: Long, visibleStart: Int): EpubSpeechStart? {
         val index = units.indexOfLast {
-            it.sentenceId != null && it.sentenceId <= sentence.id &&
-                (it.sentenceId ushr 32).toInt() == sentence.start.sourceIndex &&
-                it.visibleOffset <= sentence.visibleStart
+            it.sentenceId != null && it.sentenceId <= id &&
+                (it.sentenceId ushr 32).toInt() == source &&
+                it.visibleOffset <= visibleStart
         }
         val unit = units.getOrNull(index) ?: return null
-        val delta = sentence.visibleStart - unit.visibleOffset
+        val delta = visibleStart - unit.visibleOffset
         if (delta !in unit.text.indices) return null
         return start(index, delta)
     }
@@ -50,6 +54,13 @@ internal class BookUtterances private constructor(val units: List<TtsChunk>) {
     }
 
     companion object {
+        fun window(source: IndexedSource, map: SourcePageMap, toc: SourceToc): BookUtterances {
+            val units = mutableListOf<TtsChunk>()
+            units.appendSource(source, map, toc)
+            if (units.isNotEmpty()) source.mask?.let { units[0] = units[0].copy(masks = setOf(it)) }
+            return BookUtterances(units)
+        }
+
         suspend fun assemble(book: IndexedBook, current: () -> Boolean): BookUtterances? = withContext(Dispatchers.IO) {
             val result = mutableListOf<TtsChunk>()
             val masks = mutableSetOf<io.github.fpqc.doxa.paginatedreader.SpeechMask>()
