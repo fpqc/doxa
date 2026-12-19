@@ -63,7 +63,7 @@ Give every tile an accessible name, role and current state at both sizes. Offer 
 
 ## Pre-implementation editor review
 
-After the reader host refactor, review the AOSP SystemUI examples below and discuss the editor with the owner before building the shade. Walk through dragging a tool from the editor into the top bar, moving it to the bottom bar and returning it to the shade. Decide how to show available slots, what happens when a bar is full, whether a tool can appear in multiple places and how the accessible Move action offers the same destinations. Confirm how Done and Cancel affect existing bar assignments.
+The [Pixel editor study and mockups](Pixel-editor-study.md) record the Android 17 observations and proposed full-screen editing flow. Placement is exclusive. Each tool belongs to one bar, the shade or Available. Review the slot, swap and save behaviour before implementation. The ordinary shade stays half-width.
 
 ## Implementation option · Reuse AOSP Quick Settings code
 
