@@ -1,11 +1,24 @@
 package io.github.fpqc.doxa.epubreader
 
+import androidx.compose.ui.unit.dp
 import io.github.fpqc.doxa.shared.PageInfoMode
+import io.github.fpqc.doxa.shared.ui.SharedReaderEpubTopBarHeight
+import io.github.fpqc.doxa.shared.ui.SharedReaderTabStripHeight
+import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertTrue
 import org.junit.Test
 
 class EpubReaderVisualOptionsStateTest {
+    @Test fun topLabelClearsOnlyVisibleToolbarRows() {
+        assertEquals(SharedReaderEpubTopBarHeight + SharedReaderTabStripHeight,
+            epubPageInfoTopPadding(PageInfoPosition.TOP, toolbar = true, tabs = true))
+        assertEquals(SharedReaderEpubTopBarHeight,
+            epubPageInfoTopPadding(PageInfoPosition.TOP, toolbar = true, tabs = false))
+        assertEquals(0.dp, epubPageInfoTopPadding(PageInfoPosition.TOP, toolbar = false, tabs = true))
+        assertEquals(0.dp, epubPageInfoTopPadding(PageInfoPosition.BOTTOM, toolbar = true, tabs = true))
+    }
+
 
     @Test
     fun `page info always show remains visible independent of reader chrome`() {

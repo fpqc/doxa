@@ -3424,7 +3424,7 @@ internal fun EpubReaderHost(
         )
         // Only the reflow reader's own tab set, and never for a reflow view (see reflowSession).
         val textTabStrip: (@Composable () -> Unit)? = if (
-            uiState.isTabsEnabled && uiState.textOpenTabs.isNotEmpty() && !reflowSession
+            !searchState.isSearchActive && uiState.isTabsEnabled && uiState.textOpenTabs.isNotEmpty() && !reflowSession
         ) {
             {
                 io.github.fpqc.doxa.shared.ui.SharedReaderTabStrip(
@@ -3446,9 +3446,7 @@ internal fun EpubReaderHost(
                     closeTabContentDescription = stringResource(R.string.close_tab),
                 )
             }
-        } else {
-            null
-        }
+        } else null
 
         val navigationLayers: @Composable BoxScope.(androidx.compose.ui.unit.Dp) -> Unit = { paddingAboveJumpBar ->
             EpubFootnoteNavigationSheet(
@@ -3780,8 +3778,10 @@ internal fun EpubReaderHost(
                     )
                 }
 
-                val pageInfoChromeTopPadding =
-                    if (prefs.pageInfoPosition == PageInfoPosition.TOP && showBars) 55.dp else 0.dp
+                val topBarVisible = showBars || searchState.isSearchActive
+                val pageInfoChromeTopPadding = epubPageInfoTopPadding(
+                    prefs.pageInfoPosition, topBarVisible, textTabStrip != null,
+                )
                 val paddingAboveJumpBar = sharedMobileEpubSliderBottomPadding(bottomChromePadding, isEpubJumpHistoryVisible)
                 val pageInfoChromeBottomPadding =
                     if (prefs.pageInfoPosition == PageInfoPosition.BOTTOM && showBars) {
@@ -4005,7 +4005,7 @@ internal fun EpubReaderHost(
 
                 // Animated Top Bar
                 EpubReaderTopBar(
-                    isVisible = showBars || searchState.isSearchActive,
+                    isVisible = topBarVisible,
                     searchState = searchState,
                     bookTitle = epubBook.title,
                     currentRenderMode = currentRenderMode,
@@ -4182,7 +4182,7 @@ internal fun EpubReaderHost(
                     onDeleteReflow = onDeleteReflow,
                     onExportAnnotations = { showAnnotationExportDialog = true },
                     readerMotionPolicy = motionPolicy,
-                    tabStrip = if (searchState.isSearchActive) null else textTabStrip,
+                    tabStrip = textTabStrip,
                 )
 
                 val autoScrollPadding = rememberAnimatedDpState(
