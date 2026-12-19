@@ -93,3 +93,5 @@ For any code brought over, record the upstream path and commit, retain applicabl
 ## Implementation record
 
 1. **Layout and persistence.** Store ordered IDs by location and remember tile width independently. Import current toolbar placements. Repack temporary overflow without rewriting saved positions. The catalogue can change without editing the movement logic. Architecture, both debug APKs, 268 EPUB tests and 3,223 up-to-date shared tests passed, including six layout and persistence tests. No live UI changes yet.
+
+2. **Live shade.** A right-half overlay takes actions from the same catalogue as the bars. The existing customization entry remains until checkpoint 3. Both debug builds, architecture, 269 EPUB tests and 3,223 shared tests passed. Pixel Test #1040-1044 checked a toggle, outside dismissal on the seekbar, reading mode picker, vertical availability and Back. The uncovered paginated crop matched across opening and the whole overview matched after dismissal. Returned to page 94/271 and verified the starting text.

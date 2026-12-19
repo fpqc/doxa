@@ -1,0 +1,22 @@
+<resources>
+    <string name="qs_edit">Edit controls</string>
+    <string name="qs_settings">Reader settings</string>
+    <string name="qs_off">Off</string>
+    <string name="qs_top">Top bar</string>
+    <string name="qs_bottom">Bottom bar</string>
+    <string name="qs_shade">Quick settings</string>
+    <string name="qs_available">Available</string>
+    <string name="qs_expand">Expand</string>
+    <string name="qs_shrink">Shrink</string>
+    <string name="qs_move">Move</string>
+    <string name="qs_add">Add control</string>
+    <string name="qs_undo">Undo</string>
+    <string name="qs_discard">Discard changes?</string>
+    <string name="qs_drop">Release to place in %1$s</string>
+    <string name="qs_swap">Swap with %1$s</string>
+    <string name="qs_before">Before %1$s</string>
+    <string name="qs_after">After %1$s</string>
+    <string name="qs_empty">Drop here</string>
+    <string name="qs_hint">Select a control or hold and drag to move it.</string>
+    <string name="qs_discard_action">Discard</string>
+</resources>

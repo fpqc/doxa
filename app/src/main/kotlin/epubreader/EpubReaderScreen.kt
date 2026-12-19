@@ -658,7 +658,11 @@ internal fun EpubReaderHost(
     var lastKnownLocator by lastKnownLocatorState
 
     val bottomPadding = WindowInsets.navigationBars.asPaddingValues().calculateBottomPadding()
-    val bottomBarTools = rememberEpubBottomTools(dictTools.hiddenTools, dictTools.toolOrder, dictTools.bottomTools)
+    val controlLayout = remember(dictTools.hiddenTools, dictTools.toolOrder, dictTools.bottomTools) {
+        ControlStore(context).load { epubReaderToolbarPreferences(dictTools.hiddenTools, dictTools.toolOrder, dictTools.bottomTools) }
+    }
+    val barSpace = rememberBarSpace()
+    val bottomBarTools = controlLayout.fit(barSpace)[Place.BOTTOM]
     val bottomChromePadding = bottomPadding + if (bottomBarTools.isEmpty()) 0.dp else SharedReaderEpubBottomBarHeight
     val roundedCornerBottomPadding = rememberBottomRoundedCornerPadding(view)
     val pageInfoCornerBottomPadding = roundedCornerBottomPadding.coerceAtMost(8.dp)
@@ -4004,7 +4008,8 @@ internal fun EpubReaderHost(
                 EpubReaderNavBarScrims(MaterialTheme.colorScheme.surface)
 
                 // Animated Top Bar
-                EpubReaderTopBar(
+                val controlPanel = EpubReaderTopBar(
+                    controls = controlLayout.fit(rememberBarSpace(mediaOverlaySession != null)),
                     isVisible = topBarVisible,
                     searchState = searchState,
                     bookTitle = epubBook.title,
@@ -4462,30 +4467,7 @@ internal fun EpubReaderHost(
                 // Animated Bottom Bar
                 EpubReaderBottomBar(
                     isVisible = showBars && !searchState.isSearchActive,
-                    isTtsSessionActive = isTtsSessionActive,
-                    tools = bottomBarTools,
-                    isSliderActive = isPageSliderVisible,
-                    onOpenAiHub = { showAiHubSheet = true },
-                    onOpenDictionarySettings = { dictTools.showDictionarySettingsSheet = true },
-                    onOpenThemeSettings = { showThemePanel = true },
-                    onOpenBrightness = { showBrightnessSheet = true },
-                    onOpenSlider = ::toggleEpubPageSlider,
-                    onOpenDrawer = openChapters,
-                    onOpenScreenOrientation = { prefs.showScreenOrientationSheet = true },
-                    onOpenPerceptionLines = { prefs.showPerceptionLinesSheet = true },
-                    perceptionLinesVisible = prefs.perceptionLines.enabled,
-                    onToggleFormat = {
-                        navigation.showFormatAdjustmentBars = !navigation.showFormatAdjustmentBars
-                        if (navigation.showFormatAdjustmentBars) {
-                            searchState.showSearchResultsPanel = false
-                        }
-                    },
-                    onToggleSearch = searchActions.open,
-                    readAloudAvailability = readAloudAvailability,
-                    onToggleTts = onToggleReadAloud,
-                    // Paint the navigation-bar strip inside the toolbar surface so
-                    // the bar's colour reaches the screen edge; the nav-bar scrims
-                    // below remain for the chrome-hidden state.
+                    panel = controlPanel,
                     bottomInset = bottomPadding,
                     modifier = Modifier.align(Alignment.BottomCenter),
                     readerMotionPolicy = motionPolicy

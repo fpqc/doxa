@@ -1,6 +1,11 @@
 package io.github.fpqc.doxa.epubreader
 
 import io.github.fpqc.doxa.isModBuild
+import androidx.compose.material.icons.filled.*
+import androidx.compose.ui.graphics.vector.ImageVector
+import io.github.fpqc.doxa.shared.LocalEInkDisplay
+import io.github.fpqc.doxa.shared.ui.*
+
 import io.github.fpqc.doxa.shared.readerTtsChunkLabel
 import androidx.annotation.StringRes
 import androidx.compose.foundation.lazy.LazyListState
@@ -271,19 +276,10 @@ internal fun epubReaderToolbarPreferences(
 internal fun epubChromeReadAloudState(isTtsActive: Boolean): SharedMobileEpubLocalTtsState =
     if (isTtsActive) SharedMobileEpubLocalTtsState.SPEAKING else SharedMobileEpubLocalTtsState.IDLE
 
-/**
- * Android adapter over the shared EPUB top bar.
- *
- * The bar itself - the back/title row, the tool buttons with their tooltips and accessibility
- * labels, the narration entry, the overflow menu and its sections - lives once in
- * [SharedMobileEpubTopBar]. This keeps Android's public parameter list (the reader already owns all
- * of this state) and does the three things only Android can: convert the reader's flat, name-keyed
- * preferences into [ReaderToolbarPreferences], hand over its own [SearchTopBar] through the bar's
- * search slot, and install [androidSharedStringResolver] so every shared label renders the app's
- * translation instead of the English fallback.
- */
+// The active bar and bottom row share one action catalogue for this composition.
 @Composable
-fun EpubReaderTopBar(
+internal fun EpubReaderTopBar(
+    controls: ControlLayout? = null,
     isVisible: Boolean,
     searchState: SearchState,
     bookTitle: String,
@@ -361,7 +357,7 @@ fun EpubReaderTopBar(
     /** The reflow reader's tab strip, painted as a second band of this same chrome. */
     tabStrip: (@Composable () -> Unit)? = null,
     bookSearch: (@Composable () -> Unit)? = null,
-) {
+): ControlPanel {
     val context = LocalContext.current
     // The popup's own state: Android has always owned it inside the bar (there is no screen-level
     // menu flag to mirror), so the adapter keeps it local and hands the shared bar both halves.
@@ -373,16 +369,112 @@ fun EpubReaderTopBar(
             bottomTools = bottomTools,
         )
     }
-    val topTools = remember(toolbarPreferences) {
-        sharedEpubToolbarTools(
-            toolOrder = toolbarPreferences.toolOrder,
-            toolbarTools = epubToolbarTools,
-            hiddenToolNamesOrIds = toolbarPreferences.hiddenToolIds,
-            bottomToolNamesOrIds = toolbarPreferences.bottomToolIds,
-            placement = SharedReaderToolbarPlacement.TOP,
-        )
-    }
     val aiAvailable = areReaderAiFeaturesEnabled(context)
+    var showShade by remember { mutableStateOf(false) }
+    val paged = currentRenderMode == RenderMode.PAGINATED
+    val style = LocalPageTurnStyle.current
+    val ink = LocalEInkDisplay.current.enabled
+    val mode = when {
+        !paged -> R.string.menu_reading_mode_vertical
+        isRightToLeftPagination -> R.string.menu_right_to_left_pagination
+        else -> R.string.menu_reading_mode_paginated
+    }
+    val turn = when {
+        !isPageTurnAnimationEnabled || ink -> R.string.qs_off
+        style?.style == PageTurnStyle.PLAY_BOOKS -> R.string.page_turn_style_play_books
+        else -> R.string.page_turn_style_ibooks
+    }
+    var picker by remember { mutableStateOf<Control?>(null) }
+    val entries = buildList {
+        fun addTool(
+            tool: ReaderTool,
+            icon: ImageVector,
+            label: Int = tool.titleRes,
+            value: Int? = null,
+            enabled: Boolean = true,
+            checked: Boolean? = null,
+            active: Boolean = checked == true,
+            click: () -> Unit,
+        ) {
+            add(ReaderAction(tool.control, context.getString(label), icon, value?.let { context.getString(it) },
+                enabled, checked, active, click))
+        }
+        addTool(ReaderTool.READING_MODE, SharedReaderIcons.MenuBook, value = mode, enabled = !isTtsActive) {
+            picker = ReaderTool.READING_MODE.control
+        }
+        addTool(ReaderTool.BRIGHTNESS, SharedReaderIcons.Contrast, click = onOpenBrightness)
+        addTool(ReaderTool.SCREEN_ORIENTATION, SharedReaderIcons.ScreenRotation, click = onOpenScreenOrientation)
+        addTool(ReaderTool.TAP_TO_TURN, SharedReaderIcons.TouchApp, enabled = paged, checked = tapToNavigateEnabled) {
+            onToggleTapToNavigate(!tapToNavigateEnabled)
+        }
+        addTool(ReaderTool.VOLUME_SCROLL, SharedReaderIcons.VolumeUp,
+            label = if (paged) R.string.menu_volume_button_page_turn else R.string.menu_volume_button_scrolling,
+            checked = volumeScrollEnabled) { onToggleVolumeScroll(!volumeScrollEnabled) }
+        addTool(ReaderTool.KEEP_SCREEN_ON, SharedReaderIcons.KeepScreenOn, checked = isKeepScreenOn) {
+            onToggleKeepScreenOn(!isKeepScreenOn)
+        }
+        addTool(ReaderTool.BOOKMARK, if (isBookmarked) Icons.Filled.Bookmark else Icons.Filled.BookmarkBorder,
+            checked = isBookmarked, click = onToggleBookmark)
+        addTool(ReaderTool.PAGE_TURN_ANIM, SharedReaderIcons.PageTurn, R.string.page_turn_style,
+            value = turn, enabled = paged && !ink) { picker = ReaderTool.PAGE_TURN_ANIM.control }
+        addTool(ReaderTool.AUTO_SCROLL, SharedReaderIcons.AutoScroll, enabled = !paged && !isTtsActive,
+            click = onStartAutoScroll)
+        addTool(ReaderTool.TTS_SETTINGS, Icons.Default.GraphicEq, enabled = !isTtsActive, click = onOpenTtsSettings)
+        addTool(ReaderTool.VISUAL_OPTIONS, Icons.Default.Visibility, click = onOpenVisualOptions)
+        addTool(ReaderTool.BOOK_REPLACEMENTS, Icons.Default.TextFields, click = onOpenBookReplacements)
+        addTool(ReaderTool.TTS_REPLACEMENTS, Icons.Default.SwapHoriz, click = onOpenTtsReplacements)
+        addTool(ReaderTool.FILE_INFO, Icons.Default.Info, click = onOpenFileInfo)
+        addTool(ReaderTool.SEARCH, Icons.Default.Search, click = onToggleSearch)
+        addTool(ReaderTool.FORMAT, SharedReaderIcons.FormatSize, click = onToggleFormat)
+        addTool(ReaderTool.TTS_CONTROLS, if (isTtsActive) SharedReaderIcons.Close else SharedReaderIcons.TextToSpeech,
+            label = if (isTtsActive) R.string.content_desc_stop_tts else ReaderTool.TTS_CONTROLS.titleRes,
+            enabled = isTtsActive || readAloudAvailability == SharedReaderTtsAvailability.AVAILABLE,
+            active = isTtsActive, click = onToggleTts)
+        addTool(ReaderTool.PERCEPTION_LINES, SharedReaderIcons.PerceptionLines,
+            active = perceptionLinesVisible, click = onOpenPerceptionLines)
+        addTool(ReaderTool.SLIDER, SharedReaderIcons.Slider, active = isSliderActive, click = onOpenSlider)
+        addTool(ReaderTool.TOC, SharedReaderIcons.Chapters, click = onOpenDrawer)
+        addTool(ReaderTool.THEME, SharedReaderIcons.Palette, R.string.reading_themes, click = onOpenThemeSettings)
+        addTool(ReaderTool.DICTIONARY, SharedReaderIcons.ExternalApps, click = onOpenDictionarySettings)
+        if (aiAvailable) addTool(ReaderTool.AI_FEATURES, SharedReaderIcons.Ai, click = onOpenAiHub)
+        onExportAnnotations?.let {
+            add(ReaderAction(exportControl, context.getString(R.string.action_export_annotations), Icons.Default.Share, click = it))
+        }
+    }.associateBy { it.key }
+    when (picker) {
+        ReaderTool.READING_MODE.control -> ControlPicker(R.string.tool_reading_mode, mode, listOf(
+            R.string.menu_reading_mode_vertical, R.string.menu_reading_mode_paginated,
+            R.string.menu_right_to_left_pagination
+        ), { picker = null }) { choice ->
+            if (choice == R.string.menu_reading_mode_vertical) onChangeRenderMode(RenderMode.VERTICAL_SCROLL)
+            else {
+                onSetRightToLeftPagination(choice == R.string.menu_right_to_left_pagination)
+                onChangeRenderMode(RenderMode.PAGINATED)
+            }
+        }
+        ReaderTool.PAGE_TURN_ANIM.control -> ControlPicker(R.string.page_turn_style, turn,
+            listOfNotNull(R.string.qs_off, R.string.page_turn_style_ibooks,
+                R.string.page_turn_style_play_books.takeIf { style != null }),
+            { picker = null }) { choice ->
+            if (choice != R.string.qs_off) style?.onChange(
+                if (choice == R.string.page_turn_style_play_books) PageTurnStyle.PLAY_BOOKS else PageTurnStyle.IBOOKS
+            )
+            onTogglePageTurnAnimation(choice != R.string.qs_off)
+        }
+    }
+    val panel = ControlPanel(controls ?: ControlLayout.fromLegacy(toolbarPreferences), entries)
+    if (showShade && isVisible && !searchState.isSearchActive) {
+        val extras = buildList {
+            onToggleReflow?.let {
+                add(ReaderAction(Control("reflow"), context.getString(R.string.revert_to_original), Icons.Default.FileOpen, click = it))
+            }
+            onDeleteReflow?.let {
+                add(ReaderAction(Control("delete_reflow"), context.getString(R.string.menu_delete_text_view), Icons.Default.Delete, click = it))
+            }
+        }
+        QuickShade(panel, extras, topInset + SharedReaderEpubTopBarHeight,
+            readerMotionPolicy.durationMillis(210), { showShade = false }, onCustomizeTools, { showMore = true })
+    }
     SharedReaderBarVisibility(
         visible = isVisible,
         edge = SharedReaderBarEdge.TOP,
@@ -398,10 +490,11 @@ fun EpubReaderTopBar(
             SharedMobileEpubTopBar(
                 title = bookTitle,
                 isBookmarked = isBookmarked,
-                topTools = topTools,
+                topTools = emptyList(),
+                barActions = { BarActions(panel.at(Place.TOP)) },
                 topInset = topInset,
                 showMore = showMore,
-                onShowMoreChange = { showMore = it },
+                onShowMoreChange = { if (it) showShade = true else showMore = false },
                 onBack = onNavigateBack,
                 onTheme = onOpenThemeSettings,
                 onFormat = onToggleFormat,
@@ -496,6 +589,7 @@ fun EpubReaderTopBar(
             )
         }
     }
+    return panel
 }
 
 /**
@@ -542,94 +636,26 @@ fun EpubJumpHistoryBar(
 }
 
 @Composable
-internal fun rememberEpubBottomTools(
-    hiddenTools: Set<String>,
-    toolOrder: List<ReaderTool>,
-    bottomTools: Set<String>,
-): List<ReaderTool> {
-    val aiAvailable = areReaderAiFeaturesEnabled(LocalContext.current)
-    return remember(hiddenTools, toolOrder, bottomTools, aiAvailable) {
-        val prefs = epubReaderToolbarPreferences(hiddenTools, toolOrder, bottomTools)
-        sharedEpubToolbarTools(
-            toolOrder = prefs.toolOrder,
-            toolbarTools = epubToolbarTools,
-            hiddenToolNamesOrIds = prefs.hiddenToolIds,
-            bottomToolNamesOrIds = prefs.bottomToolIds,
-            placement = SharedReaderToolbarPlacement.BOTTOM,
-        ).filter { it != ReaderTool.AI_FEATURES || aiAvailable }
-    }
-}
-
-/**
- * Android adapter over the shared EPUB bottom bar.
- *
- * Same contract as [EpubReaderTopBar]: the shared widget owns the row, its order, the tooltips and
- * the read-aloud entry, and Android supplies what only it has - the flat preferences converted by
- * [epubReaderToolbarPreferences], the AI availability gate and the string resolver.
- *
- * The reader's tool row never contains the bookmark or visual-options tools (both are
- * overflow-category tools, and only tools in [epubToolbarTools] can be placed in a bar), so the two
- * callbacks the shared bar takes for them are unreachable here.
- */
-@Composable
-fun EpubReaderBottomBar(
+internal fun EpubReaderBottomBar(
     isVisible: Boolean,
-    isTtsSessionActive: Boolean,
-    isSliderActive: Boolean,
-    onOpenSlider: () -> Unit,
-    onOpenDrawer: () -> Unit,
-    onToggleFormat: () -> Unit,
-    onToggleSearch: () -> Unit,
-    onOpenAiHub: () -> Unit,
-    onOpenDictionarySettings: () -> Unit,
-    onOpenThemeSettings: () -> Unit,
-    onOpenBrightness: () -> Unit,
-    onToggleTts: () -> Unit,
-    /** Read-aloud availability, so the shared control can say why it is unavailable. */
-    readAloudAvailability: SharedReaderTtsAvailability = SharedReaderTtsAvailability.AVAILABLE,
-    onOpenScreenOrientation: () -> Unit,
-    onOpenPerceptionLines: () -> Unit,
-    perceptionLinesVisible: Boolean,
-    tools: List<ReaderTool>,
-    /** Navigation-bar height painted by the bar's own surface; 0.dp when the bars are hidden. */
-    bottomInset: Dp = 0.dp,
-    modifier: Modifier = Modifier,
-    readerMotionPolicy: ReaderMotionPolicy = ReaderMotionPolicy(),
+    panel: ControlPanel,
+    bottomInset: Dp,
+    modifier: Modifier,
+    readerMotionPolicy: ReaderMotionPolicy,
 ) {
-    val context = LocalContext.current
+    val actions = panel.at(Place.BOTTOM)
+    if (actions.isEmpty()) return
     SharedReaderBarVisibility(
-        visible = isVisible && tools.isNotEmpty(),
+        visible = isVisible,
         edge = SharedReaderBarEdge.BOTTOM,
         motionPolicy = readerMotionPolicy,
-        modifier = modifier
+        modifier = modifier,
     ) {
-        CompositionLocalProvider(
-            LocalSharedStringResolver provides androidSharedStringResolver(context)
+        SharedReaderToolbarSurface(
+            height = SharedReaderEpubBottomBarHeight + bottomInset,
+            edge = SharedReaderBarEdge.BOTTOM,
         ) {
-            SharedMobileEpubBottomBar(
-                tools = tools,
-                isBookmarked = false,
-                onBookmark = {},
-                onVisualOptions = {},
-                onToc = onOpenDrawer,
-                onFormat = onToggleFormat,
-                onSearch = onToggleSearch,
-                onTheme = onOpenThemeSettings,
-                onOpenSlider = onOpenSlider,
-                onDictionary = onOpenDictionarySettings,
-                onBrightness = onOpenBrightness,
-                onScreenOrientation = onOpenScreenOrientation,
-                onPerceptionLines = onOpenPerceptionLines,
-                perceptionLinesVisible = perceptionLinesVisible,
-                onOpenAiHub = onOpenAiHub,
-                aiAvailable = areReaderAiFeaturesEnabled(context),
-                localTtsState = epubChromeReadAloudState(isTtsSessionActive),
-                onLocalTtsToggle = onToggleTts,
-                onLocalTtsStop = onToggleTts,
-                readAloudAvailability = readAloudAvailability,
-                bottomInset = bottomInset,
-                isSliderActive = isSliderActive,
-            )
+            SharedEpubBottomToolbarRow { BarActions(actions) }
         }
     }
 }

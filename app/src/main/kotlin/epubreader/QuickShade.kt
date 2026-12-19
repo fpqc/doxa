@@ -1,0 +1,221 @@
+package io.github.fpqc.doxa.epubreader
+
+import androidx.compose.foundation.*
+import androidx.compose.foundation.layout.*
+import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.filled.*
+import androidx.compose.material3.*
+import androidx.compose.runtime.*
+import androidx.compose.ui.*
+import androidx.compose.ui.graphics.graphicsLayer
+import androidx.compose.ui.graphics.vector.ImageVector
+import androidx.compose.ui.platform.*
+import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.semantics.*
+import androidx.compose.ui.unit.*
+import androidx.compose.ui.window.Dialog
+import androidx.compose.ui.window.DialogProperties
+import io.github.fpqc.doxa.R
+import androidx.compose.animation.core.Animatable
+import androidx.compose.animation.core.animateDpAsState
+import androidx.compose.animation.core.tween
+import androidx.compose.foundation.selection.toggleable
+import androidx.compose.ui.window.DialogWindowProvider
+import io.github.fpqc.doxa.shared.ui.*
+
+internal data class ReaderAction(
+    val key: Control,
+    val label: String,
+    val icon: ImageVector,
+    val value: String? = null,
+    val enabled: Boolean = true,
+    val checked: Boolean? = null,
+    val active: Boolean = checked == true,
+    val click: () -> Unit,
+)
+
+internal data class ControlPanel(
+    val layout: ControlLayout,
+    val entries: Map<Control, ReaderAction>,
+) {
+    fun at(place: Place) = layout[place].mapNotNull(entries::get)
+}
+
+@Composable
+internal fun ControlPicker(title: Int, selected: Int, options: List<Int>, close: () -> Unit, pick: (Int) -> Unit) {
+    AlertDialog(
+        onDismissRequest = close, title = { Text(stringResource(title)) },
+        confirmButton = { TextButton(onClick = close) { Text(stringResource(R.string.action_cancel)) } },
+        text = {
+            Column(Modifier.verticalScroll(rememberScrollState())) {
+                options.forEach { id ->
+                    Row(Modifier.fillMaxWidth().clickable { close(); pick(id) }.heightIn(min = 52.dp),
+                        verticalAlignment = Alignment.CenterVertically) {
+                        RadioButton(id == selected, onClick = null)
+                        Spacer(Modifier.width(12.dp))
+                        Text(stringResource(id))
+                    }
+                }
+            }
+        }
+    )
+}
+
+@Composable
+internal fun BarActions(actions: List<ReaderAction>) {
+    actions.forEach { a ->
+        key(a.key) {
+            SharedTooltipIconButton(
+                text = a.label,
+                description = a.value ?: a.label,
+                onClick = a.click, enabled = a.enabled, active = a.active,
+                modifier = Modifier.semantics {
+                    contentDescription = a.label
+                    a.value?.let { stateDescription = it }
+                    if (!a.enabled) disabled()
+                    a.checked?.let { toggleableState = androidx.compose.ui.state.ToggleableState(it) }
+                }
+            ) {
+                Icon(a.icon, null, tint = when {
+                    !a.enabled -> MaterialTheme.colorScheme.onSurface.copy(alpha = .38f)
+                    a.active -> MaterialTheme.colorScheme.primary
+                    else -> MaterialTheme.colorScheme.onSurface
+                })
+            }
+        }
+    }
+}
+
+internal fun <T> packedRows(items: List<T>, single: Boolean, wide: (T) -> Boolean): List<List<T>> {
+    val rows = mutableListOf<List<T>>()
+    for (item in items) {
+        val last = rows.lastOrNull()
+        if (!single && !wide(item) && last?.size == 1 && !wide(last.first())) {
+            rows[rows.lastIndex] = last + item
+        } else rows.add(listOf(item))
+    }
+    return rows
+}
+
+@Composable
+internal fun ControlGrid(
+    items: List<ReaderAction>,
+    wide: Set<Control>,
+    tile: @Composable (ReaderAction, Boolean) -> Unit,
+) {
+    BoxWithConstraints(Modifier.fillMaxWidth()) {
+        val single = maxWidth < 104.dp
+        Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
+            packedRows(items, single) { it.key in wide }.forEach { row ->
+                Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                    row.forEach { a ->
+                        Box(Modifier.weight(1f)) { tile(a, a.key in wide) }
+                    }
+                    if (row.size == 1 && !single && row.first().key !in wide) Spacer(Modifier.weight(1f))
+                }
+            }
+        }
+    }
+}
+
+@OptIn(ExperimentalMaterial3Api::class)
+@Composable
+private fun QuickTile(a: ReaderAction, wide: Boolean, close: () -> Unit) {
+    val colors = MaterialTheme.colorScheme
+    val radius by animateDpAsState(if (a.active) 24.dp else 36.dp, label = "Tile radius")
+    val disabled = if (a.enabled) 1f else .38f
+    val interaction = if (a.checked != null) {
+        Modifier.toggleable(a.checked, enabled = a.enabled, role = Role.Switch) { a.click() }
+    } else {
+        Modifier.clickable(enabled = a.enabled, role = Role.Button) { close(); a.click() }
+    }
+    TooltipBox(
+        positionProvider = TooltipDefaults.rememberPlainTooltipPositionProvider(),
+        tooltip = { PlainTooltip { Text(a.label) } },
+        state = rememberTooltipState()
+    ) {
+        Surface(
+            shape = RoundedCornerShape(radius),
+            color = if (a.active) colors.primary else colors.surfaceContainerHighest,
+            contentColor = (if (a.active) colors.onPrimary else colors.onSurface).copy(alpha = disabled),
+        ) {
+            Row(Modifier.fillMaxWidth().heightIn(min = 72.dp).then(interaction)
+                .padding(horizontal = if (wide) 12.dp else 0.dp, vertical = 10.dp),
+                verticalAlignment = Alignment.CenterVertically,
+                horizontalArrangement = if (wide) Arrangement.Start else Arrangement.Center) {
+                Icon(a.icon, if (wide) null else a.label, Modifier.size(22.dp))
+                if (wide) Column(Modifier.padding(start = 8.dp)) {
+                    Text(a.label, style = MaterialTheme.typography.labelLarge)
+                    a.value?.let { Text(it, style = MaterialTheme.typography.bodySmall) }
+                }
+            }
+        }
+    }
+}
+
+@Composable
+internal fun ReaderWindow(close: () -> Unit, content: @Composable () -> Unit) {
+    Dialog(onDismissRequest = close, properties = DialogProperties(
+        usePlatformDefaultWidth = false, decorFitsSystemWindows = false
+    )) {
+        val window = (LocalView.current.parent as? DialogWindowProvider)?.window
+        SideEffect { window?.setDimAmount(0f) }
+        content()
+    }
+}
+
+@Composable
+internal fun QuickShade(
+    panel: ControlPanel,
+    extras: List<ReaderAction>,
+    top: Dp,
+    duration: Int,
+    close: () -> Unit,
+    edit: () -> Unit,
+    settings: () -> Unit,
+) {
+    ReaderWindow(close) {
+        val slide = remember { Animatable(1f) }
+        LaunchedEffect(Unit) { slide.animateTo(0f, tween(duration)) }
+        Box(Modifier.fillMaxSize()) {
+            Box(Modifier.matchParentSize().clickable(
+                interactionSource = null, indication = null, onClick = close
+            ).clearAndSetSemantics {})
+            Surface(
+                modifier = Modifier.align(AbsoluteAlignment.TopRight).fillMaxWidth(.5f).fillMaxHeight()
+                    .padding(top = top).graphicsLayer { translationX = size.width * slide.value }
+                    .testTag("ReaderQuickShade"),
+                shadowElevation = 12.dp,
+                color = MaterialTheme.colorScheme.surfaceContainer,
+            ) {
+                Column(Modifier.windowInsetsPadding(WindowInsets.safeDrawing.only(
+                    WindowInsetsSides.Bottom + WindowInsetsSides.Right)).padding(horizontal = 8.dp)) {
+                    Column(Modifier.weight(1f).verticalScroll(rememberScrollState()).padding(vertical = 8.dp)) {
+                        ControlGrid(panel.at(Place.SHADE) + extras, panel.layout.wide + extras.map { it.key }) { a, wide ->
+                            QuickTile(a, wide, close)
+                        }
+                    }
+                    HorizontalDivider()
+                    Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
+                        IconButton(onClick = { close(); edit() }) {
+                            Icon(Icons.Default.Edit, stringResource(R.string.qs_edit))
+                        }
+                        IconButton(onClick = { close(); settings() }) {
+                            Icon(Icons.Default.Settings, stringResource(R.string.qs_settings))
+                        }
+                    }
+                }
+            }
+        }
+    }
+}
+
+@Composable
+internal fun rememberBarSpace(narration: Boolean = false): BarSpace {
+    val density = LocalDensity.current
+    val safe = WindowInsets.safeDrawing
+    val dir = LocalLayoutDirection.current
+    val width = LocalWindowInfo.current.containerSize.width - safe.getLeft(density, dir) - safe.getRight(density, dir)
+    return BarSpace.measured((width / density.density).toInt(), narration)
+}

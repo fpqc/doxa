@@ -321,6 +321,7 @@ fun SharedMobileEpubTopBar(
      * exactly like the toolbars do. Hosts pass null while tabs are off or the set is empty.
      */
     tabStrip: (@Composable () -> Unit)? = null,
+    barActions: (@Composable () -> Unit)? = null,
     /** Android benchmark: the slider tool turns primary while the page slider is up. */
     isSliderActive: Boolean = false,
     /**
@@ -532,8 +533,7 @@ fun SharedMobileEpubTopBar(
                         modifier = Modifier.weight(1f).testTag(SharedMobileEpubAxTags.TITLE)
                             .semantics(mergeDescendants = true) { heading(); contentDescription = title }
                     )
-                    topTools.forEach { tool ->
-                        // Android benchmark (EpubReaderControls): inactive chrome icons use
+                    if (barActions != null) barActions() else topTools.forEach { tool ->
                         // onSurface explicitly (slider/TTS active -> primary). Explicit tint
                         // keeps custom SharedReaderIcons visible on iOS even if
                         // LocalContentColor propagation differs; Menu/Search already worked
