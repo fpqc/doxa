@@ -58,6 +58,30 @@ class ReaderControlTest {
         ui.onNodeWithText(context.getString(R.string.action_read_aloud)).assertIsSelected()
     }
 
+    @Test fun stylesMarkOnlyTheOverriddenAttribute() {
+        val editor = StyleEditor(context, "override-preview-fixture")
+        ui.setContent {
+            MaterialTheme {
+                CompositionLocalProvider(LocalStyleEditor provides editor) {
+                    Column {
+                        OverrideMarker(StyleField.Size)
+                        OverrideMarker(StyleField.Gap)
+                    }
+                }
+            }
+        }
+        val old = editor.overrides[StyleField.Size]
+        try {
+            ui.runOnIdle { editor.pin(StyleField.Size) }
+            ui.onNodeWithText("Font Size · Global override").assertIsDisplayed()
+            if (StyleField.Gap !in editor.overrides) ui.onNodeWithText("Paragraph Gap · Global override").assertDoesNotExist()
+            ui.onNodeWithText("Clear").performClick()
+            ui.onNodeWithText("Font Size · Global override").assertDoesNotExist()
+        } finally {
+            BookStyles(context).setOverrides(mapOf(StyleField.Size to old))
+        }
+    }
+
     @Test fun suggestedLayoutIsADraftUntilDone() {
         val context = androidx.test.platform.app.InstrumentationRegistry.getInstrumentation().targetContext
         val suggested = ControlLayout.recommended()
@@ -104,7 +128,7 @@ class ReaderControlTest {
         for (destination in listOf(SharedSettingsDestination.CHARACTER, SharedSettingsDestination.PARAGRAPH,
                 SharedSettingsDestination.READING_THEMES)) {
             ui.runOnIdle { page = destination }
-            ui.onNodeWithText("Global Format").assertIsDisplayed()
+            ui.onNodeWithText("Global overrides").assertIsDisplayed()
             ui.onNodeWithText("Test title").assertDoesNotExist()
             ui.runOnIdle { book = "test-format-scope" }
             ui.onNodeWithText("Local Format", substring = true).assertIsDisplayed()

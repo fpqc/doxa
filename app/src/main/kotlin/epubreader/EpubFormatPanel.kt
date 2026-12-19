@@ -17,30 +17,29 @@ import io.github.fpqc.doxa.data.CustomFontEntity
 
 @Composable
 internal fun EpubFormatPanel(
-    theme: EpubTheme,
+    styles: StyleEditor,
     place: Place,
-    format: EpubReaderFormatState,
     visible: Boolean,
     customFonts: List<CustomFontEntity>,
     isTwoPageSpread: Boolean,
     paginated: Boolean,
     openFonts: () -> Unit,
     warnJustify: () -> Unit,
-    onLocalModeToggle: (Boolean) -> Unit,
     onClose: () -> Unit,
 ) {
     if (!visible) return
     FormatDrawer(
         place = place,
-        local = { if (it == FormatTab.Themes) theme.local else format.isLocal },
-        changeLocal = { tab, local ->
-            if (tab == FormatTab.Themes) theme.useLocal(local) else onLocalModeToggle(local)
-        },
-        reset = { format.reset(it) },
-        dismiss = onClose
+        local = { !styles.global },
+        changeLocal = { _, local -> styles.editGlobal(!local) },
+        reset = { styles.format.reset(it) },
+        dismiss = onClose,
+        styleEditor = styles,
     ) { tab ->
-        FormatSection(tab, theme, format, customFonts, isTwoPageSpread, openFonts) {
-            if (paginated) warnJustify()
+        androidx.compose.runtime.CompositionLocalProvider(LocalStyleEditor provides styles) {
+            FormatSection(tab, styles.theme, styles.format, customFonts, isTwoPageSpread, openFonts) {
+                if (paginated) warnJustify()
+            }
         }
     }
 }
@@ -55,7 +54,11 @@ internal fun FormatSection(
     openFonts: () -> Unit,
     warnJustify: () -> Unit,
 ) {
-    if (tab == FormatTab.Themes) theme.Panel() else ReaderTextFormatPanel(
+    if (tab == FormatTab.Themes) {
+        OverrideMarker(StyleField.Theme)
+        OverrideMarker(StyleField.Transparency)
+        theme.Panel()
+    } else ReaderTextFormatPanel(
         tab = tab,
         currentFontSize = format.currentFontSizeEm,
         onFontSizeChange = { format.currentFontSizeEm = it },

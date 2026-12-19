@@ -750,6 +750,7 @@ internal fun ReaderTextFormatPanel(
     var activeAdjustment by remember { mutableStateOf<ReaderFormatAdjustment?>(null) }
     SharedReaderFormatPreview(previewFontFamily, currentFontSize, currentFontWeight, currentLetterSpacing, currentLineHeight)
     if (tab == FormatTab.Character) {
+        OverrideMarker(StyleField.Typeface)
         Surface(
             onClick = onFontOptionClick,
             shape = RoundedCornerShape(12.dp),
@@ -762,16 +763,20 @@ internal fun ReaderTextFormatPanel(
                 Icon(Icons.Default.ArrowDropDown, stringResource(R.string.content_desc_select_font_family))
             }
         }
+        OverrideMarker(StyleField.Size)
         FormatStepperRow(stringResource(R.string.label_font_size), formatMultiplier(currentFontSize),
             { onFontSizeChange(stepFormatValue(currentFontSize, -0.1f, 0.5f, 3f)) },
             { onFontSizeChange(stepFormatValue(currentFontSize, 0.1f, 0.5f, 3f)) }) { activeAdjustment = ReaderFormatAdjustment.FONT_SIZE }
+        OverrideMarker(StyleField.Weight)
         FormatStepperRow(stringResource(R.string.label_font_weight), formatFontWeight(currentFontWeight),
             { onFontWeightChange(previousFontWeight(currentFontWeight)) },
             { onFontWeightChange(nextFontWeight(currentFontWeight)) }) { activeAdjustment = ReaderFormatAdjustment.FONT_WEIGHT }
+        OverrideMarker(StyleField.Tracking)
         FormatStepperRow(stringResource(R.string.label_letter_spacing), formatLetterSpacing(currentLetterSpacing),
             { onLetterSpacingChange(stepFormatValue(currentLetterSpacing, -0.01f, -0.10f, 0.50f, 100f)) },
             { onLetterSpacingChange(stepFormatValue(currentLetterSpacing, 0.01f, -0.10f, 0.50f, 100f)) }) { activeAdjustment = ReaderFormatAdjustment.LETTER_SPACING }
     } else {
+        OverrideMarker(StyleField.Alignment)
         Surface(
             shape = RoundedCornerShape(12.dp),
             color = MaterialTheme.colorScheme.surfaceVariant,
@@ -804,22 +809,28 @@ internal fun ReaderTextFormatPanel(
                 }
             }
         }
+        OverrideMarker(StyleField.Leading)
         FormatStepperRow(stringResource(R.string.label_line_height), formatMultiplier(currentLineHeight),
             { onLineHeightChange(stepFormatValue(currentLineHeight, -0.1f, 1f, 3f)) },
             { onLineHeightChange(stepFormatValue(currentLineHeight, 0.1f, 1f, 3f)) }) { activeAdjustment = ReaderFormatAdjustment.LINE_HEIGHT }
+        OverrideMarker(StyleField.Gap)
         FormatStepperRow(stringResource(R.string.label_paragraph_gap), formatMultiplier(currentParagraphGap),
             { onParagraphGapChange(stepFormatValue(currentParagraphGap, -0.1f, 0f, 3f)) },
             { onParagraphGapChange(stepFormatValue(currentParagraphGap, 0.1f, 0f, 3f)) }) { activeAdjustment = ReaderFormatAdjustment.PARAGRAPH_GAP }
+        OverrideMarker(StyleField.Images)
         FormatStepperRow(stringResource(R.string.label_image_size), formatMultiplier(currentImageSize),
             { onImageSizeChange(stepFormatValue(currentImageSize, -0.1f, 0.5f, 2f)) },
             { onImageSizeChange(stepFormatValue(currentImageSize, 0.1f, 0.5f, 2f)) }) { activeAdjustment = ReaderFormatAdjustment.IMAGE_SIZE }
+        OverrideMarker(StyleField.Horizontal)
         FormatStepperRow(stringResource(R.string.label_horizontal_margin), formatMargin(currentHorizontalMargin),
             { onHorizontalMarginChange(stepFormatValue(currentHorizontalMargin, -0.1f, 0f, 3f)) },
             { onHorizontalMarginChange(stepFormatValue(currentHorizontalMargin, 0.1f, 0f, 3f)) }) { activeAdjustment = ReaderFormatAdjustment.HORIZONTAL_MARGIN }
+        OverrideMarker(StyleField.Vertical)
         FormatStepperRow(stringResource(R.string.label_vertical_margin), formatMargin(currentVerticalMargin),
             { onVerticalMarginChange(stepFormatValue(currentVerticalMargin, -0.1f, 0f, 3f)) },
             { onVerticalMarginChange(stepFormatValue(currentVerticalMargin, 0.1f, 0f, 3f)) }) { activeAdjustment = ReaderFormatAdjustment.VERTICAL_MARGIN }
         if (isTwoPageSpread) {
+            OverrideMarker(StyleField.Gutter)
             FormatStepperRow(stringResource(R.string.label_spread_gap), formatSpreadGap(currentSpreadGapDp),
                 { onSpreadGapChange((currentSpreadGapDp - SPREAD_GAP_STEP_DP_VAL).coerceAtLeast(MIN_SPREAD_GAP_DP_VAL)) },
                 { onSpreadGapChange((currentSpreadGapDp + SPREAD_GAP_STEP_DP_VAL).coerceAtMost(MAX_SPREAD_GAP_DP_VAL)) }) { activeAdjustment = ReaderFormatAdjustment.SPREAD_GAP }

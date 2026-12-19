@@ -31,32 +31,32 @@ internal fun FormatSettingsPage(
         SharedSettingsDestination.READING_THEMES -> FormatTab.Themes
         else -> return
     }
-    val context = LocalContext.current
-    val globalOnly = bookId == null
-    val id = bookId.orEmpty()
-    var format by rememberEpubReaderFormatState(context, id, globalOnly)
-    val theme = remember(context, bookId) { EpubTheme(context, id, globalOnly) }
+    val styles = rememberStyleEditor(bookId)
     var pickingFont by remember { mutableStateOf(false) }
-    val local = if (tab == FormatTab.Themes) theme.local else format.isLocal
+    val local = !styles.global
     Column(Modifier.fillMaxWidth(), verticalArrangement = Arrangement.spacedBy(8.dp)) {
         Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
-            if (globalOnly) Text(stringResource(R.string.format_global), Modifier.weight(1f))
+            if (bookId == null) Text(stringResource(R.string.format_global), Modifier.weight(1f))
             else {
                 ScopePicker(local, R.string.format_local, R.string.format_global) {
-                    if (tab == FormatTab.Themes) theme.useLocal(it) else format = format.switchTo(it)
+                    styles.editGlobal(!it)
                 }
                 Text(if (local) title.orEmpty() else "", Modifier.weight(1f), maxLines = 1, overflow = TextOverflow.Ellipsis)
             }
-            if (tab != FormatTab.Themes) {
-                TextButton({ format.reset(tab) }) { Text(stringResource(R.string.action_reset)) }
+            if (local && tab != FormatTab.Themes) {
+                TextButton({ styles.format.reset(tab) }) { Text(stringResource(R.string.action_reset)) }
             }
         }
-        if (tab == FormatTab.Themes) {
-            // Bound the theme grid inside the Settings page's scrolling column.
-            Box(Modifier.fillMaxWidth().heightIn(max = 580.dp)) { theme.Panel() }
-        } else {
-            FormatSection(tab, theme, format, fonts, true, { pickingFont = true }, {})
+        if (!local) OverrideOptions(styles, tab)
+        CompositionLocalProvider(LocalStyleEditor provides styles) {
+            if (tab == FormatTab.Themes) {
+                OverrideMarker(StyleField.Theme)
+                OverrideMarker(StyleField.Transparency)
+                Box(Modifier.fillMaxWidth().heightIn(max = 580.dp)) { styles.theme.Panel() }
+            } else {
+                FormatSection(tab, styles.theme, styles.format, fonts, true, { pickingFont = true }, {})
+            }
         }
     }
-    if (pickingFont) EpubFontPicker(format, fonts, importFonts) { pickingFont = false }
+    if (pickingFont) EpubFontPicker(styles.format, fonts, importFonts) { pickingFont = false }
 }

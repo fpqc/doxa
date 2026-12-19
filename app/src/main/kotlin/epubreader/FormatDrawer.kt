@@ -44,13 +44,15 @@ internal fun FormatDrawer(
     changeLocal: (FormatTab, Boolean) -> Unit,
     reset: (FormatTab) -> Unit,
     dismiss: () -> Unit,
+    styleEditor: StyleEditor? = null,
     content: @Composable (FormatTab) -> Unit
 ) {
     ReaderToolDrawer(
         place, R.string.content_desc_text_formatting, "Format", "epub_format_tab",
         FormatTab.entries, { it.label }, R.string.format_local, R.string.format_global,
-        local, changeLocal, dismiss, reset = { if (it == FormatTab.Themes) null else reset }
+        local, changeLocal, dismiss, reset = { if (it == FormatTab.Themes || styleEditor?.global == true) null else reset }
     ) { tab ->
+        if (styleEditor?.global == true) OverrideOptions(styleEditor, tab)
         if (tab == FormatTab.Themes) content(tab)
         else Column(Modifier.fillMaxWidth().verticalScroll(rememberScrollState()).padding(16.dp),
             verticalArrangement = Arrangement.spacedBy(8.dp)) { content(tab) }

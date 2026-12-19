@@ -46,6 +46,8 @@ Offer a one-time copy from the current book to the other books on a chosen shelf
 
 **Checkpoint 16.** BookStyles models 13 independent fields, sparse global overrides and reversible local copies. Resolve direct shelf members once by stable ID. Skip the source, children, unsupported formats and duplicates. One preferences edit, no background pagination. Tested override removal, custom fonts, skips, conflicts and restoring missing fields. Architecture, debug APKs, 144 app and 70 shared tests passed. UI follows.
 
+**Checkpoint 17.** Styles separates editing scope from rendering in both native modes. A Global override affects only the fields changed or pinned. Local edits are preserved under visible override markers, with a debounced notice. Clear individual fields or the current tab. Architecture, both debug APKs, 145 app and 70 shared checks plus 27 queued Pixel checks passed (#1391).
+
 ## Where readers enter
 
 Android OSS groups settings under Formatting options, Reader controls, PDF & Comics, App & Library, Speech & AI, Storage & Privacy and Help & About. Sync & Account is conditional. The library navigation drawer and the reader shade gear open the same searchable root. Reader shortcuts open their controls directly over the book. The library also has shortcuts for app theme, custom fonts and AI keys when available.

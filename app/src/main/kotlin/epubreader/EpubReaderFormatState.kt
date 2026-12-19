@@ -20,8 +20,8 @@ internal class EpubReaderFormatState(
     private val context: Context,
     private val bookId: String,
     val isLocal: Boolean = loadFormatIsLocal(context, bookId),
+    initialFormatSettings: FormatSettings = loadFormatSettings(context, bookId, isLocal),
 ) {
-    private val initialFormatSettings: FormatSettings = loadFormatSettings(context, bookId, isLocal)
 
     var currentFontSizeEm by mutableFloatStateOf(initialFormatSettings.fontSize)
     var currentLineHeight by mutableFloatStateOf(initialFormatSettings.lineHeight)

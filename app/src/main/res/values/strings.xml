@@ -943,7 +943,7 @@
     <string name="menu_tts_settings_debug">TTS Settings (Debug)</string>
     <string name="content_desc_navigate_slider">Navigate with slider</string>
     <string name="content_desc_chapters_menu">Chapters Menu</string>
-    <string name="content_desc_text_formatting">Text Formatting</string>
+    <string name="content_desc_text_formatting">Styles</string>
     <!-- AI chapter summarization feature menu item. -->
     <string name="menu_chapter_summarization">Chapter Summarization</string>
     <!-- Recap is an AI feature. "(Beta)" indicates it is in beta — keep consistent. -->
@@ -1100,7 +1100,13 @@
     <string name="replacement_speech_master">Enable all speech replacements</string>
     <string name="format_local">Local Format</string>
     <!-- "Global Format" = text formatting settings that apply to all books. -->
-    <string name="format_global">Global Format</string>
+    <string name="format_global">Global overrides</string>
+    <string name="style_masked_edit">Saved for this book. Clear the global override to see the change.</string>
+    <string name="style_overridden">%1$s · Global override</string>
+    <string name="style_clear">Clear</string>
+    <string name="style_clear_tab">Clear this tab</string>
+    <string name="style_manage">Manage overrides (%1$d)</string>
+    <string name="style_scope_help">Changes here override individual settings in every book. Select a field to use its current value everywhere. Clear it to reveal each book’s own setting.</string>
     <string name="theme_local">Local Theme</string>
     <string name="theme_global">Global Theme</string>
     <string name="action_reset">Reset</string>

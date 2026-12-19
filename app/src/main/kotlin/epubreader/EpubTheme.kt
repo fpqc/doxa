@@ -14,14 +14,14 @@ import io.github.fpqc.doxa.saveCustomThemes
 import io.github.fpqc.doxa.saveGlobalTextureTransparency
 import io.github.fpqc.doxa.saveReaderThemeId
 
-internal class EpubTheme(private val context: Context, private val bookId: String, private val globalOnly: Boolean = false) {
+internal class EpubTheme(private val context: Context, private val bookId: String, private val globalOnly: Boolean = false, private val draft: BookStyle? = null) {
     var local by mutableStateOf(!globalOnly && loadThemeIsLocal(context, bookId))
         private set
-    var id by mutableStateOf(if (local) loadLocalThemeId(context, bookId) ?: loadReaderThemeId(context)
+    var id by mutableStateOf(draft?.themeId ?: if (local) loadLocalThemeId(context, bookId) ?: loadReaderThemeId(context)
         else loadReaderThemeId(context))
         private set
     var textureTransparency by mutableFloatStateOf(
-        if (local) loadLocalThemeTransparency(context, bookId) ?: loadGlobalTextureTransparency(context)
+        draft?.transparency ?: if (local) loadLocalThemeTransparency(context, bookId) ?: loadGlobalTextureTransparency(context)
         else loadGlobalTextureTransparency(context)
     )
         private set
@@ -30,11 +30,13 @@ internal class EpubTheme(private val context: Context, private val bookId: Strin
 
     fun select(value: String) {
         id = value
+        if (draft != null) return
         if (local) saveLocalThemeId(context, bookId, value) else saveReaderThemeId(context, value)
     }
 
     fun changeTransparency(value: Float) {
         textureTransparency = value
+        if (draft != null) return
         if (local) saveLocalThemeTransparency(context, bookId, value)
         else saveGlobalTextureTransparency(context, value)
     }

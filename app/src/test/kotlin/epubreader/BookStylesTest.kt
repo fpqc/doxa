@@ -67,6 +67,32 @@ class BookStylesTest {
         assertEquals(original, styles.base(null))
     }
 
+    @Test fun scopeIsAnEditorAndMaskedEditsAreRestoredAfterClear() {
+        val a = StyleEditor(context, "a")
+        val defaults = styles.base(null)
+        a.format.currentFontSizeEm = 1.4f
+        a.editGlobal(true)
+        assertTrue(a.overrides.isEmpty())
+        a.format.currentFontSizeEm = 1.9f
+        a.theme.select("night")
+        a.editGlobal(false)
+        assertEquals(setOf(StyleField.Size, StyleField.Theme), a.overrides.keys)
+        assertEquals(1.9f, StyleEditor(context, "b").displayed.text.fontSize)
+        a.format.currentFontSizeEm = 1.6f
+        a.theme.select("paper")
+        a.flush()
+        assertEquals(1, a.notice)
+        assertEquals(1.9f, a.displayed.text.fontSize)
+        assertEquals("night", a.displayed.themeId)
+        a.clear(listOf(StyleField.Size))
+        assertEquals(1.6f, a.displayed.text.fontSize)
+        assertEquals("night", a.displayed.themeId)
+        val library = StyleEditor(context, null)
+        library.clear(listOf(StyleField.Theme))
+        assertEquals("paper", StyleEditor(context, "a").displayed.themeId)
+        assertEquals(defaults, styles.effective("b"))
+    }
+
     @Test fun everyFieldRoundTripsIncludingFontPair() {
         val base = styles.base(null)
         val other = BookStyle(base.text.copy(font = ReaderFont.LORA, fontWeight = 600, fontSize = 2f,

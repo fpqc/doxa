@@ -875,7 +875,8 @@ internal fun EpubReaderHost(
     }
 
 
-    var format by rememberEpubReaderFormatState(context, bookId)
+    val styles = rememberStyleEditor(bookId)
+    val displayedStyle = styles.displayed
     var showFontSelectionSheet by remember { mutableStateOf(false) }
     var showNewTabSheet by remember { mutableStateOf(false) }
     val newTabSheetState = rememberModalBottomSheetState()
@@ -1085,14 +1086,14 @@ internal fun EpubReaderHost(
         bookReplacementPreferences.signatureForFile(bookId)
     }
 
-    val theme = remember(context, bookId) { EpubTheme(context, bookId) }
+    val theme = styles.theme
     val debugMarketingThemeEnabled by DebugMarketingThemeState.enabled.collectAsStateWithLifecycle()
-    val activeTheme = remember(theme.id, theme.custom, debugMarketingThemeEnabled) {
+    val activeTheme = remember(displayedStyle.themeId, theme.custom, debugMarketingThemeEnabled) {
         if (debugMarketingThemeEnabled) {
             DebugMarketingTheme.readerTheme
         } else {
-            BuiltInThemes.find { it.id == theme.id }
-                ?: theme.custom.find { it.id == theme.id }
+            BuiltInThemes.find { it.id == displayedStyle.themeId }
+                ?: theme.custom.find { it.id == displayedStyle.themeId }
                 ?: BuiltInThemes[0]
         }
     }
@@ -1126,7 +1127,7 @@ internal fun EpubReaderHost(
     )
     // A texture is extra dithering and ghosting on this panel, not paper feel.
     val activeTextureId = if (eInkProfile.enabled) null else activeTheme.textureId
-    val activeTextureAlpha = if (eInkProfile.enabled) 0f else 1f - theme.textureTransparency
+    val activeTextureAlpha = if (eInkProfile.enabled) 0f else 1f - displayedStyle.transparency
     val activeTextureBitmap = remember(activeTextureId) {
         loadReaderTextureBitmap(context, activeTextureId)
     }
@@ -2958,7 +2959,7 @@ internal fun EpubReaderHost(
             effectiveBg = effectiveBg,
             effectiveText = effectiveText,
             focusManager = focusManager,
-            format = format,
+            format = displayedStyle.text,
             pageInfoBarHeight = pageInfoBarHeight,
             prefs = prefs,
             readerCacheBookId = readerCacheBookId,
@@ -4505,16 +4506,14 @@ internal fun EpubReaderHost(
                 ) { showBookReplacementsSheet = false }
 
                 EpubFormatPanel(
-                    theme = theme,
+                    styles = styles,
                     place = controlPanel.layout.home(ReaderTool.FORMAT.control),
-                    format = format,
                     visible = navigation.showFormatAdjustmentBars,
                     customFonts = customFonts,
                     isTwoPageSpread = isTwoPageSpread,
                     paginated = currentRenderMode == RenderMode.PAGINATED,
                     openFonts = { showFontSelectionSheet = true },
                     warnJustify = { navigation.showJustifyWarningDialog = true },
-                    onLocalModeToggle = { format = format.switchTo(it) },
                     onClose = { navigation.showFormatAdjustmentBars = false },
                 )
 
@@ -4685,7 +4684,7 @@ internal fun EpubReaderHost(
         }
 
         if (showFontSelectionSheet) {
-            EpubFontPicker(format, customFonts, onImportFonts) { showFontSelectionSheet = false }
+            EpubFontPicker(styles.format, customFonts, onImportFonts) { showFontSelectionSheet = false }
         }
 
 

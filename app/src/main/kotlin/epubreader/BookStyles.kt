@@ -102,6 +102,21 @@ internal class BookStyles(private val context: Context) {
         )
     }
 
+    fun saveLocal(id: String, value: BookStyle, fields: List<StyleField>) {
+        val changes = fields.associate { it.prefix + id to value.value(it) }.toMutableMap()
+        // Old Global profiles may contain dormant values. Preserve their visible defaults on first edit.
+        for (theme in listOf(false, true)) {
+            val scope = if (theme) THEME_IS_LOCAL_PREFIX else FORMAT_IS_LOCAL_PREFIX
+            if (fields.any { (it.tab == FormatTab.Themes) == theme } && !prefs.getBoolean(scope + id, true)) {
+                changes[scope + id] = true
+                StyleField.entries.filter { (it.tab == FormatTab.Themes) == theme }.forEach {
+                    changes[it.prefix + id] = value.value(it)
+                }
+            }
+        }
+        prefs.writeStyle(changes)
+    }
+
     fun overrides(): Map<StyleField, Any> {
         val values = prefs.all
         return StyleField.entries.mapNotNull { field -> values[field.overrideKey]?.let { field to it } }.toMap()
