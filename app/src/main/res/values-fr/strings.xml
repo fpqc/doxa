@@ -577,6 +577,8 @@
     <string name="error_open_print_settings">Impossible d\'ouvrir les paramètres d\'impression</string>
     <string name="loading_pdf">Chargement du PDF…</string>
     <string name="error_loading_pdf">Erreur en chargeant le PDF</string>
+    <string name="preparing_stream">Préparation du contenu…</string>
+    <string name="paginating_stream">Pagination en cours…</string>
     <string name="loading_page">Chargement de la page…</string>
     <string name="pdf_viewer">Visualisateur PDF</string>
     <string name="pen_playground">Aire de test du stylo</string>

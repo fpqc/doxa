@@ -18,7 +18,7 @@ import androidx.compose.foundation.layout.offset
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.pager.PagerState
-import androidx.compose.material3.CircularProgressIndicator
+import androidx.compose.material3.LinearProgressIndicator
 import androidx.compose.material3.Text
 import androidx.compose.ui.layout.onSizeChanged
 import androidx.compose.runtime.Composable
@@ -686,12 +686,25 @@ internal fun EpubRenderState.EpubReaderRenderSurfaces(
                                     androidx.compose.foundation.layout.Column(
                                         horizontalAlignment = Alignment.CenterHorizontally
                                     ) {
-                                        CircularProgressIndicator()
-                                        Text(stringResource(R.string.loading_page), Modifier.padding(top = 12.dp))
+                                        PaginationStatus((paginator as? BookPaginator)?.paginationProgress)
                                     }
                                 }
                             }
                         }
                     }
                 }
+}
+
+@Composable
+internal fun PaginationStatus(progress: io.github.fpqc.doxa.paginatedreader.PaginationProgress?, bar: Modifier = Modifier,
+    showLabel: Boolean = true) {
+    val message = when {
+        progress == null || !progress.started -> R.string.preparing_stream
+        progress.fraction >= 1f -> R.string.loading_page
+        else -> R.string.paginating_stream
+    }
+    if (showLabel) Text(stringResource(message), Modifier.padding(bottom = 12.dp))
+    if (message == R.string.paginating_stream && progress != null) {
+        LinearProgressIndicator(progress = { progress.fraction }, modifier = bar)
+    }
 }

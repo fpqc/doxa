@@ -576,6 +576,8 @@
     <string name="error_open_print_settings">Yazdırma ayarları açılamadı</string>
     <string name="loading_pdf">PDF yükleniyor…</string>
     <string name="error_loading_pdf">PDF yüklenemedi</string>
+    <string name="preparing_stream">İçerik hazırlanıyor…</string>
+    <string name="paginating_stream">Sayfalara ayrılıyor…</string>
     <string name="loading_page">Sayfa yükleniyor…</string>
     <string name="pdf_viewer">PDF Okuyucu</string>
     <string name="import_svg">SVG içe aktar</string>

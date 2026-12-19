@@ -578,6 +578,8 @@
     <string name="error_open_print_settings">تعذر فتح إعدادات الطباعة</string>
     <string name="loading_pdf">جاري تحميل ملف PDF…</string>
     <string name="error_loading_pdf">خطأ في تحميل ملف PDF</string>
+    <string name="preparing_stream">جارٍ تجهيز المحتوى…</string>
+    <string name="paginating_stream">جارٍ تقسيم المحتوى إلى صفحات…</string>
     <string name="loading_page">جاري تحميل الصفحة…</string>
     <string name="pdf_viewer">عارض الـ PDF</string>
     <string name="pen_playground">مساحة تجربة القلم</string>

@@ -48,6 +48,7 @@ internal class LayoutSources(
     private val indexLock = Mutex()
     private var starts: LongArray? = null
     private val artifacts = SourceArtifacts(cache, bookId, input)
+    fun sentenceCounts(): IntArray? = artifacts.sentenceCounts(spine)
     private val lock = Mutex()
     private var recent: IndexedSource? = null
 

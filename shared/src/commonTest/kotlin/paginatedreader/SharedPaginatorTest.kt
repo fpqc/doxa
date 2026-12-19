@@ -53,7 +53,13 @@ class SharedPaginatorTest {
         for (workers in listOf(1, 2, 4)) for (budget in listOf(16, 257, Int.MAX_VALUE)) {
             val actual = styler.styleSource(blocks, budget, workers)
             assertEquals(styled, actual)
-            assertEquals(reference, paginateSourceBlocks(actual, budget, 200, provider, Density(1f)))
+            val consumed = mutableListOf<Int>()
+            assertEquals(reference, paginateSourceBlocks(actual, budget, 200, provider, Density(1f)) {
+                consumed.add(it)
+            })
+            assertEquals(actual.size, consumed.last())
+            assertTrue(consumed.zipWithNext().all { (a, b) -> a < b })
+            if (budget == 257) assertTrue(consumed.size > 1)
         }
     }
 

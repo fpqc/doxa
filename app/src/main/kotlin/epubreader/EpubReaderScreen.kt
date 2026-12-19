@@ -3490,8 +3490,8 @@ internal fun EpubReaderHost(
             if (pageWaitState == PageWait.COUNTING && isPageSliderVisible && showBars &&
                 !navigation.showFormatAdjustmentBars
             ) {
-                androidx.compose.material3.LinearProgressIndicator(
-                    Modifier.align(Alignment.BottomCenter).padding(bottom = paddingAboveJumpBar).fillMaxWidth()
+                PaginationStatus((paginator as? BookPaginator)?.paginationProgress,
+                    Modifier.align(Alignment.BottomCenter).padding(bottom = paddingAboveJumpBar).fillMaxWidth(), showLabel = false
                 )
             }
             EpubReaderPageSliderLayer(

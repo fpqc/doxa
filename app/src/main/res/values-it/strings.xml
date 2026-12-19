@@ -667,6 +667,8 @@
     <string name="error_open_print_settings">Impossibile aprire le impostazioni di stampa</string>
     <string name="loading_pdf">Caricamento PDF…</string>
     <string name="error_loading_pdf">Errore caricamento PDF</string>
+    <string name="preparing_stream">Preparazione del contenuto…</string>
+    <string name="paginating_stream">Impaginazione in corso…</string>
     <string name="loading_page">Caricamento pagina…</string>
     <string name="pdf_viewer">Visualizzatore PDF</string>
     <string name="pen_playground">Area prova penna</string>

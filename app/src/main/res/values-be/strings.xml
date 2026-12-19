@@ -667,6 +667,8 @@
     <string name="error_open_print_settings">Не ўдалося адкрыць налады друку</string>
     <string name="loading_pdf">Загрузка PDF…</string>
     <string name="error_loading_pdf">Памылка загрузкі PDF</string>
+    <string name="preparing_stream">Падрыхтоўка змесціва…</string>
+    <string name="paginating_stream">Разбіўка на старонкі…</string>
     <string name="loading_page">Загрузка старонкі…</string>
     <string name="pdf_viewer">Праглядальнік PDF</string>
     <string name="pen_playground">Пляцоўка пяра</string>

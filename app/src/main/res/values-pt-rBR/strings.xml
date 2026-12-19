@@ -667,6 +667,8 @@
     <string name="error_open_print_settings">Não foi possível abrir as configurações de impressão</string>
     <string name="loading_pdf">Carregando PDF…</string>
     <string name="error_loading_pdf">Erro ao carregar PDF</string>
+    <string name="preparing_stream">Preparando conteúdo…</string>
+    <string name="paginating_stream">Paginando…</string>
     <string name="loading_page">Carregando página…</string>
     <string name="pdf_viewer">Visualizador de PDF</string>
     <string name="pen_playground">Playground da caneta</string>

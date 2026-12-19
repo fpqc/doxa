@@ -667,6 +667,8 @@
     <string name="error_open_print_settings">인쇄 설정을 열 수 없습니다</string>
     <string name="loading_pdf">PDF 불러오는 중…</string>
     <string name="error_loading_pdf">PDF 불러오기 오류</string>
+    <string name="preparing_stream">콘텐츠 준비 중…</string>
+    <string name="paginating_stream">페이지 나누는 중…</string>
     <string name="loading_page">페이지 불러오는 중…</string>
     <string name="pdf_viewer">PDF 뷰어</string>
     <string name="pen_playground">펜 플레이그라운드</string>

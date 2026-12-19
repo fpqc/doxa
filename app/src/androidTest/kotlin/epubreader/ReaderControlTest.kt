@@ -32,6 +32,22 @@ class ReaderControlTest {
         if (it == Place.SHADE) listOf(a, b) else emptyList()
     }, setOf(a, b))
 
+    @Test fun preparationHasNoBarAndPaginationShowsCountedProgress() {
+        val progress = io.github.fpqc.doxa.paginatedreader.PaginationProgress(listOf(3, 1))
+        ui.setContent { MaterialTheme { Column { PaginationStatus(progress) } } }
+        val bar = ui.onNode(SemanticsMatcher.keyIsDefined(SemanticsProperties.ProgressBarRangeInfo))
+        ui.onNodeWithText(context.getString(io.github.fpqc.doxa.R.string.preparing_stream)).assertIsDisplayed()
+        bar.assertDoesNotExist()
+        ui.runOnIdle { progress.begin() }
+        ui.onNodeWithText(context.getString(io.github.fpqc.doxa.R.string.paginating_stream)).assertIsDisplayed()
+        bar.assertIsDisplayed()
+        ui.runOnIdle { progress.finalized(0) }
+        assertEquals(.75f, bar.fetchSemanticsNode().config[SemanticsProperties.ProgressBarRangeInfo].current, .001f)
+        ui.runOnIdle { progress.finalized(1) }
+        bar.assertDoesNotExist()
+        ui.onNodeWithText(context.getString(io.github.fpqc.doxa.R.string.loading_page)).assertIsDisplayed()
+    }
+
     @Test fun compactNamesAreOptionalAndWideValuesStayVisible() {
         val draft = ControlDraft(layout.resize(a))
         val entries = mapOf(

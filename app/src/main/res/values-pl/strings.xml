@@ -667,6 +667,8 @@
     <string name="error_open_print_settings">Nie można otworzyć ustawień drukowania</string>
     <string name="loading_pdf">Ładowanie PDF…</string>
     <string name="error_loading_pdf">Błąd ładowania PDF</string>
+    <string name="preparing_stream">Przygotowywanie treści…</string>
+    <string name="paginating_stream">Podział na strony…</string>
     <string name="loading_page">Ładowanie strony…</string>
     <string name="pdf_viewer">Przeglądarka PDF</string>
     <string name="pen_playground">Plac zabaw pióra</string>

@@ -138,6 +138,7 @@ internal class SourceArtifacts(cache: File, bookId: String, private val input: B
             val indices = slots[path] ?: continue
             if (indices.size == files.size) files.forEachIndexed { rank, file -> matches[file.index] = indices[rank] }
         }
+        val counts = IntArray(spine.files.size)
         val ordered = mutableListOf<SourceAddress>()
         for (files in spine.files.chunked(workers)) {
             if (!current()) return@coroutineScope null
@@ -151,6 +152,7 @@ internal class SourceArtifacts(cache: File, bookId: String, private val input: B
                     val bytes = path.readBytes()
                     val html = bytes.toString(Charsets.UTF_8)
                     val prepared = prepareProjection(file, html, base, if (files.size == 1) workers else 1)
+                    counts[index] = prepared.raw.sentences.size / 3
                     val address = prepared.address
                     val cached = if (verifyLayout) null else cachedPages(address)
                     val map = cached ?: run {
@@ -172,6 +174,10 @@ internal class SourceArtifacts(cache: File, bookId: String, private val input: B
         val manifest = Json.encodeToString(ordered)
         val key = sourceKey(identity, Json.encodeToString(spine), manifest)
         publish("book-$key", manifest)
+        // Optional progress metadata only. Never make successful indexing depend on it.
+        try {
+            publish(progressKey(spine), Json.encodeToString(counts))
+        } catch (_: IOException) { /* A later layout can fall back to extraction lengths. */ }
         key
     }
 
@@ -254,6 +260,11 @@ internal class SourceArtifacts(cache: File, bookId: String, private val input: B
         }
         return Prepared(SourceAddress(id, mask, record.text.length), record, view)
     }
+
+    private fun progressKey(spine: SourceSpine) = "counts-" + sourceKey(identity, Json.encodeToString(spine))
+
+    fun sentenceCounts(spine: SourceSpine): IntArray? =
+        read<IntArray>(progressKey(spine))?.takeIf { it.size == spine.files.size && it.all { n -> n >= 0 } }
 
     fun addresses(key: String): List<SourceAddress>? = read("book-$key")
 

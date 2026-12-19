@@ -726,6 +726,8 @@
     <string name="error_open_print_settings">Prindisätteid ei saanud avada</string>
     <string name="loading_pdf">Laadimine PDF…</string>
     <string name="error_loading_pdf">Viga laadimisel PDF</string>
+    <string name="preparing_stream">Sisu ettevalmistamine…</string>
+    <string name="paginating_stream">Lehekülgedeks jagamine…</string>
     <string name="loading_page">Lehe laadimine…</string>
     <string name="pdf_viewer">PDF Vaataja</string>
     <string name="pen_playground">Pliiatsi mänguväljak</string>

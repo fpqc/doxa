@@ -254,6 +254,7 @@ class BookPaginator(
     @Volatile private var initialWorkScheduled = false
     internal var preparingPageCounts by mutableStateOf(true)
         private set
+    internal val paginationProgress = PaginationProgress(chapters.map { it.plainTextCharacterCount() })
     private val measurement = PaginationMeasurement()
     private fun reportFinalCounts() {
         if (isDisposed() || !initialWorkScheduled || paginationQueue.isNotEmpty() ||
@@ -318,17 +319,15 @@ class BookPaginator(
                 currentConfigHash = generateConfigurationHash()
                 coroutineContext.ensureActive()
 
-                // 2. Validate the book-level processing generation. Target page-cache lookup is
-                // intentionally performed before deciding whether semantic background work is
-                // needed, so a ready rendered cache wins the startup race.
+                // Validate the book before reading generation-specific progress metadata.
                 val bookProcessingGenerationWasReset = bookCacheDao.ensureCurrentBook(bookId)
 
                 coroutineContext.ensureActive()
                 if (isDisposed()) return@launch
 
-                // 3. Seed counts with fast estimates, then overlay measured cached counts.
-                coroutineContext.ensureActive()
-                if (isDisposed()) return@launch
+                if (!bookProcessingGenerationWasReset) withContext(Dispatchers.IO) {
+                    layoutSources?.sentenceCounts()?.let(paginationProgress::useSentenceCounts)
+                }
                 seedEstimatedPageCounts()
 
                 coroutineContext.ensureActive()
@@ -476,6 +475,7 @@ class BookPaginator(
             chapterPageCounts[chapterIndex] = count
         }
         finalizedChapterCounts.addAll(measuredChapters)
+        measuredChapters.forEach(paginationProgress::finalized)
         rebuildPageStartsFromCounts()
         pageCountsAreAccurate = finalizedChapterCounts.size >= chapters.size
         Timber.i(
@@ -709,6 +709,7 @@ class BookPaginator(
             } else if (finalizedChapterCounts.add(chapterIndex)) {
                 DurablePaginationCacheWriteScope.launch { updateAndSaveConfigurationCache() }
             }
+            paginationProgress.finalized(chapterIndex)
             generation++
         }
     }
@@ -1438,12 +1439,8 @@ class BookPaginator(
         Timber.d("paginateChapter: Chapter $chapterIndex retrieved/parsed into ${blocks.size} content blocks.")
 
         val measurementProvider = measurementProvider()
-        Timber.d("paginateChapter: Calling PaginatorLogic for chapter $chapterIndex.")
-        val pages = paginateChapterBlocks(
-            blocks = blocks,
-            chapterIndex = chapterIndex,
-            measurementProvider = measurementProvider
-        )
+        paginationProgress.begin()
+        val pages = paginateChapterBlocks(blocks, chapterIndex, measurementProvider)
         coroutineContext.ensureActive()
         if (isDisposed()) return null
         Timber.d("paginateChapter: PaginatorLogic returned ${pages.size} pages for chapter $chapterIndex.")
@@ -1473,8 +1470,11 @@ class BookPaginator(
         chapterIndex: Int,
         measurementProvider: SuspendingAndroidBlockMeasurementProvider,
     ): List<Page> {
+        var consumed = 0
         suspend fun horizontal(part: List<ContentBlock>) = if (sourceSpine != null) {
-            paginateSourceBlocks(part, SOURCE_WORK_BUDGET, constraints.maxHeight, measurementProvider, density)
+            paginateSourceBlocks(part, SOURCE_WORK_BUDGET, constraints.maxHeight, measurementProvider, density) {
+                paginationProgress.consumed(chapterIndex, consumed + it, blocks.size)
+            }
         } else paginate(part, constraints.maxHeight, measurementProvider, density)
         val segments = segmentBlocksByWritingMode(blocks, ContentBlock::isVerticalContentBlock)
         if (segments.size <= 1 && segments.firstOrNull()?.isVertical == false) {
@@ -1485,6 +1485,7 @@ class BookPaginator(
         for (segment in segments) {
             if (!segment.isVertical) {
                 pages += horizontal(segment.blocks)
+                consumed += segment.blocks.size
                 continue
             }
             val defaultLineSpacing = defaultVerticalLineSpacing(textStyle)
@@ -1503,6 +1504,7 @@ class BookPaginator(
                 ctx = ctx,
                 preSplitFallback = { block -> preSplitVerticalFallback(block, measurementProvider) }
             )
+            consumed += segment.blocks.size
         }
         return pages
     }
