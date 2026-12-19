@@ -161,6 +161,8 @@ flowchart TD
 
 **Settings checkpoint 15.** Compact labels move beside their icons when space permits. Only the brightness track requests Android gesture exclusion. System shows a track and handle. Architecture, both debug APKs, 102 app and 70 shared host tests passed. Pixel #1389 passed 26 checks including the exact exclusion rectangle. #1390 verified the default shade in portrait and landscape, a right-edge swipe to 62%, restored preferences and a matching two-page reading crop.
 
+**Settings checkpoint 16.** BookStyles models 13 independent fields, sparse global overrides and reversible local copies. Resolve direct shelf members once by stable ID. Skip the source, children, unsupported formats and duplicates. One preferences edit, no background pagination. Tested override removal, custom fonts, skips, conflicts and restoring missing fields. Architecture, debug APKs, 144 app and 70 shared tests passed. UI follows.
+
 ### Reader ownership at closeout
 
 | Change | Start here | Host integration |
