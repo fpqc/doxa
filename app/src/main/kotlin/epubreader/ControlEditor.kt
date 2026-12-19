@@ -155,9 +155,11 @@ private fun Item(
                 }
                 if (tile && selected && !preview) {
                     val atStart = !wide && second
+                    // Align a 34 dp circle in its 48 dp target with 4 dp outside the tile.
+                    val offset = (48.dp - 34.dp) / 2 + 4.dp
                     ResizeHandle(
                         Modifier.align(if (atStart) Alignment.CenterStart else Alignment.CenterEnd)
-                            .offset(x = if (atStart) (-12).dp else 12.dp),
+                            .offset(x = if (atStart) -offset else offset),
                         resize, towardStart = wide || second
                     ) { d.resize(key) }
                 }
@@ -187,7 +189,7 @@ private fun ResizeHandle(modifier: Modifier, label: String, towardStart: Boolean
                 distance += delta
             }
         }) {
-        Box(Modifier.size(34.dp).background(colors.primary, RoundedCornerShape(50))
+        Box(Modifier.size(34.dp).testTag("ResizeCircle").background(colors.primary, RoundedCornerShape(50))
             .border(2.dp, colors.surfaceContainer, RoundedCornerShape(50)), contentAlignment = Alignment.Center) {
             Icon(if (left) Icons.Default.KeyboardArrowLeft else Icons.Default.KeyboardArrowRight,
                 label, Modifier.size(24.dp), tint = colors.onPrimary)

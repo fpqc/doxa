@@ -88,8 +88,9 @@ class ReaderControlTest {
         preview.assertDoesNotExist()
         ui.runOnIdle { assertNull(draft.grabbed); assertFalse(draft.canUndo) }
         first.performClick()
-        val arrow = ui.onNodeWithTag("TileResize")
-        assertTrue(arrow.fetchSemanticsNode().boundsInRoot.right > start.right)
+        val circle = ui.onNodeWithTag("ResizeCircle", useUnmergedTree = true).fetchSemanticsNode().boundsInRoot
+        val overhang = circle.right - start.right
+        assertEquals(with(ui.density) { 4.dp.toPx() }, overhang, 1.5f)
         assertEquals(start.height, first.fetchSemanticsNode().boundsInRoot.height, 1f)
     }
 

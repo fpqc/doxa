@@ -124,6 +124,8 @@ For any code brought over, record the upstream path and commit, retain applicabl
 
 10. **Animated drag and resize handles.** During a drag, keep the original controls mounted for gestures and slot measurement. Spring the visual copies into prospective order within each list and bar. Close the source gap and preview swaps at both ends. Only release writes to the draft. Cancellation leaves Undo unchanged. Non-scrolling lists and bars accept direct dragging. Hold before dragging in scrolling lists to preserve scrolling. Edge scrolling requests frames only while movement is possible.
 
-    A 34 dp circular chevron overhangs the tile by 5 dp with a 48 dp button. Compact handles face the other column. Wide handles point toward the start. Selection no longer adds a row below the control.
+    A 34 dp circular chevron overhangs the tile by 4 dp with a nominal 48 dp button. Compact handles face the other column. Wide handles point toward the start. Selection no longer adds a row below the control.
 
     Discarded Pixel Test #1181 because the held drag never idled. After limiting the edge scroll loop, #1182 passed all eight checks including a held insertion preview and cancellation. #1183–1184 verified live compact and wide handles, expansion and Undo, restored the original reading crop and returned to production. Architecture, both debug APKs, 14 focused and 3,223 shared tests passed.
+
+    Pixel Test #1186 passed all eight checks including direct measurement of the circle edge. Discard #1185 which inferred the circle centre from the panel-clipped button bounds. Architecture, debug APKs, focused and shared tests passed.
