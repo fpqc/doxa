@@ -703,7 +703,7 @@ internal fun paginationLabel(progress: io.github.fpqc.doxa.paginatedreader.Pagin
 }
 
 @Composable
-private fun PaginationStatus(progress: io.github.fpqc.doxa.paginatedreader.PaginationProgress?, showBar: Boolean) {
+internal fun PaginationStatus(progress: io.github.fpqc.doxa.paginatedreader.PaginationProgress?, showBar: Boolean) {
     val message = when {
         progress == null || !progress.started -> R.string.preparing_stream
         progress.fraction >= 1f -> R.string.loading_page

@@ -34,15 +34,20 @@ class ReaderControlTest {
 
     @Test fun preparationHasNoBarAndPaginationShowsCountedProgress() {
         val progress = io.github.fpqc.doxa.paginatedreader.PaginationProgress(listOf(3, 1))
-        ui.setContent { MaterialTheme { Column { PaginationStatus(progress) } } }
+        var controls by mutableStateOf(true)
+        ui.setContent { MaterialTheme { Column { PaginationStatus(progress, showBar = controls) } } }
         val bar = ui.onNode(SemanticsMatcher.keyIsDefined(SemanticsProperties.ProgressBarRangeInfo))
         ui.onNodeWithText(context.getString(io.github.fpqc.doxa.R.string.preparing_stream)).assertIsDisplayed()
         bar.assertDoesNotExist()
         ui.runOnIdle { progress.begin() }
-        ui.onNodeWithText(context.getString(io.github.fpqc.doxa.R.string.paginating_stream)).assertIsDisplayed()
+        val label = context.getString(io.github.fpqc.doxa.R.string.paginating_stream)
+        ui.onNodeWithText("$label (0%)").assertIsDisplayed()
         bar.assertIsDisplayed()
         ui.runOnIdle { progress.finalized(0) }
         assertEquals(.75f, bar.fetchSemanticsNode().config[SemanticsProperties.ProgressBarRangeInfo].current, .001f)
+        ui.runOnIdle { controls = false }
+        bar.assertDoesNotExist()
+        ui.onNodeWithText("$label (75%)").assertIsDisplayed()
         ui.runOnIdle { progress.finalized(1) }
         bar.assertDoesNotExist()
         ui.onNodeWithText(context.getString(io.github.fpqc.doxa.R.string.loading_page)).assertIsDisplayed()

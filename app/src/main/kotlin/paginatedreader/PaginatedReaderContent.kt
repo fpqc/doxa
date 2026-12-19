@@ -415,11 +415,11 @@ internal fun PaginatedReaderContent(
         val pageContent = rememberPaginatedPage(
             bookPageIndex, uiState.generation, onOverviewPageSelected != null, onGetCachedPage, onGetPage
         )
-        val currentChapterPath = remember(onGetCachedPage, bookPageIndex, uiState.generation) {
+        val pageChapterIndex = onGetChapterIndex(bookPageIndex)
+        val currentChapterPath = remember(onGetCachedPage, pageChapterIndex) {
             onGetChapterPath(bookPageIndex)
         }
         var pageLayoutCoordinates by remember { mutableStateOf<LayoutCoordinates?>(null) }
-        val pageChapterIndex = onGetChapterIndex(bookPageIndex)
         val searchMark = selectedMark?.inChapter(pageChapterIndex)
         val ttsHighlightInfo = playbackFragment.takeIf { speechMatchesChapter(speechChapter, pageChapterIndex) }
         // Page char range derived from the fetched blocks. Unknown until content
@@ -464,14 +464,13 @@ internal fun PaginatedReaderContent(
         }
         // Blink diagnosis: fires only on placeholder<->content transitions
         // (and first composition), never on plain recompositions.
-        LaunchedEffect(bookPageIndex, themedPageContent != null) {
+        if (BuildConfig.DEBUG) LaunchedEffect(bookPageIndex, themedPageContent != null) {
             Timber.tag(EpubSpreadBlinkTag).d(
                 "page_shown book=$bookPageIndex hasContent=${themedPageContent != null} gen=${uiState.generation}"
             )
         }
 
-        LaunchedEffect(bookPageIndex, pageChapterIndex, currentChapterPath, themedPageContent) {
-            if (!READER_LINK_DIAGNOSTICS_ENABLED) return@LaunchedEffect
+        if (READER_LINK_DIAGNOSTICS_ENABLED) LaunchedEffect(bookPageIndex, pageChapterIndex, currentChapterPath, themedPageContent) {
             val page = themedPageContent ?: return@LaunchedEffect
             Timber.tag(TAG_PAGINATED_LINK_DIAG).d(
                 "page_render page=$bookPageIndex chapter=$pageChapterIndex " +
@@ -480,9 +479,9 @@ internal fun PaginatedReaderContent(
             )
         }
 
-        val textBlocksOnPage =
-            themedPageContent?.content?.extractTextBlocks()
-                ?.filter { it.cfi != null } ?: emptyList()
+        val textBlocksOnPage = remember(themedPageContent) {
+            themedPageContent?.content?.extractTextBlocks()?.filter { it.cfi != null }.orEmpty()
+        }
         val lastTextBlock = textBlocksOnPage.lastOrNull()
         val lastBlockAbs = lastTextBlock?.let {
             when (it) {
@@ -667,10 +666,10 @@ internal fun PaginatedReaderContent(
                     verticalPaddingPx = pageVerticalPaddingPx
                 )
         }
-        val cutoffLogSignatures = remember(bookPageIndex, uiState.generation) {
+        val cutoffLogSignatures = remember(pageContent) {
             mutableStateMapOf<String, Boolean>()
         }
-        val renderedBlockBounds = remember(bookPageIndex, uiState.generation) {
+        val renderedBlockBounds = remember(pageContent) {
             mutableStateMapOf<Int, AndroidEpubRenderedBlockBounds>()
         }
         // Window bounds move on every fling frame. Only debug builds consume these logs.
@@ -1994,7 +1993,6 @@ internal fun PaginatedReaderContent(
     } else {
         Timber.tag("ReflowPaginationDiag").d("PaginatedReaderContent: isLoading=false, totalPageCount=${uiState.totalPageCount}")
         if (uiState.totalPageCount > 0) {
-            uiState.generation
 
             var rootCoords by remember { mutableStateOf<LayoutCoordinates?>(null) }
             var magnifierCenter by remember { mutableStateOf(Offset.Unspecified) }
@@ -2070,7 +2068,7 @@ internal fun PaginatedReaderContent(
                             isTwoPageSpread = isTwoPageSpread,
                             isRightToLeft = isRightToLeftPagination
                         )
-                        LaunchedEffect(spreadIndex, totalBookPageCount, isTwoPageSpread) {
+                        if (BuildConfig.DEBUG) LaunchedEffect(spreadIndex, totalBookPageCount, isTwoPageSpread) {
                             Timber.tag(EpubSpreadBlinkTag).d(
                                 "spread_slot spread=$spreadIndex books=$spreadBookPages totalBook=$totalBookPageCount twoPage=$isTwoPageSpread"
                             )

@@ -269,6 +269,7 @@ class BookPaginator(
     internal var preparingPageCounts by mutableStateOf(true)
         private set
     internal val paginationProgress = PaginationProgress(chapters.map { it.plainTextCharacterCount() })
+    private val countWrites = PageCountWrites(DurablePaginationCacheWriteScope) { updateAndSaveConfigurationCache() }
     private val measurement = PaginationMeasurement()
     private fun reportFinalCounts() {
         if (isDisposed() || !initialWorkScheduled || paginationQueue.isNotEmpty() ||
@@ -283,6 +284,7 @@ class BookPaginator(
         if (disposed) return
         disposed = true
         measurement.close()
+        countWrites.flush()
         paginationQueue.clear()
         navigationCallbacks.clear()
         chaptersBeingProcessed.clear()
@@ -711,7 +713,7 @@ class BookPaginator(
             if (chapterPageCounts[chapterIndex] != actualPageCount) {
                 updatePageCounts(chapterIndex, actualPageCount)
             } else if (finalizedChapterCounts.add(chapterIndex)) {
-                DurablePaginationCacheWriteScope.launch { updateAndSaveConfigurationCache() }
+                countWrites.changed(finalizedChapterCounts.size == chapters.size)
             }
             spreads.finished(chapterIndex)
             paginationProgress.finalized(chapterIndex)
@@ -1278,9 +1280,7 @@ class BookPaginator(
 
         if (!provisional && !pageCountsAreAccurate) {
             if (finalizedChapterCounts.add(chapterIndex)) {
-                DurablePaginationCacheWriteScope.launch {
-                    updateAndSaveConfigurationCache()
-                }
+                countWrites.changed(finalizedChapterCounts.size == chapters.size)
             }
         }
 

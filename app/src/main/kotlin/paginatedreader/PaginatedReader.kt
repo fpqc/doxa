@@ -662,33 +662,6 @@ internal fun PaginatedReaderScreen(
             }
         }
 
-        var isLoading by remember { mutableStateOf(true) }
-        var totalPageCount by remember { mutableIntStateOf(0) }
-        var generation by remember { mutableIntStateOf(0) }
-
-        LaunchedEffect(paginator) {
-            launch { snapshotFlow { paginator.isLoading }.collect {
-                Timber.tag("ReflowPaginationDiag").d("PaginatedReaderScreen: paginator.isLoading=$it")
-                isLoading = it
-            } }
-            launch {
-                snapshotFlow { paginator.totalPageCount }.collect { newTotalPageCount ->
-                    Timber.tag("ReflowPaginationDiag").d("PaginatedReaderScreen: paginator.totalPageCount=$newTotalPageCount")
-                    Timber.tag(EpubSpreadBlinkTag).d(
-                        "paginator_total book=$newTotalPageCount " +
-                            "spreads=${paginator.spreads.spreadCount(newTotalPageCount, isTwoPageSpread)} " +
-                            "twoPage=$isTwoPageSpread"
-                    )
-                    totalPageCount = newTotalPageCount
-                }
-            }
-            launch { snapshotFlow { paginator.generation }.collect {
-                Timber.tag("ReflowPaginationDiag").d("PaginatedReaderScreen: paginator.generation=$it")
-                Timber.tag(EpubSpreadBlinkTag).d("paginator_generation gen=$it")
-                generation = it
-            } }
-        }
-
         LaunchedEffect(pagerState, paginator) {
             snapshotFlow { pagerState.currentPage }.debounce(500)
                 .collectLatest { spread ->
@@ -818,7 +791,11 @@ internal fun PaginatedReaderScreen(
         }
 
         val uiState = PaginatedReaderUiState(
-            isLoading = isLoading, totalPageCount = totalPageCount, generation = generation
+            // Read a single Compose snapshot. Mirroring each field through a
+            // separate flow rendered the same correction again one frame later.
+            isLoading = paginator.isLoading,
+            totalPageCount = paginator.totalPageCount,
+            generation = paginator.generation
         )
 
         PaginatedReaderContent(
@@ -832,7 +809,7 @@ internal fun PaginatedReaderScreen(
             overviewAnimationMillis = overviewAnimationMillis,
             isRightToLeftPagination = isRightToLeftPagination,
             isTwoPageSpread = isTwoPageSpread,
-            totalBookPageCount = paginator.totalPageCount,
+            totalBookPageCount = uiState.totalPageCount,
             spreadGutterDp = pageSpreadGutterDp,
             effectiveBg = effectiveBg,
             selectedMark = searchMark,
