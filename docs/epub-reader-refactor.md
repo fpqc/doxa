@@ -151,6 +151,8 @@ flowchart TD
 
 **Settings checkpoint 10.** Quick controls distinguish portrait and landscape locks, stopped and active speech, and active keep-awake and guide states without relying solely on color. Bar orientation reports a switch with a separate hold action. Architecture and debug builds, 129 app, 130 shared and 38 queued Pixel tests passed. Request 1369 opened the shade, previewed the layout, undid it and returned to the original spread.
 
+**Settings checkpoint 11.** Release-only label fix. While testing signed 907d6010 on the Pixel, the editor link fell back to Reader toolbar. Preserve settings_hub_* resources resolved by name. Release lint, architecture, 10 app and 59 shared settings tests passed. The optimized APK now includes all 270 Settings strings and the expected Customize reader controls title.
+
 ### Reader ownership at closeout
 
 | Change | Start here | Host integration |
