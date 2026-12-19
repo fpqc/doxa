@@ -45,12 +45,13 @@ internal fun FormatDrawer(
     reset: (FormatTab) -> Unit,
     dismiss: () -> Unit,
     styleEditor: StyleEditor? = null,
+    actions: (@Composable () -> Unit)? = null,
     content: @Composable (FormatTab) -> Unit
 ) {
     ReaderToolDrawer(
         place, R.string.content_desc_text_formatting, "Format", "epub_format_tab",
         FormatTab.entries, { it.label }, R.string.format_local, R.string.format_global,
-        local, changeLocal, dismiss, reset = { if (it == FormatTab.Themes || styleEditor?.global == true) null else reset }
+        local, changeLocal, dismiss, actions = actions, reset = { if (it == FormatTab.Themes || styleEditor?.global == true) null else reset }
     ) { tab ->
         if (styleEditor?.global == true) OverrideOptions(styleEditor, tab)
         if (tab == FormatTab.Themes) content(tab)
@@ -75,6 +76,7 @@ internal fun <T : Enum<T>> ReaderToolDrawer(
     reset: (T) -> ((T) -> Unit)? = { null },
     initialTab: T? = null,
     globalOnly: Boolean = false,
+    actions: (@Composable () -> Unit)? = null,
     content: @Composable (T) -> Unit,
 ) {
     val context = LocalContext.current
@@ -147,6 +149,7 @@ internal fun <T : Enum<T>> ReaderToolDrawer(
                             reset(tab)?.let { action ->
                                 TextButton({ action(tab) }) { Text(stringResource(R.string.action_reset)) }
                             }
+                            actions?.invoke()
                             IconButton({ settle(true) }) { Icon(Icons.Default.Close, close) }
                         }
                         PrimaryTabRow(selectedTabIndex = tab.ordinal, containerColor = Color.Transparent) {

@@ -959,6 +959,7 @@ fun UnifiedLibraryScreen(
                         )
                     } else {
                         UnifiedShelvesSection(
+                            styleBooks = uiState.rawLibraryFiles.ifEmpty { uiState.allRecentFiles },
                             modifier = Modifier.padding(padding),
                             shelves = uiState.shelves,
                             selectedShelfId = selectedShelfId,

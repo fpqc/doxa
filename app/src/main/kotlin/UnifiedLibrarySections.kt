@@ -407,6 +407,7 @@ internal fun UnifiedLibraryHome(
 
 @Composable
 internal fun UnifiedShelvesSection(
+    styleBooks: List<RecentFileItem>,
     modifier: Modifier,
     shelves: List<Shelf>,
     selectedShelfId: String?,
@@ -427,6 +428,11 @@ internal fun UnifiedShelvesSection(
     onBookLongClick: (RecentFileItem) -> Unit,
 ) {
     val selectedShelf = shelves.find { it.id == selectedShelfId }
+    var applying by remember(selectedShelfId) { mutableStateOf(false) }
+    if (applying && selectedShelf != null) {
+        io.github.fpqc.doxa.epubreader.StyleTransfer(io.github.fpqc.doxa.epubreader.CopyRoute.ChooseSource,
+            shelves, styleBooks, shelfId = selectedShelf.id) { applying = false }
+    }
     // Generated tag shelves belong to the Tags destination, not the shelf tree.
     val visibleShelves = remember(shelves) { shelves.filter { it.type != ShelfType.TAG && it.parentShelfId == null } }
     val childShelves = remember(shelves, selectedShelf) {
@@ -461,6 +467,7 @@ internal fun UnifiedShelvesSection(
         onChildShelfSelected = onShelfSelected,
         selectedShelfActions = { shelf ->
             UnifiedShelfActionsMenu(
+                onApplyStyle = { applying = true },
                 canMutate = shelf.type == ShelfType.MANUAL &&
                     io.github.fpqc.doxa.shared.SharedLibraryEditor.canMutateShelf(shelf.id),
                 onAddBooks = { onAddBooks(shelf.id) },
@@ -630,6 +637,7 @@ internal fun UnifiedTagsSection(
  */
 @Composable
 internal fun UnifiedShelfActionsMenu(
+    onApplyStyle: () -> Unit,
     canMutate: Boolean,
     onAddBooks: () -> Unit,
     onRename: () -> Unit,
@@ -645,6 +653,10 @@ internal fun UnifiedShelfActionsMenu(
             DropdownMenuItem(
                 text = { Text(stringResource(R.string.fab_add_books)) },
                 onClick = { expanded = false; onAddBooks() },
+            )
+            DropdownMenuItem(
+                text = { Text(stringResource(R.string.style_apply_shelf)) },
+                onClick = { expanded = false; onApplyStyle() },
             )
             if (canMutate) {
                 DropdownMenuItem(

@@ -4,7 +4,6 @@ import android.content.Context
 import android.content.SharedPreferences
 import io.github.fpqc.doxa.EPUB_READER_FILE_TYPES
 import io.github.fpqc.doxa.R
-import io.github.fpqc.doxa.Shelf
 import io.github.fpqc.doxa.data.RecentFileItem
 import io.github.fpqc.doxa.loadGlobalTextureTransparency
 import io.github.fpqc.doxa.loadReaderThemeId
@@ -71,7 +70,7 @@ internal data class BookStyle(val text: FormatSettings, val themeId: String, val
 internal fun RecentFileItem.canUseStyles() =
     bookId.isNotBlank() && !isDeleted && (type in EPUB_READER_FILE_TYPES || isReflowPreferred)
 
-internal fun Shelf.styleTargets(sourceId: String) = directBooks.asSequence()
+internal fun List<RecentFileItem>.styleTargets(sourceId: String) = asSequence()
     .filter { it.bookId != sourceId && it.canUseStyles() }.distinctBy { it.bookId }.toList()
 
 private fun SharedPreferences.writeStyle(changes: Map<String, Any?>) {
@@ -128,11 +127,11 @@ internal class BookStyles(private val context: Context) {
     fun effective(id: String?) = base(id).overlay(overrides())
 
     // A missing local field is significant: the next open still uses the library fallback.
-    fun preview(sourceId: String, source: BookStyle, shelf: Shelf, tabs: Set<FormatTab>): StylePlan {
+    fun preview(sourceId: String, source: BookStyle, books: List<RecentFileItem>, tabs: Set<FormatTab>): StylePlan {
         val before = prefs.all
         val fields = StyleField.entries.filter { it.tab in tabs }
         val changes = mutableListOf<StyleChange>()
-        val targets = shelf.styleTargets(sourceId)
+        val targets = books.styleTargets(sourceId)
         for (target in targets) {
             val id = target.bookId
             val next = fields.associate { it.prefix + id to source.value(it) }.toMutableMap()

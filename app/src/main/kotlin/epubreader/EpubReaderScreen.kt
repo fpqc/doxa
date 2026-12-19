@@ -4507,6 +4507,10 @@ internal fun EpubReaderHost(
 
                 EpubFormatPanel(
                     styles = styles,
+                    styleActions = {
+                        StyleActions(styles, bookId, epubBook.title, uiState.shelves,
+                            uiState.rawLibraryFiles.ifEmpty { uiState.allRecentFiles })
+                    },
                     place = controlPanel.layout.home(ReaderTool.FORMAT.control),
                     visible = navigation.showFormatAdjustmentBars,
                     customFonts = customFonts,

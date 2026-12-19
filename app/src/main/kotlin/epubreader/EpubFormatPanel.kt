@@ -18,6 +18,7 @@ import io.github.fpqc.doxa.data.CustomFontEntity
 @Composable
 internal fun EpubFormatPanel(
     styles: StyleEditor,
+    styleActions: @Composable () -> Unit,
     place: Place,
     visible: Boolean,
     customFonts: List<CustomFontEntity>,
@@ -35,6 +36,7 @@ internal fun EpubFormatPanel(
         reset = { styles.format.reset(it) },
         dismiss = onClose,
         styleEditor = styles,
+        actions = styleActions,
     ) { tab ->
         androidx.compose.runtime.CompositionLocalProvider(LocalStyleEditor provides styles) {
             FormatSection(tab, styles.theme, styles.format, customFonts, isTwoPageSpread, openFonts) {

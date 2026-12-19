@@ -58,6 +58,40 @@ class ReaderControlTest {
         ui.onNodeWithText(context.getString(R.string.action_read_aloud)).assertIsSelected()
     }
 
+    @Test fun copyFromBookAndShelfBothRequireReviewAndAllowUndo() {
+        val source = io.github.fpqc.doxa.data.RecentFileItem("fixture-style-a", null,
+            io.github.fpqc.doxa.FileType.EPUB, "From book", 0)
+        val target = source.copy(bookId = "fixture-style-b", displayName = "To book")
+        val group = io.github.fpqc.doxa.Shelf("series", "Test shelf", io.github.fpqc.doxa.ShelfType.MANUAL,
+            listOf(source, target))
+        var route by mutableStateOf<CopyRoute?>(null)
+        ui.setContent {
+            MaterialTheme {
+                route?.let { step ->
+                    StyleTransfer(step, listOf(group), group.books,
+                        if (step == CopyRoute.ChooseSource) null else source.bookId,
+                        if (step == CopyRoute.ChooseSource) null else source.displayName,
+                        if (step == CopyRoute.ChooseSource) group.id else null) { route = null }
+                }
+            }
+        }
+        val prefs = context.getSharedPreferences(SETTINGS_PREFS_NAME, android.content.Context.MODE_PRIVATE)
+        val key = LOCAL_FONT_SIZE_PREFIX + target.bookId
+        assertFalse(prefs.contains(key))
+        for ((step, label) in listOf(CopyRoute.ChooseBook to "To book", CopyRoute.ChooseShelf to "Test shelf",
+            CopyRoute.ChooseSource to "From book")) {
+            ui.runOnIdle { route = step }
+            ui.onNodeWithText(label).performClick()
+            ui.onNodeWithText("Review style").assertIsDisplayed()
+            ui.runOnIdle { assertFalse(prefs.contains(key)) }
+            ui.onNodeWithText(context.getString(R.string.action_apply)).performClick()
+            ui.runOnIdle { assertTrue(prefs.contains(key)) }
+            ui.onNodeWithText(context.getString(R.string.qs_undo)).performClick()
+            ui.runOnIdle { assertFalse(prefs.contains(key)) }
+            ui.onNodeWithText(context.getString(R.string.action_done)).performClick()
+        }
+    }
+
     @Test fun stylesMarkOnlyTheOverriddenAttribute() {
         val editor = StyleEditor(context, "override-preview-fixture")
         ui.setContent {
@@ -131,7 +165,7 @@ class ReaderControlTest {
             ui.onNodeWithText("Global overrides").assertIsDisplayed()
             ui.onNodeWithText("Test title").assertDoesNotExist()
             ui.runOnIdle { book = "test-format-scope" }
-            ui.onNodeWithText("Local Format", substring = true).assertIsDisplayed()
+            ui.onNodeWithText("This book’s style", substring = true).assertIsDisplayed()
             ui.onNodeWithText("Test title").assertIsDisplayed()
             ui.runOnIdle { book = null }
         }
