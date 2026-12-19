@@ -53,6 +53,33 @@ class OverviewTextLayoutTest {
     }
 
     @Test
+    fun adjacentPageKeyCannotCarryTextToTheOppositeSideDuringReflow() {
+        val spreads = ReadingSpreads().apply { attach(7) }
+        val pair = listOf("Left", "Right").map { Page(listOf(ParagraphBlock(AnnotatedString(it), blockIndex = 0))) }
+        var start = 20
+        val lookup: (Int) -> Page? = { pair.getOrNull(it - start) }
+        val frames = mutableListOf<List<Page?>>()
+        compose.setContent {
+            val pages = spreads.visibleBookPages(10, 50, true).map { number ->
+                androidx.compose.runtime.key(number) {
+                    rememberPaginatedPage(number, 1, spreads, lookup, lookup)
+                }
+            }
+            SideEffect { frames.add(pages) }
+        }
+        for (delta in listOf(-1, 1, 1, -1)) {
+            compose.runOnIdle {
+                start += delta
+                spreads.correct(3, delta)
+            }
+        }
+        compose.runOnIdle {
+            assertTrue(frames.size >= 5)
+            frames.forEach { assertEquals(pair, it) }
+        }
+    }
+
+    @Test
     fun cachedPreviewRefreshesAcrossReflowAndBackgroundPagination() {
         fun page(label: String) = Page(listOf(ParagraphBlock(AnnotatedString(label), blockIndex = 0)))
         val original = page("original")
@@ -62,9 +89,10 @@ class OverviewTextLayoutTest {
         var lookup by mutableStateOf<(Int) -> Page?>({ original })
         var fresh = original
         val frames = mutableListOf<Page?>()
+        val spreads = ReadingSpreads()
         var fetches = 0
         compose.setContent {
-            val displayed = rememberPaginatedPage(3, generation, true, lookup) {
+            val displayed = rememberPaginatedPage(3, generation, spreads, lookup) {
                 fetches++
                 fresh
             }

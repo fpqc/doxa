@@ -163,16 +163,20 @@ internal fun imageColorFilterFor(invert: Boolean, eInkFilter: ColorFilter?): Col
 internal fun rememberPaginatedPage(
     bookPageIndex: Int,
     generation: Int,
-    preview: Boolean,
+    spreads: ReadingSpreads,
     onGetCachedPage: (Int) -> Page?,
     onGetPage: (Int) -> Page?
 ): Page? {
     // A cache hit lets lazy precomposition measure real text. Keep the normal
     // request after composition for misses, revalidation and chapter prefetch.
-    var pageContent by remember(onGetCachedPage, bookPageIndex) {
+    // A one-page prefix correction can move the left page's numeric key
+    // into the right slot. Its old content belongs to a different origin.
+    val origin = spreads.origin
+    var pageContent by remember(onGetCachedPage, bookPageIndex, origin) {
         mutableStateOf(onGetCachedPage(bookPageIndex))
     }
-    LaunchedEffect(onGetCachedPage, bookPageIndex, generation) {
+    LaunchedEffect(onGetCachedPage, bookPageIndex, generation, origin) {
+        if (origin != spreads.origin) return@LaunchedEffect
         if (DEBUG_PAGE_TURN_DIAG) {
             Timber.tag("PageTurnDiag").d("Page $bookPageIndex: Starting content fetch")
         }
@@ -413,7 +417,7 @@ internal fun PaginatedReaderContent(
         readingBookmarkSpread: Int?
     ) {
         val pageContent = rememberPaginatedPage(
-            bookPageIndex, uiState.generation, onOverviewPageSelected != null, onGetCachedPage, onGetPage
+            bookPageIndex, uiState.generation, spreads, onGetCachedPage, onGetPage
         )
         val pageChapterIndex = onGetChapterIndex(bookPageIndex)
         val currentChapterPath = remember(onGetCachedPage, pageChapterIndex) {
