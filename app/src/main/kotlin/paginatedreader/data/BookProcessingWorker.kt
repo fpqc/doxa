@@ -53,6 +53,8 @@ import io.github.fpqc.doxa.shared.ReaderBookReplacementPreferencesJson
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.async
+import kotlinx.coroutines.sync.Mutex
+import kotlinx.coroutines.sync.withLock
 import kotlinx.coroutines.awaitAll
 import kotlinx.coroutines.ensureActive
 import kotlinx.coroutines.withContext
@@ -224,10 +226,7 @@ class BookProcessingWorker(
         try {
             Timber.i("Worker starting for book: $bookId")
 
-            if (!mathMLRenderer.awaitReady()) {
-                Timber.e("MathMLRenderer failed to initialize. Aborting processing for this book.")
-                return@withContext Result.failure()
-            }
+            val math = WorkerMathStartup(mathMLRenderer::awaitReady)
             val input = proto.decodeFromByteArray<BookProcessingInput>(inputFile.readBytes())
             val bookReplacementPreferences = ReaderBookReplacementPreferencesJson.decodeOrEmpty(
                 input.bookReplacementPreferencesJson,
@@ -320,6 +319,7 @@ class BookProcessingWorker(
                                 if (tex.isNotBlank()) markdownEquations[el] = MarkdownEquation(tex, display = true)
                             }
 
+                            math.prepare(mathElements.isNotEmpty(), markdownEquations.isNotEmpty())
                             if (mathElements.isNotEmpty()) {
                                 Timber.d("Chapter $index (Background Worker): Found ${mathElements.size} MathML elements to process.")
                                 mathElements.forEachIndexed { i, element ->
@@ -524,4 +524,19 @@ internal fun extractAnchorsFromBlocks(
 
     blocks.forEach { walk(it) }
     return anchors
+}
+
+// awaitReady starts a WebView. Concurrent files share one startup, and a
+// configuration containing only cached or non-math content never starts it.
+internal class WorkerMathStartup(private val start: suspend () -> Boolean) {
+    private val lock = Mutex()
+    private var ready: Boolean? = null
+
+    suspend fun prepare(hasMathML: Boolean, hasTeX: Boolean) {
+        if (!hasMathML && !hasTeX) return
+        lock.withLock {
+            if (ready == null) ready = start()
+            check(ready == true) { "MathMLRenderer failed to initialize" }
+        }
+    }
 }
