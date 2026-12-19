@@ -773,14 +773,11 @@ internal fun EpubReaderHost(
     // the pager speaks spreads while BookPaginator speaks book pages. The
     // helpers below are the only spread<->book boundary; everything else stays
     // in book-page space. Mirrors shared ReaderSpreadLayout semantics.
-    // NOTE: pageCount reads state directly (not the isTwoPageSpread val) so a
-    // remembered PagerState never observes a stale spread flag.
-    val isTwoPageSpread = prefs.pageSpreadMode == ReaderPageSpreadMode.TWO_PAGE &&
+    val isTwoPageSpread = prefs.pageSpreadMode.forReaderWindow() == ReaderPageSpreadMode.TWO_PAGE &&
         currentRenderMode == RenderMode.PAGINATED
+    val currentSpread = rememberUpdatedState(isTwoPageSpread)
     val paginatedPagerState = rememberPagerState(pageCount = {
-        val twoPage = prefs.pageSpreadMode == ReaderPageSpreadMode.TWO_PAGE &&
-            currentRenderMode == RenderMode.PAGINATED
-        EpubPageSpread.spreadCount((paginator as? BookPaginator)?.totalPageCount ?: 0, twoPage)
+        EpubPageSpread.spreadCount((paginator as? BookPaginator)?.totalPageCount ?: 0, currentSpread.value)
     })
     val paginatedJump = remember(paginatedPagerState, readerCacheBookId, isTwoPageSpread, motionPolicy.animationsEnabled) {
         PaginatedJump(paginatedPagerState, motionPolicy.animationsEnabled)

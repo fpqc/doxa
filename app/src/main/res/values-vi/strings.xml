@@ -669,6 +669,7 @@
     <string name="error_open_print_settings">Không thể mở cài đặt in</string>
     <string name="loading_pdf">Đang tải PDF…</string>
     <string name="error_loading_pdf">Lỗi khi tải PDF</string>
+    <string name="page_spread_auto">Tự động</string>
     <string name="preparing_stream">Đang chuẩn bị nội dung…</string>
     <string name="paginating_stream">Đang phân trang…</string>
     <string name="loading_page">Đang tải trang…</string>

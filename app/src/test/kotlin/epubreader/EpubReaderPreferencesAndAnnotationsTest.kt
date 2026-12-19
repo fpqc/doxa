@@ -18,6 +18,24 @@ import org.junit.Assert.assertTrue
 import org.junit.Test
 
 class EpubReaderPreferencesAndAnnotationsTest {
+    @Test fun autoUsesWindowShapeAndPreservesFixedChoices() {
+        val context = contextWithPrefs(SETTINGS_PREFS_NAME to TestSharedPreferences())
+        val auto = ReaderPageSpreadMode.AUTO
+        val single = ReaderPageSpreadMode.SINGLE
+        val pair = ReaderPageSpreadMode.TWO_PAGE
+        assertEquals(auto, loadPageSpreadMode(context))
+        assertEquals(single, auto.resolved(400, 800))
+        assertEquals(single, auto.resolved(400, 400))
+        assertEquals(pair, auto.resolved(800, 400))
+        for (fixed in listOf(single, pair)) {
+            savePageSpreadMode(context, fixed)
+            assertEquals(fixed, loadPageSpreadMode(context).resolved(400, 800))
+            assertEquals(fixed, loadPageSpreadMode(context).resolved(800, 400))
+        }
+        savePageSpreadMode(context, auto)
+        assertEquals(auto, loadPageSpreadMode(context))
+    }
+
 
     @Test
     fun `reader settings defaults and invalid persisted enum values fall back safely`() {
@@ -45,7 +63,7 @@ class EpubReaderPreferencesAndAnnotationsTest {
         assertEquals(ReaderFont.ORIGINAL, format.font)
         assertEquals(ReaderTextAlign.DEFAULT, format.textAlign)
         assertNull(format.customPath)
-        assertEquals(ReaderPageSpreadMode.SINGLE, loadPageSpreadMode(context))
+        assertEquals(ReaderPageSpreadMode.AUTO, loadPageSpreadMode(context))
         assertEquals(DEFAULT_SPREAD_GAP_DP_VAL, loadSpreadGapDp(context), 0.0001f)
     }
 

@@ -679,6 +679,7 @@
     <string name="error_open_print_settings">Не вдалося відкрити налаштування друку</string>
     <string name="loading_pdf">Завантаження PDF…</string>
     <string name="error_loading_pdf">Помилка завантаження PDF</string>
+    <string name="page_spread_auto">Авто</string>
     <string name="preparing_stream">Підготовка вмісту…</string>
     <string name="paginating_stream">Поділ на сторінки…</string>
     <string name="loading_page">Завантаження сторінки…</string>

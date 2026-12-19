@@ -400,9 +400,9 @@ fun savePageSpreadMode(context: Context, mode: ReaderPageSpreadMode) {
 
 fun loadPageSpreadMode(context: Context): ReaderPageSpreadMode {
     val prefs = context.getSharedPreferences(SETTINGS_PREFS_NAME, Context.MODE_PRIVATE)
-    val name = prefs.getString(PAGE_SPREAD_MODE_KEY, ReaderPageSpreadMode.SINGLE.name)
-    return runCatching { ReaderPageSpreadMode.valueOf(name ?: ReaderPageSpreadMode.SINGLE.name) }
-        .getOrDefault(ReaderPageSpreadMode.SINGLE)
+    val name = prefs.getString(PAGE_SPREAD_MODE_KEY, ReaderPageSpreadMode.AUTO.name)
+    return runCatching { ReaderPageSpreadMode.valueOf(name ?: ReaderPageSpreadMode.AUTO.name) }
+        .getOrDefault(ReaderPageSpreadMode.AUTO)
 }
 
 fun loadSpreadGapDp(context: Context): Float {
@@ -1221,6 +1221,7 @@ fun VisualOptionsSheet(
             pageSpreadDescription = stringResource(R.string.visual_options_epub_page_spread_desc),
             spreadOptions = ReaderPageSpreadMode.entries.associateWith {
                 when (it) {
+                    ReaderPageSpreadMode.AUTO -> stringResource(R.string.page_spread_auto)
                     ReaderPageSpreadMode.SINGLE -> stringResource(R.string.visual_options_epub_spread_single)
                     ReaderPageSpreadMode.TWO_PAGE -> stringResource(R.string.visual_options_epub_spread_two)
                 }

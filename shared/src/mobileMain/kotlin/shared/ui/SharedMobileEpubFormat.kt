@@ -1215,12 +1215,13 @@ internal fun SharedMobileEpubVisualOptionsSheet(
                     color = MaterialTheme.colorScheme.onSurfaceVariant
                 )
                 SharedMobileEpubEnumChoices(
-                    ReaderPageSpreadMode.entries,
+                    ReaderPageSpreadMode.entries.filter { it != ReaderPageSpreadMode.AUTO },
                     settings.pageSpreadMode,
                     {
                         when (it) {
                             ReaderPageSpreadMode.SINGLE -> "Single"
                             ReaderPageSpreadMode.TWO_PAGE -> "Two pages"
+                            ReaderPageSpreadMode.AUTO -> "Auto"
                         }
                     }
                 ) { onSettingsChange(settings.copy(pageSpreadMode = it)) }

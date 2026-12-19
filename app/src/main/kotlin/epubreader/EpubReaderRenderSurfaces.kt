@@ -483,7 +483,7 @@ internal fun EpubRenderState.EpubReaderRenderSurfaces(
                                 effectiveText = effectiveText,
                                 pagerState = paginatedPagerState,
                                 isRightToLeftPagination = prefs.rightToLeftPagination,
-                                isTwoPageSpread = prefs.pageSpreadMode == ReaderPageSpreadMode.TWO_PAGE,
+                                isTwoPageSpread = prefs.pageSpreadMode.forReaderWindow() == ReaderPageSpreadMode.TWO_PAGE,
                                 pageSpreadGutterDp = format.currentSpreadGapDp,
                                 searchMark = searchSession.mark,
                                 fontSizeMultiplier = format.currentFontSizeEm,

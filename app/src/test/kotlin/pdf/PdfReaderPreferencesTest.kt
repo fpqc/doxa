@@ -133,7 +133,7 @@ class PdfReaderPreferencesTest {
         assertEquals(DockLocation.BOTTOM to Offset(12.5f, -7.25f), loadDockState(context))
         assertEquals(OcrLanguage.LATIN, loadOcrLanguage(context))
         assertEquals(SystemUiMode.SYNC, loadPdfSystemUiMode(context))
-        assertEquals(ReaderPageSpreadMode.SINGLE, loadPdfPageSpreadMode(context))
+        assertEquals(ReaderPageSpreadMode.AUTO, loadPdfPageSpreadMode(context))
         assertFalse(hasUserSelectedOcrLanguage(context))
     }
 

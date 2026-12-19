@@ -1580,6 +1580,7 @@
     <string name="loading_pdf">Loading PDF…</string>
     <!-- PDF = file format name — do not translate. -->
     <string name="error_loading_pdf">Error loading PDF</string>
+    <string name="page_spread_auto">Auto</string>
     <string name="preparing_stream">Preparing stream…</string>
     <string name="paginating_stream">Paginating…</string>
     <string name="loading_page">Loading page…</string>

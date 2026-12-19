@@ -667,6 +667,7 @@
     <string name="error_open_print_settings">प्रिंट सेटिंग्स नहीं खुल सकीं</string>
     <string name="loading_pdf">PDF लोड हो रहा है…</string>
     <string name="error_loading_pdf">PDF लोड करने में त्रुटि</string>
+    <string name="page_spread_auto">स्वचालित</string>
     <string name="preparing_stream">सामग्री तैयार हो रही है…</string>
     <string name="paginating_stream">पृष्ठ बनाए जा रहे हैं…</string>
     <string name="loading_page">पेज लोड हो रहा है…</string>

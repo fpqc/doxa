@@ -10,6 +10,9 @@ internal class PaginationProgress(lengths: List<Int>) {
     private val weights = LongArray(lengths.size) { lengths[it].coerceAtLeast(1).toLong() }
     private var total = weights.sum()
     private var completed = 0
+    private var stablePrefix by androidx.compose.runtime.mutableIntStateOf(0)
+
+    fun hasStableStart(index: Int) = index <= stablePrefix
     var started by androidx.compose.runtime.mutableStateOf(false)
         private set
 
@@ -40,6 +43,11 @@ internal class PaginationProgress(lengths: List<Int>) {
         if (part == 1.0) completed++
         done += (part - credited[index]) * weights[index]
         credited[index] = part
+        if (index == stablePrefix && part == 1.0) {
+            var next = stablePrefix
+            while (next < credited.size && credited[next] == 1.0) next++
+            stablePrefix = next
+        }
         fraction = if (completed == weights.size) 1f else (done / total).toFloat().coerceAtMost(.9999f)
     }
 }

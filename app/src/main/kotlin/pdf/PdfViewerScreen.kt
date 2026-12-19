@@ -129,6 +129,7 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.SideEffect
+import io.github.fpqc.doxa.epubreader.forReaderWindow
 import androidx.compose.runtime.Stable
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.compose.runtime.derivedStateOf
@@ -6486,9 +6487,10 @@ private fun PdfViewerDocumentSetup(
     val totalDisplayPages by remember(virtualPages, totalPages) {
         derivedStateOf { if (virtualPages.isNotEmpty()) virtualPages.size else totalPages }
     }
-    val pdfSpreadSettings = remember(pdfPageSpreadMode, pdfFirstPageStandaloneInSpread) {
+    val resolvedSpread = pdfPageSpreadMode.forReaderWindow()
+    val pdfSpreadSettings = remember(resolvedSpread, pdfFirstPageStandaloneInSpread) {
         ReaderSettings(
-            pageSpreadMode = pdfPageSpreadMode,
+            pageSpreadMode = resolvedSpread,
             pdfFirstPageStandaloneInSpread = pdfFirstPageStandaloneInSpread
         )
     }

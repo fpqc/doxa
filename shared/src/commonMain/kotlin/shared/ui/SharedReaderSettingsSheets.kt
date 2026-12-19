@@ -160,7 +160,10 @@ fun SharedReaderVisualOptionsSheet(
                 if (labels.pageSpread.isNotBlank() || labels.pageSpreadDescription.isNotBlank()) {
                     Spacer(Modifier.height(12.dp))
                 }
-                SharedReaderOptionSegmentedControl(ReaderPageSpreadMode.entries, pageSpreadMode, onPageSpreadModeChange) {
+                SharedReaderOptionSegmentedControl(
+                    ReaderPageSpreadMode.entries.filter { it != ReaderPageSpreadMode.AUTO || it in labels.spreadOptions },
+                    pageSpreadMode, onPageSpreadModeChange
+                ) {
                     labels.spreadOptions[it] ?: it.name
                 }
             }
@@ -470,10 +473,13 @@ fun SharedPdfVisualOptionsSheet(
             if (displayMode == PdfDisplayMode.PAGINATION) {
                 Text(labels.pageSpread, style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
                 Spacer(Modifier.height(8.dp))
-                SharedReaderOptionSegmentedControl(ReaderPageSpreadMode.entries, pageSpreadMode, onPageSpreadModeChange) {
+                SharedReaderOptionSegmentedControl(
+                    ReaderPageSpreadMode.entries.filter { it != ReaderPageSpreadMode.AUTO || it in labels.spreadOptions },
+                    pageSpreadMode, onPageSpreadModeChange
+                ) {
                     labels.spreadOptions.getValue(it)
                 }
-                if (pageSpreadMode == ReaderPageSpreadMode.TWO_PAGE) {
+                if (pageSpreadMode != ReaderPageSpreadMode.SINGLE) {
                     Spacer(Modifier.height(8.dp))
                     SharedPdfVisualOptionSwitchRow(
                         labels.firstPageAlone,

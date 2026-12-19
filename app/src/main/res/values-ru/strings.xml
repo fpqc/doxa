@@ -577,6 +577,7 @@
     <string name="error_open_print_settings">Ошибка открытия настроек печати</string>
     <string name="loading_pdf">Загрузка PDF…</string>
     <string name="error_loading_pdf">Ошибка загрузки PDF</string>
+    <string name="page_spread_auto">Авто</string>
     <string name="preparing_stream">Подготовка содержимого…</string>
     <string name="paginating_stream">Разбивка на страницы…</string>
     <string name="loading_page">Загрузка страницы…</string>

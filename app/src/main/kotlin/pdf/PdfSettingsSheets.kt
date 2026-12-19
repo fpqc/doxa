@@ -202,6 +202,7 @@ fun PdfVisualOptionsSheet(
             pageLayout = stringResource(R.string.visual_options_page_layout),
             pageSpread = stringResource(R.string.visual_options_pdf_page_spread),
             spreadOptions = mapOf(
+                ReaderPageSpreadMode.AUTO to stringResource(R.string.page_spread_auto),
                 ReaderPageSpreadMode.SINGLE to stringResource(R.string.visual_options_pdf_spread_single),
                 ReaderPageSpreadMode.TWO_PAGE to stringResource(R.string.visual_options_pdf_spread_two)
             ),

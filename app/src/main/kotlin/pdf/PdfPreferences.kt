@@ -318,9 +318,9 @@ internal fun savePdfPageSpreadMode(context: Context, mode: ReaderPageSpreadMode)
 
 internal fun loadPdfPageSpreadMode(context: Context): ReaderPageSpreadMode {
     val prefs = context.getSharedPreferences(SETTINGS_PREFS_NAME, Context.MODE_PRIVATE)
-    val modeName = prefs.getString(PDF_PAGE_SPREAD_MODE_KEY, ReaderPageSpreadMode.SINGLE.name)
-    return runCatching { ReaderPageSpreadMode.valueOf(modeName ?: ReaderPageSpreadMode.SINGLE.name) }
-        .getOrDefault(ReaderPageSpreadMode.SINGLE)
+    val modeName = prefs.getString(PDF_PAGE_SPREAD_MODE_KEY, ReaderPageSpreadMode.AUTO.name)
+    return runCatching { ReaderPageSpreadMode.valueOf(modeName ?: ReaderPageSpreadMode.AUTO.name) }
+        .getOrDefault(ReaderPageSpreadMode.AUTO)
 }
 
 internal fun savePdfFirstPageStandaloneInSpread(context: Context, isEnabled: Boolean) {

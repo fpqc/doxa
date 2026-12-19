@@ -577,6 +577,7 @@
     <string name="error_open_print_settings">Druckeinstellungen konnten nicht geöffnet werden</string>
     <string name="loading_pdf">PDF wird geladen…</string>
     <string name="error_loading_pdf">Fehler beim Laden der PDF</string>
+    <string name="page_spread_auto">Auto</string>
     <string name="preparing_stream">Inhalt wird vorbereitet…</string>
     <string name="paginating_stream">Seiten werden berechnet…</string>
     <string name="loading_page">Seite wird geladen…</string>

@@ -609,6 +609,12 @@ internal fun PaginatedReaderScreen(
                     ) ?: return@LaunchedEffect
                     val targetLocator = destination.locator
                     if (targetLocator != null) {
+                        // A change to any earlier file can flip the parity of the entire
+                        // spread. Resolve once after its prefix settles, before observing saves.
+                        if (paginator is BookPaginator) snapshotFlow {
+                            !paginator.preparingPageCounts ||
+                                paginator.paginationProgress.hasStableStart(targetLocator.chapterIndex)
+                        }.first { it }
                         val page = paginator.findStablePageForLocator(targetLocator)
 
                         Timber.tag("POS_DIAG").d("Restoration Result: Paginator resolved locator to page: $page")
@@ -683,6 +689,7 @@ internal fun PaginatedReaderScreen(
 
         LaunchedEffect(paginator, pagerState) {
             paginator.pageShiftRequest.collect { shiftAmount ->
+                if (anchorLocatorForReconfig != null) return@collect
                 if (pagerState.pageCount <= 0) {
                     Timber.tag(READER_UI_STABLE_PAGE_NAV_TAG)
                         .w("shift_drop reason=emptyPager shift=$shiftAmount")

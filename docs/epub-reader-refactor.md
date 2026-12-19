@@ -82,7 +82,10 @@ flowchart TD
     - Architecture, debug APKs, 37 focused and 3,223 shared tests passed, including unchanged page output across batch sizes. No new localization issues. Pixel Test #1187 passed nine checks including preparation, determinate 75% progress and final landing.
 
 19. **Quick settings editor follow-up complete.** See the [editor record](quick-settings/README.md#implementation-record) for resize arrows, spring resizing, bar drag, wide tile values, optional compact labels and validation. Animated insertion previews, nearest-slot drop targeting and overhanging resize handles passed Pixel Test before unified settings.
-20. **Next, unified settings.** Keep a single home for each setting and allow multiple entry points. Revise the action catalogue independently of placement and preserve saved tool IDs where possible. Smoke-test interaction smoothness after integration.
+    - **Auto page spread.** Android paginated ebooks and PDFs default to Auto for unset or invalid preferences. Keep explicit Single and Two pages. Use two pages for windows wider than tall and one otherwise. Resolve before computing pager, slider and render geometry. During reconfiguration wait for finalized counts before the target source, preserving the pinned character across parity changes. Stop waiting if the initial queue drains with a failed file.
+    - Pixel Test #1189 confirmed an explicit Single selection in landscape. #1191 exposed drift during Auto reflow. After the fix #1194 and #1196 verified Accel World 28 at 34.7% through portrait, landscape and portrait at two font sizes with identical portrait reading crops. Nine instrumentation checks, 56 focused tests, 3,223 shared tests, both debug APKs and architecture passed. Physical rotation covered EPUB only.
+
+20. **Next, unified settings.** Keep a single home for each setting and allow multiple entry points. At unification, reset existing shade configurations once to the newly agreed default tools. Before implementing the reset, review the tap or toggle action of every control in single-column mode. For shortcuts that only open settings, decide whether each belongs in the shade and whether its appearance should be neutral or reflect an active setting. Keep catalogue and placement independent. Smoke-test interaction smoothness after integration.
 
 ### Reader ownership at closeout
 

@@ -77,7 +77,14 @@ enum class ReaderScreenOrientationMode(val title: String) {
 
 enum class ReaderPageSpreadMode {
     SINGLE,
-    TWO_PAGE
+    TWO_PAGE,
+    AUTO;
+
+    fun resolved(width: Int, height: Int): ReaderPageSpreadMode = when {
+        this != AUTO -> this
+        width > height -> TWO_PAGE
+        else -> SINGLE
+    }
 }
 
 enum class ReaderPaginationMode {
