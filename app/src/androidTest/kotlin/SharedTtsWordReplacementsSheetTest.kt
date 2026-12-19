@@ -43,7 +43,7 @@ class SharedTtsWordReplacementsSheetTest {
 
         composeTestRule.waitForIdle()
         composeTestRule.onNodeWithText("Global").performClick()
-        composeTestRule.onNode(isToggleable() and hasAnySibling(hasText("Enable replacements"))).performClick()
+        composeTestRule.onAllNodes(isToggleable())[1].performClick()
         composeTestRule.runOnIdle { assertThat(updated.isEnabled).isEqualTo(!enabledBefore) }
     }
 

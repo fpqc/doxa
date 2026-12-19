@@ -1,5 +1,8 @@
 package io.github.fpqc.doxa.epubreader
 
+import io.github.fpqc.doxa.shared.ui.LocalPageTurnStyle
+import io.github.fpqc.doxa.shared.ui.PageTurnStyle
+import io.github.fpqc.doxa.shared.ui.PageTurnStylePreference
 import io.github.fpqc.doxa.shared.ReaderBookReplacementPreferences
 import io.github.fpqc.doxa.shared.ReaderTtsReplacementPreferences
 import io.github.fpqc.doxa.shared.ui.GlobalRuleWarning
@@ -36,6 +39,35 @@ class ReaderControlTest {
         if (it == Place.SHADE) listOf(a, b) else emptyList()
     }, setOf(a, b))
 
+    @Test fun visualOptionsGroupLayoutBeforeBarsAndUseDefaultFirstSegments() {
+        var slider by mutableStateOf(true)
+        ui.setContent {
+            val context = androidx.compose.ui.platform.LocalContext.current
+            val prefs = remember { EpubReaderReadingPrefsState(context).apply { showScreenOrientationSheet = true } }
+            MaterialTheme {
+                CompositionLocalProvider(LocalPageTurnStyle provides PageTurnStylePreference(PageTurnStyle.PLAY_BOOKS) {}) {
+                    EpubDisplaySheets(prefs, true, slider) { slider = !slider }
+                }
+            }
+        }
+        ui.waitForIdle()
+        ui.onNodeWithText("Screen Orientation").assertIsDisplayed()
+        val sections = listOf("Screen Orientation", "Page Spread", "Page turn style", "Hide Images",
+            "Status bar", "Position", "Navigation Slider", "System UI (Status & Navigation Bars)")
+        val tops = sections.map { ui.onNodeWithText(it).fetchSemanticsNode().positionInRoot.y }
+        assertTrue(tops.zipWithNext().all { (a, b) -> a < b })
+        fun left(label: String) = ui.onNodeWithText(label).fetchSemanticsNode().positionInRoot.x
+        val off = ui.onAllNodesWithText("Off")
+        assertTrue(left("Rolling Curl") < off.onFirst().fetchSemanticsNode().positionInRoot.x)
+        assertTrue(off.onFirst().fetchSemanticsNode().positionInRoot.x < left("Classic Curl"))
+        ui.onNodeWithText("Navigation Slider").performScrollTo()
+        assertTrue(left("On") < off.onLast().fetchSemanticsNode().positionInRoot.x)
+        off.onLast().performClick()
+        ui.runOnIdle { assertFalse(slider) }
+        ui.onNodeWithText("On").performClick()
+        ui.runOnIdle { assertTrue(slider) }
+    }
+
     @Test fun multipleTextSavesApplyOnceAndGlobalConfirmationCanBeRestored() {
         val warning = GlobalRuleWarning()
         var stored = ReaderBookReplacementPreferences()
@@ -52,13 +84,16 @@ class ReaderControlTest {
             }
         }
         fun add(from: String) {
+            ui.onNode(hasScrollToIndexAction()).performScrollToNode(hasText("Add rule"))
             ui.onNodeWithText("Add rule").performClick()
             ui.onNodeWithText("Replace").performTextInput(from)
             ui.onNodeWithText("With").performTextInput("Birch")
-            ui.onNodeWithText("Save").performClick()
+            ui.onNodeWithText("Save").performScrollTo().performClick()
+            ui.waitForIdle()
         }
         ui.onNodeWithText("Text").performClick()
         add("Oak")
+        ui.runOnIdle { assertEquals(1, stored.rulesForFile("fixture").size) }
         add("Elm")
         ui.runOnIdle {
             assertEquals(2, stored.rulesForFile("fixture").size)
@@ -74,7 +109,8 @@ class ReaderControlTest {
             assertEquals(1, stored.globalRules.size)
             assertTrue(published.isEmpty())
         }
-        ui.onNode(isToggleable() and hasAnySibling(hasText("Warn before saving global rules"))).performClick()
+        ui.onNode(hasScrollToIndexAction()).performScrollToIndex(0)
+        ui.onAllNodes(isToggleable()).onFirst().performClick()
         ui.runOnIdle { assertTrue(warning.enabled) }
         ui.onNodeWithContentDescription("Close").performClick()
         ui.waitForIdle()

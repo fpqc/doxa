@@ -1152,7 +1152,9 @@ fun loadRemoveEdgePadding(context: Context): Boolean {
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
 fun VisualOptionsSheet(
-    orientationControls: @Composable () -> Unit,
+    orientationControls: @Composable (Boolean) -> Unit,
+    sliderVisible: Boolean,
+    onSliderChange: (Boolean) -> Unit,
     turnAnimation: Boolean,
     changeTurnAnimation: (Boolean) -> Unit,
     systemUiMode: SystemUiMode,
@@ -1172,6 +1174,8 @@ fun VisualOptionsSheet(
     val maxSheetHeight = readerModalMaxHeightDp(configuration.screenHeightDp).dp
     SharedReaderVisualOptionsSheet(
         orientationControls = orientationControls,
+        sliderVisible = sliderVisible,
+        onSliderChange = onSliderChange,
         turnAnimation = turnAnimation,
         changeTurnAnimation = changeTurnAnimation,
         systemUiMode = systemUiMode,

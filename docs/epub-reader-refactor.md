@@ -131,7 +131,11 @@ flowchart TD
 
 **Settings checkpoint 2.** One Replacements tool, local editing on entry, optional local rules after library rules, shared global confirmation and one text layout update on exit. Corrected orientation state so only locked axes show as active. Architecture, debug assembly and 90 app plus 40 shared focused tests passed. Pixel 11 debug package verified by digest through queue #1331. Pixel 8 instrumentation pending. Shelf scope remains deferred.
 
-### Reader ownership at closeout
+**Settings checkpoint 3.** Visual options now starts with orientation and spread. Page turn style uses Rolling Curl, Off, Classic Curl. Navigation slider uses On then Off. The reading information strip is called Status bar. Long-press destinations receive one temporary highlight after expansion. Architecture, debug assembly and 90 app plus 40 shared focused tests passed. Repeat Pixel instrumentation after addressing the multi-rule test scroll failure in #1334.
+
+**Classic Curl comparison.** The owner confirmed the corner tilt in two-page Classic Curl. Episteme upstream `a52badd6` uses the same fold geometry, touch height, 35% corner influence and spine sweep as Doxa. Rolling Curl is a separate Doxa path. The remaining defect is the fixed center stripe painted over the moving leaf. Check that it disappears by the midpoint for forward, backward and RTL turns without losing reverse-side print.
+
+### Reader ownership at closeout### Reader ownership at closeout
 
 | Change | Start here | Host integration |
 | --- | --- | --- |

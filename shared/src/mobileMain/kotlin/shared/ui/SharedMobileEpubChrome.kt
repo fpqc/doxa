@@ -2136,6 +2136,7 @@ fun SharedMobileReaderTtsSettingsSheet(
      */
     voiceChangeLocked: Boolean = tts.isVoiceSelectionLocked,
     trace: SharedTtsSettingsTrace = {},
+    highlightTitle: Boolean = false,
 ) {
     // A voice sample must not keep talking once the sheet is gone. Keyed on the engine instance
     // so a preview stops on close, on dismiss, and on navigation away — otherwise the sample
@@ -2153,18 +2154,17 @@ fun SharedMobileReaderTtsSettingsSheet(
     // selection and previews freeze while a session is active.
     val ttsVoiceLocked = sharedTtsSettingsVoiceLocked(voiceChangeLocked, cloudTts?.state)
     val selectDeviceVoice = onDeviceVoiceChange ?: tts::setVoice
-    // Android benchmark (TtsSettingsSheet): the settings list opens fully expanded — a half-open
-    // sheet cut the voice list off on phones. Matches the Listen player sheet.
     val sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true)
     ModalBottomSheet(onDismissRequest = onDismiss, sheetState = sheetState) {
-        // Android benchmark (TtsSettingsSheet): 8dp section rhythm — the old
-        // 16dp spacing pushed the voice list down and shrank it on phones.
         Column(
             modifier = Modifier.fillMaxWidth().padding(horizontal = 24.dp).padding(bottom = 24.dp),
             verticalArrangement = Arrangement.spacedBy(8.dp)
         ) {
             Text(
                 readerString("tts_settings", "Text-to-Speech Settings"),
+                modifier = Modifier.fillMaxWidth().highlightSetting(
+                    highlightTitle, sheetState.currentValue == androidx.compose.material3.SheetValue.Expanded
+                ),
                 style = MaterialTheme.typography.headlineSmall,
                 fontWeight = FontWeight.Bold,
             )

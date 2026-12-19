@@ -1128,7 +1128,7 @@
     <string name="visual_options_screen_orientation">Screen Orientation</string>
     <!-- Settings summary for screen orientation: follows system by default, or prefers portrait/landscape where Android allows. -->
     <string name="visual_options_screen_orientation_desc">Choose whether the reader follows the system orientation or prefers portrait or landscape when Android allows it.</string>
-    <string name="visual_options_progress_bar">Progress Bar</string>
+    <string name="visual_options_progress_bar">Status bar</string>
     <string name="visual_options_progress_bar_desc">The reading progress and chapter indicator on the reading screen.</string>
     <string name="visual_options_progress_bar_position">Position</string>
     <!-- "Seamless Chapter Transition" is a reading feature name. -->

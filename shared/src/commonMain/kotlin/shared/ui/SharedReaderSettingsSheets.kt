@@ -105,7 +105,9 @@ fun SharedReaderVisualOptionsSheet(
     onPageSpreadModeChange: ((ReaderPageSpreadMode) -> Unit)? = null,
     turnAnimation: Boolean = true,
     changeTurnAnimation: ((Boolean) -> Unit)? = null,
-    orientationControls: (@Composable () -> Unit)? = null,
+    orientationControls: (@Composable (Boolean) -> Unit)? = null,
+    sliderVisible: Boolean? = null,
+    onSliderChange: (Boolean) -> Unit = {},
 ) {
     val sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true)
     ModalBottomSheet(
@@ -132,27 +134,7 @@ fun SharedReaderVisualOptionsSheet(
                 }
             }
             Spacer(Modifier.height(16.dp))
-            PageTurnStyleOptions(turnAnimation, changeTurnAnimation)
-            Text(labels.systemUi, style = MaterialTheme.typography.titleMedium)
-            Text(labels.systemUiDescription, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
-            Spacer(Modifier.height(12.dp))
-            SharedReaderOptionSegmentedControl(SystemUiMode.entries, systemUiMode, onSystemUiModeChange) {
-                labels.systemUiOptions.getValue(it)
-            }
-            Spacer(Modifier.height(24.dp))
-            Text(labels.progressBar, style = MaterialTheme.typography.titleMedium)
-            Text(labels.progressBarDescription, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
-            Spacer(Modifier.height(12.dp))
-            SharedReaderOptionSegmentedControl(PageInfoMode.entries, pageInfoMode, onPageInfoModeChange) {
-                labels.pageInfoOptions.getValue(it)
-            }
-            Spacer(Modifier.height(16.dp))
-            Text(labels.progressBarPosition, style = MaterialTheme.typography.titleSmall)
-            Spacer(Modifier.height(8.dp))
-            SharedReaderOptionSegmentedControl(PageInfoPosition.entries, pageInfoPosition, onPageInfoPositionChange) {
-                labels.pageInfoPositionOptions.getValue(it)
-            }
-            orientationControls?.invoke()
+            orientationControls?.invoke(sheetState.currentValue == androidx.compose.material3.SheetValue.Expanded)
             if (pageSpreadMode != null && onPageSpreadModeChange != null) {
                 Spacer(Modifier.height(24.dp))
                 if (labels.pageSpread.isNotBlank()) {
@@ -172,6 +154,7 @@ fun SharedReaderVisualOptionsSheet(
                 }
             }
             Spacer(Modifier.height(24.dp))
+            PageTurnStyleOptions(turnAnimation, changeTurnAnimation)
             Surface(
                 shape = RoundedCornerShape(12.dp),
                 color = MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.5f),
@@ -190,6 +173,36 @@ fun SharedReaderVisualOptionsSheet(
                     Switch(checked = hideImages, onCheckedChange = onHideImagesChange)
                 }
             }
+            Spacer(Modifier.height(24.dp))
+            Text(labels.progressBar, style = MaterialTheme.typography.titleMedium)
+            Text(labels.progressBarDescription, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+            Spacer(Modifier.height(12.dp))
+            SharedReaderOptionSegmentedControl(PageInfoMode.entries, pageInfoMode, onPageInfoModeChange) {
+                labels.pageInfoOptions.getValue(it)
+            }
+            Spacer(Modifier.height(16.dp))
+            Text(labels.progressBarPosition, style = MaterialTheme.typography.titleSmall)
+            Spacer(Modifier.height(8.dp))
+            SharedReaderOptionSegmentedControl(PageInfoPosition.entries, pageInfoPosition, onPageInfoPositionChange) {
+                labels.pageInfoPositionOptions.getValue(it)
+            }
+            if (sliderVisible != null) {
+                Spacer(Modifier.height(24.dp))
+                Text(readerString("tool_navigation_slider", "Navigation Slider"), style = MaterialTheme.typography.titleMedium)
+                Spacer(Modifier.height(12.dp))
+                val on = readerString("qs_on", "On")
+                val off = readerString("qs_off", "Off")
+                SharedReaderOptionSegmentedControl(listOf(true, false), sliderVisible, onSliderChange) {
+                    if (it) on else off
+                }
+            }
+            Spacer(Modifier.height(24.dp))
+            Text(labels.systemUi, style = MaterialTheme.typography.titleMedium)
+            Text(labels.systemUiDescription, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+            Spacer(Modifier.height(12.dp))
+            SharedReaderOptionSegmentedControl(SystemUiMode.entries, systemUiMode, onSystemUiModeChange) {
+                labels.systemUiOptions.getValue(it)
+            }
             Spacer(Modifier.height(32.dp))
         }
     }
@@ -203,7 +216,7 @@ private fun PageTurnStyleOptions(enabled: Boolean = true, toggle: ((Boolean) -> 
     val iBooksLabel = readerString("page_turn_style_ibooks", "Classic Curl")
     val playBooksLabel = readerString("page_turn_style_play_books", "Rolling Curl")
     val offLabel = readerString("qs_off", "Off")
-    val options = if (toggle == null) PageTurnStyle.entries else listOf(null) + PageTurnStyle.entries
+    val options = if (toggle == null) PageTurnStyle.entries else listOf(PageTurnStyle.PLAY_BOOKS, null, PageTurnStyle.IBOOKS)
     SharedReaderOptionSegmentedControl(options, preference.style.takeIf { enabled }, { choice ->
         if (choice != null) preference.onChange(choice)
         toggle?.invoke(choice != null)

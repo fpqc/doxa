@@ -12,6 +12,8 @@ Speech edits do not reflow text. Save each display edit to storage immediately a
 
 Shelf scope remains a design question. Resolve precedence and books on multiple shelves before adding it.
 
+Visual options groups Orientation, Page spread, Page turn style and Hide images first. Status bar and its position, Navigation slider (On, Off) and System UI follow. A long press on Orientation highlights that setting once the sheet opens. Read Aloud opens a dedicated sheet, so its heading gets the cue. Opening the same destinations directly does not flash them.
+
 ## Where readers enter
 
 Today the Android OSS root has EPUB & Text, PDF & Comics, App & Library, Speech & AI, Storage & Privacy and Help & About. Sync & Account is conditional. Keep a single searchable root. Put format-specific options inside their respective subject areas and use text and PDF labels where they differ.
@@ -167,7 +169,7 @@ Top, Shade and Optional are proposed placements. Optional means available in the
 | `tap_to_turn` | Gestures | Open Gestures | Toggle taps in paginated mode |
 | `volume_scroll` | Merged into Gestures | Same dialog | Toggle volume navigation |
 | `auto_scroll` | Shade in vertical mode | Start or stop automatic scrolling | Running state and speed. Respect speech and mode restrictions |
-| `page_turn_anim` | Visual options | No standalone tool | Off, Classic Curl or Rolling Curl |
+| `page_turn_anim` | Visual options | No standalone tool | Rolling Curl, Off, Classic Curl |
 | `perception_lines` | Optional, text | Toggle the guides using saved values | Change from today's sheet-only tap. Details adjusts width, inset, opacity and color |
 | `tts_settings` | Read Aloud | Hold Read Aloud or use the large controller gear | Compact controllers omit the gear |
 | `ai_features` | Optional | Open actions for this text or book | Neutral. Only with reader AI available and enabled. No automatic submission |

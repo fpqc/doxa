@@ -1072,6 +1072,7 @@ internal fun EpubReaderHost(
     }
 
     var showTtsSettingsSheet by remember { mutableStateOf(false) }
+    var highlightSpeechSettings by remember { mutableStateOf(false) }
     var showBookReplacementsSheet by remember { mutableStateOf(false) }
     var showTtsControlsSheet by remember { mutableStateOf(false) }
     var ttsReplacementPreferences by remember { mutableStateOf(loadTtsReplacementPreferences(context)) }
@@ -4155,7 +4156,7 @@ internal fun EpubReaderHost(
                     topInset = stableChromeTopPadding,
                     hostTopInset = effectiveTopPadding,
                     modifier = Modifier.align(Alignment.TopCenter),
-                    onOpenTtsSettings = { showTtsSettingsSheet = true },
+                    onOpenTtsSettings = { highlightSpeechSettings = true; showTtsSettingsSheet = true },
                     onOpenBookReplacements = { showBookReplacementsSheet = true },
                     onOpenDictionarySettings = { dictTools.showDictionarySettingsSheet = true },
                     onOpenBrightness = { showBrightnessSheet = true },
@@ -4613,7 +4614,8 @@ internal fun EpubReaderHost(
         if (showTtsSettingsSheet) {
             TtsSettingsSheet(
                 isVisible = true,
-                onDismiss = { showTtsSettingsSheet = false },
+                highlightTitle = highlightSpeechSettings,
+                onDismiss = { showTtsSettingsSheet = false; highlightSpeechSettings = false },
                 currentMode = prefs.currentTtsMode,
                 onModeChange = { newMode ->
                     prefs.currentTtsMode = newMode

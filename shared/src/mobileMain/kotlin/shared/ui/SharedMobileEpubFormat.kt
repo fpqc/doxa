@@ -1194,7 +1194,7 @@ internal fun SharedMobileEpubVisualOptionsSheet(
             )
             SharedMobileEpubEnumChoices(SystemUiMode.entries, settings.systemUiMode, { it.title }) { onSettingsChange(settings.copy(systemUiMode = it)) }
             Spacer(Modifier.height(8.dp))
-            Text(readerString("visual_options_progress_bar", "Progress Bar"), style = MaterialTheme.typography.titleMedium)
+            Text(readerString("visual_options_progress_bar", "Status bar"), style = MaterialTheme.typography.titleMedium)
             Text(
                 "Show the current chapter page and reading percentage.",
                 style = MaterialTheme.typography.bodySmall,
@@ -1202,7 +1202,7 @@ internal fun SharedMobileEpubVisualOptionsSheet(
             )
             SharedMobileEpubEnumChoices(PageInfoMode.entries, settings.pageInfoMode, { it.title }) { onSettingsChange(settings.copy(pageInfoMode = it)) }
             Text(
-                readerString("visual_options_progress_bar_position", "Progress Bar Position"),
+                readerString("visual_options_progress_bar_position", "Status bar position"),
                 style = MaterialTheme.typography.titleSmall,
             )
             SharedMobileEpubEnumChoices(PageInfoPosition.entries, settings.pageInfoPosition, { it.title }) { onSettingsChange(settings.copy(pageInfoPosition = it)) }

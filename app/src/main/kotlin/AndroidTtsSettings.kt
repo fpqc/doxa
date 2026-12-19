@@ -66,7 +66,8 @@ fun TtsSettingsSheet(
     // Listen binds these to its independent prefs; Reader uses the defaults.
     loadDeviceVoiceName: (Context) -> String? = ::loadNativeVoice,
     saveDeviceVoiceName: (Context, String?) -> Unit = ::saveNativeVoice,
-    saveCloudVoiceName: (Context, String) -> Unit = ::saveTtsSpeakerName
+    saveCloudVoiceName: (Context, String) -> Unit = ::saveTtsSpeakerName,
+    highlightTitle: Boolean = false
 ) {
     if (!isVisible) return
     val context = LocalContext.current
@@ -146,6 +147,7 @@ fun TtsSettingsSheet(
         LocalSharedStringResolver provides androidSharedStringResolver(context)
     ) {
         SharedMobileReaderTtsSettingsSheet(
+            highlightTitle = highlightTitle,
             tts = localTts,
             onDismiss = onDismiss,
             cloudTts = cloudTts,

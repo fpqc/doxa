@@ -11,11 +11,7 @@ import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.unit.dp
 import io.github.fpqc.doxa.R
 import io.github.fpqc.doxa.ReaderScreenOrientationMode
-import androidx.compose.foundation.relocation.BringIntoViewRequester
-import androidx.compose.foundation.relocation.bringIntoViewRequester
-import androidx.compose.runtime.LaunchedEffect
-import androidx.compose.runtime.remember
-import androidx.compose.runtime.withFrameNanos
+import io.github.fpqc.doxa.shared.ui.highlightSetting
 import io.github.fpqc.doxa.ReaderScreenOrientationPicker
 import io.github.fpqc.doxa.shared.ui.SharedPerceptionLinesSheet
 
@@ -25,15 +21,10 @@ internal fun EpubDisplaySheets(
 ) {
     if (prefs.showVisualOptionsSheet || prefs.showScreenOrientationSheet) {
         VisualOptionsSheet(
-            orientationControls = {
-                val target = remember { BringIntoViewRequester() }
-                if (prefs.showScreenOrientationSheet) LaunchedEffect(target) {
-                    withFrameNanos { }
-                    target.bringIntoView()
-                }
-                ReaderPreferenceSwitch(R.string.tool_navigation_slider, sliderVisible) { if (it != sliderVisible) toggleSlider() }
-                Column(Modifier.fillMaxWidth().bringIntoViewRequester(target)) {
-                    Spacer(Modifier.height(24.dp))
+            sliderVisible = sliderVisible,
+            onSliderChange = { if (it != sliderVisible) toggleSlider() },
+            orientationControls = { expanded ->
+                Column(Modifier.fillMaxWidth().highlightSetting(prefs.showScreenOrientationSheet, expanded)) {
                     Text(stringResource(R.string.visual_options_screen_orientation), style = MaterialTheme.typography.titleMedium)
                     Spacer(Modifier.height(12.dp))
                     ReaderScreenOrientationPicker(prefs.screenOrientationMode, prefs::changeScreenOrientationMode)
