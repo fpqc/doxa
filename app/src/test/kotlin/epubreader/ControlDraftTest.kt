@@ -65,7 +65,7 @@ class ControlDraftTest {
         assertTrue(key in preview.wide)
         assertEquals(before, drag.layout)
         assertFalse(drag.canUndo)
-        assertNull(drag.preview(Place.BOTTOM, space))
+        assertEquals(preview, drag.preview(Place.BOTTOM, space))
         drag.release(space)
         assertEquals(preview, drag.layout)
         drag.undo()

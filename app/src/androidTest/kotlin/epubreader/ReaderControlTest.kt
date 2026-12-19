@@ -59,6 +59,40 @@ class ReaderControlTest {
         ui.onNodeWithText("Current").assertIsDisplayed()
     }
 
+    @Test fun previewPacksBeforeReleaseAndCancelRestoresTheGrid() {
+        val draft = ControlDraft(layout)
+        val entries = listOf(a, b).associateWith { ReaderAction(it, it.id, Icons.Default.Info) { fail() } }
+        ui.setContent {
+            MaterialTheme {
+                EditorContent("Preview", ControlPanel(draft.layout, entries), BarSpace(2, 3), draft, {}, {})
+            }
+        }
+        val first = ui.onNodeWithContentDescription(a.id)
+        val second = ui.onNodeWithContentDescription(b.id)
+        val start = first.fetchSemanticsNode().boundsInRoot
+        val delta = second.fetchSemanticsNode().boundsInRoot.center - start.center
+        first.performTouchInput {
+            down(center)
+            moveTo(center + delta * .2f, 40)
+            moveTo(center + delta, 80)
+        }
+        ui.waitForIdle()
+        ui.runOnIdle {
+            assertEquals(Placement(Place.SHADE, 1), draft.target)
+            assertEquals(layout, draft.layout)
+        }
+        val preview = ui.onNodeWithTag("Preview-" + b.id, useUnmergedTree = true)
+        assertEquals(start.top, preview.fetchSemanticsNode().boundsInRoot.top, 2f)
+        first.performTouchInput { cancel() }
+        ui.waitForIdle()
+        preview.assertDoesNotExist()
+        ui.runOnIdle { assertNull(draft.grabbed); assertFalse(draft.canUndo) }
+        first.performClick()
+        val arrow = ui.onNodeWithTag("TileResize")
+        assertTrue(arrow.fetchSemanticsNode().boundsInRoot.right > start.right)
+        assertEquals(start.height, first.fetchSemanticsNode().boundsInRoot.height, 1f)
+    }
+
     @Test fun resizeArrowAndDragToTopAndBack() {
         val draft = ControlDraft(layout)
         val entries = mapOf(

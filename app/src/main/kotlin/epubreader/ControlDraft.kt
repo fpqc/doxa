@@ -138,7 +138,7 @@ internal class ControlDraft(val original: ControlLayout) {
     fun preview(place: Place, space: BarSpace): ControlLayout? {
         val c = grabbed ?: return null
         val dest = target ?: return null
-        if (place != dest.place && (dest.swap == null || place != layout.home(c))) return null
+        if (place != dest.place && place != layout.home(c)) return null
         return layout.move(c, dest.place, dest.index, space)
     }
 

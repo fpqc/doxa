@@ -64,6 +64,8 @@ private fun Item(
     space: BarSpace,
     wide: Boolean = false,
     preview: Boolean = false,
+    scroll: ScrollState? = null,
+    second: Boolean = false,
 ) {
     val key = a.key
     val placed = p != Place.AVAILABLE
@@ -82,7 +84,7 @@ private fun Item(
         withFrameNanos { }
         reveal.bringIntoView()
     }
-    val body = if (preview) Modifier.clearAndSetSemantics {} else Modifier.destination(d, p, key)
+    val body = if (preview) Modifier.clearAndSetSemantics { testTag = "Preview-" + a.key.id } else Modifier.destination(d, p, key)
         .bringIntoViewRequester(reveal)
         .semantics(mergeDescendants = true) {
             contentDescription = a.label
@@ -96,7 +98,7 @@ private fun Item(
                 if (tile) add(CustomAccessibilityAction(resize) { d.resize(key); true })
             }
         }
-        .pointerInput(key, d, space, p) {
+        .pointerInput(key, d, space, p, scroll) {
             val start: (Offset) -> Unit = { local ->
                 d.bounds[ControlSlot(p, key)]?.let { rect ->
                     d.selected = key
@@ -109,7 +111,9 @@ private fun Item(
                 d.point += delta
                 d.target = d.locate(key, d.point, space)
             }
-            if ((p == Place.TOP || p == Place.BOTTOM) && d.layout[p].size <= space.capacity(p)) {
+            val bar = p == Place.TOP || p == Place.BOTTOM
+            if ((bar && d.layout[p].size <= space.capacity(p)) ||
+                (!bar && scroll?.maxValue == 0)) {
                 detectDragGestures(start, { d.release(space) }, d::cancel, drag)
             } else {
                 detectDragGesturesAfterLongPress(start, { d.release(space) }, d::cancel, drag)
@@ -118,63 +122,75 @@ private fun Item(
         .clickable { d.selected = key; if (!placed) d.chooser = key }
     Box(body, contentAlignment = Alignment.Center) {
         Column(horizontalAlignment = Alignment.CenterHorizontally) {
-            Row(
-                Modifier.then(if (tile || !placed) Modifier.fillMaxWidth() else Modifier.width(48.dp))
-                    .heightIn(min = if (tile) 72.dp else 48.dp)
-                    .background(when {
-                        highlight -> colors.primaryContainer
-                        active -> colors.primary
-                        tile || !placed || d.grabbed == key -> colors.surfaceContainerHighest
-                        else -> Color.Transparent
-                    }, shape)
-                    .border(if (selected || highlight) 2.dp else 0.dp,
-                        if (selected || highlight) colors.primary else Color.Transparent, shape)
-                    .padding(horizontal = if (wide) 10.dp else 0.dp, vertical = 6.dp),
-                horizontalArrangement = Arrangement.Center,
-                verticalAlignment = Alignment.CenterVertically,
-            ) {
-                if (preview || d.grabbed != key) {
-                    val ink = when {
-                        highlight -> colors.onPrimaryContainer
-                        active -> colors.onPrimary
-                        else -> colors.onSurface
+            Box(contentAlignment = Alignment.Center) {
+                Row(
+                    Modifier.then(if (tile || !placed) Modifier.fillMaxWidth() else Modifier.width(48.dp))
+                        .heightIn(min = if (tile) 72.dp else 48.dp)
+                        .background(when {
+                            highlight -> colors.primaryContainer
+                            active -> colors.primary
+                            tile || !placed || d.grabbed == key -> colors.surfaceContainerHighest
+                            else -> Color.Transparent
+                        }, shape)
+                        .border(if (selected || highlight) 2.dp else 0.dp,
+                            if (selected || highlight) colors.primary else Color.Transparent, shape)
+                        .padding(start = if (wide) 10.dp else 0.dp,
+                            end = if (wide && selected) 28.dp else if (wide) 10.dp else 0.dp, top = 6.dp, bottom = 6.dp),
+                    horizontalArrangement = Arrangement.Center,
+                    verticalAlignment = Alignment.CenterVertically,
+                ) {
+                    if (preview || d.grabbed != key) {
+                        val ink = when {
+                            highlight -> colors.onPrimaryContainer
+                            active -> colors.onPrimary
+                            else -> colors.onSurface
+                        }
+                        CompositionLocalProvider(LocalContentColor provides ink) {
+                            if (wide) Row(Modifier.fillMaxWidth().clearAndSetSemantics {},
+                                verticalAlignment = Alignment.CenterVertically) {
+                                WideTileContent(a)
+                            } else Icon(a.icon, null, Modifier.size(24.dp))
+                        }
                     }
-                    CompositionLocalProvider(LocalContentColor provides ink) {
-                        if (wide) Row(Modifier.fillMaxWidth().clearAndSetSemantics {},
-                            verticalAlignment = Alignment.CenterVertically) {
-                            WideTileContent(a)
-                        } else Icon(a.icon, null, Modifier.size(24.dp))
-                    }
+                }
+                if (tile && selected && !preview) {
+                    val atStart = !wide && second
+                    ResizeHandle(
+                        Modifier.align(if (atStart) Alignment.CenterStart else Alignment.CenterEnd)
+                            .offset(x = if (atStart) (-12).dp else 12.dp),
+                        resize, towardStart = wide || second
+                    ) { d.resize(key) }
                 }
             }
             if (tile && !wide && d.layout.compactLabels) CompactLabel(a.label)
-            if (tile && selected) Spacer(Modifier.height(42.dp))
             if (!placed) Text(a.label, Modifier.padding(top = 4.dp), textAlign = TextAlign.Center,
                 style = MaterialTheme.typography.labelSmall)
         }
         if (!placed) Icon(Icons.Default.Add, null, Modifier.align(Alignment.TopEnd).size(20.dp)
             .background(colors.primary, RoundedCornerShape(10.dp)), tint = colors.onPrimary)
-        if (tile && selected && !preview) {
-            val rtl = LocalLayoutDirection.current == LayoutDirection.Rtl
-            IconButton(
-                onClick = { d.resize(key) },
-                modifier = Modifier.align(Alignment.BottomCenter)
-                    .testTag("TileResize")
-                    .pointerInput(wide, rtl, key) {
-                        var distance = 0f
-                        detectHorizontalDragGestures(onDragStart = { distance = 0f }, onDragEnd = {
-                            if ((if (wide) -distance else distance) > 14.dp.toPx()) d.resize(key)
-                        }) { change, delta ->
-                            change.consume()
-                            distance += if (rtl) -delta else delta
-                        }
-                    }
-            ) {
-                Icon(
-                    if (wide != rtl) Icons.Default.KeyboardArrowLeft else Icons.Default.KeyboardArrowRight,
-                    resize
-                )
+
+    }
+}
+
+@Composable
+private fun ResizeHandle(modifier: Modifier, label: String, towardStart: Boolean, resize: () -> Unit) {
+    val left = towardStart != (LocalLayoutDirection.current == LayoutDirection.Rtl)
+    val currentResize by rememberUpdatedState(resize)
+    val colors = MaterialTheme.colorScheme
+    IconButton(onClick = resize, modifier = modifier.size(48.dp).testTag("TileResize")
+        .pointerInput(left) {
+            var distance = 0f
+            detectHorizontalDragGestures(onDragStart = { distance = 0f }, onDragEnd = {
+                if ((if (left) -distance else distance) > 14.dp.toPx()) currentResize()
+            }) { change, delta ->
+                change.consume()
+                distance += delta
             }
+        }) {
+        Box(Modifier.size(34.dp).background(colors.primary, RoundedCornerShape(50))
+            .border(2.dp, colors.surfaceContainer, RoundedCornerShape(50)), contentAlignment = Alignment.Center) {
+            Icon(if (left) Icons.Default.KeyboardArrowLeft else Icons.Default.KeyboardArrowRight,
+                label, Modifier.size(24.dp), tint = colors.onPrimary)
         }
     }
 }
@@ -183,16 +199,19 @@ private fun Item(
 private fun ControlBar(
     p: Place, panel: ControlPanel, d: ControlDraft, space: BarSpace, title: String, compact: Boolean,
 ) {
-    val colors = MaterialTheme.colorScheme
     if (!compact) Text(p.title(), Modifier.padding(start = 6.dp, top = 6.dp, bottom = 4.dp),
-        style = MaterialTheme.typography.labelMedium, color = colors.onSurfaceVariant)
-    val draft = d.preview(p, space)
+        style = MaterialTheme.typography.labelMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
+    val dragging = d.grabbed != null
     Box {
-        BarRow(p, panel, d, space, title, compact, preview = false, hidden = draft != null)
-        if (draft != null) BarRow(p, panel.copy(layout = draft), d, space, title, compact, preview = true)
+        BarRow(p, panel, d, space, title, compact, preview = false, hidden = dragging)
+        if (dragging) {
+            val view = d.preview(p, space) ?: panel.layout
+            BarRow(p, panel.copy(layout = view), d, space, title, compact, preview = true)
+        }
     }
 }
 
+@OptIn(androidx.compose.animation.ExperimentalSharedTransitionApi::class)
 @Composable
 private fun BarRow(
     p: Place, panel: ControlPanel, d: ControlDraft, space: BarSpace, title: String,
@@ -201,30 +220,40 @@ private fun BarRow(
     val top = p == Place.TOP
     val colors = MaterialTheme.colorScheme
     val overflow = panel.layout[p].size > space.capacity(p)
-    Row(Modifier.fillMaxWidth().alpha(if (hidden) 0f else 1f)
-        .then(if (preview) Modifier.clearAndSetSemantics {} else Modifier.destination(d, p))
-        .then(if (overflow && !preview) Modifier.horizontalScroll(rememberScrollState()) else Modifier)
-        .background(if (d.target?.place == p) colors.secondaryContainer else colors.surfaceContainer,
-            RoundedCornerShape(24.dp)).padding(horizontal = 4.dp, vertical = if (compact) 0.dp else 6.dp),
-        verticalAlignment = Alignment.CenterVertically,
-        horizontalArrangement = if (top) Arrangement.Start else Arrangement.SpaceAround) {
-        if (top) {
-            Icon(Icons.Default.KeyboardArrowLeft, null)
-            Text(title, Modifier.weight(1f).padding(horizontal = 6.dp), maxLines = 1,
-                overflow = TextOverflow.Ellipsis, style = MaterialTheme.typography.labelMedium)
-        }
-        panel.at(p).forEach { a -> key(a.key) { Item(a, p, d, space, preview = preview) } }
-        repeat((space.capacity(p) - panel.layout[p].size).coerceAtLeast(0)) {
-            IconButton(enabled = !preview, onClick = { d.addTo = p }) {
-                Box(Modifier.size(36.dp).background(
-                    Color.Transparent, RoundedCornerShape(18.dp))
-                    .border(1.dp, colors.outline, RoundedCornerShape(18.dp)),
-                    contentAlignment = Alignment.Center) {
-                    Icon(Icons.Default.Add, stringResource(R.string.qs_add), tint = colors.primary)
+    LookaheadScope {
+        Row(Modifier.fillMaxWidth().alpha(if (hidden) 0f else 1f)
+            .then(if (preview) Modifier.clearAndSetSemantics {} else Modifier.destination(d, p))
+            .then(if (overflow && !preview) Modifier.horizontalScroll(rememberScrollState()) else Modifier)
+            .background(if (d.target?.place == p) colors.secondaryContainer else colors.surfaceContainer,
+                RoundedCornerShape(24.dp)).padding(horizontal = 4.dp, vertical = if (compact) 0.dp else 6.dp),
+            verticalAlignment = Alignment.CenterVertically,
+            horizontalArrangement = if (top) Arrangement.Start else Arrangement.SpaceAround) {
+            if (top) {
+                Icon(Icons.Default.KeyboardArrowLeft, null)
+                Text(title, Modifier.weight(1f).padding(horizontal = 6.dp), maxLines = 1,
+                    overflow = TextOverflow.Ellipsis, style = MaterialTheme.typography.labelMedium)
+            }
+            panel.at(p).forEach { a ->
+                key(a.key) {
+                    if (preview) Box(Modifier.animateBounds(this@LookaheadScope, boundsTransform = { _, _ ->
+                        androidx.compose.animation.core.spring(dampingRatio = .8f, stiffness = 700f)
+                    })) {
+                        Item(a, p, d, space, preview = true)
+                    } else Item(a, p, d, space)
                 }
             }
+            repeat((space.capacity(p) - panel.layout[p].size).coerceAtLeast(0)) {
+                IconButton(enabled = !preview, onClick = { d.addTo = p }) {
+                    Box(Modifier.size(36.dp).background(
+                        Color.Transparent, RoundedCornerShape(18.dp))
+                        .border(1.dp, colors.outline, RoundedCornerShape(18.dp)),
+                        contentAlignment = Alignment.Center) {
+                        Icon(Icons.Default.Add, stringResource(R.string.qs_add), tint = colors.primary)
+                    }
+                }
+            }
+            if (top) Icon(Icons.Default.MoreVert, null)
         }
-        if (top) Icon(Icons.Default.MoreVert, null)
     }
 }
 
@@ -289,15 +318,20 @@ private fun ControlList(
     val scroll = rememberScrollState()
     val edge = with(LocalDensity.current) { 40.dp.toPx() }
     val grabbed = d.grabbed
-    if (grabbed != null) LaunchedEffect(d, grabbed, p, edge, space) {
+    // A held drag away from an edge should settle just like any other animation.
+    fun speed() = d.bounds[ControlSlot(p)]?.let { dragScrollSpeed(it, d.point, edge) } ?: 0f
+    val autoScroll = when {
+        speed() < 0f -> scroll.canScrollBackward
+        speed() > 0f -> scroll.canScrollForward
+        else -> false
+    }
+    if (grabbed != null && autoScroll) LaunchedEffect(d, grabbed, p, edge, space) {
         var last = withFrameNanos { it }
         while (d.grabbed == grabbed) {
             val now = withFrameNanos { it }
             val seconds = ((now - last) / 1e9f).coerceAtMost(.05f)
             last = now
-            val area = d.bounds[ControlSlot(p)] ?: continue
-            val speed = dragScrollSpeed(area, d.point, edge)
-            if (speed != 0f && scroll.scrollBy(speed * seconds) != 0f) {
+            if (scroll.scrollBy(speed() * seconds) != 0f) {
                 // Wait for the item bounds resulting from this scroll.
                 withFrameNanos { }
                 if (d.grabbed == grabbed) d.target = d.locate(grabbed, d.point, space)
@@ -309,21 +343,22 @@ private fun ControlList(
         Box(Modifier.fillMaxSize().destination(d, p).clip(shape)
             .background(colors.surfaceContainer).border(1.5.dp, border, shape)
             .verticalScroll(scroll).padding(8.dp)) {
-            val draft = d.preview(p, space)
+            val dragging = grabbed != null
             val wideKeys = if (p == Place.SHADE) panel.layout.wide else emptySet()
-            Box(Modifier.alpha(if (draft == null) 1f else 0f)) {
+            Box(Modifier.alpha(if (dragging) 0f else 1f)) {
                 val items = panel.at(p)
                 if (items.isEmpty()) Text(stringResource(R.string.qs_empty), Modifier.padding(8.dp))
                 // Animate width edits only. After a move or Undo, reveal the
                 // final slot immediately, even when it is many screens away.
                 if (p == Place.SHADE) key(panel.layout[p]) {
-                    EditableTiles(items, wideKeys, d, space)
-                } else ControlGrid(items, wideKeys) { a, wide -> Item(a, p, d, space, wide) }
+                    EditableTiles(items, wideKeys, d, space, p, scroll)
+                } else ControlGrid(items, wideKeys) { a, wide -> Item(a, p, d, space, wide, scroll = scroll) }
             }
-            if (draft != null) {
-                ControlGrid(panel.copy(layout = draft).at(p), wideKeys) { a, wide ->
-                    Item(a, p, d, space, wide, preview = true)
-                }
+            // Keep the gesture receiver and measured slots stationary. Only the
+            // visual layer follows insertion candidates, including the source gap.
+            if (dragging) {
+                val view = d.preview(p, space) ?: panel.layout
+                EditableTiles(panel.copy(layout = view).at(p), wideKeys, d, space, p, scroll, preview = true)
             }
         }
     }
@@ -460,10 +495,15 @@ internal fun EditorContent(
 
 @OptIn(androidx.compose.animation.ExperimentalSharedTransitionApi::class, ExperimentalLayoutApi::class)
 @Composable
-private fun EditableTiles(items: List<ReaderAction>, wideKeys: Set<Control>, draft: ControlDraft, space: BarSpace) {
+private fun EditableTiles(
+    items: List<ReaderAction>, wideKeys: Set<Control>, draft: ControlDraft, space: BarSpace,
+    place: Place, scroll: ScrollState, preview: Boolean = false,
+) {
     BoxWithConstraints(Modifier.fillMaxWidth()) {
         val full = maxWidth
         val half = with(LocalDensity.current) { ((full.roundToPx() - 8.dp.roundToPx()) / 2).toDp() }
+        val secondKeys = packedRows(items, full < 104.dp) { it.key in wideKeys }
+            .mapNotNull { it.getOrNull(1)?.key }.toSet()
         LookaheadScope {
             FlowRow(
                 horizontalArrangement = Arrangement.spacedBy(8.dp),
@@ -476,7 +516,7 @@ private fun EditableTiles(items: List<ReaderAction>, wideKeys: Set<Control>, dra
                         Box(Modifier.animateBounds(this@LookaheadScope, boundsTransform = { _, _ ->
                             androidx.compose.animation.core.spring(dampingRatio = .8f, stiffness = 700f)
                         }).width(if (wide || full < 104.dp) full else half)) {
-                            Item(action, Place.SHADE, draft, space, wide)
+                            Item(action, place, draft, space, wide, preview, scroll, action.key in secondKeys)
                         }
                     }
                 }
