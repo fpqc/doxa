@@ -23,7 +23,7 @@ Both demos were recorded on a Pixel 8 Pro running [Doxa 0.9.1 Alpha](https://git
 | ![Page overview with neighboring previews](docs/demos/page-overview.webp) | ![A page curling under the reader’s finger](docs/demos/play-books-page-turn.webp) |
 | Tap the middle of the page, swipe through the previews, then tap a preview to read there. | Choose **Rolling Curl** in **Visual Options → Page turn style**, then drag from the side to roll the page over. |
 
-**How smooth? Android flagged just 2 janky frames out of 4,908.** We threw a 900,000-word EPUB at the same Pixel 8 Pro and flung through the overview 80 times at 120 Hz. Across four matched runs, the jank rate dropped from **4.12% in 0.9.0 Alpha to 0.04% in 0.9.1 Alpha**. We measured after the book finished paginating. You may still feel a few hitches while a big book first settles in.
+See the [Pixel 8 Pro benchmarks](benchmarks.md) for opening large books, Read Aloud startup, page turns, scrolling and overview flings.
 
 ## Like what you hear? It can match what you see!
 

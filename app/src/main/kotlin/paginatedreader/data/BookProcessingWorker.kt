@@ -399,20 +399,18 @@ class BookProcessingWorker(
                                 contentBlocksProto = protoBytes,
                                 estimatedPageCount = estimateSemanticPageCount(semanticBlocks),
                                 styleConfigHash = input.styleConfigHash
-                            )
+                            ) to extractAnchorsFromBlocks(bookId, index, semanticBlocks)
                         } else {
                             Timber.d("Chapter $index was already in the database. Skipping.")
                             null
                         }
                     }
                 }
-                val processedChapters = deferreds.awaitAll().filterNotNull()
-                if (processedChapters.isNotEmpty()) {
-                    val allAnchors = mutableListOf<AnchorIndexEntry>()
-                    processedChapters.forEach { chapter ->
-                        val blocks = proto.decodeFromByteArray<List<io.github.fpqc.doxa.paginatedreader.SemanticBlock>>(chapter.contentBlocksProto)
-                        allAnchors.addAll(extractAnchorsFromBlocks(bookId, chapter.chapterIndex, blocks))
-                    }
+                val batch = deferreds.awaitAll().filterNotNull()
+                if (batch.isNotEmpty()) {
+                    // Keep worker order for duplicate IDs. Only bytes and anchors survive the batch.
+                    val processedChapters = batch.map { it.first }
+                    val allAnchors = batch.flatMap { it.second }
                     coroutineContext.ensureActive()
                     if (!db.bookCacheDao().publishWorkerBatch(bookId, generation, processedChapters, allAnchors, null)) {
                         return@withContext Result.failure()
@@ -464,45 +462,6 @@ class BookProcessingWorker(
         }
     }
 
-    private fun extractAnchorsFromBlocks(
-        bookId: String,
-        chapterIndex: Int,
-        blocks: List<io.github.fpqc.doxa.paginatedreader.SemanticBlock>
-    ): List<AnchorIndexEntry> {
-        val anchors = mutableListOf<AnchorIndexEntry>()
-
-        fun walk(block: io.github.fpqc.doxa.paginatedreader.SemanticBlock) {
-            // 1. Check block ID
-            block.elementId?.let {
-                anchors.add(AnchorIndexEntry(bookId, it, chapterIndex, block.blockIndex))
-            }
-
-            // 2. Check Span IDs (Inline anchors)
-            if (block is io.github.fpqc.doxa.paginatedreader.SemanticTextBlock) {
-                block.spans.forEach { span ->
-                    span.elementId?.let {
-                        anchors.add(AnchorIndexEntry(bookId, it, chapterIndex, block.blockIndex))
-                    }
-                }
-            }
-
-            // 3. Recurse
-            when (block) {
-                is io.github.fpqc.doxa.paginatedreader.SemanticFlexContainer -> block.children.forEach { walk(it) }
-                is io.github.fpqc.doxa.paginatedreader.SemanticTable -> block.rows.flatten().forEach { cell -> cell.content.forEach { walk(it) } }
-                is io.github.fpqc.doxa.paginatedreader.SemanticList -> block.items.forEach { walk(it) }
-                is io.github.fpqc.doxa.paginatedreader.SemanticWrappingBlock -> {
-                    walk(block.floatedImage)
-                    block.paragraphsToWrap.forEach { walk(it) }
-                }
-                else -> {}
-            }
-        }
-
-        blocks.forEach { walk(it) }
-        return anchors
-    }
-
     private fun estimateSemanticPageCount(
         blocks: List<io.github.fpqc.doxa.paginatedreader.SemanticBlock>
     ): Int {
@@ -526,4 +485,43 @@ class BookProcessingWorker(
         blocks.forEach(::walk)
         return ((charCount + 2_499) / 2_500).coerceAtLeast(1)
     }
+}
+
+internal fun extractAnchorsFromBlocks(
+    bookId: String,
+    chapterIndex: Int,
+    blocks: List<io.github.fpqc.doxa.paginatedreader.SemanticBlock>
+): List<AnchorIndexEntry> {
+    val anchors = mutableListOf<AnchorIndexEntry>()
+
+    fun walk(block: io.github.fpqc.doxa.paginatedreader.SemanticBlock) {
+        // 1. Check block ID
+        block.elementId?.let {
+            anchors.add(AnchorIndexEntry(bookId, it, chapterIndex, block.blockIndex))
+        }
+
+        // 2. Check Span IDs (Inline anchors)
+        if (block is io.github.fpqc.doxa.paginatedreader.SemanticTextBlock) {
+            block.spans.forEach { span ->
+                span.elementId?.let {
+                    anchors.add(AnchorIndexEntry(bookId, it, chapterIndex, block.blockIndex))
+                }
+            }
+        }
+
+        // 3. Recurse
+        when (block) {
+            is io.github.fpqc.doxa.paginatedreader.SemanticFlexContainer -> block.children.forEach { walk(it) }
+            is io.github.fpqc.doxa.paginatedreader.SemanticTable -> block.rows.flatten().forEach { cell -> cell.content.forEach { walk(it) } }
+            is io.github.fpqc.doxa.paginatedreader.SemanticList -> block.items.forEach { walk(it) }
+            is io.github.fpqc.doxa.paginatedreader.SemanticWrappingBlock -> {
+                walk(block.floatedImage)
+                block.paragraphsToWrap.forEach { walk(it) }
+            }
+            else -> {}
+        }
+    }
+
+    blocks.forEach { walk(it) }
+    return anchors
 }
