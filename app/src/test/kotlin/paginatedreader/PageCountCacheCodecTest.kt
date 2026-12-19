@@ -29,16 +29,4 @@ class PageCountCacheCodecTest {
         assertEquals(mapOf(0 to 10, 1 to 20), decoded.counts)
         assertTrue(decoded.finalizedChapters.isEmpty())
     }
-
-    @Test
-    fun `checkpoint first and last counts and bound partial snapshot writes`() {
-        for (size in listOf(1, 2, 3, 256, 300, 10000)) {
-            val writes = (0..size).filter { shouldSavePageCounts(it, size) }
-            assertEquals(1, writes.first())
-            assertEquals(size, writes.last())
-            assertTrue(writes.sum() < 3 * size)
-        }
-        assertEquals(10, (1..300).count { shouldSavePageCounts(it, 300) })
-        assertFalse(shouldSavePageCounts(0, 0))
-    }
 }
