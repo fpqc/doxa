@@ -44,7 +44,8 @@ private val controlIcons: Map<Control, () -> ImageVector> = mapOf(
     ReaderTool.BRIGHTNESS.control to { SharedReaderIcons.Contrast },
     ReaderTool.KEEP_SCREEN_ON.control to { SharedReaderIcons.KeepScreenOn },
     ReaderTool.AUTO_SCROLL.control to { SharedReaderIcons.AutoScroll },
-    ReaderTool.VISUAL_OPTIONS.control to { Icons.Default.Visibility },
+    ReaderTool.VISUAL_OPTIONS.control to { SharedReaderIcons.PageLayout },
+    spreadControl to { SharedReaderIcons.PageSpread },
     ReaderTool.BOOK_REPLACEMENTS.control to { Icons.Default.SwapHoriz },
     ReaderTool.FILE_INFO.control to { Icons.Default.Info },
     ReaderTool.SEARCH.control to { Icons.Default.Search },
@@ -91,7 +92,11 @@ internal fun rememberReaderControls(context: Context): ReaderControls {
 
 internal fun settingsPanel(layout: ControlLayout, aiAvailable: Boolean, labelFor: (Int) -> String): ControlPanel {
     val entries = readerControls.filter { aiAvailable || it != ReaderTool.AI_FEATURES.control }.associateWith { key ->
-        val label = if (key == gesturesControl) R.string.reader_gestures else requireNotNull(ReaderTool.fromId(key.id)).titleRes
+        val label = when (key) {
+            gesturesControl -> R.string.reader_gestures
+            spreadControl -> R.string.visual_options_epub_page_spread
+            else -> requireNotNull(ReaderTool.fromId(key.id)).titleRes
+        }
         ReaderAction(key, labelFor(label), key.editorIcon(), click = {})
     }
     return ControlPanel(layout, entries)

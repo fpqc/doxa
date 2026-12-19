@@ -85,6 +85,7 @@ import androidx.compose.material3.TabRow
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.material3.rememberModalBottomSheetState
+import io.github.fpqc.doxa.shared.ui.highlightSetting
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableFloatStateOf
@@ -141,6 +142,13 @@ typealias SystemUiMode = io.github.fpqc.doxa.shared.SystemUiMode
 typealias PageInfoMode = io.github.fpqc.doxa.shared.PageInfoMode
 typealias PageInfoPosition = io.github.fpqc.doxa.shared.PageInfoPosition
 typealias ReaderPageSpreadMode = io.github.fpqc.doxa.shared.reader.ReaderPageSpreadMode
+
+internal val spreadChoices = listOf(ReaderPageSpreadMode.AUTO, ReaderPageSpreadMode.SINGLE, ReaderPageSpreadMode.TWO_PAGE)
+internal val ReaderPageSpreadMode.choiceLabel get() = when (this) {
+    ReaderPageSpreadMode.AUTO -> R.string.page_spread_auto
+    ReaderPageSpreadMode.SINGLE -> R.string.visual_options_epub_spread_single
+    ReaderPageSpreadMode.TWO_PAGE -> R.string.visual_options_epub_spread_two
+}
 typealias ReaderPerceptionLinesSettings = io.github.fpqc.doxa.shared.reader.ReaderPerceptionLinesSettings
 typealias FormatSettings = io.github.fpqc.doxa.shared.FormatSettings
 
@@ -1165,6 +1173,7 @@ fun VisualOptionsSheet(
     onPageInfoPositionChange: (PageInfoPosition) -> Unit,
     hideImages: Boolean,
     onHideImagesChange: (Boolean) -> Unit,
+    highlightSpread: Boolean = false,
     pageSpreadMode: ReaderPageSpreadMode,
     onPageSpreadModeChange: (ReaderPageSpreadMode) -> Unit,
     isPaginated: Boolean,
@@ -1174,6 +1183,7 @@ fun VisualOptionsSheet(
     val maxSheetHeight = readerModalMaxHeightDp(configuration.screenHeightDp).dp
     SharedReaderVisualOptionsSheet(
         orientationControls = orientationControls,
+        spreadModifier = { expanded -> Modifier.highlightSetting(highlightSpread, expanded) },
         sliderVisible = sliderVisible,
         onSliderChange = onSliderChange,
         turnAnimation = turnAnimation,
@@ -1188,7 +1198,7 @@ fun VisualOptionsSheet(
         onHideImagesChange = onHideImagesChange,
         maxSheetHeight = maxSheetHeight,
         labels = SharedReaderVisualOptionsLabels(
-            title = stringResource(R.string.menu_visual_options),
+            title = stringResource(R.string.settings_hub_reader_visual),
             close = stringResource(R.string.action_close),
             systemUi = stringResource(R.string.visual_options_system_ui),
             systemUiDescription = stringResource(R.string.visual_options_system_ui_desc),
@@ -1202,13 +1212,7 @@ fun VisualOptionsSheet(
             hideImagesDescription = stringResource(R.string.visual_options_hide_images_desc),
             pageSpread = stringResource(R.string.visual_options_epub_page_spread),
             pageSpreadDescription = stringResource(R.string.visual_options_epub_page_spread_desc),
-            spreadOptions = ReaderPageSpreadMode.entries.associateWith {
-                when (it) {
-                    ReaderPageSpreadMode.AUTO -> stringResource(R.string.page_spread_auto)
-                    ReaderPageSpreadMode.SINGLE -> stringResource(R.string.visual_options_epub_spread_single)
-                    ReaderPageSpreadMode.TWO_PAGE -> stringResource(R.string.visual_options_epub_spread_two)
-                }
-            }
+            spreadOptions = ReaderPageSpreadMode.entries.associateWith { stringResource(it.choiceLabel) }
         ),
         pageSpreadMode = pageSpreadMode.takeIf { isPaginated },
         onPageSpreadModeChange = onPageSpreadModeChange.takeIf { isPaginated },

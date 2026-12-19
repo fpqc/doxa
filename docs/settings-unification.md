@@ -14,9 +14,9 @@ Speech edits do not reflow text. Save each display edit to storage immediately a
 
 Shelf scope remains a design question. Resolve precedence and books on multiple shelves before adding it.
 
-The default shade starts with a full-width Visual options tile in either orientation. Retain customized tile sizes and placements. The formatting drawer keeps the paginated overview and slider in place behind it.
+The default shade starts with Brightness. Page layout & display is optional. Retain customized tile sizes and placements. The formatting drawer keeps the paginated overview and slider in place behind it.
 
-Visual options groups Orientation, Page spread, Page turn style and Hide images first. Status bar and its position, Navigation slider (On, Off) and System UI follow. A long press on Orientation highlights that setting once the sheet opens. Read Aloud opens a dedicated sheet, so its heading gets the cue. Opening the same destinations directly does not flash them.
+Page layout & display groups Orientation, Page spread, Page turn style and Hide images first. Status bar and its position, Navigation slider (On, Off) and System UI follow. A long press on Orientation highlights that setting once the sheet opens. Read Aloud opens a dedicated sheet, so its heading gets the cue. Opening the same destinations directly does not flash them.
 
 **Checkpoint 6.** Formatting options opens Character, Paragraph and Reading themes using the same panels as Aa. Library edits are global. Reader settings use the active book and saved scope. Architecture and debug builds passed with 105 app, 128 shared and 25 queued Pixel tests, including all three pages in both scopes.
 
@@ -29,6 +29,14 @@ Visual options groups Orientation, Page spread, Page turn style and Hide images 
 **Checkpoint 10.** Quick controls distinguish portrait and landscape locks, stopped and active speech, and active keep-awake and guide states without relying solely on color. Bar orientation reports a switch with a separate hold action. Architecture and debug builds, 129 app, 130 shared and 38 queued Pixel tests passed. Request 1369 opened the shade, previewed the layout, undid it and returned to the original spread.
 
 **Checkpoint 11.** Release-only label fix. While testing signed 907d6010 on the Pixel, the editor link fell back to Reader toolbar. Preserve settings_hub_* resources resolved by name. Release lint, architecture, 10 app and 59 shared settings tests passed. The optimized APK now includes all 270 Settings strings and the expected Customize reader controls title.
+
+## Formatting follow-up · Apply to shelf (proposal)
+
+Call the Aa menu **Styles**. Character, Paragraph and Reading theme together form **This book’s style**. From Aa choose a shelf. From each shelf’s overflow choose **Apply style to shelf…**, then require a source. Offer a preview of a book’s style and later allow named saved styles in the same picker. Both entry points use the same confirmation and Undo.
+
+Offer a one-time copy from the current book to the other books on a chosen shelf. Start with Character, Paragraph and Reading theme selected. Copy the effective values of the selected groups into independent local settings. Keep the source book, unselected groups, library defaults and future shelf additions unchanged. Preview existing local overrides, offer to skip them and support Undo. Invalidate affected layouts for the next open instead of repaginating the whole shelf immediately. No additional inheritance or shelf precedence rules.
+
+**Checkpoint 12.** The default shade groups Rotation and Spread, Reading mode, Bookmark and Keep awake under Brightness. Vertical replaces Spread with access to Auto-scroll. Hold Rotation or Spread for the matching Page layout & display field. The title opens File information. Keep saved placements and filter only the live layout. Architecture, 101 app and 70 shared tests, debug APKs and 24 Pixel checks passed (#1379).
 
 ## Where readers enter
 

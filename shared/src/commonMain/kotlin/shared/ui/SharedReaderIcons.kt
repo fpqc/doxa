@@ -98,6 +98,12 @@ object SharedReaderIcons {
      * the apps glyph the system uses for "hand this off to another app".
      */
     val ExternalApps: ImageVector by lazy { iconOf("ReaderExternalApps", APPS_PATH, viewport = 24f) }
+    val PageSpread by lazy {
+        iconOf("PageSpread", "M2,4H22V20H2Z M4,6V18H11V6Z M13,6V18H20V6Z", viewport = 24f)
+    }
+    val PageLayout by lazy {
+        iconOf("PageLayout", "M3,2H21V17H13V20H17V22H7V20H11V17H3Z M5,4V15H19V4Z M7,6H17V8H7Z M7,10H11V13H7Z M13,10H17V13H13Z", viewport = 24f)
+    }
     val ScreenRotation: ImageVector by lazy { iconOf("ReaderScreenRotation", SCREENROTATION_PATH) }
     val PinDrop: ImageVector by lazy { iconOf("ReaderPinDrop", PINDROP_PATH) }
     // Three start-aligned text lines on the same 24 dp grid as the formatting tool.

@@ -8,7 +8,7 @@ Open **Library → ☰ → Settings** or use the **gear** in the reader shade. B
 | --- | --- |
 | Fix a cramped book | Tap **Aa → Paragraph**. Check **Local Format** and the title before changing margins. |
 | Change the paper in every book using the library theme | From the library, open **Formatting options → Reading themes**. Books with local themes keep them. |
-| Stop a landscape spread | **Reader controls → Visual options → Page Spread → Single**. Auto uses one page in portrait and two in landscape. |
+| Stop a landscape spread | **Reader controls → Page layout & display → Page Spread → Single**. Auto uses one page in portrait and two in landscape. |
 | Correct a pronunciation without changing the printed text | From a book, open **Speech & AI → Speech replacements** and check **Local rules**. |
 | Try the suggested toolbar without losing my own | Open **Reader controls → Customize reader controls** or the shade pencil. Tap the reset arrow, inspect the preview, then **Undo** or **Cancel**. **Done** saves it. |
 
@@ -20,14 +20,14 @@ Open **Library → ☰ → Settings** or use the **gear** in the reader shade. B
 
 **Replacement rules work differently.** Enabled global rules still apply when local rules are enabled. From a book, the drawer opens on local rules. Choose global explicitly for a library-wide correction. The warning can be turned back on in Global rules. Use speech rules for pronunciation. Text rules affect displayed words and can require new pages. Save multiple edits in one visit and close the drawer to apply them together.
 
-**Visual options and gestures** are reader preferences. Orientation, spread, page turns and navigation slider visibility stay set across books. Turning off the slider does not remove access to Contents. The reader supplies a shortcut in the shade if Table of Contents has no other placement.
+**Page layout & display** and **Gestures** are reader preferences. Orientation, spread, page turns and navigation slider visibility stay set across books. Turning off the slider does not remove access to Contents. The reader supplies a shortcut in the shade if Table of Contents has no other placement.
 
 ## Where everything lives
 
 | Settings category | What you can change |
 | --- | --- |
 | **Formatting options** | **Character** has font, size, weight and letter spacing. **Paragraph** has alignment, line height, paragraph gap, image size, margins and spread gap. **Reading themes** has colors, textures and custom themes. **Custom fonts** manages the font collection. |
-| **Reader controls** | **Reading mode** chooses paginated reading in either direction or vertical scrolling. **Visual options** has orientation, spread, turn animation, images, status bar, position, navigation slider and system bars. **Brightness and Keep Screen On** adjusts reading brightness and Keep Screen On. **Perception lines** sets up visual guides. **Gestures** groups taps and volume keys. **Customize reader controls** edits both bars and the shade. **Dictionary and translation** selects lookup apps. **Text replacements** edits displayed words. |
+| **Reader controls** | **Reading mode** chooses paginated reading in either direction or vertical scrolling. **Page layout & display** has orientation, spread, turn animation, images, status bar, position, navigation slider and system bars. **Brightness and Keep Screen On** adjusts reading brightness and Keep Screen On. **Perception lines** sets up visual guides. **Gestures** groups taps and volume keys. **Customize reader controls** edits both bars and the shade. **Dictionary and translation** selects lookup apps. **Text replacements** edits displayed words. |
 | **PDF & Comics** | Theme, texture, reading direction, page gap and page number overlay. Use the open document for OCR, annotations, text view, page management and other PDF tools. PDF has its own toolbar. |
 | **App & Library** | App appearance, language, reader tabs, startup, opening external files, file filtering and whether to show PDF filenames. Sorting, shelves, search filters and grid/list layout stay in the library. |
 | **Speech & AI** | **Voice and speech** opens speech settings. **Speech replacements** opens the Read Aloud tab. AI keys, model choices and reader AI visibility appear when supported. |
@@ -47,16 +47,14 @@ Existing arrangements stay in place. The gear opens the app menu. The pencil cha
 ←  Book title                  Search   Aa   Read Aloud   ⋮
 
                          ┌────────────────────────────────┐
-                         │ Visual options                 │
+                         │ Brightness                     │
                          ├────────────────┬───────────────┤
-                         │ Brightness     │ Orientation   │
+                         │ Rotation       │ Spread        │
                          ├────────────────┴───────────────┤
                          │ Reading mode                   │
                          ├────────────────┬───────────────┤
                          │ Bookmark       │ Keep screen on│
                          ├────────────────┴───────────────┤
-                         │ Auto-scroll                    │
-                         │ File information               │
                          │ Edit                  Settings │
                          └────────────────────────────────┘
 
@@ -68,10 +66,12 @@ The optional bottom bar starts empty to leave more space for the book. Drag a to
 | Compact or wide tool | Tap |
 | --- | --- |
 | Search, Aa, Read Aloud | Search the book, reopen the last formatting tab, or start/stop speech respectively. |
-| Visual options, Brightness, Reading mode | Open the matching panel or picker. |
-| Orientation | Lock the current orientation or return to System. The phone outline shows portrait or landscape when locked. System shows the rotation symbol. Hold to open the orientation setting. |
+| Page layout & display, Brightness, Reading mode | Open the matching panel or picker. |
+| Rotation | Lock the current orientation or return to System. The phone outline shows portrait or landscape when locked. System shows the rotation symbol. Hold to open the orientation setting. |
 | Bookmark, Keep screen on | Toggle the current bookmark or the reader's keep-awake preference. |
-| Auto-scroll, File information | Start scrolling in vertical mode when speech is idle, or inspect the open file. |
+| Spread | Pick Auto, Single or Two pages. Hold to open the same setting in Page layout & display. Available in paginated mode. |
+| Auto-scroll | Appears in vertical mode. Start scrolling when speech is idle. |
+| File information | Tap the book title. A movable shortcut is also available in the editor. |
 | Optional tools in Available | Table of Contents opens book navigation. Gestures, Perception lines and Replacements open their controls. Dictionary and translation opens the app chooser settings. AI opens the reader AI tools where available. |
 
 Open Aa or Replacements from the top bar and the drawer drops down. Open it from the bottom and it slides up. In the shade it comes from the right. The handle sits on the edge nearest the book.
@@ -89,7 +89,7 @@ The circular arrow beside Undo previews the suggested layout. The editor also su
 
 ## Recognizing settings
 
-Look for the same symbol in the menu and its search result. Aa opens Formatting options, the lines of text mark Paragraph and the palette marks Reading themes. An eye opens Visual options. The half-lit circle adjusts brightness and the pointing hand opens Gestures. The symbols stay beside their labels even if you hide compact tile labels in the shade.
+Look for the same symbol in the menu and its search result. Aa opens Formatting options, the lines of text mark Paragraph and the palette marks Reading themes. The monitor opens Page layout & display. The half-lit circle adjusts brightness and the pointing hand opens Gestures. The symbols stay beside their labels even if you hide compact tile labels in the shade.
 
 The [Android icon guidance](https://developer.android.com/develop/ui/compose/graphics/images/material) informs the choice of symbols. Doxa uses local vectors on a 24 dp grid. The Paragraph symbol mirrors for right-to-left menus. Settings badges are decorative inside labeled rows, following [Compose accessibility guidance](https://developer.android.com/develop/ui/compose/accessibility/api-defaults). A row has a single tap target at least 56 dp tall. Inline switches report their state on that same target.
 

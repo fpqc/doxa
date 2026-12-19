@@ -153,6 +153,8 @@ flowchart TD
 
 **Settings checkpoint 11.** Release-only label fix. While testing signed 907d6010 on the Pixel, the editor link fell back to Reader toolbar. Preserve settings_hub_* resources resolved by name. Release lint, architecture, 10 app and 59 shared settings tests passed. The optimized APK now includes all 270 Settings strings and the expected Customize reader controls title.
 
+**Settings checkpoint 12.** The default shade groups Rotation and Spread, Reading mode, Bookmark and Keep awake under Brightness. Vertical replaces Spread with access to Auto-scroll. Hold Rotation or Spread for the matching Page layout & display field. The title opens File information. Keep saved placements and filter only the live layout. Architecture, 101 app and 70 shared tests, debug APKs and 24 Pixel checks passed (#1379).
+
 ### Reader ownership at closeout
 
 | Change | Start here | Host integration |

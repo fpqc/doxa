@@ -19,7 +19,12 @@ class EpubControlLayoutTest {
         assertEquals(readerControls.sortedBy { it.id }, suggested.groups.values.flatten().sortedBy { it.id })
         assertTrue(suggested[Place.BOTTOM].isEmpty())
         assertTrue(suggested.compactLabels)
-        assertEquals(ReaderTool.VISUAL_OPTIONS.control, suggested[Place.SHADE].first())
+        assertEquals(listOf(ReaderTool.BRIGHTNESS.control, ReaderTool.SCREEN_ORIENTATION.control,
+            spreadControl, ReaderTool.READING_MODE.control, ReaderTool.BOOKMARK.control,
+            ReaderTool.KEEP_SCREEN_ON.control, ReaderTool.AUTO_SCROLL.control), suggested[Place.SHADE])
+        assertEquals(Place.AVAILABLE, suggested.home(ReaderTool.VISUAL_OPTIONS.control))
+        assertEquals(Place.AVAILABLE, suggested.home(ReaderTool.FILE_INFO.control))
+        assertTrue(ReaderTool.BRIGHTNESS.control in suggested.wide)
         assertTrue(ReaderTool.VISUAL_OPTIONS.control in suggested.wide)
         assertEquals(listOf(ReaderTool.SEARCH, ReaderTool.FORMAT, ReaderTool.TTS_CONTROLS).map { it.control },
             suggested[Place.TOP])
@@ -72,7 +77,7 @@ class EpubControlLayoutTest {
             assertEquals(readerControls.toSet(), settingsPanel(library.layout, true, Int::toString).entries.keys)
             assertEquals(ReaderTool.FORMAT.titleRes.toString(), panel.entries.getValue(ReaderTool.FORMAT.control).label)
             val before = panel.placedCount
-            val next = library.layout.move(ReaderTool.VISUAL_OPTIONS.control, Place.AVAILABLE, 0, BarSpace(4, 4))
+            val next = library.layout.move(spreadControl, Place.AVAILABLE, 0, BarSpace(4, 4))
                 .copy(compactLabels = true)
             library.save(next)
             org.robolectric.Shadows.shadowOf(android.os.Looper.getMainLooper()).idle()
@@ -117,6 +122,22 @@ class EpubControlLayoutTest {
         draft.showCompactLabels(true)
         store.save(initial.withEdits(draft.layout))
         assertEquals(initial.copy(compactLabels = true), store.load { error("legacy read") })
+    }
+
+    @Test fun modeFilteringPreservesEditingAndSavedPlacements() {
+        val base = ControlLayout.recommended()
+        assertEquals(ReaderPageSpreadMode.AUTO, spreadChoices.first())
+        assertEquals(ReaderPageSpreadMode.entries.toSet(), spreadChoices.toSet())
+        val auto = ReaderTool.AUTO_SCROLL.control
+        assertEquals(base[Place.SHADE] - auto, base.forReadingMode(true)[Place.SHADE])
+        assertEquals(base[Place.SHADE] - spreadControl, base.forReadingMode(false)[Place.SHADE])
+        val saved = base.move(spreadControl, Place.BOTTOM, 0, space)
+        assertTrue(saved.forReadingMode(false)[Place.BOTTOM].isEmpty())
+        assertEquals(listOf(spreadControl), saved.forReadingMode(true)[Place.BOTTOM])
+        val old = requireNotNull(ControlLayout.decode("search||visual_options,brightness|auto_scroll|visual_options"))
+        assertEquals(Place.AVAILABLE, old.home(spreadControl))
+        assertEquals(listOf(ReaderTool.VISUAL_OPTIONS.control, ReaderTool.BRIGHTNESS.control), old[Place.SHADE])
+        assertEquals(Place.AVAILABLE, initial.home(spreadControl))
     }
 
     @Test fun legacyPreservesBarsAndOverflow() {

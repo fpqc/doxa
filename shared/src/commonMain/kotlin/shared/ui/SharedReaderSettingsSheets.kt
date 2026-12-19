@@ -108,6 +108,7 @@ fun SharedReaderVisualOptionsSheet(
     orientationControls: (@Composable (Boolean) -> Unit)? = null,
     sliderVisible: Boolean? = null,
     onSliderChange: (Boolean) -> Unit = {},
+    spreadModifier: @Composable (Boolean) -> Modifier = { Modifier },
 ) {
     val sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true)
     ModalBottomSheet(
@@ -137,20 +138,22 @@ fun SharedReaderVisualOptionsSheet(
             orientationControls?.invoke(sheetState.currentValue == androidx.compose.material3.SheetValue.Expanded)
             if (pageSpreadMode != null && onPageSpreadModeChange != null) {
                 Spacer(Modifier.height(24.dp))
-                if (labels.pageSpread.isNotBlank()) {
-                    Text(labels.pageSpread, style = MaterialTheme.typography.titleMedium)
-                }
-                if (labels.pageSpreadDescription.isNotBlank()) {
-                    Text(labels.pageSpreadDescription, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
-                }
-                if (labels.pageSpread.isNotBlank() || labels.pageSpreadDescription.isNotBlank()) {
-                    Spacer(Modifier.height(12.dp))
-                }
-                SharedReaderOptionSegmentedControl(
-                    pageSpreadOptions(labels.spreadOptions),
-                    pageSpreadMode, onPageSpreadModeChange
-                ) {
-                    labels.spreadOptions[it] ?: it.name
+                Column(spreadModifier(sheetState.currentValue == androidx.compose.material3.SheetValue.Expanded)) {
+                    if (labels.pageSpread.isNotBlank()) {
+                        Text(labels.pageSpread, style = MaterialTheme.typography.titleMedium)
+                    }
+                    if (labels.pageSpreadDescription.isNotBlank()) {
+                        Text(labels.pageSpreadDescription, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                    }
+                    if (labels.pageSpread.isNotBlank() || labels.pageSpreadDescription.isNotBlank()) {
+                        Spacer(Modifier.height(12.dp))
+                    }
+                    SharedReaderOptionSegmentedControl(
+                        pageSpreadOptions(labels.spreadOptions),
+                        pageSpreadMode, onPageSpreadModeChange
+                    ) {
+                        labels.spreadOptions[it] ?: it.name
+                    }
                 }
             }
             Spacer(Modifier.height(24.dp))

@@ -56,7 +56,6 @@ import androidx.compose.material.icons.filled.Sync
 import androidx.compose.material.icons.filled.TextFields
 import androidx.compose.material.icons.filled.Translate
 import androidx.compose.material.icons.filled.Tune
-import androidx.compose.material.icons.filled.Visibility
 import androidx.compose.material.icons.filled.SwapHoriz
 import androidx.compose.material.icons.filled.VisibilityOff
 import androidx.compose.material3.HorizontalDivider
@@ -1197,7 +1196,7 @@ internal fun SharedSettingsDestination.iconForSettingsDestination(): ImageVector
         SharedSettingsDestination.READER_SCREEN -> SharedReaderIcons.Contrast
         SharedSettingsDestination.READER_MODE -> SharedReaderIcons.MenuBook
         SharedSettingsDestination.VISUAL_OPTIONS,
-        SharedSettingsDestination.EPUB_VISUAL_DEFAULTS -> Icons.Default.Visibility
+        SharedSettingsDestination.EPUB_VISUAL_DEFAULTS -> SharedReaderIcons.PageLayout
         SharedSettingsDestination.GESTURES -> SharedReaderIcons.TouchApp
         SharedSettingsDestination.PERCEPTION_LINES -> SharedReaderIcons.PerceptionLines
         SharedSettingsDestination.DICTIONARY_APPS -> SharedReaderIcons.ExternalApps

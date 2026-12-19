@@ -109,7 +109,6 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.semantics.contentDescription
-import androidx.compose.ui.semantics.heading
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
@@ -322,6 +321,7 @@ fun SharedMobileEpubTopBar(
      */
     tabStrip: (@Composable () -> Unit)? = null,
     barActions: (@Composable () -> Unit)? = null,
+    titleFileInfoLabel: String? = null,
     /** Android benchmark: the slider tool turns primary while the page slider is up. */
     isSliderActive: Boolean = false,
     /**
@@ -411,8 +411,6 @@ fun SharedMobileEpubTopBar(
         "Access reading mode, bookmarks, and advanced settings"
     )
     val moreContentDescription = readerString("content_desc_more_options", "More Options")
-    // Android benchmark (EpubReaderScreen.kt:279): cap the chrome title at 40 chars.
-    val chromeTitle = if (title.length > 40) title.take(40) + "..." else title
     val dismissMenu: () -> Unit = {
         menuState.hiddenToolsExpanded.value = false
         onShowMoreChange(false)
@@ -525,14 +523,8 @@ fun SharedMobileEpubTopBar(
                         )
                     }
                     Spacer(Modifier.width(8.dp))
-                    Text(
-                        chromeTitle,
-                        maxLines = 1,
-                        overflow = TextOverflow.Ellipsis,
-                        style = MaterialTheme.typography.titleMedium,
-                        modifier = Modifier.weight(1f).testTag(SharedMobileEpubAxTags.TITLE)
-                            .semantics(mergeDescendants = true) { heading(); contentDescription = title }
-                    )
+                    ReaderBookTitle(title, titleFileInfoLabel, onFileInfo,
+                        Modifier.weight(1f).testTag(SharedMobileEpubAxTags.TITLE))
                     if (barActions != null) barActions() else topTools.forEach { tool ->
                         // onSurface explicitly (slider/TTS active -> primary). Explicit tint
                         // keeps custom SharedReaderIcons visible on iOS even if

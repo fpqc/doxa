@@ -659,7 +659,7 @@ internal fun EpubReaderHost(
     val readerControlsState = rememberReaderControls(context)
     val controlLayout = readerControlsState.layout
     val barSpace = rememberBarSpace()
-    val bottomBarTools = controlLayout.fit(barSpace)[Place.BOTTOM]
+    val bottomBarTools = controlLayout.forReadingMode(!isNativeVerticalMode).fit(barSpace)[Place.BOTTOM]
     val bottomChromePadding = bottomPadding + if (bottomBarTools.isEmpty()) 0.dp else SharedReaderEpubBottomBarHeight
     val roundedCornerBottomPadding = rememberBottomRoundedCornerPadding(view)
     val pageInfoCornerBottomPadding = roundedCornerBottomPadding.coerceAtMost(8.dp)
@@ -4162,6 +4162,9 @@ internal fun EpubReaderHost(
                     onOpenVisualOptions = { prefs.showVisualOptionsSheet = true },
                     orientation = prefs.screenOrientationMode,
                     onOrientationChange = prefs::changeScreenOrientationMode,
+                    spread = prefs.pageSpreadMode,
+                    changeSpread = prefs::changePageSpreadMode,
+                    openSpreadSettings = { prefs.showSpreadSettings = true },
                     onOpenScreenOrientation = { prefs.showScreenOrientationSheet = true },
                     onOpenPerceptionLines = { prefs.showPerceptionLinesSheet = true },
                     perceptionLinesVisible = prefs.perceptionLines.enabled,

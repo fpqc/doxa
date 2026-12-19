@@ -184,7 +184,7 @@ val ReaderTool.titleRes: Int
         ReaderTool.VOLUME_SCROLL -> R.string.menu_volume_button_scrolling
         ReaderTool.PAGE_TURN_ANIM -> R.string.menu_realistic_page_turns
         ReaderTool.KEEP_SCREEN_ON -> R.string.menu_keep_screen_on
-        ReaderTool.VISUAL_OPTIONS -> R.string.menu_visual_options
+        ReaderTool.VISUAL_OPTIONS -> R.string.settings_hub_reader_visual
         ReaderTool.SCREEN_ORIENTATION -> R.string.menu_screen_orientation
         ReaderTool.PERCEPTION_LINES -> R.string.menu_perception_lines
         ReaderTool.AUTO_SCROLL -> R.string.menu_auto_scroll
@@ -320,6 +320,9 @@ internal fun EpubReaderTopBar(
     onOpenBrightness: () -> Unit,
     onOpenVisualOptions: () -> Unit,
     onOpenScreenOrientation: () -> Unit,
+    spread: ReaderPageSpreadMode = ReaderPageSpreadMode.AUTO,
+    changeSpread: (ReaderPageSpreadMode) -> Unit = {},
+    openSpreadSettings: () -> Unit = {},
     orientation: ReaderScreenOrientationMode,
     onOrientationChange: (ReaderScreenOrientationMode) -> Unit,
     onOpenPerceptionLines: () -> Unit,
@@ -394,6 +397,11 @@ internal fun EpubReaderTopBar(
             hold = onOpenScreenOrientation, holdLabel = R.string.menu_screen_orientation) {
             onOrientationChange(orientation.toggled(landscape))
         }
+        add(ReaderAction(spreadControl, context.getString(R.string.visual_options_epub_page_spread),
+            spreadControl.editorIcon(), context.getString(spread.choiceLabel),
+            hold = openSpreadSettings, holdLabel = R.string.visual_options_epub_page_spread) {
+            picker = spreadControl
+        })
         add(ReaderAction(gesturesControl, context.getString(R.string.reader_gestures), gesturesControl.editorIcon()) {
             picker = gesturesControl
         })
@@ -421,11 +429,15 @@ internal fun EpubReaderTopBar(
         if (aiAvailable) addTool(ReaderTool.AI_FEATURES, click = onOpenAiHub)
     }.associateBy { it.key }
     when (picker) {
+        spreadControl -> ControlPicker(R.string.visual_options_epub_page_spread, spread.choiceLabel,
+            spreadChoices.map { it.choiceLabel }, { picker = null }) { label ->
+            changeSpread(spreadChoices.first { it.choiceLabel == label })
+        }
         gesturesControl -> ReaderGestures(paged, tapToNavigateEnabled, volumeScrollEnabled,
             onToggleTapToNavigate, onToggleVolumeScroll) { picker = null }
         ReaderTool.READING_MODE.control -> ReadingModePicker(mode, onChangeRenderMode, onSetRightToLeftPagination) { picker = null }
     }
-    val layout = controls.available(entries.keys)
+    val layout = controls.available(entries.keys).forReadingMode(paged)
     val panel = ControlPanel(layout.fit(rememberBarSpace(hasMediaOverlayNarration)), entries)
     if (showShade && isVisible && !searchState.isSearchActive) {
         val extras = buildList {
@@ -459,6 +471,7 @@ internal fun EpubReaderTopBar(
                 isBookmarked = isBookmarked,
                 topTools = emptyList(),
                 barActions = { BarActions(panel.at(Place.TOP)) },
+                titleFileInfoLabel = context.getString(ReaderTool.FILE_INFO.titleRes),
                 topInset = topInset,
                 showMore = false,
                 onShowMoreChange = { if (it) showShade = true },

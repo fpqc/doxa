@@ -15,6 +15,12 @@ import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.test.getUnclippedBoundsInRoot
 import androidx.compose.ui.test.junit4.createComposeRule
 import androidx.compose.ui.test.onNodeWithTag
+import androidx.compose.ui.test.onNodeWithText
+import androidx.compose.ui.test.performClick
+import androidx.compose.ui.test.performScrollTo
+import androidx.compose.ui.test.performTouchInput
+import androidx.compose.ui.test.longClick
+import androidx.compose.ui.test.onNodeWithContentDescription
 import androidx.compose.ui.unit.LayoutDirection
 import androidx.compose.ui.unit.dp
 import androidx.test.ext.junit.runners.AndroidJUnit4
@@ -116,6 +122,9 @@ class EpubChromeSystemBarInsetsTest {
 
     @Test
     fun androidTopBarAdapterLiftsOutOfTheInsetChromeLayer() {
+        var openedInfo = false
+        var spread = ReaderPageSpreadMode.AUTO
+        var openedSpreadSettings = false
         val hostInset = 20.dp
         composeTestRule.setContent {
             MaterialTheme {
@@ -164,6 +173,8 @@ class EpubChromeSystemBarInsetsTest {
                                 orientation = io.github.fpqc.doxa.ReaderScreenOrientationMode.FOLLOW_SYSTEM,
                                 onOrientationChange = {},
                                 onOpenScreenOrientation = {},
+                                changeSpread = { spread = it },
+                                openSpreadSettings = { openedSpreadSettings = true },
                                 onOpenPerceptionLines = {},
                                 perceptionLinesVisible = false,
                                 onOpenSlider = {},
@@ -172,7 +183,7 @@ class EpubChromeSystemBarInsetsTest {
                                 onToggleSearch = {},
                                 onOpenAiHub = {},
                                 onToggleTts = {},
-                                onOpenFileInfo = {},
+                                onOpenFileInfo = { openedInfo = true },
                                 searchFocusRequester = remember { FocusRequester() },
                                 controls = ControlLayout.recommended(),
                                 toolbarPreferences = io.github.fpqc.doxa.shared.ReaderToolbarPreferences(),
@@ -189,6 +200,20 @@ class EpubChromeSystemBarInsetsTest {
 
         composeTestRule.waitForIdle()
 
+        composeTestRule.onNodeWithText("Book").performClick()
+        composeTestRule.runOnIdle { assertThat(openedInfo).isTrue() }
+        val context = androidx.test.platform.app.InstrumentationRegistry.getInstrumentation().targetContext
+        val pageSpread = composeTestRule.onNodeWithContentDescription(
+            context.getString(io.github.fpqc.doxa.R.string.visual_options_epub_page_spread))
+        val more = composeTestRule.onNodeWithTag("EpubMore")
+        more.performClick()
+        pageSpread.performScrollTo().performClick()
+        composeTestRule.onNodeWithText(context.getString(io.github.fpqc.doxa.R.string.visual_options_epub_spread_single))
+            .performScrollTo().performClick()
+        composeTestRule.runOnIdle { assertThat(spread).isEqualTo(ReaderPageSpreadMode.SINGLE) }
+        more.performClick()
+        pageSpread.performScrollTo().performTouchInput { longClick() }
+        composeTestRule.runOnIdle { assertThat(openedSpreadSettings).isTrue() }
         val bounds = composeTestRule
             .onNodeWithTag("EpubTopBar")
             .getUnclippedBoundsInRoot()

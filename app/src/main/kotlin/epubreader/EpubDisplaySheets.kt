@@ -20,10 +20,11 @@ internal fun EpubDisplaySheets(
     prefs: EpubReaderReadingPrefsState, paginated: Boolean, sliderVisible: Boolean, onClose: (() -> Unit)? = null,
     toggleSlider: () -> Unit,
 ) {
-    if (prefs.showVisualOptionsSheet || prefs.showScreenOrientationSheet) {
+    if (prefs.showVisualOptionsSheet || prefs.showSpreadSettings || prefs.showScreenOrientationSheet) {
         VisualOptionsSheet(
             sliderVisible = sliderVisible,
             onSliderChange = { if (it != sliderVisible) toggleSlider() },
+            highlightSpread = prefs.showSpreadSettings,
             orientationControls = { expanded ->
                 Column(Modifier.fillMaxWidth().highlightSetting(prefs.showScreenOrientationSheet, expanded)) {
                     Text(stringResource(R.string.visual_options_screen_orientation), style = MaterialTheme.typography.titleMedium)
@@ -47,6 +48,7 @@ internal fun EpubDisplaySheets(
             onDismiss = {
                 prefs.showVisualOptionsSheet = false
                 prefs.showScreenOrientationSheet = false
+                prefs.showSpreadSettings = false
                 onClose?.invoke()
             }
         )

@@ -1355,7 +1355,10 @@
     <string name="settings_hub_reader_screen_summary">Use system brightness or adjust it for reading, and keep the screen on</string>
     <string name="settings_hub_reader_mode">Reading mode</string>
     <string name="settings_hub_reader_mode_summary">Paginated left to right, right to left or vertical scrolling</string>
-    <string name="settings_hub_reader_visual">Visual options</string>
+    <string name="settings_hub_reader_visual">Page layout &amp; display</string>
+    <string name="qs_rotation">Rotation</string>
+    <string name="qs_spread">Spread</string>
+    <string name="qs_awake">Keep awake</string>
     <string name="settings_hub_reader_visual_summary">Orientation, page spread, page turns, images and bars</string>
     <string name="settings_hub_reader_gestures">Gestures</string>
     <string name="settings_hub_reader_gestures_summary">Tap to turn pages and use volume buttons to navigate</string>

@@ -155,7 +155,7 @@ class SharedSettingsHubSemanticsTest {
     fun settingsRowKeepsOneTextLabelAndOneFullSizeTarget() {
         var selected: SharedSettingsDestination? = null
         setHub(SharedSettingsDestination.EPUB_TEXT, unified = true, onNavigate = { selected = it })
-        val match = hasText("Visual options") and hasClickAction()
+        val match = hasText("Page layout & display") and hasClickAction()
         composeTestRule.onAllNodes(match).assertCountEquals(1)
         val row = composeTestRule.onNode(match)
         row.assertHeightIsAtLeast(48.dp)

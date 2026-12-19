@@ -9,6 +9,7 @@ import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.test.swipeLeft
 import androidx.compose.ui.test.swipeRight
 import androidx.compose.ui.test.click
+import androidx.compose.ui.test.longClick
 import androidx.compose.ui.test.hasSetTextAction
 import androidx.compose.ui.test.isDisplayed
 import androidx.compose.ui.test.isEnabled
@@ -456,7 +457,8 @@ class EpubReaderScreenTest {
         waitForReader()
 
         openOverflowMenu()
-        clickText(text(R.string.menu_visual_options))
+        composeTestRule.onNodeWithContentDescription(text(R.string.menu_screen_orientation))
+            .performScrollTo().performTouchInput { longClick() }
 
         waitForText(text(R.string.visual_options_system_ui))
         waitForText(text(R.string.visual_options_progress_bar))

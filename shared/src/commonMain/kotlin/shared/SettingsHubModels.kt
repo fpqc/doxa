@@ -327,7 +327,7 @@ private fun detailPage(destination: SharedSettingsDestination): SharedSettingsPa
             t("reader_screen_summary", "Use system brightness or adjust it for reading, and keep the screen on")
         SharedSettingsDestination.READER_MODE -> t("reader_mode", "Reading mode") to
             t("reader_mode_summary", "Paginated left to right, right to left or vertical scrolling")
-        SharedSettingsDestination.VISUAL_OPTIONS -> t("reader_visual", "Visual options") to
+        SharedSettingsDestination.VISUAL_OPTIONS -> t("reader_visual", "Page layout & display") to
             t("reader_visual_summary", "Orientation, page spread, page turns, images and bars")
         SharedSettingsDestination.GESTURES -> t("reader_gestures", "Gestures") to
             t("reader_gestures_summary", "Tap to turn pages and use volume buttons to navigate")
@@ -564,7 +564,7 @@ private fun SharedSettingsHubInput.readerCategory() = SharedSettingsCategorySpec
     groups = listOf(
         SharedSettingsItemGroup(t("section_pages", "Pages"), listOf(
             readerItem(SharedSettingsDestination.READER_MODE, listOf("vertical", "scrolling", "rtl", "direction")),
-            readerItem(SharedSettingsDestination.VISUAL_OPTIONS, listOf("landscape", "rotate", "orientation", "curl", "status bar", "navigation slider", "images", "spread", "system UI")),
+            readerItem(SharedSettingsDestination.VISUAL_OPTIONS, listOf("visual options", "landscape", "rotate", "orientation", "curl", "status bar", "navigation slider", "images", "spread", "system UI")),
             readerItem(SharedSettingsDestination.READER_SCREEN, listOf("keep awake", "screen timeout", "dim", "display")),
             readerItem(SharedSettingsDestination.PERCEPTION_LINES, listOf("guide", "overlay")),
         )),

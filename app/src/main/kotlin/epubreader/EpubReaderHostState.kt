@@ -169,6 +169,7 @@ internal class EpubReaderReadingPrefsState(private val context: Context) {
     var screenOrientationMode by mutableStateOf(loadReaderScreenOrientationMode(context))
         private set
     var rightToLeftPagination by mutableStateOf(loadEpubRightToLeftPagination(context))
+    var showSpreadSettings by mutableStateOf(false)
     var showScreenOrientationSheet by mutableStateOf(false)
     var hideImages by mutableStateOf(loadHideImages(context))
         private set

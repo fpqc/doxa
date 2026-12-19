@@ -8,6 +8,7 @@ internal data class Control(val id: String) {
 }
 
 internal val ReaderTool.control get() = Control(id)
+internal val spreadControl = Control("page_spread")
 internal val gesturesControl = Control("gestures")
 internal enum class Place { TOP, BOTTOM, SHADE, AVAILABLE }
 
@@ -54,6 +55,12 @@ internal data class ControlLayout(
 
     // Keep temporarily unavailable actions in storage, outside the live capacity calculation.
     fun available(keys: Set<Control>) = copy(groups = groups.mapValues { (_, row) -> row.filter { it in keys } })
+
+    // Keep both tools in the editor and in storage across mode changes.
+    fun forReadingMode(paginated: Boolean): ControlLayout {
+        val hidden = if (paginated) ReaderTool.AUTO_SCROLL.control else spreadControl
+        return copy(groups = groups.mapValues { (_, row) -> row - hidden })
+    }
 
     fun withEdits(draft: ControlLayout): ControlLayout {
         val visible = draft.groups.values.flatten().toSet()
@@ -103,15 +110,15 @@ internal data class ControlLayout(
         fun recommended(): ControlLayout {
             val top = listOf(ReaderTool.SEARCH, ReaderTool.FORMAT, ReaderTool.TTS_CONTROLS).map { it.control }
             val shade = listOf(
-                ReaderTool.VISUAL_OPTIONS, ReaderTool.BRIGHTNESS, ReaderTool.SCREEN_ORIENTATION,
-                ReaderTool.READING_MODE, ReaderTool.BOOKMARK, ReaderTool.KEEP_SCREEN_ON,
-                ReaderTool.AUTO_SCROLL, ReaderTool.FILE_INFO,
-            ).map { it.control }
+                ReaderTool.BRIGHTNESS.control, ReaderTool.SCREEN_ORIENTATION.control, spreadControl,
+                ReaderTool.READING_MODE.control, ReaderTool.BOOKMARK.control, ReaderTool.KEEP_SCREEN_ON.control,
+                ReaderTool.AUTO_SCROLL.control,
+            )
             return ControlLayout(
                 mapOf(Place.TOP to top, Place.BOTTOM to emptyList(), Place.SHADE to shade,
                     Place.AVAILABLE to readerControls - top.toSet() - shade.toSet()),
                 setOf(ReaderTool.VISUAL_OPTIONS.control, ReaderTool.READING_MODE.control,
-                    ReaderTool.AUTO_SCROLL.control, ReaderTool.FILE_INFO.control),
+                    ReaderTool.AUTO_SCROLL.control, ReaderTool.BRIGHTNESS.control),
                 compactLabels = true,
             )
         }
@@ -131,6 +138,7 @@ internal data class ControlLayout(
                 else group.add(c)
             }
             groups.getValue(Place.SHADE).add(gesturesControl)
+            groups.getValue(Place.AVAILABLE).add(spreadControl)
             return ControlLayout(groups, setOf(ReaderTool.READING_MODE.control,
                 ReaderTool.AUTO_SCROLL.control, ReaderTool.BOOK_REPLACEMENTS.control, ReaderTool.VISUAL_OPTIONS.control))
         }
