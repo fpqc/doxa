@@ -48,7 +48,7 @@ class EpubSavedJumpTest {
     @Test fun unavailablePageKeepsTextOnlyForVertical() = runTest {
         val pages = mockk<BookPaginator>()
         coEvery { pages.findStablePageForLocator(location) } returns null
-        coEvery { pages.findStableChapterStartPage(2) } returns 4
+        coEvery { pages.findStableSpineStartPage(2) } returns 4
         for (jump in listOf(pin(stored), mark(stored))) {
             assertEquals(EpubSavedJump.Landing(4, location), jump.resolve(RenderMode.VERTICAL_SCROLL, pages) { _, _ -> null })
             assertEquals(EpubSavedJump.Landing(4, Locator(2, 0, 0), true), jump.resolve(RenderMode.PAGINATED, pages) { _, _ -> null })

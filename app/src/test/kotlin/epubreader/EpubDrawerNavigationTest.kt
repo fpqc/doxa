@@ -50,13 +50,13 @@ class EpubDrawerNavigationTest {
         val start = Locator(3, 0, 0)
         val text = Locator(3, 4, 0)
         coEvery { book.findStablePageForImageSource(3, "plate.png", "inset", 2) } returns null
-        coEvery { book.findStableChapterStartPage(3) } returns 15
+        coEvery { book.findStableSpineStartPage(3) } returns 15
         every { book.getLocatorForPage(15) } returns text
         assertEquals(DrawerLanding(15, null, true), book.drawerImage(image, RenderMode.VERTICAL_SCROLL))
         assertEquals(DrawerLanding(15, text, true), book.drawerChapter(3, RenderMode.VERTICAL_SCROLL))
         assertEquals(DrawerLanding(15, start, true), book.drawerImage(image, RenderMode.PAGINATED))
         assertEquals(DrawerLanding(15, start, true), book.drawerChapter(3, RenderMode.PAGINATED))
-        coEvery { book.findStableChapterStartPage(3) } returns null
+        coEvery { book.findStableSpineStartPage(3) } returns null
         assertNull(book.drawerChapter(3, RenderMode.PAGINATED))
         assertNull(book.drawerImage(image, RenderMode.VERTICAL_SCROLL))
     }

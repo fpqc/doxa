@@ -600,7 +600,7 @@ internal fun NativeVerticalReaderScreen(
                 try {
                     val chapter = book.chaptersForPagination.getOrNull(chapterIndex) ?: return@withLock false
                     val blocks = try {
-                        paginator.getFlowBlocksForChapter(chapterIndex)
+                        paginator.getFlowBlocksForSpineItem(chapterIndex)
                     } catch (e: CancellationException) {
                         Timber.tag(NATIVE_VERTICAL_UI_LOAD_LOG_TAG).d(
                             "chapter_load_cancelled reason=$reason chapter=$chapterIndex durationMs=${System.currentTimeMillis() - startMs}"

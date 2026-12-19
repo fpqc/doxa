@@ -320,7 +320,7 @@ internal class EpubSearchSession(
             val exact = book.findStableLocatorForSearchResult(hit)
             if (exact == null && hit.sourceMatch != null) return@launch
             val page = exact?.let { book.findStablePageForLocator(it) }
-                ?: book.findStableChapterStartPage(hit.locationInSource) ?: return@launch
+                ?: book.findStableSpineStartPage(hit.locationInSource) ?: return@launch
             val target = exact ?: book.getLocatorForPage(page) ?: Locator(hit.locationInSource, 0, 0)
             currentCoroutineContext().ensureActive()
             if (vertical) {

@@ -80,9 +80,9 @@ class EpubTocJumpTest {
         coEvery { pages.findStablePageForAnchor(0, "two") } returns null
         every { pages.getLocatorForPage(1) } returns null
         for (mode in RenderMode.entries) {
-            coEvery { pages.findStableChapterStartPage(0) } returns 1
+            coEvery { pages.findStableSpineStartPage(0) } returns 1
             assertEquals(EpubTocJump.Landing(1, null), jump.landing(pages, mode, anchor))
-            coEvery { pages.findStableChapterStartPage(0) } returns null
+            coEvery { pages.findStableSpineStartPage(0) } returns null
             assertNull(jump.landing(pages, mode, anchor))
         }
     }

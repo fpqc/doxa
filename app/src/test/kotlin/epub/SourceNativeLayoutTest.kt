@@ -79,7 +79,7 @@ class SourceNativeLayoutTest {
                         assertEquals(expected, target)
                         val page = requireNotNull(reader.cachedPage(requireNotNull(index.pageAt(target))))
                         val view = requireNotNull(index.rendered(0))
-                        val vertical = requireNotNull(reader.getFlowBlocksForChapter(0))
+                        val vertical = requireNotNull(reader.getFlowBlocksForSpineItem(0))
                         for (content in listOf(page.content, vertical)) {
                             val blocks = flattenTextContentBlocksForNavigation(content)
                             assertEquals(width > 400, blocks.any { "Hidden" in it.content.text })

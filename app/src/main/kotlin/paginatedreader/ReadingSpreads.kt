@@ -105,7 +105,7 @@ internal class ReadingSpreads {
 // horizontal source the page callback can win while the worker continues.
 internal suspend fun BookPaginator.readablePage(target: Locator, paired: Boolean): Int? = coroutineScope {
     val file = target.chapterIndex
-    val preceding = async { if (file > 0) ensureChapterPaginated(file - 1) }
+    val preceding = async { if (file > 0) ensureSpineItemPaginated(file - 1) }
     val pending = opening?.takeIf { it.target == target }
     val complete = layoutAsync(file)
     val local = if (pending == null) null else select<Int?> {
@@ -119,7 +119,7 @@ internal suspend fun BookPaginator.readablePage(target: Locator, paired: Boolean
     var needed = wanted - available
     var next = file + 1
     while (needed > 0 && next < sourceCount) {
-        needed -= ensureChapterPaginated(next++)?.size ?: break
+        needed -= ensureSpineItemPaginated(next++)?.size ?: break
     }
     spreads.attach(file)
     if (local != null) reserveOpening(file, available)

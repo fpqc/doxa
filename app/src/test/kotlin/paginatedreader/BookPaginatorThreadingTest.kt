@@ -10,7 +10,7 @@ import java.io.File
  *
  * ANR traces showed the jsoup/semantic parsing pipeline running inside Choreographer frames
  * when pagination was triggered from UI-dispatcher coroutines. The parse pipeline must be
- * pinned to [kotlinx.coroutines.Dispatchers.Default] inside [BookPaginator.getBlocksForChapter]
+ * pinned to [kotlinx.coroutines.Dispatchers.Default] inside [BookPaginator.getSpineBlocks]
  * so the caller's dispatcher cannot make it run on the main thread.
  */
 class BookPaginatorThreadingTest {
@@ -18,11 +18,11 @@ class BookPaginatorThreadingTest {
     @Test
     fun `chapter parse pipeline is pinned to the default dispatcher`() {
         val source = sourceFile("paginatedreader/BookPaginator.kt").readText()
-        val getBlocksBody = source.substringAfter("private suspend fun getBlocksForChapter")
-            .substringBefore("internal suspend fun getFlowBlocksForChapter")
+        val getBlocksBody = source.substringAfter("private suspend fun getSpineBlocks")
+            .substringBefore("internal suspend fun getFlowBlocksForSpineItem")
 
         assertTrue(
-            "getBlocksForChapter must pin its parse work with withContext(Dispatchers.Default)",
+            "getSpineBlocks must pin its parse work with withContext(Dispatchers.Default)",
             getBlocksBody.contains("withContext(Dispatchers.Default)")
         )
         assertTrue(
@@ -40,15 +40,15 @@ class BookPaginatorThreadingTest {
         // Choreographer frame (that is where docs/crashlytics-triage.md#97 lost its allocation).
         val source = sourceFile("paginatedreader/BookPaginator.kt").readText()
 
-        val ensureBody = source.substringAfter("private suspend fun ensureChapterPaginated")
-            .substringBefore("private suspend fun getCachedBlocksForChapter")
+        val ensureBody = source.substringAfter("internal suspend fun ensureSpineItemPaginated")
+            .substringBefore("private suspend fun getCachedSpineBlocks")
         assertTrue(
-            "ensureChapterPaginated must pin pagination with withContext(Dispatchers.IO)",
+            "ensureSpineItemPaginated must pin pagination with withContext(Dispatchers.IO)",
             ensureBody.contains("withContext(Dispatchers.IO)")
         )
         assertTrue(
-            "paginateChapter must run inside the pinned block",
-            ensureBody.indexOf("withContext(Dispatchers.IO)") < ensureBody.indexOf("paginateChapter(chapterIndex)")
+            "paginateSpineItem must run inside the pinned block",
+            ensureBody.indexOf("withContext(Dispatchers.IO)") < ensureBody.indexOf("paginateSpineItem(spineIndex)")
         )
 
         assertTrue(source.contains("prepareSourceBook(): IndexedBook? = withContext(Dispatchers.IO)"))
@@ -64,21 +64,21 @@ class BookPaginatorThreadingTest {
         // `AndroidUiDispatcher.Main` and decoded a whole chapter's pages plus rebuilt its runtime
         // indexes inside a frame (docs/crashlytics-triage.md#139).
         val source = sourceFile("paginatedreader/BookPaginator.kt").readText()
-        val loadBody = source.substringAfter("private suspend fun loadCachedPagesForChapter")
+        val loadBody = source.substringAfter("private suspend fun loadCachedSpinePages")
             .substringBefore("private suspend fun savePageCache")
         val pin = loadBody.indexOf("withContext(Dispatchers.IO)")
 
         assertTrue(
-            "loadCachedPagesForChapter must pin its whole body with withContext(Dispatchers.IO)",
+            "loadCachedSpinePages must pin its whole body with withContext(Dispatchers.IO)",
             pin >= 0
         )
         listOf(
             "chapterContentVersion(chapter, extractionBasePath)", // CRCs the chapter's backing file
             "proto.decodeFromByteArray",
-            "applyPageRuntimeIndexes(chapterIndex, pages)",
+            "applyPageRuntimeIndexes(spineIndex, pages)",
         ).forEach { work ->
             val at = loadBody.indexOf(work)
-            assertTrue("expected $work in loadCachedPagesForChapter", at >= 0)
+            assertTrue("expected $work in loadCachedSpinePages", at >= 0)
             assertTrue("$work must run inside the pinned block", pin < at)
         }
     }
@@ -87,17 +87,17 @@ class BookPaginatorThreadingTest {
     fun `binding uses live pages on IO without a shadow measurement`() {
         val source = sourceFile("paginatedreader/BookPaginator.kt").readText()
         val body = source.substringAfter("internal suspend fun prepareSourceBook()")
-            .substringBefore("private suspend fun getBlocksForChapter")
+            .substringBefore("private suspend fun getSpineBlocks")
         val pin = body.indexOf("withContext(Dispatchers.IO)")
         assertTrue(pin >= 0 && pin < body.indexOf("store.complete("))
-        assertTrue(body.contains("ensureChapterPaginated(file.index)"))
+        assertTrue(body.contains("ensureSpineItemPaginated(file.index)"))
         assertTrue(body.contains("verifyLayout = true"))
         assertFalse(body.contains("measurementProvider()"))
     }
 
     @Test
     fun `trace preview truncates before escaping to stay allocation bounded`() {
-        // getBlocksForChapter logs a preview of the full chapter HTML. Escaping first copies
+        // getSpineBlocks logs a preview of the full chapter HTML. Escaping first copies
         // multi-MB inputs several times for a 220-char preview and OOMs (see
         // docs/crashlytics-triage.md#15); every copy must take(maxLength) before replacing.
         listOf(

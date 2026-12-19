@@ -1357,7 +1357,7 @@ internal fun EpubReaderHost(
                 }
                 val pageIndex =
                     bookPaginator.findStablePageForLocator(locator)
-                        ?: bookPaginator.findStableChapterStartPage(chapterIndex) ?: run {
+                        ?: bookPaginator.findStableSpineStartPage(chapterIndex) ?: run {
                             logTtsChapterDiag("Native vertical locate aborted: page lookup failed. reason=$reason chapter=$chapterIndex")
                             return false
                         }
@@ -1383,7 +1383,7 @@ internal fun EpubReaderHost(
                 }
                 val pageIndex =
                     bookPaginator.findStablePageForLocator(locator)
-                        ?: bookPaginator.findStableChapterStartPage(chapterIndex) ?: run {
+                        ?: bookPaginator.findStableSpineStartPage(chapterIndex) ?: run {
                             logTtsChapterDiag("Paginated locate aborted: page lookup failed. reason=$reason chapter=$chapterIndex")
                             return false
                         }
@@ -1945,7 +1945,7 @@ internal fun EpubReaderHost(
         val locator = locatorConverter.getLocatorFromCfi(epubBook, chapterIndex, cfi, bookId) ?: return@LaunchedEffect
         val target = locator.copy(charOffset = fragment.startAbs)
         val fallbackPage = (paginator as? BookPaginator)?.findStablePageForLocator(target)
-            ?: (paginator as? BookPaginator)?.findStableChapterStartPage(chapterIndex)
+            ?: (paginator as? BookPaginator)?.findStableSpineStartPage(chapterIndex)
         requestNativeVerticalLocatorScroll(
             locator = target,
             fallbackPage = fallbackPage,
@@ -1982,7 +1982,7 @@ internal fun EpubReaderHost(
         }
         val locator = baseLocator.copy(charOffset = sourceOffset)
         val fallbackPage = (paginator as? BookPaginator)?.findStablePageForLocator(locator)
-            ?: (paginator as? BookPaginator)?.findStableChapterStartPage(activeTtsChapterIndex)
+            ?: (paginator as? BookPaginator)?.findStableSpineStartPage(activeTtsChapterIndex)
 
         logTtsChapterDiag(
             "Native vertical following TTS chunk. chapter=$activeTtsChapterIndex " +
@@ -4438,7 +4438,7 @@ internal fun EpubReaderHost(
                                     }
                                     val chapterIndex = currentNativeVerticalLocator()?.chapterIndex ?: currentChapterIndex
                                     val chapterStartPage =
-                                        (paginator as? BookPaginator)?.findStableChapterStartPage(chapterIndex)
+                                        (paginator as? BookPaginator)?.findStableSpineStartPage(chapterIndex)
                                     if (chapterStartPage != null) {
                                         // A page request is the reliable path: the native reader resolves it
                                         // against the rendered flow, while a locator request silently fails

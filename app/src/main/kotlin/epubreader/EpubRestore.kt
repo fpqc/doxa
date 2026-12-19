@@ -36,7 +36,7 @@ internal suspend fun BookPaginator?.resolveRestoreDestination(
     val locator = currentLocator()
     val page = locator?.let { this?.findStablePageForLocator(it) } ?: run {
         val chapter = switchChapter() ?: initialChapter ?: 0
-        val start = this?.findStableChapterStartPage(chapter) ?: 0
+        val start = this?.findStableSpineStartPage(chapter) ?: 0
         Timber.tag(TAG_EPUB_PAGINATED_OPEN_DIAG).d("restore_resolve_stable_fallback chapter=$chapter page=$start")
         start
     }

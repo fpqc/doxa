@@ -16,7 +16,7 @@ private suspend fun BookPaginator.bindSpeech(
     index: Int, current: () -> Boolean
 ): Pair<BookUtterances, SourcePageMap>? {
     val layout = layoutSources ?: return null
-    val pages = ensureChapterPaginated(index) ?: return null
+    val pages = ensureSpineItemPaginated(index) ?: return null
     if (!current()) return null
     val source = layout.source(index) ?: return null
     val map = projectSourcePages(source, pages) ?: return null

@@ -56,7 +56,7 @@ internal data class EpubTocJump(val chapter: Int, val row: EpubTocEntry) {
         }
         val page = position?.let { book.findStablePageForLocator(it) }
             ?: book.findStablePageForAnchor(chapter, fragment)
-            ?: book.findStableChapterStartPage(chapter)
+            ?: book.findStableSpineStartPage(chapter)
             ?: return null
         val locator = position ?: book.getLocatorForPage(page)
             ?: if (mode == RenderMode.PAGINATED && fragment == null) Locator(chapter, 0, 0) else null

@@ -41,7 +41,7 @@ class EpubHistoryJumpTest {
     fun paginatedFallbackDependsOnTheAnchorKind() = runTest {
         val paginator = mockk<BookPaginator>()
         coEvery { paginator.findStablePageForLocator(location) } returns null
-        coEvery { paginator.findStableChapterStartPage(2) } returns 3
+        coEvery { paginator.findStableSpineStartPage(2) } returns 3
         assertNull(jump("android-locator:bad", 10, paginator).paginated(10))
         assertNull(jump("android-locator:2:4:9", null, paginator).paginated(10))
         assertEquals(EpubHistoryJump.Landing(5, null), jump("/4/2", 5, paginator).paginated(10))
@@ -61,7 +61,7 @@ class EpubHistoryJumpTest {
         val paginator = mockk<BookPaginator>()
         coEvery { paginator.findStableLocatorForAnchor(2, "part") } returns location
         coEvery { paginator.findStablePageForLocator(location) } returns null
-        coEvery { paginator.findStableChapterStartPage(2) } returns 6
+        coEvery { paginator.findStableSpineStartPage(2) } returns 6
         assertEquals(EpubHistoryJump.Landing(6, location), jump("android-fragment:part", null, paginator).nativeVertical(9))
     }
 

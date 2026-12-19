@@ -93,7 +93,7 @@ class EpubRestoreTest {
         val book = paginator()
         val saved = Locator(12, 4, 2)
         coEvery { book.findStablePageForLocator(saved) } returns null
-        coEvery { book.findStableChapterStartPage(8) } returns 51
+        coEvery { book.findStableSpineStartPage(8) } returns 51
         assertEquals(RestoreDestination(51, 51),
             book.resolveRestoreDestination({ saved }, { 8 }, 2, false) { 100 })
     }
@@ -102,7 +102,7 @@ class EpubRestoreTest {
     fun waitForTheRequestedIndexBeforeClamping() = runTest {
         publishLayout()
         val book = paginator()
-        coEvery { book.findStableChapterStartPage(3) } returns 42
+        coEvery { book.findStableSpineStartPage(3) } returns 42
         val count = mutableStateOf(42)
         val result = async(start = CoroutineStart.UNDISPATCHED) {
             book.resolveRestoreDestination({ null }, { null }, 3, false) { count.value }
@@ -118,7 +118,7 @@ class EpubRestoreTest {
     fun stalledPagerClampsOnlyTheScrollTarget() = runTest {
         publishLayout()
         val book = paginator()
-        coEvery { book.findStableChapterStartPage(0) } returns 42
+        coEvery { book.findStableSpineStartPage(0) } returns 42
         assertEquals(RestoreDestination(42, 6),
             book.resolveRestoreDestination({ null }, { null }, null, false) { 7 })
         assertEquals(2_000L, testScheduler.currentTime)
@@ -128,7 +128,7 @@ class EpubRestoreTest {
     fun missingChapterAndEmptyPagerKeepCoverFallback() = runTest {
         publishLayout()
         val book = paginator(0)
-        coEvery { book.findStableChapterStartPage(2) } returns null
+        coEvery { book.findStableSpineStartPage(2) } returns null
         assertEquals(RestoreDestination(0, 0),
             book.resolveRestoreDestination({ null }, { null }, 2, true) { 0 })
     }
@@ -144,6 +144,6 @@ class EpubRestoreTest {
         }
         result.cancelAndJoin()
         coVerify(exactly = 1) { book.findStablePageForLocator(saved) }
-        coVerify(exactly = 0) { book.findStableChapterStartPage(any()) }
+        coVerify(exactly = 0) { book.findStableSpineStartPage(any()) }
     }
 }

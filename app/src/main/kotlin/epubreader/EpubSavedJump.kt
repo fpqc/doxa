@@ -25,7 +25,7 @@ internal class EpubSavedJump private constructor(
         val locator = history.toAndroidLocatorOrNull() ?: legacyBookmark ?: convert(chapter, cfi)
         val page = locator?.let { book?.findStablePageForLocator(it) }
         if (page != null) return Landing(page, locator)
-        val start = book?.findStableChapterStartPage(chapter)
+        val start = book?.findStableSpineStartPage(chapter)
         // Vertical can scroll to the text before a page is measured. The pager needs a stable page.
         return when (mode) {
             RenderMode.VERTICAL_SCROLL -> Landing(start, locator)
