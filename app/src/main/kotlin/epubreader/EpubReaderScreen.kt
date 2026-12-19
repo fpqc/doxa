@@ -4159,6 +4159,8 @@ internal fun EpubReaderHost(
                     onOpenBookReplacements = { showBookReplacementsSheet = true },
                     onOpenDictionarySettings = { dictTools.showDictionarySettingsSheet = true },
                     onOpenBrightness = { showBrightnessSheet = true },
+                    brightness = readerBrightnessSettings,
+                    onBrightnessChange = updateReaderBrightness,
                     onOpenVisualOptions = { prefs.showVisualOptionsSheet = true },
                     orientation = prefs.screenOrientationMode,
                     onOrientationChange = prefs::changeScreenOrientationMode,

@@ -501,6 +501,46 @@ class ReaderControlTest {
         ui.onNodeWithContentDescription(keys[1].id).assertIsDisplayed()
     }
 
+    @Test fun wideBrightnessAdjustsInPlaceAndCanReturnToSystem() {
+        val key = ReaderTool.BRIGHTNESS.control
+        val action = ReaderAction(key, "Brightness", key.editorIcon()) { fail() }
+        var setting by mutableStateOf(io.github.fpqc.doxa.ReaderBrightnessSettings())
+        var commits = 0
+        var details = false
+        ui.setContent {
+            MaterialTheme {
+                ShadeContent(ControlPanel(ControlLayout.recommended(), mapOf(key to action)),
+                    emptyList(), 0.dp, 0, {}, {}, {}, brightnessTile = {
+                        ShadeBrightness(setting, { setting = it; commits++ }) { details = true }
+                    })
+            }
+        }
+        val adjustable = SemanticsMatcher.keyIsDefined(androidx.compose.ui.semantics.SemanticsActions.SetProgress)
+        val slider = ui.onNode(adjustable)
+        // Material expands the slider semantics beyond the visible track into the adjacent button.
+        val track = ui.onNodeWithTag("BrightnessTrack")
+        val trackBounds = track.assertIsDisplayed().fetchSemanticsNode().boundsInRoot
+        val sliderBounds = slider.assertIsDisplayed().fetchSemanticsNode().boundsInRoot
+        track.performTouchInput { swipeRight() }
+        val end = slider.fetchSemanticsNode().config[SemanticsProperties.ProgressBarRangeInfo]
+        assertTrue("Full swipe $trackBounds ($sliderBounds) ended at $end after $commits saves", end.current >= 85f)
+        ui.runOnIdle { assertEquals(1, commits) }
+        slider.assertIsDisplayed().performTouchInput {
+            swipe(centerLeft + androidx.compose.ui.geometry.Offset(width * .15f, 0f),
+                centerRight - androidx.compose.ui.geometry.Offset(width * .15f, 0f), 350)
+        }
+        val progress = slider.fetchSemanticsNode().config[SemanticsProperties.ProgressBarRangeInfo]
+        assertTrue("Drag ended at $progress", progress.current in 78f..92f)
+        ui.runOnIdle { assertEquals(2, commits) }
+        slider.performSemanticsAction(androidx.compose.ui.semantics.SemanticsActions.SetProgress) { it(62f) }
+        ui.runOnIdle { assertEquals(.62f, setting.safeCustomBrightness); assertFalse(setting.useSystemBrightness) }
+        slider.performSemanticsAction(androidx.compose.ui.semantics.SemanticsActions.SetProgress) { it(0f) }
+        ui.runOnIdle { assertTrue(setting.useSystemBrightness) }
+        ui.onNode(hasContentDescription(context.getString(R.string.reader_brightness_title)) and hasClickAction()
+            and !adjustable).performClick()
+        ui.runOnIdle { assertTrue(details) }
+    }
+
     @Test fun toggleStaysOpenAndPickerDismisses() {
         var pressed = 0
         var shown by mutableStateOf(true)

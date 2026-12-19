@@ -132,7 +132,7 @@ internal fun ControlGrid(
 ) {
     BoxWithConstraints(Modifier.fillMaxWidth()) {
         val single = maxWidth < 104.dp
-        Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
+        Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
             packedRows(items, single) { it.key in wide }.forEach { row ->
                 Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                     row.forEach { a ->
@@ -184,7 +184,7 @@ internal fun CompactLabel(label: String) {
 private fun QuickTile(a: ReaderAction, wide: Boolean, labels: Boolean, duration: Int, close: () -> Unit) {
     val colors = MaterialTheme.colorScheme
     val on = a.active && a.enabled
-    val radius by animateDpAsState(if (on) 24.dp else 36.dp, tween(duration), label = "Tile radius")
+    val radius by animateDpAsState(if (on || !wide) 24.dp else 36.dp, tween(duration), label = "Tile radius")
     val fill by animateColorAsState(if (on) colors.primary else colors.surfaceContainerHighest,
         tween(duration), label = "Tile background")
     val ink by animateColorAsState(if (on) colors.onPrimary else colors.onSurface,
@@ -209,14 +209,39 @@ private fun QuickTile(a: ReaderAction, wide: Boolean, labels: Boolean, duration:
     ) {
         Column(interaction.semantics { if (!wide) a.value?.let { stateDescription = it } }) {
             Surface(shape = RoundedCornerShape(radius), color = fill, contentColor = ink.copy(alpha = disabled)) {
-                Row(Modifier.fillMaxWidth().heightIn(min = 72.dp)
-                    .padding(horizontal = if (wide) 10.dp else 0.dp, vertical = 10.dp),
-                    verticalAlignment = Alignment.CenterVertically,
-                    horizontalArrangement = if (wide) Arrangement.Start else Arrangement.Center) {
-                    if (wide) WideTileContent(a) else ControlIcon(a, a.label)
+                if (wide) {
+                    Row(Modifier.fillMaxWidth().heightIn(min = 72.dp)
+                        .padding(horizontal = 10.dp, vertical = 10.dp),
+                        verticalAlignment = Alignment.CenterVertically) { WideTileContent(a) }
+                } else {
+                    CompactShadeContent(a, labels)
                 }
             }
-            if (!wide && labels) CompactLabel(a.label)
+        }
+    }
+}
+
+@Composable
+private fun CompactShadeContent(action: ReaderAction, labels: Boolean) {
+    val label = when (action.key) {
+        ReaderTool.SCREEN_ORIENTATION.control -> stringResource(R.string.qs_rotation)
+        ReaderTool.KEEP_SCREEN_ON.control -> stringResource(R.string.qs_awake)
+        spreadControl -> stringResource(R.string.qs_spread)
+        else -> action.label
+    }
+    val value = action.value ?: if (action.key == ReaderTool.KEEP_SCREEN_ON.control && action.checked != null) {
+        stringResource(if (action.checked) R.string.qs_on else R.string.qs_off)
+    } else null
+    Column(Modifier.fillMaxWidth().heightIn(min = if (labels) 88.dp else 64.dp)
+        .padding(horizontal = 3.dp, vertical = 10.dp), horizontalAlignment = Alignment.CenterHorizontally,
+        verticalArrangement = Arrangement.Center) {
+        ControlIcon(action, action.label)
+        if (labels) {
+            CompactLabel(label)
+            if (value != null) {
+                Text(value, Modifier.clearAndSetSemantics {}, style = MaterialTheme.typography.bodySmall,
+                    textAlign = androidx.compose.ui.text.style.TextAlign.Center)
+            }
         }
     }
 }
@@ -241,14 +266,16 @@ internal fun QuickShade(
     close: () -> Unit,
     edit: () -> Unit,
     settings: () -> Unit,
+    brightnessTile: (@Composable () -> Unit)? = null,
 ) {
-    ReaderWindow(close) { ShadeContent(panel, extras, top, duration, close, edit, settings) }
+    ReaderWindow(close) { ShadeContent(panel, extras, top, duration, close, edit, settings, brightnessTile) }
 }
 
 @Composable
 internal fun ShadeContent(
     panel: ControlPanel, extras: List<ReaderAction>, top: Dp, duration: Int,
     close: () -> Unit, edit: () -> Unit, settings: () -> Unit,
+    brightnessTile: (@Composable () -> Unit)? = null,
 ) {
     val slide = remember { Animatable(1f) }
     LaunchedEffect(Unit) { slide.animateTo(0f, tween(duration)) }
@@ -268,7 +295,11 @@ internal fun ShadeContent(
                 WindowInsetsSides.Bottom + WindowInsetsSides.Right)).padding(horizontal = 8.dp)) {
                 Column(Modifier.weight(1f).verticalScroll(rememberScrollState()).padding(vertical = 8.dp)) {
                     ControlGrid(panel.at(Place.SHADE) + extras, panel.layout.wide + extras.map { it.key }) { a, wide ->
-                        QuickTile(a, wide, panel.layout.compactLabels, duration, close)
+                        if (wide && a.key == ReaderTool.BRIGHTNESS.control && brightnessTile != null) {
+                            brightnessTile()
+                        } else {
+                            QuickTile(a, wide, panel.layout.compactLabels, duration, close)
+                        }
                     }
                 }
                 HorizontalDivider()

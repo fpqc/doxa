@@ -124,6 +124,18 @@ class EpubControlLayoutTest {
         assertEquals(initial.copy(compactLabels = true), store.load { error("legacy read") })
     }
 
+    @Test fun brightnessSliderKeepsSystemAndTheLastCustomLevelDistinct() {
+        val initial = io.github.fpqc.doxa.ReaderBrightnessSettings()
+        assertEquals(initial, initial.atPercent(0))
+        val dim = initial.atPercent(1)
+        assertFalse(dim.useSystemBrightness)
+        assertEquals(.01f, dim.safeCustomBrightness)
+        val system = dim.atPercent(0)
+        assertTrue(system.useSystemBrightness)
+        assertEquals(.01f, system.safeCustomBrightness)
+        assertEquals(1f, system.atPercent(100).safeCustomBrightness)
+    }
+
     @Test fun modeFilteringPreservesEditingAndSavedPlacements() {
         val base = ControlLayout.recommended()
         assertEquals(ReaderPageSpreadMode.AUTO, spreadChoices.first())

@@ -38,6 +38,8 @@ Offer a one-time copy from the current book to the other books on a chosen shelf
 
 **Checkpoint 12.** The default shade groups Rotation and Spread, Reading mode, Bookmark and Keep awake under Brightness. Vertical replaces Spread with access to Auto-scroll. Hold Rotation or Spread for the matching Page layout & display field. The title opens File information. Keep saved placements and filter only the live layout. Architecture, 101 app and 70 shared tests, debug APKs and 24 Pixel checks passed (#1379).
 
+**Checkpoint 13.** Wide Brightness previews directly in the shade window and saves on release. The start follows System. The icon opens full controls. Compact tiles show labels and values in the button. Architecture, both debug APKs, 102 app and 70 shared tests passed. Pixel #1383 passed 25 tests, including full-track and partial drags, accessibility progress and System. #1384 opened both default layouts and restored the original customized spread. In landscape the last row needed scrolling.
+
 ## Where readers enter
 
 Android OSS groups settings under Formatting options, Reader controls, PDF & Comics, App & Library, Speech & AI, Storage & Privacy and Help & About. Sync & Account is conditional. The library navigation drawer and the reader shade gear open the same searchable root. Reader shortcuts open their controls directly over the book. The library also has shortcuts for app theme, custom fonts and AI keys when available.

@@ -53,7 +53,7 @@ Existing arrangements stay in place. The gear opens the app menu. The pencil cha
                          ├────────────────┴───────────────┤
                          │ Reading mode                   │
                          ├────────────────┬───────────────┤
-                         │ Bookmark       │ Keep screen on│
+                         │ Bookmark       │ Keep awake    │
                          ├────────────────┴───────────────┤
                          │ Edit                  Settings │
                          └────────────────────────────────┘
@@ -61,12 +61,13 @@ Existing arrangements stay in place. The gear opens the app menu. The pencil cha
 Contents  ─────────────────────●──────────────────  page count
 ```
 
-The optional bottom bar starts empty to leave more space for the book. Drag a tool there for thumb access. Tools occupy one editable location each. If a bar is too narrow, overflow moves into the shade for that window. Resizing a tile changes its label and space. The tap action stays the same.
+The optional bottom bar starts empty to leave more space for the book. Drag a tool there for thumb access. Tools occupy one editable location each. If a bar is too narrow, overflow moves into the shade for that window. Wide tiles show additional detail. A wide Brightness tile also provides a slider.
 
 | Compact or wide tool | Tap |
 | --- | --- |
 | Search, Aa, Read Aloud | Search the book, reopen the last formatting tab, or start/stop speech respectively. |
-| Page layout & display, Brightness, Reading mode | Open the matching panel or picker. |
+| Brightness | Drag the wide track to adjust the reader. The start of the track follows System. Tap the brightness icon for detailed settings. Compact and bar shortcuts open those settings directly. |
+| Page layout & display, Reading mode | Open the matching panel or picker. |
 | Rotation | Lock the current orientation or return to System. The phone outline shows portrait or landscape when locked. System shows the rotation symbol. Hold to open the orientation setting. |
 | Bookmark, Keep screen on | Toggle the current bookmark or the reader's keep-awake preference. |
 | Spread | Pick Auto, Single or Two pages. Hold to open the same setting in Page layout & display. Available in paginated mode. |

@@ -318,6 +318,8 @@ internal fun EpubReaderTopBar(
     onOpenBookReplacements: () -> Unit,
     onOpenDictionarySettings: () -> Unit,
     onOpenBrightness: () -> Unit,
+    brightness: io.github.fpqc.doxa.ReaderBrightnessSettings = io.github.fpqc.doxa.ReaderBrightnessSettings(),
+    onBrightnessChange: (io.github.fpqc.doxa.ReaderBrightnessSettings) -> Unit = {},
     onOpenVisualOptions: () -> Unit,
     onOpenScreenOrientation: () -> Unit,
     spread: ReaderPageSpreadMode = ReaderPageSpreadMode.AUTO,
@@ -452,7 +454,10 @@ internal fun EpubReaderTopBar(
             }
         }
         QuickShade(panel, extras, topInset + SharedReaderEpubTopBarHeight,
-            readerMotionPolicy.durationMillis(210), { showShade = false }, onCustomizeTools, onOpenAppSettings)
+            readerMotionPolicy.durationMillis(210), { showShade = false }, onCustomizeTools, onOpenAppSettings,
+            brightnessTile = {
+                ShadeBrightness(brightness, onBrightnessChange) { showShade = false; onOpenBrightness() }
+            })
     }
     SharedReaderBarVisibility(
         visible = isVisible,
