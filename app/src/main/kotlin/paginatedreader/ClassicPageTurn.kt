@@ -160,18 +160,6 @@ internal fun Modifier.realisticBookPage(
                 }
             }
 
-            fun drawSpineCrease(turnProgress: Float? = null) {
-                if (spineCreaseEnabled) {
-                    drawSharedSpreadSpineCrease(
-                        width = size.width,
-                        height = size.height,
-                        paperIsDark = isDarkTheme,
-                        gutterWidthPx = spreadGutterPx,
-                        turnProgress = turnProgress
-                    )
-                }
-            }
-
             // Turn-only crease: settled spreads stay flat like the iOS reader.
             // The crease, fold line, and lift shading appear only mid-turn.
             if (abs(pageOffset) < 0.001f) {
@@ -220,6 +208,18 @@ internal fun Modifier.realisticBookPage(
                     clipPath(frontPath) {
                         drawPaperBackground()
                         this@drawWithContent.drawContent()
+                        // Only the front face owns the gutter. Draw it below the
+                        // moving leaf so even an angled corner occludes it.
+                        if (spineCreaseEnabled) {
+                            drawSharedSpreadSpineCrease(
+                                width = w,
+                                height = h,
+                                paperIsDark = isDarkTheme,
+                                gutterWidthPx = spreadGutterPx,
+                                turnProgress = progress,
+                                visibility = classicSpineVisibility(progress),
+                            )
+                        }
                     }
 
                     // Lifting-paper sheen on the book leaf beside the fold,
@@ -328,18 +328,14 @@ internal fun Modifier.realisticBookPage(
                             strokeWidth = 1.dp.toPx()
                         )
                     }
-
-                    drawSpineCrease(turnProgress = progress)
                 } else {
                     drawPaperBackground()
                     drawContent()
-                    drawSpineCrease()
                 }
             }
             else {
                 drawPaperBackground()
                 drawContent()
-                drawSpineCrease()
             }
 
             val drawDuration = (System.nanoTime() - drawStart) / 1_000_000.0
@@ -348,4 +344,11 @@ internal fun Modifier.realisticBookPage(
             }
         }
         .then(faces?.record(pageIndex) ?: Modifier)
+}
+
+// The dragged edge crosses the spine halfway through the spread sweep.
+// Use geometric progress so a reverse drag retraces exactly the same frames.
+internal fun classicSpineVisibility(progress: Float): Float {
+    if (progress <= 0f || progress >= 0.5f) return 0f
+    return kotlin.math.sin(progress * 2 * kotlin.math.PI).toFloat()
 }

@@ -49,6 +49,8 @@ class ClassicPageTurnTest {
         val image = ui.onNodeWithTag("spread").captureToImage().toPixelMap()
         fun color(x: Float) = image[((if (rtl) 1f - x else x) * image.width).toInt(), image.height / 2]
         assertTrue("front", color(.28f).red > .7f)
+        // Sample just inside the red front, avoiding the moving edge itself.
+        assertTrue("fixed seam at midpoint: ${color(.49f)}", color(.49f).red > .95f)
         val leaf = color(.62f)
         assertTrue("reverse face was $leaf", leaf.green > leaf.red + .3f && leaf.green > leaf.blue + .3f)
         assertTrue("underneath", color(.94f).blue > .7f)

@@ -319,15 +319,17 @@ fun DrawScope.drawSharedSpreadSpineCrease(
     height: Float,
     paperIsDark: Boolean,
     gutterWidthPx: Float,
-    turnProgress: Float? = null
+    turnProgress: Float? = null,
+    visibility: Float = 1f,
 ) {
+    if (visibility <= 0f) return
     val spineX = width / 2f
     val hingeBoost = turnProgress
         ?.coerceIn(0f, 1f)
         ?.let { kotlin.math.sin(it * kotlin.math.PI).toFloat() }
         ?: 0f
     val halfWidth = maxOf(gutterWidthPx * 0.75f, 12.dp.toPx()) * (1f + hingeBoost * 0.35f)
-    val alpha = 0.12f + hingeBoost * 0.10f
+    val alpha = (0.12f + hingeBoost * 0.10f) * visibility.coerceAtMost(1f)
     val colors = if (paperIsDark) {
         listOf(Color.Transparent, Color.White.copy(alpha = alpha), Color.Transparent)
     } else {
