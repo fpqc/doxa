@@ -18,7 +18,10 @@ import androidx.compose.ui.window.Dialog
 import androidx.compose.ui.window.DialogProperties
 import io.github.fpqc.doxa.R
 import androidx.compose.foundation.gestures.detectDragGesturesAfterLongPress
+import androidx.compose.foundation.gestures.detectDragGestures
 import androidx.compose.foundation.gestures.detectHorizontalDragGestures
+import androidx.compose.animation.animateBounds
+import androidx.compose.ui.layout.LookaheadScope
 import androidx.compose.material.icons.automirrored.filled.Undo
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.draw.alpha
@@ -88,19 +91,22 @@ private fun Item(
             }
         }
         .pointerInput(key, d, space, p) {
-            detectDragGesturesAfterLongPress(
-                onDragStart = { local ->
-                    val rect = d.bounds[ControlSlot(p, key)] ?: return@detectDragGesturesAfterLongPress
+            val start: (Offset) -> Unit = { local ->
+                d.bounds[ControlSlot(p, key)]?.let { rect ->
                     d.selected = key
                     d.point = rect.topLeft + local
                     d.grabbed = key
-                },
-                onDragCancel = d::cancel,
-                onDragEnd = { d.release(space) },
-            ) { change, delta ->
+                }
+            }
+            val drag: (androidx.compose.ui.input.pointer.PointerInputChange, Offset) -> Unit = { change, delta ->
                 change.consume()
                 d.point += delta
                 d.target = d.locate(key, d.point, space)
+            }
+            if ((p == Place.TOP || p == Place.BOTTOM) && d.layout[p].size <= space.capacity(p)) {
+                detectDragGestures(start, { d.release(space) }, d::cancel, drag)
+            } else {
+                detectDragGesturesAfterLongPress(start, { d.release(space) }, d::cancel, drag)
             }
         }
         .clickable { d.selected = key; if (!placed) d.chooser = key }
@@ -122,28 +128,36 @@ private fun Item(
             ) {
                 if (preview || d.grabbed != key) {
                     Icon(a.icon, null, Modifier.size(22.dp))
-                    if (wide) Text(a.label, Modifier.padding(start = 8.dp).weight(1f),
+                    if (wide) Text(a.label, Modifier.padding(start = 8.dp, end = if (selected && tile) 36.dp else 0.dp).weight(1f),
                         style = MaterialTheme.typography.labelMedium)
                 }
             }
+            if (tile && selected && !wide) Spacer(Modifier.height(38.dp))
             if (!placed) Text(a.label, Modifier.padding(top = 4.dp), textAlign = TextAlign.Center,
                 style = MaterialTheme.typography.labelSmall)
         }
         if (!placed) Icon(Icons.Default.Add, null, Modifier.align(Alignment.TopEnd).size(20.dp)
             .background(colors.primary, RoundedCornerShape(10.dp)), tint = colors.onPrimary)
-        if (tile && selected) {
+        if (tile && selected && !preview) {
             val rtl = LocalLayoutDirection.current == LayoutDirection.Rtl
-            Box(Modifier.align(Alignment.CenterEnd).width(32.dp).height(52.dp)
-                .pointerInput(wide, rtl, key) {
-                    var drag = 0f
-                    detectHorizontalDragGestures(onDragStart = { drag = 0f }, onDragEnd = {
-                        if ((if (wide) -drag else drag) > 14.dp.toPx()) d.resize(key)
-                    }) { change, delta ->
-                        change.consume()
-                        drag += if (rtl) -delta else delta
+            IconButton(
+                onClick = { d.resize(key) },
+                modifier = Modifier.align(if (wide) Alignment.CenterEnd else Alignment.BottomCenter)
+                    .testTag("TileResize")
+                    .pointerInput(wide, rtl, key) {
+                        var distance = 0f
+                        detectHorizontalDragGestures(onDragStart = { distance = 0f }, onDragEnd = {
+                            if ((if (wide) -distance else distance) > 14.dp.toPx()) d.resize(key)
+                        }) { change, delta ->
+                            change.consume()
+                            distance += if (rtl) -delta else delta
+                        }
                     }
-                }, contentAlignment = Alignment.CenterEnd) {
-                Box(Modifier.size(8.dp, 20.dp).background(colors.primary, RoundedCornerShape(4.dp)))
+            ) {
+                Icon(
+                    if (wide != rtl) Icons.Default.KeyboardArrowLeft else Icons.Default.KeyboardArrowRight,
+                    resize
+                )
             }
         }
     }
@@ -284,7 +298,11 @@ private fun ControlList(
             Box(Modifier.alpha(if (draft == null) 1f else 0f)) {
                 val items = panel.at(p)
                 if (items.isEmpty()) Text(stringResource(R.string.qs_empty), Modifier.padding(8.dp))
-                ControlGrid(items, wideKeys) { a, wide -> Item(a, p, d, space, wide) }
+                // Animate width edits only. After a move or Undo, reveal the
+                // final slot immediately, even when it is many screens away.
+                if (p == Place.SHADE) key(panel.layout[p]) {
+                    EditableTiles(items, wideKeys, d, space)
+                } else ControlGrid(items, wideKeys) { a, wide -> Item(a, p, d, space, wide) }
             }
             if (draft != null) {
                 ControlGrid(panel.copy(layout = draft).at(p), wideKeys) { a, wide ->
@@ -404,6 +422,33 @@ internal fun EditorContent(
                     d.point.y.roundToInt() - 70.dp.roundToPx()) }.size(60.dp)
                     .background(colors.primary, RoundedCornerShape(30.dp)), contentAlignment = Alignment.Center) {
                     Icon(a.icon, null, tint = colors.onPrimary)
+                }
+            }
+        }
+    }
+}
+
+@OptIn(androidx.compose.animation.ExperimentalSharedTransitionApi::class, ExperimentalLayoutApi::class)
+@Composable
+private fun EditableTiles(items: List<ReaderAction>, wideKeys: Set<Control>, draft: ControlDraft, space: BarSpace) {
+    BoxWithConstraints(Modifier.fillMaxWidth()) {
+        val full = maxWidth
+        val half = with(LocalDensity.current) { ((full.roundToPx() - 8.dp.roundToPx()) / 2).toDp() }
+        LookaheadScope {
+            FlowRow(
+                horizontalArrangement = Arrangement.spacedBy(8.dp),
+                verticalArrangement = Arrangement.spacedBy(6.dp),
+                maxItemsInEachRow = 2
+            ) {
+                items.forEach { action ->
+                    key(action.key) {
+                        val wide = action.key in wideKeys
+                        Box(Modifier.animateBounds(this@LookaheadScope, boundsTransform = { _, _ ->
+                            androidx.compose.animation.core.tween(180)
+                        }).width(if (wide || full < 104.dp) full else half)) {
+                            Item(action, Place.SHADE, draft, space, wide)
+                        }
+                    }
                 }
             }
         }

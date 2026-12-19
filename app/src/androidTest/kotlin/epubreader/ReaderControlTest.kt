@@ -32,6 +32,47 @@ class ReaderControlTest {
         if (it == Place.SHADE) listOf(a, b) else emptyList()
     }, setOf(a, b))
 
+    @Test fun resizeArrowAndDragToTopAndBack() {
+        val draft = ControlDraft(layout)
+        val entries = mapOf(
+            a to ReaderAction(a, "First", Icons.Default.Info) { fail() },
+            b to ReaderAction(b, "Second", Icons.Default.Info) { fail() }
+        )
+        ui.setContent {
+            MaterialTheme {
+                EditorContent("Preview", ControlPanel(draft.layout, entries), BarSpace(2, 3), draft, {}, {})
+            }
+        }
+        val first = ui.onNodeWithContentDescription("First")
+        first.performClick()
+        val full = first.fetchSemanticsNode().boundsInRoot.width
+        ui.onNodeWithTag("TileResize").performClick()
+        ui.waitForIdle()
+        assertTrue(first.fetchSemanticsNode().boundsInRoot.width < full)
+        ui.onNodeWithTag("TileResize").performClick()
+        ui.waitForIdle()
+        assertEquals(full, first.fetchSemanticsNode().boundsInRoot.width, 1f)
+        fun moveToSlot(slot: ControlSlot, hold: Boolean) {
+            val destination = ui.runOnIdle { draft.bounds.getValue(slot).center }
+            val delta = destination - first.fetchSemanticsNode().boundsInRoot.center
+            first.performTouchInput {
+                down(center)
+                if (hold) advanceEventTime(800)
+                moveTo(center + delta * 0.2f, 80)
+                moveTo(center + delta, 120)
+                up()
+            }
+            ui.waitForIdle()
+        }
+        moveToSlot(ControlSlot(Place.TOP), true)
+        ui.runOnIdle { assertEquals(listOf(a), draft.layout[Place.TOP]) }
+        moveToSlot(ControlSlot(Place.SHADE, b), false)
+        ui.runOnIdle {
+            assertTrue(draft.layout[Place.TOP].isEmpty())
+            assertEquals(listOf(a, b), draft.layout[Place.SHADE])
+        }
+    }
+
     @Test fun dragReordersTheDraftWithoutExecutingTheControl() {
         var saved: ControlLayout? = null
         var pressed = false
@@ -167,7 +208,7 @@ class ReaderControlTest {
         }
         ui.onAllNodesWithContentDescription(context.getString(io.github.fpqc.doxa.R.string.qs_add))
             .assertCountEquals(7).apply { onFirst().assertIsDisplayed(); onLast().assertIsDisplayed() }
-        ui.onNodeWithContentDescription(context.getString(io.github.fpqc.doxa.R.string.qs_expand))
+        ui.onNodeWithTag("TileResize").assertContentDescriptionEquals(context.getString(io.github.fpqc.doxa.R.string.qs_expand))
             .assertIsDisplayed().performClick()
         ui.onNodeWithContentDescription(controls.first().id).assertIsSelected()
             .assert(SemanticsMatcher.expectValue(SemanticsProperties.StateDescription, "1 × 2"))
