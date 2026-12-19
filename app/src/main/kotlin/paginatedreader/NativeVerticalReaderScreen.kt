@@ -2708,17 +2708,15 @@ internal fun TextWithEmphasis(
     cutoffDiagnosticsContext: String = "",
     onRegisterLayout: ((TextLayoutResult, LayoutCoordinates) -> Unit)? = null
 ) {
-    // Keep the layout available for hit testing on exit. Plain previews need no
-    // second composition after measurement, only decorated text needs its geometry.
     val latestTextLayoutResult = remember { mutableStateOf<TextLayoutResult?>(null) }
-    val textLayoutResult = if (isPreview && activeSelection == null &&
+    val plainPreview = isPreview && activeSelection == null &&
         highlightRanges.isEmpty() && noteBadgeEndOffsets.isEmpty() && block.rubies.isEmpty() &&
         text.getStringAnnotations(0, text.length).isEmpty()
-    ) null else latestTextLayoutResult.value
+    val textLayoutResult = if (plainPreview) null else latestTextLayoutResult.value
     var lastCutoffLogSignature by remember { mutableStateOf<String?>(null) }
     var lastWrapLogSignature by remember { mutableStateOf<String?>(null) }
     val viewConfiguration = LocalViewConfiguration.current
-    var layoutCoordinates by remember { mutableStateOf<LayoutCoordinates?>(null) }
+    var layoutCoordinates by remember(isPreview) { mutableStateOf<LayoutCoordinates?>(null) }
     val scope = rememberCoroutineScope()
     var pressedHighlightCfi by remember { mutableStateOf<String?>(null) }
     val density = LocalDensity.current
@@ -2749,13 +2747,15 @@ internal fun TextWithEmphasis(
     // keeps contextual OpenType shaping continuous across color-only spans.
     // A second text input restores colors through native character-level paint
     // spans, which can color an attached mark without recoloring its base.
-    val shapingDisplayText = remember(displayText) {
-        displayText.withoutForegroundColorSpans()
-    }
+    val shapingDisplayText = remember(displayText) { displayText.withoutForegroundColorSpans() }
     val paintOnlyColorOverlayText = remember(displayText, style.color) {
-        displayText.paintOnlyColorOverlayText(
-            baseColor = style.color.takeIf { it.isSpecified } ?: Color.Unspecified
-        )
+        displayText.paintOnlyColorOverlayText(baseColor = style.color.takeIf { it.isSpecified } ?: Color.Unspecified)
+    }
+
+    // The overview owns taps. Plain previews need no selection, drawing or pointer modifiers.
+    if (plainPreview && !cutoffDiagnosticsEnabled && paintOnlyColorOverlayText.isEmpty()) {
+        Box(modifier) { Text(shapingDisplayText, Modifier.fillMaxWidth(), style = style) }
+        return
     }
 
     data class EmphasisMarkInfo(val center: Offset, val radius: Float, val color: Color)
@@ -3342,7 +3342,7 @@ internal fun TextWithEmphasis(
                     displayText.readerAnnotatedLinkDiagSummary()
             )
         }
-        if (!isPreview && layoutCoordinates != null && block.cfi != null) {
+        if (!isPreview && layoutCoordinates?.isAttached == true && block.cfi != null) {
             onRegisterLayout?.invoke(it, layoutCoordinates!!)
         }
         logCutoffIfNeeded(it, layoutCoordinates)

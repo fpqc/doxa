@@ -92,7 +92,7 @@ class OverviewTextLayoutTest {
     @Test
     fun previewSkipsRegistrationAndRestoresHitTestingAtUnchangedSize() {
         var preview by mutableStateOf(true)
-        val text = AnnotatedString("The same lines at the same size")
+        var text by mutableStateOf(AnnotatedString("The same lines at the same size"))
         val block = ParagraphBlock(content = text, cfi = "test", blockIndex = 0)
         var registrations = 0
         compose.setContent {
@@ -103,7 +103,7 @@ class OverviewTextLayoutTest {
                 textMeasurer = rememberTextMeasurer(),
                 onLinkClick = {},
                 onGeneralTap = {},
-                block = block,
+                block = block.copy(content = text),
                 highlightRanges = emptyMap(),
                 userHighlights = emptyList(),
                 activeSelection = null,
@@ -121,6 +121,9 @@ class OverviewTextLayoutTest {
                 }
             )
         }
+        // A different file can occupy this slot without changing the page dimensions.
+        compose.onNodeWithText(text.text).assertIsDisplayed()
+        compose.runOnIdle { text = AnnotatedString("Other content at the same size") }
         repeat(2) {
             compose.onNodeWithText(text.text).assertIsDisplayed()
             compose.runOnIdle {

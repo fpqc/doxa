@@ -1031,11 +1031,11 @@ internal fun PaginatedReaderContent(
                                         }
                                     }
 
-                                Box(
-                                    modifier = diagnosticModifier.then(marginModifier).then(styleModifier)
-                                        .androidEpubNaturalHeight()
+                                val blockModifier = remember(block.style, density) {
+                                    marginModifier.then(styleModifier).androidEpubNaturalHeight()
                                         .readerRelativeOffset(block.style)
-                                ) {
+                                }
+                                Box(modifier = diagnosticModifier.then(blockModifier)) {
                                     val paddingModifier = Modifier.padding(
                                         start = block.style.padding.left.coerceAtLeast(
                                             0.dp
