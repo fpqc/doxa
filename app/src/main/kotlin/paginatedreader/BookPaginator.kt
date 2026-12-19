@@ -483,7 +483,8 @@ class BookPaginator(
         totalPageCount = runningTotal
         rebuildChapterStartSnapshot()
     }
-    private suspend fun updateAndSaveConfigurationCache() {
+    private val countWrites = Mutex()
+    private suspend fun updateAndSaveConfigurationCache() = countWrites.withLock {
         val countsString = PageCountCacheCodec.encode(
             counts = chapterPageCounts,
             finalizedChapters = finalizedChapterCounts
@@ -697,7 +698,10 @@ class BookPaginator(
             if (isDisposed()) return@withContext
             if (chapterPageCounts[chapterIndex] != actualPageCount) {
                 updatePageCounts(chapterIndex, actualPageCount)
-            } else if (finalizedChapterCounts.add(chapterIndex)) {
+            }
+            if (finalizedChapterCounts.add(chapterIndex) &&
+                shouldSavePageCounts(finalizedChapterCounts.size, chapters.size)
+            ) {
                 DurablePaginationCacheWriteScope.launch { updateAndSaveConfigurationCache() }
             }
             generation++
@@ -1225,15 +1229,7 @@ class BookPaginator(
         val estimatedPageCount = chapterPageCounts[chapterIndex] ?: actualPageCount
         val difference = actualPageCount - estimatedPageCount
 
-        if (difference == 0) {
-            Timber.tag(TAG_STABLE_PAGE_NAV).d(
-                "page_count_noop chapter=$chapterIndex count=$actualPageCount currentUserChapter=${currentUserChapterIndex.value}"
-            )
-            if (!pageCountsAreAccurate && finalizedChapterCounts.add(chapterIndex)) {
-                DurablePaginationCacheWriteScope.launch { updateAndSaveConfigurationCache() }
-            }
-            return
-        }
+        if (difference == 0) return
 
         // Update the specific chapter
         chapterPageCounts[chapterIndex] = actualPageCount
@@ -1257,14 +1253,6 @@ class BookPaginator(
                 Timber.tag(TAG_STABLE_PAGE_NAV).d(
                     "page_shift_emit chapter=$chapterIndex diff=$difference currentUserChapter=$currentUserChapter emitted=$emitted"
                 )
-            }
-        }
-
-        if (!pageCountsAreAccurate) {
-            if (finalizedChapterCounts.add(chapterIndex)) {
-                DurablePaginationCacheWriteScope.launch {
-                    updateAndSaveConfigurationCache()
-                }
             }
         }
 
