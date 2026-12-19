@@ -926,7 +926,7 @@ class BookPaginator(
         val store = SourceArtifacts(context.cacheDir, bookId, processingInput(emptyList()))
         store.complete(spine, java.io.File(extractionBasePath), current = {
             !isDisposed() && bookCacheDao.getProcessedBook(bookId)?.processingVersion == LATEST_PROCESSING_VERSION
-        }, verifyLayout = true) { file, _ -> ensureChapterPaginated(file.index) }
+        }, verifyLayout = true, workers = 3) { file, _ -> ensureChapterPaginated(file.index) }
     }
 
     private suspend fun getBlocksForChapter(

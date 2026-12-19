@@ -2049,4 +2049,5 @@
     <plurals name="epub_query_ordinal">
         <item quantity="other">Kết quả %1$d/%2$d</item>
     </plurals>
+    <string name="tts_wait_for_text">Chuyển đến trang có văn bản để nghe đọc.</string>
 </resources>

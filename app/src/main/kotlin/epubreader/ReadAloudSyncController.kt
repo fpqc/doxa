@@ -50,8 +50,10 @@ internal data class ReadAloudSyncState(
 )
 
 internal class ReadAloudSyncController {
-    var state = ReadAloudSyncState()
-        private set
+    private val observed = androidx.compose.runtime.mutableStateOf(ReadAloudSyncState())
+    var state: ReadAloudSyncState
+        get() = observed.value
+        private set(value) { observed.value = value }
 
     private var detachedHold: Pair<Long, SpeechPosition>? = null
 

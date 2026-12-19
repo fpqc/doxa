@@ -7,18 +7,56 @@ import io.github.fpqc.doxa.withTtsReplacements
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
 
-/** Prepared once per native layout. The service owns its active session independently. */
-internal class ReaderSpeechBook(private val paginator: BookPaginator) {
-    private var prepared: Pair<BookSpeech, BookUtterances>? = null
+import androidx.compose.runtime.*
+import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.async
+import kotlinx.coroutines.CancellationException
+import kotlinx.coroutines.isActive
 
-    private suspend fun prepare(current: () -> Boolean): Pair<BookSpeech, BookUtterances>? {
-        return prepared ?: run {
-            val book = paginator.prepareSourceBook() ?: return null
-            val units = BookUtterances.assemble(book, current) ?: return null
-            if (!current()) return null
-            (BookSpeech(book) to units).also { prepared = it }
+// A new turn supersedes the start request, but still needs the same verified layout.
+// Leaving the layout cancels its work. A failed build is retryable.
+internal class SpeechPreparation<T : Any>(private val scope: CoroutineScope, private val build: suspend () -> T?) {
+    private var task: kotlinx.coroutines.Deferred<T?>? = null
+
+    @Synchronized
+    private fun shared() = task ?: scope.async {
+        try {
+            build()
+        } catch (cancel: CancellationException) {
+            throw cancel
+        } catch (failure: Exception) {
+            timber.log.Timber.w(failure, "Unable to prepare native speech")
+            null
         }
+    }.also { task = it }
+
+    fun prime() { shared() }
+
+    suspend fun await(current: () -> Boolean): T? {
+        if (!current()) return null
+        val work = shared()
+        val result = work.await()
+        if (result == null) synchronized(this) { if (task === work) task = null }
+        return result?.takeIf { current() }
     }
+}
+
+@Composable
+internal fun rememberSpeechBook(paginator: BookPaginator?): ReaderSpeechBook? = key(paginator) {
+    val scope = rememberCoroutineScope()
+    remember(paginator) { paginator?.let { ReaderSpeechBook(it, scope) } }
+}
+
+internal class ReaderSpeechBook(private val paginator: BookPaginator, private val scope: CoroutineScope) {
+    private val assembly = SpeechPreparation(scope) {
+        val book = paginator.prepareSourceBook() ?: return@SpeechPreparation null
+        val units = BookUtterances.assemble(book) { scope.isActive } ?: return@SpeechPreparation null
+        BookSpeech(book) to units
+    }
+
+    private suspend fun prepare(current: () -> Boolean) = assembly.await(current)
+
+    fun prime() = assembly.prime()
 
     suspend fun project(current: () -> Boolean) = prepare(current)?.second?.units
 

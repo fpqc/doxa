@@ -260,6 +260,12 @@ class SourceArtifactsTest {
             pages(file.index)
         })
         assertEquals(listOf(0, 2), calls)
+        val parallel = requireNotNull(store.complete(spine, dir, { true }, verifyLayout = true, workers = 3) { file, _ ->
+            if (file.index == 0) kotlinx.coroutines.delay(20)
+            pages(file.index)
+        })
+        assertEquals(book.pageCount, parallel.pageCount)
+        for (page in 0 until book.pageCount) assertEquals(book.sourceAt(page), parallel.sourceAt(page))
         assertEquals(3, book.sourceCount)
         assertEquals(7, book.pageCount)
         assertEquals(listOf(0,0,0,1,2,2,2), (0..6).map { book.sourceAt(it) })

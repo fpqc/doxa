@@ -2138,4 +2138,5 @@
     <plurals name="epub_query_ordinal">
         <item quantity="other">النتيجة %1$d من %2$d</item>
     </plurals>
+    <string name="tts_wait_for_text">انتقل إلى صفحة بها نص للاستماع إلى القراءة.</string>
 </resources>

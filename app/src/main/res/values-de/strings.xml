@@ -2052,4 +2052,5 @@
     <plurals name="epub_query_ordinal">
         <item quantity="other">Treffer %1$d von %2$d</item>
     </plurals>
+    <string name="tts_wait_for_text">Zum Vorlesen zu einer Seite mit Text wechseln.</string>
 </resources>

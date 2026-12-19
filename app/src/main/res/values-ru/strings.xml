@@ -2431,4 +2431,5 @@
     <plurals name="epub_query_ordinal">
         <item quantity="other">Совпадение %1$d из %2$d</item>
     </plurals>
+    <string name="tts_wait_for_text">Перейдите на страницу с текстом для чтения вслух.</string>
 </resources>

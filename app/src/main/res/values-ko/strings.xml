@@ -2049,4 +2049,5 @@
     <plurals name="epub_query_ordinal">
         <item quantity="other">%2$d개 중 %1$d번째</item>
     </plurals>
+    <string name="tts_wait_for_text">글자가 있는 페이지로 이동하면 읽어 줍니다.</string>
 </resources>

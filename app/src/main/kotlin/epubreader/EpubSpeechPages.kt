@@ -13,6 +13,22 @@ internal suspend fun firstSpeechPage(pages: List<Int>, readable: suspend (Int) -
 internal suspend fun BookPaginator.firstSpeechOnSpread(spread: Int, paired: Boolean): Int? =
     firstSpeechPage(EpubPageSpread.visibleBookPages(spread, totalPageCount, paired), ::speechOnPage)
 
+/** Explicit Play skips silent spreads in one jump. A manual turn examines only its destination. */
+internal suspend fun speechLanding(
+    origin: Int, count: Int, explicit: Boolean, active: () -> Boolean,
+    readable: suspend (Int) -> Int?, jump: suspend (Int) -> Unit,
+): Int? {
+    val end = if (explicit) count else origin + 1
+    for (spread in origin until end) {
+        if (!active()) return null
+        val page = readable(spread) ?: continue
+        if (!active()) return null
+        if (spread != origin) jump(spread)
+        return page.takeIf { active() }
+    }
+    return null
+}
+
 /** Only step through confirmed silent spreads. The caller owns the final text landing. */
 internal suspend fun dwellOnIllustrations(
     spreads: IntRange,

@@ -2048,4 +2048,5 @@
     <plurals name="epub_query_ordinal">
         <item quantity="other">第 %1$d 项，共 %2$d 项</item>
     </plurals>
+    <string name="tts_wait_for_text">请翻到有文字的页面以开始朗读。</string>
 </resources>

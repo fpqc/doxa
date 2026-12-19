@@ -2051,4 +2051,5 @@
     <plurals name="epub_query_ordinal">
         <item quantity="other">Збіг %1$d з %2$d</item>
     </plurals>
+    <string name="tts_wait_for_text">Перейдіть на сторінку з текстом для читання вголос.</string>
 </resources>

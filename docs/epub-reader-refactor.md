@@ -1,5 +1,13 @@
 # Doxa EPUB reader host refactoring guide
 
+## Explicit Sync starts on silent pages
+
+In paginated Sync, explicit Play probes forward across confirmed silent spreads and animates directly to the first readable spread. Manual browsing onto an illustration still waits for the next manual turn. Natural playback keeps its one-second dwell. A newer request supersedes a pending jump. Preparation is shared for one layout, cancellable on layout disposal, and shows a dismissible status while the service is starting. Cancelling the request prevents playback but allows the layout to finish preparing for reuse.
+
+Pixel 8 Pro Test, debug, local speech on a private 265-file EPUB. Queue #1071 restarted on the cover, jumped without a turn and highlighted the first heading. #1073-1074 repeated on fresh import with a distinct ZIP comment. Both started at chunk zero. Discard #1070 because duplicate detection restored page two. The engine started roughly 20 seconds after the restarted request and 73 seconds on fresh import. These are diagnostic observations, not matched benchmarks. Architecture, both debug builds, 1,774 app and 3,223 shared tests passed. The cache deletion regression test requires revalidation after suspended layout work.
+
+**Follow-up for speech startup.** The existing service expects a complete indexed list. Even after the visible page is ready, prepareSourceBook verifies every file against live pagination, then BookUtterances assembles all 38,006 units in this example. Investigate starting from a verified prefix while extending the queue without invalidating source IDs, skip, sleep boundaries or Sync. Measure first audio separately from landing. Do not assume a missing binding means silence.
+
 ## Native host extraction after the book-wide stream
 
 ```mermaid

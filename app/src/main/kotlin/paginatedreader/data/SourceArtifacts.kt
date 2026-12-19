@@ -83,23 +83,26 @@ internal class SourceArtifacts(cache: File, bookId: String, private val input: B
     private val bounds = Constraints(maxWidth = input.constraintsMaxWidth, maxHeight = input.constraintsMaxHeight)
 
     /** A foreground layout can fill any records the background worker did not see.
-     * Keep one measurement provider active at a time and check generation after suspension. */
+     * Use independent layout providers for parallel workers and check generation after suspension. */
     suspend fun complete(
         spine: SourceSpine, directory: File, current: suspend () -> Boolean,
-        verifyLayout: Boolean = false, layout: suspend (SourceDocument, String) -> List<Page>?
+        verifyLayout: Boolean = false, workers: Int = 1, layout: suspend (SourceDocument, String) -> List<Page>?
     ): IndexedBook? {
         val starts = IntArray(spine.files.size + 1)
         val textStarts = LongArray(spine.files.size + 1)
         val targets = spine.navigation.mapNotNull { it.fragmentId }.toSet()
-        val anchors = mutableMapOf<Int, List<Pair<String, Int>>>()
-        // This pass is ordered and single-worker. Keep only the prefix counts
-        // and requested anchors as each validated source and page map goes by.
-        val key = prepareFiles(spine, directory, 1, originalLayout = layout, verifyLayout = verifyLayout,
+        val anchors = arrayOfNulls<List<Pair<String, Int>>>(spine.files.size)
+        // Each binding owns its slot. Fold counts only after all workers have joined.
+        val key = prepareFiles(spine, directory, workers, originalLayout = layout, verifyLayout = verifyLayout,
             current = current, onBound = { index, address, ids, pages ->
-                textStarts[index + 1] = textStarts[index] + address.length
+                textStarts[index + 1] = address.length.toLong()
                 anchors[index] = ids.filterKeys { it in targets }.toList()
-                starts[index + 1] = Math.addExact(starts[index], pages.pages.size)
+                starts[index + 1] = pages.pages.size
             }) ?: return null
+        for (i in spine.files.indices) {
+            textStarts[i + 1] += textStarts[i]
+            starts[i + 1] = Math.addExact(starts[i], starts[i + 1])
+        }
         val records = addresses(key) ?: return null
         if (records.size != spine.files.size) return null
         val toc = SourceToc.resolve(spine.files, spine.navigation, emptyList()) {
@@ -147,8 +150,8 @@ internal class SourceArtifacts(cache: File, bookId: String, private val input: B
                     require(path.toPath().startsWith(base.toPath()))
                     val bytes = path.readBytes()
                     val html = bytes.toString(Charsets.UTF_8)
-                    val (address, ids) = prepareProjection(file, html, base, if (files.size == 1) workers else 1)
-                        .let { it.address to it.raw.anchors }
+                    val prepared = prepareProjection(file, html, base, if (files.size == 1) workers else 1)
+                    val address = prepared.address
                     val cached = if (verifyLayout) null else cachedPages(address)
                     val map = cached ?: run {
                         val pages = if (originalLayout != null) originalLayout(file, html)
@@ -159,7 +162,7 @@ internal class SourceArtifacts(cache: File, bookId: String, private val input: B
                             pageMap(index, address, pages)
                         } else null
                     }
-                    if (originalLayout != null) onBound(index, address, ids, map ?: return@async null)
+                    if (originalLayout != null) onBound(index, address, prepared.raw.anchors, map ?: return@async null)
                     address
                 }
             }.awaitAll().map { it ?: return@coroutineScope null }

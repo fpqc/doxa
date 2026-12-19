@@ -2048,4 +2048,5 @@
     <plurals name="epub_query_ordinal">
         <item quantity="other">%2$d में से %1$d</item>
     </plurals>
+    <string name="tts_wait_for_text">सुनने के लिए टेक्स्ट वाले पेज पर जाएँ।</string>
 </resources>

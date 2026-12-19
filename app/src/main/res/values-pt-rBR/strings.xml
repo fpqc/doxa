@@ -2048,4 +2048,5 @@
     <plurals name="epub_query_ordinal">
         <item quantity="other">Resultado %1$d de %2$d</item>
     </plurals>
+    <string name="tts_wait_for_text">Vá para uma página com texto para ouvir a leitura.</string>
 </resources>

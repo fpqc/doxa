@@ -1828,6 +1828,7 @@
     <string name="tts_notification_channel_name">Text to speech</string>
     <string name="tts_notification_channel_desc">Playback controls for text to speech.</string>
     <string name="tts_notification_preparing">Preparing text to speech</string>
+    <string name="tts_wait_for_text">Turn to a page with text to hear Read Aloud</string>
     <!-- Notification text. %1$s = chapter title. Example: "Preparing: Chapter 4". -->
     <string name="tts_notification_preparing_chapter">Preparing: %1$s</string>
     <string name="tts_active_engine">Active TTS Engine</string>
