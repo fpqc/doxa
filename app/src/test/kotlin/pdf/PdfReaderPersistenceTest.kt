@@ -17,6 +17,10 @@ import kotlinx.coroutines.test.UnconfinedTestDispatcher
 import kotlinx.coroutines.test.resetMain
 import kotlinx.coroutines.test.runTest
 import kotlinx.coroutines.test.setMain
+import io.github.fpqc.doxa.shared.PdfDisplayMode
+import io.github.fpqc.doxa.shared.reader.ReaderPageSpreadMode
+import io.github.fpqc.doxa.shared.reader.ReaderSettings
+import org.junit.Assert.assertEquals
 import org.junit.After
 import org.junit.Before
 import org.junit.Test
@@ -49,7 +53,7 @@ class PdfReaderPersistenceTest {
             textBoxRepository = textBoxRepository,
             highlightRepository = highlightRepository,
             onBookmarksChanged = {},
-            onSavePosition = { _, _, _ -> },
+            onSavePosition = { _, _, _, _ -> },
             onSidecarsCommitted = { _, _, _ -> },
         )
         val annotation = PdfAnnotation(
@@ -123,5 +127,58 @@ class PdfReaderPersistenceTest {
         coVerify(exactly = 1) {
             highlightRepository.saveHighlights(bookId, emptyList())
         }
+    }
+
+    @Test
+    fun `pdf progress counts the visible spread and refreshes when layout changes`() = runTest {
+        val bookId = "folder/book.pdf"
+        val saved = mutableListOf<Triple<Int, Int, Float>>()
+        val persistence = PdfReaderPersistence(
+            annotationRepository = mockk(relaxed = true),
+            textBoxRepository = mockk(relaxed = true),
+            highlightRepository = mockk(relaxed = true),
+            onBookmarksChanged = {},
+            onSavePosition = { _, page, total, progress ->
+                saved += Triple(page, total, progress)
+            },
+            onSidecarsCommitted = { _, _, _ -> },
+        )
+        fun snapshot(totalPages: Int, page: Int, spreadSettings: ReaderSettings) = PdfReaderSaveSnapshot(
+            bookId = bookId,
+            annotationSession = SharedPdfAnnotationSessionState(
+                bookId = bookId,
+                phase = SharedPdfAnnotationSessionPhase.READY,
+            ),
+            isDocumentReady = true,
+            initialRestorationComplete = true,
+            pdfUri = mockk(),
+            annotations = emptyMap(),
+            textBoxes = emptyList(),
+            highlights = emptyList(),
+            bookmarks = emptySet(),
+            totalPages = totalPages,
+            currentPage = page,
+            pendingRestorePage = null,
+            displayMode = PdfDisplayMode.PAGINATION,
+            spreadSettings = spreadSettings,
+        )
+        val twoPage = ReaderSettings(pageSpreadMode = ReaderPageSpreadMode.TWO_PAGE)
+        val singlePage = ReaderSettings(pageSpreadMode = ReaderPageSpreadMode.SINGLE)
+
+        persistence.save(snapshot(totalPages = 5, page = 2, spreadSettings = twoPage), force = false)
+        persistence.save(snapshot(totalPages = 5, page = 2, spreadSettings = twoPage), force = false)
+        persistence.save(snapshot(totalPages = 5, page = 2, spreadSettings = singlePage), force = false)
+        persistence.save(snapshot(totalPages = 10, page = 2, spreadSettings = singlePage), force = false)
+
+        assertEquals(3, saved.size)
+        assertEquals(2, saved[0].first)
+        assertEquals(5, saved[0].second)
+        assertEquals(80f, saved[0].third, 0.001f)
+        assertEquals(2, saved[1].first)
+        assertEquals(5, saved[1].second)
+        assertEquals(60f, saved[1].third, 0.001f)
+        assertEquals(2, saved[2].first)
+        assertEquals(10, saved[2].second)
+        assertEquals(30f, saved[2].third, 0.001f)
     }
 }

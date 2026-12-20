@@ -8689,8 +8689,8 @@ open class MainViewModel(application: Application) : AndroidViewModel(applicatio
         job.start()
     }
 
-    suspend fun savePdfReadingPosition(uri: Uri, page: Int, totalPages: Int) {
-        val progress = io.github.fpqc.doxa.shared.pdfReadingProgressPercentage(page, totalPages)
+    suspend fun savePdfReadingPosition(uri: Uri, page: Int, totalPages: Int, progressPercentage: Float) {
+        val progress = progressPercentage.coerceIn(0f, 100f)
         Timber.tag("PdfPositionDebug").i(
             "ViewModel: Save request triggered | Page: $page | Total: $totalPages | Progress: $progress | URI: ${uri.lastPathSegment}"
         )

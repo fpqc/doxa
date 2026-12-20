@@ -1,10 +1,26 @@
 package io.github.fpqc.doxa.shared
 
+import io.github.fpqc.doxa.shared.reader.ReaderPageSpreadMode
+import io.github.fpqc.doxa.shared.reader.ReaderSettings
 import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertSame
 
 class ReaderProgressMutationsTest {
+    @Test
+    fun `pdf progress counts the visible end only in paginated spreads`() {
+        val pair = ReaderSettings(pageSpreadMode = ReaderPageSpreadMode.TWO_PAGE)
+        val cover = pair.copy(pdfFirstPageStandaloneInSpread = true)
+        fun progress(page: Int, settings: ReaderSettings) =
+            pdfReadingProgressPercentage(page, 5, PdfDisplayMode.PAGINATION, settings)
+
+        assertEquals(80f, progress(2, pair), 0.001f)
+        assertEquals(60f, pdfReadingProgressPercentage(2, 5, PdfDisplayMode.VERTICAL_SCROLL, pair), 0.001f)
+        assertEquals(20f, progress(0, cover), 0.001f)
+        assertEquals(100f, progress(3, cover))
+        assertEquals(100f, progress(4, pair))
+    }
+
     @Test
     fun `pdf progress keeps Android page calculation and empty document fallback`() {
         assertEquals(50f, pdfReadingProgressPercentage(pageIndex = 1, totalPages = 4))

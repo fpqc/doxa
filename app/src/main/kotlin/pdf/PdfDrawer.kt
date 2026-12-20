@@ -100,6 +100,8 @@ import io.github.fpqc.doxa.shared.ReaderTheme
 import io.github.fpqc.doxa.shared.pdf.LegacyPdfPageBookmark
 import io.github.fpqc.doxa.shared.pdf.LegacyPdfPageBookmarkCodec
 import io.github.fpqc.doxa.shared.pdf.PdfReverseColorMode
+import io.github.fpqc.doxa.shared.pdfReadingProgressPercentage
+import io.github.fpqc.doxa.shared.reader.ReaderSettings
 import io.github.fpqc.doxa.shared.pdf.pdfThumbnailNeedsBakedPreserve
 import io.github.fpqc.doxa.shared.pdf.PdfDrawerCapabilities
 import io.github.fpqc.doxa.shared.pdf.PdfDrawerSection
@@ -298,6 +300,8 @@ private fun PdfTabsDrawerPage(
     activeTabBookId: String?,
     currentPage: Int,
     totalPages: Int,
+    displayMode: DisplayMode,
+    spreadSettings: ReaderSettings,
     isTopTabStripVisible: Boolean,
     onTabSelected: (String) -> Unit,
     onTabClosed: (String) -> Unit,
@@ -361,6 +365,8 @@ private fun PdfTabsDrawerPage(
                         isSelected = tab.bookId == activeTabBookId,
                         currentPage = currentPage,
                         totalPages = totalPages,
+                        displayMode = displayMode,
+                        spreadSettings = spreadSettings,
                         onTabSelected = onTabSelected,
                         onTabClosed = onTabClosed,
                         usePdfFileNameAsDisplayName = usePdfFileNameAsDisplayName
@@ -377,13 +383,20 @@ private fun PdfDrawerTabItem(
     isSelected: Boolean,
     currentPage: Int,
     totalPages: Int,
+    displayMode: DisplayMode,
+    spreadSettings: ReaderSettings,
     onTabSelected: (String) -> Unit,
     onTabClosed: (String) -> Unit,
     usePdfFileNameAsDisplayName: Boolean
 ) {
-    val progressPercent = remember(isSelected, currentPage, totalPages, tab.progressPercentage) {
+    val progressPercent = remember(
+        isSelected, currentPage, totalPages, tab.progressPercentage,
+        displayMode, spreadSettings.pageSpreadMode, spreadSettings.pdfFirstPageStandaloneInSpread,
+    ) {
         when {
-            isSelected && totalPages > 0 -> (((currentPage + 1).toFloat() / totalPages.toFloat()) * 100f)
+            isSelected && totalPages > 0 -> pdfReadingProgressPercentage(
+                currentPage, totalPages, displayMode, spreadSettings
+            )
                 .coerceIn(0f, 100f)
                 .toInt()
             else -> tab.progressPercentage
@@ -428,6 +441,8 @@ internal fun PdfNavigationDrawerContent(
     userHighlights: List<PdfUserHighlight>,
     currentPage: Int,
     totalPages: Int,
+    displayMode: DisplayMode = DisplayMode.PAGINATION,
+    spreadSettings: ReaderSettings = ReaderSettings(),
     virtualPages: List<VirtualPage> = emptyList(),
     isDrawerOpen: Boolean = true,
     isTabsEnabled: Boolean = false,
@@ -498,6 +513,8 @@ internal fun PdfNavigationDrawerContent(
                     activeTabBookId = activeTabBookId,
                     currentPage = currentPage,
                     totalPages = totalPages,
+                    displayMode = displayMode,
+                    spreadSettings = spreadSettings,
                     isTopTabStripVisible = isTopTabStripVisible,
                     onTabSelected = { bookId ->
                         if (bookId == activeTabBookId) {

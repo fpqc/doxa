@@ -1,11 +1,19 @@
 package io.github.fpqc.doxa.shared
 
-fun pdfReadingProgressPercentage(pageIndex: Int, totalPages: Int): Float {
-    return if (totalPages > 0) {
-        ((pageIndex + 1).toFloat() / totalPages.toFloat()) * 100f
-    } else {
-        0f
+import io.github.fpqc.doxa.shared.pdf.PdfSpreadLayout
+import io.github.fpqc.doxa.shared.reader.ReaderSettings
+
+fun pdfReadingProgressPercentage(
+    pageIndex: Int,
+    totalPages: Int,
+    displayMode: PdfDisplayMode = PdfDisplayMode.PAGINATION,
+    spreadSettings: ReaderSettings = ReaderSettings(),
+): Float {
+    if (totalPages <= 0) return 0f
+    if (displayMode == PdfDisplayMode.PAGINATION) {
+        return PdfSpreadLayout.progressPercent(pageIndex, totalPages, spreadSettings)
     }
+    return (pageIndex.coerceIn(0, totalPages - 1) + 1).toFloat() / totalPages * 100f
 }
 
 fun BookItem.withPdfReadingProgress(
