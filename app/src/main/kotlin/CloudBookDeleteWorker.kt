@@ -15,7 +15,7 @@ import io.github.fpqc.doxa.data.CloudBookDeleteIntentEntity
 import io.github.fpqc.doxa.data.CloudBookDeletePersistence
 import io.github.fpqc.doxa.data.DriveFile
 import io.github.fpqc.doxa.data.FirestoreRepository
-import io.github.fpqc.doxa.data.GoogleDriveRepository
+import io.github.fpqc.doxa.data.LegacyCloudRepository
 import io.github.fpqc.doxa.data.RecentFilesRepository
 import io.github.fpqc.doxa.data.claimedLocalGeneration
 import io.github.fpqc.doxa.data.matchesCloudBookLocalGeneration
@@ -48,7 +48,7 @@ class CloudBookDeleteWorker(
     workerParams: WorkerParameters,
 ) : CoroutineWorker(appContext, workerParams) {
 
-    private val driveRepository by lazy { GoogleDriveRepository() }
+    private val driveRepository by lazy { LegacyCloudRepository() }
     private val firestoreRepository by lazy { FirestoreRepository() }
     private val authRepository by lazy { AuthRepository(applicationContext) }
     private val recentFilesRepository by lazy { RecentFilesRepository(applicationContext) }

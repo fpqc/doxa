@@ -91,7 +91,7 @@ fun TtsSettingsSheet(
     // Android benchmark (TtsSettingsSheet): an OSS build without a usable BYOK key has no cloud
     // engine at all, so the sheet drops the engine switcher and the tabs entirely.
     val cloudAvailable = !androidTtsSettingsDeviceOnly(
-        isOssFlavor = BuildConfig.FLAVOR == "oss",
+        isOssFlavor = !BuildConfig.IS_PRO,
         byokCloudTtsAvailable = isByokCloudTtsAvailable(context),
     )
     val localTts = remember(context) { SharedMobileEpubTtsAdapter(context) }

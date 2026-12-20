@@ -580,7 +580,7 @@ fun PdfViewerScreen(
         savePdfBottomTools(context, sanitized)
     }
 
-    val isOss = BuildConfig.FLAVOR == "oss"
+    val isOss = !BuildConfig.IS_PRO
 
     val executeWithOcrCheck = remember(hasSelectedOcrLanguage, ownsPaneGlobals) {
         { action: () -> Unit ->
@@ -2914,7 +2914,7 @@ private fun PdfViewerScreenContent(
                         // too). No upsell when the user's own key covers
                         // definitions: the request routes through BYOK and
                         // never touches credits.
-                        if (BuildConfig.FLAVOR != "oss" && !isProUser && !isByokModelReady(context, AiFeature.DEFINE)) {
+                        if (BuildConfig.IS_PRO && !isProUser && !isByokModelReady(context, AiFeature.DEFINE)) {
                             showDictionaryUpsellDialog = true
                         } else {
                             selectedTextForAi = text
@@ -3103,7 +3103,7 @@ private fun PdfViewerScreenContent(
                 pageBitmap = null
 
                 @Suppress("KotlinConstantConditions")
-                if (BuildConfig.FLAVOR == "oss") {
+                if (!BuildConfig.IS_PRO) {
                     summarizeImageViaByok(base64Image)
                     return@withContext
                 }
@@ -3313,7 +3313,7 @@ private fun PdfViewerScreenContent(
             return
         }
         // BYOK TTS never spends credits, so it bypasses the balance gate.
-        if (BuildConfig.FLAVOR != "oss" && currentTtsMode == TtsPlaybackManager.TtsMode.CLOUD && !hasSpendableBalance(uiState.credits, uiState.walletMicros) && !isByokTtsReady(context)) {
+        if (BuildConfig.IS_PRO && currentTtsMode == TtsPlaybackManager.TtsMode.CLOUD && !hasSpendableBalance(uiState.credits, uiState.walletMicros) && !isByokTtsReady(context)) {
             showInsufficientCreditsDialog = true
             return
         }
@@ -4957,7 +4957,7 @@ private fun PdfViewerScreenOverlays(surfaceState: PdfViewerSurfaceState) {
             onGenerateSummary = { force ->
                 // No upsell when the user's own key covers summaries: the
                 // request routes through BYOK and never touches credits.
-                if (BuildConfig.FLAVOR != "oss" && !isProUser && !hasSpendableBalance(uiState.credits, uiState.walletMicros) && !isByokModelReady(context, AiFeature.SUMMARIZE)) {
+                if (BuildConfig.IS_PRO && !isProUser && !hasSpendableBalance(uiState.credits, uiState.walletMicros) && !isByokModelReady(context, AiFeature.SUMMARIZE)) {
                     showInsufficientCreditsDialog = true
                     showAiHubSheet = false
                 } else {
@@ -5986,7 +5986,7 @@ private fun PdfViewerDocumentSetup(
     var currentTtsMode by remember {
         mutableStateOf(
             io.github.fpqc.doxa.tts.loadTtsMode(context).let {
-                if (BuildConfig.FLAVOR == "oss" && !isByokCloudTtsAvailable(context)) TtsPlaybackManager.TtsMode.BASE else it
+                if (!BuildConfig.IS_PRO && !isByokCloudTtsAvailable(context)) TtsPlaybackManager.TtsMode.BASE else it
             }
         )
     }

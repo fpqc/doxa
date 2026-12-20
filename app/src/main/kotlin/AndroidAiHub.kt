@@ -149,7 +149,7 @@ fun AiHubBottomSheet(
                     modifier = Modifier.weight(2f)
                 )
                 Box(modifier = Modifier.weight(1f), contentAlignment = Alignment.CenterEnd) {
-                    if (BuildConfig.FLAVOR != "oss") {
+                    if (BuildConfig.IS_PRO) {
                         Surface(
                             color = MaterialTheme.colorScheme.tertiaryContainer,
                             shape = RoundedCornerShape(12.dp)
@@ -295,7 +295,7 @@ fun AiResultContentView(
                 modifier = Modifier.weight(1f).padding(end = 8.dp)
             )
 
-            val showUsageBadge = result?.isCacheHit == true || (BuildConfig.FLAVOR != "oss" && (result?.cost != null || isLoading))
+            val showUsageBadge = result?.isCacheHit == true || (BuildConfig.IS_PRO && (result?.cost != null || isLoading))
             if (result != null && showUsageBadge && (!result.summary.isNullOrBlank() || isLoading)) {
                 val cost = result.cost
                 val freeRemaining = result.freeRemaining

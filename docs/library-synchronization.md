@@ -1,6 +1,14 @@
 # Library synchronization
 
-This is a separate future project. The [library redesign](library-compact-rows.md) supplies the interface only. Its new buttons show “Sync is under construction”. Keep existing providers and user-owned originals intact when connecting the interface.
+## Delivery
+
+1. Android targets. **doxa-oss** stays the default. **doxa-libre** has its own application ID and excludes the OSS sources. Both use the free feature policy. The shared legacy cloud adapter is inert. Both debug manifests, resource sets, generated edition IDs and the architecture gate passed.
+2. SFTP for both online editions. Test against a disposable loopback server.
+3. Add Google Drive to OSS only. Keep its provider, authentication and dependencies in the OSS source set.
+
+## Design
+
+ The [library redesign](library-compact-rows.md) supplies the interface only. Its new buttons show “Sync is under construction”. Keep existing providers and user-owned originals intact when connecting the interface.
 
 **Sync the catalog automatically. Download book files on demand by default.** A reader can browse, search by title or author, organize shelves and see progress before downloading a book. Opening a remote title for the first time fetches the file and resumes at the saved location. Subsequent opens use the readable device copy, including in airplane mode.
 

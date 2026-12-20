@@ -57,7 +57,7 @@ suspend fun fetchAiDefinition(
     Timber.d("Fetching AI definition for: '$text'")
 
     @Suppress("KotlinConstantConditions")
-    if (BuildConfig.FLAVOR == "oss") {
+    if (!BuildConfig.IS_PRO) {
         if (BuildConfig.IS_OFFLINE) {
             onError(context.getString(R.string.error_network_check_connection))
             onFinish()
@@ -623,7 +623,7 @@ suspend fun fetchRecap(
     }
 
     @Suppress("KotlinConstantConditions")
-    if (BuildConfig.FLAVOR == "oss") {
+    if (!BuildConfig.IS_PRO) {
         if (BuildConfig.IS_OFFLINE) {
             onError(context.getString(R.string.error_network_recap))
             onFinish()

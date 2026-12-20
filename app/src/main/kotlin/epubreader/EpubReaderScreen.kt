@@ -583,7 +583,7 @@ internal fun EpubReaderHost(
             // Smart Dictionary is Pro-only (worker enforces it too). No
             // upsell when the user's own key covers definitions: the request
             // routes through BYOK and never touches credits.
-            if (BuildConfig.FLAVOR != "oss" && !isProUser && !isByokModelReady(context, AiFeature.DEFINE)) {
+            if (BuildConfig.IS_PRO && !isProUser && !isByokModelReady(context, AiFeature.DEFINE)) {
                 showDictionaryUpsellDialog = true
             } else {
                 dictTools.selectedTextForAi = word
@@ -1512,7 +1512,7 @@ internal fun EpubReaderHost(
     fun startTts() {
         if (listenUi.readAloudBlocked) return
         // BYOK TTS never spends credits, so it bypasses the balance gate.
-        if (BuildConfig.FLAVOR != "oss" && prefs.currentTtsMode == TtsPlaybackManager.TtsMode.CLOUD && !hasSpendableBalance(credits, walletMicros) && !isByokTtsReady(context)) {
+        if (BuildConfig.IS_PRO && prefs.currentTtsMode == TtsPlaybackManager.TtsMode.CLOUD && !hasSpendableBalance(credits, walletMicros) && !isByokTtsReady(context)) {
             navigation.showInsufficientCreditsDialog = true
             return
         }
@@ -1572,7 +1572,7 @@ internal fun EpubReaderHost(
     ) {
         if (listenUi.readAloudBlocked) return
         // BYOK TTS never spends credits, so it bypasses the balance gate.
-        if (BuildConfig.FLAVOR != "oss" && prefs.currentTtsMode == TtsPlaybackManager.TtsMode.CLOUD && !hasSpendableBalance(credits, walletMicros) && !isByokTtsReady(context)) {
+        if (BuildConfig.IS_PRO && prefs.currentTtsMode == TtsPlaybackManager.TtsMode.CLOUD && !hasSpendableBalance(credits, walletMicros) && !isByokTtsReady(context)) {
             navigation.showInsufficientCreditsDialog = true
             return
         }
@@ -3224,7 +3224,7 @@ internal fun EpubReaderHost(
         val handleGenerateSummary: (Boolean) -> Unit = { force ->
             // No upsell when the user's own key covers summaries: the
             // request routes through BYOK and never touches credits.
-            if (BuildConfig.FLAVOR != "oss" && !isProUser && !hasSpendableBalance(credits, walletMicros) && !isByokModelReady(context, AiFeature.SUMMARIZE)) {
+            if (BuildConfig.IS_PRO && !isProUser && !hasSpendableBalance(credits, walletMicros) && !isByokModelReady(context, AiFeature.SUMMARIZE)) {
                 navigation.showInsufficientCreditsDialog = true
                 showAiHubSheet = false
             } else {
@@ -3342,7 +3342,7 @@ internal fun EpubReaderHost(
         val handleGenerateRecap: () -> Unit = {
             // No upsell when the user's own key covers recaps: the request
             // routes through BYOK and never touches credits.
-            if (BuildConfig.FLAVOR != "oss" && !hasSpendableBalance(credits, walletMicros) && !isByokModelReady(context, AiFeature.RECAP)) {
+            if (BuildConfig.IS_PRO && !hasSpendableBalance(credits, walletMicros) && !isByokModelReady(context, AiFeature.RECAP)) {
                 navigation.showInsufficientCreditsDialog = true
                 showAiHubSheet = false
             } else {

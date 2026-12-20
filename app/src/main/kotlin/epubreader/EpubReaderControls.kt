@@ -1212,7 +1212,7 @@ fun TtsOverlayControls(
                                 )
                             }
 
-                            if (BuildConfig.FLAVOR != "oss" && activeMode == io.github.fpqc.doxa.tts.TtsPlaybackManager.TtsMode.CLOUD) {
+                            if (BuildConfig.IS_PRO && activeMode == io.github.fpqc.doxa.tts.TtsPlaybackManager.TtsMode.CLOUD) {
                                 Surface(
                                     color = MaterialTheme.colorScheme.tertiaryContainer,
                                     shape = RoundedCornerShape(8.dp)
@@ -1265,7 +1265,7 @@ fun TtsOverlayControls(
                     // Spend-guard notice (rate-limit countdown / daily cap) and the
                     // live session-spend line for the USD wallet. Compact by design:
                     // one caption row, no extra sections.
-                    val isCloudSpendable = BuildConfig.FLAVOR != "oss" && activeMode == io.github.fpqc.doxa.tts.TtsPlaybackManager.TtsMode.CLOUD
+                    val isCloudSpendable = BuildConfig.IS_PRO && activeMode == io.github.fpqc.doxa.tts.TtsPlaybackManager.TtsMode.CLOUD
                     val spendGuard = remember(ttsState.errorMessage) { parseSpendGuardSentinel(ttsState.errorMessage) }
                     if (spendGuard != null && isCloudSpendable) {
                         Surface(

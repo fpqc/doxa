@@ -438,7 +438,7 @@ internal fun savePdfLocalExcludeImages(context: Context, bookId: String, exclude
 }
 
 internal fun loadUseOnlineDict(context: Context): Boolean {
-    @Suppress("KotlinConstantConditions") if (BuildConfig.FLAVOR == "oss" && BuildConfig.IS_OFFLINE) return false
+    @Suppress("KotlinConstantConditions") if (!BuildConfig.IS_PRO && BuildConfig.IS_OFFLINE) return false
     // Android benchmark: Smart AI is the default engine. The shared module owns
     // the persisted copy so the selection menu and this sheet always agree.
     return loadAndroidReaderLookupUsesAiDictionary(context)

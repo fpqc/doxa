@@ -1029,7 +1029,7 @@ fun PdfBottomBar(
                         }
                     }
 
-                if (BuildConfig.FLAVOR != "oss" && showBubbleZoom) {
+                if (BuildConfig.IS_PRO && showBubbleZoom) {
                     TooltipIconButton(
                         text = if (isBubbleZoomModeActive) stringResource(R.string.action_exit_smart_zoom) else stringResource(R.string.action_smart_comic_zoom),
                         description = stringResource(R.string.desc_toggle_smart_comic_zoom),

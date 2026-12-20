@@ -9,7 +9,7 @@ import io.github.fpqc.doxa.data.CloudflareRepository
 import io.github.fpqc.doxa.data.FeedbackRepository
 import io.github.fpqc.doxa.data.FirestoreRepository
 import io.github.fpqc.doxa.data.FontsRepository
-import io.github.fpqc.doxa.data.GoogleDriveRepository
+import io.github.fpqc.doxa.data.LegacyCloudRepository
 import io.github.fpqc.doxa.data.RecentFilesRepository
 import io.github.fpqc.doxa.data.RemoteConfigRepository
 import io.github.fpqc.doxa.epub.EpubParser
@@ -51,7 +51,7 @@ internal class AndroidAppGraph(context: Context) {
     val pdfHighlightRepository by lazy { PdfHighlightRepository(context) }
     val pdfAnnotationRepository by lazy { PdfAnnotationRepository(context) }
     val firestoreRepository = FirestoreRepository()
-    val googleDriveRepository = GoogleDriveRepository()
+    val googleDriveRepository = LegacyCloudRepository()
     val cloudflareRepository = CloudflareRepository()
     val remoteConfigRepository = RemoteConfigRepository()
     val feedbackRepository = FeedbackRepository(context)

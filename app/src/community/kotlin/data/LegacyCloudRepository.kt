@@ -29,7 +29,7 @@ data class ShelfMetadata(
     val legacyDocumentId: String = ""
 )
 
-class GoogleDriveRepository {
+class LegacyCloudRepository {
 
     fun hasDrivePermissions(context: Context): Boolean {
         return false
@@ -44,7 +44,7 @@ class GoogleDriveRepository {
     }
 
     suspend fun getFilesOrThrow(accessToken: String): DriveFileList {
-        return getFiles(accessToken) ?: error("Drive is unavailable in the OSS build")
+        return getFiles(accessToken) ?: error("Legacy cloud sync is disabled")
     }
 
     suspend fun uploadAnnotationFile(accessToken: String, bookId: String, file: File): DriveFile? {
@@ -134,7 +134,7 @@ class GoogleDriveRepository {
         operationId: String? = null,
         correlationId: String? = null,
     ) {
-        throw UnsupportedOperationException("Drive is unavailable in the OSS build")
+        throw UnsupportedOperationException("Legacy cloud sync is disabled")
     }
 
     suspend fun downloadFile(accessToken: String, fileId: String, destination: File): Boolean {
@@ -151,7 +151,7 @@ class GoogleDriveRepository {
 
     suspend fun deleteDriveFileOrThrow(accessToken: String, fileId: String) {
         check(deleteDriveFile(accessToken, fileId)) {
-            "Drive is unavailable in the OSS build"
+            "Legacy cloud sync is disabled"
         }
     }
 

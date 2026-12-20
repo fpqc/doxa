@@ -7,7 +7,7 @@ import io.github.fpqc.doxa.shared.SharedSettingsPlatform
 
 fun androidSettingsHubInput(
     uiState: ReaderScreenState,
-    isOssBuild: Boolean = BuildConfig.FLAVOR == "oss",
+    isOssBuild: Boolean = !BuildConfig.IS_PRO,
     isOfflineBuild: Boolean = BuildConfig.IS_OFFLINE,
     isDebugBuild: Boolean = BuildConfig.DEBUG,
     hideReaderAi: Boolean = false,

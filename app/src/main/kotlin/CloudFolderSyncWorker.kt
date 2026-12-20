@@ -26,7 +26,7 @@ import io.github.fpqc.doxa.data.CloudFolderSafScanner
 import io.github.fpqc.doxa.data.CloudFolderSyncRepository
 import io.github.fpqc.doxa.data.CloudFolderManifestCodec
 import io.github.fpqc.doxa.data.FirestoreRepository
-import io.github.fpqc.doxa.data.GoogleDriveRepository
+import io.github.fpqc.doxa.data.LegacyCloudRepository
 import io.github.fpqc.doxa.data.planCloudFolderGarbageCollection
 import io.github.fpqc.doxa.shared.CloudFolderManifest
 import io.github.fpqc.doxa.shared.CloudFolderMaterializationMode
@@ -151,7 +151,7 @@ class CloudFolderSyncWorker(
     // These repositories touch Google/Firebase SDK state during construction.
     // Keep them lazy so a disabled or stale worker can exit before requiring
     // an initialized Firebase app (and before doing any network setup).
-    private val driveRepository by lazy { GoogleDriveRepository() }
+    private val driveRepository by lazy { LegacyCloudRepository() }
     private val firestoreRepository by lazy { FirestoreRepository() }
     /** Set once per WorkManager request; included in every detailed event. */
     private var activeOperationId: String = "none"

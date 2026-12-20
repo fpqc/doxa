@@ -30,7 +30,7 @@ fun FontsScreen(viewModel: MainViewModel, onBackClick: () -> Unit) {
     val uiState by viewModel.uiState.collectAsStateWithLifecycle()
     val context = LocalContext.current
     val sharedFonts = remember(fonts) { fonts.toSharedCustomFontItems() }
-    val showGoogleFontsOption = !(BuildConfig.FLAVOR == "oss" && BuildConfig.IS_OFFLINE)
+    val showGoogleFontsOption = !(!BuildConfig.IS_PRO && BuildConfig.IS_OFFLINE)
     val pickFontLauncher = rememberFilePickerLauncher(viewModel::importFonts)
     val fontMimeTypes = remember { supportedFontMimeTypes() }
 

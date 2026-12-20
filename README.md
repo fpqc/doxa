@@ -70,6 +70,8 @@ Build either optimized release from the repository root. Both use R8 and resourc
 
 | Android variant | Gradle command | APK directory |
 | --- | --- | --- |
+| Libre release | `./gradlew :app:assembleLibreRelease` | `app/build/outputs/renamed-apk/libreRelease/` |
+| Libre debug | `./gradlew :app:assembleLibreDebug` | `app/build/outputs/renamed-apk/libreDebug/` |
 | OSS release | `./gradlew :app:assembleOssRelease` | `app/build/outputs/renamed-apk/ossRelease/` |
 | OSS offline release | `./gradlew :app:assembleOssReleaseOffline` | `app/build/outputs/renamed-apk/ossReleaseOffline/` |
 | OSS debug | `./gradlew :app:assembleOssDebug` | `app/build/outputs/renamed-apk/ossDebug/` |
@@ -90,6 +92,8 @@ MYAPP_RELEASE_KEY_PASSWORD=your-key-password
 Verify the APK with `apksigner verify --print-certs <signed.apk>` from Android SDK Build Tools. Install it with `adb install -r <signed.apk>`, then open an EPUB to check the optimized reader.
 
 ### Moving from the original Doxa Android install
+
+The default **doxa-oss** edition keeps the existing package. **doxa-libre** uses `io.github.fpqc.doxa.libre` for independent installation and F-Droid packaging. Libre excludes the OSS source set and Google Drive integration. Both editions share the free feature policy. Drive for OSS is planned for phase 3.
 
 Android installs `io.github.fpqc.doxa` beside `com.oss.doxa`. Keep the old installation until you have checked the new library.
 

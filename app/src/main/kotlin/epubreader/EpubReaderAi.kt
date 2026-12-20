@@ -81,7 +81,7 @@ suspend fun summarizeBookContent(
     Timber.d("Starting summarization for content of length: ${content.length}")
 
     @Suppress("KotlinConstantConditions")
-    if (BuildConfig.FLAVOR == "oss") {
+    if (!BuildConfig.IS_PRO) {
         if (BuildConfig.IS_OFFLINE) {
             onError(context.getString(R.string.ai_error_offline_oss))
             onFinish()

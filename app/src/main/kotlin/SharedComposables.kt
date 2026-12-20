@@ -170,7 +170,7 @@ import kotlin.math.pow
 import kotlin.math.roundToInt
 
 internal fun legalLinksForAndroidFlavor(flavor: String = BuildConfig.FLAVOR): SharedLegalLinks {
-    val profile = if (flavor == "oss") SharedLegalProfile.OSS else SharedLegalProfile.STANDARD
+    val profile = if (flavor == "oss" || flavor == "libre") SharedLegalProfile.OSS else SharedLegalProfile.STANDARD
     return sharedLegalLinksForProfile(profile)
 }
 
@@ -608,7 +608,7 @@ private fun SharedText.resolveAndroidText(context: Context): String {
 @Composable
 fun AboutDialog(onDismiss: () -> Unit) {
     val uriHandler = LocalUriHandler.current
-    val isOss = BuildConfig.FLAVOR == "oss"
+    val isOss = !BuildConfig.IS_PRO
     io.github.fpqc.doxa.shared.ui.SharedAndroidAboutDialog(
         strings = io.github.fpqc.doxa.shared.ui.SharedAndroidAboutStrings(
             appName = stringResource(R.string.about_app_name),

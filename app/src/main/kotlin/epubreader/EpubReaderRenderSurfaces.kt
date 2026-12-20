@@ -368,7 +368,7 @@ internal fun EpubRenderState.EpubReaderRenderSurfaces(
                                         }
                                     },
                                     isProUser = isProUser,
-                                    isOss = BuildConfig.FLAVOR == "oss",
+                                    isOss = !BuildConfig.IS_PRO,
                                     onShowDictionaryUpsellDialog = {
                                         showDictionaryUpsellDialog = true
                                     },
@@ -566,7 +566,7 @@ internal fun EpubRenderState.EpubReaderRenderSurfaces(
                                     }
                                 },
                                 isProUser = isProUser,
-                                isOss = BuildConfig.FLAVOR == "oss",
+                                isOss = !BuildConfig.IS_PRO,
                                 onShowDictionaryUpsellDialog = {
                                     showDictionaryUpsellDialog = true
                                 },

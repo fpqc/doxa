@@ -86,20 +86,24 @@ android {
         }
         buildConfigField("boolean", "IS_PRO", "false")
         buildConfigField("boolean", "IS_OFFLINE", "false")
+        buildConfigField("String", "AI_WORKER_URL", "\"\"")
+        buildConfigField("String", "VERIFIER_WORKER_URL", "\"\"")
+        buildConfigField("String", "FEEDBACK_WORKER_URL", "\"\"")
+        buildConfigField("String", "TTS_WORKER_URL", "\"\"")
     }
 
     flavorDimensions += "version"
     productFlavors {
-        create("oss") {
-            dimension = "version"
-            versionNameSuffix = "-oss"
-            buildConfigField("String", "AI_WORKER_URL", "\"\"")
-            buildConfigField("String", "VERIFIER_WORKER_URL", "\"\"")
-            buildConfigField("String", "FEEDBACK_WORKER_URL", "\"\"")
-            buildConfigField("boolean", "IS_PRO", "false")
-            buildConfigField("String", "TTS_WORKER_URL", "\"\"")
+        listOf("oss", "libre").forEach { edition ->
+            create(edition) {
+                dimension = "version"
+                versionNameSuffix = "-$edition"
+                if (edition == "libre") applicationIdSuffix = ".libre"
+                else isDefault = true
+            }
         }
     }
+    sourceSets.getByName("main").kotlin.srcDir("src/community/kotlin")
 
     packaging {
         jniLibs {

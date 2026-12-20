@@ -257,14 +257,14 @@ internal fun isByokModelReady(context: Context, feature: AiFeature): Boolean {
 @Suppress("KotlinConstantConditions")
 fun areReaderAiFeaturesEnabled(context: Context): Boolean {
     if (loadHideReaderAiFeatures(context)) return false
-    if (BuildConfig.FLAVOR != "oss") return true
+    if (BuildConfig.IS_PRO) return true
     return !BuildConfig.IS_OFFLINE && hasAiByokKey(context)
 }
 
 @Suppress("KotlinConstantConditions")
 fun isByokCloudTtsAvailable(context: Context): Boolean {
     val settings = loadAiByokSettings(context)
-    return BuildConfig.FLAVOR == "oss" &&
+    return !BuildConfig.IS_PRO &&
             !BuildConfig.IS_OFFLINE &&
             settings.isAnyByokTtsAvailable
 }

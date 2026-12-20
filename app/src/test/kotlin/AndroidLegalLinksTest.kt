@@ -7,6 +7,7 @@ class AndroidLegalLinksTest {
     @Test
     fun `android oss flavor maps to oss legal pages`() {
         val links = legalLinksForAndroidFlavor("oss")
+        org.junit.Assert.assertEquals(links, legalLinksForAndroidFlavor("libre"))
 
         assertTrue(links.privacyPolicyUrl.endsWith("/oss-privacy-policy.html"))
         assertTrue(links.termsUrl.endsWith("/oss-terms-of-service.html"))

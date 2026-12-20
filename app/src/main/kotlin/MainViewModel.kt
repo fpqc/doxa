@@ -66,7 +66,6 @@ import io.github.fpqc.doxa.data.FeedbackRepository
 import io.github.fpqc.doxa.data.FirestoreRepository
 import io.github.fpqc.doxa.data.FontMetadata
 import io.github.fpqc.doxa.data.FontsRepository
-import io.github.fpqc.doxa.data.GoogleDriveRepository
 import io.github.fpqc.doxa.data.LocalSyncUtils
 import io.github.fpqc.doxa.data.PurchaseEntity
 import io.github.fpqc.doxa.data.PERSISTED_URI_GRANT_FLAGS
@@ -490,7 +489,7 @@ open class MainViewModel(application: Application) : AndroidViewModel(applicatio
     }
 
     private fun getOrInitSpeechBubbleDetector(context: Context): ISpeechBubbleDetector? {
-        if (speechBubbleDetector == null && BuildConfig.FLAVOR != "oss") {
+        if (speechBubbleDetector == null && BuildConfig.IS_PRO) {
             val modelFile = File(context.getExternalFilesDir(null), "manga_speech_bubble_v3.ort")
             if (modelFile.exists()) {
                 try {

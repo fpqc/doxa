@@ -181,7 +181,7 @@ internal class EpubReaderReadingPrefsState(private val context: Context) {
     var isPageTurnAnimationEnabled by mutableStateOf(loadPageTurnAnimationSetting(context))
     var currentTtsMode by mutableStateOf(
         loadTtsMode(context).let {
-            if (BuildConfig.FLAVOR == "oss" && !isByokCloudTtsAvailable(context)) TtsPlaybackManager.TtsMode.BASE else it
+            if (!BuildConfig.IS_PRO && !isByokCloudTtsAvailable(context)) TtsPlaybackManager.TtsMode.BASE else it
         }
     )
     // Perception lines are a global overlay and never enter a layout signature.

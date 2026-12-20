@@ -1,6 +1,6 @@
 package io.github.fpqc.doxa
 
-internal val isModBuild: Boolean get() = BuildConfig.FLAVOR == "oss"
+internal val isModBuild: Boolean get() = !BuildConfig.IS_PRO
 
 internal const val KEY_RENDER_MODE = "render_mode"
 internal const val KEY_FOLDER_SYNC_ENABLED = "folder_sync_enabled"
