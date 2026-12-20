@@ -7579,7 +7579,6 @@ private fun androidx.compose.foundation.layout.BoxWithConstraintsScope.PdfViewer
     val totalDisplayPages = surfaceState.totalDisplayPages
     val pagerState = surfaceState.pagerState
     val verticalReaderState = surfaceState.verticalReaderState
-    var isPageSliderVisible by surfaceState.isPageSliderVisible
     var isEditMode by surfaceState.isEditMode
     val startTtsWithPermissionCheck = surfaceState.startTtsWithPermissionCheck
     val activeDocumentRenderKey = surfaceState.activeDocumentRenderKey
@@ -7770,7 +7769,7 @@ private fun androidx.compose.foundation.layout.BoxWithConstraintsScope.PdfViewer
                                 (currentPageScale == 1f || (isScrollLocked && displayMode == DisplayMode.PAGINATION)) &&
                                     !isTtsPlayingOrLoading &&
                                     !searchState.isSearchActive &&
-                                    !isPageSliderVisible &&
+                                    !surfaceState.pdfSliderChromeVisible &&
                                     paginationDraggingBoxId == null
                             LaunchedEffect(
                                 paginationUserScrollEnabled,
@@ -7782,7 +7781,7 @@ private fun androidx.compose.foundation.layout.BoxWithConstraintsScope.PdfViewer
                                     "pag.userScrollEnabled=$paginationUserScrollEnabled " +
                                         "pageScale=${currentPageScale.diagF()} scale=${currentActiveScale.diagF()} " +
                                         "locked=$isScrollLocked tts=$isTtsPlayingOrLoading " +
-                                        "search=${searchState.isSearchActive} slider=$isPageSliderVisible " +
+                                        "search=${searchState.isSearchActive} slider=${surfaceState.pdfSliderChromeVisible} " +
                                         "dragging=${paginationDraggingBoxId != null} pagerPage=${pagerState.currentPage}"
                                 )
                             }
@@ -11637,14 +11636,13 @@ private fun PdfViewerPaginationPage(
     val currentPaginationDisplayPage = surfaceState.currentPaginationDisplayPage
     val detectSpeechBubblesForPage = surfaceState.detectSpeechBubblesForPage
     val isAnnotationHit = surfaceState.isAnnotationHit
-    val onPaginationPreSingleTap: (Offset) -> Boolean = { tapOffset ->
+    val onPaginationPreSingleTap: (Offset, Float) -> Boolean = { tapOffset, pageLeft ->
         val canTurnPagesByTap = tapToNavigateEnabled &&
             (currentPageScale <= 1.02f || isScrollLocked)
 
         if (!canTurnPagesByTap) {
             false
         } else {
-            val oneQuarterWidthPx = boxMaxWidthFloat / 4f
             suspend fun turnPager(targetPage: Int) {
                 if (targetPage != pagerState.currentPage) {
                     // Android-benchmark realistic turn: single-step manual turns snap
@@ -11656,37 +11654,11 @@ private fun PdfViewerPaginationPage(
                     }
                 }
             }
-            when {
-                tapOffset.x < oneQuarterWidthPx -> {
-                    coroutineScope.launch {
-                        val targetPage =
-                            if (rightToLeftPagination) {
-                                (pagerState.currentPage + 1).coerceAtMost(pagerState.pageCount - 1)
-                            } else {
-                                (pagerState.currentPage - 1).coerceAtLeast(0)
-                            }
-                        turnPager(targetPage)
-                    }
-                    true
-                }
-
-                tapOffset.x > (boxMaxWidthFloat - oneQuarterWidthPx) -> {
-                    coroutineScope.launch {
-                        val targetPage =
-                            if (rightToLeftPagination) {
-                                (pagerState.currentPage - 1).coerceAtLeast(0)
-                            } else {
-                                (pagerState.currentPage + 1).coerceAtMost(
-                                    pagerState.pageCount - 1
-                                )
-                            }
-                        turnPager(targetPage)
-                    }
-                    true
-                }
-
-                else -> false
+            val step = pdfTapStep(tapOffset.x, pageLeft, boxMaxWidthFloat, rightToLeftPagination)
+            if (step != 0) coroutineScope.launch {
+                turnPager((pagerState.currentPage + step).coerceIn(0, (pagerState.pageCount - 1).coerceAtLeast(0)))
             }
+            step != 0
         }
     }
 
@@ -12541,7 +12513,11 @@ private fun PdfViewerPaginationPage(
         ),
         showAllTextHighlights = showAllTextHighlights,
         onHighlightLoading = { /* no-op for paginated mode */ },
-        onPreSingleTap = onPaginationPreSingleTap,
+        onPreSingleTap = { local ->
+            // Child hit testing uses page coordinates. Navigation zones span the entire reader.
+            val pageLeft = spreadCameraProvider?.invoke()?.pageLeftInRow ?: 0f
+            onPaginationPreSingleTap(local, pageLeft)
+        },
         onSingleTap = { _ -> onSingleTapStable() },
         onRichTextTap = onRichTextTapForBoxes,
         isProUser = isProUser,
