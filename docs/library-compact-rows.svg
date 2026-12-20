@@ -1,6 +1,6 @@
 <svg xmlns="http://www.w3.org/2000/svg" xmlns:xlink="http://www.w3.org/1999/xlink" width="1320" height="1012" viewBox="0 0 1320 1012" font-family="Segoe UI, Roboto, Arial, sans-serif" role="img" aria-labelledby="title desc">
 <title id="title">Doxa library and bottom navigation</title>
-<desc id="desc">The compact library, More menu and four customizable shortcuts in Library settings.</desc>
+<desc id="desc">Local books have no storage icon. Two remote books are available offline, one is available to download, one is downloading and one needs attention. More opens Library settings, where four shortcuts can be customized.</desc>
 <defs>
 <clipPath id="phone">
 <rect width="400" height="904" rx="28"/>
@@ -44,9 +44,6 @@
 <text x="64" y="18" font-size="16" fill="#fff2e7" font-weight="600" text-anchor="start">The Odyssey</text>
 <text x="64" y="40" font-size="14" fill="#fff2e7" font-weight="400" text-anchor="start">Homer</text>
 <text x="64" y="60" font-size="13" fill="#d4c4b8" font-weight="400" text-anchor="start">34% complete</text>
-<g transform="translate(333.5 21.5)">
-<path transform="scale(0.875)" d="M5 10L10 15L19 5M5 20H19" fill="none" stroke="#d4c4b8" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"/>
-</g>
 <g transform="translate(170.5 3.5)">
 <path transform="scale(0.7083333333333334)" d="M8 3H16L15 11L19 15H5L9 11ZM12 15V22" fill="none" stroke="#ffb974" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"/>
 </g>
@@ -58,7 +55,7 @@
 <text x="64" y="18" font-size="16" fill="#fff2e7" font-weight="600" text-anchor="start">Pride and Prejudice</text>
 <text x="64" y="40" font-size="14" fill="#fff2e7" font-weight="400" text-anchor="start">Jane Austen</text>
 <text x="64" y="60" font-size="13" fill="#d4c4b8" font-weight="400" text-anchor="start">5% complete</text>
-<g transform="translate(333.5 21.5)">
+<g transform="translate(333.5 21.5)" aria-label="Available offline">
 <path transform="scale(0.875)" d="M5 10L10 15L19 5M5 20H19" fill="none" stroke="#d4c4b8" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"/>
 </g>
 </g>
@@ -69,9 +66,6 @@
 <text x="64" y="18" font-size="16" fill="#fff2e7" font-weight="600" text-anchor="start">The Time Machine</text>
 <text x="64" y="40" font-size="14" fill="#fff2e7" font-weight="400" text-anchor="start">H. G. Wells</text>
 <text x="64" y="60" font-size="13" fill="#d4c4b8" font-weight="400" text-anchor="start">82% complete</text>
-<g transform="translate(333.5 21.5)">
-<path transform="scale(0.875)" d="M5 10L10 15L19 5M5 20H19" fill="none" stroke="#d4c4b8" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"/>
-</g>
 </g>
 <g transform="translate(16 384)">
 <rect x="0" y="0" width="48" height="70" rx="3" fill="#3f5136"/>
@@ -80,9 +74,6 @@
 <text x="64" y="18" font-size="16" fill="#fff2e7" font-weight="600" text-anchor="start">Frankenstein</text>
 <text x="64" y="40" font-size="14" fill="#fff2e7" font-weight="400" text-anchor="start">Mary Shelley</text>
 <text x="64" y="60" font-size="13" fill="#d4c4b8" font-weight="400" text-anchor="start">Finished</text>
-<g transform="translate(333.5 21.5)">
-<path transform="scale(0.875)" d="M5 10L10 15L19 5M5 20H19" fill="none" stroke="#d4c4b8" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"/>
-</g>
 </g>
 <g transform="translate(16 470)">
 <rect x="0" y="0" width="48" height="70" rx="3" fill="#dd9d6c"/>
@@ -91,7 +82,7 @@
 <text x="64" y="18" font-size="16" fill="#fff2e7" font-weight="600" text-anchor="start">A Room with a View</text>
 <text x="64" y="40" font-size="14" fill="#fff2e7" font-weight="400" text-anchor="start">E. M. Forster</text>
 <text x="64" y="60" font-size="13" fill="#d4c4b8" font-weight="400" text-anchor="start">12% complete</text>
-<g transform="translate(333.5 21.5)">
+<g transform="translate(333.5 21.5)" aria-label="Available offline">
 <path transform="scale(0.875)" d="M5 10L10 15L19 5M5 20H19" fill="none" stroke="#d4c4b8" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"/>
 </g>
 </g>
@@ -102,7 +93,7 @@
 <text x="64" y="18" font-size="16" fill="#fff2e7" font-weight="600" text-anchor="start">The Moonstone</text>
 <text x="64" y="40" font-size="14" fill="#fff2e7" font-weight="400" text-anchor="start">Wilkie Collins</text>
 <text x="64" y="60" font-size="13" fill="#d4c4b8" font-weight="400" text-anchor="start">Not started</text>
-<g transform="translate(333.5 21.5)">
+<g transform="translate(333.5 21.5)" aria-label="Download">
 <path transform="scale(0.875)" d="M12 3V15M7 10L12 15L17 10M4 17V21H20V17" fill="none" stroke="#ffb974" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"/>
 </g>
 </g>
@@ -114,8 +105,9 @@
 <text x="64" y="32" font-size="16" fill="#fff2e7" font-weight="600" text-anchor="start">Under the Sea</text>
 <text x="64" y="50" font-size="14" fill="#fff2e7" font-weight="400" text-anchor="start">Jules Verne</text>
 <text x="64" y="67" font-size="13" fill="#d4c4b8" font-weight="400" text-anchor="start">Not started</text>
-<g transform="translate(333.5 21.5)">
-<path transform="scale(0.875)" d="M12 3V15M7 10L12 15L17 10M4 17V21H20V17" fill="none" stroke="#ffb974" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"/>
+<g transform="translate(333.5 21.5)" aria-label="Downloading, 65%">
+<circle cx="10.5" cy="10.5" r="8" fill="none" stroke="#59483c" stroke-width="2.4"/>
+<circle cx="10.5" cy="10.5" r="8" fill="none" stroke="#ffb974" stroke-width="2.4" stroke-linecap="round" stroke-dasharray="32.67 50.27" transform="rotate(-90 10.5 10.5)"/>
 </g>
 </g>
 <g transform="translate(16 728)">
@@ -125,8 +117,8 @@
 <text x="64" y="18" font-size="16" fill="#fff2e7" font-weight="600" text-anchor="start">The Secret Garden</text>
 <text x="64" y="40" font-size="14" fill="#fff2e7" font-weight="400" text-anchor="start">Frances Hodgson Burnett</text>
 <text x="64" y="60" font-size="13" fill="#d4c4b8" font-weight="400" text-anchor="start">Not started</text>
-<g transform="translate(333.5 21.5)">
-<path transform="scale(0.875)" d="M12 3V15M7 10L12 15L17 10M4 17V21H20V17" fill="none" stroke="#ffb974" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"/>
+<g transform="translate(333.5 21.5)" aria-label="Download failed, retry">
+<path d="M10.5 2 L20 18 H1 Z M10.5 8 V12 M10.5 15 V15.2" fill="none" stroke="#ffb4ab" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"/>
 </g>
 </g>
 </g>

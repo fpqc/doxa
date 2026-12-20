@@ -1,10 +1,12 @@
 # Home, Library and compact rows
 
-Design proposal for Android. No layout or navigation changes have shipped with this note.
+Design proposal for Android. The layout, navigation and [library synchronization](#library-synchronization) changes below are proposals.
 
 ![Three Doxa screens showing eight compact book rows, the More sheet and the bottom navigation editor with More locked in fifth place](library-compact-rows.svg)
 
 [Open the full-size mockup](library-compact-rows.svg). From Library, tap **More → Library settings → Bottom navigation** to change the first four shortcuts. The preview shows the default order.
+
+In the mockup, *The Odyssey*, *The Time Machine* and *Frankenstein* are local books. Only *Pride and Prejudice* and *A Room with a View* have checkmarks because they also have a remote source and are readable offline. The last three rows show a book ready to download, a download in progress and a failed download. The pin beside *The Odyssey* is independent of storage.
 
 ## Bottom navigation
 
@@ -45,10 +47,61 @@ On the Pixel 8 Pro in Test, Play Books showed the same five uploads in small gri
 | Row | Flat background with a narrow gap | Minimum 86 dp, no extra card gap. Allow growth for larger fonts. |
 | Cover | About 48 × 69 dp, 16 dp from the leading edge | Fit the art inside 48 × 70 dp with 8 dp above and below. Keep the placeholder the same size. |
 | Text | Starts about 80 dp from the edge. Title, author and percent align across rows. | Use a 16 dp gap after the cover. Give the title first priority, then author, then progress. Allow a second title line when needed. Omit unknown values. |
-| Status | Download or downloaded symbol at the trailing edge | Reserve a 48 dp touch target for a download action when available. Announce status to accessibility services. Keep pin and selection visible. |
+| Status | Download or downloaded symbol at the trailing edge | Leave ordinary local books unmarked. Use the [storage indicators](#storage-indicators) for remote books and errors. Give actions a 48 dp target. |
 | Detail | No permanent tag strip or progress bar | Keep tags, full metadata and progress bar in Large rows and book details. |
 
 The current list spends 132 dp on content, 24 dp on vertical padding and 12 dp between cards. In 680 dp of usable list space that gives four complete rows. Small rows should fit seven, approaching eight, at normal font scale. Keep the whole row tappable and preserve long-press selection.
+
+## Library synchronization
+
+**Sync the catalog automatically. Download book files on demand by default.** A reader can browse, search by title or author, organize shelves and see progress before downloading a book. Opening a remote title for the first time fetches the file and resumes at the saved location. Subsequent opens use the readable device copy, including in airplane mode.
+
+### Storage indicators
+
+Use the same meanings in Small rows, Large rows, Grid and Shelves. Reading progress, selection and library pins are independent. Keep the selection mark on the cover. Reserve the trailing checkmark for remote books available offline.
+
+| Indicator | Meaning | Action |
+| --- | --- | --- |
+| None | Ordinary local book with a readable file | Tap the row to read. |
+| Download arrow | Remote book without a usable device copy | Tap the arrow to download only. Tap the row to download and open. |
+| Checkmark | Remote book with a verified, readable device copy, whether cached, kept offline or mirrored | Open immediately. Show storage policy and available actions in book details. |
+| Progress ring | File transfer in progress | Show percent when known. Repeated taps join the same transfer. |
+| Warning | Missing local file, failed transfer, lost access or unresolved sync conflict | Explain the problem and offer the relevant action, such as Locate, Retry, Reconnect or Review conflict. |
+
+Prioritize a blocking error, then an active transfer, then availability. Keep a readable copy usable during updates and after a failed refresh. A temporary loss of network alone leaves the existing indicators intact. If an uncached book is opened offline, explain that it needs a connection. Announce status and action to screen readers, including whether an older copy is still readable. A checkmark says nothing about reading completion or whether the latest annotation has uploaded.
+
+### Library settings → Synchronization
+
+Configure sources and their storage policy here. Apply storage choices per device. Allow individual books in an on-demand source to be kept offline. Preserve explicitly configured mirrors and offline folders when upgrading.
+
+| Mode | File behavior |
+| --- | --- |
+| **On demand** (default for new remote libraries) | Fetch on open or explicit download. Retain a reusable copy in Doxa’s cache. Under storage pressure, evict only replaceable copies that are closed and have no pending local changes. |
+| **Keep offline** | Fetch the selected book or folder immediately, refresh changed files on sync and exclude them from automatic eviction. Show pending downloads until verified. |
+| **Mirror** | Maintain a complete local folder and reconcile file changes in both directions. Require an explicit folder binding and write access for two-way changes. |
+
+**Remove download** clears only Doxa’s local copy. Keep the catalog entry, reading position, annotations, shelf membership and server file. Stop keeping a book offline before removing its copy. Never offer cache eviction for a user-owned original or a mirrored file. **Delete everywhere** is a separate, explicitly confirmed action for writable sources. Never infer it from cache eviction, a failed scan, lost permissions or a disconnected server.
+
+### Data and provider behavior
+
+* Keep a stable Doxa book ID across devices, renames and downloads. Bind it to a source ID, remote item identifier or mapped path, and remote revision. For SFTP, retain a mapping in the catalog so a rename can preserve identity. Flag ambiguous matches for review.
+* Sync titles, authors, cover references, shelf membership, tags, reading positions, bookmarks and highlights independently of book transfers. Queue offline edits durably. Merge independent changes on reconnect, preserve explicit deletions and surface competing edits when they cannot be resolved safely. A file refresh must preserve newer reading state.
+* Keep local URI, verified revision, storage policy, transfer progress and failures on the device. Verify a staged download against the requested revision and available size or hash before replacing a good copy. Keep interrupted transfers retryable. Never open a partial file.
+* Use one provider interface for listing changes, fetching a revision and publishing supported changes. SFTP is the planned first provider. A future Drive adapter should use the same library behavior. Expose read-only sources explicitly and keep unsupported writes local. The reader receives a local document and book ID.
+
+### Existing code and migration
+
+Episteme’s `BookMetadata.toRecentFileItem()` already permits metadata without a local URI. `MainViewModel.downloadBook()` can download on open, but full sync also retries missing content automatically. Gate those paths by storage policy so an intentional eviction survives the next sync. Track remote origin separately from `isAvailable` and `isDeleted`. A missing local file alone cannot establish a remote source.
+
+The existing `CloudFolderMaterializationMode` values describe whole roots. Reuse the manifest from `CLOUD_ONLY` for browsing and add per-book fetching and cache state. Preserve `KEEP_OFFLINE` and `LOCAL_MIRROR` behavior. Keep cached files outside the mirrored folder scan. The Android OSS Drive repository is a stub, so this design does not assume working Drive access.
+
+### Synchronization checks
+
+1. On a fresh device, sync a mixed library. Confirm that catalog refresh alone fetches no on-demand book files. Local books, including finished and pinned titles, have no storage checkmark.
+2. Open one remote title twice during transfer. Verify one download, one open, the correct saved position and an offline checkmark. Reopen in airplane mode.
+3. Remove the download, restart and sync twice. Verify the arrow returns, the file stays absent locally and a second device retains the book and reading state.
+4. Interrupt an update, lose access to a folder and reconnect. Verify the last good copy remains readable and no remote deletion occurs. Check that offline edits survive.
+5. Exercise offline retention, mirror conflicts and a read-only source. Verify that only replaceable cached books are evicted and each error offers a usable recovery action.
 
 ## Preferences and implementation
 
