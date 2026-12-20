@@ -1,0 +1,44 @@
+/* The publisher font can be replaced by a user-selected face. */
+h2.summary {
+  text-transform: uppercase;
+  font-variant: small-caps;
+  font-feature-settings: "smcp" 1;
+  font-size: .96em;
+  line-height: 1.32;
+  letter-spacing: .035em;
+}
+h2.summary .capital { font-size: 1.24em; }
+body.end, body.opening { margin: 0; }
+.colophon { text-align: center; max-width: 30em; margin: 0 auto; padding: 0; }
+.colophon p, .colophon figure, .colophon h1 {
+  text-align: center; text-indent: 0; margin: 0 auto;
+  padding: 0; line-height: 1.22; page-break-inside: avoid; break-inside: avoid;
+}
+.colophon figure, .colophon figure a { line-height: 0; }
+.colophon .sleeping {
+  display: block; width: 78%; max-width: 320px; height: auto;
+  margin: 0 auto; text-align: center; border-radius: .42em;
+}
+.colophon h1 { margin: .38em auto .25em; font: normal 1.72em Georgia,serif; letter-spacing:.01em; }
+.colophon h1 a, .colophon figure a { text-decoration: none; color: inherit; }
+.colophon h1 .mark { width: 32px; max-width: 32px; height: auto; vertical-align: -.17em; margin-right: .2em; text-align: center; }
+.colophon p { max-width: 20em; font-size:.92em; text-wrap: balance; margin: .42em auto 0; }
+.colophon p a { color: inherit; text-underline-offset: .2em; }
+.colophon .address { display: block; margin-top: .5em; }
+@media (min-height: 560px) {
+  .colophon { padding-top: 8vh; }
+}
+@media (max-height: 450px) {
+ .colophon .sleeping { width: 54%; max-width: 175px; }
+ .colophon h1 { font-size: 1.32em; margin: .18em auto; }
+ .colophon p { margin-top: .25em; font-size: .83em; }
+ .colophon .address { margin-top: .25em; }
+}
+.colophon { break-inside: avoid; page-break-inside: avoid; }
+.flyleaf { margin: 0 auto; padding: 29vh 0 0; text-align: center; line-height: 0; }
+.flyleaf img { display: block; width: 68%; max-width: 350px; height: auto; margin: 0 auto; text-align: center; }
+@supports (display: grid) {
+ body.end, body.opening { display: grid; min-height: 96vh; align-content: center; }
+ body.end .colophon { padding-top: 0; width: 94%; }
+ body.opening .flyleaf { padding: 0; width: 100%; }
+}

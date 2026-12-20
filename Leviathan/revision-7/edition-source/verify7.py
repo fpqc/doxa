@@ -10,8 +10,14 @@ with ZipFile(book) as z:
  roots={f[:-6]:ET.fromstring(z.read(f)) for f in z.namelist() if f.endswith('.xhtml')}
  for f in ['doxa-tan.png','CormorantSC-SemiBold.ttf']:assert z.read(f)==(src/f).read_bytes()
  for f,s in [('cover.png','cover-preview.png'),('frontispiece.png','British-Museum-1651.png')]:assert z.read(f)==(src/s).read_bytes()
- assert z.read('doxa.svg')==(src.parents[2]/'branding/app-icon/source/doxa.svg').read_bytes()
+ assert not any(f.endswith('.svg') for f in z.namelist())
+ for f in ('doxa.png','reading.png'):
+  assert z.read(f)==(src/f).read_bytes() and z.read(f)[25]==6
+ assert roots['flyleaf'].find('.//{*}img').get('src')=='reading.png'
+ assert roots['end'].find('.//{*}img').get('width')=='300'
  op=ET.fromstring(z.read('book.opf'))
+ assert [x.get('idref') for x in op.findall('.//{*}itemref')][:4]==['jacket','flyleaf','frontispiece','title']
+ assert [e.get('idref') for e in op.findall('.//{*}itemref')].count('end')==1
  assert [x.get('idref') for x in op.findall('.//{*}itemref')][-1]=='end'
  assert set(z.namelist())=={'mimetype','META-INF/container.xml','book.opf'}|{x.get('href') for x in op.findall('.//{*}item')}
  files=set(z.namelist())
@@ -47,7 +53,10 @@ def canonical(rs):
    if get(prefix)!=None:s+=' '+legacy.extract(get(prefix))
   d[k,n]=s
  return d
-r6=canonical(et);r7=canonical(roots)
+def unstyle(root):
+ s=ET.tostring(root,encoding='unicode')
+ return ET.fromstring(re.sub(r'<(?:\w+:)?span class="capital">([A-Z]+)</(?:\w+:)?span>',r'\1',s))
+r6=canonical(et);r7=canonical({k:unstyle(r) for k,r in roots.items()})
 d=legacy.blocks.copy()
 for row in read('provenance.tsv'):
  l=row['section'],int(row['block']);i=int(row['offset']);a=row['before'];b=row['after']
@@ -101,13 +110,16 @@ print(keep)
 assert all(b[w]==0 for w in spell)
 # ensure no unexpected changes to markup or words outside the blocks
 for k in et:
- if k not in ['contents','notes']:assert ET.tostring(roots[k])==ET.tostring(ET.fromstring(new[k+'.xhtml']))
+ if k in ['contents','notes']:continue
+ doc=unstyle(roots[k])
+ assert ET.tostring(doc)==ET.tostring(ET.fromstring(new[k+'.xhtml'])),k
+print("summary headings",sum(x.get("class")=="summary" for r in roots.values() for x in r.iter()))
 for k in ['q','blockquote','em','i','dfn']:
  assert sum(tag(x)==k for r in et.values() for x in r.iter())==count[k]
 def stream(root):
  return ' '.join(' '.join(root.itertext()).split())
 extras=[]
-for k in ['contents','notes','jacket','frontispiece','licence','end']:
+for k in ['contents','notes','jacket','flyleaf','frontispiece','licence','end']:
  old=stream(et[k]) if k in et else ''
  fresh=stream(roots[k])
  x=old.split();y=fresh.split()
@@ -116,5 +128,3 @@ for k in ['contents','notes','jacket','frontispiece','licence','end']:
 write('apparatus.tsv','document old_word new_word before after',extras+[['ch38','-','-','',stream(roots['ch38'].find(".//*[@id='isaiah']"))]])
 print('apparatus',len(extras)+1)
 (out/'review-for-model.txt').write_text(disclosure+'\nR6 Final to R7. Each array gives section, canonical block, old and new offsets, before, after, left context, right context, reason. The note at ch38 b40 links to Isaiah 66:20–21. See apparatus.tsv for paratext.\n'+''.join(json.dumps(row,ensure_ascii=False)+'\n' for row in rows),'utf8')
-
-

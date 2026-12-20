@@ -15,8 +15,14 @@ await p.evaluate(()=>document.fonts.ready);
 let bad=await p.evaluate(()=>[...document.querySelectorAll("h1,h2,h3")].filter(h=>!document.body.classList.contains("end")&&(!getComputedStyle(h).fontFamily.includes("Cormorant")|| !document.fonts.check('600 16px "Cormorant SC"'))).length + [...document.images].filter(i=>!i.naturalWidth).length);
 if(f==="end.xhtml" && await p.locator('a[href="https://github.com/fpqc/doxa"]:visible').count()!==3)issues.push([f,"GitHub"]);
 if(f==="ch38.xhtml"){await p.locator("#isaiah-ref").click();await p.waitForURL("**#isaiah");await p.locator("#isaiah a").click();await p.waitForURL("**#isaiah-ref");console.log("Isaiah",width)}
+if(f==="end.xhtml"||f==="flyleaf.xhtml"){
+ const v=await p.evaluate(()=>{let r=document.images[0].getBoundingClientRect();return [r.x,r.y,r.width,r.bottom,document.documentElement.scrollHeight]});
+ console.log(f,width,v);
+ if(v[4]>760|| (f==="end.xhtml"&& (Math.abs(v[0]+v[2]/2-width/2)>2||v[2]<=199)))issues.push([f,v]);
+}
+if(await p.evaluate(()=>[...document.querySelectorAll("h2.summary")].some(h=>getComputedStyle(h).textTransform!=="uppercase" || [...h.querySelectorAll(".capital")].some(s=>parseFloat(getComputedStyle(s).fontSize)<=parseFloat(getComputedStyle(h).fontSize)))))issues.push([f,"caps"]);
 if(bad)issues.push([f,"font or image",bad]);
-if(width===390&&["title.xhtml","ch01.xhtml","end.xhtml","ch33.xhtml","frontispiece.xhtml"].includes(f))await p.screenshot({path:f+".png"});
+if(width===390&&["flyleaf.xhtml","title.xhtml","ch01.xhtml","end.xhtml","ch33.xhtml","ch29.xhtml","ch46.xhtml","ch47.xhtml","frontispiece.xhtml"].includes(f))await p.screenshot({path:f+".png"});
 let x=await p.evaluate(()=>[document.documentElement.scrollWidth,document.querySelectorAll('parsererror').length,document.querySelectorAll('q').length,document.querySelector('q')&&getComputedStyle(document.querySelector('q')).quotes]);
 if(x[0]>width+1||x[1]||x[2]&&!x[3].includes('“'))issues.push([f,x]);
 if(f==='ch20.xhtml'){await p.locator('#ref3915').click();await p.waitForURL('**/#note3915'.replace('/#','#'));await p.locator('#note3915 a').click();await p.waitForURL('**#ref3915');console.log('Round trip',width)}

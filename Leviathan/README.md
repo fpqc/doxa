@@ -6,7 +6,7 @@ R7 is the internal revision identifier. The historical reading text is restored 
 
 ## Public domain dedication
 
-To the extent possible under law, the contributors dedicate their rights in the textual reconstruction, editorial decisions and notes to the public domain under [CC0 1.0 Universal](CC0-1.0.txt). This dedication does not cover Doxa branding, illustrations, source reproductions or the embedded font. The historical works retain their own status. Cormorant SC is distributed under the [SIL Open Font License 1.1](revision-7/edition-source/OFL.txt).
+The Doxa team dedicates all copyright and related rights it owns in this edition, including the text, editorial work, illustrations and branding, to the public domain under [CC0 1.0 Universal](CC0-1.0.txt). Third-party rights remain unaffected. Cormorant SC is distributed under the [SIL Open Font License 1.1](revision-7/edition-source/OFL.txt).
 
 ## Editorial record
 
