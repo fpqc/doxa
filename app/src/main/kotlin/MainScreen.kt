@@ -56,7 +56,7 @@ fun MainScreen(
     }
 
     val uiState by viewModel.uiState.collectAsStateWithLifecycle()
-    // Library Beta is the only main destination; the bottom navigation bar was removed.
+    // Home and Library share the main navigation entry and the same selection dialogs.
     androidx.compose.foundation.layout.Box(modifier = Modifier.fillMaxSize()) {
         SharedMobileMainScaffold { innerPadding ->
             androidx.compose.foundation.layout.Box(

@@ -74,7 +74,8 @@ fun SharedAndroidUnifiedScaffold(
                 val fabEndPadding = if (LocalSharedDeviceLayout.current.isDuoDevice) 12.dp else 0.dp
                 Box(Modifier.padding(end = fabEndPadding)) {
                     when (section) {
-                        MobileUnifiedLibrarySection.HOME -> FloatingActionButton(onClick = onImport, modifier = Modifier.testTag("UnifiedLibraryImport")) {
+                        MobileUnifiedLibrarySection.HOME,
+                        MobileUnifiedLibrarySection.LIBRARY -> FloatingActionButton(onClick = onImport, modifier = Modifier.testTag("UnifiedLibraryImport")) {
                             Icon(Icons.Default.Add, importDescription)
                         }
                         MobileUnifiedLibrarySection.AUDIOBOOKS -> FloatingActionButton(onClick = onAddAudiobook, modifier = Modifier.testTag("UnifiedLibraryAddAudiobook")) {

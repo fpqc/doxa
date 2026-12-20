@@ -233,7 +233,13 @@ fun UnifiedLibraryScreen(
     }
     var selectedShelfId by rememberSaveable { mutableStateOf<String?>(null) }
     var selectedTagId by rememberSaveable { mutableStateOf<String?>(null) }
-    var filter by rememberSaveable { mutableStateOf(UnifiedLibraryFilter.ALL) }
+    val section = UnifiedLibrarySection.fromPersisted(uiState.unifiedLibrarySection)
+    val homeScroll = androidx.compose.foundation.lazy.rememberLazyListState()
+    val collectionScroll = rememberCollectionScroll()
+    val filter = uiState.libraryFilters.readStatus.toUnifiedLibraryFilter()
+    val setFilter: (UnifiedLibraryFilter) -> Unit = {
+        viewModel.updateLibraryFilters(uiState.libraryFilters.copy(readStatus = it.readStatus()))
+    }
     var query by rememberSaveable { mutableStateOf("") }
     // Filtering + sorting is O(n log n) on Main; debounce keystrokes so each
     // character doesn't pay a full pass. The field itself stays instant —
@@ -244,9 +250,9 @@ fun UnifiedLibraryScreen(
         debouncedQuery = query
     }
     // Content-index search follows the same debounce; the engine publishes
-    // matching book ids into uiState for the union in visibleBooks.
-    LaunchedEffect(debouncedQuery, uiState.libraryState.searchInsideFiles) {
-        viewModel.searchLibraryContent(debouncedQuery)
+    // matching book ids for the collection only.
+    LaunchedEffect(section, debouncedQuery, uiState.libraryState.searchInsideFiles) {
+        if (section == UnifiedLibrarySection.LIBRARY) viewModel.searchLibraryContent(debouncedQuery)
     }
     var showLibraryControls by rememberSaveable { mutableStateOf(false) }
     var showAdvancedFilters by rememberSaveable { mutableStateOf(false) }
@@ -465,41 +471,9 @@ fun UnifiedLibraryScreen(
             )
         }
     }
-    val visibleBooks = remember(
-        uiState.rawLibraryFiles,
-        uiState.libraryFilters,
-        uiState.sortOrder,
-        uiState.pinnedLibraryBookIds,
-        filter,
-        debouncedQuery,
-        uiState.libraryState.searchInsideFiles,
-        uiState.libraryState.contentSearchResults,
-    ) {
-        // One projection cache for the whole pass: filtering, the section filter and the sort all
-        // map the same books, so the cache builds each SharedBookItem once instead of 3-4 times.
-        val projectionCache = projectionCacheFor(uiState.rawLibraryFiles)
-        filterUnifiedLibraryBooks(
-            applyLibraryFilters(uiState.rawLibraryFiles, uiState.libraryFilters, projectionCache),
-            filter,
-            debouncedQuery,
-            uiState.libraryState.searchInsideFiles,
-            uiState.libraryState.contentSearchResults,
-            uiState.sortOrder,
-            uiState.pinnedLibraryBookIds,
-            projectionCache,
-        )
-    }
-    val section = UnifiedLibrarySection.fromPersisted(uiState.unifiedLibrarySection)
     // Leaving Tags keeps the section list, not a stale tag detail, as the landing view.
     LaunchedEffect(section) {
         if (section != UnifiedLibrarySection.TAGS) selectedTagId = null
-    }
-    // Keyed on the list identity: recomputes exactly when the library changes
-    // (including position writes, which replace the item), but skips the O(n)
-    // scan on unrelated recompositions (scroll, drawer, keystrokes).
-    // Uses the unfiltered collection so an active filter never hides resume.
-    val continueReading = remember(uiState.rawLibraryFiles) {
-        findContinueReadingBook(uiState.rawLibraryFiles)
     }
     val advancedFilterCount = uiState.libraryFilters.activeFilterCount()
     val selectedItems = uiState.contextualActionItems
@@ -524,20 +498,20 @@ fun UnifiedLibraryScreen(
     // is needed; dialogs still win because they register back later (LIFO).
     val isKeyboardOpen = WindowInsets.isImeVisible
     // System back unwinds library layers innermost-first: selection, then an
-    // open keyboard, then an active HOME search (query + results), then shelf
+    // open keyboard, then an active Library search (query + results), then shelf
     // navigation. Search must clear before shelf-up so a filtered shelf view
     // doesn't pop away with the query still applied underneath.
     val backAction = nextLibraryBackAction(
         hasSelection = selectedItems.isNotEmpty(),
         isKeyboardOpen = isKeyboardOpen,
-        isSearchActive = section == UnifiedLibrarySection.HOME && query.isNotBlank(),
+        isSearchActive = section == UnifiedLibrarySection.LIBRARY && query.isNotBlank(),
         inShelf = selectedShelfId != null || inTagDetail,
     )
     BackHandler(enabled = backAction != LibraryBackAction.NONE) {
         when (nextLibraryBackAction(
             hasSelection = selectedItems.isNotEmpty(),
             isKeyboardOpen = isKeyboardOpen,
-            isSearchActive = section == UnifiedLibrarySection.HOME && query.isNotBlank(),
+            isSearchActive = section == UnifiedLibrarySection.LIBRARY && query.isNotBlank(),
             inShelf = selectedShelfId != null || inTagDetail,
         )) {
             LibraryBackAction.CLEAR_SELECTION -> viewModel.clearContextualAction()
@@ -591,6 +565,7 @@ fun UnifiedLibraryScreen(
             io.github.fpqc.doxa.shared.ui.MobileUnifiedLibraryDrawerCapabilities(
                 catalogsAvailable = !BuildConfig.IS_OFFLINE,
                 aiSettingsAvailable = !BuildConfig.IS_OFFLINE,
+                separateLibrary = true,
             ),
         )
     }
@@ -828,7 +803,7 @@ fun UnifiedLibraryScreen(
                         } else null,
                         uiState = uiState,
                         onAccountClick = { scope.launch { accountDrawerState.open() } },
-                        searchQuery = if (section == UnifiedLibrarySection.HOME) query else null,
+                        searchQuery = if (section == UnifiedLibrarySection.LIBRARY) query else null,
                         onSearchQueryChange = { query = it },
                         searchInsideFiles = uiState.libraryState.searchInsideFiles,
                         onSearchInsideFilesChange = viewModel::setSearchInsideFiles,
@@ -846,10 +821,18 @@ fun UnifiedLibraryScreen(
             },
             sectionContent = { displayedSection, padding ->
             when (displayedSection) {
-                UnifiedLibrarySection.HOME -> UnifiedLibraryHome(
+                UnifiedLibrarySection.HOME -> ReadingHome(
+                    uiState = uiState,
+                    state = homeScroll,
+                    onLibrary = { viewModel.setUnifiedLibrarySection(UnifiedLibrarySection.LIBRARY.persistedValue) },
+                    onBookClick = { viewModel.onRecentFileClicked(it) },
+                    onBookLongClick = viewModel::onRecentItemLongPress,
                     modifier = Modifier.padding(padding),
-                    books = visibleBooks,
-                    continueReading = continueReading,
+                )
+                UnifiedLibrarySection.LIBRARY -> LibraryCollection(
+                    modifier = Modifier.padding(padding),
+                    books = visibleLibraryBooks(uiState, filter, debouncedQuery),
+                    scroll = collectionScroll,
                     filter = filter,
                     query = debouncedQuery,
                     sortOrder = uiState.sortOrder,
@@ -859,7 +842,7 @@ fun UnifiedLibraryScreen(
                     pinnedBookIds = uiState.pinnedLibraryBookIds,
                     downloadingBookIds = uiState.downloadingBookIds,
                     usePdfFileNameAsDisplayName = uiState.usePdfFileNameAsDisplayName,
-                    onFilterChange = { filter = it },
+                    onFilterChange = setFilter,
                     onControlsClick = { showLibraryControls = true },
                     onAdvancedFiltersClick = { showAdvancedFilters = true },
                     onLayoutChange = viewModel::setLibraryLayout,
@@ -874,7 +857,7 @@ fun UnifiedLibraryScreen(
                     isLoading = uiState.isLoading,
                     clearFiltersLabel = stringResource(R.string.action_clear_filters),
                     onClearFilters = {
-                        filter = UnifiedLibraryFilter.ALL
+                        viewModel.updateLibraryFilters(LibraryFilters())
                         query = ""
                     },
                 )
@@ -1051,7 +1034,7 @@ fun UnifiedLibraryScreen(
         UnifiedLibraryControlsSheet(
             currentFilter = filter,
             currentSortOrder = uiState.sortOrder,
-            onFilterChanged = { filter = it },
+            onFilterChanged = setFilter,
             onSortChanged = viewModel::setSortOrder,
             onAdvancedFiltersClick = {
                 showLibraryControls = false
@@ -1112,7 +1095,6 @@ fun UnifiedLibraryScreen(
             allTags = uiState.allTags,
             syncedFolders = uiState.syncedFolders,
             onApply = { filters ->
-                filter = filters.readStatus.toUnifiedLibraryFilter()
                 viewModel.updateLibraryFilters(filters)
             },
             onDismiss = { showAdvancedFilters = false }
@@ -1298,6 +1280,7 @@ private fun UnifiedLibraryDrawer(
                 MobileUnifiedLibraryDrawerCapabilities(
                     catalogsAvailable = !BuildConfig.IS_OFFLINE,
                     aiSettingsAvailable = !BuildConfig.IS_OFFLINE,
+                    separateLibrary = true,
                 ),
             )
             items(drawerModel.destinations, key = { it.name }) { destination ->
@@ -1342,6 +1325,7 @@ private fun UnifiedLibraryDrawer(
 
 private fun MobileUnifiedLibraryDrawerDestination.drawerLabelRes(): Int = when (this) {
     MobileUnifiedLibraryDrawerDestination.HOME -> R.string.unified_library_home
+    MobileUnifiedLibraryDrawerDestination.LIBRARY -> R.string.nav_library
     MobileUnifiedLibraryDrawerDestination.AUDIOBOOKS -> R.string.listen_title
     MobileUnifiedLibraryDrawerDestination.SHELVES -> R.string.tab_shelves
     MobileUnifiedLibraryDrawerDestination.TAGS -> R.string.section_tags
@@ -1351,6 +1335,7 @@ private fun MobileUnifiedLibraryDrawerDestination.drawerLabelRes(): Int = when (
 
 private fun MobileUnifiedLibraryDrawerDestination.drawerIcon(): ImageVector = when (this) {
     MobileUnifiedLibraryDrawerDestination.HOME -> Icons.Default.Home
+    MobileUnifiedLibraryDrawerDestination.LIBRARY -> io.github.fpqc.doxa.shared.ui.SharedLibraryIcons.GridView
     MobileUnifiedLibraryDrawerDestination.AUDIOBOOKS -> Icons.AutoMirrored.Filled.VolumeUp
     MobileUnifiedLibraryDrawerDestination.SHELVES -> Icons.AutoMirrored.Filled.LibraryBooks
     MobileUnifiedLibraryDrawerDestination.TAGS -> Icons.Default.Tag
@@ -1378,8 +1363,10 @@ private fun MobileUnifiedLibraryDrawerAppearance.drawerVector(): ImageVector = w
 }
 
 /** The drawer's own name for a section, matching the destinations it lists. */
+@Composable
 private fun UnifiedLibrarySection.drawerLabel(): String? = when (this) {
     UnifiedLibrarySection.HOME -> null
+    UnifiedLibrarySection.LIBRARY -> stringResource(R.string.nav_library)
     UnifiedLibrarySection.AUDIOBOOKS -> "Listen"
     UnifiedLibrarySection.SHELVES -> "Shelves"
     UnifiedLibrarySection.TAGS -> "Tags"

@@ -25,6 +25,8 @@ import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.material3.windowsizeclass.WindowWidthSizeClass
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
@@ -204,7 +206,8 @@ internal fun UnifiedLibraryTopBar(
     onCloseAllTabs: (() -> Unit)? = null,
 ) {
     val title = selectedShelf?.name ?: titleOverride ?: when (section) {
-        UnifiedLibrarySection.HOME -> null
+        UnifiedLibrarySection.HOME -> stringResource(R.string.unified_library_home)
+        UnifiedLibrarySection.LIBRARY -> null
         UnifiedLibrarySection.AUDIOBOOKS -> stringResource(R.string.listen_title)
         UnifiedLibrarySection.SHELVES -> stringResource(R.string.tab_shelves)
         UnifiedLibrarySection.TAGS -> stringResource(R.string.section_tags)
@@ -297,11 +300,50 @@ internal fun UnifiedProfileAvatar(uiState: ReaderScreenState) {
     }
 }
 
+internal fun UnifiedLibraryFilter.readStatus(): ReadStatusFilter = when (this) {
+    UnifiedLibraryFilter.ALL -> ReadStatusFilter.ALL
+    UnifiedLibraryFilter.UNREAD -> ReadStatusFilter.UNREAD
+    UnifiedLibraryFilter.READING -> ReadStatusFilter.IN_PROGRESS
+    UnifiedLibraryFilter.FINISHED -> ReadStatusFilter.COMPLETED
+}
+
 @Composable
-internal fun UnifiedLibraryHome(
+internal fun visibleLibraryBooks(
+    uiState: ReaderScreenState,
+    filter: UnifiedLibraryFilter,
+    debouncedQuery: String,
+): List<RecentFileItem> {
+    return remember(
+        uiState.rawLibraryFiles,
+        uiState.libraryFilters,
+        uiState.sortOrder,
+        uiState.pinnedLibraryBookIds,
+        filter,
+        debouncedQuery,
+        uiState.libraryState.searchInsideFiles,
+        uiState.libraryState.contentSearchResults,
+    ) {
+        // One projection cache for the whole pass: filtering, the section filter and the sort all
+        // map the same books, so the cache builds each SharedBookItem once instead of 3-4 times.
+        val projectionCache = projectionCacheFor(uiState.rawLibraryFiles)
+        filterUnifiedLibraryBooks(
+            applyLibraryFilters(uiState.rawLibraryFiles, uiState.libraryFilters, projectionCache),
+            filter,
+            debouncedQuery,
+            uiState.libraryState.searchInsideFiles,
+            uiState.libraryState.contentSearchResults,
+            uiState.sortOrder,
+            uiState.pinnedLibraryBookIds,
+            projectionCache,
+        )
+    }
+}
+
+@Composable
+internal fun LibraryCollection(
     modifier: Modifier,
     books: List<RecentFileItem>,
-    continueReading: RecentFileItem?,
+    scroll: CollectionScroll,
     filter: UnifiedLibraryFilter,
     query: String,
     sortOrder: SortOrder,
@@ -329,15 +371,38 @@ internal fun UnifiedLibraryHome(
     // Content search replaces the grid: one row per matching book, its matched
     // text, and an expand affordance for the rest of that book's matches.
     val contentSearchActive = searchInsideFiles && query.isNotBlank()
+    // Opening a book can move it to the front of Recent. Restore the first book by ID
+    // when the navigation entry returns, keeping the saved pixel offset if its index held.
+    var returnAnchor by rememberSaveable { mutableStateOf<String?>(null) }
+    fun saveAnchor() {
+        returnAnchor = books.getOrNull(scroll.firstIndex(layout, contentSearchActive))?.bookId
+    }
+    LaunchedEffect(Unit) {
+        returnAnchor?.let { id ->
+            val index = books.indexOfFirst { it.bookId == id }
+            if (index >= 0 && index != scroll.firstIndex(layout, contentSearchActive)) {
+                scroll.requestIndex(layout, index, contentSearchActive)
+            }
+            returnAnchor = null
+        }
+    }
     io.github.fpqc.doxa.shared.ui.SharedAndroidUnifiedLibraryHome(
         books = books,
-        continueReading = continueReading.takeIf { filter == UnifiedLibraryFilter.ALL && query.isBlank() },
+        continueReading = null,
+        listState = scroll.rows,
+        gridState = scroll.grid,
+        resultState = scroll.results,
         filter = filter,
         sortLabel = stringResource(sortOrder.labelRes),
         advancedFilterCount = advancedFilterCount,
         useListView = layout != LibraryLayout.GRID,
         compactRows = layout == LibraryLayout.SMALL_ROWS,
-        layoutPicker = { LibraryLayoutPicker(layout, onLayoutChange) },
+        layoutPicker = {
+            LibraryLayoutPicker(layout) { next ->
+                scroll.switchLayout(layout, next)
+                onLayoutChange(next)
+            }
+        },
         strings = io.github.fpqc.doxa.shared.ui.SharedAndroidUnifiedHomeStrings(
             noBooks = if (contentSearchActive) {
                 stringResource(R.string.library_content_search_no_results)
@@ -358,9 +423,9 @@ internal fun UnifiedLibraryHome(
                 result = result,
                 expanded = expanded,
                 onToggleExpanded = onToggleExpanded,
-                onClick = { onBookClick(item) },
+                onClick = { saveAnchor(); onBookClick(item) },
                 onLongClick = { onBookLongClick(item) },
-                onHitClick = { hit -> onContentHitClick(item, hit, query) },
+                onHitClick = { hit -> saveAnchor(); onContentHitClick(item, hit, query) },
                 usePdfFileNameAsDisplayName = usePdfFileNameAsDisplayName,
             )
         },
@@ -368,14 +433,14 @@ internal fun UnifiedLibraryHome(
         onControls = onControlsClick,
         onAdvancedFilters = onAdvancedFiltersClick,
         onListViewChange = { onLayoutChange(if (it) LibraryLayout.LARGE_ROWS else LibraryLayout.GRID) },
-        continueCard = { item, cardModifier -> UnifiedContinueReadingCard(item, { onBookClick(item) }, cardModifier) },
+        continueCard = { _, _ -> },
         bookCard = { item ->
             RecentFileCard(
                 item = item,
                 isSelected = item.bookId in selectedBookIds,
                 modifier = Modifier.fillMaxWidth(),
                 isPinned = item.bookId in pinnedBookIds,
-                onClick = { onBookClick(item) },
+                onClick = { saveAnchor(); onBookClick(item) },
                 onLongClick = { onBookLongClick(item) },
                 isDownloading = item.bookId in downloadingBookIds,
                 usePdfFileNameAsDisplayName = usePdfFileNameAsDisplayName,
@@ -387,7 +452,7 @@ internal fun UnifiedLibraryHome(
                 item = item,
                 isSelected = item.bookId in selectedBookIds,
                 isPinned = item.bookId in pinnedBookIds,
-                onItemClick = { onBookClick(item) },
+                onItemClick = { saveAnchor(); onBookClick(item) },
                 onItemLongClick = { onBookLongClick(item) },
                 isDownloading = item.bookId in downloadingBookIds,
                 usePdfFileNameAsDisplayName = usePdfFileNameAsDisplayName,
@@ -402,10 +467,10 @@ internal fun UnifiedLibraryHome(
         // Only a filtered/searched view has something to clear; a genuinely empty library keeps the
         // import path (the empty state) instead of offering a button that would do nothing.
         emptyActionLabel = clearFiltersLabel.takeIf {
-            onClearFilters != null && (filter != UnifiedLibraryFilter.ALL || query.isNotBlank())
+            onClearFilters != null && (advancedFilterCount > 0 || filter != UnifiedLibraryFilter.ALL || query.isNotBlank())
         },
         onEmptyAction = onClearFilters,
-        sectionTitle = stringResource(R.string.unified_library_your_books),
+        sectionTitle = null,
         modifier = modifier,
     )
 }

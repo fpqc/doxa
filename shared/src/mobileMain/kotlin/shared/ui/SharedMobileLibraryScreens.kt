@@ -148,29 +148,6 @@ import kotlinx.coroutines.launch
 import kotlinx.coroutines.isActive
 import kotlin.math.roundToInt
 
-@Composable
-internal fun MobileUnifiedLibraryDrawerLabel.readerString(): String = when (this) {
-    MobileUnifiedLibraryDrawerLabel.HOME -> readerString("unified_library_home", "Home")
-    MobileUnifiedLibraryDrawerLabel.AUDIOBOOKS -> readerString("listen_title", "Listen")
-    MobileUnifiedLibraryDrawerLabel.SHELVES -> readerString("tab_shelves", "Shelves")
-    MobileUnifiedLibraryDrawerLabel.TAGS -> readerString("section_tags", "Tags")
-    MobileUnifiedLibraryDrawerLabel.FOLDERS -> readerString("tab_folders", "Folders")
-    MobileUnifiedLibraryDrawerLabel.CATALOGS -> readerString("tab_catalogs", "Catalogs")
-    MobileUnifiedLibraryDrawerLabel.THEME -> readerString("app_theme_title", "App Theme")
-    MobileUnifiedLibraryDrawerLabel.SETTINGS -> readerString("settings", "Settings")
-    MobileUnifiedLibraryDrawerLabel.FONTS -> readerString("drawer_custom_fonts", "Custom fonts")
-    MobileUnifiedLibraryDrawerLabel.AI -> readerString("ai_settings_title", "AI settings")
-}
-
-internal fun MobileUnifiedLibraryDrawerDestination.icon(): ImageVector = when (this) {
-    MobileUnifiedLibraryDrawerDestination.HOME -> Icons.Default.Home
-    MobileUnifiedLibraryDrawerDestination.AUDIOBOOKS -> Icons.AutoMirrored.Filled.VolumeUp
-    MobileUnifiedLibraryDrawerDestination.SHELVES -> Icons.AutoMirrored.Filled.LibraryBooks
-    MobileUnifiedLibraryDrawerDestination.TAGS -> Icons.Default.TagIcon
-    MobileUnifiedLibraryDrawerDestination.FOLDERS -> Icons.Default.Folder
-    MobileUnifiedLibraryDrawerDestination.CATALOGS -> Icons.Default.Cloud
-}
-
 internal fun MobileUnifiedLibraryDrawerAppearance.icon(): ImageVector = when (this) {
     MobileUnifiedLibraryDrawerAppearance.THEME -> Icons.Default.Palette
     MobileUnifiedLibraryDrawerAppearance.SETTINGS -> Icons.Default.Settings
@@ -572,7 +549,7 @@ fun SharedMobileUnifiedLibraryScreen(
                 SharedAndroidUnifiedTopBar(
                     title = selectedShelfId?.let { id -> state.shelves.firstOrNull { it.id == id }?.name }
                         ?: when (section) {
-                            MobileUnifiedLibrarySection.HOME -> null
+                            MobileUnifiedLibrarySection.HOME, MobileUnifiedLibrarySection.LIBRARY -> null
                             MobileUnifiedLibrarySection.SHELVES -> readerString("tab_shelves", "Shelves")
                             MobileUnifiedLibrarySection.TAGS -> selectedTagId
                                 ?.let { id -> state.allTags.firstOrNull { it.id == id }?.name }
@@ -679,7 +656,7 @@ fun SharedMobileUnifiedLibraryScreen(
         },
         sectionContent = { displayedSection, padding ->
             when (displayedSection) {
-                MobileUnifiedLibrarySection.HOME -> {
+                MobileUnifiedLibrarySection.HOME, MobileUnifiedLibrarySection.LIBRARY -> {
                     // Inside-files mode replaces the plain search grid with one
                     // row per book (Android benchmark:
                     // SharedAndroidUnifiedLibraryHome contentSearchActive).

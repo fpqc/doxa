@@ -12,6 +12,10 @@ import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.lazy.LazyColumn
+import androidx.compose.foundation.lazy.LazyListState
+import androidx.compose.foundation.lazy.rememberLazyListState
+import androidx.compose.foundation.lazy.grid.LazyGridState
+import androidx.compose.foundation.lazy.grid.rememberLazyGridState
 import androidx.compose.foundation.lazy.LazyRow
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.lazy.grid.GridCells
@@ -102,6 +106,9 @@ fun <T> SharedAndroidUnifiedLibraryHome(
     sectionTitle: String? = null,
     compactRows: Boolean = false,
     layoutPicker: (@Composable () -> Unit)? = null,
+    listState: LazyListState = rememberLazyListState(),
+    gridState: LazyGridState = rememberLazyGridState(),
+    resultState: LazyListState = rememberLazyListState(),
     modifier: Modifier = Modifier,
 ) {
     val resolvedGridCells = gridCells ?: widthClass.bookGridCells()
@@ -180,6 +187,7 @@ fun <T> SharedAndroidUnifiedLibraryHome(
                     color = MaterialTheme.colorScheme.surfaceContainerLow,
                 ) {
                     LazyColumn(
+                        state = resultState,
                         modifier = Modifier.fillMaxSize(),
                         contentPadding = PaddingValues(
                             SharedSpacing.Md,
@@ -218,6 +226,7 @@ fun <T> SharedAndroidUnifiedLibraryHome(
                     if (useListView) {
                         val spacing = if (compactRows) 0.dp else SharedSpacing.Md
                         LazyColumn(
+                            state = listState,
                             modifier = Modifier.fillMaxSize(),
                             contentPadding = PaddingValues(
                                 spacing,
@@ -230,6 +239,7 @@ fun <T> SharedAndroidUnifiedLibraryHome(
                     } else {
                         LazyVerticalGrid(
                             columns = resolvedGridCells,
+                            state = gridState,
                             modifier = Modifier.fillMaxSize(),
                             contentPadding = PaddingValues(
                                 SharedSpacing.Md,
@@ -271,7 +281,7 @@ private fun SharedHomeSectionHeader(
     SharedSectionHeader(
         title = title,
         modifier = modifier,
-        titleTestTag = "UnifiedLibraryHomeSectionTitle",
+        titleTestTag = if (title == null) null else "UnifiedLibraryHomeSectionTitle",
     ) {
         TextButton(
             onClick = onControls,

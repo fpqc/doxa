@@ -8,6 +8,7 @@ package io.github.fpqc.doxa.shared.ui
  */
 enum class MobileUnifiedLibraryDrawerLabel {
     HOME,
+    LIBRARY,
     AUDIOBOOKS,
     SHELVES,
     TAGS,
@@ -24,6 +25,7 @@ enum class MobileUnifiedLibraryDrawerDestination(
     val label: MobileUnifiedLibraryDrawerLabel,
 ) {
     HOME(MobileUnifiedLibrarySection.HOME, MobileUnifiedLibraryDrawerLabel.HOME),
+    LIBRARY(MobileUnifiedLibrarySection.LIBRARY, MobileUnifiedLibraryDrawerLabel.LIBRARY),
     AUDIOBOOKS(MobileUnifiedLibrarySection.AUDIOBOOKS, MobileUnifiedLibraryDrawerLabel.AUDIOBOOKS),
     SHELVES(MobileUnifiedLibrarySection.SHELVES, MobileUnifiedLibraryDrawerLabel.SHELVES),
     TAGS(MobileUnifiedLibrarySection.TAGS, MobileUnifiedLibraryDrawerLabel.TAGS),
@@ -43,6 +45,7 @@ enum class MobileUnifiedLibraryDrawerAppearance(
 data class MobileUnifiedLibraryDrawerCapabilities(
     val catalogsAvailable: Boolean = true,
     val aiSettingsAvailable: Boolean = false,
+    val separateLibrary: Boolean = false,
 )
 
 data class MobileUnifiedLibraryDrawerModel(
@@ -59,6 +62,7 @@ fun mobileUnifiedLibraryDrawerModel(
 ): MobileUnifiedLibraryDrawerModel = MobileUnifiedLibraryDrawerModel(
     destinations = buildList {
         add(MobileUnifiedLibraryDrawerDestination.HOME)
+        if (capabilities.separateLibrary) add(MobileUnifiedLibraryDrawerDestination.LIBRARY)
         add(MobileUnifiedLibraryDrawerDestination.AUDIOBOOKS)
         add(MobileUnifiedLibraryDrawerDestination.SHELVES)
         add(MobileUnifiedLibraryDrawerDestination.TAGS)

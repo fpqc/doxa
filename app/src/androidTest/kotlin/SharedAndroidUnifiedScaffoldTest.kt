@@ -33,6 +33,14 @@ class SharedAndroidUnifiedScaffoldTest {
     }
 
     @Test
+    fun libraryImportOpensTheSamePickerAsHome() {
+        var importClicks = 0
+        setScaffold(section = MobileUnifiedLibrarySection.LIBRARY, onImport = { importClicks++ })
+        composeTestRule.onNodeWithTag("UnifiedLibraryImport").performClick()
+        composeTestRule.runOnIdle { assertThat(importClicks).isEqualTo(1) }
+    }
+
+    @Test
     fun shelfFabIsHiddenInsideSelectedShelf() {
         setScaffold(
             section = MobileUnifiedLibrarySection.SHELVES,

@@ -104,6 +104,7 @@
 
     <!-- Navigation & Home -->
     <string name="nav_home">Home</string>
+    <string name="home_open_library">Open library</string>
     <string name="nav_library">Library</string>
     <string name="nav_unified_library">Library Beta</string>
     <string name="unified_library_beta">BETA</string>

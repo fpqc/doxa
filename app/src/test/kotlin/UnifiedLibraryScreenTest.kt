@@ -94,6 +94,31 @@ class UnifiedLibraryScreenTest {
     }
 
     @Test
+    fun homeSeparatesResumeFromFiveRecentBooks() {
+        val books = (8 downTo 1).map { book("Book $it", 20f, timestamp = it.toLong()) }
+        val home = homeBooks(books)
+        assertSame(books.first(), home.resume)
+        assertEquals(books.subList(1, 6), home.recent)
+        assertEquals(HomeBooks(null, emptyList()), homeBooks(emptyList()))
+        assertEquals(HomeBooks(books.first(), emptyList()), homeBooks(books.take(1)))
+    }
+
+    @Test
+    fun sectionAndFilterChoicesRoundTrip() {
+        val old = listOf("HOME", "SHELVES", "FOLDERS", "CATALOGS", "AUDIOBOOKS", "TAGS")
+        old.forEachIndexed { index, name -> assertEquals(name, UnifiedLibrarySection.fromPersisted(index).name) }
+        assertEquals(UnifiedLibrarySection.LIBRARY, UnifiedLibrarySection.fromPersisted(6))
+        val drawer = io.github.fpqc.doxa.shared.ui.mobileUnifiedLibraryDrawerModel(
+            io.github.fpqc.doxa.shared.ui.MobileUnifiedLibraryDrawerCapabilities(separateLibrary = true),
+        )
+        assertEquals(
+            listOf(UnifiedLibrarySection.HOME, UnifiedLibrarySection.LIBRARY),
+            drawer.destinations.take(2).map { it.section },
+        )
+        UnifiedLibraryFilter.entries.forEach { assertEquals(it, it.readStatus().toUnifiedLibraryFilter()) }
+    }
+
+    @Test
     fun continueReadingPrefersTheLastOpenedBook() {
         val older = book("Older", 30f, timestamp = 10L)
         val newer = book("Newer", 60f, timestamp = 20L)

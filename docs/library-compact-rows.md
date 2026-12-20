@@ -5,7 +5,7 @@ Android design and implementation tracker. Unchecked stages describe planned beh
 ## Implementation stages
 
 - [x] L1 · Small rows, Large rows and Grid. Test preference migration, restart, independent shelf settings and the Android layout picker.
-- [ ] L2 · Separate Home from Library. Move collection search and Back handling to Library. Verify resume, import, empty results and passage hits.
+- [x] L2 · Separate Home from Library. Move collection search and Back handling to Library. Verify resume, import, empty results and passage hits.
 - [ ] L3 · Bottom navigation and Library settings. Verify all destinations, the four editable slots, More, global appearance, mini players and restored tab positions.
 - [ ] L4 · Scrollable filter strip and full filter sheet. Verify combined filters, counts, Apply, reset and cancellation. Connect storage filters to verified copy state in L7.
 - [ ] L5 · Collapsed selection sheet, shelf shortcuts and mixed finish actions. Verify gesture direction, accessibility and selection changes. Defer file removal to L7.
@@ -23,6 +23,10 @@ Tap the up arrow beside *The Odyssey* to **Sync to remote**. Tap the down arrow 
 ### L1 validation
 
 The debug build, architecture check and three focused tests passed for migration, layout persistence and independent shelf preferences. Pixel 8 Pro Test sessions #1556 and #1558–1561 verified the picker and all three layouts with the same library. Five full Small rows fit below the existing Home card compared with three Large rows. Grid survived a restart. Restored the original book in overview at page 94 of 271. The import button still overlaps part of the lowest visible row and progress rounding differs between Grid and rows. Check clearance in L3. The rounding fix below resolves the label mismatch.
+
+### L2 validation
+
+The debug and instrumentation builds, architecture check and 39 unit and host tests passed. Pixel 8 Pro Test #1573 passed 24 instrumentation tests, including resume, empty history, import callbacks, scrolling across layouts, filtered empty results and a passage target. Sessions #1574, #1576 and #1578–1580 verified Home → Open library, search, keyboard dismissal, the Reading filter and reader return. Back cleared the query while retaining Reading. Sessions #1582–1583 verified eight Small rows in Library, restored Grid and All, returned through the drawer to Home and resumed the original book at page 94/271 in overview. The import button still overlaps part of the last row. Check this with the new bar in L3.
 
 ### Upstream fixes before L2
 
@@ -53,9 +57,9 @@ Verify a fresh install opens Shelves in one tap. Replace Library, reach it throu
 
 ## Home and Library
 
-The drawer already says Home. Today that destination puts a Continue Reading card above the full collection. Split those jobs so the first visible book in Library stays in the same place when the most recent book changes.
+Home and Library are separate Android destinations in the drawer and wide-screen rail. Existing saved destinations retain their numeric IDs. Library uses ID 6. The bottom navigation change follows in L3.
 
-* **Home** keeps Continue Reading, a short recent list and a link to the full Library. Put the last book within a single tap. Hide the card if there is nothing to resume.
+* **Home** keeps Continue Reading, up to five other recent books and a link to the full Library. Put the last book within a single tap. Hide the card if there is nothing to resume.
 * **Library** opens with search, sort, filters, a view selector and the books. Remove the Continue Reading card and redundant section heading here. Keep import, selection and inside-book search available.
 * Remember the last destination. Returning from a book restores the originating view, query, filters, sort and scroll anchor. Changing layout keeps the first visible book in view. Leave the existing reopen-on-launch preference in control.
 

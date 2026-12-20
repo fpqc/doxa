@@ -1008,6 +1008,22 @@ class MainViewModelTest {
     }
 
     @Test
+    fun `library destination persists separately from home`() = runTest(testDispatcher) {
+        val library = UnifiedLibrarySection.LIBRARY.persistedValue
+        viewModel.setUnifiedLibrarySection(library)
+        verify { mockEditor.putInt(KEY_UNIFIED_LIBRARY_SECTION, library) }
+        every { mockPrefs.getInt(KEY_UNIFIED_LIBRARY_SECTION, 0) } returns library
+        val restored = TestMainViewModel(mockApplication)
+        try {
+            advanceUntilIdle()
+            assertEquals(library, restored.uiState.value.unifiedLibrarySection)
+        } finally {
+            restored.clearForTest()
+            testDispatcher.scheduler.advanceUntilIdle()
+        }
+    }
+
+    @Test
     fun `tags unified library section survives restore`() = runTest(testDispatcher) {
         val tagsSection = io.github.fpqc.doxa.shared.ui.MobileUnifiedLibrarySection.TAGS.persistedValue
         every { mockPrefs.getInt(KEY_UNIFIED_LIBRARY_SECTION, 0) } returns tagsSection

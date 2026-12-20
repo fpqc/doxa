@@ -670,7 +670,8 @@ enum class MobileUnifiedLibrarySection(val persistedValue: Int) {
     CATALOGS(3),
     AUDIOBOOKS(4),
     // Appended so the values before it stay stable for restored preferences.
-    TAGS(5);
+    TAGS(5),
+    LIBRARY(6);
 
     companion object {
         /** Highest value ever persisted; saved-section restore clamps to this. */
