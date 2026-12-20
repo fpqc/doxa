@@ -16,6 +16,14 @@ Keep all labels visible. Use the full width of each quarter for the tap target. 
 
 Put a labeled Settings action or a gear with an accessible name in the top app bar. Keep theme, fonts and AI settings there. Offer Books, Tags, Folders and Catalogs as visible Library sections. Keep search and filters close to the collection they affect.
 
+### Optional customization
+
+Start with Home, Library, Shelves and Listen in that order. In Settings → Navigation, show a live preview of the four slots. Tap a slot to choose Home, Library, Shelves, Listen, Tags, Folders or Catalogs. Choosing an occupied destination swaps the two slots. Offer drag to reorder, accessible Move left and Move right actions, and Restore defaults. Save the order by stable destination ID.
+
+Make the current screen title a visible destination picker with a down arrow. It lists every destination even when all four slots have been customized. Keep Settings available independently of the bar. Removing a shortcut preserves that destination’s state and content. If the current destination is absent from the bar, show its name in the picker and leave the four shortcuts unselected.
+
+Test replacing Library, reaching it from the picker, swapping two occupied slots, restoring the default order and restarting. Confirm Shelves opens in one tap on a fresh install.
+
 ## Home and Library
 
 The drawer already says Home. Today that destination puts a Continue Reading card above the full collection. Split those jobs so the first visible book in Library stays in the same place when the most recent book changes.
