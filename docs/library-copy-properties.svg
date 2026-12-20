@@ -1,6 +1,6 @@
-<svg xmlns="http://www.w3.org/2000/svg" xmlns:xlink="http://www.w3.org/1999/xlink" width="1320" height="808" viewBox="0 0 1320 808" font-family="Segoe UI, Roboto, Arial, sans-serif" role="img" aria-labelledby="title desc">
-<title id="title">Copy styles from The Odyssey</title>
-<desc id="desc">Choose a shelf or switch to Book. The uppercase filter THE finds four titles regardless of case. Choosing The Moonstone opens Review style before Apply.</desc>
+<svg xmlns="http://www.w3.org/2000/svg" xmlns:xlink="http://www.w3.org/1999/xlink" width="1320" height="914" viewBox="0 0 1320 914" font-family="Segoe UI, Roboto, Arial, sans-serif" role="img" aria-labelledby="title desc">
+<title id="title">From The Odyssey</title>
+<desc id="desc">Both styles and replacements are selected by default. Choose a shelf or switch to Book. The uppercase filter THE finds four titles regardless of case. Choosing The Moonstone opens Review properties before Apply.</desc>
 <defs>
 <g id="cover0">
 <rect x="0" y="0" width="48" height="70" rx="3" fill="#114657"/>
@@ -43,20 +43,29 @@
 <path stroke="#ffce91" fill="none" stroke-width="1.35" d="M24 59V23M24 42Q3 42 8 26Q24 28 24 42Q45 42 40 26Q24 28 24 42M24 54Q7 54 7 43Q21 43 24 54Q41 54 41 43Q27 43 24 54M12 63H36"/>
 </g>
 </defs>
-<rect x="0" y="0" width="1320" height="808" rx="24" fill="#efe6d9"/>
+<rect x="0" y="0" width="1320" height="914" rx="24" fill="#efe6d9"/>
 <g transform="translate(30 0)">
 <text x="4" y="48" font-size="18" fill="#975328" font-weight="600" text-anchor="start">A</text>
 <text x="40" y="49" font-size="23" fill="#34261c" font-weight="600" text-anchor="start">Shelf destinations</text>
 <g transform="translate(0 76)">
-<rect x="0" y="0" width="400" height="700" rx="30" fill="#29211b"/>
-<text x="24" y="50" font-size="26" fill="#fff2e7" font-weight="400" text-anchor="start">Copy to…</text>
+<rect x="0" y="0" width="400" height="806" rx="30" fill="#29211b"/>
+<text x="24" y="50" font-size="26" fill="#fff2e7" font-weight="400" text-anchor="start">Copy properties to…</text>
 <g transform="translate(25 76)">
 <g transform="scale(0.72)">
 <use href="#cover0" xlink:href="#cover0"/>
 </g>
 </g>
-<text x="72" y="94" font-size="13" fill="#d4c4b8" font-weight="400" text-anchor="start">Copy styles from</text>
+<text x="72" y="94" font-size="13" fill="#d4c4b8" font-weight="400" text-anchor="start">From</text>
 <text x="72" y="117" font-size="18" fill="#fff2e7" font-weight="600" text-anchor="start">The Odyssey</text>
+<text x="24" y="157" font-size="14" fill="#d4c4b8">What to copy</text>
+<rect x="22" y="169" width="356" height="46" rx="23" fill="#3b3028"/>
+<rect x="22" y="169" width="99" height="46" rx="23" fill="#664220"/>
+<path d="M43 192l5 5 9-10" fill="none" stroke="#ffb974" stroke-width="2" stroke-linecap="round"/>
+<text x="65" y="198" font-size="16" font-weight="600" fill="#ffb974">Both</text>
+<text x="143" y="198" font-size="16" font-weight="600" fill="#d4c4b8">Styles</text>
+<text x="228" y="198" font-size="16" font-weight="600" fill="#d4c4b8">Replacements</text>
+<text x="24" y="245" font-size="14" fill="#d4c4b8">Destination</text>
+<g transform="translate(0 106)">
 <rect x="22" y="150" width="356" height="46" rx="23" fill="#3b3028"/>
 <rect x="22" y="150" width="178" height="46" rx="23" fill="#664220"/>
 <g transform="translate(67 164)">
@@ -136,19 +145,29 @@
 <text x="315" y="668" font-size="15" fill="#ffb974" font-weight="600" text-anchor="start">Cancel</text>
 </g>
 </g>
+</g>
 <g transform="translate(460 0)">
 <text x="4" y="48" font-size="18" fill="#975328" font-weight="600" text-anchor="start">B</text>
 <text x="40" y="49" font-size="23" fill="#34261c" font-weight="600" text-anchor="start">Filtered book destinations</text>
 <g transform="translate(0 76)">
-<rect x="0" y="0" width="400" height="700" rx="30" fill="#29211b"/>
-<text x="24" y="50" font-size="26" fill="#fff2e7" font-weight="400" text-anchor="start">Copy to…</text>
+<rect x="0" y="0" width="400" height="806" rx="30" fill="#29211b"/>
+<text x="24" y="50" font-size="26" fill="#fff2e7" font-weight="400" text-anchor="start">Copy properties to…</text>
 <g transform="translate(25 76)">
 <g transform="scale(0.72)">
 <use href="#cover0" xlink:href="#cover0"/>
 </g>
 </g>
-<text x="72" y="94" font-size="13" fill="#d4c4b8" font-weight="400" text-anchor="start">Copy styles from</text>
+<text x="72" y="94" font-size="13" fill="#d4c4b8" font-weight="400" text-anchor="start">From</text>
 <text x="72" y="117" font-size="18" fill="#fff2e7" font-weight="600" text-anchor="start">The Odyssey</text>
+<text x="24" y="157" font-size="14" fill="#d4c4b8">What to copy</text>
+<rect x="22" y="169" width="356" height="46" rx="23" fill="#3b3028"/>
+<rect x="22" y="169" width="99" height="46" rx="23" fill="#664220"/>
+<path d="M43 192l5 5 9-10" fill="none" stroke="#ffb974" stroke-width="2" stroke-linecap="round"/>
+<text x="65" y="198" font-size="16" font-weight="600" fill="#ffb974">Both</text>
+<text x="143" y="198" font-size="16" font-weight="600" fill="#d4c4b8">Styles</text>
+<text x="228" y="198" font-size="16" font-weight="600" fill="#d4c4b8">Replacements</text>
+<text x="24" y="245" font-size="14" fill="#d4c4b8">Destination</text>
+<g transform="translate(0 106)">
 <rect x="22" y="150" width="356" height="46" rx="23" fill="#3b3028"/>
 <rect x="200" y="150" width="178" height="46" rx="23" fill="#664220"/>
 <g transform="translate(245 164)">
@@ -212,12 +231,13 @@
 <text x="315" y="668" font-size="15" fill="#ffb974" font-weight="600" text-anchor="start">Cancel</text>
 </g>
 </g>
+</g>
 <g transform="translate(890 0)">
 <text x="4" y="48" font-size="18" fill="#975328" font-weight="600" text-anchor="start">C</text>
 <text x="40" y="49" font-size="23" fill="#34261c" font-weight="600" text-anchor="start">Review before applying</text>
 <g transform="translate(0 76)">
-<rect x="0" y="0" width="400" height="700" rx="30" fill="#29211b"/>
-<text x="24" y="50" font-size="26" fill="#fff2e7" font-weight="400" text-anchor="start">Review style</text>
+<rect x="0" y="0" width="400" height="806" rx="30" fill="#29211b"/>
+<text x="24" y="50" font-size="26" fill="#fff2e7" font-weight="400" text-anchor="start">Review properties</text>
 <text x="25" y="98" font-size="17" fill="#fff2e7" font-weight="600" text-anchor="start">The Odyssey</text>
 <text x="136" y="98" font-size="18" fill="#ffb974" font-weight="400" text-anchor="start">→</text>
 <text x="164" y="98" font-size="17" fill="#fff2e7" font-weight="600" text-anchor="start">The Moonstone</text>
@@ -243,12 +263,28 @@
 <path transform="scale(0.6666666666666666)" d="M4 12L10 18L20 6" fill="none" stroke="#43270e" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"/>
 </g>
 <text x="59" y="465" font-size="16" fill="#fff2e7" font-weight="400" text-anchor="start">Reading themes</text>
+<g transform="translate(0 53)">
+<rect x="25" y="450" width="19" height="19" rx="4" fill="#ffb974"/>
+<g transform="translate(26.5 451.5)">
+<path transform="scale(0.6666666666666666)" d="M4 12L10 18L20 6" fill="none" stroke="#43270e" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"/>
+</g>
+<text x="59" y="465" font-size="16" fill="#fff2e7" font-weight="400" text-anchor="start">Word replacements · 4 rules</text>
+</g>
+<g transform="translate(0 106)">
+<rect x="25" y="450" width="19" height="19" rx="4" fill="#ffb974"/>
+<g transform="translate(26.5 451.5)">
+<path transform="scale(0.6666666666666666)" d="M4 12L10 18L20 6" fill="none" stroke="#43270e" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"/>
+</g>
+<text x="59" y="465" font-size="16" fill="#fff2e7" font-weight="400" text-anchor="start">TTS replacements · 2 rules</text>
+</g>
+<g transform="translate(0 106)">
 <rect x="25" y="502" width="350" height="1" rx="0" fill="#55463e"/>
 <text x="25" y="546" font-size="15" fill="#d4c4b8" font-weight="400" text-anchor="start">Eligible: 1  ·  With local changes: 0</text>
 <text x="25" y="576" font-size="16" fill="#fff2e7" font-weight="600" text-anchor="start">Will update: 1</text>
 <text x="204" y="660" font-size="16" fill="#ffb974" font-weight="600" text-anchor="start">Back</text>
 <rect x="263" y="630" width="111" height="47" rx="24" fill="#ffb974"/>
 <text x="319" y="660" font-size="16" fill="#43270e" font-weight="600" text-anchor="middle">Apply</text>
+</g>
 </g>
 </g>
 </svg>

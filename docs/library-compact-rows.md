@@ -112,7 +112,7 @@ Classify books by their stored copies even when the network is down. An in-progr
 
 ![Three expanded action sheets for a local-only book, a remote-only book and a synced book with a removable download](library-book-actions.svg)
 
-[Open the full-size action sheets](library-book-actions.svg). Once expanded, show the selected book’s cover, title, author, reading progress and storage state above the shortcuts. Keep **Add to shelf** and the appropriate finish action after the transfer shortcut. Show **Copy styles** last for an eligible single book. Change the first shortcut according to the file’s location.
+[Open the full-size action sheets](library-book-actions.svg). Once expanded, show the selected book’s cover, title, author, reading progress and storage state above the shortcuts. Keep **Add to shelf** and the appropriate finish action after the transfer shortcut. Show **Copy properties to…** last for an eligible single book. Change the first shortcut according to the file’s location.
 
 | Book | First shortcut | Result |
 | --- | --- | --- |
@@ -122,25 +122,37 @@ Classify books by their stored copies even when the network is down. An in-progr
 
 The synced example shows an on-demand download. Disable **Remove download** for a protected copy and explain why. Under the separate red **Permanently delete** action, name the affected copies, bookmarks and annotations. Always show the [confirmation dialog](#permanently-delete) before deleting them.
 
-### Copy styles
+### Copy properties to…
 
-![Copy to dialog showing the Shelf list, the Book list filtered by THE and the Review style dialog for The Moonstone](library-copy-styles.svg)
+![Copy properties to… with Both selected, shelf and filtered book destinations, and a review of styles, word rules and TTS rules](library-copy-properties.svg)
 
-[Open the full-size style transfer mockup](library-copy-styles.svg). Offer **Copy styles** when one selected book supports reader styles. Open **Copy to…** with the source cover and title visible throughout selection. **Shelf** and **Book** switch between two lists in the same dialog. Show the active list immediately below its filter.
+[Open the full-size property picker](library-copy-properties.svg). Open **Copy properties to…** from exactly one eligible source book. Keep its cover and title visible. Put **What to copy** above the independent **Shelf** and **Book** destination switch.
+
+| What to copy | Included in review |
+| --- | --- |
+| **Both** (default) | All available style and replacement groups below. |
+| **Styles** | Character, Paragraph and Reading themes. Leave all replacement rules untouched. |
+| **Replacements** | Book-specific word replacements and TTS replacements. Leave styles untouched. |
+
+Start each new transfer on **Both**. Preserve the choice across destination changes, filtering and Back from review. Recalculate eligible destinations and counts when the choice changes. Exclude the source from both lists, including when it belongs to a target shelf.
 
 * **Shelf** lists current shelves by name with the number of eligible books directly on each shelf. Exclude tag views. Filter by shelf name.
 * **Book** lists eligible titles and authors from the entire library, including books outside the current shelf, search or storage filter. Exclude the source and show each book once. Filter by title or author.
 * Match partial text as the reader types, ignoring case and surrounding whitespace. In the example, typing `THE` also finds *Twenty Thousand Leagues Under the Sea*. Keep the filter visible as results scroll. Show the result count, provide a clear button and preserve each list’s query and scroll position when switching. If nothing matches, offer **Clear filter**.
 
-Choosing a destination opens the existing **Review style** step in `StyleTransfer.kt`. Show the source, destination, sample and affected count. Let the reader choose Character, Paragraph and Reading themes. For a shelf, skip books with local changes by default. Global overrides retain priority. **Back** returns to the filtered list. Only **Apply** copies the chosen settings, once, with **Undo** available afterward.
+Extend the review in `StyleTransfer.kt` to **Review properties**. Show the source, destination, affected count and only the chosen groups. Include the sample for styles. Give **Word replacements** and **TTS replacements** separate checkboxes with rule counts so either can be copied alone. Disable empty or unsupported groups. Never interpret an empty source as a request to clear destination rules. Disable **Apply** when nothing would change.
+
+Copy only rules belonging to the source book. Keep their order, matching options and enabled states. Append new rules after existing destination rules, skipping exact duplicates. Flag conflicting rules in review and keep the destination version by default. Leave global rules, global overrides, speech settings, reading progress and annotations untouched. For a shelf, skip books with local changes in the chosen groups by default and report the skipped count.
+
+**Back** returns to the filtered list. **Apply** copies the checked groups once with one **Undo** covering the entire transfer. Later edits to the source do not propagate. Verify all three choices on book and shelf targets, including TTS alone, an empty rule list, repeated copies and undo of a combined transfer.
 
 ### One or more selected books
 
-![A finished book offers Mark not finished and Copy styles. A mixed pair offers both finish actions in a horizontally scrolling row.](library-finish.svg)
+![A finished book offers Mark not finished and Copy properties to…. A mixed pair offers both finish actions in a horizontally scrolling row.](library-finish.svg)
 
 Show the selection count and mark selected covers. Taps toggle books while the sheet is collapsed. Keep transfer targets separate. Offer **Sync to remote** for untracked local books, **Download** for online-only books and **Remove downloads** for downloaded books. In mixed selections show each applicable transfer with its eligible count. In one horizontally scrollable row, show applicable transfer actions, **Add to shelf**, then the finish actions. Keep recent shelves and **View all** stationary below the strip. Let the next action peek in when space runs out. Swiping left or right reveals shortcuts without expanding the sheet. Bring each focused action fully into view. Keep permanent deletion out of this row.
 
-**Copy styles** requires exactly one selected book that supports reader styles. Remove it immediately when a second book is selected, even when only one selected book supports styles. Recheck the source before opening the picker. Restore it when selection returns to one eligible book.
+**Copy properties to…** requires exactly one selected book with transferable styles or book-specific replacements. Remove it immediately when a second book is selected, even when only one selected book has transferable properties. Recheck the source before opening the picker. Restore it when selection returns to one eligible book.
 
 ### Finished status and cached downloads
 
@@ -156,7 +168,7 @@ Only a direct **Mark as finished** command may trigger this cleanup. Apply the s
 
 Reading to the end or receiving a finished flag from sync keeps the download. **Mark not finished** restores In progress if reading has started or Not started otherwise. Do not immediately mark it finished again merely because the saved position is at the end.
 
-Test the same cached title by reading to the end and by explicitly marking it finished. Only the second path should remove its download. Repeat with a protected file. Select a finished book and an unfinished book, scroll both ways and verify that each finish action skips the other group, including its downloads. Confirm **Copy styles** disappears for the pair and returns for one eligible source.
+Test the same cached title by reading to the end and by explicitly marking it finished. Only the second path should remove its download. Repeat with a protected file. Select a finished book and an unfinished book, scroll both ways and verify that each finish action skips the other group, including its downloads. Confirm **Copy properties to…** disappears for the pair and returns for one eligible source.
 
 **Remove downloads** clears only eligible cached files. In a mixed selection, show how many downloads can be removed and leave the others untouched. Disable the action when none qualify. Keep the catalog entries, reading positions, annotations, bookmarks, shelf memberships and server files. Stop keeping a book offline before removing its copy. Never evict a user-owned original or a mirrored file.
 

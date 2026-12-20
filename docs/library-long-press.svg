@@ -55,7 +55,7 @@
 <path transform="scale(1.1666666666666667)" d="M6 17H3V3H16V6M8 8H21V22H8ZM11 18L14.5 11L18 18M12 16H17" fill="none" stroke="#fff2e7" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"/>
 </g>
 <text x="0" y="38" font-size="15" fill="#fff2e7" font-weight="400" text-anchor="middle">Copy</text>
-<text x="0" y="58" font-size="15" fill="#fff2e7" font-weight="400" text-anchor="middle">styles</text>
+<text x="0" y="58" font-size="13" fill="#fff2e7" font-weight="400" text-anchor="middle">properties to…</text>
 </g>
 <rect x="20" y="300" width="360" height="1" rx="0" fill="#55463e"/>
 <text x="22" y="344" font-size="19" fill="#fff2e7" font-weight="600" text-anchor="start">Add to shelf</text>
