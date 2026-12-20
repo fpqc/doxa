@@ -18,7 +18,9 @@ Work on Doxa in small, independently tested commits. Update the tracker and repo
 
 ## Git workflow
 
-Keep `main` aligned with `upstream/main` by fast-forward only. Make Doxa-specific changes on `Doxa`. Review upstream renderer fixes and their tests individually before integrating them.
+When the user says “main” or “the main branch,” they mean `Doxa`. Use `Doxa` in Git commands. Treat explicit remote references such as `origin/main` and `upstream/main` literally.
+
+Keep `episteme-upstream` aligned with `upstream/main` by fast-forward only. Make Doxa-specific changes on `Doxa`. Review upstream renderer fixes and their tests individually before integrating them.
 
 Ask the user before creating any branch, including temporary branches and branches created with a worktree. Explain the benefit and wait for approval. Keep changes small and independently reviewable. Get explicit approval before publishing rewritten history, force-pushing or deleting remote branches.
 
