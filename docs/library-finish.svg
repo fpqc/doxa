@@ -1,0 +1,176 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="1320" height="392" viewBox="0 0 1320 392" font-family="Segoe UI, Roboto, Arial, sans-serif" role="img">
+<title>Finished book and mixed selection before and after scrolling the shortcuts</title>
+<defs>
+<clipPath id="strip">
+<rect x="0" y="0" width="400" height="116" rx="0" fill="#fff2e7"/>
+</clipPath>
+</defs>
+<rect x="0" y="0" width="1320" height="392" rx="24" fill="#efe6d9"/>
+<g transform="translate(30 0)">
+<text x="4" y="48" font-size="18" fill="#975328" font-weight="600" text-anchor="start">01</text>
+<text x="40" y="49" font-size="23" fill="#34261c" font-weight="600" text-anchor="start">One finished book</text>
+<rect x="0" y="76" width="400" height="286" rx="22" fill="#191410"/>
+<g transform="translate(20 92)">
+<g transform="scale(.84)">
+<rect x="0" y="0" width="48" height="70" rx="3" fill="#3d3161"/>
+<text x="24" y="14" font-size="7.8" fill="#d5cafa" font-weight="700" text-anchor="middle">MOON</text>
+<path stroke="#d5cafa" fill="none" stroke-width="1.35" d="M26 20A18 18 0 1 0 41 45Q16 49 26 20ZM32 28H40M36 24V32M12 63H36"/>
+</g>
+</g>
+<text x="74" y="115" font-size="18" fill="#fff2e7" font-weight="600" text-anchor="start">The Moonstone</text>
+<text x="74" y="139" font-size="15" fill="#d4c4b8" font-weight="400" text-anchor="start">Finished</text>
+<g transform="translate(354.5 109.5)">
+<path transform="scale(0.9583333333333334)" d="M12 3V15M7 10L12 15L17 10M4 17V21H20V17" fill="none" stroke="#bdbdbd" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"/>
+</g>
+<text x="20" y="199" font-size="16" fill="#ffb974" font-weight="600" text-anchor="start">1 selected</text>
+<rect x="0" y="232" width="400" height="130" rx="20" fill="#29211b"/>
+<rect x="182" y="242" width="36" height="4" rx="2" fill="#d4c4b8"/>
+<g transform="translate(0 246)">
+<g clip-path="url(#strip)">
+<g transform="translate(37 18)">
+<path transform="scale(1.0833333333333333)" d="M12 3V15M7 10L12 15L17 10M4 17V21H20V17" fill="none" stroke="#bdbdbd" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"/>
+</g>
+<text x="50" y="66" font-size="15" fill="#fff2e7" font-weight="400" text-anchor="middle">Download</text>
+<text x="50" y="85" font-size="15" fill="#fff2e7" font-weight="400" text-anchor="middle">
+</text>
+<g transform="translate(137 18)">
+<path transform="scale(1.0833333333333333)" d="M2 5H16M2 11H16M2 17H10M17 12V22M12 17H22" fill="none" stroke="#fff2e7" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"/>
+</g>
+<text x="150" y="66" font-size="15" fill="#fff2e7" font-weight="400" text-anchor="middle">Add to</text>
+<text x="150" y="85" font-size="15" fill="#fff2e7" font-weight="400" text-anchor="middle">shelf</text>
+<g transform="translate(237 18)">
+<path transform="scale(1.0833333333333333)" d="M2 3L22 23M3 12L8 17L10 15M8 10L15 17L21 11M15 10L19 6" fill="none" stroke="#fff2e7" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"/>
+</g>
+<text x="250" y="66" font-size="15" fill="#fff2e7" font-weight="400" text-anchor="middle">Mark not</text>
+<text x="250" y="85" font-size="15" fill="#fff2e7" font-weight="400" text-anchor="middle">finished</text>
+<g transform="translate(337 18)">
+<path transform="scale(1.0833333333333333)" d="M6 17H3V3H16V6M8 8H21V22H8ZM11 18L14.5 11L18 18M12 16H17" fill="none" stroke="#fff2e7" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"/>
+</g>
+<text x="350" y="66" font-size="15" fill="#fff2e7" font-weight="400" text-anchor="middle">Copy</text>
+<text x="350" y="85" font-size="15" fill="#fff2e7" font-weight="400" text-anchor="middle">styles</text>
+</g>
+</g>
+</g>
+<g transform="translate(460 0)">
+<text x="4" y="48" font-size="18" fill="#975328" font-weight="600" text-anchor="start">02</text>
+<text x="40" y="49" font-size="23" fill="#34261c" font-weight="600" text-anchor="start">Mixed selection</text>
+<rect x="0" y="76" width="400" height="286" rx="22" fill="#191410"/>
+<g transform="translate(20 92)">
+<g transform="scale(.84)">
+<rect x="0" y="0" width="48" height="70" rx="3" fill="#3d3161"/>
+<text x="24" y="14" font-size="7.8" fill="#d5cafa" font-weight="700" text-anchor="middle">MOON</text>
+<path stroke="#d5cafa" fill="none" stroke-width="1.35" d="M26 20A18 18 0 1 0 41 45Q16 49 26 20ZM32 28H40M36 24V32M12 63H36"/>
+</g>
+</g>
+<text x="74" y="115" font-size="18" fill="#fff2e7" font-weight="600" text-anchor="start">The Moonstone</text>
+<text x="74" y="139" font-size="15" fill="#d4c4b8" font-weight="400" text-anchor="start">Finished</text>
+<g transform="translate(354.5 109.5)">
+<path transform="scale(0.9583333333333334)" d="M12 3V15M7 10L12 15L17 10M4 17V21H20V17" fill="none" stroke="#bdbdbd" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"/>
+</g>
+<g transform="translate(20 160)">
+<g transform="scale(.84)">
+<rect x="0" y="0" width="48" height="70" rx="3" fill="#62334a"/>
+<text x="24" y="14" font-size="7.8" fill="#ffdab2" font-weight="700" text-anchor="middle">PRIDE</text>
+<path stroke="#ffdab2" fill="none" stroke-width="1.35" d="M24 56Q5 28 24 24Q43 28 24 56ZM24 50Q-3 40 9 31Q24 31 24 50Q51 40 39 31Q24 31 24 50ZM12 63H36"/>
+</g>
+</g>
+<text x="74" y="183" font-size="18" fill="#fff2e7" font-weight="600" text-anchor="start">Pride and Prejudice</text>
+<text x="74" y="207" font-size="15" fill="#d4c4b8" font-weight="400" text-anchor="start">5% complete</text>
+<g transform="translate(354.5 177.5)">
+<path transform="scale(0.9583333333333334)" d="M5 10L10 15L19 5M5 20H19" fill="none" stroke="#ffb974" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"/>
+</g>
+<rect x="0" y="232" width="400" height="130" rx="20" fill="#29211b"/>
+<rect x="182" y="242" width="36" height="4" rx="2" fill="#d4c4b8"/>
+<g transform="translate(0 246)">
+<g clip-path="url(#strip)">
+<g transform="translate(40 18)">
+<path transform="scale(1.0833333333333333)" d="M12 3V15M7 10L12 15L17 10M4 17V21H20V17" fill="none" stroke="#bdbdbd" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"/>
+</g>
+<text x="53" y="66" font-size="15" fill="#fff2e7" font-weight="400" text-anchor="middle">Download</text>
+<text x="53" y="85" font-size="15" fill="#fff2e7" font-weight="400" text-anchor="middle">
+</text>
+<g transform="translate(146 18)">
+<path transform="scale(1.0833333333333333)" d="M22 12A10 10 0 1 1 2 12A10 10 0 1 1 22 12M7 12H17" fill="none" stroke="#fff2e7" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"/>
+</g>
+<text x="159" y="66" font-size="15" fill="#fff2e7" font-weight="400" text-anchor="middle">Remove</text>
+<text x="159" y="85" font-size="15" fill="#fff2e7" font-weight="400" text-anchor="middle">download</text>
+<g transform="translate(252 18)">
+<path transform="scale(1.0833333333333333)" d="M2 5H16M2 11H16M2 17H10M17 12V22M12 17H22" fill="none" stroke="#fff2e7" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"/>
+</g>
+<text x="265" y="66" font-size="15" fill="#fff2e7" font-weight="400" text-anchor="middle">Add to</text>
+<text x="265" y="85" font-size="15" fill="#fff2e7" font-weight="400" text-anchor="middle">shelf</text>
+<g transform="translate(358 18)">
+<path transform="scale(1.0833333333333333)" d="M22 12A10 10 0 1 1 2 12A10 10 0 1 1 22 12M7 12L11 16L17 9" fill="none" stroke="#fff2e7" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"/>
+</g>
+<text x="371" y="66" font-size="15" fill="#fff2e7" font-weight="400" text-anchor="middle">Mark as</text>
+<text x="371" y="85" font-size="15" fill="#fff2e7" font-weight="400" text-anchor="middle">finished (1)</text>
+<g transform="translate(464 18)">
+<path transform="scale(1.0833333333333333)" d="M2 3L22 23M3 12L8 17L10 15M8 10L15 17L21 11M15 10L19 6" fill="none" stroke="#fff2e7" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"/>
+</g>
+<text x="477" y="66" font-size="15" fill="#fff2e7" font-weight="400" text-anchor="middle">Mark not</text>
+<text x="477" y="85" font-size="15" fill="#fff2e7" font-weight="400" text-anchor="middle">finished (1)</text>
+</g>
+</g>
+</g>
+<g transform="translate(890 0)">
+<text x="4" y="48" font-size="18" fill="#975328" font-weight="600" text-anchor="start">03</text>
+<text x="40" y="49" font-size="23" fill="#34261c" font-weight="600" text-anchor="start">After swiping left</text>
+<rect x="0" y="76" width="400" height="286" rx="22" fill="#191410"/>
+<g transform="translate(20 92)">
+<g transform="scale(.84)">
+<rect x="0" y="0" width="48" height="70" rx="3" fill="#3d3161"/>
+<text x="24" y="14" font-size="7.8" fill="#d5cafa" font-weight="700" text-anchor="middle">MOON</text>
+<path stroke="#d5cafa" fill="none" stroke-width="1.35" d="M26 20A18 18 0 1 0 41 45Q16 49 26 20ZM32 28H40M36 24V32M12 63H36"/>
+</g>
+</g>
+<text x="74" y="115" font-size="18" fill="#fff2e7" font-weight="600" text-anchor="start">The Moonstone</text>
+<text x="74" y="139" font-size="15" fill="#d4c4b8" font-weight="400" text-anchor="start">Finished</text>
+<g transform="translate(354.5 109.5)">
+<path transform="scale(0.9583333333333334)" d="M12 3V15M7 10L12 15L17 10M4 17V21H20V17" fill="none" stroke="#bdbdbd" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"/>
+</g>
+<g transform="translate(20 160)">
+<g transform="scale(.84)">
+<rect x="0" y="0" width="48" height="70" rx="3" fill="#62334a"/>
+<text x="24" y="14" font-size="7.8" fill="#ffdab2" font-weight="700" text-anchor="middle">PRIDE</text>
+<path stroke="#ffdab2" fill="none" stroke-width="1.35" d="M24 56Q5 28 24 24Q43 28 24 56ZM24 50Q-3 40 9 31Q24 31 24 50Q51 40 39 31Q24 31 24 50ZM12 63H36"/>
+</g>
+</g>
+<text x="74" y="183" font-size="18" fill="#fff2e7" font-weight="600" text-anchor="start">Pride and Prejudice</text>
+<text x="74" y="207" font-size="15" fill="#d4c4b8" font-weight="400" text-anchor="start">5% complete</text>
+<g transform="translate(354.5 177.5)">
+<path transform="scale(0.9583333333333334)" d="M5 10L10 15L19 5M5 20H19" fill="none" stroke="#ffb974" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"/>
+</g>
+<rect x="0" y="232" width="400" height="130" rx="20" fill="#29211b"/>
+<rect x="182" y="242" width="36" height="4" rx="2" fill="#d4c4b8"/>
+<g transform="translate(0 246)">
+<g clip-path="url(#strip)">
+<g transform="translate(-90 18)">
+<path transform="scale(1.0833333333333333)" d="M12 3V15M7 10L12 15L17 10M4 17V21H20V17" fill="none" stroke="#bdbdbd" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"/>
+</g>
+<text x="-77" y="66" font-size="15" fill="#fff2e7" font-weight="400" text-anchor="middle">Download</text>
+<text x="-77" y="85" font-size="15" fill="#fff2e7" font-weight="400" text-anchor="middle">
+</text>
+<g transform="translate(16 18)">
+<path transform="scale(1.0833333333333333)" d="M22 12A10 10 0 1 1 2 12A10 10 0 1 1 22 12M7 12H17" fill="none" stroke="#fff2e7" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"/>
+</g>
+<text x="29" y="66" font-size="15" fill="#fff2e7" font-weight="400" text-anchor="middle">Remove</text>
+<text x="29" y="85" font-size="15" fill="#fff2e7" font-weight="400" text-anchor="middle">download</text>
+<g transform="translate(122 18)">
+<path transform="scale(1.0833333333333333)" d="M2 5H16M2 11H16M2 17H10M17 12V22M12 17H22" fill="none" stroke="#fff2e7" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"/>
+</g>
+<text x="135" y="66" font-size="15" fill="#fff2e7" font-weight="400" text-anchor="middle">Add to</text>
+<text x="135" y="85" font-size="15" fill="#fff2e7" font-weight="400" text-anchor="middle">shelf</text>
+<g transform="translate(228 18)">
+<path transform="scale(1.0833333333333333)" d="M22 12A10 10 0 1 1 2 12A10 10 0 1 1 22 12M7 12L11 16L17 9" fill="none" stroke="#fff2e7" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"/>
+</g>
+<text x="241" y="66" font-size="15" fill="#fff2e7" font-weight="400" text-anchor="middle">Mark as</text>
+<text x="241" y="85" font-size="15" fill="#fff2e7" font-weight="400" text-anchor="middle">finished (1)</text>
+<g transform="translate(334 18)">
+<path transform="scale(1.0833333333333333)" d="M2 3L22 23M3 12L8 17L10 15M8 10L15 17L21 11M15 10L19 6" fill="none" stroke="#fff2e7" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"/>
+</g>
+<text x="347" y="66" font-size="15" fill="#fff2e7" font-weight="400" text-anchor="middle">Mark not</text>
+<text x="347" y="85" font-size="15" fill="#fff2e7" font-weight="400" text-anchor="middle">finished (1)</text>
+</g>
+</g>
+</g>
+</svg>

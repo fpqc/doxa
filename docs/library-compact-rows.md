@@ -70,6 +70,31 @@ Keep **Permanently delete** below the fold for every selection, even on a tablet
 
 [Open the full-size selection mockup](library-selection.svg). The example filters the eight books above down to the two remote books that are available offline.
 
+### Play Books filter reference
+
+Observed in Library → Books on the Pixel 8 Pro, Test profile, with five uploads. Swiping left twice exposed the full single-line strip. In order it showed **Filters** (sliders button), **Title A–Z**, **Uploads**, **Format**, **Download status**, **Progress**, **Genre**, **Author name**, **Small grid view** and **Clear all**. Title A–Z and Uploads were filled chips showing the current sort and ownership. The remaining dropdowns were outlined. Genre opened a short bottom sheet with just All in this library.
+
+The sliders button scrolls away. Swipe right to return to it. Tapping it opens a nearly full-height sheet with a handle, fixed Filters heading and fixed **Clear all** and **Apply** buttons. Between them, outlined groups scroll vertically. Each selected row has a filled background. The order differs from the strip.
+
+| Group in sheet order | Choices seen on Test | Selected |
+| --- | --- | --- |
+| View | List view, Small grid view, Large grid view | Small grid view |
+| Sort | Author A–Z, Percent complete 0–100, Percent complete 100–0, Recent, Title A–Z | Title A–Z |
+| Format | All, Ebooks, Audiobooks, Comics | All |
+| Download status | All, Downloaded, Not downloaded | All |
+| Progress | All, Not started, In progress, Finished | All |
+| Ownership | All, Purchases, Uploads, Samples | Uploads |
+| Genre | All was the only option | All |
+| Author name | All, then three named authors with a book count beside each | All |
+
+Back dismissed the sheet with the original filters intact. Reopening started at View. A further left swipe at the end of the strip switched to Shelves. Returning to Books preserved the strip offset.
+
+### Doxa filter strip
+
+Use a single horizontally scrolling row with Filters, Sort, Storage, Format, Progress, Genre, Author name, View and Clear all. Let the next chip peek into view. Keep gestures inside the strip at either end so a swipe cannot switch destinations. Tapping a chip opens its group. The Filters button opens all groups with Storage first and the same fixed footer. Use the same selections in both places. Apply commits the draft and Back discards it. Clear all clears filtering while preserving the chosen view and sort.
+
+Use Doxa’s storage states in place of store ownership and download status. Use supported file formats, the three reading states above plus All, and genre and author values from library metadata with counts. Offer Small rows, Large rows and Grid under View. Keep sort separate from reading status so a manually finished book can retain its actual percentage.
+
 ### Storage filter
 
 Put **Storage** first in Filters, above reading status and format. Use text-only options with a highlighted, outlined selection and announce the selected option. Omit transfer icons from both the options and the active filter chip. Choose one option and combine it with the current search and other filters. Show the matching count on Apply and a removable chip above the results. **Clear all** restores All.
@@ -87,7 +112,7 @@ Classify books by their stored copies even when the network is down. An in-progr
 
 ![Three expanded action sheets for a local-only book, a remote-only book and a synced book with a removable download](library-book-actions.svg)
 
-[Open the full-size action sheets](library-book-actions.svg). Once expanded, show the selected book’s cover, title, author, reading progress and storage state above the shortcuts. Keep **Add to shelf**, **Mark as finished** and **Copy styles** in the same positions. Change the first shortcut according to the file’s location.
+[Open the full-size action sheets](library-book-actions.svg). Once expanded, show the selected book’s cover, title, author, reading progress and storage state above the shortcuts. Keep **Add to shelf** and the appropriate finish action after the transfer shortcut. Show **Copy styles** last for an eligible single book. Change the first shortcut according to the file’s location.
 
 | Book | First shortcut | Result |
 | --- | --- | --- |
@@ -111,7 +136,27 @@ Choosing a destination opens the existing **Review style** step in `StyleTransfe
 
 ### One or more selected books
 
-Long-press a row to start selection. Show the count and mark selected covers. Allow taps to add or remove books while the sheet is collapsed. Keep transfer targets separate from selection. For multiple downloaded books, show **Remove downloads**, **Add to shelf** and **Mark as finished**. For untracked local books, replace Remove downloads with **Sync to remote**. In a mixed selection, show applicable actions with eligible counts. Below them, show recent shelves with cover previews and a **View all** link. Hide **Copy styles** when multiple books are selected because the transfer needs a single source.
+![A finished book offers Mark not finished and Copy styles. A mixed pair offers both finish actions in a horizontally scrolling row.](library-finish.svg)
+
+Show the selection count and mark selected covers. Taps toggle books while the sheet is collapsed. Keep transfer targets separate. Offer **Sync to remote** for untracked local books, **Download** for online-only books and **Remove downloads** for downloaded books. In mixed selections show each applicable transfer with its eligible count. In one horizontally scrollable row, show applicable transfer actions, **Add to shelf**, then the finish actions. Keep recent shelves and **View all** stationary below the strip. Let the next action peek in when space runs out. Swiping left or right reveals shortcuts without expanding the sheet. Bring each focused action fully into view. Keep permanent deletion out of this row.
+
+**Copy styles** requires exactly one selected book that supports reader styles. Remove it immediately when a second book is selected, even when only one selected book supports styles. Recheck the source before opening the picker. Restore it when selection returns to one eligible book.
+
+### Finished status and cached downloads
+
+The supplied Play Books example shows **Mark not finished**. The reported behavior is that explicitly marking a book finished removes its download, while reading to the end keeps it. The following rules adapt that distinction to Doxa’s storage policies.
+
+| Selection | Shortcut | Result |
+| --- | --- | --- |
+| All unfinished | **Mark as finished** | Finish the selected books and remove eligible downloads on this device. |
+| All finished | **Mark not finished** | Clear the finished flag and retain the last reading position. Leave file availability unchanged. |
+| Mixed | Both shortcuts | Each acts only on books that need the change. Show the affected count for each action. |
+
+Only a direct **Mark as finished** command may trigger this cleanup. Apply the same eligibility checks as **Remove downloads** below. Limit removal to closed, replaceable on-demand downloads with a verified remote copy and no pending edits. Preserve originals, mirrors and books kept offline. If verification fails, retain the file. Keep the library entry, reading position, shelves, bookmarks and annotations. A removed download moves from Online-downloaded to Online and offers **Download**.
+
+Reading to the end or receiving a finished flag from sync keeps the download. **Mark not finished** restores In progress if reading has started or Not started otherwise. Do not immediately mark it finished again merely because the saved position is at the end.
+
+Test the same cached title by reading to the end and by explicitly marking it finished. Only the second path should remove its download. Repeat with a protected file. Select a finished book and an unfinished book, scroll both ways and verify that each finish action skips the other group, including its downloads. Confirm **Copy styles** disappears for the pair and returns for one eligible source.
 
 **Remove downloads** clears only eligible cached files. In a mixed selection, show how many downloads can be removed and leave the others untouched. Disable the action when none qualify. Keep the catalog entries, reading positions, annotations, bookmarks, shelf memberships and server files. Stop keeping a book offline before removing its copy. Never evict a user-owned original or a mirrored file.
 
