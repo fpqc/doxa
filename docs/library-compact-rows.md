@@ -4,25 +4,25 @@ Design proposal for Android. No layout or navigation changes have shipped with t
 
 ## Bottom navigation
 
-Play Books keeps four equally spaced destinations visible on both Home and Library. Each has a label under its icon and the active icon sits on a tinted pill. On the test Pixel the bar took about 64 dp above the gesture inset. Use this arrangement for Doxa and retire the hamburger menu.
+Play Books keeps four equally spaced destinations visible on both Home and Library. Each has a label under its icon and the active icon sits on a tinted pill. On the test Pixel the bar took about 64 dp above the gesture inset. Keep the visible labels and selected icon treatment. Replace the hamburger menu with four customizable shortcuts and a fixed fifth button.
 
-| Home | Library | Shelves | Listen |
-| --- | --- | --- | --- |
-| Resume a book | Search and browse all books | Open and manage collections | Resume or browse audio |
+| Home | Library | Shelves | Listen | More |
+| --- | --- | --- | --- | --- |
+| Resume a book | Search and browse all books | Open and manage collections | Resume or browse audio | Open overflow |
 
 Shelves is a first-class destination. One tap from anywhere on the bar opens it. Keep shelf creation, membership editing, custom ordering and the last open shelf here. Back from a shelf returns to the shelf list. Keep a book's Add to shelf action available in Library.
 
-Keep all labels visible. Use the full width of each quarter for the tap target. Respect system insets and reserve space for the last row and any mini player. Hide the bar in the reader. Each destination retains its own scroll position. Switching tabs should never push another copy of a tab onto the Back stack.
+Keep all labels visible. Use the full width of each fifth for the tap target. Respect system insets and reserve space for the last row and any mini player. Hide the bar in the reader. Each destination retains its own scroll position. Switching tabs should never push another copy of a tab onto the Back stack.
 
-Put a labeled Settings action or a gear with an accessible name in the top app bar. Keep theme, fonts and AI settings there. Offer Books, Tags, Folders and Catalogs as visible Library sections. Keep search and filters close to the collection they affect.
+**More** always occupies the fifth slot. Open a bottom sheet listing the destinations that are absent from the bar, followed by Library settings and the app settings entry. Initially include Tags, Folders and Catalogs. Keep theme, fonts and AI settings reachable. Mark the active overflow destination in the sheet. Back dismisses the sheet without changing the current screen.
 
-### Optional customization
+### Library settings → Bottom navigation
 
-Start with Home, Library, Shelves and Listen in that order. In Settings → Navigation, show a live preview of the four slots. Tap a slot to choose Home, Library, Shelves, Listen, Tags, Folders or Catalogs. Choosing an occupied destination swaps the two slots. Offer drag to reorder, accessible Move left and Move right actions, and Restore defaults. Save the order by stable destination ID.
+Show all five positions in a live preview. Only the first four can be edited. Choose from Home, Library, Shelves, Listen, Tags, Folders and Catalogs. Selecting an occupied destination swaps the two slots. Offer drag to reorder, accessible Move left and Move right actions, and Restore defaults. Keep More fixed and outside the drag targets. Removing a shortcut moves that destination into More and preserves its state.
 
-Make the current screen title a visible destination picker with a down arrow. It lists every destination even when all four slots have been customized. Keep Settings available independently of the bar. Removing a shortcut preserves that destination’s state and content. If the current destination is absent from the bar, show its name in the picker and leave the four shortcuts unselected.
+Save the ordered destination IDs once in the global library preferences, alongside the Library layout. Apply changes immediately across all main screens. Keep the editor in Library settings. Use the existing app appearance state for the theme, seed color, contrast, light and dark text dimming, and app font. Draw the bar and sheet with the same themed components as the rest of the app.
 
-Test replacing Library, reaching it from the picker, swapping two occupied slots, restoring the default order and restarting. Confirm Shelves opens in one tap on a fresh install.
+Verify a fresh install opens Shelves in one tap. Replace Library, reach it through More, swap two slots, restart and restore defaults. Check that More remains reachable at large font sizes, the mini player clears the bar, and changing the global appearance updates the preview, bar and sheet together.
 
 ## Home and Library
 
@@ -51,7 +51,7 @@ The current list spends 132 dp on content, 24 dp on vertical padding and 12 dp b
 Offer **Small rows**, **Large rows** and **Grid**. Small rows is the proposed initial Library view, replacing the current grid default. Large rows preserves the existing card. Keep the grid's cover options. Preserve a saved grid or list choice as Grid or Large rows respectively. Doxa persists the old boolean alongside other state, so an existing false value cannot reliably distinguish a deliberate grid choice from an old default.
 
 * In `AppUiModels.kt` and `MainViewModel.kt`, replace the Library boolean with a persisted layout choice. Keep the separate shelf preference independent.
-* In `MainScreen.kt` and `UnifiedLibraryScreen.kt`, host the four destinations in the main scaffold and separate the Home and Library routes. Move collection search and its Back handling with Library. Keep the current content-search result rows for matched passages.
+* In `MainScreen.kt` and `UnifiedLibraryScreen.kt`, host the four shortcuts and More in the main scaffold and separate the Home and Library routes. Move collection search and its Back handling with Library. Keep the current content-search result rows for matched passages.
 * In `SharedAndroidUnifiedLibraryHome.kt`, remove the gap between compact items and avoid stacking outer and inner horizontal padding. The current Continue Reading slot is already optional.
 * In `LibraryScreen.kt`, reuse the book title, author, availability, progress and selection logic. Keep `SharedMobileLibraryBookListCardFrame` for Large rows. Check shared callers in shelf and folder views before changing defaults.
 
