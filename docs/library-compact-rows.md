@@ -6,7 +6,7 @@ Design proposal for Android. The layout, navigation and [library synchronization
 
 [Open the full-size mockup](library-compact-rows.svg). From Library, tap **More → Library settings → Bottom navigation** to change the first four shortcuts. The preview shows the default order.
 
-The device icon marks *The Odyssey*, *The Time Machine* and *Frankenstein* as local only. *Pride and Prejudice* and *A Room with a View* have checkmarks because they also have a remote source and are readable offline. The last three rows show a book ready to download, a download in progress and a failed download. The pin beside *The Odyssey* is independent of storage.
+Tap the up arrow beside *The Odyssey* to **Sync to remote**. Tap the down arrow beside *The Moonstone* to **Download to this device**. A ring surrounds the arrow while *The Time Machine* uploads and *Twenty Thousand Leagues Under the Sea* downloads. The percentages under the authors show reading progress. The pin beside *The Odyssey* is independent of storage.
 
 ## Bottom navigation
 
@@ -47,7 +47,7 @@ On the Pixel 8 Pro in Test, Play Books showed the same five uploads in small gri
 | Row | Flat background with a narrow gap | Minimum 86 dp, no extra card gap. Allow growth for larger fonts. |
 | Cover | About 48 × 69 dp, 16 dp from the leading edge | Fit the art inside 48 × 70 dp with 8 dp above and below. Keep the placeholder the same size. |
 | Text | Starts about 80 dp from the edge. Title, author and percent align across rows. | Use a 16 dp gap after the cover. Give the title first priority, then author, then progress. Allow a second title line when needed. Omit unknown values. |
-| Status | Download or downloaded symbol at the trailing edge | Show the [storage indicator](#storage-indicators) for each book. Give actions a 48 dp target. |
+| Transfer | Download arrow with a progress ring | Put [transfer actions](#transfer-actions) at the trailing edge. Give each action a 48 dp target separate from the book row. |
 | Detail | No permanent tag strip or progress bar | Keep tags, full metadata and progress bar in Large rows and book details. |
 
 The current list spends 132 dp on content, 24 dp on vertical padding and 12 dp between cards. In 680 dp of usable list space that gives four complete rows. Small rows should fit seven, approaching eight, at normal font scale. Keep the whole row tappable and preserve long-press selection.
@@ -60,7 +60,7 @@ The current list spends 132 dp on content, 24 dp on vertical padding and 12 dp b
 
 ### Storage filter
 
-Put **Storage** first in Filters, above reading status and format. Choose one option. Combine it with the current search and other filters. Show the matching count on Apply and a removable chip above the results. **Clear all** restores All.
+Put **Storage** first in Filters, above reading status and format. Use text-only options with a highlighted, outlined selection and announce the selected option. Omit transfer icons from both the options and the active filter chip. Choose one option and combine it with the current search and other filters. Show the matching count on Apply and a removable chip above the results. **Clear all** restores All.
 
 | Option | Include |
 | --- | --- |
@@ -73,7 +73,7 @@ Classify books by their stored copies even when the network is down. An in-progr
 
 ### One or more selected books
 
-Long-press a row to start selection. Show the count, mark selected covers and leave storage indicators visible. Allow taps to add or remove books while the sheet is collapsed. Expand the bottom sheet to show three quick actions, **Remove downloads**, **Add to shelf** and **Mark as finished**. Below them, show recent shelves with cover previews and a **View all** link. Keep the same layout for one book and use singular wording.
+Long-press a row to start selection. Show the count and mark selected covers. Allow taps to add or remove books while the sheet is collapsed. Keep transfer targets separate from selection. Expand the bottom sheet to show **Remove downloads**, **Add to shelf** and **Mark as finished** for downloaded books. For untracked local books, replace Remove downloads with **Sync to remote**. In a mixed selection, show both applicable actions with eligible counts. Below them, show recent shelves with cover previews and a **View all** link. Keep the same layout for one book and use singular wording.
 
 **Remove downloads** clears only eligible cached files. In a mixed selection, show how many downloads can be removed and leave the others untouched. Disable the action when none qualify. Keep the catalog entries, reading positions, annotations, bookmarks, shelf memberships and server files. Stop keeping a book offline before removing its copy. Never evict a user-owned original or a mirrored file.
 
@@ -95,19 +95,26 @@ Before confirming, check access to every affected copy. If a remote is offline o
 
 **Sync the catalog automatically. Download book files on demand by default.** A reader can browse, search by title or author, organize shelves and see progress before downloading a book. Opening a remote title for the first time fetches the file and resumes at the saved location. Subsequent opens use the readable device copy, including in airplane mode.
 
-### Storage indicators
+### Transfer actions
 
-Use the same meanings in Small rows, Large rows, Grid and Shelves. Reading progress, selection and library pins are independent. Keep the selection mark on the cover. Reserve the trailing checkmark for remote books available offline.
+Use the same controls in Small rows, Large rows, Grid and Shelves. Tapping an arrow transfers the file without opening the book, changing reading progress or selecting the row. The checkmark is the only passive symbol. Keep the selection mark on the cover.
 
-| Indicator | Meaning | Action |
+| Trailing control | When shown | Behavior |
 | --- | --- | --- |
-| Device outline | Local-only book with a readable file | Tap the row to read. Announce “Local only.” |
-| Download arrow | Remote book without a usable device copy | Tap the arrow to download only. Tap the row to download and open. |
-| Checkmark | Remote book with a verified, readable device copy, whether cached, kept offline or mirrored | Open immediately. Show storage policy and available actions in book details. |
-| Progress ring | File transfer in progress | Show percent when known. Repeated taps join the same transfer. |
-| Warning | Missing local file, failed transfer, lost access or unresolved sync conflict | Explain the problem and offer the relevant action, such as Locate, Retry, Reconnect or Review conflict. |
+| Up arrow | Untracked local file, with or without a remote library attached | **Sync to remote** uploads the book or opens destination setup. Tap the row to read locally. |
+| Down arrow | Online book without a usable device copy | **Download to this device** saves the file. Tap the row instead to download and open. |
+| Arrow inside a progress ring | Upload or download in progress | Keep the arrow pointing in the transfer direction. Tap for progress details. Repeated requests join the same transfer. |
+| Checkmark | The readable local file matches the verified remote revision | Announce “File synced and available offline.” Give the checkmark no separate tap target. Tap the row to open. |
+| Warning | Missing file, failed transfer, lost access or unresolved sync conflict | Tap to see what happened and choose Locate, Retry, Reconnect or Review conflict. |
 
-Prioritize a blocking error, then an active transfer, then availability. Keep a readable copy usable during updates and after a failed refresh. A temporary loss of network alone leaves the existing indicators intact. If an uncached book is opened offline, explain that it needs a connection. Announce status and action to screen readers, including whether an older copy is still readable. A checkmark says nothing about reading completion or whether the latest annotation has uploaded.
+Fill the ring clockwise by bytes transferred. Use an indeterminate ring until the total is known. Announce the title, direction and transfer percentage separately from reading progress. Keep the arrow visible through verification. If one copy changes, offer the arrow for the required update. If both change, offer conflict review. Keep a readable copy usable during updates and after a failed refresh. Losing connectivity alone leaves the last verified state intact. The checkmark describes the book file independently of reading progress and annotation sync.
+
+#### Sync to remote
+
+* With a writable destination already selected, tap the up arrow to start the upload. If multiple destinations exist without a default, choose one. The same action in the selection sheet applies only to untracked local books.
+* Without an attached remote, keep the same up arrow. Open **Library settings → Synchronization** to connect a writable library, then return to the chosen titles and ask the reader to confirm **Sync to remote**. Cancel leaves the files local. If the only destination is read-only, offer another destination.
+* Reuse the upload queue even when **Always sync new local books** is off. A manual upload leaves that setting unchanged. Keep the book in Local until the remote copy is verified, then bind its existing book ID to the remote entry, show the checkmark and move it to Online-downloaded. Sync later changes under the chosen source policy.
+* When offline, queue uploads to an already chosen destination. Explain the connection requirement for downloads. On failure, keep the original intact and offer Retry. A missing or disconnected source for an already tracked book requires reconnection before creating any new remote copy.
 
 ### Library settings → Synchronization
 
@@ -145,13 +152,15 @@ The existing `CloudFolderMaterializationMode` values describe whole roots. Reuse
 
 ### Synchronization checks
 
-1. On a fresh device, sync a mixed library. Confirm that catalog refresh alone fetches no on-demand book files. Local books, including finished and pinned titles, show the device icon. Verify the mockup counts of eight total, three Local, three Online and two Online-downloaded.
+1. On a fresh device, sync a mixed library. Confirm that catalog refresh alone fetches no on-demand book files. Verify the text-only filter options and the mockup counts of eight total, three Local, three Online and two Online-downloaded.
 2. Open one remote title twice during transfer. Verify one download, one open, the correct saved position and an offline checkmark. Reopen in airplane mode.
 3. Remove the download, restart and sync twice. Verify the arrow returns, the file stays absent locally and a second device retains the book and reading state.
 4. Interrupt an update, lose access to a folder and reconnect. Verify the last good copy remains readable and no remote deletion occurs. Check that offline edits survive.
 5. Exercise offline retention, mirror conflicts and a read-only source. Verify that only replaceable cached books are evicted and each error offers a usable recovery action.
 6. Import with automatic uploads off, then on while offline. Restart, reconnect and verify exactly one upload for the second book. Confirm the Local and Online-downloaded results change only after verification.
 7. With disposable books, test single and mixed selections. Cancel permanent deletion and verify both copies and annotations survive. Confirm it and verify that files, bookmarks and annotations disappear across devices. Check a blocked deletion, an interrupted batch and retry.
+8. Tap the up arrow without a remote, cancel setup and verify no upload. Connect a writable destination and retry with automatic uploads off. Verify the up arrow remains inside the ring until verification. Repeat with a mixed selection and check that only eligible books upload once.
+9. Tap the down arrow and verify the download ring surrounds a down arrow. Confirm the book stays closed, its reading position stays unchanged and the synced checkmark appears only after verification.
 
 ## Preferences and implementation
 
