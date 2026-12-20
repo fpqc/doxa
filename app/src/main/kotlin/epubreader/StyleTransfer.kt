@@ -142,7 +142,7 @@ internal fun StyleTransfer(
 }
 
 @Composable
-private fun StyleSample(style: BookStyle) {
+internal fun StyleSample(style: BookStyle) {
     val context = LocalContext.current
     val theme = remember(style.themeId) {
         BuiltInThemes.find { it.id == style.themeId } ?: loadCustomThemes(context).find { it.id == style.themeId }

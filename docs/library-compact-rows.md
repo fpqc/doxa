@@ -9,7 +9,7 @@ Android design and implementation tracker. Unchecked stages describe planned beh
 - [x] L3 · Bottom navigation and Library settings. Verify all destinations, the four editable slots, More, global appearance, mini players and restored tab positions.
 - [x] L4 · Scrollable filter strip and full filter sheet. Verify combined filters, counts, Apply, reset and cancellation. Connect storage filters to verified copy state in L7.
 - [x] L5 · Collapsed selection sheet, shelf shortcuts and mixed finish actions. Verify gesture direction, accessibility and selection changes. Defer file removal to L7.
-- [ ] L6 · Copy properties to a book or shelf. Verify single-source eligibility, rule conflicts, review, cancellation and undo.
+- [x] L6 · Copy properties to a book or shelf. Verify single-source eligibility, rule conflicts, review, cancellation and undo.
 - [ ] L7 · Track verified local and remote copies, storage filters and transfers. Test on-demand downloads, upload on add, protection of originals and explicit finish cleanup.
 - [ ] L8 · Synchronize deletion and handle conflicts. Exercise confirmation, blocked files, retries and offline devices with disposable books.
 - [ ] L9 · Validate the complete redesign on phone and tablet, including large text, rotation, process restoration and reader return.
@@ -41,6 +41,16 @@ The single scrollable strip and full sheet share a draft. Apply counts matching 
 ### L5 implementation
 
 The selection sheet begins at 30% height, with horizontally scrolling actions and manual shelf shortcuts. Only the expanded sheet contains permanent deletion. Manual finish decisions are local and keep the saved percentage. Clearing a finished flag at the last page survives reopening. Automatic download cleanup waits for L7.
+
+### L6 implementation
+
+Copy properties to… opens for a single eligible source. Book and shelf targets use the full collection. Review supports separate style and rule groups, conflict handling and skipping local changes on shelves. A single Undo restores unchanged targets.
+
+### L4–L6 combined validation
+
+Built the OSS debug app and Android tests together. The architecture check, 45 focused unit and host tests and 37 Pixel 8 Pro Test checks passed (#1612). The tests cover filter intersections and cancellation, selection gestures, mixed finish counts, deletion cancellation, single-source eligibility, conflicts, local changes, repeat copies and undo. Transfer tests use separate fixture preferences.
+
+Live sessions #1609, #1610 and #1613 checked the fixed filter footer, collapsed and expanded selection, the empty-shelf shortcut, both destination lists, review and Back. The 17-book library offered 16 book targets. Returned to overview at 94/271. No original files were deleted. Verified storage filters, transfer actions and automatic download removal remain in L7.
 
 ### Upstream fixes before L2
 

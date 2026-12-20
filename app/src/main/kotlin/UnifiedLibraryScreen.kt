@@ -475,6 +475,12 @@ fun UnifiedLibraryScreen(
     val collectionBooks = remember(searchedBooks, options) { searchedBooks.filter(options::matches) }
     val advancedFilterCount = uiState.libraryFilters.activeFilterCount() + options.authors.size
     val selectedItems = uiState.contextualActionItems.toList()
+    val copyBook = selectedItems.singleOrNull()
+    val canCopy = remember(context, copyBook) { copyBook != null && PropertySource(context, copyBook).eligible }
+    var transfer by remember(copyBook) { mutableStateOf<PropertySource?>(null) }
+    transfer?.let { source ->
+        CopyLibraryProperties(source, uiState.rawLibraryFiles, uiState.shelves) { transfer = null }
+    }
     LaunchedEffect(selectedItems.lastOrNull()?.bookId, section) {
         if (section != UnifiedLibrarySection.LIBRARY || selectedItems.isEmpty()) return@LaunchedEffect
         val index = collectionBooks.indexOfFirst { it.bookId == selectedItems.last().bookId }
@@ -697,6 +703,12 @@ fun UnifiedLibraryScreen(
                                     selected = selectedItems,
                                     shelves = uiState.shelves,
                                     marks = marks.values,
+                                    onCopy = if (canCopy && copyBook != null) {
+                                        {
+                                            transfer = uiState.rawLibraryFiles.find { it.bookId == copyBook.bookId }
+                                                ?.let { PropertySource(context, it) }?.takeIf { it.eligible }
+                                        }
+                                    } else null,
                                     onFinish = { items, finished ->
                                         marks.mark(items, finished)
                                         viewModel.clearContextualAction()

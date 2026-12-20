@@ -84,6 +84,7 @@ internal fun LibrarySelectionSheet(
     inShelf: Boolean,
     onDelete: () -> Unit,
     onCreateShelf: (() -> Unit)? = null,
+    onCopy: (() -> Unit)? = null,
 ) {
     var expanded by remember(selected.map { it.bookId }) { mutableStateOf(false) }
     BackHandler(enabled = expanded) { expanded = false }
@@ -98,6 +99,9 @@ internal fun LibrarySelectionSheet(
         if (finished.isNotEmpty()) {
             val title = if (mixed) "Mark not finished (${finished.size})" else "Mark not finished"
             add(LibraryShortcut(title, Icons.Default.Close) { onFinish(finished, false) })
+        }
+        if (selected.size == 1 && onCopy != null) {
+            add(LibraryShortcut("Copy properties to…", Icons.Default.ContentCopy, onCopy))
         }
         add(LibraryShortcut("Pin / unpin", Icons.Default.PushPin, onPin))
         add(LibraryShortcut("Tags", Icons.Default.Tag, onTag))

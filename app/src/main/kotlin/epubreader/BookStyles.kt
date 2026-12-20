@@ -151,7 +151,7 @@ internal class BookStyles(private val context: Context) {
             }
             val delta = next.filter { (key, value) -> before[key] != value }
             if (delta.isNotEmpty()) {
-                changes += StyleChange(delta.keys.associateWith { before[it] }, delta,
+                changes += StyleChange(id, delta.keys.associateWith { before[it] }, delta,
                     StyleField.entries.any { it.prefix + id in before })
             }
         }
@@ -159,13 +159,14 @@ internal class BookStyles(private val context: Context) {
     }
 }
 
-internal data class StyleChange(val before: Map<String, Any?>, val after: Map<String, Any>, val customized: Boolean)
+internal data class StyleChange(val bookId: String, val before: Map<String, Any?>, val after: Map<String, Any>, val customized: Boolean)
 
 internal class StylePlan(
     private val prefs: SharedPreferences,
     val eligible: Int,
     private val changes: List<StyleChange>,
 ) {
+    val changedIds = changes.mapTo(mutableSetOf()) { it.bookId }
     val customized = changes.count { it.customized }
     fun count(skip: Boolean) = changes.size - if (skip) customized else 0
 
