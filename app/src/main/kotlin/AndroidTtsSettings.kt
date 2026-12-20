@@ -5,10 +5,16 @@ import android.content.SharedPreferences
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.selection.toggleable
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.filled.KeyboardArrowDown
+import androidx.compose.material3.Icon
+import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.TextButton
 import androidx.compose.material3.Switch
 import androidx.compose.material3.Text
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.rotate
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.Role
 import androidx.compose.runtime.Composable
@@ -159,9 +165,7 @@ fun TtsSettingsSheet(
     ) {
         SharedMobileReaderTtsSettingsSheet(
             highlightTitle = highlightTitle,
-            readingOptions = { enabled ->
-                if (showParagraphSpeech) ParagraphSpeechSwitch(enabled)
-            },
+            readingOptions = if (showParagraphSpeech) { enabled -> AdvancedReadingOptions(enabled) } else null,
             tts = localTts,
             onDismiss = onDismiss,
             cloudTts = cloudTts,
@@ -217,7 +221,14 @@ internal fun rememberParagraphSpeech(): Boolean {
 }
 
 @Composable
-private fun ParagraphSpeechSwitch(enabled: Boolean) {
+private fun AdvancedReadingOptions(enabled: Boolean) {
+    var expanded by remember { mutableStateOf(false) }
+    TextButton(onClick = { expanded = !expanded }, modifier = Modifier.fillMaxWidth()) {
+        Text(stringResource(R.string.tts_advanced), Modifier.weight(1f))
+        Icon(Icons.Default.KeyboardArrowDown, contentDescription = null,
+            modifier = Modifier.rotate(if (expanded) 180f else 0f))
+    }
+    if (!expanded) return
     val selected = rememberParagraphSpeech()
     val context = LocalContext.current
     Row(
@@ -231,6 +242,8 @@ private fun ParagraphSpeechSwitch(enabled: Boolean) {
         Text(stringResource(R.string.tts_read_by_paragraph), Modifier.weight(1f))
         Switch(checked = selected, onCheckedChange = null, enabled = enabled)
     }
+    Text(stringResource(R.string.tts_paragraph_limit), style = MaterialTheme.typography.bodySmall,
+        color = MaterialTheme.colorScheme.onSurfaceVariant)
 }
 
 private const val TTS_SETTINGS_TRACE_TAG = "TTS_DIAGNOSE"

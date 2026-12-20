@@ -751,6 +751,8 @@
     <string name="tts_sync_disabled">Sync Disabled</string>
     <string name="tts_toggle_page_sync">Toggle speech and page sync</string>
     <string name="tts_locate_chunk">Back to Read Aloud</string>
+    <string name="tts_advanced">Advanced</string>
+    <string name="tts_paragraph_limit">Experimental. Sends up to 4,000 characters at a time to the speech engine.</string>
     <string name="tts_read_by_paragraph">Read and highlight by paragraph</string>
     <string name="tts_settings">Text-to-Speech Settings</string>
     <string name="tts_stop_to_change_settings">Please stop playback to change settings.</string>

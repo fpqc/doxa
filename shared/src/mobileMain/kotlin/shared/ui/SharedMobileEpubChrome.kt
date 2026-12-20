@@ -34,6 +34,7 @@ import androidx.compose.foundation.layout.windowInsetsPadding
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.verticalScroll
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
@@ -2108,28 +2109,16 @@ fun SharedMobileReaderTtsSettingsSheet(
     cloudVoiceLanguage: String? = null,
     onCloudVoiceLanguageChange: (String) -> Unit = {},
     onClearCloudVoiceSamples: () -> Unit = {},
-    /**
-     * Host-owned device-voice selection.
-     *
-     * Defaults to the engine, which is the reader's source of truth. Android's audiobook Listen
-     * keeps TTS voice prefs separate from the reader's (`loadListenNativeVoice`), so it owns the
-     * value and persists it through [onDeviceVoiceChange] — otherwise the checkmark would follow
-     * the reader's voice instead of the one Listen speaks with.
-     */
+    // Listen supplies and saves its own device voice so the checkmark follows
+    // its selection independently of the reader's engine.
     deviceVoiceIdentifier: String? = tts.selectedVoiceIdentifier,
     onDeviceVoiceChange: ((String?) -> Unit)? = null,
-    /**
-     * Host-owned voice lock.
-     *
-     * Defaults to the engine's rule ([SharedMobileEpubLocalTts.isVoiceSelectionLocked]: any live
-     * session freezes settings), which is the reader's. Listen overrides it because its player
-     * sheet closes the moment playback stops, so demanding a full stop makes the voice
-     * unreachable — there, only actively speaking counts.
-     */
+    // The reader locks any live session. Listen locks only while speaking
+    // because stopping playback closes its player sheet.
     voiceChangeLocked: Boolean = tts.isVoiceSelectionLocked,
     trace: SharedTtsSettingsTrace = {},
     highlightTitle: Boolean = false,
-    readingOptions: @Composable (enabled: Boolean) -> Unit = {},
+    readingOptions: (@Composable (enabled: Boolean) -> Unit)? = null,
 ) {
     // A voice sample must not keep talking once the sheet is gone. Keyed on the engine instance
     // so a preview stops on close, on dismiss, and on navigation away — otherwise the sample
@@ -2188,12 +2177,15 @@ fun SharedMobileReaderTtsSettingsSheet(
                     }
                 }
             }
-            readingOptions(!ttsVoiceLocked)
+            // Reserve space below the voice panel for the optional reader controls.
+            val panel = if (readingOptions == null) Modifier else
+                Modifier.weight(1f, fill = false).verticalScroll(rememberScrollState())
             val cloud = cloudTts
             if (cloud == null) {
                 // Android benchmark (OSS branch): device voices only, no
                 // engine switcher or tabs.
                 SharedTtsDeviceVoicesPanel(
+                    modifier = panel,
                     tts = tts,
                     deviceModeActive = true,
                     locked = ttsVoiceLocked,
@@ -2273,6 +2265,7 @@ fun SharedMobileReaderTtsSettingsSheet(
                 Spacer(Modifier.height(8.dp))
                 when (selectedTtsTab) {
                     0 -> SharedTtsCloudVoicesPanel(
+                        modifier = panel,
                         trace = trace,
                         cloud = cloud,
                         cloudTtsVoiceId = cloudTtsVoiceId,
@@ -2290,6 +2283,7 @@ fun SharedMobileReaderTtsSettingsSheet(
                         locked = ttsVoiceLocked,
                     )
                     1 -> SharedTtsDeviceVoicesPanel(
+                        modifier = panel,
                         tts = tts,
                         deviceModeActive = !cloudTtsModeEnabled,
                         locked = ttsVoiceLocked,
@@ -2298,12 +2292,14 @@ fun SharedMobileReaderTtsSettingsSheet(
                         trace = trace,
                     )
                     else -> SharedTtsCloudCachePanel(
+                        modifier = panel,
                         cloud = cloud,
                         cloudTtsVoiceId = cloudTtsVoiceId,
                         onClearCloudTtsCache = onClearCloudTtsCache,
                     )
                 }
             }
+            readingOptions?.invoke(!ttsVoiceLocked)
         }
     }
 }

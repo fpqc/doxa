@@ -41,7 +41,7 @@ Only current, direct members that use the text reader are eligible. Doxa skips t
 
 ### Read Aloud by paragraph
 
-Stop playback, then open **Speech & AI → Voice and speech** or hold **Read Aloud** in a text book. Enable **Read and highlight by paragraph** to hear and highlight a paragraph as one unit in paginated and scrolling modes. The choice applies across text books. It starts off.
+Stop playback, then open **Speech & AI → Voice and speech** or hold **Read Aloud** in a text book. Expand **Advanced** at the bottom of the voice sheet and enable the experimental **Read and highlight by paragraph** switch to hear and highlight a paragraph as one unit in paginated and scrolling modes. The choice applies across text books. It starts off.
 
 Page breaks do not interrupt a paragraph. Starting partway through reads from that point. A new section or the 4,000-character limit can split a paragraph into shorter units. This setting leaves PDF, Listen and publisher narration unchanged.
 

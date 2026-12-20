@@ -238,6 +238,8 @@ Drawer validation. Architecture, OSS debug and instrumentation builds and 1,723 
 
 3. The chapter-seekbar merge at b05566b9 passed 469 app tests, 46 shared tests, architecture verification and OSS Debug with both ARM bridges. Pixel 8 Pro Test #1440–1445 checked the starting page, installed the matching Debug build, opened voice settings, enabled paragraph mode, reopened the sheet and started playback. The visible paragraph was highlighted together. After stopping, the restored switch and page 94 overview matched the original crops. The 4,000-character boundary was checked in automated tests.
 
+4. The paragraph option now opens under Advanced below the voice list. The disclosure closes on dismissal, independently of the saved preference. The switch defaults off. Doxa passed 468 app tests, architecture verification and OSS Debug. The 4,000-character bound describes Doxa's grouping, not the capacity of an external speech engine.
+
 ## Integrated sentence boundaries
 
 Doxa fast-forwarded through [c173356b](https://github.com/fpqc/doxa/actions/runs/50361648497) and consumes [Heurisplit 489c144](https://github.com/fpqc/heurisplit/commit/489c1449b4131fd016e8ce7ec335c7fc33708ba8) via a [pinned Kotlin module](../third_party/heurisplit/README.md). The [upstream parity run](https://github.com/fpqc/heurisplit/actions/runs/50353551357) checks Kotlin against Rust, C, Zig and Odin. Android packages only the Kotlin library.
