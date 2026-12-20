@@ -29,16 +29,12 @@ internal data class CollectionOptions(
     val authors: Set<String> = emptySet(),
     val sort: SortOrder = SortOrder.RECENT,
     val layout: LibraryLayout = LibraryLayout.SMALL_ROWS,
+    val marks: Map<String, Boolean> = emptyMap(),
 ) {
     fun clear() = copy(filters = LibraryFilters(), authors = emptySet())
 
     fun matches(book: RecentFileItem): Boolean {
-        val progress = book.progressPercentage ?: 0f
-        val status = when {
-            progress >= 100 -> ReadStatusFilter.COMPLETED
-            progress > 0 -> ReadStatusFilter.IN_PROGRESS
-            else -> ReadStatusFilter.UNREAD
-        }
+        val status = book.readingStatus(marks)
         return (filters.readStatus == ReadStatusFilter.ALL || filters.readStatus == status) &&
             (filters.fileTypes.isEmpty() || book.type in filters.fileTypes) &&
             (authors.isEmpty() || book.author?.trim() in authors) &&

@@ -466,13 +466,24 @@ fun UnifiedLibraryScreen(
         }
     }
     var authorFilter by rememberSaveable { mutableStateOf(arrayListOf<String>()) }
-    val options = CollectionOptions(uiState.libraryFilters, authorFilter.toSet(), uiState.sortOrder, uiState.libraryLayout)
+    val marks = remember(context) { LibraryMarks(context) }
+    LaunchedEffect(uiState.rawLibraryFiles, marks.values) { marks.resumeReading(uiState.rawLibraryFiles) }
+    val options = CollectionOptions(uiState.libraryFilters, authorFilter.toSet(), uiState.sortOrder, uiState.libraryLayout, marks.values)
     val searchedBooks = if (section == UnifiedLibrarySection.LIBRARY) {
         visibleLibraryBooks(uiState, debouncedQuery)
     } else emptyList()
     val collectionBooks = remember(searchedBooks, options) { searchedBooks.filter(options::matches) }
     val advancedFilterCount = uiState.libraryFilters.activeFilterCount() + options.authors.size
-    val selectedItems = uiState.contextualActionItems
+    val selectedItems = uiState.contextualActionItems.toList()
+    LaunchedEffect(selectedItems.lastOrNull()?.bookId, section) {
+        if (section != UnifiedLibrarySection.LIBRARY || selectedItems.isEmpty()) return@LaunchedEffect
+        val index = collectionBooks.indexOfFirst { it.bookId == selectedItems.last().bookId }
+        if (index >= 0) {
+            // Wait for the selection sheet to reduce the collection viewport.
+            androidx.compose.runtime.withFrameNanos { }
+            collectionScroll.reveal(index, options.layout, uiState.libraryState.searchInsideFiles && debouncedQuery.isNotBlank())
+        }
+    }
     // Selection actions are shelf-scoped while a shelf is open in the Shelves section: delete
     // removes from that shelf instead of deleting the book.
     val isViewingShelf = section == UnifiedLibrarySection.SHELVES && selectedShelfId != null
@@ -682,10 +693,25 @@ fun UnifiedLibraryScreen(
                                     },
                                 )
                             } else {
-                                io.github.fpqc.doxa.shared.ui.SharedSelectionToolbar(
-                                    modifier = Modifier.navigationBarsPadding().padding(vertical = 4.dp),
-                                    selectedCount = selectedItems.size,
-                                    onSelectAll = viewModel::selectAllLibraryFiles,
+                                LibrarySelectionSheet(
+                                    selected = selectedItems,
+                                    shelves = uiState.shelves,
+                                    marks = marks.values,
+                                    onFinish = { items, finished ->
+                                        marks.mark(items, finished)
+                                        viewModel.clearContextualAction()
+                                    },
+                                    inShelf = isViewingShelf,
+                                    onCreateShelf = {
+                                        viewModel.showCreateShelfDialogForSelectedBooks(selectedItems.map { it.bookId }.toSet())
+                                    },
+                                    onShelf = { id ->
+                                        viewModel.addSelectedBooksToShelves(setOf(id), selectedItems.map { it.bookId }.toSet())
+                                    },
+                                    onSelectAll = {
+                                        if (section == UnifiedLibrarySection.LIBRARY) viewModel.selectAllLibraryFiles(collectionBooks)
+                                        else viewModel.selectAllLibraryFiles()
+                                    },
                                     onPin = { viewModel.togglePinForContextualItems(isHome = false) },
                                     onAddToShelf = { viewModel.openAddSelectedToShelf(selectedItems.map { it.bookId }.toSet()) },
                                     onTag = { viewModel.openTagSelection(selectedItems.map { it.bookId }.toSet()) },
@@ -717,7 +743,6 @@ fun UnifiedLibraryScreen(
                                     } else {
                                         { showPermanentDeleteConfirmation = true }
                                     },
-                                    onClear = viewModel::clearContextualAction,
                                 )
                             }
                         }
@@ -1052,15 +1077,14 @@ fun UnifiedLibraryScreen(
         AboutDialog(onDismiss = { showAboutDialog = false })
     }
     if (showPermanentDeleteConfirmation) {
-        DeleteConfirmationDialog(
-            count = selectedItems.size,
-            onConfirm = {
+        LibraryDeletionWarning(
+            books = selectedItems,
+            sync = uiState.isSyncEnabled,
+            dismiss = { showPermanentDeleteConfirmation = false },
+            confirm = {
                 viewModel.deleteContextualItemsPermanently()
                 showPermanentDeleteConfirmation = false
             },
-            onDismiss = { showPermanentDeleteConfirmation = false },
-            isPermanentDelete = true,
-            containsFolderItems = selectedItems.any { it.sourceFolderUri != null }
         )
     }
     shelfIdPendingRename?.let { shelfId ->

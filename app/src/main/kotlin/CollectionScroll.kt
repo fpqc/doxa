@@ -27,6 +27,19 @@ internal class CollectionScroll(
         }
     }
 
+    suspend fun reveal(index: Int, layout: LibraryLayout, searching: Boolean) {
+        if (!searching && layout == LibraryLayout.GRID) {
+            val info = grid.layoutInfo
+            val cell = info.visibleItemsInfo.find { it.index == index }
+            if (cell == null || cell.offset.y + cell.size.height > info.viewportEndOffset) grid.scrollToItem(index)
+        } else {
+            val list = if (searching) results else rows
+            val info = list.layoutInfo
+            val row = info.visibleItemsInfo.find { it.index == index }
+            if (row == null || row.offset + row.size > info.viewportEndOffset) list.scrollToItem(index)
+        }
+    }
+
     fun switchLayout(from: LibraryLayout, to: LibraryLayout) {
         if (from == to) return
         requestIndex(to, firstIndex(from))

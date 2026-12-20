@@ -9168,9 +9168,9 @@ open class MainViewModel(application: Application) : AndroidViewModel(applicatio
         }
     }
 
-    fun selectAllLibraryFiles() {
+    fun selectAllLibraryFiles(visible: List<RecentFileItem>? = null) {
         val projectedState = uiState.value
-        val currentVisible = projectedState.allRecentFiles
+        val currentVisible = visible ?: projectedState.allRecentFiles
         _internalState.update { state ->
             replaceBookSelectionWithVisibleBooks(
                 current = state,

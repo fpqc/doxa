@@ -8,7 +8,7 @@ Android design and implementation tracker. Unchecked stages describe planned beh
 - [x] L2 · Separate Home from Library. Move collection search and Back handling to Library. Verify resume, import, empty results and passage hits.
 - [x] L3 · Bottom navigation and Library settings. Verify all destinations, the four editable slots, More, global appearance, mini players and restored tab positions.
 - [x] L4 · Scrollable filter strip and full filter sheet. Verify combined filters, counts, Apply, reset and cancellation. Connect storage filters to verified copy state in L7.
-- [ ] L5 · Collapsed selection sheet, shelf shortcuts and mixed finish actions. Verify gesture direction, accessibility and selection changes. Defer file removal to L7.
+- [x] L5 · Collapsed selection sheet, shelf shortcuts and mixed finish actions. Verify gesture direction, accessibility and selection changes. Defer file removal to L7.
 - [ ] L6 · Copy properties to a book or shelf. Verify single-source eligibility, rule conflicts, review, cancellation and undo.
 - [ ] L7 · Track verified local and remote copies, storage filters and transfers. Test on-demand downloads, upload on add, protection of originals and explicit finish cleanup.
 - [ ] L8 · Synchronize deletion and handle conflicts. Exercise confirmation, blocked files, retries and offline devices with disposable books.
@@ -37,6 +37,10 @@ Sessions #1596, #1599 and #1601 exercised the seven destinations, Back, replacin
 ### L4 implementation
 
 The single scrollable strip and full sheet share a draft. Apply counts matching search results. Clear all retains sort and view. Genre / tags uses book tags because the library has no separate genre field. Storage stays on All until L7 can verify copy state.
+
+### L5 implementation
+
+The selection sheet begins at 30% height, with horizontally scrolling actions and manual shelf shortcuts. Only the expanded sheet contains permanent deletion. Manual finish decisions are local and keep the saved percentage. Clearing a finished flag at the last page survives reopening. Automatic download cleanup waits for L7.
 
 ### Upstream fixes before L2
 
