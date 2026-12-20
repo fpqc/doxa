@@ -259,9 +259,13 @@ Keep this action below the fold. If a selected Calibre book lacks delete permiss
 >
 > You don't have permission to delete content from this Calibre server.
 >
-> **OK**
+> You can hide this book and remove its download from this device. The server copy, reading progress, bookmarks and annotations will stay intact.
+>
+> **Cancel**　 **Hide and remove from device**
 
-Return to the selection with **Hide from library** available. Block the entire mixed selection and identify the affected titles. Never delete just the writable subset. If the server is offline or permission is unknown, explain that access could not be checked and offer **Retry**.
+Cancel, Back and dismiss leave the selection unchanged. For a mixed selection, block permanent deletion for the entire selection. Identify the denied Calibre titles and show how many will be hidden and how many downloads will be removed. Leave all other titles untouched. If none of the denied books has a removable download, offer **Hide from library** instead and explain any protected copies. Follow the [local removal rules](library-synchronization.md#visibility-and-deletion-permissions).
+
+If the server is offline or permission is unknown, explain that access could not be checked and offer **Retry**.
 
 When deletion is allowed, in the expanded sheet place a red trash icon and **Permanently delete** below the shelf previews, separated by a divider. Tapping it opens a warning. For one book with both copies, show its title and the following message.
 
