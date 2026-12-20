@@ -6,9 +6,15 @@
 2. SFTP for both online editions. Test against a disposable loopback server.
 3. Add Google Drive to OSS only. Keep its provider, authentication and dependencies in the OSS source set.
 
+### SFTP transport
+
+Run `:library-sync:test` for a temporary SFTP server bound to 127.0.0.1 on a random port. The tests use an isolated root, ephemeral credentials and a temporary host key. Both tests passed, including refusal before authentication, partial upload cleanup, duplicate upload, reconnect, catalog listing and rejection of same-size corrupted data with the existing destination preserved.
+
+The selected absolute folder must exist. Doxa creates `doxa-v1/<sha256>/` beneath it on the first upload. Each immutable directory holds `book.json` and `content`. Stage and verify content before publishing the directory by rename. Ignore incomplete directories. Never treat unrelated files as managed books.
+
 ## Design
 
- The [library redesign](library-compact-rows.md) supplies the interface only. Its new buttons show “Sync is under construction”. Keep existing providers and user-owned originals intact when connecting the interface.
+The [library redesign](library-compact-rows.md) supplies the interface only. Its new buttons show “Sync is under construction”. Keep existing providers and user-owned originals intact when connecting the interface.
 
 **Sync the catalog automatically. Download book files on demand by default.** A reader can browse, search by title or author, organize shelves and see progress before downloading a book. Opening a remote title for the first time fetches the file and resumes at the saved location. Subsequent opens use the readable device copy, including in airplane mode.
 

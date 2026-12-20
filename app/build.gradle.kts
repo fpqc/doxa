@@ -525,6 +525,7 @@ kover {
 //noinspection UseTomlInstead
 dependencies {
     implementation(project(":heurisplit"))
+    implementation(project(":library-sync"))
 
     implementation(project(":shared"))
 

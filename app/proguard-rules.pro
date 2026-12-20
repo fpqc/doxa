@@ -111,3 +111,12 @@
 -keepclasseswithmembers class io.github.fpqc.doxa.shared.office.SharedOfficeOxideJni {
     native <methods>;
 }
+
+# JSch looks up SSH algorithms and authentication handlers by class name.
+-keep,allowoptimization class com.jcraft.jsch.** { public <init>(); }
+# Optional desktop agent sockets, external logging backends and crypto providers.
+-dontwarn com.sun.jna.**
+-dontwarn org.newsclub.net.unix.**
+-dontwarn org.apache.logging.log4j.**
+-dontwarn org.bouncycastle.**
+-dontwarn org.slf4j.**
