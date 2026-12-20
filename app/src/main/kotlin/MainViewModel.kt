@@ -809,7 +809,7 @@ open class MainViewModel(application: Application) : AndroidViewModel(applicatio
             mainScreenStartPage = prefs.getInt(KEY_MAIN_SCREEN_START_PAGE, 0).coerceIn(0, 2),
             unifiedLibrarySection = prefs.getInt(KEY_UNIFIED_LIBRARY_SECTION, 0)
                 .coerceIn(0, io.github.fpqc.doxa.shared.ui.MobileUnifiedLibrarySection.MAX_PERSISTED_VALUE),
-            unifiedLibraryListView = prefs.getBoolean(KEY_UNIFIED_LIBRARY_LIST_VIEW, false),
+            libraryLayout = prefs.readLibraryLayout(),
             unifiedShelfListView = prefs.getBoolean(KEY_UNIFIED_LIBRARY_SHELF_LIST_VIEW, true),
             pdfSplitWorkspace = restoredPdfSplitWorkspace,
             currentUser = authRepository.getSignedInUser(),
@@ -9276,9 +9276,9 @@ open class MainViewModel(application: Application) : AndroidViewModel(applicatio
         persistLibraryLandingState()
     }
 
-    fun setUnifiedLibraryListView(useListView: Boolean) {
-        if (_internalState.value.unifiedLibraryListView == useListView) return
-        _internalState.update { it.copy(unifiedLibraryListView = useListView) }
+    fun setLibraryLayout(layout: LibraryLayout) {
+        if (_internalState.value.libraryLayout == layout) return
+        _internalState.update { it.copy(libraryLayout = layout) }
         persistLibraryLandingState()
     }
 
@@ -9628,7 +9628,7 @@ open class MainViewModel(application: Application) : AndroidViewModel(applicatio
             putInt(KEY_MAIN_SCREEN_START_PAGE, state.mainScreenStartPage)
             putInt(KEY_LIBRARY_SCREEN_START_PAGE, state.libraryScreenStartPage)
             putInt(KEY_UNIFIED_LIBRARY_SECTION, state.unifiedLibrarySection)
-            putBoolean(KEY_UNIFIED_LIBRARY_LIST_VIEW, state.unifiedLibraryListView)
+            putString(KEY_LIBRARY_LAYOUT, state.libraryLayout.name)
             putBoolean(KEY_UNIFIED_LIBRARY_SHELF_LIST_VIEW, state.unifiedShelfListView)
             putBoolean(KEY_SEARCH_INSIDE_FILES, state.libraryState.searchInsideFiles)
             putString(KEY_LAST_VIEWING_SHELF_ID, resolvedUiState.viewingShelfId)

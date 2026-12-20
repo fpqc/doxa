@@ -304,7 +304,7 @@ internal fun UnifiedLibraryHome(
     query: String,
     sortOrder: SortOrder,
     advancedFilterCount: Int,
-    useListView: Boolean,
+    layout: LibraryLayout,
     selectedBookIds: Set<String>,
     pinnedBookIds: Set<String>,
     downloadingBookIds: Set<String>,
@@ -312,7 +312,7 @@ internal fun UnifiedLibraryHome(
     onFilterChange: (UnifiedLibraryFilter) -> Unit,
     onControlsClick: () -> Unit,
     onAdvancedFiltersClick: () -> Unit,
-    onListViewChange: (Boolean) -> Unit,
+    onLayoutChange: (LibraryLayout) -> Unit,
     onBookClick: (RecentFileItem) -> Unit,
     onBookLongClick: (RecentFileItem) -> Unit,
     widthSizeClass: WindowWidthSizeClass,
@@ -333,7 +333,9 @@ internal fun UnifiedLibraryHome(
         filter = filter,
         sortLabel = stringResource(sortOrder.labelRes),
         advancedFilterCount = advancedFilterCount,
-        useListView = useListView,
+        useListView = layout != LibraryLayout.GRID,
+        compactRows = layout == LibraryLayout.SMALL_ROWS,
+        layoutPicker = { LibraryLayoutPicker(layout, onLayoutChange) },
         strings = io.github.fpqc.doxa.shared.ui.SharedAndroidUnifiedHomeStrings(
             noBooks = if (contentSearchActive) {
                 stringResource(R.string.library_content_search_no_results)
@@ -363,7 +365,7 @@ internal fun UnifiedLibraryHome(
         onFilterChange = onFilterChange,
         onControls = onControlsClick,
         onAdvancedFilters = onAdvancedFiltersClick,
-        onListViewChange = onListViewChange,
+        onListViewChange = { onLayoutChange(if (it) LibraryLayout.LARGE_ROWS else LibraryLayout.GRID) },
         continueCard = { item, cardModifier -> UnifiedContinueReadingCard(item, { onBookClick(item) }, cardModifier) },
         bookCard = { item ->
             RecentFileCard(
@@ -379,6 +381,7 @@ internal fun UnifiedLibraryHome(
         },
         bookListItem = { item ->
             LibraryListItem(
+                compact = layout == LibraryLayout.SMALL_ROWS && !contentSearchActive,
                 item = item,
                 isSelected = item.bookId in selectedBookIds,
                 isPinned = item.bookId in pinnedBookIds,

@@ -1,12 +1,28 @@
 # Home, Library and compact rows
 
-Design proposal for Android. The layout, navigation and [library synchronization](#library-synchronization) changes below are proposals.
+Android design and implementation tracker. Unchecked stages describe planned behavior.
+
+## Implementation stages
+
+- [x] L1 · Small rows, Large rows and Grid. Test preference migration, restart, independent shelf settings and the Android layout picker.
+- [ ] L2 · Separate Home from Library. Move collection search and Back handling to Library. Verify resume, import, empty results and passage hits.
+- [ ] L3 · Bottom navigation and Library settings. Verify all destinations, the four editable slots, More, global appearance, mini players and restored tab positions.
+- [ ] L4 · Scrollable filter strip and full filter sheet. Verify combined filters, counts, Apply, reset and cancellation. Connect storage filters to verified copy state in L7.
+- [ ] L5 · Collapsed selection sheet, shelf shortcuts and mixed finish actions. Verify gesture direction, accessibility and selection changes. Defer file removal to L7.
+- [ ] L6 · Copy properties to a book or shelf. Verify single-source eligibility, rule conflicts, review, cancellation and undo.
+- [ ] L7 · Track verified local and remote copies, storage filters and transfers. Test on-demand downloads, upload on add, protection of originals and explicit finish cleanup.
+- [ ] L8 · Synchronize deletion and handle conflicts. Exercise confirmation, blocked files, retries and offline devices with disposable books.
+- [ ] L9 · Validate the complete redesign on phone and tablet, including large text, rotation, process restoration and reader return.
 
 ![Three Doxa screens showing eight compact book rows, the More sheet and the bottom navigation editor with More locked in fifth place](library-compact-rows.svg)
 
 [Open the full-size mockup](library-compact-rows.svg). From Library, tap **More → Library settings → Bottom navigation** to change the first four shortcuts. The preview shows the default order.
 
 Tap the up arrow beside *The Odyssey* to **Sync to remote**. Tap the down arrow beside *The Moonstone* to **Download to this device**. A ring surrounds the arrow while *The Time Machine* uploads and *Twenty Thousand Leagues Under the Sea* downloads. The percentages under the authors show reading progress. The pin beside *The Odyssey* is independent of storage.
+
+### L1 validation
+
+The debug build, architecture check and three focused tests passed for migration, layout persistence and independent shelf preferences. Pixel 8 Pro Test sessions #1556 and #1558–1561 verified the picker and all three layouts with the same library. Five full Small rows fit below the existing Home card compared with three Large rows. Grid survived a restart. Restored the original book in overview at page 94 of 271. The import button still overlaps part of the lowest visible row and progress rounding differs between Grid and rows. Check clearance in L3 and reconcile progress labels in L5.
 
 ## Bottom navigation
 
@@ -261,7 +277,7 @@ The existing `CloudFolderMaterializationMode` values describe whole roots. Reuse
 
 ## Preferences and implementation
 
-Offer **Small rows**, **Large rows** and **Grid**. Small rows is the proposed initial Library view, replacing the current grid default. Large rows preserves the existing card. Keep the grid's cover options. Preserve a saved grid or list choice as Grid or Large rows respectively. Doxa persists the old boolean alongside other state, so an existing false value cannot reliably distinguish a deliberate grid choice from an old default.
+Offer **Small rows**, **Large rows** and **Grid**. Small rows is the initial Library view when no layout preference exists. Large rows preserves the existing card. Keep the grid's cover options. Preserve a saved grid or list choice as Grid or Large rows respectively. Doxa persists the old boolean alongside other state, so an existing false value cannot reliably distinguish a deliberate grid choice from an old default.
 
 * In `AppUiModels.kt` and `MainViewModel.kt`, replace the Library boolean with a persisted layout choice. Keep the separate shelf preference independent.
 * In `MainScreen.kt` and `UnifiedLibraryScreen.kt`, host the four shortcuts and More in the main scaffold and separate the Home and Library routes. Move collection search and its Back handling with Library. Keep the current content-search result rows for matched passages.

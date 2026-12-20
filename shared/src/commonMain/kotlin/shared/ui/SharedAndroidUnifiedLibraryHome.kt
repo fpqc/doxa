@@ -100,6 +100,8 @@ fun <T> SharedAndroidUnifiedLibraryHome(
      * leaves the title out, which is what hosts that already show a title elsewhere want.
      */
     sectionTitle: String? = null,
+    compactRows: Boolean = false,
+    layoutPicker: (@Composable () -> Unit)? = null,
     modifier: Modifier = Modifier,
 ) {
     val resolvedGridCells = gridCells ?: widthClass.bookGridCells()
@@ -124,6 +126,7 @@ fun <T> SharedAndroidUnifiedLibraryHome(
             onControls = onControls,
             onAdvancedFilters = onAdvancedFilters,
             onListViewChange = onListViewChange,
+            layoutPicker = layoutPicker,
             modifier = Modifier.padding(top = density.filterRowTopGap),
         )
         LazyRow(
@@ -213,15 +216,16 @@ fun <T> SharedAndroidUnifiedLibraryHome(
                     color = MaterialTheme.colorScheme.surfaceContainerLow,
                 ) {
                     if (useListView) {
+                        val spacing = if (compactRows) 0.dp else SharedSpacing.Md
                         LazyColumn(
                             modifier = Modifier.fillMaxSize(),
                             contentPadding = PaddingValues(
-                                SharedSpacing.Md,
+                                spacing,
                                 density.gridContentTopPadding,
-                                SharedSpacing.Md,
+                                spacing,
                                 SharedGridBottomClearance,
                             ),
-                            verticalArrangement = Arrangement.spacedBy(SharedSpacing.Md),
+                            verticalArrangement = Arrangement.spacedBy(spacing),
                         ) { items(books, key = itemKey) { bookListItem(it) } }
                     } else {
                         LazyVerticalGrid(
@@ -261,6 +265,7 @@ private fun SharedHomeSectionHeader(
     onControls: () -> Unit,
     onAdvancedFilters: () -> Unit,
     onListViewChange: (Boolean) -> Unit,
+    layoutPicker: (@Composable () -> Unit)?,
     modifier: Modifier = Modifier,
 ) {
     SharedSectionHeader(
@@ -285,7 +290,9 @@ private fun SharedHomeSectionHeader(
                 Icon(Icons.Default.FilterList, contentDescription = strings.filterBooks)
             }
         }
-        if (!contentSearchActive) {
+        if (!contentSearchActive && layoutPicker != null) {
+            layoutPicker()
+        } else if (!contentSearchActive) {
             // A ToggleButton, not an IconButton: the control has two states and an icon button never
             // said which one you were in. It is deliberately quiet - transparent and borderless until
             // list view is on - because this row belongs to "Your books", not to the switch.

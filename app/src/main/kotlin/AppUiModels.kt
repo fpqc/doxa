@@ -77,7 +77,7 @@ data class ReaderScreenState(
     /** Android-only section selected inside the experimental unified library. */
     val unifiedLibrarySection: Int = 0,
     /** Android-only display preference for the experimental unified library. */
-    val unifiedLibraryListView: Boolean = false,
+    val libraryLayout: LibraryLayout = LibraryLayout.SMALL_ROWS,
     /**
      * Shelf surfaces default to rows so a shelf keeps the library column layout
      * it had before Library Beta became the only library destination.

@@ -1043,15 +1043,16 @@ class MainViewModelTest {
 
     @Test
     fun `unified library list view survives restore and changes persist`() = runTest(testDispatcher) {
-        viewModel.setUnifiedLibraryListView(true)
-        verify { mockEditor.putBoolean(KEY_UNIFIED_LIBRARY_LIST_VIEW, true) }
+        assertEquals(LibraryLayout.SMALL_ROWS, viewModel.uiState.value.libraryLayout)
+        viewModel.setLibraryLayout(LibraryLayout.LARGE_ROWS)
+        verify { mockEditor.putString(KEY_LIBRARY_LAYOUT, "LARGE_ROWS") }
 
-        every { mockPrefs.getBoolean(KEY_UNIFIED_LIBRARY_LIST_VIEW, false) } returns true
+        every { mockPrefs.getString(KEY_LIBRARY_LAYOUT, null) } returns "LARGE_ROWS"
 
         val restored = TestMainViewModel(mockApplication)
         try {
             advanceUntilIdle()
-            assertTrue(restored.uiState.value.unifiedLibraryListView)
+            assertEquals(LibraryLayout.LARGE_ROWS, restored.uiState.value.libraryLayout)
         } finally {
             restored.clearForTest()
             testDispatcher.scheduler.advanceUntilIdle()

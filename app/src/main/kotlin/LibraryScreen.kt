@@ -89,7 +89,15 @@ internal fun LibraryListItem(
     onItemLongClick: () -> Unit,
     isDownloading: Boolean,
     usePdfFileNameAsDisplayName: Boolean = false,
+    compact: Boolean = false,
 ) {
+    if (compact) {
+        CompactLibraryRow(
+            item, isSelected, isPinned, onItemClick, onItemLongClick,
+            isDownloading, usePdfFileNameAsDisplayName,
+        )
+        return
+    }
     SharedMobileLibraryBookListCardFrame(
         isAvailable = item.isAvailable,
         isSelected = isSelected,
