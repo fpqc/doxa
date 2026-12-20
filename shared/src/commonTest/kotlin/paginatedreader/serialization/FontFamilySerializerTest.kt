@@ -18,6 +18,24 @@ class FontFamilySerializerTest {
     private val customEmbeddedFamily = FontFamily(listOf(Font(0)))
 
     @Test
+    fun restoredHeadingUsesOnlyTheReopenedBooksFontMap() {
+        val writer = proto.withBookFonts(mapOf("Cormorant SC" to customEmbeddedFamily))
+        val heading = SpanStyle(fontFamily = customEmbeddedFamily, fontFeatureSettings = "\"smcp\" 1")
+        val bytes = writer.encodeToByteArray(SpanStyleSerializer, heading)
+        val reopened = proto.withBookFonts(mapOf("Cormorant SC" to customEmbeddedFamily))
+        assertEquals(heading, reopened.decodeFromByteArray(SpanStyleSerializer, bytes))
+        val other = FontFamily(listOf(Font(1)))
+        val differentBook = proto.withBookFonts(mapOf("Cormorant SC" to other))
+        assertEquals(other, differentBook.decodeFromByteArray(SpanStyleSerializer, bytes).fontFamily)
+        assertNull(proto.decodeFromByteArray(SpanStyleSerializer, bytes).fontFamily)
+        val missing = proto.withBookFonts(mapOf("Other" to other))
+        assertNull(missing.decodeFromByteArray(SpanStyleSerializer, bytes).fontFamily)
+        val generic = SpanStyle(fontFamily = FontFamily.Serif)
+        assertEquals(generic, writer.decodeFromByteArray(SpanStyleSerializer,
+            writer.encodeToByteArray(SpanStyleSerializer, generic)))
+    }
+
+    @Test
     fun genericFamiliesRoundTripThroughProtoBuf() {
         listOf(
             FontFamily.Serif,

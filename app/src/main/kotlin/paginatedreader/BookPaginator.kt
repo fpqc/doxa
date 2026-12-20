@@ -34,11 +34,8 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.text.TextMeasurer
 import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.font.FontFamily
-import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.Constraints
 import androidx.compose.ui.unit.Density
-import androidx.compose.ui.unit.isSpecified
-import io.github.fpqc.doxa.shared.AndroidEpubFormatBenchmark
 import io.github.fpqc.doxa.shared.SearchResult
 import io.github.fpqc.doxa.applyBookReplacementsToHtmlDocument
 import io.github.fpqc.doxa.epub.EpubChapter
@@ -84,6 +81,7 @@ import kotlinx.serialization.ExperimentalSerializationApi
 import kotlinx.serialization.decodeFromByteArray
 import kotlinx.serialization.encodeToByteArray
 import kotlinx.serialization.protobuf.ProtoBuf
+import io.github.fpqc.doxa.paginatedreader.serialization.withBookFonts
 import org.jsoup.Jsoup
 import org.jsoup.nodes.Element
 import java.net.URI
@@ -202,6 +200,7 @@ class BookPaginator(
     private val bookLanguage: String = "",
     reflowTarget: Locator? = null,
 ) : IPaginator {
+    private val pageProto = proto.withBookFonts(fontFamilyMap)
     internal val spreads = ReadingSpreads()
     internal val browsing = MutableStateFlow(false)
     internal val opening = reflowTarget?.let { OpeningPages(it, 3) }
@@ -559,7 +558,7 @@ class BookPaginator(
             }
 
             try {
-                val pages = proto.decodeFromByteArray<List<Page>>(cachedPages.pagesProto)
+                val pages = pageProto.decodeFromByteArray<List<Page>>(cachedPages.pagesProto)
                 if (pages.size != cachedPages.pageCount) {
                     Timber.w("Page cache count mismatch for chapter $spineIndex. Ignoring cached pages.")
                     null
@@ -598,7 +597,7 @@ class BookPaginator(
                     pageCacheVersion = LATEST_PAGE_CACHE_VERSION,
                     contentVersion = chapterContentVersion(chapter, extractionBasePath),
                     pageCount = pages.size,
-                    pagesProto = proto.encodeToByteArray(pages)
+                    pagesProto = pageProto.encodeToByteArray(pages)
                 )
                 bookCacheDao.insertPageCache(cacheEntry, pageIndexEntries)
                 Timber.d("Saved measured page cache for chapter $spineIndex (${pages.size} pages).")

@@ -63,6 +63,7 @@ import kotlinx.serialization.Serializable
 import kotlinx.serialization.decodeFromByteArray
 import kotlinx.serialization.encodeToByteArray
 import kotlinx.serialization.protobuf.ProtoBuf
+import io.github.fpqc.doxa.paginatedreader.serialization.withBookFonts
 import kotlinx.serialization.protobuf.ProtoNumber
 import org.jsoup.Jsoup
 import org.jsoup.nodes.Element
@@ -267,6 +268,7 @@ class BookProcessingWorker(
 
             val imageDimensionsCache = precalculateImageDimensions(input.chapters, extractionBasePath)
             val fontFamilyMap = loadFontFamilies(input.fontFaces, extractionBasePath)
+            val pageProto = proto.withBookFonts(fontFamilyMap)
 
             val numCores = (Runtime.getRuntime().availableProcessors() / 2).coerceIn(1, 4)
             val chaptersToProcess = input.chapters.withIndex().toList()
@@ -436,7 +438,7 @@ class BookProcessingWorker(
                                 chapter.textHash, html.size.toLong(), java.util.zip.CRC32().apply { update(html) }.value
                             )
                             if (cached.contentVersion != version) return@prepare null
-                            proto.decodeFromByteArray<List<Page>>(cached.pagesProto).takeIf { it.size == cached.pageCount }
+                            pageProto.decodeFromByteArray<List<Page>>(cached.pagesProto).takeIf { it.size == cached.pageCount }
                         }
                     ) { db.bookCacheDao().getProcessedBook(bookId)?.processingVersion == generation }
                 } catch (cancelled: CancellationException) {

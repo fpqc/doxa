@@ -1,5 +1,20 @@
 # Doxa EPUB reader host refactoring guide
 
+## Embedded fonts on cached pages
+
+Page cache version 21 invalidates pages that lost embedded typefaces on reload.
+The paginator stores the CSS family name and resolves it through the current
+book's font map on reload, including in the background worker. Two books may
+use the same name for different fonts. Missing fonts retain the reader fallback.
+
+All five Android host font serializer tests passed, including a small-caps
+heading reopened with a different book's font map. A local Robolectric probe
+using R7 excerpts and no embedded fonts kept the colophon on one page at
+350 × 640, 320 × 550, 420 × 780, 320 × 480 and 640 × 320. This checks
+pagination and fallback text. Physical-device typography remains unverified.
+The three native layout and eight cache DAO tests, architecture check and
+OSS debug build also passed. Both ARM variants contain the Office Oxide bridge.
+
 ## Reading during pagination
 
 1. The shared horizontal page builder exposes an optional callback after closing each page. The callback observes the exact immutable page added to the result, including split blocks and final margins. It does not start a second traversal or change cache formats. The shared host suite, SourceNativeLayoutTest, architecture check and OSS debug build passed. Partition tests compare emitted pages in order across batch sizes and worker counts. No Android surface consumes these pages yet.

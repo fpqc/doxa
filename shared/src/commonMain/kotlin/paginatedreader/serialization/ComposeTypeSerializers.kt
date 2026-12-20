@@ -55,6 +55,9 @@ import kotlinx.serialization.encoding.Decoder
 import kotlinx.serialization.encoding.Encoder
 import kotlinx.serialization.encoding.decodeStructure
 import kotlinx.serialization.encoding.encodeStructure
+import kotlinx.serialization.modules.SerializersModule
+import kotlinx.serialization.modules.plus
+import kotlinx.serialization.protobuf.ProtoBuf
 
 
 object ColorSerializer : KSerializer<Color> {
@@ -492,14 +495,35 @@ object AnnotatedStringSerializer : KSerializer<AnnotatedString> {
     }
 }
 
+/** Page caches store CSS family keys. Only this publication's loader may resolve them. */
+fun ProtoBuf.withBookFonts(families: Map<String, FontFamily>): ProtoBuf {
+    if (families.isEmpty()) return this
+    val bookFonts = EmbeddedFontSerializer(families.toMap())
+    val combined = serializersModule + SerializersModule { contextual(FontFamily::class, bookFonts) }
+    return ProtoBuf(this) { serializersModule = combined }
+}
+
+private class EmbeddedFontSerializer(private val families: Map<String, FontFamily>) : KSerializer<FontFamily> {
+    override val descriptor = PrimitiveSerialDescriptor("EmbeddedFont", PrimitiveKind.STRING)
+    private val names = families.entries.associate { (name, family) -> family to "book:$name" }
+
+    override fun serialize(encoder: Encoder, value: FontFamily) {
+        encoder.encodeString(FontFamilyMapper.fontFamilyToName(value) ?: names[value].orEmpty())
+    }
+
+    override fun deserialize(decoder: Decoder): FontFamily = resolve(decoder.decodeString()) ?: FontFamily.Default
+
+    fun resolve(name: String): FontFamily? =
+        if (name.startsWith("book:")) families[name.removePrefix("book:")] else FontFamilyMapper.nameToFontFamily(name)
+}
+
 object FontFamilySerializer : KSerializer<FontFamily?> {
     override val descriptor = PrimitiveSerialDescriptor("FontFamily", PrimitiveKind.STRING)
 
     override fun serialize(encoder: Encoder, value: FontFamily?) {
-        // ProtoBuf rejects encodeNull for optional properties, and custom families loaded
-        // from book-embedded @font-face files have no reverse mapping. Persist the empty
-        // string in both cases; deserialization degrades those spans to an unspecified
-        // family instead of crashing persistence.
+        val book = encoder.serializersModule.getContextual(FontFamily::class) as? EmbeddedFontSerializer
+        if (book != null && value != null) return book.serialize(encoder, value)
+        // ProtoBuf rejects encodeNull for optional properties.
         val name = value?.let(FontFamilyMapper::fontFamilyToName).orEmpty()
         encoder.encodeString(name)
     }
@@ -507,6 +531,10 @@ object FontFamilySerializer : KSerializer<FontFamily?> {
     override fun deserialize(decoder: Decoder): FontFamily? {
         if (!decoder.decodeNotNullMark()) return null
         val name = decoder.decodeString()
+        if (name.startsWith("book:")) {
+            val book = decoder.serializersModule.getContextual(FontFamily::class) as? EmbeddedFontSerializer
+            return book?.resolve(name)
+        }
         return name.takeIf { it.isNotBlank() }?.let(FontFamilyMapper::nameToFontFamily)
     }
 }

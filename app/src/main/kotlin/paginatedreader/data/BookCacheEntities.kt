@@ -28,7 +28,8 @@ import androidx.room.PrimaryKey
 // Generations gate all artifacts. Legacy section tables remain separate from source documents.
 // 47 rebuilds sentence IDs and page bindings after dialogue and punctuation rule changes.
 const val LATEST_PROCESSING_VERSION = 47
-const val LATEST_PAGE_CACHE_VERSION = 20
+// 21 retains book-local font family names on measured pages.
+const val LATEST_PAGE_CACHE_VERSION = 21
 
 @Entity(tableName = "processed_books")
 data class ProcessedBook(
