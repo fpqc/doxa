@@ -71,6 +71,20 @@ Put **Storage** first in Filters, above reading status and format. Use text-only
 
 Classify books by their stored copies even when the network is down. An in-progress transfer or warning can replace the icon without moving a row to a different filter. Update membership once the copy is verified or removed.
 
+### Single-book actions
+
+![Three action sheets for a local-only book, a remote-only book and a synced book with a removable download](library-book-actions.svg)
+
+[Open the full-size action sheets](library-book-actions.svg). Show the selected book’s cover, title, author, reading progress and storage state above the shortcuts. Keep **Add to shelf** and **Mark as finished** in the same positions. Change the first shortcut according to the file’s location.
+
+| Book | First shortcut | Result |
+| --- | --- | --- |
+| Local only | **Sync to remote** | Upload the existing book or open remote setup. Keep the original on this device. |
+| Remote only | **Download to this device** | Save a readable copy without opening the book. |
+| Synced with a removable cached copy | **Remove download** | Clear the cache for this book. Keep the remote file, bookmarks and annotations. |
+
+The synced example shows an on-demand download. Disable **Remove download** for a protected copy and explain why. Under the separate red **Permanently delete** action, name the affected copies, bookmarks and annotations. Always show the [confirmation dialog](#permanently-delete) before deleting them.
+
 ### One or more selected books
 
 Long-press a row to start selection. Show the count and mark selected covers. Allow taps to add or remove books while the sheet is collapsed. Keep transfer targets separate from selection. Expand the bottom sheet to show **Remove downloads**, **Add to shelf** and **Mark as finished** for downloaded books. For untracked local books, replace Remove downloads with **Sync to remote**. In a mixed selection, show both applicable actions with eligible counts. Below them, show recent shelves with cover previews and a **View all** link. Keep the same layout for one book and use singular wording.
