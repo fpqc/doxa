@@ -10,6 +10,8 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.toArgb
 import androidx.credentials.CredentialManager
 import androidx.lifecycle.ViewModel
+import androidx.lifecycle.viewModelScope
+import kotlinx.coroutines.job
 import androidx.work.WorkManager
 import io.github.fpqc.doxa.shared.DoxaThemeSeed
 import io.github.fpqc.doxa.data.*
@@ -69,7 +71,7 @@ class MainViewModelTest {
         }
     }
 
-    private class TestMainViewModel(application: Application) : MainViewModel(application) {
+    private inner class TestMainViewModel(application: Application) : MainViewModel(application) {
         val locallyCleanedBookIds = mutableListOf<String>()
 
         override suspend fun cleanupBookDataLocally(bookId: String) {
@@ -84,7 +86,16 @@ class MainViewModelTest {
                 .firstOrNull { it.name.startsWith("clear\$lifecycle_viewmodel") }
                 ?: error("ViewModel.clear internal method not found for current lifecycle version")
             clearMethod.isAccessible = true
+            val job = viewModelScope.coroutineContext.job
             clearMethod.invoke(this)
+            // Cancellation can resume an IO child on Main after the scheduler first goes idle.
+            // Keep the test dispatcher and mocks alive until every child has actually stopped.
+            val deadline = System.nanoTime() + 10_000_000_000L
+            while (!job.isCompleted) {
+                testDispatcher.scheduler.runCurrent()
+                check(System.nanoTime() < deadline) { "ViewModel scope did not finish after clear" }
+                if (!job.isCompleted) Thread.sleep(1)
+            }
         }
     }
 
@@ -1565,9 +1576,15 @@ class MainViewModelTest {
 
         viewModel.showBanner("Test Message", isError = true)
 
-        val currentBanner = viewModel.uiState.first {
-            it.bannerMessage?.message == "Test Message"
-        }.bannerMessage
+        // Library projection runs on Dispatchers.Default. Pump Main without letting
+        // virtual time jump to auto-dismiss while the initial projection is in flight.
+        val deadline = System.nanoTime() + 10_000_000_000L
+        while (viewModel.uiState.value.bannerMessage?.message != "Test Message") {
+            runCurrent()
+            check(System.nanoTime() < deadline) { "Timed out waiting for projected banner" }
+            Thread.sleep(1)
+        }
+        val currentBanner = viewModel.uiState.value.bannerMessage
         assertEquals("Test Message", currentBanner?.message)
         assertTrue(currentBanner?.isError == true)
 
