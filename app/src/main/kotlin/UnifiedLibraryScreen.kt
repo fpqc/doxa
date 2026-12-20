@@ -80,9 +80,7 @@ import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.ModalBottomSheet
-import androidx.compose.material3.ModalDrawerSheet
 import androidx.compose.material3.ModalNavigationDrawer
-import androidx.compose.material3.NavigationDrawerItem
 import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Scaffold
@@ -138,9 +136,7 @@ import io.github.fpqc.doxa.shared.search.SharedGlobalSearchBookResult
 import io.github.fpqc.doxa.shared.ui.AppIcon
 import io.github.fpqc.doxa.shared.ui.MobileUnifiedLibraryDrawerAppearance
 import io.github.fpqc.doxa.shared.ui.rememberReaderMotionPolicy
-import io.github.fpqc.doxa.shared.ui.MobileUnifiedLibraryDrawerCapabilities
 import io.github.fpqc.doxa.shared.ui.MobileUnifiedLibraryDrawerDestination
-import io.github.fpqc.doxa.shared.ui.mobileUnifiedLibraryDrawerModel
 import io.github.fpqc.doxa.shared.ui.SharedAnnotationExportFormatDialog
 import io.github.fpqc.doxa.shared.ui.sharedAnnotationExportFormatOptions
 import io.github.fpqc.doxa.shared.ui.activeFilterCount
@@ -188,7 +184,6 @@ fun UnifiedLibraryScreen(
 ) {
     val uiState by viewModel.uiState.collectAsStateWithLifecycle()
     val context = LocalContext.current
-    val drawerState = rememberDrawerState(DrawerValue.Closed)
     val accountDrawerState = rememberDrawerState(DrawerValue.Closed)
     val scope = rememberCoroutineScope()
     val audiobookImporter = remember(context) { AudiobookImporter(context.applicationContext) }
@@ -471,10 +466,6 @@ fun UnifiedLibraryScreen(
             )
         }
     }
-    // Leaving Tags keeps the section list, not a stale tag detail, as the landing view.
-    LaunchedEffect(section) {
-        if (section != UnifiedLibrarySection.TAGS) selectedTagId = null
-    }
     val advancedFilterCount = uiState.libraryFilters.activeFilterCount()
     val selectedItems = uiState.contextualActionItems
     // Selection actions are shelf-scoped while a shelf is open in the Shelves section: delete
@@ -505,14 +496,14 @@ fun UnifiedLibraryScreen(
         hasSelection = selectedItems.isNotEmpty(),
         isKeyboardOpen = isKeyboardOpen,
         isSearchActive = section == UnifiedLibrarySection.LIBRARY && query.isNotBlank(),
-        inShelf = selectedShelfId != null || inTagDetail,
+        inShelf = isViewingShelf || inTagDetail,
     )
     BackHandler(enabled = backAction != LibraryBackAction.NONE) {
         when (nextLibraryBackAction(
             hasSelection = selectedItems.isNotEmpty(),
             isKeyboardOpen = isKeyboardOpen,
             isSearchActive = section == UnifiedLibrarySection.LIBRARY && query.isNotBlank(),
-            inShelf = selectedShelfId != null || inTagDetail,
+            inShelf = isViewingShelf || inTagDetail,
         )) {
             LibraryBackAction.CLEAR_SELECTION -> viewModel.clearContextualAction()
             LibraryBackAction.HIDE_KEYBOARD -> focusManager.clearFocus()
@@ -557,477 +548,425 @@ fun UnifiedLibraryScreen(
             }
         ) {
             CompositionLocalProvider(LocalLayoutDirection provides LayoutDirection.Ltr) {
-    // Wide windows get a permanent rail; phones keep the modal drawer. Both render the same shell
-    // below, so navigation parity is structural rather than duplicated.
-    val showNavigationRail = widthSizeClass != WindowWidthSizeClass.Compact
-    val railModel = remember {
-        io.github.fpqc.doxa.shared.ui.mobileUnifiedLibraryDrawerModel(
-            io.github.fpqc.doxa.shared.ui.MobileUnifiedLibraryDrawerCapabilities(
-                catalogsAvailable = !BuildConfig.IS_OFFLINE,
-                aiSettingsAvailable = !BuildConfig.IS_OFFLINE,
-                separateLibrary = true,
-            ),
-        )
-    }
-    io.github.fpqc.doxa.shared.ui.SharedAdaptiveLibraryNavigation(
-        showRail = showNavigationRail,
-        drawerState = drawerState,
-        drawerContent = {
-            UnifiedLibraryDrawer(
-                currentSection = section,
-                onSectionSelected = { destination ->
-                    selectedShelfId = null
-                    selectedTagId = null
-                    scope.launch {
-                        drawerState.close()
-                        viewModel.setUnifiedLibrarySection(destination.persistedValue)
+                val sectionStates = androidx.compose.runtime.saveable.rememberSaveableStateHolder()
+                val importBooks: () -> Unit = {
+                    launchDocumentPicker {
+                        homeImportPicker.launch(
+                            if (uiState.useStrictFileFilter) UNIFIED_IMPORT_MIME_TYPES else arrayOf("*/*")
+                        )
                     }
-                },
-                onThemeClick = {
-                    scope.launch { drawerState.close() }
-                    showThemeSheet = true
-                },
-                onSettingsClick = {
-                    scope.launch { drawerState.close() }
-                    navController.navigateIfReady(io.github.fpqc.doxa.shared.ui.SharedMobileAppDestination.SETTINGS)
-                },
-                onFontsClick = {
-                    scope.launch { drawerState.close() }
-                    navController.navigateIfReady(io.github.fpqc.doxa.shared.ui.SharedMobileAppDestination.FONTS)
-                },
-                onAiSettingsClick = {
-                    scope.launch { drawerState.close() }
-                    navController.navigateIfReady(io.github.fpqc.doxa.shared.ui.SharedMobileAppDestination.AI_SETTINGS)
-                },
-                currentUser = uiState.currentUser,
-                onAccountClick = {
-                    scope.launch {
-                        drawerState.close()
-                        accountDrawerState.open()
-                    }
-                },
-            )
-        },
-        rail = {
-            io.github.fpqc.doxa.shared.ui.SharedLibraryNavigationRail(
-                destinations = railModel.destinations,
-                selectedSection = section,
-                appearance = railModel.appearance,
-                onDestinationSelected = { destination ->
-                    selectedShelfId = null
-                    selectedTagId = null
-                    viewModel.setUnifiedLibrarySection(destination.section.persistedValue)
-                },
-                onAppearanceSelected = { appearance ->
-                    // The rail is already on screen, so there is no drawer to close first.
-                    when (appearance) {
-                        io.github.fpqc.doxa.shared.ui.MobileUnifiedLibraryDrawerAppearance.THEME ->
-                            showThemeSheet = true
-                        io.github.fpqc.doxa.shared.ui.MobileUnifiedLibraryDrawerAppearance.SETTINGS ->
-                            navController.navigateIfReady(io.github.fpqc.doxa.shared.ui.SharedMobileAppDestination.SETTINGS)
-                        io.github.fpqc.doxa.shared.ui.MobileUnifiedLibraryDrawerAppearance.FONTS ->
-                            navController.navigateIfReady(io.github.fpqc.doxa.shared.ui.SharedMobileAppDestination.FONTS)
-                        io.github.fpqc.doxa.shared.ui.MobileUnifiedLibraryDrawerAppearance.AI ->
-                            navController.navigateIfReady(io.github.fpqc.doxa.shared.ui.SharedMobileAppDestination.AI_SETTINGS)
-                    }
-                },
-            )
-        },
-    ) {
-        io.github.fpqc.doxa.shared.ui.SharedAndroidUnifiedScaffold(
-            section = section,
-            showingShelf = selectedShelfId != null,
-            importDescription = stringResource(R.string.unified_library_import),
-            addAudiobookDescription = stringResource(R.string.listen_add),
-            newShelfLabel = stringResource(R.string.fab_new_shelf),
-            onImport = {
-                launchDocumentPicker {
-                    homeImportPicker.launch(
-                        if (uiState.useStrictFileFilter) UNIFIED_IMPORT_MIME_TYPES else arrayOf("*/*")
-                    )
                 }
-            },
-            onAddAudiobook = { showAudiobookAddSheet = true },
-            onNewShelf = viewModel::showCreateShelfDialog,
-            canPullToSync = canPullToSync,
-            isRefreshing = uiState.isRefreshing,
-            onRefresh = viewModel::refreshLibrary,
-            reduceMotion = rememberReaderMotionPolicy().reduceMotion,
-            bottomBar = {
-                val activeTtsBook = ttsPlayback.bookId
-                    ?.takeIf { ttsPlayback.playbackSource == "AUDIOBOOK_TTS" }
-                    ?.let { id -> uiState.rawLibraryFiles.firstOrNull { it.bookId == id } }
-                val activeImported = importedPlayback.bookId
-                    ?.let { id -> importedAudiobooks.firstOrNull { it.audiobook.bookId == id } }
-                // Narration continues with no TTS service session, so it gets
-                // the first slot: the other branches are necessarily idle then.
-                val activeOverlayBook = overlayBook
-                    ?.takeIf { overlayPlayback.hasBook }
-                    ?.let { listenBook ->
-                        uiState.rawLibraryFiles.firstOrNull { it.bookId == listenBook.bookId }
-                            ?.toTtsAudiobookUiItem(
-                                overlayProgress?.takeIf { it.bookId == listenBook.bookId }
-                                    ?: bookTtsProgress.firstOrNull { it.bookId == listenBook.bookId }
-                            )
-                            ?.copy(
-                                chapter = "Narration · Chapter ${(overlayChapter.takeIf { it >= 0 } ?: 0) + 1}",
-                                narrator = listenBook.mediaOverlay.narrator ?: "Publisher narration",
-                            )
-                    }
-                when {
-                    activeOverlayBook != null -> {
-                        AudiobookMiniPlayer(
-                            item = activeOverlayBook,
-                            isPlaying = overlayPlayback.isPlaying,
-                            progress = activeOverlayBook.progress,
-                            onTogglePlay = { listenOverlayHost.toggle() },
-                            onExpand = {
-                                audiobookPlayerItem = activeOverlayBook
-                            },
-                            onStop = { listenOverlayHost.stop() }
-                        )
-                    }
-                    activeTtsBook != null -> {
-                        val item = activeTtsBook.toTtsAudiobookUiItem(bookTtsProgress.firstOrNull { it.bookId == activeTtsBook.bookId })
-                            .copy(chapter = ttsPlayback.chapterTitle ?: "Listening with TTS")
-                        AudiobookMiniPlayer(
-                            item = item,
-                            isPlaying = ttsPlayback.isPlaying,
-                            progress = item.progress,
-                            onTogglePlay = {
-                                if (
-                                    ttsPlayback.isPlaying ||
-                                    ttsPlayback.isLoading
-                                ) {
-                                    viewModel.ttsController.pause()
-                                } else {
-                                    viewModel.ttsController.resume()
+                io.github.fpqc.doxa.shared.ui.SharedAndroidUnifiedScaffold(
+                    section = section,
+                    showingShelf = isViewingShelf,
+                    importDescription = stringResource(R.string.unified_library_import),
+                    addAudiobookDescription = stringResource(R.string.listen_add),
+                    newShelfLabel = stringResource(R.string.fab_new_shelf),
+                    showFloatingActionButton = false,
+                    onImport = importBooks,
+                    onAddAudiobook = { showAudiobookAddSheet = true },
+                    onNewShelf = viewModel::showCreateShelfDialog,
+                    canPullToSync = canPullToSync,
+                    isRefreshing = uiState.isRefreshing,
+                    onRefresh = viewModel::refreshLibrary,
+                    reduceMotion = rememberReaderMotionPolicy().reduceMotion,
+                    bottomBar = {
+                        LibraryBottomArea(miniPlayer = {
+                            val activeTtsBook = ttsPlayback.bookId
+                                ?.takeIf { ttsPlayback.playbackSource == "AUDIOBOOK_TTS" }
+                                ?.let { id -> uiState.rawLibraryFiles.firstOrNull { it.bookId == id } }
+                            val activeImported = importedPlayback.bookId
+                                ?.let { id -> importedAudiobooks.firstOrNull { it.audiobook.bookId == id } }
+                            // Narration continues with no TTS service session, so it gets
+                            // the first slot: the other branches are necessarily idle then.
+                            val activeOverlayBook = overlayBook
+                                ?.takeIf { overlayPlayback.hasBook }
+                                ?.let { listenBook ->
+                                    uiState.rawLibraryFiles.firstOrNull { it.bookId == listenBook.bookId }
+                                        ?.toTtsAudiobookUiItem(
+                                            overlayProgress?.takeIf { it.bookId == listenBook.bookId }
+                                                ?: bookTtsProgress.firstOrNull { it.bookId == listenBook.bookId }
+                                        )
+                                        ?.copy(
+                                            chapter = "Narration · Chapter ${(overlayChapter.takeIf { it >= 0 } ?: 0) + 1}",
+                                            narrator = listenBook.mediaOverlay.narrator ?: "Publisher narration",
+                                        )
                                 }
-                            },
-                            onExpand = {
-                                audiobookPlayerItem = item
-                            },
-                            onStop = viewModel.ttsController::stop
-                        )
-                    }
-                    activeImported != null -> {
-                        val item = activeImported.toUiItem()
-                        val liveProgress = if (importedPlayback.durationMs > 0L) {
-                            importedPlayback.positionMs.toFloat() /
-                                    importedPlayback.durationMs.toFloat()
-                        } else {
-                            item.progress
+                            when {
+                                activeOverlayBook != null -> {
+                                    AudiobookMiniPlayer(
+                                        item = activeOverlayBook,
+                                        isPlaying = overlayPlayback.isPlaying,
+                                        progress = activeOverlayBook.progress,
+                                        onTogglePlay = { listenOverlayHost.toggle() },
+                                        onExpand = {
+                                            audiobookPlayerItem = activeOverlayBook
+                                        },
+                                        onStop = { listenOverlayHost.stop() }
+                                    )
+                                }
+                                activeTtsBook != null -> {
+                                    val item = activeTtsBook.toTtsAudiobookUiItem(bookTtsProgress.firstOrNull { it.bookId == activeTtsBook.bookId })
+                                        .copy(chapter = ttsPlayback.chapterTitle ?: "Listening with TTS")
+                                    AudiobookMiniPlayer(
+                                        item = item,
+                                        isPlaying = ttsPlayback.isPlaying,
+                                        progress = item.progress,
+                                        onTogglePlay = {
+                                            if (
+                                                ttsPlayback.isPlaying ||
+                                                ttsPlayback.isLoading
+                                            ) {
+                                                viewModel.ttsController.pause()
+                                            } else {
+                                                viewModel.ttsController.resume()
+                                            }
+                                        },
+                                        onExpand = {
+                                            audiobookPlayerItem = item
+                                        },
+                                        onStop = viewModel.ttsController::stop
+                                    )
+                                }
+                                activeImported != null -> {
+                                    val item = activeImported.toUiItem()
+                                    val liveProgress = if (importedPlayback.durationMs > 0L) {
+                                        importedPlayback.positionMs.toFloat() /
+                                                importedPlayback.durationMs.toFloat()
+                                    } else {
+                                        item.progress
+                                    }
+                                    AudiobookMiniPlayer(
+                                        item = item,
+                                        isPlaying = importedPlayback.isPlaying,
+                                        progress = liveProgress,
+                                        onTogglePlay = {
+                                            globalAudiobookController.togglePlay(
+                                                onBeforePlay = {
+                                                    viewModel.ttsController.stop()
+                                                    listenOverlayHost.stop()
+                                                }
+                                            )
+                                        },
+                                        onExpand = {
+                                            audiobookPlayerItem = item
+                                        },
+                                        onStop = globalAudiobookController::stop
+                                    )
+                                }
+                            }
+                        }) {
+                            if (selectedItems.isEmpty()) {
+                                LibraryBottomNavigation(
+                                    section = section,
+                                    onSelect = {
+                                        focusManager.clearFocus()
+                                        viewModel.setUnifiedLibrarySection(it.persistedValue)
+                                    },
+                                    onAppearance = { appearance ->
+                                        when (appearance) {
+                                            io.github.fpqc.doxa.shared.ui.MobileUnifiedLibraryDrawerAppearance.THEME ->
+                                                showThemeSheet = true
+                                            io.github.fpqc.doxa.shared.ui.MobileUnifiedLibraryDrawerAppearance.SETTINGS ->
+                                                navController.navigateIfReady(io.github.fpqc.doxa.shared.ui.SharedMobileAppDestination.SETTINGS)
+                                            io.github.fpqc.doxa.shared.ui.MobileUnifiedLibraryDrawerAppearance.FONTS ->
+                                                navController.navigateIfReady(io.github.fpqc.doxa.shared.ui.SharedMobileAppDestination.FONTS)
+                                            io.github.fpqc.doxa.shared.ui.MobileUnifiedLibraryDrawerAppearance.AI ->
+                                                navController.navigateIfReady(io.github.fpqc.doxa.shared.ui.SharedMobileAppDestination.AI_SETTINGS)
+                                        }
+                                    },
+                                )
+                            } else {
+                                io.github.fpqc.doxa.shared.ui.SharedSelectionToolbar(
+                                    modifier = Modifier.navigationBarsPadding().padding(vertical = 4.dp),
+                                    selectedCount = selectedItems.size,
+                                    onSelectAll = viewModel::selectAllLibraryFiles,
+                                    onPin = { viewModel.togglePinForContextualItems(isHome = false) },
+                                    onAddToShelf = { viewModel.openAddSelectedToShelf(selectedItems.map { it.bookId }.toSet()) },
+                                    onTag = { viewModel.openTagSelection(selectedItems.map { it.bookId }.toSet()) },
+                                    onInfo = selectedItems.singleOrNull()?.let { item ->
+                                        {
+                                            selectedBookForInfo = item
+                                            showSelectedBookInfo = true
+                                        }
+                                    },
+                                    onSave = selectedItems.singleOrNull()
+                                        ?.takeIf { it.canExportOriginalFile() }
+                                        ?.let { item ->
+                                            {
+                                                pendingSaveOriginalItem = item
+                                                launchDocumentPicker(
+                                                    onUnavailable = { pendingSaveOriginalItem = null }
+                                                ) { saveOriginalLauncher.launch(item.suggestedOriginalFileName()) }
+                                            }
+                                        },
+                                    onShare = selectedItems.singleOrNull()
+                                        ?.takeIf { it.canExportOriginalFile() }
+                                        ?.let { item -> { shareOriginal(item) } },
+                                    onExportAnnotations = selectedItems.singleOrNull()
+                                        ?.let { item -> { showAnnotationExportFormatDialogFor = item } },
+                                    // Inside a shelf, "delete" means remove from that shelf; on the
+                                    // library surface it stays a destructive permanent delete.
+                                    onDelete = if (isViewingShelf) {
+                                        { showRemoveSelectedFromShelfConfirmation = true }
+                                    } else {
+                                        { showPermanentDeleteConfirmation = true }
+                                    },
+                                    onClear = viewModel::clearContextualAction,
+                                )
+                            }
                         }
-                        AudiobookMiniPlayer(
-                            item = item,
-                            isPlaying = importedPlayback.isPlaying,
-                            progress = liveProgress,
-                            onTogglePlay = {
-                                globalAudiobookController.togglePlay(
-                                    onBeforePlay = {
-                                        viewModel.ttsController.stop()
-                                        listenOverlayHost.stop()
+                    },
+                    topBar = {
+                        if (selectedItems.isNotEmpty()) {
+                            // The count and the way out stay up here; everything that acts on the
+                            // selection is within thumb reach at the bottom of the screen.
+                            io.github.fpqc.doxa.shared.ui.SharedSelectionTopBar(
+                                selectedCount = selectedItems.size,
+                                onClose = viewModel::clearContextualAction,
+                            )
+                        } else {
+                            UnifiedLibraryTopBar(
+                                section = section,
+                                selectedShelf = selectedShelfId?.takeIf { isViewingShelf }?.let { id -> uiState.shelves.find { it.id == id } },
+                                onAddClick = when (section) {
+                                    UnifiedLibrarySection.HOME, UnifiedLibrarySection.LIBRARY -> importBooks
+                                    UnifiedLibrarySection.AUDIOBOOKS -> { { showAudiobookAddSheet = true } }
+                                    UnifiedLibrarySection.SHELVES -> if (isViewingShelf) null else viewModel::showCreateShelfDialog
+                                    else -> null
+                                },
+                                onBackFromShelf = navigateBack,
+                                titleOverride = if (section == UnifiedLibrarySection.TAGS) {
+                                    selectedTagId?.let { id -> uiState.allTags.find { it.id == id }?.name }
+                                } else null,
+                                uiState = uiState,
+                                onAccountClick = { scope.launch { accountDrawerState.open() } },
+                                searchQuery = if (section == UnifiedLibrarySection.LIBRARY) query else null,
+                                onSearchQueryChange = { query = it },
+                                searchInsideFiles = uiState.libraryState.searchInsideFiles,
+                                onSearchInsideFilesChange = viewModel::setSearchInsideFiles,
+                                openTabs = openTabs,
+                                onOpenTabSelected = viewModel::switchTab,
+                                onOpenTabClosed = viewModel::closeTabFromLibrary,
+                                onTabOrderCommitted = viewModel::reorderTabs,
+                                onCloseAllTabs = if (openTabs.size > 1) {
+                                    { showCloseAllTabsDialog = true }
+                                } else {
+                                    null
+                                },
+                            )
+                        }
+                    },
+                    sectionContent = { displayedSection, padding ->
+                        sectionStates.SaveableStateProvider(displayedSection.name) {
+                            when (displayedSection) {
+                                UnifiedLibrarySection.HOME -> ReadingHome(
+                                    uiState = uiState,
+                                    state = homeScroll,
+                                    onLibrary = { viewModel.setUnifiedLibrarySection(UnifiedLibrarySection.LIBRARY.persistedValue) },
+                                    onBookClick = { viewModel.onRecentFileClicked(it) },
+                                    onBookLongClick = viewModel::onRecentItemLongPress,
+                                    modifier = Modifier.padding(padding),
+                                )
+                                UnifiedLibrarySection.LIBRARY -> LibraryCollection(
+                                    modifier = Modifier.padding(padding),
+                                    books = visibleLibraryBooks(uiState, filter, debouncedQuery),
+                                    scroll = collectionScroll,
+                                    filter = filter,
+                                    query = debouncedQuery,
+                                    sortOrder = uiState.sortOrder,
+                                    advancedFilterCount = advancedFilterCount,
+                                    layout = uiState.libraryLayout,
+                                    selectedBookIds = uiState.contextualActionItems.mapTo(mutableSetOf()) { it.bookId },
+                                    pinnedBookIds = uiState.pinnedLibraryBookIds,
+                                    downloadingBookIds = uiState.downloadingBookIds,
+                                    usePdfFileNameAsDisplayName = uiState.usePdfFileNameAsDisplayName,
+                                    onFilterChange = setFilter,
+                                    onControlsClick = { showLibraryControls = true },
+                                    onAdvancedFiltersClick = { showAdvancedFilters = true },
+                                    onLayoutChange = viewModel::setLibraryLayout,
+                                    widthSizeClass = widthSizeClass,
+                                    onBookClick = { item -> viewModel.onRecentFileClicked(item) },
+                                    onBookLongClick = viewModel::onRecentItemLongPress,
+                                    onContentHitClick = { item, hit, hitQuery ->
+                                        viewModel.openLibrarySearchHit(item, hit, hitQuery)
+                                    },
+                                    searchInsideFiles = uiState.libraryState.searchInsideFiles,
+                                    contentSearchResults = uiState.libraryState.contentSearchResults,
+                                    isLoading = uiState.isLoading,
+                                    clearFiltersLabel = stringResource(R.string.action_clear_filters),
+                                    onClearFilters = {
+                                        viewModel.updateLibraryFilters(LibraryFilters())
+                                        query = ""
+                                    },
+                                )
+                                UnifiedLibrarySection.AUDIOBOOKS -> AudiobooksLibrarySection(
+                                    modifier = Modifier.padding(padding),
+                                    audiobooks = importedAudiobooks,
+                                    libraryBooks = uiState.rawLibraryFiles,
+                                    ttsProgress = bookTtsProgress,
+                                    playback = importedPlayback,
+                                    ttsPlayback = io.github.fpqc.doxa.shared.SharedBookTtsListenState(
+                                        connected = ttsPlayback.playbackSource == "AUDIOBOOK_TTS",
+                                        bookId = ttsPlayback.bookId,
+                                        isPlaying = ttsPlayback.isPlaying,
+                                        isLoading = ttsPlayback.isLoading,
+                                    ),
+                                    activeItemId = activeListeningItemId,
+                                    onAudiobookClick = { item ->
+                                        val shouldStart = item.isTts &&
+                                                shouldAutoStartTtsAudiobook(item.sourceBook?.bookId, ttsPlayback)
+
+                                        if (shouldStart) {
+                                            viewModel.ttsController.connect()
+                                        }
+
+                                        audiobookPlayerItem =
+                                            if (item.isTts && !shouldStart) item.copy(autoStart = false)
+                                            else item
+                                    },
+                                    onListenWithTtsClick = { book ->
+                                        // Card tap only opens the player. Playback starts from
+                                        // a play button (row or sheet), never from opening.
+                                        audiobookPlayerItem = book
+                                            .toTtsAudiobookUiItem(
+                                                bookTtsProgress.firstOrNull { it.bookId == book.bookId }
+                                            )
+                                            .copy(autoStart = false)
+                                    },
+                                    onPlayTtsClick = { book ->
+                                        viewModel.ttsController.connect()
+                                        audiobookPlayerItem = book
+                                            .toTtsAudiobookUiItem(
+                                                bookTtsProgress.firstOrNull { it.bookId == book.bookId }
+                                            )
+                                            .copy(autoStart = true)
+                                    },
+                                    onPlayAudiobookClick = { item ->
+                                        audiobookPlayerItem = item.copy(autoStart = true)
+                                    },
+                                    onAddAudiobookClick = {
+                                        showAudiobookAddSheet = true
                                     }
                                 )
-                            },
-                            onExpand = {
-                                audiobookPlayerItem = item
-                            },
-                            onStop = globalAudiobookController::stop
-                        )
-                    }
-                }
-            },
-            selectionToolbar = if (selectedItems.isEmpty()) {
-                null
-            } else {
-                {
-                    io.github.fpqc.doxa.shared.ui.SharedSelectionToolbar(
-                        selectedCount = selectedItems.size,
-                        onSelectAll = viewModel::selectAllLibraryFiles,
-                        onPin = { viewModel.togglePinForContextualItems(isHome = false) },
-                        onAddToShelf = { viewModel.openAddSelectedToShelf(selectedItems.map { it.bookId }.toSet()) },
-                        onTag = { viewModel.openTagSelection(selectedItems.map { it.bookId }.toSet()) },
-                        onInfo = selectedItems.singleOrNull()?.let { item ->
-                            {
-                                selectedBookForInfo = item
-                                showSelectedBookInfo = true
-                            }
-                        },
-                        onSave = selectedItems.singleOrNull()
-                            ?.takeIf { it.canExportOriginalFile() }
-                            ?.let { item ->
-                                {
-                                    pendingSaveOriginalItem = item
-                                    launchDocumentPicker(
-                                        onUnavailable = { pendingSaveOriginalItem = null }
-                                    ) { saveOriginalLauncher.launch(item.suggestedOriginalFileName()) }
+                                UnifiedLibrarySection.SHELVES -> {
+                                    val shelfBeingAddedTo = shelfIdAddingBooks?.let { id -> uiState.shelves.find { it.id == id } }
+                                    if (shelfBeingAddedTo != null) {
+                                        UnifiedAddBooksSection(
+                                            modifier = Modifier.padding(padding),
+                                            shelf = shelfBeingAddedTo,
+                                            availableBooks = remember(
+                                                uiState.rawLibraryFiles,
+                                                uiState.shelves,
+                                                shelfBeingAddedTo.id,
+                                                uiState.addBooksSource,
+                                            ) {
+                                                androidBooksAvailableForShelfAddition(
+                                                    allLibraryBooks = uiState.rawLibraryFiles,
+                                                    shelves = uiState.shelves,
+                                                    shelfId = shelfBeingAddedTo.id,
+                                                    source = uiState.addBooksSource,
+                                                )
+                                            },
+                                            selectedBookIds = uiState.booksSelectedForAdding,
+                                            addBooksSource = uiState.addBooksSource,
+                                            sortOrder = uiState.sortOrder,
+                                            downloadingBookIds = uiState.downloadingBookIds,
+                                            usePdfFileNameAsDisplayName = uiState.usePdfFileNameAsDisplayName,
+                                            onSortOrderChange = viewModel::setSortOrder,
+                                            onSourceChange = viewModel::setAddBooksSource,
+                                            onBookClick = { viewModel.toggleBookSelectionForAdding(it.bookId) },
+                                            onAddSelectedBooks = { viewModel.addBooksToShelf(shelfBeingAddedTo.id) },
+                                            onBack = { shelfIdAddingBooks = null }
+                                        )
+                                    } else {
+                                        UnifiedShelvesSection(
+                                            styleBooks = uiState.rawLibraryFiles.ifEmpty { uiState.allRecentFiles },
+                                            modifier = Modifier.padding(padding),
+                                            shelves = uiState.shelves,
+                                            selectedShelfId = selectedShelfId,
+                                            selectedBookIds = uiState.contextualActionItems.mapTo(mutableSetOf()) { it.bookId },
+                                            downloadingBookIds = uiState.downloadingBookIds,
+                                            usePdfFileNameAsDisplayName = uiState.usePdfFileNameAsDisplayName,
+                                            widthSizeClass = widthSizeClass,
+                                            sortOrder = uiState.sortOrder,
+                                            useListView = uiState.unifiedShelfListView,
+                                            onListViewChange = viewModel::setUnifiedShelfListView,
+                                            onShelfSelected = { selectedShelfId = it.id },
+                                            onBreadcrumbNavigate = { shelfId -> selectedShelfId = shelfId },
+                                            onSortOrderChange = viewModel::setSortOrder,
+                                            onRenameShelf = { shelfId -> shelfIdPendingRename = shelfId },
+                                            onDeleteShelf = { shelfId -> shelfIdPendingDelete = shelfId },
+                                            onAddBooks = { shelfId -> shelfIdAddingBooks = shelfId },
+                                            onBookClick = viewModel::onRecentFileClicked,
+                                            onBookLongClick = viewModel::onRecentItemLongPress,
+                                            )
+                                    }
                                 }
-                            },
-                        onShare = selectedItems.singleOrNull()
-                            ?.takeIf { it.canExportOriginalFile() }
-                            ?.let { item -> { shareOriginal(item) } },
-                        onExportAnnotations = selectedItems.singleOrNull()
-                            ?.let { item -> { showAnnotationExportFormatDialogFor = item } },
-                        // Inside a shelf, "delete" means remove from that shelf; on the
-                        // library surface it stays a destructive permanent delete.
-                        onDelete = if (isViewingShelf) {
-                            { showRemoveSelectedFromShelfConfirmation = true }
-                        } else {
-                            { showPermanentDeleteConfirmation = true }
-                        },
-                        onClear = viewModel::clearContextualAction,
-                    )
-                }
-            },
-            topBar = {
-                if (selectedItems.isNotEmpty()) {
-                    // The count and the way out stay up here; everything that acts on the
-                    // selection is within thumb reach at the bottom of the screen.
-                    io.github.fpqc.doxa.shared.ui.SharedSelectionTopBar(
-                        selectedCount = selectedItems.size,
-                        onClose = viewModel::clearContextualAction,
-                    )
-                } else {
-                    UnifiedLibraryTopBar(
-                        section = section,
-                        selectedShelf = selectedShelfId?.let { id -> uiState.shelves.find { it.id == id } },
-                        onMenuClick = if (showNavigationRail) {
-                            null
-                        } else {
-                            { scope.launch { drawerState.open() } }
-                        },
-                        onBackFromShelf = navigateBack,
-                        titleOverride = if (section == UnifiedLibrarySection.TAGS) {
-                            selectedTagId?.let { id -> uiState.allTags.find { it.id == id }?.name }
-                        } else null,
-                        uiState = uiState,
-                        onAccountClick = { scope.launch { accountDrawerState.open() } },
-                        searchQuery = if (section == UnifiedLibrarySection.LIBRARY) query else null,
-                        onSearchQueryChange = { query = it },
-                        searchInsideFiles = uiState.libraryState.searchInsideFiles,
-                        onSearchInsideFilesChange = viewModel::setSearchInsideFiles,
-                        openTabs = openTabs,
-                        onOpenTabSelected = viewModel::switchTab,
-                        onOpenTabClosed = viewModel::closeTabFromLibrary,
-                        onTabOrderCommitted = viewModel::reorderTabs,
-                        onCloseAllTabs = if (openTabs.size > 1) {
-                            { showCloseAllTabsDialog = true }
-                        } else {
-                            null
-                        },
-                    )
-                }
-            },
-            sectionContent = { displayedSection, padding ->
-            when (displayedSection) {
-                UnifiedLibrarySection.HOME -> ReadingHome(
-                    uiState = uiState,
-                    state = homeScroll,
-                    onLibrary = { viewModel.setUnifiedLibrarySection(UnifiedLibrarySection.LIBRARY.persistedValue) },
-                    onBookClick = { viewModel.onRecentFileClicked(it) },
-                    onBookLongClick = viewModel::onRecentItemLongPress,
-                    modifier = Modifier.padding(padding),
-                )
-                UnifiedLibrarySection.LIBRARY -> LibraryCollection(
-                    modifier = Modifier.padding(padding),
-                    books = visibleLibraryBooks(uiState, filter, debouncedQuery),
-                    scroll = collectionScroll,
-                    filter = filter,
-                    query = debouncedQuery,
-                    sortOrder = uiState.sortOrder,
-                    advancedFilterCount = advancedFilterCount,
-                    layout = uiState.libraryLayout,
-                    selectedBookIds = uiState.contextualActionItems.mapTo(mutableSetOf()) { it.bookId },
-                    pinnedBookIds = uiState.pinnedLibraryBookIds,
-                    downloadingBookIds = uiState.downloadingBookIds,
-                    usePdfFileNameAsDisplayName = uiState.usePdfFileNameAsDisplayName,
-                    onFilterChange = setFilter,
-                    onControlsClick = { showLibraryControls = true },
-                    onAdvancedFiltersClick = { showAdvancedFilters = true },
-                    onLayoutChange = viewModel::setLibraryLayout,
-                    widthSizeClass = widthSizeClass,
-                    onBookClick = { item -> viewModel.onRecentFileClicked(item) },
-                    onBookLongClick = viewModel::onRecentItemLongPress,
-                    onContentHitClick = { item, hit, hitQuery ->
-                        viewModel.openLibrarySearchHit(item, hit, hitQuery)
-                    },
-                    searchInsideFiles = uiState.libraryState.searchInsideFiles,
-                    contentSearchResults = uiState.libraryState.contentSearchResults,
-                    isLoading = uiState.isLoading,
-                    clearFiltersLabel = stringResource(R.string.action_clear_filters),
-                    onClearFilters = {
-                        viewModel.updateLibraryFilters(LibraryFilters())
-                        query = ""
-                    },
-                )
-                UnifiedLibrarySection.AUDIOBOOKS -> AudiobooksLibrarySection(
-                    modifier = Modifier.padding(padding),
-                    audiobooks = importedAudiobooks,
-                    libraryBooks = uiState.rawLibraryFiles,
-                    ttsProgress = bookTtsProgress,
-                    playback = importedPlayback,
-                    ttsPlayback = io.github.fpqc.doxa.shared.SharedBookTtsListenState(
-                        connected = ttsPlayback.playbackSource == "AUDIOBOOK_TTS",
-                        bookId = ttsPlayback.bookId,
-                        isPlaying = ttsPlayback.isPlaying,
-                        isLoading = ttsPlayback.isLoading,
-                    ),
-                    activeItemId = activeListeningItemId,
-                    onAudiobookClick = { item ->
-                        val shouldStart = item.isTts &&
-                                shouldAutoStartTtsAudiobook(item.sourceBook?.bookId, ttsPlayback)
-
-                        if (shouldStart) {
-                            viewModel.ttsController.connect()
-                        }
-
-                        audiobookPlayerItem =
-                            if (item.isTts && !shouldStart) item.copy(autoStart = false)
-                            else item
-                    },
-                    onListenWithTtsClick = { book ->
-                        // Card tap only opens the player. Playback starts from
-                        // a play button (row or sheet), never from opening.
-                        audiobookPlayerItem = book
-                            .toTtsAudiobookUiItem(
-                                bookTtsProgress.firstOrNull { it.bookId == book.bookId }
-                            )
-                            .copy(autoStart = false)
-                    },
-                    onPlayTtsClick = { book ->
-                        viewModel.ttsController.connect()
-                        audiobookPlayerItem = book
-                            .toTtsAudiobookUiItem(
-                                bookTtsProgress.firstOrNull { it.bookId == book.bookId }
-                            )
-                            .copy(autoStart = true)
-                    },
-                    onPlayAudiobookClick = { item ->
-                        audiobookPlayerItem = item.copy(autoStart = true)
-                    },
-                    onAddAudiobookClick = {
-                        showAudiobookAddSheet = true
-                    }
-                )
-                UnifiedLibrarySection.SHELVES -> {
-                    val shelfBeingAddedTo = shelfIdAddingBooks?.let { id -> uiState.shelves.find { it.id == id } }
-                    if (shelfBeingAddedTo != null) {
-                        UnifiedAddBooksSection(
-                            modifier = Modifier.padding(padding),
-                            shelf = shelfBeingAddedTo,
-                            availableBooks = remember(
-                                uiState.rawLibraryFiles,
-                                uiState.shelves,
-                                shelfBeingAddedTo.id,
-                                uiState.addBooksSource,
-                            ) {
-                                androidBooksAvailableForShelfAddition(
-                                    allLibraryBooks = uiState.rawLibraryFiles,
-                                    shelves = uiState.shelves,
-                                    shelfId = shelfBeingAddedTo.id,
-                                    source = uiState.addBooksSource,
+                                UnifiedLibrarySection.TAGS -> UnifiedTagsSection(
+                                    modifier = Modifier.padding(padding),
+                                    tags = uiState.allTags,
+                                    books = uiState.rawLibraryFiles,
+                                    selectedTagId = selectedTagId,
+                                    selectedBookIds = uiState.contextualActionItems.mapTo(mutableSetOf()) { it.bookId },
+                                    downloadingBookIds = uiState.downloadingBookIds,
+                                    usePdfFileNameAsDisplayName = uiState.usePdfFileNameAsDisplayName,
+                                    useListView = uiState.unifiedShelfListView,
+                                    widthSizeClass = widthSizeClass,
+                                    sortOrder = uiState.sortOrder,
+                                    onTagSelected = { selectedTagId = it },
+                                    onListViewChange = viewModel::setUnifiedShelfListView,
+                                    onSortOrderChange = viewModel::setSortOrder,
+                                    onBookClick = viewModel::onRecentFileClicked,
+                                    onBookLongClick = viewModel::onRecentItemLongPress,
                                 )
-                            },
-                            selectedBookIds = uiState.booksSelectedForAdding,
-                            addBooksSource = uiState.addBooksSource,
-                            sortOrder = uiState.sortOrder,
-                            downloadingBookIds = uiState.downloadingBookIds,
-                            usePdfFileNameAsDisplayName = uiState.usePdfFileNameAsDisplayName,
-                            onSortOrderChange = viewModel::setSortOrder,
-                            onSourceChange = viewModel::setAddBooksSource,
-                            onBookClick = { viewModel.toggleBookSelectionForAdding(it.bookId) },
-                            onAddSelectedBooks = { viewModel.addBooksToShelf(shelfBeingAddedTo.id) },
-                            onBack = { shelfIdAddingBooks = null }
-                        )
-                    } else {
-                        UnifiedShelvesSection(
-                            styleBooks = uiState.rawLibraryFiles.ifEmpty { uiState.allRecentFiles },
-                            modifier = Modifier.padding(padding),
-                            shelves = uiState.shelves,
-                            selectedShelfId = selectedShelfId,
-                            selectedBookIds = uiState.contextualActionItems.mapTo(mutableSetOf()) { it.bookId },
-                            downloadingBookIds = uiState.downloadingBookIds,
-                            usePdfFileNameAsDisplayName = uiState.usePdfFileNameAsDisplayName,
-                            widthSizeClass = widthSizeClass,
-                            sortOrder = uiState.sortOrder,
-                            useListView = uiState.unifiedShelfListView,
-                            onListViewChange = viewModel::setUnifiedShelfListView,
-                            onShelfSelected = { selectedShelfId = it.id },
-                            onBreadcrumbNavigate = { shelfId -> selectedShelfId = shelfId },
-                            onSortOrderChange = viewModel::setSortOrder,
-                            onRenameShelf = { shelfId -> shelfIdPendingRename = shelfId },
-                            onDeleteShelf = { shelfId -> shelfIdPendingDelete = shelfId },
-                            onAddBooks = { shelfId -> shelfIdAddingBooks = shelfId },
-                            onBookClick = viewModel::onRecentFileClicked,
-                            onBookLongClick = viewModel::onRecentItemLongPress,
-                            )
-                    }
-                }
-                UnifiedLibrarySection.TAGS -> UnifiedTagsSection(
-                    modifier = Modifier.padding(padding),
-                    tags = uiState.allTags,
-                    books = uiState.rawLibraryFiles,
-                    selectedTagId = selectedTagId,
-                    selectedBookIds = uiState.contextualActionItems.mapTo(mutableSetOf()) { it.bookId },
-                    downloadingBookIds = uiState.downloadingBookIds,
-                    usePdfFileNameAsDisplayName = uiState.usePdfFileNameAsDisplayName,
-                    useListView = uiState.unifiedShelfListView,
-                    widthSizeClass = widthSizeClass,
-                    sortOrder = uiState.sortOrder,
-                    onTagSelected = { selectedTagId = it },
-                    onListViewChange = viewModel::setUnifiedShelfListView,
-                    onSortOrderChange = viewModel::setSortOrder,
-                    onBookClick = viewModel::onRecentFileClicked,
-                    onBookLongClick = viewModel::onRecentItemLongPress,
-                )
-                UnifiedLibrarySection.FOLDERS -> UnifiedFoldersSection(
-                    modifier = Modifier.padding(padding),
-                    folders = uiState.syncedFolders,
-                    allRecentFiles = uiState.rawLibraryFiles,
-                    isLoading = uiState.isLoading,
-                    onAddFolder = { launchDocumentPicker { folderPicker.launch(null) } },
-                    onScan = viewModel::scanSyncedFolder,
-                    onSyncMetadata = viewModel::syncFolderMetadata,
-                    onToggleLocalSync = viewModel::setFolderLocalSyncEnabled,
-                    onEditFolderFilters = viewModel::updateFolderFilters,
-                    onRemove = viewModel::removeSyncedFolder,
-                    cloudFolderSelection = cloudFolderSelection.takeIf { canUseCloudFolderSync },
-                    cloudSyncEnabled = uiState.isSyncEnabled,
-                    isProUser = canUseCloudFolderSync,
-                    onCloudFolderSettings = if (canUseCloudFolderSync) {
-                        {
-                            navController.navigateIfReady(io.github.fpqc.doxa.shared.ui.SharedMobileAppDestination.FOLDER_SYNC_SETTINGS)
+                                UnifiedLibrarySection.FOLDERS -> UnifiedFoldersSection(
+                                    modifier = Modifier.padding(padding),
+                                    folders = uiState.syncedFolders,
+                                    allRecentFiles = uiState.rawLibraryFiles,
+                                    isLoading = uiState.isLoading,
+                                    onAddFolder = { launchDocumentPicker { folderPicker.launch(null) } },
+                                    onScan = viewModel::scanSyncedFolder,
+                                    onSyncMetadata = viewModel::syncFolderMetadata,
+                                    onToggleLocalSync = viewModel::setFolderLocalSyncEnabled,
+                                    onEditFolderFilters = viewModel::updateFolderFilters,
+                                    onRemove = viewModel::removeSyncedFolder,
+                                    cloudFolderSelection = cloudFolderSelection.takeIf { canUseCloudFolderSync },
+                                    cloudSyncEnabled = uiState.isSyncEnabled,
+                                    isProUser = canUseCloudFolderSync,
+                                    onCloudFolderSettings = if (canUseCloudFolderSync) {
+                                        {
+                                            navController.navigateIfReady(io.github.fpqc.doxa.shared.ui.SharedMobileAppDestination.FOLDER_SYNC_SETTINGS)
+                                        }
+                                    } else null,
+                                    onIncomingCloudFolder = if (canUseCloudFolderSync) {
+                                        { rootId -> viewModel.showIncomingCloudFolderPrompt(rootId) }
+                                    } else null,
+                                )
+                                UnifiedLibrarySection.CATALOGS -> if (!BuildConfig.IS_OFFLINE) {
+                                    Box(modifier = Modifier.fillMaxSize().padding(padding)) {
+                                        OpdsTab(
+                                            localLibraryFiles = uiState.rawLibraryFiles,
+                                            onBookDownloaded = { uri: Uri, title: String ->
+                                                viewModel.showBanner(context.getString(R.string.banner_downloaded, title))
+                                                viewModel.onFileSelected(uri, isFromRecent = false)
+                                            },
+                                            onReadBook = viewModel::onRecentFileClicked,
+                                            onStreamBook = { entry, catalog ->
+                                                viewModel.streamOpdsBook(entry.id, entry.title, entry.pseUrlTemplate!!, entry.pseCount!!, catalog?.id)
+                                            },
+                                            onDeleteCatalogStreams = viewModel::deleteStreamedBooksForCatalog,
+                                            onShowBanner = viewModel::showBanner,
+                                            syncedFolders = uiState.syncedFolders
+                                        )
+                                    }
+                                }
+                            }
                         }
-                    } else null,
-                    onIncomingCloudFolder = if (canUseCloudFolderSync) {
-                        { rootId -> viewModel.showIncomingCloudFolderPrompt(rootId) }
-                    } else null,
+                    },
                 )
-                UnifiedLibrarySection.CATALOGS -> if (!BuildConfig.IS_OFFLINE) {
-                    Box(modifier = Modifier.fillMaxSize().padding(padding)) {
-                        OpdsTab(
-                            localLibraryFiles = uiState.rawLibraryFiles,
-                            onBookDownloaded = { uri: Uri, title: String ->
-                                viewModel.showBanner(context.getString(R.string.banner_downloaded, title))
-                                viewModel.onFileSelected(uri, isFromRecent = false)
-                            },
-                            onReadBook = viewModel::onRecentFileClicked,
-                            onStreamBook = { entry, catalog ->
-                                viewModel.streamOpdsBook(entry.id, entry.title, entry.pseUrlTemplate!!, entry.pseCount!!, catalog?.id)
-                            },
-                            onDeleteCatalogStreams = viewModel::deleteStreamedBooksForCatalog,
-                            onShowBanner = viewModel::showBanner,
-                            syncedFolders = uiState.syncedFolders
-                        )
-                    }
-                }
-            }
-            },
-        )
             }
         }
-    }
     }
 
     if (showLibraryControls) {
@@ -1211,119 +1150,7 @@ fun UnifiedLibraryScreen(
     CustomTopBanner(bannerMessage = uiState.bannerMessage)
 }
 
-@Composable
-private fun UnifiedLibraryDrawer(
-    currentSection: UnifiedLibrarySection,
-    onSectionSelected: (UnifiedLibrarySection) -> Unit,
-    onThemeClick: () -> Unit,
-    onSettingsClick: () -> Unit,
-    onFontsClick: () -> Unit,
-    onAiSettingsClick: () -> Unit,
-    currentUser: io.github.fpqc.doxa.shared.UserData?,
-    onAccountClick: () -> Unit,
-) {
-    ModalDrawerSheet(modifier = Modifier.fillMaxHeight()) {
-        val appName = stringResource(R.string.app_name)
-        val destinationLabel = currentSection.drawerLabel()
-        // No account system in the open-source edition, so there is no one to be signed in as.
-        val isSignedIn = BuildConfig.FLAVOR != "oss" && currentUser != null
-        io.github.fpqc.doxa.shared.ui.SharedDrawerLayout(
-            header = {
-                io.github.fpqc.doxa.shared.ui.SharedDrawerHeader(
-                    title = appName,
-                    // The header reports the destination rather than repeating a tagline, so a
-                    // glance at the drawer tells the reader where they already are.
-                    subtitle = destinationLabel,
-                    leading = {
-                        AppIcon(
-                            contentDescription = stringResource(R.string.content_desc_app_icon),
-                            size = 44.dp,
-                            shape = RoundedCornerShape(14.dp),
-                            plateColor = MaterialTheme.colorScheme.secondaryContainer,
-                        )
-                    },
-                )
-            },
-            // The drawer is navigation, not a storefront: it shows who you are once you are
-            // signed in, and nothing at all when you are not. The edition without accounts never
-            // renders the row.
-            showFooterDivider = isSignedIn,
-            footer = {
-                if (isSignedIn) {
-                    io.github.fpqc.doxa.shared.ui.SharedDrawerAccountFooter(
-                        title = currentUser?.displayName
-                            ?: currentUser?.email
-                            ?: readerString("desktop_signed_in", "Signed in"),
-                        // Only repeat the address when it is not already the title.
-                        supporting = if (currentUser?.displayName != null) {
-                            currentUser?.email
-                        } else {
-                            readerString("account_and_sync", "Account & sync")
-                        },
-                        onClick = onAccountClick,
-                        leading = {
-                            AndroidAccountAvatar(
-                                user = currentUser!!,
-                                modifier = Modifier.size(36.dp),
-                                contentDescription = stringResource(R.string.content_desc_profile_picture),
-                            )
-                        },
-                    )
-                }
-                io.github.fpqc.doxa.shared.ui.SharedDrawerVersionCaption(
-                    text = stringResource(R.string.about_version_name, BuildConfig.VERSION_NAME),
-                )
-            },
-        ) {
-            item { io.github.fpqc.doxa.shared.ui.SharedDrawerSectionLabel(stringResource(R.string.library_title)) }
-            val drawerModel = mobileUnifiedLibraryDrawerModel(
-                MobileUnifiedLibraryDrawerCapabilities(
-                    catalogsAvailable = !BuildConfig.IS_OFFLINE,
-                    aiSettingsAvailable = !BuildConfig.IS_OFFLINE,
-                    separateLibrary = true,
-                ),
-            )
-            items(drawerModel.destinations, key = { it.name }) { destination ->
-                io.github.fpqc.doxa.shared.ui.SharedDrawerItem(
-                    icon = { Icon(destination.drawerIcon(), contentDescription = null) },
-                    label = stringResource(destination.drawerLabelRes()),
-                    selected = currentSection == destination.section,
-                    // The pill is the selected signal; a heavier label on top of it was a second
-                    // emphasis for the same thing.
-                    onClick = { onSectionSelected(destination.section) },
-                )
-            }
-
-            item { io.github.fpqc.doxa.shared.ui.SharedDrawerGroupDivider() }
-            item {
-                io.github.fpqc.doxa.shared.ui.SharedDrawerSectionLabel(
-                    stringResource(R.string.unified_library_appearance),
-                )
-            }
-            items(drawerModel.appearance, key = { it.name }) { appearance ->
-                io.github.fpqc.doxa.shared.ui.SharedDrawerItem(
-                    icon = {
-                        val res = appearance.drawerIconRes()
-                        if (res != null) {
-                            Icon(painterResource(res), contentDescription = null)
-                        } else {
-                            Icon(appearance.drawerVector(), contentDescription = null)
-                        }
-                    },
-                    label = stringResource(appearance.drawerLabelRes()),
-                    onClick = when (appearance) {
-                        MobileUnifiedLibraryDrawerAppearance.THEME -> onThemeClick
-                        MobileUnifiedLibraryDrawerAppearance.SETTINGS -> onSettingsClick
-                        MobileUnifiedLibraryDrawerAppearance.FONTS -> onFontsClick
-                        MobileUnifiedLibraryDrawerAppearance.AI -> onAiSettingsClick
-                    },
-                )
-            }
-        }
-    }
-}
-
-private fun MobileUnifiedLibraryDrawerDestination.drawerLabelRes(): Int = when (this) {
+internal fun MobileUnifiedLibraryDrawerDestination.drawerLabelRes(): Int = when (this) {
     MobileUnifiedLibraryDrawerDestination.HOME -> R.string.unified_library_home
     MobileUnifiedLibraryDrawerDestination.LIBRARY -> R.string.nav_library
     MobileUnifiedLibraryDrawerDestination.AUDIOBOOKS -> R.string.listen_title
@@ -1333,7 +1160,7 @@ private fun MobileUnifiedLibraryDrawerDestination.drawerLabelRes(): Int = when (
     MobileUnifiedLibraryDrawerDestination.CATALOGS -> R.string.tab_catalogs
 }
 
-private fun MobileUnifiedLibraryDrawerDestination.drawerIcon(): ImageVector = when (this) {
+internal fun MobileUnifiedLibraryDrawerDestination.drawerIcon(): ImageVector = when (this) {
     MobileUnifiedLibraryDrawerDestination.HOME -> Icons.Default.Home
     MobileUnifiedLibraryDrawerDestination.LIBRARY -> io.github.fpqc.doxa.shared.ui.SharedLibraryIcons.GridView
     MobileUnifiedLibraryDrawerDestination.AUDIOBOOKS -> Icons.AutoMirrored.Filled.VolumeUp
@@ -1343,7 +1170,7 @@ private fun MobileUnifiedLibraryDrawerDestination.drawerIcon(): ImageVector = wh
     MobileUnifiedLibraryDrawerDestination.CATALOGS -> Icons.Default.Cloud
 }
 
-private fun MobileUnifiedLibraryDrawerAppearance.drawerLabelRes(): Int = when (this) {
+internal fun MobileUnifiedLibraryDrawerAppearance.drawerLabelRes(): Int = when (this) {
     MobileUnifiedLibraryDrawerAppearance.THEME -> R.string.app_theme_title
     MobileUnifiedLibraryDrawerAppearance.SETTINGS -> R.string.settings
     MobileUnifiedLibraryDrawerAppearance.FONTS -> R.string.drawer_custom_fonts
@@ -1351,27 +1178,15 @@ private fun MobileUnifiedLibraryDrawerAppearance.drawerLabelRes(): Int = when (t
 }
 
 /** Drawable-backed icons keep the brand marks the app already ships; the rest use Material glyphs. */
-private fun MobileUnifiedLibraryDrawerAppearance.drawerIconRes(): Int? = when (this) {
+internal fun MobileUnifiedLibraryDrawerAppearance.drawerIconRes(): Int? = when (this) {
     MobileUnifiedLibraryDrawerAppearance.FONTS -> R.drawable.fonts
     MobileUnifiedLibraryDrawerAppearance.AI -> R.drawable.ai
     else -> null
 }
 
-private fun MobileUnifiedLibraryDrawerAppearance.drawerVector(): ImageVector = when (this) {
+internal fun MobileUnifiedLibraryDrawerAppearance.drawerVector(): ImageVector = when (this) {
     MobileUnifiedLibraryDrawerAppearance.THEME -> Icons.Default.Palette
     else -> Icons.Default.Settings
-}
-
-/** The drawer's own name for a section, matching the destinations it lists. */
-@Composable
-private fun UnifiedLibrarySection.drawerLabel(): String? = when (this) {
-    UnifiedLibrarySection.HOME -> null
-    UnifiedLibrarySection.LIBRARY -> stringResource(R.string.nav_library)
-    UnifiedLibrarySection.AUDIOBOOKS -> "Listen"
-    UnifiedLibrarySection.SHELVES -> "Shelves"
-    UnifiedLibrarySection.TAGS -> "Tags"
-    UnifiedLibrarySection.FOLDERS -> "Folders"
-    UnifiedLibrarySection.CATALOGS -> "Catalogs"
 }
 
 internal val UnifiedLibraryFilter.labelRes: Int

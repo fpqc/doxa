@@ -11,6 +11,7 @@ import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.filled.Add
 import androidx.compose.material.icons.filled.Delete
 import androidx.compose.material.icons.filled.Folder
 import androidx.compose.material.icons.filled.Home
@@ -184,8 +185,7 @@ internal fun UnifiedContinueReadingCard(item: RecentFileItem, onClick: () -> Uni
 internal fun UnifiedLibraryTopBar(
     section: UnifiedLibrarySection,
     selectedShelf: Shelf?,
-    /** Null when navigation is already on screen (the wide-window rail). */
-    onMenuClick: (() -> Unit)?,
+    onAddClick: (() -> Unit)?,
     onBackFromShelf: () -> Unit,
     uiState: ReaderScreenState,
     onAccountClick: () -> Unit,
@@ -223,7 +223,7 @@ internal fun UnifiedLibraryTopBar(
             titleOverride != null -> stringResource(R.string.section_tags)
             else -> stringResource(R.string.unified_library_back_to_shelves)
         },
-        onMenu = onMenuClick,
+        onMenu = null,
         onBackFromShelf = onBackFromShelf,
         onAccount = onAccountClick,
         accountAvatar = { UnifiedProfileAvatar(uiState) },
@@ -235,6 +235,16 @@ internal fun UnifiedLibraryTopBar(
         onSearchInsideFilesChange = onSearchInsideFilesChange,
         searchInsideFilesLabel = stringResource(R.string.unified_library_search_inside_files),
         trailingActions = {
+            if (onAddClick != null) {
+                val description = when (section) {
+                    UnifiedLibrarySection.SHELVES -> R.string.fab_new_shelf
+                    UnifiedLibrarySection.AUDIOBOOKS -> R.string.listen_add
+                    else -> R.string.unified_library_import
+                }
+                IconButton(onClick = onAddClick) {
+                    Icon(Icons.Default.Add, stringResource(description))
+                }
+            }
             if (openTabs.isNotEmpty()) {
                 val context = LocalContext.current
                 val booksById = remember(uiState.textOpenTabs, uiState.openTabs) {

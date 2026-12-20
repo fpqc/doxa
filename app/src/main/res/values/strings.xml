@@ -3062,4 +3062,10 @@
     <string name="qs_empty">Drop here</string>
     <string name="qs_hint">Select a control or hold and drag to move it.</string>
     <string name="qs_discard_action">Discard</string>
+    <string name="library_nav_more">More</string>
+    <string name="library_nav_settings">Library settings</string>
+    <string name="library_nav_editor">Bottom navigation</string>
+    <string name="library_nav_left">Move left</string>
+    <string name="library_nav_right">Move right</string>
+    <string name="library_nav_defaults">Restore defaults</string>
 </resources>

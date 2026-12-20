@@ -6,7 +6,7 @@ Android design and implementation tracker. Unchecked stages describe planned beh
 
 - [x] L1 · Small rows, Large rows and Grid. Test preference migration, restart, independent shelf settings and the Android layout picker.
 - [x] L2 · Separate Home from Library. Move collection search and Back handling to Library. Verify resume, import, empty results and passage hits.
-- [ ] L3 · Bottom navigation and Library settings. Verify all destinations, the four editable slots, More, global appearance, mini players and restored tab positions.
+- [x] L3 · Bottom navigation and Library settings. Verify all destinations, the four editable slots, More, global appearance, mini players and restored tab positions.
 - [ ] L4 · Scrollable filter strip and full filter sheet. Verify combined filters, counts, Apply, reset and cancellation. Connect storage filters to verified copy state in L7.
 - [ ] L5 · Collapsed selection sheet, shelf shortcuts and mixed finish actions. Verify gesture direction, accessibility and selection changes. Defer file removal to L7.
 - [ ] L6 · Copy properties to a book or shelf. Verify single-source eligibility, rule conflicts, review, cancellation and undo.
@@ -27,6 +27,12 @@ The debug build, architecture check and three focused tests passed for migration
 ### L2 validation
 
 The debug and instrumentation builds, architecture check and 39 unit and host tests passed. Pixel 8 Pro Test #1573 passed 24 instrumentation tests, including resume, empty history, import callbacks, scrolling across layouts, filtered empty results and a passage target. Sessions #1574, #1576 and #1578–1580 verified Home → Open library, search, keyboard dismissal, the Reading filter and reader return. Back cleared the query while retaining Reading. Sessions #1582–1583 verified eight Small rows in Library, restored Grid and All, returned through the drawer to Home and resumed the original book at page 94/271 in overview. The import button still overlaps part of the last row. Check this with the new bar in L3.
+
+### L3 validation
+
+The debug and instrumentation builds, architecture check and 41 focused unit and host tests passed. Pixel 8 Pro Test #1593 passed 27 instrumentation tests including large text, overflow selection, shortcut editing and a layout check with a mini player, Import and the book area. The bar, editor and More sheet inherit the global Material theme and typography. Checked the current custom theme on the Pixel without changing global settings.
+
+Sessions #1596, #1599 and #1601 exercised the seven destinations, Back, replacing Library with Tags, swapping occupied slots, restarting, opening Library through More, dragging Listen from fourth to second and restoring defaults. The open shelf and scrolled Library grid survived tab switches. The last row cleared both Import and the bar. Restored Home and the original overview at page 94/271.
 
 ### Upstream fixes before L2
 
@@ -57,7 +63,7 @@ Verify a fresh install opens Shelves in one tap. Replace Library, reach it throu
 
 ## Home and Library
 
-Home and Library are separate Android destinations in the drawer and wide-screen rail. Existing saved destinations retain their numeric IDs. Library uses ID 6. The bottom navigation change follows in L3.
+Home and Library are separate Android destinations on the customizable bottom bar. Existing saved destinations retain their numeric IDs. Library uses ID 6. Import files is the plus button in the top bar on both screens. Listen and the shelf list use that position for Add audiobook and New shelf.
 
 * **Home** keeps Continue Reading, up to five other recent books and a link to the full Library. Put the last book within a single tap. Hide the card if there is nothing to resume.
 * **Library** opens with search, sort, filters, a view selector and the books. Remove the Continue Reading card and redundant section heading here. Keep import, selection and inside-book search available.
