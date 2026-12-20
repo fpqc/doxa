@@ -1,0 +1,257 @@
+<svg xmlns="http://www.w3.org/2000/svg" xmlns:xlink="http://www.w3.org/1999/xlink" width="890" height="1012" viewBox="0 0 890 1012" font-family="Segoe UI, Roboto, Arial, sans-serif" role="img" aria-labelledby="title desc">
+<title id="title">Long press and swipe up</title>
+<desc id="desc">Selecting The Moonstone opens a drawer in the bottom 30% of the library. Swiping up reveals Permanently delete below the shelves.</desc>
+<defs>
+<g id="cover0">
+<rect x="0" y="0" width="48" height="70" rx="3" fill="#114657"/>
+<text x="24" y="14" font-size="7.8" fill="#f9c978" font-weight="700" text-anchor="middle">ODYSSEY</text>
+<path stroke="#f9c978" fill="none" stroke-width="1.35" d="M5 45Q13 38 24 45T43 45M5 50Q13 43 24 50T43 50M8 55Q15 48 24 55T40 55M23 21V41H9ZM27 25V40H38ZM12 63H36"/>
+</g>
+<g id="cover1">
+<rect x="0" y="0" width="48" height="70" rx="3" fill="#62334a"/>
+<text x="24" y="14" font-size="7.8" fill="#ffdab2" font-weight="700" text-anchor="middle">PRIDE</text>
+<path stroke="#ffdab2" fill="none" stroke-width="1.35" d="M24 56Q5 28 24 24Q43 28 24 56ZM24 50Q-3 40 9 31Q24 31 24 50Q51 40 39 31Q24 31 24 50ZM12 63H36"/>
+</g>
+<g id="cover2">
+<rect x="0" y="0" width="48" height="70" rx="3" fill="#293656"/>
+<text x="24" y="14" font-size="7.8" fill="#91dcff" font-weight="700" text-anchor="middle">TIME</text>
+<path stroke="#91dcff" fill="none" stroke-width="1.35" d="M8 24H40L9 56H39ZM12 28H36M12 53H36M24 40V51M12 63H36"/>
+</g>
+<g id="cover3">
+<rect x="0" y="0" width="48" height="70" rx="3" fill="#3f5136"/>
+<text x="24" y="14" font-size="7.8" fill="#cadd9b" font-weight="700" text-anchor="middle">SHELLEY</text>
+<path stroke="#cadd9b" fill="none" stroke-width="1.35" d="M26 20L11 41H22L17 60L38 33H26ZM12 63H36"/>
+</g>
+<g id="cover4">
+<rect x="0" y="0" width="48" height="70" rx="3" fill="#dd9d6c"/>
+<text x="24" y="14" font-size="7.8" fill="#482619" font-weight="700" text-anchor="middle">A ROOM</text>
+<path stroke="#482619" fill="none" stroke-width="1.35" d="M9 55V34A15 15 0 0 1 39 34V55ZM24 19V55M9 39H39M9 48L17 43L36 54M12 63H36"/>
+</g>
+<g id="cover5">
+<rect x="0" y="0" width="48" height="70" rx="3" fill="#3d3161"/>
+<text x="24" y="14" font-size="7.8" fill="#d5cafa" font-weight="700" text-anchor="middle">MOON</text>
+<path stroke="#d5cafa" fill="none" stroke-width="1.35" d="M26 20A18 18 0 1 0 41 45Q16 49 26 20ZM32 28H40M36 24V32M12 63H36"/>
+</g>
+<g id="common">
+<rect x="0" y="0" width="400" height="678" rx="30" fill="#29211b"/>
+<rect x="177" y="13" width="46" height="4" rx="2" fill="#aa9788"/>
+<rect x="20" y="158" width="360" height="1" rx="0" fill="#55463e"/>
+<g transform="translate(151 206)">
+<g transform="translate(-14 -14)">
+<path transform="scale(1.1666666666666667)" d="M2 5H16M2 11H16M2 17H10M17 12V22M12 17H22" fill="none" stroke="#fff2e7" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"/>
+</g>
+<text x="0" y="38" font-size="15" fill="#fff2e7" font-weight="400" text-anchor="middle">Add to</text>
+<text x="0" y="58" font-size="15" fill="#fff2e7" font-weight="400" text-anchor="middle">shelf</text>
+</g>
+<g transform="translate(249 206)">
+<g transform="translate(-14 -14)">
+<path transform="scale(1.1666666666666667)" d="M22 12A10 10 0 1 1 2 12A10 10 0 1 1 22 12M7 12L11 16L17 9" fill="none" stroke="#fff2e7" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"/>
+</g>
+<text x="0" y="38" font-size="15" fill="#fff2e7" font-weight="400" text-anchor="middle">Mark as</text>
+<text x="0" y="58" font-size="15" fill="#fff2e7" font-weight="400" text-anchor="middle">finished</text>
+</g>
+<g transform="translate(347 206)">
+<g transform="translate(-14 -14)">
+<path transform="scale(1.1666666666666667)" d="M6 17H3V3H16V6M8 8H21V22H8ZM11 18L14.5 11L18 18M12 16H17" fill="none" stroke="#fff2e7" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"/>
+</g>
+<text x="0" y="38" font-size="15" fill="#fff2e7" font-weight="400" text-anchor="middle">Copy</text>
+<text x="0" y="58" font-size="15" fill="#fff2e7" font-weight="400" text-anchor="middle">styles</text>
+</g>
+<rect x="20" y="300" width="360" height="1" rx="0" fill="#55463e"/>
+<text x="22" y="344" font-size="19" fill="#fff2e7" font-weight="600" text-anchor="start">Add to shelf</text>
+<text x="320" y="344" font-size="15" fill="#ffb974" font-weight="600" text-anchor="start">View all</text>
+<g transform="translate(21 372)">
+<g transform="translate(21 0)">
+<g transform="scale(1.54)">
+<use href="#cover3" xlink:href="#cover3"/>
+</g>
+</g>
+<g transform="translate(0 9)">
+<g transform="scale(1.54)">
+<use href="#cover0" xlink:href="#cover0"/>
+</g>
+</g>
+<text x="48" y="144" font-size="14" fill="#fff2e7" font-weight="400" text-anchor="middle">Classics</text>
+</g>
+<g transform="translate(144 372)">
+<g transform="translate(21 0)">
+<g transform="scale(1.54)">
+<use href="#cover4" xlink:href="#cover4"/>
+</g>
+</g>
+<g transform="translate(0 9)">
+<g transform="scale(1.54)">
+<use href="#cover1" xlink:href="#cover1"/>
+</g>
+</g>
+<text x="48" y="144" font-size="14" fill="#fff2e7" font-weight="400" text-anchor="middle">Favorites</text>
+</g>
+<g transform="translate(267 372)">
+<g transform="translate(21 0)">
+<g transform="scale(1.54)">
+<use href="#cover5" xlink:href="#cover5"/>
+</g>
+</g>
+<g transform="translate(0 9)">
+<g transform="scale(1.54)">
+<use href="#cover2" xlink:href="#cover2"/>
+</g>
+</g>
+<text x="48" y="144" font-size="14" fill="#fff2e7" font-weight="400" text-anchor="middle">Next up</text>
+</g>
+<rect x="20" y="547" width="360" height="1" rx="0" fill="#55463e"/>
+<g transform="translate(28.5 576.5)">
+<path transform="scale(0.9583333333333334)" d="M3 6H21M9 6V3H15V6M5 6L6 21H18L19 6M10 10V17M14 10V17" fill="none" stroke="#ffaba5" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"/>
+</g>
+<text x="70" y="594" font-size="17" fill="#ffaba5" font-weight="600" text-anchor="start">Permanently delete</text>
+<rect x="142" y="662" width="116" height="4" rx="2" fill="#fff2e7"/>
+</g>
+<g id="download-sheet">
+<use href="#common" xlink:href="#common"/>
+<g transform="translate(22 39)">
+<g transform="scale(1.4)">
+<use href="#cover5" xlink:href="#cover5"/>
+</g>
+</g>
+<text x="108" y="65" font-size="20" fill="#fff2e7" font-weight="600" text-anchor="start">The Moonstone</text>
+<text x="108" y="89" font-size="14" fill="#d4c4b8" font-weight="400" text-anchor="start">Wilkie Collins  ·  Not started</text>
+<text x="108" y="122" font-size="14" fill="#d4c4b8" font-weight="500" text-anchor="start">In remote library</text>
+<g transform="translate(53 206)">
+<g transform="translate(-14 -14)">
+<path transform="scale(1.1666666666666667)" d="M12 3V15M7 10L12 15L17 10M4 17V21H20V17" fill="none" stroke="#bdbdbd" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"/>
+</g>
+<text x="0" y="38" font-size="15" fill="#fff2e7" font-weight="400" text-anchor="middle">Download to</text>
+<text x="0" y="58" font-size="15" fill="#fff2e7" font-weight="400" text-anchor="middle">this device</text>
+</g>
+<text x="70" y="618" font-size="14" fill="#d4c4b8" font-weight="400" text-anchor="start">Remote file, bookmarks and annotations</text>
+</g>
+<g id="library">
+<rect x="0" y="0" width="400" height="904" rx="28" fill="#191410"/>
+<text x="21" y="25" font-size="14" fill="#fff2e7" font-weight="600" text-anchor="start">9:41</text>
+<path fill="#fff2e7" d="M313 24L327 10V24ZM334 14Q343 7 352 14L343 24ZM360 12H365V10H370V12H375V24H360Z"/>
+<g transform="translate(20.5 57.5)">
+<path transform="scale(0.9583333333333334)" d="M5 5L19 19M5 19L19 5" fill="none" stroke="#d4c4b8" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"/>
+</g>
+<text x="62" y="76" font-size="22" fill="#fff2e7" font-weight="400" text-anchor="start">1 selected</text>
+<text x="308" y="75" font-size="15" fill="#ffb974" font-weight="600" text-anchor="start">Clear all</text>
+<g transform="translate(0 100)">
+<rect x="0" y="0" width="400" height="88" rx="0" fill="#664220"/>
+<g transform="translate(18 9)">
+<use href="#cover5" xlink:href="#cover5"/>
+</g>
+<circle cx="26" cy="18" r="8" stroke="#fff2e7" stroke-width="1.6" fill="#ffb974"/>
+<path d="M22 18l3 3 5-6" stroke="#191410" stroke-width="2" fill="none"/>
+<text x="82" y="28" font-size="17" fill="#fff2e7" font-weight="600" text-anchor="start">The Moonstone</text>
+<text x="82" y="49" font-size="14" fill="#d4c4b8" font-weight="400" text-anchor="start">Wilkie Collins</text>
+<text x="82" y="70" font-size="14" fill="#d4c4b8" font-weight="400" text-anchor="start">Not started</text>
+<g transform="translate(355.5 31.5)">
+<path transform="scale(0.9583333333333334)" d="M12 3V15M7 10L12 15L17 10M4 17V21H20V17" fill="none" stroke="#bdbdbd" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"/>
+</g>
+</g>
+<g transform="translate(0 188)">
+<g transform="translate(18 9)">
+<use href="#cover1" xlink:href="#cover1"/>
+</g>
+<circle cx="26" cy="18" r="8" stroke="#fff2e7" stroke-width="1.6" fill="none"/>
+<text x="82" y="28" font-size="17" fill="#fff2e7" font-weight="600" text-anchor="start">Pride and Prejudice</text>
+<text x="82" y="49" font-size="14" fill="#d4c4b8" font-weight="400" text-anchor="start">Jane Austen</text>
+<text x="82" y="70" font-size="14" fill="#d4c4b8" font-weight="400" text-anchor="start">5% complete</text>
+<g transform="translate(355.5 31.5)">
+<path transform="scale(0.9583333333333334)" d="M5 10L10 15L19 5M5 20H19" fill="none" stroke="#ffb974" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"/>
+</g>
+</g>
+<g transform="translate(0 276)">
+<g transform="translate(18 9)">
+<use href="#cover0" xlink:href="#cover0"/>
+</g>
+<circle cx="26" cy="18" r="8" stroke="#fff2e7" stroke-width="1.6" fill="none"/>
+<text x="82" y="28" font-size="17" fill="#fff2e7" font-weight="600" text-anchor="start">The Odyssey</text>
+<text x="82" y="49" font-size="14" fill="#d4c4b8" font-weight="400" text-anchor="start">Homer</text>
+<text x="82" y="70" font-size="14" fill="#d4c4b8" font-weight="400" text-anchor="start">34% complete</text>
+<g transform="translate(355.5 31.5)">
+<path transform="scale(0.9583333333333334)" d="M12 15V3M7 8L12 3L17 8M4 17V21H20V17" fill="none" stroke="#bdbdbd" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"/>
+</g>
+</g>
+<g transform="translate(0 364)">
+<g transform="translate(18 9)">
+<use href="#cover4" xlink:href="#cover4"/>
+</g>
+<circle cx="26" cy="18" r="8" stroke="#fff2e7" stroke-width="1.6" fill="none"/>
+<text x="82" y="28" font-size="17" fill="#fff2e7" font-weight="600" text-anchor="start">A Room with a View</text>
+<text x="82" y="49" font-size="14" fill="#d4c4b8" font-weight="400" text-anchor="start">E. M. Forster</text>
+<text x="82" y="70" font-size="14" fill="#d4c4b8" font-weight="400" text-anchor="start">12% complete</text>
+<g transform="translate(355.5 31.5)">
+<path transform="scale(0.9583333333333334)" d="M12 3V15M7 10L12 15L17 10M4 17V21H20V17" fill="none" stroke="#bdbdbd" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"/>
+</g>
+</g>
+<g transform="translate(0 452)">
+<g transform="translate(18 9)">
+<use href="#cover3" xlink:href="#cover3"/>
+</g>
+<circle cx="26" cy="18" r="8" stroke="#fff2e7" stroke-width="1.6" fill="none"/>
+<text x="82" y="28" font-size="17" fill="#fff2e7" font-weight="600" text-anchor="start">Frankenstein</text>
+<text x="82" y="49" font-size="14" fill="#d4c4b8" font-weight="400" text-anchor="start">Mary Shelley</text>
+<text x="82" y="70" font-size="14" fill="#d4c4b8" font-weight="400" text-anchor="start">Finished</text>
+<g transform="translate(355.5 31.5)">
+<path transform="scale(0.9583333333333334)" d="M5 10L10 15L19 5M5 20H19" fill="none" stroke="#ffb974" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"/>
+</g>
+</g>
+<g transform="translate(0 540)">
+<g transform="translate(18 9)">
+<use href="#cover2" xlink:href="#cover2"/>
+</g>
+<circle cx="26" cy="18" r="8" stroke="#fff2e7" stroke-width="1.6" fill="none"/>
+<text x="82" y="28" font-size="17" fill="#fff2e7" font-weight="600" text-anchor="start">The Time Machine</text>
+<text x="82" y="49" font-size="14" fill="#d4c4b8" font-weight="400" text-anchor="start">H. G. Wells</text>
+<text x="82" y="70" font-size="14" fill="#d4c4b8" font-weight="400" text-anchor="start">82% complete</text>
+<g transform="translate(355.5 31.5)">
+<path transform="scale(0.9583333333333334)" d="M12 15V3M7 8L12 3L17 8M4 17V21H20V17" fill="none" stroke="#bdbdbd" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"/>
+</g>
+</g>
+</g>
+<clipPath id="screen">
+<rect x="0" y="0" width="400" height="904" rx="28" fill="white"/>
+</clipPath>
+<clipPath id="shortcuts">
+<rect x="0" y="655" width="400" height="96" rx="0" fill="white"/>
+</clipPath>
+<clipPath id="recent">
+<rect x="0" y="755" width="400" height="149" rx="0" fill="white"/>
+</clipPath>
+</defs>
+<rect x="0" y="0" width="890" height="1012" rx="24" fill="#efe6d9"/>
+<g transform="translate(30 0)">
+<text x="4" y="48" font-size="18" fill="#975328" font-weight="600" text-anchor="start">01</text>
+<text x="40" y="49" font-size="23" fill="#34261c" font-weight="600" text-anchor="start">Long press</text>
+<g transform="translate(0 76)">
+<g clip-path="url(#screen)">
+<use href="#library" xlink:href="#library"/>
+<rect x="0" y="633" width="400" height="320" rx="18" fill="#29211b"/>
+<rect x="187" y="644" width="26" height="4" rx="2" fill="#fff2e7"/>
+<g clip-path="url(#shortcuts)">
+<g transform="translate(0 470)">
+<use href="#download-sheet" xlink:href="#download-sheet"/>
+</g>
+</g>
+<g clip-path="url(#recent)">
+<g transform="translate(0 457)">
+<use href="#common" xlink:href="#common"/>
+</g>
+</g>
+<rect x="142" y="888" width="116" height="4" rx="2" fill="#fff2e7"/>
+</g>
+</g>
+</g>
+<g transform="translate(460 0)">
+<text x="4" y="48" font-size="18" fill="#975328" font-weight="600" text-anchor="start">02</text>
+<text x="40" y="49" font-size="23" fill="#34261c" font-weight="600" text-anchor="start">After swiping up</text>
+<g transform="translate(0 76)">
+<g clip-path="url(#screen)">
+<use href="#library" xlink:href="#library"/>
+<g transform="translate(0 226)">
+<use href="#download-sheet" xlink:href="#download-sheet"/>
+</g>
+</g>
+</g>
+</g>
+</svg>

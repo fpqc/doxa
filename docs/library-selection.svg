@@ -191,7 +191,7 @@
 </g>
 <g transform="translate(460 0)">
 <text x="4" y="48" font-size="18" fill="#975328" font-weight="600" text-anchor="start">02</text>
-<text x="40" y="49" font-size="23" fill="#34261c" font-weight="600" text-anchor="start">Selection</text>
+<text x="40" y="49" font-size="23" fill="#34261c" font-weight="600" text-anchor="start">Expanded selection</text>
 <g transform="translate(0 76)">
 <g clip-path="url(#phone)">
 <use href="#selected" xlink:href="#selected"/>

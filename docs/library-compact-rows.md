@@ -54,7 +54,19 @@ The current list spends 132 dp on content, 24 dp on vertical padding and 12 dp b
 
 ## Filters and selection
 
-![Storage filter, a two-book selection sheet with shelf shortcuts and a red Permanently delete action, and the confirmation dialog](library-selection.svg)
+### Long press
+
+![The Moonstone selected with the drawer at 30% height, then expanded to reveal Permanently delete below recent shelves](library-long-press.svg)
+
+[Open the long-press mockup](library-long-press.svg). Start every new selection with the drawer occupying the **bottom 30%** of the screen, matching the Play Books reference (897 of 2,992 pixels). Keep the library undimmed and scroll the selected row into view if the drawer would cover it. Lifting the finger after a long press must never trigger a shortcut.
+
+Show the handle, quick actions, **Add to shelf**, **View all** and the tops of recent shelf covers. Adding more books keeps the drawer collapsed. Swipe up or use **Expand actions** on the handle to reveal the full sheet. Allow scrolling within it on short screens or with large text.
+
+Keep **Permanently delete** below the fold for every selection, even on a tablet or with no recent shelves. While collapsed, exclude it from display, touch targets and accessibility focus. Verify that collapsing the drawer or starting a new selection resets its scroll position and hides the action again.
+
+### Expanded selection and confirmation
+
+![Storage filter, an expanded two-book selection sheet with shelf shortcuts and a red Permanently delete action, and the confirmation dialog](library-selection.svg)
 
 [Open the full-size selection mockup](library-selection.svg). The example filters the eight books above down to the two remote books that are available offline.
 
@@ -73,9 +85,9 @@ Classify books by their stored copies even when the network is down. An in-progr
 
 ### Single-book actions
 
-![Three action sheets for a local-only book, a remote-only book and a synced book with a removable download](library-book-actions.svg)
+![Three expanded action sheets for a local-only book, a remote-only book and a synced book with a removable download](library-book-actions.svg)
 
-[Open the full-size action sheets](library-book-actions.svg). Show the selected book’s cover, title, author, reading progress and storage state above the shortcuts. Keep **Add to shelf**, **Mark as finished** and **Copy styles** in the same positions. Change the first shortcut according to the file’s location.
+[Open the full-size action sheets](library-book-actions.svg). Once expanded, show the selected book’s cover, title, author, reading progress and storage state above the shortcuts. Keep **Add to shelf**, **Mark as finished** and **Copy styles** in the same positions. Change the first shortcut according to the file’s location.
 
 | Book | First shortcut | Result |
 | --- | --- | --- |
@@ -105,7 +117,7 @@ Long-press a row to start selection. Show the count and mark selected covers. Al
 
 ### Permanently delete
 
-Place a red trash icon and **Permanently delete** below the shelf previews, separated by a divider. Tapping it opens a warning. For one book with both copies, show its title and the following message.
+In the expanded sheet, place a red trash icon and **Permanently delete** below the shelf previews, separated by a divider. Tapping it opens a warning. For one book with both copies, show its title and the following message.
 
 > **Permanently delete this book?**
 >
