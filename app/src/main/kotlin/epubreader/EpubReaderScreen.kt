@@ -339,11 +339,11 @@ internal fun EpubReaderScreen(
     val isReflowFile = uiState.selectedBookId?.endsWith("_reflow") == true
     val originalBookId = if (isReflowFile) uiState.selectedBookId!!.removeSuffix("_reflow") else null
 
-    val onOpenOriginal: ((Int) -> Unit)? = if (originalBookId != null) {
-        { currentChapter ->
+    val onOpenOriginal: ((Int?) -> Unit)? = if (originalBookId != null) {
+        { pdfPage ->
             val originalItem = uiState.recentFiles.find { it.bookId == originalBookId }
             if (originalItem != null) {
-                viewModel.switchToFileSeamlessly(originalItem, currentChapter)
+                viewModel.switchToFileSeamlessly(originalItem, pdfPage)
             } else {
                 viewModel.showBanner("Original PDF not found.", true)
             }
@@ -443,7 +443,7 @@ internal fun EpubReaderHost(
     onRenderModeChange: (RenderMode) -> Unit,
     customFonts: List<CustomFontEntity>,
     onImportFonts: (List<Uri>) -> Unit,
-    onToggleReflow: ((Int) -> Unit)? = null,
+    onToggleReflow: ((Int?) -> Unit)? = null,
     onDeleteReflow: (() -> Unit)? = null,
     stableBookId: String? = null,
     viewModel: MainViewModel,
@@ -507,7 +507,10 @@ internal fun EpubReaderHost(
     // Resolve the saved chapter before creating pager or scroll state. Late
     // annotation snapshots still use the same book-scoped mapping below.
     val seed = SourceResume.seed(storedLocator, initialCfi)
-    val landing = remember(readerCacheBookId) { SourceLanding(seed) }
+    val landing = remember(readerCacheBookId) {
+        val pdfPage = uiState.initialPageInBook.takeIf { onToggleReflow != null && uiState.initialPageInBookIsExplicit }
+        SourceLanding(seed, pdfPage)
+    }
     val opening by produceState<QuoteOpening?>(null, quoteMigration, storedLocator, seed) {
         val storedHighlights = initialHighlightsJson?.let { parseHighlightsJson(it) }
             ?: loadHighlightsFromPrefs(context, epubBook.title)
@@ -4186,12 +4189,11 @@ internal fun EpubReaderHost(
                     onOpenFileInfo = { navigation.showFileInfoDialog = true },
                     onToggleReflow = if (onToggleReflow != null) {
                         {
-                            val activeChapter = if (currentRenderMode == RenderMode.PAGINATED) {
-                                currentChapterInPaginatedMode ?: currentChapterIndex
-                            } else {
-                                currentChapterIndex
+                            val head = if (isNativeVerticalMode) currentNativeVerticalLocator() else lastKnownLocator
+                            val captured = head?.let(landing::capture)
+                            scope.launch {
+                                onToggleReflow(io.github.fpqc.doxa.pdf.originalPdfPage(captured))
                             }
-                            onToggleReflow(activeChapter)
                         }
                     } else null,
                     onDeleteReflow = onDeleteReflow,

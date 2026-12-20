@@ -10,7 +10,7 @@ import io.github.fpqc.doxa.paginatedreader.data.LayoutSources
 
 /** Main-thread book session. The current surface must finish its own scroll
  * before a viewport observation can replace the previous durable position. */
-internal class SourceLanding(private var seed: SourcePoint?) {
+internal class SourceLanding(private var seed: SourcePoint?, private var pdfPage: Int? = null) {
     private var previous: CapturedPosition? = null
     private var active: LayoutSources? = null
     // A page can start well before the requested character. Until a real
@@ -31,7 +31,7 @@ internal class SourceLanding(private var seed: SourcePoint?) {
     fun attach(layout: LayoutSources?, last: Locator?, freshPager: Boolean = false) {
         // A new paginated book has no restore scroll. Only its initial
         // attachment can bypass Destination.complete, never a later reflow.
-        val first = revision == 0L && seed == null && last == null
+        val first = revision == 0L && seed == null && pdfPage == null && last == null
         if (layout !== active) leave(last)
         active = layout
         if (freshPager && first) ready = true
@@ -49,10 +49,10 @@ internal class SourceLanding(private var seed: SourcePoint?) {
     suspend fun destination(layout: LayoutSources?, fallback: Locator?): Destination? {
         if (layout !== active) return null
         val request = ++revision
-        val point = seed ?: previous?.point()
+        val point = seed ?: previous?.point() ?: pdfPage?.let { io.github.fpqc.doxa.pdf.textViewPoint(layout, it) }
         val resolved = if (point != null) layout?.resolve(point, nearest = true) else null
         if (request != revision) return null
-        val needsPoint = seed != null || previous != null
+        val needsPoint = point != null || previous != null
         timber.log.Timber.tag("POS_DIAG").d("Landing request=%d prior=%s point=%s resolved=%s fallback=%s",
             request, previous?.locator, point, resolved, fallback)
         return Destination(request, if (needsPoint) resolved else fallback, !needsPoint || resolved != null, point)
@@ -67,6 +67,7 @@ internal class SourceLanding(private var seed: SourcePoint?) {
             pinned = point
             previous = null
             seed = null
+            pdfPage = null
             ready = true
             return true
         }

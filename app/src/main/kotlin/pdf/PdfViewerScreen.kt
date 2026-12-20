@@ -9351,11 +9351,8 @@ private fun androidx.compose.foundation.layout.BoxWithConstraintsScope.PdfViewer
                 }
                 saveAllData(true).join()
 
-                val resolvedPage = if (!initialScrollDone && currentPage == 0) {
-                    pendingRestorePage ?: 0
-                } else {
-                    currentPage
-                }
+                val displayPage = if (!initialScrollDone && currentPage == 0) pendingRestorePage ?: 0 else currentPage
+                val resolvedPage = textPageForDisplay(virtualPages, displayPage)
 
                 if (hasReflowFile) {
                     val item = uiState.allRecentFiles.find { it.bookId == reflowBookId }

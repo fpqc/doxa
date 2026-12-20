@@ -7695,7 +7695,7 @@ open class MainViewModel(application: Application) : AndroidViewModel(applicatio
     private val _reflowWorkInfo = MutableStateFlow<WorkInfo?>(null)
     val reflowWorkInfo: StateFlow<WorkInfo?> = _reflowWorkInfo.asStateFlow()
 
-    fun switchToFileSeamlessly(item: RecentFileItem, syncPosition: Int) {
+    fun switchToFileSeamlessly(item: RecentFileItem, syncPosition: Int?) {
         viewModelScope.launch {
             Timber.tag("FileSwitch")
                 .d("Starting seamless switch to ${item.bookId}, position: $syncPosition")
@@ -7727,6 +7727,8 @@ open class MainViewModel(application: Application) : AndroidViewModel(applicatio
             val bookId = effectiveItem.bookId
 
             if (type in PDF_VIEWER_FILE_TYPES) {
+                val layout = pageLayoutRepository.getLayoutOrNull(bookId)
+                val page = io.github.fpqc.doxa.pdf.displayPageForText(layout, syncPosition, effectiveItem.lastPage)
                 persistReaderSession(bookId, type)
                 _internalState.update { state ->
                     markReaderSessionReady(
@@ -7736,7 +7738,7 @@ open class MainViewModel(application: Application) : AndroidViewModel(applicatio
                         selectedEpubUri = null,
                         selectedEpubBook = null,
                         selectedPdfUri = uri,
-                        initialPageInBook = syncPosition,
+                        initialPageInBook = page,
                         initialPageInBookIsExplicit = true,
                         isOpeningFromTtsNotification = false,
                         initialBookmarksJson = effectiveItem.bookmarksJson,
@@ -7770,9 +7772,8 @@ open class MainViewModel(application: Application) : AndroidViewModel(applicatio
                             selectedPdfUri = null,
                             selectedEpubUri = uri,
                             selectedEpubBook = epubBook,
-                            initialLocator = Locator(
-                                chapterIndex = syncPosition, blockIndex = 0, charOffset = 0
-                            ),
+                            initialLocator = Locator(0, 0, 0),
+                            initialPageInBook = syncPosition, initialPageInBookIsExplicit = true,
                             initialCfi = null,
                             initialBookmarksJson = effectiveItem.bookmarksJson,
                             initialHighlightsJson = effectiveItem.highlightsJson,
