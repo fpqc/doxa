@@ -4621,6 +4621,7 @@ internal fun EpubReaderHost(
         if (showTtsSettingsSheet) {
             TtsSettingsSheet(
                 isVisible = true,
+                showParagraphSpeech = true,
                 highlightTitle = highlightSpeechSettings,
                 onDismiss = { showTtsSettingsSheet = false; highlightSpeechSettings = false },
                 currentMode = prefs.currentTtsMode,

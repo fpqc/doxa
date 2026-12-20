@@ -2129,6 +2129,7 @@ fun SharedMobileReaderTtsSettingsSheet(
     voiceChangeLocked: Boolean = tts.isVoiceSelectionLocked,
     trace: SharedTtsSettingsTrace = {},
     highlightTitle: Boolean = false,
+    readingOptions: @Composable (enabled: Boolean) -> Unit = {},
 ) {
     // A voice sample must not keep talking once the sheet is gone. Keyed on the engine instance
     // so a preview stops on close, on dismiss, and on navigation away — otherwise the sample
@@ -2187,6 +2188,7 @@ fun SharedMobileReaderTtsSettingsSheet(
                     }
                 }
             }
+            readingOptions(!ttsVoiceLocked)
             val cloud = cloudTts
             if (cloud == null) {
                 // Android benchmark (OSS branch): device voices only, no

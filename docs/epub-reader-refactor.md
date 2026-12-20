@@ -234,6 +234,8 @@ Drawer validation. Architecture, OSS debug and instrumentation builds and 1,723 
 
 1. Group existing projected ranges at playback time without rerunning sentence detection. Paragraph mode bypasses the 250-character grouping target, retains logical sections and uses a 4,000-character ceiling. The default still caps individual requests at 2,000. SourceSpeechTest checks matching text and highlight offsets, page continuations, local and whole-book parity, switching back, and both limits on a 4,500-character paragraph.
 
+2. The Android text reader and library voice settings share a persistent opt-in switch. Only the playback queue depends on grouping. The verified book stays scoped to the layout. The first visible file, adjacent files and full queue use the same choice. On Doxa, 468 reader and speech tests, architecture verification and OSS Debug passed. Both ARM Office bridges were packaged.
+
 ## Integrated sentence boundaries
 
 Doxa fast-forwarded through [c173356b](https://github.com/fpqc/doxa/actions/runs/50361648497) and consumes [Heurisplit 489c144](https://github.com/fpqc/heurisplit/commit/489c1449b4131fd016e8ce7ec335c7fc33708ba8) via a [pinned Kotlin module](../third_party/heurisplit/README.md). The [upstream parity run](https://github.com/fpqc/heurisplit/actions/runs/50353551357) checks Kotlin against Rust, C, Zig and Odin. Android packages only the Kotlin library.

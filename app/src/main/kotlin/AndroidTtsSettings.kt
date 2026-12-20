@@ -1,6 +1,16 @@
 package io.github.fpqc.doxa
 
 import android.content.Context
+import android.content.SharedPreferences
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.selection.toggleable
+import androidx.compose.material3.Switch
+import androidx.compose.material3.Text
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.semantics.Role
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.DisposableEffect
@@ -67,6 +77,7 @@ fun TtsSettingsSheet(
     loadDeviceVoiceName: (Context) -> String? = ::loadNativeVoice,
     saveDeviceVoiceName: (Context, String?) -> Unit = ::saveNativeVoice,
     saveCloudVoiceName: (Context, String) -> Unit = ::saveTtsSpeakerName,
+    showParagraphSpeech: Boolean = false,
     highlightTitle: Boolean = false
 ) {
     if (!isVisible) return
@@ -148,6 +159,9 @@ fun TtsSettingsSheet(
     ) {
         SharedMobileReaderTtsSettingsSheet(
             highlightTitle = highlightTitle,
+            readingOptions = { enabled ->
+                if (showParagraphSpeech) ParagraphSpeechSwitch(enabled)
+            },
             tts = localTts,
             onDismiss = onDismiss,
             cloudTts = cloudTts,
@@ -183,6 +197,39 @@ fun TtsSettingsSheet(
             voiceChangeLocked = isVoiceChangeLocked,
             trace = { line -> Timber.tag(TTS_SETTINGS_TRACE_TAG).d(line) },
         )
+    }
+}
+
+private const val PARAGRAPH_SPEECH = "tts_read_by_paragraph"
+
+@Composable
+internal fun rememberParagraphSpeech(): Boolean {
+    val prefs = LocalContext.current.getSharedPreferences("reader_prefs", Context.MODE_PRIVATE)
+    var selected by remember(prefs) { mutableStateOf(prefs.getBoolean(PARAGRAPH_SPEECH, false)) }
+    DisposableEffect(prefs) {
+        val listener = SharedPreferences.OnSharedPreferenceChangeListener { store, key ->
+            if (key == PARAGRAPH_SPEECH || key == null) selected = store.getBoolean(PARAGRAPH_SPEECH, false)
+        }
+        prefs.registerOnSharedPreferenceChangeListener(listener)
+        onDispose { prefs.unregisterOnSharedPreferenceChangeListener(listener) }
+    }
+    return selected
+}
+
+@Composable
+private fun ParagraphSpeechSwitch(enabled: Boolean) {
+    val selected = rememberParagraphSpeech()
+    val context = LocalContext.current
+    Row(
+        Modifier.fillMaxWidth().toggleable(selected, enabled = enabled, role = Role.Switch) { checked ->
+            context.getSharedPreferences("reader_prefs", Context.MODE_PRIVATE).edit {
+                putBoolean(PARAGRAPH_SPEECH, checked)
+            }
+        },
+        verticalAlignment = Alignment.CenterVertically,
+    ) {
+        Text(stringResource(R.string.tts_read_by_paragraph), Modifier.weight(1f))
+        Switch(checked = selected, onCheckedChange = null, enabled = enabled)
     }
 }
 

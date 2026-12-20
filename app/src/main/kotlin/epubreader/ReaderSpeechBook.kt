@@ -1,6 +1,8 @@
 package io.github.fpqc.doxa.epubreader
 
 import io.github.fpqc.doxa.paginatedreader.BookPaginator
+import io.github.fpqc.doxa.paginatedreader.data.IndexedBook
+import io.github.fpqc.doxa.rememberParagraphSpeech
 import io.github.fpqc.doxa.shared.ReaderTtsReplacementPreferences
 import io.github.fpqc.doxa.tts.ReaderSpeechRequests
 import io.github.fpqc.doxa.withTtsReplacements
@@ -43,14 +45,25 @@ internal class SpeechPreparation<T : Any>(private val scope: CoroutineScope, pri
 
 @Composable
 internal fun rememberSpeechBook(paginator: BookPaginator?): ReaderSpeechBook? = key(paginator) {
-    val scope = rememberCoroutineScope()
-    remember(paginator) { paginator?.let { ReaderSpeechBook(it, scope) } }
+    val layoutScope = rememberCoroutineScope()
+    // Keep the verified source and its sentence index across grouping changes.
+    val source = remember(paginator) { SpeechPreparation(layoutScope) { paginator?.prepareSourceBook() } }
+    val byParagraph = rememberParagraphSpeech()
+    key(byParagraph) {
+        val scope = rememberCoroutineScope()
+        remember { paginator?.let { ReaderSpeechBook(it, scope, source, byParagraph) } }
+    }
 }
 
-internal class ReaderSpeechBook(private val paginator: BookPaginator, private val scope: CoroutineScope) {
+internal class ReaderSpeechBook(
+    private val paginator: BookPaginator,
+    private val scope: CoroutineScope,
+    source: SpeechPreparation<IndexedBook>,
+    private val byParagraph: Boolean,
+) {
     private val assembly = SpeechPreparation(scope) {
-        val book = paginator.prepareSourceBook() ?: return@SpeechPreparation null
-        val units = BookUtterances.assemble(book) { scope.isActive } ?: return@SpeechPreparation null
+        val book = source.await { scope.isActive } ?: return@SpeechPreparation null
+        val units = BookUtterances.assemble(book, byParagraph) { scope.isActive } ?: return@SpeechPreparation null
         BookSpeech(book) to units
     }
 
@@ -80,7 +93,7 @@ internal class ReaderSpeechBook(private val paginator: BookPaginator, private va
         val documents = paginator.layoutSources?.documents
         if (local && !assembly.ready && documents != null) {
             val window = try {
-                paginator.speechWindow(source, page, cfi, offset, whole, current)
+                paginator.speechWindow(source, page, cfi, offset, whole, byParagraph, current)
             } catch (cancel: CancellationException) {
                 throw cancel
             } catch (failure: Exception) {
@@ -88,7 +101,7 @@ internal class ReaderSpeechBook(private val paginator: BookPaginator, private va
                 null
             }
             if (!current()) return null
-            if (window != null) return window.extendInBackground(scope, identity, documents.size, preferences, bookId, paginator) {
+            if (window != null) return window.extendInBackground(scope, identity, documents.size, preferences, bookId, paginator, byParagraph) {
                 prepare { scope.isActive }?.second
             }.takeIf { current() }
         }

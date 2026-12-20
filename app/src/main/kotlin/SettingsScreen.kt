@@ -547,6 +547,7 @@ fun SettingsScreen(
     if (showTtsSettingsSheet) {
         TtsSettingsSheet(
             isVisible = true,
+            showParagraphSpeech = true,
             onDismiss = { showTtsSettingsSheet = false },
             currentMode = ttsMode,
             onModeChange = { mode ->
