@@ -6,6 +6,25 @@ import kotlin.test.assertTrue
 
 class ReaderTtsReplacementEngineTest {
     @Test
+    fun footnoteExampleIsOptInAndStaysDeleted() {
+        val store = ReaderTtsReplacementPreferencesJson
+        val initial = store.loadSavedRules(null)
+        val text = "Café.12 3.14 v0.99 .5 file.2a word.12.3 End.7"
+        assertEquals(text, ReaderTtsReplacementEngine.apply(text, initial).text)
+        val enabled = initial.copy(globalRules = listOf(initial.globalRules.single().copy(enabled = true)))
+        assertEquals(
+            "Café. 3.14 v0.99 .5 file.2a word.12.3 End.",
+            ReaderTtsReplacementEngine.apply(text, enabled).text,
+        )
+        assertEquals(enabled, store.loadSavedRules(store.encode(enabled)))
+        val cleared = ReaderTtsReplacementPreferences()
+        assertEquals(cleared, store.loadSavedRules(store.encode(cleared)))
+        val legacy = store.loadSavedRules("""{"globalRules":[{"id":"old","from":"a","to":"b"}]}""")
+        assertEquals(listOf("old", initial.globalRules.single().id), legacy.globalRules.map { it.id })
+        assertEquals(legacy, store.loadSavedRules(store.encode(legacy)))
+    }
+
+    @Test
     fun `literal replacement changes spoken text only`() {
         val preferences = ReaderTtsReplacementPreferences(
             globalRules = listOf(rule(from = "Dr.", to = "Doctor", wholeWord = false))

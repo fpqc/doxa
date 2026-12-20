@@ -37,6 +37,8 @@ data class SharedTtsWordReplacementLabels(
     val previewInput: String, val cancel: String, val save: String,
     val rules: String, val edit: String, val delete: String,
     val plainText: String, val caseSensitive: String,
+    val ignoreFootnotes: String = "Ignore footnote references",
+    val footnotePreview: String = "The answer is 3.14, approximately.12",
 )
 
 private enum class TtsReplacementScope {
@@ -408,7 +410,10 @@ private fun RuleEditorCard(
     var matchCase by remember(initial.id) { mutableStateOf(initial.matchCase) }
     val defaultPreviewInput = labels.previewDefault
     var previewInput by remember(initial.id, defaultPreviewInput) {
-        mutableStateOf(initial.from.takeIf { it.isNotBlank() } ?: defaultPreviewInput)
+        mutableStateOf(
+            if (initial.isFootnoteExample()) labels.footnotePreview
+            else initial.from.takeIf { it.isNotBlank() } ?: defaultPreviewInput
+        )
     }
 
     val draft = ReaderTtsReplacementRule(
@@ -570,8 +575,8 @@ private fun ReplacementRuleList(
             ListItem(
                 headlineContent = {
                     Text(
-                        text = rule.summaryText(silenceLabel),
-                        maxLines = 1,
+                        text = if (rule.isFootnoteExample()) labels.ignoreFootnotes else rule.summaryText(silenceLabel),
+                        maxLines = if (rule.isFootnoteExample()) 2 else 1,
                         overflow = TextOverflow.Ellipsis,
                     )
                 },
@@ -598,6 +603,9 @@ private fun ReplacementRuleList(
 }
 
 private fun ReaderTtsReplacementRule.asEditableRule(id: String): ReaderTtsReplacementRule = copy(id = id, enabled = true)
+
+private fun ReaderTtsReplacementRule.isFootnoteExample(): Boolean =
+    isRegex && !wholeWord && from == ReaderTtsReplacementSuggestions.footnote.from && to.isEmpty()
 
 private fun ReaderTtsReplacementRule.summaryText(silenceLabel: String): String {
     val replacement = to.ifBlank { silenceLabel }

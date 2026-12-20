@@ -164,6 +164,15 @@ fun List<ReaderTtsChunk>.withTtsReplacements(
 }
 
 object ReaderTtsReplacementSuggestions {
+    val footnote = ReaderTtsReplacementRule(
+        id = "example-footnote-after-period",
+        from = """(?<=\p{L}\.)[0-9]+(?=\s|$)""",
+        to = "",
+        enabled = false,
+        isRegex = true,
+        wholeWord = false,
+    )
+
     val presets: List<ReaderTtsReplacementRule> = listOf(
         ReaderTtsReplacementRule(
             id = "suggestion_dr",
@@ -221,6 +230,17 @@ object ReaderTtsReplacementPreferencesJson {
         return json.encodeToString(JsonElement.serializer(), toJsonElement(preferences))
     }
 
+    fun loadSavedRules(raw: String?): ReaderTtsReplacementPreferences {
+        val root = raw?.let { runCatching { json.parseToJsonElement(it) as? JsonObject }.getOrNull() }
+        val saved = fromJsonElement(root)
+        val example = ReaderTtsReplacementSuggestions.footnote
+        // Only seed older lists. Saving a deletion must keep the rule gone.
+        if (root?.get("footnoteExampleAdded") != null ||
+            saved.globalRules.any { it.id == example.id || (it.isRegex && it.from == example.from) }
+        ) return saved
+        return saved.copy(globalRules = saved.globalRules + example)
+    }
+
     fun decodeOrEmpty(raw: String?): ReaderTtsReplacementPreferences {
         if (raw.isNullOrBlank()) return ReaderTtsReplacementPreferences()
         return runCatching {
@@ -232,6 +252,7 @@ object ReaderTtsReplacementPreferencesJson {
         return JsonObject(
             mapOf(
                 "isEnabled" to JsonPrimitive(preferences.isEnabled),
+                "footnoteExampleAdded" to JsonPrimitive(true),
                 "globalRules" to rulesToJson(preferences.globalRules),
                 "bookRules" to JsonObject(
                     preferences.bookRules.mapValues { (_, rules) -> rulesToJson(rules) as JsonElement },

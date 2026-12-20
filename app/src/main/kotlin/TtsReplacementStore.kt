@@ -12,7 +12,7 @@ private const val TTS_REPLACEMENTS_KEY = "tts_word_replacements_json"
 
 fun loadTtsReplacementPreferences(context: Context): ReaderTtsReplacementPreferences {
     val prefs = context.getSharedPreferences(READER_PREFS_NAME, Context.MODE_PRIVATE)
-    return ReaderTtsReplacementPreferencesJson.decodeOrEmpty(prefs.getString(TTS_REPLACEMENTS_KEY, null))
+    return ReaderTtsReplacementPreferencesJson.loadSavedRules(prefs.getString(TTS_REPLACEMENTS_KEY, null))
 }
 
 fun saveTtsReplacementPreferences(
