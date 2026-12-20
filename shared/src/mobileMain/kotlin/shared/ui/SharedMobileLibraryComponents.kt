@@ -126,6 +126,7 @@ import io.github.fpqc.doxa.shared.SharedFileCapabilities
 import io.github.fpqc.doxa.shared.cardAuthor
 import io.github.fpqc.doxa.shared.cardTitle
 import io.github.fpqc.doxa.shared.canAddSyncedFolder
+import kotlin.math.roundToInt
 
 
 
@@ -957,7 +958,7 @@ internal fun SharedMobileLibraryListItem(
                 // Android parity (LibraryScreen ReadingProgressSection): classic list
                 // always shows the progress bar + pill, even at 0%. Home grid
                 // keeps the >0f hide rule via the cover badge.
-                val listProgress = (book.progressPercentage ?: 0f).coerceIn(0f, 100f)
+                val listProgress = (book.progressPercentage?.takeUnless { it.isNaN() } ?: 0f).coerceIn(0f, 100f)
                 SharedProgressBar(
                     progress = listProgress / 100f,
                     modifier = Modifier.fillMaxWidth(),
@@ -965,7 +966,7 @@ internal fun SharedMobileLibraryListItem(
                 )
                 Spacer(Modifier.height(3.dp))
                 Text(
-                    "${listProgress.toInt()}%",
+                    "${listProgress.roundToInt()}%",
                     style = MaterialTheme.typography.labelSmall,
                     color = MaterialTheme.colorScheme.onSurfaceVariant,
                 )
@@ -999,7 +1000,7 @@ internal fun SharedMobileBookCover(
     val progressPercent = book.progressPercentage
         ?.takeIf { it > 0f }
         ?.coerceIn(0f, 100f)
-        ?.toInt()
+        ?.roundToInt()
     Surface(
         modifier = modifier,
         color = color,

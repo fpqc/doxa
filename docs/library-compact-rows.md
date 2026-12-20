@@ -22,11 +22,12 @@ Tap the up arrow beside *The Odyssey* to **Sync to remote**. Tap the down arrow 
 
 ### L1 validation
 
-The debug build, architecture check and three focused tests passed for migration, layout persistence and independent shelf preferences. Pixel 8 Pro Test sessions #1556 and #1558–1561 verified the picker and all three layouts with the same library. Five full Small rows fit below the existing Home card compared with three Large rows. Grid survived a restart. Restored the original book in overview at page 94 of 271. The import button still overlaps part of the lowest visible row and progress rounding differs between Grid and rows. Check clearance in L3 and reconcile progress labels in L5.
+The debug build, architecture check and three focused tests passed for migration, layout persistence and independent shelf preferences. Pixel 8 Pro Test sessions #1556 and #1558–1561 verified the picker and all three layouts with the same library. Five full Small rows fit below the existing Home card compared with three Large rows. Grid survived a restart. Restored the original book in overview at page 94 of 271. The import button still overlaps part of the lowest visible row and progress rounding differs between Grid and rows. Check clearance in L3. The rounding fix below resolves the label mismatch.
 
 ### Upstream fixes before L2
 
 * Episteme #655 · Filter options scroll between the title and fixed actions. Debug and Android test builds and the architecture check passed. Pixel Test #1564 passed all four filter tests, including selection of the final tag at 360 × 420 dp. Keep this regression case for L4.
+* Percentage labels · Pixel Test #1566 confirmed 34.7% displays as 35% on Continue Reading, Grid, Small rows and Large rows. All four filter tests passed again. Debug and Android test builds, layout unit tests and the architecture check passed with the PDF changes present. The display change leaves saved progress untouched.
 
 ## Bottom navigation
 

@@ -127,7 +127,7 @@ fun RecentFileCard(
     isDownloading: Boolean,
     usePdfFileNameAsDisplayName: Boolean = false,
 ) {
-    val progressPercent = item.progressPercentage?.takeIf { it > 0f }?.coerceIn(0f, 100f)?.toInt()
+    val progressPercent = if ((item.progressPercentage ?: 0f) > 0f) item.progressPercentValue() else null
     val authorText = item.author?.takeIf { it.isNotBlank() && !it.equals("Unknown", ignoreCase = true) } ?: " "
     io.github.fpqc.doxa.shared.ui.SharedAndroidHomeRecentCard(
         bookId = item.bookId,

@@ -45,6 +45,7 @@ import io.github.fpqc.doxa.shared.SortOrder
 import io.github.fpqc.doxa.shared.search.SharedGlobalSearchBookResult
 import io.github.fpqc.doxa.shared.search.SharedGlobalSearchHit
 import io.github.fpqc.doxa.shared.ui.AppIcon
+import kotlin.math.roundToInt
 
 /**
  * Section-level composables for Library Beta.
@@ -143,7 +144,8 @@ internal fun UnifiedCreateShelfDialog(onConfirm: (String) -> Unit, onDismiss: ()
 internal val ContinueReadingCoverShape = RoundedCornerShape(18.dp)
 
 @Composable
-internal fun UnifiedContinueReadingCard(item: RecentFileItem, onClick: () -> Unit, modifier: Modifier = Modifier) {    val progress = (item.progressPercentage ?: 0f).coerceIn(0f, 100f)
+internal fun UnifiedContinueReadingCard(item: RecentFileItem, onClick: () -> Unit, modifier: Modifier = Modifier) {
+    val progress = (item.progressPercentage?.takeUnless { it.isNaN() } ?: 0f).coerceIn(0f, 100f)
     val appLayoutDirection = if (LocalConfiguration.current.layoutDirection == View.LAYOUT_DIRECTION_RTL) {
         LayoutDirection.Rtl
     } else {
@@ -154,7 +156,7 @@ internal fun UnifiedContinueReadingCard(item: RecentFileItem, onClick: () -> Uni
         title = item.cardTitle(),
         author = item.cardAuthor(),
         progressPercent = progress,
-        progressLabel = stringResource(R.string.progress_complete, progress.toInt()),
+        progressLabel = stringResource(R.string.progress_complete, progress.roundToInt()),
         sourceLabel = if (item.sourceFolderUri != null) "· Local folder" else null,
         coverTone = generatedBookCoverColor(item),
         cardLayoutDirection = appLayoutDirection,
