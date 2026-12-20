@@ -193,7 +193,7 @@ Classify books by their stored copies even when the network is down. An in-progr
 | Remote only | **Download to this device** | Save a readable copy without opening the book. |
 | Synced with a removable cached copy | **Remove download** | Clear the cache for this book. Keep the remote file, bookmarks and annotations. |
 
-The synced example shows an on-demand download. Disable **Remove download** for a protected copy and explain why. Under the separate red **Permanently delete** action, name the affected copies, bookmarks and annotations. Always show the [confirmation dialog](#permanently-delete) before deleting them.
+The synced example shows an on-demand download. Disable **Remove download** for a protected copy and explain why. Under the separate **Permanently delete** action, name the affected copies, bookmarks and annotations. Always show the [confirmation dialog](#permanently-delete) before deleting them.
 
 ### Copy properties to…
 
@@ -245,9 +245,25 @@ Test the same cached title by reading to the end and by explicitly marking it fi
 
 **Remove downloads** clears only eligible cached files. In a mixed selection, show how many downloads can be removed and leave the others untouched. Disable the action when none qualify. Keep the catalog entries, reading positions, annotations, bookmarks, shelf memberships and server files. Stop keeping a book offline before removing its copy. Never evict a user-owned original or a mirrored file.
 
+### Hide from library
+
+Offer **Hide from library** for one or more books, including books on a read-only Calibre server. Put it above the deletion divider in the expanded sheet. Hide immediately with **Undo**. Keep the file, download policy, shelf memberships, progress, bookmarks and annotations. Never close an active reader or interrupt playback.
+
+Exclude hidden titles from Home, normal Library results, shelves, search and their counts. Offer **Hidden books** in Library’s overflow menu even when the visible library is empty. Support search, multiple selection and **Unhide** there. Restoring a title puts it back on its existing shelves. Keep visibility independent of the Storage filter. See [visibility across refreshes](library-synchronization.md#visibility-and-deletion-permissions).
+
 ### Permanently delete
 
-In the expanded sheet, place a red trash icon and **Permanently delete** below the shelf previews, separated by a divider. Tapping it opens a warning. For one book with both copies, show its title and the following message.
+Keep this action below the fold. If a selected Calibre book lacks delete permission, show the trash icon and label in muted gray with a lock. Keep the row focusable and tappable for an explanation. Give it the accessible action **Explain why deletion is unavailable**. Tapping opens the following dialog without invoking deletion.
+
+> **Access Denied**
+>
+> You don't have permission to delete content from this Calibre server.
+>
+> **OK**
+
+Return to the selection with **Hide from library** available. Block the entire mixed selection and identify the affected titles. Never delete just the writable subset. If the server is offline or permission is unknown, explain that access could not be checked and offer **Retry**.
+
+When deletion is allowed, in the expanded sheet place a red trash icon and **Permanently delete** below the shelf previews, separated by a divider. Tapping it opens a warning. For one book with both copies, show its title and the following message.
 
 > **Permanently delete this book?**
 >

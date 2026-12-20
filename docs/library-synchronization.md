@@ -74,6 +74,14 @@ Under **Library settings → Synchronization**, offer **Always sync new local bo
 * Verify the remote copy before switching from Local to Online-downloaded. Preserve the original book ID, reading state and local file. A successful upload never makes a user-owned original eligible for cache eviction.
 * If the reader disables automatic uploads, stop pending automatic transfers and keep the originals. Leave confirmed remote copies intact. Explain failures and offer Retry or a different destination.
 
+### Visibility and deletion permissions
+
+[Hide from library](library-compact-rows.md#hide-from-library) is a per-device preference by default, available without write access. Store it separately from file availability, reading status, shelf membership and deletion records. For a Calibre connection, key it by stable account, server, library and book identity. Prefer the record UUID when available. A title edit, format change, refresh, restart or reconnect must leave it hidden. Another library’s copy stays visible. Hiding and unhiding make no server requests. Preserve the preference across incomplete scans.
+
+Treat deletion as a separate capability from uploading or editing metadata. Calibre’s [Content server deletion handler](https://github.com/kovidgoyal/calibre/blob/master/src/calibre/srv/cdb.py#L120-L140) requires database write access and rejects users with per-library restrictions. Never probe permission with a delete request. If access is denied after confirmation, retain the local copy and reading data, update the displayed permission and show the same explanation. Check all selected items before any destructive operation.
+
+Test with two accounts on one library. Hide a downloaded book on the read-only account, refresh, restart offline, reconnect and unhide. Verify the other account still sees it and both copies retain their reading data. Check mixed selections, a permission revoked while the confirmation is open, and an offline server. No denied action should enqueue a deletion or evict a file.
+
 ### Data and provider behavior
 
 * Keep a stable Doxa book ID across devices, renames and downloads. Bind it to a source ID, remote item identifier or mapped path, and remote revision. For SFTP, retain a mapping in the catalog so a rename can preserve identity. Flag ambiguous matches for review.
