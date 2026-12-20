@@ -240,6 +240,8 @@ Drawer validation. Architecture, OSS debug and instrumentation builds and 1,723 
 
 4. The paragraph option now opens under Advanced below the voice list. The disclosure closes on dismissal, independently of the saved preference. The switch defaults off. Doxa passed 468 app tests, architecture verification and OSS Debug. The 4,000-character bound describes Doxa's grouping, not the capacity of an external speech engine.
 
+5. SharedMobileReaderTtsSettings owns the voice settings sheet and its panels. SharedMobileReaderTtsControls owns the local and cloud playback controls. SharedMobileEpubChrome keeps the toolbars and their Read Aloud entry state. Reassembling the moved declarations reproduced the original bodies exactly. All three files meet the regular 1,500-line limit. Removed the old exception. Architecture, OSS Debug with both ARM bridges, 468 app tests and 174 shared tests passed on Doxa.
+
 ## Integrated sentence boundaries
 
 Doxa fast-forwarded through [c173356b](https://github.com/fpqc/doxa/actions/runs/50361648497) and consumes [Heurisplit 489c144](https://github.com/fpqc/heurisplit/commit/489c1449b4131fd016e8ce7ec335c7fc33708ba8) via a [pinned Kotlin module](../third_party/heurisplit/README.md). The [upstream parity run](https://github.com/fpqc/heurisplit/actions/runs/50353551357) checks Kotlin against Rust, C, Zig and Odin. Android packages only the Kotlin library.
