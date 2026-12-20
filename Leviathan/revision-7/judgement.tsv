@@ -1,0 +1,150 @@
+op	stage	ID	section	block	offset	before	after	category	source	Molesworth_alignment	prior_record	rationale	review_disclosure
+339	modernization	L339	ch11	33	0	Confidence in others from ignorance of the marks of wisdom and kindness e	Confidence in others from ignorance of the marks of wisdom and kindness E	boundary	judgement		Oxford marginalia	Separate summary from prose	Independent reviewers consulted Adelaide. The implementing editor did not consult its text. R7 used their recommendations, the earlier project records and the historical witnesses described in README.md.
+340	modernization	L340	ch11	40	0	Adherence to custom, from ignorance of the nature of right and wrong i	Adherence to custom, from ignorance of the nature of right and wrong I	boundary	judgement		Oxford marginalia	Separate summary from prose	See SOURCES.txt
+341	modernization	L341	ch11	41	0	Adherence to private men, from ignorance of the causes of peace i	Adherence to private men, from ignorance of the causes of peace I	boundary	judgement		Oxford marginalia	Separate summary from prose	See SOURCES.txt
+342	modernization	L342	ch12	11	0	The natural cause of religion, the anxiety of the time to come t	The natural cause of religion, the anxiety of the time to come T	boundary	judgement		Oxford marginalia	Separate summary from prose	See SOURCES.txt
+343	modernization	L343	ch12	34	0	The designs of the authors of the religion of the heathen a	The designs of the authors of the religion of the heathen A	boundary	judgement		Oxford marginalia	Separate summary from prose	See SOURCES.txt
+344	modernization	L344	ch12	36	0	The true religion and the laws of God’s kingdom the same b	The true religion and the laws of God’s kingdom the same B	boundary	judgement		Oxford marginalia	Separate summary from prose	See SOURCES.txt
+345	modernization	L345	ch14	34	0	Signs of contract are words both of the past, present, and future i	Signs of contract are words both of the past, present, and future I	boundary	judgement		Oxford marginalia	Separate summary from prose	See SOURCES.txt
+346	modernization	L346	ch15	64	0	But in effect then only when there is security t	But in effect then only when there is security T	boundary	judgement		Oxford marginalia	Separate summary from prose	See SOURCES.txt
+347	modernization	L347	ch22	26	0	Sometimes lawful; but against sovereign power never i	Sometimes lawful; but against sovereign power never I	boundary	judgement		Oxford marginalia	Separate summary from prose	See SOURCES.txt
+348	modernization	L348	ch31	9	0	A twofold kingdom of God, natural and prophetic f	A twofold kingdom of God, natural and prophetic F	boundary	judgement		Oxford marginalia	Separate summary from prose	See SOURCES.txt
+349	modernization	L349	ch31	10	0	The right of God’s sovereignty is derived from his omnipotence t	The right of God’s sovereignty is derived from his omnipotence T	boundary	judgement		Oxford marginalia	Separate summary from prose	See SOURCES.txt
+350	modernization	L350	ch42	70	0	The New Testament began to be canonical under Christian sovereigns b	The New Testament began to be canonical under Christian sovereigns B	boundary	judgement		Oxford marginalia	Separate summary from prose	See SOURCES.txt
+351	modernization	L351	ch42	159	0	The question of superiority between the pope and other bishops t	The question of superiority between the pope and other bishops T	boundary	judgement		Oxford marginalia	Separate summary from prose	See SOURCES.txt
+352	modernization	L352	ch43	21	0	The only necessary article of Christian faith, t	The only necessary article of Christian faith T	boundary	judgement		Oxford marginalia	Separate summary from prose	See SOURCES.txt
+353	modernization	L353	ch43	41	0	Whether Christian, h	whether Christian H	boundary	judgement		Oxford marginalia	Separate summary from prose	See SOURCES.txt
+354	modernization	L354	ch44	34	0	That the kingdom of Christ began at the resurrection t	that the kingdom of Christ began at the resurrection T	boundary	judgement		Oxford marginalia	Separate summary from prose	See SOURCES.txt
+355	modernization	B17	ch10	41	539	of civil honour; the fountain	of civil honour, the fountain	style	judgement		R6 house style	reconnect subject	See SOURCES.txt
+356	modernization	B18	ch15	64	487	natures preservation	nature’s preservation	style	judgement		R6 house style	possessive	See SOURCES.txt
+357	modernization	B19	ch15	64	521	he that having sufficient security that others shall observe the same laws towards him,	he that, having sufficient security that others shall observe the same laws towards him,	style	judgement		R6 house style	bound the qualification	See SOURCES.txt
+358	modernization	B20	ch21	30	762	inrowleth	enrolleth	style	judgement		R6 house style	verb enrol with historical ending	See SOURCES.txt
+359	modernization	B21	ch26	46	3100	acquital	acquittal	style	judgement		R6 house style	doubled consonant	See SOURCES.txt
+360	modernization	B22	ch36	16	218	imposters	impostors	style	judgement		R6 house style	agent noun	See SOURCES.txt
+361	modernization	B23	ch36	31	2102	imposters	impostors	style	judgement		R6 house style	agent noun	See SOURCES.txt
+362	modernization	B24	ch36	33	2200	imposter	impostor	style	judgement		R6 house style	agent noun	See SOURCES.txt
+363	modernization	B25	ch38	7	555	S. 	St. 	style	judgement		R6 house style	saint abbreviation	See SOURCES.txt
+364	modernization	B26	ch38	40	950	chap. 65.20	chap. 65:20	style	judgement		R6 house style	chapter and verse	See SOURCES.txt
+365	modernization	B27	ch42	34	1012	S. 	St. 	style	judgement		R6 house style	saint abbreviation	See SOURCES.txt
+366	modernization	B28	ch42	47	2566	S. 	St. 	style	judgement		R6 house style	saint abbreviation	See SOURCES.txt
+367	modernization	B29	ch42	47	2283	S. 	St. 	style	judgement		R6 house style	saint abbreviation	See SOURCES.txt
+368	modernization	B30	ch42	47	2270	S. 	St. 	style	judgement		R6 house style	saint abbreviation	See SOURCES.txt
+369	modernization	B31	ch42	47	1009	S. 	St. 	style	judgement		R6 house style	saint abbreviation	See SOURCES.txt
+370	modernization	B32	ch42	55	1590	S. 	St. 	style	judgement		R6 house style	saint abbreviation	See SOURCES.txt
+371	modernization	B33	ch42	55	1553	S. 	St. 	style	judgement		R6 house style	saint abbreviation	See SOURCES.txt
+372	modernization	B34	ch42	55	927	S. 	St. 	style	judgement		R6 house style	saint abbreviation	See SOURCES.txt
+373	modernization	B35	ch42	70	738	S. 	St. 	style	judgement		R6 house style	saint abbreviation	See SOURCES.txt
+374	modernization	B36	ch42	74	2178	S. 	St. 	style	judgement		R6 house style	saint abbreviation	See SOURCES.txt
+375	modernization	B37	ch42	77	184	S. 	St. 	style	judgement		R6 house style	saint abbreviation	See SOURCES.txt
+376	modernization	B38	ch42	80	759	S. 	St. 	style	judgement		R6 house style	saint abbreviation	See SOURCES.txt
+377	modernization	B39	ch42	85	750	S. 	St. 	style	judgement		R6 house style	saint abbreviation	See SOURCES.txt
+378	modernization	B40	ch42	85	385	S. 	St. 	style	judgement		R6 house style	saint abbreviation	See SOURCES.txt
+379	modernization	B41	ch42	87	930	S. 	St. 	style	judgement		R6 house style	saint abbreviation	See SOURCES.txt
+380	modernization	B42	ch42	88	606	S. 	St. 	style	judgement		R6 house style	saint abbreviation	See SOURCES.txt
+381	modernization	B43	ch42	88	591	S. 	St. 	style	judgement		R6 house style	saint abbreviation	See SOURCES.txt
+382	modernization	B44	ch42	88	527	S. 	St. 	style	judgement		R6 house style	saint abbreviation	See SOURCES.txt
+383	modernization	B45	ch42	88	515	S. 	St. 	style	judgement		R6 house style	saint abbreviation	See SOURCES.txt
+384	modernization	B46	ch42	88	494	S. 	St. 	style	judgement		R6 house style	saint abbreviation	See SOURCES.txt
+385	modernization	B47	ch42	88	479	S. 	St. 	style	judgement		R6 house style	saint abbreviation	See SOURCES.txt
+386	modernization	B48	ch42	90	3167	S. 	St. 	style	judgement		R6 house style	saint abbreviation	See SOURCES.txt
+387	modernization	B49	ch42	90	396	S. 	St. 	style	judgement		R6 house style	saint abbreviation	See SOURCES.txt
+388	modernization	B50	ch42	94	1316	S. 	St. 	style	judgement		R6 house style	saint abbreviation	See SOURCES.txt
+389	modernization	B51	ch42	94	198	S. 	St. 	style	judgement		R6 house style	saint abbreviation	See SOURCES.txt
+390	modernization	B52	ch42	102	268	S. 	St. 	style	judgement		R6 house style	saint abbreviation	See SOURCES.txt
+391	modernization	B53	ch42	103	193	S. 	St. 	style	judgement		R6 house style	saint abbreviation	See SOURCES.txt
+392	modernization	B54	ch42	114	861	S. 	St. 	style	judgement		R6 house style	saint abbreviation	See SOURCES.txt
+393	modernization	B55	ch42	119	956	S. 	St. 	style	judgement		R6 house style	saint abbreviation	See SOURCES.txt
+394	modernization	B56	ch42	128	125	S. 	St. 	style	judgement		R6 house style	saint abbreviation	See SOURCES.txt
+395	modernization	B57	ch42	131	48	S. 	St. 	style	judgement		R6 house style	saint abbreviation	See SOURCES.txt
+396	modernization	B58	ch42	134	1097	S. 	St. 	style	judgement		R6 house style	saint abbreviation	See SOURCES.txt
+397	modernization	B59	ch42	138	2422	S. 	St. 	style	judgement		R6 house style	saint abbreviation	See SOURCES.txt
+398	modernization	B60	ch42	138	2252	S. 	St. 	style	judgement		R6 house style	saint abbreviation	See SOURCES.txt
+399	modernization	B61	ch42	144	376	S. 	St. 	style	judgement		R6 house style	saint abbreviation	See SOURCES.txt
+400	modernization	B62	ch42	149	758	S. 	St. 	style	judgement		R6 house style	saint abbreviation	See SOURCES.txt
+401	modernization	B63	ch42	157	311	S. 	St. 	style	judgement		R6 house style	saint abbreviation	See SOURCES.txt
+402	modernization	B64	ch42	159	492	S. 	St. 	style	judgement		R6 house style	saint abbreviation	See SOURCES.txt
+403	modernization	B65	ch42	164	411	S. 	St. 	style	judgement		R6 house style	saint abbreviation	See SOURCES.txt
+404	modernization	B66	ch42	165	57	S. 	St. 	style	judgement		R6 house style	saint abbreviation	See SOURCES.txt
+405	modernization	B67	ch42	165	35	S. 	St. 	style	judgement		R6 house style	saint abbreviation	See SOURCES.txt
+406	modernization	B68	ch42	169	191	S. 	St. 	style	judgement		R6 house style	saint abbreviation	See SOURCES.txt
+407	modernization	B69	ch42	183	1705	S. 	St. 	style	judgement		R6 house style	saint abbreviation	See SOURCES.txt
+408	modernization	B70	ch44	33	33	infereth	inferreth	style	judgement		R6 house style	doubled consonant before historical ending	See SOURCES.txt
+409	modernization	B71	ch44	57	1806	S. 	St. 	style	judgement		R6 house style	saint abbreviation	See SOURCES.txt
+410	modernization	B72	ch44	57	763	Mar. 10. 38. & Luke 12:50	Mark 10:38 & Luke 12:50	style	judgement		R6 house style	paired references	See SOURCES.txt
+411	modernization	B73	ch46	73	1271	S. 	St. 	style	judgement		R6 house style	saint abbreviation	See SOURCES.txt
+412	modernization	L412	ch02	13	229	now adays	nowadays	style	judgement		house style	Close ordinary compound	See SOURCES.txt
+413	modernization	L413	ch24	4	0	Of sea and land	of sea and land	boundary	judgement		Oxford margin	Continuation of one marginal heading	See SOURCES.txt
+414	modernization	L414	ch43	40	0	Obedience to God and to the civil sovereign not inconsistent	Obedience to God and to the civil sovereign not inconsistent,	boundary	judgement		Oxford margin	Attach Christian qualification to heading	See SOURCES.txt
+415	modernization	L415	ch14	44	23	bruit beasts	brute beasts	style	judgement		context of restoration	adjective before beasts	See SOURCES.txt
+416	modernization	L416	ch22	28	3259	town an university	town, an university	style	judgement		context of restoration	enumeration	See SOURCES.txt
+417	modernization	L417	ch25	18	1135	said before, (chap. 8),	said before (chap. 8),	style	judgement		context of restoration	parenthetical reference	See SOURCES.txt
+418	modernization	L418	ch33	24	106	Ezekiel 14.14, and James 5.11	Ezekiel 14:14, and James 5:11	style	judgement		context of restoration	paired references	See SOURCES.txt
+419	modernization	L419	ch41	4	252	a king an eternal king	a king, an eternal king	style	judgement		context of restoration	apposition	See SOURCES.txt
+420	modernization	L420	ch41	14	837	14:62. and more	14:62, and more	style	judgement		context of restoration	continue the argument	See SOURCES.txt
+421	modernization	L421	ch42	91	624	ammianus Marcellinus	Ammianus Marcellinus	style	judgement		context of restoration	historian	See SOURCES.txt
+422	modernization	L422	ch42	91	670	juventius the	Juventius the	style	judgement		context of restoration	personal name	See SOURCES.txt
+423	modernization	L423	ch42	102	927	ammianus Marcellinus	Ammianus Marcellinus	style	judgement		context of restoration	historian	See SOURCES.txt
+424	modernization	L424	ch45	44	77	is this that he that worshippeth	is this, that he that worshippeth	style	judgement		context of restoration	introduce conclusion	See SOURCES.txt
+425	modernization	L425	ch15	64	0	But in effect then only when there is security The laws of nature oblige in foro interno, that is to say, they bind to a desire they should take place; but in foro externo, that is, to the putting them in act, not always. For he that should be modest and tractable, and perform all he promises, in such time, and place, where no man else should do so, should but make himself a prey to others and procure his own certain ruin, contrary to the ground of all laws of nature, which tend to nature’s preservation. And again, he that, having sufficient security that others shall observe the same laws towards him, observes them not himself, seeketh not peace, but war; & consequently the destruction of his nature by violence.	but in effect then only when there is security The laws of nature oblige in foro interno, that is to say, they bind to a desire they should take place; but in foro externo, that is, to the putting them in act, not always. For he that should be modest and tractable, and perform all he promises, in such time, and place, where no man else should do so, should but make himself a prey to others and procure his own certain ruin, contrary to the ground of all laws of nature, which tend to nature’s preservation. And again, he that, having sufficient security that others shall observe the same laws towards him, observes them not himself, seeketh not peace, but war; & consequently the destruction of his nature by violence.	boundary	judgement		Oxford margins	Continue the marginal summary	See SOURCES.txt
+426	modernization	L426	ch22	26	0	Sometimes lawful; but against sovereign power never It is manifest by this, that in bodies politic subordinate and subject to a sovereign power, it is sometimes not only lawful, but expedient, for a particular man to make open protestation against the decrees of the representative assembly and cause their dissent to be registered, or to take witness of it, because otherwise they may be obliged to pay debts contracted and be responsible for crimes committed by other men; but in a sovereign assembly, that liberty is taken away, both because he that protesteth there, denies their sovereignty; and also because whatsoever is commanded by the sovereign power is as to the subject (though not so always in the sight of God) justified by the command; for of such command every subject is the author.	sometimes lawful; but against sovereign power never It is manifest by this, that in bodies politic subordinate and subject to a sovereign power, it is sometimes not only lawful, but expedient, for a particular man to make open protestation against the decrees of the representative assembly and cause their dissent to be registered, or to take witness of it, because otherwise they may be obliged to pay debts contracted and be responsible for crimes committed by other men; but in a sovereign assembly, that liberty is taken away, both because he that protesteth there, denies their sovereignty; and also because whatsoever is commanded by the sovereign power is as to the subject (though not so always in the sight of God) justified by the command; for of such command every subject is the author.	boundary	judgement		Oxford margins	Continue the marginal summary	See SOURCES.txt
+427	modernization	L427	ch32	4	0	Of Christian politics	of Christian politics	boundary	judgement		Oxford margins	Continue the marginal summary	See SOURCES.txt
+428	modernization	L428	ch17	14	0	Do nevertheless live in society, without any coercive power	do nevertheless live in society, without any coercive power	boundary	judgement		Oxford margins	Continue the marginal summary	See SOURCES.txt
+429	modernization	L429	ch16	3	0	A person what	A person, what	style	judgement		house style	Match definition summaries	See SOURCES.txt
+430	modernization	L430	ch27	3	0	Sin what	Sin, what	style	judgement		house style	Match definition summaries	See SOURCES.txt
+431	modernization	C93	ch03	4	656	later	latter	contextual	judgement		Contextual modern word distinction	Second of contrasted items, retain later for time	See SOURCES.txt
+432	modernization	C94	ch04	17	164	later	latter	contextual	judgement		Contextual modern word distinction	Second of contrasted items, retain later for time	See SOURCES.txt
+433	modernization	C95	ch05	31	667	later	latter	contextual	judgement		Contextual modern word distinction	Second of contrasted items, retain later for time	See SOURCES.txt
+434	modernization	C96	ch05	31	614	later	latter	contextual	judgement		Contextual modern word distinction	Second of contrasted items, retain later for time	See SOURCES.txt
+435	modernization	C97	ch05	31	233	later	latter	contextual	judgement		Contextual modern word distinction	Second of contrasted items, retain later for time	See SOURCES.txt
+436	modernization	C98	ch06	6	95	later	latter	contextual	judgement		Contextual modern word distinction	Second of contrasted items, retain later for time	See SOURCES.txt
+437	modernization	C99	ch06	15	243	later	latter	contextual	judgement		Contextual modern word distinction	Second of contrasted items, retain later for time	See SOURCES.txt
+438	modernization	C100	ch08	8	1159	later	latter	contextual	judgement		Contextual modern word distinction	Second of contrasted items, retain later for time	See SOURCES.txt
+439	modernization	C101	ch08	35	390	later	latter	contextual	judgement		Contextual modern word distinction	Second of contrasted items, retain later for time	See SOURCES.txt
+440	modernization	C102	ch09	3	317	later	latter	contextual	judgement		Contextual modern word distinction	Second of contrasted items, retain later for time	See SOURCES.txt
+441	modernization	C103	ch10	47	316	later	latter	contextual	judgement		Contextual modern word distinction	Second of contrasted items, retain later for time	See SOURCES.txt
+442	modernization	C104	ch11	4	793	later	latter	contextual	judgement		Contextual modern word distinction	Second of contrasted items, retain later for time	See SOURCES.txt
+443	modernization	C105	ch11	33	399	later	latter	contextual	judgement		Contextual modern word distinction	Second of contrasted items, retain later for time	See SOURCES.txt
+444	modernization	C106	ch11	33	187	later	latter	contextual	judgement		Contextual modern word distinction	Second of contrasted items, retain later for time	See SOURCES.txt
+445	modernization	C107	ch11	35	102	advise	advice	contextual	judgement		Contextual modern word distinction	Noun denoting counsel, retain advise for the verb	See SOURCES.txt
+446	modernization	C108	ch12	25	767	later	latter	contextual	judgement		Contextual modern word distinction	Second of contrasted items, retain later for time	See SOURCES.txt
+447	modernization	C109	ch12	25	541	later	latter	contextual	judgement		Contextual modern word distinction	Second of contrasted items, retain later for time	See SOURCES.txt
+448	modernization	C110	ch14	33	1031	later	latter	contextual	judgement		Contextual modern word distinction	Second of contrasted items, retain later for time	See SOURCES.txt
+449	modernization	C111	ch14	33	887	later	latter	contextual	judgement		Contextual modern word distinction	Second of contrasted items, retain later for time	See SOURCES.txt
+450	modernization	C112	ch14	61	897	later	latter	contextual	judgement		Contextual modern word distinction	Second of contrasted items, retain later for time	See SOURCES.txt
+451	modernization	C113	ch14	61	739	later	latter	contextual	judgement		Contextual modern word distinction	Second of contrasted items, retain later for time	See SOURCES.txt
+452	modernization	C114	ch14	61	317	later	latter	contextual	judgement		Contextual modern word distinction	Second of contrasted items, retain later for time	See SOURCES.txt
+453	modernization	C115	ch15	24	144	later	latter	contextual	judgement		Contextual modern word distinction	Second of contrasted items, retain later for time	See SOURCES.txt
+454	modernization	C116	ch15	53	295	later	latter	contextual	judgement		Contextual modern word distinction	Second of contrasted items, retain later for time	See SOURCES.txt
+455	modernization	C117	ch17	28	470	later	latter	contextual	judgement		Contextual modern word distinction	Second of contrasted items, retain later for time	See SOURCES.txt
+456	modernization	C118	ch19	8	1714	advise	advice	contextual	judgement		Contextual modern word distinction	Noun denoting counsel, retain advise for the verb	See SOURCES.txt
+457	modernization	C119	ch19	8	992	advise	advice	contextual	judgement		Contextual modern word distinction	Noun denoting counsel, retain advise for the verb	See SOURCES.txt
+458	modernization	C120	ch19	15	2467	advise	advice	contextual	judgement		Contextual modern word distinction	Noun denoting counsel, retain advise for the verb	See SOURCES.txt
+459	modernization	C121	ch22	24	384	later	latter	contextual	judgement		Contextual modern word distinction	Second of contrasted items, retain later for time	See SOURCES.txt
+460	modernization	C122	ch25	11	697	advise	advice	contextual	judgement		Contextual modern word distinction	Noun denoting counsel, retain advise for the verb	See SOURCES.txt
+461	modernization	C123	ch25	17	232	advise	advice	contextual	judgement		Contextual modern word distinction	Noun denoting counsel, retain advise for the verb	See SOURCES.txt
+462	modernization	C124	ch25	20	1205	advise	advice	contextual	judgement		Contextual modern word distinction	Noun denoting counsel, retain advise for the verb	See SOURCES.txt
+463	modernization	C125	ch25	20	258	advise	advice	contextual	judgement		Contextual modern word distinction	Noun denoting counsel, retain advise for the verb	See SOURCES.txt
+464	modernization	C126	ch27	6	660	later	latter	contextual	judgement		Contextual modern word distinction	Second of contrasted items, retain later for time	See SOURCES.txt
+465	modernization	C127	ch27	37	661	later	latter	contextual	judgement		Contextual modern word distinction	Second of contrasted items, retain later for time	See SOURCES.txt
+466	modernization	C128	ch27	54	389	later	latter	contextual	judgement		Contextual modern word distinction	Second of contrasted items, retain later for time	See SOURCES.txt
+467	modernization	C129	ch27	65	405	later	latter	contextual	judgement		Contextual modern word distinction	Second of contrasted items, retain later for time	See SOURCES.txt
+468	modernization	C130	ch28	37	555	later	latter	contextual	judgement		Contextual modern word distinction	Second of contrasted items, retain later for time	See SOURCES.txt
+469	modernization	C131	ch28	39	541	later	latter	contextual	judgement		Contextual modern word distinction	Second of contrasted items, retain later for time	See SOURCES.txt
+470	modernization	C132	ch28	51	191	later	latter	contextual	judgement		Contextual modern word distinction	Second of contrasted items, retain later for time	See SOURCES.txt
+471	modernization	C133	ch30	29	2854	later	latter	contextual	judgement		Contextual modern word distinction	Second of contrasted items, retain later for time	See SOURCES.txt
+472	modernization	C134	ch30	43	833	later	latter	contextual	judgement		Contextual modern word distinction	Second of contrasted items, retain later for time	See SOURCES.txt
+473	modernization	C135	ch30	43	818	later	latter	contextual	judgement		Contextual modern word distinction	Second of contrasted items, retain later for time	See SOURCES.txt
+474	modernization	C136	ch31	20	479	later	latter	contextual	judgement		Contextual modern word distinction	Second of contrasted items, retain later for time	See SOURCES.txt
+475	modernization	C137	ch31	56	122	later	latter	contextual	judgement		Contextual modern word distinction	Second of contrasted items, retain later for time	See SOURCES.txt
+476	modernization	C138	ch36	7	109	later	latter	contextual	judgement		Contextual modern word distinction	Second of contrasted items, retain later for time	See SOURCES.txt
+477	modernization	C139	ch36	21	1251	later	latter	contextual	judgement		Contextual modern word distinction	Second of contrasted items, retain later for time	See SOURCES.txt
+487	replay-final	9109	ch40	23	2619	1 Chro. 26.30	1 Chron. 26:30	Style	judgement		Inline in print		See SOURCES.txt
+489	replay-final	9023	ch40	15	2582	Numbers 16. 3	Numbers 16:3	Style	judgement		Inline in print		See SOURCES.txt
+500	replay-final	8324	ch36	31	2252	Jerem. cha. 14. Verse 14	Jeremiah 14:14	Style	judgement		Keep the inline attribution		See SOURCES.txt
+520	replay-final	11931	ch44	34	1519	1 Thessal. 1.9, 10	1 Thess. 1:9, 10	Style	judgement		Inline in print		See SOURCES.txt
+526	replay-final	7452	ch33	37	1352	364. Year	364th year	Style	judgement		Retain the ordinal force without a sentence break		See SOURCES.txt
+527	replay-final	11141	ch42	181	1323	diocletian, nor julian, nor valens	Diocletian, nor Julian, nor Valens	Style	judgement	replied that the Christians of old deposed not Nero nor ⟦Dioclesian⟧ nor Julian nor Valens an Arian for this cause only	Capitalise the three personal names		See SOURCES.txt
+566	replay-final	3667	ch19	16	816	enemies country	enemy’s country	Style	judgement		An requires a singular possessor		See SOURCES.txt
+568	replay-final	8338	ch36	33	804	Deut. 13:1. etc. and	Deut. 13:1, etc. And	Style	judgement		Keep the inline citation and mark the sentence boundary		See SOURCES.txt
+633	replay-final	3848	ch20	21	293	enemies rendering	enemy’s rendering	Style	judgement		An requires a singular possessor		See SOURCES.txt
+674	replay-final	5939	ch27	73	35	public ministery	public ministry	Style	judgement		Modern spelling of the office		See SOURCES.txt

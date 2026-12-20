@@ -1,0 +1,41 @@
+@font-face {
+  font-family: "Cormorant SC";
+  font-weight: 600;
+  font-style: normal;
+  src: url("CormorantSC-SemiBold.ttf") format("truetype");
+}
+h1, h2, h3, .summary, .title p, .author, .author + footer, .number, nav h1 {
+  font-family: "Cormorant SC", serif;
+  font-weight: 600;
+  font-style: normal;
+  font-variant: normal;
+  font-variant-caps: normal;
+  text-transform: none;
+  letter-spacing: .038em;
+  overflow-wrap: break-word;
+}
+h1 { font-size: 1.8em; line-height: 1.14; max-width: 21em; }
+h2, h2.summary { font-size: 1.19em; line-height: 1.18; margin: 1.22em 0 .42em; text-wrap: balance; letter-spacing: .021em; }
+.number { font-size: 1.08em; letter-spacing: .14em; }
+header { margin: 2em auto; }
+header h1 { margin: .63em auto; }
+header:after { width: 3.5em; border-top: 3px double currentColor; margin-top: 1.2em; }
+.title { margin: 12% auto 2.4em; }
+.title h1 { font-size: 2.9em; letter-spacing: .045em; margin: 0 auto .68em; }
+.title p { font-size: 1.42em; line-height: 1.27; margin: 0 auto; max-width: 18em; }
+.title:before, .part:before { display: block; content: ""; width: 7em; margin: 0 auto 1.7em; border-top: 4px double currentColor; }
+.title:after { margin-top: 2em; }
+.author { font-size: 1.33em; }
+.author + footer { font-size: 1em; margin: 13% auto 2em; max-width: 19em; }
+.editorial { font-size: .9em; margin: 1.6em auto; border-top: 1px solid; padding-top: .85em; }
+.editorial a { color: inherit; }
+body.plate, .plate figure { margin: 0; padding: 0; text-align: center; line-height: 1; }
+.plate img { display: block; margin: 0 auto; width: 100%; height: auto; max-height: 99vh; object-fit: contain; }
+.licence p { text-indent: 0; margin-bottom: .9em; overflow-wrap: anywhere; }
+@media (max-width: 28em) {
+  .title h1 { font-size: 2.38em; }
+  .title p { font-size: 1.23em; }
+  h1 { font-size: 1.58em; }
+  h2, h2.summary { font-size: 1.12em; }
+  header { margin: 1.6em auto; }
+}
