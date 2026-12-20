@@ -8506,9 +8506,7 @@ open class MainViewModel(application: Application) : AndroidViewModel(applicatio
                 val record = if (point == null) SourceResume(toStoredPosition(locator), positionCfi)
                     else SourceResume.authored(point)
                 val positionWritten = bookStore.updateEpubReadingPosition(
-                    bookId = it,
-                    locator = record.locator,
-                    positionCfi = record.cfi,
+                    bookId = it, locator = record.locator, positionCfi = record.cfi,
                     progress = point?.let { p -> captured?.layout?.progress(p, progress >= 100f) } ?: progress
                 )
                 val writeResult = if (positionWritten) "success" else "missing"
@@ -8523,8 +8521,9 @@ open class MainViewModel(application: Application) : AndroidViewModel(applicatio
                         "afterChapter=${locator.chapterIndex} afterBlock=${locator.blockIndex} " +
                         "afterChar=${locator.charOffset} afterProgress=$progress",
                 )
-                // The progress table is the durable record; the library row is mirrored on close
-                // and process start, so this hot path cannot invalidate the library projection.
+                if (positionWritten && it.isDerivedReflowBookId()) {
+                    scheduleReadingPositionFlush(it.removeSuffix("_reflow"), reason = "reflow_pdf_position")
+                }
                 scheduleReadingPositionFlush(it, reason = "epub_position")
             }
         }

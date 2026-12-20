@@ -74,6 +74,33 @@ class RecentFilesRepositoryReadingPositionWriteTest {
     }
 
     @Test
+    fun `text view mirrors progress while both resume positions remain independent`() = runTest {
+        val source = book().copy(type = FileType.PDF, lastPage = 7, progressPercentage = 12.5f)
+        val text = book().copy(bookId = "book-1_reflow", uriString = "content://books/text")
+        books.insertOrUpdateFile(source)
+        val locator = Locator(chapterIndex = 2, blockIndex = 11, charOffset = 3)
+        assertFalse(repository.updateEpubReadingPosition(text.bookId, locator, null, 64f))
+        assertEquals(source, books.getFileByBookId(source.bookId))
+
+        books.insertOrUpdateFile(text)
+        assertTrue(repository.updateEpubReadingPosition(text.bookId, locator, null, 64f))
+        val written = progress.getByBookId(text.bookId)!!
+        val saved = books.getFileByBookId(source.bookId)!!
+        assertTrue(saved.readingPositionModifiedTimestamp > source.timestamp)
+        assertEquals(source.copy(
+            progressPercentage = 64f,
+            readingPositionModifiedTimestamp = written.readingPositionModifiedTimestamp,
+        ), saved)
+        assertNull(progress.getByBookId(source.bookId))
+
+        assertTrue(repository.updatePdfReadingPosition(source.bookId, 8, 90f))
+        assertTrue(repository.mirrorReadingProgressToRecentFiles(text.bookId))
+        assertEquals(written, progress.getByBookId(text.bookId))
+        assertEquals(64f, books.getFileByBookId(text.bookId)!!.progressPercentage)
+        assertEquals(90f, books.getFileByBookId(source.bookId)!!.progressPercentage)
+    }
+
+    @Test
     fun `epub position write touches only the progress table`() = runTest {
         books.insertOrUpdateFile(book())
         val locator = Locator(chapterIndex = 4, blockIndex = 11, charOffset = 3)

@@ -67,6 +67,7 @@ import io.github.fpqc.doxa.shared.pdf.SharedPdfAnnotationSidecarCodec
 import org.json.JSONObject
 import org.json.JSONArray
 import androidx.room.withTransaction
+import io.github.fpqc.doxa.shared.isDerivedReflowBookId
 
 internal const val COVER_CACHE_DIR = "cover_cache"
 
@@ -831,20 +832,28 @@ class RecentFilesRepository(
                 "chapter=${locator.chapterIndex} block=${locator.blockIndex} char=${locator.charOffset} " +
                 "progress=$progress",
         )
-        // A page turn writes the small progress row only. The 33-column library row is mirrored on
-        // close/process start; touching it here invalidated every recent_files observer per turn.
         val written = try {
-            readingProgressDao.upsert(
-                ReadingProgressEntity(
-                    bookId = bookId,
-                    lastChapterIndex = locator.chapterIndex,
-                    lastPositionCfi = io.github.fpqc.doxa.SourceResume(locator, positionCfi).encode(),
-                    progressPercentage = progress,
-                    locatorBlockIndex = locator.blockIndex,
-                    locatorCharOffset = locator.charOffset,
-                    readingPositionModifiedTimestamp = currentTime,
-                )
+            val position = ReadingProgressEntity(
+                bookId = bookId,
+                lastChapterIndex = locator.chapterIndex,
+                lastPositionCfi = io.github.fpqc.doxa.SourceResume(locator, positionCfi).encode(),
+                progressPercentage = progress,
+                locatorBlockIndex = locator.blockIndex,
+                locatorCharOffset = locator.charOffset,
+                readingPositionModifiedTimestamp = currentTime,
             )
+            if (bookId.isDerivedReflowBookId()) {
+                // Commit both views together so a failed locator save cannot advance the source.
+                database.withTransaction {
+                    readingProgressDao.upsert(position)
+                    recentFileDao.updatePdfReadingProgressFromReflow(
+                        bookId.removeSuffix("_reflow"), progress.coerceIn(0f, 100f), currentTime
+                    )
+                }
+            } else {
+                // Ordinary EPUB turns must not invalidate library observers.
+                readingProgressDao.upsert(position)
+            }
             true
         } catch (error: android.database.sqlite.SQLiteConstraintException) {
             cloudFolderLogW(

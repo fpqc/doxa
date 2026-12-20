@@ -219,6 +219,13 @@ interface RecentFileDao {
     )
     suspend fun mirrorNewerReadingProgress(): Int
 
+    // Text View owns its locator. Only the library percentage belongs to both views.
+    @Query("""
+        UPDATE recent_files SET progressPercentage = :progress, readingPositionModifiedTimestamp = :timestamp
+        WHERE bookId = :bookId AND type = 'PDF' AND isDeleted = 0
+    """)
+    suspend fun updatePdfReadingProgressFromReflow(bookId: String, progress: Float, timestamp: Long): Int
+
     /** Returns the number of updated rows; see [updateEpubReadingPosition]. */
     @Query("UPDATE recent_files SET lastPage = :page, progressPercentage = :progress, readingPositionModifiedTimestamp = :timestamp WHERE bookId = :bookId")
     suspend fun updatePdfReadingPosition(bookId: String, page: Int, progress: Float, timestamp: Long): Int
