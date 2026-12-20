@@ -60,6 +60,25 @@ class LibrarySyncPreviewTest {
                 LibraryTransfer.SYNCED, LibraryTransfer.SYNCED)) {}.map { it.title })
     }
 
+    @Test fun remoteAndMixedDeletionNeverInvokeTheLocalCallback() {
+        var calls = 0
+        var selection by mutableStateOf(listOf(book, remote))
+        compose.setContent {
+            MaterialTheme { LibraryDeletionWarning(selection, false, {}, { calls++ }) }
+        }
+        for (books in listOf(listOf(book, remote), listOf(remote))) {
+            compose.runOnIdle { selection = books }
+            compose.onNodeWithText("Permanently delete").performClick()
+            compose.onNodeWithText("OK").performClick()
+            compose.onNodeWithText("Retry").performClick()
+            compose.onNodeWithText("OK").performClick()
+            compose.runOnIdle { assertEquals(0, calls) }
+        }
+        compose.runOnIdle { selection = listOf(book) }
+        compose.onNodeWithText("Permanently delete").performClick()
+        compose.runOnIdle { assertEquals(1, calls) }
+    }
+
     @Test fun storageStaysOnAll() {
         compose.setContent { MaterialTheme { StoragePreview() } }
         compose.onNodeWithText("Online-downloaded").performClick()

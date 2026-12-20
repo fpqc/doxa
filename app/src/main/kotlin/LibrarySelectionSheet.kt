@@ -227,15 +227,30 @@ internal fun LibraryDeletionWarning(
     confirm: () -> Unit,
 ) {
     val originals = books.filter { it.sourceFolderUri != null }
+    val remote = books.filter { it.libraryTransfer() == LibraryTransfer.DOWNLOAD }
+    // Do not run the legacy deletion callback for any part of a remote or mixed selection.
+    val blocked = sync || remote.isNotEmpty()
+    val notice = rememberSyncNotice()
     val subject = books.singleOrNull()?.cardTitle() ?: "${books.size} books"
     AlertDialog(
         onDismissRequest = dismiss,
         title = { Text("Permanently delete $subject?") },
         text = {
             Column(Modifier.verticalScroll(rememberScrollState())) {
-                val copies = if (sync) "local and synced remote copies" else "local copies"
-                Text("This will delete the $copies, along with all bookmarks and annotations. This cannot be undone.")
-                if (originals.isNotEmpty()) {
+                val copies = when {
+                    remote.size == books.size -> "remote copies"
+                    blocked -> "local and remote copies"
+                    else -> "local copies"
+                }
+                if (blocked) {
+                    Text(stringResource(R.string.library_sync_pending), color = MaterialTheme.colorScheme.primary)
+                    Text("Deletion would affect the $copies and all bookmarks and annotations. No files will be deleted.")
+                    for (item in remote.ifEmpty { books }) Text(item.cardTitle(), style = MaterialTheme.typography.bodySmall)
+                    TextButton(notice) { Text("Retry") }
+                } else {
+                    Text("This will delete the $copies, along with all bookmarks and annotations. This cannot be undone.")
+                }
+                if (!blocked && originals.isNotEmpty()) {
                     Text("Original files in linked folders will also be deleted:", Modifier.padding(top = 12.dp))
                     originals.forEach { Text(it.displayName) }
                 }
@@ -243,7 +258,7 @@ internal fun LibraryDeletionWarning(
         },
         dismissButton = { TextButton(dismiss) { Text("Cancel") } },
         confirmButton = {
-            TextButton(confirm, colors = ButtonDefaults.textButtonColors(contentColor = MaterialTheme.colorScheme.error)) {
+            TextButton(if (blocked) notice else confirm, colors = ButtonDefaults.textButtonColors(contentColor = MaterialTheme.colorScheme.error)) {
                 Text("Permanently delete")
             }
         },

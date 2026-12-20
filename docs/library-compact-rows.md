@@ -11,7 +11,7 @@ Android design and implementation tracker. Unchecked stages describe planned beh
 - [x] L5 · Collapsed selection sheet, shelf shortcuts and mixed finish actions. Verify gesture direction, accessibility and selection changes. Defer file removal to L7.
 - [x] L6 · Copy properties to a book or shelf. Verify single-source eligibility, rule conflicts, review, cancellation and undo.
 - [x] L7 · Preview storage filters, transfer controls, feedback animations and synchronization settings.
-- [ ] L8 · Preview conflict, retry and remote deletion controls without changing remote data.
+- [x] L8 · Preview conflict, retry and remote deletion controls without changing remote data.
 - [ ] L9 · Validate the complete redesign on phone and tablet, including large text, rotation, process restoration and reader return.
 
 ![Three Doxa screens showing eight compact book rows, the More sheet and the bottom navigation editor with More locked in fifth place](library-compact-rows.svg)
@@ -55,6 +55,10 @@ Live sessions #1609, #1610 and #1613 checked the fixed filter footer, collapsed 
 ### L7 implementation
 
 Library and shelf rows, cards and selections offer transfer controls. Unavailable or streamed books show Download. Available books show Sync to remote. Only verified copies can receive the passive checkmark, demonstrated in Library settings → Synchronization. The animated ring acknowledges a tap. Doxa-tan explains that synchronization is under construction.
+
+### L8 implementation
+
+Recovery controls in Synchronization and confirmation for remote, sync-enabled and mixed selections open the construction popup. No partial deletion is attempted. Local-only confirmation uses the existing deletion path. Remote verification, conflict resolution, durable tombstones and retry queues belong to the separate online project.
 
 ### Upstream fixes before L2
 

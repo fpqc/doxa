@@ -1,6 +1,7 @@
 package io.github.fpqc.doxa
 
 import androidx.compose.foundation.Image
+import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.ui.res.painterResource
@@ -199,5 +200,15 @@ internal fun LibrarySyncSettings() {
             }
         }
         TextButton(notice) { Text("Remove download") }
+        HorizontalDivider()
+        Text("Recovery controls preview", style = MaterialTheme.typography.titleMedium)
+        Text("Missing file or lost access", style = MaterialTheme.typography.bodyMedium)
+        Row(Modifier.fillMaxWidth().horizontalScroll(rememberScrollState())) {
+            for (action in listOf("Locate", "Retry", "Reconnect")) {
+                TextButton(notice) { Text(action) }
+            }
+        }
+        OutlinedButton(notice, Modifier.fillMaxWidth()) { Text("Review conflict") }
+        OutlinedButton(notice, Modifier.fillMaxWidth()) { Text("Retry blocked deletion") }
     }
 }

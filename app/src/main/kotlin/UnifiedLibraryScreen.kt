@@ -1091,7 +1091,7 @@ fun UnifiedLibraryScreen(
     if (showPermanentDeleteConfirmation) {
         LibraryDeletionWarning(
             books = selectedItems,
-            sync = uiState.isSyncEnabled,
+            sync = uiState.isSyncEnabled || (uiState.isFolderSyncEnabled && selectedItems.any { it.sourceFolderUri != null }),
             dismiss = { showPermanentDeleteConfirmation = false },
             confirm = {
                 viewModel.deleteContextualItemsPermanently()
