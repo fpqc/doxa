@@ -1,0 +1,83 @@
+102 that I am|I am|Remove supplied conjunction after say
+1033 flitter|flutter|Restore the birds’ motion at the window
+1084 parole, but by the name of verb|Parole, but by the name of Verbe|Keep the named forms in the French and Latin comparison
+1085 verb and parole|Verbe and Parole|The spelling is part of the linguistic example
+1559 ecclesiastical|ecclesiastic|Recover the shorter adjective Ecclesiastique
+1632 council|counsel|Hobbes lists modes of reasoning
+1636 council|counsel|The parallel is with reasoning
+1801 give it to the 70. Elders|give to the 70 elders|Restore the shared object and repair the ordinal stop
+1861 these devils|those devils|Restore the demonstrative
+2124 these|those|Restore the demonstrative before the relative clause
+2703 give it to thee|give it thee|Restore the double object
+2927 unjust|injust|Keep Hobbes’s marked negative form
+3104 so long as man|so long as a man|Molesworth supplies both as and the article where Head lacks as and Gutenberg lacks a
+3175 a idol|an idol|Restore the article
+3213 these laws|those laws|Restore the reference back to the preceding chapters
+3428 the power|that power|Point back to the specified sovereign power
+3460 councillors|counsellors|The officers include those giving advice
+3667 enemies country|enemy’s country|An requires a singular possessor
+3697 into which|into the which|Retain the relative construction
+3699 as to the people|as to people|Remove the supplied article
+3848 enemies rendering|enemy’s rendering|An requires a singular possessor
+4272 the 5. Last preceding chapters|the five last precedent chapters|Recover the printed adjective and remove a false sentence break
+4643 among|amongst|Restore the final consonants
+4921 his own reasons|his reasons|Omit the added intensifier
+5499 acts of counsel|acts of council|The analogy is with decrees of a deliberative body
+5640 both of a man|both of man|Restore the general class
+5939 public ministery|public ministry|Modern spelling of the office
+5969 man|men|The print has a plural object
+6644 the sovereign power|sovereign power|Remove supplied article
+6653 neighbour|neighbours|Restore plural recipients
+6695 men|man|Restore the singular hypothetical speaker
+7048 gestures|gesture|The print uses the collective singular
+7113 thanksgivings|thanksgiving|Restore the collective singular
+7301 first and second|first and the second|Repeat the article before the second book
+7452 364. Year|364th year|Retain the ordinal force without a sentence break
+7602 Jeptha|Jephtha|Restore the consonant of the name
+7616 devotions|devotion|Recover collective singular
+7707 were but two|were two|The restriction belongs to the addressee later in the sentence
+8053 of the Christian religion|of Christian religion|Remove supplied article
+8356 miracles|miracle|Restore singular means of proof
+8579 them a place|them place|Preserve the uncounted noun
+8654 infernus and inferni|Infernus and Inferi|Restore the Latin forms seen in print
+8682 idolators|idolaters|Both printed spelling and modern usage support this
+8998 constituted|constituteth|Recover the present historical inflection
+9034 get down|go down|Keep Hobbes’s quotation
+9043 saith|said|Recover the past tense
+9227 while he|whilst he|Restore the audible final consonants
+9436 other then preachers|other the then preachers|The original article is part of the historical construction
+9665 pay for it|pay it|The object is the tax
+9725 apostles time|apostles’ times|Restore plural and mark possession
+9863 doubt but that|doubt but|Keep the historical complement
+9908 spoils|spoil|Collective singular
+9911 whence|hence|Recover the inferential adverb
+9956 hath|had|Restore past perfect
+10078 which it is|which is|Recover impersonal construction
+10203 that it is which|that is it which|Restore printed order in one operation for 10203 and 10204
+10237 needed not to have|needed not have|Recover the bare infinitive
+10420 making of him|making him|The complement is a Christian
+10454 these only|those only|Recover demonstrative
+10502 Therefore Peter|Therefore St. Peter|Restore abbreviated title
+10527 supposing them to be true|supposing them true|Recover object and predicative adjective
+10605 the text|this text|Recover reference to the passage
+10853 these places|those places|Restore the specified places
+10873 which it is understood|which is understood|Omit the supplied pronoun
+11097 proved to be none|proved already to be none|Restore the backward reference
+11141 diocletian, nor julian, nor valens|Diocletian, nor Julian, nor Valens|Capitalise the three personal names
+11860 water|waters|Restore the plural in the creation quotation
+12239 another; and being|another, as being|Recover the explanatory connection
+12255 given to them|given of them|An interpretation of the passages
+12592 stone, or metal|stone, metal|Keep the conjunction only before the final alternative
+12622 the sovereign|his sovereign|Restore the relation to the actor
+12666 grace|graces|The print distinguishes multiple gifts
+13056 walk definitive|walk definitivè|Restore the adverbial Latin example
+13057 circumscriptive|circumscriptivè|Restore the paired adverb
+13378 pontifical|pontificial|Preserve the additional syllable of Pontificiall
+13443 pontifical|pontificial|Same historical adjective in the later parallel
+13460 excommunication|excommunications|Recover the plural
+13510 indiscerned|undiscerned|Keep the parallel with undiscerning
+8324 Jerem. cha. 14. Verse 14|Jeremiah 14:14|Keep the inline attribution
+8338 Deut. 13:1. etc. and|Deut. 13:1, etc. And|Keep the inline citation and mark the sentence boundary
+9023 Numbers 16. 3|Numbers 16:3|Inline in print
+9109 1 Chro. 26.30|1 Chron. 26:30|Inline in print
+11931 1 Thessal. 1.9, 10|1 Thess. 1:9, 10|Inline in print

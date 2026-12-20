@@ -1,0 +1,672 @@
+section	block	class	role	text
+ch02	5	STRUCT	marginal summary	Memory
+ch02	8	STRUCT	marginal summary	Dreams
+ch02	11	STRUCT	marginal summary	Apparitions or visions
+ch02	15	STRUCT	marginal summary	Understanding
+ch03	5	STRUCT	marginal summary	Train of thoughts unguided
+ch03	7	STRUCT	marginal summary	Train of thoughts regulated
+ch03	9	STRUCT	marginal summary	Remembrance
+ch03	12	STRUCT	marginal summary	Prudence
+ch03	14	STRUCT	marginal summary	Signs
+ch03	17	STRUCT	marginal summary	Conjecture of the time past
+ch04	3	STRUCT	marginal summary	Original of speech
+ch04	6	STRUCT	marginal summary	The use of speech
+ch04	8	STRUCT	marginal summary	Abuses of speech
+ch04	11	STRUCT	marginal summary	Names proper & common universal
+ch04	20	STRUCT	marginal summary	Subject to names
+ch04	26	STRUCT	marginal summary	Use of names positive
+ch04	28	STRUCT	marginal summary	Negative names with their uses
+ch04	30	STRUCT	marginal summary	Words insignificant
+ch04	33	STRUCT	marginal summary	Understanding
+ch04	36	STRUCT	marginal summary	Inconstant names
+ch05	3	STRUCT	marginal summary	Reason, what it is
+ch05	5	STRUCT	marginal summary	Reason defined
+ch05	7	STRUCT	marginal summary	Right reason where
+ch05	9	STRUCT	marginal summary	The use of reason
+ch05	11	STRUCT	marginal summary	Of error and absurdity
+ch05	15	STRUCT	marginal summary	Causes of absurdity
+ch05	25	STRUCT	marginal summary	Science
+ch05	30	STRUCT	marginal summary	Prudence & sapience, with their difference
+ch05	32	STRUCT	marginal summary	Signs of science
+ch06	3	STRUCT	marginal summary	Motion vital and animal
+ch06	5	STRUCT	marginal summary	Endeavour; appetite; desire; hunger; thirst; aversion
+ch06	9	STRUCT	marginal summary	Contempt
+ch06	12	STRUCT	marginal summary	Good evil
+ch06	14	STRUCT	marginal summary	Pulchrum turpe; delightful profitable; unpleasant unprofitable
+ch06	16	STRUCT	marginal summary	Delight displeasure
+ch06	18	STRUCT	marginal summary	Pleasure offence
+ch06	21	STRUCT	marginal summary	Pleasures of sense; pleasures of the mind; joy pain grief
+ch06	63	STRUCT	marginal summary	The will
+ch06	66	STRUCT	marginal summary	Forms of speech, in passion
+ch06	69	STRUCT	marginal summary	Good and evil apparent
+ch06	71	STRUCT	marginal summary	Felicity
+ch06	73	STRUCT	marginal summary	Praise magnification
+ch07	4	STRUCT	marginal summary	Judgement or sentence final; doubt
+ch07	7	STRUCT	marginal summary	Science opinion conscience
+ch07	9	STRUCT	marginal summary	Belief faith
+ch08	3	STRUCT	marginal summary	Intellectual virtue defined
+ch08	5	STRUCT	marginal summary	Wit, natural, or acquired
+ch08	7	STRUCT	marginal summary	Good wit or fancy; good judgement; discretion
+ch08	16	STRUCT	marginal summary	Prudence
+ch08	18	STRUCT	marginal summary	Craft
+ch08	20	STRUCT	marginal summary	Acquired wit
+ch08	24	STRUCT	marginal summary	Giddiness madness
+ch08	28	STRUCT	marginal summary	Rage
+ch08	30	STRUCT	marginal summary	Melancholy
+ch08	38	STRUCT	marginal summary	Insignificant speech
+ch10	3	STRUCT	marginal summary	Power
+ch10	19	STRUCT	marginal summary	Worth
+ch10	22	STRUCT	marginal summary	Dignity
+ch10	24	STRUCT	marginal summary	To honour and dishonour
+ch10	55	STRUCT	marginal summary	Titles of honour
+ch10	57	STRUCT	marginal summary	Worthiness fitness
+ch11	3	STRUCT	marginal summary	What is here meant by manners
+ch11	5	STRUCT	marginal summary	A restless desire of power, in all men
+ch11	7	STRUCT	marginal summary	Love of contention from competition
+ch11	9	STRUCT	marginal summary	Civil obedience from love of ease
+ch11	11	STRUCT	marginal summary	From fear of death or wounds
+ch11	13	STRUCT	marginal summary	And from love of arts
+ch11	15	STRUCT	marginal summary	Love of virtue, from love of praise
+ch11	17	STRUCT	marginal summary	Hate, from difficulty of requiting great benefits
+ch11	19	STRUCT	marginal summary	And from conscience of deserving to be hated
+ch11	21	STRUCT	marginal summary	Promptness to hurt, from fear
+ch11	23	STRUCT	marginal summary	And from distrust of their own wit
+ch11	25	STRUCT	marginal summary	Vain undertaking from vainglory
+ch11	28	STRUCT	marginal summary	Ambition, from opinion of sufficiency
+ch11	30	STRUCT	marginal summary	Irresolution, from too great valuing of small matters
+ch11	34	STRUCT	marginal summary	And from the ignorance of natural causes
+ch11	36	STRUCT	marginal summary	And from want of understanding
+ch11	42	STRUCT	marginal summary	Credulity from ignorance of nature
+ch11	44	STRUCT	marginal summary	Curiosity to know, from care of future time
+ch11	46	STRUCT	marginal summary	Natural religion, from the same
+ch12	3	STRUCT	marginal summary	Religion, in man only
+ch12	5	STRUCT	marginal summary	First, from his desire of knowing causes
+ch12	7	STRUCT	marginal summary	From the consideration of the beginning of things
+ch12	9	STRUCT	marginal summary	From his observation of the sequel of things
+ch12	12	STRUCT	marginal summary	Which makes them fear the power of invisible things
+ch12	14	STRUCT	marginal summary	And suppose them incorporeal
+ch12	16	STRUCT	marginal summary	But know not the way how they effect anything
+ch12	18	STRUCT	marginal summary	But honour them as they honour men
+ch12	20	STRUCT	marginal summary	And attribute to them all extraordinary events
+ch12	22	STRUCT	marginal summary	Four things, natural seeds of religion
+ch12	24	STRUCT	marginal summary	Made different by culture
+ch12	26	STRUCT	marginal summary	The absurd opinion of gentilism
+ch12	37	STRUCT	marginal summary	The causes of change in religion
+ch12	40	STRUCT	marginal summary	Enjoining belief of impossibilities
+ch12	42	STRUCT	marginal summary	Doing contrary to the religion they establish
+ch12	45	STRUCT	marginal summary	Want of the testimony of miracles
+ch13	5	STRUCT	marginal summary	From equality proceeds diffidence
+ch13	7	STRUCT	marginal summary	From diffidence war
+ch13	12	STRUCT	marginal summary	Out of civil states, there is always war of every one against every one
+ch13	14	STRUCT	marginal summary	The incommodities of such a war
+ch13	19	STRUCT	marginal summary	In such a war, nothing is unjust
+ch13	21	STRUCT	marginal summary	The passions that incline men to peace
+ch14	3	STRUCT	marginal summary	Right of nature, what
+ch14	5	STRUCT	marginal summary	Liberty, what
+ch14	7	STRUCT	marginal summary	A law of nature, what
+ch14	9	STRUCT	marginal summary	Naturally every man has right to everything
+ch14	11	STRUCT	marginal summary	The fundamental law of nature
+ch14	13	STRUCT	marginal summary	The second law of nature
+ch14	15	STRUCT	marginal summary	What it is to lay down a right
+ch14	17	STRUCT	marginal summary	Renouncing or transferring right, what; obligation, duty, injustice
+ch14	19	STRUCT	marginal summary	Not all rights are alienable
+ch14	21	STRUCT	marginal summary	Contract, what
+ch14	24	STRUCT	marginal summary	Covenant, what
+ch14	26	STRUCT	marginal summary	Free gift
+ch14	28	STRUCT	marginal summary	Signs of contract express
+ch14	30	STRUCT	marginal summary	Signs of contract by inference
+ch14	32	STRUCT	marginal summary	Free gift passeth by words of the present or past
+ch14	35	STRUCT	marginal summary	Merit, what
+ch14	37	STRUCT	marginal summary	Covenants of mutual trust, when invalid
+ch14	41	STRUCT	marginal summary	Right to the end, containeth right to the means
+ch14	43	STRUCT	marginal summary	No covenant with beasts
+ch14	45	STRUCT	marginal summary	Nor with God without special revelation
+ch14	47	STRUCT	marginal summary	No covenant, but of possible and future
+ch14	50	STRUCT	marginal summary	Covenants how made void
+ch14	52	STRUCT	marginal summary	Covenants extorted by fear are valid
+ch14	54	STRUCT	marginal summary	The former covenant to one makes void the later to another
+ch14	56	STRUCT	marginal summary	A man’s covenant not to defend himself is void
+ch14	58	STRUCT	marginal summary	No man obliged to accuse himself
+ch14	60	STRUCT	marginal summary	The end of an oath; the form of as oath
+ch14	62	STRUCT	marginal summary	No oath, but by God
+ch14	64	STRUCT	marginal summary	An oath adds nothing to the obligation
+ch15	3	STRUCT	marginal summary	The third law of nature, justice
+ch15	5	STRUCT	marginal summary	Justice and injustice, what
+ch15	8	STRUCT	marginal summary	Justice not contrary to reason
+ch15	14	STRUCT	marginal summary	Covenants not discharged by the vice of the person to whom made
+ch15	16	STRUCT	marginal summary	Justice of men and justice of actions, what
+ch15	19	STRUCT	marginal summary	Justice of manners and justice of actions
+ch15	21	STRUCT	marginal summary	Nothing done to a man, by his own consent can be injury
+ch15	23	STRUCT	marginal summary	Justice commutative and distributive
+ch15	26	STRUCT	marginal summary	The fourth law of nature, gratitude
+ch15	28	STRUCT	marginal summary	The fifth, mutual accommodation, or compleasance
+ch15	30	STRUCT	marginal summary	The sixth facility to pardon
+ch15	32	STRUCT	marginal summary	The seventh, that in revenges, men respect only the future good
+ch15	34	STRUCT	marginal summary	The eighth, against contumely
+ch15	36	STRUCT	marginal summary	The ninth, against pride
+ch15	38	STRUCT	marginal summary	The tenth against arrogance
+ch15	40	STRUCT	marginal summary	The eleventh equity
+ch15	43	STRUCT	marginal summary	The twelfth, equal use of things common
+ch15	45	STRUCT	marginal summary	The thirteenth of lot
+ch15	47	STRUCT	marginal summary	The fourteenth of primogeniture, and first seising
+ch15	50	STRUCT	marginal summary	The fifteenth of mediators
+ch15	52	STRUCT	marginal summary	The sixteenth, of submission to arbitrement
+ch15	54	STRUCT	marginal summary	The seventeenth, no man is his own judge
+ch15	56	STRUCT	marginal summary	The eighteenth, no man to be judge that has in him cause of partiality
+ch15	58	STRUCT	marginal summary	The nineteenth of witness
+ch15	61	STRUCT	marginal summary	A rule, by which the laws of nature may easily be examined
+ch15	63	STRUCT	marginal summary	The laws of nature oblige in conscience always,
+ch15	66	STRUCT	marginal summary	The laws of nature are eternal;
+ch15	68	STRUCT	marginal summary	And yet easy
+ch15	70	STRUCT	marginal summary	The science of these laws is the true moral philosophy
+ch16	5	STRUCT	marginal summary	Person natural and artificial
+ch16	7	STRUCT	marginal summary	The word person, whence
+ch16	9	STRUCT	marginal summary	Actor, author; authority
+ch16	11	STRUCT	marginal summary	Covenants by authority bind the author
+ch16	14	STRUCT	marginal summary	But not the actor
+ch16	16	STRUCT	marginal summary	The authority is to be shown
+ch16	18	STRUCT	marginal summary	Things personated, inanimate
+ch16	20	STRUCT	marginal summary	Irrational
+ch16	22	STRUCT	marginal summary	False gods
+ch16	24	STRUCT	marginal summary	The true God
+ch16	26	STRUCT	marginal summary	A multitude of men, how one person
+ch16	28	STRUCT	marginal summary	Every one is author
+ch16	30	STRUCT	marginal summary	An actor may be many men made one by plurality of voices
+ch16	32	STRUCT	marginal summary	Representatives, when the number is even, unprofitable
+ch16	34	STRUCT	marginal summary	Negative voice
+ch17	3	STRUCT	marginal summary	The end of commonwealth, particular security
+ch17	5	STRUCT	marginal summary	Which is not to be had from the law of nature:
+ch17	7	STRUCT	marginal summary	Nor from the conjunction of a few men or families
+ch17	9	STRUCT	marginal summary	Nor from a great multitude, unless directed by one judgement
+ch17	11	STRUCT	marginal summary	And that continually
+ch17	13	STRUCT	marginal summary	Why certain creatures without reason or speech,
+ch17	14	STRUCT	marginal summary	Do nevertheless live in society, without any coercive power
+ch17	22	STRUCT	marginal summary	The generation of a commonwealth
+ch17	24	STRUCT	marginal summary	The definition of a commonwealth
+ch17	26	STRUCT	marginal summary	Sovereign and subject, what
+ch18	3	STRUCT	marginal summary	The act of instituting a commonwealth, what
+ch18	5	STRUCT	marginal summary	The consequences to such institution are
+ch18	6	STRUCT	marginal summary	1. The subjects cannot change the form of government
+ch18	9	STRUCT	marginal summary	2. Sovereign power cannot be forfeited
+ch18	11	STRUCT	marginal summary	3. No man can without injustice protest against the institution of the sovereign declared by the major part
+ch18	13	STRUCT	marginal summary	4. The sovereign’s actions cannot be justly accused by the subject
+ch18	15	STRUCT	marginal summary	5. Whatsoever the sovereign doth, is unpunishable by the subject
+ch18	17	STRUCT	marginal summary	6. The sovereign is judge of what is necessary for the peace and defence of his subjects
+ch18	19	STRUCT	marginal summary	And judge of what doctrines are fit to be taught them
+ch18	21	STRUCT	marginal summary	7. The right of making rules, whereby the subject may every man know what is so his own, as no other subject can without injustice take it from him
+ch18	23	STRUCT	marginal summary	8. To him also belongeth the right of all judicature and decision of controversies:
+ch18	25	STRUCT	marginal summary	9. And of making war and peace, as he shall think best:
+ch18	27	STRUCT	marginal summary	10. And of choosing all counsellors and ministers, both of peace and war:
+ch18	29	STRUCT	marginal summary	11. And of rewarding and punishing, and that (where no former law hath determined the measure of it) arbitrary:
+ch18	31	STRUCT	marginal summary	12. And of honour and order
+ch18	33	STRUCT	marginal summary	These rights are indivisible
+ch18	35	STRUCT	marginal summary	And can by no grant pass away without direct renouncing of the sovereign power
+ch18	37	STRUCT	marginal summary	The power and honour of subjects vanisheth in the presence of the power sovereign
+ch18	40	STRUCT	marginal summary	Sovereign power not hurtful as the want of it, and the hurt proceeds for the greatest part from not submitting readily, to a less
+ch19	3	STRUCT	marginal summary	The different forms of commonwealths but three
+ch19	5	STRUCT	marginal summary	Tyranny and oligarchy, but different names of monarchy and aristocracy
+ch19	7	STRUCT	marginal summary	Subordinate representatives dangerous
+ch19	9	STRUCT	marginal summary	Comparison of monarchy, with sovereign assemblies
+ch19	20	STRUCT	marginal summary	Of the right of succession
+ch19	27	STRUCT	marginal summary	Succession passeth by express words;
+ch19	29	STRUCT	marginal summary	Or, by not controlling a custom;
+ch19	31	STRUCT	marginal summary	Or, by presumption of natural affection
+ch19	33	STRUCT	marginal summary	To dispose of the succession, though to a king of another nation, not unlawful
+ch20	4	STRUCT	marginal summary	Wherein different from a commonwealth by institution
+ch20	6	STRUCT	marginal summary	The rights of sovereignty the same in both
+ch20	8	STRUCT	marginal summary	Dominion paternal how attained not by generation, but by contract
+ch20	10	STRUCT	marginal summary	Or education;
+ch20	12	STRUCT	marginal summary	Or precedent subjection of one of the parents to the other
+ch20	16	STRUCT	marginal summary	The right of succession followeth the rules of the rights of possession
+ch20	18	STRUCT	marginal summary	Despotical dominion, how attained
+ch20	20	STRUCT	marginal summary	Not by the victory, but by the consent of the vanquished
+ch20	25	STRUCT	marginal summary	Difference between a family and a kingdom
+ch20	27	STRUCT	marginal summary	The right of monarchy from Scripture
+ch20	30	STRUCT	marginal summary	Sovereign power ought in all commonwealths to be absolute
+ch21	3	STRUCT	marginal summary	Liberty, what
+ch21	5	STRUCT	marginal summary	What it is to be free
+ch21	7	STRUCT	marginal summary	Fear and liberty consistent
+ch21	9	STRUCT	marginal summary	Liberty and necessity consistent
+ch21	11	STRUCT	marginal summary	Artificial bonds or covenants
+ch21	13	STRUCT	marginal summary	Liberty of subjects consisteth in liberty from covenants
+ch21	15	STRUCT	marginal summary	Liberty of the subject consistent with unlimited power of the sovereign
+ch21	17	STRUCT	marginal summary	The liberty which writers praise, is the liberty of sovereigns; not of private men
+ch21	20	STRUCT	marginal summary	Liberty of the subject how to be measured
+ch21	22	STRUCT	marginal summary	Subjects have liberty to defend their own bodies, even against them that lawfully invade them
+ch21	24	STRUCT	marginal summary	Are not bound to hurt themselves;
+ch21	29	STRUCT	marginal summary	Nor to warfare, unless they voluntarily undertake it
+ch21	32	STRUCT	marginal summary	The greatest liberty of subjects dependeth on the silence of the law
+ch21	36	STRUCT	marginal summary	In what cases subjects absolved of their obedience to their sovereign
+ch21	38	STRUCT	marginal summary	In case of captivity
+ch21	40	STRUCT	marginal summary	In case the sovereign cast off the government from himself and heirs
+ch21	42	STRUCT	marginal summary	In case of banishment
+ch21	44	STRUCT	marginal summary	In case the sovereign render himself subject to another
+ch22	3	STRUCT	marginal summary	The divers sorts of systems of people
+ch22	8	STRUCT	marginal summary	In all bodies politic the power of the representative is limited
+ch22	11	STRUCT	marginal summary	By letters patents
+ch22	13	STRUCT	marginal summary	And the laws
+ch22	15	STRUCT	marginal summary	When the representative is one man, his unwarranted acts his own only
+ch22	17	STRUCT	marginal summary	When it is an assembly, it is the act of them that assented only
+ch22	21	STRUCT	marginal summary	When it is an assembly, they only are liable that have assented
+ch22	23	STRUCT	marginal summary	If the debt be to one of the assembly, the body only is obliged
+ch22	25	STRUCT	marginal summary	Protestation against the decrees of bodies politic
+ch22	27	STRUCT	marginal summary	Bodies politic for government of a province, colony, or town
+ch22	30	STRUCT	marginal summary	Bodies politic for ordering of trade
+ch22	38	STRUCT	marginal summary	A body politic for counsel to be give to the sovereign
+ch22	40	STRUCT	marginal summary	A regular private body, lawful, as a family
+ch22	42	STRUCT	marginal summary	Private bodies regular, but unlawful
+ch22	44	STRUCT	marginal summary	Systems irregular, such as are private leagues
+ch22	47	STRUCT	marginal summary	Secret cabals
+ch22	49	STRUCT	marginal summary	Feuds of private families
+ch22	51	STRUCT	marginal summary	Factions for government
+ch23	4	STRUCT	marginal summary	Public minister who
+ch23	6	STRUCT	marginal summary	Ministers for the general administration
+ch23	8	STRUCT	marginal summary	For special administration, as for economy
+ch23	11	STRUCT	marginal summary	For instruction of the people
+ch23	13	STRUCT	marginal summary	For judicature
+ch23	17	STRUCT	marginal summary	For execution
+ch23	21	STRUCT	marginal summary	Counsellors without other employment than to advise are not public ministers
+ch24	9	STRUCT	marginal summary	And the right of distribution of them
+ch24	11	STRUCT	marginal summary	All private estates of land proceed originally from the arbitrary distribution of the sovereign
+ch24	13	STRUCT	marginal summary	Propriety of a subject excludes not the dominion of the sovereign, but only of another subject
+ch24	15	STRUCT	marginal summary	The public is not to be dieted
+ch24	17	STRUCT	marginal summary	The places and matter of traffic depend, as their distribution, on th sovereign
+ch24	19	STRUCT	marginal summary	The laws of transferring property belong also to the sovereign
+ch24	21	STRUCT	marginal summary	Money the blood of a commonwealth
+ch24	24	STRUCT	marginal summary	The conduits and way of money to the public use
+ch24	26	STRUCT	marginal summary	The children of a commonwealth colonies
+ch25	3	STRUCT	marginal summary	Counsel, what
+ch25	5	STRUCT	marginal summary	Differences between command and counsel
+ch25	10	STRUCT	marginal summary	Exhortation and dehortation, what
+ch25	15	STRUCT	marginal summary	Differences of fit and unfit counsellors
+ch26	3	STRUCT	marginal summary	Civil law, what
+ch26	8	STRUCT	marginal summary	The sovereign is legislator
+ch26	10	STRUCT	marginal summary	And not subject to civil law
+ch26	12	STRUCT	marginal summary	Use, a law not by virtue of time, but of the sovereign’s consent
+ch26	14	STRUCT	marginal summary	The law of nature, and the civil law contain each other
+ch26	16	STRUCT	marginal summary	Provincial laws are not made by custom, but by the sovereign power
+ch26	18	STRUCT	marginal summary	Some foolish opinions of lawyers concerning the making of laws
+ch26	21	STRUCT	marginal summary	Law made, if not also made known, is no law
+ch26	23	STRUCT	marginal summary	Unwritten laws are all of them laws of nature
+ch26	27	STRUCT	marginal summary	Nothing is law where the legislator cannot be known
+ch26	29	STRUCT	marginal summary	Difference between verifying and authorising
+ch26	31	STRUCT	marginal summary	The law verified by the subordinate judge
+ch26	33	STRUCT	marginal summary	By the public registers
+ch26	35	STRUCT	marginal summary	By letters patent and public seal
+ch26	37	STRUCT	marginal summary	The interpretation of the law dependeth on the sovereign power
+ch26	39	STRUCT	marginal summary	All laws need interpretation
+ch26	41	STRUCT	marginal summary	The authentical interpretation of law is not that of writers
+ch26	43	STRUCT	marginal summary	The interpreter of the law is the judge giving sentence vivâ voce in every particular case
+ch26	45	STRUCT	marginal summary	The sentence of a judge does not bind him, or another judge to give like sentence in like cases ever after
+ch26	48	STRUCT	marginal summary	The difference between the letter and sentence of the law
+ch26	50	STRUCT	marginal summary	The abilities required in a judge
+ch26	52	STRUCT	marginal summary	Divisions of law
+ch26	63	STRUCT	marginal summary	Another division of law
+ch26	65	STRUCT	marginal summary	Divine positive law how made known to be law
+ch26	68	STRUCT	marginal summary	Another division of laws
+ch26	70	STRUCT	marginal summary	A fundamental law, what
+ch26	72	STRUCT	marginal summary	Difference between law and right
+ch26	74	STRUCT	marginal summary	And between a law and a charter
+ch27	5	STRUCT	marginal summary	A crime, what
+ch27	7	STRUCT	marginal summary	Where no civil law is, there is no crime
+ch27	9	STRUCT	marginal summary	Ignorance of the law of nature excuseth no man
+ch27	11	STRUCT	marginal summary	Ignorance of the civil law excuseth sometimes
+ch27	13	STRUCT	marginal summary	Ignorance of the sovereign excuseth not
+ch27	15	STRUCT	marginal summary	Ignorance of the penalty excuseth not
+ch27	17	STRUCT	marginal summary	Punishments declared before the fact, excuse from greater punishments after it
+ch27	19	STRUCT	marginal summary	Nothing can be made a crime by a law made after the fact
+ch27	21	STRUCT	marginal summary	False principles of right and wrong causes of crime
+ch27	23	STRUCT	marginal summary	False teachers misinterpreting the law of nature secondly, by false
+ch27	25	STRUCT	marginal summary	And false inferences from true principles, by teachers
+ch27	27	STRUCT	marginal summary	By their passions;
+ch27	29	STRUCT	marginal summary	Presumption of riches
+ch27	31	STRUCT	marginal summary	And friends
+ch27	33	STRUCT	marginal summary	Wisdom
+ch27	36	STRUCT	marginal summary	Hatred, lust, ambition, covetousness, causes of crime
+ch27	38	STRUCT	marginal summary	Fear sometimes cause of crime, as when the danger is neither present nor corporeal
+ch27	41	STRUCT	marginal summary	Crimes not equal
+ch27	43	STRUCT	marginal summary	Total excuses
+ch27	49	STRUCT	marginal summary	Excuses against the author
+ch27	53	STRUCT	marginal summary	Presumption of power, aggravateth
+ch27	55	STRUCT	marginal summary	Evil teachers, extenuate
+ch27	57	STRUCT	marginal summary	Examples of impunity, extenuate
+ch27	59	STRUCT	marginal summary	Premeditation, aggravateth
+ch27	62	STRUCT	marginal summary	Tacit approbation of the sovereign, extenuates
+ch27	64	STRUCT	marginal summary	Comparison of crimes from their effects
+ch27	66	STRUCT	marginal summary	Laesae majestas
+ch27	68	STRUCT	marginal summary	Bribery and false testimony
+ch27	70	STRUCT	marginal summary	Depeculation
+ch27	72	STRUCT	marginal summary	Counterfeiting authority
+ch27	74	STRUCT	marginal summary	Crimes against private men compared
+ch27	88	STRUCT	marginal summary	Public crimes, what
+ch28	3	STRUCT	marginal summary	The definition of punishment
+ch28	5	STRUCT	marginal summary	Right to punish whence derived
+ch28	7	STRUCT	marginal summary	Private injuries and revenges no punishments
+ch28	9	STRUCT	marginal summary	Nor denial of preferment
+ch28	11	STRUCT	marginal summary	Nor pain inflicted without public hearing
+ch28	13	STRUCT	marginal summary	Nor pain inflicted by usurped power
+ch28	15	STRUCT	marginal summary	Nor pain inflicted without respect to the future good
+ch28	17	STRUCT	marginal summary	Natural evil consequences, no punishments
+ch28	19	STRUCT	marginal summary	Hurt inflicted, if less than the benefit of transgressing is not punishment
+ch28	21	STRUCT	marginal summary	Where the punishment is annexed to the law, a greater hurt is not punishment, but hostility
+ch28	23	STRUCT	marginal summary	Hurt inflicted for a fact done before the law, no punishment
+ch28	25	STRUCT	marginal summary	The representative of the commonwealth unpunishable
+ch28	27	STRUCT	marginal summary	Hurt to revolted subjects is done by right of war, not by way of punishment
+ch28	31	STRUCT	marginal summary	Punishments corporal
+ch28	33	STRUCT	marginal summary	Capital
+ch28	36	STRUCT	marginal summary	Ignominy
+ch28	38	STRUCT	marginal summary	Imprisonment
+ch28	40	STRUCT	marginal summary	Exile
+ch28	42	STRUCT	marginal summary	The punishment of innocent subjects is contrary to the law of nature
+ch28	44	STRUCT	marginal summary	But the harm done to innocents in war, not so
+ch28	46	STRUCT	marginal summary	Reward is either salary or grace
+ch28	48	STRUCT	marginal summary	Benefits bestowed for fear are not rewards
+ch28	50	STRUCT	marginal summary	Salaries certain and casual
+ch29	6	STRUCT	marginal summary	Want of absolute power
+ch29	9	STRUCT	marginal summary	Private judgement of good and evil
+ch29	11	STRUCT	marginal summary	Erroneous conscience
+ch29	13	STRUCT	marginal summary	Pretence of inspiration
+ch29	15	STRUCT	marginal summary	Subjecting the sovereign power to civil laws
+ch29	17	STRUCT	marginal summary	Attributing of absolute propriety to the subjects
+ch29	20	STRUCT	marginal summary	Dividing of the sovereign power
+ch29	22	STRUCT	marginal summary	Imitation of neighbour nations
+ch29	24	STRUCT	marginal summary	Imitation of the Greeks and Romans
+ch29	27	STRUCT	marginal summary	Mixt government
+ch29	30	STRUCT	marginal summary	Want of money
+ch29	32	STRUCT	marginal summary	Monopolies and abuses of publicans
+ch29	34	STRUCT	marginal summary	Popular men
+ch29	36	STRUCT	marginal summary	Excessive greatness of a town, multitude of corporations
+ch29	38	STRUCT	marginal summary	Liberty of disputing against sovereign power
+ch29	41	STRUCT	marginal summary	Dissolution of the commonwealth
+ch30	3	STRUCT	marginal summary	The procuration of the good of the people
+ch30	5	STRUCT	marginal summary	By instruction & laws
+ch30	7	STRUCT	marginal summary	Against the duty of a sovereign to relinquish any essential right of sovereignty or not to see the people taught the grounds of them
+ch30	10	STRUCT	marginal summary	Objection of those that say there are no principles of reason for absolute sovereignty
+ch30	12	STRUCT	marginal summary	Objection from the incapacity of the vulgar
+ch30	14	STRUCT	marginal summary	Subjects are to be taught, not to affect change of government
+ch30	16	STRUCT	marginal summary	Nor adhere (against the sovereign) to popular men
+ch30	20	STRUCT	marginal summary	And to have days set apart to learn their duty
+ch30	22	STRUCT	marginal summary	And to honour their parents
+ch30	24	STRUCT	marginal summary	And to avoid doing of injury:
+ch30	26	STRUCT	marginal summary	And to do all this sincerely from the heart
+ch30	28	STRUCT	marginal summary	The use of universities
+ch30	32	STRUCT	marginal summary	Equal taxes
+ch30	34	STRUCT	marginal summary	Public charity
+ch30	36	STRUCT	marginal summary	Prevention of idleness
+ch30	38	STRUCT	marginal summary	Good laws, what
+ch30	40	STRUCT	marginal summary	Such as are necessary
+ch30	42	STRUCT	marginal summary	Such as are perspicuous
+ch30	44	STRUCT	marginal summary	Punishments
+ch30	46	STRUCT	marginal summary	Rewards
+ch30	48	STRUCT	marginal summary	Counsellors
+ch30	52	STRUCT	marginal summary	Commanders
+ch31	3	STRUCT	marginal summary	The scope of the following chapters
+ch31	5	STRUCT	marginal summary	Who are subjects in the kingdom of God
+ch31	7	STRUCT	marginal summary	A threefold word of God, reason, revelation, prophecy
+ch31	11	STRUCT	marginal summary	Sin not the cause of all affliction
+ch31	13	STRUCT	marginal summary	Divine laws
+ch31	15	STRUCT	marginal summary	Honour and worship, what
+ch31	17	STRUCT	marginal summary	Several signs of honour
+ch31	19	STRUCT	marginal summary	Worship natural and arbitrary
+ch31	21	STRUCT	marginal summary	Worship commanded and free
+ch31	23	STRUCT	marginal summary	Worship public and private
+ch31	25	STRUCT	marginal summary	The end of worship
+ch31	27	STRUCT	marginal summary	Attributes of divine honour
+ch31	42	STRUCT	marginal summary	Actions that are signs of divine honour
+ch31	51	STRUCT	marginal summary	Public worship consisteth in uniformity
+ch31	53	STRUCT	marginal summary	All attributes depend on the laws civil
+ch31	55	STRUCT	marginal summary	Not all actions
+ch31	57	STRUCT	marginal summary	Natural punishments
+ch31	59	STRUCT	marginal summary	The conclusion of the second part
+ch32	8	STRUCT	marginal summary	What it is to captivate the understanding
+ch32	10	STRUCT	marginal summary	How God speaketh to men
+ch32	13	STRUCT	marginal summary	By what marks prophets are known
+ch32	15	STRUCT	marginal summary	The marks of a prophet in the old law, miracles, and doctrine conformable to the law
+ch32	17	STRUCT	marginal summary	Miracles ceasing, prophets cease, the Scripture supplies their place
+ch33	3	STRUCT	marginal summary	Of the books of Holy Scripture
+ch33	6	STRUCT	marginal summary	Their antiquity
+ch33	8	STRUCT	marginal summary	The Pentateuch not written by Moses
+ch33	11	STRUCT	marginal summary	The book of Joshua written after his time
+ch33	13	STRUCT	marginal summary	The Book of Judges and Ruth written long after the captivity
+ch33	15	STRUCT	marginal summary	The like of the books of Samuel
+ch33	17	STRUCT	marginal summary	The books of the kings, and the chronicles
+ch33	19	STRUCT	marginal summary	Ezra and Nehemiah
+ch33	21	STRUCT	marginal summary	Esther
+ch33	23	STRUCT	marginal summary	Job
+ch33	25	STRUCT	marginal summary	The psalter
+ch33	27	STRUCT	marginal summary	The proverbs
+ch33	29	STRUCT	marginal summary	Ecclesiastes and the canticles
+ch33	31	STRUCT	marginal summary	The prophets
+ch33	36	STRUCT	marginal summary	The New Testament
+ch33	38	STRUCT	marginal summary	Their scope
+ch33	40	STRUCT	marginal summary	The question of the authority of the Scriptures stated
+ch33	42	STRUCT	marginal summary	Their authority and interpretation
+ch34	3	STRUCT	marginal summary	Body and spirit how taken in the Scripture
+ch34	8	STRUCT	marginal summary	Spirit of God taken in the Scripture sometimes for a wind or breath
+ch34	10	STRUCT	marginal summary	Secondly, for extraordinary gifts of the understanding
+ch34	12	STRUCT	marginal summary	Thirdly, for extraordinary affections
+ch34	14	STRUCT	marginal summary	Fourthly, for the gift of prediction by dreams and visions
+ch34	17	STRUCT	marginal summary	Fiftly, for life
+ch34	19	STRUCT	marginal summary	Sixtly, for a subordination to authority
+ch34	24	STRUCT	marginal summary	Seventhly, for aerial bodies
+ch34	26	STRUCT	marginal summary	Angel, what
+ch34	36	STRUCT	marginal summary	Inspiration, what
+ch35	3	STRUCT	marginal summary	Kingdom of God taken by divines metaphorically but in the Scriptures properly
+ch35	7	STRUCT	marginal summary	The original of the kingdom of God
+ch35	9	STRUCT	marginal summary	That the kingdom of God is properly his civil sovereignty over a peculiar people by pact
+ch35	22	STRUCT	marginal summary	Sacred, what
+ch35	24	STRUCT	marginal summary	Degrees of sanctity
+ch35	26	STRUCT	marginal summary	Sacrament
+ch36	3	STRUCT	marginal summary	Word, what
+ch36	5	STRUCT	marginal summary	The words spoken by God and concerning God, both are called God’s word in Scripture
+ch36	8	STRUCT	marginal summary	Secondly, for the effect of his word
+ch36	10	STRUCT	marginal summary	Thirdly, for the words of reason and equity
+ch36	13	STRUCT	marginal summary	Divers acceptions of the word prophet
+ch36	15	STRUCT	marginal summary	Prediction of future contingents, not always prophecy
+ch36	17	STRUCT	marginal summary	The manner how God hath spoken to the prophets
+ch36	19	STRUCT	marginal summary	To the extraordinary prophets of the Old Testament he spake by dreams or visions
+ch36	27	STRUCT	marginal summary	God sometimes also spake by lots
+ch36	30	STRUCT	marginal summary	Every man ought to examine the probability of a pretended prophets calling
+ch36	32	STRUCT	marginal summary	All prophecy but of the sovereign prophet is to be examined by every subject
+ch37	3	STRUCT	marginal summary	A miracle is a work that causeth admiration
+ch37	5	STRUCT	marginal summary	And must therefore be rare, whereof there is no natural cause known
+ch37	9	STRUCT	marginal summary	That which seemeth a miracle to one man, may seem otherwise to another
+ch37	11	STRUCT	marginal summary	The end of miracles
+ch37	13	STRUCT	marginal summary	The definition of a miracle
+ch37	18	STRUCT	marginal summary	That men are apt to be deceived by false miracles
+ch37	21	STRUCT	marginal summary	Cautions against the imposture of miracles
+ch38	4	STRUCT	marginal summary	Place of Adam’s eternity if he had not sinned, the terrestrial paradise
+ch38	6	STRUCT	marginal summary	Texts concerning the place of life eternal for believers
+ch38	8	STRUCT	marginal summary	Ascension into heaven
+ch38	11	STRUCT	marginal summary	The place after judgement, of those who were never in the kingdom of God, or having been in, are cast out
+ch38	15	STRUCT	marginal summary	The congregation of giants
+ch38	17	STRUCT	marginal summary	Lake of fire
+ch38	19	STRUCT	marginal summary	Utter darkness
+ch38	21	STRUCT	marginal summary	Gehenna and tophet
+ch38	23	STRUCT	marginal summary	Of the literal sense of the Scripture concerning hell
+ch38	25	STRUCT	marginal summary	Satan, devil, not proper names, but appellatives
+ch38	28	STRUCT	marginal summary	Torments of hell
+ch38	30	STRUCT	marginal summary	The joys of life eternal and salvation the same thing, salvation from sin, and from misery, all one
+ch38	33	STRUCT	marginal summary	The place of eternal salvation
+ch38	42	STRUCT	marginal summary	Redemption
+ch39	3	STRUCT	marginal summary	Church the Lord’s house
+ch39	5	STRUCT	marginal summary	Ecclesia properly, what
+ch39	8	STRUCT	marginal summary	In what sense the church is one person church defined
+ch39	10	STRUCT	marginal summary	A Christian commonwealth and a church all one
+ch40	3	STRUCT	marginal summary	The sovereign rights of Abraham
+ch40	5	STRUCT	marginal summary	Abraham had the sole power of ordering the religion of his own people
+ch40	7	STRUCT	marginal summary	No pretence of private spirit against the religion of Abraham
+ch40	9	STRUCT	marginal summary	Abraham sole judge and interpreter of what God spake
+ch40	11	STRUCT	marginal summary	The authority of Moses whereon grounded
+ch40	14	STRUCT	marginal summary	Moses was (under God) sovereign of the Jews, all his own time, though Aaron had the priesthood
+ch40	16	STRUCT	marginal summary	All spirits were subordinate to the spirit of Moses
+ch40	18	STRUCT	marginal summary	After Moses the sovereignty was in the high priest
+ch40	20	STRUCT	marginal summary	Of the sovereign power between the time of Joshua and of Saul
+ch40	22	STRUCT	marginal summary	Of the rights of the kings of Israel
+ch40	24	STRUCT	marginal summary	The practice of supremacy in religion was not in the time of the kings, according to the right thereof
+ch40	27	STRUCT	marginal summary	After the captivity the Jews had no settled commonwealth
+ch41	3	STRUCT	marginal summary	Three parts of the office of Christ
+ch41	5	STRUCT	marginal summary	His office as a redeemer
+ch41	7	STRUCT	marginal summary	Christ’s kingdom not of this world
+ch41	9	STRUCT	marginal summary	The end of Christ’s coming was to renew the covenant of the kingdom of God and to persuade the elect to embrace it, which was the second part of his office
+ch41	11	STRUCT	marginal summary	The preaching of Christ not contrary to the then law of the Jews nor of Caesar
+ch41	13	STRUCT	marginal summary	The third part of his office was to be king (under his father) of the elect
+ch41	15	STRUCT	marginal summary	Christ’s authority in the kingdom of God subordinate to his Father
+ch41	18	STRUCT	marginal summary	One and the same God is the person represented by Moses, and by Christ
+ch42	4	STRUCT	marginal summary	Of the Holy Spirit that fell on the apostles
+ch42	6	STRUCT	marginal summary	Of the Trinity
+ch42	9	STRUCT	marginal summary	The power ecclesiastical is but the power to teach
+ch42	11	STRUCT	marginal summary	An argument thereof, the power of Christ himself
+ch42	13	STRUCT	marginal summary	From the name of regeneration
+ch42	15	STRUCT	marginal summary	From the comparison of it, with fishing, leaven, seed
+ch42	17	STRUCT	marginal summary	From the nature of faith:
+ch42	19	STRUCT	marginal summary	From the authority Christ hath left to civil princes
+ch42	21	STRUCT	marginal summary	What Christians may do to avoid persecution
+ch42	23	STRUCT	marginal summary	Of martyrs
+ch42	27	STRUCT	marginal summary	Argument from the points of their commission
+ch42	29	STRUCT	marginal summary	To preach
+ch42	31	STRUCT	marginal summary	And teach
+ch42	33	STRUCT	marginal summary	To baptise;
+ch42	35	STRUCT	marginal summary	And to forgive and retain sins
+ch42	37	STRUCT	marginal summary	Of excommunication
+ch42	39	STRUCT	marginal summary	The use of excommunication without civil power
+ch42	42	STRUCT	marginal summary	Of no effect upon an apostate
+ch42	44	STRUCT	marginal summary	But upon the faithful only
+ch42	46	STRUCT	marginal summary	For what fault lieth excommunication
+ch42	48	STRUCT	marginal summary	Of persons liable to excommunication
+ch42	54	STRUCT	marginal summary	Of the interpreter of the Scriptures before civil sovereigns became Christians
+ch42	59	STRUCT	marginal summary	Of the power to make Scripture law
+ch42	61	STRUCT	marginal summary	Of the Ten Commandments
+ch42	63	STRUCT	marginal summary	Of the judicial and levitical law
+ch42	65	STRUCT	marginal summary	The second law
+ch42	68	STRUCT	marginal summary	The Old Testament, when made canonical
+ch42	73	STRUCT	marginal summary	Of the power of councils to make the Scripture law
+ch42	78	STRUCT	marginal summary	Of the right of constituting ecclesiastical officers in the time of the apostles
+ch42	81	STRUCT	marginal summary	Matthias made apostle by the congregation
+ch42	83	STRUCT	marginal summary	Paul and Barnabas made apostles by the church of Antioch
+ch42	86	STRUCT	marginal summary	What offices in the church are magisterial
+ch42	89	STRUCT	marginal summary	Ordination of teachers
+ch42	92	STRUCT	marginal summary	Ministers of the church, what
+ch42	95	STRUCT	marginal summary	And how chosen, what
+ch42	97	STRUCT	marginal summary	Of ecclesiastical revenue, under the law of Moses
+ch42	100	STRUCT	marginal summary	In our Saviour’s time, and after
+ch42	105	STRUCT	marginal summary	The civil sovereign being a Christian hath the right of appointing pastors
+ch42	110	STRUCT	marginal summary	The pastoral authority of sovereigns only is de jure divino, that of other pastors is jure civili
+ch42	112	STRUCT	marginal summary	Christian kings have power to execute all manner of pastoral function
+ch42	120	STRUCT	marginal summary	The civil sovereign if a Christian is head of the church in his own dominions
+ch42	123	STRUCT	marginal summary	Cardinal Bellarmine’s books de summo pontifice considered
+ch42	125	STRUCT	marginal summary	The first book
+ch42	130	STRUCT	marginal summary	The second book
+ch42	132	STRUCT	marginal summary	The third book
+ch42	135	STRUCT	marginal summary	The fourth book
+ch42	137	STRUCT	marginal summary	Texts for the infallibility of the pope’s judgement in points of faith
+ch42	142	STRUCT	marginal summary	Texts for the same in point of manners
+ch42	170	STRUCT	marginal summary	Of the pope’s temporal power
+ch43	3	STRUCT	marginal summary	The difficulty of obeying God and man both at once
+ch43	5	STRUCT	marginal summary	Is none to them that distinguish between what is and what is not necessary to salvation
+ch43	7	STRUCT	marginal summary	All that is necessary to salvation is contained in faith and obedience
+ch43	9	STRUCT	marginal summary	What obedience is necessary;
+ch43	11	STRUCT	marginal summary	And to what laws
+ch43	13	STRUCT	marginal summary	In the faith of a Christian, who is the person believed
+ch43	15	STRUCT	marginal summary	The causes of Christian faith
+ch43	17	STRUCT	marginal summary	Faith comes by hearing
+ch43	22	STRUCT	marginal summary	Proved from the scope of the evangelists
+ch43	24	STRUCT	marginal summary	From the sermons of the apostles:
+ch43	26	STRUCT	marginal summary	From the easiness of the doctrine:
+ch43	28	STRUCT	marginal summary	From formal and clear texts
+ch43	30	STRUCT	marginal summary	From that it is the foundation of all other articles
+ch43	33	STRUCT	marginal summary	In what sense other articles may be called necessary
+ch43	35	STRUCT	marginal summary	That faith and obedience are both of them necessary to salvation
+ch43	37	STRUCT	marginal summary	What each of them contributes thereunto
+ch43	40	STRUCT	marginal summary	Obedience to God and to the civil sovereign not inconsistent
+ch43	42	STRUCT	marginal summary	Or infidel
+ch44	3	STRUCT	marginal summary	The kingdom of darkness, what
+ch44	5	STRUCT	marginal summary	The church not yet fully freed of darkness
+ch44	7	STRUCT	marginal summary	Four causes of spiritual darkness
+ch44	9	STRUCT	marginal summary	Errors from misinterpreting the Scriptures, concerning the kingdom of God
+ch44	11	STRUCT	marginal summary	As that the kingdom of God is the present church
+ch44	13	STRUCT	marginal summary	And that the pope is his vicar general
+ch44	15	STRUCT	marginal summary	And that the pastors are the clergy
+ch44	20	STRUCT	marginal summary	Error from mistaking consecration for conjuration
+ch44	22	STRUCT	marginal summary	Incantation in the ceremonies of baptism
+ch44	24	STRUCT	marginal summary	In marriage, in visitation of the sick, and in consecration of places
+ch44	26	STRUCT	marginal summary	Errors from mistaking eternal life and everlasting death
+ch44	29	STRUCT	marginal summary	As the doctrine of purgatory and exorcisms, and invocation of saints
+ch44	31	STRUCT	marginal summary	The texts alleged for the doctrines aforementioned have been answered before
+ch44	33	STRUCT	marginal summary	Answer to the text on which Beza infereth
+ch44	35	STRUCT	marginal summary	Explication of the place in Mark 9:1
+ch44	37	STRUCT	marginal summary	Abuse of some other texts in defence of the power of the pope
+ch44	39	STRUCT	marginal summary	The manner of consecrations in the Scripture was without exorcisms
+ch44	41	STRUCT	marginal summary	The immortality of man’s soul, not proved by Scripture to be of nature, but of grace
+ch44	48	STRUCT	marginal summary	Eternal torments, what
+ch44	50	STRUCT	marginal summary	Answer of the texts alleged for purgatory
+ch44	53	STRUCT	marginal summary	Places of the New Testament for purgatory answered
+ch44	56	STRUCT	marginal summary	Baptism for the dead, how understood
+ch45	3	STRUCT	marginal summary	The original of daemonology
+ch45	6	STRUCT	marginal summary	What were the daemons of the ancients
+ch45	8	STRUCT	marginal summary	How that doctrine was spread
+ch45	10	STRUCT	marginal summary	Why our Saviour controlled it not
+ch45	12	STRUCT	marginal summary	The Scriptures do not teach that spirits are incorporeal
+ch45	16	STRUCT	marginal summary	The power of casting out devils, not the same it was in the primitive church
+ch45	18	STRUCT	marginal summary	Another relic of gentilism, worshipping images, left in the church, not brought into it
+ch45	20	STRUCT	marginal summary	Answer to certain seeming texts for images
+ch45	22	STRUCT	marginal summary	What is worship
+ch45	24	STRUCT	marginal summary	Distinction between divine and civil worship
+ch45	26	STRUCT	marginal summary	An image what phantasms
+ch45	29	STRUCT	marginal summary	Fictions; material images
+ch45	33	STRUCT	marginal summary	Idolatry, what
+ch45	41	STRUCT	marginal summary	Scandalous worship of images
+ch45	46	STRUCT	marginal summary	Answer to the argument from the cherubins and brazen serpent
+ch45	48	STRUCT	marginal summary	Painting of fancies no idolatry: abusing them to religious worship is
+ch45	51	STRUCT	marginal summary	How idolatry was left in the church
+ch45	53	STRUCT	marginal summary	Canonizing of saints
+ch45	55	STRUCT	marginal summary	The name of pontifex
+ch45	57	STRUCT	marginal summary	Procession of images
+ch45	59	STRUCT	marginal summary	Wax candles, and torches lighted
+ch46	3	STRUCT	marginal summary	What philosophy is
+ch46	5	STRUCT	marginal summary	Prudence no part of philosophy
+ch46	7	STRUCT	marginal summary	No false doctrine is part of philosophy
+ch46	11	STRUCT	marginal summary	Nor learning taken upon credit of authors
+ch46	13	STRUCT	marginal summary	Of the beginnings and progress of philosophy
+ch46	15	STRUCT	marginal summary	Of the schools of philosophy amongst the Athenians
+ch46	19	STRUCT	marginal summary	Of the schools of the Jews
+ch46	21	STRUCT	marginal summary	The school of Grecians unprofitable
+ch46	23	STRUCT	marginal summary	The schools of the Jews unprofitable
+ch46	25	STRUCT	marginal summary	University what it is
+ch46	27	STRUCT	marginal summary	Errors brought into religion from Aristotle’s metaphysics
+ch46	29	STRUCT	marginal summary	Errors concerning abstract essences
+ch46	37	STRUCT	marginal summary	Nunc-stans
+ch46	39	STRUCT	marginal summary	One body in many places and many bodies in one place at once
+ch46	41	STRUCT	marginal summary	Absurdities in natural philosophy, as gravity the cause of heaviness
+ch46	43	STRUCT	marginal summary	Quantity put into body already made
+ch46	45	STRUCT	marginal summary	Pouring in of souls
+ch46	47	STRUCT	marginal summary	Ubiquity of apparition
+ch46	49	STRUCT	marginal summary	Will, the cause of willing
+ch46	51	STRUCT	marginal summary	Ignorance an occult cause
+ch46	54	STRUCT	marginal summary	One makes the things incongruent, another the incongruity
+ch46	56	STRUCT	marginal summary	Private appetite the rule of public good:
+ch46	58	STRUCT	marginal summary	And that lawful marriage is unchastity
+ch46	61	STRUCT	marginal summary	And that all government but popular is tyranny
+ch46	63	STRUCT	marginal summary	That not men, but law governs
+ch46	65	STRUCT	marginal summary	Laws over the conscience
+ch46	67	STRUCT	marginal summary	Private interpretation of law
+ch46	70	STRUCT	marginal summary	Language of school divines
+ch46	72	STRUCT	marginal summary	Errors from tradition
+ch46	74	STRUCT	marginal summary	Suppression of reason
+ch47	3	STRUCT	marginal summary	He that receiveth benefit by a fact is presumed to be the author
+ch47	5	STRUCT	marginal summary	That the church militant is the kingdom of God was first taught by the Church of Rome
+ch47	8	STRUCT	marginal summary	And maintained also by the presbytery
+ch47	10	STRUCT	marginal summary	Infallibility
+ch47	12	STRUCT	marginal summary	Subjection of bishops
+ch47	14	STRUCT	marginal summary	Exemptions of the clergy
+ch47	16	STRUCT	marginal summary	The names of sacerdotes and sacrifices
+ch47	18	STRUCT	marginal summary	The sacramentation of marriage
+ch47	20	STRUCT	marginal summary	The single life of priests
+ch47	22	STRUCT	marginal summary	Auricular confession
+ch47	24	STRUCT	marginal summary	Canonization of saints and declaring of martyrs
+ch47	26	STRUCT	marginal summary	Transubstantiation, penance, absolution
+ch47	28	STRUCT	marginal summary	Purgatory indulgences, external works
+ch47	30	STRUCT	marginal summary	Daemonology and exorcism
+ch47	32	STRUCT	marginal summary	School divinity
+ch47	34	STRUCT	marginal summary	The authors of spiritual darkness, who they be
+ch47	40	STRUCT	marginal summary	Comparison of the papacy with the kingdom of fairies

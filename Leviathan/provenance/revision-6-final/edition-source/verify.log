@@ -1,0 +1,4 @@
+Counter({'Retain': 502, 'Restore': 72, 'Layout': 72, 'Footnote': 70, 'Greek': 52, 'Style': 10, 'Already resolved': 6, 'Open': 4, 'Emend': 1, 'Linked': 1})
+257 image-linked rows
+Matched 790 unique IDs and 70 note targets, return links, labels and reference texts. All previous IDs survive.
+Changed blocks 136

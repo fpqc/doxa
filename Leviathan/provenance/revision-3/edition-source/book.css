@@ -1,0 +1,51 @@
+body { margin: 0 5%; font-family: serif; line-height: 1.48; }
+section { max-width: 35em; margin: 0 auto; }
+h1, h2, header, .number, .salute { break-after: avoid; page-break-after: avoid; hyphens: none; }
+h1, h2 { text-wrap: balance; font-weight: normal; }
+h1 { font-size: 1.48em; line-height: 1.38; margin: 2.4em auto 1.8em; text-align: center; letter-spacing: .01em; }
+header { margin: 2.7em auto 2.2em; text-align: center; }
+header h1 { margin: .9em auto; }
+header:after { content: ""; display: block; width: 3.8em; border-top: .2em double; margin: 1.4em auto 0; }
+.number, nav h1 { font-family: sans-serif; font-size: .82em; letter-spacing: .19em; font-weight: bold; }
+h2 { margin: 1.1em 0 .28em; font-size: .93em; line-height: 1.28; font-style: italic; }
+p { margin: 0; orphans: 2; widows: 2; }
+p + p { text-indent: 1.25em; }
+header + p:first-letter, h1 + p:first-letter { font-size: 1.55em; line-height: 1; }
+.salute { font-size: .92em; letter-spacing: .08em; margin-bottom: 1em; }
+.salute + p, footer p { text-indent: 0; }
+footer { margin: 2.5em auto 1em; font-size: .92em; text-align: center; }
+footer p { text-align: right; }
+footer p:last-child { margin-top: 1em; }
+.title, .part { margin-top: 18%; }
+.title h1 { font-size: 1.85em; letter-spacing: .09em; }
+.title p { max-width: 23em; margin: 0 auto; font-size: .9em; line-height: 1.8; letter-spacing: .055em; }
+.author { text-align: center; font-size: 1.15em; font-style: italic; }
+.author + footer { max-width: 20em; margin-top: 17%; }
+blockquote[lang], blockquote:lang(la) { margin: 1.25em 5%; font-style: italic; }
+blockquote:lang(la) p { padding-left: 1em; text-indent: -1em; }
+.taxonomy { margin: 1.4em auto; font-size: .95em; }
+.taxonomy ol, nav ol { list-style: none; padding: 0; margin: 0; }
+.taxonomy ol ol { padding-left: .62em; border-left: 1px solid; }
+.taxonomy li { margin-top: .65em; }
+.taxonomy .discipline { display: block; letter-spacing: .01em; font-size: .9em; }
+nav ol li { margin: 1em 0; }
+nav ol ol { margin-left: 1em; font-size: .94em; }
+nav ol ol li { margin: .6em 0; }
+nav a { color: inherit; text-decoration: none; }
+nav > ol > li > a { font-weight: bold; }
+[hidden] { display: none; }
+ol.plan { list-style: none; padding-left: 1.25em; } .plan li { margin-bottom: .45em; }
+
+blockquote:lang(en) { margin: 1.1em 4%; }
+blockquote:lang(en) p + p { text-indent: 1em; }
+span:lang(la) { font-style: italic; }
+.summary { text-align: start; break-after: avoid; page-break-after: avoid; }
+.summary + p { text-indent: 0; }
+.number { text-transform: uppercase; }
+.title h1 { font-size: 2.15em; letter-spacing: .05em; }
+.title p { font-size: 1em; letter-spacing: .02em; }
+.taxonomy .discipline { font-style: italic; font-weight: normal; }
+@media (min-width: 52em) {
+ section { max-width: 34em; }
+ .summary { margin-left: -1.4em; }
+}

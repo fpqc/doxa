@@ -1,0 +1,13 @@
+elements Counter({'p': 1388, 'li': 793, 'section': 769, 'a': 750, 'q': 718, 'h2': 698, 'span': 99, 'ol': 71, 'dfn': 60, 'html': 57, 'head': 57, 'title': 57, 'link': 57, 'body': 57, 'h1': 57, 'header': 52, 'blockquote': 19, 'footer': 3, 'cite': 1, 'h3': 1, 'nav': 1})
+language Counter({'la': 88, None: 8, 'grc': 3})
+nested q 0
+chapters 47
+emendations.tsv 338 Counter({'reading': 226, 'omission': 92, 'citation': 8, 'deletion': 7, 'Greek': 3, 'boundary': 2}) 74
+modernization.tsv 139 Counter({'style': 70, 'contextual': 47, 'boundary': 22}) 0
+revision-diff 475
+word-diff 45863
+G 213449 [1, 6]
+R5 212955 [1, 6]
+A 213549 [1, 6]
+B 213549 [1, 6]
+74c963d0f3c1a8efc54096d5ec923533f6ca415783613967517cf742968205c8

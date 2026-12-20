@@ -1,0 +1,37 @@
+{
+  "revision-diff": {
+    "PAREN": 540,
+    "PUNC": 456,
+    "CAPS": 80,
+    "COMP": 11,
+    "ORTH": 18,
+    "TYPO": 35,
+    "ORTH-C": 2
+  },
+  "word-diff": {
+    "CAPS": 25957,
+    "ORTH": 9943,
+    "COMP": 974,
+    "ORTH-C": 583,
+    "PUNC": 6996,
+    "PAREN": 944,
+    "ABBR": 56,
+    "TYPO": 107,
+    "CORR": 2
+  },
+  "r3-to-r5": {
+    "PUNC": 1938,
+    "PAREN": 540,
+    "COMP": 78,
+    "CAPS": 227,
+    "ORTH": 56,
+    "TYPO": 35,
+    "CORR": 2,
+    "ORTH-C": 2
+  },
+  "review-diff": {
+    "PUNC": 72,
+    "CAPS": 8,
+    "PAREN": 6
+  }
+}

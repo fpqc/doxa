@@ -1,0 +1,24 @@
+{
+  "revision-diff": {
+    "CAPS": 31028,
+    "ORTH-C": 111,
+    "PUNC": 6139,
+    "COMP": 22,
+    "ABBR": 58,
+    "ORTH": 258,
+    "PAREN": 393,
+    "TYPO": 84,
+    "CORR": 21
+  },
+  "word-diff": {
+    "CAPS": 26049,
+    "ORTH": 9928,
+    "COMP": 898,
+    "ORTH-C": 587,
+    "PUNC": 5479,
+    "ABBR": 59,
+    "PAREN": 410,
+    "TYPO": 83,
+    "CORR": 21
+  }
+}

@@ -1,0 +1,10 @@
+__pycache__/
+build/
+# Download caches for the historical sources. See fingerprints.tsv.
+provenance/revision-6/edition-source/0.html
+provenance/revision-6/edition-source/3.html
+provenance/revision-6/edition-source/mo.epub
+provenance/revision-6/edition-source/ox.epub
+provenance/revision-6/edition-source/mo.pdf
+provenance/revision-6/edition-source/ox.pdf
+provenance/revision-6/edition-source/si.pdf

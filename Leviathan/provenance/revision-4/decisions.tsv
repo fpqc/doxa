@@ -1,0 +1,1705 @@
+section	block	R3_offset	before	after	reason
+dedication	3	338	,		paired conjunction
+introduction	8	518	thy self	thyself	lexical compound
+introduction	8	747	,		content clause
+introduction	8	1674	;	,	concession
+introduction	9	191	,		binary coordination
+introduction	9	305	;	,	concession
+ch01	4	52	; (f	. (F	local reading
+ch01	4	97	,		local reading
+ch01	6	143	;	,	local reading
+ch01	6	238	, and other strings,	 and other strings	local reading
+ch01	6	435		,	local reading
+ch01	6	542	;		local reading
+ch01	6	585	,		local reading
+ch01	6	786	,		local reading
+ch01	6	962	diversly	diversely	house spelling
+ch01	6	1026	,		local reading
+ch01	6	1731	;	,	concession
+ch01	7	192	,		local reading
+ch01	7	405	,		local reading
+ch01	7	791	:	;	continuative colon
+ch02	3	392	:	;	continuative colon
+ch02	4	182	:	;	continuative colon
+ch02	4	288	;	,	parallel clauses
+ch02	6	601	;	,	concession
+ch02	7	36	,		predicate cohesion
+ch02	7	169	,		paired conjunction
+ch02	9	956	,		content clause
+ch02	9	1094	,		content clause
+ch02	12	46	, from his waking thoughts,	 from his waking thoughts	local reading
+ch02	12	299	,		shared predicate
+ch02	12	814	:	;	continuative colon
+ch02	12	1182	:	;	continuative colon
+ch02	13	956	,		comparison or purpose
+ch02	16	132	,		predicate cohesion
+ch02	16	537	:	;	continuative colon
+ch03	4	474	:	;	continuative colon
+ch03	4	673	,		prepositional complement
+ch03	4	723	,		degree
+ch03	6	42	,		predicate cohesion
+ch03	6	431	,		paired conjunction
+ch03	6	1224	:	;	continuative colon
+ch03	8	233	,		degree
+ch03	10	126	:	;	continuative colon
+ch03	13	1173	;	,	concession
+ch03	13	1517	: f	. F	independent rationale
+ch03	15	154	:	;	continuative colon
+ch03	15	383	:	;	continuative colon
+ch03	18	87	;	,	parallel clauses
+ch03	20	21	,		predicate cohesion
+ch03	20	562	,		paired conjunction
+ch03	20	932	,		integrated complement
+ch03	20	960	: f	. F	independent rationale
+ch04	7	233		,	local reading
+ch04	7	883		,	paired aside
+ch04	7	890	,		predicate cohesion
+ch04	12	94	:	;	continuative colon
+ch04	12	378	,		predicate cohesion
+ch04	13	100	:	;	continuative colon
+ch04	14	106	:	;	continuative colon
+ch04	15	263	,		integrated complement
+ch04	17	518	:	;	continuative colon
+ch04	19	1111	:	;	continuative colon
+ch04	19	1590	:	;	continuative colon
+ch04	19	1636	;	,	parallel clauses
+ch04	19	1770	,		paired conjunction
+ch04	19	1926	:	;	continuative colon
+ch04	21	345	:	;	continuative colon
+ch04	21	616	:	;	continuative colon
+ch04	21	854	diversly	diversely	house spelling
+ch04	24	218	:	;	continuative colon
+ch04	24	346	:	;	continuative colon
+ch04	25	95	: f	. F	independent rationale
+ch04	25	100	,		local reading
+ch04	25	140	,		predicate cohesion
+ch04	25	265	,		predicate cohesion
+ch04	32	603	,		predicate cohesion
+ch04	32	790	f	F	local reading
+ch04	32	920	,		integrated complement
+ch04	34	223	,		integrated complement
+ch04	37	339	;	,	subordination
+ch04	37	487	;	,	concession
+ch04	37	1166	:	;	continuative colon
+ch05	4	836	;	,	parallel clauses
+ch05	8	197	,		predicate cohesion
+ch05	8	356	:	;	continuative colon
+ch05	8	915	:	;	continuative colon
+ch05	8	1034	,		integrated complement
+ch05	10	72	,		binary coordination
+ch05	12	719	;	,	concession
+ch05	17	147	diversly	diversely	house spelling
+ch05	18	222	any thing	anything	indefinite pronoun
+ch05	24	299	,		paired conjunction
+ch05	27	95	:	;	continuative colon
+ch05	27	316	;	,	concession
+ch05	27	751	:	;	continuative colon
+ch05	29	244	,		local reading
+ch05	29	279	,		predicate cohesion
+ch05	29	326	,		predicate cohesion
+ch05	31	2	,		local reading
+ch05	31	35	,		predicate cohesion
+ch05	31	52	,		local reading
+ch05	31	123	;	,	concession
+ch05	33	1012	:	;	continuative colon
+ch06	4	792	,		local reading
+ch06	4	864	;	,	local reading
+ch06	6	200		,	reformulation
+ch06	6	725	:	;	continuative colon
+ch06	6	806	;	,	supplementary relative
+ch06	10	279	;		paired conjunction
+ch06	11	69	;	,	local reading
+ch06	11	203	,		local reading
+ch06	12	4		,	local reading
+ch06	13	72	,		local reading
+ch06	13	108	:	;	continuative colon
+ch06	14	8	 turpe; delightful profitable; unpleasant	, turpe; delightful, profitable; unpleasant,	local reading
+ch06	15	254	,		local reading
+ch06	15	631	,		integrated complement
+ch06	15	759		,	reformulation
+ch06	16	7		,	local reading
+ch06	18	8		,	local reading
+ch06	19	75	,		local reading
+ch06	19	104	,		local reading
+ch06	19	204	,		predicate cohesion
+ch06	21	46	 pain	, pain,	local reading
+ch06	22	514	:	;	continuative colon
+ch06	23	190	diversly	diversely	house spelling
+ch06	37	57		,	local reading
+ch06	42	59		,	reformulation
+ch06	44	90		,	local reading
+ch06	45	145	;		paired conjunction
+ch06	46	8		,	local reading
+ch06	47	112	p	P	local reading
+ch06	47	134	;	,	subordination
+ch06	47	269	every one	everyone	indefinite pronoun
+ch06	49	5		,	local reading
+ch06	49	230	:	;	continuative colon
+ch06	49	390	;		dependent cause
+ch06	49	444	;	,	subordination
+ch06	52	12		,	local reading
+ch06	53	16		,	local reading
+ch06	53	128	,		degree
+ch06	53	198	:	;	continuative colon
+ch06	53	315	,		integrated adverb
+ch06	54	5		,	local reading
+ch06	56	222	:	;	continuative colon
+ch06	58	9		,	local reading
+ch06	58	192	:	;	continuative colon
+ch06	60	95	:	;	continuative colon
+ch06	62	72	,		predicate cohesion
+ch06	64	445	,		integrated complement
+ch06	64	669	,		predicate cohesion
+ch06	64	819	;	,	concession
+ch06	67	55	,		predicate cohesion
+ch06	67	267	:	;	continuative colon
+ch06	67	1024	:	;	continuative colon
+ch06	68	90	:	;	continuative colon
+ch07	3	95	,		paired conjunction
+ch07	5	802	;	,	parallel clauses
+ch07	5	869	,		binary coordination
+ch07	6	23	,		predicate cohesion
+ch07	6	324	,		binary coordination
+ch07	6	387	:	;	continuative colon
+ch07	8	575		,	reformulation
+ch07	10	343	,		degree
+ch07	10	449	,		paired conjunction
+ch07	10	693	:	;	continuative colon
+ch07	10	1030	:	;	continuative colon
+ch07	11	356	:	;	continuative colon
+ch07	12	1007	,		binary coordination
+ch08	4	209	,		predicate cohesion
+ch08	6	114	: f	. F	independent rationale
+ch08	8	131	:	;	continuative colon
+ch08	8	192	:	;	continuative colon
+ch08	8	912	:	;	continuative colon
+ch08	8	1148	:	;	continuative colon
+ch08	8	2037	:	;	continuative colon
+ch08	8	2255	:	;	continuative colon
+ch08	9	134	:	;	continuative colon
+ch08	9	170	;		dependent cause
+ch08	13	343	,		predicate cohesion
+ch08	15	351	:	;	continuative colon
+ch08	15	782	:	;	continuative colon
+ch08	15	935	:	;	continuative colon
+ch08	17	407	,		degree
+ch08	17	571	every one	everyone	indefinite pronoun
+ch08	17	646	,		predicate cohesion
+ch08	22	57	:	;	continuative colon
+ch08	22	537	;		paired conjunction
+ch08	23	196		,	reformulation
+ch08	25	13	,		integrated adverb
+ch08	25	140	,		degree
+ch08	25	175	;	,	concession
+ch08	25	702	,		predicate cohesion
+ch08	29	51	,		predicate cohesion
+ch08	31	312	,		predicate cohesion
+ch08	32	787	;	,	concession
+ch08	34	35	,		integrated complement
+ch08	34	67	,		predicate cohesion
+ch08	34	242	,		predicate cohesion
+ch08	34	400	: f	. F	independent rationale
+ch08	34	428	,		local reading
+ch08	34	749	,		content clause
+ch08	34	773	,		predicate cohesion
+ch08	35	380	:	;	continuative colon
+ch08	35	493		,	reformulation
+ch08	36	423	:	;	continuative colon
+ch08	36	2014	:	;	continuative colon
+ch08	36	2837	,		predicate cohesion
+ch08	36	3847	:	;	continuative colon
+ch08	36	4305	,		local reading
+ch08	36	4376	,		predicate cohesion
+ch08	39	259	,		degree
+ch08	39	2130	moveable	movable	house spelling
+ch09	3	164	,		integrated complement
+ch09	3	263	:	;	continuative colon
+ch10	7	114	;	,	subordination
+ch10	14	94	: f	. F	independent rationale
+ch10	17	28	;		dependent cause
+ch10	17	64	,		integrated adverb
+ch10	18	195		,	reformulation
+ch10	18	211	;	,	concession
+ch10	20	132	:	;	continuative colon
+ch10	39	158	,		predicate cohesion
+ch10	39	191	,		infinitive
+ch10	41	644	:	;	continuative colon
+ch10	42	55	,		predicate cohesion
+ch10	44	227	,		predicate cohesion
+ch10	44	334	,		predicate cohesion
+ch10	45	236	: f	. F	independent rationale
+ch10	46	108	,		predicate cohesion
+ch10	50	47	,		predicate cohesion
+ch10	51	459	,		degree
+ch10	52	184	,		paired conjunction
+ch10	53	665	:	;	continuative colon
+ch10	53	767	:	;	continuative colon
+ch10	54	1345	recompence	recompense	house spelling
+ch10	56	1169	,		predicate cohesion
+ch10	56	1378	,		predicate cohesion
+ch10	56	1516	:	;	continuative colon
+ch10	56	1631	:	;	continuative colon
+ch10	56	1654	,		predicate cohesion
+ch10	58	216	,		predicate cohesion
+ch11	4	319	,		content clause
+ch11	4	1060	,		paired conjunction
+ch11	6	323	:	;	continuative colon
+ch11	6	575	:	;	continuative colon
+ch11	14	75	: f	. F	independent rationale
+ch11	16	402	:	;	continuative colon
+ch11	18	543	:	;	continuative colon
+ch11	18	790	: f	. F	independent rationale
+ch11	22	76	: f	. F	independent rationale
+ch11	31	358	,		predicate cohesion
+ch11	32	83	,		degree
+ch11	32	128	: f	. F	independent rationale
+ch11	32	201	vigor	vigour	house spelling
+ch11	37	138	;		paired conjunction
+ch11	37	211	: f	. F	independent rationale
+ch11	37	243	,		predicate cohesion
+ch11	38	219	:	;	continuative colon
+ch11	41	171	: f	. F	independent rationale
+ch11	41	243	,		content clause
+ch11	43	101	: f	. F	independent rationale
+ch11	48	693	,		integrated complement
+ch11	48	701	every one	everyone	indefinite pronoun
+ch12	10	585	;		paired conjunction
+ch12	13	235	,		paired conjunction
+ch12	13	587	,		prepositional complement
+ch12	13	1172	:	;	continuative colon
+ch12	13	1266	,		paired conjunction
+ch12	15	1023	:	;	continuative colon
+ch12	15	1038	,		integrated adverb
+ch12	17	482	:	;	continuative colon
+ch12	19	92	,		integrated complement
+ch12	23	353	,		predicate cohesion
+ch12	25	218	:	;	continuative colon
+ch12	25	684	,		predicate cohesion
+ch12	25	778	,		predicate cohesion
+ch12	29	66	,		predicate cohesion
+ch12	32	91		,	reformulation
+ch12	32	492	:	;	continuative colon
+ch12	32	1342	,		degree
+ch12	33	514	,		predicate cohesion
+ch12	33	1110	,		binary coordination
+ch12	33	1758	;	,	supplementary relative
+ch12	34	678	:	;	continuative colon
+ch12	34	794	:	;	continuative colon
+ch12	34	1695	;	,	concession
+ch12	36	228	;		paired conjunction
+ch12	36	321	,		predicate cohesion
+ch12	36	413	,		predicate cohesion
+ch12	36	480	:	;	continuative colon
+ch12	36	741	:	;	continuative colon
+ch12	38	124	,		binary coordination
+ch12	39	30	,		predicate cohesion
+ch12	41	170	: f	. F	independent rationale
+ch12	41	229	:	;	continuative colon
+ch12	43	89	,		degree
+ch12	43	448	,		degree
+ch12	46	59	,		predicate cohesion
+ch12	46	311	,		integrated complement
+ch12	46	558	;	,	parallel clauses
+ch12	49	661	:	;	continuative colon
+ch12	49	827	,		degree
+ch13	4	436	,		local reading
+ch13	4	570	,		predicate cohesion
+ch13	4	696		,	reformulation
+ch13	4	1002	: f	. F	independent rationale
+ch13	6	29	,		local reading
+ch13	6	335	,		local reading
+ch13	6	391	,		content clause
+ch13	6	467	;	,	subordination
+ch13	6	607	,		local reading
+ch13	6	661	,		paired conjunction
+ch13	7	15		,	local reading
+ch13	8	253	:	;	continuative colon
+ch13	9	237	:	;	continuative colon
+ch13	9	395	,		predicate cohesion
+ch13	11	354	,		paired conjunction
+ch13	12	44	every one	everyone	indefinite pronoun
+ch13	12	62	every one	everyone	indefinite pronoun
+ch13	13	345	:	;	continuative colon
+ch13	16	161	:	;	continuative colon
+ch13	16	1106	:	;	continuative colon
+ch13	17	149	:	;	continuative colon
+ch13	18	111	;	,	concession
+ch13	20	67	;		following explanation
+ch14	10	108	every one	everyone	indefinite pronoun
+ch14	10	126	every one	everyone	indefinite pronoun
+ch14	10	151	every one	everyone	indefinite pronoun
+ch14	14	451	;	,	parallel clauses
+ch14	14	589	any one	anyone	indefinite pronoun
+ch14	14	596	,		local reading
+ch14	16	319	:	;	continuative colon
+ch14	18	19	,		local reading
+ch14	18	51	;		paired conjunction
+ch14	18	107	;	,	subordination
+ch14	18	182	;	,	local reading
+ch14	18	421	,		shared predicate
+ch14	18	750	,		integrated complement
+ch14	18	979	,		integrated complement
+ch14	18	1104	,		predicate cohesion
+ch14	18	1122	,		local reading
+ch14	20	56	;	,	local reading
+ch14	20	210	:	;	continuative colon
+ch14	20	401	,		local reading
+ch14	20	477	,		integrated complement
+ch14	20	575	,		local reading
+ch14	20	981	,		local reading
+ch14	20	1000	or	of	correction
+ch14	20	1022	,		predicate cohesion
+ch14	20	1201	,		local reading
+ch14	23	282	:	;	continuative colon
+ch14	25	232	,		binary coordination
+ch14	29	61	,		predicate cohesion
+ch14	31	184	:	;	continuative colon
+ch14	33	70	,		predicate cohesion
+ch14	33	699		,	reformulation
+ch14	33	947	:	;	continuative colon
+ch14	34	364	,		predicate cohesion
+ch14	34	425	: f	. F	independent rationale
+ch14	36	336	;	,	concession
+ch14	36	1826	;	,	subordination
+ch14	39	211	,		predicate cohesion
+ch14	46	119	,		paired conjunction
+ch14	48	35	,		predicate cohesion
+ch14	53	972	:	;	continuative colon
+ch14	55	96	,		predicate cohesion
+ch14	55	137	:	;	continuative colon
+ch14	59	172	:	;	continuative colon
+ch14	59	571	:	;	continuative colon
+ch14	59	949	:	;	continuative colon
+ch14	59	1019	: f	. F	independent rationale
+ch14	61	1494	,		predicate cohesion
+ch14	61	1572	,		predicate cohesion
+ch14	61	1941	every one	everyone	indefinite pronoun
+ch14	63	121	:	;	continuative colon
+ch14	63	275	;	,	concession
+ch14	63	397	,		predicate cohesion
+ch14	63	427	:	;	continuative colon
+ch15	4	84	,		degree
+ch15	6	287	:	;	continuative colon
+ch15	6	399	,		predicate cohesion
+ch15	7	273	;	,	concession
+ch15	7	765	recompence	recompense	house spelling
+ch15	7	811	:	;	continuative colon
+ch15	7	1418	:	;	continuative colon
+ch15	9	612	:	;	continuative colon
+ch15	9	1917	;		following explanation
+ch15	10	204	:	;	continuative colon
+ch15	10	1056	every one	everyone	indefinite pronoun
+ch15	10	1118	any one	anyone	indefinite pronoun
+ch15	10	1135	:	;	continuative colon
+ch15	15	180	:	;	continuative colon
+ch15	17	406	,		predicate cohesion
+ch15	17	479	:	;	continuative colon
+ch15	17	498	,		predicate cohesion
+ch15	17	732	,		binary coordination
+ch15	17	823	:	;	continuative colon
+ch15	20	277		,	reformulation
+ch15	20	312	:	;	continuative colon
+ch15	24	523	:	;	continuative colon
+ch15	24	553	,		predicate cohesion
+ch15	24	960	,		predicate cohesion
+ch15	25	234	:	;	continuative colon
+ch15	27	43	;	,	parallel clauses
+ch15	27	127	:	;	continuative colon
+ch15	27	412	;		dependent cause
+ch15	29	161	,		content clause
+ch15	29	917	,		paired conjunction
+ch15	29	1182	,		integrated complement
+ch15	33	600	,		predicate cohesion
+ch15	33	702	;	,	supplementary relative
+ch15	37	599	;	,	supplementary relative
+ch15	37	633	;		paired conjunction
+ch15	37	763	:	;	continuative colon
+ch15	41	249	,		predicate cohesion
+ch15	48	116	,		predicate cohesion
+ch15	55	122	:	;	continuative colon
+ch15	62	661	,		local reading
+ch15	62	676	,		predicate cohesion
+ch15	64	150	:	;	continuative colon
+ch15	65	40	,		predicate cohesion
+ch15	69	110	,		predicate cohesion
+ch15	71	324	:	;	continuative colon
+ch15	71	701	,		shared predicate
+ch15	71	927	:	;	continuative colon
+ch15	71	1448	;	,	concession
+ch15	72	233	,		integrated complement
+ch16	6	71	:	;	continuative colon
+ch16	8	293	:	;	continuative colon
+ch16	8	592	,		predicate cohesion
+ch16	8	847	diversly	diversely	house spelling
+ch16	10	426	;	,	parallel clauses
+ch16	10	548	:	;	continuative colon
+ch16	15	179	: f	. F	independent rationale
+ch16	15	231	;	,	concession
+ch16	15	250	:	;	continuative colon
+ch16	17	199	,		predicate cohesion
+ch16	17	221	: f	. F	independent rationale
+ch16	19	265	:	;	continuative colon
+ch16	19	410	,		integrated adverb
+ch16	21	63	,		predicate cohesion
+ch16	23	36	,		predicate cohesion
+ch16	23	135	,		predicate cohesion
+ch16	23	361	:	;	continuative colon
+ch16	25	521	,		predicate cohesion
+ch16	27	347	:	;	continuative colon
+ch16	28	0	Every one	Everyone	indefinite pronoun
+ch16	31	78	,		predicate cohesion
+ch16	33	538	,		predicate cohesion
+ch16	33	699	,		predicate cohesion
+ch16	36	156	,		integrated complement
+ch16	36	344	,		predicate cohesion
+ch17	6	433	every one	everyone	indefinite pronoun
+ch17	6	992		,	reformulation
+ch17	6	1105	;	,	parallel clauses
+ch17	10	222	,		paired conjunction
+ch17	12	279	;	,	concession
+ch17	15	348	:	;	continuative colon
+ch17	20	220	: f	. F	independent rationale
+ch17	21	105	:	;	continuative colon
+ch17	23	538	every one	everyone	indefinite pronoun
+ch17	27	93	every one	everyone	indefinite pronoun
+ch17	28	37	,		predicate cohesion
+ch17	28	476	,		predicate cohesion
+ch18	4	89	every one	everyone	indefinite pronoun
+ch18	4	104	every one	everyone	indefinite pronoun
+ch18	4	281	every one	everyone	indefinite pronoun
+ch18	4	409	,		binary coordination
+ch18	7	87	,		binary coordination
+ch18	8	414	,		integrated adverb
+ch18	8	642	: f	. F	independent rationale
+ch18	8	910	:	;	continuative colon
+ch18	8	1308	:	;	continuative colon
+ch18	8	1912	,		paired conjunction
+ch18	10	418	,		predicate cohesion
+ch18	10	657	:	;	continuative colon
+ch18	10	1829	,		binary coordination
+ch18	12	433	:	;	continuative colon
+ch18	12	713	,		paired conjunction
+ch18	14	312	,		predicate cohesion
+ch18	14	372	:	;	continuative colon
+ch18	15	32	,		predicate cohesion
+ch18	18	178	,		binary coordination
+ch18	20	575	;	,	concession
+ch18	22	216	:	;	continuative colon
+ch18	22	387	:	;	continuative colon
+ch18	36	308	: f	. F	independent rationale
+ch18	38	129	,		integrated complement
+ch18	39	316	;	,	parallel clauses
+ch18	39	447	;	,	concession
+ch18	41	144	,		binary coordination
+ch18	41	694	,		predicate cohesion
+ch18	41	935	:	;	continuative colon
+ch18	41	1116	vigor	vigour	house spelling
+ch18	41	1479		,	reformulation
+ch18	41	1630		,	reformulation
+ch19	4	299	every one	everyone	indefinite pronoun
+ch19	4	469	:	;	continuative colon
+ch19	6	99	:	;	continuative colon
+ch19	6	524	:	;	continuative colon
+ch19	8	51	,		predicate cohesion
+ch19	10	505	;	,	concession
+ch19	10	711	: f	. F	independent rationale
+ch19	11	727	:	;	continuative colon
+ch19	14	53	;	:	following explanation
+ch19	14	316	: f	. F	independent rationale
+ch19	14	754	:	;	continuative colon
+ch19	15	145	:	;	continuative colon
+ch19	15	863	,		content clause
+ch19	15	988	,		paired conjunction
+ch19	15	1353	,		predicate cohesion
+ch19	15	2841		,	reformulation
+ch19	16	291	:	;	continuative colon
+ch19	16	824	countrie	country	house spelling
+ch19	16	962	,		binary coordination
+ch19	16	1030	,		predicate cohesion
+ch19	16	1165	:	;	continuative colon
+ch19	17	647	: f	. F	independent rationale
+ch19	18	42	,		predicate cohesion
+ch19	18	66	,		binary coordination
+ch19	19	357	:	;	continuative colon
+ch19	19	477	;	,	concession
+ch19	19	741	;	,	concession
+ch19	21	84	,		paired conjunction
+ch19	24	394	;	,	concession
+ch19	25	128	:	;	continuative colon
+ch19	25	626	,		content clause
+ch19	25	989	:	;	continuative colon
+ch19	26	89	,		predicate cohesion
+ch19	34	142	: f	. F	independent rationale
+ch19	34	399	;	,	supplementary relative
+ch19	34	902	,		paired conjunction
+ch19	34	1685	:	;	continuative colon
+ch20	5	201	:	;	continuative colon
+ch20	5	336	,		integrated complement
+ch20	5	366	,		degree
+ch20	5	622	,		predicate cohesion
+ch20	5	1042	:	;	continuative colon
+ch20	9	106	,		integrated complement
+ch20	9	977	:	;	continuative colon
+ch20	11	203	:	;	continuative colon
+ch20	13	71	:	;	continuative colon
+ch20	19	47	,		predicate cohesion
+ch20	19	339	,		paired conjunction
+ch20	19	582	: f	. F	independent rationale
+ch20	22	224	:	;	continuative colon
+ch20	24	75	,		predicate cohesion
+ch20	24	384		,	reformulation
+ch20	26	580	every one	everyone	indefinite pronoun
+ch20	26	670	,		paired conjunction
+ch20	28	1369	,		shared predicate
+ch20	28	1480	,		paired conjunction
+ch20	28	3409	:	;	continuative colon
+ch20	32	38	practise	practice	house spelling
+ch20	32	46	;	,	subordination
+ch20	32	426	practise	practice	house spelling
+ch20	32	621	,		predicate cohesion
+ch20	32	927	practise	practice	house spelling
+ch21	6	83	,		predicate cohesion
+ch21	6	258	any thing	anything	indefinite pronoun
+ch21	6	365	:	;	continuative colon
+ch21	10	716	,		predicate cohesion
+ch21	10	897	;	,	concession
+ch21	17	32	,		predicate cohesion
+ch21	18	120	,		binary coordination
+ch21	18	343	,		integrated complement
+ch21	18	914	,		binary coordination
+ch21	18	1196	,		predicate cohesion
+ch21	19	847	practise	practice	house spelling
+ch21	19	1291	;	,	parallel clauses
+ch21	21	666	,		predicate cohesion
+ch21	23	50	,		predicate cohesion
+ch21	23	70	every one	everyone	indefinite pronoun
+ch21	23	83	every one	everyone	indefinite pronoun
+ch21	28	63	,		paired conjunction
+ch21	30	271	: f	. F	independent rationale
+ch21	30	904	,		paired conjunction
+ch21	30	1068	every one	everyone	indefinite pronoun
+ch21	37	499	,		paired conjunction
+ch21	37	669	;	,	concession
+ch21	41	63	,		binary coordination
+ch21	43	287	,		predicate cohesion
+ch22	4	367	,		binary coordination
+ch22	5	273	every one	everyone	indefinite pronoun
+ch22	9	115	,		predicate cohesion
+ch22	9	160	,		predicate cohesion
+ch22	9	227	,		predicate cohesion
+ch22	9	363	,		degree
+ch22	10	80	,		predicate cohesion
+ch22	12	404	,		paired conjunction
+ch22	16	397	every one	everyone	indefinite pronoun
+ch22	16	406	: f	. F	independent rationale
+ch22	16	440	every one	everyone	indefinite pronoun
+ch22	18	184	every one	everyone	indefinite pronoun
+ch22	22	326	: f	. F	independent rationale
+ch22	22	438	any one	anyone	indefinite pronoun
+ch22	26	473	:	;	continuative colon
+ch22	26	660	,		predicate cohesion
+ch22	28	1449	,		predicate cohesion
+ch22	28	1717	;	,	concession
+ch22	28	1785	,		infinitive
+ch22	28	2262	:	;	continuative colon
+ch22	28	2325	;	:	following explanation
+ch22	28	2417	,		predicate cohesion
+ch22	28	3026	;	,	concession
+ch22	29	397	: f	. F	independent rationale
+ch22	31	157	,		degree
+ch22	31	162	every one	everyone	indefinite pronoun
+ch22	31	198	,		predicate cohesion
+ch22	31	1144	;	,	supplementary relative
+ch22	31	1215	,		paired conjunction
+ch22	31	1775	:	;	continuative colon
+ch22	32	580	: f	. F	independent rationale
+ch22	33	304	every one	everyone	indefinite pronoun
+ch22	33	367		,	local reading
+ch22	33	373	every one	everyone	indefinite pronoun
+ch22	34	350	:	;	continuative colon
+ch22	45	342	:	;	continuative colon
+ch22	46	508	,		degree
+ch22	46	552	:	;	continuative colon
+ch22	46	690	,		paired conjunction
+ch22	46	804	every one	everyone	indefinite pronoun
+ch22	46	1049	,		predicate cohesion
+ch22	53	299	: f	. F	independent rationale
+ch22	53	861	,		degree
+ch22	54	488	,		degree
+ch23	5	23	,		integrated complement
+ch23	5	373	,		predicate cohesion
+ch23	5	419	,		paired conjunction
+ch23	5	509	,		paired conjunction
+ch23	5	977	,		predicate cohesion
+ch23	7	113	,		paired conjunction
+ch23	7	356	,		degree
+ch23	7	648	:	;	continuative colon
+ch23	9	100	,		paired conjunction
+ch23	10	402	every one	everyone	indefinite pronoun
+ch23	14	39	,		predicate cohesion
+ch23	14	321	,		binary coordination
+ch23	14	407		,	reformulation
+ch23	14	427	;	,	parallel clauses
+ch23	14	473	:	;	continuative colon
+ch23	15	743	,		predicate cohesion
+ch23	16	169	,		paired conjunction
+ch23	16	293	:	;	continuative colon
+ch23	18	317	,		predicate cohesion
+ch23	20	608	;	,	concession
+ch23	22	815	:	;	continuative colon
+ch24	5	42	,		prepositional complement
+ch24	8	651	: f	. F	independent rationale
+ch24	8	676	,		predicate cohesion
+ch24	8	744	:	;	continuative colon
+ch24	8	885	,		paired conjunction
+ch24	10	406	;	,	supplementary relative
+ch24	14	464	:	;	continuative colon
+ch24	14	542	,		predicate cohesion
+ch24	14	805	,		predicate cohesion
+ch24	16	52	,		predicate cohesion
+ch24	16	738	,		paired conjunction
+ch24	16	1424	: f	. F	independent rationale
+ch24	18	36	;	,	parallel clauses
+ch24	18	385	,		degree
+ch24	20	266	,		paired conjunction
+ch24	22	790	moveable	movable	house spelling
+ch24	22	804	immoveable	immovable	house spelling
+ch24	22	1090	,		predicate cohesion
+ch24	22	1144	: f	. F	independent rationale
+ch24	25	210	,		predicate cohesion
+ch24	27	45	,		predicate cohesion
+ch24	27	244	,		paired conjunction
+ch25	8	285	:	;	continuative colon
+ch25	9	126	: f	. F	independent rationale
+ch25	11	202	,		predicate cohesion
+ch25	12	351	,		predicate cohesion
+ch25	13	561	;	,	concession
+ch25	13	661	,		predicate cohesion
+ch25	13	822	,		paired conjunction
+ch25	14	853	:	;	continuative colon
+ch25	16	258	;	,	parallel clauses
+ch25	16	601	:	;	continuative colon
+ch25	16	1061	,		predicate cohesion
+ch25	17	789	,		predicate cohesion
+ch25	18	364	,		shared predicate
+ch25	20	1936	,		predicate cohesion
+ch25	21	437	every one	everyone	indefinite pronoun
+ch25	21	1146	,		degree
+ch25	21	1333	;	,	concession
+ch26	4	116	,		binary coordination
+ch26	4	231	,		integrated complement
+ch26	5	41	,		predicate cohesion
+ch26	11	345	:	;	continuative colon
+ch26	11	403	;		dependent cause
+ch26	11	429	,		predicate cohesion
+ch26	11	490	,		predicate cohesion
+ch26	14	17	,		binary coordination
+ch26	15	20	,		binary coordination
+ch26	15	39	,		predicate cohesion
+ch26	15	1834	,		integrated complement
+ch26	15	1961	,		integrated complement
+ch26	15	2076	,		shared predicate
+ch26	19	68	,		binary coordination
+ch26	19	647	,		shared predicate
+ch26	19	1247	,		binary coordination
+ch26	20	215	:	;	continuative colon
+ch26	20	683	:	;	continuative colon
+ch26	20	896	:	;	continuative colon
+ch26	20	1067	:	;	continuative colon
+ch26	22	777	;	,	parallel clauses
+ch26	24	275	every one	everyone	indefinite pronoun
+ch26	28	434	,		paired conjunction
+ch26	28	640	every one	everyone	indefinite pronoun
+ch26	28	666	every one	everyone	indefinite pronoun
+ch26	32	388	;	,	concession
+ch26	36	282	,		infinitive
+ch26	38	53	,		paired conjunction
+ch26	40	116	,		integrated complement
+ch26	40	334	self love	self-love	house spelling
+ch26	42	505	: f	. F	independent rationale
+ch26	42	544	;	,	concession
+ch26	44	148	,		degree
+ch26	46	1037	:	;	continuative colon
+ch26	46	2399	,		predicate cohesion
+ch26	46	2708	;	,	concession
+ch26	46	4112	:	;	continuative colon
+ch26	49	92	:	;	continuative colon
+ch26	49	241	,		predicate cohesion
+ch26	49	555	,		integrated complement
+ch26	49	609	: f	. F	independent rationale
+ch26	49	1228	: f	. F	independent rationale
+ch26	49	1746	:	;	continuative colon
+ch26	51	140		,	reformulation
+ch26	51	949	:	;	continuative colon
+ch26	51	1047	;	,	concession
+ch26	51	1369	,		paired conjunction
+ch26	51	1392	:	;	continuative colon
+ch26	51	1571	:	;	continuative colon
+ch26	57	228	:	;	continuative colon
+ch26	59	467	,		predicate cohesion
+ch26	61	144	,		paired conjunction
+ch26	62	8	,		predicate cohesion
+ch26	64	523	every one	everyone	indefinite pronoun
+ch26	66	957	: f	. F	independent rationale
+ch26	66	1365	,		predicate cohesion
+ch26	66	1663	every one	everyone	indefinite pronoun
+ch26	67	272	: f	. F	independent rationale
+ch26	67	2876	,		predicate cohesion
+ch26	69	80	:	;	continuative colon
+ch26	71	51	,		integrated complement
+ch26	73	223		,	reformulation
+ch26	73	266	:	;	continuative colon
+ch26	75	288	:	;	continuative colon
+ch27	4	42	,		paired conjunction
+ch27	4	102	,		predicate cohesion
+ch27	4	953	,		integrated complement
+ch27	4	995	,		predicate cohesion
+ch27	6	224	,		predicate cohesion
+ch27	6	274	: f	. F	independent rationale
+ch27	6	339	:	;	continuative colon
+ch27	6	550	,		local reading
+ch27	6	647	,		local reading
+ch27	6	1009	,		degree
+ch27	6	1014	my	may	correction
+ch27	8	260	,		predicate cohesion
+ch27	8	729	: f	. F	independent rationale
+ch27	8	826	every one	everyone	indefinite pronoun
+ch27	8	872	: f	. F	independent rationale
+ch27	8	1174	: f	. F	independent rationale
+ch27	16	68	: f	. F	independent rationale
+ch27	20	6	, made after a fact done,	 made after a fact done	local reading
+ch27	20	272	,		predicate cohesion
+ch27	20	442	,		paired conjunction
+ch27	28	65	,		predicate cohesion
+ch27	28	150	,		predicate cohesion
+ch27	30	180	,		shared predicate
+ch27	34	371	,		degree
+ch27	35	185	:	;	continuative colon
+ch27	37	479	,		binary coordination
+ch27	37	816	;	,	subordination
+ch27	37	875	:	;	continuative colon
+ch27	40	1531	,		paired conjunction
+ch27	40	1808	,		predicate cohesion
+ch27	40	2649	any one	anyone	indefinite pronoun
+ch27	42	213	,		predicate cohesion
+ch27	42	480	;	,	concession
+ch27	44	100	,		integrated complement
+ch27	45	51	: f	. F	independent rationale
+ch27	50	195	:	;	continuative colon
+ch27	50	521	: f	. F	independent rationale
+ch27	51	411	: f	. F	independent rationale
+ch27	51	693	,		paired conjunction
+ch27	54	237	: f	. F	independent rationale
+ch27	54	275	,		predicate cohesion
+ch27	54	608	: f	. F	independent rationale
+ch27	54	749	:	;	continuative colon
+ch27	56	214	: f	. F	independent rationale
+ch27	58	162	,		predicate cohesion
+ch27	58	224	:	;	continuative colon
+ch27	60	100	: f	. F	independent rationale
+ch27	60	198	:	;	continuative colon
+ch27	60	518	: f	. F	independent rationale
+ch27	61	296	: f	. F	independent rationale
+ch27	63	526	,		paired conjunction
+ch27	63	793	,		predicate cohesion
+ch27	63	1574	;	,	concession
+ch27	65	235	,		paired conjunction
+ch27	65	331	: f	. F	independent rationale
+ch27	65	1023	: f	. F	independent rationale
+ch27	67	463	,		paired conjunction
+ch27	69	105	,		binary coordination
+ch27	71	64	,		predicate cohesion
+ch27	75	64	,		predicate cohesion
+ch27	85	110	,		predicate cohesion
+ch27	85	151	: f	. F	independent rationale
+ch27	85	326	,		predicate cohesion
+ch27	86	119	: f	. F	independent rationale
+ch27	87	63	:	;	continuative colon
+ch27	89	90	,		paired conjunction
+ch28	6	1659	every one	everyone	indefinite pronoun
+ch28	8	108	,		predicate cohesion
+ch28	22	499	,		predicate cohesion
+ch28	24	120	: f	. F	independent rationale
+ch28	24	178	:	;	continuative colon
+ch28	24	305	,		predicate cohesion
+ch28	28	718	: f	. F	independent rationale
+ch28	28	1005	,		integrated complement
+ch28	29	69	,		binary coordination
+ch28	32	27	,		integrated complement
+ch28	39	501	,		predicate cohesion
+ch28	41	206	:	;	continuative colon
+ch28	41	871	,		predicate cohesion
+ch28	43	347	: f	. F	independent rationale
+ch28	43	443	,		integrated complement
+ch28	43	505	,		predicate cohesion
+ch28	45	242	,		predicate cohesion
+ch28	45	839	,		paired conjunction
+ch28	47	907	,		predicate cohesion
+ch28	49	304	:	;	continuative colon
+ch28	49	414	:	;	continuative colon
+ch28	51	467	,		predicate cohesion
+ch28	51	536	:	;	continuative colon
+ch29	4	50	;	,	concession
+ch29	7	54	,		predicate cohesion
+ch29	7	198	,		content clause
+ch29	7	243	,		predicate cohesion
+ch29	7	513	,		paired conjunction
+ch29	8	455	,		predicate cohesion
+ch29	12	97	,		predicate cohesion
+ch29	12	645	,		degree
+ch29	16	107	,		predicate cohesion
+ch29	18	141	,		integrated complement
+ch29	18	264	:	;	continuative colon
+ch29	18	550	,		paired conjunction
+ch29	23	805	,		predicate cohesion
+ch29	26	66	;	,	parallel clauses
+ch29	26	1981	:	;	continuative colon
+ch29	26	2071	;	,	concession
+ch29	26	3257	,		paired conjunction
+ch29	28	367	,		paired conjunction
+ch29	28	574	,		content clause
+ch29	28	694	;	,	concession
+ch29	31	498	,		content clause
+ch29	33	220	,		binary coordination
+ch29	35	773	,		predicate cohesion
+ch29	42	641	;	,	concession
+ch29	42	977	;		dependent cause
+ch30	4	143		,	reformulation
+ch30	11	171	,		paired conjunction
+ch30	11	909	,		predicate cohesion
+ch30	15	1201	: f	. F	independent rationale
+ch30	23	689	,		predicate cohesion
+ch30	29	591	,		integrated complement
+ch30	29	707	,		integrated complement
+ch30	29	1191	,		paired conjunction
+ch30	29	2885	: f	. F	independent rationale
+ch30	29	2924	,		predicate cohesion
+ch30	30	52	,		binary coordination
+ch30	30	284	,		predicate cohesion
+ch30	30	443	: f	. F	independent rationale
+ch30	30	657	:	;	continuative colon
+ch30	30	757	,		predicate cohesion
+ch30	33	626	,		predicate cohesion
+ch30	33	799	every one	everyone	indefinite pronoun
+ch30	33	826	,		predicate cohesion
+ch30	33	952	,		predicate cohesion
+ch30	33	1690	:	;	continuative colon
+ch30	35	335	;	,	parallel clauses
+ch30	39	125	: f	. F	independent rationale
+ch30	39	227	,		predicate cohesion
+ch30	39	446	,		predicate cohesion
+ch30	39	496	,		integrated complement
+ch30	41	152	,		degree
+ch30	43	310	,		predicate cohesion
+ch30	45	216	,		paired conjunction
+ch30	45	642	: f	. F	independent rationale
+ch30	45	807	;	,	subordination
+ch30	47	788	:	;	continuative colon
+ch30	47	1192	:	;	continuative colon
+ch30	49	441	:	;	continuative colon
+ch30	49	1300	any one	anyone	indefinite pronoun
+ch30	49	1394	,		predicate cohesion
+ch30	49	1518	,		predicate cohesion
+ch30	49	2535	,		degree
+ch30	54	306	,		paired conjunction
+ch30	54	819	:	;	continuative colon
+ch31	4	779	:	;	continuative colon
+ch31	6	445	,		paired conjunction
+ch31	6	882	:	;	continuative colon
+ch31	10	113	,		shared predicate
+ch31	10	430	,		integrated complement
+ch31	10	1396	;	,	concession
+ch31	12	1234	,		paired conjunction
+ch31	16	88	:	;	continuative colon
+ch31	16	357	: f	. F	independent rationale
+ch31	16	529	,		predicate cohesion
+ch31	16	1219	,		predicate cohesion
+ch31	18	173	:	;	continuative colon
+ch31	22	380	: f	. F	independent rationale
+ch31	24	125	,		predicate cohesion
+ch31	24	390	,		paired conjunction
+ch31	28	176	: f	. F	independent rationale
+ch31	32	99	: f	. F	independent rationale
+ch31	34	71	: f	. F	independent rationale
+ch31	36	21	,		binary coordination
+ch31	36	64	,		predicate cohesion
+ch31	38	72	: f	. F	independent rationale
+ch31	38	116	:	;	continuative colon
+ch31	40	129	,		integrated complement
+ch31	40	227	: f	. F	independent rationale
+ch31	41	78	,		predicate cohesion
+ch31	41	532	: f	. F	independent rationale
+ch31	41	618	:	;	continuative colon
+ch31	43	160	: f	. F	independent rationale
+ch31	46	37	,		predicate cohesion
+ch31	46	68	: f	. F	independent rationale
+ch31	47	253	:	;	continuative colon
+ch31	47	471	: f	. F	independent rationale
+ch31	47	910	: f	. F	independent rationale
+ch31	48	437	:	;	continuative colon
+ch31	49	61	;		paired conjunction
+ch31	50	165	;	,	parallel clauses
+ch31	50	207	,		predicate cohesion
+ch31	54	461	,		binary coordination
+ch31	58	284	,		predicate cohesion
+ch31	58	677	,		content clause
+ch31	60	221	practise	practice	house spelling
+ch32	5	613	,		paired conjunction
+ch32	9	302	,		integrated complement
+ch32	9	602		,	paired aside
+ch32	9	609	,		predicate cohesion
+ch32	11	55	;		paired conjunction
+ch32	11	181	,		predicate cohesion
+ch32	11	298	,		predicate cohesion
+ch32	12	502	self conceit	self-conceit	lexical compound
+ch32	12	778	: f	. F	independent rationale
+ch32	14	174	,		integrated complement
+ch32	14	1980	,		predicate cohesion
+ch32	14	3311	,		integrated complement
+ch32	16	75	;	,	parallel clauses
+ch32	18	500	,		predicate cohesion
+ch33	4	441	;	,	concession
+ch33	4	1483	,		predicate cohesion
+ch33	7	368	,		predicate cohesion
+ch33	7	434	:	;	continuative colon
+ch33	10	83	;	,	concession
+ch33	10	795		,	paired participle
+ch33	12	70	,		predicate cohesion
+ch33	18	119	,		degree
+ch33	24	69	:	;	continuative colon
+ch33	24	837	,		integrated complement
+ch33	30	369	,		comparison or purpose
+ch33	32	357	frowardenesse	frowardness	house spelling
+ch33	35	32	,		predicate cohesion
+ch33	37	227	,		predicate cohesion
+ch33	37	974	o	O	local reading
+ch33	37	977	,		paired conjunction
+ch33	37	1319	:	;	continuative colon
+ch33	39	1115	:	;	continuative colon
+ch33	39	1843	:	;	continuative colon
+ch33	39	1861	,		binary coordination
+ch33	41	266	:	;	continuative colon
+ch33	43	190	:	;	continuative colon
+ch33	45	113	,		predicate cohesion
+ch33	45	1219	,		predicate cohesion
+ch34	4	47	,		predicate cohesion
+ch34	4	384	,		degree
+ch34	5	326	any thing	anything	indefinite pronoun
+ch34	5	549	,		predicate cohesion
+ch34	6	980	,		paired conjunction
+ch34	6	1266	,		shared predicate
+ch34	7	37	no where	nowhere	lexical compound
+ch34	9	404	,		predicate cohesion
+ch34	18	222	,		integrated complement
+ch34	18	630	,		shared predicate
+ch34	23	224	:	;	continuative colon
+ch34	23	256	,		predicate cohesion
+ch34	23	541	:	;	continuative colon
+ch34	25	165	: f	. F	independent rationale
+ch34	25	1618	no where	nowhere	lexical compound
+ch34	27	92	:	;	continuative colon
+ch34	28	120	:	;	continuative colon
+ch34	28	178	,		paired conjunction
+ch34	28	211	,		paired conjunction
+ch34	29	991	: f	. F	independent rationale
+ch34	31	1589	,		predicate cohesion
+ch34	32	403	,		predicate cohesion
+ch34	34	615	,		integrated complement
+ch34	34	1037	;	,	concession
+ch34	34	1687	,		degree
+ch34	34	1826	,		predicate cohesion
+ch34	35	336	,		predicate cohesion
+ch34	35	1135	no where	nowhere	lexical compound
+ch34	37	79	;	,	supplementary relative
+ch34	37	1822	;	,	concession
+ch34	38	199	,		predicate cohesion
+ch35	6	554	:	;	continuative colon
+ch35	8	679	,		binary coordination
+ch35	8	921	;	,	concession
+ch35	8	1166	:	;	continuative colon
+ch35	10	965	:	;	continuative colon
+ch35	12	51	: f	. F	independent rationale
+ch35	12	583	,		paired conjunction
+ch35	17	320	: f	. F	independent rationale
+ch35	18	684	,		predicate cohesion
+ch35	19	171	,		integrated complement
+ch35	20	195	,		predicate cohesion
+ch35	20	295	,		predicate cohesion
+ch35	21	310	:	;	continuative colon
+ch35	21	597	:	;	continuative colon
+ch35	27	1418	,		binary coordination
+ch36	6	259	:	;	continuative colon
+ch36	6	445	,		predicate cohesion
+ch36	6	907	,		shared predicate
+ch36	6	2108	any one	anyone	indefinite pronoun
+ch36	7	228	:	;	continuative colon
+ch36	9	2159	,		predicate cohesion
+ch36	11	172	,		paired conjunction
+ch36	11	422		,	paired participle
+ch36	14	127	:	;	continuative colon
+ch36	14	1129	,		predicate cohesion
+ch36	14	1951	,		predicate cohesion
+ch36	14	2245	,		integrated complement
+ch36	16	1501	p	P	local reading
+ch36	18	77	;	,	concession
+ch36	18	1274	:	;	continuative colon
+ch36	18	1473	;	,	concession
+ch36	20	37	eve	Eve	proper name
+ch36	20	60	,		predicate cohesion
+ch36	20	648	l	L	local reading
+ch36	20	694	:	;	continuative colon
+ch36	20	752	:	;	continuative colon
+ch36	20	828	:	;	continuative colon
+ch36	20	1073	:	;	continuative colon
+ch36	20	1163	:	;	continuative colon
+ch36	20	1265	,		predicate cohesion
+ch36	22	355	,		predicate cohesion
+ch36	22	474	,		predicate cohesion
+ch36	23	1731	,		predicate cohesion
+ch36	23	2394	,		predicate cohesion
+ch36	24	84	;	,	parallel clauses
+ch36	25	823	,		integrated complement
+ch36	25	952	,		predicate cohesion
+ch36	26	475	,		predicate cohesion
+ch36	26	2013	:	;	continuative colon
+ch36	29	180	:	;	continuative colon
+ch36	29	336	:	;	continuative colon
+ch36	31	223	,		degree
+ch36	31	539	,		binary coordination
+ch36	31	1675	:	;	continuative colon
+ch36	31	1872	every one	everyone	indefinite pronoun
+ch36	31	2354	,		paired conjunction
+ch36	33	129	,		shared predicate
+ch36	33	1465		,	reformulation
+ch36	33	2743	:	;	continuative colon
+ch37	4	199	,		degree
+ch37	6	244	,		integrated complement
+ch37	7	359	;	,	concession
+ch37	7	508	:	;	continuative colon
+ch37	7	589	:	;	continuative colon
+ch37	8	453	:	;	continuative colon
+ch37	9	39	,		predicate cohesion
+ch37	12	2069	,		binary coordination
+ch37	12	2648	:	;	continuative colon
+ch37	12	3011	,		predicate cohesion
+ch37	12	3497	,		integrated complement
+ch37	12	3695	,		predicate cohesion
+ch37	14	108	,		predicate cohesion
+ch37	15	82	,		predicate cohesion
+ch37	16	55	,		predicate cohesion
+ch37	16	304	:	;	continuative colon
+ch37	17	1199	,		degree
+ch37	19	115	,		integrated complement
+ch37	20	1722	:	;	continuative colon
+ch37	22	927	,		paired conjunction
+ch37	22	967	,		indirect question
+ch37	22	1035	,		integrated complement
+ch37	22	2323	:	;	continuative colon
+ch37	22	2432	,		predicate cohesion
+ch38	5	240	,		degree
+ch38	5	856	,		binary coordination
+ch38	5	974	;	,	subordination
+ch38	7	1217	,		integrated complement
+ch38	7	2041	eve	Eve	proper name
+ch38	7	3118	;	,	parallel clauses
+ch38	9	3326	enos and e	Enos and E	local reading
+ch38	10	1181	,		integrated complement
+ch38	12	618	o	O	local reading
+ch38	12	621	,		paired conjunction
+ch38	12	966	,		predicate cohesion
+ch38	12	1135	,		paired conjunction
+ch38	20	283	,		predicate cohesion
+ch38	22	601	,		shared predicate
+ch38	24	444	,		predicate cohesion
+ch38	24	650	,		paired conjunction
+ch38	27	439	,		predicate cohesion
+ch38	29	57	,		binary coordination
+ch38	29	892	,		integrated complement
+ch38	29	1176	;	,	concession
+ch38	29	1593	:	;	continuative colon
+ch38	29	1675	:	;	continuative colon
+ch38	29	1743	,		predicate cohesion
+ch38	29	2102	:	;	continuative colon
+ch38	29	2934	every one	everyone	indefinite pronoun
+ch38	31	1358	,		predicate cohesion
+ch38	34	402	:	;	continuative colon
+ch38	40	2313	every one	everyone	indefinite pronoun
+ch38	43	276	,		predicate cohesion
+ch38	43	666	recompence	recompense	house spelling
+ch38	43	710	recompence	recompense	house spelling
+ch38	43	859	,		degree
+ch38	43	1108	,		local reading
+ch38	43	1127	;	,	concession
+ch39	4	640	:	;	continuative colon
+ch39	11	1208	,		paired conjunction
+ch39	11	1652	:	;	continuative colon
+ch40	4	70	,		predicate cohesion
+ch40	4	153	,		binary coordination
+ch40	4	237	,		integrated complement
+ch40	4	320	,		integrated complement
+ch40	4	567	,		shared predicate
+ch40	4	676	:	;	continuative colon
+ch40	4	732	,		predicate cohesion
+ch40	8	440	: f	. F	independent rationale
+ch40	10	327	:	;	continuative colon
+ch40	15	448	,		predicate cohesion
+ch40	15	1998	;	,	parallel clauses
+ch40	15	3153	,		paired conjunction
+ch40	15	3836	,		predicate cohesion
+ch40	15	4339		,	reformulation
+ch40	15	4487	,		predicate cohesion
+ch40	19	164	:	;	continuative colon
+ch40	23	243	,		paired conjunction
+ch40	23	3338	,		predicate cohesion
+ch40	25	524	,		paired conjunction
+ch40	25	768	:	;	continuative colon
+ch40	25	1263	,		degree
+ch40	26	797		,	reformulation
+ch40	26	1490	;	,	concession
+ch40	26	1635	practise	practice	house spelling
+ch40	26	1865	,		predicate cohesion
+ch40	28	57	:	;	continuative colon
+ch40	28	189	,		paired conjunction
+ch40	28	769		,	reformulation
+ch41	6	1138	,		shared predicate
+ch41	10	315	,		integrated complement
+ch41	10	1504	naturalized	naturalised	house spelling
+ch41	12	462	,		integrated complement
+ch41	12	1312	:	;	continuative colon
+ch41	14	1150	,		predicate cohesion
+ch41	14	1206	,		shared predicate
+ch41	16	646	;	,	parallel clauses
+ch41	16	1412	,		predicate cohesion
+ch41	17	917	,		predicate cohesion
+ch42	3	318	,		local reading
+ch42	3	347	,		local reading
+ch42	5	895	n	N	local reading
+ch42	5	1096	,		shared predicate
+ch42	7	68	,		binary coordination
+ch42	7	245	,		binary coordination
+ch42	7	1246	,		predicate cohesion
+ch42	7	2732	,		binary coordination
+ch42	7	3114	:	;	continuative colon
+ch42	7	3353	,		predicate cohesion
+ch42	7	3610	,		predicate cohesion
+ch42	7	3714	,		binary coordination
+ch42	7	3801	,		predicate cohesion
+ch42	10	275	,		binary coordination
+ch42	16	51		,	reformulation
+ch42	16	130	:	;	continuative colon
+ch42	16	484	evangelization	evangelisation	house spelling
+ch42	16	583	evangelization	evangelisation	house spelling
+ch42	18	102	:	;	continuative colon
+ch42	18	524	:	;	continuative colon
+ch42	18	569	politick	politic	house spelling
+ch42	18	670	:	;	continuative colon
+ch42	22	2515	,		binary coordination
+ch42	24	763	: f	. F	independent rationale
+ch42	24	912	,		predicate cohesion
+ch42	24	1209		,	reformulation
+ch42	24	1636	,		predicate cohesion
+ch42	24	1657	,		integrated complement
+ch42	25	259	,		predicate cohesion
+ch42	25	753	: f	. F	independent rationale
+ch42	25	791	,		integrated complement
+ch42	26	185	,		paired conjunction
+ch42	26	523	,		paired conjunction
+ch42	26	927	:	;	continuative colon
+ch42	32	268	,		predicate cohesion
+ch42	34	424	,		binary coordination
+ch42	36	378	: f	. F	independent rationale
+ch42	36	518	:	;	continuative colon
+ch42	36	1497	:	;	continuative colon
+ch42	36	1771	,		binary coordination
+ch42	36	3108	:	;	continuative colon
+ch42	36	3408	practise	practice	house spelling
+ch42	38	88	,		predicate cohesion
+ch42	43	229	,		paired conjunction
+ch42	45	881	: f	. F	independent rationale
+ch42	47	881	,		integrated complement
+ch42	47	992	:	;	continuative colon
+ch42	47	1446	:	;	continuative colon
+ch42	49	505	: f	. F	independent rationale
+ch42	49	820	,		predicate cohesion
+ch42	50	759	: f	. F	independent rationale
+ch42	51	366	,		predicate cohesion
+ch42	51	428	,		integrated adverb
+ch42	51	561	,		predicate cohesion
+ch42	53	328	,		predicate cohesion
+ch42	53	390	practise	practice	house spelling
+ch42	53	675	: f	. F	independent rationale
+ch42	55	876	every one	everyone	indefinite pronoun
+ch42	55	1431	,		paired conjunction
+ch42	55	1924	every one	everyone	indefinite pronoun
+ch42	57	208	:	;	continuative colon
+ch42	57	243	,		integrated complement
+ch42	58	453		,	reformulation
+ch42	60	367	:	;	continuative colon
+ch42	60	523	,		predicate cohesion
+ch42	62	1878	:	;	continuative colon
+ch42	62	2339	:	;	continuative colon
+ch42	62	3018	canonizing	canonising	house spelling
+ch42	66	1077	:	;	continuative colon
+ch42	66	1105		,	paired participle
+ch42	67	579	,		predicate cohesion
+ch42	67	1182	,		integrated complement
+ch42	70	267	,		predicate cohesion
+ch42	70	686	,		predicate cohesion
+ch42	71	21	,		predicate cohesion
+ch42	71	893	,		predicate cohesion
+ch42	71	1425	;	,	subordination
+ch42	71	1995	,		binary coordination
+ch42	71	2221	,		binary coordination
+ch42	71	2239	,		predicate cohesion
+ch42	74	1576		,	reformulation
+ch42	74	1697	,		binary coordination
+ch42	75	298	,		binary coordination
+ch42	75	452	,		degree
+ch42	75	520	,		predicate cohesion
+ch42	75	688	;	,	concession
+ch42	76	47	,		predicate cohesion
+ch42	77	77	: f	. F	independent rationale
+ch42	77	215	;	,	concession
+ch42	80	341	,		binary coordination
+ch42	82	432	,		predicate cohesion
+ch42	85	674	,		predicate cohesion
+ch42	85	1174	:	;	continuative colon
+ch42	88	59		,	reformulation
+ch42	90	752	:	;	continuative colon
+ch42	90	1364	,		predicate cohesion
+ch42	90	3218	:	;	continuative colon
+ch42	91	44	practise	practice	house spelling
+ch42	91	410	:	;	continuative colon
+ch42	93	632	:	;	continuative colon
+ch42	94	1615	,		predicate cohesion
+ch42	96	602	;	,	concession
+ch42	98	384	:	;	continuative colon
+ch42	99	177	: f	. F	independent rationale
+ch42	101	33	,		binary coordination
+ch42	102	701	,		predicate cohesion
+ch42	102	822	:	;	continuative colon
+ch42	103	90	,		indirect question
+ch42	103	1781	,		paired conjunction
+ch42	107	504	,		infinitive
+ch42	107	534		,	reformulation
+ch42	108	426	,		predicate cohesion
+ch42	108	719	: f	. F	independent rationale
+ch42	108	739	,		predicate cohesion
+ch42	109	1421	,		paired conjunction
+ch42	109	1917	:	;	continuative colon
+ch42	109	2049	,		degree
+ch42	111	452		,	reformulation
+ch42	119	282	:	;	continuative colon
+ch42	119	322		,	reformulation
+ch42	119	2039		,	reformulation
+ch42	119	2155		,	reformulation
+ch42	119	2803	;	,	concession
+ch42	119	3132	;		paired conjunction
+ch42	121	276	,		degree
+ch42	121	416	: f	. F	independent rationale
+ch42	122	801	,		paired conjunction
+ch42	122	942		,	reformulation
+ch42	122	1596	: f	. F	independent rationale
+ch42	122	1655	,		predicate cohesion
+ch42	122	1688	: f	. F	independent rationale
+ch42	122	1741	,		predicate cohesion
+ch42	124	164	;	,	concession
+ch42	124	232	,		predicate cohesion
+ch42	126	778	:	;	continuative colon
+ch42	126	1539	,		indirect question
+ch42	127	162	: f	. F	independent rationale
+ch42	128	435	,		integrated complement
+ch42	128	690	,		content clause
+ch42	128	1039	:	;	continuative colon
+ch42	128	1440	e	E	local reading
+ch42	128	2161	,		content clause
+ch42	128	2714	:	;	continuative colon
+ch42	129	486	,		integrated complement
+ch42	131	290	,		paired conjunction
+ch42	131	559	: f	. F	independent rationale
+ch42	133	172	:	;	continuative colon
+ch42	134	364	,		integrated complement
+ch42	134	2058	,		paired conjunction
+ch42	134	2941	;	,	subordination
+ch42	134	3138	:	;	continuative colon
+ch42	136	298	,		shared predicate
+ch42	138	2745	,		shared predicate
+ch42	139	342		,	reformulation
+ch42	140	108	:	;	continuative colon
+ch42	140	230	:	;	continuative colon
+ch42	140	919	:	;	continuative colon
+ch42	141	216	:	;	continuative colon
+ch42	143	720	,		integrated complement
+ch42	145	332	:	;	continuative colon
+ch42	145	385	,		paired conjunction
+ch42	147	534	:	;	continuative colon
+ch42	149	291	,		predicate cohesion
+ch42	149	963	,		paired conjunction
+ch42	150	345		,	paired participle
+ch42	150	500	:	;	continuative colon
+ch42	150	520	,		predicate cohesion
+ch42	150	551	,		integrated complement
+ch42	150	702	:	;	continuative colon
+ch42	150	1173		,	reformulation
+ch42	151	163	,		paired conjunction
+ch42	151	563	,		paired conjunction
+ch42	152	615	:	;	continuative colon
+ch42	156	910		,	reformulation
+ch42	159	1224	,		predicate cohesion
+ch42	160	478		,	reformulation
+ch42	160	588	,		paired conjunction
+ch42	161	311	: f	. F	independent rationale
+ch42	161	833	,		binary coordination
+ch42	163	662	:	;	continuative colon
+ch42	164	125	:	;	continuative colon
+ch42	165	422	,		integrated adverb
+ch42	166	62	: f	. F	independent rationale
+ch42	166	175	:	;	continuative colon
+ch42	166	1085	:	;	continuative colon
+ch42	166	1153	;	,	parallel clauses
+ch42	168	174	:	;	continuative colon
+ch42	171	799	:	;	continuative colon
+ch42	173	819	,		integrated complement
+ch42	173	1331	,		indirect question
+ch42	173	1646	practise	practice	house spelling
+ch42	173	1982	practise	practice	house spelling
+ch42	174	1957	:	;	continuative colon
+ch42	174	2012	:	;	continuative colon
+ch42	174	2075	,		integrated adverb
+ch42	174	2506	:	;	continuative colon
+ch42	174	2903	:	;	continuative colon
+ch42	175	1160	:	;	continuative colon
+ch42	177	98	,		predicate cohesion
+ch42	178	131	,		predicate cohesion
+ch42	180	274	:	;	continuative colon
+ch42	180	385	,		integrated complement
+ch42	181	862	,		predicate cohesion
+ch42	181	2064	,		paired conjunction
+ch42	181	2275	any one	anyone	indefinite pronoun
+ch42	182	255	:	;	continuative colon
+ch42	183	815	:	;	continuative colon
+ch42	183	987	:	;	continuative colon
+ch42	183	1266	,		predicate cohesion
+ch42	183	1767	,		predicate cohesion
+ch42	185	27	,		predicate cohesion
+ch43	4	185	,		paired conjunction
+ch43	6	200	,		predicate cohesion
+ch43	6	268	,		integrated complement
+ch43	6	656	,		integrated complement
+ch43	8	251	,		paired conjunction
+ch43	10	409	:	;	continuative colon
+ch43	10	500	every one	everyone	indefinite pronoun
+ch43	10	560	:	;	continuative colon
+ch43	10	979	: f	. F	independent rationale
+ch43	12	403	,		binary coordination
+ch43	12	443	:	;	continuative colon
+ch43	14	495	,		predicate cohesion
+ch43	14	549	:	;	continuative colon
+ch43	14	634	,		predicate cohesion
+ch43	14	786	,		predicate cohesion
+ch43	14	1014	,		predicate cohesion
+ch43	16	266	,		predicate cohesion
+ch43	18	200	,		predicate cohesion
+ch43	18	724	,		predicate cohesion
+ch43	23	578	,		binary coordination
+ch43	25	115	,		paired conjunction
+ch43	29	692	:	;	continuative colon
+ch43	29	898	,		predicate cohesion
+ch43	29	1056	,		predicate cohesion
+ch43	29	1637	,		predicate cohesion
+ch43	31	88	: f	. F	independent rationale
+ch43	34	22	,		indirect question
+ch43	34	322	:	;	continuative colon
+ch43	34	341	,		integrated complement
+ch43	36	841	,		predicate cohesion
+ch43	36	1529	every one	everyone	indefinite pronoun
+ch43	36	1919	,		predicate cohesion
+ch43	38	168	,		predicate cohesion
+ch43	39	242	:	;	continuative colon
+ch43	41	578	: f	. F	independent rationale
+ch43	41	610	,		binary coordination
+ch43	41	859	,		paired conjunction
+ch44	4	1026	,		predicate cohesion
+ch44	6	470	,		content clause
+ch44	6	917	,		predicate cohesion
+ch44	8	174	: f	. F	independent rationale
+ch44	10	278		,	paired participle
+ch44	16	1332	: f	. F	independent rationale
+ch44	18	648	,		predicate cohesion
+ch44	21	349	,		integrated complement
+ch44	21	671	,		predicate cohesion
+ch44	21	764	,		paired conjunction
+ch44	21	1346		,	reformulation
+ch44	21	1996	:	;	continuative colon
+ch44	21	3086	,		shared predicate
+ch44	21	3150	:	;	continuative colon
+ch44	21	3711	,		degree
+ch44	21	3938	,		paired conjunction
+ch44	23	1025	,		predicate cohesion
+ch44	23	1677	,		binary coordination
+ch44	27	720	:	;	continuative colon
+ch44	30	840	,		local reading
+ch44	30	1177	:	;	continuative colon
+ch44	32	528	,		predicate cohesion
+ch44	32	609	:	;	continuative colon
+ch44	32	838	,		predicate cohesion
+ch44	34	1678	,		predicate cohesion
+ch44	36	1119	e	E	local reading
+ch44	36	1508	,		predicate cohesion
+ch44	40	163	;	,	concession
+ch44	40	214	,		degree
+ch44	42	510	:	;	continuative colon
+ch44	42	520	,		integrated complement
+ch44	43	2044	,		predicate cohesion
+ch44	44	146	:	;	continuative colon
+ch44	45	470	:	;	continuative colon
+ch44	45	491	no where	nowhere	lexical compound
+ch44	49	730	: f	. F	independent rationale
+ch44	49	1738		,	reformulation
+ch44	49	2460	,		predicate cohesion
+ch44	51	61	,		predicate cohesion
+ch44	51	1117	;	,	subordination
+ch44	51	1447	:	;	continuative colon
+ch44	54	294	,		paired conjunction
+ch44	54	1130	:	;	continuative colon
+ch44	54	1479	,		predicate cohesion
+ch44	54	1944	:	;	continuative colon
+ch44	54	2274	:	;	continuative colon
+ch44	54	2576	:	;	continuative colon
+ch44	54	2968	,		predicate cohesion
+ch44	55	1093	,		shared predicate
+ch44	57	219	:	;	continuative colon
+ch44	57	481	:	;	continuative colon
+ch44	57	631	,		paired conjunction
+ch44	57	1168	,		predicate cohesion
+ch44	57	1780	:	;	continuative colon
+ch44	60	853	,		binary coordination
+ch44	60	1688	:	;	continuative colon
+ch44	60	1869	,		binary coordination
+ch44	61	473	,		integrated adverb
+ch44	62	280	;	,	subordination
+ch45	4	86	,		paired conjunction
+ch45	5	915	,		predicate cohesion
+ch45	5	1308	:	;	continuative colon
+ch45	5	1633	,		predicate cohesion
+ch45	9	486	:	;	continuative colon
+ch45	9	784	,		integrated adverb
+ch45	11	358	:	;	continuative colon
+ch45	11	1030	,		paired conjunction
+ch45	11	1160	,		predicate cohesion
+ch45	13	437	,		local reading
+ch45	13	457	,		predicate cohesion
+ch45	14	249		,	local reading
+ch45	14	471	;	,	parallel clauses
+ch45	14	583	,		binary coordination
+ch45	14	705	;	,	parallel clauses
+ch45	14	881	,		predicate cohesion
+ch45	15	271	,		predicate cohesion
+ch45	15	486	:	;	continuative colon
+ch45	15	1569	,		predicate cohesion
+ch45	15	1923	,		degree
+ch45	17	78	,		predicate cohesion
+ch45	17	399	;	,	subordination
+ch45	17	552	,		content clause
+ch45	19	91	,		paired conjunction
+ch45	19	686	:	;	continuative colon
+ch45	19	823	,		predicate cohesion
+ch45	19	1480	,		binary coordination
+ch45	21	154	,		predicate cohesion
+ch45	21	385	:	;	continuative colon
+ch45	23	798	:	;	continuative colon
+ch45	25	108	:	;	continuative colon
+ch45	25	341	:	;	continuative colon
+ch45	25	1000	,		predicate cohesion
+ch45	25	1489	:	;	continuative colon
+ch45	25	1510	,		predicate cohesion
+ch45	25	1746	:	;	continuative colon
+ch45	25	1893	:	;	continuative colon
+ch45	25	1955	,		paired conjunction
+ch45	28	65	: f	. F	independent rationale
+ch45	28	162	:	;	continuative colon
+ch45	28	209	:	;	continuative colon
+ch45	28	253	:	;	continuative colon
+ch45	30	636	,		predicate cohesion
+ch45	31	156	:	;	continuative colon
+ch45	35	19	,		predicate cohesion
+ch45	36	158	,		predicate cohesion
+ch45	37	181	:	;	continuative colon
+ch45	37	437	: f	. F	independent rationale
+ch45	37	736	,		predicate cohesion
+ch45	38	264	: f	. F	independent rationale
+ch45	38	1242	: f	. F	independent rationale
+ch45	38	1264	,		predicate cohesion
+ch45	38	2041	,		paired conjunction
+ch45	38	2141	,		paired conjunction
+ch45	39	367	,		paired conjunction
+ch45	39	501	;	,	concession
+ch45	39	1062	:	;	continuative colon
+ch45	42	84	;	,	supplementary relative
+ch45	42	191	:	;	continuative colon
+ch45	42	324	,		paired conjunction
+ch45	43	682	:	;	continuative colon
+ch45	43	764	: f	. F	independent rationale
+ch45	44	165	,		paired conjunction
+ch45	44	355	:	;	continuative colon
+ch45	44	499	:	;	continuative colon
+ch45	47	1057	,		content clause
+ch45	49	291	:	;	continuative colon
+ch45	49	467	,		predicate cohesion
+ch45	49	539	,		predicate cohesion
+ch45	49	739	: f	. F	independent rationale
+ch45	49	857	:	;	continuative colon
+ch45	50	67	,		paired conjunction
+ch45	50	276	:	;	continuative colon
+ch45	50	512	,		content clause
+ch45	52	17	,		predicate cohesion
+ch45	53	0	Canonizing	Canonising	house spelling
+ch45	54	4	canonizing	canonising	house spelling
+ch45	54	227	canonized	canonised	house spelling
+ch45	54	501	:	;	continuative colon
+ch45	54	649	canonized	canonised	house spelling
+ch45	56	295	:	;	continuative colon
+ch45	58	100	: f	. F	independent rationale
+ch45	58	384	,		predicate cohesion
+ch45	60	414	:	;	continuative colon
+ch45	60	652	:	;	continuative colon
+ch45	61	645	:	;	continuative colon
+ch46	4	785	:	;	continuative colon
+ch46	8	63	: f	. F	independent rationale
+ch46	14	344	:	;	continuative colon
+ch46	14	788	:	;	continuative colon
+ch46	14	1013	:	;	continuative colon
+ch46	14	1496	,		predicate cohesion
+ch46	16	264	,		paired conjunction
+ch46	16	832	:	;	continuative colon
+ch46	17	302	: f	. F	independent rationale
+ch46	17	343	,		predicate cohesion
+ch46	20	99	:	;	continuative colon
+ch46	20	220	;	,	concession
+ch46	20	632	:	;	continuative colon
+ch46	20	822	:	;	continuative colon
+ch46	22	457	:	;	continuative colon
+ch46	22	843	: f	. F	independent rationale
+ch46	22	1446	every one	everyone	indefinite pronoun
+ch46	24	739	,		paired conjunction
+ch46	26	38	,		predicate cohesion
+ch46	26	420	:	;	continuative colon
+ch46	28	1056	:	;	continuative colon
+ch46	28	1334	,		predicate cohesion
+ch46	30	216	: f	. F	independent rationale
+ch46	30	850	,		predicate cohesion
+ch46	30	878	:	;	continuative colon
+ch46	30	970	no where	nowhere	lexical compound
+ch46	30	1035	: f	. F	independent rationale
+ch46	30	1195		,	reformulation
+ch46	30	1228	:	;	continuative colon
+ch46	31	189	,		shared predicate
+ch46	31	572	:	;	continuative colon
+ch46	31	741	,		predicate cohesion
+ch46	31	1130	;	,	parallel clauses
+ch46	32	727	,		local reading
+ch46	32	748	,		predicate cohesion
+ch46	33	261	,		integrated complement
+ch46	33	602		,	reformulation
+ch46	33	830	:	;	continuative colon
+ch46	33	876	,		binary coordination
+ch46	34	689	,		predicate cohesion
+ch46	36	504	: f	. F	independent rationale
+ch46	40	335	:	;	continuative colon
+ch46	42	344	,		predicate cohesion
+ch46	42	414	:	;	continuative colon
+ch46	52	217	:	;	continuative colon
+ch46	55	58	,		binary coordination
+ch46	57	166	: f	. F	independent rationale
+ch46	57	1016	,		paired conjunction
+ch46	59	282	,		integrated complement
+ch46	62	444	:	;	continuative colon
+ch46	64	620	:	;	continuative colon
+ch46	66	584	,		predicate cohesion
+ch46	66	709	:	;	continuative colon
+ch46	68	166	,		predicate cohesion
+ch46	69	634		,	reformulation
+ch46	69	802	:	;	continuative colon
+ch46	71	668	: f	. F	independent rationale
+ch46	71	729	,		predicate cohesion
+ch46	71	842	;	,	concession
+ch46	71	893	,		paired conjunction
+ch46	73	44	,		binary coordination
+ch46	73	565	;	,	concession
+ch46	73	1377	:	;	continuative colon
+ch46	73	1383	no where	nowhere	lexical compound
+ch46	75	96	,		degree
+ch46	75	128	,		paired conjunction
+ch46	75	296	:	;	continuative colon
+ch46	75	473	,		degree
+ch46	75	1003	: f	. F	independent rationale
+ch46	75	1054	,		integrated complement
+ch47	6	71	,		predicate cohesion
+ch47	6	629	,		predicate cohesion
+ch47	6	1350	;		paired conjunction
+ch47	7	187	,		degree
+ch47	7	519	:	;	continuative colon
+ch47	9	136	;	,	concession
+ch47	9	253	,		predicate cohesion
+ch47	9	754		,	reformulation
+ch47	13	113	,		paired conjunction
+ch47	24	0	Canonization	Canonisation	house spelling
+ch47	25	17	canonization	canonisation	house spelling
+ch47	36	603	:	;	continuative colon
+ch47	36	735	:	;	continuative colon
+ch47	36	1023	,		degree
+ch47	36	1639	:	;	continuative colon
+ch47	37	824	:	;	continuative colon
+ch47	37	1070	:	;	continuative colon
+ch47	39	328	:	;	continuative colon
+ch47	39	451	:	;	continuative colon
+ch47	39	489	:	;	continuative colon
+ch47	39	567	:	;	continuative colon
+ch47	39	1029	every one	everyone	indefinite pronoun
+ch47	39	1541	: f	. F	independent rationale
+ch47	39	2031	,		paired conjunction
+ch47	41	54	,		predicate cohesion
+ch47	41	1057	,		content clause
+ch47	42	55	,		paired conjunction
+ch47	47	192	,		integrated complement
+ch47	52	214	canonizations	canonisations	house spelling
+review	2	415	:	;	continuative colon
+review	2	645	: f	. F	independent rationale
+review	2	722	:	;	continuative colon
+review	2	976	,		binary coordination
+review	5	83	: f	. F	independent rationale
+review	5	294	,		predicate cohesion
+review	5	1313		,	paired participle
+review	6	518	;	,	concession
+review	7	399	,		predicate cohesion
+review	7	495	,		paired conjunction
+review	7	1717	: f	. F	independent rationale
+review	7	1808	:	;	continuative colon
+review	7	2099	: f	. F	independent rationale
+review	8	159	: f	. F	independent rationale
+review	8	337	,		predicate cohesion
+review	8	418	,		predicate cohesion
+review	8	511	:	;	continuative colon
+review	8	859		,	reformulation
+review	8	1262	:	;	continuative colon
+review	8	1588	:	;	continuative colon
+review	10	164	,		predicate cohesion
+review	10	517	:	;	continuative colon
+review	11	1217	any one	anyone	indefinite pronoun
+review	13	217	: f	. F	independent rationale
+review	13	275	,		predicate cohesion
+review	14	515	,		paired conjunction
+review	14	594	,		content clause
+review	14	969	,		paired conjunction
+review	14	1203	,		predicate cohesion
+review	15	319	,		paired conjunction
+review	15	487	,		predicate cohesion
+review	15	499	,		integrated complement
+review	16	1422	,		paired conjunction
+review	16	1681	,		predicate cohesion
+review	16	1742	:	;	continuative colon
+review	17	171	,		paired conjunction
+review	17	609	,		paired conjunction
+review	17	760	,		paired conjunction
+review	18	745	,		paired conjunction
+review	18	1041	,		degree

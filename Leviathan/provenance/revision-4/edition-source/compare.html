@@ -1,0 +1,51 @@
+<!doctype html><html lang="en"><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><title>Leviathan · R4 editorial review</title>
+<style>
+*{box-sizing:border-box}body{margin:0;background:#faf8f3;color:#1d3037;font:18px/1.58 Georgia,serif}
+header{position:sticky;top:0;z-index:2;background:#112e3d;color:#f7f0df;box-shadow:0 3px 12px #102d3814}
+nav,main,.heads{margin:auto;max-width:1450px;padding:0 4%}nav,.heads{font:14px/1.4 system-ui;display:flex;gap:12px;align-items:center;flex-wrap:wrap;padding-top:16px;padding-bottom:12px}
+strong{font:600 17px Georgia;letter-spacing:.12em;color:#efd193;margin-right:10px}
+select,button,input{font:inherit;max-width:100%;border:1px solid #829199;border-radius:4px;padding:.42em .6em;background:#fffdf8;color:#193a45}
+select{flex:1;min-width:10em}#ch{flex:2}button{cursor:pointer;background:#153f50;color:white}button:disabled{opacity:.45}input{width:12em}
+article,.heads{display:grid;grid-template-columns:1fr 1fr;gap:5%;position:relative}
+.heads{background:#112e3d;color:#f7deb0;padding-top:3px}
+article{padding:1em 0;border-top:1px solid #d4d7ce}
+p{margin:0;overflow-wrap:anywhere;white-space:pre-wrap}
+ins,del{text-decoration:none;border-radius:2px}del{background:#f8ddd4;color:#782a17}ins{background:#d7ebde;color:#10442d}
+a{color:#596b70;text-decoration:none}article a{font:12px system-ui;position:absolute;left:-3.2em;top:1.8em}article a.flag{color:#9a4a0d}
+article:target{outline:2px solid #bc9256;outline-offset:.4em}article{scroll-margin-top:13em}
+h1{font-size:1.5em;line-height:1.3;font-weight:normal;margin:1.1em 0 .2em}#info{font:14px system-ui;color:#536667;margin:.6em 0 1.6em}
+@media(max-width:850px){body{font-size:15px}nav{gap:5px;padding:9px 3%}nav strong{display:none}input{width:9em}#ch{min-width:65%}article a{position:static;grid-column:1/-1}article{row-gap:.4em}button{padding:.4em}.heads{font-size:12px}}
+</style>
+<header><nav><strong>LEVIATHAN</strong><button id="prev" aria-label="Previous chapter">←</button><select id="ch" aria-label="Chapter"></select><button id="next" aria-label="Next chapter">→</button><select id="mode" aria-label="Filter changes"><option value="all">All changes</option><option value="words">Spelling and words</option><option value="p">Punctuation and asides</option><option value="caps">Capitalization</option><option value="e">Corrections</option><option value="flag">Deferred passages</option><option value="read">Full text</option></select><input id="search" type="search" placeholder="Find across book" aria-label="Find across book"></nav>
+<div class="heads"><div>R3 · Earlier edition</div><div>R4 · Revised edition</div></div></header><main><h1></h1><div id="info"></div><div id="rows"></div></main>
+<script>
+const [titles,data]=/*DATA*/;
+const el=q=>document.querySelector(q),ch=el('#ch'),mode=el('#mode'),find=el('#search'),rows=el('#rows');
+for(const [key,label] of Object.entries(titles))ch.add(new Option(label,key));
+ch.value='introduction';
+function match(code){switch(mode.value){case 'words':return ['COMP','ORTH','ORTH-C','ABBR'].includes(code);case 'p':return ['PUNC','PAREN','TYPO'].includes(code);case 'caps':return code==='CAPS';case 'e':return code==='CORR';default:return true}}
+function draw(){
+ const q=find.value.trim().toLowerCase();rows.replaceChildren();
+ const global=!!q||mode.value==='e'||mode.value==='flag';
+ el('h1').textContent=global?'Across the book':titles[ch.value];
+ let total=0,count=0,last='';
+ for(const [k,n,a,b,edits,flags] of data){
+ if(!global&&k!==ch.value)continue;
+ if(q&&!(a+' '+b).toLowerCase().includes(q))continue;
+ if(mode.value==='flag'&&!flags)continue;
+ let picked=edits.filter(e=>match(e[4]));
+ if(!picked.length&&!['read','flag'].includes(mode.value)&&!(q&&mode.value==='all'))continue;
+ if(global&&last!==k){let h=document.createElement('h2');h.textContent=titles[k];h.style.font='italic 1.1em Georgia';rows.append(h);last=k}
+ count++;total+=picked.length;let art=document.createElement('article');art.id=k+'-'+n;
+ const link=document.createElement('a');link.href='#'+art.id;link.textContent=n+(flags?' •':'');if(flags){link.className='flag';link.title=flags+' review candidates'}art.append(link);
+ for(let side=0;side<2;side++){let s=side?b:a,p=document.createElement('p'),i=0;
+ for(let e of picked){const x=e[side],v=e[side+2];p.append(s.slice(i,x));const m=document.createElement(side?'ins':'del');m.title=e[4];m.textContent=v||'·';p.append(m);i=x+v.length}p.append(s.slice(i));art.append(p)}
+ rows.append(art)}
+ el('#info').textContent=count+' blocks · '+total+' highlighted changes · A dot beside a block number marks a review candidate. A highlighted middle dot marks an empty position.';
+ el('#prev').disabled=global||!ch.selectedIndex;el('#next').disabled=global||ch.selectedIndex===ch.length-1;window.scrollTo(0,0)}
+ch.onchange=()=>{find.value='';if(['e','flag'].includes(mode.value))mode.value='all';draw()};
+mode.onchange=draw;let timer;find.oninput=()=>{clearTimeout(timer);timer=setTimeout(draw,220)};
+el('#prev').onclick=()=>{ch.selectedIndex--;draw()};el('#next').onclick=()=>{ch.selectedIndex++;draw()};
+let h=location.hash.slice(1);if(h&&titles[h.split('-')[0]]){ch.value=h.split('-')[0];mode.value='read'}draw();if(h)document.getElementById(h)?.scrollIntoView();
+</script></html>
+
