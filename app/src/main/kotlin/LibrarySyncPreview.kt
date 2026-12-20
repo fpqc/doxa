@@ -37,8 +37,19 @@ internal enum class LibraryTransfer(val action: String, val icon: ImageVector, v
     SYNCED("Remove download", Icons.Default.RemoveCircleOutline, "File synced and available offline"),
 }
 
-internal fun RecentFileItem.libraryTransfer() =
-    if (isAvailable && !isOpdsStream()) LibraryTransfer.UPLOAD else LibraryTransfer.DOWNLOAD
+internal val LocalSyncedIds = staticCompositionLocalOf<Set<String>> { emptySet() }
+
+internal val LibraryTransfer.storageLabel: String get() = when (this) {
+    LibraryTransfer.UPLOAD -> "Local"
+    LibraryTransfer.DOWNLOAD -> "Online"
+    LibraryTransfer.SYNCED -> "Online-downloaded"
+}
+
+internal fun RecentFileItem.libraryTransfer(synced: Set<String> = emptySet()) = when {
+    !isAvailable || isOpdsStream() -> LibraryTransfer.DOWNLOAD
+    bookId in synced -> LibraryTransfer.SYNCED
+    else -> LibraryTransfer.UPLOAD
+}
 
 @Composable
 internal fun rememberSyncNotice(): () -> Unit {
@@ -71,7 +82,7 @@ internal fun LibraryTransferControl(
     book: RecentFileItem,
     downloading: Boolean,
     modifier: Modifier = Modifier,
-    transfer: LibraryTransfer = if (downloading) LibraryTransfer.DOWNLOAD else book.libraryTransfer(),
+    transfer: LibraryTransfer = if (downloading) LibraryTransfer.DOWNLOAD else book.libraryTransfer(LocalSyncedIds.current),
     onRequest: () -> Unit = rememberSyncNotice(),
     overlay: Boolean = false,
 ) {
@@ -80,6 +91,8 @@ internal fun LibraryTransferControl(
     val demo = LocalSyncDemo.current?.takeIf { it.enabled && !downloading }
     val shown = demo?.state(book.bookId, transfer) ?: transfer
     val ring = demo?.progress(book.bookId)
+    val sync = LocalSftp.current?.takeIf { demo == null && !downloading && !book.bookId.startsWith("preview-") }
+    val fraction = sync?.progress?.get(book.bookId)
     val plate = if (overlay) Modifier.background(colors.surfaceContainer.copy(alpha = .94f), CircleShape) else Modifier
     if (shown == LibraryTransfer.SYNCED) {
         val animate = demo != null && transfer != shown && !reduceMotion
@@ -101,6 +114,7 @@ internal fun LibraryTransferControl(
     IconButton(
         onClick = {
             if (demo != null) demo.play(book.bookId, shown, reduceMotion)
+            else if (sync != null) sync.request(listOf(book))
             else {
                 pulse = true
                 onRequest()
@@ -115,6 +129,8 @@ internal fun LibraryTransferControl(
                     modifier = Modifier.size(32.dp).testTag("DemoRing_" + book.bookId),
                     color = colors.primary, strokeWidth = 2.dp,
                 )
+            } else if (fraction != null) {
+                CircularProgressIndicator(progress = { fraction }, modifier = Modifier.size(32.dp), strokeWidth = 2.dp)
             } else if (downloading || pulse) {
                 if (reduceMotion) {
                     CircularProgressIndicator(progress = { 1f }, modifier = Modifier.size(32.dp), strokeWidth = 2.dp)
@@ -177,6 +193,11 @@ internal fun StoragePreview() {
 
 @Composable
 internal fun LibrarySyncSettings() {
+    val sync = LocalSftp.current
+    if (sync != null && LocalSyncDemo.current?.enabled != true) {
+        SftpSettings(sync)
+        return
+    }
     val notice = rememberSyncNotice()
     Column(Modifier.padding(horizontal = 20.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
         Text(stringResource(R.string.library_sync_pending), color = MaterialTheme.colorScheme.primary)

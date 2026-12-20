@@ -959,18 +959,15 @@ open class MainViewModel(application: Application) : AndroidViewModel(applicatio
         )
     }
 
+    internal val sftp = if (BuildConfig.IS_OFFLINE) null else LibrarySftp(appContext, bookStore, viewModelScope, ::onRecentFileClicked)
     val libraryFlow = combine(
-        bookStore.getRecentFilesFlow(),
+        bookStore.libraryBooks(sftp),
         libraryStore.activeShelvesFlow,
         libraryStore.shelfCrossRefsFlow,
         ::Triple
     )
 
-    val tagFlow = combine(
-        libraryStore.tagsFlow,
-        libraryStore.tagCrossRefsFlow,
-        ::Pair
-    )
+    val tagFlow = combine(libraryStore.tagsFlow, libraryStore.tagCrossRefsFlow, ::Pair)
 
     open val uiState: StateFlow<ReaderScreenState> = combine(
         _internalState, libraryFlow, tagFlow
@@ -7149,6 +7146,7 @@ open class MainViewModel(application: Application) : AndroidViewModel(applicatio
             )
         }
         bookStore.addRecentFile(newItem)
+        if (isNewBook && sourceFolderUri == null) sftp?.added()
         Timber.i("Added/Updated $displayName ($type) to recent files via repository.")
 
         if (_internalState.value.libraryState.searchInsideFiles) {
@@ -8841,6 +8839,7 @@ open class MainViewModel(application: Application) : AndroidViewModel(applicatio
             )
         }
         val currentSelection = _internalState.value.contextualActionItems
+        if (currentSelection.isEmpty() && sftp?.downloadOnOpen(item) == true) return
         if (currentSelection.isNotEmpty()) {
             Timber.d("Toggling selection for: ${item.displayName}")
             _internalState.update { it.withSharedLibraryAction(SharedLibraryAction.BookSelectionToggled(item.bookId)) }

@@ -30,10 +30,13 @@ internal data class CollectionOptions(
     val sort: SortOrder = SortOrder.RECENT,
     val layout: LibraryLayout = LibraryLayout.SMALL_ROWS,
     val marks: Map<String, Boolean> = emptyMap(),
+    val storage: LibraryTransfer? = null,
+    val synced: Set<String> = emptySet(),
 ) {
-    fun clear() = copy(filters = LibraryFilters(), authors = emptySet())
+    fun clear() = copy(filters = LibraryFilters(), authors = emptySet(), storage = null)
 
     fun matches(book: RecentFileItem): Boolean {
+        if (storage != null && book.libraryTransfer(synced) != storage) return false
         val status = book.readingStatus(marks)
         return (filters.readStatus == ReadStatusFilter.ALL || filters.readStatus == status) &&
             (filters.fileTypes.isEmpty() || book.type in filters.fileTypes) &&
@@ -70,11 +73,11 @@ internal fun LibraryFilterStrip(
                 LibraryGroup.TAG -> f.tagIds.isNotEmpty()
                 LibraryGroup.FORMAT -> f.fileTypes.isNotEmpty()
                 LibraryGroup.FOLDER -> f.sourceFolders.isNotEmpty()
-                LibraryGroup.STORAGE -> false
+                LibraryGroup.STORAGE -> options.storage != null
                 else -> true
             }
             val label = when (group) {
-                LibraryGroup.STORAGE -> if (LocalSyncDemo.current?.enabled == true) "Storage · Demo" else group.title
+                LibraryGroup.STORAGE -> if (LocalSyncDemo.current?.enabled == true) "Storage · Demo" else options.storage?.storageLabel ?: group.title
                 LibraryGroup.SORT -> stringResource(options.sort.labelRes)
                 LibraryGroup.VIEW -> stringResource(options.layout.labelRes)
                 LibraryGroup.STATUS -> if (selected) stringResource(f.readStatus.toUnifiedLibraryFilter().labelRes) else group.title
@@ -142,8 +145,10 @@ private fun LibraryOptionsSheet(
                     Text(part.title, Modifier.padding(20.dp, 10.dp), style = MaterialTheme.typography.titleMedium)
                 }
                 when (part) {
-                    LibraryGroup.STORAGE -> item {
-                        StoragePreview()
+                    LibraryGroup.STORAGE -> items(listOf(null) + LibraryTransfer.entries) { state ->
+                        Option(Choice(state?.storageLabel ?: "All", draft.storage == state) {
+                            draft = draft.copy(storage = state)
+                        }, true)
                     }
                     LibraryGroup.STATUS -> items(UnifiedLibraryFilter.entries) { state ->
                         Option(Choice(stringResource(state.labelRes), f.readStatus == state.readStatus()) {

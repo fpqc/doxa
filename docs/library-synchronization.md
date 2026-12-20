@@ -12,9 +12,19 @@ Run `:library-sync:test` for a temporary SFTP server bound to 127.0.0.1 on a ran
 
 The selected absolute folder must exist. Doxa creates `doxa-v1/<sha256>/` beneath it on the first upload. Each immutable directory holds `book.json` and `content`. Stage and verify content before publishing the directory by rename. Ignore incomplete directories. Never treat unrelated files as managed books.
 
-## Design
+### Android SFTP checkpoint
 
-The [library redesign](library-compact-rows.md) supplies the interface only. Its new buttons show “Sync is under construction”. Keep existing providers and user-owned originals intact when connecting the interface.
+Open **More → Library settings → Synchronization** or tap a local book’s upload arrow. Enter a host, port, username and absolute path. Check the displayed SHA-256 server key fingerprint against an independent copy before entering the password. The app stores the verified server identity, catalog and file bindings locally. The password lasts for the current session. A key change blocks authentication. Use **Forget server** to remove the binding and cached catalog while keeping local books.
+
+Connecting or pulling to refresh lists managed books. A title or author search includes those entries before download. Use the Storage filter to select Local, Online or Online-downloaded. Tap a remote row to download and open it, or use its arrow to download without opening. Manual uploads work independently of the opt-in setting for future local books. After a restart, reconnect to refresh the catalog and pick up eligible new files. The remote service needs permission to create and rename directories for uploads. It does not need a Doxa-specific daemon.
+
+This checkpoint covers single-server book transfers, title and author data, and a local catalog. The remote content key is the file digest. Existing local IDs retain their reading data through a local binding. Revisions, cross-device reading state and annotations, pinning or evicting downloads, arbitrary server folder import, conflict resolution, mirrors and remote deletion remain future work. The selection sheet blocks permanent deletion of remote and mixed selections. Agent δ remains a simulation.
+
+**Validation.** Both Android debug builds and the architecture gate passed. Each edition passed 99 Android unit tests, including the SFTP catalog, Library filters and view model tests. The final run drained background jobs before test teardown and kept the simulated clock fixed until the transient banner was observed. Package inspection found the client and both ARM native libraries in each APK, no server code, and no Drive SDK. Only OSS contains the old authentication placeholder. Pixel 8 Pro Test runs #1638 and #1639 verified the Libre installation, matching checksum and setup dialog alongside production. The transfer test used the host loopback server. Device-to-server interoperability remains to be tested.
+
+## Target design
+
+The [library redesign](library-compact-rows.md) describes the interaction model. The following sections include planned behavior beyond the current checkpoint.
 
 **Sync the catalog automatically. Download book files on demand by default.** A reader can browse, search by title or author, organize shelves and see progress before downloading a book. Opening a remote title for the first time fetches the file and resumes at the saved location. Subsequent opens use the readable device copy, including in airplane mode.
 

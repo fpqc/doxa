@@ -187,6 +187,11 @@ fun UnifiedLibraryScreen(
     val accountDrawerState = rememberDrawerState(DrawerValue.Closed)
     val scope = rememberCoroutineScope()
     val syncDemo = remember(scope) { LibrarySyncDemo(scope) }
+    val sftp = viewModel.sftp
+    val catalog = sftp?.catalog?.collectAsStateWithLifecycle()?.value
+    val synced = remember(catalog) { catalog?.syncedIds().orEmpty() }
+    var storage by rememberSaveable { mutableStateOf<LibraryTransfer?>(null) }
+    if (sftp != null) SftpDialogs(sftp)
     val audiobookImporter = remember(context) { AudiobookImporter(context.applicationContext) }
     val importedAudiobooks by remember(context) { AppDatabase.getDatabase(context).audiobookDao().observeAll() }
         .collectAsStateWithLifecycle(initialValue = emptyList())
@@ -469,7 +474,7 @@ fun UnifiedLibraryScreen(
     var authorFilter by rememberSaveable { mutableStateOf(arrayListOf<String>()) }
     val marks = remember(context) { LibraryMarks(context) }
     LaunchedEffect(uiState.rawLibraryFiles, marks.values) { marks.resumeReading(uiState.rawLibraryFiles) }
-    val options = CollectionOptions(uiState.libraryFilters, authorFilter.toSet(), uiState.sortOrder, uiState.libraryLayout, marks.values)
+    val options = CollectionOptions(uiState.libraryFilters, authorFilter.toSet(), uiState.sortOrder, uiState.libraryLayout, marks.values, storage, synced)
     val searchedBooks = if (section == UnifiedLibrarySection.LIBRARY) {
         visibleLibraryBooks(uiState, debouncedQuery)
     } else emptyList()
@@ -544,6 +549,8 @@ fun UnifiedLibraryScreen(
     CompositionLocalProvider(
         LocalLayoutDirection provides LayoutDirection.Rtl,
         LocalSyncDemo provides syncDemo,
+        LocalSftp provides sftp,
+        LocalSyncedIds provides synced,
     ) {
         ModalNavigationDrawer(
             drawerState = accountDrawerState,
@@ -592,9 +599,12 @@ fun UnifiedLibraryScreen(
                     onImport = importBooks,
                     onAddAudiobook = { showAudiobookAddSheet = true },
                     onNewShelf = viewModel::showCreateShelfDialog,
-                    canPullToSync = canPullToSync && !syncDemo.enabled,
-                    isRefreshing = uiState.isRefreshing,
-                    onRefresh = viewModel::refreshLibrary,
+                    canPullToSync = (canPullToSync || sftp?.connected == true) && !syncDemo.enabled,
+                    isRefreshing = uiState.isRefreshing || sftp?.busy == true,
+                    onRefresh = {
+                        if (sftp?.connected == true) sftp.refresh()
+                        if (canPullToSync) viewModel.refreshLibrary()
+                    },
                     reduceMotion = rememberReaderMotionPolicy().reduceMotion,
                     bottomBar = {
                         LibraryBottomArea(miniPlayer = {
@@ -824,6 +834,7 @@ fun UnifiedLibraryScreen(
                                         ) { next ->
                                             if (next.filters != options.filters) viewModel.updateLibraryFilters(next.filters)
                                             authorFilter = ArrayList(next.authors)
+                                            storage = next.storage
                                             if (next.sort != options.sort) viewModel.setSortOrder(next.sort)
                                             if (next.layout != options.layout) {
                                                 collectionScroll.switchLayout(options.layout, next.layout)
@@ -858,6 +869,7 @@ fun UnifiedLibraryScreen(
                                     onClearFilters = {
                                         viewModel.updateLibraryFilters(LibraryFilters())
                                         authorFilter = arrayListOf()
+                                        storage = null
                                         query = ""
                                     },
                                 )
@@ -1095,7 +1107,9 @@ fun UnifiedLibraryScreen(
     if (showPermanentDeleteConfirmation) {
         LibraryDeletionWarning(
             books = selectedItems,
-            sync = syncDemo.enabled || uiState.isSyncEnabled || (uiState.isFolderSyncEnabled && selectedItems.any { it.sourceFolderUri != null }),
+            sync = syncDemo.enabled || uiState.isSyncEnabled ||
+                selectedItems.any { it.bookId in synced || it.bookId in catalog?.books.orEmpty() } ||
+                (uiState.isFolderSyncEnabled && selectedItems.any { it.sourceFolderUri != null }),
             dismiss = { showPermanentDeleteConfirmation = false },
             confirm = {
                 viewModel.deleteContextualItemsPermanently()

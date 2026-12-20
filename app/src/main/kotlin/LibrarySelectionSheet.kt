@@ -93,11 +93,16 @@ internal fun LibrarySelectionSheet(
     val notice = rememberSyncNotice()
     val demo = LocalSyncDemo.current?.takeIf { it.enabled }
     val reduceMotion = io.github.fpqc.doxa.shared.ui.rememberReaderMotionPolicy().reduceMotion
-    fun transfer(book: RecentFileItem) = demo?.state(book.bookId, book.libraryTransfer()) ?: book.libraryTransfer()
+    val sync = LocalSftp.current
+    val synced = LocalSyncedIds.current
+    fun transfer(book: RecentFileItem) = demo?.state(book.bookId, book.libraryTransfer(synced)) ?: book.libraryTransfer(synced)
     val actions = buildList {
-        addAll(transferShortcuts(selected.map(::transfer)) { action ->
-            if (demo == null) notice() else selected.filter { transfer(it) == action }.forEach {
-                demo.play(it.bookId, action, reduceMotion)
+        addAll(transferShortcuts(selected.map(::transfer).filter { demo != null || it != LibraryTransfer.SYNCED }) { action ->
+            val group = selected.filter { transfer(it) == action }
+            when {
+                demo != null -> group.forEach { demo.play(it.bookId, action, reduceMotion) }
+                sync != null && action != LibraryTransfer.SYNCED -> sync.request(group)
+                else -> notice()
             }
         })
         add(LibraryShortcut("Add to shelf", Icons.Default.Folder, onAddToShelf))
