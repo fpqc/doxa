@@ -1,6 +1,6 @@
 <svg xmlns="http://www.w3.org/2000/svg" xmlns:xlink="http://www.w3.org/1999/xlink" width="1320" height="786" viewBox="0 0 1320 786" font-family="Segoe UI, Roboto, Arial, sans-serif" role="img" aria-labelledby="title desc">
 <title id="title">Doxa single-book actions</title>
-<desc id="desc">A local book offers Sync to remote, an online book offers Download to this device, and a synced book with a cached file offers Remove download. Each sheet includes shelf shortcuts, Mark as finished and a separate permanent deletion action.</desc>
+<desc id="desc">A local book offers Sync to remote, an online book offers Download to this device, and a synced book with a cached file offers Remove download. Each sheet includes shelf shortcuts, Mark as finished, Copy styles and a separate permanent deletion action.</desc>
 <defs>
 <g id="cover0">
 <rect x="0" y="0" width="48" height="70" rx="3" fill="#114657"/>
@@ -36,19 +36,26 @@
 <rect x="0" y="0" width="400" height="678" rx="30" fill="#29211b"/>
 <rect x="177" y="13" width="46" height="4" rx="2" fill="#aa9788"/>
 <rect x="20" y="158" width="360" height="1" rx="0" fill="#55463e"/>
-<g transform="translate(200 206)">
+<g transform="translate(151 206)">
 <g transform="translate(-14 -14)">
 <path transform="scale(1.1666666666666667)" d="M2 5H16M2 11H16M2 17H10M17 12V22M12 17H22" fill="none" stroke="#fff2e7" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"/>
 </g>
 <text x="0" y="38" font-size="15" fill="#fff2e7" font-weight="400" text-anchor="middle">Add to</text>
 <text x="0" y="58" font-size="15" fill="#fff2e7" font-weight="400" text-anchor="middle">shelf</text>
 </g>
-<g transform="translate(329 206)">
+<g transform="translate(249 206)">
 <g transform="translate(-14 -14)">
 <path transform="scale(1.1666666666666667)" d="M22 12A10 10 0 1 1 2 12A10 10 0 1 1 22 12M7 12L11 16L17 9" fill="none" stroke="#fff2e7" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"/>
 </g>
 <text x="0" y="38" font-size="15" fill="#fff2e7" font-weight="400" text-anchor="middle">Mark as</text>
 <text x="0" y="58" font-size="15" fill="#fff2e7" font-weight="400" text-anchor="middle">finished</text>
+</g>
+<g transform="translate(347 206)">
+<g transform="translate(-14 -14)">
+<path transform="scale(1.1666666666666667)" d="M6 17H3V3H16V6M8 8H21V22H8ZM11 18L14.5 11L18 18M12 16H17" fill="none" stroke="#fff2e7" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"/>
+</g>
+<text x="0" y="38" font-size="15" fill="#fff2e7" font-weight="400" text-anchor="middle">Copy</text>
+<text x="0" y="58" font-size="15" fill="#fff2e7" font-weight="400" text-anchor="middle">styles</text>
 </g>
 <rect x="20" y="300" width="360" height="1" rx="0" fill="#55463e"/>
 <text x="22" y="344" font-size="19" fill="#fff2e7" font-weight="600" text-anchor="start">Add to shelf</text>
@@ -115,7 +122,7 @@
 <text x="108" y="65" font-size="20" fill="#fff2e7" font-weight="600" text-anchor="start">The Odyssey</text>
 <text x="108" y="89" font-size="14" fill="#d4c4b8" font-weight="400" text-anchor="start">Homer  ·  34% complete</text>
 <text x="108" y="122" font-size="14" fill="#d4c4b8" font-weight="500" text-anchor="start">On this device</text>
-<g transform="translate(71 206)">
+<g transform="translate(53 206)">
 <g transform="translate(-14 -14)">
 <path transform="scale(1.1666666666666667)" d="M12 15V3M7 8L12 3L17 8M4 17V21H20V17" fill="none" stroke="#bdbdbd" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"/>
 </g>
@@ -140,7 +147,7 @@
 <text x="108" y="65" font-size="20" fill="#fff2e7" font-weight="600" text-anchor="start">The Moonstone</text>
 <text x="108" y="89" font-size="14" fill="#d4c4b8" font-weight="400" text-anchor="start">Wilkie Collins  ·  Not started</text>
 <text x="108" y="122" font-size="14" fill="#d4c4b8" font-weight="500" text-anchor="start">In remote library</text>
-<g transform="translate(71 206)">
+<g transform="translate(53 206)">
 <g transform="translate(-14 -14)">
 <path transform="scale(1.1666666666666667)" d="M12 3V15M7 10L12 15L17 10M4 17V21H20V17" fill="none" stroke="#bdbdbd" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"/>
 </g>
@@ -168,7 +175,7 @@
 <path transform="scale(0.8333333333333334)" d="M5 10L10 15L19 5M5 20H19" fill="none" stroke="#ffb974" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"/>
 </g>
 <text x="136" y="122" font-size="14" fill="#ffb974" font-weight="500" text-anchor="start">Synced and available offline</text>
-<g transform="translate(71 206)">
+<g transform="translate(53 206)">
 <g transform="translate(-14 -14)">
 <path transform="scale(1.1666666666666667)" d="M22 12A10 10 0 1 1 2 12A10 10 0 1 1 22 12M7 12H17" fill="none" stroke="#fff2e7" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"/>
 </g>

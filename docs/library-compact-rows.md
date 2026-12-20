@@ -75,7 +75,7 @@ Classify books by their stored copies even when the network is down. An in-progr
 
 ![Three action sheets for a local-only book, a remote-only book and a synced book with a removable download](library-book-actions.svg)
 
-[Open the full-size action sheets](library-book-actions.svg). Show the selected book’s cover, title, author, reading progress and storage state above the shortcuts. Keep **Add to shelf** and **Mark as finished** in the same positions. Change the first shortcut according to the file’s location.
+[Open the full-size action sheets](library-book-actions.svg). Show the selected book’s cover, title, author, reading progress and storage state above the shortcuts. Keep **Add to shelf**, **Mark as finished** and **Copy styles** in the same positions. Change the first shortcut according to the file’s location.
 
 | Book | First shortcut | Result |
 | --- | --- | --- |
@@ -85,9 +85,21 @@ Classify books by their stored copies even when the network is down. An in-progr
 
 The synced example shows an on-demand download. Disable **Remove download** for a protected copy and explain why. Under the separate red **Permanently delete** action, name the affected copies, bookmarks and annotations. Always show the [confirmation dialog](#permanently-delete) before deleting them.
 
+### Copy styles
+
+![Copy to dialog showing the Shelf list, the Book list filtered by THE and the Review style dialog for The Moonstone](library-copy-styles.svg)
+
+[Open the full-size style transfer mockup](library-copy-styles.svg). Offer **Copy styles** when one selected book supports reader styles. Open **Copy to…** with the source cover and title visible throughout selection. **Shelf** and **Book** switch between two lists in the same dialog. Show the active list immediately below its filter.
+
+* **Shelf** lists current shelves by name with the number of eligible books directly on each shelf. Exclude tag views. Filter by shelf name.
+* **Book** lists eligible titles and authors from the entire library, including books outside the current shelf, search or storage filter. Exclude the source and show each book once. Filter by title or author.
+* Match partial text as the reader types, ignoring case and surrounding whitespace. In the example, typing `THE` also finds *Twenty Thousand Leagues Under the Sea*. Keep the filter visible as results scroll. Show the result count, provide a clear button and preserve each list’s query and scroll position when switching. If nothing matches, offer **Clear filter**.
+
+Choosing a destination opens the existing **Review style** step in `StyleTransfer.kt`. Show the source, destination, sample and affected count. Let the reader choose Character, Paragraph and Reading themes. For a shelf, skip books with local changes by default. Global overrides retain priority. **Back** returns to the filtered list. Only **Apply** copies the chosen settings, once, with **Undo** available afterward.
+
 ### One or more selected books
 
-Long-press a row to start selection. Show the count and mark selected covers. Allow taps to add or remove books while the sheet is collapsed. Keep transfer targets separate from selection. Expand the bottom sheet to show **Remove downloads**, **Add to shelf** and **Mark as finished** for downloaded books. For untracked local books, replace Remove downloads with **Sync to remote**. In a mixed selection, show both applicable actions with eligible counts. Below them, show recent shelves with cover previews and a **View all** link. Keep the same layout for one book and use singular wording.
+Long-press a row to start selection. Show the count and mark selected covers. Allow taps to add or remove books while the sheet is collapsed. Keep transfer targets separate from selection. For multiple downloaded books, show **Remove downloads**, **Add to shelf** and **Mark as finished**. For untracked local books, replace Remove downloads with **Sync to remote**. In a mixed selection, show applicable actions with eligible counts. Below them, show recent shelves with cover previews and a **View all** link. Hide **Copy styles** when multiple books are selected because the transfer needs a single source.
 
 **Remove downloads** clears only eligible cached files. In a mixed selection, show how many downloads can be removed and leave the others untouched. Disable the action when none qualify. Keep the catalog entries, reading positions, annotations, bookmarks, shelf memberships and server files. Stop keeping a book offline before removing its copy. Never evict a user-owned original or a mirrored file.
 

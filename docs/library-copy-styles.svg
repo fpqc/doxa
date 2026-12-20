@@ -1,0 +1,254 @@
+<svg xmlns="http://www.w3.org/2000/svg" xmlns:xlink="http://www.w3.org/1999/xlink" width="1320" height="808" viewBox="0 0 1320 808" font-family="Segoe UI, Roboto, Arial, sans-serif" role="img" aria-labelledby="title desc">
+<title id="title">Copy styles from The Odyssey</title>
+<desc id="desc">Choose a shelf or switch to Book. The uppercase filter THE finds four titles regardless of case. Choosing The Moonstone opens Review style before Apply.</desc>
+<defs>
+<g id="cover0">
+<rect x="0" y="0" width="48" height="70" rx="3" fill="#114657"/>
+<text x="24" y="14" font-size="7.8" fill="#f9c978" font-weight="700" text-anchor="middle">ODYSSEY</text>
+<path stroke="#f9c978" fill="none" stroke-width="1.35" d="M5 45Q13 38 24 45T43 45M5 50Q13 43 24 50T43 50M8 55Q15 48 24 55T40 55M23 21V41H9ZM27 25V40H38ZM12 63H36"/>
+</g>
+<g id="cover1">
+<rect x="0" y="0" width="48" height="70" rx="3" fill="#62334a"/>
+<text x="24" y="14" font-size="7.8" fill="#ffdab2" font-weight="700" text-anchor="middle">PRIDE</text>
+<path stroke="#ffdab2" fill="none" stroke-width="1.35" d="M24 56Q5 28 24 24Q43 28 24 56ZM24 50Q-3 40 9 31Q24 31 24 50Q51 40 39 31Q24 31 24 50ZM12 63H36"/>
+</g>
+<g id="cover2">
+<rect x="0" y="0" width="48" height="70" rx="3" fill="#293656"/>
+<text x="24" y="14" font-size="7.8" fill="#91dcff" font-weight="700" text-anchor="middle">TIME</text>
+<path stroke="#91dcff" fill="none" stroke-width="1.35" d="M8 24H40L9 56H39ZM12 28H36M12 53H36M24 40V51M12 63H36"/>
+</g>
+<g id="cover3">
+<rect x="0" y="0" width="48" height="70" rx="3" fill="#3f5136"/>
+<text x="24" y="14" font-size="7.8" fill="#cadd9b" font-weight="700" text-anchor="middle">SHELLEY</text>
+<path stroke="#cadd9b" fill="none" stroke-width="1.35" d="M26 20L11 41H22L17 60L38 33H26ZM12 63H36"/>
+</g>
+<g id="cover4">
+<rect x="0" y="0" width="48" height="70" rx="3" fill="#dd9d6c"/>
+<text x="24" y="14" font-size="7.8" fill="#482619" font-weight="700" text-anchor="middle">A ROOM</text>
+<path stroke="#482619" fill="none" stroke-width="1.35" d="M9 55V34A15 15 0 0 1 39 34V55ZM24 19V55M9 39H39M9 48L17 43L36 54M12 63H36"/>
+</g>
+<g id="cover5">
+<rect x="0" y="0" width="48" height="70" rx="3" fill="#3d3161"/>
+<text x="24" y="14" font-size="7.8" fill="#d5cafa" font-weight="700" text-anchor="middle">MOON</text>
+<path stroke="#d5cafa" fill="none" stroke-width="1.35" d="M26 20A18 18 0 1 0 41 45Q16 49 26 20ZM32 28H40M36 24V32M12 63H36"/>
+</g>
+<g id="cover6">
+<rect x="0" y="0" width="48" height="70" rx="3" fill="#19616c"/>
+<text x="24" y="14" font-size="7.8" fill="#aeece1" font-weight="700" text-anchor="middle">VERNE</text>
+<path stroke="#aeece1" fill="none" stroke-width="1.35" d="M5 31Q28 49 41 30Q36 50 15 48ZM18 37L19 30H29V36M5 55Q14 48 24 55T43 55M12 63H36"/>
+</g>
+<g id="cover7">
+<rect x="0" y="0" width="48" height="70" rx="3" fill="#79472d"/>
+<text x="24" y="14" font-size="7.8" fill="#ffce91" font-weight="700" text-anchor="middle">GARDEN</text>
+<path stroke="#ffce91" fill="none" stroke-width="1.35" d="M24 59V23M24 42Q3 42 8 26Q24 28 24 42Q45 42 40 26Q24 28 24 42M24 54Q7 54 7 43Q21 43 24 54Q41 54 41 43Q27 43 24 54M12 63H36"/>
+</g>
+</defs>
+<rect x="0" y="0" width="1320" height="808" rx="24" fill="#efe6d9"/>
+<g transform="translate(30 0)">
+<text x="4" y="48" font-size="18" fill="#975328" font-weight="600" text-anchor="start">A</text>
+<text x="40" y="49" font-size="23" fill="#34261c" font-weight="600" text-anchor="start">Shelf destinations</text>
+<g transform="translate(0 76)">
+<rect x="0" y="0" width="400" height="700" rx="30" fill="#29211b"/>
+<text x="24" y="50" font-size="26" fill="#fff2e7" font-weight="400" text-anchor="start">Copy to…</text>
+<g transform="translate(25 76)">
+<g transform="scale(0.72)">
+<use href="#cover0" xlink:href="#cover0"/>
+</g>
+</g>
+<text x="72" y="94" font-size="13" fill="#d4c4b8" font-weight="400" text-anchor="start">Copy styles from</text>
+<text x="72" y="117" font-size="18" fill="#fff2e7" font-weight="600" text-anchor="start">The Odyssey</text>
+<rect x="22" y="150" width="356" height="46" rx="23" fill="#3b3028"/>
+<rect x="22" y="150" width="178" height="46" rx="23" fill="#664220"/>
+<g transform="translate(67 164)">
+<path transform="scale(0.75)" d="M4 12L10 18L20 6" fill="none" stroke="#ffb974" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"/>
+</g>
+<text x="119" y="179" font-size="16" fill="#ffb974" font-weight="600" text-anchor="middle">Shelf</text>
+<text x="297" y="179" font-size="16" fill="#d4c4b8" font-weight="600" text-anchor="middle">Book</text>
+<rect x="22" y="214" width="356" height="49" rx="24" fill="#3b3028"/>
+<g transform="translate(37.5 228.5)">
+<path transform="scale(0.875)" d="M17 10A7 7 0 1 1 3 10A7 7 0 1 1 17 10M15 15L21 21" fill="none" stroke="#d4c4b8" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"/>
+</g>
+<text x="70" y="245" font-size="16" fill="#d4c4b8" font-weight="400" text-anchor="start">Filter shelves</text>
+<text x="25" y="299" font-size="14" fill="#ffb974" font-weight="600" text-anchor="start">4 shelves</text>
+<g transform="translate(40 325)">
+<g transform="scale(0.69)">
+<use href="#cover3" xlink:href="#cover3"/>
+</g>
+</g>
+<g transform="translate(25 332)">
+<g transform="scale(0.69)">
+<use href="#cover0" xlink:href="#cover0"/>
+</g>
+</g>
+<text x="86" y="346" font-size="16" fill="#fff2e7" font-weight="600" text-anchor="start">Classics</text>
+<text x="86" y="368" font-size="14" fill="#d4c4b8" font-weight="400" text-anchor="start">5 eligible books</text>
+<g transform="translate(344.5 342.5)">
+<path transform="scale(0.7916666666666666)" d="M9 6L15 12L9 18" fill="none" stroke="#d4c4b8" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"/>
+</g>
+<rect x="82" y="390" width="292" height="1" rx="0" fill="#55463e"/>
+<g transform="translate(40 401)">
+<g transform="scale(0.69)">
+<use href="#cover4" xlink:href="#cover4"/>
+</g>
+</g>
+<g transform="translate(25 408)">
+<g transform="scale(0.69)">
+<use href="#cover1" xlink:href="#cover1"/>
+</g>
+</g>
+<text x="86" y="422" font-size="16" fill="#fff2e7" font-weight="600" text-anchor="start">Favorites</text>
+<text x="86" y="444" font-size="14" fill="#d4c4b8" font-weight="400" text-anchor="start">3 eligible books</text>
+<g transform="translate(344.5 418.5)">
+<path transform="scale(0.7916666666666666)" d="M9 6L15 12L9 18" fill="none" stroke="#d4c4b8" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"/>
+</g>
+<rect x="82" y="466" width="292" height="1" rx="0" fill="#55463e"/>
+<g transform="translate(40 477)">
+<g transform="scale(0.69)">
+<use href="#cover5" xlink:href="#cover5"/>
+</g>
+</g>
+<g transform="translate(25 484)">
+<g transform="scale(0.69)">
+<use href="#cover2" xlink:href="#cover2"/>
+</g>
+</g>
+<text x="86" y="498" font-size="16" fill="#fff2e7" font-weight="600" text-anchor="start">Next up</text>
+<text x="86" y="520" font-size="14" fill="#d4c4b8" font-weight="400" text-anchor="start">2 eligible books</text>
+<g transform="translate(344.5 494.5)">
+<path transform="scale(0.7916666666666666)" d="M9 6L15 12L9 18" fill="none" stroke="#d4c4b8" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"/>
+</g>
+<rect x="82" y="542" width="292" height="1" rx="0" fill="#55463e"/>
+<g transform="translate(40 553)">
+<g transform="scale(0.69)">
+<use href="#cover2" xlink:href="#cover2"/>
+</g>
+</g>
+<g transform="translate(25 560)">
+<g transform="scale(0.69)">
+<use href="#cover6" xlink:href="#cover6"/>
+</g>
+</g>
+<text x="86" y="574" font-size="16" fill="#fff2e7" font-weight="600" text-anchor="start">Science fiction</text>
+<text x="86" y="596" font-size="14" fill="#d4c4b8" font-weight="400" text-anchor="start">2 eligible books</text>
+<g transform="translate(344.5 570.5)">
+<path transform="scale(0.7916666666666666)" d="M9 6L15 12L9 18" fill="none" stroke="#d4c4b8" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"/>
+</g>
+<text x="315" y="668" font-size="15" fill="#ffb974" font-weight="600" text-anchor="start">Cancel</text>
+</g>
+</g>
+<g transform="translate(460 0)">
+<text x="4" y="48" font-size="18" fill="#975328" font-weight="600" text-anchor="start">B</text>
+<text x="40" y="49" font-size="23" fill="#34261c" font-weight="600" text-anchor="start">Filtered book destinations</text>
+<g transform="translate(0 76)">
+<rect x="0" y="0" width="400" height="700" rx="30" fill="#29211b"/>
+<text x="24" y="50" font-size="26" fill="#fff2e7" font-weight="400" text-anchor="start">Copy to…</text>
+<g transform="translate(25 76)">
+<g transform="scale(0.72)">
+<use href="#cover0" xlink:href="#cover0"/>
+</g>
+</g>
+<text x="72" y="94" font-size="13" fill="#d4c4b8" font-weight="400" text-anchor="start">Copy styles from</text>
+<text x="72" y="117" font-size="18" fill="#fff2e7" font-weight="600" text-anchor="start">The Odyssey</text>
+<rect x="22" y="150" width="356" height="46" rx="23" fill="#3b3028"/>
+<rect x="200" y="150" width="178" height="46" rx="23" fill="#664220"/>
+<g transform="translate(245 164)">
+<path transform="scale(0.75)" d="M4 12L10 18L20 6" fill="none" stroke="#ffb974" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"/>
+</g>
+<text x="119" y="179" font-size="16" fill="#d4c4b8" font-weight="600" text-anchor="middle">Shelf</text>
+<text x="297" y="179" font-size="16" fill="#ffb974" font-weight="600" text-anchor="middle">Book</text>
+<rect x="22" y="214" width="356" height="49" rx="24" fill="#3b3028"/>
+<g transform="translate(37.5 228.5)">
+<path transform="scale(0.875)" d="M17 10A7 7 0 1 1 3 10A7 7 0 1 1 17 10M15 15L21 21" fill="none" stroke="#d4c4b8" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"/>
+</g>
+<text x="70" y="245" font-size="16" fill="#fff2e7" font-weight="400" text-anchor="start">THE</text>
+<g transform="translate(342 229)">
+<path transform="scale(0.8333333333333334)" d="M5 5L19 19M5 19L19 5" fill="none" stroke="#fff2e7" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"/>
+</g>
+<text x="25" y="299" font-size="14" fill="#ffb974" font-weight="600" text-anchor="start">4 matching books</text>
+<g transform="translate(26 323)">
+<g transform="scale(0.84)">
+<use href="#cover5" xlink:href="#cover5"/>
+</g>
+</g>
+<text x="82" y="346" font-size="16" fill="#fff2e7" font-weight="600" text-anchor="start">The Moonstone</text>
+<text x="82" y="368" font-size="14" fill="#d4c4b8" font-weight="400" text-anchor="start">Wilkie Collins</text>
+<g transform="translate(344.5 342.5)">
+<path transform="scale(0.7916666666666666)" d="M9 6L15 12L9 18" fill="none" stroke="#d4c4b8" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"/>
+</g>
+<rect x="82" y="390" width="292" height="1" rx="0" fill="#55463e"/>
+<g transform="translate(26 399)">
+<g transform="scale(0.84)">
+<use href="#cover7" xlink:href="#cover7"/>
+</g>
+</g>
+<text x="82" y="422" font-size="16" fill="#fff2e7" font-weight="600" text-anchor="start">The Secret Garden</text>
+<text x="82" y="444" font-size="14" fill="#d4c4b8" font-weight="400" text-anchor="start">Frances Hodgson Burnett</text>
+<g transform="translate(344.5 418.5)">
+<path transform="scale(0.7916666666666666)" d="M9 6L15 12L9 18" fill="none" stroke="#d4c4b8" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"/>
+</g>
+<rect x="82" y="466" width="292" height="1" rx="0" fill="#55463e"/>
+<g transform="translate(26 475)">
+<g transform="scale(0.84)">
+<use href="#cover2" xlink:href="#cover2"/>
+</g>
+</g>
+<text x="82" y="498" font-size="16" fill="#fff2e7" font-weight="600" text-anchor="start">The Time Machine</text>
+<text x="82" y="520" font-size="14" fill="#d4c4b8" font-weight="400" text-anchor="start">H. G. Wells</text>
+<g transform="translate(344.5 494.5)">
+<path transform="scale(0.7916666666666666)" d="M9 6L15 12L9 18" fill="none" stroke="#d4c4b8" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"/>
+</g>
+<rect x="82" y="542" width="292" height="1" rx="0" fill="#55463e"/>
+<g transform="translate(26 551)">
+<g transform="scale(0.84)">
+<use href="#cover6" xlink:href="#cover6"/>
+</g>
+</g>
+<text x="82" y="561" font-size="16" fill="#fff2e7" font-weight="600" text-anchor="start">Twenty Thousand Leagues</text>
+<text x="82" y="581" font-size="16" fill="#fff2e7" font-weight="600" text-anchor="start">Under the Sea</text>
+<text x="82" y="602" font-size="14" fill="#d4c4b8" font-weight="400" text-anchor="start">Jules Verne</text>
+<g transform="translate(344.5 570.5)">
+<path transform="scale(0.7916666666666666)" d="M9 6L15 12L9 18" fill="none" stroke="#d4c4b8" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"/>
+</g>
+<text x="315" y="668" font-size="15" fill="#ffb974" font-weight="600" text-anchor="start">Cancel</text>
+</g>
+</g>
+<g transform="translate(890 0)">
+<text x="4" y="48" font-size="18" fill="#975328" font-weight="600" text-anchor="start">C</text>
+<text x="40" y="49" font-size="23" fill="#34261c" font-weight="600" text-anchor="start">Review before applying</text>
+<g transform="translate(0 76)">
+<rect x="0" y="0" width="400" height="700" rx="30" fill="#29211b"/>
+<text x="24" y="50" font-size="26" fill="#fff2e7" font-weight="400" text-anchor="start">Review style</text>
+<text x="25" y="98" font-size="17" fill="#fff2e7" font-weight="600" text-anchor="start">The Odyssey</text>
+<text x="136" y="98" font-size="18" fill="#ffb974" font-weight="400" text-anchor="start">→</text>
+<text x="164" y="98" font-size="17" fill="#fff2e7" font-weight="600" text-anchor="start">The Moonstone</text>
+<rect x="24" y="126" width="352" height="118" rx="15" fill="#f1e5ce"/>
+<g font-family="Georgia, serif">
+<text x="43" y="177" font-size="21" fill="#392919" font-weight="400" text-anchor="start">The last light of the day fell</text>
+<text x="43" y="207" font-size="21" fill="#392919" font-weight="400" text-anchor="start">across the water.</text>
+</g>
+<text x="25" y="281" font-size="15" fill="#d4c4b8" font-weight="400" text-anchor="start">Copy once. Changes to the original will</text>
+<text x="25" y="302" font-size="15" fill="#d4c4b8" font-weight="400" text-anchor="start">not affect the copies.</text>
+<rect x="25" y="344" width="19" height="19" rx="4" fill="#ffb974"/>
+<g transform="translate(26.5 345.5)">
+<path transform="scale(0.6666666666666666)" d="M4 12L10 18L20 6" fill="none" stroke="#43270e" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"/>
+</g>
+<text x="59" y="359" font-size="16" fill="#fff2e7" font-weight="400" text-anchor="start">Character</text>
+<rect x="25" y="397" width="19" height="19" rx="4" fill="#ffb974"/>
+<g transform="translate(26.5 398.5)">
+<path transform="scale(0.6666666666666666)" d="M4 12L10 18L20 6" fill="none" stroke="#43270e" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"/>
+</g>
+<text x="59" y="412" font-size="16" fill="#fff2e7" font-weight="400" text-anchor="start">Paragraph</text>
+<rect x="25" y="450" width="19" height="19" rx="4" fill="#ffb974"/>
+<g transform="translate(26.5 451.5)">
+<path transform="scale(0.6666666666666666)" d="M4 12L10 18L20 6" fill="none" stroke="#43270e" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"/>
+</g>
+<text x="59" y="465" font-size="16" fill="#fff2e7" font-weight="400" text-anchor="start">Reading themes</text>
+<rect x="25" y="502" width="350" height="1" rx="0" fill="#55463e"/>
+<text x="25" y="546" font-size="15" fill="#d4c4b8" font-weight="400" text-anchor="start">Eligible: 1  ·  With local changes: 0</text>
+<text x="25" y="576" font-size="16" fill="#fff2e7" font-weight="600" text-anchor="start">Will update: 1</text>
+<text x="204" y="660" font-size="16" fill="#ffb974" font-weight="600" text-anchor="start">Back</text>
+<rect x="263" y="630" width="111" height="47" rx="24" fill="#ffb974"/>
+<text x="319" y="660" font-size="16" fill="#43270e" font-weight="600" text-anchor="middle">Apply</text>
+</g>
+</g>
+</svg>
