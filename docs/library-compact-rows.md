@@ -7,7 +7,7 @@ Android design and implementation tracker. Unchecked stages describe planned beh
 - [x] L1 · Small rows, Large rows and Grid. Test preference migration, restart, independent shelf settings and the Android layout picker.
 - [x] L2 · Separate Home from Library. Move collection search and Back handling to Library. Verify resume, import, empty results and passage hits.
 - [x] L3 · Bottom navigation and Library settings. Verify all destinations, the four editable slots, More, global appearance, mini players and restored tab positions.
-- [ ] L4 · Scrollable filter strip and full filter sheet. Verify combined filters, counts, Apply, reset and cancellation. Connect storage filters to verified copy state in L7.
+- [x] L4 · Scrollable filter strip and full filter sheet. Verify combined filters, counts, Apply, reset and cancellation. Connect storage filters to verified copy state in L7.
 - [ ] L5 · Collapsed selection sheet, shelf shortcuts and mixed finish actions. Verify gesture direction, accessibility and selection changes. Defer file removal to L7.
 - [ ] L6 · Copy properties to a book or shelf. Verify single-source eligibility, rule conflicts, review, cancellation and undo.
 - [ ] L7 · Track verified local and remote copies, storage filters and transfers. Test on-demand downloads, upload on add, protection of originals and explicit finish cleanup.
@@ -33,6 +33,10 @@ The debug and instrumentation builds, architecture check and 39 unit and host te
 The debug and instrumentation builds, architecture check and 41 focused unit and host tests passed. Pixel 8 Pro Test #1593 passed 27 instrumentation tests including large text, overflow selection, shortcut editing and a layout check with a mini player, Import and the book area. The bar, editor and More sheet inherit the global Material theme and typography. Checked the current custom theme on the Pixel without changing global settings.
 
 Sessions #1596, #1599 and #1601 exercised the seven destinations, Back, replacing Library with Tags, swapping occupied slots, restarting, opening Library through More, dragging Listen from fourth to second and restoring defaults. The open shelf and scrolled Library grid survived tab switches. The last row cleared both Import and the bar. Restored Home and the original overview at page 94/271.
+
+### L4 implementation
+
+The single scrollable strip and full sheet share a draft. Apply counts matching search results. Clear all retains sort and view. Genre / tags uses book tags because the library has no separate genre field. Storage stays on All until L7 can verify copy state.
 
 ### Upstream fixes before L2
 

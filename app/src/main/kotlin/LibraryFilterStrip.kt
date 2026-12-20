@@ -1,0 +1,210 @@
+package io.github.fpqc.doxa
+
+import androidx.compose.foundation.*
+import androidx.compose.foundation.layout.*
+import androidx.compose.foundation.lazy.*
+import androidx.compose.foundation.selection.toggleable
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.filled.*
+import androidx.compose.material3.*
+import androidx.compose.runtime.*
+import androidx.compose.runtime.saveable.rememberSaveable
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.platform.testTag
+import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.unit.dp
+import io.github.fpqc.doxa.data.RecentFileItem
+import io.github.fpqc.doxa.shared.IN_APP_STORAGE_SOURCE
+import io.github.fpqc.doxa.shared.matchesSourceFolders
+
+internal enum class LibraryGroup(val title: String) {
+    ALL("Filters"), SORT("Sort"), STORAGE("Storage"), FORMAT("Format"), STATUS("Progress"),
+    TAG("Genre / tags"), AUTHOR("Author name"), FOLDER("Folder"), VIEW("View")
+}
+
+internal data class CollectionOptions(
+    val filters: LibraryFilters = LibraryFilters(),
+    val authors: Set<String> = emptySet(),
+    val sort: SortOrder = SortOrder.RECENT,
+    val layout: LibraryLayout = LibraryLayout.SMALL_ROWS,
+) {
+    fun clear() = copy(filters = LibraryFilters(), authors = emptySet())
+
+    fun matches(book: RecentFileItem): Boolean {
+        val progress = book.progressPercentage ?: 0f
+        val status = when {
+            progress >= 100 -> ReadStatusFilter.COMPLETED
+            progress > 0 -> ReadStatusFilter.IN_PROGRESS
+            else -> ReadStatusFilter.UNREAD
+        }
+        return (filters.readStatus == ReadStatusFilter.ALL || filters.readStatus == status) &&
+            (filters.fileTypes.isEmpty() || book.type in filters.fileTypes) &&
+            (authors.isEmpty() || book.author?.trim() in authors) &&
+            (filters.tagIds.isEmpty() || book.tags.any { it.id in filters.tagIds }) &&
+            (filters.sourceFolders.isEmpty() || book.toSharedBookItem().matchesSourceFolders(filters.sourceFolders))
+    }
+}
+
+private fun <T> Set<T>.toggle(item: T) = if (item in this) this - item else this + item
+
+@Composable
+internal fun LibraryFilterStrip(
+    options: CollectionOptions,
+    all: List<RecentFileItem>,
+    searched: List<RecentFileItem>,
+    folders: List<SyncedFolder>,
+    tags: Map<String, String>,
+    onApply: (CollectionOptions) -> Unit,
+) {
+    var open by rememberSaveable { mutableStateOf<LibraryGroup?>(null) }
+    val f = options.filters
+    val active = options != options.clear()
+    LazyRow(
+        Modifier.fillMaxWidth().testTag("LibraryFilters"),
+        horizontalArrangement = Arrangement.spacedBy(8.dp),
+        verticalAlignment = Alignment.CenterVertically,
+    ) {
+        items(LibraryGroup.entries.filter { it != LibraryGroup.FOLDER || folders.isNotEmpty() || f.sourceFolders.isNotEmpty() }) { group ->
+            val selected = when (group) {
+                LibraryGroup.ALL -> active
+                LibraryGroup.STATUS -> f.readStatus != ReadStatusFilter.ALL
+                LibraryGroup.AUTHOR -> options.authors.isNotEmpty()
+                LibraryGroup.TAG -> f.tagIds.isNotEmpty()
+                LibraryGroup.FORMAT -> f.fileTypes.isNotEmpty()
+                LibraryGroup.FOLDER -> f.sourceFolders.isNotEmpty()
+                LibraryGroup.STORAGE -> false
+                else -> true
+            }
+            val label = when (group) {
+                LibraryGroup.SORT -> stringResource(options.sort.labelRes)
+                LibraryGroup.VIEW -> stringResource(options.layout.labelRes)
+                LibraryGroup.STATUS -> if (selected) stringResource(f.readStatus.toUnifiedLibraryFilter().labelRes) else group.title
+                LibraryGroup.FORMAT -> f.fileTypes.singleOrNull()?.name ?: group.title
+                LibraryGroup.AUTHOR -> options.authors.singleOrNull() ?: group.title
+                LibraryGroup.TAG -> f.tagIds.singleOrNull()?.let(tags::get) ?: group.title
+                else -> group.title
+            }
+            FilterChip(
+                selected, { open = group },
+                label = { Text(label, maxLines = 1, modifier = Modifier.widthIn(max = 176.dp)) },
+                leadingIcon = if (group == LibraryGroup.ALL) {
+                    { Icon(Icons.Default.FilterList, null) }
+                } else null,
+                trailingIcon = { Icon(Icons.Default.ArrowDropDown, null) },
+                modifier = Modifier.testTag("Filter${group.name}"),
+            )
+        }
+        item { TextButton({ onApply(options.clear()) }, enabled = active) { Text("Clear all") } }
+    }
+    open?.let { group ->
+        LibraryOptionsSheet(group, options, all, searched, folders, tags, { open = null }) {
+            onApply(it)
+            open = null
+        }
+    }
+}
+
+private data class Choice(val text: String, val checked: Boolean, val choose: () -> Unit)
+
+@OptIn(ExperimentalMaterial3Api::class)
+@Composable
+private fun LibraryOptionsSheet(
+    group: LibraryGroup,
+    applied: CollectionOptions,
+    all: List<RecentFileItem>,
+    searched: List<RecentFileItem>,
+    folders: List<SyncedFolder>,
+    tags: Map<String, String>,
+    dismiss: () -> Unit,
+    apply: (CollectionOptions) -> Unit,
+) {
+    var draft by remember { mutableStateOf(applied) }
+    val f = draft.filters
+    val count = remember(searched, draft) { searched.count(draft::matches) }
+    val authors = remember(all, applied.authors) {
+        val counts = all.mapNotNull { it.author?.trim()?.takeIf(String::isNotBlank) }.groupingBy { it }.eachCount()
+        (counts.keys + applied.authors).sortedBy { it.lowercase() }.associateWith { counts[it] ?: 0 }
+    }
+    val tagCounts = remember(all) { all.flatMap { it.tags }.groupingBy { it.id }.eachCount() }
+    fun filters(next: LibraryFilters) { draft = draft.copy(filters = next) }
+    val groups = if (group == LibraryGroup.ALL) listOf(
+        LibraryGroup.STORAGE, LibraryGroup.STATUS, LibraryGroup.FORMAT, LibraryGroup.TAG,
+        LibraryGroup.AUTHOR, LibraryGroup.FOLDER, LibraryGroup.SORT, LibraryGroup.VIEW,
+    ) else listOf(group)
+    ModalBottomSheet(
+        onDismissRequest = dismiss,
+        sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true),
+    ) {
+        Text(group.title, Modifier.padding(horizontal = 20.dp), style = MaterialTheme.typography.titleLarge)
+        LazyColumn(Modifier.weight(1f, fill = false).fillMaxWidth().testTag("FilterOptions")) {
+            for (part in groups) {
+                if (part == LibraryGroup.FOLDER && folders.isEmpty() && f.sourceFolders.isEmpty()) continue
+                if (group == LibraryGroup.ALL) item {
+                    Text(part.title, Modifier.padding(20.dp, 10.dp), style = MaterialTheme.typography.titleMedium)
+                }
+                when (part) {
+                    LibraryGroup.STORAGE -> item {
+                        FilterChip(true, {}, { Text("All") }, Modifier.padding(horizontal = 20.dp))
+                        Text("More options require verified remote copies.", Modifier.padding(horizontal = 20.dp))
+                    }
+                    LibraryGroup.STATUS -> items(UnifiedLibraryFilter.entries) { state ->
+                        Option(Choice(stringResource(state.labelRes), f.readStatus == state.readStatus()) {
+                            filters(f.copy(readStatus = state.readStatus()))
+                        }, true)
+                    }
+                    LibraryGroup.FORMAT -> items((ANDROID_READABLE_FILE_TYPES + f.fileTypes).sortedBy { it.name }) { type ->
+                        Option(Choice(type.name, type in f.fileTypes) { filters(f.copy(fileTypes = f.fileTypes.toggle(type))) })
+                    }
+                    LibraryGroup.SORT -> items(SortOrder.entries) { order ->
+                        Option(Choice(stringResource(order.labelRes), order == draft.sort) { draft = draft.copy(sort = order) }, true)
+                    }
+                    LibraryGroup.VIEW -> items(LibraryLayout.entries) { layout ->
+                        Option(Choice(stringResource(layout.labelRes), layout == draft.layout) { draft = draft.copy(layout = layout) }, true)
+                    }
+                    LibraryGroup.AUTHOR -> {
+                        if (authors.isEmpty()) item { Text("No authors", Modifier.padding(20.dp)) }
+                        items(authors.keys.toList()) { name ->
+                            Option(Choice("$name (${authors[name]})", name in draft.authors) {
+                                draft = draft.copy(authors = draft.authors.toggle(name))
+                            })
+                        }
+                    }
+                    LibraryGroup.TAG -> {
+                        if (tags.isEmpty()) item { Text("No tags", Modifier.padding(20.dp)) }
+                        items((tags.keys + f.tagIds).sortedBy { tags[it] }) { id ->
+                            Option(Choice("${tags[id] ?: id} (${tagCounts[id] ?: 0})", id in f.tagIds) {
+                                filters(f.copy(tagIds = f.tagIds.toggle(id)))
+                            })
+                        }
+                    }
+                    LibraryGroup.FOLDER -> items((listOf(IN_APP_STORAGE_SOURCE) + folders.map { it.uriString } + f.sourceFolders).distinct()) { uri ->
+                        Option(Choice(if (uri == IN_APP_STORAGE_SOURCE) "App storage" else folders.find { it.uriString == uri }?.name ?: uri, uri in f.sourceFolders) {
+                            filters(f.copy(sourceFolders = f.sourceFolders.toggle(uri)))
+                        })
+                    }
+                    LibraryGroup.ALL -> Unit
+                }
+            }
+        }
+        HorizontalDivider()
+        Row(Modifier.fillMaxWidth().padding(12.dp), horizontalArrangement = Arrangement.SpaceBetween) {
+            TextButton({ draft = draft.clear() }) { Text("Clear all") }
+            Button({ apply(draft) }) { Text("Apply ($count)") }
+        }
+    }
+}
+
+@Composable
+private fun Option(choice: Choice, single: Boolean = false) {
+    Row(
+        Modifier.fillMaxWidth().toggleable(choice.checked, role = if (single) Role.RadioButton else Role.Checkbox) {
+            choice.choose()
+        }.heightIn(min = 48.dp).padding(horizontal = 20.dp),
+        verticalAlignment = Alignment.CenterVertically,
+    ) {
+        if (single) RadioButton(choice.checked, null) else Checkbox(choice.checked, null)
+        Text(choice.text, Modifier.padding(start = 12.dp))
+    }
+}

@@ -109,6 +109,7 @@ fun <T> SharedAndroidUnifiedLibraryHome(
     listState: LazyListState = rememberLazyListState(),
     gridState: LazyGridState = rememberLazyGridState(),
     resultState: LazyListState = rememberLazyListState(),
+    filterStrip: (@Composable () -> Unit)? = null,
     modifier: Modifier = Modifier,
 ) {
     val resolvedGridCells = gridCells ?: widthClass.bookGridCells()
@@ -120,38 +121,42 @@ fun <T> SharedAndroidUnifiedLibraryHome(
     }
     Column(modifier.fillMaxSize().padding(horizontal = SharedSpacing.Lg)) {
         continueReading?.let { continueCard(it, Modifier.padding(top = density.continueCardTopGap)) }
-        // Hierarchy is carried by one header row: what this section is, how it is ordered, and the
-        // two view controls. The status filters get their own row underneath, which is also what
-        // lets the chip row fit on a 360dp phone now that sort no longer competes for its width.
-        SharedHomeSectionHeader(
-            title = sectionTitle,
-            sortLabel = sortLabel,
-            advancedFilterCount = advancedFilterCount,
-            useListView = useListView,
-            contentSearchActive = contentSearchActive,
-            strings = strings,
-            onControls = onControls,
-            onAdvancedFilters = onAdvancedFilters,
-            onListViewChange = onListViewChange,
-            layoutPicker = layoutPicker,
-            modifier = Modifier.padding(top = density.filterRowTopGap),
-        )
-        LazyRow(
-            modifier = Modifier.fillMaxWidth(),
-            horizontalArrangement = Arrangement.spacedBy(SharedSpacing.Sm),
-            verticalAlignment = Alignment.CenterVertically,
-            contentPadding = PaddingValues(
-                start = SharedSpacing.Xxs,
-                end = SharedSpacing.Xxs,
-                top = SharedSpacing.Xs,
-            ),
-        ) {
-            items(MobileUnifiedLibraryFilter.entries) { option ->
-                FilterChip(
-                    selected = filter == option,
-                    onClick = { onFilterChange(option) },
-                    label = { Text(strings.filterLabels.getValue(option)) },
-                )
+        if (filterStrip != null) {
+            filterStrip()
+        } else {
+            // Hierarchy is carried by one header row: what this section is, how it is ordered, and the
+            // two view controls. The status filters get their own row underneath, which is also what
+            // lets the chip row fit on a 360dp phone now that sort no longer competes for its width.
+            SharedHomeSectionHeader(
+                title = sectionTitle,
+                sortLabel = sortLabel,
+                advancedFilterCount = advancedFilterCount,
+                useListView = useListView,
+                contentSearchActive = contentSearchActive,
+                strings = strings,
+                onControls = onControls,
+                onAdvancedFilters = onAdvancedFilters,
+                onListViewChange = onListViewChange,
+                layoutPicker = layoutPicker,
+                modifier = Modifier.padding(top = density.filterRowTopGap),
+            )
+            LazyRow(
+                modifier = Modifier.fillMaxWidth(),
+                horizontalArrangement = Arrangement.spacedBy(SharedSpacing.Sm),
+                verticalAlignment = Alignment.CenterVertically,
+                contentPadding = PaddingValues(
+                    start = SharedSpacing.Xxs,
+                    end = SharedSpacing.Xxs,
+                    top = SharedSpacing.Xs,
+                ),
+            ) {
+                items(MobileUnifiedLibraryFilter.entries) { option ->
+                    FilterChip(
+                        selected = filter == option,
+                        onClick = { onFilterChange(option) },
+                        label = { Text(strings.filterLabels.getValue(option)) },
+                    )
+                }
             }
         }
         when {

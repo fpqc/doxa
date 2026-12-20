@@ -249,8 +249,7 @@ fun UnifiedLibraryScreen(
     LaunchedEffect(section, debouncedQuery, uiState.libraryState.searchInsideFiles) {
         if (section == UnifiedLibrarySection.LIBRARY) viewModel.searchLibraryContent(debouncedQuery)
     }
-    var showLibraryControls by rememberSaveable { mutableStateOf(false) }
-    var showAdvancedFilters by rememberSaveable { mutableStateOf(false) }
+
     var showThemeSheet by rememberSaveable { mutableStateOf(false) }
     var showAboutDialog by rememberSaveable { mutableStateOf(false) }
     var showPermanentDeleteConfirmation by rememberSaveable { mutableStateOf(false) }
@@ -466,7 +465,13 @@ fun UnifiedLibraryScreen(
             )
         }
     }
-    val advancedFilterCount = uiState.libraryFilters.activeFilterCount()
+    var authorFilter by rememberSaveable { mutableStateOf(arrayListOf<String>()) }
+    val options = CollectionOptions(uiState.libraryFilters, authorFilter.toSet(), uiState.sortOrder, uiState.libraryLayout)
+    val searchedBooks = if (section == UnifiedLibrarySection.LIBRARY) {
+        visibleLibraryBooks(uiState, debouncedQuery)
+    } else emptyList()
+    val collectionBooks = remember(searchedBooks, options) { searchedBooks.filter(options::matches) }
+    val advancedFilterCount = uiState.libraryFilters.activeFilterCount() + options.authors.size
     val selectedItems = uiState.contextualActionItems
     // Selection actions are shelf-scoped while a shelf is open in the Shelves section: delete
     // removes from that shelf instead of deleting the book.
@@ -770,7 +775,21 @@ fun UnifiedLibraryScreen(
                                 )
                                 UnifiedLibrarySection.LIBRARY -> LibraryCollection(
                                     modifier = Modifier.padding(padding),
-                                    books = visibleLibraryBooks(uiState, filter, debouncedQuery),
+                                    books = collectionBooks,
+                                    filterStrip = {
+                                        LibraryFilterStrip(
+                                            options, uiState.rawLibraryFiles, searchedBooks, uiState.syncedFolders,
+                                            uiState.allTags.associate { it.id to it.name },
+                                        ) { next ->
+                                            if (next.filters != options.filters) viewModel.updateLibraryFilters(next.filters)
+                                            authorFilter = ArrayList(next.authors)
+                                            if (next.sort != options.sort) viewModel.setSortOrder(next.sort)
+                                            if (next.layout != options.layout) {
+                                                collectionScroll.switchLayout(options.layout, next.layout)
+                                                viewModel.setLibraryLayout(next.layout)
+                                            }
+                                        }
+                                    },
                                     scroll = collectionScroll,
                                     filter = filter,
                                     query = debouncedQuery,
@@ -782,8 +801,8 @@ fun UnifiedLibraryScreen(
                                     downloadingBookIds = uiState.downloadingBookIds,
                                     usePdfFileNameAsDisplayName = uiState.usePdfFileNameAsDisplayName,
                                     onFilterChange = setFilter,
-                                    onControlsClick = { showLibraryControls = true },
-                                    onAdvancedFiltersClick = { showAdvancedFilters = true },
+                                    onControlsClick = {},
+                                    onAdvancedFiltersClick = {},
                                     onLayoutChange = viewModel::setLibraryLayout,
                                     widthSizeClass = widthSizeClass,
                                     onBookClick = { item -> viewModel.onRecentFileClicked(item) },
@@ -797,6 +816,7 @@ fun UnifiedLibraryScreen(
                                     clearFiltersLabel = stringResource(R.string.action_clear_filters),
                                     onClearFilters = {
                                         viewModel.updateLibraryFilters(LibraryFilters())
+                                        authorFilter = arrayListOf()
                                         query = ""
                                     },
                                 )
@@ -969,19 +989,6 @@ fun UnifiedLibraryScreen(
         }
     }
 
-    if (showLibraryControls) {
-        UnifiedLibraryControlsSheet(
-            currentFilter = filter,
-            currentSortOrder = uiState.sortOrder,
-            onFilterChanged = setFilter,
-            onSortChanged = viewModel::setSortOrder,
-            onAdvancedFiltersClick = {
-                showLibraryControls = false
-                showAdvancedFilters = true
-            },
-            onDismiss = { showLibraryControls = false }
-        )
-    }
     if (showAudiobookAddSheet) {
         AudiobookAddSheet(
             onChooseFiles = {
@@ -1026,17 +1033,6 @@ fun UnifiedLibraryScreen(
             onDismiss = { audiobookPlayerItem = null },
             getAuthToken = viewModel::getAuthToken,
             listenTtsController = listenTtsController,
-        )
-    }
-    if (showAdvancedFilters) {
-        LibraryFilterSheet(
-            filters = uiState.libraryFilters,
-            allTags = uiState.allTags,
-            syncedFolders = uiState.syncedFolders,
-            onApply = { filters ->
-                viewModel.updateLibraryFilters(filters)
-            },
-            onDismiss = { showAdvancedFilters = false }
         )
     }
     if (showThemeSheet) {
@@ -1277,7 +1273,7 @@ internal fun filterUnifiedLibraryBooks(
         val metadataIds = metadataBooks.mapTo(HashSet()) { it.bookId }
         val contentScores = contentSearchResults.associate { it.bookId to it.score }
         val contentOnly = sharedBooks
-            .filter { it.id !in metadataIds && it.matchesMobileUnifiedLibraryFilter(filter, "") }
+            .filter { it.id in contentScores && it.id !in metadataIds && it.matchesMobileUnifiedLibraryFilter(filter, "") }
             .sortedByDescending { contentScores[it.id] ?: Double.NEGATIVE_INFINITY }
             .mapNotNull { byId[it.id] }
         sortFiles(metadataBooks, sortOrder, mapper, byId) + contentOnly

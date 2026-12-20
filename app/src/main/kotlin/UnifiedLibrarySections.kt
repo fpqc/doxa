@@ -320,15 +320,12 @@ internal fun UnifiedLibraryFilter.readStatus(): ReadStatusFilter = when (this) {
 @Composable
 internal fun visibleLibraryBooks(
     uiState: ReaderScreenState,
-    filter: UnifiedLibraryFilter,
     debouncedQuery: String,
 ): List<RecentFileItem> {
     return remember(
         uiState.rawLibraryFiles,
-        uiState.libraryFilters,
         uiState.sortOrder,
         uiState.pinnedLibraryBookIds,
-        filter,
         debouncedQuery,
         uiState.libraryState.searchInsideFiles,
         uiState.libraryState.contentSearchResults,
@@ -337,8 +334,8 @@ internal fun visibleLibraryBooks(
         // map the same books, so the cache builds each SharedBookItem once instead of 3-4 times.
         val projectionCache = projectionCacheFor(uiState.rawLibraryFiles)
         filterUnifiedLibraryBooks(
-            applyLibraryFilters(uiState.rawLibraryFiles, uiState.libraryFilters, projectionCache),
-            filter,
+            uiState.rawLibraryFiles,
+            UnifiedLibraryFilter.ALL,
             debouncedQuery,
             uiState.libraryState.searchInsideFiles,
             uiState.libraryState.contentSearchResults,
@@ -377,6 +374,7 @@ internal fun LibraryCollection(
     /** Host-provided "clear filters" affordance for an empty, filtered view. */
     clearFiltersLabel: String? = null,
     onClearFilters: (() -> Unit)? = null,
+    filterStrip: (@Composable () -> Unit)? = null,
 ) {
     // Content search replaces the grid: one row per matching book, its matched
     // text, and an expand affordance for the rest of that book's matches.
@@ -402,6 +400,7 @@ internal fun LibraryCollection(
         listState = scroll.rows,
         gridState = scroll.grid,
         resultState = scroll.results,
+        filterStrip = filterStrip,
         filter = filter,
         sortLabel = stringResource(sortOrder.labelRes),
         advancedFilterCount = advancedFilterCount,
