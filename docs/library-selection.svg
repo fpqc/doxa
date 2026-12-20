@@ -35,7 +35,7 @@
 <text x="80" y="47" font-size="14" fill="#fff2e7" font-weight="400" text-anchor="start">Jane Austen</text>
 <text x="80" y="66" font-size="13" fill="#d4c4b8" font-weight="400" text-anchor="start">5% complete</text>
 <g transform="translate(349.5 30.5)">
-<path transform="scale(0.875)" d="M5 10L10 15L19 5M5 20H19" fill="none" stroke="#d4c4b8" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"/>
+<path transform="scale(0.875)" d="M5 10L10 15L19 5M5 20H19" fill="none" stroke="#ffb974" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"/>
 </g>
 </g>
 <g transform="translate(0 248)">
@@ -54,7 +54,7 @@
 <text x="80" y="47" font-size="14" fill="#fff2e7" font-weight="400" text-anchor="start">E. M. Forster</text>
 <text x="80" y="66" font-size="13" fill="#d4c4b8" font-weight="400" text-anchor="start">12% complete</text>
 <g transform="translate(349.5 30.5)">
-<path transform="scale(0.875)" d="M5 10L10 15L19 5M5 20H19" fill="none" stroke="#d4c4b8" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"/>
+<path transform="scale(0.875)" d="M5 10L10 15L19 5M5 20H19" fill="none" stroke="#ffb974" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"/>
 </g>
 </g>
 <rect x="0" y="374" width="400" height="580" rx="30" fill="#29211b"/>
