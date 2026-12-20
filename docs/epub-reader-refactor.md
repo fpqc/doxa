@@ -236,6 +236,8 @@ Drawer validation. Architecture, OSS debug and instrumentation builds and 1,723 
 
 2. The Android text reader and library voice settings share a persistent opt-in switch. Only the playback queue depends on grouping. The verified book stays scoped to the layout. The first visible file, adjacent files and full queue use the same choice. On Doxa, 468 reader and speech tests, architecture verification and OSS Debug passed. Both ARM Office bridges were packaged.
 
+3. The chapter-seekbar merge at b05566b9 passed 469 app tests, 46 shared tests, architecture verification and OSS Debug with both ARM bridges. Pixel 8 Pro Test #1440–1445 checked the starting page, installed the matching Debug build, opened voice settings, enabled paragraph mode, reopened the sheet and started playback. The visible paragraph was highlighted together. After stopping, the restored switch and page 94 overview matched the original crops. The 4,000-character boundary was checked in automated tests.
+
 ## Integrated sentence boundaries
 
 Doxa fast-forwarded through [c173356b](https://github.com/fpqc/doxa/actions/runs/50361648497) and consumes [Heurisplit 489c144](https://github.com/fpqc/heurisplit/commit/489c1449b4131fd016e8ce7ec335c7fc33708ba8) via a [pinned Kotlin module](../third_party/heurisplit/README.md). The [upstream parity run](https://github.com/fpqc/heurisplit/actions/runs/50353551357) checks Kotlin against Rust, C, Zig and Odin. Android packages only the Kotlin library.
