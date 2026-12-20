@@ -169,6 +169,8 @@ flowchart TD
 
 **Settings checkpoint 19.** Put overrides inside scrollable controls, clarify the scope labels and verify that edits to the source or one recipient cannot propagate to another. The landscape reading crop matched after closing Styles (#1395). Architecture, 146 app and 70 shared tests, debug APKs and 28 Pixel checks passed (#1396).
 
+**Settings checkpoint 20.** Local edits to a shared custom theme create a separate swatch. Delete is only available outside the local editor. Library theme management still edits shared definitions. Updated the copy and Global overrides guide. Architecture, 146 app tests, 71 shared tests including a custom theme ID collision, both debug APKs and 28 Pixel checks passed (#1397).
+
 ### Reader ownership at closeout
 
 | Change | Start here | Host integration |

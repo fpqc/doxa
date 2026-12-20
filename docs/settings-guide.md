@@ -6,17 +6,21 @@ Open **Library → ☰ → Settings** or use the **gear** in the reader shade. B
 
 | I want to… | Go here |
 | --- | --- |
-| Fix a cramped book | Tap **Aa → Paragraph**. Check **Local Format** and the title before changing margins. |
-| Change the paper in every book using the library theme | From the library, open **Formatting options → Reading themes**. Books with local themes keep them. |
+| Fix a cramped book | Tap **Aa → Paragraph**. Check **This book’s style** before changing margins. |
+| Give a series the same look | Open the shelf menu, tap **Apply style to shelf…** and choose a source book. |
 | Stop a landscape spread | **Reader controls → Page layout & display → Page Spread → Single**. Auto uses one page in portrait and two in landscape. |
 | Correct a pronunciation without changing the printed text | From a book, open **Speech & AI → Speech replacements** and check **Local rules**. |
 | Try the suggested toolbar without losing my own | Open **Reader controls → Customize reader controls** or the shade pencil. Tap the reset arrow, inspect the preview, then **Undo** or **Cancel**. **Done** saves it. |
 
 ## Which books will I change?
 
-**From the library**, formatting and replacements show global settings. The last book you read is never a hidden editing target.
+**Aa opens Styles.** Start with **This book’s style** to adjust Character, Paragraph or Reading themes. Aa remembers the last tab. Switching the editing scope alone changes nothing on the page.
 
-**From an EPUB or text book**, formatting starts local on a new book. Character and Paragraph share one formatting scope. Reading themes has its own. Switching scope changes which profile the book uses. Switching back brings back the previous values. The title beside Local Format identifies the target. Selecting Global Format lets this book follow the shared profile and edits that profile for other books using it. Reset affects the current text section. The Aa shortcut remembers its last tab.
+**To copy a style**, open the book that looks right. In **Aa → ⋮**, choose another book or a shelf. You can also start from the shelf menu and choose a source book. In the preview, select the tabs to copy and check how many books will change. Shelves skip books with local changes by default. Tap **Apply** and use **Undo** on the confirmation before dismissing it if you change your mind.
+
+Only current, direct members that use the text reader are eligible. Doxa skips the source and counts each book once. A copy is independent. You can change the original, move a book or add another volume later without changing the copies. Repeat the copy to include new volumes. Imported fonts and theme textures still need their files on the device. Editing a custom theme from a book’s local style creates a copy. Manage shared theme definitions from the library.
+
+**Global overrides** affect every book using Styles. From library Settings, open **Formatting options** and choose a section. Change a field or use **Manage overrides** to pin its displayed value. For example, override font size and every book uses that size while keeping its own font and margins. Highlighted rows show which fields are overridden. Local edits still save and a short message explains why the page looks unchanged. **Clear** reveals each book’s saved value. **Clear this tab** removes all overrides in that section. Copying a style always uses the source book’s own values, even when an override hides them.
 
 **Replacement rules work differently.** Enabled global rules still apply when local rules are enabled. From a book, the drawer opens on local rules. Choose global explicitly for a library-wide correction. The warning can be turned back on in Global rules. Use speech rules for pronunciation. Text rules affect displayed words and can require new pages. Save multiple edits in one visit and close the drawer to apply them together.
 
@@ -90,7 +94,7 @@ The circular arrow beside Undo previews the suggested layout. The editor also su
 
 ## Recognizing settings
 
-Look for the same symbol in the menu and its search result. Aa opens Formatting options, the lines of text mark Paragraph and the palette marks Reading themes. The monitor opens Page layout & display. The half-lit circle adjusts brightness and the pointing hand opens Gestures. The symbols stay beside their labels even if you hide compact tile labels in the shade.
+Look for the same symbol in the menu and its search result. Aa opens Styles, the lines of text mark Paragraph and the palette marks Reading themes. The monitor opens Page layout & display. The half-lit circle adjusts brightness and the pointing hand opens Gestures. The symbols stay beside their labels even if you hide compact tile labels in the shade.
 
 The [Android icon guidance](https://developer.android.com/develop/ui/compose/graphics/images/material) informs the choice of symbols. Doxa uses local vectors on a 24 dp grid. The Paragraph symbol mirrors for right-to-left menus. Settings badges are decorative inside labeled rows, following [Compose accessibility guidance](https://developer.android.com/develop/ui/compose/accessibility/api-defaults). A row has a single tap target at least 56 dp tall. Inline switches report their state on that same target.
 

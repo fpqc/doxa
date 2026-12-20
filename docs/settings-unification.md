@@ -50,6 +50,8 @@ See the [settings guide](settings-guide.md#which-books-will-i-change) for the co
 
 **Checkpoint 19.** Put overrides inside scrollable controls, clarify the scope labels and verify that edits to the source or one recipient cannot propagate to another. The landscape reading crop matched after closing Styles (#1395). Architecture, 146 app and 70 shared tests, debug APKs and 28 Pixel checks passed (#1396).
 
+**Checkpoint 20.** Local edits to a shared custom theme create a separate swatch. Delete is only available outside the local editor. Library theme management still edits shared definitions. Updated the copy and Global overrides guide. Architecture, 146 app tests, 71 shared tests including a custom theme ID collision, both debug APKs and 28 Pixel checks passed (#1397).
+
 ## Where readers enter
 
 Android OSS groups settings under Formatting options, Reader controls, PDF & Comics, App & Library, Speech & AI, Storage & Privacy and Help & About. Sync & Account is conditional. The library navigation drawer and the reader shade gear open the same searchable root. Reader shortcuts open their controls directly over the book. The library also has shortcuts for app theme, custom fonts and AI keys when available.

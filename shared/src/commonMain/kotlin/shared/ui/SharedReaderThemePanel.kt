@@ -32,6 +32,21 @@ import io.github.fpqc.doxa.shared.pdf.PdfReverseColorMode
 import io.github.fpqc.doxa.shared.toEInkGrey
 import kotlin.math.roundToInt
 
+internal fun saveThemeChoice(
+    existing: List<ReaderTheme>,
+    theme: ReaderTheme,
+    copyLabel: String?,
+): Pair<List<ReaderTheme>, String> {
+    val original = existing.find { it.id == theme.id }
+    if (original == null) return (existing + theme) to theme.id
+    if (copyLabel == null) return existing.map { if (it.id == theme.id) theme else it } to theme.id
+    val copy = theme.copy(
+        id = nextReaderCustomThemeId(existing),
+        name = if (theme.name == original.name) "${theme.name} ($copyLabel)" else theme.name,
+    )
+    return (existing + copy) to copy.id
+}
+
 data class SharedReaderThemePanelLabels(
     val title: String,
     val solidColors: String,
@@ -94,6 +109,7 @@ fun SharedReaderThemePanel(
     modeLabels: SharedReaderThemeModeLabels = SharedReaderThemeModeLabels(),
     embedded: Boolean = false,
     gridHeader: (@Composable () -> Unit)? = null,
+    editCopyLabel: String? = null,
 ) {
     if (!isVisible) return
     // A texture is dithering on a mono panel, so the whole textured half of this panel is
@@ -125,13 +141,9 @@ fun SharedReaderThemePanel(
                     builderIsTextured,
                     1f - globalTextureTransparency,
                     { newTheme ->
-                        val updated = if (editingTheme != null) {
-                            customThemes.map { if (it.id == newTheme.id) newTheme else it }
-                        } else {
-                            customThemes + newTheme
-                        }
+                        val (updated, selected) = saveThemeChoice(customThemes, newTheme, editCopyLabel)
                         onCustomThemesUpdated(updated)
-                        onThemeSelected(newTheme.id)
+                        onThemeSelected(selected)
                         showBuilder = false
                         editingTheme = null
                     },
@@ -337,11 +349,11 @@ fun SharedReaderThemePanel(
                                         builderIsTextured = selectedTabIndex == 1
                                         showBuilder = true
                                     },
-                                    { deleting ->
+                                    if (editCopyLabel != null) null else { deleting ->
                                         onCustomThemesUpdated(customThemes.filter { it.id != deleting.id })
                                         if (currentThemeId == deleting.id) onThemeSelected("system")
                                     },
-                                    labels, texturePreview,
+                                    if (editCopyLabel == null) labels else labels.copy(edit = editCopyLabel), texturePreview,
                                 )
                             }
                         }
@@ -392,13 +404,15 @@ private fun SharedReaderThemeGridItem(
             overflow = TextOverflow.Ellipsis,
             modifier = Modifier.clickable { onThemeSelected(theme.id) },
         )
-        if (theme.isCustom && onEdit != null && onDelete != null) {
+        if (theme.isCustom && onEdit != null) {
             Spacer(Modifier.height(6.dp))
             Surface(shape = RoundedCornerShape(16.dp), color = MaterialTheme.colorScheme.surfaceVariant) {
                 Row(Modifier.padding(horizontal = 6.dp, vertical = 4.dp), verticalAlignment = Alignment.CenterVertically) {
                     Icon(Icons.Default.Edit, labels.edit, Modifier.size(28.dp).clip(CircleShape).clickable { onEdit(theme) }.padding(6.dp), tint = MaterialTheme.colorScheme.primary)
-                    Spacer(Modifier.width(4.dp))
-                    Icon(Icons.Default.Delete, labels.delete, Modifier.size(28.dp).clip(CircleShape).clickable { onDelete(theme) }.padding(6.dp), tint = MaterialTheme.colorScheme.error)
+                    if (onDelete != null) {
+                        Spacer(Modifier.width(4.dp))
+                        Icon(Icons.Default.Delete, labels.delete, Modifier.size(28.dp).clip(CircleShape).clickable { onDelete(theme) }.padding(6.dp), tint = MaterialTheme.colorScheme.error)
+                    }
                 }
             }
         }

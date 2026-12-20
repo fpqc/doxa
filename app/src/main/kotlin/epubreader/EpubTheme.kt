@@ -66,6 +66,7 @@ internal class EpubTheme(private val context: Context, private val bookId: Strin
             onDismiss = {},
             embedded = true,
             gridHeader = gridHeader,
+            editCopyLabel = if (globalOnly) null else context.getString(io.github.fpqc.doxa.R.string.style_theme_copy),
             customThemes = custom,
             onCustomThemesUpdated = {
                 custom = it
