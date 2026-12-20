@@ -6,7 +6,7 @@ Design proposal for Android. The layout, navigation and [library synchronization
 
 [Open the full-size mockup](library-compact-rows.svg). From Library, tap **More → Library settings → Bottom navigation** to change the first four shortcuts. The preview shows the default order.
 
-In the mockup, *The Odyssey*, *The Time Machine* and *Frankenstein* are local books. Only *Pride and Prejudice* and *A Room with a View* have checkmarks because they also have a remote source and are readable offline. The last three rows show a book ready to download, a download in progress and a failed download. The pin beside *The Odyssey* is independent of storage.
+The device icon marks *The Odyssey*, *The Time Machine* and *Frankenstein* as local only. *Pride and Prejudice* and *A Room with a View* have checkmarks because they also have a remote source and are readable offline. The last three rows show a book ready to download, a download in progress and a failed download. The pin beside *The Odyssey* is independent of storage.
 
 ## Bottom navigation
 
@@ -47,10 +47,49 @@ On the Pixel 8 Pro in Test, Play Books showed the same five uploads in small gri
 | Row | Flat background with a narrow gap | Minimum 86 dp, no extra card gap. Allow growth for larger fonts. |
 | Cover | About 48 × 69 dp, 16 dp from the leading edge | Fit the art inside 48 × 70 dp with 8 dp above and below. Keep the placeholder the same size. |
 | Text | Starts about 80 dp from the edge. Title, author and percent align across rows. | Use a 16 dp gap after the cover. Give the title first priority, then author, then progress. Allow a second title line when needed. Omit unknown values. |
-| Status | Download or downloaded symbol at the trailing edge | Leave ordinary local books unmarked. Use the [storage indicators](#storage-indicators) for remote books and errors. Give actions a 48 dp target. |
+| Status | Download or downloaded symbol at the trailing edge | Show the [storage indicator](#storage-indicators) for each book. Give actions a 48 dp target. |
 | Detail | No permanent tag strip or progress bar | Keep tags, full metadata and progress bar in Large rows and book details. |
 
 The current list spends 132 dp on content, 24 dp on vertical padding and 12 dp between cards. In 680 dp of usable list space that gives four complete rows. Small rows should fit seven, approaching eight, at normal font scale. Keep the whole row tappable and preserve long-press selection.
+
+## Filters and selection
+
+![Storage filter, a two-book selection sheet with shelf shortcuts and a red Permanently delete action, and the confirmation dialog](library-selection.svg)
+
+[Open the full-size selection mockup](library-selection.svg). The example filters the eight books above down to the two remote books that are available offline.
+
+### Storage filter
+
+Put **Storage** first in Filters, above reading status and format. Choose one option. Combine it with the current search and other filters. Show the matching count on Apply and a removable chip above the results. **Clear all** restores All.
+
+| Option | Include |
+| --- | --- |
+| **All** (default) | Every library entry, including errors and pending transfers. |
+| **Local** | Books without a confirmed remote copy, including queued or failed initial uploads. |
+| **Online** | Remote books without a verified, readable device copy. |
+| **Online-downloaded** | Remote books with a readable device copy, including cached, kept offline, mirrored and successfully uploaded local files. |
+
+Classify books by their stored copies even when the network is down. An in-progress transfer or warning can replace the icon without moving a row to a different filter. Update membership once the copy is verified or removed.
+
+### One or more selected books
+
+Long-press a row to start selection. Show the count, mark selected covers and leave storage indicators visible. Allow taps to add or remove books while the sheet is collapsed. Expand the bottom sheet to show three quick actions, **Remove downloads**, **Add to shelf** and **Mark as finished**. Below them, show recent shelves with cover previews and a **View all** link. Keep the same layout for one book and use singular wording.
+
+**Remove downloads** clears only eligible cached files. In a mixed selection, show how many downloads can be removed and leave the others untouched. Disable the action when none qualify. Keep the catalog entries, reading positions, annotations, bookmarks, shelf memberships and server files. Stop keeping a book offline before removing its copy. Never evict a user-owned original or a mirrored file.
+
+### Permanently delete
+
+Place a red trash icon and **Permanently delete** below the shelf previews, separated by a divider. Tapping it opens a warning. For one book with both copies, show its title and the following message.
+
+> **Permanently delete this book?**
+>
+> This will delete both the local and remote copies of this book, along with all its bookmarks and annotations. This cannot be undone.
+>
+> **Cancel**　 **Permanently delete**
+
+Use a red confirmation button. Cancel, Back and dismiss return to the unchanged selection. For multiple books, show the count and adapt the warning to the actual copies affected. For local-only or online-only selections, name only the copies that exist. Always mention all bookmarks and annotations. Identify any original files outside Doxa that will be deleted.
+
+Before confirming, check access to every affected copy. If a remote is offline or read-only, or a local original cannot be deleted, explain which books are blocked and let the reader revise the selection. Never silently downgrade permanent deletion to removing a download. On confirmation, cancel pending transfers for the selected books, propagate explicit deletion records and remove their files and associated reading data. Report partial failures per book and allow retry. Stale devices must not restore deleted books or annotations on reconnect.
 
 ## Library synchronization
 
@@ -62,7 +101,7 @@ Use the same meanings in Small rows, Large rows, Grid and Shelves. Reading progr
 
 | Indicator | Meaning | Action |
 | --- | --- | --- |
-| None | Ordinary local book with a readable file | Tap the row to read. |
+| Device outline | Local-only book with a readable file | Tap the row to read. Announce “Local only.” |
 | Download arrow | Remote book without a usable device copy | Tap the arrow to download only. Tap the row to download and open. |
 | Checkmark | Remote book with a verified, readable device copy, whether cached, kept offline or mirrored | Open immediately. Show storage policy and available actions in book details. |
 | Progress ring | File transfer in progress | Show percent when known. Repeated taps join the same transfer. |
@@ -80,7 +119,16 @@ Configure sources and their storage policy here. Apply storage choices per devic
 | **Keep offline** | Fetch the selected book or folder immediately, refresh changed files on sync and exclude them from automatic eviction. Show pending downloads until verified. |
 | **Mirror** | Maintain a complete local folder and reconcile file changes in both directions. Require an explicit folder binding and write access for two-way changes. |
 
-**Remove download** clears only Doxa’s local copy. Keep the catalog entry, reading position, annotations, shelf membership and server file. Stop keeping a book offline before removing its copy. Never offer cache eviction for a user-owned original or a mirrored file. **Delete everywhere** is a separate, explicitly confirmed action for writable sources. Never infer it from cache eviction, a failed scan, lost permissions or a disconnected server.
+Only an explicit [permanent deletion](#permanently-delete) may delete the remote book. Never infer deletion from cache eviction, a failed scan, lost permissions or a disconnected server.
+
+#### Always sync new local books
+
+Under **Library settings → Synchronization**, offer **Always sync new local books**. Default it to off. Show the helper text “Upload local files to the selected remote folder when you add them to your library.” Require a writable destination before enabling it and show the selected account and folder under the switch.
+
+* Apply the setting to future local additions on this device. Leave existing books alone. Skip remote downloads, restored catalog entries and files already managed by a mirror.
+* Keep the original readable while uploading. Queue offline additions across restarts and retry interrupted uploads without duplicating books or overwriting an unrelated file. Keep each queued upload bound to the destination chosen at import.
+* Verify the remote copy before switching from Local to Online-downloaded. Preserve the original book ID, reading state and local file. A successful upload never makes a user-owned original eligible for cache eviction.
+* If the reader disables automatic uploads, stop pending automatic transfers and keep the originals. Leave confirmed remote copies intact. Explain failures and offer Retry or a different destination.
 
 ### Data and provider behavior
 
@@ -97,11 +145,13 @@ The existing `CloudFolderMaterializationMode` values describe whole roots. Reuse
 
 ### Synchronization checks
 
-1. On a fresh device, sync a mixed library. Confirm that catalog refresh alone fetches no on-demand book files. Local books, including finished and pinned titles, have no storage checkmark.
+1. On a fresh device, sync a mixed library. Confirm that catalog refresh alone fetches no on-demand book files. Local books, including finished and pinned titles, show the device icon. Verify the mockup counts of eight total, three Local, three Online and two Online-downloaded.
 2. Open one remote title twice during transfer. Verify one download, one open, the correct saved position and an offline checkmark. Reopen in airplane mode.
 3. Remove the download, restart and sync twice. Verify the arrow returns, the file stays absent locally and a second device retains the book and reading state.
 4. Interrupt an update, lose access to a folder and reconnect. Verify the last good copy remains readable and no remote deletion occurs. Check that offline edits survive.
 5. Exercise offline retention, mirror conflicts and a read-only source. Verify that only replaceable cached books are evicted and each error offers a usable recovery action.
+6. Import with automatic uploads off, then on while offline. Restart, reconnect and verify exactly one upload for the second book. Confirm the Local and Online-downloaded results change only after verification.
+7. With disposable books, test single and mixed selections. Cancel permanent deletion and verify both copies and annotations survive. Confirm it and verify that files, bookmarks and annotations disappear across devices. Check a blocked deletion, an interrupted batch and retry.
 
 ## Preferences and implementation
 
