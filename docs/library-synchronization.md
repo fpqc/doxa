@@ -74,11 +74,21 @@ Under **Library settings → Synchronization**, offer **Always sync new local bo
 * Verify the remote copy before switching from Local to Online-downloaded. Preserve the original book ID, reading state and local file. A successful upload never makes a user-owned original eligible for cache eviction.
 * If the reader disables automatic uploads, stop pending automatic transfers and keep the originals. Leave confirmed remote copies intact. Explain failures and offer Retry or a different destination.
 
+### Deleting across destinations
+
+Allow one default writable destination for new uploads. Changing it affects future additions only. Never use it to decide where to delete. Preserve each copy’s source identity even when identical content shares a Library row. Never replicate a deletion to another server merely because the bytes match.
+
+Use the [simple warning](library-compact-rows.md#zero-or-one-remote-destination) for a selection spanning at most one remote destination. Use the [copy picker](library-compact-rows.md#multiple-remote-destinations) when two or more destinations are involved, including a batch of different books on different servers. Count known offline and read-only locations too.
+
+Recheck permissions and revisions before acting. If the scope changed, return to review. For each book, finish all requested remote deletions before deleting its local file or reading data. Record successful removals by source and item so a stale catalog cannot restore them or delete surviving copies. If one request fails, keep the local file and reading data, report each outcome and retry only unresolved operations. Never convert a failure into a hide action.
+
+Verify that adding five unrelated servers leaves the one-server confirmation unchanged. Then select a title on two servers, a mixed batch, and a title with a locked Calibre copy. Cancel each dialog and verify no changes. Simulate a second-server failure after the first succeeds. Confirm the local copy survives and retry targets only the failed operation.
+
 ### Visibility and deletion permissions
 
 [Hide from library](library-compact-rows.md#hide-from-library) is a per-device preference by default, available without write access. Store it separately from file availability, reading status, shelf membership and deletion records. For a Calibre connection, key it by stable account, server, library and book identity. Prefer the record UUID when available. A title edit, format change, refresh, restart or reconnect must leave it hidden. Another library’s copy stays visible. Hiding and unhiding make no server requests. Preserve the preference across incomplete scans.
 
-Treat deletion as a separate capability from uploading or editing metadata. Calibre’s [Content server deletion handler](https://github.com/kovidgoyal/calibre/blob/master/src/calibre/srv/cdb.py#L120-L140) requires database write access and rejects users with per-library restrictions. Never probe permission with a delete request. If access is denied after confirmation, retain the local copy and reading data, update the displayed permission and show the same explanation. Check all selected items before any destructive operation.
+Treat deletion as a separate capability from uploading or editing metadata. Calibre’s [Content server deletion handler](https://github.com/kovidgoyal/calibre/blob/master/src/calibre/srv/cdb.py#L120-L140) requires database write access and rejects users with per-library restrictions. Never probe permission with a delete request. If access is denied after confirmation, retain the local copy and reading data, update the displayed permission and show the same explanation. Check all selected items before any destructive operation. In the multi-destination picker, a locked copy remains visible and cannot be selected.
 
 Only an explicit **Hide and remove from device** choice in the [Access Denied dialog](library-compact-rows.md#permanently-delete) authorizes local removal. Hide the listed denied titles on this device and recheck each download against the **Remove downloads** rules. Remove only closed, replaceable downloads with a verified remote copy and no pending edits. Keep originals, mirrors and protected copies. Report any downloads retained. Preserve reading data and shelf memberships. Never send a remote delete or schedule an automatic download on refresh. **Undo** restores visibility and offers to download removed files again.
 

@@ -253,7 +253,11 @@ Exclude hidden titles from Home, normal Library results, shelves, search and the
 
 ### Permanently delete
 
-Keep this action below the fold. If a selected Calibre book lacks delete permission, show the trash icon and label in muted gray with a lock. Keep the row focusable and tappable for an explanation. Give it the accessible action **Explain why deletion is unavailable**. Tapping opens the following dialog without invoking deletion.
+Keep this action below the fold. Choose the dialog by counting distinct remote destinations holding copies of the selected books. A device copy does not count as a second destination. Six connected servers with the selection on just one still get the simple warning.
+
+#### Zero or one remote destination
+
+If a selected Calibre book lacks delete permission, show the trash icon and label in muted gray with a lock. Keep the row focusable and tappable for an explanation. Give it the accessible action **Explain why deletion is unavailable**. Tapping opens the following dialog without invoking deletion.
 
 > **Access Denied**
 >
@@ -277,11 +281,19 @@ When deletion is allowed, in the expanded sheet place a red trash icon and **Per
 
 Use a red confirmation button. Cancel, Back and dismiss return to the unchanged selection. For multiple books, show the count and adapt the warning to the actual copies affected. For local-only or online-only selections, name only the copies that exist. Always mention all bookmarks and annotations. Identify any original files outside Doxa that will be deleted.
 
-Before confirming, check access to every affected copy. If a remote is offline or read-only, or a local original cannot be deleted, explain which books are blocked and let the reader revise the selection. Never silently downgrade permanent deletion to removing a download. On confirmation, cancel pending transfers for the selected books, propagate explicit deletion records and remove their files and associated reading data. Report partial failures per book and allow retry. Stale devices must not restore deleted books or annotations on reconnect.
+#### Multiple remote destinations
+
+Open **Choose copies to delete** directly. List only locations holding selected books. Give **This device** and each remote library a checkbox, a book count and an expandable list of affected titles. Distinguish accounts and folders on the same host. Show external originals explicitly. Never preselect an unmanaged remote copy. Lock read-only copies with an explanation. Show **Retry** for unknown permissions or unavailable servers. Never silently exclude a blocked title from a batch. Require the reader to review and explicitly select a narrower scope. If nothing is writable, offer the applicable hiding action above.
+
+Show **Delete bookmarks, annotations and reading progress** separately. Default it off whenever any copy will remain. Offer **Hide from library** for surviving titles so a refresh does not bring them back. Show the final number of copies, books and locations above **Cancel** and the red **Delete selected copies** button. Disable confirmation until at least one copy is selected. The [deletion rules](library-synchronization.md#deleting-across-destinations) apply to both dialogs.
+
+#### Confirmation and recovery
+
+Before confirming, check access to every affected copy. If a remote is offline or read-only, or a local original cannot be deleted, explain which books are blocked and let the reader revise the selection. Never silently downgrade permanent deletion to removing a download. On confirmation, cancel pending transfers for the chosen copies and remove only the confirmed files and reading data. Report partial failures per book and location and allow retry. Stale devices must not restore deleted books or annotations on reconnect.
 
 ## Library synchronization
 
-[Online synchronization](library-synchronization.md) is a separate project. Storage stays on All. New controls show **Sync is under construction** without transferring files, changing policies or claiming success. Remote copies, automatic cleanup and conflict resolution described above are future requirements.
+See the [SFTP checkpoint](library-synchronization.md#android-sftp-checkpoint) for implemented transfers and storage filters. Multiple destinations, remote deletion and conflict resolution remain planned.
 
 ## Preferences and implementation
 
