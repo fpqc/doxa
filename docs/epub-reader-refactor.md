@@ -242,6 +242,8 @@ Drawer validation. Architecture, OSS debug and instrumentation builds and 1,723 
 
 5. SharedMobileReaderTtsSettings owns the voice settings sheet and its panels. SharedMobileReaderTtsControls owns the local and cloud playback controls. SharedMobileEpubChrome keeps the toolbars and their Read Aloud entry state. Reassembling the moved declarations reproduced the original bodies exactly. All three files meet the regular 1,500-line limit. Removed the old exception. Architecture, OSS Debug with both ARM bridges, 468 app tests and 174 shared tests passed on Doxa.
 
+6. The merged Debug build at 7d851c7e passed architecture verification, 469 app and 178 shared tests. Pixel Test #1446–1449 verified the installed APK, expanded Advanced and reopened the sheet. The collapsed controls and restored page 94 overview matched their starting crops. External TTS Server plugins were not tested.
+
 ## Integrated sentence boundaries
 
 Doxa fast-forwarded through [c173356b](https://github.com/fpqc/doxa/actions/runs/50361648497) and consumes [Heurisplit 489c144](https://github.com/fpqc/heurisplit/commit/489c1449b4131fd016e8ce7ec335c7fc33708ba8) via a [pinned Kotlin module](../third_party/heurisplit/README.md). The [upstream parity run](https://github.com/fpqc/heurisplit/actions/runs/50353551357) checks Kotlin against Rust, C, Zig and Odin. Android packages only the Kotlin library.
