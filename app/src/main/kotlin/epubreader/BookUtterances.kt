@@ -14,6 +14,8 @@ import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.ensureActive
 import kotlinx.coroutines.withContext
 
+private const val PARAGRAPH_MAX_LENGTH = 4_000
+
 /** Engine units are transient. A page break never flushes a sentence.
  * CFI and displayed offset are retained for the native text highlighter. */
 internal class BookUtterances private constructor(val units: List<TtsChunk>) {
@@ -54,14 +56,14 @@ internal class BookUtterances private constructor(val units: List<TtsChunk>) {
     }
 
     companion object {
-        fun window(source: IndexedSource, map: SourcePageMap, toc: SourceToc): BookUtterances {
+        fun window(source: IndexedSource, map: SourcePageMap, toc: SourceToc, byParagraph: Boolean = false): BookUtterances {
             val units = mutableListOf<TtsChunk>()
-            units.appendSource(source, map, toc)
+            units.appendSource(source, map, toc, byParagraph)
             if (units.isNotEmpty()) source.mask?.let { units[0] = units[0].copy(masks = setOf(it)) }
             return BookUtterances(units)
         }
 
-        suspend fun assemble(book: IndexedBook, current: () -> Boolean): BookUtterances? = withContext(Dispatchers.IO) {
+        suspend fun assemble(book: IndexedBook, byParagraph: Boolean = false, current: () -> Boolean): BookUtterances? = withContext(Dispatchers.IO) {
             val result = mutableListOf<TtsChunk>()
             val masks = mutableSetOf<io.github.fpqc.doxa.paginatedreader.SpeechMask>()
             for (index in 0 until book.sourceCount) {
@@ -70,7 +72,7 @@ internal class BookUtterances private constructor(val units: List<TtsChunk>) {
                 val source = book.source(index) ?: return@withContext null
                 val map = book.pages(index) ?: return@withContext null
                 source.mask?.let(masks::add)
-                result.appendSource(source, map, book.toc)
+                result.appendSource(source, map, book.toc, byParagraph)
             }
             // Include conditions in currently silent files. A resize can reveal
             // a file between two otherwise unconditional units.
@@ -80,8 +82,11 @@ internal class BookUtterances private constructor(val units: List<TtsChunk>) {
     }
 }
 
-private fun MutableList<TtsChunk>.appendSource(source: IndexedSource, map: SourcePageMap, toc: SourceToc) {
+private fun MutableList<TtsChunk>.appendSource(
+    source: IndexedSource, map: SourcePageMap, toc: SourceToc, byParagraph: Boolean
+) {
     val view = source.visible
+    val maxLength = if (byParagraph) PARAGRAPH_MAX_LENGTH else TTS_CHUNK_MAX_LENGTH
     val spans = map.pages.asSequence().flatten().groupBy { it.sentenceId }.values
         .map { it.first().copy(visibleEnd = it.last().visibleEnd, sourceEnd = it.last().sourceEnd) }.iterator()
     var next = if (spans.hasNext()) spans.next() else null
@@ -94,7 +99,7 @@ private fun MutableList<TtsChunk>.appendSource(source: IndexedSource, map: Sourc
             if (start < 0) return
             val text = view.text.substring(start, end)
             var pos = 0
-            for (part in splitLongTtsSentence(text, TTS_CHUNK_MAX_LENGTH)) {
+            for (part in splitLongTtsSentence(text, maxLength)) {
                 val at = text.indexOf(part, pos)
                 check(at >= pos)
                 val offset = start + at
@@ -118,7 +123,7 @@ private fun MutableList<TtsChunk>.appendSource(source: IndexedSource, map: Sourc
             fun appendUntil(right: Int) {
                 if (right <= left) return
                 if (start >= 0 && (section != current ||
-                        (span.sentenceId != id && right - start > TTS_SENTENCE_GROUP_TARGET))) flush()
+                        (!byParagraph && span.sentenceId != id && right - start > TTS_SENTENCE_GROUP_TARGET))) flush()
                 if (start < 0) {
                     start = left
                     id = span.sentenceId

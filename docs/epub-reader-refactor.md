@@ -230,6 +230,10 @@ Final vertical build passed architecture, debug and instrumentation builds, 651 
 
 Drawer validation. Architecture, OSS debug and instrumentation builds and 1,723 app tests passed with 3,223 up-to-date shared tests, no failures or skips. The screen fell from 5,567 to 5,350 lines across these navigation checkpoints. The architecture cap follows the measured size. The 655 focused tests include repeated file paths after hidden rows, published fragment priority, image identity and missing targets. Pixel Test #958–964 verified the installed debug digest, Chapter 3 selection, paginated frontispiece and vertical map jumps. Both history returns reached the original passage. After switching back to paginated, the reading area matched the original downsampled capture at page 94/271. Production focus restored. Hidden fallback rows were covered on the JVM only.
 
+## Paragraph playback
+
+1. Group existing projected ranges at playback time without rerunning sentence detection. Paragraph mode bypasses the 250-character grouping target, retains logical sections and uses a 4,000-character ceiling. The default still caps individual requests at 2,000. SourceSpeechTest checks matching text and highlight offsets, page continuations, local and whole-book parity, switching back, and both limits on a 4,500-character paragraph.
+
 ## Integrated sentence boundaries
 
 Doxa fast-forwarded through [c173356b](https://github.com/fpqc/doxa/actions/runs/50361648497) and consumes [Heurisplit 489c144](https://github.com/fpqc/heurisplit/commit/489c1449b4131fd016e8ce7ec335c7fc33708ba8) via a [pinned Kotlin module](../third_party/heurisplit/README.md). The [upstream parity run](https://github.com/fpqc/heurisplit/actions/runs/50353551357) checks Kotlin against Rust, C, Zig and Odin. Android packages only the Kotlin library.

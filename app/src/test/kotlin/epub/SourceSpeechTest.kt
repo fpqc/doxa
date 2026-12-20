@@ -142,6 +142,29 @@ class SourceSpeechTest {
         assertEquals(listOf(0, 3, 3), BookUtterances.assemble(narrow) { true }!!.units.map { it.sourceIndex })
     }
 
+    @Test fun paragraphGroupingReusesTheSameIndexedSentencesAndHighlightRange() = runBlocking {
+        val paragraph = "One " + "word ".repeat(34) + "ends. Another " + "word ".repeat(32) + "ends."
+        val book = indexed(temp.newFolder(), split = true, first = paragraph)
+        val standard = requireNotNull(BookUtterances.assemble(book) { true })
+        val grouped = requireNotNull(BookUtterances.assemble(book, byParagraph = true) { true })
+        val window = BookUtterances.window(requireNotNull(book.source(0)), requireNotNull(book.pages(0)),
+            book.toc, byParagraph = true)
+        val unit = grouped.units.first()
+        assertTrue(standard.units.size > grouped.units.size)
+        assertEquals(paragraph, unit.text)
+        assertEquals(paragraph, unit.spokenText)
+        assertEquals(0, unit.startOffsetInSource)
+        assertEquals(paragraph.length, unit.authored?.end)
+        assertEquals(standard.units.first().sentenceId, unit.sentenceId)
+        assertEquals("Wide only.", grouped.units[1].text)
+        assertEquals(grouped.units.filter { it.sourceIndex == 0 }, window.units)
+        val second = standard.units[1]
+        val start = requireNotNull(window.atVisible(0, requireNotNull(second.sentenceId), second.visibleOffset))
+        assertEquals(second.text, start.chunks[start.index].text)
+        assertEquals(second.startOffsetInSource, start.chunks[start.index].startOffsetInSource)
+        assertEquals(standard.units, BookUtterances.assemble(book) { true }!!.units)
+    }
+
     @Test fun groupingAndLongSplitsKeepAuthoredRanges() = runBlocking {
         val first = "First. Second."
         val grouped = indexed(temp.newFolder(), first = first)
@@ -151,6 +174,11 @@ class SourceSpeechTest {
         val long = "a".repeat(4500)
         val book = indexed(temp.newFolder(), first = long)
         val parts = requireNotNull(BookUtterances.assemble(book) { true }).units.take(3)
+        val paragraphs = BookUtterances.assemble(book, byParagraph = true) { true }!!.units.take(2)
+        assertEquals(listOf(4000, 500), paragraphs.map { it.spokenText.length })
+        assertEquals(listOf(0, 4000), paragraphs.map { it.startOffsetInSource })
+        assertEquals(listOf(4000, 4500), paragraphs.map { it.authored?.end })
+        assertEquals(long, paragraphs.joinToString("") { it.text })
         assertEquals(long, parts.joinToString("") { it.text })
         assertEquals(1, parts.map { it.sentenceId }.distinct().size)
         assertEquals(listOf(0, 2000, 4000), parts.map { it.authored?.start })
