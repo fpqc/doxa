@@ -4,6 +4,7 @@
 
 1. Android targets. **doxa-oss** stays the default. **doxa-libre** has its own application ID and excludes the OSS sources. Both use the free feature policy. The shared legacy cloud adapter is inert. Both debug manifests, resource sets, generated edition IDs and the architecture gate passed.
 2. SFTP for both online editions. Test against a disposable loopback server.
+   * Phase 2.5 covers persistent connections, pipelining and the portable catalog.
 3. Add Google Drive to OSS only. Keep its provider, authentication and dependencies in the OSS source set.
 
 ### SFTP transport
@@ -23,6 +24,41 @@ This checkpoint covers single-server book transfers, title and author data, and 
 **Validation.** Both Android debug builds and the architecture gate passed. Each edition passed 99 Android unit tests, including the SFTP catalog, Library filters and view model tests. The final run drained background jobs before test teardown and kept the simulated clock fixed until the transient banner was observed. Package inspection found the client and both ARM native libraries in each APK, no server code, and no Drive SDK. Only OSS contains the old authentication placeholder. Pixel 8 Pro Test runs #1638 and #1639 verified the Libre installation, matching checksum and setup dialog alongside production. Pixel Test #1643 exercised real SFTP over a temporary USB reverse mapping. Libre Debug uploaded a 2,078,320-byte EPUB to a Windows loopback server. A second client with separate preferences, storage and an empty Room database discovered the title and downloaded it without opening it. The source, server and downloaded bytes matched (SHA-256 `2e015fe0dcd5143b22c0499c04b26af8f8e58c743aa0503995de19b02d909c34`). This tested the Android controller and persistence path, independently of the setup UI.
 
 The opt-in `LibrarySftpDeviceTest` skips ordinary test runs. Build `:app:assembleLibreDebugAndroidTest` and run it through the shared Pixel Test queue against a disposable server with an empty virtual root, username `reader` and a one-use password. Supply instrumentation arguments `sftpPort`, `sftpFingerprint` (independently verified SHA-256 host key) and `sftpDigest` (EPUB SHA-256 hex). Stage `usb-sftp.epub` and `usb-sftp.password` in Libre Debug’s private cache. Clean up the two inputs, server and tunnel in the test harness. The test owns and removes its separate client directories and preference files.
+
+## Phase 2.5 — Bulk transfers and a portable remote catalog
+
+Run this phase before the OSS Drive integration. Keep the v1 layout readable throughout transport changes. The remote library must be recoverable without any of the devices that created it.
+
+### 2.5.1 Persistent connections and pipelining
+
+* Reuse one authenticated SSH transport across catalog reads and a batch of transfers. Pin the host key before authentication. Bound idle lifetime, close on disconnect or account change, and never reuse a connection for another destination. Handle a lost session without assuming that an interrupted upload was published.
+* Give each active reader its own SFTP channel. Bound both concurrent channels and outstanding read requests per channel. Overlap metadata reads and independent book downloads. Fall back to fewer channels on restricted servers. Keep publishing serialized to avoid races over shared paths.
+* Preserve byte progress, per-file SHA-256 verification and atomic publication. A failed file must never replace a good one. Keep independently verified successes, remove incomplete downloads and allow retry. Never let concurrent completions overwrite each other’s catalog bindings.
+* Compare the same 500 Gutenberg EPUBs before and after via USB with 50 ms injected each way. Timestamp queued bytes on arrival so the proxy delays packets without serializing them. Report cold catalog time separately from transfer time, include setup and verification costs in their respective stages, and verify every saved file against an independent ordered manifest. Count SSH authentications. This is a latency experiment, not a measurement of mobile bandwidth, loss or release rendering performance. Aim to approach the cost of one equivalent-sized file and measure the remaining overhead.
+
+### 2.5.2 Remote catalog
+
+Use a content-addressed object store, immutable catalog snapshots and a change journal. Keep Room as a local projection. Do not operate a live SQLite database over SFTP or require a Git executable on the server.
+
+```text
+doxa-v2/
+  library.json
+  catalog/snapshots/<digest>.json.zst
+  catalog/changes/<transaction-id>.json
+  objects/<prefix>/<remaining-digest>
+  covers/<digest>.webp
+  reading-data/
+```
+
+Give the library and each logical book stable UUIDs. A changed EPUB gets a new content digest without losing its identity, annotations or reading position. Keep local URIs, permissions and offline availability device-specific. Store schema and library identity plus revision references in the remote catalog. On first use fetch the current snapshot and outstanding transactions. On refresh check revisions and fetch only missing changes. Avoid scanning every object or reading one sidecar per book when nothing changed.
+
+Publish verified objects before immutable transactions. Use unique transaction IDs, retry idempotently, and record explicit deletions. A single overwriteable head must never hide another writer’s commit. Specify and test concurrent publication, conflict handling, safe compaction and snapshot recovery before enabling writes. Retain sufficient metadata to reconstruct the catalog entirely from the server. Reclaim unreachable objects only after a grace period and checks for outstanding writers, retained revisions and offline clients. Migrate v1 non-destructively with an explicit recovery path.
+
+### 2.5.3 Small objects and optional bulk streaming
+
+Evaluate immutable packs plus offset/length indexes for covers, annotations and other small objects. Coalesce nearby reads and compare overfetch against saved round trips. Compress catalog and text metadata with Zstandard. Leave already compressed EPUBs, comics and images uncompressed by default.
+
+Consider optional SSH exec tar streaming only if the measurements justify it. SFTP alone does not provide server-side archiving. Keep the ordinary SFTP path usable on shell-restricted hosts. Require explicit capability checks and user opt-in. Stream only requested content IDs, never interpolate arbitrary names into shell commands, reject unexpected paths, links, sizes or members and verify each file before publishing it. Avoid temporary archives at either end. Benchmark plain tar against compressed tar on representative content before enabling gzip.
 
 ## Target design
 
