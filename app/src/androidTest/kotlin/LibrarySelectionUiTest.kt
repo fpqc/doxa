@@ -33,6 +33,7 @@ class LibrarySelectionUiTest {
         compose.onNodeWithText("New shelf").assertIsDisplayed()
         compose.onNodeWithText("Mark as finished (1)").performClick()
         compose.runOnIdle { assertEquals(listOf(one), finished) }
+        compose.onNodeWithTag("LibraryShortcuts").performScrollToNode(hasText("Mark not finished (1)"))
         compose.onNodeWithText("Mark not finished (1)").performClick()
         compose.runOnIdle { assertEquals(listOf(two), finished) }
         compose.onNodeWithTag("LibraryShortcuts").performTouchInput { swipeLeft() }

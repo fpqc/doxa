@@ -123,10 +123,12 @@ class LibraryPropertiesUiTest {
                     null, null, null, null, false, {}, onCopy = {})
             }
         }
+        compose.onNodeWithTag("LibraryShortcuts").performScrollToNode(hasText("Copy properties to…"))
         compose.onNodeWithText("Copy properties to…").assertExists()
         compose.runOnIdle { items = listOf(book, target) }
         compose.onNodeWithText("Copy properties to…").assertDoesNotExist()
         compose.runOnIdle { items = listOf(book) }
+        compose.onNodeWithTag("LibraryShortcuts").performScrollToNode(hasText("Copy properties to…"))
         compose.onNodeWithText("Copy properties to…").assertExists()
     }
 }

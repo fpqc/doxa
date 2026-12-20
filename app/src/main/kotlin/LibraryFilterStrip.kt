@@ -142,8 +142,7 @@ private fun LibraryOptionsSheet(
                 }
                 when (part) {
                     LibraryGroup.STORAGE -> item {
-                        FilterChip(true, {}, { Text("All") }, Modifier.padding(horizontal = 20.dp))
-                        Text("More options require verified remote copies.", Modifier.padding(horizontal = 20.dp))
+                        StoragePreview()
                     }
                     LibraryGroup.STATUS -> items(UnifiedLibraryFilter.entries) { state ->
                         Option(Choice(stringResource(state.labelRes), f.readStatus == state.readStatus()) {

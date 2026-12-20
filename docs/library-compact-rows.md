@@ -10,8 +10,8 @@ Android design and implementation tracker. Unchecked stages describe planned beh
 - [x] L4 · Scrollable filter strip and full filter sheet. Verify combined filters, counts, Apply, reset and cancellation. Connect storage filters to verified copy state in L7.
 - [x] L5 · Collapsed selection sheet, shelf shortcuts and mixed finish actions. Verify gesture direction, accessibility and selection changes. Defer file removal to L7.
 - [x] L6 · Copy properties to a book or shelf. Verify single-source eligibility, rule conflicts, review, cancellation and undo.
-- [ ] L7 · Track verified local and remote copies, storage filters and transfers. Test on-demand downloads, upload on add, protection of originals and explicit finish cleanup.
-- [ ] L8 · Synchronize deletion and handle conflicts. Exercise confirmation, blocked files, retries and offline devices with disposable books.
+- [x] L7 · Preview storage filters, transfer controls, feedback animations and synchronization settings.
+- [ ] L8 · Preview conflict, retry and remote deletion controls without changing remote data.
 - [ ] L9 · Validate the complete redesign on phone and tablet, including large text, rotation, process restoration and reader return.
 
 ![Three Doxa screens showing eight compact book rows, the More sheet and the bottom navigation editor with More locked in fifth place](library-compact-rows.svg)
@@ -51,6 +51,10 @@ Copy properties to… opens for a single eligible source. Book and shelf targets
 Built the OSS debug app and Android tests together. The architecture check, 45 focused unit and host tests and 37 Pixel 8 Pro Test checks passed (#1612). The tests cover filter intersections and cancellation, selection gestures, mixed finish counts, deletion cancellation, single-source eligibility, conflicts, local changes, repeat copies and undo. Transfer tests use separate fixture preferences.
 
 Live sessions #1609, #1610 and #1613 checked the fixed filter footer, collapsed and expanded selection, the empty-shelf shortcut, both destination lists, review and Back. The 17-book library offered 16 book targets. Returned to overview at 94/271. No original files were deleted. Verified storage filters, transfer actions and automatic download removal remain in L7.
+
+### L7 implementation
+
+Library and shelf rows, cards and selections offer transfer controls. Unavailable or streamed books show Download. Available books show Sync to remote. Only verified copies can receive the passive checkmark, demonstrated in Library settings → Synchronization. The animated ring acknowledges a tap. Doxa-tan explains that synchronization is under construction.
 
 ### Upstream fixes before L2
 
@@ -96,7 +100,7 @@ On the Pixel 8 Pro in Test, Play Books showed the same five uploads in small gri
 | Row | Flat background with a narrow gap | Minimum 86 dp, no extra card gap. Allow growth for larger fonts. |
 | Cover | About 48 × 69 dp, 16 dp from the leading edge | Fit the art inside 48 × 70 dp with 8 dp above and below. Keep the placeholder the same size. |
 | Text | Starts about 80 dp from the edge. Title, author and percent align across rows. | Use a 16 dp gap after the cover. Give the title first priority, then author, then progress. Allow a second title line when needed. Omit unknown values. |
-| Transfer | Download arrow with a progress ring | Put [transfer actions](#transfer-actions) at the trailing edge. Give each action a 48 dp target separate from the book row. |
+| Transfer | Download arrow with a progress ring | Put [transfer actions](library-synchronization.md#transfer-actions) at the trailing edge. Give each action a 48 dp target separate from the book row. |
 | Detail | No permanent tag strip or progress bar | Keep tags, full metadata and progress bar in Large rows and book details. |
 
 The current list spends 132 dp on content, 24 dp on vertical padding and 12 dp between cards. In 680 dp of usable list space that gives four complete rows. Small rows should fit seven, approaching eight, at normal font scale. Keep the whole row tappable and preserve long-press selection.
@@ -237,76 +241,7 @@ Before confirming, check access to every affected copy. If a remote is offline o
 
 ## Library synchronization
 
-**Sync the catalog automatically. Download book files on demand by default.** A reader can browse, search by title or author, organize shelves and see progress before downloading a book. Opening a remote title for the first time fetches the file and resumes at the saved location. Subsequent opens use the readable device copy, including in airplane mode.
-
-### Transfer actions
-
-Use the same controls in Small rows, Large rows, Grid and Shelves. Tapping an arrow transfers the file without opening the book, changing reading progress or selecting the row. The checkmark is the only passive symbol. Keep the selection mark on the cover.
-
-Use the active Material theme’s **primary** color for the checkmark when both file copies are verified in sync. Use the same neutral gray for local-only upload and remote-only download arrows. Both actions remain enabled. During transfer, keep the arrow gray inside a primary-colored progress ring.
-
-| Trailing control | When shown | Behavior |
-| --- | --- | --- |
-| Up arrow | Untracked local file, with or without a remote library attached | **Sync to remote** uploads the book or opens destination setup. Tap the row to read locally. |
-| Down arrow | Online book without a usable device copy | **Download to this device** saves the file. Tap the row instead to download and open. |
-| Arrow inside a progress ring | Upload or download in progress | Keep the arrow pointing in the transfer direction. Tap for progress details. Repeated requests join the same transfer. |
-| Checkmark | The readable local file matches the verified remote revision | Announce “File synced and available offline.” Give the checkmark no separate tap target. Tap the row to open. |
-| Warning | Missing file, failed transfer, lost access or unresolved sync conflict | Tap to see what happened and choose Locate, Retry, Reconnect or Review conflict. |
-
-Fill the ring clockwise by bytes transferred. Use an indeterminate ring until the total is known. Announce the title, direction and transfer percentage separately from reading progress. Keep the arrow visible through verification. If one copy changes, offer the arrow for the required update. If both change, offer conflict review. Keep a readable copy usable during updates and after a failed refresh. Losing connectivity alone leaves the last verified state intact. The checkmark describes the book file independently of reading progress and annotation sync.
-
-#### Sync to remote
-
-* With a writable destination already selected, tap the up arrow to start the upload. If multiple destinations exist without a default, choose one. The same action in the selection sheet applies only to untracked local books.
-* Without an attached remote, keep the same up arrow. Open **Library settings → Synchronization** to connect a writable library, then return to the chosen titles and ask the reader to confirm **Sync to remote**. Cancel leaves the files local. If the only destination is read-only, offer another destination.
-* Reuse the upload queue even when **Always sync new local books** is off. A manual upload leaves that setting unchanged. Keep the book in Local until the remote copy is verified, then bind its existing book ID to the remote entry, show the checkmark and move it to Online-downloaded. Sync later changes under the chosen source policy.
-* When offline, queue uploads to an already chosen destination. Explain the connection requirement for downloads. On failure, keep the original intact and offer Retry. A missing or disconnected source for an already tracked book requires reconnection before creating any new remote copy.
-
-### Library settings → Synchronization
-
-Configure sources and their storage policy here. Apply storage choices per device. Allow individual books in an on-demand source to be kept offline. Preserve explicitly configured mirrors and offline folders when upgrading.
-
-| Mode | File behavior |
-| --- | --- |
-| **On demand** (default for new remote libraries) | Fetch on open or explicit download. Retain a reusable copy in Doxa’s cache. Under storage pressure, evict only replaceable copies that are closed and have no pending local changes. |
-| **Keep offline** | Fetch the selected book or folder immediately, refresh changed files on sync and exclude them from automatic eviction. Show pending downloads until verified. |
-| **Mirror** | Maintain a complete local folder and reconcile file changes in both directions. Require an explicit folder binding and write access for two-way changes. |
-
-Only an explicit [permanent deletion](#permanently-delete) may delete the remote book. Never infer deletion from cache eviction, a failed scan, lost permissions or a disconnected server.
-
-#### Always sync new local books
-
-Under **Library settings → Synchronization**, offer **Always sync new local books**. Default it to off. Show the helper text “Upload local files to the selected remote folder when you add them to your library.” Require a writable destination before enabling it and show the selected account and folder under the switch.
-
-* Apply the setting to future local additions on this device. Leave existing books alone. Skip remote downloads, restored catalog entries and files already managed by a mirror.
-* Keep the original readable while uploading. Queue offline additions across restarts and retry interrupted uploads without duplicating books or overwriting an unrelated file. Keep each queued upload bound to the destination chosen at import.
-* Verify the remote copy before switching from Local to Online-downloaded. Preserve the original book ID, reading state and local file. A successful upload never makes a user-owned original eligible for cache eviction.
-* If the reader disables automatic uploads, stop pending automatic transfers and keep the originals. Leave confirmed remote copies intact. Explain failures and offer Retry or a different destination.
-
-### Data and provider behavior
-
-* Keep a stable Doxa book ID across devices, renames and downloads. Bind it to a source ID, remote item identifier or mapped path, and remote revision. For SFTP, retain a mapping in the catalog so a rename can preserve identity. Flag ambiguous matches for review.
-* Sync titles, authors, cover references, shelf membership, tags, reading positions, bookmarks and highlights independently of book transfers. Queue offline edits durably. Merge independent changes on reconnect, preserve explicit deletions and surface competing edits when they cannot be resolved safely. A file refresh must preserve newer reading state.
-* Keep local URI, verified revision, storage policy, transfer progress and failures on the device. Verify a staged download against the requested revision and available size or hash before replacing a good copy. Keep interrupted transfers retryable. Never open a partial file.
-* Use one provider interface for listing changes, fetching a revision and publishing supported changes. SFTP is the planned first provider. A future Drive adapter should use the same library behavior. Expose read-only sources explicitly and keep unsupported writes local. The reader receives a local document and book ID.
-
-### Existing code and migration
-
-Episteme’s `BookMetadata.toRecentFileItem()` already permits metadata without a local URI. `MainViewModel.downloadBook()` can download on open, but full sync also retries missing content automatically. Gate those paths by storage policy so an intentional eviction survives the next sync. Track remote origin separately from `isAvailable` and `isDeleted`. A missing local file alone cannot establish a remote source.
-
-The existing `CloudFolderMaterializationMode` values describe whole roots. Reuse the manifest from `CLOUD_ONLY` for browsing and add per-book fetching and cache state. Preserve `KEEP_OFFLINE` and `LOCAL_MIRROR` behavior. Keep cached files outside the mirrored folder scan. The Android OSS Drive repository is a stub, so this design does not assume working Drive access.
-
-### Synchronization checks
-
-1. On a fresh device, sync a mixed library. Confirm that catalog refresh alone fetches no on-demand book files. Verify the text-only filter options and the mockup counts of eight total, three Local, three Online and two Online-downloaded.
-2. Open one remote title twice during transfer. Verify one download, one open, the correct saved position and an offline checkmark. Reopen in airplane mode.
-3. Remove the download, restart and sync twice. Verify the arrow returns, the file stays absent locally and a second device retains the book and reading state.
-4. Interrupt an update, lose access to a folder and reconnect. Verify the last good copy remains readable and no remote deletion occurs. Check that offline edits survive.
-5. Exercise offline retention, mirror conflicts and a read-only source. Verify that only replaceable cached books are evicted and each error offers a usable recovery action.
-6. Import with automatic uploads off, then on while offline. Restart, reconnect and verify exactly one upload for the second book. Confirm the Local and Online-downloaded results change only after verification.
-7. With disposable books, test single and mixed selections. Cancel permanent deletion and verify both copies and annotations survive. Confirm it and verify that files, bookmarks and annotations disappear across devices. Check a blocked deletion, an interrupted batch and retry.
-8. Tap the up arrow without a remote, cancel setup and verify no upload. Connect a writable destination and retry with automatic uploads off. Verify the up arrow remains inside the ring until verification. Repeat with a mixed selection and check that only eligible books upload once.
-9. Tap the down arrow and verify the download ring surrounds a down arrow. Confirm the book stays closed, its reading position stays unchanged and the synced checkmark appears only after verification.
+[Online synchronization](library-synchronization.md) is a separate project. Storage stays on All. New controls show **Sync is under construction** without transferring files, changing policies or claiming success. Remote copies, automatic cleanup and conflict resolution described above are future requirements.
 
 ## Preferences and implementation
 

@@ -110,10 +110,6 @@ internal fun CompactLibraryRow(
             }
         }
         if (isPinned) FileStatusBadges(item = item, isPinned = true)
-        if (isDownloading) {
-            CircularProgressIndicator(Modifier.size(20.dp), strokeWidth = 2.dp)
-        } else if (!item.isAvailable) {
-            Icon(Icons.Default.Info, stringResource(R.string.not_available_locally), tint = colors.onSurfaceVariant)
-        }
+        LibraryTransferControl(item, isDownloading)
     }
 }

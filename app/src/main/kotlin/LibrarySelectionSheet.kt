@@ -90,7 +90,9 @@ internal fun LibrarySelectionSheet(
     BackHandler(enabled = expanded) { expanded = false }
     val (finished, unfinished) = selected.partition { it.readingStatus(marks) == ReadStatusFilter.COMPLETED }
     val mixed = finished.isNotEmpty() && unfinished.isNotEmpty()
+    val notice = rememberSyncNotice()
     val actions = buildList {
+        addAll(transferShortcuts(selected.map { it.libraryTransfer() }, notice))
         add(LibraryShortcut("Add to shelf", Icons.Default.Folder, onAddToShelf))
         if (unfinished.isNotEmpty()) {
             val title = if (mixed) "Mark as finished (${unfinished.size})" else "Mark as finished"
@@ -146,6 +148,18 @@ internal fun LibrarySelectionSheet(
             }
             key(expanded) {
                 Column(Modifier.verticalScroll(rememberScrollState(), enabled = expanded)) {
+                    if (expanded) selected.singleOrNull()?.let { item ->
+                        Row(Modifier.fillMaxWidth().padding(16.dp), verticalAlignment = Alignment.CenterVertically) {
+                            ThemedBookCover(item, Modifier.size(52.dp, 76.dp), null)
+                            Column(Modifier.padding(start = 12.dp)) {
+                                Text(item.cardTitle(), style = MaterialTheme.typography.titleMedium, maxLines = 2,
+                                    overflow = TextOverflow.Ellipsis)
+                                item.author?.let { Text(it, maxLines = 1, overflow = TextOverflow.Ellipsis) }
+                                Text("${item.progressPercentValue()}% · ${item.libraryTransfer().location}",
+                                    style = MaterialTheme.typography.bodySmall)
+                            }
+                        }
+                    }
                     LazyRow(
                         Modifier.fillMaxWidth().testTag("LibraryShortcuts"),
                         contentPadding = PaddingValues(horizontal = 12.dp),

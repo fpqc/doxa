@@ -65,7 +65,7 @@ internal fun LibraryBottomArea(miniPlayer: @Composable () -> Unit, actions: @Com
     }
 }
 
-private enum class Panel { MORE, SETTINGS, EDITOR }
+private enum class Panel { MORE, SETTINGS, EDITOR, SYNC }
 
 @Composable
 internal fun LibraryBottomNavigation(
@@ -143,21 +143,30 @@ internal fun LibraryNavigationContent(
                 } else {
                     val editing = current == Panel.EDITOR
                     Row(verticalAlignment = Alignment.CenterVertically) {
-                        IconButton(onClick = { panel = if (editing) Panel.SETTINGS else Panel.MORE }) {
+                        IconButton(onClick = { panel = if (current == Panel.SETTINGS) Panel.MORE else Panel.SETTINGS }) {
                             Icon(Icons.AutoMirrored.Filled.ArrowBack, stringResource(R.string.action_back))
                         }
                         Text(
-                            stringResource(if (editing) R.string.library_nav_editor else R.string.library_nav_settings),
+                            stringResource(when (current) {
+                                Panel.EDITOR -> R.string.library_nav_editor
+                                Panel.SYNC -> R.string.library_sync_title
+                                else -> R.string.library_nav_settings
+                            }),
                             style = MaterialTheme.typography.titleLarge,
                         )
                     }
-                    if (editing) {
+                    if (current == Panel.SYNC) {
+                        LibrarySyncSettings()
+                    } else if (editing) {
                         ShortcutBar(shortcuts, section)
                         HorizontalDivider()
                         ShortcutEditor(shortcuts, model.destinations, onChange)
                     } else {
                         MenuRow(R.string.library_nav_editor, { Icon(Icons.Default.MoreVert, null) }) {
                             panel = Panel.EDITOR
+                        }
+                        MenuRow(R.string.library_sync_title, { Icon(Icons.Default.Sync, null) }) {
+                            panel = Panel.SYNC
                         }
                     }
                 }

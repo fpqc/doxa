@@ -153,6 +153,7 @@ internal fun LibraryListItem(
             if (item.sourceFolderUri != null || item.isOpdsStream() || isPinned) {
                 FileStatusBadges(item = item, isPinned = isPinned)
             }
+            LibraryTransferControl(item, isDownloading)
         },
         metadata = {
             FileTypeBadge(type = item.type, overlay = false)
@@ -164,46 +165,6 @@ internal fun LibraryListItem(
                 )
             } else {
                 Spacer(Modifier.weight(1f))
-            }
-            if (!item.isAvailable) {
-                Surface(
-                    shape = RoundedCornerShape(50),
-                    color = if (isDownloading) {
-                        MaterialTheme.colorScheme.primaryContainer
-                    } else {
-                        MaterialTheme.colorScheme.errorContainer
-                    },
-                    contentColor = if (isDownloading) {
-                        MaterialTheme.colorScheme.onPrimaryContainer
-                    } else {
-                        MaterialTheme.colorScheme.onErrorContainer
-                    },
-                ) {
-                    Row(
-                        modifier = Modifier.padding(horizontal = 10.dp, vertical = 6.dp),
-                        verticalAlignment = Alignment.CenterVertically,
-                        horizontalArrangement = Arrangement.spacedBy(6.dp),
-                    ) {
-                        if (isDownloading) {
-                            CircularProgressIndicator(modifier = Modifier.size(14.dp), strokeWidth = 2.dp)
-                        } else {
-                            Icon(
-                                Icons.Filled.Info,
-                                contentDescription = stringResource(R.string.not_available_locally),
-                                modifier = Modifier.size(14.dp),
-                            )
-                        }
-                        Text(
-                            text = if (isDownloading) {
-                                stringResource(R.string.status_downloading)
-                            } else {
-                                stringResource(R.string.not_available_locally)
-                            },
-                            style = MaterialTheme.typography.labelSmall,
-                            fontWeight = FontWeight.Medium,
-                        )
-                    }
-                }
             }
         },
         progress = {

@@ -444,16 +444,18 @@ internal fun LibraryCollection(
         onListViewChange = { onLayoutChange(if (it) LibraryLayout.LARGE_ROWS else LibraryLayout.GRID) },
         continueCard = { _, _ -> },
         bookCard = { item ->
-            RecentFileCard(
-                item = item,
-                isSelected = item.bookId in selectedBookIds,
-                modifier = Modifier.fillMaxWidth(),
-                isPinned = item.bookId in pinnedBookIds,
-                onClick = { saveAnchor(); onBookClick(item) },
-                onLongClick = { onBookLongClick(item) },
-                isDownloading = item.bookId in downloadingBookIds,
-                usePdfFileNameAsDisplayName = usePdfFileNameAsDisplayName,
-            )
+            LibraryGridBook(item, item.bookId in downloadingBookIds, item.bookId in selectedBookIds) {
+                RecentFileCard(
+                    item = item,
+                    isSelected = item.bookId in selectedBookIds,
+                    modifier = Modifier.fillMaxWidth(),
+                    isPinned = item.bookId in pinnedBookIds,
+                    onClick = { saveAnchor(); onBookClick(item) },
+                    onLongClick = { onBookLongClick(item) },
+                    isDownloading = item.bookId in downloadingBookIds,
+                    usePdfFileNameAsDisplayName = usePdfFileNameAsDisplayName,
+                )
+            }
         },
         bookListItem = { item ->
             LibraryListItem(
@@ -568,15 +570,17 @@ internal fun UnifiedShelvesSection(
             }
         },
         bookCard = { item ->
-            RecentFileCard(
-                item = item,
-                isSelected = item.bookId in selectedBookIds,
-                modifier = Modifier.fillMaxWidth(),
-                onClick = { onBookClick(item) },
-                onLongClick = { onBookLongClick(item) },
-                isDownloading = item.bookId in downloadingBookIds,
-                usePdfFileNameAsDisplayName = usePdfFileNameAsDisplayName,
-            )
+            LibraryGridBook(item, item.bookId in downloadingBookIds, item.bookId in selectedBookIds) {
+                RecentFileCard(
+                    item = item,
+                    isSelected = item.bookId in selectedBookIds,
+                    modifier = Modifier.fillMaxWidth(),
+                    onClick = { onBookClick(item) },
+                    onLongClick = { onBookLongClick(item) },
+                    isDownloading = item.bookId in downloadingBookIds,
+                    usePdfFileNameAsDisplayName = usePdfFileNameAsDisplayName,
+                )
+            }
         },
         bookListItem = { item ->
             LibraryListItem(
@@ -676,15 +680,17 @@ internal fun UnifiedTagsSection(
         modifier = modifier,
         emptyShelfLabel = stringResource(R.string.shelf_empty),
         bookCard = { item ->
-            RecentFileCard(
-                item = item,
-                isSelected = item.bookId in selectedBookIds,
-                modifier = Modifier.fillMaxWidth(),
-                onClick = { onBookClick(item) },
-                onLongClick = { onBookLongClick(item) },
-                isDownloading = item.bookId in downloadingBookIds,
-                usePdfFileNameAsDisplayName = usePdfFileNameAsDisplayName,
-            )
+            LibraryGridBook(item, item.bookId in downloadingBookIds, item.bookId in selectedBookIds) {
+                RecentFileCard(
+                    item = item,
+                    isSelected = item.bookId in selectedBookIds,
+                    modifier = Modifier.fillMaxWidth(),
+                    onClick = { onBookClick(item) },
+                    onLongClick = { onBookLongClick(item) },
+                    isDownloading = item.bookId in downloadingBookIds,
+                    usePdfFileNameAsDisplayName = usePdfFileNameAsDisplayName,
+                )
+            }
         },
         bookListItem = { item ->
             LibraryListItem(
