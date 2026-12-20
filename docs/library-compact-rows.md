@@ -12,7 +12,7 @@ Android design and implementation tracker. Unchecked stages describe planned beh
 - [x] L6 · Copy properties to a book or shelf. Verify single-source eligibility, rule conflicts, review, cancellation and undo.
 - [x] L7 · Preview storage filters, transfer controls, feedback animations and synchronization settings.
 - [x] L8 · Preview conflict, retry and remote deletion controls without changing remote data.
-- [ ] L9 · Validate the complete redesign on phone and tablet, including large text, rotation, process restoration and reader return.
+- [x] L9 · Validate the complete redesign on phone and tablet, including large text, rotation, process restoration and reader return.
 
 ![Three Doxa screens showing eight compact book rows, the More sheet and the bottom navigation editor with More locked in fifth place](library-compact-rows.svg)
 
@@ -59,6 +59,10 @@ Library and shelf rows, cards and selections offer transfer controls. Unavailabl
 ### L8 implementation
 
 Recovery controls in Synchronization and confirmation for remote, sync-enabled and mixed selections open the construction popup. No partial deletion is attempted. Local-only confirmation uses the existing deletion path. Remote verification, conflict resolution, durable tombstones and retry queues belong to the separate online project.
+
+### L9 implementation
+
+The combined OSS debug build, architecture check, 45 unit and host tests and 43 Pixel 8 Pro Test checks passed (#1615). Compose exercised Small rows, Large rows and Grid at 360 × 740, 860 × 1280 and 1280 × 860 dp with 135% text, including the independent transfer target. Tablet dimensions and orientation changes were simulated on the Pixel. Saved-state restoration reopened Synchronization. Live sessions #1616–1617 verified the construction popup, settings, selection, process restart and reader return. Restored page 94/271 in overview. No live provider or destructive remote action was tested.
 
 ### Upstream fixes before L2
 
