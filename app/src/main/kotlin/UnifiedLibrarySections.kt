@@ -214,6 +214,7 @@ internal fun UnifiedLibraryTopBar(
         UnifiedLibrarySection.FOLDERS -> stringResource(R.string.tab_folders)
         UnifiedLibrarySection.CATALOGS -> stringResource(R.string.tab_catalogs)
     }
+    val demo = LocalSyncDemo.current
     io.github.fpqc.doxa.shared.ui.SharedAndroidUnifiedTopBar(
         title = title,
         showingShelf = selectedShelf != null || titleOverride != null,
@@ -225,7 +226,9 @@ internal fun UnifiedLibraryTopBar(
         },
         onMenu = null,
         onBackFromShelf = onBackFromShelf,
-        onAccount = onAccountClick,
+        onAccount = if (section == UnifiedLibrarySection.HOME && demo != null) {
+            rememberHomeLogoClick(demo, onAccountClick)
+        } else onAccountClick,
         accountAvatar = { UnifiedProfileAvatar(uiState) },
         searchQuery = searchQuery,
         searchPlaceholder = stringResource(R.string.unified_library_search_books),

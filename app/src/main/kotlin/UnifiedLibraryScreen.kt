@@ -186,6 +186,7 @@ fun UnifiedLibraryScreen(
     val context = LocalContext.current
     val accountDrawerState = rememberDrawerState(DrawerValue.Closed)
     val scope = rememberCoroutineScope()
+    val syncDemo = remember(scope) { LibrarySyncDemo(scope) }
     val audiobookImporter = remember(context) { AudiobookImporter(context.applicationContext) }
     val importedAudiobooks by remember(context) { AppDatabase.getDatabase(context).audiobookDao().observeAll() }
         .collectAsStateWithLifecycle(initialValue = emptyList())
@@ -540,7 +541,10 @@ fun UnifiedLibraryScreen(
 
     // Material drawers are leading by default. Mirroring only the outer drawer
     // makes this account surface open from the right while the app content stays LTR.
-    CompositionLocalProvider(LocalLayoutDirection provides LayoutDirection.Rtl) {
+    CompositionLocalProvider(
+        LocalLayoutDirection provides LayoutDirection.Rtl,
+        LocalSyncDemo provides syncDemo,
+    ) {
         ModalNavigationDrawer(
             drawerState = accountDrawerState,
             drawerContent = {
@@ -588,7 +592,7 @@ fun UnifiedLibraryScreen(
                     onImport = importBooks,
                     onAddAudiobook = { showAudiobookAddSheet = true },
                     onNewShelf = viewModel::showCreateShelfDialog,
-                    canPullToSync = canPullToSync,
+                    canPullToSync = canPullToSync && !syncDemo.enabled,
                     isRefreshing = uiState.isRefreshing,
                     onRefresh = viewModel::refreshLibrary,
                     reduceMotion = rememberReaderMotionPolicy().reduceMotion,
@@ -1091,7 +1095,7 @@ fun UnifiedLibraryScreen(
     if (showPermanentDeleteConfirmation) {
         LibraryDeletionWarning(
             books = selectedItems,
-            sync = uiState.isSyncEnabled || (uiState.isFolderSyncEnabled && selectedItems.any { it.sourceFolderUri != null }),
+            sync = syncDemo.enabled || uiState.isSyncEnabled || (uiState.isFolderSyncEnabled && selectedItems.any { it.sourceFolderUri != null }),
             dismiss = { showPermanentDeleteConfirmation = false },
             confirm = {
                 viewModel.deleteContextualItemsPermanently()

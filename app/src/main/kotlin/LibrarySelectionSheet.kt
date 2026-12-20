@@ -91,8 +91,15 @@ internal fun LibrarySelectionSheet(
     val (finished, unfinished) = selected.partition { it.readingStatus(marks) == ReadStatusFilter.COMPLETED }
     val mixed = finished.isNotEmpty() && unfinished.isNotEmpty()
     val notice = rememberSyncNotice()
+    val demo = LocalSyncDemo.current?.takeIf { it.enabled }
+    val reduceMotion = io.github.fpqc.doxa.shared.ui.rememberReaderMotionPolicy().reduceMotion
+    fun transfer(book: RecentFileItem) = demo?.state(book.bookId, book.libraryTransfer()) ?: book.libraryTransfer()
     val actions = buildList {
-        addAll(transferShortcuts(selected.map { it.libraryTransfer() }, notice))
+        addAll(transferShortcuts(selected.map(::transfer)) { action ->
+            if (demo == null) notice() else selected.filter { transfer(it) == action }.forEach {
+                demo.play(it.bookId, action, reduceMotion)
+            }
+        })
         add(LibraryShortcut("Add to shelf", Icons.Default.Folder, onAddToShelf))
         if (unfinished.isNotEmpty()) {
             val title = if (mixed) "Mark as finished (${unfinished.size})" else "Mark as finished"
@@ -155,7 +162,7 @@ internal fun LibrarySelectionSheet(
                                 Text(item.cardTitle(), style = MaterialTheme.typography.titleMedium, maxLines = 2,
                                     overflow = TextOverflow.Ellipsis)
                                 item.author?.let { Text(it, maxLines = 1, overflow = TextOverflow.Ellipsis) }
-                                Text("${item.progressPercentValue()}% · ${item.libraryTransfer().location}",
+                                Text("${item.progressPercentValue()}% · ${transfer(item).location}",
                                     style = MaterialTheme.typography.bodySmall)
                             }
                         }

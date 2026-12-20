@@ -64,6 +64,18 @@ Recovery controls in Synchronization and confirmation for remote, sync-enabled a
 
 The combined OSS debug build, architecture check, 45 unit and host tests and 43 Pixel 8 Pro Test checks passed (#1615). Compose exercised Small rows, Large rows and Grid at 360 × 740, 860 × 1280 and 1280 × 860 dp with 135% text, including the independent transfer target. Tablet dimensions and orientation changes were simulated on the Pixel. Saved-state restoration reopened Synchronization. Live sessions #1616–1617 verified the construction popup, settings, selection, process restart and reader return. Restored page 94/271 in overview. No live provider or destructive remote action was tested.
 
+### Demo animations
+
+Agent δ offers a session-only sync demonstration on Home, Library and Shelves.
+It defaults off in every build. The Storage · Demo label identifies the simulation.
+Upload and download show a 2.2-second progress ring followed by a checkmark.
+Remove download restores the download arrow. Reset demo clears simulated states.
+These actions never transfer or delete files or change the catalog.
+
+The OSS debug build, architecture check, 45 unit and host tests and 46 Pixel
+tests passed (#1621). Verified the hidden panel in the installed app (#1622)
+and restored overview at page 94/271 after a cold restart (#1625).
+
 ### Upstream fixes before L2
 
 * Episteme #655 · Filter options scroll between the title and fixed actions. Debug and Android test builds and the architecture check passed. Pixel Test #1564 passed all four filter tests, including selection of the final tag at 360 × 420 dp. Keep this regression case for L4.

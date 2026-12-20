@@ -1,5 +1,8 @@
 package io.github.fpqc.doxa
 
+import androidx.compose.animation.core.Animatable
+import androidx.compose.animation.core.spring
+import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.foundation.Image
 import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.rememberScrollState
@@ -73,13 +76,23 @@ internal fun LibraryTransferControl(
     overlay: Boolean = false,
 ) {
     val colors = MaterialTheme.colorScheme
-    if (transfer == LibraryTransfer.SYNCED) {
+    val reduceMotion = rememberReaderMotionPolicy().reduceMotion
+    val demo = LocalSyncDemo.current?.takeIf { it.enabled && !downloading }
+    val shown = demo?.state(book.bookId, transfer) ?: transfer
+    val ring = demo?.progress(book.bookId)
+    val plate = if (overlay) Modifier.background(colors.surfaceContainer.copy(alpha = .94f), CircleShape) else Modifier
+    if (shown == LibraryTransfer.SYNCED) {
+        val animate = demo != null && transfer != shown && !reduceMotion
+        val scale = remember(book.bookId, animate) { Animatable(if (animate) .55f else 1f) }
+        if (animate) LaunchedEffect(scale) { scale.animateTo(1f, spring(dampingRatio = .62f)) }
         Box(modifier.size(48.dp), contentAlignment = Alignment.Center) {
-            Icon(Icons.Default.Check, transfer.location, tint = colors.primary)
+            Box(Modifier.size(34.dp).then(plate), contentAlignment = Alignment.Center) {
+                Icon(Icons.Default.Check, if (demo != null) "Demo: synced, " + book.cardTitle() else shown.location,
+                    Modifier.graphicsLayer { scaleX = scale.value; scaleY = scale.value }, tint = colors.primary)
+            }
         }
         return
     }
-    val reduceMotion = rememberReaderMotionPolicy().reduceMotion
     var pulse by remember(book.bookId, transfer) { mutableStateOf(false) }
     if (pulse) LaunchedEffect(Unit) {
         delay(850)
@@ -87,23 +100,30 @@ internal fun LibraryTransferControl(
     }
     IconButton(
         onClick = {
-            pulse = true
-            onRequest()
+            if (demo != null) demo.play(book.bookId, shown, reduceMotion)
+            else {
+                pulse = true
+                onRequest()
+            }
         },
         modifier = modifier.size(48.dp).testTag("Transfer_${book.bookId}"),
     ) {
-        val plate = if (overlay) Modifier.background(colors.surfaceContainer.copy(alpha = .94f), CircleShape) else Modifier
         Box(Modifier.size(34.dp).then(plate), contentAlignment = Alignment.Center) {
-            // Give tap feedback without inventing a percentage or transitioning to a success state.
-            if (downloading || pulse) {
+            if (ring != null) {
+                CircularProgressIndicator(
+                    progress = { ring.value },
+                    modifier = Modifier.size(32.dp).testTag("DemoRing_" + book.bookId),
+                    color = colors.primary, strokeWidth = 2.dp,
+                )
+            } else if (downloading || pulse) {
                 if (reduceMotion) {
                     CircularProgressIndicator(progress = { 1f }, modifier = Modifier.size(32.dp), strokeWidth = 2.dp)
                 } else {
                     CircularProgressIndicator(Modifier.size(32.dp), color = colors.primary, strokeWidth = 2.dp)
                 }
             }
-            val action = if (downloading) stringResource(R.string.status_downloading) else transfer.action
-            Icon(transfer.icon, "$action, ${book.cardTitle()}", tint = if (colors.surface.luminance() < .45f) Color(0xFFA8ABB2) else Color(0xFF60636A))
+            val action = if (downloading) stringResource(R.string.status_downloading) else shown.action
+            Icon(shown.icon, "$action, ${book.cardTitle()}", tint = if (colors.surface.luminance() < .45f) Color(0xFFA8ABB2) else Color(0xFF60636A))
         }
     }
 }
@@ -131,7 +151,7 @@ internal fun LibraryGridBook(
 
 internal fun transferShortcuts(
     transfers: List<LibraryTransfer>,
-    request: () -> Unit,
+    request: (LibraryTransfer) -> Unit,
 ): List<LibraryShortcut> {
     val counts = transfers.groupingBy { it }.eachCount()
     return counts.map { (transfer, count) ->
@@ -140,7 +160,7 @@ internal fun transferShortcuts(
             transfer == LibraryTransfer.DOWNLOAD -> "Download"
             else -> transfer.action
         }
-        LibraryShortcut(if (counts.size > 1) "$label ($count)" else label, transfer.icon, request)
+        LibraryShortcut(if (counts.size > 1) "$label ($count)" else label, transfer.icon) { request(transfer) }
     }
 }
 
@@ -160,6 +180,7 @@ internal fun LibrarySyncSettings() {
     val notice = rememberSyncNotice()
     Column(Modifier.padding(horizontal = 20.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
         Text(stringResource(R.string.library_sync_pending), color = MaterialTheme.colorScheme.primary)
+        val demo = LocalSyncDemo.current
         OutlinedButton(notice, Modifier.fillMaxWidth()) {
             Icon(Icons.Default.Cloud, null)
             Spacer(Modifier.width(8.dp))
@@ -199,7 +220,9 @@ internal fun LibrarySyncSettings() {
                 )
             }
         }
-        TextButton(notice) { Text("Remove download") }
+        TextButton({
+            if (demo?.enabled == true) demo.play("preview-SYNCED", LibraryTransfer.SYNCED, false) else notice()
+        }) { Text("Remove download") }
         HorizontalDivider()
         Text("Recovery controls preview", style = MaterialTheme.typography.titleMedium)
         Text("Missing file or lost access", style = MaterialTheme.typography.bodyMedium)

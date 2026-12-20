@@ -74,6 +74,7 @@ internal fun LibraryFilterStrip(
                 else -> true
             }
             val label = when (group) {
+                LibraryGroup.STORAGE -> if (LocalSyncDemo.current?.enabled == true) "Storage · Demo" else group.title
                 LibraryGroup.SORT -> stringResource(options.sort.labelRes)
                 LibraryGroup.VIEW -> stringResource(options.layout.labelRes)
                 LibraryGroup.STATUS -> if (selected) stringResource(f.readStatus.toUnifiedLibraryFilter().labelRes) else group.title
