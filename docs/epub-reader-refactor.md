@@ -1773,6 +1773,8 @@ The signed ea77f374 baseline (Test #1882) recorded 24 janky frames out of 1,180.
 
 **Fast experiment, 2026-12-21.** The [inverse curl lookup](../benchmarks.md#inverse-curl-mapping-experiment) preserved all 12 sampled poses and reduced median batch GPU p99 from 12 to 10 ms. Jank stayed near 2% and the prototype added per-frame bitmap allocations. Keep the original implementation. Next trace the first frame of each turn from input through UI work, layer setup and GPU submission, separately from the remaining animation.
 
+**Edge taps, Fast.** [Startup traces and the animation-off control](../benchmarks.md#edge-tap-startup) found 23/24 late first frames with Rolling Curl and 24/24 with Off. The first movement measures text beyond the destination. Deferring that page improved startup but moved misses into the turn. No scheduling change retained. Next isolate touch dispatch and reduce the work to compose and measure each fresh page. Count deadlines over the entire turn and preserve the visible pair. Manual drags remain a separate measurement.
+
 ### Existing constraints
 
 Doxa is an ebook reader. It should be exceptionally responsive on a Pixel 8 Pro, which is a three-year-old flagship device, not contemporary high-end hardware.

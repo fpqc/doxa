@@ -46,6 +46,24 @@ Compare the same gesture across builds. The workloads have different frame count
 
 On the first page of the reopened single-file book, the interval from tapping Read Aloud to the first Android English TTS success event for the reader process was 2.42 s on the reference and 2.52 s on the updated build. One trial each. This measures the engine event. We did not record sound at the speaker.
 
+## Edge tap startup
+
+Pixel 8 Pro, Fast, Test profile, 120 Hz, portrait, *War and Peace* p172/2,097. Each run checked settled pagination, the same starting page, thermal status zero and battery saver off. After six warm-up taps we reset gfxinfo for each of four batches of six edge taps, alternating forward and back with 950 ms pauses. We collected frame history after each pair. No manual drags were measured.
+
+First frame means the first recorded frame of a turn after a gap over 100 ms. Time runs from intended vsync to frame completion, not from physical contact. We counted first frames past Android's own deadline. Total jank uses the application summary once per batch. Off jumps directly to the page and produces very few frames, so compare misses per 24 taps rather than percentages of frames.
+
+| Fast configuration | Test | Median first frame | First frames late | Total janky frames | Batch p99 |
+|---|---:|---:|---:|---:|---:|
+| Rolling Curl | #1947 | 20.7 ms | 23/24 | 24/1,183 | 19–21 ms |
+| Off, same APK | #1958 | 31.5 ms | 24/24 | 25/84 | 32–38 ms |
+| Prepare extra page when current page changes | #1950 | 14.9 ms | 7/24 | 24/1,175 | 28–30 ms |
+| Prepare on settle, constant relative z-order | #1962 | 14.3 ms | 8/24 | 30/1,200 | 22–25 ms |
+| Wait three frame callbacks, constant relative z-order | #1964 | 13.5 ms | 5/24 | 22/1,199 | 17–20 ms |
+
+Separate traces showed Compose measuring new text during startup. Rolling Curl (#1946) spent 7–11 ms in three long measure/layout passes. With Off (#1959), three jumps spent 12–15 ms in layout alongside substantial input dispatch and recomposition. Off also changes the pager navigation path, so the difference does not isolate shader cost.
+
+All three experiments delayed composing a page beyond the destination. The first moved 17 misses to frames 15–16 (zero-based). Waiting until settle left 15 misses near the end. The three-callback version still had 17 misses after startup. We restored the original Fast APK (#1965–1966). No production measurements here.
+
 ## Inverse curl mapping experiment
 
 On 2026-12-21 we tested a per-frame, one-row texture of material-column bounds on Doxa Fast. The shader retained the original perspective interpolation, shading and a fallback search for rounding discrepancies. The prototype allocated a bitmap and sampler per frame. We kept the original renderer after the test.
