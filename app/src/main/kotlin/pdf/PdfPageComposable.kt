@@ -228,12 +228,8 @@ data class PageSelectionData(
 /**
  * The viewport that decides whether a page's zoom must be discarded.
  *
- * Paginated pages are measured as the aspect-fitted page-turn sheet at fit
- * zoom and as the full pager slot while zoomed. Their own bounds therefore
- * change as a consequence of zooming and cannot be used as the reader
- * viewport: doing so resets the zoom that caused the layout swap. Hosts pass
- * their stable viewport (the pager slot); page-local bounds remain the fallback
- * for the vertical reader and previews.
+ * The aspect-fitted turn sheet can change as page dimensions become available.
+ * Use the stable pager slot when available and page bounds for vertical reading.
  */
 internal fun resolvePdfPageZoomResetViewport(
     stableHostViewport: Pair<Dp, Dp>?,
@@ -279,12 +275,7 @@ internal fun PdfPageComposable(
     onTwoFingerSwipe: (direction: Int) -> Unit = {},
     placeholderBitmap: Bitmap? = null,
     isZoomEnabled: Boolean = true,
-    // Host viewport that governs zoom-reset decisions. Pages in the paginated
-    // reader shrink to an aspect-fitted page-turn sheet at fit zoom and grow to
-    // the full slot while zoomed, so their own bounds are a layout detail, not
-    // a reader viewport change. Passing the pager slot keeps that layout swap
-    // from resetting an in-progress zoom. Null falls back to this page's bounds
-    // (vertical reader, previews).
+    // Page-local layout changes must not reset the paginated camera.
     zoomResetViewport: Pair<Dp, Dp>? = null,
     // Shared spread zoom camera (2-page paginated mode): the zoom transform
     // lives on the spread Row's graphicsLayer, so the per-page scale/offset
@@ -667,6 +658,7 @@ internal fun PdfPageComposable(
         }
     }
 
+    var previousBubbleMode by remember(targetPageId) { mutableStateOf(false) }
     LaunchedEffect(
         isBubbleZoomModeActive,
         isActivePage,
@@ -678,16 +670,20 @@ internal fun PdfPageComposable(
     ) {
         Timber.tag("BubbleZoom").d("LaunchedEffect triggered. modeActive=$isBubbleZoomModeActive, activePage=$isActivePage, hasBitmap=${bitmapState != null}, dims=${actualBitmapWidthPx}x${actualBitmapHeightPx}")
 
-        if (isBubbleZoomModeActive && isActivePage && isPdfPage && bitmapState != null && actualBitmapWidthPx > 0 && actualBitmapHeightPx > 0) {
+        // A bitmap refit restarts this effect without changing the mode.
+        val wasBubbleZoomModeActive = previousBubbleMode
+        previousBubbleMode = isBubbleZoomModeActive
+        val bubbleBitmap = bitmapState
+        if (isBubbleZoomModeActive && isActivePage && isPdfPage && bubbleBitmap != null && actualBitmapWidthPx > 0 && actualBitmapHeightPx > 0) {
             Timber.tag("BubbleZoom").d("Conditions met. Starting detection...")
             isDetectingBubbles = true
             try {
-                val rawBubbles = onDetectBubbles(pdfPageIndex, bitmapState!!)
+                val rawBubbles = onDetectBubbles(pdfPageIndex, bubbleBitmap)
                 Timber.tag("BubbleZoom").d("Detection complete. Found ${rawBubbles.size} raw bubbles.")
 
                 // NEW: Scale bubbles down from render bitmap space to logical screen space
-                val scaleX = actualBitmapWidthPx.toFloat() / bitmapState!!.width.toFloat()
-                val scaleY = actualBitmapHeightPx.toFloat() / bitmapState!!.height.toFloat()
+                val scaleX = actualBitmapWidthPx.toFloat() / bubbleBitmap.width.toFloat()
+                val scaleY = actualBitmapHeightPx.toFloat() / bubbleBitmap.height.toFloat()
 
                 val logicalBubbles = rawBubbles.map { b ->
                     b.copy(bounds = android.graphics.RectF(
@@ -716,6 +712,7 @@ internal fun PdfPageComposable(
             expandedBubbleRender = null
             if (
                 shouldResetPdfZoomAfterBubbleZoomCleanup(
+                    wasBubbleZoomModeActive = wasBubbleZoomModeActive,
                     isBubbleZoomModeActive = isBubbleZoomModeActive,
                     scale = scale,
                     isVerticalScroll = isVerticalScroll,

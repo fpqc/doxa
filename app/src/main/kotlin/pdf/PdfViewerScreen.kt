@@ -11557,9 +11557,9 @@ private fun PdfViewerPaginationPage(
     var currentPageScale by surfaceState.currentPageScale
     var isScrollLocked by surfaceState.isScrollLocked
     var rightToLeftPagination by surfaceState.rightToLeftPagination
-    // Android-benchmark realistic page turn: disabled while zoomed because the page
-    // zoom transform would rescale the curl's counter-translation.
-    val realisticPageTurnActive = pageTurnAnimationEnabled && currentPageScale <= 1f
+    // Keep the fitted sheet mounted throughout zoom. Pager and tap handlers
+    // independently decide whether the reader may turn the page.
+    val realisticPageTurnActive = pageTurnAnimationEnabled
     val pagePaperColor = pdfPaginatedPagePaperColor(activeTheme)
     val textBoxes = surfaceState.textBoxes
     var paginationDraggingBoxId by surfaceState.paginationDraggingBoxId
@@ -12475,9 +12475,7 @@ private fun PdfViewerPaginationPage(
         excludeImages = excludeImages,
         reverseColorMode = reverseColorMode,
         isScrollLocked = if (useSharedSpreadZoom) false else isScrollLocked,
-        // The page's own bounds are the fitted turn sheet at fit zoom and the
-        // full slot while zoomed. Reset decisions must follow the pager slot so
-        // that swap cannot discard the pinch that caused it.
+        // The reader viewport is the pager slot, even when the sheet is smaller.
         zoomResetViewport = with(density) {
             paginationPageState.boxMaxWidth.toDp() to paginationPageState.boxMaxHeight.toDp()
         },
