@@ -4,14 +4,14 @@
 
 1. Android targets. **doxa-oss** stays the default. **doxa-libre** has its own application ID and excludes the OSS sources. Both use the free feature policy. The shared legacy cloud adapter is inert. Both debug manifests, resource sets, generated edition IDs and the architecture gate passed.
 2. SFTP for both online editions. Test against a disposable loopback server.
-   * Phase 2.5 covers persistent connections, pipelining and the portable catalog.
+   * Phases 2.5.1 and 2.5.2 ship persistent connections, pipelining and the portable catalog. Phase 2.5.3 remains proposed.
 3. Add Google Drive to OSS only. Keep its provider, authentication and dependencies in the OSS source set.
 
 ### SFTP transport
 
 Run `:library-sync:test` for a temporary SFTP server bound to 127.0.0.1 on a random port. The tests use an isolated root, ephemeral credentials and a temporary host key. The loopback checks passed, including refusal before authentication, partial upload cleanup, duplicate upload, reconnect, catalog listing and rejection of same-size corrupted data with the existing destination preserved.
 
-The selected absolute folder must exist. Doxa creates `doxa-v1/<sha256>/` beneath it on the first upload. Each immutable directory holds `book.json` and `content`. Stage and verify content before publishing the directory by rename. Ignore incomplete directories. Never treat unrelated files as managed books.
+The selected absolute folder must exist. New libraries use [v2](#252-remote-catalog). The original v1 format uses `doxa-v1/<sha256>/` beneath the selected folder. Each immutable directory holds `book.json` and `content`. Stage and verify content before publishing the directory by rename. Ignore incomplete directories. Never treat unrelated files as managed books.
 
 ### Android SFTP checkpoint
 
@@ -68,9 +68,34 @@ doxa-v2/
   reading-data/
 ```
 
-Give the library and each logical book stable UUIDs. A changed EPUB gets a new content digest without losing its identity, annotations or reading position. Keep local URIs, permissions and offline availability device-specific. Store schema and library identity plus revision references in the remote catalog. On first use fetch the current snapshot and outstanding transactions. On refresh check revisions and fetch only missing changes. Avoid scanning every object or reading one sidecar per book when nothing changed.
+#### Implemented behavior
 
-Publish verified objects before immutable transactions. Use unique transaction IDs, retry idempotently, and record explicit deletions. A single overwriteable head must never hide another writer’s commit. Specify and test concurrent publication, conflict handling, safe compaction and snapshot recovery before enabling writes. Retain sufficient metadata to reconstruct the catalog entirely from the server. Reclaim unreachable objects only after a grace period and checks for outstanding writers, retained revisions and offline clients. Migrate v1 non-destructively with an explicit recovery path.
+New destinations create v2 on first upload. The immutable `library.json` pins schema 2, a library UUID and the digest of a base snapshot. Android persists the library identity along with the server pin. A different library at the same path requires an explicit rebind. Each book has a stable UUID, an original Android row key and a current revision. Replacing an EPUB changes its content digest without reassigning the row or marking stale bytes as verified. Local URIs, availability, passwords and permissions stay off the server. Cross-device annotation and reading-state synchronization and the cover store remain separate work.
+
+Each object is staged, read back, SHA-256 verified and renamed before publication. Each immutable change has a filename derived from the SHA-256 of its serialized library UUID, book UUID, predecessor revision and new metadata. A null book records a tombstone. Identical retries have the same name. Readers reconstruct each predecessor chain independently of directory order and reject missing ancestors or competing successors. A conflict blocks refresh and preserves the last local catalog until the conflicting history is reconciled. The transport supports revision replacement and tombstones. Android still blocks permanent remote deletion.
+
+A cold reader selects the valid snapshot covering the most transactions, checks the digest and library identity, and applies missing journal entries. A damaged snapshot can fall back to an earlier one or the duplicate base plus journal replay. The in-memory snapshot survives idle SSH disconnects. Refresh checks the descriptor and lists transaction names, then reads only missing changes. It skips rewriting unchanged preferences. A process restart reloads a snapshot on reconnect. Remote object existence and integrity are checked at transfer time. Catalog discovery does not audit stored content.
+
+Every 128 applied transactions a writer publishes a compressed checkpoint named `<count>-<digest>.json.zst` with the exact covered transaction IDs. Concurrent checkpoints are independent. No writer overwrites a shared latest pointer. The base, journal, snapshots and prior objects are retained. This avoids unsafe garbage collection while offline clients or other writers may still reference them. The listing cost grows with journal history. No automated pruning is enabled. Snapshots have a 32 MiB decoded limit.
+
+#### Upgrading v1
+
+Connect and choose **Upgrade remote catalog** under SFTP settings. Pause other writers. Allow space for a second copy on the server and the largest book on the phone. Migration verifies each file, rechecks the source catalog and publishes the staged v2 directory by rename. The original v1 library remains intact. Older clients keep writing to v1, so stop using them after migration. On failure, reconnect to check which version is active. A disconnected migration can leave an unpublished `.doxa-init-*` directory. Before rollback, pause writers and back up both trees. Move v2 aside, forget the server and reconnect to v1. Preserve any v2-only changes for reconciliation.
+
+#### Pixel measurements
+
+Libre Debug on the Pixel 8 Pro Test profile with the [same USB benchmark](../library-sync/benchmark/README.md#indexed-catalog-measurements). The proxy added 50 ms each way and measured 102.90 ms median host RTT. Each run used one SSH login. Times in seconds include connection and catalog persistence for cold discovery. Refresh uses the existing connection. Both 500-book runs used the previous ordered manifest and independently rehashed all 122,735,993 downloaded bytes.
+
+| Run | Entries | Snapshot bytes | Cold | Unchanged refresh | Downloads | Combined cold and downloads |
+| --- | ---: | ---: | ---: | ---: | ---: | ---: |
+| #1653 | 500 | 40,039 | 5.315 | — | 136.940 | 142.255 |
+| #1657 | 500 | 40,039 | 5.069 | — | 142.289 | 147.358 |
+| #1655 | 17,785 | 2,108,850 | 10.075 | 2.055 | — | — |
+| #1656 | 20,000 | 2,322,583 | 9.662 | 1.831 | — | — |
+
+Compared with the two accepted 2.5.1 runs, cold discovery averaged 13.70× faster, downloads 1.31× and the combined workload 1.75×. Both discovery-only runs verified exact ID sets and zero downloaded files or book rows. The full corpus used every local EPUB digest and size. The scale fixture added 2,215 Gutenberg titles with placeholder digests and sizes. Each large fixture was measured once. All fixtures used complete base snapshots with empty journals. Libraries with long journals incur additional listing and replay costs. Run #1654 was discarded because the harness treated an empty directory as a download. The corrected harness checks actual files and database rows.
+
+Both debug editions, their ARM native libraries, the architecture check and nine focused tests passed. Loopback coverage includes two writers, stale revisions, tombstones, migration failure and recovery, damaged checkpoints and replay from backup. The Android upgrade dialog was not device-tested.
 
 ### 2.5.3 Small objects and optional bulk streaming
 

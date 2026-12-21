@@ -26,9 +26,12 @@ class LibrarySftpBenchmark {
         val runner = InstrumentationRegistry.getInstrumentation()
         val app = runner.targetContext
         val expected = File(app.cacheDir, "usb-sftp.ids").readLines()
-        require(expected.size == 500 && expected.toSet().size == expected.size)
+        val folder = args.getString("catalogFixture") ?: ""
+        require(folder in setOf("", "batch", "full", "scale"))
+        val count = args.getString("catalogCount")?.toInt() ?: 500
+        require(count in 500..20000 && expected.size == count && expected.toSet().size == count)
         val secret = File(app.cacheDir, "usb-sftp.password").readText()
-        val target = SftpDestination("127.0.0.1", args.getString("sftpBatchPort")!!.toInt(), "reader", "/",
+        val target = SftpDestination("127.0.0.1", args.getString("sftpBatchPort")!!.toInt(), "reader", "/$folder",
             requireNotNull(args.getString("sftpFingerprint")))
         val root = File(app.cacheDir, "sftp-batch-" + UUID.randomUUID())
         check(root.mkdir())
@@ -61,6 +64,15 @@ class LibrarySftpBenchmark {
                 val batch = expected.map { rows.getValue(it) }
                 assertTrue(batch.all { !it.isAvailable })
                 report("catalogMs=$catalogMs books=${rows.size}")
+                if (folder == "full" || folder == "scale") {
+                    val refreshMs = measure { sync.refresh() }
+                    assertEquals(rows.keys, sync.catalog.value.books.keys)
+                    assertTrue(sync.catalog.value.verified.isEmpty())
+                    assertTrue(root.walkTopDown().none { it.isFile })
+                    assertTrue(store.getAllFilesForSync().isEmpty())
+                    report("refreshMs=$refreshMs verified=$count")
+                    return@runBlocking
+                }
                 val transferMs = measure { sync.request(batch) }
                 assertEquals(rows.keys, sync.catalog.value.syncedIds())
                 var bytes = 0L

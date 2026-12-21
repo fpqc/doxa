@@ -9,3 +9,15 @@ Run the same opt-in Android instrumentation test on the baseline and candidate. 
 5. Remove both cache inputs in the harness's cleanup and verify the starting screen. The test removes its own temporary library. After both runs create the `stop` marker inside the fixture directory, wait for server exit, then remove the staged book copies. Keep the ordered manifest with the results.
 
 The phone measures cold connection through catalog persistence, then the ordered selection through completion of all downloads. These timings include normal verification and per-book local writes using an isolated in-memory Room database and disk-backed preferences. Completion is sampled every 25 ms. A separate untimed pass rehashes the saved files and checks the file count and catalog bindings. This exercises the Android controller without UI rendering.
+
+## Indexed catalog measurements
+
+Use `python library-sync/benchmark/catalog.py <reader-corpus> build/seek/v2bench <zstd-jni.jar> <java>` with JDK 21+ and the module's JVM Zstandard test dependency. The input directory contains `epub/pg*.epub` and Gutenberg's `catalog.gz` CSV. This setup reads the corpus once, then stages three independent server roots. Use the server and queue procedure above with the new fixture directory. For each run supply the corresponding `<name>.ids` as `usb-sftp.ids` and check its SHA-256 against the generator output.
+
+| catalogFixture | catalogCount | Contents |
+| --- | ---: | --- |
+| batch | 500 | Same midpoint sample, file names and order as v1, with the actual objects |
+| full | Number of local EPUBs | Discovery only, hashes and sizes from every local EPUB |
+| scale | 20000 | Discovery only, padded with additional Gutenberg titles using placeholder digest and size |
+
+For discovery-only fixtures stage metadata only. Require both a cold connection and an unchanged refresh, exact ID set equality, no downloads and a successful queue release. Read `catalogMs` and `refreshMs` separately. Run each measurement with a fresh private test library. Snapshot UUIDs vary per generation. The sorted content manifests stay stable for the same inputs.
