@@ -2,9 +2,11 @@
 
 ## EPUB bookmark markers
 
-The overview track uses 6 dp pips with a contrasting 1 dp ring on a 2 dp line. The ribbon and pip share the slider tint. The ribbon baseline aligns with the preview tip where space allows. Crowded ribbons can move to the lower row while their dots stay at the actual book positions.
+The overview packs pip centers at 5 dp and independent 48 dp bookmark targets above the track. Show up to three, four or five ribbons depending on screen width, keeping the return thumbnail clear. The 14 by 18 dp solid ribbons point toward the track. Seek within 15 dp to snap to a marked position. Drag the thumb 13 dp to begin scrubbing.
 
-OSS Debug and the architecture check passed. Pixel Test #1837 passed nine Compose tests for the pip and ribbon alignment, notch and tap destination, return preview, overview and ebook zoom. The alignment test measures from the ribbon because leading content and spacing shift the track within its row.
+OSS Debug, architecture checks and 15 host tests passed. Pixel Test #1841 passed all ten bookmark, return, zoom and overview checks.
+
+During a scrub the thumb follows the finger. Above 20 dp/s previews update immediately. Slower movement shows the first target, then the newest target each second. Releasing flushes the final target. OSS Debug, architecture checks, 17 host tests and all ten Pixel Test checks passed (#1842).
 
 ## Overview return thumbnail
 

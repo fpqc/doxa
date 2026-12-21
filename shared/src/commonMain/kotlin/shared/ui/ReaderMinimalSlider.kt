@@ -14,6 +14,7 @@ import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.runtime.rememberUpdatedState
+import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.ui.platform.LocalDensity
 import kotlin.math.abs
 import androidx.compose.ui.Modifier
@@ -64,6 +65,7 @@ fun ReaderMinimalSlider(
     val started by rememberUpdatedState(onValueChangeStarted)
     var pressed by remember { mutableStateOf(false) }
 
+    val scope = rememberCoroutineScope()
     val inputModifier = if (progress != null) {
         Modifier.semantics { progressBarRangeInfo = ProgressBarRangeInfo(progress(), 0f..1f) }
     } else if (enabled) {
@@ -77,7 +79,8 @@ fun ReaderMinimalSlider(
                 var dragging = !onThumb
                 var tracking = false
 
-                fun updateValue(x: Float) {
+                val previews = if (useTouchSlop) OverviewScrubPreview(scope) { changed(it) } else null
+                fun updateValue(x: Float, time: Long) {
                     val fraction = marks.fractionAt(x, if (useTouchSlop) 15.dp.toPx() else 0f)
                     val next = rangeStart + (rangeEnd - rangeStart) * fraction
                     if (!tracking) {
@@ -85,23 +88,24 @@ fun ReaderMinimalSlider(
                         tracking = true
                     }
                     dragValue = next
-                    changed(next)
+                    if (previews == null) changed(next) else previews.move(x / density.density, time, next)
                 }
 
                 try {
                     pressed = true
                     down.consume()
-                    if (dragging) updateValue(down.position.x)
+                    if (dragging) updateValue(down.position.x, down.uptimeMillis)
                     while (true) {
                         val event = awaitPointerEvent(PointerEventPass.Initial)
                         val change = event.changes.firstOrNull { it.id == down.id }
                         if (change == null || !change.pressed) break
                         if (abs(change.position.x - down.position.x) >= 13.dp.toPx()) dragging = true
-                        if (dragging) updateValue(change.position.x)
+                        if (dragging) updateValue(change.position.x, change.uptimeMillis)
                         change.consume()
                     }
                 } finally {
                     pressed = false
+                    previews?.finish()
                     if (tracking) finished?.invoke()
                     dragValue = null
                 }
