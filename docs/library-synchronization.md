@@ -142,6 +142,26 @@ Pixel 8 Pro Test, Libre Debug, same 500 Gutenberg books (122,735,993 bytes), unc
 
 The repeat measured 103.28 ms median proxy RTT, one login, 500 verified hashes and thermal status zero. Transfer was 1.91× faster in this pair of runs. Catalog saves took 1.777 s including 0.266 s in preference commits. Room calls took 1.165 s. The test also verified a conflicting insert preserved the original title while a new row succeeded outside the timed interval. Exclude #1684 because SSH timed out waiting for window space after 81,735,680 tar bytes and recovered over ordinary SFTP. The intermittent stall remains unresolved.
 
+#### SSH stalls and receive window
+
+Repeat the same uncapped, batched 500-book fixture with 50 ms delay each way over USB reverse forwarding. JSch 2.28.9 advertises 1 MiB by default and sends more credit below half the window. Doxa now advertises 4 MiB for SSH tar channels before connecting. This leaves about 2 MiB of credit while an update travels. The bounded packet queue stays at 64 entries. The benchmark uses dedicated platform threads for the TCP relay.
+
+| Pixel Test run | Host and relay | Window | Discovery (s) | Transfer (s) | Logins |
+| --- | --- | ---: | ---: | ---: | ---: |
+| #1687 | Windows virtual threads | 1 MiB | 5.277 | 28.623 | 1 |
+| #1688 | Windows virtual threads | 4 MiB | — | Stalled, discarded | 3 |
+| #1689 | Windows dedicated threads | 4 MiB | 5.392 | 12.076 | 1 |
+| #1690 | Windows dedicated threads | 4 MiB | 5.018 | 12.068 | 1 |
+| #1691 | Windows dedicated threads | 4 MiB | 4.995 | 12.114 | 1 |
+| #1692 | Windows dedicated threads | 4 MiB | 5.016 | 11.905 | 1 |
+| #1693 | WSL ext4 dedicated threads | 4 MiB | 5.450 | 11.801 | 1 |
+
+In #1688 the Windows relay received 4,379,652 bytes and finished writing 2,640,716 toward ADB. Its downstream queue stayed full at 128 packets while the reverse direction still moved. The Android SSH reader waited in socketRead and the tar consumer waited on an empty queue. The SFTP fallback also stopped forwarding with 27 packets pending. We stopped the server after the fallback stalled. This localizes the observed blockage to the downstream relay and tunnel. It does not distinguish a JVM wakeup issue from ADB backpressure or prove that all earlier stalls had that cause.
+
+With dedicated threads, four consecutive Windows runs verified 122,735,993 bytes and 500 hashes each with no fallback or reconnect. Median transfer was 12.072 s (10.17 MB/s), 2.37× faster than #1687 with both changes. Proxy median RTT was 102.81 ms. WSL measured 100.98 ms and used a local standard I/O bridge to Windows, so its timing is a cross-check only. No wireless transport was tested.
+
+The loopback suite also exposed two recovery races. A socket reset can precede the JSch disconnected flag. A journal listing can return a missing-file error while another writer renames a temporary entry. Reuse bounded download recovery for socket resets and retry that listing once from scratch after confirming the directory still exists. The suite passed three consecutive forced reruns.
+
 #### Indexed storage experiment
 
 The read-only experiment stores one raw immutable blob and a 24,000-byte index. Each record is a 32-byte content digest, big-endian 64-bit offset and 64-bit length. The SHA-256 of the index names both files. Validate offsets against the blob size and coalesce adjacent requested entries. Verify each book against the catalog before publication. The experiment assumes a single pack and does not replace loose objects or implement writer coordination or reclamation.

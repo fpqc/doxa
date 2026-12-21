@@ -33,3 +33,9 @@ For discovery-only fixtures stage metadata only. Require both a cold connection 
 Use the server's `direct` port instead of `port` for the no-proxy control. For standalone throughput add `-Dbenchmark.throughput=true` and the trusted tar path. Run `io.github.fpqc.doxa.UsbThroughputBenchmark` with `usbTransport=TCP` using the `tcp` port, then `usbTransport=SSH` using `direct`. Supply the corresponding `sftpBatchPort`, the server fingerprint, `usbDigest` from the generated `digest` file, and the same private credential staging for SSH. These controls use a deterministic memory payload the same length as the 500 EPUBs. Only the SSH test authenticates. The TCP listener serves synthetic bytes exclusively on loopback. Compare payload and total durations separately. Require a matching digest and successful queue release.
 
 The Android batch test samples thermal status every second on API 29+ and reports the time from opening the catalog editor through commit, the commit subset and library database call durations. Do not add overlapping worker durations together for parallel transfers.
+
+## Diagnosing stalled transfers
+
+Use `-Dbenchmark.trace=true` before the Java class or source path to report cumulative bytes read, completed writes and waiting packets once a second per direction. Match port numbers to the direct SSH port. A full queue can be normal during bursts. Look for sustained flat write counts with waiting packets. Keep the relay on dedicated platform threads for both directions.
+
+During a transfer the Pixel test reports thread stacks and UID traffic when the verified count stays unchanged for eight seconds on API 29+. A large book or slow batch can also trigger this diagnostic. Correlate the SSH socket and consumer states with the host relay before attributing a stall. Record failed attempts and separate reconnects from clean single-login runs.

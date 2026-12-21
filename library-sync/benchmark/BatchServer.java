@@ -17,13 +17,16 @@ class BatchServer {
 
     static void relay(Socket src, Socket dst, long delay) {
         var queue = new ArrayBlockingQueue<Packet>(128);
-        var reader = Thread.startVirtualThread(() -> {
+        var received = new java.util.concurrent.atomic.AtomicLong();
+        var sent = new java.util.concurrent.atomic.AtomicLong();
+        var reader = Thread.ofPlatform().daemon().start(() -> {
             try {
                 byte[] buf = new byte[16384];
                 var in = src.getInputStream();
                 long nanosPerByte = Long.getLong("benchmark.nanosPerByte", 0L);
                 long due = 0;
                 for (int n; (n = in.read(buf)) >= 0; ) {
+                    received.addAndGet(n);
                     due = Math.max(due, System.nanoTime() + delay) + n * nanosPerByte;
                     queue.put(new Packet(Arrays.copyOf(buf, n), due));
                 }
@@ -32,7 +35,7 @@ class BatchServer {
                 try { queue.put(new Packet(null, 0)); } catch (InterruptedException ignored) {}
             }
         });
-        Thread.startVirtualThread(() -> {
+        var writer = Thread.ofPlatform().daemon().start(() -> {
             try {
                 var out = dst.getOutputStream();
                 while (true) {
@@ -40,6 +43,7 @@ class BatchServer {
                     if (p.data == null) break;
                     TimeUnit.NANOSECONDS.sleep(p.due - System.nanoTime());
                     out.write(p.data);
+                    sent.addAndGet(p.data.length);
                 }
                 dst.shutdownOutput();
             } catch (IOException | InterruptedException ignored) {
@@ -51,11 +55,20 @@ class BatchServer {
                 }
             }
         });
+        if (Boolean.getBoolean("benchmark.trace")) Thread.startVirtualThread(() -> {
+            try {
+                while (writer.isAlive()) {
+                    Thread.sleep(1000);
+                    System.out.printf("%d %d -> %d read=%d wrote=%d pending=%d%n",
+                        System.currentTimeMillis(), src.getPort(), dst.getPort(), received.get(), sent.get(), queue.size());
+                }
+            } catch (InterruptedException e) { Thread.currentThread().interrupt(); }
+        });
     }
 
     static ServerSocket proxy(int port, long delay) throws IOException {
         var listener = new ServerSocket(0, 16, InetAddress.getByName(HOST));
-        Thread.startVirtualThread(() -> {
+        Thread.ofPlatform().daemon().start(() -> {
             try {
                 while (!listener.isClosed()) {
                     var a = listener.accept();

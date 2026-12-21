@@ -102,11 +102,31 @@ class LibrarySftpBenchmark {
             val start = elapsedRealtime()
             action()
             withTimeout(3_500_000L) {
+                var lastProgress = start
+                var verified = 0
                 var sampleAt = start
                 while (sync.busy) {
                     if (Build.VERSION.SDK_INT >= 29 && elapsedRealtime() >= sampleAt) {
                         thermalPeak = maxOf(thermalPeak, power.currentThermalStatus)
-                        sampleAt = elapsedRealtime() + 1000
+                        val now = elapsedRealtime()
+                        val countSaved = sync.catalog.value.verified.size
+                        if (countSaved != verified) {
+                            lastProgress = now
+                            verified = countSaved
+                        }
+                        if (now - lastProgress >= 8000 && sync.progress.isNotEmpty()) {
+                            lastProgress = now
+                            val uid = android.os.Process.myUid()
+                            report("stall at $verified rx=${android.net.TrafficStats.getUidRxBytes(uid)} " +
+                                "tx=${android.net.TrafficStats.getUidTxBytes(uid)}")
+                            for ((thread, frames) in Thread.getAllStackTraces()) {
+                                if (frames.any { it.className.startsWith("com.jcraft.jsch.") ||
+                                        it.className.startsWith("io.github.fpqc.doxa.sync.") }) {
+                                    report("${thread.state} " + frames.take(14).joinToString(" "))
+                                }
+                            }
+                        }
+                        sampleAt = now + 1000
                     }
                     delay(25)
                 }

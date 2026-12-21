@@ -126,6 +126,9 @@ private suspend fun Session.execTar(
         }
     }
     try {
+        // JSch replenishes credit below half the advertised window. Allow 2 MiB
+        // in flight during a window update without growing the packet queue.
+        channel.setLocalWindowSizeMax(4 * 1024 * 1024)
         channel.setCommand(command)
         channel.setInputStream(request.byteInputStream())
         channel.setOutputStream(stream.sink)
