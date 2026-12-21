@@ -1771,6 +1771,8 @@ On the Pixel 8 Pro, aim for p95 and p99 frame times within the 8.33 ms refresh i
 
 The signed ea77f374 baseline (Test #1882) recorded 24 janky frames out of 1,180. Android gfxinfo reported batch p95 of 14–19 ms and p99 of 19–25 ms across four batches of six alternating edge taps from *War and Peace* p172/2,097 at 120 Hz. Repeat after pagination settles, with warm-up, a reset per batch and thermal status zero. Separate first-frame work from steady animation. Trace UI and render threads and GPU time before changing the curl. Test the cost of the per-pixel column search separately from pose precision.
 
+**Fast experiment, 2026-12-21.** The [inverse curl lookup](../benchmarks.md#inverse-curl-mapping-experiment) preserved all 12 sampled poses and reduced median batch GPU p99 from 12 to 10 ms. Jank stayed near 2% and the prototype added per-frame bitmap allocations. Keep the original implementation. Next trace the first frame of each turn from input through UI work, layer setup and GPU submission, separately from the remaining animation.
+
 ### Existing constraints
 
 Doxa is an ebook reader. It should be exceptionally responsive on a Pixel 8 Pro, which is a three-year-old flagship device, not contemporary high-end hardware.

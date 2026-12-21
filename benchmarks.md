@@ -46,6 +46,21 @@ Compare the same gesture across builds. The workloads have different frame count
 
 On the first page of the reopened single-file book, the interval from tapping Read Aloud to the first Android English TTS success event for the reader process was 2.42 s on the reference and 2.52 s on the updated build. One trial each. This measures the engine event. We did not record sound at the speaker.
 
+## Inverse curl mapping experiment
+
+On 2026-12-21 we tested a per-frame, one-row texture of material-column bounds on Doxa Fast. The shader retained the original perspective interpolation, shading and a fallback search for rounding discrepancies. The prototype allocated a bitmap and sampler per frame. We kept the original renderer after the test.
+
+Pixel 8 Pro Test at 120 Hz, portrait, dark paper, *War and Peace* p172/2,097. In order, requests #1927, #1934, #1936 and #1939 ran original, lookup, lookup and original. Each run used a confirmed settled layout, six warm-up taps, then four separately reset batches of six alternating edge taps 950 ms apart. Thermal status stayed at zero at the checks. We used normal installation and did not force an ART compilation mode.
+
+| Fast renderer | Janky frames | p50 ms | p95 ms | p99 ms | GPU p99 ms | PSS MiB |
+|---|---:|---:|---:|---:|---:|---:|
+| Original | 48/2,350 | 10 | 16 | 24 | 12 | 195 |
+| Column lookup | 47/2,356 | 7 | 14 | 23.5 | 10 | 216 |
+
+Timing columns are medians of eight batch percentiles. Batch p99 ranged from 21–31 ms and 20–26 ms respectively. PSS is the median after each batch and can vary with collection timing. The rolling frame histories retained 33 late frames across both builds. Of those, 32 were the first frame following a gap over 100 ms. The histories do not cover every frame counted in the summary.
+
+For visual checks #1928 and #1935 we held six drag positions in each direction at y=1100. Forward x positions were 805, 655, 490, 340, 185 and 90 from 920. Reverse positions were 193, 344, 506, 665, 808 and 921 from 90. All 12 pairs matched exactly across the full 1008 × 2244 RGB images. This comparison excludes spreads, other display sizes and intervening frames.
+
 ## Fast development build
 
 On 2026-12-21 we compared the ea77f374 reader on a Pixel 8 Pro in Test at 120 Hz. Use Fast for gesture development and confirm results on signed production. Debug includes its default FPS overlay and rendered substantially more frames during the edge-tap test.
