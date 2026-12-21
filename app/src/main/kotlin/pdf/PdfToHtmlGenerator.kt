@@ -4,22 +4,53 @@ import android.content.Context
 import android.graphics.Bitmap
 import android.net.Uri
 import android.util.Base64
+import io.github.fpqc.doxa.shared.pdf.SharedPdfReflowCharBox
 import io.github.fpqc.doxa.shared.pdf.SharedPdfReflowHtml
 import io.github.fpqc.doxa.shared.pdf.SharedPdfReflowImageElement
 import io.github.fpqc.doxa.shared.pdf.SharedPdfReflowPage
-import io.github.fpqc.doxa.shared.pdf.SharedPdfReflowPageElement
 import io.github.fpqc.doxa.shared.pdf.SharedPdfReflowTextElement
 import io.github.fpqc.doxa.shared.pdf.buildReaderReflowTextLines
+import io.github.fpqc.doxa.shared.pdf.isReflowJunkCode
+import io.github.fpqc.doxa.shared.pdf.isSharedPdfReflowStale
+import io.github.fpqc.doxa.shared.pdf.sharedPdfReflowElementOrder
+import io.github.fpqc.doxa.shared.pdf.sharedPdfReflowImagePlan
+import io.github.fpqc.doxa.shared.pdf.sharedPdfReflowSpanCueResolver
 import io.legere.pdfiumandroid.suspend.PdfDocumentKt
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
 import timber.log.Timber
 import java.io.ByteArrayOutputStream
 import java.io.File
+import kotlin.math.roundToInt
 
 private const val TAG = "PdfToHtml"
 
+/** pdfium's `FPDF_FONT_ITALIC` bit in `FPDFText_GetFontInfo`'s flags. */
+private const val PDFIUM_ITALIC_FLAG = 64
+
+/**
+ * How much of the file [PdfToHtmlGenerator.isStale] reads. The header writes the stamp as the first
+ * element of `<head>`, so a 4 KB prefix always holds the whole ASCII line.
+ */
+private const val STALE_CHECK_PREFIX_BYTES = 4 * 1024
+
 object PdfToHtmlGenerator {
+    /**
+     * Whether [file] was written by an older Text View generator, for callers inspecting a
+     * saved conversion. Read as a bounded prefix: the stamp is first inside `<head>`.
+     */
+    fun isStale(file: File, prefixBytes: Int = STALE_CHECK_PREFIX_BYTES): Boolean {
+        if (!file.exists()) return true
+        val prefix = runCatching {
+            file.inputStream().use { stream ->
+                val buffer = ByteArray(prefixBytes)
+                val read = stream.read(buffer)
+                if (read <= 0) "" else String(buffer, 0, read, Charsets.UTF_8)
+            }
+        }.getOrElse { return true }
+        return isSharedPdfReflowStale(prefix)
+    }
+
     suspend fun generateHtmlFile(
         context: Context,
         pdfUri: Uri,
@@ -38,20 +69,23 @@ object PdfToHtmlGenerator {
             // Inside the try: a Pdfium load failure has to fail this conversion, not escape it.
             val pdfiumCore = PdfiumCoreProvider.core
             val document = PdfiumEngineProvider.withPdfium { pdfiumCore.newDocument(pfd) }
-            val totalPages = document.getPageCount()
-            val repeatingHeadersAndFooters = detectRepeatingHeaderFooter(document, totalPages)
-            destFile.bufferedWriter().use { writer ->
-                writer.write(SharedPdfReflowHtml.buildGlobalHtmlHeader())
-                for (pageIndex in (startPage - 1) until totalPages) {
-                    if (pageIndex > startPage - 1) writer.write("\n<page-break></page-break>\n")
-                    writer.write(extractPageHtml(document, pageIndex, repeatingHeadersAndFooters))
-                    if (pageIndex % 5 == 0 || pageIndex == totalPages - 1) {
-                        onProgress((pageIndex + 1).toFloat() / totalPages.toFloat())
+            try {
+                val totalPages = document.getPageCount()
+                val (repeatingHeadersAndFooters, baseSize) = sampleDocument(document, totalPages)
+                destFile.bufferedWriter().use { writer ->
+                    writer.write(SharedPdfReflowHtml.buildGlobalHtmlHeader())
+                    for (pageIndex in (startPage - 1) until totalPages) {
+                        if (pageIndex > startPage - 1) writer.write("\n<page-break></page-break>\n")
+                        writer.write(extractPageHtml(document, pageIndex, repeatingHeadersAndFooters, baseSize))
+                        if (pageIndex % 5 == 0 || pageIndex == totalPages - 1) {
+                            onProgress((pageIndex + 1).toFloat() / totalPages.toFloat())
+                        }
                     }
+                    writer.write(SharedPdfReflowHtml.buildGlobalHtmlFooter())
                 }
-                writer.write(SharedPdfReflowHtml.buildGlobalHtmlFooter())
+            } finally {
+                PdfiumEngineProvider.withPdfium { document.close() }
             }
-            PdfiumEngineProvider.withPdfium { document.close() }
             pfd.close()
             Timber.tag(TAG).d("generateHtmlFile SUCCESS | ${System.currentTimeMillis() - startedAt}ms")
             true
@@ -65,7 +99,8 @@ object PdfToHtmlGenerator {
     private suspend fun extractPageHtml(
         document: PdfDocumentKt,
         pageIndex: Int,
-        repeatingHeadersAndFooters: Set<String>
+        repeatingHeadersAndFooters: Set<String>,
+        documentBaseSize: Float?
     ): String = try {
         PdfiumEngineProvider.withPdfium {
             document.openPage(pageIndex)?.use { page ->
@@ -103,21 +138,22 @@ object PdfToHtmlGenerator {
                         return@use SharedPdfReflowHtml.buildFallbackPageSection(pageNumber, rawText)
                     }
 
-                    val textElements = buildReaderReflowTextLines(
-                        rawText = rawText,
-                        charCount = actualCount,
-                        sizeAt = sizes::get,
-                        weightAt = weights::get,
-                        flagsAt = flags::get,
-                        boxTopYAt = { index -> charBoxes?.getOrNull(index * 4 + 1) }
-                    ).map(::SharedPdfReflowTextElement)
+                    val chars = PageChars(rawText, actualCount, sizes, weights, flags, charBoxes)
+                    val page = SharedPdfReflowPage(
+                        pageNumber = pageNumber,
+                        elements = sharedPdfReflowElementOrder(chars.lines() + images)
+                    )
 
                     SharedPdfReflowHtml.buildPageHtml(
-                        page = SharedPdfReflowPage(
-                            pageNumber = pageNumber,
-                            elements = mergePageElements(textElements, images)
-                        ),
-                        headerFooterStrings = repeatingHeadersAndFooters
+                        page = page,
+                        headerFooterStrings = repeatingHeadersAndFooters,
+                        documentBaseSize = documentBaseSize,
+                        // The emitter knows the document's body size and a raised reference is defined
+                        // against it: it asks for the page again with that one extra fact.
+                        buildLines = { bodySize ->
+                            val images = page.elements.filter { it is SharedPdfReflowImageElement }
+                            sharedPdfReflowElementOrder(chars.lines(bodySize) + images)
+                        }
                     )
                 }
             } ?: SharedPdfReflowHtml.buildEmptyPageSection(pageIndex + 1)
@@ -125,6 +161,52 @@ object PdfToHtmlGenerator {
     } catch (error: Throwable) {
         Timber.tag(TAG).w(error, "Error extracting page $pageIndex")
         SharedPdfReflowHtml.buildEmptyPageSection(pageIndex + 1)
+    }
+
+    /**
+     * One page's characters, and the one way they become lines.
+     *
+     * Both passes need this â€” the page as it stands, and the page again once the emitter measures its
+     * text edges â€” and a footnote cue is the only difference between them.
+     */
+    private class PageChars(
+        private val rawText: String,
+        private val count: Int,
+        private val sizes: FloatArray,
+        private val weights: IntArray,
+        private val flags: IntArray,
+        private val boxes: FloatArray?
+    ) {
+        private fun textAt(index: Int): String = reflowCharText(rawText, index)
+        private fun sizeAt(index: Int): Float = sizes[index]
+        private fun topAt(index: Int): Float = SharedPdfReflowCharBox(boxes, index).top
+        private fun leftAt(index: Int): Float = SharedPdfReflowCharBox(boxes, index).left
+
+        /**
+         * This page's lines.
+         *
+         * @param bodySize the document's body size once the emitter has it; null resolves the lines as
+         * they are, with no footnote cues.
+         */
+        fun lines(bodySize: Float? = null): List<SharedPdfReflowTextElement> =
+            buildReaderReflowTextLines(
+                count = count,
+                textAt = ::textAt,
+                sizeAt = ::sizeAt,
+                boldAt = { index -> weights[index] > 600 },
+                italicAt = { index -> (flags[index] and PDFIUM_ITALIC_FLAG) != 0 },
+                penXAt = ::leftAt,
+                glyphTopAt = ::topAt,
+                isWrapped = boxes != null,
+                glyphRightAt = boxes?.let { boxes ->
+                    { index: Int -> SharedPdfReflowCharBox(boxes, index).right }
+                },
+                spanCueAt = if (bodySize == null || boxes == null) {
+                    null
+                } else {
+                    sharedPdfReflowSpanCueResolver(count, ::textAt, ::sizeAt, ::topAt, ::leftAt, bodySize)
+                }
+            ).map(::SharedPdfReflowTextElement)
     }
 
     private fun extractImages(
@@ -142,6 +224,7 @@ object PdfToHtmlGenerator {
             val dimensions = IntArray(2)
             val pixels = NativePdfiumBridge.extractImagePixels(pagePointer, objectIndex, dimensions)
             if (pixels == null || dimensions[0] <= 0 || dimensions[1] <= 0) continue
+            val plan = sharedPdfReflowImagePlan(dimensions[0], dimensions[1]) ?: continue
             try {
                 val bitmap = Bitmap.createBitmap(
                     pixels,
@@ -149,62 +232,91 @@ object PdfToHtmlGenerator {
                     dimensions[1],
                     Bitmap.Config.ARGB_8888
                 )
+                // Downscaled before encoding, not after: a phone never shows more than a few hundred
+                // points and the full-size JPEG is several times the bytes for none of the detail.
+                val scaled = if (plan.width != dimensions[0] || plan.height != dimensions[1]) {
+                    Bitmap.createScaledBitmap(bitmap, plan.width, plan.height, true)
+                } else {
+                    bitmap
+                }
                 val bytes = ByteArrayOutputStream()
-                bitmap.compress(Bitmap.CompressFormat.JPEG, 80, bytes)
+                scaled.compress(Bitmap.CompressFormat.JPEG, plan.quality, bytes)
+                if (scaled !== bitmap) scaled.recycle()
                 images += SharedPdfReflowImageElement(
                     base64Data = Base64.encodeToString(bytes.toByteArray(), Base64.NO_WRAP),
-                    width = dimensions[0],
-                    height = dimensions[1],
-                    yPos = bounds[3]
+                    // The page reserves the raster's own size; only the stored bytes are scaled.
+                    width = plan.layoutWidth,
+                    height = plan.layoutHeight,
+                    // bounds[3] is the image's top in the same smallest-lower-left space as a baseline.
+                    orderY = bounds[3]
                 )
                 bitmap.recycle()
             } catch (_: Exception) {
                 Timber.tag(TAG).w("Failed to process image $objectIndex on page $pageIndex")
             }
         }
-        return images.sortedByDescending { it.yPos }
+        return images
     }
 
-    private fun mergePageElements(
-        textElements: List<SharedPdfReflowTextElement>,
-        images: List<SharedPdfReflowImageElement>
-    ): List<SharedPdfReflowPageElement> {
-        val elements = mutableListOf<SharedPdfReflowPageElement>()
-        var imageIndex = 0
-        for (textElement in textElements) {
-            while (imageIndex < images.size && images[imageIndex].yPos >= textElement.yPos) {
-                elements += images[imageIndex++]
-            }
-            elements += textElement
+    /** One character normalised for Text View; an empty string means the character is dropped. */
+    internal fun reflowCharText(rawText: String, index: Int): String {
+        val character = rawText[index]
+        return when {
+            // PDFium represents a discretionary line-end hyphen as U+FFFE between
+            // letters. Attach the cue to the preceding glyph because the sentinel
+            // itself has no reliable box. Keep all native array indices unchanged.
+            character.isLetter() && rawText.getOrNull(index + 1) == '\uFFFE' &&
+                rawText.getOrNull(index + 2)?.isLetter() == true -> "$character\u00AD"
+            character.code == 0 || isReflowJunkCode(character.code) -> ""
+            character == '\r' || character == '\n' -> character.toString()
+            character == '\u00A0' || character == '\u0009' -> " "
+            // A soft hyphen is the line-end break opportunity the paragraph joiner reads; turning it
+            // into a visible "-" left "co- operation" behind in the reflowed text.
+            else -> character.toString()
         }
-        while (imageIndex < images.size) elements += images[imageIndex++]
-        return elements
     }
 
-    private suspend fun detectRepeatingHeaderFooter(
+    private fun fontHistogram(text: String, sizes: FloatArray): Map<Int, Int> {
+        val counts = HashMap<Int, Int>()
+        for (i in 0 until minOf(sizes.size, text.length)) {
+            if (text[i].isWhitespace() || !sizes[i].isFinite() || sizes[i] <= 0f) continue
+            val size = sizes[i].roundToInt().coerceAtLeast(1)
+            counts[size] = (counts[size] ?: 0) + 1
+        }
+        return counts
+    }
+
+    private suspend fun sampleDocument(
         document: PdfDocumentKt,
         totalPages: Int
-    ): Set<String> = withContext(Dispatchers.Default) {
-        if (totalPages < 5) return@withContext emptySet()
-        val step = maxOf(1, totalPages / 8)
+    ): Pair<Set<String>, Float?> = withContext(Dispatchers.Default) {
+        val fontCounts = mutableListOf<Map<Int, Int>>()
+        val native = NativePdfiumBridge.ensureLoaded()
+        val stride = maxOf(1, totalPages / 8)
         val sampleLines = mutableListOf<List<String>>()
-        for (pageIndex in (0 until totalPages).filter { it % step == 0 }.take(8)) {
+        for (pageIndex in (0 until totalPages step stride).take(8)) {
             try {
                 PdfiumEngineProvider.withPdfium {
                     document.openPage(pageIndex)?.use { page ->
                         page.openTextPage().use { textPage ->
                             val charCount = textPage.textPageCountChars()
                             if (charCount > 0) {
-                                textPage.textPageGetText(0, charCount)?.let { sampleLines += it.split('\n') }
+                                val text = textPage.textPageGetText(0, charCount).orEmpty()
+                                if (totalPages >= 5 && text.isNotEmpty()) sampleLines += text.split('\n')
+                                if (native) {
+                                    val sizes = NativePdfiumBridge.getPageFontSizes(getNativePointer(textPage), charCount)
+                                    if (sizes != null) fontCounts += fontHistogram(text, sizes)
+                                }
                             }
                         }
                     }
                 }
             } catch (error: Exception) {
-                Timber.tag(TAG).w(error, "Header/footer sampling failed for page $pageIndex")
+                Timber.tag(TAG).w(error, "Document sampling failed for page $pageIndex")
             }
         }
-        SharedPdfReflowHtml.detectRepeatingHeaderFooter(sampleLines)
+        SharedPdfReflowHtml.detectRepeatingHeaderFooter(sampleLines) to
+            SharedPdfReflowHtml.bodySizeFromHistograms(fontCounts)
     }
 
     private fun getNativePointer(value: Any): Long {
