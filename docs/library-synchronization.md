@@ -200,6 +200,12 @@ Same 194,156,700-byte EPUB and Pixel Test setup, 50 ms added each way, measured 
 
 SFTP reached 95% of bare SSH payload throughput and completed within 0.41 s of SCP including setup. Treat the small differences as inconclusive with one run each. Relative to #1702 the combined changes increased throughput 25.3×. The experiment does not isolate the two settings, measure multi-channel memory pressure or establish a benefit for many small files. Production defaults remain unchanged.
 
+#### Tap to readable
+
+Measure a remote-only library row through the first visible reader page on an uncached file. Keep the catalog on screen for both measurements. Cold means the authenticated SSH session expired and the saved connection details remain usable. Warm means the existing session is still alive. The test includes the verified file, on-disk library state and actual paginated reader launch. See the [Pixel procedure](../library-sync/benchmark/README.md#tap-to-readable-on-pixel-8-pro).
+
+**Follow-up for explicit downloads.** Evaluate starting low-priority pagination after a verified EPUB download that does not immediately open the reader. Reuse valid layout-specific caches and let a foreground open take priority. Invalidate stale results when the file, styles, fonts or viewport change. Measure the time from a 90% jump to the correct readable destination immediately after open, then repeat after idle preparation. Record the exact page count and pending pagination queue separately. A visible first page alone does not establish random access readiness.
+
 #### Indexed storage experiment
 
 The read-only experiment stores one raw immutable blob and a 24,000-byte index. Each record is a 32-byte content digest, big-endian 64-bit offset and 64-bit length. The SHA-256 of the index names both files. Validate offsets against the blob size and coalesce adjacent requested entries. Verify each book against the catalog before publication. The experiment assumes a single pack and does not replace loose objects or implement writer coordination or reclamation.

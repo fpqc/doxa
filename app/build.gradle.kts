@@ -134,7 +134,10 @@ android {
 
     buildTypes {
         debug {
-            applicationIdSuffix = ".debug"
+            // Disposable user data for the opt-in tap-to-readable instrumentation only.
+            applicationIdSuffix = if (providers.gradleProperty("doxaTapBenchmark").orNull == "true") {
+                ".tapbench.debug"
+            } else ".debug"
         }
         release {
             val storePath = localProperties.getProperty("MYAPP_RELEASE_STORE_FILE")

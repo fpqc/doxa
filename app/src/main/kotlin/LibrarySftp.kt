@@ -102,7 +102,8 @@ internal class LibrarySftp(
     private var cache: CatalogCache? = null
     private var idle: Job? = null
 
-    private suspend fun disconnect() {
+    @androidx.annotation.VisibleForTesting(otherwise = androidx.annotation.VisibleForTesting.PRIVATE)
+    internal suspend fun disconnect() {
         val old = connection ?: return
         connection = null
         withContext(NonCancellable + Dispatchers.IO) { old.close() }

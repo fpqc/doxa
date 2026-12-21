@@ -55,3 +55,13 @@ Use the shared queue with the latency proxy's `port` for all runs. Follow the US
 All file modes default to 2 MiB. Set `usbWindowMiB` to override the receive window before connecting the channel. The test checks the configured window and SFTP queue depth after connecting. For the wide-window comparison use `usbWindowMiB=16` with `SSH_FILE`, `SCP` and `SFTP256` through the same proxy.
 
 Each session authenticates independently. Report first-to-last payload time separately from the full elapsed time including SSH connection setup. These are transport controls and do not include Doxa catalog discovery, file publication or database writes. Verify one login, exact byte count and digest, successful test and queue release, then stop the server and remove the temporary copy.
+
+## Tap to readable on Pixel 8 Pro
+
+Build `:app:assembleLibreDebug :app:assembleLibreDebugAndroidTest` with `-PdoxaTapBenchmark=true`. Check that both APK metadata files identify the disposable `io.github.fpqc.doxa.libre.tapbench.debug` package and its test APK. Use this flavor only for instrumentation. The fixture assumes a 1008 × 2244 portrait display and default small rows.
+
+1. Run the indexed fixture command with `--tap small.epub medium.epub large.epub arc.epub` after the Java executable. It creates one v2 catalog under `/tap` with four rows named Small, Medium, Large and Arc. Use the same files and order on both builds.
+2. Start BatchServer with the normal 50 ms each-way relay. Use one queued Pixel Test session per sample and fresh data for the disposable package only. Verify Home and the active Test user, install and verify both APKs, and stage the private password as for the batch benchmark.
+3. Launch `io.github.fpqc.doxa.LibraryTapBenchmark` with `tapPort`, `sftpFingerprint`, `tapTitle` and `cold` (true or false). Both paths first discover the catalog. Cold explicitly closes the authenticated connection before tapping, preserving catalog and credentials as after idle expiry. Expect two total server logins for cold and one for warm.
+4. Check the pass result, SHA-256, login count and queue outcome. Collect `library.png`, `first.png` and `page.png` from the disposable package cache and inspect the reached page. Clear that package's data and restore Home. Discard any wrong page or failed sample.
+5. Time starts on touch release. The test polls for verified storage and a selected EPUB, then samples the app window for five seconds. It reports the first sample matching at least 95% of the settled page's contrasting interior pixels. A cover counts as page one. This measures first visible content, with sampling uncertainty, independently of full pagination.

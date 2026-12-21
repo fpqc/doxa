@@ -10,11 +10,10 @@ import uuid
 
 batch_only = sys.argv[5:] == ['--batch-only']
 source, target, jar, java = map(Path, sys.argv[1:5])
-books = sorted((source / "epub").glob("pg*.epub"), key=lambda p: (p.stat().st_size, p.name))
-assert 500 <= len(books) <= 20000
+tap = sys.argv[5:6] == ["--tap"]
+books = [] if tap else sorted((source / "epub").glob("pg*.epub"), key=lambda p: (p.stat().st_size, p.name))
+assert tap or 500 <= len(books) <= 20000
 target.mkdir(parents=True, exist_ok=False)
-with gzip.open(source / "catalog.gz", "rt", encoding="utf-8-sig") as f:
-    catalog = {row["Text#"]: row for row in csv.DictReader(f) if row["Type"] == "Text"}
 
 def fixture(name, rows):
     library = str(uuid.uuid4())
@@ -33,6 +32,26 @@ def fixture(name, rows):
     ids = "".join(b["id"]+"\n" for b in rows).encode()
     (target / (name + ".ids")).write_bytes(ids)
     print(name, len(rows), len(data), len(packed), hashlib.sha256(ids).hexdigest(), flush=True)
+
+if tap:
+    import shutil
+    assert len(sys.argv) == 10
+    rows = []
+    for label, path in zip(("Small", "Medium", "Large", "Arc"), map(Path, sys.argv[6:])):
+        with path.open("rb") as f:
+            key = hashlib.file_digest(f, "sha256").hexdigest()
+        obj = target / "books/tap/doxa-v2/objects" / key[:2] / key[2:]
+        obj.parent.mkdir(parents=True, exist_ok=True)
+        shutil.copyfile(path, obj)
+        rows.append(dict(id=key, name=label + ".epub", title=label, author="Benchmark",
+                         format="EPUB", size=path.stat().st_size))
+        print(label, path.name, path.stat().st_size, key)
+    assert len(set(b["id"] for b in rows)) == 4
+    fixture("tap", rows)
+    sys.exit(0)
+
+with gzip.open(source / "catalog.gz", "rt", encoding="utf-8-sig") as f:
+    catalog = {row["Text#"]: row for row in csv.DictReader(f) if row["Type"] == "Text"}
 
 def entry(n, key, size):
     row = catalog.get(n, {})
