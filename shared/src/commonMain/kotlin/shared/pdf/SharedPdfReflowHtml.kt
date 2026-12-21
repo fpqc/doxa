@@ -887,7 +887,7 @@ internal class SharedPdfReflowLineLayout(
             // A band is a fifth of the body wide and only says *where to look*: the column's real left edge
             // is its own leftmost line, or every line in it would look indented by up to a fifth of the page.
             val starts = bands.map { band ->
-                bodyLines.filter { bandOf(it) == band }.minOfOrNull { it.startX } ?: (bodyLeft + band * bandWidth)
+                bodyLines.filter { bandOf(it) == band }.minOf { it.startX }
             }
             // One column is the ordinary page, and the body margin alone is never worth announcing as a
             // column: the emitter walks a single implicit column exactly as it always did.
@@ -980,6 +980,14 @@ internal class SharedPdfReflowLineLayout(
     fun tableRowOf(line: SharedPdfReflowTextLine): List<SharedPdfReflowTextLine>? =
         tableRows.firstOrNull { row -> row.any { it === line } }
 
+    // A centered page number in the gutter belongs after the right column in reading
+    // order. Measure indents from prose so the number cannot shift the entire margin.
+    private val columnMargins = columnStarts.mapIndexed { column, start ->
+        columnLines.asSequence()
+            .filter { columnOf(it) == column && it.text.any(Char::isLetter) }
+            .minOfOrNull { it.startX } ?: start
+    }
+
     /** How far each column's own text reaches, right edge per column; the body's edge for a single one. */
     private val columnExtents: List<Float> =
         if (columnStarts.size < 2) {
@@ -1014,10 +1022,8 @@ internal class SharedPdfReflowLineLayout(
         isListItem: Boolean = false
     ): Boolean {
         if (previous == null || !hasGeometry || !line.hasGeometry) return true
-        if (isIndented(line)) return false
-        // A list item's text is set inside the list indent, so prose that returns to the body margin ends
-        // the list instead of being swallowed by its last item.
-        if (isListItem && isAtBodyMargin(line)) return false
+        // Wrapped list lines use a hanging indent. Returning to the column margin ends the item.
+        if (isListItem != isIndented(line)) return false
         if (bodyLineTop(previous) - bodyLineTop(line) > linePitch * PARAGRAPH_GAP_PITCH + baseSize * 0.05f) return false
         if (endsParagraphBefore(previous, line)) return false
         return true
@@ -1062,9 +1068,6 @@ internal class SharedPdfReflowLineLayout(
         hasGeometry && line.hasGeometry &&
             line.startX - columnLeftOf(line) > maxOf(INDENT_EM * baseSize, MIN_INDENT_PT)
 
-    /** Whether the line starts at the body margin. */
-    fun isAtBodyMargin(line: SharedPdfReflowTextLine): Boolean = !isIndented(line)
-
     /** A short line without closing punctuation is a run-in heading and stays with what follows. */
     fun isRunIn(line: SharedPdfReflowTextLine): Boolean {
         val measure = columnWidthOf(line)
@@ -1080,7 +1083,7 @@ internal class SharedPdfReflowLineLayout(
      */
     fun columnWidthOf(line: SharedPdfReflowTextLine): Float {
         if (columnStarts.size < 2) return widestBodyLine
-        val left = columnStarts[columnOf(line)]
+        val left = columnMargins[columnOf(line)]
         return columnRightOf(line) - left
     }
 
@@ -1092,7 +1095,7 @@ internal class SharedPdfReflowLineLayout(
      * look indented by up to a fifth of the page.
      */
     private fun columnLeftOf(line: SharedPdfReflowTextLine): Float =
-        if (columnStarts.size < 2) bodyLeft else columnStarts[columnOf(line)]
+        if (columnStarts.size < 2) bodyLeft else columnMargins[columnOf(line)]
 
     /** Right edge of the column [line] is set in, which for a single-column page is the body's. */
     fun columnRightOf(line: SharedPdfReflowTextLine): Float {

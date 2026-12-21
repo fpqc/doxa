@@ -281,6 +281,28 @@ class SharedPdfReflowTest {
      * a line at a time. Reading must follow one column and then the next.
      */
     @Test
+    fun `centered folio does not indent the right column or split wrapped bullets`() {
+        val page = columnPageOf(
+            listOf(
+                geometryLine("• First part", BODY_LEFT, 700f, 220f),
+                geometryLine("of the item", BODY_LEFT + 14f, 684f, 220f),
+                geometryLine("Body resumes", BODY_LEFT, 668f, 220f),
+            ),
+            listOf(
+                geometryLine("The other", SECOND_COLUMN_LEFT, 700f, 430f),
+                geometryLine("column con\u00AD", SECOND_COLUMN_LEFT, 684f, 430f),
+                geometryLine("tinues.", SECOND_COLUMN_LEFT, 668f, 430f),
+                geometryLine("4172", SECOND_COLUMN_LEFT - 20f, 620f, 260f),
+            )
+        )
+        val html = page.buildHtml()
+        assertTrue("<li>First part of the item</li>" in html, html)
+        assertTrue("<p>Body resumes</p>" in html, html)
+        assertTrue("<p>The other column continues.</p>" in html, html)
+        assertTrue(html.indexOf("4172") > html.indexOf("continues."), html)
+    }
+
+    @Test
     fun `a two-column page is read one column at a time`() {
         // Three lines per column so the page clears the floor a column vote needs, and set on the same
         // baselines: top-down order visits left, right, left, right.
