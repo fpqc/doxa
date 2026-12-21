@@ -6,6 +6,8 @@ R7 applies small caps to headings and later resets the variant when selecting Co
 
 The Android host tests cover shorthand and longhand resets. A local check parsed the introduction and all 47 numbered chapters from the R7 EPUB. With a stand-in family it verified the selected family and heading feature settings on fresh blocks, restored semantic blocks and restored pages. The same check before the change recorded smcp on for the introduction and Chapter I.
 
+Pixel 8 Pro Test #1785 passed the R7 rendering check and three library selection tests on OSS Debug. The isolated test loaded the real R7 TTF, stylesheet and chapter files, restored semantic blocks, reloaded measured content with a fresh font map, then drew the excerpt through Compose. The introduction and chapter I and XVII titles showed small capitals. Wrapped links for chapters XVII and XVIII had distinct baselines. This checks the rendering pipeline in isolation. The signed release has not been checked on the Pixel 11 with these fixes. The cache DAO suite passed all eight tests.
+
 ## Nested list typography
 
 The Android parser now resolves relative font sizes on nested lists and their items before computing line height. The R7 contents fixture reproduced 1.3912sp leading instead of 22.2592sp at a 16sp base. Processing generation 48 discards previously parsed lists and dependent page caches. The Android host regression test covers both nested em and percentage sizes. The focused styling and font serializer suites and architecture check passed.
