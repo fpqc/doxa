@@ -1765,6 +1765,14 @@ If investigation reveals an existing unrelated defect, document it rather than s
 
 ## 7. Performance is a hard regression constraint
 
+### Open goal · Smooth page turns at 120 Hz
+
+On the Pixel 8 Pro, aim for p95 and p99 frame times within the 8.33 ms refresh interval during page turns. Verify with raw frame timings and missed deadlines on signed production. Use Fast for early comparisons. Preserve page geometry, text sharpness, shadows and both turn directions.
+
+The signed ea77f374 baseline (Test #1882) recorded 24 janky frames out of 1,180. Android gfxinfo reported batch p95 of 14–19 ms and p99 of 19–25 ms across four batches of six alternating edge taps from *War and Peace* p172/2,097 at 120 Hz. Repeat after pagination settles, with warm-up, a reset per batch and thermal status zero. Separate first-frame work from steady animation. Trace UI and render threads and GPU time before changing the curl. Test the cost of the per-pixel column search separately from pose precision.
+
+### Existing constraints
+
 Doxa is an ebook reader. It should be exceptionally responsive on a Pixel 8 Pro, which is a three-year-old flagship device, not contemporary high-end hardware.
 
 We have already invested substantial effort in achieving excellent interactive performance, particularly during page overview and rapid navigation.
