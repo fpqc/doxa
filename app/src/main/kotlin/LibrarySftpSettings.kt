@@ -1,5 +1,11 @@
 package io.github.fpqc.doxa
 
+import androidx.activity.compose.rememberLauncherForActivityResult
+import androidx.activity.result.contract.ActivityResultContracts
+import androidx.compose.ui.platform.LocalContext
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.launch
+import kotlinx.coroutines.withContext
 import io.github.fpqc.doxa.cloudlibrary.BulkDownload
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.rememberScrollState
@@ -77,6 +83,41 @@ internal fun SftpDialogs(sftp: LibrarySftp) {
         var user by remember { mutableStateOf(saved.user) }
         var folder by remember { mutableStateOf(saved.folder) }
         var password by remember { mutableStateOf("") }
+        var useKey by remember { mutableStateOf(false) }
+        var privateKey by remember { mutableStateOf<ByteArray?>(null) }
+        var reading by remember { mutableStateOf(false) }
+        val context = LocalContext.current
+        val scope = rememberCoroutineScope()
+        val picker = rememberLauncherForActivityResult(ActivityResultContracts.OpenDocument()) { uri ->
+            if (uri != null) scope.launch {
+                reading = true
+                privateKey?.fill(0)
+                privateKey = null
+                try {
+                    privateKey = withContext(Dispatchers.IO) {
+                        require(uri.scheme == "content")
+                        requireNotNull(context.contentResolver.openInputStream(uri)).use { input ->
+                            val buffer = ByteArray(128 * 1024 + 1)
+                            try {
+                                var size = 0
+                                while (size < buffer.size) {
+                                    val n = input.read(buffer, size, buffer.size - size)
+                                    if (n < 0) break
+                                    size += n
+                                }
+                                require(size in 1 until buffer.size)
+                                buffer.copyOf(size)
+                            } finally { buffer.fill(0) }
+                        }
+                    }
+                } catch (e: kotlinx.coroutines.CancellationException) {
+                    throw e
+                } catch (_: Exception) {
+                    sftp.message = "Choose a readable SSH private key up to 128 KiB."
+                } finally { reading = false }
+            }
+        }
+        DisposableEffect(Unit) { onDispose { privateKey?.fill(0) } }
         var fingerprint by remember { mutableStateOf(saved.fingerprint) }
         val canEdit = editable && fingerprint == null && !sftp.busy
         val cancel = { if (!sftp.busy) sftp.cancelRequest() }
@@ -95,11 +136,24 @@ internal fun SftpDialogs(sftp: LibrarySftp) {
                     if (fingerprint != null) {
                         if (editable) Text("Check this fingerprint with your server administrator before trusting it.")
                         Text(fingerprint.orEmpty(), style = MaterialTheme.typography.bodySmall)
+                        Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                            for (keyMode in listOf(false, true)) {
+                                FilterChip(useKey == keyMode, {
+                                    if (useKey != keyMode) {
+                                        password = ""
+                                        useKey = keyMode
+                                    }
+                                }, { Text(if (keyMode) "SSH key" else "Password") }, enabled = !reading && !sftp.busy)
+                            }
+                        }
+                        if (useKey) OutlinedButton({ picker.launch(arrayOf("*/*")) }, enabled = !reading && !sftp.busy) {
+                            Text(if (privateKey == null) "Choose private key" else "Change private key")
+                        }
                         OutlinedTextField(password, { password = it }, enabled = !sftp.busy,
-                            label = { Text("Password") }, singleLine = true,
+                            label = { Text(if (useKey) "Passphrase (optional)" else "Password") }, singleLine = true,
                             visualTransformation = PasswordVisualTransformation(),
                             keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Password))
-                        Text("Password stays in memory for this session.", style = MaterialTheme.typography.bodySmall)
+                        Text("Credentials stay in memory for this session.", style = MaterialTheme.typography.bodySmall)
                     }
                     if (sftp.busy) LinearProgressIndicator()
                 }
@@ -108,9 +162,10 @@ internal fun SftpDialogs(sftp: LibrarySftp) {
             confirmButton = {
                 Button({
                     val target = SftpDestination(host.trim(), port.toInt(), user.trim(), folder.trim(), fingerprint)
-                    sftp.connect(target, password) { fingerprint = it }
+                    sftp.connect(target, password, if (useKey) privateKey else null) { fingerprint = it }
                 }, enabled = !sftp.busy && host.isNotBlank() && user.isNotBlank() && folder.startsWith("/") &&
-                    (port.toIntOrNull() ?: 0) in 1..65535 && (fingerprint == null || password.isNotEmpty())) {
+                    (port.toIntOrNull() ?: 0) in 1..65535 && !reading &&
+                    (fingerprint == null || if (useKey) privateKey != null else password.isNotEmpty())) {
                     Text(when {
                         fingerprint == null -> "Check server"
                         editable -> "Trust and connect"

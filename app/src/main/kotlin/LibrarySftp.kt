@@ -25,7 +25,7 @@ internal data class SftpDestination(
     val host: String = "", val port: Int = 22, val user: String = "", val folder: String = "/",
     val fingerprint: String? = null,
 ) {
-    fun client(password: String) = SftpLibrary(host, port, user, folder, fingerprint, password)
+    fun client(password: String, key: ByteArray?) = SftpLibrary(host, port, user, folder, fingerprint, password, key)
 }
 
 @Serializable
@@ -72,6 +72,7 @@ internal class LibrarySftp(
     private val prefs = context.getSharedPreferences("sftp_library_v1", Context.MODE_PRIVATE)
     val catalog = MutableStateFlow(SftpCatalog())
     private var password: String? = null
+    private var privateKey: ByteArray? = null
     var connected by mutableStateOf(false)
         private set
     var setup by mutableStateOf(false)
@@ -109,15 +110,15 @@ internal class LibrarySftp(
         withContext(NonCancellable + Dispatchers.IO) { old.close() }
     }
 
-    private suspend fun session(target: SftpDestination, secret: String): SftpConnection {
+    private suspend fun session(target: SftpDestination, secret: String, key: ByteArray? = privateKey): SftpConnection {
         connection?.takeIf {
-            target == catalog.value.destination && secret == password && it.connected
+            target == catalog.value.destination && secret == password && key === privateKey && it.connected
         }?.let { return it }
         disconnect()
         return withContext(Dispatchers.IO) {
             // Retain ownership even if cancellation races the return to Main.
             val state = cache ?: CatalogCache(catalog.value.libraryId).also { cache = it }
-            target.client(secret).open(state).also { connection = it }
+            target.client(secret, key).open(state).also { connection = it }
         }
     }
 
@@ -177,6 +178,8 @@ internal class LibrarySftp(
         disconnect()
         cache = null
         password = null
+        privateKey?.fill(0)
+        privateKey = null
         connected = false
         cancelRequest()
     }
@@ -187,11 +190,11 @@ internal class LibrarySftp(
         setup = false
     }
 
-    fun connect(target: SftpDestination, secret: String, challenge: (String) -> Unit) = runTask {
+    fun connect(target: SftpDestination, secret: String, key: ByteArray? = null, challenge: (String) -> Unit) = runTask {
         val old = catalog.value
         require(old.destination.fingerprint == null || target == old.destination)
         val list = try {
-            session(target, secret).catalog()
+            session(target, secret, key).catalog()
         } catch (e: UntrustedServer) {
             if (target.fingerprint != null) throw e
             challenge(e.fingerprint)
@@ -199,6 +202,10 @@ internal class LibrarySftp(
         }
         require(target.fingerprint != null)
         updateCatalog(target, list)
+        if (key !== privateKey) {
+            privateKey?.fill(0)
+            privateKey = key?.copyOf()
+        }
         password = secret
         connected = true
         setup = false
@@ -225,7 +232,7 @@ internal class LibrarySftp(
 
     fun refresh() {
         val secret = password
-        if (secret == null) setup = true else connect(catalog.value.destination, secret) {}
+        if (secret == null) setup = true else connect(catalog.value.destination, secret, privateKey) {}
     }
 
     internal var usedArchive = false

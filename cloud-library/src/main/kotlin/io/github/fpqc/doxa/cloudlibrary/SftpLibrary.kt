@@ -44,7 +44,7 @@ class LibraryConflict : IOException("The remote book differs from the expected r
 /** Reject unrecognized keys during key exchange, before sending authentication data. */
 class SftpLibrary(
     private val host: String, private val port: Int, private val user: String,
-    private val folder: String, private val pin: String?, private val password: String,
+    private val folder: String, private val pin: String?, private val password: String, private val privateKey: ByteArray? = null,
 ) {
     init {
         require(host.isNotBlank() && host.none { it.isWhitespace() || it in "/@" })
@@ -72,8 +72,20 @@ class SftpLibrary(
         val session = client.getSession(user, host, port)
         try {
             session.setConfig("StrictHostKeyChecking", "yes")
-            session.setConfig("PreferredAuthentications", "password")
-            session.setPassword(password.encodeToByteArray())
+            if (privateKey == null) {
+                session.setConfig("PreferredAuthentications", "password")
+                session.setPassword(password.encodeToByteArray())
+            } else {
+                session.setConfig("PreferredAuthentications", "publickey")
+                val bytes = privateKey.copyOf()
+                val passphrase = password.takeIf { it.isNotEmpty() }?.encodeToByteArray()
+                try {
+                    client.addIdentity("Cloud Library", bytes, null, passphrase)
+                } finally {
+                    bytes.fill(0)
+                    passphrase?.fill(0)
+                }
+            }
             session.timeout = TIMEOUT
             try {
                 session.connect(TIMEOUT)
