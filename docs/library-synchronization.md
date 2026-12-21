@@ -9,8 +9,48 @@ Android uses the `:cloud-library` module and `io.github.fpqc.doxa.cloudlibrary` 
 1. Android targets. **doxa-oss** stays the default. **doxa-libre** has its own application ID and excludes the OSS sources. Both use the free feature policy. The shared legacy cloud adapter is inert. Both debug manifests, resource sets, generated edition IDs and the architecture gate passed.
 2. SFTP for both online editions. Test against a disposable loopback server.
    * Phases 2.5.1 and 2.5.2 ship persistent connections, pipelining and the portable catalog. Phase 2.5.3 adds optional tar downloads and evaluates indexed packs.
-3. Plan Calibre alongside SFTP in both editions. Libre (F-Droid) targets SFTP and Calibre. OSS targets both plus Google Drive. Only SFTP is available today.
-4. Add Google Drive to OSS only. Keep its provider, authentication and dependencies in the OSS source set.
+3. Develop managed and unmanaged libraries independently. Calibre Content server is the first managed target in Libre and OSS. Only SFTP is available today.
+4. Keep future Google Drive support, authentication and dependencies in the OSS source set.
+
+### Who owns the catalog?
+
+Cloud Library shares browsing, local book identity, the transfer queue and reading state. Each connection has one catalog owner. Ownership determines who can repair the catalog. Permissions and integrity guarantees are separate questions.
+
+| Track | Catalog owner | First milestone |
+| --- | --- | --- |
+| Managed cloud | A library service publishes the books and formats available to this account. Doxa requests supported operations through its API. | M1 — Calibre Content server |
+| Unmanaged cloud | Doxa maintains its catalog, files and recovery records on remote storage. | Phase 2.6 — separate storage operations from catalog management and check SFTP integrity |
+
+Neither milestone depends on the other. Classify the connection by the interface in use. A share containing a Calibre library does not grant Doxa permission to edit Calibre’s files or database. Never run Doxa object maintenance against a managed library.
+
+#### Managed providers and guarantees
+
+Record what each provider can prove for the specific server version, library, account, book and format. Recheck permissions when acting. Treat unknown guarantees as unavailable. A read-only account can still have strong download verification.
+
+| Evidence | What Doxa may conclude |
+| --- | --- |
+| Write accepted or job queued | The request reached the service. Keep the transfer pending. |
+| Catalog read-back identifies the record and format | The account can discover that format. This alone cannot establish file availability. |
+| Successful validated download | This revision was readable. Record the digest of the bytes received. |
+| Matching original digest for the retrievable revision | The service can supply the original bytes. Revalidate before evicting an original. |
+| Delete acknowledged | Reconcile the scope and effect the API actually promises. Removal from a catalog, moving to trash and irreversible storage deletion are distinct outcomes. |
+
+Allow a verified downloaded revision to be removed when it can be retrieved again. Preserve a locally imported original if the service only proves availability of a transformed copy. Never use an upload acknowledgement, a matching title or a visible catalog record alone to enable automatic eviction. If a request times out after submission, reconcile before retrying to avoid duplicate imports. A missing record under a restricted account is insufficient evidence of deletion.
+
+#### M1 — Calibre Content server
+
+Start with the built-in Content server. Select a library, list books and available formats, fetch one format, then reopen offline. Bind the Doxa ID to the destination, library, server book identity and format. Track the revision independently. Test read-only and writable accounts separately.
+
+* Verify [book and format discovery](https://github.com/kovidgoyal/calibre/blob/master/src/calibre/srv/ajax.py) and [file delivery](https://github.com/kovidgoyal/calibre/blob/master/src/calibre/srv/content.py) against supported versions. Calibre can write metadata into served formats.
+* For permitted [add and delete operations](https://github.com/kovidgoyal/calibre/blob/master/src/calibre/srv/cdb.py), handle duplicates explicitly and reconcile a returned book ID with the server catalog. Import plugins can transform files. Test a changed file, lost response and revoked access.
+* Distinguish deleting a whole book from removing one format. Test a record with EPUB and PDF together. Never silently widen a one-format operation to the whole record. Follow [visibility and deletion permissions](#visibility-and-deletion-permissions).
+* A future OPDS catalog can expose discovery and acquisition without granting administrative capabilities.
+
+#### Phase 2.6 — Unmanaged storage integrity (planned)
+
+Separate listing, reading, staging, publishing and removal from the SFTP implementation. Reuse the catalog and integrity rules for potential WebDAV, SMB, NFS and OSS Drive adapters only where their storage guarantees support them. Require safe publication and writer coordination for destructive maintenance.
+
+Verify staged bytes, publish the object, publish its journal change and reconcile the published record and final object before showing the checkmark. Compare a complete inventory of managed hash paths against live and retained references. A filename alone cannot prove byte integrity. Report missing objects and persist first sightings of unreferenced objects remotely. Recheck after a grace period under coordination with writers. Skip active transfers and never reap on incomplete listings, catalog errors or competing revisions. Start with a report-only scan.
 
 ### SFTP transport
 
@@ -248,7 +288,7 @@ The [library redesign](library-compact-rows.md) describes the interaction model.
 
 Use the same controls in Small rows, Large rows, Grid and Shelves. Tapping an arrow transfers the file without opening the book, changing reading progress or selecting the row. The checkmark is the only passive symbol. Keep the selection mark on the cover.
 
-Use the active Material theme’s **primary** color for the checkmark when both file copies are verified in sync. Use the same neutral gray for local-only upload and remote-only download arrows. Both actions remain enabled. During transfer, keep the arrow gray inside a primary-colored progress ring.
+Use the active Material theme’s **primary** color for the checkmark when the local copy matches the verified remote revision. Apply the [provider evidence rules](#managed-providers-and-guarantees) before treating an imported original as replaceable. Use the same neutral gray for local-only upload and remote-only download arrows. Both actions remain enabled. During transfer, keep the arrow gray inside a primary-colored progress ring.
 
 | Trailing control | When shown | Behavior |
 | --- | --- | --- |
@@ -313,7 +353,7 @@ Test with two accounts on one library. Hide a downloaded book on the read-only a
 * Keep a stable Doxa book ID across devices, renames and downloads. Bind it to a source ID, remote item identifier or mapped path, and remote revision. For SFTP, retain a mapping in the catalog so a rename can preserve identity. Flag ambiguous matches for review.
 * Sync titles, authors, cover references, shelf membership, tags, reading positions, bookmarks and highlights independently of book transfers. Queue offline edits durably. Merge independent changes on reconnect, preserve explicit deletions and surface competing edits when they cannot be resolved safely. A file refresh must preserve newer reading state.
 * Keep local URI, verified revision, storage policy, transfer progress and failures on the device. Verify a staged download against the requested revision and available size or hash before replacing a good copy. Keep interrupted transfers retryable. Never open a partial file.
-* Use one provider interface for listing changes, fetching a revision and publishing supported changes. SFTP is the planned first provider. A future Drive adapter should use the same library behavior. Expose read-only sources explicitly and keep unsupported writes local. The reader receives a local document and book ID.
+* Use one provider interface for listing changes, fetching a revision and publishing supported changes. Delegate catalog ownership and verification to the appropriate track. Expose read-only sources explicitly and keep unsupported writes local. The reader receives a local document and book ID.
 
 ### Existing code and migration
 
