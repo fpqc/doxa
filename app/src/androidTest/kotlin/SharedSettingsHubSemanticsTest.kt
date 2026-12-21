@@ -49,6 +49,44 @@ import org.junit.runner.RunWith
 class SharedSettingsHubSemanticsTest {
     @get:Rule val composeTestRule = createComposeRule()
 
+    @androidx.annotation.OptIn(androidx.media3.common.util.UnstableApi::class)
+    @Test
+    fun speechPageExposesParagraphControlWithoutOpeningQuickSheet() {
+        val model = sharedSettingsHubModel(SharedSettingsHubInput(
+            platform = SharedSettingsPlatform.ANDROID, unifiedReaderSettings = true,
+        ))
+        composeTestRule.setContent {
+            MaterialTheme {
+                SharedSettingsHub(
+                    model = model, query = "", onQueryChange = {},
+                    readerDefaultSettings = ReaderSettings(), onReaderDefaultSettingsChange = {},
+                    ttsReplacementPreferences = ReaderTtsReplacementPreferences(),
+                    onTtsReplacementPreferencesChange = {}, onAction = {},
+                    destination = SharedSettingsDestination.VOICE_SPEECH,
+                    platformContent = {
+                        TtsSettingsSheet(
+                            isVisible = true, onDismiss = {},
+                            currentMode = io.github.fpqc.doxa.tts.TtsPlaybackManager.TtsMode.BASE,
+                            onModeChange = {}, currentSpeakerId = "", onSpeakerChange = {},
+                            getAuthToken = { null }, bookTitle = "", showParagraphSpeech = true,
+                        )
+                    },
+                )
+            }
+        }
+        composeTestRule.onNodeWithText("Read and highlight by paragraph").assertExists()
+        composeTestRule.onNodeWithText("Advanced").assertDoesNotExist()
+        composeTestRule.onNodeWithText("Please stop playback to change settings.").assertDoesNotExist()
+    }
+
+    @Test
+    fun paragraphResultOpensSpeechSettings() {
+        var target: SharedSettingsDestination? = null
+        setHub(SharedSettingsDestination.ROOT, query = "paragraph", unified = true, onNavigate = { target = it })
+        composeTestRule.onNodeWithText("Read and highlight by paragraph").performClick()
+        composeTestRule.runOnIdle { assertThat(target).isEqualTo(SharedSettingsDestination.VOICE_SPEECH) }
+    }
+
     private fun model() = sharedSettingsHubModel(
         SharedSettingsHubInput(
             platform = SharedSettingsPlatform.ANDROID,

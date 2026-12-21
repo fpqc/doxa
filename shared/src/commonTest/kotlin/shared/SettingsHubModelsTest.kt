@@ -9,6 +9,21 @@ import kotlin.test.assertTrue
 
 class SettingsHubModelsTest {
 
+    @Test fun individualControlsRouteToEnabledPagesAndMatchLocalizedLabels() {
+        val hub = model(SharedSettingsPlatform.ANDROID) { copy(unifiedReaderSettings = true, ttsSettingsAvailable = true) }
+        val hit = hub.searchResults("paragraph").single { it.title.fallback == "Read and highlight by paragraph" }
+        assertEquals(SharedSettingsDestination.VOICE_SPEECH, hit.destination)
+        assertEquals(SharedSettingsDestination.TTS_AI, hub.page(hit.destination).parent)
+        assertTrue(hub.searchResults("Absatz") { if (it.name == "tts_read_by_paragraph") "Absatz" else it.fallback }.contains(hit))
+        for ((page, labels) in settingsControls) {
+            for (label in labels) assertTrue(hub.searchResults(label.fallback).any {
+                it.destination == page && it.title == label
+            }, "$page $label")
+        }
+        val hidden = model(SharedSettingsPlatform.ANDROID) { copy(unifiedReaderSettings = true, ttsSettingsAvailable = false) }
+        assertFalse(hidden.searchResults("paragraph").contains(hit))
+    }
+
     private fun model(
         platform: SharedSettingsPlatform = SharedSettingsPlatform.DESKTOP,
         block: SharedSettingsHubInput.() -> SharedSettingsHubInput = { this }

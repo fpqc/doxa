@@ -761,6 +761,10 @@
     <string name="voice_language_default">Language default</string>
     <string name="voice_download_needed">Download needed</string>
     <string name="voice_on_device">On device</string>
+    <string name="tts_controller_size">Read Aloud controller size</string>
+    <string name="tts_size_small">Small</string>
+    <string name="tts_size_large">Large</string>
+    <string name="tts_voice_help">Tap a voice to read aloud with it. Play a sample to compare voices, or star a favorite. Filtering by language only changes this list.</string>
     <string name="tts_read_by_paragraph">Read and highlight by paragraph</string>
     <string name="tts_settings">Text-to-Speech Settings</string>
     <string name="tts_stop_to_change_settings">Please stop playback to change settings.</string>

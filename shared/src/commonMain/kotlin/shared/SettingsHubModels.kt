@@ -22,6 +22,8 @@ private fun t(key: String, fallback: String): SharedText =
  */
 enum class SharedSettingsDestination {
     ROOT,
+    APP_COLORS,
+    VOICE_SPEECH,
     FORMATTING_OPTIONS,
     CHARACTER,
     PARAGRAPH,
@@ -74,6 +76,8 @@ fun SharedSettingsDestination.parentDestination(): SharedSettingsDestination? {
         SharedSettingsDestination.EPUB_VISUAL_DEFAULTS,
         SharedSettingsDestination.READER_TOOLBAR_DEFAULTS -> SharedSettingsDestination.EPUB_TEXT
         SharedSettingsDestination.PDF_APPEARANCE_DEFAULTS -> SharedSettingsDestination.PDF_COMICS
+        SharedSettingsDestination.APP_COLORS -> SharedSettingsDestination.APP_LIBRARY
+        SharedSettingsDestination.VOICE_SPEECH,
         SharedSettingsDestination.GLOBAL_TTS_REPLACEMENTS -> SharedSettingsDestination.TTS_AI
     }
 }
@@ -117,6 +121,8 @@ enum class SharedSettingsAction {
 
 enum class SharedSettingsPageKind {
     ROOT,
+    APP_COLORS,
+    VOICE_SPEECH,
     CATEGORY,
     DETAIL
 }
@@ -242,6 +248,7 @@ data class SharedSettingsSearchResult(
 
 class SharedSettingsHubModel internal constructor(
     val platform: SharedSettingsPlatform,
+    private val unified: Boolean,
     private val specs: List<SharedSettingsCategorySpec>
 ) {
     val rootCategories: List<SharedSettingsCategoryModel> = specs
@@ -280,13 +287,14 @@ class SharedSettingsHubModel internal constructor(
         )
     }
 
-    fun searchResults(query: String): List<SharedSettingsSearchResult> {
+    fun searchResults(query: String, resolve: (SharedText) -> String = { it.fallback }): List<SharedSettingsSearchResult> {
         val normalized = query.trim()
         if (normalized.isBlank()) return emptyList()
 
+        fun SharedText.hit() = fallback.contains(normalized, true) || resolve(this).contains(normalized, true)
         val settingsCrumb = t("root_title", "Settings")
         val categoryResults = rootCategories
-            .filter { it.matches(normalized) }
+            .filter { it.matches(normalized) || it.title.hit() || it.summary.hit() }
             .map { category ->
                 SharedSettingsSearchResult(
                     title = category.title,
@@ -298,7 +306,7 @@ class SharedSettingsHubModel internal constructor(
 
         val itemResults = specs.flatMap { spec ->
             spec.groups.flatMap { group ->
-                group.items.filter { it.matches(normalized) }.map { item ->
+                group.items.filter { it.matches(normalized) || it.title.hit() || it.summary.hit() }.map { item ->
                     SharedSettingsSearchResult(
                         title = item.title,
                         summary = item.summary,
@@ -314,7 +322,21 @@ class SharedSettingsHubModel internal constructor(
             }
         }
 
-        return (categoryResults + itemResults)
+        val controls = if (!unified) emptyList() else specs.flatMap { spec ->
+            spec.groups.flatMap { group ->
+                group.items.flatMap { item ->
+                    val parent = item.destination ?: return@flatMap emptyList()
+                    settingsControls[parent].orEmpty().filter { it.hit() }.map { label ->
+                        SharedSettingsSearchResult(
+                            title = label, summary = item.summary,
+                            breadcrumb = listOf(settingsCrumb, spec.title, item.title),
+                            destination = parent, enabled = item.enabled,
+                        )
+                    }
+                }
+            }
+        }
+        return (controls + categoryResults + itemResults)
             .distinctBy { result ->
                 "${result.destination}|${result.title.fallback}|${result.breadcrumb.size}"
             }
@@ -323,6 +345,10 @@ class SharedSettingsHubModel internal constructor(
 
 private fun detailPage(destination: SharedSettingsDestination): SharedSettingsPageModel {
     val (title, summary) = when (destination) {
+        SharedSettingsDestination.APP_COLORS -> t("app_theme_title", "App theme") to
+            t("app_theme_summary", "Theme mode, contrast, text dimming, and custom colors")
+        SharedSettingsDestination.VOICE_SPEECH -> t("tts_title", "Voice and speech") to
+            t("tts_summary_android", "Choose cloud or device voices and speech behavior")
         SharedSettingsDestination.READER_SCREEN -> t("reader_screen", "Brightness and Keep Screen On") to
             t("reader_screen_summary", "Use system brightness or adjust it for reading, and keep the screen on")
         SharedSettingsDestination.READER_MODE -> t("reader_mode", "Reading mode") to
@@ -492,7 +518,7 @@ fun sharedSettingsHubModel(input: SharedSettingsHubInput): SharedSettingsHubMode
         input.storageAndPrivacyCategory(),
         input.helpAndAboutCategory()
     )
-    return SharedSettingsHubModel(platform = input.platform, specs = specs)
+    return SharedSettingsHubModel(platform = input.platform, unified = input.unifiedReaderSettings, specs = specs)
 }
 
 private fun SharedSettingsHubInput.item(
@@ -681,9 +707,10 @@ private fun SharedSettingsHubInput.appLibraryCategory(): SharedSettingsCategoryS
         add(
             item(
                 action = SharedSettingsAction.APP_THEME,
+                destination = if (unifiedReaderSettings) SharedSettingsDestination.APP_COLORS else null,
                 title = t("app_theme_title", "App theme"),
                 summary = t("app_theme_summary", "Theme mode, contrast, text dimming, and custom colors"),
-                kind = SharedSettingsItemKind.CONTROL,
+                kind = if (unifiedReaderSettings) SharedSettingsItemKind.NAVIGATION else SharedSettingsItemKind.CONTROL,
                 keywords = listOf("dark mode", "amoled", "contrast", "seed color", "dynamic color")
             )
         )
@@ -789,14 +816,15 @@ private fun SharedSettingsHubInput.speechAndAiCategory(): SharedSettingsCategory
             add(
                 item(
                     action = SharedSettingsAction.TTS_SETTINGS,
+                    destination = if (unifiedReaderSettings) SharedSettingsDestination.VOICE_SPEECH else null,
                     title = t("tts_title", "Voice and speech"),
                     summary = if (platform == SharedSettingsPlatform.IOS) {
                         t("tts_summary_ios", "Choose an iOS voice, speech rate, and pitch")
                     } else {
                         t("tts_summary_android", "Choose cloud or device voices and speech behavior")
                     },
-                    kind = SharedSettingsItemKind.CONTROL,
-                    keywords = listOf("tts", "voice", "speech rate", "pitch", "read aloud")
+                    kind = if (unifiedReaderSettings) SharedSettingsItemKind.NAVIGATION else SharedSettingsItemKind.CONTROL,
+                    keywords = listOf("tts", "voice", "speed", "speech rate", "pitch", "read aloud", "narrator", "playback")
                 )
             )
         }

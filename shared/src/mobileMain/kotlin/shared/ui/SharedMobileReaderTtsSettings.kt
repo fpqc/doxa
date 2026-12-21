@@ -163,12 +163,13 @@ fun SharedMobileReaderTtsSettingsSheet(
     val ttsVoiceLocked = sharedTtsSettingsVoiceLocked(voiceChangeLocked, cloudTts?.state)
     val selectDeviceVoice = onDeviceVoiceChange ?: tts::setVoice
     val sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true)
-    ModalBottomSheet(onDismissRequest = onDismiss, sheetState = sheetState) {
+    SettingsSurface(onDismiss, sheetState) {
         Column(
             modifier = Modifier.fillMaxWidth().padding(horizontal = 24.dp).padding(bottom = 24.dp),
             verticalArrangement = Arrangement.spacedBy(8.dp)
         ) {
-            Text(
+            if (LocalSettingsPage.current) readingOptions?.invoke(!ttsVoiceLocked)
+            else Text(
                 readerString("tts_settings", "Text-to-Speech Settings"),
                 modifier = Modifier.fillMaxWidth().highlightSetting(
                     highlightTitle, sheetState.currentValue == androidx.compose.material3.SheetValue.Expanded
@@ -204,7 +205,7 @@ fun SharedMobileReaderTtsSettingsSheet(
                 }
             }
             // Reserve space below the voice panel for the optional reader controls.
-            val panel = if (readingOptions == null) Modifier else
+            val panel = if (readingOptions == null || LocalSettingsPage.current) Modifier else
                 Modifier.weight(1f, fill = false).verticalScroll(rememberScrollState())
             val cloud = cloudTts
             if (cloud == null) {
@@ -281,10 +282,10 @@ fun SharedMobileReaderTtsSettingsSheet(
                 Spacer(Modifier.height(8.dp))
                 SharedTtsTabStrip(
                     selectedIndex = selectedTtsTab,
-                    labels = listOf(
+                    labels = listOfNotNull(
                         readerString("tts_tab_cloud_voices", "Cloud Voices"),
                         readerString("tts_tab_device_voices", "Device Voices"),
-                        readerString("tts_tab_cloud_cache", "Cloud Cache"),
+                        if (LocalSettingsPage.current) null else readerString("tts_tab_cloud_cache", "Cloud Cache"),
                     ),
                     onSelect = { selectedTtsTab = it },
                 )
@@ -325,7 +326,7 @@ fun SharedMobileReaderTtsSettingsSheet(
                     )
                 }
             }
-            readingOptions?.invoke(!ttsVoiceLocked)
+            if (!LocalSettingsPage.current) readingOptions?.invoke(!ttsVoiceLocked)
         }
     }
 }
@@ -911,6 +912,10 @@ private fun SharedTtsDeviceVoicesPanel(
                 }
             }
         }
+        Text(
+            readerString("tts_voice_help", "Tap a voice to read aloud with it. Play a sample to compare voices, or star a favorite. Filtering by language only changes this list."),
+            style = MaterialTheme.typography.bodyMedium,
+        )
         Row(
             modifier = Modifier.fillMaxWidth(),
             horizontalArrangement = Arrangement.SpaceBetween,

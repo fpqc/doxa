@@ -220,13 +220,24 @@ internal fun rememberParagraphSpeech(): Boolean {
 
 @Composable
 private fun AdvancedReadingOptions(enabled: Boolean) {
+    if (!io.github.fpqc.doxa.shared.ui.LocalSettingsPage.current) {
+        AdvancedDisclosure(enabled)
+    } else ParagraphSpeechControl(enabled)
+}
+
+@Composable
+private fun AdvancedDisclosure(enabled: Boolean) {
     var expanded by remember { mutableStateOf(false) }
     TextButton(onClick = { expanded = !expanded }, modifier = Modifier.fillMaxWidth()) {
         Text(stringResource(R.string.tts_advanced), Modifier.weight(1f))
         Icon(Icons.Default.KeyboardArrowDown, contentDescription = null,
             modifier = Modifier.rotate(if (expanded) 180f else 0f))
     }
-    if (!expanded) return
+    if (expanded) ParagraphSpeechControl(enabled)
+}
+
+@Composable
+private fun ParagraphSpeechControl(enabled: Boolean) {
     val selected = rememberParagraphSpeech()
     val context = LocalContext.current
     Row(

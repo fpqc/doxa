@@ -50,19 +50,27 @@ internal data class ControlPanel(
 
 @Composable
 internal fun ControlPicker(title: Int, selected: Int, options: List<Int>, close: () -> Unit, pick: (Int) -> Unit) {
+    val inline = io.github.fpqc.doxa.shared.ui.LocalSettingsPage.current
+    val choices: @Composable () -> Unit = {
+        options.forEach { id ->
+            Row(Modifier.fillMaxWidth().clickable { if (!inline) close(); pick(id) }.heightIn(min = 52.dp),
+                verticalAlignment = Alignment.CenterVertically) {
+                RadioButton(id == selected, onClick = null)
+                Spacer(Modifier.width(12.dp))
+                Text(stringResource(id))
+            }
+        }
+    }
+    if (inline) {
+        Column { choices() }
+        return
+    }
     AlertDialog(
         onDismissRequest = close, title = { Text(stringResource(title)) },
         confirmButton = { TextButton(onClick = close) { Text(stringResource(R.string.action_cancel)) } },
         text = {
             Column(Modifier.verticalScroll(rememberScrollState())) {
-                options.forEach { id ->
-                    Row(Modifier.fillMaxWidth().clickable { close(); pick(id) }.heightIn(min = 52.dp),
-                        verticalAlignment = Alignment.CenterVertically) {
-                        RadioButton(id == selected, onClick = null)
-                        Spacer(Modifier.width(12.dp))
-                        Text(stringResource(id))
-                    }
-                }
+                choices()
             }
         }
     )

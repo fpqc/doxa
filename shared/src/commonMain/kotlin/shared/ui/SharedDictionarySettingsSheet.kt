@@ -83,14 +83,9 @@ fun SharedDictionarySettingsSheet(
 ) {
     if (!isVisible) return
     val sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true)
-    ModalBottomSheet(
-        onDismissRequest = onDismiss,
-        sheetState = sheetState,
-        containerColor = MaterialTheme.colorScheme.surface,
-        contentWindowInsets = { WindowInsets.navigationBars }
-    ) {
+    SettingsSurface(onDismiss, sheetState, readerInsets = true) {
         Column(
-            Modifier.fillMaxWidth().heightIn(max = maxSheetHeight).verticalScroll(rememberScrollState()).padding(24.dp)
+            Modifier.fillMaxWidth().settingsScroll(maxSheetHeight).padding(24.dp)
         ) {
             Text(labels.title, style = MaterialTheme.typography.headlineSmall, fontWeight = FontWeight.Bold, modifier = Modifier.padding(bottom = 20.dp))
             if (aiFeaturesEnabled) {

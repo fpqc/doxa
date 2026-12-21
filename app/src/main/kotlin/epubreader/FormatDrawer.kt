@@ -86,6 +86,18 @@ internal fun <T : Enum<T>> ReaderToolDrawer(
     var tab by remember { mutableStateOf(initialTab ?: tabs.find {
         it.name == prefs.getString(preference, null)
     } ?: tabs.first()) }
+    if (initialTab != null) {
+        Column(Modifier.fillMaxWidth()) {
+            if (globalOnly) Text(stringResource(globalLabel))
+            else ScopePicker(local(tab), localLabel, globalLabel) { changeLocal(tab, it) }
+            PrimaryTabRow(selectedTabIndex = tabs.indexOf(tab)) {
+                for (item in tabs) Tab(selected = tab == item, onClick = { tab = item },
+                    text = { Text(stringResource(label(item))) })
+            }
+            key(tab) { content(tab) }
+        }
+        return
+    }
     val edge = remember { place }
     val side = edge == Place.SHADE
     val top = edge == Place.TOP

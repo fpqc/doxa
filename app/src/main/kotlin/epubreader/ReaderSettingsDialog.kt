@@ -69,14 +69,8 @@ internal fun ReaderLookupSettings(dictTools: EpubReaderDictionaryToolsState, isP
     )
 }
 
-internal val Destination.opensReaderDialog get() = when (this) {
-    Destination.READER_SCREEN, Destination.READER_MODE, Destination.VISUAL_OPTIONS, Destination.GESTURES, Destination.PERCEPTION_LINES,
-    Destination.DICTIONARY_APPS, Destination.TEXT_REPLACEMENTS, Destination.GLOBAL_TTS_REPLACEMENTS -> true
-    else -> false
-}
-
 @Composable
-internal fun ReaderSettingsDialog(
+internal fun ReaderSettingsPage(
     destination: Destination,
     mode: RenderMode,
     setMode: (RenderMode) -> Unit,
@@ -94,7 +88,7 @@ internal fun ReaderSettingsDialog(
     when (destination) {
         Destination.READER_MODE -> if (modeLocked) LaunchedEffect(Unit) { close() } else ReadingModePicker(
             readerModeLabel(paged, prefs.rightToLeftPagination), setMode,
-            { saveEpubRightToLeftPagination(context, it) }, close,
+            { prefs.rightToLeftPagination = it; saveEpubRightToLeftPagination(context, it) }, close,
         )
         Destination.READER_SCREEN -> {
             var brightness by remember { mutableStateOf(loadReaderBrightnessSettings(context)) }
@@ -114,11 +108,7 @@ internal fun ReaderSettingsDialog(
             { prefs.volumeScrollEnabled = it; saveVolumeScrollSetting(context, it) }, close)
         Destination.VISUAL_OPTIONS, Destination.PERCEPTION_LINES -> {
             var slider by rememberReaderSliderVisibility(context)
-            LaunchedEffect(destination) {
-                prefs.showVisualOptionsSheet = destination == Destination.VISUAL_OPTIONS
-                prefs.showPerceptionLinesSheet = destination == Destination.PERCEPTION_LINES
-            }
-            EpubDisplaySheets(prefs, paged, slider, close) { slider = !slider }
+            EpubDisplaySheets(prefs, true, slider, page = destination) { slider = !slider }
         }
         Destination.DICTIONARY_APPS -> ReaderLookupSettings(rememberEpubReaderDictionaryToolsState(context), isProUser, close)
         Destination.TEXT_REPLACEMENTS, Destination.GLOBAL_TTS_REPLACEMENTS -> {

@@ -401,7 +401,7 @@ internal fun ControlEditor(
         }
     }
     val current = ControlPanel(d.layout, panel.entries)
-    ReaderWindow(cancel) {
+    val editor: @Composable () -> Unit = {
         EditorContent(title, current, space, d, cancel) { save(panel.layout.withEdits(d.layout)); close() }
         MoveDialog(d, current, space)
         if (discard) AlertDialog(onDismissRequest = { discard = false },
@@ -409,6 +409,10 @@ internal fun ControlEditor(
             confirmButton = { TextButton(onClick = close) { Text(stringResource(R.string.qs_discard_action)) } },
             dismissButton = { TextButton(onClick = { discard = false }) { Text(stringResource(R.string.action_cancel)) } })
     }
+    if (io.github.fpqc.doxa.shared.ui.LocalSettingsPage.current) {
+        androidx.activity.compose.BackHandler(onBack = cancel)
+        Box(Modifier.fillMaxWidth().height(580.dp)) { editor() }
+    } else ReaderWindow(cancel, editor)
 }
 
 @Composable

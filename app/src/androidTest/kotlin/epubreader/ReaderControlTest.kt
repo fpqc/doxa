@@ -41,13 +41,43 @@ class ReaderControlTest {
         if (it == Place.SHADE) listOf(a, b) else emptyList()
     }, setOf(a, b))
 
+    @Test fun settingsRendersReaderControlsInsideItsScrollingPage() {
+        val context = androidx.test.platform.app.InstrumentationRegistry.getInstrumentation().targetContext
+        val pages = mapOf(
+            SharedSettingsDestination.READER_SCREEN to R.string.reader_brightness_system,
+            SharedSettingsDestination.READER_MODE to R.string.menu_reading_mode_vertical,
+            SharedSettingsDestination.GESTURES to R.string.menu_tap_to_turn_pages,
+            SharedSettingsDestination.VISUAL_OPTIONS to R.string.visual_options_screen_orientation,
+            SharedSettingsDestination.PERCEPTION_LINES to R.string.perception_lines_show,
+            SharedSettingsDestination.DICTIONARY_APPS to R.string.dict_translate,
+        )
+        var page by mutableStateOf(pages.keys.first())
+        ui.setContent {
+            MaterialTheme {
+                CompositionLocalProvider(io.github.fpqc.doxa.shared.ui.LocalSettingsPage provides true) {
+                    androidx.compose.foundation.lazy.LazyColumn {
+                        item { key(page) {
+                            ReaderSettingsPage(page, io.github.fpqc.doxa.RenderMode.PAGINATED, {}, false, false,
+                                null, null, ReaderTtsReplacementPreferences(), {}) {}
+                        } }
+                    }
+                }
+            }
+        }
+        for ((destination, label) in pages) {
+            ui.runOnIdle { page = destination }
+            ui.onNodeWithText(context.getString(label)).assertExists()
+            ui.onAllNodes(isDialog()).assertCountEquals(0)
+        }
+    }
+
     @Test fun settingsOpensTheRequestedRulesTabWithoutAnEmptyBookProfile() {
         val context = androidx.test.platform.app.InstrumentationRegistry.getInstrumentation().targetContext
         var destination by mutableStateOf(SharedSettingsDestination.TEXT_REPLACEMENTS)
         ui.setContent {
             MaterialTheme {
                 key(destination) {
-                    ReaderSettingsDialog(destination, io.github.fpqc.doxa.RenderMode.PAGINATED, {}, false, false,
+                    ReaderSettingsPage(destination, io.github.fpqc.doxa.RenderMode.PAGINATED, {}, false, false,
                         null, null, io.github.fpqc.doxa.shared.ReaderTtsReplacementPreferences(), {}) {}
                 }
             }
@@ -141,7 +171,7 @@ class ReaderControlTest {
         val context = androidx.test.platform.app.InstrumentationRegistry.getInstrumentation().targetContext
         ui.setContent {
             MaterialTheme {
-                ReaderSettingsDialog(SharedSettingsDestination.READER_SCREEN, io.github.fpqc.doxa.RenderMode.PAGINATED,
+                ReaderSettingsPage(SharedSettingsDestination.READER_SCREEN, io.github.fpqc.doxa.RenderMode.PAGINATED,
                     {}, false, false, null, null, ReaderTtsReplacementPreferences(), {}) {}
             }
         }

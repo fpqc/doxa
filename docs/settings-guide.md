@@ -41,13 +41,13 @@ Only current, direct members that use the text reader are eligible. Doxa skips t
 
 ### Read Aloud by paragraph
 
-Stop playback, then open **Speech & AI → Voice and speech** or hold **Read Aloud** in a text book. Expand **Advanced** at the bottom of the voice sheet and enable the experimental **Read and highlight by paragraph** switch to hear and highlight a paragraph as one unit in paginated and scrolling modes. The choice applies across text books. It starts off.
+Search Settings for **paragraph** and select **Read and highlight by paragraph**. The switch is at the top of **Speech & AI → Voice and speech**. In the reader, hold **Read Aloud** and expand **Advanced** to reach the same switch. It starts off and applies across text books in paginated and scrolling modes.
 
 Page breaks do not interrupt a paragraph. Starting partway through reads from that point. A new section or the 4,000-character limit can split a paragraph into shorter units. This setting leaves PDF, Listen and publisher narration unchanged.
 
 ### What stays with the book
 
-Use the open book for search, Contents, bookmarks, file information and annotation commands. The quick layout applies to EPUB and other reflowable text readers. PDF keeps its own controls. Playback controls, Sync, return to speech, timer and authored narration depend on a live session. Hold Read Aloud or use the large player's gear to get to voice settings. The reading mode picker is unavailable during an active reader speech session.
+Use the open book for search, Contents, bookmarks, file information and annotation commands. The quick layout applies to EPUB and other reflowable text readers. PDF keeps its own controls. Set speed, pitch, Sync and controller size in Voice and speech or use the live controller. Return to speech, timer and authored narration depend on a live session. Hold Read Aloud or use the large player's gear to get to voice settings. The reading mode picker is unavailable during an active reader speech session.
 
 ## Suggested layout for text books
 

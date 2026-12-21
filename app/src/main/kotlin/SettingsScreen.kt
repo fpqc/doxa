@@ -28,8 +28,7 @@ import androidx.compose.ui.res.stringResource
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.media3.common.util.UnstableApi
 import androidx.navigation.NavHostController
-import io.github.fpqc.doxa.epubreader.ReaderSettingsDialog
-import io.github.fpqc.doxa.epubreader.opensReaderDialog
+import io.github.fpqc.doxa.epubreader.ReaderSettingsPage
 import io.github.fpqc.doxa.epubreader.FormatSettingsPage
 import io.github.fpqc.doxa.epubreader.formatBookId
 import io.github.fpqc.doxa.epubreader.loadPageSpreadMode
@@ -112,7 +111,6 @@ fun SettingsScreen(
     val reduceMotion = rememberReaderMotionPolicy().reduceMotion
     var query by remember { mutableStateOf("") }
     var settingsDestination by remember { mutableStateOf(SharedSettingsDestination.ROOT) }
-    var showAppThemePanel by remember { mutableStateOf(false) }
     var showBehaviorDialog by remember { mutableStateOf(false) }
     var showStartupBehaviorDialog by remember { mutableStateOf(false) }
     var showStrictFilterDialog by remember { mutableStateOf(false) }
@@ -123,7 +121,6 @@ fun SettingsScreen(
     var showAboutDialog by remember { mutableStateOf(false) }
     var showSignOutConfirmDialog by remember { mutableStateOf(false) }
     var showCloudFolderSyncDialog by remember { mutableStateOf(false) }
-    var showTtsSettingsSheet by remember { mutableStateOf(false) }
     var hideReaderAi by remember { mutableStateOf(loadHideReaderAiFeatures(context)) }
     // Home > More owned the FPS toggle before that screen was retired; the store is
     // process-wide so Settings reads it to render the same switch state.
@@ -165,8 +162,6 @@ fun SettingsScreen(
     val panel = remember(context, controls.layout, aiAvailable) {
         settingsPanel(controls.layout, aiAvailable, context::getString)
     }
-    var editingControls by remember { mutableStateOf(false) }
-    var readerDialog by remember { mutableStateOf<SharedSettingsDestination?>(null) }
     val modeLocked = (ttsState.currentText != null || ttsState.isLoading) && ttsState.playbackSource == "READER"
 
     // D2: custom themes are stored per-platform; the shared Theme page needs them to show the
@@ -309,8 +304,55 @@ fun SettingsScreen(
                 ttsReplacementPreferences = preferences
                 saveTtsReplacementPreferences(context, preferences)
             },
-            formatContent = { destination ->
-                FormatSettingsPage(destination, formatBook, book?.title, customFonts.filterNot { it.isDeleted }, viewModel::importFonts)
+            platformContent = { destination ->
+                when (destination) {
+                    SharedSettingsDestination.CHARACTER, SharedSettingsDestination.PARAGRAPH,
+                    SharedSettingsDestination.READING_THEMES -> FormatSettingsPage(
+                        destination, formatBook, book?.title, customFonts.filterNot { it.isDeleted }, viewModel::importFonts,
+                    )
+                    SharedSettingsDestination.READER_TOOLBAR_DEFAULTS ->
+                        SettingsControlEditor(panel, controls, ::navigateBackFromSettings)
+                    SharedSettingsDestination.APP_COLORS -> io.github.fpqc.doxa.shared.ui.SharedAppThemeControls(
+                        appThemeMode = uiState.appThemeMode,
+                        appContrastOption = uiState.appContrastOption,
+                        appTextDimFactorLight = uiState.appTextDimFactorLight,
+                        appTextDimFactorDark = uiState.appTextDimFactorDark,
+                        appSeedColor = uiState.appSeedColor,
+                        customAppThemes = uiState.customAppThemes,
+                        onThemeModeChanged = viewModel::setAppThemeMode,
+                        onContrastOptionChanged = viewModel::setAppContrastOption,
+                        onTextDimFactorLightChanged = viewModel::setAppTextDimFactorLight,
+                        onTextDimFactorDarkChanged = viewModel::setAppTextDimFactorDark,
+                        onSeedColorChanged = viewModel::setAppSeedColor,
+                        onCustomThemeAdded = viewModel::addCustomAppTheme,
+                        onCustomThemeDeleted = viewModel::deleteCustomAppTheme,
+                    )
+                    SharedSettingsDestination.VOICE_SPEECH -> androidx.compose.foundation.layout.Column {
+                        TtsSettingsSheet(
+                            isVisible = true,
+                            showParagraphSpeech = true,
+                            onDismiss = ::navigateBackFromSettings,
+                            currentMode = ttsMode,
+                            onModeChange = { mode ->
+                                ttsMode = mode
+                                viewModel.ttsController.changeTtsMode(mode.name)
+                            },
+                            currentSpeakerId = ttsState.speakerId,
+                            onSpeakerChange = viewModel.ttsController::changeSpeaker,
+                            onDeviceVoiceChanged = viewModel.ttsController::changeDeviceVoice,
+                            getAuthToken = { viewModel.getAuthToken() },
+                            bookTitle = context.getString(R.string.reader_defaults)
+                        )
+                        ReaderPlaybackSettings { rate, pitch ->
+                            if (ttsState.playbackSource == "READER") viewModel.ttsController.setPlaybackParameters(rate, pitch)
+                        }
+                    }
+                    else -> ReaderSettingsPage(
+                        destination, uiState.renderMode, viewModel::setRenderMode, modeLocked, uiState.isProUser,
+                        formatBook, book?.title, ttsReplacementPreferences,
+                        { ttsReplacementPreferences = it; saveTtsReplacementPreferences(context, it) },
+                    ) { navigateBackFromSettings() }
+                }
             },
             customReaderThemes = customThemes,
             onCustomReaderThemesChange = { themes ->
@@ -323,11 +365,7 @@ fun SettingsScreen(
                 current
             },
             destination = settingsDestination,
-            onDestinationChange = {
-                if (it == SharedSettingsDestination.READER_TOOLBAR_DEFAULTS) editingControls = true
-                else if (it.opensReaderDialog) readerDialog = it
-                else settingsDestination = it
-            },
+            onDestinationChange = { settingsDestination = it },
             contentPadding = padding,
             modifier = Modifier.fillMaxSize(),
             reduceMotion = reduceMotion,
@@ -367,7 +405,7 @@ fun SettingsScreen(
                     null -> Unit
                 }
                 when (action) {
-                    SharedSettingsAction.APP_THEME -> showAppThemePanel = true
+                    SharedSettingsAction.APP_THEME -> settingsDestination = SharedSettingsDestination.APP_COLORS
                     SharedSettingsAction.LANGUAGE -> showLanguageDialog = true
                     SharedSettingsAction.EXTERNAL_FILE_BEHAVIOR -> showBehaviorDialog = true
                     SharedSettingsAction.STARTUP_BEHAVIOR -> showStartupBehaviorDialog = true
@@ -399,7 +437,7 @@ fun SettingsScreen(
                     SharedSettingsAction.DEVICE_MANAGEMENT -> viewModel.showDeviceManagementForDebug()
                     SharedSettingsAction.AI_SETTINGS -> navController.navigateIfReady(io.github.fpqc.doxa.shared.ui.SharedMobileAppDestination.AI_SETTINGS)
                     SharedSettingsAction.HIDE_READER_AI -> Unit
-                    SharedSettingsAction.TTS_SETTINGS -> showTtsSettingsSheet = true
+                    SharedSettingsAction.TTS_SETTINGS -> settingsDestination = SharedSettingsDestination.VOICE_SPEECH
                     SharedSettingsAction.CLEAR_BOOK_CACHE -> showClearBookCacheDialog = true
                     SharedSettingsAction.CLEAR_REFLOW_CACHE -> showClearReflowCacheDialog = true
                     SharedSettingsAction.CLEAR_CLOUD_LOCAL_DATA -> showClearAllDataDialog = true
@@ -425,16 +463,6 @@ fun SettingsScreen(
             }
         )
     }
-
-    readerDialog?.let { destination ->
-        ReaderSettingsDialog(
-            destination, uiState.renderMode, viewModel::setRenderMode, modeLocked, uiState.isProUser,
-            formatBook, book?.title, ttsReplacementPreferences,
-            { ttsReplacementPreferences = it; saveTtsReplacementPreferences(context, it) },
-        ) { readerDialog = null }
-    }
-
-    if (editingControls) SettingsControlEditor(panel, controls) { editingControls = false }
 
     if (showCloudFolderSyncDialog) {
         CloudFolderSyncSettingsDialog(
@@ -515,20 +543,6 @@ fun SettingsScreen(
         LanguageSelectionDialog(onDismiss = { showLanguageDialog = false })
     }
 
-    if (showAppThemePanel) {
-        AppThemeBottomSheet(
-            uiState = uiState,
-            onThemeModeChanged = viewModel::setAppThemeMode,
-            onContrastOptionChanged = viewModel::setAppContrastOption,
-            onTextDimFactorLightChanged = viewModel::setAppTextDimFactorLight,
-            onTextDimFactorDarkChanged = viewModel::setAppTextDimFactorDark,
-            onSeedColorChanged = viewModel::setAppSeedColor,
-            onCustomThemeAdded = viewModel::addCustomAppTheme,
-            onCustomThemeDeleted = viewModel::deleteCustomAppTheme,
-            onDismiss = { showAppThemePanel = false }
-        )
-    }
-
     if (showAboutDialog) {
         AboutDialog(onDismiss = { showAboutDialog = false })
     }
@@ -540,24 +554,6 @@ fun SettingsScreen(
                 showSignOutConfirmDialog = false
             },
             onDismiss = { showSignOutConfirmDialog = false }
-        )
-    }
-
-    if (showTtsSettingsSheet) {
-        TtsSettingsSheet(
-            isVisible = true,
-            showParagraphSpeech = true,
-            onDismiss = { showTtsSettingsSheet = false },
-            currentMode = ttsMode,
-            onModeChange = { mode ->
-                ttsMode = mode
-                viewModel.ttsController.changeTtsMode(mode.name)
-            },
-            currentSpeakerId = ttsState.speakerId,
-            onSpeakerChange = viewModel.ttsController::changeSpeaker,
-            onDeviceVoiceChanged = viewModel.ttsController::changeDeviceVoice,
-            getAuthToken = { viewModel.getAuthToken() },
-            bookTitle = context.getString(R.string.reader_defaults)
         )
     }
 

@@ -161,10 +161,11 @@ fun SharedSettingsHub(
     onDestinationChange: (SharedSettingsDestination) -> Unit = {},
     contentPadding: PaddingValues = PaddingValues(0.dp),
     reduceMotion: Boolean = false,
-    formatContent: (@Composable (SharedSettingsDestination) -> Unit)? = null,
+    platformContent: (@Composable (SharedSettingsDestination) -> Unit)? = null,
 ) {
     val page = remember(model, destination) { model.page(destination) }
-    val searchResults = remember(model, query) { model.searchResults(query) }
+    val resolver = LocalSharedStringResolver.current
+    val searchResults = remember(model, query, resolver) { model.searchResults(query, resolver::sharedText) }
 
     fun navigateTo(next: SharedSettingsDestination) {
         onQueryChange("")
@@ -189,11 +190,10 @@ fun SharedSettingsHub(
     // page composed while it animates out, and that page must render its own controls, not the
     // incoming page's.
     val detailContent: @Composable (SharedSettingsPageModel) -> Unit = { detailPage ->
-        if (formatContent != null && detailPage.destination in setOf(
-                SharedSettingsDestination.CHARACTER, SharedSettingsDestination.PARAGRAPH,
-                SharedSettingsDestination.READING_THEMES
-            )) {
-            formatContent(detailPage.destination)
+        if (platformContent != null && detailPage.destination != SharedSettingsDestination.PDF_APPEARANCE_DEFAULTS) {
+            androidx.compose.runtime.CompositionLocalProvider(LocalSettingsPage provides true) {
+                platformContent(detailPage.destination)
+            }
         } else SettingsDetailPage(
             page = detailPage,
             settings = readerDefaultSettings,
@@ -1184,7 +1184,9 @@ internal fun SharedSettingsDestination.iconForSettingsDestination(): ImageVector
         SharedSettingsDestination.READING_THEMES -> SharedReaderIcons.Palette
         SharedSettingsDestination.EPUB_TEXT -> Icons.AutoMirrored.Filled.MenuBook
         SharedSettingsDestination.PDF_COMICS -> Icons.Default.Description
+        SharedSettingsDestination.APP_COLORS,
         SharedSettingsDestination.APP_LIBRARY -> Icons.Default.Palette
+        SharedSettingsDestination.VOICE_SPEECH,
         SharedSettingsDestination.TTS_AI -> Icons.Default.GraphicEq
         SharedSettingsDestination.SYNC_ACCOUNT -> Icons.Default.Sync
         SharedSettingsDestination.STORAGE_PRIVACY -> Icons.Default.Policy

@@ -163,11 +163,11 @@ fun SharedPerceptionLinesSheet(
     var showColorPicker by remember { mutableStateOf(false) }
     val dark = MaterialTheme.colorScheme.surface.luminance() < 0.5f
 
-    ModalBottomSheet(onDismissRequest = onDismiss, sheetState = sheetState) {
+    SettingsSurface(onDismiss, sheetState) {
         Column(
             modifier = Modifier
                 .fillMaxWidth()
-                .verticalScroll(rememberScrollState())
+                .settingsScroll()
                 .padding(horizontal = 24.dp)
                 .padding(bottom = 32.dp),
             verticalArrangement = Arrangement.spacedBy(16.dp)
@@ -185,7 +185,7 @@ fun SharedPerceptionLinesSheet(
                     ) {
                         Text(labels.reset)
                     }
-                    TextButton(onClick = onDismiss) { Text(labels.done) }
+                    if (!LocalSettingsPage.current) TextButton(onClick = onDismiss) { Text(labels.done) }
                 }
             }
             HorizontalDivider()

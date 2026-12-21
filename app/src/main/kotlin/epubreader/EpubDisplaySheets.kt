@@ -18,9 +18,10 @@ import io.github.fpqc.doxa.shared.ui.SharedPerceptionLinesSheet
 @Composable
 internal fun EpubDisplaySheets(
     prefs: EpubReaderReadingPrefsState, paginated: Boolean, sliderVisible: Boolean, onClose: (() -> Unit)? = null,
+    page: io.github.fpqc.doxa.shared.SharedSettingsDestination? = null,
     toggleSlider: () -> Unit,
 ) {
-    if (prefs.showVisualOptionsSheet || prefs.showSpreadSettings || prefs.showScreenOrientationSheet) {
+    if (page == io.github.fpqc.doxa.shared.SharedSettingsDestination.VISUAL_OPTIONS || prefs.showVisualOptionsSheet || prefs.showSpreadSettings || prefs.showScreenOrientationSheet) {
         VisualOptionsSheet(
             sliderVisible = sliderVisible,
             onSliderChange = { if (it != sliderVisible) toggleSlider() },
@@ -54,7 +55,7 @@ internal fun EpubDisplaySheets(
         )
     }
 
-    if (prefs.showPerceptionLinesSheet) {
+    if (page == io.github.fpqc.doxa.shared.SharedSettingsDestination.PERCEPTION_LINES || prefs.showPerceptionLinesSheet) {
         SharedPerceptionLinesSheet(
             settings = prefs.perceptionLines,
             onSettingsChange = prefs::changePerceptionLines,
@@ -78,15 +79,18 @@ internal fun ReaderGestures(
     paged: Boolean, tap: Boolean, volume: Boolean,
     setTap: (Boolean) -> Unit, setVolume: (Boolean) -> Unit, close: () -> Unit
 ) {
-    AlertDialog(onDismissRequest = close,
+    val inline = io.github.fpqc.doxa.shared.ui.LocalSettingsPage.current
+    val switches: @Composable () -> Unit = {
+        Column {
+            if (paged || inline) ReaderPreferenceSwitch(R.string.menu_tap_to_turn_pages, tap, setTap)
+            ReaderPreferenceSwitch(if (paged) R.string.menu_volume_button_page_turn else R.string.menu_volume_button_scrolling,
+                volume, setVolume)
+        }
+    }
+    if (inline) switches()
+    else AlertDialog(onDismissRequest = close,
         title = { Text(stringResource(R.string.reader_gestures)) },
-        text = {
-            Column {
-                if (paged) ReaderPreferenceSwitch(R.string.menu_tap_to_turn_pages, tap, setTap)
-                ReaderPreferenceSwitch(if (paged) R.string.menu_volume_button_page_turn else R.string.menu_volume_button_scrolling,
-                    volume, setVolume)
-            }
-        },
+        text = switches,
         confirmButton = { TextButton(close) { Text(stringResource(R.string.action_close)) } })
 }
 

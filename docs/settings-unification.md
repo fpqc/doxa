@@ -4,9 +4,15 @@
 
 Original Android inventory at `6944e431`. The implemented checkpoints below take precedence over the remaining proposals. The inventory covers user choices and commands, including the ones accessible only inside a book. File contents, credentials, positions, caches, migration flags and transient dialog state are outside the catalogue.
 
+## Searchable Android settings
+
+The unified catalog indexes individual control labels under reachable pages. Search uses translated labels and English fallbacks. Settings owns navigation and scrolling. Reader shortcuts keep their modal presentation and share the controls and preference writers. The main speech page exposes paragraph grouping directly. The compact picker keeps Advanced. See [Voice and speech](voice-and-speech.md) for playback behavior and the design audit.
+
+OSS Debug and architecture verification passed. The targeted suites passed 107 host checks. Pixel Test #1846 compared installed speech engine catalogs. Pixel Test #1848 passed 13 settings tests including paragraph search, speech controls, the inline reader pages and the rule editor. These checks did not audition speech or measure live audio handoff.
+
 ## Implemented reader controls
 
-Aa opens Character, Paragraph and Reading themes at the last visited tab. New books start in local scope. The drawer enters from the selected bar or from the right for a shade tile, with the handle on the free edge. The main Settings hierarchy remains a proposal. No catalogue reset yet.
+Aa opens Character, Paragraph and Reading themes at the last visited tab. New books start in local scope. The drawer enters from the selected bar or from the right for a shade tile, with the handle on the free edge. The settings guide describes the current hierarchy.
 
 Replacements uses the same drawer edges. Each tab edits one scope at a time. Prefer local rules for book-specific names. Reserve global rules for consistent library-wide problems, such as a speech engine mishandling a symbol. Confirm global saves by default. A reader can turn off confirmations when saving and restore them in either global list. Old per-title exclusions no longer suppress global rules. A book can still disable its own local rules.
 
