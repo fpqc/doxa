@@ -7,6 +7,7 @@ import android.view.inspector.WindowInspector
 import androidx.compose.ui.test.assertIsDisplayed
 import androidx.compose.ui.test.click
 import androidx.compose.ui.test.hasSetTextAction
+import androidx.compose.ui.test.isDisplayed
 import androidx.compose.ui.test.junit4.ComposeTestRule
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performTextInput
@@ -43,6 +44,6 @@ internal fun ComposeTestRule.editAnnotation(draft: String, action: String) {
         WindowInspector.getGlobalWindowViews().first { it.hasWindowFocus() }
             .windowInsetsController?.hide(ime)
     }
-    waitUntil(6_000) { keyboardTop() == null }
-    onNodeWithText(action).assertIsDisplayed()
+    // Window insets can clear before the sheet finishes settling back into place.
+    waitUntil(6_000) { keyboardTop() == null && onNodeWithText(action).isDisplayed() }
 }
