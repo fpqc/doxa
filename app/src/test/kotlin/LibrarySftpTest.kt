@@ -22,6 +22,14 @@ class LibrarySftpTest {
         assertFalse(CollectionOptions(storage = LibraryTransfer.UPLOAD).matches(book))
     }
 
+    @Test fun changedContentRetainsRowIdentityButRequiresNewVerification() {
+        val replacement = remote.copy(id = "b".repeat(64))
+        val updated = catalog.copy(books = mapOf(remote.id to replacement), verified = mapOf(remote.id to remote.id))
+        assertEquals(remote.id, updated.merge(emptyList()).single().bookId)
+        assertTrue(updated.syncedIds().isEmpty())
+        assertEquals(setOf(remote.id), updated.copy(verified = mapOf(remote.id to replacement.id)).syncedIds())
+    }
+
     @Test fun existingIdsKeepLocalReadingStateAndRequireVerification() {
         val matching = local.copy(bookId = remote.id)
         assertSame(matching, catalog.merge(listOf(matching)).single())

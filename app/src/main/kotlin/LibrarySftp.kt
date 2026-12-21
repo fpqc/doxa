@@ -34,21 +34,26 @@ internal data class SftpCatalog(
     val books: Map<String, RemoteBook> = emptyMap(),
     val verified: Map<String, String> = emptyMap(),
     val autoSince: Long? = null,
+    val libraryId: String? = null,
+    val legacy: Boolean = false,
 ) {
-    fun syncedIds() = verified.filterValues { it in books }.keys
+    fun syncedIds(): Set<String> {
+        val revisions = books.values.mapTo(hashSetOf()) { it.id }
+        return verified.filterValues { it in revisions }.keys
+    }
     fun merge(local: List<RecentFileItem>): List<RecentFileItem> {
         if (books.isEmpty()) return local
         val known = local.mapTo(mutableSetOf()) { it.bookId }
         val mapped = verified.filterKeys { it in known }.values.toSet()
-        return local + books.values.mapNotNull {
-            if (it.id in known || it.id in mapped) null else it.row()
+        return local + books.mapNotNull { (key, book) ->
+            if (key in known || book.id in mapped) null else book.row(key)
         }
     }
 }
 
-private fun RemoteBook.row(): RecentFileItem? {
+private fun RemoteBook.row(key: String): RecentFileItem? {
     val type = ANDROID_READABLE_FILE_TYPES.find { it.name == format } ?: return null
-    return RecentFileItem(id, null, type, name, 0L, title = title, author = author,
+    return RecentFileItem(key, null, type, name, 0L, title = title, author = author,
         fileSize = size, isRecent = false, isAvailable = false)
 }
 
@@ -93,6 +98,7 @@ internal class LibrarySftp(
 
     // The UI serializes tasks. Keep the authenticated transport across adjacent requests.
     private var connection: SftpConnection? = null
+    private var cache: CatalogCache? = null
     private var idle: Job? = null
 
     private suspend fun disconnect() {
@@ -108,7 +114,8 @@ internal class LibrarySftp(
         disconnect()
         return withContext(Dispatchers.IO) {
             // Retain ownership even if cancellation races the return to Main.
-            target.client(secret).open().also { connection = it }
+            val state = cache ?: CatalogCache(catalog.value.libraryId).also { cache = it }
+            target.client(secret).open(state).also { connection = it }
         }
     }
 
@@ -165,6 +172,7 @@ internal class LibrarySftp(
     fun forget() = runTask {
         save(SftpCatalog())
         disconnect()
+        cache = null
         password = null
         connected = false
         cancelRequest()
@@ -187,11 +195,29 @@ internal class LibrarySftp(
             return@runTask
         }
         require(target.fingerprint != null)
-        save(old.copy(destination = target, books = list.associateBy { it.id }))
+        updateCatalog(target, list)
         password = secret
         connected = true
         setup = false
         if (pending.isEmpty()) uploadNew()
+    }
+
+    private suspend fun updateCatalog(target: SftpDestination, list: List<RemoteBook>) {
+        val server = checkNotNull(connection)
+        val old = catalog.value
+        val next = withContext(Dispatchers.Default) {
+            val keys = server.rowKeys()
+            old.copy(destination = target, books = list.associateBy { keys[it.id] ?: it.id },
+                libraryId = server.libraryId, legacy = server.legacy).takeUnless { it == old }
+        }
+        if (next != null) save(next)
+    }
+
+    fun migrate() = runTask {
+        val target = catalog.value.destination
+        val server = session(target, checkNotNull(password))
+        server.migrate(context.cacheDir)
+        updateCatalog(target, server.catalog())
     }
 
     fun refresh() {
@@ -303,7 +329,8 @@ internal class LibrarySftp(
             withContext(NonCancellable + Dispatchers.Main.immediate) {
                 commits.withLock {
                     val latest = catalog.value
-                    save(latest.copy(books = latest.books + (remote.id to remote),
+                    val rowKey = if (item.isAvailable) server.rowKeys()[remote.id] ?: remote.id else id
+                    save(latest.copy(libraryId = server.libraryId, legacy = server.legacy, books = latest.books + (rowKey to remote),
                         verified = latest.verified + (id to remote.id)))
                 }
                 progress.remove(id)

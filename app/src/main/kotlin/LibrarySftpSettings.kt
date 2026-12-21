@@ -27,6 +27,17 @@ internal fun SftpSettings(sync: LibrarySftp) {
         Button({ sync.refresh() }, Modifier.fillMaxWidth(), enabled = !sync.busy) {
             Text(if (sync.connected) "Refresh catalog" else "Connect to SFTP")
         }
+        if (sync.connected && catalog.legacy) {
+            var confirm by remember { mutableStateOf(false) }
+            TextButton({ confirm = true }, enabled = !sync.busy) { Text("Upgrade remote catalog") }
+            if (confirm) AlertDialog(
+                onDismissRequest = { confirm = false },
+                title = { Text("Upgrade remote catalog?") },
+                text = { Text("Pause other writers first. Doxa will download and re-upload each book to a new folder. Allow space for a second copy on the server and one book on this device. Older clients will keep using the original folder. Changes there won’t sync to the new catalog.") },
+                confirmButton = { TextButton({ confirm = false; sync.migrate() }) { Text("Upgrade") } },
+                dismissButton = { TextButton({ confirm = false }) { Text("Cancel") } },
+            )
+        }
         if (server.fingerprint != null) {
             Row(verticalAlignment = Alignment.CenterVertically) {
                 Column(Modifier.weight(1f).padding(end = 12.dp)) {
