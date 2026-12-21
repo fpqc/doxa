@@ -203,6 +203,62 @@ class SftpConnection internal constructor(
         batch.withLock { channels.first().migrate(temp) }
     }
 
+    /** Return true only for a complete stream. Retry interrupted reads via SFTP once. */
+    suspend fun <T> downloadBatch(
+        items: List<T>, books: List<RemoteBook>, mode: BulkDownload,
+        consume: suspend (RemoteLibrary, T) -> Unit,
+    ): Boolean {
+        val done = BooleanArray(items.size)
+        try {
+            if (stream(items.indices.toList(), books, mode) { worker, i ->
+                    consume(worker, items[i])
+                    done[i] = true
+                }) return true
+        } catch (e: IOException) {
+            currentCoroutineContext().ensureActive()
+            if (e is LibraryConflict || done.all { it } || e !is EOFException && connected) throw e
+            withContext(Dispatchers.IO) {
+                batch.withLock {
+                    reconnect()
+                    checked = false
+                }
+            }
+        }
+        transfer(items.filterIndexed { i, _ -> !done[i] }, true, consume)
+        return false
+    }
+
+    internal suspend fun <T> stream(
+        items: List<T>, books: List<RemoteBook>, mode: BulkDownload,
+        consume: suspend (RemoteLibrary, T) -> Unit,
+    ): Boolean = withContext(Dispatchers.IO) {
+        batch.withLock {
+            require(items.size == books.size)
+            if (items.size < 2 || mode == BulkDownload.SFTP) return@withLock false
+            if (!checked) {
+                channels.first().indexed()
+                checked = true
+            }
+            val descriptor = index.descriptor ?: return@withLock false
+            val known = checkNotNull(index.current).records.mapNotNull { it.book }.toHashSet()
+            if (!known.containsAll(books)) throw LibraryConflict()
+            if (mode == BulkDownload.PACK) {
+                val reader = session.openChannel("sftp") as ChannelSftp
+                try {
+                    reader.bulkRequests = 64
+                    reader.connect(TIMEOUT)
+                    reader.cd(folder)
+                    return@withLock reader.streamPack(books, primary) { library, i -> consume(library, items[i]) }
+                } finally {
+                    reader.disconnect()
+                }
+            }
+            session.streamBooks(folder, descriptor, books, mode, primary) { library, i ->
+                consume(library, items[i])
+            }
+        }
+    }
+
     suspend fun <T> transfer(
         items: List<T>,
         parallelDownloads: Boolean,
@@ -418,15 +474,23 @@ private class SftpFiles(private val channel: ChannelSftp, private val index: Rem
             if (!exists(root) || !exists(dir) || read(dir) != book) throw LibraryConflict()
             "$dir/content"
         }
-        val stage = File.createTempFile("doxa-", ".part", destination.absoluteFile.parentFile)
-        try {
-            channel.get(path).use { input ->
-                stage.outputStream().use { verify(input, it, book, progress) }
-            }
-            Files.move(stage.toPath(), destination.toPath(), ATOMIC_MOVE)
-        } finally {
-            stage.delete()
+        channel.get(path).use { input ->
+            publishDownload(destination, book, progress, input) { input.close() }
         }
+    }
+}
+
+internal fun publishDownload(
+    destination: File, book: RemoteBook, progress: (Long) -> Unit, input: InputStream,
+    finish: () -> Unit = {},
+) {
+    val stage = File.createTempFile("doxa-", ".part", destination.absoluteFile.parentFile)
+    try {
+        stage.outputStream().use { verify(input, it, book, progress) }
+        finish()
+        Files.move(stage.toPath(), destination.toPath(), ATOMIC_MOVE)
+    } finally {
+        stage.delete()
     }
 }
 

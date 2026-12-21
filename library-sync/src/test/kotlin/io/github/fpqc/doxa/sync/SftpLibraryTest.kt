@@ -140,6 +140,41 @@ class SftpLibraryTest {
                 }
                 val books = it.catalog()
                 assertEquals(data.keys, books.toSet())
+                val dir = root.resolve("doxa-v2/packs").apply { mkdir() }
+                val packed = java.io.ByteArrayOutputStream()
+                val index = java.io.ByteArrayOutputStream()
+                java.io.DataOutputStream(index).use { output ->
+                    for (b in books) {
+                        output.write(MessageDigest.getInstance("SHA-256").digest(data.getValue(b)))
+                        output.writeLong(packed.size().toLong())
+                        output.writeLong(b.size)
+                        packed.write(data.getValue(b))
+                    }
+                }
+                val key = MessageDigest.getInstance("SHA-256").digest(index.toByteArray()).hexDigest()
+                dir.resolve("$key.pack").writeBytes(packed.toByteArray())
+                dir.resolve("$key.idx").writeBytes(index.toByteArray())
+                val subset = listOf(books.last(), books[1], books[2])
+                val read = mutableListOf<RemoteBook>()
+                assertTrue(it.stream(subset, subset, BulkDownload.PACK) { worker, b ->
+                    val target = temp.newFile()
+                    worker.download(b, target) {}
+                    assertArrayEquals(data.getValue(b), target.readBytes())
+                    read.add(b)
+                })
+                assertEquals(subset.toSet(), read.toSet())
+                val completedOnce = java.util.concurrent.ConcurrentHashMap.newKeySet<RemoteBook>()
+                var cut = true
+                assertFalse(it.downloadBatch(subset, subset, BulkDownload.PACK) { worker, b ->
+                    if (cut && completedOnce.isNotEmpty()) {
+                        cut = false
+                        throw java.io.EOFException()
+                    }
+                    worker.download(b, temp.newFile()) {}
+                    assertTrue(completedOnce.add(b))
+                })
+                assertEquals(subset.toSet(), completedOnce)
+                assertFalse(it.stream(books, books, BulkDownload.TAR) { _, _ -> fail("No SSH exec") })
                 val active = java.util.concurrent.ConcurrentHashMap.newKeySet<RemoteLibrary>()
                 val peak = AtomicInteger()
                 it.transfer(books, true) { worker, book ->
@@ -152,7 +187,7 @@ class SftpLibraryTest {
                     active.remove(worker)
                 }
                 assertTrue(peak.get() in 2..6)
-                assertEquals(1, logins.get())
+                assertEquals(2, logins.get())
                 assertTrue(active.isEmpty())
                 assertEquals(books.toSet(), it.catalog().toSet())
 
@@ -181,7 +216,7 @@ class SftpLibraryTest {
                     assertTrue(completed.add(book))
                 }
                 assertEquals(data.keys, completed)
-                assertEquals(2, logins.get())
+                assertEquals(3, logins.get())
             }
             assertFalse(connection.connected)
 
@@ -206,7 +241,7 @@ class SftpLibraryTest {
                     worker.download(book, temp.root.resolve(book.name)) {}
                 }
                 assertEquals(1, workers.size)
-                assertTrue(logins.get() in 5..6)
+                assertTrue(logins.get() in 6..7)
             }
         } finally {
             server.stop(true)
