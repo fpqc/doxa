@@ -4,7 +4,7 @@
 
 1. Android targets. **doxa-oss** stays the default. **doxa-libre** has its own application ID and excludes the OSS sources. Both use the free feature policy. The shared legacy cloud adapter is inert. Both debug manifests, resource sets, generated edition IDs and the architecture gate passed.
 2. SFTP for both online editions. Test against a disposable loopback server.
-   * Phases 2.5.1 and 2.5.2 ship persistent connections, pipelining and the portable catalog. Phase 2.5.3 remains proposed.
+   * Phases 2.5.1 and 2.5.2 ship persistent connections, pipelining and the portable catalog. Phase 2.5.3 adds optional tar downloads and evaluates indexed packs.
 3. Add Google Drive to OSS only. Keep its provider, authentication and dependencies in the OSS source set.
 
 ### SFTP transport
@@ -99,9 +99,41 @@ Both debug editions, their ARM native libraries, the architecture check and nine
 
 ### 2.5.3 Small objects and optional bulk streaming
 
-Evaluate immutable packs plus offset/length indexes for covers, annotations and other small objects. Coalesce nearby reads and compare overfetch against saved round trips. Compress catalog and text metadata with Zstandard. Leave already compressed EPUBs, comics and images uncompressed by default.
+#### Opt-in archive transport
 
-Consider optional SSH exec tar streaming only if the measurements justify it. SFTP alone does not provide server-side archiving. Keep the ordinary SFTP path usable on shell-restricted hosts. Require explicit capability checks and user opt-in. Stream only requested content IDs, never interpolate arbitrary names into shell commands, reject unexpected paths, links, sizes or members and verify each file before publishing it. Avoid temporary archives at either end. Benchmark plain tar against compressed tar on representative content before enabling gzip.
+For a connected v2 library, turn on **Use tar for bulk downloads** under Library settings → Synchronization. SFTP remains the default for both editions. Only selections containing two or more remote downloads use tar. Uploads, single downloads and legacy libraries retain their existing paths. SSH exec requires a trusted account with shell access, the same absolute directory as SFTP and a compatible tar. A probe creates an empty USTAR archive to the null device and checks the library descriptor against the pinned SFTP destination. Unsupported exec or tar falls back to ordinary SFTP. A library identity mismatch aborts the request.
+
+Doxa sends a fixed shell command. The absolute directory and the ordered list of digest-derived object paths travel over stdin. No book titles enter the command. The phone streams one file at a time through bounded buffers. It checks the header checksum, regular-file type, path, order, size, padding, end markers and exit status. It verifies each SHA-256 before publishing the staged book. Earlier verified books remain usable after a later failure. On premature EOF or loss of connection during a book, reconnect with the pinned key and use SFTP for unfinished items. A verification conflict is an error. No archive is stored on either end.
+
+#### Pixel 8 Pro Test results
+
+[Reproduction protocol](../library-sync/benchmark/README.md#ssh-bulk-transfer-comparison). Same ordered 500 Gutenberg EPUBs, 122,735,993 bytes, one login and all hashes verified for each accepted run. Timings in seconds include real controller work, in-memory Room and disk-backed preferences. Each row is a single run. The test server translates an allowlisted command to GNU tar 1.35 directly. No SCP client was involved.
+
+| Queue | Method | Added RTT | Proxy cap | Catalog | Transfer |
+| --- | --- | ---: | ---: | ---: | ---: |
+| #1659 | Per-file SFTP control | 100 ms | None | 6.075 | 140.428 |
+| #1676 | Tar over SSH | 100 ms | None | 5.151 | 54.379 |
+| #1675 | Tar over SSH | Direct | None | 1.972 | 53.766 |
+| #1666 | Tar over SSH | 100 ms | 5 MB/s | 5.429 | 53.398 |
+| #1673 | Tar over SSH | 100 ms | 2 MB/s | 4.974 | 74.258 |
+| #1671 | Tar + gzip | 100 ms | 2 MB/s | 5.463 | 72.347 |
+| #1672 | Indexed SFTP pack | 100 ms | 2 MB/s | 4.990 | 75.066 |
+
+The uncapped transfer improved 2.58×, or 2.46× including discovery. The control used the previous build and the same sample. The proxy echo medians were 102.78 and 102.92 ms. The proxy read buffer was reduced from 64 to 16 KiB during diagnosis. Smaller RTT differences between single runs may be noise. Gzip reduced 123,115,520 tar bytes to 117,383,551 (4.66%). The measured saving of 1.91 seconds at 2 MB/s is too small to justify another setting. Gzip and indexed packs are benchmark-only.
+
+Earlier stream attempts encountered a rejected hash, closed streams and SSH remote-window timeouts. The cause of intermittent disconnects remains unresolved. Attempts #1660–1665 and #1667–1670 were discarded. #1674 finished SFTP in 341.725 s at 2 MB/s after reconnecting and switching to serial recovery. Exclude it from the clean comparison. #1677 switched from packed reads to SFTP and correctly failed the benchmark's mode check. No clean uncapped pack result or WSL-to-phone result was obtained. Both debug editions built, ARM native libraries were present, the architecture check and eleven focused tests passed. The switch was exercised through the controller, not UI automation.
+
+#### Storage and transport controls
+
+In #1679, a direct tar transfer took 52.737 s. The 500 catalog saves occupied 24.666 s (including 10.912 s in preference commits), and library lookups and inserts took 16.357 s. These calls were sequential in the tar path and accounted for 77.8% of elapsed time. Thermal status peaked at zero during one-second sampling. A separate check reported 19 GiB free. These observations support batching local persistence as the next experiment. They do not identify the cause of a network stall.
+
+Windows reported USB High Speed with SuperSpeed capability. #1681 and #1682 sent 122,735,993 deterministic bytes from RAM directly through the USB tunnel with no simulated delay or bandwidth cap. The standalone phone sink hashed the bytes without creating books. TCP took 4.792 s for payload (4.801 s overall) and bare JSch took 4.358 s (4.656 s overall). Both digests matched. The tests establish headroom on this cable. They are single samples, not a comparison of encryption costs.
+
+#### Indexed storage experiment
+
+The read-only experiment stores one raw immutable blob and a 24,000-byte index. Each record is a 32-byte content digest, big-endian 64-bit offset and 64-bit length. The SHA-256 of the index names both files. Validate offsets against the blob size and coalesce adjacent requested entries. Verify each book against the catalog before publication. The experiment assumes a single pack and does not replace loose objects or implement writer coordination or reclamation.
+
+Warm host reads of all books (median of five, no hashing) took 194.0 ms loose versus 94.1 ms packed on NTFS, and 45.2 ms loose versus 72.1 ms packed on WSL ext4. Treat those as exploratory measurements. The systems used different storage paths, caches and environments, and a build was in progress. Reading every tenth book needed 11.66 MB in 50 ranges. Merging gaps up to 1 MiB within 4 MiB spans reduced this to 42 reads but fetched 18.02 MB. Keep adjacent-only coalescing for now. Evaluate smaller immutable segments on actual cover and annotation workloads before enabling any automatic pack writer.
 
 ## Target design
 

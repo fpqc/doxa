@@ -2,7 +2,13 @@ package io.github.fpqc.doxa
 
 import android.content.Context
 import android.content.ContextWrapper
+import android.content.SharedPreferences
+import android.os.Build
+import android.os.PowerManager
 import android.os.Bundle
+import java.util.concurrent.atomic.AtomicLong
+import io.github.fpqc.doxa.data.AndroidBookStore
+import io.github.fpqc.doxa.data.RecentFileItem
 import android.os.SystemClock.elapsedRealtime
 import androidx.room.Room
 import androidx.test.platform.app.InstrumentationRegistry
@@ -10,6 +16,7 @@ import io.github.fpqc.doxa.data.AppDatabase
 import io.github.fpqc.doxa.data.RecentFilesRepository
 import io.github.fpqc.doxa.data.getUri
 import io.github.fpqc.doxa.sync.hexDigest
+import io.github.fpqc.doxa.sync.BulkDownload
 import kotlinx.coroutines.*
 import org.junit.Assert.*
 import org.junit.Assume.assumeTrue
@@ -35,21 +42,71 @@ class LibrarySftpBenchmark {
             requireNotNull(args.getString("sftpFingerprint")))
         val root = File(app.cacheDir, "sftp-batch-" + UUID.randomUUID())
         check(root.mkdir())
+        val catalogNanos = AtomicLong()
+        val commitNanos = AtomicLong()
+        val writes = AtomicLong()
+        val dbNanos = AtomicLong()
+        val power = app.getSystemService(PowerManager::class.java)
+        var thermalPeak = -1
         val context = object : ContextWrapper(app) {
             override fun getFilesDir() = root
-            override fun getSharedPreferences(key: String, mode: Int) = app.getSharedPreferences(root.name + key, mode)
+            override fun getSharedPreferences(key: String, mode: Int): SharedPreferences {
+                val prefs = app.getSharedPreferences(root.name + key, mode)
+                if (key != "sftp_library_v1") return prefs
+                return object : SharedPreferences by prefs {
+                    override fun edit(): SharedPreferences.Editor {
+                        val start = System.nanoTime()
+                        val editor = prefs.edit()
+                        return object : SharedPreferences.Editor by editor {
+                            override fun putString(key: String?, value: String?): SharedPreferences.Editor {
+                                editor.putString(key, value)
+                                return this
+                            }
+                            override fun commit(): Boolean {
+                                val before = System.nanoTime()
+                                val result = editor.commit()
+                                val end = System.nanoTime()
+                                commitNanos.addAndGet(end - before)
+                                catalogNanos.addAndGet(end - start)
+                                writes.incrementAndGet()
+                                return result
+                            }
+                        }
+                    }
+                }
+            }
         }
         val db = Room.inMemoryDatabaseBuilder(context, AppDatabase::class.java).build()
         val store = RecentFilesRepository(context, db)
         val scope = CoroutineScope(SupervisorJob() + Dispatchers.Main.immediate)
-        val sync = LibrarySftp(context, store, scope) { error("Batch unexpectedly opened a book") }
+        val timedStore = object : AndroidBookStore by store {
+            override suspend fun addRecentFile(item: RecentFileItem) {
+                val start = System.nanoTime()
+                store.addRecentFile(item)
+                dbNanos.addAndGet(System.nanoTime() - start)
+            }
+            override suspend fun getFileByBookId(bookId: String): RecentFileItem? {
+                val start = System.nanoTime()
+                return store.getFileByBookId(bookId).also { dbNanos.addAndGet(System.nanoTime() - start) }
+            }
+        }
+        val sync = LibrarySftp(context, timedStore, scope) { error("Batch unexpectedly opened a book") }
         fun report(text: String) {
             runner.sendStatus(2, Bundle().apply { putString("stream", "\n$text\n") })
         }
         suspend fun measure(action: () -> Unit) = withContext(Dispatchers.Main) {
             val start = elapsedRealtime()
             action()
-            withTimeout(3_500_000L) { while (sync.busy) delay(25) }
+            withTimeout(3_500_000L) {
+                var sampleAt = start
+                while (sync.busy) {
+                    if (Build.VERSION.SDK_INT >= 29 && elapsedRealtime() >= sampleAt) {
+                        thermalPeak = maxOf(thermalPeak, power.currentThermalStatus)
+                        sampleAt = elapsedRealtime() + 1000
+                    }
+                    delay(25)
+                }
+            }
             val duration = elapsedRealtime() - start
             sync.failure?.let { throw AssertionError("Verified ${sync.catalog.value.verified.size} books", it) }
             assertNull(sync.message)
@@ -73,7 +130,18 @@ class LibrarySftpBenchmark {
                     report("refreshMs=$refreshMs verified=$count")
                     return@runBlocking
                 }
+                val mode = BulkDownload.valueOf(args.getString("transferMode") ?: "SFTP")
+                if (mode != BulkDownload.SFTP) measure { sync.bulkDownload(mode) }
+                catalogNanos.set(0)
+                commitNanos.set(0)
+                dbNanos.set(0)
+                writes.set(0)
+                thermalPeak = -1
                 val transferMs = measure { sync.request(batch) }
+                report("thermalPeak=$thermalPeak saves=${writes.get()} catalogSaveMs=${catalogNanos.get()/1000000} " +
+                    "commitMs=${commitNanos.get()/1000000} dbMs=${dbNanos.get()/1000000}")
+                assertEquals(mode != BulkDownload.SFTP, sync.usedArchive)
+                report("mode=$mode")
                 assertEquals(rows.keys, sync.catalog.value.syncedIds())
                 var bytes = 0L
                 for (id in expected) {

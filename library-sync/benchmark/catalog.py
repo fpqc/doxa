@@ -8,7 +8,8 @@ import subprocess
 import sys
 import uuid
 
-source, target, jar, java = map(Path, sys.argv[1:])
+batch_only = sys.argv[5:] == ['--batch-only']
+source, target, jar, java = map(Path, sys.argv[1:5])
 books = sorted((source / "epub").glob("pg*.epub"), key=lambda p: (p.stat().st_size, p.name))
 assert 500 <= len(books) <= 20000
 target.mkdir(parents=True, exist_ok=False)
@@ -41,6 +42,8 @@ def entry(n, key, size):
 selected = {(2*i+1)*len(books)//1000 for i in range(500)}
 small, full = [], []
 for i, p in enumerate(books):
+    if batch_only and i not in selected:
+        continue
     n = p.stem[2:]
     data = p.read_bytes()
     key = hashlib.sha256(data).hexdigest()
@@ -53,6 +56,8 @@ for i, p in enumerate(books):
         small.append(dict(id=key, name=p.name, title=p.stem, author="Project Gutenberg", format="EPUB", size=len(data)))
 assert len(set(b["id"] for b in full)) == len(full)
 fixture("batch", small)
+if batch_only:
+    sys.exit(0)
 fixture("full", full)
 for n in list(catalog)[:20000-len(full)]:
     full.append(entry(n, hashlib.sha256(("placeholder:"+n).encode()).hexdigest(), 1))
