@@ -201,11 +201,7 @@ internal fun CloudLibrarySettings() {
     Column(Modifier.padding(horizontal = 20.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
         Text(stringResource(R.string.cloud_library_pending), color = MaterialTheme.colorScheme.primary)
         val demo = LocalCloudLibraryDemo.current
-        OutlinedButton(notice, Modifier.fillMaxWidth()) {
-            Icon(Icons.Default.Cloud, null)
-            Spacer(Modifier.width(8.dp))
-            Text("Add cloud library")
-        }
+        CloudProviderOptions(notice)
         Text("Storage policy", style = MaterialTheme.typography.titleMedium)
         for (mode in listOf("On demand", "Keep offline", "Mirror")) {
             Row(

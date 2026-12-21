@@ -97,7 +97,7 @@ class CloudLibraryDemoTest {
                 MaterialTheme {
                     UnifiedLibraryTopBar(
                         section = UnifiedLibrarySection.HOME, selectedShelf = null,
-                        onAddClick = {}, onBackFromShelf = {}, uiState = ReaderScreenState(),
+                        onBackFromShelf = {}, uiState = ReaderScreenState(),
                         onAccountClick = { accounts++ }, searchQuery = null, onSearchQueryChange = {},
                     )
                 }

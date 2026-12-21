@@ -65,6 +65,40 @@ internal fun LibraryBottomArea(miniPlayer: @Composable () -> Unit, actions: @Com
     }
 }
 
+@OptIn(ExperimentalMaterial3Api::class)
+@Composable
+internal fun CloudLibraryButton() {
+    val service = LocalSftp.current
+    val connected = service?.connected == true
+    val focus = androidx.compose.ui.platform.LocalFocusManager.current
+    var show by rememberSaveable { mutableStateOf(false) }
+    IconButton(onClick = {
+        focus.clearFocus()
+        show = true
+    }) {
+        if (connected) Icon(Icons.Default.Cloud, stringResource(R.string.cloud_library_connected),
+            tint = MaterialTheme.colorScheme.primary)
+        else Icon(painterResource(R.drawable.cloud_off), stringResource(R.string.cloud_library_disconnected),
+            tint = MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = .72f))
+    }
+    if (show) ModalBottomSheet(
+        onDismissRequest = { show = false },
+        sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true),
+    ) {
+        Column(Modifier.verticalScroll(rememberScrollState()).padding(bottom = 16.dp)) {
+            val configured = service?.catalog?.collectAsState()?.value?.destination?.fingerprint != null
+            Text(stringResource(if (configured) R.string.cloud_library_title else R.string.cloud_provider_connect),
+                Modifier.padding(horizontal = 20.dp, vertical = 8.dp), style = MaterialTheme.typography.titleLarge)
+            if (!configured && service == null) {
+                val notice = rememberCloudLibraryNotice()
+                Column(Modifier.padding(horizontal = 20.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
+                    CloudProviderOptions(notice)
+                }
+            } else CloudLibrarySettings()
+        }
+    }
+}
+
 private enum class Panel { MORE, SETTINGS, EDITOR, CLOUD_LIBRARY }
 
 @Composable

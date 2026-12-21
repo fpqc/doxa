@@ -3,7 +3,7 @@ package io.github.fpqc.doxa
 import androidx.compose.foundation.layout.*
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.testTag
-import androidx.compose.material3.Scaffold
+import io.github.fpqc.doxa.shared.ui.SharedAndroidUnifiedScaffold
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.mutableStateOf
@@ -37,11 +37,14 @@ class LibraryNavigationUiTest {
         var imports = 0
         compose.setContent {
             MaterialTheme {
-                Scaffold(
+                SharedAndroidUnifiedScaffold(
+                    section = UnifiedLibrarySection.LIBRARY, showingShelf = false,
+                    importDescription = "Import files", addAudiobookDescription = "Add", newShelfLabel = "Shelf",
+                    onImport = { imports++ }, onAddAudiobook = {}, onNewShelf = {},
                     topBar = {
                         UnifiedLibraryTopBar(
                             section = UnifiedLibrarySection.LIBRARY, selectedShelf = null,
-                            onAddClick = { imports++ }, onBackFromShelf = {}, uiState = ReaderScreenState(),
+                            onBackFromShelf = {}, uiState = ReaderScreenState(),
                             onAccountClick = {}, searchQuery = "", onSearchQueryChange = {},
                         )
                     },
@@ -55,17 +58,23 @@ class LibraryNavigationUiTest {
                             LibraryNavigationContent(section.value, null, {}, {}) {}
                         }
                     },
-                ) { padding ->
-                    Box(Modifier.fillMaxSize().padding(padding).testTag("books"))
-                }
+                    sectionContent = { _, padding ->
+                        Box(Modifier.fillMaxSize().padding(padding).testTag("books"))
+                    },
+                )
             }
         }
         val add = compose.onNodeWithContentDescription("Import files").assertIsDisplayed().performClick()
         compose.runOnIdle { assertEquals(1, imports) }
         val books = compose.onNodeWithTag("books").getUnclippedBoundsInRoot()
         val player = compose.onNodeWithTag("AudiobookMiniPlayer").getUnclippedBoundsInRoot()
-        check(add.getUnclippedBoundsInRoot().bottom <= books.top)
+        check(add.getUnclippedBoundsInRoot().top >= books.top)
         check(books.bottom <= player.top)
+        check(add.getUnclippedBoundsInRoot().bottom <= player.top)
+        compose.onNodeWithContentDescription("Cloud Library, disconnected").performClick()
+        compose.onNodeWithText("Connect cloud provider").assertIsDisplayed()
+        compose.onNodeWithText("SFTP").assertIsEnabled()
+        compose.onNodeWithText("Calibre · Coming soon").performScrollTo().assertIsNotEnabled()
         check(player.bottom <= compose.onNodeWithText("Home").getUnclippedBoundsInRoot().top)
     }
 

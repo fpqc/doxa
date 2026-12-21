@@ -9,7 +9,8 @@ Android uses the `:cloud-library` module and `io.github.fpqc.doxa.cloudlibrary` 
 1. Android targets. **doxa-oss** stays the default. **doxa-libre** has its own application ID and excludes the OSS sources. Both use the free feature policy. The shared legacy cloud adapter is inert. Both debug manifests, resource sets, generated edition IDs and the architecture gate passed.
 2. SFTP for both online editions. Test against a disposable loopback server.
    * Phases 2.5.1 and 2.5.2 ship persistent connections, pipelining and the portable catalog. Phase 2.5.3 adds optional tar downloads and evaluates indexed packs.
-3. Add Google Drive to OSS only. Keep its provider, authentication and dependencies in the OSS source set.
+3. Plan Calibre alongside SFTP in both editions. Libre (F-Droid) targets SFTP and Calibre. OSS targets both plus Google Drive. Only SFTP is available today.
+4. Add Google Drive to OSS only. Keep its provider, authentication and dependencies in the OSS source set.
 
 ### SFTP transport
 
@@ -19,7 +20,9 @@ The selected absolute folder must exist. New libraries use [v2](#252-remote-cata
 
 ### Android SFTP checkpoint
 
-Open **More → Library settings → Cloud Library** or tap a local book’s upload arrow. Enter a host, port, username and absolute server directory path. The default is `/` in the SFTP account’s namespace. Connecting reads the catalog. The first upload to an empty directory creates `doxa-v2/library.json`, with `catalog/` and `objects/` alongside that descriptor. Check the displayed SHA-256 server key fingerprint against an independent copy before using a password or selecting an SSH private key with an optional passphrase. The app stores the verified server identity, catalog and file bindings locally. Credentials last for the current session. Key authentication never falls back to a password. A key change blocks authentication. Use **Forget server** to remove the binding and cached catalog while keeping local books.
+With no saved connection, the cloud opens **Connect cloud provider** with **SFTP** and disabled **Calibre · Coming soon**. A saved connection opens its settings, including reconnect after session expiry. When multi-cloud support lands, replace the direct settings shortcut with a switcher listing saved libraries first and **Add new** last. That final action reopens the provider picker.
+
+Tap the cloud in any library section or open **More → Library settings → Cloud Library** or tap a local book’s upload arrow. Enter a host, port, username and absolute server directory path. The default is `/` in the SFTP account’s namespace. Connecting reads the catalog. The first upload to an empty directory creates `doxa-v2/library.json`, with `catalog/` and `objects/` alongside that descriptor. Check the displayed SHA-256 server key fingerprint against an independent copy before using a password or selecting an SSH private key with an optional passphrase. The app stores the verified server identity, catalog and file bindings locally. Credentials last for the current session. Key authentication never falls back to a password. A key change blocks authentication. Use **Forget server** to remove the binding and cached catalog while keeping local books.
 
 Connecting or pulling to refresh lists managed books. A title or author search includes those entries before download. Use the Storage filter to select Local only, Cloud only or Downloaded. Tap a remote row to download and open it, or use its arrow to download without opening. Manual uploads work independently of the opt-in setting for future local books. After a restart, reconnect to refresh the catalog and pick up eligible new files. The remote service needs permission to create and rename directories for uploads. It does not need a Doxa-specific daemon.
 

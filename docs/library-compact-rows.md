@@ -105,7 +105,7 @@ Verify a fresh install opens Shelves in one tap. Replace Library, reach it throu
 
 ## Home and Library
 
-Home and Library are separate Android destinations on the customizable bottom bar. Existing saved destinations retain their numeric IDs. Library uses ID 6. Import files is the plus button in the top bar on both screens. Listen and the shelf list use that position for Add audiobook and New shelf.
+Home and Library are separate Android destinations on the customizable bottom bar. Existing saved destinations retain their numeric IDs. Library uses ID 6. Every normal section header opens Cloud Library from a grey slashed cloud while disconnected or a primary-colored cloud while connected. Home and Library have a floating plus button for import. Listen and the shelf list offer Add audiobook and New shelf there. The floating action stays above the mini-player and bottom navigation and disappears during selection.
 
 * **Home** keeps Continue Reading, up to five other recent books and a link to the full Library. Put the last book within a single tap. Hide the card if there is nothing to resume.
 * **Library** opens with search, sort, filters, a view selector and the books. Remove the Continue Reading card and redundant section heading here. Keep import, selection and inside-book search available.

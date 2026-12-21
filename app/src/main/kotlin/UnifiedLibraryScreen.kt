@@ -608,7 +608,7 @@ fun UnifiedLibraryScreen(
                     importDescription = stringResource(R.string.unified_library_import),
                     addAudiobookDescription = stringResource(R.string.listen_add),
                     newShelfLabel = stringResource(R.string.fab_new_shelf),
-                    showFloatingActionButton = false,
+                    showFloatingActionButton = selectedItems.isEmpty(),
                     onImport = importBooks,
                     onAddAudiobook = { showAudiobookAddSheet = true },
                     onNewShelf = viewModel::showCreateShelfDialog,
@@ -800,12 +800,6 @@ fun UnifiedLibraryScreen(
                             UnifiedLibraryTopBar(
                                 section = section,
                                 selectedShelf = selectedShelfId?.takeIf { isViewingShelf }?.let { id -> uiState.shelves.find { it.id == id } },
-                                onAddClick = when (section) {
-                                    UnifiedLibrarySection.HOME, UnifiedLibrarySection.LIBRARY -> importBooks
-                                    UnifiedLibrarySection.AUDIOBOOKS -> { { showAudiobookAddSheet = true } }
-                                    UnifiedLibrarySection.SHELVES -> if (isViewingShelf) null else viewModel::showCreateShelfDialog
-                                    else -> null
-                                },
                                 onBackFromShelf = navigateBack,
                                 titleOverride = if (section == UnifiedLibrarySection.TAGS) {
                                     selectedTagId?.let { id -> uiState.allTags.find { it.id == id }?.name }

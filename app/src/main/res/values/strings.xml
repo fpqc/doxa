@@ -3068,6 +3068,9 @@
     <string name="library_nav_left">Move left</string>
     <string name="library_nav_right">Move right</string>
     <string name="library_nav_defaults">Restore defaults</string>
+    <string name="cloud_provider_connect">Connect cloud provider</string>
+    <string name="cloud_library_connected">Cloud Library, connected</string>
+    <string name="cloud_library_disconnected">Cloud Library, disconnected</string>
     <string name="cloud_library_title">Cloud Library</string>
     <string name="cloud_library_pending">Cloud Library is under construction</string>
 </resources>

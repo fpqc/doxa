@@ -20,19 +20,29 @@ import androidx.compose.ui.text.input.PasswordVisualTransformation
 import androidx.compose.ui.unit.dp
 
 @Composable
+internal fun CloudProviderOptions(onSftp: () -> Unit) {
+    Button(onClick = onSftp, modifier = Modifier.fillMaxWidth()) { Text("SFTP") }
+    OutlinedButton(onClick = {}, modifier = Modifier.fillMaxWidth(), enabled = false) {
+        Text("Calibre · Coming soon")
+    }
+}
+
+@Composable
 internal fun SftpSettings(sftp: LibrarySftp) {
     val catalog by sftp.catalog.collectAsState()
     val server = catalog.destination
     Column(Modifier.padding(horizontal = 20.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
-        Text("SFTP library", style = MaterialTheme.typography.titleMedium)
-        if (server.fingerprint != null) {
-            Text("${server.user}@${server.host}:${server.port}${server.folder}")
-            Text("${catalog.books.size} books · " + if (sftp.connected) "Connected" else "Sign in to refresh")
+        if (server.fingerprint == null) {
+            CloudProviderOptions(sftp::refresh)
+            return@Column
         }
+        Text("SFTP library", style = MaterialTheme.typography.titleMedium)
+        Text("${server.user}@${server.host}:${server.port}${server.folder}")
+        Text("${catalog.books.size} books · " + if (sftp.connected) "Connected" else "Sign in to refresh")
         Text("Browse the catalog and download books on demand. Downloaded books stay on this device.")
         if (sftp.busy) LinearProgressIndicator(Modifier.fillMaxWidth())
         Button({ sftp.refresh() }, Modifier.fillMaxWidth(), enabled = !sftp.busy) {
-            Text(if (sftp.connected) "Refresh catalog" else if (server.fingerprint == null) "Add cloud library" else "Connect to SFTP")
+            Text(if (sftp.connected) "Refresh catalog" else "Connect to SFTP")
         }
         if (catalog.libraryId != null) {
             Row(verticalAlignment = Alignment.CenterVertically) {
@@ -59,16 +69,14 @@ internal fun SftpSettings(sftp: LibrarySftp) {
                 dismissButton = { TextButton({ confirm = false }) { Text("Cancel") } },
             )
         }
-        if (server.fingerprint != null) {
-            Row(verticalAlignment = Alignment.CenterVertically) {
-                Column(Modifier.weight(1f).padding(end = 12.dp)) {
-                    Text("Automatically upload new books")
-                    Text("Upload new imports to this folder when connected.", style = MaterialTheme.typography.bodySmall)
-                }
-                Switch(catalog.autoSince != null, sftp::autoUpload, enabled = !sftp.busy && sftp.connected)
+        Row(verticalAlignment = Alignment.CenterVertically) {
+            Column(Modifier.weight(1f).padding(end = 12.dp)) {
+                Text("Automatically upload new books")
+                Text("Upload new imports to this folder when connected.", style = MaterialTheme.typography.bodySmall)
             }
-            TextButton(sftp::forget, enabled = !sftp.busy) { Text("Forget server and keep local books") }
+            Switch(catalog.autoSince != null, sftp::autoUpload, enabled = !sftp.busy && sftp.connected)
         }
+        TextButton(sftp::forget, enabled = !sftp.busy) { Text("Forget server and keep local books") }
     }
 }
 
