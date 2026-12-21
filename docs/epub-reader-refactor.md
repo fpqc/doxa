@@ -39,7 +39,7 @@ OSS Debug and the architecture check passed. Pixel Test #1834 verified the taper
 
 ## Ebook illustration zoom
 
-Double tapping the center half toggles between 1x and 2.5x about the touch point. Any pinch magnification resets on double tap. The physical viewport records the down position before transformed children see it. Only their ordinary page callbacks defer controls for the system double tap timeout. Links and edge taps keep their own handling.
+Double tapping the center half toggles between 1x and 2.5x about the touch point. Any pinch magnification resets on double tap. The physical viewport records the down position before transformed children see it. Only ordinary center taps defer controls. Both recognition and overview use two thirds of the system double-tap timeout, bounded by the system minimum. Pixel Test #1869 verified the delay with 300 ms and 450 ms configurations (200 ms and 300 ms respectively). The zoom animation remains independent. Links and edge taps keep their own handling.
 
 On Pixel 8 Pro Test, Play Books 2026.11.13.0 enlarged the numbered fixture by 2.5x. Request #1832 measured about 300 ms for each zoom animation. Comparing frame starts relative to the end of each input command suggests roughly 300 ms more waiting for a single tap than a double tap. This is an estimate, not exact touch latency. Doxa OSS Debug and architecture checks passed. Test #1835 passed all five zoom tests including single tap timing, both double tap directions and pinch reset.
 

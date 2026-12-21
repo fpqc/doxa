@@ -14,6 +14,9 @@ import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.layout.LayoutCoordinates
 import androidx.compose.ui.layout.onGloballyPositioned
 import androidx.compose.ui.platform.testTag
+import androidx.compose.ui.platform.LocalViewConfiguration
+import androidx.compose.ui.platform.ViewConfiguration
+import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.ui.test.junit4.createComposeRule
 import androidx.compose.ui.test.click
 import androidx.compose.ui.test.doubleClick
@@ -35,16 +38,22 @@ class EbookZoomTest {
 
     private var ordinaryTaps = 0
 
-    private fun show(reverse: Boolean = false) {
+    private fun show(reverse: Boolean = false, timeout: Long? = null) {
         compose.setContent {
             val taps = rememberEbookTaps { ordinaryTaps++ }
             pager = rememberPagerState { 2 }
-            EpubOverviewPager(
-                pager, Modifier.fillMaxSize().testTag("reader"), reverse,
-                bookmarkCorner = {}, onSelect = null, animationMillis = 0, taps = taps
-            ) { index, _ ->
-                Box(Modifier.fillMaxSize().onGloballyPositioned { if (index == 0) first = it }
-                    .pointerInput(taps) { detectTapGestures(onTap = taps::tap) })
+            val system = LocalViewConfiguration.current
+            val config = if (timeout == null) system else object : ViewConfiguration by system {
+                override val doubleTapTimeoutMillis = requireNotNull(timeout)
+            }
+            CompositionLocalProvider(LocalViewConfiguration provides config) {
+                EpubOverviewPager(
+                    pager, Modifier.fillMaxSize().testTag("reader"), reverse,
+                    bookmarkCorner = {}, onSelect = null, animationMillis = 0, taps = taps
+                ) { index, _ ->
+                    Box(Modifier.fillMaxSize().onGloballyPositioned { if (index == 0) first = it }
+                        .pointerInput(taps) { detectTapGestures(onTap = taps::tap) })
+                }
             }
         }
     }
@@ -81,15 +90,18 @@ class EbookZoomTest {
         assertEquals(0, ordinaryTaps)
     }
 
-    @Test fun onlySingleCenterTapWaitsForDoubleTap() {
-        show()
+    @Test fun onlySingleCenterTapWaitsForDoubleTap() = checkTapWindow(300L, 200L)
+    @Test fun centerTapTracksLongerSystemTimeout() = checkTapWindow(450L, 300L)
+
+    private fun checkTapWindow(systemMillis: Long, expectedMillis: Long) {
+        show(timeout = systemMillis)
         compose.mainClock.autoAdvance = false
         reader.performTouchInput { click(center.copy(x = width * .1f)) }
         compose.runOnIdle { assertEquals(1, ordinaryTaps) }
         reader.performTouchInput { click(center) }
-        compose.mainClock.advanceTimeBy(150)
+        compose.mainClock.advanceTimeBy(expectedMillis - 20, ignoreFrameDuration = true)
         compose.runOnIdle { assertEquals(1, ordinaryTaps) }
-        compose.mainClock.advanceTimeBy(200)
+        compose.mainClock.advanceTimeBy(40, ignoreFrameDuration = true)
         compose.runOnIdle { assertEquals(2, ordinaryTaps) }
     }
 

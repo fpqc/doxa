@@ -49,8 +49,10 @@ internal class CenterTapGesture(private val scope: CoroutineScope) {
     ) {
         val point = down.position
         val center = point.x in width * .25f..width * .75f
+        // Keep the reader responsive while respecting Android's minimum interval between taps.
+        val timeout = (config.doubleTapTimeoutMillis * 2 / 3).coerceAtLeast(config.doubleTapMinTimeMillis)
         val second = pending?.isActive == true &&
-            down.uptimeMillis - firstUp in config.doubleTapMinTimeMillis..config.doubleTapTimeoutMillis &&
+            down.uptimeMillis - firstUp in config.doubleTapMinTimeMillis..timeout &&
             (point - first).getDistance() <= config.touchSlop * 4
         pending?.cancel()
         if (!center) {
@@ -63,7 +65,7 @@ internal class CenterTapGesture(private val scope: CoroutineScope) {
             } else {
                 first = point
                 pending = scope.launch {
-                    delay(config.doubleTapTimeoutMillis)
+                    delay(timeout)
                     taps.showControls()
                 }
             }
