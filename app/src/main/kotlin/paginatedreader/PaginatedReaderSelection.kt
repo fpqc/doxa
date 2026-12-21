@@ -1313,6 +1313,9 @@ internal fun String.readerExternalHrefForDisplay(): String {
 
 internal const val READER_LINK_HIT_SLOP_PX = 2f
 
+internal fun AnnotatedString.hasReaderLinks(): Boolean =
+    hasStringAnnotations("URL", 0, length)
+
 internal fun AnnotatedString.readerUrlAnnotationAtPosition(
     layout: TextLayoutResult,
     position: Offset,

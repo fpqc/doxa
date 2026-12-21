@@ -2748,6 +2748,7 @@ internal fun TextWithEmphasis(
     // A second text input restores colors through native character-level paint
     // spans, which can color an attached mark without recoloring its base.
     val shapingDisplayText = remember(displayText) { displayText.withoutForegroundColorSpans() }
+    val hasLinks = remember(displayText) { displayText.hasReaderLinks() }
     val paintOnlyColorOverlayText = remember(displayText, style.color) {
         displayText.paintOnlyColorOverlayText(baseColor = style.color.takeIf { it.isSpecified } ?: Color.Unspecified)
     }
@@ -3228,7 +3229,7 @@ internal fun TextWithEmphasis(
         .then(registration)
         .then(customDrawer)
         .then(noteBadgeDrawer)
-        .pointerInput(displayText, viewConfiguration.touchSlop) {
+        .then(if (!hasLinks) Modifier else Modifier.pointerInput(displayText, viewConfiguration.touchSlop) {
             awaitEachGesture {
                 awaitReaderLinkTap(
                     source = "TextWithEmphasis:block=${block.blockIndex}",
@@ -3241,7 +3242,7 @@ internal fun TextWithEmphasis(
                     onLinkClick = { latestOnLinkClick.value(it) }
                 )
             }
-        }
+        })
         .pointerInput(userHighlights, displayText) {
             detectTapGestures(
                 onLongPress = { offset ->
@@ -3319,9 +3320,9 @@ internal fun TextWithEmphasis(
                             return@detectTapGestures
                         }
 
-                        val charOffset = layout.getOffsetForPosition(offset)
-                        val url = displayText.readerUrlAnnotationAtPosition(layout, offset)
+                        val url = if (hasLinks) displayText.readerUrlAnnotationAtPosition(layout, offset) else null
                         if (url != null) {
+                            val charOffset = layout.getOffsetForPosition(offset)
                             Timber.tag(TAG_PAGINATED_LINK_DIAG).d(
                                 "detect_tap_link source=TextWithEmphasis:block=${block.blockIndex} " +
                                     "page=$pageIndex charOffset=$charOffset href=${url.readerLinkDiagPreview()}"

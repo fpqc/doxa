@@ -112,6 +112,37 @@ The central 90% of reading screenshots (p1148, p1149 and back) matched pixel for
 
 **Touch variance.** In #1996, summed Activity dispatch for DOWN and UP ranged from 6.25 to 35.57 ms across 24 injected taps. Main-thread CPU time ranged from 6.14 to 34.04 ms. The median elapsed minus CPU time was 0.84 ms (max 1.87 ms). DOWN alone varied from 3.46 to 26.03 ms. The active cache showed similar variation (#1999). A separate scheduler trace (#1998) found seven DOWN events starting Compose touch handling on CPUs 0–3, taking about 14–20 ms to the first trace end, and one starting on CPU 8 taking about 4 ms. Core placement and frequency are plausible contributors. The trace cannot establish causality or predict physical touch performance. Next isolate work done before the reader knows the gesture is a tap.
 
+### Finger-down dispatch in Debug
+
+Pixel 8 Pro Test, 120 Hz, *War and Peace* p1148/2,097. Used the rolling-cache experiment's per-tap recording protocol with the stock text renderer. Four batches of six alternating edge taps per run. All runs checked settled pagination and the starting page before measurement. Discarded #2006 after a continuity marker went missing, reopened the book and verified the starting state for #2007.
+
+Temporary timestamps inside Activity dispatch measured the time until the pager recorded the press, the zoom handler, page and paragraph URL checks and the remaining work before dispatch returned. Times below are medians in ms. DOWN and UP are separate dispatch calls. Their combined time excludes the gap between them.
+
+| Interval | Baseline #2005 | Skip unused link handlers #2007 |
+|---|---:|---:|
+| Activity entry through pager recording DOWN | 8.88 | 7.83 |
+| Zoom initialization | 0.15 | 0.14 |
+| After zoom initialization through end of DOWN | 2.71 | 1.03 |
+| Whole DOWN | 13.93 | 10.29 |
+| Whole UP | 5.09 | 4.63 |
+| Combined per tap | 19.13 | 16.40 |
+| Combined main-thread CPU time | 18.21 | 15.83 |
+
+The initial pass on a page without links still converted the touch to window coordinates, walked the registered block map, transformed coordinates back to local positions, checked the line and logged the miss. The touched paragraph also ran its own interceptor. The interval from page lookup through paragraph miss logging took a median 1.65 ms. Neither handler ran on this passage after the change. The general tap also skips character lookup unless a URL was hit. The earlier dispatch interval varied independently, so the entire DOWN difference cannot be attributed to skipping link work.
+
+In the earlier six-tap ART trace (#1984), 26 of 128 sampled dispatch stacks included Compose layout hit testing. A single stack contained up to 26 nested LayoutNode hit-test calls. This identifies work before gesture callbacks, without assigning all the time before the pager marker to hit testing. The scheduler observations above also apply when interpreting the spread.
+
+| Debug build | Median first frame | First frame p90 | Late first frames | Janky frames | Batch p99 |
+|---|---:|---:|---:|---:|---:|
+| Original with probes #2005 | 29.70 ms | 35.75 ms | 24/24 | 48/1,980 | 29–31 ms |
+| Change with probes #2007 | 28.51 ms | 35.10 ms | 23/24 | 45/1,986 | 27–34 ms |
+| Original without probes #2009 | 30.33 ms | 36.90 ms | 24/24 | 52/1,971 | 27–32 ms |
+| Change without probes #2010 | 28.91 ms | 40.04 ms | 22/24 | 44/1,979 | 27–32 ms |
+
+First frames run from intended vsync to completion, so do not add these values to dispatch timings. Kept the change for the eliminated work and modest median improvements in both pairs. The first-frame tail worsened in the uninstrumented pair. These short runs do not establish a consistent tail improvement. The startup hitch remains.
+
+The central 90% of screenshots at the starting page, next page and back matched pixel for pixel in both pairs. The final build passed 40 targeted unit tests and seven Pixel tests (#2011), covering link hit bounds, switching a paragraph between plain, highlighted and linked text, long-press selection, overview reflow and restored hit testing. No overview flings or optimized builds.
+
 ## Inverse curl mapping experiment
 
 On 2026-12-21 we tested a per-frame, one-row texture of material-column bounds on Doxa Fast. The shader retained the original perspective interpolation, shading and a fallback search for rounding discrepancies. The prototype allocated a bitmap and sampler per frame. We kept the original renderer after the test.

@@ -432,6 +432,10 @@ internal fun PaginatedReaderContent(
         val pageTextBlocks = remember(pageContent) {
             pageContent?.content?.extractTextBlocks().orEmpty()
         }
+        // Only link-bearing pages need a window-to-block hit test on finger down.
+        val hasPageLinks = remember(pageTextBlocks) {
+            pageTextBlocks.any { it.content.hasReaderLinks() }
+        }
         // Placed highlights are cached against their exact inputs. Resolving one can mean searching a
         // whole chapter for the highlight's text, and this is called for every composed page on every
         // recomposition, so doing it unconditionally made page turns redo the same searches dozens of
@@ -714,7 +718,7 @@ internal fun PaginatedReaderContent(
                         )
                     }
                 }
-                .pointerInput(bookPageIndex, pageViewConfiguration.touchSlop) {
+                .then(if (!hasPageLinks) Modifier else Modifier.pointerInput(bookPageIndex, pageViewConfiguration.touchSlop) {
                     awaitEachGesture {
                         awaitReaderLinkTap(
                             source = "PageLinkInterceptor:page=$bookPageIndex",
@@ -741,7 +745,7 @@ internal fun PaginatedReaderContent(
                             onLinkClick = { latestOnLinkClickCallback.value(it) }
                         )
                     }
-                }
+                })
         ) {
             Box(modifier = Modifier.fillMaxSize()) {
                 Box(modifier = Modifier.fillMaxSize().pointerInput(Unit) {

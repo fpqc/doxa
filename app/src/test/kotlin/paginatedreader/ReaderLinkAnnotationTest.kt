@@ -9,6 +9,23 @@ import org.junit.Test
 
 class ReaderLinkAnnotationTest {
     @Test
+    fun linkInterceptionIgnoresOtherAnnotationsButIncludesNestedParagraphs() {
+        val plain = buildAnnotatedString {
+            append("Read more")
+            addStringAnnotation("note", "1", 0, length)
+        }
+        assertFalse(plain.hasReaderLinks())
+        val nested = FlexContainerBlock(
+            children = listOf(
+                ParagraphBlock(content = plain, blockIndex = 1),
+                ParagraphBlock(content = linkText(), blockIndex = 2)
+            ),
+            blockIndex = 0
+        )
+        assertTrue(listOf(nested).extractTextBlocks().any { it.content.hasReaderLinks() })
+    }
+
+    @Test
     fun urlAnnotationAtOffsetFindsLinkInsideRange() {
         val text = linkText()
 
