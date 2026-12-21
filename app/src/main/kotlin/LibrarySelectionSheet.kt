@@ -2,12 +2,18 @@ package io.github.fpqc.doxa
 
 import android.content.Context
 import androidx.activity.compose.BackHandler
-import androidx.compose.animation.animateContentSize
+import androidx.compose.animation.core.animate
+import androidx.compose.ui.draw.clipToBounds
+import androidx.compose.ui.layout.layout
+import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.ui.semantics.clearAndSetSemantics
+import kotlinx.coroutines.Job
+import kotlinx.coroutines.launch
+import kotlin.math.roundToInt
 import androidx.compose.animation.core.tween
 import androidx.compose.foundation.*
-import androidx.compose.foundation.gestures.detectVerticalDragGestures
+import androidx.compose.foundation.gestures.*
 import androidx.compose.ui.graphics.vector.ImageVector
-import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.platform.LocalConfiguration
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.semantics.contentDescription
@@ -68,6 +74,26 @@ internal class LibraryMarks(context: Context) {
 
 internal data class LibraryShortcut(val title: String, val icon: ImageVector, val run: () -> Unit)
 
+private class SelectionDrawerMotion {
+    var travel = 0f
+    var fraction by mutableFloatStateOf(0f)
+        private set
+    val open by derivedStateOf { fraction == 1f }
+    var animation: Job? = null
+
+    fun stop() = animation?.cancel()
+
+    fun drag(delta: Float) {
+        if (travel > 0f) fraction = (fraction - delta / travel).coerceIn(0f, 1f)
+    }
+
+    suspend fun settle(open: Boolean, reduceMotion: Boolean) {
+        val target = if (open) 1f else 0f
+        if (reduceMotion || fraction == target) fraction = target
+        else animate(fraction, target, animationSpec = tween(190)) { value, _ -> fraction = value }
+    }
+}
+
 @Composable
 internal fun LibrarySelectionSheet(
     selected: List<RecentFileItem>,
@@ -90,8 +116,6 @@ internal fun LibrarySelectionSheet(
     onTransferred: () -> Unit = {},
     onRemoveDownloads: ((List<RecentFileItem>) -> Unit)? = null,
 ) {
-    var expanded by remember(selected.map { it.bookId }) { mutableStateOf(false) }
-    BackHandler(enabled = expanded) { expanded = false }
     val (finished, unfinished) = selected.partition { it.readingStatus(marks) == ReadStatusFilter.COMPLETED }
     val mixed = finished.isNotEmpty() && unfinished.isNotEmpty()
     val notice = rememberCloudLibraryNotice()
@@ -141,54 +165,63 @@ internal fun LibrarySelectionSheet(
     }
     val screen = LocalConfiguration.current.screenHeightDp.dp
     val peek = screen * .30f
-    val scroll = rememberScrollState()
+    val motion = remember(selected.map { it.bookId }) { SelectionDrawerMotion() }
+    val scope = rememberCoroutineScope()
+    DisposableEffect(motion) { onDispose { motion.stop() } }
+    val expanded = motion.open
+    val scroll = key(motion) { rememberScrollState() }
+    val fling = with(LocalDensity.current) { 400.dp.toPx() }
+    fun settle(open: Boolean) {
+        motion.stop()
+        motion.animation = scope.launch {
+            if (!open) scroll.scrollTo(0)
+            motion.settle(open, reduceMotion)
+        }
+    }
+    BackHandler(enabled = expanded) { settle(false) }
     Surface(
         Modifier.fillMaxWidth().testTag("LibrarySelectionSheet")
-            .pointerInput(expanded) {
-                val threshold = 24.dp.toPx()
-                var distance = 0f
-                detectVerticalDragGestures(onDragStart = { distance = 0f }) { change, dy ->
-                    change.consume()
-                    distance += dy
-                    if (!expanded && distance < -threshold) expanded = true
-                    if (expanded && distance > threshold) expanded = false
-                }
-            },
+            .draggable(
+                rememberDraggableState { motion.drag(it) }, Orientation.Vertical,
+                onDragStarted = { motion.stop() },
+                onDragStopped = { velocity ->
+                    settle(when {
+                        velocity < -fling -> true
+                        velocity > fling -> false
+                        else -> motion.fraction >= .5f
+                    })
+                },
+            ),
         shape = androidx.compose.foundation.shape.RoundedCornerShape(topStart = 24.dp, topEnd = 24.dp),
         color = MaterialTheme.colorScheme.surfaceContainer,
     ) {
-        // Keep the surface anchored to the bottom while its content grows. Limit long
-        // sheets without reserving empty space below the last action on short ones.
+        // Measure the same content at both stops. Reveal it from the bottom
+        // without rebuilding the shortcut row or losing its horizontal position.
         Column(
-            Modifier.fillMaxWidth()
-                .then(if (reduceMotion) Modifier else Modifier.animateContentSize(tween(250)))
-                .heightIn(min = peek, max = if (expanded) screen * .76f else peek)
+            Modifier.fillMaxWidth().clipToBounds()
+                .layout { measurable, constraints ->
+                    val start = peek.roundToPx().coerceIn(constraints.minHeight, constraints.maxHeight)
+                    val limit = (screen * .76f).roundToPx().coerceIn(start, constraints.maxHeight)
+                    val content = measurable.measure(constraints.copy(minHeight = start, maxHeight = limit))
+                    motion.travel = (content.height - start).toFloat()
+                    layout(content.width, start + (motion.travel * motion.fraction).roundToInt()) {
+                        content.place(0, 0)
+                    }
+                }
                 .navigationBarsPadding()
         ) {
             val handle = if (expanded) "Collapse actions" else "Expand actions"
             Box(
                 Modifier.fillMaxWidth().height(40.dp).clickable(onClickLabel = handle, role = Role.Button) {
-                    expanded = !expanded
+                    settle(!expanded)
                 }.semantics { contentDescription = handle }.testTag("SelectionHandle"),
                 contentAlignment = Alignment.Center,
             ) {
                 Box(Modifier.size(48.dp, 5.dp).background(MaterialTheme.colorScheme.onSurfaceVariant,
                     androidx.compose.foundation.shape.CircleShape))
             }
-            key(expanded) {
-                Column(Modifier.verticalScroll(scroll, enabled = expanded && scroll.maxValue > 0)) {
-                    if (expanded) selected.singleOrNull()?.let { item ->
-                        Row(Modifier.fillMaxWidth().padding(16.dp), verticalAlignment = Alignment.CenterVertically) {
-                            ThemedBookCover(item, Modifier.size(52.dp, 76.dp), null)
-                            Column(Modifier.padding(start = 12.dp)) {
-                                Text(item.cardTitle(), style = MaterialTheme.typography.titleMedium, maxLines = 2,
-                                    overflow = TextOverflow.Ellipsis)
-                                item.author?.let { Text(it, maxLines = 1, overflow = TextOverflow.Ellipsis) }
-                                Text("${item.progressPercentValue()}% · ${transfer(item).location}",
-                                    style = MaterialTheme.typography.bodySmall)
-                            }
-                        }
-                    }
+            Column(Modifier.verticalScroll(scroll, enabled = expanded && scroll.maxValue > 0)) {
+                Column(Modifier.heightIn(min = (peek - 40.dp).coerceAtLeast(0.dp))) {
                     LazyRow(
                         Modifier.fillMaxWidth().testTag("LibraryShortcuts"),
                         contentPadding = PaddingValues(horizontal = 12.dp),
@@ -231,16 +264,16 @@ internal fun LibrarySelectionSheet(
                             }
                         }
                     }
-                    if (expanded) {
-                        HorizontalDivider(Modifier.padding(16.dp))
-                        TextButton(
-                            onDelete, modifier = Modifier.fillMaxWidth().padding(bottom = 16.dp),
-                            colors = ButtonDefaults.textButtonColors(contentColor = MaterialTheme.colorScheme.error),
-                        ) {
-                            Icon(Icons.Default.Delete, null)
-                            Spacer(Modifier.width(8.dp))
-                            Text(if (inShelf) "Remove from shelf" else "Permanently delete")
-                        }
+                }
+                Column(if (expanded) Modifier else Modifier.clearAndSetSemantics { }) {
+                    HorizontalDivider(Modifier.padding(16.dp))
+                    TextButton(
+                        onDelete, enabled = expanded, modifier = Modifier.fillMaxWidth().padding(bottom = 16.dp),
+                        colors = ButtonDefaults.textButtonColors(contentColor = MaterialTheme.colorScheme.error),
+                    ) {
+                        Icon(Icons.Default.Delete, null)
+                        Spacer(Modifier.width(8.dp))
+                        Text(if (inShelf) "Remove from shelf" else "Permanently delete")
                     }
                 }
             }

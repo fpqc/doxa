@@ -40,6 +40,8 @@ The single scrollable strip and full sheet share a draft. Apply counts matching 
 
 ### L5 implementation
 
+Pixel 8 Pro Test #1765 passed 15 library tests. In #1766 a slow single-book drag moved the handle at most 8 physical pixels between recorded frames in either direction.
+
 The selection sheet begins at 30% height, with horizontally scrolling actions and manual shelf shortcuts. Only the expanded sheet contains permanent deletion. Manual finish decisions are local and keep the saved percentage. Clearing a finished flag at the last page survives reopening. Automatic download cleanup waits for L7.
 
 ### L6 implementation
@@ -187,7 +189,7 @@ Classify books by their stored copies even when the network is down. An in-progr
 
 ![Three expanded action sheets for a local-only book, a remote-only book and a downloaded book with a removable download](library-book-actions.svg)
 
-[Open the full-size action sheets](library-book-actions.svg). Once expanded, show the selected book’s cover, title, author, reading progress and storage state above the shortcuts. Keep **Add to shelf** and the appropriate finish action after the transfer shortcut. Show **Copy properties to…** last for an eligible single book. Change the first shortcut according to the file’s location.
+[Open the full-size action sheets](library-book-actions.svg). The earlier illustration includes a book header. Omit it in both positions. The highlighted row identifies the book. Keep the shortcuts directly below the handle throughout the drag, preserving their horizontal position. Follow the finger and settle on release, stopping just below the last action. Keep the delete action inaccessible while collapsed. Keep **Add to shelf** and the appropriate finish action after the transfer shortcut. Show **Copy properties to…** last for an eligible single book. Change the first shortcut according to the file’s location.
 
 | Book | First shortcut | Result |
 | --- | --- | --- |

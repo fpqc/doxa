@@ -62,12 +62,14 @@ class LibrarySelectionUiTest {
     }
 
     @Test fun swipeAndHandleResetDestructiveActions() {
+        selected = listOf(one)
         show()
         val sheet = compose.onNodeWithTag("LibrarySelectionSheet")
         val initial = sheet.getUnclippedBoundsInRoot().let { it.bottom - it.top }
         compose.onNodeWithTag("LibraryShortcuts").performTouchInput { swipeUp() }
         val deleteRow = compose.onNodeWithText("Permanently delete")
             .apply { if (!isDisplayed()) performScrollTo() }.assertIsDisplayed()
+        compose.onNodeWithText("First").assertDoesNotExist()
         val bounds = sheet.getUnclippedBoundsInRoot()
         assertTrue(bounds.bottom - bounds.top >= initial)
         assertTrue(bounds.bottom - deleteRow.getUnclippedBoundsInRoot().bottom < 112.dp)
