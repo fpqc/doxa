@@ -1,6 +1,7 @@
 package io.github.fpqc.doxa
 
 import androidx.compose.material3.MaterialTheme
+import androidx.compose.ui.unit.dp
 import androidx.compose.runtime.*
 import androidx.compose.ui.test.*
 import androidx.compose.ui.test.junit4.createComposeRule
@@ -39,7 +40,8 @@ class LibrarySelectionUiTest {
         compose.onNodeWithTag("LibraryShortcuts").performTouchInput { swipeLeft() }
         compose.onNodeWithText("Permanently delete").assertDoesNotExist()
         compose.onNodeWithContentDescription("Expand actions").performClick()
-        compose.onNodeWithText("Permanently delete").performScrollTo().assertIsDisplayed()
+        compose.onNodeWithText("Permanently delete")
+            .apply { if (!isDisplayed()) performScrollTo() }.assertIsDisplayed()
         compose.runOnIdle { selected = listOf(one) }
         compose.onNodeWithText("Permanently delete").assertDoesNotExist()
         compose.runOnIdle { assertFalse(delete) }
@@ -61,9 +63,16 @@ class LibrarySelectionUiTest {
 
     @Test fun swipeAndHandleResetDestructiveActions() {
         show()
-        compose.onNodeWithTag("LibrarySelectionSheet").performTouchInput { swipeUp() }
-        compose.onNodeWithText("Permanently delete").performScrollTo().assertIsDisplayed()
+        val sheet = compose.onNodeWithTag("LibrarySelectionSheet")
+        val initial = sheet.getUnclippedBoundsInRoot().let { it.bottom - it.top }
+        compose.onNodeWithTag("LibraryShortcuts").performTouchInput { swipeUp() }
+        val deleteRow = compose.onNodeWithText("Permanently delete")
+            .apply { if (!isDisplayed()) performScrollTo() }.assertIsDisplayed()
+        val bounds = sheet.getUnclippedBoundsInRoot()
+        assertTrue(bounds.bottom - bounds.top >= initial)
+        assertTrue(bounds.bottom - deleteRow.getUnclippedBoundsInRoot().bottom < 112.dp)
         compose.onNodeWithContentDescription("Collapse actions").performClick()
+        sheet.assertHeightIsEqualTo(initial)
         compose.onNodeWithText("Permanently delete").assertDoesNotExist()
     }
 }

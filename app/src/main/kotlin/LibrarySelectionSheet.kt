@@ -2,6 +2,8 @@ package io.github.fpqc.doxa
 
 import android.content.Context
 import androidx.activity.compose.BackHandler
+import androidx.compose.animation.animateContentSize
+import androidx.compose.animation.core.tween
 import androidx.compose.foundation.*
 import androidx.compose.foundation.gestures.detectVerticalDragGestures
 import androidx.compose.ui.graphics.vector.ImageVector
@@ -137,23 +139,32 @@ internal fun LibrarySelectionSheet(
         shelves.filter { it.type == ShelfType.MANUAL && SharedLibraryEditor.canMutateShelf(it.id) }
             .sortedByDescending { history.getLong(it.id, 0L) }.take(8)
     }
-    val height = LocalConfiguration.current.screenHeightDp.dp * if (expanded) .76f else .30f
+    val screen = LocalConfiguration.current.screenHeightDp.dp
+    val peek = screen * .30f
+    val scroll = rememberScrollState()
     Surface(
-        Modifier.fillMaxWidth().height(height).testTag("LibrarySelectionSheet")
+        Modifier.fillMaxWidth().testTag("LibrarySelectionSheet")
             .pointerInput(expanded) {
+                val threshold = 24.dp.toPx()
                 var distance = 0f
-                detectVerticalDragGestures(
-                    onDragStart = { distance = 0f },
-                    onDragEnd = {
-                        if (distance < -24.dp.toPx()) expanded = true
-                        if (distance > 24.dp.toPx()) expanded = false
-                    },
-                ) { change, dy -> change.consume(); distance += dy }
+                detectVerticalDragGestures(onDragStart = { distance = 0f }) { change, dy ->
+                    change.consume()
+                    distance += dy
+                    if (!expanded && distance < -threshold) expanded = true
+                    if (expanded && distance > threshold) expanded = false
+                }
             },
         shape = androidx.compose.foundation.shape.RoundedCornerShape(topStart = 24.dp, topEnd = 24.dp),
         color = MaterialTheme.colorScheme.surfaceContainer,
     ) {
-        Column(Modifier.navigationBarsPadding()) {
+        // Keep the surface anchored to the bottom while its content grows. Limit long
+        // sheets without reserving empty space below the last action on short ones.
+        Column(
+            Modifier.fillMaxWidth()
+                .then(if (reduceMotion) Modifier else Modifier.animateContentSize(tween(250)))
+                .heightIn(min = peek, max = if (expanded) screen * .76f else peek)
+                .navigationBarsPadding()
+        ) {
             val handle = if (expanded) "Collapse actions" else "Expand actions"
             Box(
                 Modifier.fillMaxWidth().height(40.dp).clickable(onClickLabel = handle, role = Role.Button) {
@@ -165,7 +176,7 @@ internal fun LibrarySelectionSheet(
                     androidx.compose.foundation.shape.CircleShape))
             }
             key(expanded) {
-                Column(Modifier.verticalScroll(rememberScrollState(), enabled = expanded)) {
+                Column(Modifier.verticalScroll(scroll, enabled = expanded && scroll.maxValue > 0)) {
                     if (expanded) selected.singleOrNull()?.let { item ->
                         Row(Modifier.fillMaxWidth().padding(16.dp), verticalAlignment = Alignment.CenterVertically) {
                             ThemedBookCover(item, Modifier.size(52.dp, 76.dp), null)

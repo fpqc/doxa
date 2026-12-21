@@ -133,7 +133,9 @@ The current list spends 132 dp on content, 24 dp on vertical padding and 12 dp b
 
 [Open the long-press mockup](library-long-press.svg). Start every new selection with the drawer occupying the **bottom 30%** of the screen, matching the Play Books reference (897 of 2,992 pixels). Keep the library undimmed and scroll the selected row into view if the drawer would cover it. Lifting the finger after a long press must never trigger a shortcut.
 
-Show the handle, quick actions, **Add to shelf**, **View all** and the tops of recent shelf covers. Adding more books keeps the drawer collapsed. Swipe up or use **Expand actions** on the handle to reveal the full sheet. Allow scrolling within it on short screens or with large text.
+Show the handle, quick actions, **Add to shelf**, **View all** and the tops of recent shelf covers. Adding more books keeps the drawer collapsed. Swipe up anywhere on the sheet or tap **Expand actions** on the handle. Animate the height for 250 ms unless reduced motion is enabled. Stop at the last row plus navigation padding. Cap the height at 76% and scroll longer content.
+
+Pixel 8 Pro Test passed all 12 selection, transfer, demo and navigation tests (#1754). On the three-book selection (#1756), swiping up over the action row moved the handle from y = 1616 to 1493 on a 2244 px display, with the final action just above system navigation.
 
 Keep **Permanently delete** below the fold for every selection, even on a tablet or with no recent shelves. While collapsed, exclude it from display, touch targets and accessibility focus. Verify that collapsing the drawer or starting a new selection resets its scroll position and hides the action again.
 
