@@ -52,7 +52,7 @@ class SftpLibrary(
 
     fun <T> connect(action: (RemoteLibrary) -> T): T = open().use { action(it.primary) }
 
-    fun open() = SftpConnection(folder, ::authenticate)
+    fun open(cache: CatalogCache = CatalogCache()) = SftpConnection(folder, ::authenticate, cache)
 
     private fun authenticate(): Session {
         val client = JSch()
@@ -92,7 +92,18 @@ class SftpLibrary(
 class SftpConnection internal constructor(
     private val folder: String,
     private val authenticate: () -> Session,
+    cache: CatalogCache,
 ) : Closeable {
+    private val index = cache.index
+    private var checked = false
+    val libraryId: String? get() = index.descriptor?.library
+    val legacy: Boolean get() = index.legacy
+
+    // Preserve v1 Android row keys across content revisions and across devices.
+    fun rowKeys(): Map<String, String> = index.current?.records.orEmpty().mapNotNull {
+        val book = it.book ?: return@mapNotNull null
+        if (book.id == it.origin) null else book.id to it.origin
+    }.toMap()
     private var session = authenticate()
     private val batch = Mutex()
     private var limit = 6
@@ -115,7 +126,7 @@ class SftpConnection internal constructor(
             channel.bulkRequests = 4
             channel.connect(timeout)
             channel.cd(folder)
-            return SftpFiles(channel)
+            return SftpFiles(channel, index)
         } catch (e: Throwable) {
             channel.disconnect()
             throw e
@@ -160,11 +171,36 @@ class SftpConnection internal constructor(
 
     suspend fun catalog(): List<RemoteBook> = withContext(Dispatchers.IO) {
         batch.withLock {
+            val indexed = channels.first().indexed()
+            checked = true
+            if (indexed != null) return@withLock indexed
             val names = channels.first().listNames()
             val result = arrayOfNulls<RemoteBook>(names.size)
             workers(names.size) { worker, index -> result[index] = worker.readBook(names[index]) }
             result.requireNoNulls().asList()
         }
+    }
+
+    suspend fun revisions(): List<CatalogRevision> = withContext(Dispatchers.IO) {
+        batch.withLock {
+            channels.first().indexed()
+            checkNotNull(index.current).records.map {
+                CatalogRevision(checkNotNull(index.descriptor).library, it.uuid, it.revision, it.book)
+            }
+        }
+    }
+
+    /** Publish a new revision or an explicit tombstone. Retain old content for recovery. */
+    suspend fun revise(base: CatalogRevision, book: RemoteBook?, data: InputStream?) = withContext(Dispatchers.IO) {
+        batch.withLock { channels.first().revise(base, book, data) }
+    }
+
+    internal suspend fun compact() = withContext(Dispatchers.IO) {
+        batch.withLock { channels.first().compact() }
+    }
+
+    suspend fun migrate(temp: File) = withContext(Dispatchers.IO) {
+        batch.withLock { channels.first().migrate(temp) }
     }
 
     suspend fun <T> transfer(
@@ -173,6 +209,10 @@ class SftpConnection internal constructor(
         consume: suspend (RemoteLibrary, T) -> Unit,
     ) = withContext(Dispatchers.IO) {
         batch.withLock {
+            if (!checked) {
+                channels.first().indexed()
+                checked = true
+            }
             if (parallelDownloads) {
                 val completed = BooleanArray(items.size)
                 val lost = AtomicBoolean()
@@ -189,6 +229,7 @@ class SftpConnection internal constructor(
                 if (lost.get()) {
                     ensureActive()
                     reconnect()
+                    channels.first().indexed()
                     // Reduce pressure on a connection that failed under parallel load.
                     limit = 1
                     for (index in items.indices) {
@@ -210,7 +251,7 @@ class SftpConnection internal constructor(
 
 private class LostDownload(cause: Exception) : IOException(cause)
 
-private class SftpFiles(private val channel: ChannelSftp) : RemoteLibrary {
+private class SftpFiles(private val channel: ChannelSftp, private val index: RemoteCatalog) : RemoteLibrary {
     val connected: Boolean get() = channel.isConnected
     private val root = "doxa-v1"
     private fun attributes(path: String) = try {
@@ -237,7 +278,38 @@ private class SftpFiles(private val channel: ChannelSftp) : RemoteLibrary {
         return book
     }
 
-    override fun catalog(): List<RemoteBook> = listNames().map(::readBook)
+    fun indexed() = index.refresh(channel)?.records?.mapNotNull { it.book }
+    override fun catalog(): List<RemoteBook> = indexed() ?: listNames().map(::readBook)
+
+    fun compact() {
+        indexed()
+        index.compact(channel)
+    }
+
+    fun revise(base: CatalogRevision, book: RemoteBook?, data: InputStream?) {
+        require((data == null) == (book == null))
+        indexed()
+        if (index.descriptor?.library != base.library) throw LibraryConflict()
+        if (book != null) putObject(V2, book, checkNotNull(data)) {}
+        index.publish(channel, Change(base.library, base.uuid, base.revision, book))
+    }
+
+    fun migrate(temp: File) {
+        val books = catalog()
+        require(index.legacy)
+        index.initialize(channel, books) { stage ->
+            for (book in books) {
+                val file = File.createTempFile("migration", ".epub", temp)
+                try {
+                    download(book, file) {}
+                    file.inputStream().use { putObject(stage, book, it) {} }
+                } finally {
+                    file.delete()
+                }
+            }
+            if (catalog().toSet() != books.toSet() || !index.legacy) throw LibraryConflict()
+        }
+    }
 
     fun readBook(name: String) = read("$root/$name")
 
@@ -256,6 +328,16 @@ private class SftpFiles(private val channel: ChannelSftp) : RemoteLibrary {
     }
 
     override fun upload(book: RemoteBook, input: InputStream, progress: (Long) -> Unit) {
+        if (index.current == null || index.legacy) indexed()
+        if (!index.legacy) {
+            if (index.current == null) index.initialize(channel, emptyList())
+            val library = checkNotNull(index.descriptor).library
+            val existing = index.current!!.records.find { it.book?.id == book.id }
+            if (existing != null && existing.book != book) throw LibraryConflict()
+            putObject(V2, book, input, progress)
+            if (existing == null) index.publish(channel, Change(library, index.key(library, book.id), null, book))
+            return
+        }
         val metadata = Json.encodeToString(book).encodeToByteArray()
         require(metadata.size <= MAX_METADATA)
         if (!exists(root)) channel.mkdir(root)
@@ -281,6 +363,36 @@ private class SftpFiles(private val channel: ChannelSftp) : RemoteLibrary {
         }
     }
 
+    private fun putObject(base: String, book: RemoteBook, input: InputStream, progress: (Long) -> Unit) {
+        val dir = "$base/objects/" + book.id.take(2)
+        if (!channel.directory("$base/objects")) throw LibraryConflict()
+        channel.ensureDirectory(dir)
+        val path = "$dir/" + book.id.drop(2)
+        fun verifyRemote(file: String) {
+            val info = channel.lstat(file)
+            if (!info.isReg || info.size != book.size) throw LibraryConflict()
+            channel.get(file).use { verify(it, null, book) {} }
+        }
+        if (channel.attrs(path) != null) {
+            verify(input, null, book, progress)
+            verifyRemote(path)
+            return
+        }
+        val temp = "$dir/.part-" + UUID.randomUUID()
+        try {
+            channel.put(temp).use { verify(input, it, book, progress) }
+            verifyRemote(temp)
+            try { channel.rename(temp, path) } catch (e: SftpException) {
+                if (channel.attrs(path) == null) throw e
+                verifyRemote(path)
+                channel.rm(temp)
+            }
+        } catch (e: Exception) {
+            try { channel.rm(temp) } catch (_: SftpException) {}
+            throw e
+        }
+    }
+
     override fun download(book: RemoteBook, destination: File, progress: (Long) -> Unit) {
         try {
             downloadVerified(book, destination, progress)
@@ -293,11 +405,22 @@ private class SftpFiles(private val channel: ChannelSftp) : RemoteLibrary {
     }
 
     private fun downloadVerified(book: RemoteBook, destination: File, progress: (Long) -> Unit) {
-        val path = "$root/" + book.id
-        if (!exists(root) || !exists(path) || read(path) != book) throw LibraryConflict()
+        if (index.current == null && !index.legacy) indexed()
+        val path = if (index.current != null) {
+            val dir = "$V2/objects/" + book.id.take(2)
+            if (!channel.directory("$V2/objects") || !channel.directory(dir)) throw LibraryConflict()
+            val file = "$dir/" + book.id.drop(2)
+            val info = channel.lstat(file)
+            if (!info.isReg || info.size != book.size) throw LibraryConflict()
+            file
+        } else {
+            val dir = "$root/" + book.id
+            if (!exists(root) || !exists(dir) || read(dir) != book) throw LibraryConflict()
+            "$dir/content"
+        }
         val stage = File.createTempFile("doxa-", ".part", destination.absoluteFile.parentFile)
         try {
-            channel.get("$path/content").use { input ->
+            channel.get(path).use { input ->
                 stage.outputStream().use { verify(input, it, book, progress) }
             }
             Files.move(stage.toPath(), destination.toPath(), ATOMIC_MOVE)

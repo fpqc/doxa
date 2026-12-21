@@ -16,8 +16,9 @@ import java.util.concurrent.atomic.AtomicInteger
 class SftpLibraryTest {
     @get:Rule val temp = TemporaryFolder()
 
-    @Test fun loopbackTransfersAndRejectsUntrustedOrCorruptData() {
+    @Test fun loopbackTransfersAndRejectsUntrustedOrCorruptData() = runBlocking {
         val root = temp.newFolder()
+        root.resolve("doxa-v1").mkdir()
         val password = UUID.randomUUID().toString()
         val logins = AtomicInteger()
         val server = SshServer.setUpDefaultServer()
@@ -59,6 +60,49 @@ class SftpLibraryTest {
                 assertThrows(LibraryConflict::class.java) { library.download(book, destination) {} }
                 assertArrayEquals(bytes, destination.readBytes())
                 assertThrows(LibraryConflict::class.java) { library.upload(book, bytes.inputStream()) {} }
+            }
+            client(fingerprint).open().use { connection ->
+                assertEquals(listOf(book), connection.catalog())
+                assertTrue(connection.legacy)
+                try {
+                    connection.migrate(temp.root)
+                    fail("Corrupt source migrated")
+                } catch (_: LibraryConflict) {
+                    assertFalse(root.resolve("doxa-v2").exists())
+                    assertEquals(setOf("doxa-v1"), root.list()!!.toSet())
+                }
+                root.resolve("doxa-v1/$id/content").writeBytes(bytes)
+                connection.migrate(temp.root)
+                assertFalse(connection.legacy)
+                assertArrayEquals(bytes, root.resolve("doxa-v1/$id/content").readBytes())
+            }
+            client(fingerprint).open().use { connection ->
+                val initial = connection.revisions().single()
+                assertEquals(book, initial.book)
+                val updated = bytes.copyOf(10000)
+                val replacement = book.copy(id = MessageDigest.getInstance("SHA-256").digest(updated).hexDigest(),
+                    size = updated.size.toLong())
+                repeat(2) { connection.revise(initial, replacement, updated.inputStream()) }
+                val revision = connection.revisions().single()
+                assertEquals(initial.uuid, revision.uuid)
+                assertEquals(replacement, revision.book)
+                assertEquals(book.id, connection.rowKeys()[replacement.id])
+                try {
+                    connection.revise(initial, null, null)
+                    fail("Stale delete accepted")
+                } catch (_: LibraryConflict) {}
+                connection.compact()
+                connection.revise(revision, null, null)
+                assertTrue(connection.catalog().isEmpty())
+                connection.compact()
+            }
+            client(fingerprint).open().use { connection ->
+                assertNull(connection.revisions().single().book)
+            }
+            val snapshots = root.resolve("doxa-v2/catalog/snapshots")
+            snapshots.listFiles()!!.filterNot { it.name.startsWith("backup-") }.forEach { it.writeText("bad") }
+            client(fingerprint).open().use { connection ->
+                assertNull(connection.revisions().single().book)
             }
         } finally {
             server.stop(true)
@@ -110,10 +154,10 @@ class SftpLibraryTest {
                 assertTrue(peak.get() in 2..6)
                 assertEquals(1, logins.get())
                 assertTrue(active.isEmpty())
-                assertEquals(books, it.catalog())
+                assertEquals(books.toSet(), it.catalog().toSet())
 
                 val broken = books.first()
-                val source = root.resolve("doxa-v1/${broken.id}/content")
+                val source = root.resolve("doxa-v2/objects/${broken.id.take(2)}/${broken.id.drop(2)}")
                 source.writeBytes(ByteArray(broken.size.toInt()))
                 try {
                     it.transfer(books, true) { worker, book ->
@@ -141,18 +185,28 @@ class SftpLibraryTest {
             }
             assertFalse(connection.connected)
 
+            val additions = (15..16).map { number ->
+                val bytes = ByteArray(number) { number.toByte() }
+                val id = MessageDigest.getInstance("SHA-256").digest(bytes).hexDigest()
+                RemoteBook(id, "$number.epub", null, null, "EPUB", bytes.size.toLong()) to bytes
+            }
+            coroutineScope {
+                for ((book, bytes) in additions) launch(Dispatchers.IO) {
+                    client(pin).connect { worker -> worker.upload(book, bytes.inputStream()) {} }
+                }
+            }
             // A restricted server may also drop the entire SSH connection.
             org.apache.sshd.core.CoreModuleProperties.MAX_CONCURRENT_CHANNELS.set(server, 1)
             client(pin).open().use { restricted ->
                 val books = restricted.catalog()
-                assertEquals(data.keys, books.toSet())
+                assertEquals(data.keys + additions.map { it.first }, books.toSet())
                 val workers = java.util.concurrent.ConcurrentHashMap.newKeySet<RemoteLibrary>()
                 restricted.transfer(books, true) { worker, book ->
                     workers.add(worker)
                     worker.download(book, temp.root.resolve(book.name)) {}
                 }
                 assertEquals(1, workers.size)
-                assertTrue(logins.get() in 3..4)
+                assertTrue(logins.get() in 5..6)
             }
         } finally {
             server.stop(true)

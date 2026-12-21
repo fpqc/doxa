@@ -6,6 +6,8 @@ plugins {
 kotlin { jvmToolchain(21) }
 
 dependencies {
+    compileOnly("com.github.luben:zstd-jni:1.5.7-4")
+    testImplementation("com.github.luben:zstd-jni:1.5.7-4")
     implementation("com.github.mwiede:jsch:2.28.9")
     implementation("org.jetbrains.kotlinx:kotlinx-coroutines-core:${libs.versions.kotlinxCoroutines.get()}")
     implementation("org.jetbrains.kotlinx:kotlinx-serialization-json:1.7.3")

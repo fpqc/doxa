@@ -120,3 +120,6 @@
 -dontwarn org.apache.logging.log4j.**
 -dontwarn org.bouncycastle.**
 -dontwarn org.slf4j.**
+
+# Native Zstandard entry points are resolved by their JVM names.
+-keep class com.github.luben.zstd.** { *; }
