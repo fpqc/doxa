@@ -85,6 +85,7 @@ internal fun ReaderGestures(
             if (paged || inline) ReaderPreferenceSwitch(R.string.menu_tap_to_turn_pages, tap, setTap)
             ReaderPreferenceSwitch(if (paged) R.string.menu_volume_button_page_turn else R.string.menu_volume_button_scrolling,
                 volume, setVolume)
+            if (inline) AdvancedEbookGestures()
         }
     }
     if (inline) switches()

@@ -58,6 +58,9 @@ class SettingsHubModelsTest {
         assertEquals(listOf(SharedSettingsDestination.READER_MODE), reader.items.filterNot { it.enabled }.map { it.destination })
         assertTrue(hub.searchResults("curl").any { it.destination == SharedSettingsDestination.VISUAL_OPTIONS })
         assertTrue(hub.searchResults("volume").any { it.destination == SharedSettingsDestination.GESTURES })
+        for (query in listOf("double tap", "zoom", "overview", "timeout")) {
+            assertTrue(hub.searchResults(query).any { it.destination == SharedSettingsDestination.GESTURES })
+        }
         val fontPages = hub.rootCategories.filter { hub.page(it.destination).item(SharedSettingsAction.CUSTOM_FONTS) != null }
         assertEquals(listOf(SharedSettingsDestination.FORMATTING_OPTIONS), fontPages.map { it.destination })
     }

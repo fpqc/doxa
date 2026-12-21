@@ -38,6 +38,8 @@ internal val settingsControls = mapOf(
         SharedText("menu_tap_to_turn_pages", "Tap to Turn Pages"),
         SharedText("menu_volume_button_page_turn", "Volume Button Page Turn"),
         SharedText("menu_volume_button_scrolling", "Volume Button Scrolling"),
+        SharedText("epub_double_tap_zoom", "Double tap to zoom"),
+        SharedText("epub_overview_timeout", "Overview timeout"),
     ),
     PERCEPTION_LINES to listOf(
         SharedText("perception_lines_show", "Show lines"),

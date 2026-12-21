@@ -10,6 +10,7 @@ import androidx.compose.foundation.gestures.calculateCentroid
 import androidx.compose.foundation.gestures.calculatePan
 import androidx.compose.foundation.gestures.calculateZoom
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
@@ -49,8 +50,9 @@ internal fun Modifier.ebookZoom(
     var scale by remember { mutableStateOf(1f) }
     var translation by remember { mutableStateOf(Offset.Zero) }
     val scope = rememberCoroutineScope()
-    val gesture = remember(scope) { CenterTapGesture(scope) }
-    return clipToBounds().pointerInput(vertical, taps) {
+    val gesture = remember(scope, taps?.settings) { CenterTapGesture(scope) }
+    DisposableEffect(gesture) { onDispose { gesture.cancel() } }
+    return clipToBounds().pointerInput(vertical, taps, gesture) {
         var animation: Job? = null
         awaitEachGesture {
             val down = awaitFirstDown(requireUnconsumed = false, pass = PointerEventPass.Initial)

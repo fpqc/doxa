@@ -922,6 +922,13 @@
     <string name="content_desc_enabled">Enabled</string>
     <string name="menu_remove_bookmark">Remove bookmark</string>
     <string name="menu_bookmark_this_page">Bookmark this page</string>
+    <string name="epub_advanced_gestures">Advanced</string>
+    <string name="epub_double_tap_zoom">Double tap to zoom</string>
+    <string name="epub_overview_timeout">Overview timeout</string>
+    <string name="epub_timeout_ms">%1$d ms</string>
+    <string name="epub_immediate">Immediate</string>
+    <string name="epub_timeout_help">After a center tap, wait this long for a second tap before opening overview. A longer delay makes double tapping easier.</string>
+    <string name="epub_double_tap_off">Center taps open overview immediately. You can still pinch to zoom.</string>
     <string name="menu_tap_to_turn_pages">Tap to Turn Pages</string>
     <string name="menu_volume_button_scrolling">Volume Button Scrolling</string>
     <string name="menu_volume_button_page_turn">Volume Button Page Turn</string>

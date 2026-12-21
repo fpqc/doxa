@@ -49,7 +49,13 @@ OSS Debug, architecture checks and 39 host tests passed, including 101 poses at 
 
 ## Ebook illustration zoom
 
-Double tapping the center half toggles between 1x and 2.5x about the touch point. Any pinch magnification resets on double tap. The physical viewport records the down position before transformed children see it. Only ordinary center taps defer controls. Both recognition and overview use two thirds of the system double-tap timeout, bounded by the system minimum. Pixel Test #1869 verified the delay with 300 ms and 450 ms configurations (200 ms and 300 ms respectively). The zoom animation remains independent. Links and edge taps keep their own handling.
+Double tapping the center half toggles between 1x and 2.5x about the touch point. Any pinch magnification resets on double tap. The physical viewport records the down position before transformed children see it. Only ordinary center taps defer controls. Both recognition and overview default to two thirds of the system double-tap timeout, bounded by the system minimum. Pixel Test #1869 verified the delay with 300 ms and 450 ms configurations (200 ms and 300 ms respectively). The zoom animation remains independent. Links and edge taps keep their own handling.
+
+Settings → Reader controls → Gestures → Advanced contains **Double tap to zoom** and **Overview timeout**. These apply to paginated and continuous EPUB reading. With double tap disabled, a center tap opens the controls immediately and pinch zoom stays available. The slider retains its value while disabled. Reset restores the default timing. The range is one third to four thirds of the system timeout in twelfths, or 100–400 ms in 25 ms steps for a 300 ms system timeout.
+
+The active reader caches gesture preferences and listens for changes to the two keys. A change cancels pending tap recognition while preserving the handler used by text blocks. The slider saves on release. The animation, drag and drawing loops do not read preference storage.
+
+OSS Debug and architecture checks passed with 78 focused host tests. Pixel Test #1873 passed 18 device tests covering live preference updates, reset, retained timing, immediate taps with zoom disabled, pinch, page turns and overview. These are functional checks. Frame times have not been compared for this option.
 
 On Pixel 8 Pro Test, Play Books 2026.11.13.0 enlarged the numbered fixture by 2.5x. Request #1832 measured about 300 ms for each zoom animation. Comparing frame starts relative to the end of each input command suggests roughly 300 ms more waiting for a single tap than a double tap. This is an estimate, not exact touch latency. Doxa OSS Debug and architecture checks passed. Test #1835 passed all five zoom tests including single tap timing, both double tap directions and pinch reset.
 

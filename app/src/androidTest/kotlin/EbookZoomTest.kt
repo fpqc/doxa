@@ -17,6 +17,9 @@ import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.platform.LocalViewConfiguration
 import androidx.compose.ui.platform.ViewConfiguration
 import androidx.compose.runtime.CompositionLocalProvider
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.mutableStateOf
+import io.github.fpqc.doxa.epubreader.EbookGestureSettings
 import androidx.compose.ui.test.junit4.createComposeRule
 import androidx.compose.ui.test.click
 import androidx.compose.ui.test.doubleClick
@@ -38,9 +41,11 @@ class EbookZoomTest {
 
     private var ordinaryTaps = 0
 
-    private fun show(reverse: Boolean = false, timeout: Long? = null) {
+    private fun show(
+        reverse: Boolean = false, timeout: Long? = null, settings: EbookGestureSettings = EbookGestureSettings()
+    ) {
         compose.setContent {
-            val taps = rememberEbookTaps { ordinaryTaps++ }
+            val taps = remember { EbookTaps(mutableStateOf(settings)) { ordinaryTaps++ } }
             pager = rememberPagerState { 2 }
             val system = LocalViewConfiguration.current
             val config = if (timeout == null) system else object : ViewConfiguration by system {
@@ -93,8 +98,24 @@ class EbookZoomTest {
     @Test fun onlySingleCenterTapWaitsForDoubleTap() = checkTapWindow(300L, 200L)
     @Test fun centerTapTracksLongerSystemTimeout() = checkTapWindow(450L, 300L)
 
-    private fun checkTapWindow(systemMillis: Long, expectedMillis: Long) {
-        show(timeout = systemMillis)
+    @Test fun shorterWindowUsesConfiguredFraction() = checkTapWindow(300L, 100L, EbookGestureSettings(delaySteps = 4))
+
+    @Test fun disabledDoubleTapOpensImmediatelyAndStillAllowsPinching() {
+        show(settings = EbookGestureSettings(doubleTap = false))
+        compose.mainClock.autoAdvance = false
+        reader.performTouchInput { click(center) }
+        compose.runOnIdle { assertEquals(1, ordinaryTaps) }
+        compose.mainClock.autoAdvance = true
+        reader.performTouchInput { doubleClick(center) }
+        checkPage(0)
+        pinch(.1f, .4f)
+        checkPage(0, 4f)
+    }
+
+    private fun checkTapWindow(
+        systemMillis: Long, expectedMillis: Long, settings: EbookGestureSettings = EbookGestureSettings()
+    ) {
+        show(timeout = systemMillis, settings = settings)
         compose.mainClock.autoAdvance = false
         reader.performTouchInput { click(center.copy(x = width * .1f)) }
         compose.runOnIdle { assertEquals(1, ordinaryTaps) }
