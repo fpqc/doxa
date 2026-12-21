@@ -4,6 +4,13 @@
 
 Reader voice changes keep the current speech cursor and play intent. Invalidate queued audio before continuing. Device-to-device switches retain the reported range offset. Cloud or engine changes rebuild the current unit. Listen uses its own preferences and checks the book ID before applying a change. See [Voice and speech](voice-and-speech.md).
 
+Keep the word highlight at the resume offset during loading, audio focus waits and utterance start. A paused device voice change only refreshes the engine voice. Preserve the paused cursor until the reader presses Play.
+
+Validated with LiveVoiceTest on Pixel 8 Pro Test using two installed Google US English voices. Run with `-e liveVoice yes` and repeat with `-e pageSync off`. Both runs stayed in the same passage. Google confirmed each selected voice and playback stayed paused for four seconds after the second change.
+
+- Sync on (1857) continued at character 10. Opening the controls holds speech, so the active switch used the service command with controls hidden. The paused switch used the picker. Dismissing the controller kept the reader paused at 22 and Play restarted at 22.
+- Sync off (1858) continued at character 153. Both changes used the picker. Pause and explicit resume both reported 174.
+
 ## EPUB bookmark markers
 
 The overview packs pip centers at 5 dp and independent 48 dp bookmark targets above the track. Show up to three, four or five ribbons depending on screen width, keeping the return thumbnail clear. The 14 by 18 dp solid ribbons point toward the track. Seek within 15 dp to snap to a marked position. Drag the thumb 13 dp to begin scrubbing.

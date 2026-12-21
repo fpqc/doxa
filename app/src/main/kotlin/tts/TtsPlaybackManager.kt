@@ -1118,7 +1118,7 @@ class TtsPlaybackManager(
         pendingLocalSpeakJob?.cancel()
         pendingLocalSpeakJob = null
         directLocalPlaybackAnchor.start()
-        publishLocalChunkState(chunkIndex, isLoading = true, isPlaying = false)
+        publishLocalChunkState(chunkIndex, true, false, safeOffset)
         updateLocalMediaItem(chunkIndex)
         val id = localTtsUtteranceId(generation, chunkIndex, safeOffset)
         Timber.tag(TTS_LOCAL_SPEAK_DIAG_TAG).i(
@@ -1149,7 +1149,9 @@ class TtsPlaybackManager(
         )
     }
 
-    private fun publishLocalChunkState(chunkIndex: Int, isLoading: Boolean, isPlaying: Boolean) {
+    private fun publishLocalChunkState(
+        chunkIndex: Int, isLoading: Boolean, isPlaying: Boolean, spokenOffset: Int = 0,
+    ) {
         val chunk = textChunks.getOrNull(chunkIndex) ?: return
         _ttsState.update { it.atUnit(chunk).copy(
             isLoading = isLoading,
@@ -1162,7 +1164,9 @@ class TtsPlaybackManager(
             sourceCfi = chunk.sourceCfi,
             startOffsetInSource = chunk.startOffsetInSource,
             currentWordSourceCfi = chunk.sourceCfi,
-            currentWordStartOffset = chunk.startOffsetInSource,
+            currentWordStartOffset = resolveLocalTtsSourceOffset(
+                chunk.startOffsetInSource, spokenOffset, 0, chunk.spokenText.ifBlank { chunk.text } == chunk.text,
+            ),
             sessionFinished = false
         ) }
     }
@@ -1184,7 +1188,7 @@ class TtsPlaybackManager(
      */
     private fun holdLocalSpeakForFocus(chunkIndex: Int, spokenStartOffset: Int, generation: Int) {
         pendingLocalSpeak = PendingLocalSpeak(chunkIndex, spokenStartOffset, generation)
-        publishLocalChunkState(chunkIndex, isLoading = true, isPlaying = false)
+        publishLocalChunkState(chunkIndex, true, false, spokenStartOffset)
         pendingLocalSpeakJob?.cancel()
         pendingLocalSpeakJob = scope.launch(Dispatchers.Main) {
             repeat(LOCAL_TTS_FOCUS_RETRY_ATTEMPTS) {
@@ -1280,7 +1284,7 @@ class TtsPlaybackManager(
     override fun onStart(utterance: LocalTtsUtterance) {
         scope.launch(Dispatchers.Main) {
             if (!isPlaybackGenerationActive(utterance.generation) || currentTtsMode != TtsMode.BASE) return@launch
-            publishLocalChunkState(utterance.chunkIndex, isLoading = false, isPlaying = true)
+            publishLocalChunkState(utterance.chunkIndex, false, true, utterance.spokenStartOffset)
             notifyReaderReady()
             updateLocalMediaItem(utterance.chunkIndex)
         }
@@ -1543,7 +1547,7 @@ class TtsPlaybackManager(
         localQueuedThrough = -1
         localResumeOffset = localLatestRangeOffset
         if (restart.play) startLocalChunk(index, localResumeOffset, generation)
-        else publishLocalChunkState(index, isLoading = false, isPlaying = false)
+        else if (!local) publishLocalChunkState(index, isLoading = false, isPlaying = false)
     }
 
     private fun handleChangeTtsMode(newMode: TtsMode) {

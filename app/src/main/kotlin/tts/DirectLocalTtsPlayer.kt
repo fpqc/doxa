@@ -195,7 +195,12 @@ internal class DirectLocalTtsPlayer(
             defaultLocale = Locale.getDefault(),
             isOfflineBuild = BuildConfig.IS_OFFLINE
         )
-        if (voice != null) engine.voice = voice
+        if (voice != null) {
+            engine.voice = voice
+            if (BuildConfig.DEBUG) Timber.tag(TTS_LOCAL_SPEAK_DIAG_TAG).d(
+                "voice-applied matched=${engine.voice?.name == preferred}"
+            )
+        }
     }
 
     fun refreshVoice(forListen: Boolean = false) = runOnEngineThread {
