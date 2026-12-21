@@ -12,14 +12,11 @@ import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.IntrinsicSize
-import androidx.compose.foundation.layout.WindowInsets
 import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.heightIn
-import androidx.compose.foundation.layout.ime
 import androidx.compose.foundation.layout.imePadding
-import androidx.compose.foundation.layout.navigationBars
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
@@ -55,7 +52,6 @@ import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.luminance
 import androidx.compose.ui.graphics.vector.ImageVector
-import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.text.font.FontStyle
 import androidx.compose.ui.text.style.TextOverflow
@@ -335,15 +331,14 @@ fun SharedMobileEpubAnnotationSheet(
     // `WindowInsets.isImeVisible` is Android-only in this Compose version, so visibility comes from a
     // non-zero IME inset instead: equivalent for open/closed, and gracefully false where IME insets
     // are unsupported.
-    val isImeVisible = WindowInsets.ime.getBottom(LocalDensity.current) > 0
-    val annotationLayout = sharedMobileAnnotationSheetLayout(isImeVisible)
+    val annotationLayout = currentAnnotationSheetLayout()
 
     ModalBottomSheet(
         onDismissRequest = dismissWithFlush,
         sheetState = sheetState,
         containerColor = effectiveBg, // Matches user theme
         contentColor = effectiveText,
-        contentWindowInsets = { WindowInsets.navigationBars }
+        contentWindowInsets = { sharedMobileAnnotationSheetInsets() }
     ) {
         Column(
             modifier = Modifier

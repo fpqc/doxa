@@ -6,7 +6,7 @@ import androidx.compose.ui.test.junit4.createComposeRule
 import androidx.compose.ui.test.onNodeWithContentDescription
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
-import androidx.compose.ui.test.performTextInput
+import io.github.fpqc.doxa.editAnnotation
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import io.github.fpqc.doxa.shared.HighlightStyle
 import io.github.fpqc.doxa.shared.pdf.PdfHighlightColor
@@ -65,7 +65,7 @@ class PdfAnnotationSheetTest {
         composeTestRule.onNodeWithText("\"${highlight.text}\"").assertIsDisplayed()
         composeTestRule.onNodeWithText("Done").assertIsDisplayed()
 
-        composeTestRule.onNodeWithText("Add a note…").performTextInput("A PDF note")
+        composeTestRule.editAnnotation("A PDF note", "Done")
         composeTestRule.onNodeWithText("A PDF note").assertIsDisplayed()
 
         // Done flushes the outstanding draft (the debounce is covered by the EPUB sheet test) and

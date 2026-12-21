@@ -86,7 +86,7 @@ class SharedMobileEpubAnnotationSheetTest {
             assertThat(chosenStyle).isEqualTo(HighlightStyle.UNDERLINE)
         }
 
-        composeTestRule.onNodeWithText("Add a note…").performTextInput("A note")
+        composeTestRule.editAnnotation("A note", "Save Note")
         composeTestRule.onNodeWithText("Save Note").performClick()
         composeTestRule.onNodeWithText("Delete").performClick()
 

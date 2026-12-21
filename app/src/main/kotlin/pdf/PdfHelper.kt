@@ -34,14 +34,11 @@ import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.IntrinsicSize
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
-import androidx.compose.foundation.layout.WindowInsets
 import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.heightIn
-import androidx.compose.foundation.layout.ime
 import androidx.compose.foundation.layout.imePadding
-import androidx.compose.foundation.layout.navigationBars
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
@@ -86,7 +83,6 @@ import androidx.compose.ui.graphics.luminance
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.platform.LocalConfiguration
 import androidx.compose.ui.platform.LocalContext
-import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.font.FontStyle
@@ -117,7 +113,8 @@ import io.github.fpqc.doxa.shared.readerPaletteSwatchColor
 import io.github.fpqc.doxa.shared.ui.readerColorWheelBackground
 import io.github.fpqc.doxa.shared.ui.SharedReaderNoteAutosave
 import io.github.fpqc.doxa.shared.ui.debugMarketingHighlightColorOrNull
-import io.github.fpqc.doxa.shared.ui.sharedMobileAnnotationSheetLayout
+import io.github.fpqc.doxa.shared.ui.currentAnnotationSheetLayout
+import io.github.fpqc.doxa.shared.ui.sharedMobileAnnotationSheetInsets
 import timber.log.Timber
 import java.text.DateFormat
 import java.util.Date
@@ -749,15 +746,14 @@ fun PdfAnnotationBottomSheet(
     // styling rows, the snippet, the tools and the note field keep the resting layout (see
     // `sharedMobileAnnotationSheetLayout`). Nothing depends on the row: the note is committed as it
     // is typed and on dismissal, and it returns when the keyboard closes.
-    val isImeVisible = WindowInsets.ime.getBottom(LocalDensity.current) > 0
-    val annotationLayout = sharedMobileAnnotationSheetLayout(isImeVisible)
+    val annotationLayout = currentAnnotationSheetLayout()
 
     ModalBottomSheet(
         onDismissRequest = dismissWithFlush,
         sheetState = sheetState,
         containerColor = effectiveBg,
         contentColor = effectiveText,
-        contentWindowInsets = { WindowInsets.navigationBars }
+        contentWindowInsets = { sharedMobileAnnotationSheetInsets() }
     ) {
         Column(
             modifier = Modifier
