@@ -1,5 +1,11 @@
 # Doxa EPUB reader host refactoring guide
 
+## Overview return thumbnail
+
+Pixel 8 Pro Test #1829 captured a 49 by 99 px frame and 9 px point at 360 dpi in Play Books. Doxa uses a 44 dp body, 4 dp point, 2 dp frame, fine inner gap and 48 dp tap target. Keep the tip 24 dp above the track and reserve the same height before the first scrub. Nearby bookmarks avoid the entire hit area.
+
+OSS Debug and the architecture check passed. Pixel Test #1834 verified the tapered point, touch size and return destination at both endpoints with nearby bookmarks.
+
 ## Ebook illustration zoom
 
 The active reading spread or vertical viewport owns a temporary 1x to 5x transform. A single finger pans until it passes the edge by two touch slops. Releasing then turns one page or scrolls by the excess distance. A pinch cannot turn a page. Changing spreads, entering overview or starting vertical scrolling drops the transform without changing pagination.

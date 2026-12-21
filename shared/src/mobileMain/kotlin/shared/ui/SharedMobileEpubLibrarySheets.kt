@@ -2,7 +2,10 @@ package io.github.fpqc.doxa.shared.ui
 
 import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.absoluteOffset
-import androidx.compose.foundation.border
+import androidx.compose.ui.draw.drawBehind
+import androidx.compose.ui.graphics.Path
+import androidx.compose.ui.geometry.Size
+import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
@@ -149,6 +152,8 @@ fun SharedMobileEpubSlider(
         .coerceIn(0, lastSliderPosition).toFloat()
     fun sliderStep(page: Int) = ReaderSpreadMath.sliderPositionForPage(page, pageCount, isTwoPageSpread) - 1
     val returnStep = returnPage?.let(::sliderStep)
+    // Keep the track stationary when the origin thumbnail appears during a drag.
+    val headroom = if (returnPage != null) 38.dp else 0.dp
     val showReturn = progress == null && returnImage != null && returnStep != null && returnStep != sliderValue.roundToInt()
     val visibleBookmarks = if (progress != null) emptyList() else bookmarkPages.filter { !showReturn || sliderStep(it) != returnStep }
     val bookmarkFractions = visibleBookmarks.map { sliderStep(it).toFloat() / lastSliderPosition.coerceAtLeast(1) }
@@ -171,10 +176,10 @@ fun SharedMobileEpubSlider(
             verticalAlignment = Alignment.CenterVertically,
             horizontalArrangement = Arrangement.spacedBy(8.dp)
         ) {
-            leadingContent()
+            Box(Modifier.absoluteOffset(y = headroom / 2)) { leadingContent() }
             BoxWithConstraints(
                 Modifier.weight(1f).height(when {
-                    returnPage != null -> 68.dp
+                    returnPage != null -> 68.dp + headroom
                     bookmarkPages.isNotEmpty() -> 56.dp
                     else -> 32.dp
                 }),
@@ -182,7 +187,7 @@ fun SharedMobileEpubSlider(
             ) {
                 // Leave enough room to center even an endpoint thumbnail over its track dot.
                 val thumbnailWidth = if (returnImage == null) 0.dp else
-                    minOf(28.dp, 28.dp * (returnImage.width.toFloat() / returnImage.height), maxWidth / 2)
+                    minOf(44.dp, 4.dp + 40.dp * (returnImage.width.toFloat() / returnImage.height), maxWidth / 2)
                 val inset = thumbnailWidth / 2
                 val trackWidth = maxWidth - thumbnailWidth
                 ReaderMinimalSlider(
@@ -217,9 +222,11 @@ fun SharedMobileEpubSlider(
                     inactiveColor = if (progress == null) inactiveColor else contentColor.copy(alpha = 0.32f),
                     thumbColor = activeColor,
                     dotFractions = if (returnFraction == null) bookmarkFractions else (bookmarkFractions + returnFraction).distinct(),
-                    modifier = Modifier.width(trackWidth).height(32.dp),
+                    modifier = Modifier.absoluteOffset(y = headroom / 2).width(trackWidth).height(32.dp),
                 )
                 val returnX = returnFraction?.let { inset + trackWidth * it }
+                val target = minOf(48.dp, maxWidth)
+                val targetLeft = returnX?.let { (it - target / 2).coerceIn(0.dp, maxWidth - target) }
                 if (visibleBookmarks.isNotEmpty()) {
                     val cell = minOf(28.dp, maxWidth / visibleBookmarks.size)
                     val anchors = bookmarkFractions.map { inset + trackWidth * it }
@@ -239,9 +246,9 @@ fun SharedMobileEpubSlider(
                         val minimum = previous + gaps[i]
                         val left = (anchors[i] - cell / 2).coerceIn(minimum, maxOf(minimum, maxWidth - cell - remaining))
                         previous = left
-                        val underThumbnail = returnX != null && left < returnX + inset && left + cell > returnX - inset
+                        val underThumbnail = targetLeft != null && left < targetLeft + target && left + cell > targetLeft
                         val edge = if (below[i] || underThumbnail) AbsoluteAlignment.BottomLeft else AbsoluteAlignment.TopLeft
-                        Box(Modifier.align(edge).absoluteOffset(x = left).size(cell, 22.dp)
+                        Box(Modifier.align(edge).absoluteOffset(x = left, y = if (edge == AbsoluteAlignment.TopLeft) headroom else 0.dp).size(cell, 22.dp)
                             .clickable { onBookmarkSelected(page) }, contentAlignment = Alignment.Center) {
                             Icon(Icons.Filled.Bookmark,
                                 contentDescription = readerString("content_desc_bookmark", "Bookmark") + " " + (page + 1),
@@ -251,14 +258,18 @@ fun SharedMobileEpubSlider(
                         }
                     }
                 }
-                if (returnX != null && returnImage != null && returnPage != null) {
-                    Image(
-                        returnImage,
-                        readerString("return_to_page", "Return to page %1\$d", returnPage + 1),
-                        Modifier.align(AbsoluteAlignment.TopLeft).absoluteOffset(x = returnX - inset)
-                            .size(thumbnailWidth, 28.dp).border(1.dp, MaterialTheme.colorScheme.primary)
-                            .clickable { onBookmarkSelected(returnPage) },
-                    )
+                if (targetLeft != null && returnX != null && returnImage != null && returnPage != null) {
+                    val left = targetLeft
+                    Box(Modifier.align(AbsoluteAlignment.TopLeft).absoluteOffset(x = left)
+                        .size(target, 48.dp).clickable { onBookmarkSelected(returnPage) }) {
+                        Image(
+                            returnImage,
+                            readerString("return_to_page", "Return to page %1\$d", returnPage + 1),
+                            Modifier.align(AbsoluteAlignment.TopLeft).absoluteOffset(x = returnX - inset - left)
+                                .size(thumbnailWidth, 48.dp).returnPageFrame(activeColor)
+                                .padding(bottom = 4.dp).padding(2.5.dp),
+                        )
+                    }
                 }
             }
             if (showBookPageCount) {
@@ -269,7 +280,7 @@ fun SharedMobileEpubSlider(
                 )
                 // Measure a stable count slot even when the provisional total crosses a digit boundary.
                 val countStyle = MaterialTheme.typography.labelMedium.copy(fontFeatureSettings = "tnum")
-                Box(contentAlignment = Alignment.CenterEnd) {
+                Box(Modifier.absoluteOffset(y = headroom / 2), contentAlignment = Alignment.CenterEnd) {
                     Text("0000/0000", Modifier.alpha(0f).clearAndSetSemantics {},
                         style = countStyle, maxLines = 1)
                     if (progress == null) Box(Modifier.matchParentSize(), contentAlignment = Alignment.CenterEnd) {
@@ -284,6 +295,23 @@ fun SharedMobileEpubSlider(
             }
         }
     }
+}
+
+// The fine gap inside the frame keeps a dark or light page distinct from the slider tint.
+private fun Modifier.returnPageFrame(tint: Color) = drawBehind {
+    val stroke = 2.dp.toPx()
+    val point = 4.dp.toPx()
+    val body = size.height - point
+    if (size.width <= stroke || body <= stroke) return@drawBehind
+    drawRect(tint, androidx.compose.ui.geometry.Offset(stroke / 2, stroke / 2),
+        Size(size.width - stroke, body - stroke), style = Stroke(stroke))
+    val half = minOf(3.5.dp.toPx(), size.width / 2)
+    drawPath(Path().apply {
+        moveTo(center.x - half, body - 0.5f)
+        lineTo(center.x, size.height)
+        lineTo(center.x + half, body - 0.5f)
+        close()
+    }, tint)
 }
 
 // Android parity (PageScrubbingAnimation): centered "Page X of Y" readout
