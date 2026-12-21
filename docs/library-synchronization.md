@@ -23,6 +23,16 @@ Cloud Library shares browsing, local book identity, the transfer queue and readi
 
 Neither milestone depends on the other. Classify the connection by the interface in use. A share containing a Calibre library does not grant Doxa permission to edit Calibre’s files or database. Never run Doxa object maintenance against a managed library.
 
+#### Experiment — Git and git-annex over SSH
+
+Pixel 8 Pro Test session #1789 passed with a temporary Android JSch 2.28.9 client over USB reverse forwarding and a loopback OpenSSH server in Arch WSL. Git and git-annex 10.20261215 ran exclusively on the server. A restricted SSH command ran a short Python helper per request. This is a feasibility result for a Doxa-owned repository, outside the Android provider UI. A plain SFTP account cannot execute the helper.
+
+1. The phone uploaded Gutenberg PG11 (189,251 bytes) with fixture metadata and SHA-256. The helper serialized requests with a file lock, verified the payload, annexed it using SHA256E, read back the bytes and committed the pointer and catalog JSON together.
+2. The client removed its staged input and reconnected. Reading the committed catalog returned the ID, title, author, size, digest and annex key. The downloaded file on the phone matched the input SHA-256 (`8920c32185106b53e7a87c101b7908193ce1ad00048ee77e0aa60f2fa2dbf4ae`).
+3. The helper checked the requested digest and current key, committed removal of the record and pointer, then explicitly forced a drop of the sole disposable object. A third connection found no record and could no longer retrieve the EPUB. The annex contained zero object files. Git history retained the 277-byte metadata record and 201-byte symbolic link. Its largest blob was 277 bytes.
+
+The test used one fixed ID, one repository and one client. A successful Git commit alone cannot establish content availability. For production, handle interrupted publication and pending drops, reconcile retries against the committed revision, and check references across all books and replicas. Never generalize the forced last-copy drop to ordinary removal. Explain retained history before permanent deletion. Still untested are concurrent writers, missing annex content, replica policies and large catalog discovery.
+
 #### Managed providers and guarantees
 
 Record what each provider can prove for the specific server version, library, account, book and format. Recheck permissions when acting. Treat unknown guarantees as unavailable. A read-only account can still have strong download verification.
