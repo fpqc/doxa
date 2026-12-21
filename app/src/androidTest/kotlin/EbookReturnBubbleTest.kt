@@ -3,6 +3,8 @@ package io.github.fpqc.doxa
 import androidx.compose.foundation.background
 import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.geometry.Offset
+import io.github.fpqc.doxa.shared.ui.ReaderMinimalSlider
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.ImageBitmap
@@ -36,7 +38,7 @@ class EbookReturnBubbleTest {
             val bubble = compose.onNodeWithContentDescription("Return to page ${origin + 1}")
             bubble.assertWidthIsAtLeast(48.dp).assertHeightIsAtLeast(48.dp)
             val pixels = bubble.captureToImage().toPixelMap()
-            val x = if (origin == 0) pixels.width * 11 / 48 else pixels.width * 37 / 48
+            val x = pixels.width / 2
             fun redCount(y: Int) = (0 until pixels.width).count {
                 pixels[it, y].red > .9f && pixels[it, y].green < .2f
             }
@@ -67,12 +69,43 @@ class EbookReturnBubbleTest {
         val ring = with(compose.density) { 2.5.dp.roundToPx() }
         assertTrue("Expected pip under ribbon at ($x,$y), got ${pixels[x, y]}", pixels[x, y].blue > .9f && pixels[x, y].red < .1f)
         assertTrue((x - ring - 1..x - ring + 1).any { pixels[it, y].red > .8f })
+        ribbon.assertWidthIsAtLeast(48.dp).assertHeightIsAtLeast(48.dp)
         val icon = ribbon.captureToImage().toPixelMap()
-        assertTrue(icon[icon.width / 2, icon.height / 2].blue > .9f)
-        val nearBottom = icon.height * 9 / 10
+        assertTrue("Expected a solid ribbon", icon[icon.width / 2, icon.height * 3 / 4].blue > .9f)
+        val nearBottom = icon.height - with(compose.density) { 4.5.dp.roundToPx() }
         assertTrue(icon[icon.width / 2, nearBottom].red > .3f)
-        assertTrue(icon[icon.width / 4, nearBottom].red < .2f)
+        assertTrue(icon[icon.width * 19 / 48, nearBottom].red < .2f)
         ribbon.performTouchInput { click() }
         compose.runOnIdle { assertEquals(5, selected) }
+    }
+
+    @Test fun thumbResistsJitterAndNearbyTrackTapsSnapToTheClosestPage() {
+        val changes = mutableListOf<Float>()
+        var releases = 0
+        compose.setContent {
+            ReaderMinimalSlider(
+                value = 25f, valueRange = 0f..100f, onValueChange = { changes += it },
+                onValueChangeFinished = { releases++ }, dotFractions = listOf(.5f, .51f),
+                useTouchSlop = true, modifier = Modifier.testTag("track")
+            )
+        }
+        val track = compose.onNodeWithTag("track")
+        track.performTouchInput {
+            down(center.copy(x = width * .25f))
+            moveBy(Offset(12.dp.toPx(), 0f))
+            up()
+        }
+        compose.runOnIdle { assertEquals(0, releases) }
+        track.performTouchInput {
+            down(center.copy(x = width * .25f))
+            moveBy(Offset(14.dp.toPx(), 0f))
+            up()
+        }
+        compose.runOnIdle { assertEquals(1, releases) }
+        track.performTouchInput { click(center + Offset(10.dp.toPx(), 0f)) }
+        compose.runOnIdle {
+            assertEquals(2, releases)
+            assertEquals(51f, changes.last(), .01f)
+        }
     }
 }

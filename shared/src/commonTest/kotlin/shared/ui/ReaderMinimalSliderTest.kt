@@ -5,6 +5,22 @@ import kotlin.test.assertEquals
 import kotlin.test.assertNull
 
 class ReaderMinimalSliderTest {
+    @Test fun crowdedMarkersShareDisplacementWithoutChangingDestinations() {
+        val fractions = listOf(0f, .01f, .5f, .51f, .99f, 1f)
+        val pips = SliderPips(fractions, 100f, 5f)
+        assertEquals(listOf(0f, 5f, 48f, 53f, 95f, 100f), pips.centers)
+        fractions.forEach { assertEquals(it, pips.fractionAt(pips.centerFor(it), 15f)) }
+        assertEquals(.51f, pips.fractionAt(68f, 15f))
+        assertEquals(.69f, pips.fractionAt(69f, 15f))
+        assertEquals(.5f, pips.fractionAt(50.5f, 15f))
+    }
+
+    @Test fun ribbonTargetsSpreadIndependentlyFromPips() {
+        assertEquals(listOf(26f, 74f), spacedSliderCenters(listOf(.49f, .51f), 100f, 48f))
+        assertEquals(listOf(0f, 15f, 30f), spacedSliderCenters(listOf(0f, .1f, 1f), 30f, 48f))
+        assertEquals(listOf(0f), spacedSliderCenters(listOf(1f), 0f, 48f))
+    }
+
     @Test
     fun markerFractionMapsValueIntoRange() {
         assertEquals(

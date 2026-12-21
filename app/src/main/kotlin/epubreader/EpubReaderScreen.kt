@@ -2370,8 +2370,9 @@ internal fun EpubReaderHost(
         updateBookmarks(bookmarks + bookmark)
     }
 
-    val recentBookmarkPages = remember(bookmarks, bookmarkPageMap) {
-        recentEpubBookmarkPages(bookmarks, bookmarkPageMap)
+    val bookmarkLimit = overviewBookmarkLimit(configuration.smallestScreenWidthDp)
+    val recentBookmarkPages = remember(bookmarks, bookmarkPageMap, bookmarkLimit) {
+        recentEpubBookmarkPages(bookmarks, bookmarkPageMap, bookmarkLimit)
     }
 
     LaunchedEffect(bookmarks, paginator, (paginator?.totalPageCount ?: 0) > 0) {
@@ -4231,12 +4232,7 @@ internal fun EpubReaderHost(
                 val ttsOverlayPadding = rememberAnimatedDpState(
                     targetValue = if (showBars) bottomChromePadding + 16.dp +
                         (if (epubSliderChromeVisible) {
-                            when {
-                                !pageOverviewOpen -> 52.dp
-                                returnBookPage != null -> 80.dp
-                                recentBookmarkPages.isNotEmpty() -> 68.dp
-                                else -> 52.dp
-                            }
+                            if (pageOverviewOpen) 108.dp else 52.dp
                         } else 0.dp) +
                         (if (isEpubJumpHistoryVisible) 40.dp else 0.dp) +
                         (if (isPageInfoVisible && prefs.pageInfoPosition == PageInfoPosition.BOTTOM) pageInfoBarHeight else 0.dp)

@@ -13,6 +13,9 @@ import androidx.compose.runtime.mutableFloatStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
+import androidx.compose.runtime.rememberUpdatedState
+import androidx.compose.ui.platform.LocalDensity
+import kotlin.math.abs
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.geometry.CornerRadius
 import androidx.compose.ui.geometry.Offset
@@ -50,11 +53,16 @@ fun ReaderMinimalSlider(
     val rangeStart = valueRange.start
     val rangeEnd = valueRange.endInclusive
 
-    fun valueForOffset(offsetX: Float): Float {
-        if (widthPx <= 0f || rangeEnd <= rangeStart) return value.coerceIn(rangeStart, rangeEnd)
-        val fraction = (offsetX / widthPx).coerceIn(0f, 1f)
-        return rangeStart + (rangeEnd - rangeStart) * fraction
+    val density = LocalDensity.current
+    val pips = remember(dotFractions, widthPx, density) {
+        SliderPips(dotFractions, widthPx, with(density) { 5.dp.toPx() })
     }
+    val latestPips by rememberUpdatedState(pips)
+    val latestValue by rememberUpdatedState(value)
+    val changed by rememberUpdatedState(onValueChange)
+    val finished by rememberUpdatedState(onValueChangeFinished)
+    val started by rememberUpdatedState(onValueChangeStarted)
+    var pressed by remember { mutableStateOf(false) }
 
     val inputModifier = if (progress != null) {
         Modifier.semantics { progressBarRangeInfo = ProgressBarRangeInfo(progress(), 0f..1f) }
@@ -62,35 +70,39 @@ fun ReaderMinimalSlider(
         Modifier.pointerInput(rangeStart, rangeEnd, useTouchSlop) {
             awaitEachGesture {
                 val down = awaitFirstDown(requireUnconsumed = false)
-                var gestureStarted = false
-                var dragging = !useTouchSlop
+                val marks = latestPips
+                val current = readerMinimalSliderMarkerFraction(latestValue, valueRange) ?: 0f
+                val thumb = marks.centerFor(current)
+                val onThumb = useTouchSlop && abs(down.position.x - thumb) <= 16.dp.toPx()
+                var dragging = !onThumb
+                var tracking = false
 
-                fun updateValue(offsetX: Float) {
-                    val nextValue = valueForOffset(offsetX)
-                    dragValue = nextValue
-                    onValueChange(nextValue)
+                fun updateValue(x: Float) {
+                    val fraction = marks.fractionAt(x, if (useTouchSlop) 15.dp.toPx() else 0f)
+                    val next = rangeStart + (rangeEnd - rangeStart) * fraction
+                    if (!tracking) {
+                        started?.invoke()
+                        tracking = true
+                    }
+                    dragValue = next
+                    changed(next)
                 }
 
                 try {
-                    onValueChangeStarted?.invoke()
-                    gestureStarted = true
-                    updateValue(down.position.x)
+                    pressed = true
                     down.consume()
-
+                    if (dragging) updateValue(down.position.x)
                     while (true) {
                         val event = awaitPointerEvent(PointerEventPass.Initial)
                         val change = event.changes.firstOrNull { it.id == down.id }
                         if (change == null || !change.pressed) break
-                        if (!dragging && kotlin.math.abs(change.position.x - down.position.x) > viewConfiguration.touchSlop) {
-                            dragging = true
-                        }
+                        if (abs(change.position.x - down.position.x) >= 13.dp.toPx()) dragging = true
                         if (dragging) updateValue(change.position.x)
                         change.consume()
                     }
                 } finally {
-                    if (gestureStarted) {
-                        onValueChangeFinished?.invoke()
-                    }
+                    pressed = false
+                    if (tracking) finished?.invoke()
                     dragValue = null
                 }
             }
@@ -121,7 +133,7 @@ fun ReaderMinimalSlider(
                 0f
             }
             val trackHeight = (if (pipOutline == null) 4.dp else 2.dp).toPx()
-            val thumbRadius = 7.dp.toPx()
+            val thumbRadius = if (!useTouchSlop) 7.dp.toPx() else if (pressed) 12.dp.toPx() else 9.dp.toPx()
             val centerY = size.height / 2f
             val cornerRadius = CornerRadius(trackHeight / 2f, trackHeight / 2f)
             val activeWidth = size.width * fraction
@@ -157,14 +169,15 @@ fun ReaderMinimalSlider(
             }
 
             val dotRadius = 2.dp.toPx()
-            for (position in dotFractions) {
-                val x = (size.width * position).coerceIn(0f, size.width)
+            for (x in pips.centers) {
                 val center = Offset(x, centerY)
                 if (pipOutline != null) drawCircle(pipOutline, dotRadius + 1.dp.toPx(), center)
                 drawCircle(effectiveMarkerColor, dotRadius, center)
             }
 
-            val thumbCenterX = if (size.width <= thumbRadius * 2f) {
+            val thumbCenterX = if (useTouchSlop) {
+                pips.centerFor(fraction)
+            } else if (size.width <= thumbRadius * 2f) {
                 size.width / 2f
             } else {
                 activeWidth.coerceIn(thumbRadius, size.width - thumbRadius)

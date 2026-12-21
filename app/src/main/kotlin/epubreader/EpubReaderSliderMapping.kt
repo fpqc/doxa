@@ -63,7 +63,13 @@ internal fun epubSliderStepForBookPage(
 /** EPUB fragment paths can repeat in different chapters. */
 internal val Bookmark.locationKey: String get() = "$chapterIndex:$cfi"
 
+internal fun overviewBookmarkLimit(smallestWidthDp: Int): Int = when {
+    smallestWidthDp >= 400 -> 5
+    smallestWidthDp >= 360 -> 4
+    else -> 3
+}
+
 /** Legacy bookmarks have no timestamp. Use their saved order to break ties. */
-internal fun recentEpubBookmarkPages(bookmarks: Set<Bookmark>, pageByLocation: Map<String, Int>): List<Int> =
+internal fun recentEpubBookmarkPages(bookmarks: Set<Bookmark>, pageByLocation: Map<String, Int>, limit: Int = 10): List<Int> =
     bookmarks.toList().asReversed().sortedByDescending { it.createdAtMillis }
-        .take(10).mapNotNull { pageByLocation[it.locationKey] }.distinct().sorted()
+        .mapNotNull { pageByLocation[it.locationKey] }.distinct().take(limit).sorted()

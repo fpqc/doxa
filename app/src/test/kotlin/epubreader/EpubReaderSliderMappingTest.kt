@@ -11,6 +11,10 @@ import org.junit.Test
  * spread helper clamps to whatever page count it is handed.
  */
 class EpubReaderSliderMappingTest {
+    @Test fun quickBookmarkCapacityFollowsSmallestWidth() {
+        assertEquals(listOf(3, 4, 4, 5), listOf(359, 360, 399, 400).map(::overviewBookmarkLimit))
+    }
+
     @Test
     fun recentBookmarkAnchorsSurviveReloadAndKeepOlderBookmarks() {
         val marks = (0..11).map { i ->
@@ -20,6 +24,7 @@ class EpubReaderSliderMappingTest {
         val restored = io.github.fpqc.doxa.shared.EpubAnnotationSerializer.parseBookmarksJson(bookmarksToJson(marks))
         val pages = marks.mapIndexed { page, mark -> mark.locationKey to page }.toMap()
         assertEquals(12, restored.size)
+        assertEquals(listOf(4, 5, 6), recentEpubBookmarkPages(marks.toSet(), pages, 3))
         assertEquals((2..11).toList(), recentEpubBookmarkPages(restored, pages))
         assertEquals((1..10).toList(), recentEpubBookmarkPages(restored - marks.last(), pages))
     }

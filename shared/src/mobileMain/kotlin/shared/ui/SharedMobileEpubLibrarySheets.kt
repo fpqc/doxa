@@ -31,9 +31,8 @@ import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.automirrored.filled.KeyboardArrowRight
 import androidx.compose.foundation.Canvas
-import androidx.compose.ui.graphics.luminance
+import androidx.compose.material.icons.automirrored.filled.KeyboardArrowRight
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.material.icons.filled.MoreVert
 import androidx.compose.material.icons.filled.Search
@@ -153,14 +152,20 @@ fun SharedMobileEpubSlider(
     val sliderValue = scrubValue ?: (ReaderSpreadMath.sliderPositionForPage(pageIndex, pageCount, isTwoPageSpread) - 1)
         .coerceIn(0, lastSliderPosition).toFloat()
     fun sliderStep(page: Int) = ReaderSpreadMath.sliderPositionForPage(page, pageCount, isTwoPageSpread) - 1
-    val returnStep = returnPage?.let(::sliderStep)
-    // Keep the track stationary when the origin thumbnail appears during a drag.
-    val outline = if (activeColor.luminance() < .45f) Color.White else Color.Black
-    val headroom = if (returnPage != null) 38.dp else 0.dp
-    val showReturn = progress == null && returnImage != null && returnStep != null && returnStep != sliderValue.roundToInt()
-    val visibleBookmarks = if (progress != null) emptyList() else bookmarkPages.filter { !showReturn || sliderStep(it) != returnStep }
-    val bookmarkFractions = visibleBookmarks.map { sliderStep(it).toFloat() / lastSliderPosition.coerceAtLeast(1) }
-    val returnFraction = if (showReturn) returnStep!!.toFloat() / lastSliderPosition.coerceAtLeast(1) else null
+    val returnStep = returnPage?.takeIf { returnImage != null && progress == null }?.let(::sliderStep)
+    val showReturn = returnStep != null && returnStep != sliderValue.roundToInt()
+    val markers = remember(bookmarkPages, returnStep, pageCount, isTwoPageSpread, progress != null) {
+        if (progress != null) emptyMap() else buildMap {
+            for (page in bookmarkPages) put(sliderStep(page), page)
+            if (returnStep != null && returnPage != null) put(returnStep, returnPage)
+        }
+    }
+    val steps = remember(markers) { markers.keys.sorted() }
+    val fractions = remember(steps, lastSliderPosition) {
+        steps.map { it.toFloat() / lastSliderPosition.coerceAtLeast(1) }
+    }
+    val overview = useTouchSlop || returnPage != null || bookmarkPages.isNotEmpty()
+    val headroom = if (overview) 48.dp else 0.dp
     Box(
         modifier = modifier
             .fillMaxWidth()
@@ -181,18 +186,15 @@ fun SharedMobileEpubSlider(
         ) {
             Box(Modifier.absoluteOffset(y = headroom / 2)) { leadingContent() }
             BoxWithConstraints(
-                Modifier.weight(1f).height(when {
-                    returnPage != null -> 68.dp + headroom
-                    bookmarkPages.isNotEmpty() -> 56.dp
-                    else -> 32.dp
-                }),
+                Modifier.weight(1f).height(if (overview) 96.dp else 32.dp),
                 contentAlignment = Alignment.Center,
             ) {
-                // Leave enough room to center even an endpoint thumbnail over its track dot.
-                val thumbnailWidth = if (returnImage == null) 0.dp else
-                    minOf(44.dp, 4.dp + 40.dp * (returnImage.width.toFloat() / returnImage.height), maxWidth / 2)
-                val inset = thumbnailWidth / 2
-                val trackWidth = maxWidth - thumbnailWidth
+                // Reserve both endpoints even before the preview arrives or while it is hidden.
+                val target = if (overview) minOf(48.dp, maxWidth / steps.size.coerceAtLeast(1)) else 0.dp
+                val trackWidth = maxWidth - target
+                val centers = remember(fractions, trackWidth, target) {
+                    spacedSliderCenters(fractions, trackWidth.value, target.value)
+                }
                 ReaderMinimalSlider(
                     progress = progress,
                     value = sliderValue.coerceIn(0f, lastSliderPosition.coerceAtLeast(1).toFloat()),
@@ -224,57 +226,30 @@ fun SharedMobileEpubSlider(
                     activeColor = activeColor,
                     inactiveColor = if (progress == null) inactiveColor else contentColor.copy(alpha = 0.32f),
                     thumbColor = activeColor,
-                    pipOutline = if (useTouchSlop || returnPage != null || bookmarkPages.isNotEmpty()) outline else null,
-                    dotFractions = if (returnFraction == null) bookmarkFractions else (bookmarkFractions + returnFraction).distinct(),
-                    modifier = Modifier.absoluteOffset(y = headroom / 2).width(trackWidth).height(32.dp),
+                    pipOutline = if (overview) MaterialTheme.colorScheme.surface else null,
+                    dotFractions = fractions,
+                    modifier = Modifier.absoluteOffset(y = headroom / 2).width(trackWidth)
+                        .height(if (overview) 48.dp else 32.dp),
                 )
-                val returnX = returnFraction?.let { inset + trackWidth * it }
-                val target = minOf(48.dp, maxWidth)
-                val targetLeft = returnX?.let { (it - target / 2).coerceIn(0.dp, maxWidth - target) }
-                if (visibleBookmarks.isNotEmpty()) {
-                    val cell = minOf(28.dp, maxWidth / visibleBookmarks.size)
-                    val anchors = bookmarkFractions.map { inset + trackWidth * it }
-                    // Alternate sides only within a cluster. Keep the icon centers in page order
-                    // even at either end of the track, where they may need to shift inwards.
-                    val below = BooleanArray(anchors.size)
-                    for (i in 1 until anchors.size) {
-                        below[i] = !below[i - 1] && anchors[i] - anchors[i - 1] < cell
-                    }
-                    val gaps = anchors.indices.map { i ->
-                        if (i == 0) 0.dp else if (returnX != null || below[i] == below[i - 1]) cell else cell / 2
-                    }
-                    var remaining = gaps.fold(0.dp) { sum, gap -> sum + gap }
-                    var previous = 0.dp
-                    visibleBookmarks.forEachIndexed { i, page ->
-                        remaining -= gaps[i]
-                        val minimum = previous + gaps[i]
-                        val left = (anchors[i] - cell / 2).coerceIn(minimum, maxOf(minimum, maxWidth - cell - remaining))
-                        previous = left
-                        val underThumbnail = targetLeft != null && left < targetLeft + target && left + cell > targetLeft
-                        val lower = below[i] || underThumbnail
-                        val edge = if (lower) AbsoluteAlignment.BottomLeft else AbsoluteAlignment.TopLeft
-                        val tall = returnPage != null && !lower
-                        val label = readerString("content_desc_bookmark", "Bookmark") + " " + (page + 1)
-                        Box(Modifier.align(edge).absoluteOffset(x = left, y = if (tall) 20.dp else 0.dp)
-                            .size(cell, if (tall) 28.dp else 22.dp)
-                            .semantics { contentDescription = label }
-                            .clickable { onBookmarkSelected(page) }, contentAlignment = Alignment.Center) {
-                            BookmarkRibbon(activeColor, outline, Modifier.size(minOf(cell, if (tall) 22.dp else 17.dp),
-                                if (tall) 28.dp else 22.dp))
+                steps.forEachIndexed { index, step ->
+                    val page = markers.getValue(step)
+                    val isReturn = step == returnStep
+                    if (isReturn && !showReturn) return@forEachIndexed
+                    val label = if (isReturn) readerString("return_to_page", "Return to page %1\$d", page + 1)
+                        else readerString("content_desc_bookmark", "Bookmark") + " " + (page + 1)
+                    Box(
+                        Modifier.align(AbsoluteAlignment.TopLeft).absoluteOffset(x = centers[index].dp)
+                            .size(target, 48.dp).semantics { contentDescription = label }
+                            .clickable { onBookmarkSelected(page) },
+                        contentAlignment = Alignment.BottomCenter,
+                    ) {
+                        if (isReturn && returnImage != null) {
+                            val width = 4.dp + 40.dp * (returnImage.width.toFloat() / returnImage.height)
+                            Image(returnImage, null, Modifier.size(minOf(target, 48.dp, width), 48.dp)
+                                .returnPageFrame(activeColor).padding(bottom = 4.dp).padding(2.5.dp))
+                        } else {
+                            QuickBookmarkRibbon(activeColor)
                         }
-                    }
-                }
-                if (targetLeft != null && returnX != null && returnImage != null && returnPage != null) {
-                    val left = targetLeft
-                    Box(Modifier.align(AbsoluteAlignment.TopLeft).absoluteOffset(x = left)
-                        .size(target, 48.dp).clickable { onBookmarkSelected(returnPage) }) {
-                        Image(
-                            returnImage,
-                            readerString("return_to_page", "Return to page %1\$d", returnPage + 1),
-                            Modifier.align(AbsoluteAlignment.TopLeft).absoluteOffset(x = returnX - inset - left)
-                                .size(thumbnailWidth, 48.dp).returnPageFrame(activeColor)
-                                .padding(bottom = 4.dp).padding(2.5.dp),
-                        )
                     }
                 }
             }
@@ -304,24 +279,20 @@ fun SharedMobileEpubSlider(
 }
 
 @Composable
-private fun BookmarkRibbon(tint: Color, outline: Color, modifier: Modifier) {
-    Canvas(modifier) {
-        val inset = minOf(1.dp.toPx(), size.width / 4)
-        val right = size.width - inset
-        val bottom = size.height - inset
-        val radius = minOf(3.dp.toPx(), size.width / 4)
-        val ribbon = Path().apply {
-            moveTo(inset, bottom)
-            lineTo(inset, inset + radius)
-            quadraticTo(inset, inset, inset + radius, inset)
-            lineTo(right - radius, inset)
-            quadraticTo(right, inset, right, inset + radius)
-            lineTo(right, bottom)
-            lineTo(center.x, bottom - size.height / 6)
+private fun QuickBookmarkRibbon(tint: Color) {
+    Canvas(Modifier.padding(bottom = 3.dp).size(14.dp, 18.dp)) {
+        val radius = minOf(2.dp.toPx(), size.width / 2)
+        val right = size.width
+        drawPath(Path().apply {
+            moveTo(0f, size.height)
+            lineTo(0f, radius)
+            quadraticTo(0f, 0f, radius, 0f)
+            lineTo(right - radius, 0f)
+            quadraticTo(right, 0f, right, radius)
+            lineTo(right, size.height)
+            lineTo(center.x, size.height - 3.dp.toPx())
             close()
-        }
-        drawPath(ribbon, outline, style = Stroke(2 * inset, join = androidx.compose.ui.graphics.StrokeJoin.Round))
-        drawPath(ribbon, tint)
+        }, tint)
     }
 }
 
