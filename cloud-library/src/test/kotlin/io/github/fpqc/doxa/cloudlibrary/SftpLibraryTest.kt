@@ -283,6 +283,20 @@ class SftpLibraryTest {
                 }
                 assertEquals(1, workers.size)
                 assertTrue(logins.get() in 6..7)
+                val (book, bytes) = additions.first()
+                val original = restricted.revisions().single { it.book == book }
+                val path = root.resolve(book.objectPath())
+                restricted.verifyCopy(book)
+                path.writeBytes(ByteArray(bytes.size))
+                assertThrows(LibraryConflict::class.java) { runBlocking { restricted.verifyCopy(book) } }
+                path.writeBytes(bytes)
+                restricted.deletePermanently(original)
+                assertFalse(path.exists())
+                assertFalse(book in restricted.catalog())
+                restricted.transfer(listOf(book), false) { worker, item -> worker.upload(item, bytes.inputStream()) {} }
+                assertThrows(LibraryConflict::class.java) { runBlocking { restricted.deletePermanently(original) } }
+                assertArrayEquals(bytes, path.readBytes())
+                assertEquals(books.toSet(), restricted.catalog().toSet())
             }
         } finally {
             server.stop(true)

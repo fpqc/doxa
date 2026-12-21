@@ -213,6 +213,15 @@ class SftpConnection internal constructor(
         batch.withLock { channels.first().revise(base, book, data) }
     }
 
+    /** Read back the current remote bytes before giving up a local copy. */
+    suspend fun verifyCopy(book: RemoteBook) = withContext(Dispatchers.IO) {
+        batch.withLock { channels.first().verifyCopy(book) }
+    }
+
+    suspend fun deletePermanently(base: CatalogRevision) = withContext(Dispatchers.IO) {
+        batch.withLock { channels.first().deletePermanently(base) }
+    }
+
     internal suspend fun compact() = withContext(Dispatchers.IO) {
         batch.withLock { channels.first().compact() }
     }
@@ -379,6 +388,39 @@ private class SftpFiles(private val channel: ChannelSftp, private val index: Rem
         index.publish(channel, Change(base.library, base.uuid, base.revision, book))
     }
 
+    fun verifyCopy(book: RemoteBook) {
+        if (book !in indexed().orEmpty()) throw LibraryConflict()
+        val path = book.objectPath()
+        if (attributes(path)?.isReg != true) throw LibraryConflict()
+        channel.get(path).use { verify(it, null, book) {} }
+    }
+
+    fun deletePermanently(base: CatalogRevision) {
+        val book = requireNotNull(base.book)
+        val state = index.refresh(channel) ?: throw LibraryConflict()
+        val row = state.records.singleOrNull { it.uuid == base.uuid } ?: throw LibraryConflict()
+        if (state.library != base.library || row.revision != base.revision || row.book != book) throw LibraryConflict()
+        val path = book.objectPath()
+        val attrs = attributes(path)
+        if (attrs != null && !attrs.isReg) throw LibraryConflict()
+        // Publish first so a failed revision check can never remove live bytes.
+        index.publish(channel, Change(base.library, base.uuid, base.revision, null))
+        if (attrs == null) return
+        val latest = index.refresh(channel) ?: throw LibraryConflict()
+        if (latest.records.any { it.book?.id == book.id }) throw LibraryConflict()
+        try {
+            channel.rm(path)
+        } catch (e: SftpException) {
+            if (e.id == ChannelSftp.SSH_FX_NO_SUCH_FILE) return
+            // A server may permit journal writes but refuse unlink. Restore visibility.
+            val deleted = latest.records.single { it.uuid == base.uuid }
+            if (deleted.book == null && attributes(path)?.isReg == true) {
+                index.publish(channel, Change(base.library, base.uuid, deleted.revision, book))
+            }
+            throw e
+        }
+    }
+
     fun migrate(temp: File) {
         val books = catalog()
         require(index.legacy)
@@ -420,7 +462,11 @@ private class SftpFiles(private val channel: ChannelSftp, private val index: Rem
             val existing = index.current!!.records.find { it.book?.id == book.id }
             if (existing != null && existing.book != book) throw LibraryConflict()
             putObject(V2, book, input, progress)
-            if (existing == null) index.publish(channel, Change(library, index.key(library, book.id), null, book))
+            if (existing == null) {
+                val prior = index.current!!.records.find { it.origin == book.id }
+                if (prior?.book != null) throw LibraryConflict()
+                index.publish(channel, Change(library, prior?.uuid ?: index.key(library, book.id), prior?.revision, book))
+            }
             return
         }
         val metadata = Json.encodeToString(book).encodeToByteArray()
