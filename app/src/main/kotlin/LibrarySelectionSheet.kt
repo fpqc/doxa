@@ -2,10 +2,13 @@ package io.github.fpqc.doxa
 
 import android.content.Context
 import androidx.activity.compose.BackHandler
+import androidx.compose.animation.core.Easing
 import androidx.compose.animation.core.animate
+import androidx.compose.ui.semantics.collapse
+import androidx.compose.ui.semantics.expand
 import androidx.compose.ui.draw.clipToBounds
 import androidx.compose.ui.layout.layout
-import androidx.compose.ui.platform.LocalDensity
+import android.view.ViewConfiguration
 import androidx.compose.ui.semantics.clearAndSetSemantics
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.launch
@@ -74,6 +77,13 @@ internal class LibraryMarks(context: Context) {
 
 internal data class LibraryShortcut(val title: String, val icon: ImageVector, val run: () -> Unit)
 
+// Pixel capture of a partial pull: 22 px to go on release, 9 px at 100 ms,
+// 3 px at 190 ms. Ease out immediately so release never pauses or overshoots.
+private val drawerRelease = Easing { time ->
+    val left = 1f - time
+    1f - left * left * left * left * left
+}
+
 private class SelectionDrawerMotion {
     var travel = 0f
     var fraction by mutableFloatStateOf(0f)
@@ -90,7 +100,9 @@ private class SelectionDrawerMotion {
     suspend fun settle(open: Boolean, reduceMotion: Boolean) {
         val target = if (open) 1f else 0f
         if (reduceMotion || fraction == target) fraction = target
-        else animate(fraction, target, animationSpec = tween(190)) { value, _ -> fraction = value }
+        else animate(fraction, target, animationSpec = tween(600, easing = drawerRelease)) { value, _ ->
+            fraction = if (kotlin.math.abs(target - value) * travel < .5f) target else value
+        }
     }
 }
 
@@ -170,7 +182,7 @@ internal fun LibrarySelectionSheet(
     DisposableEffect(motion) { onDispose { motion.stop() } }
     val expanded = motion.open
     val scroll = key(motion) { rememberScrollState() }
-    val fling = with(LocalDensity.current) { 400.dp.toPx() }
+    val fling = ViewConfiguration.get(context).scaledMinimumFlingVelocity.toFloat()
     fun settle(open: Boolean) {
         motion.stop()
         motion.animation = scope.launch {
@@ -212,9 +224,11 @@ internal fun LibrarySelectionSheet(
         ) {
             val handle = if (expanded) "Collapse actions" else "Expand actions"
             Box(
-                Modifier.fillMaxWidth().height(40.dp).clickable(onClickLabel = handle, role = Role.Button) {
-                    settle(!expanded)
-                }.semantics { contentDescription = handle }.testTag("SelectionHandle"),
+                Modifier.fillMaxWidth().height(40.dp).semantics {
+                    contentDescription = handle
+                    if (expanded) collapse { settle(false); true }
+                    else expand { settle(true); true }
+                }.testTag("SelectionHandle"),
                 contentAlignment = Alignment.Center,
             ) {
                 Box(Modifier.size(48.dp, 5.dp).background(MaterialTheme.colorScheme.onSurfaceVariant,

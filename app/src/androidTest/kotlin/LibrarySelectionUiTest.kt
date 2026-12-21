@@ -2,6 +2,7 @@ package io.github.fpqc.doxa
 
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.semantics.SemanticsActions
 import androidx.compose.runtime.*
 import androidx.compose.ui.test.*
 import androidx.compose.ui.test.junit4.createComposeRule
@@ -39,7 +40,7 @@ class LibrarySelectionUiTest {
         compose.runOnIdle { assertEquals(listOf(two), finished) }
         compose.onNodeWithTag("LibraryShortcuts").performTouchInput { swipeLeft() }
         compose.onNodeWithText("Permanently delete").assertDoesNotExist()
-        compose.onNodeWithContentDescription("Expand actions").performClick()
+        compose.onNodeWithContentDescription("Expand actions").performSemanticsAction(SemanticsActions.Expand)
         compose.onNodeWithText("Permanently delete")
             .apply { if (!isDisplayed()) performScrollTo() }.assertIsDisplayed()
         compose.runOnIdle { selected = listOf(one) }
@@ -66,6 +67,8 @@ class LibrarySelectionUiTest {
         show()
         val sheet = compose.onNodeWithTag("LibrarySelectionSheet")
         val initial = sheet.getUnclippedBoundsInRoot().let { it.bottom - it.top }
+        compose.onNodeWithTag("SelectionHandle").assertHasNoClickAction().performTouchInput { click() }
+        sheet.assertHeightIsEqualTo(initial)
         compose.onNodeWithTag("LibraryShortcuts").performTouchInput { swipeUp() }
         val deleteRow = compose.onNodeWithText("Permanently delete")
             .apply { if (!isDisplayed()) performScrollTo() }.assertIsDisplayed()
@@ -73,7 +76,9 @@ class LibrarySelectionUiTest {
         val bounds = sheet.getUnclippedBoundsInRoot()
         assertTrue(bounds.bottom - bounds.top >= initial)
         assertTrue(bounds.bottom - deleteRow.getUnclippedBoundsInRoot().bottom < 112.dp)
-        compose.onNodeWithContentDescription("Collapse actions").performClick()
+        compose.onNodeWithContentDescription("Collapse actions").performTouchInput { click() }
+        deleteRow.assertIsDisplayed()
+        compose.onNodeWithContentDescription("Collapse actions").performSemanticsAction(SemanticsActions.Collapse)
         sheet.assertHeightIsEqualTo(initial)
         compose.onNodeWithText("Permanently delete").assertDoesNotExist()
     }

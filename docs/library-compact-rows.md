@@ -40,6 +40,8 @@ The single scrollable strip and full sheet share a draft. Apply counts matching 
 
 ### L5 implementation
 
+Play Books reference on Pixel 8 Pro Test (#1770, #1773, #1776) showed direct dragging in both directions, reversals, and short upward flicks. In #1773 the last 22 px after a partial pull fit a 600 ms quintic ease-out within 0.6 px. The reference stops reflect the available shelf content and do not determine Doxa’s heights.
+
 Pixel 8 Pro Test #1765 passed 15 library tests. In #1766 a slow single-book drag moved the handle at most 8 physical pixels between recorded frames in either direction.
 
 The selection sheet begins at 30% height, with horizontally scrolling actions and manual shelf shortcuts. Only the expanded sheet contains permanent deletion. Manual finish decisions are local and keep the saved percentage. Clearing a finished flag at the last page survives reopening. Automatic download cleanup waits for L7.
@@ -135,7 +137,7 @@ The current list spends 132 dp on content, 24 dp on vertical padding and 12 dp b
 
 [Open the long-press mockup](library-long-press.svg). Start every new selection with the drawer occupying the **bottom 30%** of the screen, matching the Play Books reference (897 of 2,992 pixels). Keep the library undimmed and scroll the selected row into view if the drawer would cover it. Lifting the finger after a long press must never trigger a shortcut.
 
-Show the handle, quick actions, **Add to shelf**, **View all** and the tops of recent shelf covers. Adding more books keeps the drawer collapsed. Swipe up anywhere on the sheet or tap **Expand actions** on the handle. Animate the height for 250 ms unless reduced motion is enabled. Stop at the last row plus navigation padding. Cap the height at 76% and scroll longer content.
+Show the handle, quick actions, **Add to shelf**, **View all** and the tops of recent shelf covers. Adding more books keeps the drawer collapsed. Drag up or down from the handle, action row or shelf area. Tapping the handle does nothing. Keep accessibility Expand and Collapse actions and let Back collapse the sheet. Follow the finger to either stop. On release use the system fling threshold to choose direction, otherwise settle to the nearer stop. Use quintic ease-out over 600 ms for the remaining travel, finishing when less than half a pixel remains. Skip settling animation with reduced motion. Stop at the last row plus navigation padding. Cap the height at 76% and scroll longer content.
 
 Pixel 8 Pro Test passed all 12 selection, transfer, demo and navigation tests (#1754). On the three-book selection (#1756), swiping up over the action row moved the handle from y = 1616 to 1493 on a 2244 px display, with the final action just above system navigation.
 
