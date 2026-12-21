@@ -1,6 +1,6 @@
 <svg xmlns="http://www.w3.org/2000/svg" xmlns:xlink="http://www.w3.org/1999/xlink" width="1320" height="786" viewBox="0 0 1320 786" font-family="Segoe UI, Roboto, Arial, sans-serif" role="img" aria-labelledby="title desc">
 <title id="title">Doxa single-book actions</title>
-<desc id="desc">A local book offers Sync to remote, an online book offers Download to this device, and a synced book with a cached file offers Remove download. Each sheet includes shelf shortcuts, Mark as finished, Copy properties to… and a separate permanent deletion action.</desc>
+<desc id="desc">A local book offers Upload to cloud, an online book offers Download, and a downloaded book with a cached file offers Remove download. Each sheet includes shelf shortcuts, Mark as finished, Copy properties to… and a separate permanent deletion action.</desc>
 <defs>
 <g id="cover0">
 <rect x="0" y="0" width="48" height="70" rx="3" fill="#114657"/>
@@ -126,8 +126,8 @@
 <g transform="translate(-14 -14)">
 <path transform="scale(1.1666666666666667)" d="M12 15V3M7 8L12 3L17 8M4 17V21H20V17" fill="none" stroke="#bdbdbd" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"/>
 </g>
-<text x="0" y="38" font-size="15" fill="#fff2e7" font-weight="400" text-anchor="middle">Sync to</text>
-<text x="0" y="58" font-size="15" fill="#fff2e7" font-weight="400" text-anchor="middle">remote</text>
+<text x="0" y="38" font-size="15" fill="#fff2e7" font-weight="400" text-anchor="middle">Upload</text>
+<text x="0" y="58" font-size="15" fill="#fff2e7" font-weight="400" text-anchor="middle">to cloud</text>
 </g>
 <text x="70" y="618" font-size="14" fill="#d4c4b8" font-weight="400" text-anchor="start">Local file, bookmarks and annotations</text>
 </g>
@@ -135,7 +135,7 @@
 </g>
 <g transform="translate(460 0)">
 <text x="4" y="48" font-size="18" fill="#975328" font-weight="600" text-anchor="start">02</text>
-<text x="40" y="49" font-size="23" fill="#34261c" font-weight="600" text-anchor="start">Remote only</text>
+<text x="40" y="49" font-size="23" fill="#34261c" font-weight="600" text-anchor="start">Cloud only</text>
 <g transform="translate(0 76)">
 <g id="download-sheet">
 <use href="#common" xlink:href="#common"/>
@@ -151,8 +151,7 @@
 <g transform="translate(-14 -14)">
 <path transform="scale(1.1666666666666667)" d="M12 3V15M7 10L12 15L17 10M4 17V21H20V17" fill="none" stroke="#bdbdbd" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"/>
 </g>
-<text x="0" y="38" font-size="15" fill="#fff2e7" font-weight="400" text-anchor="middle">Download to</text>
-<text x="0" y="58" font-size="15" fill="#fff2e7" font-weight="400" text-anchor="middle">this device</text>
+<text x="0" y="38" font-size="15" fill="#fff2e7" font-weight="400" text-anchor="middle">Download</text>
 </g>
 <text x="70" y="618" font-size="14" fill="#d4c4b8" font-weight="400" text-anchor="start">Remote file, bookmarks and annotations</text>
 </g>
@@ -160,7 +159,7 @@
 </g>
 <g transform="translate(890 0)">
 <text x="4" y="48" font-size="18" fill="#975328" font-weight="600" text-anchor="start">03</text>
-<text x="40" y="49" font-size="23" fill="#34261c" font-weight="600" text-anchor="start">Synced</text>
+<text x="40" y="49" font-size="23" fill="#34261c" font-weight="600" text-anchor="start">Downloaded</text>
 <g transform="translate(0 76)">
 <g id="minus-sheet">
 <use href="#common" xlink:href="#common"/>
@@ -174,7 +173,7 @@
 <g transform="translate(108 107)">
 <path transform="scale(0.8333333333333334)" d="M5 10L10 15L19 5M5 20H19" fill="none" stroke="#ffb974" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"/>
 </g>
-<text x="136" y="122" font-size="14" fill="#ffb974" font-weight="500" text-anchor="start">Synced and available offline</text>
+<text x="136" y="122" font-size="14" fill="#ffb974" font-weight="500" text-anchor="start">Downloaded</text>
 <g transform="translate(53 206)">
 <g transform="translate(-14 -14)">
 <path transform="scale(1.1666666666666667)" d="M22 12A10 10 0 1 1 2 12A10 10 0 1 1 22 12M7 12H17" fill="none" stroke="#fff2e7" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"/>

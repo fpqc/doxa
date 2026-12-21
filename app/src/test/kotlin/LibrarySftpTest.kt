@@ -26,22 +26,22 @@ class LibrarySftpTest {
         val replacement = remote.copy(id = "b".repeat(64))
         val updated = catalog.copy(books = mapOf(remote.id to replacement), verified = mapOf(remote.id to remote.id))
         assertEquals(remote.id, updated.merge(emptyList()).single().bookId)
-        assertTrue(updated.syncedIds().isEmpty())
-        assertEquals(setOf(remote.id), updated.copy(verified = mapOf(remote.id to replacement.id)).syncedIds())
+        assertTrue(updated.downloadedIds().isEmpty())
+        assertEquals(setOf(remote.id), updated.copy(verified = mapOf(remote.id to replacement.id)).downloadedIds())
     }
 
     @Test fun existingIdsKeepLocalReadingStateAndRequireVerification() {
         val matching = local.copy(bookId = remote.id)
         assertSame(matching, catalog.merge(listOf(matching)).single())
-        assertTrue(catalog.syncedIds().isEmpty())
+        assertTrue(catalog.downloadedIds().isEmpty())
         val verified = catalog.copy(verified = mapOf(local.bookId to remote.id))
         val restored = Json.decodeFromString<SftpCatalog>(Json.encodeToString(verified))
         assertSame(local, restored.merge(listOf(local)).single())
-        val filter = CollectionOptions(storage = LibraryTransfer.SYNCED, synced = restored.syncedIds())
+        val filter = CollectionOptions(storage = LibraryTransfer.DOWNLOADED, downloadedBookIds = restored.downloadedIds())
         assertTrue(filter.matches(local))
         assertFalse(filter.matches(local.copy(bookId = "unrelated")))
         assertTrue(filter.clear().matches(local.copy(bookId = "unrelated")))
-        assertTrue(restored.copy(books = emptyMap()).syncedIds().isEmpty())
+        assertTrue(restored.copy(books = emptyMap()).downloadedIds().isEmpty())
         assertEquals(remote.id, restored.merge(emptyList()).single().bookId)
     }
 }

@@ -12,17 +12,17 @@ import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.ui.Modifier
 
-class LibrarySyncDemoTest {
+class CloudLibraryDemoTest {
     @get:Rule val compose = createComposeRule()
     private val book = RecentFileItem("demo", null, FileType.EPUB, "Sample", 0L)
 
     @Test fun playbackDoesNotCallTheNormalActionAndResetCancelsPendingSuccess() {
-        lateinit var demo: LibrarySyncDemo
+        lateinit var demo: CloudLibraryDemo
         var calls = 0
         compose.setContent {
             val scope = rememberCoroutineScope()
-            demo = remember { LibrarySyncDemo(scope) }
-            CompositionLocalProvider(LocalSyncDemo provides demo) {
+            demo = remember { CloudLibraryDemo(scope) }
+            CompositionLocalProvider(LocalCloudLibraryDemo provides demo) {
                 MaterialTheme {
                     Column(Modifier.fillMaxWidth()) {
                         DemoAnimationSettings(demo)
@@ -31,7 +31,7 @@ class LibrarySyncDemoTest {
                 }
             }
         }
-        compose.onNodeWithText("Demo sync animations").performClick()
+        compose.onNodeWithText("Demo transfer animations").performClick()
         compose.mainClock.autoAdvance = false
         try {
             compose.onNodeWithTag("Transfer_demo").performClick()
@@ -39,19 +39,19 @@ class LibrarySyncDemoTest {
             compose.onNodeWithTag("DemoRing_demo").assertIsDisplayed()
             compose.onNodeWithTag("Transfer_demo").performClick()
             compose.mainClock.advanceTimeBy(1700)
-            compose.onNodeWithContentDescription("Demo: synced, Sample").assertIsDisplayed()
-            compose.runOnIdle { demo.play(book.bookId, LibraryTransfer.SYNCED, false) }
+            compose.onNodeWithContentDescription("Demo: downloaded, Sample").assertIsDisplayed()
+            compose.runOnIdle { demo.play(book.bookId, LibraryTransfer.DOWNLOADED, false) }
             compose.mainClock.advanceTimeBy(50)
-            compose.onNodeWithContentDescription("Download to this device, Sample").performClick()
+            compose.onNodeWithContentDescription("Download, Sample").performClick()
             compose.mainClock.advanceTimeBy(2500)
-            compose.onNodeWithContentDescription("Demo: synced, Sample").assertIsDisplayed()
+            compose.onNodeWithContentDescription("Demo: downloaded, Sample").assertIsDisplayed()
             compose.onNodeWithText("Reset demo").performClick()
             compose.mainClock.advanceTimeBy(50)
-            compose.onNodeWithContentDescription("Sync to remote, Sample").performClick()
+            compose.onNodeWithContentDescription("Upload to cloud, Sample").performClick()
             compose.mainClock.advanceTimeBy(500)
-            compose.onNodeWithText("Demo sync animations").performClick()
+            compose.onNodeWithText("Demo transfer animations").performClick()
             compose.mainClock.advanceTimeBy(3000)
-            compose.onNodeWithContentDescription("Sync to remote, Sample").assertIsDisplayed()
+            compose.onNodeWithContentDescription("Upload to cloud, Sample").assertIsDisplayed()
             compose.runOnIdle {
                 assertEquals(0, calls)
                 assertFalse(demo.enabled)
@@ -63,12 +63,12 @@ class LibrarySyncDemoTest {
     }
 
     @Test fun selectionActionsAffectOnlyTheirOwnSimulatedGroup() {
-        lateinit var demo: LibrarySyncDemo
+        lateinit var demo: CloudLibraryDemo
         val online = book.copy(bookId = "second", isAvailable = false)
         compose.setContent {
             val scope = rememberCoroutineScope()
-            demo = remember { LibrarySyncDemo(scope).apply { enable(true) } }
-            CompositionLocalProvider(LocalSyncDemo provides demo) {
+            demo = remember { CloudLibraryDemo(scope).apply { enable(true) } }
+            CompositionLocalProvider(LocalCloudLibraryDemo provides demo) {
                 MaterialTheme {
                     LibrarySelectionSheet(
                         listOf(book, online), emptyList(), emptyMap(), { _, _ -> }, {}, {}, {}, {}, {},
@@ -77,7 +77,7 @@ class LibrarySyncDemoTest {
                 }
             }
         }
-        compose.onNodeWithText("Sync to remote (1)").performClick()
+        compose.onNodeWithText("Upload to cloud (1)").performClick()
         compose.mainClock.advanceTimeBy(2700)
         compose.onNodeWithText("Remove download (1)").performClick()
         compose.onNodeWithText("Download").assertExists()
@@ -89,11 +89,11 @@ class LibrarySyncDemoTest {
 
     @Test fun oneLogoTapOpensAccountAndTenRevealTheAgent() {
         var accounts = 0
-        lateinit var demo: LibrarySyncDemo
+        lateinit var demo: CloudLibraryDemo
         compose.setContent {
             val scope = rememberCoroutineScope()
-            demo = remember { LibrarySyncDemo(scope) }
-            CompositionLocalProvider(LocalSyncDemo provides demo) {
+            demo = remember { CloudLibraryDemo(scope) }
+            CompositionLocalProvider(LocalCloudLibraryDemo provides demo) {
                 MaterialTheme {
                     UnifiedLibraryTopBar(
                         section = UnifiedLibrarySection.HOME, selectedShelf = null,
@@ -119,7 +119,7 @@ class LibrarySyncDemoTest {
             compose.mainClock.autoAdvance = true
         }
         compose.onNodeWithText("Agent δ").assertIsDisplayed()
-        compose.onNodeWithText("Demo sync animations").performClick()
+        compose.onNodeWithText("Demo transfer animations").performClick()
         compose.onNodeWithText("OK").performClick()
         compose.runOnIdle {
             assertTrue(demo.enabled)

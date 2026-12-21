@@ -61,7 +61,7 @@ class LibraryRedesignTest {
                 compose.onNodeWithTag("FilterALL").assertIsDisplayed()
                 compose.onNodeWithTag("Transfer_b1").assertIsDisplayed().assertHasClickAction()
                     .performTouchInput { click() }
-                compose.onNodeWithText("Sync is under construction").assertIsDisplayed()
+                compose.onNodeWithText("Cloud Library is under construction").assertIsDisplayed()
                 compose.onNodeWithText("OK").performClick()
                 compose.runOnIdle { assertEquals(0, opened + selected) }
             }
@@ -80,9 +80,9 @@ class LibraryRedesignTest {
         }
         compose.onNodeWithText("More").assertIsSelected().performClick()
         compose.onNodeWithText("Library settings").performClick()
-        compose.onNodeWithText("Synchronization").performClick()
+        compose.onNodeWithText("Cloud Library").performClick()
         restore.emulateSavedInstanceStateRestore()
-        compose.onNodeWithText("Always sync new local books").performScrollTo().performClick()
+        compose.onNodeWithText("Automatically upload new books").performScrollTo().performClick()
         compose.onNodeWithText("OK").performClick()
         compose.onNodeWithText("Review conflict").performScrollTo().performClick()
         compose.onNodeWithText("OK").performClick()

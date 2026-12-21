@@ -186,10 +186,10 @@ fun UnifiedLibraryScreen(
     val context = LocalContext.current
     val accountDrawerState = rememberDrawerState(DrawerValue.Closed)
     val scope = rememberCoroutineScope()
-    val syncDemo = remember(scope) { LibrarySyncDemo(scope) }
+    val cloudLibraryDemo = remember(scope) { CloudLibraryDemo(scope) }
     val sftp = viewModel.sftp
     val catalog = sftp?.catalog?.collectAsStateWithLifecycle()?.value
-    val synced = remember(catalog) { catalog?.syncedIds().orEmpty() }
+    val downloadedBookIds = remember(catalog) { catalog?.downloadedIds().orEmpty() }
     var storage by rememberSaveable { mutableStateOf<LibraryTransfer?>(null) }
     if (sftp != null) SftpDialogs(sftp)
     val audiobookImporter = remember(context) { AudiobookImporter(context.applicationContext) }
@@ -474,7 +474,7 @@ fun UnifiedLibraryScreen(
     var authorFilter by rememberSaveable { mutableStateOf(arrayListOf<String>()) }
     val marks = remember(context) { LibraryMarks(context) }
     LaunchedEffect(uiState.rawLibraryFiles, marks.values) { marks.resumeReading(uiState.rawLibraryFiles) }
-    val options = CollectionOptions(uiState.libraryFilters, authorFilter.toSet(), uiState.sortOrder, uiState.libraryLayout, marks.values, storage, synced)
+    val options = CollectionOptions(uiState.libraryFilters, authorFilter.toSet(), uiState.sortOrder, uiState.libraryLayout, marks.values, storage, downloadedBookIds)
     val searchedBooks = if (section == UnifiedLibrarySection.LIBRARY) {
         visibleLibraryBooks(uiState, debouncedQuery)
     } else emptyList()
@@ -548,9 +548,9 @@ fun UnifiedLibraryScreen(
     // makes this account surface open from the right while the app content stays LTR.
     CompositionLocalProvider(
         LocalLayoutDirection provides LayoutDirection.Rtl,
-        LocalSyncDemo provides syncDemo,
+        LocalCloudLibraryDemo provides cloudLibraryDemo,
         LocalSftp provides sftp,
-        LocalSyncedIds provides synced,
+        LocalDownloadedIds provides downloadedBookIds,
     ) {
         ModalNavigationDrawer(
             drawerState = accountDrawerState,
@@ -599,7 +599,7 @@ fun UnifiedLibraryScreen(
                     onImport = importBooks,
                     onAddAudiobook = { showAudiobookAddSheet = true },
                     onNewShelf = viewModel::showCreateShelfDialog,
-                    canPullToSync = (canPullToSync || sftp?.connected == true) && !syncDemo.enabled,
+                    canPullToSync = (canPullToSync || sftp?.connected == true) && !cloudLibraryDemo.enabled,
                     isRefreshing = uiState.isRefreshing || sftp?.busy == true,
                     onRefresh = {
                         if (sftp?.connected == true) sftp.refresh()
@@ -1107,8 +1107,8 @@ fun UnifiedLibraryScreen(
     if (showPermanentDeleteConfirmation) {
         LibraryDeletionWarning(
             books = selectedItems,
-            sync = syncDemo.enabled || uiState.isSyncEnabled ||
-                selectedItems.any { it.bookId in synced || it.bookId in catalog?.books.orEmpty() } ||
+            hasCloudCopies = cloudLibraryDemo.enabled || uiState.isSyncEnabled ||
+                selectedItems.any { it.bookId in downloadedBookIds || it.bookId in catalog?.books.orEmpty() } ||
                 (uiState.isFolderSyncEnabled && selectedItems.any { it.sourceFolderUri != null }),
             dismiss = { showPermanentDeleteConfirmation = false },
             confirm = {

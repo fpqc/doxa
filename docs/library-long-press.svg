@@ -120,8 +120,7 @@
 <g transform="translate(-14 -14)">
 <path transform="scale(1.1666666666666667)" d="M12 3V15M7 10L12 15L17 10M4 17V21H20V17" fill="none" stroke="#bdbdbd" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"/>
 </g>
-<text x="0" y="38" font-size="15" fill="#fff2e7" font-weight="400" text-anchor="middle">Download to</text>
-<text x="0" y="58" font-size="15" fill="#fff2e7" font-weight="400" text-anchor="middle">this device</text>
+<text x="0" y="38" font-size="15" fill="#fff2e7" font-weight="400" text-anchor="middle">Download</text>
 </g>
 <text x="70" y="618" font-size="14" fill="#d4c4b8" font-weight="400" text-anchor="start">Remote file, bookmarks and annotations</text>
 </g>

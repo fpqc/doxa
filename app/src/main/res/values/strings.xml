@@ -3068,6 +3068,6 @@
     <string name="library_nav_left">Move left</string>
     <string name="library_nav_right">Move right</string>
     <string name="library_nav_defaults">Restore defaults</string>
-    <string name="library_sync_title">Synchronization</string>
-    <string name="library_sync_pending">Sync is under construction</string>
+    <string name="cloud_library_title">Cloud Library</string>
+    <string name="cloud_library_pending">Cloud Library is under construction</string>
 </resources>

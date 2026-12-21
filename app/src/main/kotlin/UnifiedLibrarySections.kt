@@ -214,7 +214,7 @@ internal fun UnifiedLibraryTopBar(
         UnifiedLibrarySection.FOLDERS -> stringResource(R.string.tab_folders)
         UnifiedLibrarySection.CATALOGS -> stringResource(R.string.tab_catalogs)
     }
-    val demo = LocalSyncDemo.current
+    val demo = LocalCloudLibraryDemo.current
     io.github.fpqc.doxa.shared.ui.SharedAndroidUnifiedTopBar(
         title = title,
         showingShelf = selectedShelf != null || titleOverride != null,

@@ -90,18 +90,18 @@ internal fun LibrarySelectionSheet(
     BackHandler(enabled = expanded) { expanded = false }
     val (finished, unfinished) = selected.partition { it.readingStatus(marks) == ReadStatusFilter.COMPLETED }
     val mixed = finished.isNotEmpty() && unfinished.isNotEmpty()
-    val notice = rememberSyncNotice()
-    val demo = LocalSyncDemo.current?.takeIf { it.enabled }
+    val notice = rememberCloudLibraryNotice()
+    val demo = LocalCloudLibraryDemo.current?.takeIf { it.enabled }
     val reduceMotion = io.github.fpqc.doxa.shared.ui.rememberReaderMotionPolicy().reduceMotion
-    val sync = LocalSftp.current
-    val synced = LocalSyncedIds.current
-    fun transfer(book: RecentFileItem) = demo?.state(book.bookId, book.libraryTransfer(synced)) ?: book.libraryTransfer(synced)
+    val sftp = LocalSftp.current
+    val downloadedBookIds = LocalDownloadedIds.current
+    fun transfer(book: RecentFileItem) = demo?.state(book.bookId, book.libraryTransfer(downloadedBookIds)) ?: book.libraryTransfer(downloadedBookIds)
     val actions = buildList {
-        addAll(transferShortcuts(selected.map(::transfer).filter { demo != null || it != LibraryTransfer.SYNCED }) { action ->
+        addAll(transferShortcuts(selected.map(::transfer).filter { demo != null || it != LibraryTransfer.DOWNLOADED }) { action ->
             val group = selected.filter { transfer(it) == action }
             when {
                 demo != null -> group.forEach { demo.play(it.bookId, action, reduceMotion) }
-                sync != null && action != LibraryTransfer.SYNCED -> sync.request(group)
+                sftp != null && action != LibraryTransfer.DOWNLOADED -> sftp.request(group)
                 else -> notice()
             }
         })
@@ -234,15 +234,15 @@ internal fun LibrarySelectionSheet(
 @Composable
 internal fun LibraryDeletionWarning(
     books: List<RecentFileItem>,
-    sync: Boolean,
+    hasCloudCopies: Boolean,
     dismiss: () -> Unit,
     confirm: () -> Unit,
 ) {
     val originals = books.filter { it.sourceFolderUri != null }
     val remote = books.filter { it.libraryTransfer() == LibraryTransfer.DOWNLOAD }
     // Do not run the legacy deletion callback for any part of a remote or mixed selection.
-    val blocked = sync || remote.isNotEmpty()
-    val notice = rememberSyncNotice()
+    val blocked = hasCloudCopies || remote.isNotEmpty()
+    val notice = rememberCloudLibraryNotice()
     val subject = books.singleOrNull()?.cardTitle() ?: "${books.size} books"
     AlertDialog(
         onDismissRequest = dismiss,
@@ -255,7 +255,7 @@ internal fun LibraryDeletionWarning(
                     else -> "local copies"
                 }
                 if (blocked) {
-                    Text(stringResource(R.string.library_sync_pending), color = MaterialTheme.colorScheme.primary)
+                    Text(stringResource(R.string.cloud_library_pending), color = MaterialTheme.colorScheme.primary)
                     Text("Deletion would affect the $copies and all bookmarks and annotations. No files will be deleted.")
                     for (item in remote.ifEmpty { books }) Text(item.cardTitle(), style = MaterialTheme.typography.bodySmall)
                     TextButton(notice) { Text("Retry") }

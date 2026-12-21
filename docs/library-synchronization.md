@@ -17,9 +17,9 @@ The selected absolute folder must exist. New libraries use [v2](#252-remote-cata
 
 ### Android SFTP checkpoint
 
-Open **More → Library settings → Synchronization** or tap a local book’s upload arrow. Enter a host, port, username and absolute path. Check the displayed SHA-256 server key fingerprint against an independent copy before entering the password. The app stores the verified server identity, catalog and file bindings locally. The password lasts for the current session. A key change blocks authentication. Use **Forget server** to remove the binding and cached catalog while keeping local books.
+Open **More → Library settings → Cloud Library** or tap a local book’s upload arrow. Enter a host, port, username and absolute server directory path. The default is `/` in the SFTP account’s namespace. Connecting reads the catalog. The first upload to an empty directory creates `doxa-v2/library.json`, with `catalog/` and `objects/` alongside that descriptor. Check the displayed SHA-256 server key fingerprint against an independent copy before entering the password. The app stores the verified server identity, catalog and file bindings locally. The password lasts for the current session. A key change blocks authentication. Use **Forget server** to remove the binding and cached catalog while keeping local books.
 
-Connecting or pulling to refresh lists managed books. A title or author search includes those entries before download. Use the Storage filter to select Local, Online or Online-downloaded. Tap a remote row to download and open it, or use its arrow to download without opening. Manual uploads work independently of the opt-in setting for future local books. After a restart, reconnect to refresh the catalog and pick up eligible new files. The remote service needs permission to create and rename directories for uploads. It does not need a Doxa-specific daemon.
+Connecting or pulling to refresh lists managed books. A title or author search includes those entries before download. Use the Storage filter to select Local only, Cloud only or Downloaded. Tap a remote row to download and open it, or use its arrow to download without opening. Manual uploads work independently of the opt-in setting for future local books. After a restart, reconnect to refresh the catalog and pick up eligible new files. The remote service needs permission to create and rename directories for uploads. It does not need a Doxa-specific daemon.
 
 This checkpoint covers single-server book transfers, title and author data, and a local catalog. The remote content key is the file digest. Existing local IDs retain their reading data through a local binding. Revisions, cross-device reading state and annotations, pinning or evicting downloads, arbitrary server folder import, conflict resolution, mirrors and remote deletion remain future work. The selection sheet blocks permanent deletion of remote and mixed selections. Agent δ remains a simulation.
 
@@ -103,7 +103,7 @@ Both debug editions, their ARM native libraries, the architecture check and nine
 
 #### Opt-in archive transport
 
-For a connected v2 library, turn on **Use tar for bulk downloads** under Library settings → Synchronization. SFTP remains the default for both editions. Only selections containing two or more remote downloads use tar. Uploads, single downloads and legacy libraries retain their existing paths. SSH exec requires a trusted account with shell access, the same absolute directory as SFTP and a compatible tar. A probe creates an empty USTAR archive to the null device and checks the library descriptor against the pinned SFTP destination. Unsupported exec or tar falls back to ordinary SFTP. A library identity mismatch aborts the request.
+For a connected v2 library, turn on **Use tar for bulk downloads** under Library settings → Cloud Library. SFTP remains the default for both editions. Only selections containing two or more remote downloads use tar. Uploads, single downloads and legacy libraries retain their existing paths. SSH exec requires a trusted account with shell access, the same absolute directory as SFTP and a compatible tar. A probe creates an empty USTAR archive to the null device and checks the library descriptor against the pinned SFTP destination. Unsupported exec or tar falls back to ordinary SFTP. A library identity mismatch aborts the request.
 
 Doxa sends a fixed shell command. The absolute directory and the ordered list of digest-derived object paths travel over stdin. No book titles enter the command. The phone streams one file at a time through bounded buffers. It checks the header checksum, regular-file type, path, order, size, padding, end markers and exit status. It verifies each SHA-256 before publishing the staged book. Earlier verified books remain usable after a later failure. On premature EOF or loss of connection during a book, reconnect with the pinned key and use SFTP for unfinished items. A verification conflict is an error. No archive is stored on either end.
 
@@ -233,7 +233,7 @@ Warm host reads of all books (median of five, no hashing) took 194.0 ms loose ve
 
 The [library redesign](library-compact-rows.md) describes the interaction model. The following sections include planned behavior beyond the current checkpoint.
 
-**Sync the catalog automatically. Download book files on demand by default.** A reader can browse, search by title or author, organize shelves and see progress before downloading a book. Opening a remote title for the first time fetches the file and resumes at the saved location. Subsequent opens use the readable device copy, including in airplane mode.
+**Refresh the catalog automatically. Download book files on demand by default.** A reader can browse, search by title or author, organize shelves and see progress before downloading a book. Opening a remote title for the first time fetches the file and resumes at the saved location. Subsequent opens use the readable device copy, including in airplane mode.
 
 ### Transfer actions
 
@@ -243,22 +243,22 @@ Use the active Material theme’s **primary** color for the checkmark when both 
 
 | Trailing control | When shown | Behavior |
 | --- | --- | --- |
-| Up arrow | Untracked local file, with or without a remote library attached | **Sync to remote** uploads the book or opens destination setup. Tap the row to read locally. |
-| Down arrow | Online book without a usable device copy | **Download to this device** saves the file. Tap the row instead to download and open. |
+| Up arrow | Untracked local file, with or without a remote library attached | **Upload to cloud** uploads the book or opens destination setup. Tap the row to read locally. |
+| Down arrow | Online book without a usable device copy | **Download** saves the file. Tap the row instead to download and open. |
 | Arrow inside a progress ring | Upload or download in progress | Keep the arrow pointing in the transfer direction. Tap for progress details. Repeated requests join the same transfer. |
-| Checkmark | The readable local file matches the verified remote revision | Announce “File synced and available offline.” Give the checkmark no separate tap target. Tap the row to open. |
+| Checkmark | The readable local file matches the verified remote revision | Announce “Downloaded.” Give the checkmark no separate tap target. Tap the row to open. |
 | Warning | Missing file, failed transfer, lost access or unresolved sync conflict | Tap to see what happened and choose Locate, Retry, Reconnect or Review conflict. |
 
 Fill the ring clockwise by bytes transferred. Use an indeterminate ring until the total is known. Announce the title, direction and transfer percentage separately from reading progress. Keep the arrow visible through verification. If one copy changes, offer the arrow for the required update. If both change, offer conflict review. Keep a readable copy usable during updates and after a failed refresh. Losing connectivity alone leaves the last verified state intact. The checkmark describes the book file independently of reading progress and annotation sync.
 
-#### Sync to remote
+#### Upload to cloud
 
 * With a writable destination already selected, tap the up arrow to start the upload. If multiple destinations exist without a default, choose one. The same action in the selection sheet applies only to untracked local books.
-* Without an attached remote, keep the same up arrow. Open **Library settings → Synchronization** to connect a writable library, then return to the chosen titles and ask the reader to confirm **Sync to remote**. Cancel leaves the files local. If the only destination is read-only, offer another destination.
-* Reuse the upload queue even when **Always sync new local books** is off. A manual upload leaves that setting unchanged. Keep the book in Local until the remote copy is verified, then bind its existing book ID to the remote entry, show the checkmark and move it to Online-downloaded. Sync later changes under the chosen source policy.
+* Without an attached remote, keep the same up arrow. Open **Library settings → Cloud Library** to connect a writable library, then return to the chosen titles and ask the reader to confirm **Upload to cloud**. Cancel leaves the files local. If the only destination is read-only, offer another destination.
+* Reuse the upload queue even when **Automatically upload new books** is off. A manual upload leaves that setting unchanged. Keep the book in Local until the remote copy is verified, then bind its existing book ID to the remote entry, show the checkmark and move it to Downloaded. Sync later changes under the chosen source policy.
 * When offline, queue uploads to an already chosen destination. Explain the connection requirement for downloads. On failure, keep the original intact and offer Retry. A missing or disconnected source for an already tracked book requires reconnection before creating any new remote copy.
 
-### Library settings → Synchronization
+### Library settings → Cloud Library
 
 Configure sources and their storage policy here. Apply storage choices per device. Allow individual books in an on-demand source to be kept offline. Preserve explicitly configured mirrors and offline folders when upgrading.
 
@@ -270,13 +270,13 @@ Configure sources and their storage policy here. Apply storage choices per devic
 
 Only an explicit [permanent deletion](library-compact-rows.md#permanently-delete) may delete the remote book. Never infer deletion from cache eviction, a failed scan, lost permissions or a disconnected server.
 
-#### Always sync new local books
+#### Automatically upload new books
 
-Under **Library settings → Synchronization**, offer **Always sync new local books**. Default it to off. Show the helper text “Upload local files to the selected remote folder when you add them to your library.” Require a writable destination before enabling it and show the selected account and folder under the switch.
+Under **Library settings → Cloud Library**, offer **Automatically upload new books**. Default it to off. Show the helper text “Upload local files to the selected remote folder when you add them to your library.” Require a writable destination before enabling it and show the selected account and folder under the switch.
 
 * Apply the setting to future local additions on this device. Leave existing books alone. Skip remote downloads, restored catalog entries and files already managed by a mirror.
 * Keep the original readable while uploading. Queue offline additions across restarts and retry interrupted uploads without duplicating books or overwriting an unrelated file. Keep each queued upload bound to the destination chosen at import.
-* Verify the remote copy before switching from Local to Online-downloaded. Preserve the original book ID, reading state and local file. A successful upload never makes a user-owned original eligible for cache eviction.
+* Verify the remote copy before switching from Local to Downloaded. Preserve the original book ID, reading state and local file. A successful upload never makes a user-owned original eligible for cache eviction.
 * If the reader disables automatic uploads, stop pending automatic transfers and keep the originals. Leave confirmed remote copies intact. Explain failures and offer Retry or a different destination.
 
 ### Deleting across destinations
@@ -312,14 +312,14 @@ Episteme’s `BookMetadata.toRecentFileItem()` already permits metadata without 
 
 The existing `CloudFolderMaterializationMode` values describe whole roots. Reuse the manifest from `CLOUD_ONLY` for browsing and add per-book fetching and cache state. Preserve `KEEP_OFFLINE` and `LOCAL_MIRROR` behavior. Keep cached files outside the mirrored folder scan. The Android OSS Drive repository is a stub, so this design does not assume working Drive access.
 
-### Synchronization checks
+### Cloud Library checks
 
-1. On a fresh device, sync a mixed library. Confirm that catalog refresh alone fetches no on-demand book files. Verify the text-only filter options and the mockup counts of eight total, three Local, three Online and two Online-downloaded.
+1. On a fresh device, sync a mixed library. Confirm that catalog refresh alone fetches no on-demand book files. Verify the text-only filter options and the mockup counts of eight total, three Local, three Online and two Downloaded.
 2. Open one remote title twice during transfer. Verify one download, one open, the correct saved position and an offline checkmark. Reopen in airplane mode.
 3. Remove the download, restart and sync twice. Verify the arrow returns, the file stays absent locally and a second device retains the book and reading state.
 4. Interrupt an update, lose access to a folder and reconnect. Verify the last good copy remains readable and no remote deletion occurs. Check that offline edits survive.
 5. Exercise offline retention, mirror conflicts and a read-only source. Verify that only replaceable cached books are evicted and each error offers a usable recovery action.
-6. Import with automatic uploads off, then on while offline. Restart, reconnect and verify exactly one upload for the second book. Confirm the Local and Online-downloaded results change only after verification.
+6. Import with automatic uploads off, then on while offline. Restart, reconnect and verify exactly one upload for the second book. Confirm the Local and Downloaded results change only after verification.
 7. With disposable books, test single and mixed selections. Cancel permanent deletion and verify both copies and annotations survive. Confirm it and verify that files, bookmarks and annotations disappear across devices. Check a blocked deletion, an interrupted batch and retry.
 8. Tap the up arrow without a remote, cancel setup and verify no upload. Connect a writable destination and retry with automatic uploads off. Verify the up arrow remains inside the ring until verification. Repeat with a mixed selection and check that only eligible books upload once.
 9. Tap the down arrow and verify the download ring surrounds a down arrow. Confirm the book stays closed, its reading position stays unchanged and the synced checkmark appears only after verification.

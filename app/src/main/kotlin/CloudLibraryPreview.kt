@@ -32,27 +32,27 @@ import kotlinx.coroutines.delay
 
 // Visual contracts only. Availability never proves that two copies match.
 internal enum class LibraryTransfer(val action: String, val icon: ImageVector, val location: String) {
-    UPLOAD("Sync to remote", Icons.Default.ArrowUpward, "On this device"),
-    DOWNLOAD("Download to this device", Icons.Default.ArrowDownward, "Online"),
-    SYNCED("Remove download", Icons.Default.RemoveCircleOutline, "File synced and available offline"),
+    UPLOAD("Upload to cloud", Icons.Default.ArrowUpward, "Local only"),
+    DOWNLOAD("Download", Icons.Default.ArrowDownward, "Cloud only"),
+    DOWNLOADED("Remove download", Icons.Default.RemoveCircleOutline, "Downloaded"),
 }
 
-internal val LocalSyncedIds = staticCompositionLocalOf<Set<String>> { emptySet() }
+internal val LocalDownloadedIds = staticCompositionLocalOf<Set<String>> { emptySet() }
 
 internal val LibraryTransfer.storageLabel: String get() = when (this) {
-    LibraryTransfer.UPLOAD -> "Local"
-    LibraryTransfer.DOWNLOAD -> "Online"
-    LibraryTransfer.SYNCED -> "Online-downloaded"
+    LibraryTransfer.UPLOAD -> "Local only"
+    LibraryTransfer.DOWNLOAD -> "Cloud only"
+    LibraryTransfer.DOWNLOADED -> "Downloaded"
 }
 
-internal fun RecentFileItem.libraryTransfer(synced: Set<String> = emptySet()) = when {
+internal fun RecentFileItem.libraryTransfer(downloadedBookIds: Set<String> = emptySet()) = when {
     !isAvailable || isOpdsStream() -> LibraryTransfer.DOWNLOAD
-    bookId in synced -> LibraryTransfer.SYNCED
+    bookId in downloadedBookIds -> LibraryTransfer.DOWNLOADED
     else -> LibraryTransfer.UPLOAD
 }
 
 @Composable
-internal fun rememberSyncNotice(): () -> Unit {
+internal fun rememberCloudLibraryNotice(): () -> Unit {
     var open by remember { mutableStateOf(false) }
     if (open) {
         AlertDialog(
@@ -68,7 +68,7 @@ internal fun rememberSyncNotice(): () -> Unit {
                         modifier = Modifier.fillMaxWidth().aspectRatio(1.5f),
                     )
                     Spacer(Modifier.height(16.dp))
-                    Text(stringResource(R.string.library_sync_pending), textAlign = TextAlign.Center, style = MaterialTheme.typography.headlineSmall)
+                    Text(stringResource(R.string.cloud_library_pending), textAlign = TextAlign.Center, style = MaterialTheme.typography.headlineSmall)
                 }
             },
             confirmButton = { TextButton({ open = false }) { Text(stringResource(R.string.action_ok)) } },
@@ -82,25 +82,25 @@ internal fun LibraryTransferControl(
     book: RecentFileItem,
     downloading: Boolean,
     modifier: Modifier = Modifier,
-    transfer: LibraryTransfer = if (downloading) LibraryTransfer.DOWNLOAD else book.libraryTransfer(LocalSyncedIds.current),
-    onRequest: () -> Unit = rememberSyncNotice(),
+    transfer: LibraryTransfer = if (downloading) LibraryTransfer.DOWNLOAD else book.libraryTransfer(LocalDownloadedIds.current),
+    onRequest: () -> Unit = rememberCloudLibraryNotice(),
     overlay: Boolean = false,
 ) {
     val colors = MaterialTheme.colorScheme
     val reduceMotion = rememberReaderMotionPolicy().reduceMotion
-    val demo = LocalSyncDemo.current?.takeIf { it.enabled && !downloading }
+    val demo = LocalCloudLibraryDemo.current?.takeIf { it.enabled && !downloading }
     val shown = demo?.state(book.bookId, transfer) ?: transfer
     val ring = demo?.progress(book.bookId)
-    val sync = LocalSftp.current?.takeIf { demo == null && !downloading && !book.bookId.startsWith("preview-") }
-    val fraction = sync?.progress?.get(book.bookId)
+    val sftp = LocalSftp.current?.takeIf { demo == null && !downloading && !book.bookId.startsWith("preview-") }
+    val fraction = sftp?.progress?.get(book.bookId)
     val plate = if (overlay) Modifier.background(colors.surfaceContainer.copy(alpha = .94f), CircleShape) else Modifier
-    if (shown == LibraryTransfer.SYNCED) {
+    if (shown == LibraryTransfer.DOWNLOADED) {
         val animate = demo != null && transfer != shown && !reduceMotion
         val scale = remember(book.bookId, animate) { Animatable(if (animate) .55f else 1f) }
         if (animate) LaunchedEffect(scale) { scale.animateTo(1f, spring(dampingRatio = .62f)) }
         Box(modifier.size(48.dp), contentAlignment = Alignment.Center) {
             Box(Modifier.size(34.dp).then(plate), contentAlignment = Alignment.Center) {
-                Icon(Icons.Default.Check, if (demo != null) "Demo: synced, " + book.cardTitle() else shown.location,
+                Icon(Icons.Default.Check, if (demo != null) "Demo: downloaded, " + book.cardTitle() else shown.location,
                     Modifier.graphicsLayer { scaleX = scale.value; scaleY = scale.value }, tint = colors.primary)
             }
         }
@@ -114,7 +114,7 @@ internal fun LibraryTransferControl(
     IconButton(
         onClick = {
             if (demo != null) demo.play(book.bookId, shown, reduceMotion)
-            else if (sync != null) sync.request(listOf(book))
+            else if (sftp != null) sftp.request(listOf(book))
             else {
                 pulse = true
                 onRequest()
@@ -172,8 +172,7 @@ internal fun transferShortcuts(
     val counts = transfers.groupingBy { it }.eachCount()
     return counts.map { (transfer, count) ->
         val label = when {
-            transfer == LibraryTransfer.SYNCED && count > 1 -> "Remove downloads"
-            transfer == LibraryTransfer.DOWNLOAD -> "Download"
+            transfer == LibraryTransfer.DOWNLOADED && count > 1 -> "Remove downloads"
             else -> transfer.action
         }
         LibraryShortcut(if (counts.size > 1) "$label ($count)" else label, transfer.icon) { request(transfer) }
@@ -182,30 +181,30 @@ internal fun transferShortcuts(
 
 @Composable
 internal fun StoragePreview() {
-    val notice = rememberSyncNotice()
+    val notice = rememberCloudLibraryNotice()
     Column(Modifier.padding(horizontal = 20.dp)) {
-        for (label in listOf("All", "Local", "Online", "Online-downloaded")) {
+        for (label in listOf("All", "Local only", "Cloud only", "Downloaded")) {
             FilterChip(label == "All", notice, { Text(label) })
         }
-        Text(stringResource(R.string.library_sync_pending), style = MaterialTheme.typography.bodySmall)
+        Text(stringResource(R.string.cloud_library_pending), style = MaterialTheme.typography.bodySmall)
     }
 }
 
 @Composable
-internal fun LibrarySyncSettings() {
-    val sync = LocalSftp.current
-    if (sync != null && LocalSyncDemo.current?.enabled != true) {
-        SftpSettings(sync)
+internal fun CloudLibrarySettings() {
+    val sftp = LocalSftp.current
+    if (sftp != null && LocalCloudLibraryDemo.current?.enabled != true) {
+        SftpSettings(sftp)
         return
     }
-    val notice = rememberSyncNotice()
+    val notice = rememberCloudLibraryNotice()
     Column(Modifier.padding(horizontal = 20.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
-        Text(stringResource(R.string.library_sync_pending), color = MaterialTheme.colorScheme.primary)
-        val demo = LocalSyncDemo.current
+        Text(stringResource(R.string.cloud_library_pending), color = MaterialTheme.colorScheme.primary)
+        val demo = LocalCloudLibraryDemo.current
         OutlinedButton(notice, Modifier.fillMaxWidth()) {
             Icon(Icons.Default.Cloud, null)
             Spacer(Modifier.width(8.dp))
-            Text("Connect remote library")
+            Text("Add cloud library")
         }
         Text("Storage policy", style = MaterialTheme.typography.titleMedium)
         for (mode in listOf("On demand", "Keep offline", "Mirror")) {
@@ -224,7 +223,7 @@ internal fun LibrarySyncSettings() {
             verticalAlignment = Alignment.CenterVertically,
         ) {
             Column(Modifier.weight(1f).padding(end = 12.dp)) {
-                Text("Always sync new local books", style = MaterialTheme.typography.titleSmall)
+                Text("Automatically upload new books", style = MaterialTheme.typography.titleSmall)
                 Text("Upload local files to the selected remote folder when you add them to your library.",
                     style = MaterialTheme.typography.bodySmall)
             }
@@ -234,7 +233,7 @@ internal fun LibrarySyncSettings() {
         Text("File controls preview", style = MaterialTheme.typography.titleMedium)
         for (state in LibraryTransfer.entries) {
             Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
-                Text(if (state == LibraryTransfer.SYNCED) state.location else state.action, Modifier.weight(1f))
+                Text(if (state == LibraryTransfer.DOWNLOADED) state.location else state.action, Modifier.weight(1f))
                 LibraryTransferControl(
                     RecentFileItem("preview-$state", null, FileType.EPUB, "Preview", 0L),
                     downloading = false, transfer = state,
@@ -242,7 +241,7 @@ internal fun LibrarySyncSettings() {
             }
         }
         TextButton({
-            if (demo?.enabled == true) demo.play("preview-SYNCED", LibraryTransfer.SYNCED, false) else notice()
+            if (demo?.enabled == true) demo.play("preview-DOWNLOADED", LibraryTransfer.DOWNLOADED, false) else notice()
         }) { Text("Remove download") }
         HorizontalDivider()
         Text("Recovery controls preview", style = MaterialTheme.typography.titleMedium)

@@ -65,7 +65,7 @@ internal fun LibraryBottomArea(miniPlayer: @Composable () -> Unit, actions: @Com
     }
 }
 
-private enum class Panel { MORE, SETTINGS, EDITOR, SYNC }
+private enum class Panel { MORE, SETTINGS, EDITOR, CLOUD_LIBRARY }
 
 @Composable
 internal fun LibraryBottomNavigation(
@@ -149,14 +149,14 @@ internal fun LibraryNavigationContent(
                         Text(
                             stringResource(when (current) {
                                 Panel.EDITOR -> R.string.library_nav_editor
-                                Panel.SYNC -> R.string.library_sync_title
+                                Panel.CLOUD_LIBRARY -> R.string.cloud_library_title
                                 else -> R.string.library_nav_settings
                             }),
                             style = MaterialTheme.typography.titleLarge,
                         )
                     }
-                    if (current == Panel.SYNC) {
-                        LibrarySyncSettings()
+                    if (current == Panel.CLOUD_LIBRARY) {
+                        CloudLibrarySettings()
                     } else if (editing) {
                         ShortcutBar(shortcuts, section)
                         HorizontalDivider()
@@ -165,8 +165,8 @@ internal fun LibraryNavigationContent(
                         MenuRow(R.string.library_nav_editor, { Icon(Icons.Default.MoreVert, null) }) {
                             panel = Panel.EDITOR
                         }
-                        MenuRow(R.string.library_sync_title, { Icon(Icons.Default.Sync, null) }) {
-                            panel = Panel.SYNC
+                        MenuRow(R.string.cloud_library_title, { Icon(Icons.Default.Cloud, null) }) {
+                            panel = Panel.CLOUD_LIBRARY
                         }
                     }
                 }

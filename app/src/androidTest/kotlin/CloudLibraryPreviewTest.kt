@@ -12,7 +12,7 @@ import androidx.compose.foundation.layout.Column
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.testTag
 
-class LibrarySyncPreviewTest {
+class CloudLibraryPreviewTest {
     @get:Rule val compose = createComposeRule()
     private val book = RecentFileItem("one", null, FileType.EPUB, "First", 1L)
     private val remote = book.copy(bookId = "remote", isAvailable = false)
@@ -33,7 +33,7 @@ class LibrarySyncPreviewTest {
         for (small in listOf(true, false)) {
             compose.runOnIdle { compact = small }
             compose.onNodeWithTag("Transfer_one").assertIsDisplayed().performTouchInput { click() }
-            compose.onNodeWithText("Sync is under construction").assertIsDisplayed()
+            compose.onNodeWithText("Cloud Library is under construction").assertIsDisplayed()
             compose.onNodeWithText("OK").performClick()
             compose.runOnIdle { assertEquals(0, opened + selected) }
         }
@@ -46,18 +46,18 @@ class LibrarySyncPreviewTest {
                 Column {
                     LibraryTransferControl(book, false, onRequest = { requests++ })
                     LibraryTransferControl(remote, false, onRequest = { requests++ })
-                    LibraryTransferControl(book, false, Modifier.testTag("passive"), LibraryTransfer.SYNCED)
+                    LibraryTransferControl(book, false, Modifier.testTag("passive"), LibraryTransfer.DOWNLOADED)
                 }
             }
         }
-        compose.onNodeWithContentDescription("Sync to remote, First").performClick()
-        compose.onNodeWithContentDescription("Download to this device, First").performClick()
+        compose.onNodeWithContentDescription("Upload to cloud, First").performClick()
+        compose.onNodeWithContentDescription("Download, First").performClick()
         compose.onNodeWithTag("passive").assertHasNoClickAction()
-        compose.onNodeWithContentDescription("File synced and available offline").assertExists()
+        compose.onNodeWithContentDescription("Downloaded").assertExists()
         compose.runOnIdle { assertEquals(2, requests) }
-        assertEquals(listOf("Sync to remote (1)", "Download (1)", "Remove downloads (2)"),
+        assertEquals(listOf("Upload to cloud (1)", "Download (1)", "Remove downloads (2)"),
             transferShortcuts(listOf(book.libraryTransfer(), remote.libraryTransfer(),
-                LibraryTransfer.SYNCED, LibraryTransfer.SYNCED)) {}.map { it.title })
+                LibraryTransfer.DOWNLOADED, LibraryTransfer.DOWNLOADED)) {}.map { it.title })
     }
 
     @Test fun remoteAndMixedDeletionNeverInvokeTheLocalCallback() {
@@ -81,9 +81,9 @@ class LibrarySyncPreviewTest {
 
     @Test fun storageStaysOnAll() {
         compose.setContent { MaterialTheme { StoragePreview() } }
-        compose.onNodeWithText("Online-downloaded").performClick()
+        compose.onNodeWithText("Downloaded").performClick()
         compose.onNodeWithText("OK").performClick()
         compose.onNodeWithText("All").assertIsSelected()
-        compose.onNodeWithText("Online-downloaded").assertIsNotSelected()
+        compose.onNodeWithText("Downloaded").assertIsNotSelected()
     }
 }

@@ -72,7 +72,7 @@ class LibrarySftpDeviceTest {
                     store.addRecentFile(row)
                     val stored = requireNotNull(store.getFileByBookId(id))
                     sync.perform { sync.request(listOf(stored)) }
-                    assertTrue(id in sync.catalog.value.syncedIds())
+                    assertTrue(id in sync.catalog.value.downloadedIds())
                     assertEquals(seed.length(), sync.catalog.value.books.getValue(id).size)
                 }
                 client("download") { sync, store ->
@@ -83,7 +83,7 @@ class LibrarySftpDeviceTest {
                     sync.perform { sync.request(listOf(online)) }
                     val saved = requireNotNull(store.getFileByBookId(id))
                     assertTrue(saved.isAvailable)
-                    assertTrue(id in sync.catalog.value.syncedIds())
+                    assertTrue(id in sync.catalog.value.downloadedIds())
                     val file = File(requireNotNull(saved.getUri()?.path))
                     assertTrue(file.canonicalFile.startsWith(root.canonicalFile))
                     assertArrayEquals(seed.readBytes(), file.readBytes())

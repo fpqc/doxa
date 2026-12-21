@@ -18,7 +18,7 @@ Android design and implementation tracker. Unchecked stages describe planned beh
 
 [Open the full-size mockup](library-compact-rows.svg). From Library, tap **More → Library settings → Bottom navigation** to change the first four shortcuts. The preview shows the default order.
 
-Tap the up arrow beside *The Odyssey* to **Sync to remote**. Tap the down arrow beside *The Moonstone* to **Download to this device**. A ring surrounds the arrow while *The Time Machine* uploads and *Twenty Thousand Leagues Under the Sea* downloads. The percentages under the authors show reading progress. The pin beside *The Odyssey* is independent of storage.
+Tap the up arrow beside *The Odyssey* to **Upload to cloud**. Tap the down arrow beside *The Moonstone* to **Download**. A ring surrounds the arrow while *The Time Machine* uploads and *Twenty Thousand Leagues Under the Sea* downloads. The percentages under the authors show reading progress. The pin beside *The Odyssey* is independent of storage.
 
 ### L1 validation
 
@@ -54,19 +54,19 @@ Live sessions #1609, #1610 and #1613 checked the fixed filter footer, collapsed 
 
 ### L7 implementation
 
-Library and shelf rows, cards and selections offer transfer controls. Unavailable or streamed books show Download. Available books show Sync to remote. Only verified copies can receive the passive checkmark, demonstrated in Library settings → Synchronization. The animated ring acknowledges a tap. Doxa-tan explains that synchronization is under construction.
+Library and shelf rows, cards and selections offer transfer controls. Unavailable or streamed books show Download. Available books show Upload to cloud. Only verified copies can receive the passive checkmark, demonstrated in Library settings → Cloud Library. The animated ring acknowledges a tap. Doxa-tan explains that synchronization is under construction.
 
 ### L8 implementation
 
-Recovery controls in Synchronization and confirmation for remote, sync-enabled and mixed selections open the construction popup. No partial deletion is attempted. Local-only confirmation uses the existing deletion path. Remote verification, conflict resolution, durable tombstones and retry queues belong to the separate online project.
+Recovery controls in Cloud Library and confirmation for remote, sync-enabled and mixed selections open the construction popup. No partial deletion is attempted. Local-only confirmation uses the existing deletion path. Remote verification, conflict resolution, durable tombstones and retry queues belong to the separate online project.
 
 ### L9 implementation
 
-The combined OSS debug build, architecture check, 45 unit and host tests and 43 Pixel 8 Pro Test checks passed (#1615). Compose exercised Small rows, Large rows and Grid at 360 × 740, 860 × 1280 and 1280 × 860 dp with 135% text, including the independent transfer target. Tablet dimensions and orientation changes were simulated on the Pixel. Saved-state restoration reopened Synchronization. Live sessions #1616–1617 verified the construction popup, settings, selection, process restart and reader return. Restored page 94/271 in overview. No live provider or destructive remote action was tested.
+The combined OSS debug build, architecture check, 45 unit and host tests and 43 Pixel 8 Pro Test checks passed (#1615). Compose exercised Small rows, Large rows and Grid at 360 × 740, 860 × 1280 and 1280 × 860 dp with 135% text, including the independent transfer target. Tablet dimensions and orientation changes were simulated on the Pixel. Saved-state restoration reopened Cloud Library. Live sessions #1616–1617 verified the construction popup, settings, selection, process restart and reader return. Restored page 94/271 in overview. No live provider or destructive remote action was tested.
 
 ### Demo animations
 
-Agent δ offers a session-only sync demonstration on Home, Library and Shelves.
+Agent δ offers a session-only transfer demonstration on Home, Library and Shelves.
 It defaults off in every build. The Storage · Demo label identifies the simulation.
 Upload and download show a 2.2-second progress ring followed by a checkmark.
 Remove download restores the download arrow. Reset demo clears simulated states.
@@ -175,22 +175,22 @@ Put **Storage** first in Filters, above reading status and format. Use text-only
 | Option | Include |
 | --- | --- |
 | **All** (default) | Every library entry, including errors and pending transfers. |
-| **Local** | Books without a confirmed remote copy, including queued or failed initial uploads. |
-| **Online** | Remote books without a verified, readable device copy. |
-| **Online-downloaded** | Remote books with a readable device copy, including cached, kept offline, mirrored and successfully uploaded local files. |
+| **Local only** | Books without a confirmed remote copy, including queued or failed initial uploads. |
+| **Cloud only** | Remote books without a verified, readable device copy. |
+| **Downloaded** | Remote books with a readable device copy, including cached, kept offline, mirrored and successfully uploaded local files. |
 
 Classify books by their stored copies even when the network is down. An in-progress transfer or warning can replace the icon without moving a row to a different filter. Update membership once the copy is verified or removed.
 
 ### Single-book actions
 
-![Three expanded action sheets for a local-only book, a remote-only book and a synced book with a removable download](library-book-actions.svg)
+![Three expanded action sheets for a local-only book, a remote-only book and a downloaded book with a removable download](library-book-actions.svg)
 
 [Open the full-size action sheets](library-book-actions.svg). Once expanded, show the selected book’s cover, title, author, reading progress and storage state above the shortcuts. Keep **Add to shelf** and the appropriate finish action after the transfer shortcut. Show **Copy properties to…** last for an eligible single book. Change the first shortcut according to the file’s location.
 
 | Book | First shortcut | Result |
 | --- | --- | --- |
-| Local only | **Sync to remote** | Upload the existing book or open remote setup. Keep the original on this device. |
-| Remote only | **Download to this device** | Save a readable copy without opening the book. |
+| Local only | **Upload to cloud** | Upload the existing book or open remote setup. Keep the original on this device. |
+| Remote only | **Download** | Save a readable copy without opening the book. |
 | Synced with a removable cached copy | **Remove download** | Clear the cache for this book. Keep the remote file, bookmarks and annotations. |
 
 The synced example shows an on-demand download. Disable **Remove download** for a protected copy and explain why. Under the separate **Permanently delete** action, name the affected copies, bookmarks and annotations. Always show the [confirmation dialog](#permanently-delete) before deleting them.
@@ -223,7 +223,7 @@ Copy only rules belonging to the source book. Keep their order, matching options
 
 ![A finished book offers Mark not finished and Copy properties to…. A mixed pair offers both finish actions in a horizontally scrolling row.](library-finish.svg)
 
-Show the selection count and mark selected covers. Taps toggle books while the sheet is collapsed. Keep transfer targets separate. Offer **Sync to remote** for untracked local books, **Download** for online-only books and **Remove downloads** for downloaded books. In mixed selections show each applicable transfer with its eligible count. In one horizontally scrollable row, show applicable transfer actions, **Add to shelf**, then the finish actions. Keep recent shelves and **View all** stationary below the strip. Let the next action peek in when space runs out. Swiping left or right reveals shortcuts without expanding the sheet. Bring each focused action fully into view. Keep permanent deletion out of this row.
+Show the selection count and mark selected covers. Taps toggle books while the sheet is collapsed. Keep transfer targets separate. Offer **Upload to cloud** for untracked local books, **Download** for online-only books and **Remove downloads** for downloaded books. In mixed selections show each applicable transfer with its eligible count. In one horizontally scrollable row, show applicable transfer actions, **Add to shelf**, then the finish actions. Keep recent shelves and **View all** stationary below the strip. Let the next action peek in when space runs out. Swiping left or right reveals shortcuts without expanding the sheet. Bring each focused action fully into view. Keep permanent deletion out of this row.
 
 **Copy properties to…** requires exactly one selected book with transferable styles or book-specific replacements. Remove it immediately when a second book is selected, even when only one selected book has transferable properties. Recheck the source before opening the picker. Restore it when selection returns to one eligible book.
 
@@ -237,7 +237,7 @@ The supplied Play Books example shows **Mark not finished**. The reported behavi
 | All finished | **Mark not finished** | Clear the finished flag and retain the last reading position. Leave file availability unchanged. |
 | Mixed | Both shortcuts | Each acts only on books that need the change. Show the affected count for each action. |
 
-Only a direct **Mark as finished** command may trigger this cleanup. Apply the same eligibility checks as **Remove downloads** below. Limit removal to closed, replaceable on-demand downloads with a verified remote copy and no pending edits. Preserve originals, mirrors and books kept offline. If verification fails, retain the file. Keep the library entry, reading position, shelves, bookmarks and annotations. A removed download moves from Online-downloaded to Online and offers **Download**.
+Only a direct **Mark as finished** command may trigger this cleanup. Apply the same eligibility checks as **Remove downloads** below. Limit removal to closed, replaceable on-demand downloads with a verified remote copy and no pending edits. Preserve originals, mirrors and books kept offline. If verification fails, retain the file. Keep the library entry, reading position, shelves, bookmarks and annotations. A removed download moves from Downloaded to Online and offers **Download**.
 
 Reading to the end or receiving a finished flag from sync keeps the download. **Mark not finished** restores In progress if reading has started or Not started otherwise. Do not immediately mark it finished again merely because the saved position is at the end.
 
@@ -291,7 +291,7 @@ Show **Delete bookmarks, annotations and reading progress** separately. Default 
 
 Before confirming, check access to every affected copy. If a remote is offline or read-only, or a local original cannot be deleted, explain which books are blocked and let the reader revise the selection. Never silently downgrade permanent deletion to removing a download. On confirmation, cancel pending transfers for the chosen copies and remove only the confirmed files and reading data. Report partial failures per book and location and allow retry. Stale devices must not restore deleted books or annotations on reconnect.
 
-## Library synchronization
+## Cloud Library
 
 See the [SFTP checkpoint](library-synchronization.md#android-sftp-checkpoint) for implemented transfers and storage filters. Multiple destinations, remote deletion and conflict resolution remain planned.
 

@@ -167,7 +167,7 @@ class LibrarySftpBenchmark {
                 assertEquals(((count + DOWNLOAD_BATCH_SIZE - 1) / DOWNLOAD_BATCH_SIZE).toLong(), writes.get())
                 assertEquals(mode != BulkDownload.SFTP, sync.usedArchive)
                 report("mode=$mode")
-                assertEquals(rows.keys, sync.catalog.value.syncedIds())
+                assertEquals(rows.keys, sync.catalog.value.downloadedIds())
                 var bytes = 0L
                 for (id in expected) {
                     val saved = requireNotNull(store.getFileByBookId(id))

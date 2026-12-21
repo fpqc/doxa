@@ -1,6 +1,6 @@
 <svg xmlns="http://www.w3.org/2000/svg" xmlns:xlink="http://www.w3.org/1999/xlink" width="1320" height="1012" viewBox="0 0 1320 1012" font-family="Segoe UI, Roboto, Arial, sans-serif" role="img" aria-labelledby="title desc">
 <title id="title">Doxa library and bottom navigation</title>
-<desc id="desc">Up arrows sync local books to remote storage. Down arrows download books to this device. Rings show upload and download progress. Two checkmarks show matching files. The warning opens recovery options. More opens Library settings, where four shortcuts can be customized.</desc>
+<desc id="desc">Up arrows upload local books to remote storage. Down arrows download books to this device. Rings show upload and download progress. Two checkmarks show matching files. The warning opens recovery options. More opens Library settings, where four shortcuts can be customized.</desc>
 <defs>
 <clipPath id="phone">
 <rect width="400" height="904" rx="28"/>
@@ -44,7 +44,7 @@
 <text x="64" y="18" font-size="16" fill="#fff2e7" font-weight="600" text-anchor="start">The Odyssey</text>
 <text x="64" y="40" font-size="14" fill="#fff2e7" font-weight="400" text-anchor="start">Homer</text>
 <text x="64" y="60" font-size="13" fill="#d4c4b8" font-weight="400" text-anchor="start">34% complete</text>
-<g transform="translate(344 32)" aria-label="Sync to remote">
+<g transform="translate(344 32)" aria-label="Upload to cloud">
 <path d="M-8 6V9H8V6" stroke="#bdbdbd" fill="none" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"/>
 <path transform="translate(0 -2.5) scale(1.25)" d="M0 5V-5M-4 -1L0 -5L4 -1" fill="none" stroke="#bdbdbd" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/>
 </g>
@@ -59,7 +59,7 @@
 <text x="64" y="18" font-size="16" fill="#fff2e7" font-weight="600" text-anchor="start">Pride and Prejudice</text>
 <text x="64" y="40" font-size="14" fill="#fff2e7" font-weight="400" text-anchor="start">Jane Austen</text>
 <text x="64" y="60" font-size="13" fill="#d4c4b8" font-weight="400" text-anchor="start">5% complete</text>
-<g transform="translate(333.5 21.5)" aria-label="File synced and available offline">
+<g transform="translate(333.5 21.5)" aria-label="Downloaded">
 <path transform="scale(0.875)" d="M5 10L10 15L19 5M5 20H19" fill="none" stroke="#ffb974" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"/>
 </g>
 </g>
@@ -83,7 +83,7 @@
 <text x="64" y="18" font-size="16" fill="#fff2e7" font-weight="600" text-anchor="start">Frankenstein</text>
 <text x="64" y="40" font-size="14" fill="#fff2e7" font-weight="400" text-anchor="start">Mary Shelley</text>
 <text x="64" y="60" font-size="13" fill="#d4c4b8" font-weight="400" text-anchor="start">Finished</text>
-<g transform="translate(344 32)" aria-label="Sync to remote">
+<g transform="translate(344 32)" aria-label="Upload to cloud">
 <path d="M-8 6V9H8V6" stroke="#bdbdbd" fill="none" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"/>
 <path transform="translate(0 -2.5) scale(1.25)" d="M0 5V-5M-4 -1L0 -5L4 -1" fill="none" stroke="#bdbdbd" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/>
 </g>
@@ -95,7 +95,7 @@
 <text x="64" y="18" font-size="16" fill="#fff2e7" font-weight="600" text-anchor="start">A Room with a View</text>
 <text x="64" y="40" font-size="14" fill="#fff2e7" font-weight="400" text-anchor="start">E. M. Forster</text>
 <text x="64" y="60" font-size="13" fill="#d4c4b8" font-weight="400" text-anchor="start">12% complete</text>
-<g transform="translate(333.5 21.5)" aria-label="File synced and available offline">
+<g transform="translate(333.5 21.5)" aria-label="Downloaded">
 <path transform="scale(0.875)" d="M5 10L10 15L19 5M5 20H19" fill="none" stroke="#ffb974" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"/>
 </g>
 </g>
@@ -106,7 +106,7 @@
 <text x="64" y="18" font-size="16" fill="#fff2e7" font-weight="600" text-anchor="start">The Moonstone</text>
 <text x="64" y="40" font-size="14" fill="#fff2e7" font-weight="400" text-anchor="start">Wilkie Collins</text>
 <text x="64" y="60" font-size="13" fill="#d4c4b8" font-weight="400" text-anchor="start">Not started</text>
-<g transform="translate(344 32)" aria-label="Download to this device">
+<g transform="translate(344 32)" aria-label="Download">
 <path d="M-8 6V9H8V6" stroke="#bdbdbd" fill="none" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"/>
 <path transform="translate(0 -2.5) scale(1.25)" d="M0 -5V5M-4 1L0 5L4 1" fill="none" stroke="#bdbdbd" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/>
 </g>

@@ -38,7 +38,7 @@ internal data class SftpCatalog(
     val legacy: Boolean = false,
     val bulkDownload: BulkDownload = BulkDownload.SFTP,
 ) {
-    fun syncedIds(): Set<String> {
+    fun downloadedIds(): Set<String> {
         val revisions = books.values.mapTo(hashSetOf()) { it.id }
         return verified.filterValues { it in revisions }.keys
     }
@@ -58,8 +58,8 @@ private fun RemoteBook.row(key: String): RecentFileItem? {
         fileSize = size, isRecent = false, isAvailable = false)
 }
 
-internal fun AndroidBookStore.libraryBooks(sync: LibrarySftp?) =
-    if (sync == null) getRecentFilesFlow() else kotlinx.coroutines.flow.combine(getRecentFilesFlow(), sync.catalog) { local, catalog ->
+internal fun AndroidBookStore.libraryBooks(sftp: LibrarySftp?) =
+    if (sftp == null) getRecentFilesFlow() else kotlinx.coroutines.flow.combine(getRecentFilesFlow(), sftp.catalog) { local, catalog ->
         withContext(Dispatchers.Default) { catalog.merge(local) }
     }
 

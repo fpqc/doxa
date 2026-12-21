@@ -31,12 +31,12 @@ internal data class CollectionOptions(
     val layout: LibraryLayout = LibraryLayout.SMALL_ROWS,
     val marks: Map<String, Boolean> = emptyMap(),
     val storage: LibraryTransfer? = null,
-    val synced: Set<String> = emptySet(),
+    val downloadedBookIds: Set<String> = emptySet(),
 ) {
     fun clear() = copy(filters = LibraryFilters(), authors = emptySet(), storage = null)
 
     fun matches(book: RecentFileItem): Boolean {
-        if (storage != null && book.libraryTransfer(synced) != storage) return false
+        if (storage != null && book.libraryTransfer(downloadedBookIds) != storage) return false
         val status = book.readingStatus(marks)
         return (filters.readStatus == ReadStatusFilter.ALL || filters.readStatus == status) &&
             (filters.fileTypes.isEmpty() || book.type in filters.fileTypes) &&
@@ -77,7 +77,7 @@ internal fun LibraryFilterStrip(
                 else -> true
             }
             val label = when (group) {
-                LibraryGroup.STORAGE -> if (LocalSyncDemo.current?.enabled == true) "Storage · Demo" else options.storage?.storageLabel ?: group.title
+                LibraryGroup.STORAGE -> if (LocalCloudLibraryDemo.current?.enabled == true) "Storage · Demo" else options.storage?.storageLabel ?: group.title
                 LibraryGroup.SORT -> stringResource(options.sort.labelRes)
                 LibraryGroup.VIEW -> stringResource(options.layout.labelRes)
                 LibraryGroup.STATUS -> if (selected) stringResource(f.readStatus.toUnifiedLibraryFilter().labelRes) else group.title

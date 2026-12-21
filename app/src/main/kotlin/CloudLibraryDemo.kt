@@ -20,10 +20,10 @@ import androidx.compose.ui.unit.dp
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.launch
 
-internal val LocalSyncDemo = staticCompositionLocalOf<LibrarySyncDemo?> { null }
+internal val LocalCloudLibraryDemo = staticCompositionLocalOf<CloudLibraryDemo?> { null }
 
-// Only the library composition owns this animation timeline. No file handles, catalog or sync client.
-internal class LibrarySyncDemo(private val scope: CoroutineScope) {
+// Only the library composition owns this animation timeline. No file handles, catalog or SFTP client.
+internal class CloudLibraryDemo(private val scope: CoroutineScope) {
     var enabled by mutableStateOf(false)
         private set
     private val states = mutableStateMapOf<String, LibraryTransfer>()
@@ -44,12 +44,12 @@ internal class LibrarySyncDemo(private val scope: CoroutineScope) {
 
     fun play(id: String, action: LibraryTransfer, reduceMotion: Boolean) {
         if (!enabled || id in rings) return
-        if (action == LibraryTransfer.SYNCED) {
+        if (action == LibraryTransfer.DOWNLOADED) {
             states[id] = LibraryTransfer.DOWNLOAD
             return
         }
         if (reduceMotion) {
-            states[id] = LibraryTransfer.SYNCED
+            states[id] = LibraryTransfer.DOWNLOADED
             return
         }
         val ring = Animatable(0f)
@@ -58,7 +58,7 @@ internal class LibrarySyncDemo(private val scope: CoroutineScope) {
             ring.animateTo(1f, tween(2200, easing = LinearEasing))
             // A reset or a new take invalidates any pending completion.
             if (rings[id] === ring) {
-                states[id] = LibraryTransfer.SYNCED
+                states[id] = LibraryTransfer.DOWNLOADED
                 rings.remove(id)
             }
         }
@@ -66,14 +66,14 @@ internal class LibrarySyncDemo(private val scope: CoroutineScope) {
 }
 
 @Composable
-internal fun DemoAnimationSettings(demo: LibrarySyncDemo) {
+internal fun DemoAnimationSettings(demo: CloudLibraryDemo) {
     Row(
         Modifier.fillMaxWidth().toggleable(demo.enabled, role = Role.Switch, onValueChange = demo::enable)
             .padding(vertical = 8.dp),
         verticalAlignment = Alignment.CenterVertically,
     ) {
         Column(Modifier.weight(1f).padding(end = 12.dp)) {
-            Text("Demo sync animations", style = MaterialTheme.typography.titleSmall)
+            Text("Demo transfer animations", style = MaterialTheme.typography.titleSmall)
             Text("Simulate transfers for this session. No files are sent, saved or removed.",
                 style = MaterialTheme.typography.bodySmall)
         }
@@ -84,7 +84,7 @@ internal fun DemoAnimationSettings(demo: LibrarySyncDemo) {
 
 // Delay the Home account action only long enough to distinguish it from a tap sequence.
 @Composable
-internal fun rememberHomeLogoClick(demo: LibrarySyncDemo, openAccount: () -> Unit): () -> Unit {
+internal fun rememberHomeLogoClick(demo: CloudLibraryDemo, openAccount: () -> Unit): () -> Unit {
     var taps by remember { mutableIntStateOf(0) }
     var showAgent by remember { mutableStateOf(false) }
     val account by rememberUpdatedState(openAccount)

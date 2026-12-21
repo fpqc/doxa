@@ -15,7 +15,7 @@
 <text x="62" y="77" font-size="23" fill="#fff2e7" font-weight="400" text-anchor="start">2 selected</text>
 <text x="295" y="75" font-size="15" fill="#ffb974" font-weight="600" text-anchor="start">Clear all</text>
 <rect x="16" y="108" width="200" height="34" rx="15" fill="#664220"/>
-<text x="32" y="130" font-size="14" fill="#fff2e7" font-weight="400" text-anchor="start">Online-downloaded</text>
+<text x="32" y="130" font-size="14" fill="#fff2e7" font-weight="400" text-anchor="start">Downloaded</text>
 <g transform="translate(186 117)">
 <path transform="scale(0.6666666666666666)" d="M5 5L19 19M5 19L19 5" fill="none" stroke="#fff2e7" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"/>
 </g>
@@ -161,14 +161,14 @@
 <text x="36" y="6" font-size="16" fill="#fff2e7" font-weight="400" text-anchor="start">All</text>
 </g>
 <g transform="translate(0 236)">
-<text x="36" y="6" font-size="16" fill="#fff2e7" font-weight="400" text-anchor="start">Local</text>
+<text x="36" y="6" font-size="16" fill="#fff2e7" font-weight="400" text-anchor="start">Local only</text>
 </g>
 <g transform="translate(0 296)">
-<text x="36" y="6" font-size="16" fill="#fff2e7" font-weight="400" text-anchor="start">Online</text>
+<text x="36" y="6" font-size="16" fill="#fff2e7" font-weight="400" text-anchor="start">Cloud only</text>
 </g>
 <g transform="translate(0 356)">
 <rect x="21" y="-26" width="358" height="52" rx="15" fill="#664220" stroke="#ffb974"/>
-<text x="36" y="6" font-size="16" fill="#fff2e7" font-weight="600" text-anchor="start">Online-downloaded</text>
+<text x="36" y="6" font-size="16" fill="#fff2e7" font-weight="600" text-anchor="start">Downloaded</text>
 </g>
 <text x="24" y="439" font-size="16" fill="#ffb974" font-weight="600" text-anchor="start">Reading status</text>
 <rect x="16" y="458" width="368" height="64" rx="18" fill="#29211b"/>
