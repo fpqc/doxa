@@ -6,6 +6,26 @@ import kotlin.test.assertTrue
 
 class RollingPageGeometryTest {
     @Test
+    fun normalizedProjectionMatchesDeviceLayersAtEveryDensity() {
+        val normalized = RollingPageGeometry()
+        val device = RollingPageGeometry()
+        for (spread in listOf(false, true)) {
+            for (frame in 0..100) {
+                val progress = frame / 100f
+                normalized.project(progress, spread, 1f)
+                for (width in listOf(360f, 1008f, 1344f, 2244f, 2992f)) {
+                    device.project(progress, spread, width)
+                    assertTrue(normalized.fold == device.fold)
+                    for (column in normalized.x.indices) {
+                        assertTrue(abs(device.x[column] / width - normalized.x[column]) < 0.000001f)
+                        assertTrue(device.scale[column] == normalized.scale[column])
+                    }
+                }
+            }
+        }
+    }
+
+    @Test
     fun projectedReferenceFrame() {
         val sheet = RollingPageGeometry()
         sheet.project(0.43815684f, true, 2244f)

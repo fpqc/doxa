@@ -37,6 +37,16 @@ Pixel 8 Pro Test #1829 captured a 49 by 99 px frame and 9 px point at 360 dpi in
 
 OSS Debug and the architecture check passed. Pixel Test #1834 verified the tapered point, touch size and return destination at both endpoints with nearby bookmarks.
 
+## Rolling page viewport
+
+The pager translates each slot. Apply the compensating translation and turn effect to the reading frame before the zoom clip. The zoom transform, page preview capture, paper, texture and page content all belong inside that frame. Keep the overview layout separate. Both the single page and the paired row must follow this order.
+
+The earlier paper fix kept an opaque child inside the turn. Adding a clip to the moving parent later caused a different failure with a similar appearance. At 1x zoom that clip still moved with the slot, uncovering the pager background between the leaf and the stationary page. A reverse drag at 0.162 exposed 162 of 1008 columns on Pixel Test #1867. The mirrored case exposed 162 and a paired turn exposed 61. Geometry-only tests cannot detect ancestor clipping.
+
+The Android shader projects horizontal positions relative to the measured layer width and scales vertical positions around the layer midpoint. Keep shader coordinates and viewport in matching layer pixels at the sampling boundary. The half-texel offsets address bitmap samples. The pose lookup indexes material columns and animation frames. None of these are physical layout distances. The fallback projects the same profile into the current layer dimensions. PDF already compensates for slot motion outside its clip.
+
+OSS Debug, architecture checks and 39 host tests passed, including 101 poses at widths of 360, 1008, 1344, 2244 and 2992 pixels in both modes. Pixel Test #1869 passed 15 tests covering rolling and classic turns, zoom, tap timing and overview. RollingViewportTest samples the middle row during held drags against a contrasting pager background. Pixel Test #1871 verified a chapter jump and return in a landscape two-page EPUB.
+
 ## Ebook illustration zoom
 
 Double tapping the center half toggles between 1x and 2.5x about the touch point. Any pinch magnification resets on double tap. The physical viewport records the down position before transformed children see it. Only ordinary center taps defer controls. Both recognition and overview use two thirds of the system double-tap timeout, bounded by the system minimum. Pixel Test #1869 verified the delay with 300 ms and 450 ms configurations (200 ms and 300 ms respectively). The zoom animation remains independent. Links and edge taps keep their own handling.

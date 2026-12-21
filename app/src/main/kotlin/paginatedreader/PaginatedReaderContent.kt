@@ -413,7 +413,7 @@ internal fun PaginatedReaderContent(
     @Composable
     fun SpreadBookPage(
         bookPageIndex: Int,
-        spreadPageModifier: Modifier,
+        previewModifier: Modifier,
         containerModifier: Modifier,
         readingBookmarkSpread: Int?
     ) {
@@ -692,7 +692,7 @@ internal fun PaginatedReaderContent(
         Box(
             modifier = containerModifier
                 // Keep the paper inside the curl so the flat pager slot cannot cover the next page.
-                .then(spreadPageModifier)
+                .then(previewModifier)
                 .background(effectiveBg)
                 .then(pageTextureModifier)
                 .onGloballyPositioned { coordinates ->
@@ -2021,6 +2021,7 @@ internal fun PaginatedReaderContent(
                         reverseLayout = isRightToLeftPagination,
                         layoutDirectionIsRtl = LocalLayoutDirection.current == LayoutDirection.Rtl
                     )
+                    val gutterPx = with(LocalDensity.current) { spreadGutterDp.dp.toPx() }
                     val faces = remember(pagerState) { SpreadFaces() }
                     EpubOverviewPager(
                         taps = taps,
@@ -2042,31 +2043,28 @@ internal fun PaginatedReaderContent(
                         },
                         pageForSlot = paginatedJump.pageForSlot,
                         readingPageModifier = { index ->
-                            if (isPageTurnAnimationEnabled) {
-                                Modifier.zIndex(pagerState.currentPage - index + pagerState.currentPageOffsetFraction)
-                            } else Modifier
+                            if (!isPageTurnAnimationEnabled) Modifier else {
+                                val order = Modifier.zIndex(pagerState.currentPage - index + pagerState.currentPageOffsetFraction)
+                                if (paginatedJump.pageForSlot != null) order else order.realisticBookPage(
+                                    pagerState,
+                                    index,
+                                    effectiveBg,
+                                    isDarkTheme,
+                                    pageTurnTouchY,
+                                    pageTextureBitmap,
+                                    pageTextureAlpha,
+                                    spineCreaseEnabled = isTwoPageSpread,
+                                    faces = faces.takeIf { isTwoPageSpread },
+                                    spreadGutterPx = gutterPx,
+                                    pagerRightToLeft = pagerRightToLeft
+                                )
+                            }
                         },
                         bookmarkCorner = bookmarkCorner,
                         onSelect = onOverviewPageSelected,
                         animationMillis = overviewAnimationMillis,
                         reverseLayout = isRightToLeftPagination
                     ) { spreadIndex, reading ->
-                        val spreadPageModifier = if (reading && paginatedJump.pageForSlot == null && isPageTurnAnimationEnabled) {
-                            Modifier.realisticBookPage(
-                                pagerState,
-                                spreadIndex,
-                                effectiveBg,
-                                isDarkTheme,
-                                pageTurnTouchY,
-                                pageTextureBitmap,
-                                pageTextureAlpha,
-                                spineCreaseEnabled = isTwoPageSpread,
-                                faces = faces.takeIf { isTwoPageSpread },
-                                spreadGutterPx = with(LocalDensity.current) { spreadGutterDp.dp.toPx() },
-                                pagerRightToLeft = pagerRightToLeft
-                            )
-                        } else Modifier
-
                         val spreadBookPages = spreads.visibleBookPagesForDisplay(
                             spreadIndex = spreadIndex,
                             totalBookPages = totalBookPageCount,
@@ -2083,13 +2081,13 @@ internal fun PaginatedReaderContent(
                         if (!isTwoPageSpread) {
                             if (spreadBookPages.isNotEmpty()) SpreadBookPage(
                                 bookPageIndex = spreadBookPages.first(),
-                                spreadPageModifier = spreadPageModifier.then(preview),
+                                previewModifier = preview,
                                 containerModifier = Modifier.fillMaxSize(),
                                 readingBookmarkSpread = spreadIndex.takeIf { reading }
                             )
                         } else {
                             Row(
-                                modifier = Modifier.fillMaxSize().then(spreadPageModifier),
+                                modifier = Modifier.fillMaxSize(),
                                 verticalAlignment = Alignment.CenterVertically
                             ) {
                                 val rightPage = if (LocalLayoutDirection.current == LayoutDirection.Rtl) spreadBookPages.firstOrNull() else spreadBookPages.lastOrNull()
@@ -2103,7 +2101,7 @@ internal fun PaginatedReaderContent(
                                     key(bookPage) {
                                         SpreadBookPage(
                                             bookPageIndex = bookPage,
-                                            spreadPageModifier = if (bookPage == spreadBookPages.minOrNull()) preview else Modifier,
+                                            previewModifier = if (bookPage == spreadBookPages.minOrNull()) preview else Modifier,
                                             containerModifier = Modifier.weight(1f).fillMaxHeight(),
                                             readingBookmarkSpread = spreadIndex.takeIf { reading && bookPage == rightPage }
                                         )

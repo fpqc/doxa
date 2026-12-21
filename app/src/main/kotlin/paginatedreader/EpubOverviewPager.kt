@@ -101,6 +101,8 @@ internal fun EpubOverviewPager(
                 }
             }
             val zoomable = reading && slot == state.settledPage && pageForSlot == null
+            // Pin the moving slot before clipping zoom. A clip outside the counter-translation
+            // cuts the stationary page at the moving slot edge during reverse turns.
             val zoomFrame = frame.ebookZoom(zoomable, taps = taps) { dx ->
                 val target = slot + if ((dx > 0) == forwardToRight) 1 else -1
                 if (target in 0 until state.pageCount && !state.isScrollInProgress) {
