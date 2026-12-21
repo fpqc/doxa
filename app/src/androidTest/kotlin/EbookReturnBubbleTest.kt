@@ -49,6 +49,35 @@ class EbookReturnBubbleTest {
         }
     }
 
+    @Test fun bookmarkedOriginExchangesRibbonAndPreviewWithoutMovingNeighbors() {
+        val page = mutableIntStateOf(50)
+        val image = ImageBitmap(65, 144)
+        var selected = -1
+        compose.setContent {
+            SharedMobileEpubSlider(
+                pageIndex = page.intValue, pageCount = 101, isTwoPageSpread = false,
+                activeColor = Color.Red, inactiveColor = Color.Gray, contentColor = Color.Black,
+                onPageSelected = { selected = it }, returnPage = 50, returnImage = image,
+                bookmarkPages = listOf(49, 50, 51)
+            )
+        }
+        val ribbon = compose.onNodeWithContentDescription("Bookmark 51")
+        val bubble = compose.onNodeWithContentDescription("Return to page 51")
+        val neighbor = compose.onNodeWithContentDescription("Bookmark 52")
+        val original = ribbon.fetchSemanticsNode().boundsInRoot
+        val right = neighbor.fetchSemanticsNode().boundsInRoot
+        assertEquals(with(compose.density) { 48.dp.roundToPx().toFloat() }, right.left - original.left, 1f)
+        bubble.assertDoesNotExist()
+        compose.runOnIdle { page.intValue = 51 }
+        ribbon.assertDoesNotExist()
+        assertEquals(original, bubble.fetchSemanticsNode().boundsInRoot)
+        assertEquals(right, neighbor.fetchSemanticsNode().boundsInRoot)
+        bubble.performClick()
+        compose.runOnIdle { assertEquals(50, selected); page.intValue = selected }
+        bubble.assertDoesNotExist()
+        assertEquals(original, ribbon.fetchSemanticsNode().boundsInRoot)
+    }
+
     @Test fun bookmarkAlignsWithOutlinedPipAndNavigates() {
         var selected = -1
         compose.setContent {

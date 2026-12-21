@@ -70,6 +70,16 @@ internal fun overviewBookmarkLimit(smallestWidthDp: Int): Int = when {
 }
 
 /** Legacy bookmarks have no timestamp. Use their saved order to break ties. */
-internal fun recentEpubBookmarkPages(bookmarks: Set<Bookmark>, pageByLocation: Map<String, Int>, limit: Int = 10): List<Int> =
-    bookmarks.toList().asReversed().sortedByDescending { it.createdAtMillis }
-        .mapNotNull { pageByLocation[it.locationKey] }.distinct().take(limit).sorted()
+internal fun recentEpubBookmarkPages(
+    bookmarks: Set<Bookmark>,
+    pageByLocation: Map<String, Int>,
+    limit: Int = 10,
+    origin: Int? = null,
+    step: (Int) -> Int = { it },
+): List<Int> {
+    val recent = bookmarks.toList().asReversed().sortedByDescending { it.createdAtMillis }
+        .mapNotNull { pageByLocation[it.locationKey] }.distinctBy(step).take(limit)
+    // Keep priority order until the measured track has made its final cut.
+    if (origin == null || recent.size < limit || recent.any { step(it) == step(origin) }) return recent
+    return recent.dropLast(1)
+}

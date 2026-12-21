@@ -100,6 +100,7 @@ import io.github.fpqc.doxa.shared.reader.readerTocLocatePlan
 import io.github.fpqc.doxa.shared.reader.readerTocParentIndices
 import io.github.fpqc.doxa.shared.reader.readerTocToggleExpansion
 import kotlinx.coroutines.launch
+import androidx.compose.ui.platform.LocalDensity
 import kotlin.math.roundToInt
 import androidx.compose.foundation.layout.BoxScope
 import androidx.compose.foundation.layout.fillMaxHeight
@@ -152,17 +153,10 @@ fun SharedMobileEpubSlider(
     val sliderValue = scrubValue ?: (ReaderSpreadMath.sliderPositionForPage(pageIndex, pageCount, isTwoPageSpread) - 1)
         .coerceIn(0, lastSliderPosition).toFloat()
     fun sliderStep(page: Int) = ReaderSpreadMath.sliderPositionForPage(page, pageCount, isTwoPageSpread) - 1
-    val returnStep = returnPage?.takeIf { returnImage != null && progress == null }?.let(::sliderStep)
-    val showReturn = returnStep != null && returnStep != sliderValue.roundToInt()
-    val markers = remember(bookmarkPages, returnStep, pageCount, isTwoPageSpread, progress != null) {
-        if (progress != null) emptyMap() else buildMap {
-            for (page in bookmarkPages) put(sliderStep(page), page)
-            if (returnStep != null && returnPage != null) put(returnStep, returnPage)
-        }
-    }
-    val steps = remember(markers) { markers.keys.sorted() }
-    val fractions = remember(steps, lastSliderPosition) {
-        steps.map { it.toFloat() / lastSliderPosition.coerceAtLeast(1) }
+    val returnStep = returnPage?.takeIf { progress == null }?.let(::sliderStep)
+    val atOrigin = returnStep == sliderValue.roundToInt()
+    val bookmarks = remember(bookmarkPages, pageCount, isTwoPageSpread, progress != null) {
+        if (progress != null) emptyMap() else bookmarkPages.distinctBy(::sliderStep).associateBy(::sliderStep)
     }
     val overview = useTouchSlop || returnPage != null || bookmarkPages.isNotEmpty()
     val headroom = if (overview) 48.dp else 0.dp
@@ -189,11 +183,20 @@ fun SharedMobileEpubSlider(
                 Modifier.weight(1f).height(if (overview) 96.dp else 32.dp),
                 contentAlignment = Alignment.Center,
             ) {
-                // Reserve both endpoints even before the preview arrives or while it is hidden.
-                val target = if (overview) minOf(48.dp, maxWidth / steps.size.coerceAtLeast(1)) else 0.dp
+                val density = LocalDensity.current
+                val target = if (overview) minOf(48.dp, maxWidth) else 0.dp
                 val trackWidth = maxWidth - target
-                val centers = remember(fractions, trackWidth, target) {
-                    spacedSliderCenters(fractions, trackWidth.value, target.value)
+                val targetPx = with(density) { target.roundToPx() }.coerceAtLeast(1)
+                val trackPx = with(density) { trackWidth.roundToPx() }
+                val capacity = 1 + trackPx / targetPx
+                val steps = remember(bookmarks, returnStep, capacity) {
+                    (listOfNotNull(returnStep) + bookmarks.keys).distinct().take(capacity).sorted()
+                }
+                val fractions = remember(steps, lastSliderPosition) {
+                    steps.map { it.toFloat() / lastSliderPosition.coerceAtLeast(1) }
+                }
+                val centers = remember(fractions, trackPx, targetPx) {
+                    spacedSliderCenters(fractions, trackPx.toFloat(), targetPx.toFloat())
                 }
                 ReaderMinimalSlider(
                     progress = progress,
@@ -232,13 +235,13 @@ fun SharedMobileEpubSlider(
                         .height(if (overview) 48.dp else 32.dp),
                 )
                 steps.forEachIndexed { index, step ->
-                    val page = markers.getValue(step)
-                    val isReturn = step == returnStep
-                    if (isReturn && !showReturn) return@forEachIndexed
+                    val isReturn = step == returnStep && !atOrigin
+                    val page = (if (isReturn) returnPage else bookmarks[step]) ?: return@forEachIndexed
+                    if (isReturn && returnImage == null) return@forEachIndexed
                     val label = if (isReturn) readerString("return_to_page", "Return to page %1\$d", page + 1)
                         else readerString("content_desc_bookmark", "Bookmark") + " " + (page + 1)
                     Box(
-                        Modifier.align(AbsoluteAlignment.TopLeft).absoluteOffset(x = centers[index].dp)
+                        Modifier.align(AbsoluteAlignment.TopLeft).absoluteOffset(x = with(density) { centers[index].toDp() })
                             .size(target, 48.dp).semantics { contentDescription = label }
                             .clickable { onBookmarkSelected(page) },
                         contentAlignment = Alignment.BottomCenter,

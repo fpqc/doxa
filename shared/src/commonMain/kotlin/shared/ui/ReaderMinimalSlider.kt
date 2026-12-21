@@ -56,7 +56,7 @@ fun ReaderMinimalSlider(
 
     val density = LocalDensity.current
     val pips = remember(dotFractions, widthPx, density) {
-        SliderPips(dotFractions, widthPx, with(density) { 5.dp.toPx() })
+        SliderPips(dotFractions, widthPx, with(density) { 5.dp.roundToPx().toFloat() })
     }
     val latestPips by rememberUpdatedState(pips)
     val latestValue by rememberUpdatedState(value)

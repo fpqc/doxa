@@ -24,9 +24,12 @@ class EpubReaderSliderMappingTest {
         val restored = io.github.fpqc.doxa.shared.EpubAnnotationSerializer.parseBookmarksJson(bookmarksToJson(marks))
         val pages = marks.mapIndexed { page, mark -> mark.locationKey to page }.toMap()
         assertEquals(12, restored.size)
+        assertEquals(listOf(4, 5), recentEpubBookmarkPages(restored, pages, 3, origin = 8))
+        assertEquals(listOf(4, 5, 6), recentEpubBookmarkPages(restored, pages, 3, origin = 6))
+        assertEquals(listOf(4, 6, 8), recentEpubBookmarkPages(restored, pages, 3, origin = 7) { it / 2 })
         assertEquals(listOf(4, 5, 6), recentEpubBookmarkPages(marks.toSet(), pages, 3))
-        assertEquals((2..11).toList(), recentEpubBookmarkPages(restored, pages))
-        assertEquals((1..10).toList(), recentEpubBookmarkPages(restored - marks.last(), pages))
+        assertEquals((4..11).toList() + listOf(3, 2), recentEpubBookmarkPages(restored, pages))
+        assertEquals((4..10).toList() + listOf(3, 2, 1), recentEpubBookmarkPages(restored - marks.last(), pages))
     }
 
 

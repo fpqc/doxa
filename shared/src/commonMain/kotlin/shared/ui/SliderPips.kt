@@ -2,36 +2,31 @@ package io.github.fpqc.doxa.shared.ui
 
 import kotlin.math.abs
 
-/**
- * Fit ordered anchors into a single row. Remove the required gaps, pool adjacent
- * out-of-order centers, then put the gaps back. This centers crowded groups
- * without pushing isolated marks away from their actual locations.
- */
+/** Merge overlapping runs around their current mean, then check both neighbors again. */
 internal fun spacedSliderCenters(fractions: List<Float>, width: Float, spacing: Float): List<Float> {
     if (fractions.isEmpty()) return emptyList()
-    val gap = minOf(spacing, width / (fractions.size - 1).coerceAtLeast(1))
-    val available = (width - gap * fractions.lastIndex).coerceAtLeast(0f)
-    val centers = FloatArray(fractions.size)
-    val counts = IntArray(fractions.size)
-    var groups = 0
-    fractions.forEachIndexed { index, fraction ->
-        var mean = fraction * width - index * gap
-        var count = 1
-        while (groups > 0 && centers[groups - 1] > mean) {
-            groups--
-            val previous = counts[groups]
-            mean = (mean * count + centers[groups] * previous) / (count + previous)
-            count += previous
+    val end = width.toInt().coerceAtLeast(0)
+    val gap = minOf(spacing.toInt(), end / fractions.lastIndex.coerceAtLeast(1))
+    val centers = fractions.map { (it * end).toInt().coerceIn(0, end) }.toMutableList()
+    val runs = centers.indices.map { it..it }.toMutableList()
+    var i = 0
+    while (i < runs.lastIndex) {
+        val left = runs[i]
+        val right = runs[i + 1]
+        if (centers[right.first] - centers[left.last] >= gap) {
+            i++
+            continue
         }
-        centers[groups] = mean
-        counts[groups++] = count
+        val merged = left.first..right.last
+        val span = (merged.last - merged.first) * gap
+        val mean = merged.sumOf { centers[it] } / (merged.last - merged.first + 1)
+        val start = (mean - span / 2).coerceIn(0, end - span)
+        for (index in merged) centers[index] = start + (index - merged.first) * gap
+        runs[i] = merged
+        runs.removeAt(i + 1)
+        i = (i - 1).coerceAtLeast(0)
     }
-    return buildList {
-        for (group in 0 until groups) {
-            val start = centers[group].coerceIn(0f, available)
-            repeat(counts[group]) { add(start + size * gap) }
-        }
-    }
+    return centers.map { it.toFloat() }
 }
 
 /** Physical positions can move apart, but always map back to the original page fractions. */

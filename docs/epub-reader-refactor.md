@@ -15,7 +15,13 @@ With TTS Server Android as the system engine, use `-e liveVoice server`. Pixel T
 
 ## EPUB bookmark markers
 
-The overview packs pip centers at 5 dp and independent 48 dp bookmark targets above the track. Show up to three, four or five ribbons depending on screen width, keeping the return thumbnail clear. The 14 by 18 dp solid ribbons point toward the track. Seek within 15 dp to snap to a marked position. Drag the thumb 13 dp to begin scrubbing.
+The overview packs pip centers at 5 dp and independent 48 dp bookmark targets above the track. Use three slots below 360 dp smallest width, four from 360 dp and five from 400 dp. One slot belongs to the starting position. A bookmark there shows its ribbon until the reader moves away, then the return thumbnail takes its place. An unmarked starting position has only a pip until the reader moves away. Keep the slot while the thumbnail loads.
+
+When space is tight, drop lower priority positions before sorting by page. Merge overlapping groups around their current mean center, clamp the group to the track and check its neighbors again. Apply the same rule separately to the pips for the retained positions.
+
+The 14 by 18 dp solid ribbons point toward the track. Seek within 15 dp to snap to a marked position. Drag the thumb 13 dp to begin scrubbing.
+
+OSS Debug, architecture checks and 18 focused host tests passed for the shared origin slot. Pixel Test #1862 passed all four slider tests, including the ribbon and thumbnail exchange with fixed neighbor bounds.
 
 OSS Debug, architecture checks and 15 host tests passed. Pixel Test #1841 passed all ten bookmark, return, zoom and overview checks.
 

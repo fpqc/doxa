@@ -2370,8 +2370,9 @@ internal fun EpubReaderHost(
     }
 
     val bookmarkLimit = overviewBookmarkLimit(configuration.smallestScreenWidthDp)
-    val recentBookmarkPages = remember(bookmarks, bookmarkPageMap, bookmarkLimit) {
-        recentEpubBookmarkPages(bookmarks, bookmarkPageMap, bookmarkLimit)
+    val sliderOrigin = returnBookPage.takeIf { pageOverviewOpen }
+    val recentBookmarkPages = remember(bookmarks, bookmarkPageMap, bookmarkLimit, sliderOrigin, isTwoPageSpread, totalBookPageCount()) {
+        recentEpubBookmarkPages(bookmarks, bookmarkPageMap, bookmarkLimit, sliderOrigin, ::bookPageToSpread)
     }
 
     LaunchedEffect(bookmarks, paginator, (paginator?.totalPageCount ?: 0) > 0) {
@@ -3482,7 +3483,7 @@ internal fun EpubReaderHost(
 
             EpubReaderPageSliderLayer(
                 progress = countingProgress?.let { { it.fraction } },
-                returnPage = returnBookPage.takeIf { pageOverviewOpen },
+                returnPage = sliderOrigin,
                 returnImage = overviewReturn?.thumbnail,
                 onOverviewBookmark = searchActions.overviewJump,
                 bookmarkPages = if (currentRenderMode == RenderMode.PAGINATED) recentBookmarkPages else emptyList(),

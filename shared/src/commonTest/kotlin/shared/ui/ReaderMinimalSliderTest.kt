@@ -48,6 +48,13 @@ class ReaderMinimalSliderTest {
         assertEquals(.5f, pips.fractionAt(50.5f, 15f))
     }
 
+    @Test fun edgeClampedGroupUsesItsNewCentersWhenAnotherMarkJoins() {
+        // The first pair clamps to [0,48]. Including the third anchor at 90
+        // keeps all three together at the left edge.
+        assertEquals(listOf(0f, 48f, 96f), spacedSliderCenters(listOf(0f, .05f, .45f), 200f, 48f))
+        assertEquals(listOf(0f, 48f, 100f), spacedSliderCenters(listOf(0f, .05f, .5f), 200f, 48f))
+    }
+
     @Test fun ribbonTargetsSpreadIndependentlyFromPips() {
         assertEquals(listOf(26f, 74f), spacedSliderCenters(listOf(.49f, .51f), 100f, 48f))
         assertEquals(listOf(0f, 15f, 30f), spacedSliderCenters(listOf(0f, .1f, 1f), 30f, 48f))
