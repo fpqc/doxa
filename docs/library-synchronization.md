@@ -48,6 +48,24 @@ Start with the built-in Content server. Select a library, list books and availab
 * Distinguish deleting a whole book from removing one format. Test a record with EPUB and PDF together. Never silently widen a one-format operation to the whole record. Follow [visibility and deletion permissions](#visibility-and-deletion-permissions).
 * A future OPDS catalog can expose discovery and acquisition without granting administrative capabilities.
 
+##### M1 experiment — Calibre 9.21.0 on Windows
+
+An authenticated loopback Content server accepted the committed Leviathan R7 (Git blob `df415564`, 11,481,567 bytes) and Gutenberg Alice (PG11, 189,251 bytes) through `POST /cdb/add-book/1/n/{filename}/Library`. We compared full files byte for byte and compared uncompressed ZIP members by SHA-256. We restarted the server between stages. Each raw export matched the current file on disk for both writable and read-only accounts.
+
+| Stage | Ordinary EPUB download vs upload | Raw EPUB export vs upload |
+| --- | --- | --- |
+| Fresh import | Both differed | Both identical |
+| Edit title and author with `calibredb set_metadata` | Both differed | Both identical |
+| Embed the changes with `calibredb embed_metadata` | Both differed | Both differed |
+
+On the first `GET /get/EPUB/{id}/Library`, Leviathan differed in `book.opf` and `cover.png`, Alice in `OEBPS/content.opf`. All chapter files matched. This test did not exercise Doxa's annotation anchors.
+
+Before embedding we explicitly called `save_original_format(id, 'EPUB')` for Leviathan alone. The catalog then exposed `original_epub` alongside `epub`. Both ordinary download and raw export of `ORIGINAL_EPUB` recovered the exact upload. Embedding alone created no backup for Alice.
+
+For exact retrieval, probe the versioned [export command](https://github.com/kovidgoyal/calibre/blob/master/src/calibre/db/cli/cmd_export.py) via `POST /cdb/cmd/export/0?library_id=Library` with JSON body `["fmt", id, "EPUB", null]` (numeric book ID) and `Accept: application/x-msgpack`. Hash the decoded binary `result`. Treat this internal interface as version-dependent. Handle an unavailable command or missing format without claiming an exact copy.
+
+Before offering removal of the last local original as recoverable, verify the remote bytes against the saved upload SHA-256. Verify again on retrieval since the server can replace a format. If only `ORIGINAL_EPUB` matches, offer it explicitly as a separate recovery choice. Keep the current edition distinct from the backup.
+
 #### Phase 2.6 — Unmanaged storage integrity (planned)
 
 Separate listing, reading, staging, publishing and removal from the SFTP implementation. Reuse the catalog and integrity rules for potential WebDAV, SMB, NFS and OSS Drive adapters only where their storage guarantees support them. Require safe publication and writer coordination for destructive maintenance.
