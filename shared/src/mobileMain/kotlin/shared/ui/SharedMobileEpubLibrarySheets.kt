@@ -247,9 +247,11 @@ fun SharedMobileEpubSlider(
                         contentAlignment = Alignment.BottomCenter,
                     ) {
                         if (isReturn && returnImage != null) {
-                            val width = 4.dp + 40.dp * (returnImage.width.toFloat() / returnImage.height)
-                            Image(returnImage, null, Modifier.size(minOf(target, 48.dp, width), 48.dp)
-                                .returnPageFrame(activeColor).padding(bottom = 4.dp).padding(2.5.dp))
+                            val aspect = returnImage.width.toFloat() / returnImage.height
+                            val width = minOf(44.dp, 40.dp * aspect)
+                            val height = minOf(40.dp, 44.dp / aspect)
+                            Image(returnImage, null, Modifier.size(width + 4.dp, height + 8.dp)
+                                .returnPageFrame(activeColor).padding(2.dp, 2.dp, 2.dp, 6.dp))
                         } else {
                             QuickBookmarkRibbon(activeColor)
                         }

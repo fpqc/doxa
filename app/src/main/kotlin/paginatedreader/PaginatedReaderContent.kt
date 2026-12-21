@@ -2041,7 +2041,6 @@ internal fun PaginatedReaderContent(
                             }
                         },
                         pageForSlot = paginatedJump.pageForSlot,
-                        captureOverviewPage = captureOverviewPage,
                         readingPageModifier = { index ->
                             if (isPageTurnAnimationEnabled) {
                                 Modifier.zIndex(pagerState.currentPage - index + pagerState.currentPageOffsetFraction)
@@ -2079,10 +2078,12 @@ internal fun PaginatedReaderContent(
                                 "spread_slot spread=$spreadIndex books=$spreadBookPages totalBook=$totalBookPageCount twoPage=$isTwoPageSpread"
                             )
                         }
+                        // Capture the first book page before any pager zoom or curl, even in RTL.
+                        val preview = captureOverviewPage(spreadIndex)
                         if (!isTwoPageSpread) {
                             if (spreadBookPages.isNotEmpty()) SpreadBookPage(
                                 bookPageIndex = spreadBookPages.first(),
-                                spreadPageModifier = spreadPageModifier,
+                                spreadPageModifier = spreadPageModifier.then(preview),
                                 containerModifier = Modifier.fillMaxSize(),
                                 readingBookmarkSpread = spreadIndex.takeIf { reading }
                             )
@@ -2102,7 +2103,7 @@ internal fun PaginatedReaderContent(
                                     key(bookPage) {
                                         SpreadBookPage(
                                             bookPageIndex = bookPage,
-                                            spreadPageModifier = Modifier,
+                                            spreadPageModifier = if (bookPage == spreadBookPages.minOrNull()) preview else Modifier,
                                             containerModifier = Modifier.weight(1f).fillMaxHeight(),
                                             readingBookmarkSpread = spreadIndex.takeIf { reading && bookPage == rightPage }
                                         )

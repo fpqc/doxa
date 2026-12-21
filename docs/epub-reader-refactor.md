@@ -19,6 +19,10 @@ The overview packs pip centers at 5 dp and independent 48 dp bookmark targets ab
 
 When space is tight, drop lower priority positions before sorting by page. Merge overlapping groups around their current mean center, clamp the group to the track and check its neighbors again. Apply the same rule separately to the pips for the retained positions.
 
+Capture the first page in reading order, including its margins, before zoom and page curl. Fit that page inside 44 by 40 dp. The frame follows the image aspect ratio with 2 dp borders and a 4 dp point. Align the point with the bottom of the 48 dp target in either orientation.
+
+OSS Debug, architecture checks and 29 host tests passed. Pixel Test #1863 passed five slider checks including wide-page padding and frame alignment. LandscapeReturnTest opened a temporary EPUB, jumped to chapter two and returned to the opening page in landscape with `-e landscapeSpread SINGLE` (#1864) and `TWO_PAGE` (#1865). The device logs confirmed one and two pages per spread respectively.
+
 The 14 by 18 dp solid ribbons point toward the track. Seek within 15 dp to snap to a marked position. Drag the thumb 13 dp to begin scrubbing.
 
 OSS Debug, architecture checks and 18 focused host tests passed for the shared origin slot. Pixel Test #1862 passed all four slider tests, including the ribbon and thumbnail exchange with fixed neighbor bounds.

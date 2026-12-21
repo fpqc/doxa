@@ -1,6 +1,10 @@
 package io.github.fpqc.doxa
 
 import androidx.compose.foundation.background
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.size
+import io.github.fpqc.doxa.epubreader.EpubOverviewReturn
+import io.github.fpqc.doxa.epubreader.OverviewPagePosition
 import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.geometry.Offset
@@ -47,6 +51,35 @@ class EbookReturnBubbleTest {
             bubble.performTouchInput { click(androidx.compose.ui.geometry.Offset(x.toFloat(), center.y)) }
             compose.runOnIdle { assertEquals(origin, selected) }
         }
+    }
+
+    @Test fun widePageKeepsMarginsAndFitsAShortBottomAlignedBubble() {
+        val origin = EpubOverviewReturn(OverviewPagePosition(0, 0))
+        compose.setContent {
+            Box(Modifier.size(200.dp, 100.dp).then(origin.capture()).background(Color.White)) {
+                Box(Modifier.size(40.dp, 40.dp).background(Color.Blue))
+            }
+            SharedMobileEpubSlider(
+                pageIndex = 1, pageCount = 3, isTwoPageSpread = false,
+                activeColor = Color.Red, inactiveColor = Color.Gray, contentColor = Color.Black,
+                onPageSelected = {}, returnPage = 0, returnImage = origin.thumbnail,
+                modifier = Modifier.background(Color.Gray)
+            )
+        }
+        compose.waitUntil(5000) { origin.thumbnail != null }
+        val image = requireNotNull(origin.thumbnail)
+        with(compose.density) {
+            assertEquals(44.dp.roundToPx(), image.width)
+            assertEquals(22.dp.roundToPx().toFloat(), image.height.toFloat(), 1f)
+        }
+        val bubble = compose.onNodeWithContentDescription("Return to page 1")
+        bubble.assertWidthIsAtLeast(48.dp).assertHeightIsAtLeast(48.dp)
+        val pixels = bubble.captureToImage().toPixelMap()
+        fun at(x: Int, y: Int) = pixels[pixels.width * x / 48, pixels.height * y / 48]
+        assertTrue(at(24, 8).green > .3f && at(24, 8).green < .8f)
+        assertTrue(at(24, 19).red > .9f && at(24, 19).green < .2f)
+        assertTrue(at(6, 24).blue > .9f && at(6, 24).red < .2f)
+        assertTrue(at(38, 24).green > .9f)
     }
 
     @Test fun bookmarkedOriginExchangesRibbonAndPreviewWithoutMovingNeighbors() {

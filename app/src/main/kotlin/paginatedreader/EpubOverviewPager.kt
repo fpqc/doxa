@@ -38,7 +38,6 @@ internal fun EpubOverviewPager(
     reverseLayout: Boolean,
     readingPageModifier: (Int) -> Modifier = { Modifier },
     pageForSlot: ((Int) -> Int)? = null,
-    captureOverviewPage: @Composable (Int) -> Modifier = { Modifier },
     bookmarkCorner: @Composable (Int) -> Unit,
     onSelect: ((Int) -> Unit)?,
     animationMillis: Int,
@@ -65,12 +64,7 @@ internal fun EpubOverviewPager(
         HorizontalPager(
             state = state,
             modifier = modifier.background(MaterialTheme.colorScheme.surfaceContainer).then(
-                when {
-                    overviewFling != null -> Modifier.observeOverviewTouches(overviewFling)
-                    progress == 0f && onSelect == null && !state.isScrollInProgress ->
-                        captureOverviewPage(state.settledPage)
-                    else -> Modifier
-                }
+                if (overviewFling != null) Modifier.observeOverviewTouches(overviewFling) else Modifier
             ),
             contentPadding = PaddingValues(horizontal = inset),
             pageSpacing = 8.dp * progress,
@@ -104,7 +98,7 @@ internal fun EpubOverviewPager(
                             clip = true
                         }
                     }
-                }.then(captureOverviewPage(index))
+                }
             }
             val zoomable = reading && slot == state.settledPage && pageForSlot == null
             val zoomFrame = frame.ebookZoom(zoomable, taps = taps) { dx ->

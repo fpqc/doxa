@@ -13,6 +13,7 @@ import androidx.compose.ui.graphics.ImageBitmap
 import androidx.compose.ui.graphics.drawscope.scale
 import androidx.compose.ui.graphics.rememberGraphicsLayer
 import androidx.compose.ui.unit.IntSize
+import androidx.compose.ui.unit.dp
 import kotlinx.coroutines.CompletableDeferred
 import kotlin.math.roundToInt
 
@@ -35,9 +36,19 @@ internal class EpubOverviewReturn(val position: OverviewPagePosition) {
         }
         return Modifier.drawWithContent {
             if (!drawn.isCompleted && size.height > 0f && size.width > 0f) {
-                val factor = 144f / size.height
-                layer.record(size = IntSize((size.width * factor).roundToInt().coerceAtLeast(1), 144)) {
-                    scale(factor, Offset.Zero) { this@drawWithContent.drawContent() }
+                val maxWidth = 44.dp.roundToPx()
+                val maxHeight = 40.dp.roundToPx()
+                val aspect = size.width / size.height
+                val fitted = if (aspect < maxWidth.toFloat() / maxHeight) {
+                    IntSize((maxHeight * aspect / 2).roundToInt().coerceAtLeast(1) * 2, maxHeight)
+                } else {
+                    IntSize(maxWidth, (maxWidth / aspect).roundToInt().coerceAtLeast(1))
+                }
+                val source = size
+                layer.record(size = fitted) {
+                    scale(fitted.width / source.width, fitted.height / source.height, Offset.Zero) {
+                        this@drawWithContent.drawContent()
+                    }
                 }
                 drawn.complete(Unit)
             }
