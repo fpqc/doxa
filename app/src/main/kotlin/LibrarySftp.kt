@@ -36,6 +36,7 @@ internal data class SftpCatalog(
     val autoSince: Long? = null,
     val libraryId: String? = null,
     val legacy: Boolean = false,
+    val bulkDownload: BulkDownload = BulkDownload.SFTP,
 ) {
     fun syncedIds(): Set<String> {
         val revisions = books.values.mapTo(hashSetOf()) { it.id }
@@ -154,6 +155,7 @@ internal class LibrarySftp(
             } catch (e: CancellationException) {
                 throw e
             } catch (e: LibraryConflict) {
+                failure = e
                 message = "Verification failed. Your original file was kept. Check both copies before retrying."
             } catch (e: UntrustedServer) {
                 message = "The server key changed. Verify the server before reconnecting."
@@ -225,6 +227,13 @@ internal class LibrarySftp(
         if (secret == null) setup = true else connect(catalog.value.destination, secret) {}
     }
 
+    internal var usedArchive = false
+        private set
+
+    fun bulkDownload(mode: BulkDownload) = runTask {
+        save(catalog.value.copy(bulkDownload = mode))
+    }
+
     fun autoUpload(enabled: Boolean) = runTask {
         save(catalog.value.copy(autoSince = if (enabled) System.currentTimeMillis() else null))
     }
@@ -279,7 +288,7 @@ internal class LibrarySftp(
         val server = session(catalog.value.destination, checkNotNull(password))
         val items = books.distinctBy { it.bookId }
         val commits = Mutex()
-        server.transfer(items, parallelDownloads = items.none { it.isAvailable }) { library, item ->
+        suspend fun process(library: RemoteLibrary, item: RecentFileItem) {
             val id = item.bookId
             progress[id] = 0f
             val current = catalog.value
@@ -338,6 +347,14 @@ internal class LibrarySftp(
             if (read) withContext(Dispatchers.Main.immediate) {
                 store.getFileByBookId(id)?.let(open)
             }
+        }
+        val downloads = items.none { it.isAvailable }
+        val state = catalog.value
+        usedArchive = if (downloads && items.size > 1 && state.bulkDownload != BulkDownload.SFTP) {
+            server.downloadBatch(items, items.map { state.books.getValue(it.bookId) }, state.bulkDownload, ::process)
+        } else {
+            server.transfer(items, downloads, ::process)
+            false
         }
     }
 }

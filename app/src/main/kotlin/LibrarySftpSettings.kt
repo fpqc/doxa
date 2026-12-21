@@ -1,5 +1,6 @@
 package io.github.fpqc.doxa
 
+import io.github.fpqc.doxa.sync.BulkDownload
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.text.KeyboardOptions
@@ -26,6 +27,20 @@ internal fun SftpSettings(sync: LibrarySftp) {
         if (sync.busy) LinearProgressIndicator(Modifier.fillMaxWidth())
         Button({ sync.refresh() }, Modifier.fillMaxWidth(), enabled = !sync.busy) {
             Text(if (sync.connected) "Refresh catalog" else "Connect to SFTP")
+        }
+        if (catalog.libraryId != null) {
+            Row(verticalAlignment = Alignment.CenterVertically) {
+                Column(Modifier.weight(1f).padding(end = 12.dp)) {
+                    Text("Use tar for bulk downloads")
+                    Text("Runs tar over SSH on a trusted server. Uses SFTP if tar is unavailable.",
+                        style = MaterialTheme.typography.bodySmall)
+                }
+                Switch(
+                    checked = catalog.bulkDownload == BulkDownload.TAR,
+                    onCheckedChange = { sync.bulkDownload(if (it) BulkDownload.TAR else BulkDownload.SFTP) },
+                    enabled = !sync.busy,
+                )
+            }
         }
         if (sync.connected && catalog.legacy) {
             var confirm by remember { mutableStateOf(false) }
