@@ -385,6 +385,7 @@ object SharedPdfReflowHtml {
             placed.sortedBy { layout.columnOf(it.line) } + unplaced
         }
         var previousBody: SharedPdfReflowTextLine? = null
+        var urlContinues = false
         /** The line that carried a standalone opening capital, whose following line continues its word. */
         var lastDropCapLine: SharedPdfReflowTextLine? = null
 
@@ -495,6 +496,7 @@ object SharedPdfReflowHtml {
                                     footnoteTargets = targets
                                 )}"
                             )
+                            urlContinues = false
                             open = OpenBlock.LIST_ITEM
                             previousBody = line
                         }
@@ -512,6 +514,7 @@ object SharedPdfReflowHtml {
                                     footnoteTargets = targets
                                 )}"
                             )
+                            urlContinues = false
                             open = OpenBlock.LIST_ITEM
                             previousBody = line
                         }
@@ -531,15 +534,17 @@ object SharedPdfReflowHtml {
                                 // so that line continues the word rather than starting a new one.
                                 val afterStandaloneDropCap = previous === lastDropCapLine &&
                                     previous.text.trim().length == 1
-                                val join = joins.between(previous.text, line.text)
+                                val join = joins.between(previous.text, line.text, urlContinues)
+                                urlContinues = join == LineJoin.URL && line.text.none(Char::isWhitespace)
                                 when (join) {
                                     LineJoin.SPACED -> if (!afterStandaloneDropCap) out.append(" ")
                                     LineJoin.WRAP -> out.replaceWrapHyphen(keep = false)
-                                    LineJoin.COMPOUND -> out.replaceWrapHyphen(keep = true)
+                                    LineJoin.URL, LineJoin.COMPOUND -> out.replaceWrapHyphen(keep = true)
                                     LineJoin.TIGHT -> Unit
                                 }
                                 out.append(rendered)
                             } else {
+                                urlContinues = false
                                 openParagraph()
                                 out.append(rendered)
                             }
@@ -738,7 +743,7 @@ private fun String.bulletPrefixLength(): Int {
     return end
 }
 
-private enum class LineJoin { SPACED, WRAP, COMPOUND, TIGHT }
+private enum class LineJoin { SPACED, WRAP, COMPOUND, URL, TIGHT }
 
 private val compoundPattern = Regex("""[\p{L}\p{N}]+(?:[-‐][\p{L}\p{N}]+)+""")
 
@@ -755,10 +760,15 @@ private class ReflowLineJoins(lines: List<SharedPdfReflowTextLine>) {
         }
     }
 
-    fun between(previous: String, next: String): LineJoin {
+    fun between(previous: String, next: String, urlContinues: Boolean): LineJoin {
         val last = previous.lastOrNull() ?: return LineJoin.SPACED
         val first = next.firstOrNull() ?: return LineJoin.SPACED
         if (last.isWhitespace() || first.isWhitespace()) return LineJoin.TIGHT
+        // Only join inside the current block, at a URL delimiter. An ordinary
+        // slash or the end of a complete link still needs a word separator.
+        if ((last in "/?#&=‐-\u00AD" || first in "/?#&") && (urlContinues || endsWithUrl(previous))) {
+            return LineJoin.URL
+        }
         if (last in "-‐\u00AD" && first.isLetterOrDigit()) {
             val left = previous.dropLast(1).takeLastWhile(::wordPart)
             val right = next.takeWhile(::wordPart)
@@ -769,6 +779,13 @@ private class ReflowLineJoins(lines: List<SharedPdfReflowTextLine>) {
             return LineJoin.WRAP
         }
         return if (last.isCjk() && first.isCjk()) LineJoin.TIGHT else LineJoin.SPACED
+    }
+
+    private fun endsWithUrl(line: String): Boolean {
+        val token = line.takeLastWhile { !it.isWhitespace() }.trimStart('(', '[', '<', '"')
+        return token.startsWith("https://", ignoreCase = true) ||
+            token.startsWith("http://", ignoreCase = true) ||
+            token.startsWith("www.", ignoreCase = true)
     }
 
     private fun wordPart(c: Char) = c.isLetterOrDigit() || c == '-' || c == '‐'

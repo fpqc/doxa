@@ -546,6 +546,30 @@ class SharedPdfReflowTest {
     }
 
     @Test
+    fun `wrapped URL keeps its path hyphens and query without swallowing prose`() {
+        val html = pageOf(
+            line("See (https://example.org/"),
+            line("project-"),
+            line("site?q=1&"),
+            line("lang=en)"),
+            line("for details.")
+        ).buildHtml()
+        assertTrue("See (https://example.org/project-site?q=1&amp;lang=en) for details." in html, html)
+    }
+
+    @Test
+    fun `a slash is not enough to join prose and links cannot cross paragraph boundaries`() {
+        val html = pageOf(
+            line("Options /"),
+            line("alternatives at www.example.org"),
+            line("/help/"),
+            line("New paragraph", startX = BODY_LEFT + 14f)
+        ).buildHtml()
+        assertTrue("Options / alternatives at www.example.org/help/</p>" in html, html)
+        assertTrue("<p>New paragraph</p>" in html, html)
+    }
+
+    @Test
     fun `a hyphenated line end joins without a space and drops the hyphen`() {
         val html = pageOf(
             line("a well-known demonstra-"),
