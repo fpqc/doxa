@@ -528,7 +528,7 @@ kover {
 //noinspection UseTomlInstead
 dependencies {
     implementation(project(":heurisplit"))
-    implementation(project(":library-sync"))
+    implementation(project(":cloud-library"))
     implementation("com.github.luben:zstd-jni:1.5.7-4@aar")
 
     implementation(project(":shared"))

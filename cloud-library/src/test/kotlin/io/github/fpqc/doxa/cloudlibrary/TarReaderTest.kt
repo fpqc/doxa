@@ -1,4 +1,4 @@
-package io.github.fpqc.doxa.sync
+package io.github.fpqc.doxa.cloudlibrary
 
 import org.junit.Assert.*
 import org.junit.Rule

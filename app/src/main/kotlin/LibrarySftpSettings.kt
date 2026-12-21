@@ -1,6 +1,6 @@
 package io.github.fpqc.doxa
 
-import io.github.fpqc.doxa.sync.BulkDownload
+import io.github.fpqc.doxa.cloudlibrary.BulkDownload
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.text.KeyboardOptions

@@ -12,7 +12,7 @@ import androidx.lifecycle.ViewModelProvider
 import androidx.test.core.app.ActivityScenario
 import androidx.test.platform.app.InstrumentationRegistry
 import io.github.fpqc.doxa.data.AppDatabase
-import io.github.fpqc.doxa.sync.hexDigest
+import io.github.fpqc.doxa.cloudlibrary.hexDigest
 import kotlinx.coroutines.*
 import org.junit.Assert.*
 import org.junit.Assume.assumeTrue

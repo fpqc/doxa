@@ -1,7 +1,7 @@
 package io.github.fpqc.doxa
 
 import io.github.fpqc.doxa.data.RecentFileItem
-import io.github.fpqc.doxa.sync.RemoteBook
+import io.github.fpqc.doxa.cloudlibrary.RemoteBook
 import kotlinx.serialization.encodeToString
 import kotlinx.serialization.json.Json
 import org.junit.Assert.*

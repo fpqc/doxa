@@ -1,4 +1,6 @@
-# Library synchronization
+# Cloud Library
+
+Android uses the `:cloud-library` module and `io.github.fpqc.doxa.cloudlibrary` package. The rename preserves the existing SFTP layout, connection settings and catalog format.
 
 ## Delivery
 
@@ -9,7 +11,7 @@
 
 ### SFTP transport
 
-Run `:library-sync:test` for a temporary SFTP server bound to 127.0.0.1 on a random port. The tests use an isolated root, ephemeral credentials and a temporary host key. The loopback checks passed, including refusal before authentication, partial upload cleanup, duplicate upload, reconnect, catalog listing and rejection of same-size corrupted data with the existing destination preserved.
+Run `:cloud-library:test` for a temporary SFTP server bound to 127.0.0.1 on a random port. The tests use an isolated root, ephemeral credentials and a temporary host key. The loopback checks passed, including refusal before authentication, partial upload cleanup, duplicate upload, reconnect, catalog listing and rejection of same-size corrupted data with the existing destination preserved.
 
 The selected absolute folder must exist. New libraries use [v2](#252-remote-catalog). The original v1 format uses `doxa-v1/<sha256>/` beneath the selected folder. Each immutable directory holds `book.json` and `content`. Stage and verify content before publishing the directory by rename. Ignore incomplete directories. Never treat unrelated files as managed books.
 
@@ -42,7 +44,7 @@ Both online editions reuse a pinned SSH session until 60 seconds of inactivity, 
 
 If the server refuses additional channels, retain the working channels or reconnect with a single channel if the session dropped. On a disconnected download stream, allow active commits to finish, reconnect once with the same key pin and retry unfinished downloads serially. Never automatically replay uploads or retry a digest mismatch. There is no durable resume queue yet.
 
-[Reproduction instructions](../library-sync/benchmark/README.md). Pixel 8 Pro Test, Libre Debug, USB reverse tunnel to Windows, 50 ms delay each way. The host echo median was 102.75 ms before USB overhead. The ordered sample contained 500 EPUBs totaling 122,735,993 bytes from 17,785 Gutenberg files. Manifest SHA-256 was `5959d28d8e5747de14ece98b0acdb1b01ea30ce729dc5a6cad61bc356d7268ee`. Each accepted run verified all 500 hashes, local bindings and file count. Times are seconds.
+[Reproduction instructions](../cloud-library/benchmark/README.md). Pixel 8 Pro Test, Libre Debug, USB reverse tunnel to Windows, 50 ms delay each way. The host echo median was 102.75 ms before USB overhead. The ordered sample contained 500 EPUBs totaling 122,735,993 bytes from 17,785 Gutenberg files. Manifest SHA-256 was `5959d28d8e5747de14ece98b0acdb1b01ea30ce729dc5a6cad61bc356d7268ee`. Each accepted run verified all 500 hashes, local bindings and file count. Times are seconds.
 
 | Pixel run | Cold catalog | Downloads | Combined | SSH logins |
 | --- | ---: | ---: | ---: | ---: |
@@ -84,7 +86,7 @@ Connect and choose **Upgrade remote catalog** under SFTP settings. Pause other w
 
 #### Pixel measurements
 
-Libre Debug on the Pixel 8 Pro Test profile with the [same USB benchmark](../library-sync/benchmark/README.md#indexed-catalog-measurements). The proxy added 50 ms each way and measured 102.90 ms median host RTT. Each run used one SSH login. Times in seconds include connection and catalog persistence for cold discovery. Refresh uses the existing connection. Both 500-book runs used the previous ordered manifest and independently rehashed all 122,735,993 downloaded bytes.
+Libre Debug on the Pixel 8 Pro Test profile with the [same USB benchmark](../cloud-library/benchmark/README.md#indexed-catalog-measurements). The proxy added 50 ms each way and measured 102.90 ms median host RTT. Each run used one SSH login. Times in seconds include connection and catalog persistence for cold discovery. Refresh uses the existing connection. Both 500-book runs used the previous ordered manifest and independently rehashed all 122,735,993 downloaded bytes.
 
 | Run | Entries | Snapshot bytes | Cold | Unchanged refresh | Downloads | Combined cold and downloads |
 | --- | ---: | ---: | ---: | ---: | ---: | ---: |
@@ -107,7 +109,7 @@ Doxa sends a fixed shell command. The absolute directory and the ordered list of
 
 #### Pixel 8 Pro Test results
 
-[Reproduction protocol](../library-sync/benchmark/README.md#ssh-bulk-transfer-comparison). Same ordered 500 Gutenberg EPUBs, 122,735,993 bytes, one login and all hashes verified for each accepted run. Timings in seconds include real controller work, in-memory Room and disk-backed preferences. Each row is a single run. The test server translates an allowlisted command to GNU tar 1.35 directly. No SCP client was involved.
+[Reproduction protocol](../cloud-library/benchmark/README.md#ssh-bulk-transfer-comparison). Same ordered 500 Gutenberg EPUBs, 122,735,993 bytes, one login and all hashes verified for each accepted run. Timings in seconds include real controller work, in-memory Room and disk-backed preferences. Each row is a single run. The test server translates an allowlisted command to GNU tar 1.35 directly. No SCP client was involved.
 
 | Queue | Method | Added RTT | Proxy cap | Catalog | Transfer |
 | --- | --- | ---: | ---: | ---: | ---: |
@@ -202,7 +204,7 @@ SFTP reached 95% of bare SSH payload throughput and completed within 0.41 s of S
 
 #### Tap to readable
 
-Measure a remote-only library row through the first visible reader page on an uncached file. Keep the catalog on screen for both measurements. Cold means the authenticated SSH session expired and the saved connection details remain usable. Warm means the existing session is still alive. The test includes the verified file, on-disk library state and actual paginated reader launch. See the [Pixel procedure](../library-sync/benchmark/README.md#tap-to-readable-on-pixel-8-pro).
+Measure a remote-only library row through the first visible reader page on an uncached file. Keep the catalog on screen for both measurements. Cold means the authenticated SSH session expired and the saved connection details remain usable. Warm means the existing session is still alive. The test includes the verified file, on-disk library state and actual paginated reader launch. See the [Pixel procedure](../cloud-library/benchmark/README.md#tap-to-readable-on-pixel-8-pro).
 
 Pixel 8 Pro, Libre Debug, Windows SSHD over USB with 50 ms added each way (106 ms median echo RTT). The primary channel now negotiates a 16 MiB receive window and reserves input space for 256 outstanding reads at connect time. Only individual downloads use the deeper queue. The primary input buffer stays allocated while connected. Bulk reads retain depth four and secondary channels keep their original windows.
 

@@ -1,4 +1,4 @@
-package io.github.fpqc.doxa.sync
+package io.github.fpqc.doxa.cloudlibrary
 
 import org.apache.sshd.common.file.virtualfs.VirtualFileSystemFactory
 import org.apache.sshd.server.SshServer

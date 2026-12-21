@@ -6,7 +6,7 @@ import androidx.core.net.toUri
 import io.github.fpqc.doxa.data.AndroidBookStore
 import io.github.fpqc.doxa.data.RecentFileItem
 import io.github.fpqc.doxa.data.getUri
-import io.github.fpqc.doxa.sync.*
+import io.github.fpqc.doxa.cloudlibrary.*
 import kotlinx.coroutines.*
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.sync.Mutex

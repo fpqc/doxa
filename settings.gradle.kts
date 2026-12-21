@@ -28,6 +28,6 @@ include(":shared")
 if (providers.gradleProperty("desktopOnly").orNull.toBoolean()) {
     include(":desktopApp")
 } else {
-    include(":app", ":heurisplit", ":library-sync")
+    include(":app", ":heurisplit", ":cloud-library")
     project(":heurisplit").projectDir = file("third_party/heurisplit")
 }

@@ -1,4 +1,4 @@
-package io.github.fpqc.doxa.sync
+package io.github.fpqc.doxa.cloudlibrary
 
 import com.jcraft.jsch.ChannelSftp
 import java.io.*

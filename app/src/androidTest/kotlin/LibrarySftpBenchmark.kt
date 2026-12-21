@@ -15,8 +15,8 @@ import androidx.test.platform.app.InstrumentationRegistry
 import io.github.fpqc.doxa.data.AppDatabase
 import io.github.fpqc.doxa.data.RecentFilesRepository
 import io.github.fpqc.doxa.data.getUri
-import io.github.fpqc.doxa.sync.hexDigest
-import io.github.fpqc.doxa.sync.BulkDownload
+import io.github.fpqc.doxa.cloudlibrary.hexDigest
+import io.github.fpqc.doxa.cloudlibrary.BulkDownload
 import kotlinx.coroutines.*
 import org.junit.Assert.*
 import org.junit.Assume.assumeTrue
@@ -121,7 +121,7 @@ class LibrarySftpBenchmark {
                                 "tx=${android.net.TrafficStats.getUidTxBytes(uid)}")
                             for ((thread, frames) in Thread.getAllStackTraces()) {
                                 if (frames.any { it.className.startsWith("com.jcraft.jsch.") ||
-                                        it.className.startsWith("io.github.fpqc.doxa.sync.") }) {
+                                        it.className.startsWith("io.github.fpqc.doxa.cloudlibrary.") }) {
                                     report("${thread.state} " + frames.take(14).joinToString(" "))
                                 }
                             }
