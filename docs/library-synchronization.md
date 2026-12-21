@@ -9,7 +9,7 @@
 
 ### SFTP transport
 
-Run `:library-sync:test` for a temporary SFTP server bound to 127.0.0.1 on a random port. The tests use an isolated root, ephemeral credentials and a temporary host key. Both tests passed, including refusal before authentication, partial upload cleanup, duplicate upload, reconnect, catalog listing and rejection of same-size corrupted data with the existing destination preserved.
+Run `:library-sync:test` for a temporary SFTP server bound to 127.0.0.1 on a random port. The tests use an isolated root, ephemeral credentials and a temporary host key. The loopback checks passed, including refusal before authentication, partial upload cleanup, duplicate upload, reconnect, catalog listing and rejection of same-size corrupted data with the existing destination preserved.
 
 The selected absolute folder must exist. Doxa creates `doxa-v1/<sha256>/` beneath it on the first upload. Each immutable directory holds `book.json` and `content`. Stage and verify content before publishing the directory by rename. Ignore incomplete directories. Never treat unrelated files as managed books.
 
@@ -35,6 +35,24 @@ Run this phase before the OSS Drive integration. Keep the v1 layout readable thr
 * Give each active reader its own SFTP channel. Bound both concurrent channels and outstanding read requests per channel. Overlap metadata reads and independent book downloads. Fall back to fewer channels on restricted servers. Keep publishing serialized to avoid races over shared paths.
 * Preserve byte progress, per-file SHA-256 verification and atomic publication. A failed file must never replace a good one. Keep independently verified successes, remove incomplete downloads and allow retry. Never let concurrent completions overwrite each other’s catalog bindings.
 * Compare the same 500 Gutenberg EPUBs before and after via USB with 50 ms injected each way. Timestamp queued bytes on arrival so the proxy delays packets without serializing them. Report cold catalog time separately from transfer time, include setup and verification costs in their respective stages, and verify every saved file against an independent ordered manifest. Count SSH authentications. This is a latency experiment, not a measurement of mobile bandwidth, loss or release rendering performance. Aim to approach the cost of one equivalent-sized file and measure the remaining overhead.
+
+#### Android checkpoint and benchmark
+
+Both online editions reuse a pinned SSH session until 60 seconds of inactivity, a failure, Forget server or view model teardown. The password stays in memory while the server is configured in that view model. After idle expiry the next request authenticates again. Catalog reads and download-only batches use up to six SFTP channels with up to four outstanding read requests each. Each worker owns its channel. Uploads and mixed batches run serially. Verified completions merge into the latest local catalog under a lock.
+
+If the server refuses additional channels, retain the working channels or reconnect with a single channel if the session dropped. On a disconnected download stream, allow active commits to finish, reconnect once with the same key pin and retry unfinished downloads serially. Never automatically replay uploads or retry a digest mismatch. There is no durable resume queue yet.
+
+[Reproduction instructions](../library-sync/benchmark/README.md). Pixel 8 Pro Test, Libre Debug, USB reverse tunnel to Windows, 50 ms delay each way. The host echo median was 102.75 ms before USB overhead. The ordered sample contained 500 EPUBs totaling 122,735,993 bytes from 17,785 Gutenberg files. Manifest SHA-256 was `5959d28d8e5747de14ece98b0acdb1b01ea30ce729dc5a6cad61bc356d7268ee`. Each accepted run verified all 500 hashes, local bindings and file count. Times are seconds.
+
+| Pixel run | Cold catalog | Downloads | Combined | SSH logins |
+| --- | ---: | ---: | ---: | ---: |
+| #1645 baseline | 411.351 | 1697.341 | 2108.692 | 501 |
+| #1650 bounded reads | 70.877 | 183.079 | 253.956 | 1 |
+| #1651 repeat | 71.420 | 181.697 | 253.117 | 1 |
+
+Against the single baseline, the mean of the two final runs was 5.78× faster for catalog reads, 9.31× for downloads and 8.32× combined. Builds overlapped part of the baseline on the host. These controller measurements use in-memory Room and disk-backed preferences. The independent second hash pass is outside the timings. No mobile bandwidth limit or packet loss was simulated.
+
+An earlier 32-request window had intermittent closed streams on this setup. Discarded #1646, #1647 and #1649 failed, and #1648 passed on that intermediate build. The precise cause remains unknown. Both final runs completed without retry. Loopback tests separately forced a disconnect and checked single-channel restrictions, corruption and cleanup. Both Android debug builds, seven focused tests across the module and editions, and the architecture gate passed.
 
 ### 2.5.2 Remote catalog
 

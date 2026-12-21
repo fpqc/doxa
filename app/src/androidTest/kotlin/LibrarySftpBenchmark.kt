@@ -48,6 +48,7 @@ class LibrarySftpBenchmark {
             action()
             withTimeout(3_500_000L) { while (sync.busy) delay(25) }
             val duration = elapsedRealtime() - start
+            sync.failure?.let { throw AssertionError("Verified ${sync.catalog.value.verified.size} books", it) }
             assertNull(sync.message)
             duration
         }

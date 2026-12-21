@@ -9,6 +9,8 @@ import io.github.fpqc.doxa.data.getUri
 import io.github.fpqc.doxa.sync.*
 import kotlinx.coroutines.*
 import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.sync.Mutex
+import kotlinx.coroutines.sync.withLock
 import kotlinx.serialization.Serializable
 import kotlinx.serialization.encodeToString
 import kotlinx.serialization.json.Json
@@ -70,6 +72,8 @@ internal class LibrarySftp(
     var busy by mutableStateOf(false)
         private set
     var message by mutableStateOf<String?>(null)
+    internal var failure: Exception? = null
+        private set
     val progress = mutableStateMapOf<String, Float>()
     var pending by mutableStateOf<List<RecentFileItem>>(emptyList())
         private set
@@ -87,10 +91,51 @@ internal class LibrarySftp(
         catalog.value = value
     }
 
+    // The UI serializes tasks. Keep the authenticated transport across adjacent requests.
+    private var connection: SftpConnection? = null
+    private var idle: Job? = null
+
+    private suspend fun disconnect() {
+        val old = connection ?: return
+        connection = null
+        withContext(NonCancellable + Dispatchers.IO) { old.close() }
+    }
+
+    private suspend fun session(target: SftpDestination, secret: String): SftpConnection {
+        connection?.takeIf {
+            target == catalog.value.destination && secret == password && it.connected
+        }?.let { return it }
+        disconnect()
+        return withContext(Dispatchers.IO) {
+            // Retain ownership even if cancellation races the return to Main.
+            target.client(secret).open().also { connection = it }
+        }
+    }
+
+    private fun scheduleDisconnect() {
+        scope.launch(start = CoroutineStart.UNDISPATCHED) {
+            idle = coroutineContext.job
+            try {
+                delay(60_000)
+            } finally {
+                // A new task takes ownership when it cancels the timer.
+                if (idle === coroutineContext.job) {
+                    idle = null
+                    disconnect()
+                }
+            }
+        }
+    }
+
     private fun runTask(block: suspend () -> Unit) {
         if (busy) return
+        failure = null
         busy = true
-        scope.launch {
+        val timer = idle
+        idle = null
+        timer?.cancel()
+        scope.launch(start = CoroutineStart.UNDISPATCHED) {
+            var success = false
             try {
                 loaded.await()
                 block()
@@ -98,6 +143,7 @@ internal class LibrarySftp(
                     importsPending = false
                     uploadNew()
                 }
+                success = true
             } catch (e: CancellationException) {
                 throw e
             } catch (e: LibraryConflict) {
@@ -105,9 +151,12 @@ internal class LibrarySftp(
             } catch (e: UntrustedServer) {
                 message = "The server key changed. Verify the server before reconnecting."
             } catch (e: Exception) {
+                failure = e
                 message = "SFTP failed. Check the connection, password, folder and permissions, then retry."
             } finally {
                 progress.clear()
+                if (!success || !isActive) disconnect()
+                if (connection != null) scheduleDisconnect()
                 busy = false
             }
         }
@@ -115,6 +164,7 @@ internal class LibrarySftp(
 
     fun forget() = runTask {
         save(SftpCatalog())
+        disconnect()
         password = null
         connected = false
         cancelRequest()
@@ -130,7 +180,7 @@ internal class LibrarySftp(
         val old = catalog.value
         require(old.destination.fingerprint == null || target == old.destination)
         val list = try {
-            withContext(Dispatchers.IO) { target.client(secret).connect { it.catalog() } }
+            session(target, secret).catalog()
         } catch (e: UntrustedServer) {
             if (target.fingerprint != null) throw e
             challenge(e.fingerprint)
@@ -200,60 +250,67 @@ internal class LibrarySftp(
     fun confirm() = request(pending, openAfter)
 
     private suspend fun transfer(books: List<RecentFileItem>, read: Boolean) {
-        val client = catalog.value.destination.client(checkNotNull(password))
-        for (item in books.distinctBy { it.bookId }) {
+        val server = session(catalog.value.destination, checkNotNull(password))
+        val items = books.distinctBy { it.bookId }
+        val commits = Mutex()
+        server.transfer(items, parallelDownloads = items.none { it.isAvailable }) { library, item ->
             val id = item.bookId
             progress[id] = 0f
             val current = catalog.value
             val job = currentCoroutineContext().job
-            val remote = withContext(Dispatchers.IO) {
-                val onProgress = { count: Long, total: Long ->
-                    job.ensureActive()
-                    progress[id] = count.toFloat() / total
-                }
-                if (item.isAvailable) {
-                    val uri = requireNotNull(item.getUri())
-                    require(uri.scheme == "file" || uri.scheme == "content")
-                    fun input() = context.contentResolver.openInputStream(uri) ?: throw IOException()
-                    val hash = MessageDigest.getInstance("SHA-256")
-                    var size = 0L
-                    input().use { stream ->
-                        val buffer = ByteArray(65536)
-                        while (true) {
-                            job.ensureActive()
-                            val n = stream.read(buffer)
-                            if (n < 0) break
-                            hash.update(buffer, 0, n)
-                            size += n
-                        }
-                    }
-                    val book = RemoteBook(hash.digest().hexDigest(), item.displayName.substringAfterLast('/'),
-                        item.title, item.author, item.type.name, size)
-                    client.connect { library ->
-                        input().use { stream -> library.upload(book, stream) { onProgress(it, size) } }
-                    }
-                    book
-                } else {
-                    val book = current.books.getValue(id)
-                    val file = BookImporter(context).createBookFile(UUID.randomUUID().toString() + "." + item.type.name.lowercase())
-                    check(store.getFileByBookId(id) == null)
-                    client.connect { library -> library.download(book, file) { onProgress(it, book.size) } }
-                    withContext(NonCancellable) {
-                        val local = item.copy(uriString = file.toUri().toString(), isAvailable = true,
-                            dateAddedTimestamp = System.currentTimeMillis(), fileContentModifiedTimestamp = file.lastModified())
-                        try {
-                            check(store.getFileByBookId(id) == null)
-                            store.addRecentFile(local)
-                        } finally {
-                            if (store.getFileByBookId(id)?.uriString != local.uriString) file.delete()
-                        }
-                    }
-                    book
-                }
+            val onProgress = { count: Long, total: Long ->
+                job.ensureActive()
+                progress[id] = count.toFloat() / total
             }
-            save(current.copy(books = current.books + (remote.id to remote), verified = current.verified + (id to remote.id)))
-            progress.remove(id)
-            if (read) store.getFileByBookId(id)?.let(open)
+            val remote = if (item.isAvailable) {
+                val uri = requireNotNull(item.getUri())
+                require(uri.scheme == "file" || uri.scheme == "content")
+                fun input() = context.contentResolver.openInputStream(uri) ?: throw IOException()
+                val hash = MessageDigest.getInstance("SHA-256")
+                var size = 0L
+                input().use { stream ->
+                    val buffer = ByteArray(65536)
+                    while (true) {
+                        job.ensureActive()
+                        val n = stream.read(buffer)
+                        if (n < 0) break
+                        hash.update(buffer, 0, n)
+                        size += n
+                    }
+                }
+                val book = RemoteBook(hash.digest().hexDigest(), item.displayName.substringAfterLast('/'),
+                    item.title, item.author, item.type.name, size)
+                input().use { stream -> library.upload(book, stream) { onProgress(it, size) } }
+                book
+            } else {
+                val book = current.books.getValue(id)
+                val file = BookImporter(context).createBookFile(UUID.randomUUID().toString() + "." + item.type.name.lowercase())
+                check(store.getFileByBookId(id) == null)
+                library.download(book, file) { onProgress(it, book.size) }
+                withContext(NonCancellable) {
+                    val local = item.copy(uriString = file.toUri().toString(), isAvailable = true,
+                        dateAddedTimestamp = System.currentTimeMillis(), fileContentModifiedTimestamp = file.lastModified())
+                    try {
+                        check(store.getFileByBookId(id) == null)
+                        store.addRecentFile(local)
+                    } finally {
+                        if (store.getFileByBookId(id)?.uriString != local.uriString) file.delete()
+                    }
+                }
+                book
+            }
+            // Merge against the latest committed catalog, even if a sibling transfer fails.
+            withContext(NonCancellable + Dispatchers.Main.immediate) {
+                commits.withLock {
+                    val latest = catalog.value
+                    save(latest.copy(books = latest.books + (remote.id to remote),
+                        verified = latest.verified + (id to remote.id)))
+                }
+                progress.remove(id)
+            }
+            if (read) withContext(Dispatchers.Main.immediate) {
+                store.getFileByBookId(id)?.let(open)
+            }
         }
     }
 }

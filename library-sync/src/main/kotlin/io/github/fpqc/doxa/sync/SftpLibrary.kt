@@ -112,7 +112,7 @@ class SftpConnection internal constructor(
         val channel = session.openChannel("sftp") as ChannelSftp
         try {
             // Bound outstanding reads per channel. Set before connect so the receive buffer matches.
-            channel.bulkRequests = 32
+            channel.bulkRequests = 4
             channel.connect(timeout)
             channel.cd(folder)
             return SftpFiles(channel)
@@ -189,8 +189,12 @@ class SftpConnection internal constructor(
                 if (lost.get()) {
                     ensureActive()
                     reconnect()
-                    val pending = items.filterIndexed { index, _ -> !completed[index] }
-                    workers(pending.size) { worker, index -> consume(worker, pending[index]) }
+                    // Reduce pressure on a connection that failed under parallel load.
+                    limit = 1
+                    for (index in items.indices) {
+                        ensureActive()
+                        if (!completed[index]) consume(primary, items[index])
+                    }
                 }
             } else {
                 for (item in items) {
