@@ -1177,9 +1177,14 @@ object CssParser {
                             else -> null
                         }
                     }
-                    "font-variant" -> {
-                        if (value.contains("small-caps")) {
-                            spanStyle = spanStyle.copy(fontFeatureSettings = "\"smcp\" on")
+                    "font-variant", "font-variant-caps" -> {
+                        // A null feature string inherits the previous SpanStyle. An
+                        // explicit reset must override an earlier small-caps rule.
+                        when (valueLower) {
+                            "normal" -> spanStyle = spanStyle.copy(fontFeatureSettings = "\"smcp\" off")
+                            else -> if (splitCssTokens(valueLower).contains("small-caps")) {
+                                spanStyle = spanStyle.copy(fontFeatureSettings = "\"smcp\" on")
+                            }
                         }
                     }
                     "font-feature-settings", "-webkit-font-feature-settings" -> {
