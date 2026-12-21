@@ -152,6 +152,16 @@ android {
             )
         }
 
+        create("fastRelease") {
+            initWith(getByName("release"))
+            matchingFallbacks += "release"
+            applicationIdSuffix = ".fast"
+            signingConfig = signingConfigs.getByName("debug")
+            isDebuggable = false
+            isShrinkResources = false
+            isMinifyEnabled = false
+        }
+
         create("releaseOffline") {
             initWith(getByName("release"))
             matchingFallbacks += listOf("release")
@@ -642,6 +652,10 @@ spotless {
 }
 
 androidComponents {
+    beforeVariants(selector().withBuildType("fastRelease")) { variant ->
+        variant.enable = variant.flavorName == "oss"
+    }
+
     onVariants { variant ->
         if (variant.buildType != "debug") {
             variant.externalNativeBuild?.abiFilters?.set(setOf("arm64-v8a", "armeabi-v7a"))
