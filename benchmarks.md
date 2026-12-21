@@ -81,6 +81,19 @@ For diagnosis we sampled Doxa Debug's main thread at a requested 500 µs interva
 * Of 128 observations in dispatchTouchEvent, 85 included HitPathTracker.dispatchChanges. Only five included getOffsetForPosition. Profile the full gesture path before attributing the hitch to character lookup.
 * Of 196 observations in logCutoffIfNeeded, 195 included dispatchOnPositioned and only 19 were in startup windows. PaginatedReaderContent enables these checks in Debug after loading. Separate their cost from the regular layout registration callbacks when investigating animation frames.
 
+### Debug edge tap timing
+
+Pixel 8 Pro Test #1990, *War and Peace* p1148/2,097, 120 Hz, settled pagination, six warm-up taps, gfxinfo reset, then four alternating edge taps under atrace. The temporary Debug probes bracketed the text tap handler's highlight and link checks, EbookTaps.tap, the single-page SpreadBookPage call and the natural-height modifier's child measurement. Times in ms are main-thread elapsed intervals. The first two probes run inside Compose touch handling. The page calls in the first Choreographer frame after the tap can skip work internally.
+
+| Tap | Compose touch down + up | Text hit check | Tap callback | First frame page calls | Time in those calls | First fresh text measure |
+|---|---:|---:|---:|---:|---:|---:|
+| Forward | 22.61 | 0.97 | 0.87 | 6 | 7.10 | 4.14 |
+| Back | 14.38 | 0.50 | 0.56 | 4 | 2.14 | 4.30 |
+| Forward | 33.81 | 1.32 | 1.41 | 4 | 4.55 | 4.39 |
+| Back | 24.73 | 0.92 | 0.96 | 4 | 4.43 | 4.82 |
+
+All four first frames revisited multiple slots before fresh paragraph measurement. On tap one the first fresh measure ran in lazy prefetch. On taps two through four it ran inside 13.5, 15.9 and 19.8 ms measure/layout passes. Those passes composed page 1147 on the backward turns and 1150 on the forward turn (one-based), one beyond the destination. This separates three costs that an optimization limited to paragraph measurement would leave partly or entirely intact. The touch totals include Compose dispatch and any scheduling delays. Debug instrumentation and the different passage preclude direct comparison with Fast. Restored the starting page and refresh setting, then verified the original Debug APK by SHA-256 (#1991).
+
 ## Inverse curl mapping experiment
 
 On 2026-12-21 we tested a per-frame, one-row texture of material-column bounds on Doxa Fast. The shader retained the original perspective interpolation, shading and a fallback search for rounding discrepancies. The prototype allocated a bitmap and sampler per frame. We kept the original renderer after the test.
