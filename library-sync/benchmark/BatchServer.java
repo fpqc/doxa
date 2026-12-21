@@ -166,7 +166,36 @@ class BatchServer {
             if (task != null) task.interrupt();
             if (process != null && process.isAlive()) process.destroyForcibly();
         }
+        int sendFile(Path binary) throws Exception {
+            var dir = root.resolve("books");
+            if (!Files.isRegularFile(dir.resolve("fixture.epub"), LinkOption.NOFOLLOW_LINKS)) return 1;
+            process = new ProcessBuilder(binary.toString(), "-f", "fixture.epub")
+                .directory(dir.toFile()).redirectError(ProcessBuilder.Redirect.INHERIT).start();
+            var sender = process;
+            var responses = Thread.ofPlatform().daemon().start(() -> {
+                try (var stdin = sender.getOutputStream()) {
+                    for (int i = 0; i < 3; i++) {
+                        if (in.read() != 0) throw new IOException("Expected SCP acknowledgement");
+                        stdin.write(0);
+                        stdin.flush();
+                    }
+                } catch (IOException e) { sender.destroyForcibly(); }
+            });
+            try (var stdout = sender.getInputStream()) {
+                byte[] buf = new byte[16384];
+                for (int n; (n = stdout.read(buf)) >= 0; ) {
+                    out.write(buf, 0, n);
+                    out.flush();
+                }
+            }
+            responses.join();
+            return sender.waitFor();
+        }
         int run() throws Exception {
+            String scp = System.getProperty("benchmark.scp");
+            if (scp != null && command.equals("scp -f fixture.epub")) {
+                return sendFile(Path.of(scp).toRealPath());
+            }
             if (command.equals("doxa-benchmark-bytes") && Boolean.getBoolean("benchmark.throughput")) {
                 Payload.send(out);
                 return 0;

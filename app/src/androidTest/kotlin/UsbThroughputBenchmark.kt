@@ -7,6 +7,7 @@ import com.jcraft.jsch.*
 import org.junit.Assert.*
 import org.junit.Assume.assumeTrue
 import org.junit.Test
+import java.io.DataInputStream
 import java.io.File
 import java.io.OutputStream
 import java.net.Socket
@@ -19,6 +20,8 @@ class UsbThroughputBenchmark {
         val args = InstrumentationRegistry.getArguments()
         assumeTrue(args.containsKey("usbTransport"))
         val mode = args.getString("usbTransport")
+        val expected = args.getString("usbBytes")?.toLong() ?: 122735993L
+        require(expected > 0)
         val port = requireNotNull(args.getString("sftpBatchPort")).toInt()
         val pin = requireNotNull(args.getString("sftpFingerprint"))
         val runner = InstrumentationRegistry.getInstrumentation()
@@ -41,7 +44,7 @@ class UsbThroughputBenchmark {
                 it.soTimeout = 30000
                 it.getInputStream().copyTo(sink, 65536)
             }
-            "SSH" -> {
+            "SSH", "SFTP", "SFTP64", "SCP" -> {
                 val client = JSch()
                 client.hostKeyRepository = object : HostKeyRepository by client.hostKeyRepository {
                     override fun check(host: String, key: ByteArray): Int {
@@ -57,12 +60,23 @@ class UsbThroughputBenchmark {
                     session.setPassword(File(runner.targetContext.cacheDir, "usb-sftp.password").readBytes())
                     session.timeout = 30000
                     session.connect(20000)
-                    val channel = session.openChannel("exec") as ChannelExec
-                    channel.setCommand("doxa-benchmark-bytes")
-                    channel.setOutputStream(sink)
-                    channel.connect(20000)
-                    while (!channel.isClosed && elapsedRealtime() - before < 120000) Thread.sleep(5)
-                    assertEquals(0, channel.exitStatus)
+                    when (mode) {
+                        "SFTP", "SFTP64" -> {
+                            val channel = session.openChannel("sftp") as ChannelSftp
+                            channel.bulkRequests = if (mode == "SFTP") 4 else 64
+                            channel.connect(20000)
+                            channel.get("/fixture.epub").use { it.copyTo(sink, 65536) }
+                        }
+                        "SCP" -> receiveScp(session, expected, sink)
+                        else -> {
+                            val channel = session.openChannel("exec") as ChannelExec
+                            channel.setCommand("doxa-benchmark-bytes")
+                            channel.setOutputStream(sink)
+                            channel.connect(20000)
+                            while (!channel.isClosed && elapsedRealtime() - before < 120000) Thread.sleep(5)
+                            assertEquals(0, channel.exitStatus)
+                        }
+                    }
                 } finally {
                     session.disconnect()
                 }
@@ -71,11 +85,49 @@ class UsbThroughputBenchmark {
         }
         val duration = elapsedRealtime() - before
         synchronized(sink) {
-            assertEquals(122735993L, count)
+            assertEquals(expected, count)
             assertEquals(args.getString("usbDigest"), Base64.getEncoder().encodeToString(digest.digest()))
             runner.sendStatus(2, Bundle().apply {
                 putString("stream", "\nmode=$mode bytes=$count payloadMs=${end-start} totalMs=$duration digest=ok\n")
             })
         }
+    }
+
+    // Single, fixed file only. Never use a server-supplied name as a local path.
+    private fun receiveScp(session: Session, expected: Long, sink: OutputStream) {
+        val channel = session.openChannel("exec") as ChannelExec
+        channel.setLocalWindowSizeMax(2 * 1024 * 1024) // match JSch SFTP
+        channel.setCommand("scp -f fixture.epub")
+        val input = DataInputStream(channel.inputStream)
+        val output = channel.outputStream
+        fun acknowledge() {
+            output.write(0)
+            output.flush()
+        }
+        channel.connect(20000)
+        acknowledge()
+        val header = StringBuilder()
+        while (true) {
+            val c = input.readUnsignedByte()
+            if (c == 10) break
+            check(header.length < 128 && c in 32..126)
+            header.append(c.toChar())
+        }
+        check(Regex("C[0-7]{4} $expected fixture[.]epub").matches(header))
+        acknowledge()
+        var left = expected
+        val buffer = ByteArray(65536)
+        while (left > 0) {
+            val n = input.read(buffer, 0, minOf(left, buffer.size.toLong()).toInt())
+            check(n > 0)
+            sink.write(buffer, 0, n)
+            left -= n
+        }
+        assertEquals(0, input.readUnsignedByte())
+        acknowledge()
+        assertEquals(-1, input.read())
+        val deadline = elapsedRealtime() + 10000
+        while (!channel.isClosed && elapsedRealtime() < deadline) Thread.sleep(5)
+        assertEquals(0, channel.exitStatus)
     }
 }

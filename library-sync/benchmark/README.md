@@ -39,3 +39,15 @@ The Android batch test samples thermal status every second on API 29+ and report
 Use `-Dbenchmark.trace=true` before the Java class or source path to report cumulative bytes read, completed writes and waiting packets once a second per direction. Match port numbers to the direct SSH port. A full queue can be normal during bursts. Look for sustained flat write counts with waiting packets. Keep the relay on dedicated platform threads for both directions.
 
 During a transfer the Pixel test reports thread stacks and UID traffic when the verified count stays unchanged for eight seconds on API 29+. A large book or slow batch can also trigger this diagnostic. Correlate the SSH socket and consumer states with the host relay before attributing a stall. Record failed attempts and separate reconnects from clean single-login runs.
+
+## Single-file protocol comparison
+
+Place one ordinary file at `books/fixture.epub` under the private benchmark root. Pass `-Dbenchmark.scp=<absolute path to OpenSSH scp>` before BatchServer and supply the usual tar argument to enable the command handler. The allowlist runs only the fixed SCP source command in that directory. Nothing is extracted or saved on the phone.
+
+Use the shared queue with the latency proxy's `port` for all runs. Follow the USB control procedure above with `UsbThroughputBenchmark`. Pass `usbBytes` (decimal file length), `usbDigest` (Base64 SHA-256 of the file), the server port and fingerprint, and one of these values for `usbTransport`.
+
+* `SCP` runs the original SCP protocol with a 2 MiB receive window. The client checks the single-file header, length, end status and command exit.
+* `SFTP` uses JSch with four outstanding reads, as in Doxa.
+* `SFTP64` changes the SFTP read queue to 64. Both SFTP cases retain JSch's 2 MiB channel window.
+
+Each session authenticates independently. Report first-to-last payload time separately from the full elapsed time including SSH connection setup. These are transport controls and do not include Doxa catalog discovery, file publication or database writes. Verify one login, exact byte count and digest, successful test and queue release, then stop the server and remove the temporary copy.

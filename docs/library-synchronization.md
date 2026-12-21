@@ -162,6 +162,32 @@ With dedicated threads, four consecutive Windows runs verified 122,735,993 bytes
 
 The loopback suite also exposed two recovery races. A socket reset can precede the JSch disconnected flag. A journal listing can return a missing-file error while another writer renames a temporary entry. Reuse bounded download recovery for socket resets and retry that listing once from scratch after confirming the directory still exists. The suite passed three consecutive forced reruns.
 
+#### Matched transfer controls after batching
+
+Same Pixel and 500 files, one uncapped Windows server, dedicated relay threads, 102.37 ms median proxy RTT. Each row passed all hashes with one login and 16 saves. Transfer includes the controller and local persistence. Each configuration ran once.
+
+| Run | Transport | SSH window per channel | Added RTT | Discovery (s) | Transfer (s) |
+| --- | --- | ---: | ---: | ---: | ---: |
+| #1695 | SFTP | 2 MiB | 100 ms | 5.232 | 124.031 |
+| #1696 | Tar | 4 MiB | 100 ms | 5.156 | 12.463 |
+| #1697 | SFTP | 16 MiB | 100 ms | 4.928 | 123.481 |
+| #1698 | Tar | 16 MiB | 100 ms | 4.982 | 10.410 |
+| #1699 | SFTP | 2 MiB | Direct | 1.034 | 19.839 |
+
+Switching on tar at the shipping window sizes cut transfer time by 90% (9.95× speedup). SFTP changed by less than 0.5% with a larger window. Direct SFTP bypassed the delay relay and retained the USB tunnel. Its much lower time points to per-file round trips. The 16 MiB build was experimental. The default windows remain unchanged pending repeated tests and memory measurements.
+
+#### Large single-file control
+
+One 194,156,700-byte EPUB, uncapped Windows server, 102.22 ms median proxy RTT. Every run used a fresh login, the same 2 MiB channel window, a single channel and an Android in-memory SHA-256 sink. All digests matched. Total includes SSH setup. These controls exclude catalog, Room and local file writes. The SCP control invokes OpenSSH in original SCP source mode and is benchmark-only.
+
+| Run | Method | Payload (s) | Total (s) | Payload MB/s |
+| --- | --- | ---: | ---: | ---: |
+| #1700 | SCP | 20.497 | 21.941 | 9.47 |
+| #1701 | SFTP, 64 outstanding reads | 24.538 | 26.220 | 7.91 |
+| #1702 | SFTP, 4 outstanding reads | 171.740 | 173.371 | 1.13 |
+
+Changing only the SFTP read queue increased payload throughput sevenfold to 84% of SCP. A single large file still needs many SFTP reads. Test a deeper queue for large downloads with a session-wide memory budget before changing the six-worker path. Small-file metadata requests remain a separate cost.
+
 #### Indexed storage experiment
 
 The read-only experiment stores one raw immutable blob and a 24,000-byte index. Each record is a 32-byte content digest, big-endian 64-bit offset and 64-bit length. The SHA-256 of the index names both files. Validate offsets against the blob size and coalesce adjacent requested entries. Verify each book against the catalog before publication. The experiment assumes a single pack and does not replace loose objects or implement writer coordination or reclamation.
