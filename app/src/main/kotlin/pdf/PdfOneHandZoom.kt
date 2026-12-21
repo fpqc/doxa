@@ -66,6 +66,12 @@ internal suspend fun PointerInputScope.detectPdfTapAndOneHandZoomGestures(
         )
         traceOneHandZoom("detector.firstUp ${firstUp.traceString()}")
 
+        // A long press belongs to text selection. PDFium can still be resolving
+        // the word when the pointer comes up, before the menu becomes visible.
+        if (firstUp.uptimeMillis - firstDown.uptimeMillis >= viewConfiguration.longPressTimeoutMillis) {
+            return@awaitEachGesture
+        }
+
         val secondDown = awaitPdfSecondDown(
             firstPointerId = firstDown.id,
             timeoutMillis = viewConfiguration.doubleTapTimeoutMillis

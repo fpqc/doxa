@@ -1420,7 +1420,6 @@ private fun PdfViewerScreenContent(
     var ttsHighlightData by remember { mutableStateOf<TtsHighlightData?>(null) }
     var isLoadingDocument by remember { mutableStateOf(true) }
 
-    var selectionClearTrigger by remember { mutableLongStateOf(0L) }
     var resetZoomTrigger by remember { mutableLongStateOf(0L) }
 
     val displayPageRatios by remember(pageAspectRatios, virtualPages) {
@@ -2095,7 +2094,8 @@ private fun PdfViewerScreenContent(
     }
 
     val onSingleTapStable = remember {
-        {
+        tap@{
+            if (surfaceState.selectionDismissal.dismiss()) return@tap
             if (isAutoScrollModeActive) {
                 isAutoScrollPlaying = !isAutoScrollPlaying
                 Timber.d("PDF Auto-scroll toggled via tap: $isAutoScrollPlaying")
@@ -4185,6 +4185,7 @@ private fun PdfViewerScreenContent(
 
                     for (pageIndex in pagesToIndex) {
                         if (!isActive) break
+                        PdfiumEngineProvider.awaitBackgroundPdfiumTurn()
 
                         try {
                             pdfTextRepository.indexPage(
@@ -4215,6 +4216,7 @@ private fun PdfViewerScreenContent(
 
                     for (pageIndex in pagesToIndex) {
                         if (!isActive) break
+                        PdfiumEngineProvider.awaitBackgroundPdfiumTurn()
 
                         try {
                             pdfTextRepository.indexReaderPage(
@@ -4508,7 +4510,6 @@ private fun PdfViewerScreenContent(
         surfaceState.searchHighlightMode = pdfViewerMutableValue({ searchHighlightMode }, { searchHighlightMode = it })
         surfaceState.showAllTextHighlights = pdfViewerMutableValue({ showAllTextHighlights }, { showAllTextHighlights = it })
         surfaceState.showPageNumberOverlay = pdfViewerMutableValue({ showPageNumberOverlay }, { showPageNumberOverlay = it })
-        surfaceState.selectionClearTrigger = pdfViewerMutableValue({ selectionClearTrigger }, { selectionClearTrigger = it })
         surfaceState.resetZoomTrigger = pdfViewerMutableValue({ resetZoomTrigger }, { resetZoomTrigger = it })
         surfaceState.lockedState = pdfViewerMutableValue({ lockedState }, { lockedState = it })
         surfaceState.showDictionaryUpsellDialog = pdfViewerMutableValue({ showDictionaryUpsellDialog }, { showDictionaryUpsellDialog = it })
@@ -7197,7 +7198,7 @@ private class PdfViewerSurfaceState {
     lateinit var searchHighlightMode: PdfViewerMutableValue<SearchHighlightMode>
     lateinit var showAllTextHighlights: PdfViewerMutableValue<Boolean>
     lateinit var showPageNumberOverlay: PdfViewerMutableValue<Boolean>
-    lateinit var selectionClearTrigger: PdfViewerMutableValue<Long>
+    val selectionDismissal = PdfSelectionDismissal()
     lateinit var resetZoomTrigger: PdfViewerMutableValue<Long>
     lateinit var lockedState: PdfViewerMutableValue<Triple<Float, Float, Float>?>
     lateinit var isStylusOnlyMode: PdfViewerMutableValue<Boolean>
@@ -11610,7 +11611,6 @@ private fun PdfViewerPaginationPage(
     var searchHighlightMode by surfaceState.searchHighlightMode
     var showAllTextHighlights by surfaceState.showAllTextHighlights
     var showPageNumberOverlay by surfaceState.showPageNumberOverlay
-    var selectionClearTrigger by surfaceState.selectionClearTrigger
     var resetZoomTrigger by surfaceState.resetZoomTrigger
     var lockedState by surfaceState.lockedState
     var isStylusOnlyMode by surfaceState.isStylusOnlyMode
@@ -11640,7 +11640,9 @@ private fun PdfViewerPaginationPage(
         val canTurnPagesByTap = tapToNavigateEnabled &&
             (currentPageScale <= 1.02f || isScrollLocked)
 
-        if (!canTurnPagesByTap) {
+        if (surfaceState.selectionDismissal.dismiss()) {
+            true
+        } else if (!canTurnPagesByTap) {
             false
         } else {
             suspend fun turnPager(targetPage: Int) {
@@ -12539,7 +12541,7 @@ private fun PdfViewerPaginationPage(
         } else {
             { 1f }
         },
-        clearSelectionTrigger = selectionClearTrigger,
+        selectionDismissal = surfaceState.selectionDismissal,
         resetZoomTrigger = if (useSharedSpreadZoom) 0L else resetZoomTrigger,
         pageAnnotations = pageAnnotationsProvider,
         drawingState = drawingState,

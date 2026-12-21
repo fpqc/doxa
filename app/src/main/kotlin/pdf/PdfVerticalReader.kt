@@ -1259,7 +1259,7 @@ internal fun PdfVerticalReader(
             }
         }
 
-        var selectionClearTrigger by remember { mutableLongStateOf(0L) }
+        val selectionDismissal = remember { PdfSelectionDismissal() }
         var draggingBoxId by remember { mutableStateOf<String?>(null) }
         var draggingBoxOffset by remember { mutableStateOf(Offset.Zero) }
         var draggingBoxSize by remember { mutableStateOf(Size.Zero) }
@@ -2053,8 +2053,7 @@ internal fun PdfVerticalReader(
                                 "vertical.rootTap offset=$offset overPage=$overPage"
                             )
                             if (!overPage) {
-                                selectionClearTrigger++
-                                currentOnPageClick()
+                                if (!selectionDismissal.dismiss()) currentOnPageClick()
                             }
                         },
                         onQuickDoubleTap = { offset ->
@@ -2923,8 +2922,8 @@ internal fun PdfVerticalReader(
 
                             val onSingleTapLambda = remember(onPageClick) {
                                 { _: Offset? ->
-                                    selectionClearTrigger++
-                                    onPageClick()
+                                    if (!selectionDismissal.dismiss()) onPageClick()
+                                    Unit
                                 }
                             }
 
@@ -3120,7 +3119,7 @@ internal fun PdfVerticalReader(
                                     onDoubleTapDragZoomStart = currentOnDoubleTapDragZoomStart,
                                     onDoubleTapDragZoom = currentOnDoubleTapDragZoom,
                                     onDoubleTapDragZoomEnd = currentOnDoubleTapDragZoomEnd,
-                                    clearSelectionTrigger = selectionClearTrigger,
+                                    selectionDismissal = selectionDismissal,
                                     onTtsHighlightCenterCalculated = onTtsHighlightCenter,
                                     onSearchHighlightCenterCalculated = onSearchHighlightCenter,
                                     isEditMode = isEditMode,

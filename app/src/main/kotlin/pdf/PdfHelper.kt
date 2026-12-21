@@ -210,6 +210,17 @@ internal suspend fun findWordBoundaries(
     initialCharIndex: Int,
     pageCharCount: Int
 ): Pair<Int, Int>? {
+    // One windowed text fetch replaces the per-character PDFium calls that made
+    // long-press selection wait on the global lock once per letter.
+    val windowed = PdfTextSelectionEngine.wordBoundariesFromTextWindows(
+        pageCharCount = pageCharCount,
+        initialCharIndex = initialCharIndex,
+        fetchText = textPage::textPageGetText
+    )
+    if (windowed != null) return windowed.start to windowed.end
+
+    // Fallback covers platforms/pages whose text slices do not line up with
+    // character indices (for example surrogate pairs) and non-selectable taps.
     return PdfTextSelectionEngine.wordBoundariesSuspending(
         pageCharCount = pageCharCount,
         initialCharIndex = initialCharIndex,

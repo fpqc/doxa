@@ -17,6 +17,7 @@ import io.github.fpqc.doxa.shared.pdf.sharedPdfReflowImagePlan
 import io.github.fpqc.doxa.shared.pdf.sharedPdfReflowSpanCueResolver
 import io.legere.pdfiumandroid.suspend.PdfDocumentKt
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.NonCancellable
 import kotlinx.coroutines.withContext
 import timber.log.Timber
 import java.io.ByteArrayOutputStream
@@ -68,9 +69,9 @@ object PdfToHtmlGenerator {
         try {
             // Inside the try: a Pdfium load failure has to fail this conversion, not escape it.
             val pdfiumCore = PdfiumCoreProvider.core
-            val document = PdfiumEngineProvider.withPdfium { pdfiumCore.newDocument(pfd) }
+            val document = PdfiumEngineProvider.withPdfiumBackground { pdfiumCore.newDocument(pfd) }
             try {
-                val totalPages = document.getPageCount()
+                val totalPages = PdfiumEngineProvider.withPdfiumBackground { document.getPageCount() }
                 val (repeatingHeadersAndFooters, baseSize) = sampleDocument(document, totalPages)
                 destFile.bufferedWriter().use { writer ->
                     writer.write(SharedPdfReflowHtml.buildGlobalHtmlHeader())
@@ -84,7 +85,7 @@ object PdfToHtmlGenerator {
                     writer.write(SharedPdfReflowHtml.buildGlobalHtmlFooter())
                 }
             } finally {
-                PdfiumEngineProvider.withPdfium { document.close() }
+                withContext(NonCancellable) { PdfiumEngineProvider.withPdfium { document.close() } }
             }
             pfd.close()
             Timber.tag(TAG).d("generateHtmlFile SUCCESS | ${System.currentTimeMillis() - startedAt}ms")
@@ -102,7 +103,7 @@ object PdfToHtmlGenerator {
         repeatingHeadersAndFooters: Set<String>,
         documentBaseSize: Float?
     ): String = try {
-        PdfiumEngineProvider.withPdfium {
+        PdfiumEngineProvider.withPdfiumBackground {
             document.openPage(pageIndex)?.use { page ->
                 page.openTextPage().use { textPage ->
                     val pageNumber = pageIndex + 1
@@ -296,7 +297,7 @@ object PdfToHtmlGenerator {
         val sampleLines = mutableListOf<List<String>>()
         for (pageIndex in (0 until totalPages step stride).take(8)) {
             try {
-                PdfiumEngineProvider.withPdfium {
+                PdfiumEngineProvider.withPdfiumBackground {
                     document.openPage(pageIndex)?.use { page ->
                         page.openTextPage().use { textPage ->
                             val charCount = textPage.textPageCountChars()
