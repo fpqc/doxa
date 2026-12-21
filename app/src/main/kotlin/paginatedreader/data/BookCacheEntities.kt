@@ -26,8 +26,8 @@ import androidx.room.Index
 import androidx.room.PrimaryKey
 
 // Generations gate all artifacts. Legacy section tables remain separate from source documents.
-// 47 rebuilds sentence IDs and page bindings after dialogue and punctuation rule changes.
-const val LATEST_PROCESSING_VERSION = 47
+// 48 rebuilds semantic lists whose relative sizes were cached as unresolved em values.
+const val LATEST_PROCESSING_VERSION = 48
 // 21 retains book-local font family names on measured pages.
 const val LATEST_PAGE_CACHE_VERSION = 21
 

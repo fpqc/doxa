@@ -1,5 +1,9 @@
 # Doxa EPUB reader host refactoring guide
 
+## Nested list typography
+
+The Android parser now resolves relative font sizes on nested lists and their items before computing line height. The R7 contents fixture reproduced 1.3912sp leading instead of 22.2592sp at a 16sp base. Processing generation 48 discards previously parsed lists and dependent page caches. The Android host regression test covers both nested em and percentage sizes. The focused styling and font serializer suites and architecture check passed.
+
 ## Embedded fonts on cached pages
 
 Page cache version 21 invalidates pages that lost embedded typefaces on reload.

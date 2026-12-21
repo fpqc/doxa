@@ -1742,6 +1742,7 @@ internal class SemanticHtmlParser(
                 if (!child.tagName().equals("li", ignoreCase = true)) return@flatMap emptyList()
                 val itemStyle = inheritedStyle
                     .merge(getElementStyle(child, inheritedStyle.customProperties))
+                    .resolveFontSizeAgainst(inheritedStyle)
                     .withResolvedFontFamily()
                     .withResolvedBlockResources()
                 val marker = when {
@@ -1783,6 +1784,7 @@ internal class SemanticHtmlParser(
                     if (node !is Element || !(node.tagName().equals("ol", true) || node.tagName().equals("ul", true))) continue
                     emit(i, last = false)
                     val nestedStyle = itemStyle.merge(getElementStyle(node, itemStyle.customProperties))
+                        .resolveFontSizeAgainst(itemStyle)
                         .withResolvedFontFamily().withResolvedBlockResources()
                     if (nestedStyle.blockStyle.display != "none") result += parseItems(node, nestedStyle)
                     start = i + 1
