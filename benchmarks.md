@@ -64,6 +64,23 @@ Separate traces showed Compose measuring new text during startup. Rolling Curl (
 
 All three experiments delayed composing a page beyond the destination. The first moved 17 misses to frames 15–16 (zero-based). Waiting until settle left 15 misses near the end. The three-callback version still had 17 misses after startup. We restored the original Fast APK (#1965–1966). No production measurements here.
 
+### Edge taps in Episteme and Doxa Debug
+
+Episteme 1.0.62 on the same Pixel Test profile already had Tap to Turn Pages enabled. We verified forward and back on *War and Peace*, chapter I, pages 4 and 5 of 8. At 120 Hz after warm-up and reset, four batches of six alternating taps gave the following results.
+
+| Episteme setting | Test | Median first frame | First frames late | Total janky frames |
+|---|---:|---:|---:|---:|
+| Realistic Page Turns off | #1974 | 31.1 ms | 24/24 | 25/49 |
+| Realistic Page Turns on | #1976 | 19.9 ms | 21/24 | 36/1,902 |
+
+Episteme reproduces the startup hitch. The passage, styling and pagination differ, and Episteme lacks Doxa's queue readiness signal. This comparison cannot quantify Doxa's contribution. Restored page 4 and the original settings (#1977).
+
+For diagnosis we sampled Doxa Debug's main thread at a requested 500 µs interval during six alternating edge taps at p172 (#1984). We grouped ART method events by timestamp and took the first 150 ms from the first sampled dispatchTouchEvent of each tap as a startup window. Counts are inclusive stack observations. Sampling adds overhead and unchanged stacks may leave no new records. These counts cannot establish elapsed time or call counts.
+
+* All six windows included pager measurement. Of 59 observations containing subcompose under measurePager, 58 fell in these windows. TextAnnotatedStringNode.measure appeared in five windows (36 of 45 observations). The stacks include SpreadBookPage, RenderFlexChildBlock and TextWithEmphasis during page composition.
+* Of 128 observations in dispatchTouchEvent, 85 included HitPathTracker.dispatchChanges. Only five included getOffsetForPosition. Profile the full gesture path before attributing the hitch to character lookup.
+* Of 196 observations in logCutoffIfNeeded, 195 included dispatchOnPositioned and only 19 were in startup windows. PaginatedReaderContent enables these checks in Debug after loading. Separate their cost from the regular layout registration callbacks when investigating animation frames.
+
 ## Inverse curl mapping experiment
 
 On 2026-12-21 we tested a per-frame, one-row texture of material-column bounds on Doxa Fast. The shader retained the original perspective interpolation, shading and a fallback search for rounding discrepancies. The prototype allocated a bitmap and sampler per frame. We kept the original renderer after the test.
