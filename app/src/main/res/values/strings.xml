@@ -490,6 +490,7 @@
     <string name="email_support_desc">Contact us directly via email for any other inquiries.</string>
 
     <!-- Support Project -->
+    <string name="support_mouse_description">A mouse glares at the dollar bills plugging its mouse hole.</string>
     <string name="support_project_title">Support the Project</string>
     <string name="support_project_heading">Support the upstream Episteme project</string>
     <string name="support_project_desc">These links support the original Episteme developer.</string>
