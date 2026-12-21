@@ -50,6 +50,8 @@ interface AndroidBookStore {
     suspend fun updateBookmarks(bookId: String, bookmarksJson: String)
     /** Writes the PDF position row addressed by [bookId]; see [updateEpubReadingPosition]. */
     suspend fun updatePdfReadingPosition(bookId: String, page: Int, progress: Float): Boolean
+    suspend fun detachDownload(id: String, uri: String): Boolean
+    suspend fun restoreDownload(id: String, uri: String): Boolean
     suspend fun makeBookAvailable(bookId: String, internalUri: Uri)
     suspend fun markAsNotRecent(bookIds: List<String>)
     suspend fun markAsDeleted(bookIds: List<String>)

@@ -1026,6 +1026,9 @@ class RecentFilesRepository(
         Timber.d("Made book available locally: $bookId at URI $internalUri")
     }
 
+    override suspend fun detachDownload(id: String, uri: String) = recentFileDao.detachDownload(id, uri) == 1
+    override suspend fun restoreDownload(id: String, uri: String) = recentFileDao.restoreDownload(id, uri) == 1
+
     override suspend fun markAsNotRecent(bookIds: List<String>) = withContext(Dispatchers.IO) {
         bookIds.chunked(900).forEach { chunk ->
             if (chunk.isNotEmpty()) {

@@ -29,7 +29,10 @@ class LibrarySftpDeviceTest {
         val seed = File(app.cacheDir, "usb-sftp.epub")
         val secret = File(app.cacheDir, "usb-sftp.password").readText()
         val fingerprint = requireNotNull(args.getString("sftpFingerprint"))
-        val endpoint = SftpDestination("127.0.0.1", args.getString("sftpPort")!!.toInt(), "reader", "/")
+        val removal = args.getString("disposableCloud") == "true"
+        if (removal) check(app.packageName == "io.github.fpqc.doxa.libre.tapbench.debug")
+        val endpoint = SftpDestination("127.0.0.1", args.getString("sftpPort")!!.toInt(),
+            if (removal) "doxa-tan" else "reader", if (removal) "/test" else "/")
         val id = MessageDigest.getInstance("SHA-256").digest(seed.readBytes()).hexDigest()
         assertEquals(args.getString("sftpDigest"), id)
 
@@ -67,6 +70,7 @@ class LibrarySftpDeviceTest {
         try {
             runBlocking {
                 client("upload") { sync, store ->
+                    if (removal) check(sync.catalog.value.books.isEmpty())
                     val row = RecentFileItem(id, Uri.fromFile(seed).toString(), FileType.EPUB,
                         "USB transfer.epub", 1L, title = "USB transfer", author = "Doxa test", fileSize = seed.length())
                     store.addRecentFile(row)
@@ -89,6 +93,23 @@ class LibrarySftpDeviceTest {
                     assertArrayEquals(seed.readBytes(), file.readBytes())
                     assertEquals(id, MessageDigest.getInstance("SHA-256").digest(file.readBytes()).hexDigest())
                     assertTrue(file.parentFile!!.listFiles()!!.none { it.name.endsWith(".part") })
+                    if (!removal) return@client
+                    store.updateCustomName(id, "Kept across downloads")
+                    sync.perform { sync.remove(listOf(saved), permanent = false) }
+                    assertFalse(file.exists())
+                    val detached = requireNotNull(store.getFileByBookId(id))
+                    assertFalse(detached.isAvailable)
+                    assertNull(detached.uriString)
+                    sync.perform { sync.request(listOf(detached)) }
+                    val restored = requireNotNull(store.getFileByBookId(id))
+                    assertEquals("Kept across downloads", restored.customName)
+                    val again = File(requireNotNull(restored.getUri()?.path))
+                    assertArrayEquals(seed.readBytes(), again.readBytes())
+                    sync.perform { sync.remove(listOf(restored), permanent = true) }
+                    assertFalse(again.exists())
+                    assertNull(store.getFileByBookId(id))
+                    sync.perform { sync.refresh() }
+                    assertFalse(id in sync.catalog.value.books)
                 }
             }
         } finally {

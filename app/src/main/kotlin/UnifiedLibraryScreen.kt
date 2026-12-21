@@ -481,6 +481,19 @@ fun UnifiedLibraryScreen(
     val collectionBooks = remember(searchedBooks, options) { searchedBooks.filter(options::matches) }
     val advancedFilterCount = uiState.libraryFilters.activeFilterCount() + options.authors.size
     val selectedItems = uiState.contextualActionItems.toList()
+    val cloudActions = sftp?.takeIf {
+        !cloudLibraryDemo.enabled && !uiState.isSyncEnabled && it.canRemove(selectedItems)
+    }
+    fun removeCloudBooks(items: List<RecentFileItem>, permanent: Boolean) {
+        val service = cloudActions ?: return
+        val open = uiState.openTabs + uiState.textOpenTabs
+        if (items.any { item -> open.any { it.bookId == item.bookId } }) {
+            service.message = "Close the selected books before removing them."
+        } else if (!service.busy) {
+            service.remove(items, permanent)
+            if (service.busy) viewModel.clearContextualAction()
+        }
+    }
     val copyBook = selectedItems.singleOrNull()
     val canCopy = remember(context, copyBook) { copyBook != null && PropertySource(context, copyBook).eligible }
     var transfer by remember(copyBook) { mutableStateOf<PropertySource?>(null) }
@@ -715,6 +728,8 @@ fun UnifiedLibraryScreen(
                             } else {
                                 LibrarySelectionSheet(
                                     selected = selectedItems,
+                                    onTransferred = viewModel::clearContextualAction,
+                                    onRemoveDownloads = cloudActions?.let { { group -> removeCloudBooks(group, false) } },
                                     shelves = uiState.shelves,
                                     marks = marks.values,
                                     onCopy = if (canCopy && copyBook != null) {
@@ -1107,12 +1122,14 @@ fun UnifiedLibraryScreen(
     if (showPermanentDeleteConfirmation) {
         LibraryDeletionWarning(
             books = selectedItems,
+            cloudHost = cloudActions?.catalog?.value?.destination?.host,
             hasCloudCopies = cloudLibraryDemo.enabled || uiState.isSyncEnabled ||
                 selectedItems.any { it.bookId in downloadedBookIds || it.bookId in catalog?.books.orEmpty() } ||
                 (uiState.isFolderSyncEnabled && selectedItems.any { it.sourceFolderUri != null }),
             dismiss = { showPermanentDeleteConfirmation = false },
             confirm = {
-                viewModel.deleteContextualItemsPermanently()
+                if (cloudActions != null) removeCloudBooks(selectedItems, true)
+                else viewModel.deleteContextualItemsPermanently()
                 showPermanentDeleteConfirmation = false
             },
         )

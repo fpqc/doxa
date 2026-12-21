@@ -25,6 +25,32 @@ import java.util.concurrent.TimeUnit
 /** Fresh disposable debug installation data per sample. No cached page or local book. */
 class LibraryTapBenchmark {
 
+    /** Seed real book files only in the isolated, explicitly requested recording app. */
+    @Test fun seedCloudDemo() {
+        val args = InstrumentationRegistry.getArguments()
+        assumeTrue(args.getString("seedCloudDemo") == "true")
+        val app = InstrumentationRegistry.getInstrumentation().targetContext
+        check(app.packageName == "io.github.fpqc.doxa.libre.tapbench.debug")
+        val store = AndroidAppGraph(app).bookStore
+        kotlinx.coroutines.runBlocking {
+            check(store.getAllFilesForSync().isEmpty())
+            for (index in 1..3) {
+                val seed = File(app.cacheDir, "demo$index.epub")
+                val id = MessageDigest.getInstance("SHA-256").digest(seed.readBytes()).hexDigest()
+                val book = BookImporter(app).createBookFile("$id.epub")
+                seed.copyTo(book)
+                val (title, author) = File(app.cacheDir, "demo$index.txt").readLines()
+                val cover = File(app.cacheDir, "demo$index.jpg")
+                store.addRecentFile(io.github.fpqc.doxa.data.RecentFileItem(
+                    id, android.net.Uri.fromFile(book).toString(), FileType.EPUB, "$title.epub",
+                    System.currentTimeMillis(), title = title, author = author, fileSize = book.length(),
+                    coverImagePath = cover.takeIf { it.isFile }?.absolutePath, isRecent = true,
+                ))
+            }
+            check(store.getAllFilesForSync().size == 3)
+        }
+    }
+
     @Test fun tap() {
         val args = InstrumentationRegistry.getArguments()
         assumeTrue(args.containsKey("tapPort"))

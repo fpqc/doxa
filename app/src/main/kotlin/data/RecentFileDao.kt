@@ -250,6 +250,12 @@ interface RecentFileDao {
     @Query("UPDATE recent_files SET uriString = :uriString, isAvailable = 1, lastModifiedTimestamp = :timestamp WHERE bookId = :bookId")
     suspend fun updateBookUri(bookId: String, uriString: String, timestamp: Long)
 
+    @Query("UPDATE recent_files SET isAvailable = 0, uriString = NULL WHERE bookId = :id AND uriString = :uri AND isAvailable = 1 AND isDeleted = 0 AND sourceFolderUri IS NULL")
+    suspend fun detachDownload(id: String, uri: String): Int
+
+    @Query("UPDATE recent_files SET isAvailable = 1, uriString = :uri WHERE bookId = :id AND uriString IS NULL AND isAvailable = 0 AND isDeleted = 0 AND sourceFolderUri IS NULL")
+    suspend fun restoreDownload(id: String, uri: String): Int
+
     @Query("UPDATE recent_files SET isAvailable = 0 WHERE bookId = :bookId AND isAvailable = 1")
     suspend fun markUnavailable(bookId: String): Int
 

@@ -85,6 +85,8 @@ internal fun LibrarySelectionSheet(
     onDelete: () -> Unit,
     onCreateShelf: (() -> Unit)? = null,
     onCopy: (() -> Unit)? = null,
+    onTransferred: () -> Unit = {},
+    onRemoveDownloads: ((List<RecentFileItem>) -> Unit)? = null,
 ) {
     var expanded by remember(selected.map { it.bookId }) { mutableStateOf(false) }
     BackHandler(enabled = expanded) { expanded = false }
@@ -97,11 +99,15 @@ internal fun LibrarySelectionSheet(
     val downloadedBookIds = LocalDownloadedIds.current
     fun transfer(book: RecentFileItem) = demo?.state(book.bookId, book.libraryTransfer(downloadedBookIds)) ?: book.libraryTransfer(downloadedBookIds)
     val actions = buildList {
-        addAll(transferShortcuts(selected.map(::transfer).filter { demo != null || it != LibraryTransfer.DOWNLOADED }) { action ->
+        addAll(transferShortcuts(selected.map(::transfer).filter { demo != null || it != LibraryTransfer.DOWNLOADED || onRemoveDownloads != null }) { action ->
             val group = selected.filter { transfer(it) == action }
             when {
                 demo != null -> group.forEach { demo.play(it.bookId, action, reduceMotion) }
-                sftp != null && action != LibraryTransfer.DOWNLOADED -> sftp.request(group)
+                action == LibraryTransfer.DOWNLOADED && onRemoveDownloads != null -> onRemoveDownloads(group)
+                sftp != null && action != LibraryTransfer.DOWNLOADED -> {
+                    sftp.request(group)
+                    if (sftp.busy) onTransferred()
+                }
                 else -> notice()
             }
         })
@@ -237,11 +243,12 @@ internal fun LibraryDeletionWarning(
     hasCloudCopies: Boolean,
     dismiss: () -> Unit,
     confirm: () -> Unit,
+    cloudHost: String? = null,
 ) {
     val originals = books.filter { it.sourceFolderUri != null }
     val remote = books.filter { it.libraryTransfer() == LibraryTransfer.DOWNLOAD }
     // Do not run the legacy deletion callback for any part of a remote or mixed selection.
-    val blocked = hasCloudCopies || remote.isNotEmpty()
+    val blocked = cloudHost == null && (hasCloudCopies || remote.isNotEmpty())
     val notice = rememberCloudLibraryNotice()
     val subject = books.singleOrNull()?.cardTitle() ?: "${books.size} books"
     AlertDialog(
@@ -250,6 +257,8 @@ internal fun LibraryDeletionWarning(
         text = {
             Column(Modifier.verticalScroll(rememberScrollState())) {
                 val copies = when {
+                    cloudHost != null && remote.size == books.size -> "cloud copies on $cloudHost"
+                    cloudHost != null -> "device copies and cloud copies on $cloudHost"
                     remote.size == books.size -> "remote copies"
                     blocked -> "local and remote copies"
                     else -> "local copies"

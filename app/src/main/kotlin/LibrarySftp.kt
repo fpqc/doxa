@@ -292,6 +292,79 @@ internal class LibrarySftp(
 
     fun confirm() = request(pending, openAfter)
 
+    fun canRemove(items: List<RecentFileItem>): Boolean {
+        val state = catalog.value
+        return !state.legacy && state.libraryId != null && items.isNotEmpty() && items.all { item ->
+            val book = state.books[item.bookId]
+            book != null && !item.isOpdsStream() && item.sourceFolderUri == null &&
+                (!item.isAvailable || (item.getUri()?.scheme == "file" && state.verified[item.bookId] == book.id))
+        }
+    }
+
+    fun remove(items: List<RecentFileItem>, permanent: Boolean) {
+        if (busy || !canRemove(items)) return
+        if (!connected) {
+            setup = true
+            return
+        }
+        val state = catalog.value
+        runTask {
+            val server = session(state.destination, checkNotNull(password))
+            val revisions = server.revisions().filter { it.book != null }.associateBy { it.book!!.id }
+            val keys = server.rowKeys()
+            // Preflight the entire selection. Never unlink a provider URI or a linked folder original.
+            val plans = items.distinctBy { it.bookId }.map { item ->
+                val id = item.bookId
+                val book = state.books.getValue(id)
+                val revision = revisions[book.id] ?: throw LibraryConflict()
+                if (revision.book != book || revision.library != state.libraryId || (keys[book.id] ?: book.id) != id) throw LibraryConflict()
+                val local = store.getFileByBookId(id)
+                if (local?.uriString != item.uriString || local?.isDeleted == true ||
+                    local?.sourceFolderUri != null || item.isAvailable != (local?.isAvailable == true)) throw LibraryConflict()
+                val file = if (item.isAvailable) withContext(Dispatchers.IO) {
+                    val path = java.io.File(requireNotNull(item.getUri()?.path))
+                    val dir = java.io.File(context.filesDir, "books")
+                    if (path.parentFile != dir || path.canonicalFile != java.io.File(dir.canonicalFile, path.name) ||
+                        !path.isFile || path.length() != book.size) throw LibraryConflict()
+                    val digest = MessageDigest.getInstance("SHA-256")
+                    path.inputStream().use { input ->
+                        val buffer = ByteArray(65536)
+                        while (true) {
+                            val n = input.read(buffer)
+                            if (n < 0) break
+                            digest.update(buffer, 0, n)
+                        }
+                    }
+                    if (digest.digest().hexDigest() != book.id) throw LibraryConflict()
+                    path
+                } else null
+                if (!permanent) {
+                    requireNotNull(file)
+                    server.verifyCopy(book)
+                }
+                Triple(item, file, revision)
+            }
+            for ((item, file, revision) in plans) {
+                val id = item.bookId
+                if (permanent) server.deletePermanently(revision)
+                withContext(NonCancellable) {
+                    if (file != null) {
+                        val uri = requireNotNull(item.uriString)
+                        if (!store.detachDownload(id, uri)) throw LibraryConflict()
+                        if (!withContext(Dispatchers.IO) { file.delete() }) {
+                            store.restoreDownload(id, uri)
+                            throw IOException("Could not remove device copy")
+                        }
+                    }
+                    if (permanent) store.deleteFilePermanently(listOf(id))
+                    val latest = catalog.value
+                    save(latest.copy(verified = latest.verified - id,
+                        books = if (permanent) latest.books - id else latest.books))
+                }
+            }
+        }
+    }
+
     private suspend fun transfer(books: List<RecentFileItem>, read: Boolean) {
         val server = session(catalog.value.destination, checkNotNull(password))
         val items = books.distinctBy { it.bookId }
@@ -303,7 +376,11 @@ internal class LibrarySftp(
             val batch = pendingDownloads.toList()
             pendingDownloads.clear()
             val inserted = try {
-                store.insertDownloads(batch)
+                val fresh = store.insertDownloads(batch)
+                val restored = batch.filter { row ->
+                    row.bookId !in fresh && store.restoreDownload(row.bookId, requireNotNull(row.uriString))
+                }
+                fresh + restored.map { it.bookId }
             } catch (e: Exception) {
                 for (row in batch) {
                     if (store.getFileByBookId(row.bookId)?.uriString != row.uriString) {
