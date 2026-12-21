@@ -146,14 +146,25 @@ internal class RemoteCatalog(private val expectedLibrary: String?) {
         valid(expectedLibrary == null || expectedLibrary == head.library)
         valid(descriptor == null || descriptor == head)
         valid(c.directory("$V2/catalog") && c.directory(journal))
-        val names = mutableSetOf<String>()
-        c.ls(journal) { entry ->
-            if (entry.filename.endsWith(".json")) {
-                val id = entry.filename.removeSuffix(".json")
-                valid(digest.matches(id) && entry.attrs.isReg)
-                names.add(id)
+        fun listChanges(): Set<String> {
+            val names = mutableSetOf<String>()
+            c.ls(journal) { entry ->
+                if (entry.filename.endsWith(".json")) {
+                    val id = entry.filename.removeSuffix(".json")
+                    valid(digest.matches(id) && entry.attrs.isReg)
+                    names.add(id)
+                }
+                ChannelSftp.LsEntrySelector.CONTINUE
             }
-            ChannelSftp.LsEntrySelector.CONTINUE
+            return names
+        }
+        val names = try {
+            listChanges()
+        } catch (e: SftpException) {
+            // A writer can rename its temporary file between READDIR and the server's stat.
+            // Discard partial results and retry once, still rejecting a missing journal.
+            if (e.id != ChannelSftp.SSH_FX_NO_SUCH_FILE || !c.directory(journal)) throw e
+            listChanges()
         }
         val start = current ?: recover(c, head, names)
         valid(names.containsAll(start.applied))

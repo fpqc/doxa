@@ -453,7 +453,9 @@ private class SftpFiles(private val channel: ChannelSftp, private val index: Rem
         try {
             downloadVerified(book, destination, progress)
         } catch (e: Exception) {
-            if (e !is LibraryConflict && (e is IOException || e is SftpException) && !connected) {
+            // The socket can reset before JSch updates the channel's connected flag.
+            val reset = e is java.net.SocketException || e is SftpException && e.cause is java.net.SocketException
+            if (e !is LibraryConflict && (e is IOException || e is SftpException) && (reset || !connected)) {
                 throw LostDownload(e)
             }
             throw e
