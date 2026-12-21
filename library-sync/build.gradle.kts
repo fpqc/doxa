@@ -7,6 +7,7 @@ kotlin { jvmToolchain(21) }
 
 dependencies {
     implementation("com.github.mwiede:jsch:2.28.9")
+    implementation("org.jetbrains.kotlinx:kotlinx-coroutines-core:${libs.versions.kotlinxCoroutines.get()}")
     implementation("org.jetbrains.kotlinx:kotlinx-serialization-json:1.7.3")
     testImplementation("junit:junit:4.13.2")
     testImplementation("org.apache.sshd:sshd-sftp:2.19.0")
