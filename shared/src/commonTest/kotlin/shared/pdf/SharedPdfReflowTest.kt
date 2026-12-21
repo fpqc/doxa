@@ -522,6 +522,30 @@ class SharedPdfReflowTest {
     }
 
     @Test
+    fun `intact spellings on the page restore compound hyphens across styles`() {
+        val html = pageOf(
+            line("Read left-to\u00AD", italic = true),
+            line("right in a task-"),
+            line("specific study."),
+            line("Left-to-right and task-specific examples.")
+        ).buildHtml()
+        assertTrue("<em>Read left-to-</em>right in a task-specific study." in html, html)
+    }
+
+    @Test
+    fun `unrelated tokens and structural breaks cannot erase punctuation`() {
+        val html = pageOf(
+            line("The pre-"),
+            line("and post-war years"),
+            line("An unfinished heading-", size = 24f),
+            line("Body text ends with a dash-")
+        ).buildHtml()
+        assertTrue("pre- and post-war" in html, html)
+        assertTrue("heading-</h" in html, html)
+        assertTrue("dash-</p>" in html, html)
+    }
+
+    @Test
     fun `a hyphenated line end joins without a space and drops the hyphen`() {
         val html = pageOf(
             line("a well-known demonstra-"),

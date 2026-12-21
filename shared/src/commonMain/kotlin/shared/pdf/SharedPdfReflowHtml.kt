@@ -327,7 +327,7 @@ object SharedPdfReflowHtml {
                 out.append("<tr>")
                 row.forEach { cell ->
                     out.append("<td style=\"text-align:left; padding:0.2em 0.6em;\">")
-                    out.append(cell.renderSpans(dropWrapHyphen = false, footnoteTargets = targets))
+                    out.append(cell.renderSpans(footnoteTargets = targets))
                     out.append("</td>")
                 }
                 out.append("</tr>\n")
@@ -408,20 +408,7 @@ object SharedPdfReflowHtml {
             return following
         }
 
-        /**
-         * The next body line on the page in *reading* order, skipping images and suppressed elements: a
-         * line that ends on a hyphen only drops it when the next thing read is that continued word.
-         */
-        fun nextBodyAfter(index: Int): SharedPdfReflowTextLine? {
-            for (next in index + 1 until elements.size) {
-                val candidate = elements[next]
-                if (candidate is SharedPdfReflowTextElement &&
-                    candidate.line in visible && candidate.line !in noteLines
-                ) return candidate.line
-            }
-            return null
-        }
-
+        val joins = ReflowLineJoins(visibleLines)
         var openColumn = 0
         elements.forEachIndexed { index, element ->
             if (columns > 1 && element is SharedPdfReflowTextElement) {
@@ -461,7 +448,6 @@ object SharedPdfReflowHtml {
                     // it opens is body text, measured by the lines that follow it.
                     val dropCap = layout.dropCapScaleOf(line, paragraphAfter(index))
                     val heading = if (dropCap > 0f) 0 else layout.headingLevel(line.maxSize)
-                    val dropWrapHyphen = layout.joinOf(nextBodyAfter(index) ?: line, line).isHyphenated
 
                     // A table is read row by row, so however the cells are ordered coming in this cell
                     // opens or extends it. Every other structure gives way to it: a cell is not a
@@ -491,7 +477,6 @@ object SharedPdfReflowHtml {
                             closeAll()
                             val rendered = line.renderSpans(
                                 insideHeading = true,
-                                dropWrapHyphen = dropWrapHyphen,
                                 footnoteTargets = targets
                             )
                             out.append("<h$heading>$rendered</h$heading>\n")
@@ -507,7 +492,6 @@ object SharedPdfReflowHtml {
                             out.append(
                                 "<li>${line.renderSpans(
                                     stripLeading = bullet,
-                                    dropWrapHyphen = dropWrapHyphen,
                                     footnoteTargets = targets
                                 )}"
                             )
@@ -525,7 +509,6 @@ object SharedPdfReflowHtml {
                             out.append(
                                 "<li>${line.renderSpans(
                                     stripLeading = number.range.last + 1,
-                                    dropWrapHyphen = dropWrapHyphen,
                                     footnoteTargets = targets
                                 )}"
                             )
@@ -536,20 +519,24 @@ object SharedPdfReflowHtml {
                         else -> {
                             // The block that is open *now*, before this line can change it.
                             val openBlock = open
-                            val continues = openBlock != OpenBlock.NONE &&
-                                layout.continuesOpenBlock(line, previousBody, isListItem = openBlock == OpenBlock.LIST_ITEM)
+                            val previous = previousBody
+                            val continues = previous != null && openBlock != OpenBlock.NONE &&
+                                layout.continuesOpenBlock(line, previous, isListItem = openBlock == OpenBlock.LIST_ITEM)
                             val rendered = line.renderSpans(
                                 footnoteTargets = targets,
-                                dropWrapHyphen = dropWrapHyphen,
                                 dropCapScale = if (continues) 0f else dropCap
                             )
                             if (continues) {
                                 // A standalone opening capital is the first letter of the next line's word,
                                 // so that line continues the word rather than starting a new one.
-                                val afterStandaloneDropCap = previousBody === lastDropCapLine &&
-                                    previousBody?.text?.trim()?.length == 1
-                                if (layout.joinOf(line, previousBody).needsSpace && !afterStandaloneDropCap) {
-                                    out.append(" ")
+                                val afterStandaloneDropCap = previous === lastDropCapLine &&
+                                    previous.text.trim().length == 1
+                                val join = joins.between(previous.text, line.text)
+                                when (join) {
+                                    LineJoin.SPACED -> if (!afterStandaloneDropCap) out.append(" ")
+                                    LineJoin.WRAP -> out.replaceWrapHyphen(keep = false)
+                                    LineJoin.COMPOUND -> out.replaceWrapHyphen(keep = true)
+                                    LineJoin.TIGHT -> Unit
                                 }
                                 out.append(rendered)
                             } else {
@@ -641,12 +628,10 @@ internal fun SharedPdfReflowPage.visibleTextLines(headerFooterStrings: Set<Strin
 
 /**
  * @param stripLeading characters of a list marker to drop from the front of the line.
- * @param dropWrapHyphen whether the line's final hyphen was added to fit the line and must not be shown.
  */
 private fun SharedPdfReflowTextLine.renderSpans(
     insideHeading: Boolean = false,
     stripLeading: Int = 0,
-    dropWrapHyphen: Boolean = false,
     /** Reference targets by note label, once the page's notes are known. */
     footnoteTargets: Map<String, String> = emptyMap(),
     /** Scale of an opening capital, or 0 when this line does not open a paragraph. */
@@ -696,21 +681,19 @@ private fun SharedPdfReflowTextLine.renderSpans(
         tags.asReversed().forEach { out.append("</$it>") }
         out.append(text.substring(lastNonSpace + 1).escapeSharedPdfReflowHtml())
     }
-    if (dropWrapHyphen) out.dropTrailingWrapHyphen()
     return out.toString()
 }
 
-/**
- * Removes a wrap hyphen from the end of rendered text, and emits it itself when the emphasis tags would
- * otherwise close around it (`demonstra<em>-</em>` must become `demonstra`).
- */
-private fun StringBuilder.dropTrailingWrapHyphen() {
+// Edit only the last glyph of an actual continuation, even inside nested emphasis.
+private fun StringBuilder.replaceWrapHyphen(keep: Boolean) {
     val hyphenChars = charArrayOf('-', '\u2010', '\u00AD')
     var index = length - 1
     while (index >= 0) {
         val last = get(index)
         if (last in hyphenChars) {
-            deleteCharAt(index)
+            if (keep) {
+                if (last == '\u00AD') set(index, '-')
+            } else deleteCharAt(index)
             return
         }
         if (last == '>') {
@@ -755,32 +738,47 @@ private fun String.bulletPrefixLength(): Int {
     return end
 }
 
-/**
- * How a line continues the one before it.
- *
- * The two hyphenated cases have already had the wrap hyphen taken out of the emitted previous text; they
- * differ only in whether a space survives in front of the continued word.
- */
-enum class LineJoin {
-    /** Separate words: emit a space. */
-    SPACED,
+private enum class LineJoin { SPACED, WRAP, COMPOUND, TIGHT }
 
-    /** One word split at the line end: emit nothing, so "demonstra-" + "tion" reads "demonstration". */
-    HYPHENATED,
+private val compoundPattern = Regex("""[\p{L}\p{N}]+(?:[-‐][\p{L}\p{N}]+)+""")
 
-    /** A split word whose next line was stored with a leading space: keep that space. */
-    HYPHENATED_LEADING_SPACE,
+private class ReflowLineJoins(lines: List<SharedPdfReflowTextLine>) {
+    // PDFium uses the same cue for both kinds of hyphen. Use intact spellings on
+    // this page, including those appearing later or across differently styled spans.
+    private val compounds by lazy(LazyThreadSafetyMode.NONE) {
+        buildSet {
+            for (line in lines) {
+                for (match in compoundPattern.findAll(line.text)) {
+                    add(match.value.replace('‐', '-').lowercase())
+                }
+            }
+        }
+    }
 
-    /** Two CJK characters: nothing between them. */
-    CJK
+    fun between(previous: String, next: String): LineJoin {
+        val last = previous.lastOrNull() ?: return LineJoin.SPACED
+        val first = next.firstOrNull() ?: return LineJoin.SPACED
+        if (last.isWhitespace() || first.isWhitespace()) return LineJoin.TIGHT
+        if (last in "-‐\u00AD" && first.isLetterOrDigit()) {
+            val left = previous.dropLast(1).takeLastWhile(::wordPart)
+            val right = next.takeWhile(::wordPart)
+            if (left.isEmpty()) return LineJoin.SPACED
+            val candidate = "$left-$right".replace('‐', '-').lowercase()
+            if (candidate in compounds) return LineJoin.COMPOUND
+            if (last != '\u00AD' && (right == "and" || right == "or")) return LineJoin.SPACED
+            return LineJoin.WRAP
+        }
+        return if (last.isCjk() && first.isCjk()) LineJoin.TIGHT else LineJoin.SPACED
+    }
+
+    private fun wordPart(c: Char) = c.isLetterOrDigit() || c == '-' || c == '‐'
+
+    private fun Char.isCjk(): Boolean = when (code) {
+        in 0x2E80..0x2FDF, in 0x3040..0x30FF, in 0x3400..0x4DBF, in 0x4E00..0x9FFF,
+        in 0xF900..0xFAFF, in 0xFF00..0xFFEF, in 0xAC00..0xD7AF -> true
+        else -> false
+    }
 }
-
-internal val LineJoin.needsSpace: Boolean
-    get() = this == LineJoin.SPACED || this == LineJoin.HYPHENATED_LEADING_SPACE
-
-/** Whether the wrap hyphen itself must be dropped from the end of the line that ends with it. */
-internal val LineJoin.isHyphenated: Boolean
-    get() = this == LineJoin.HYPHENATED || this == LineJoin.HYPHENATED_LEADING_SPACE
 
 /**
  * Page-level measurements the paragraph rules need, derived from the lines themselves so they can be
@@ -1144,37 +1142,8 @@ internal class SharedPdfReflowLineLayout(
         return if (scale >= DROP_CAP_MIN_SCALE) scale else 0f
     }
 
-    /**
-     * How the previous line and this one meet: as separate words, or run together because a word was
-     * hyphenated to fit the line and [LineJoin.HYPHENATED_LEADING_SPACE] characters of the previous
-     * line's trailing spaces stay behind.
-     */
-    fun joinOf(line: SharedPdfReflowTextLine, previous: SharedPdfReflowTextLine?): LineJoin {
-        val previousText = previous?.text?.trimEnd().orEmpty()
-        if (previousText.isEmpty()) return LineJoin.SPACED
-        val last = previousText.last()
-        val first = line.text.firstOrNull { !it.isWhitespace() } ?: return LineJoin.SPACED
-        // Normalisation already turned a soft hyphen into a plain one, but a caller that built lines
-        // itself can still hand one over: it is a break hint and never shown, so it joins like a wrap.
-        if (last == '\u00AD') return LineJoin.HYPHENATED
-        // A typed hyphen is followed by a space ("pre- and post-war"); one directly before a letter was
-        // added to fit the line, so the reader joins the word and the hyphen goes.
-        if ((last == '-' || last == '\u2010') && first.isLetterOrDigit()) {
-            return if (line.text.startsWith(' ')) LineJoin.HYPHENATED_LEADING_SPACE
-            else LineJoin.HYPHENATED
-        }
-        if (last.isCjk() && first.isCjk()) return LineJoin.CJK
-        return LineJoin.SPACED
-    }
-
     private fun endsSentence(text: String): Boolean {
         val last = text.trimEnd().lastOrNull() ?: return true
         return last in ".!?\u2026\u3002\uFF01\uFF1F" || last == '"' || last == '\u201D'
-    }
-
-    private fun Char.isCjk(): Boolean = when (code) {
-        in 0x2E80..0x2FDF, in 0x3040..0x30FF, in 0x3400..0x4DBF, in 0x4E00..0x9FFF,
-        in 0xF900..0xFAFF, in 0xFF00..0xFFEF, in 0xAC00..0xD7AF -> true
-        else -> false
     }
 }
