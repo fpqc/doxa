@@ -9,16 +9,16 @@ Android uses the `:cloud-library` module and `io.github.fpqc.doxa.cloudlibrary` 
 1. Android targets. **doxa-oss** stays the default. **doxa-libre** has its own application ID and excludes the OSS sources. Both use the free feature policy. The shared legacy cloud adapter is inert. Both debug manifests, resource sets, generated edition IDs and the architecture gate passed.
 2. SFTP for both online editions. Test against a disposable loopback server.
    * Phases 2.5.1 and 2.5.2 ship persistent connections, pipelining and the portable catalog. Phase 2.5.3 adds optional tar downloads and evaluates indexed packs.
-3. Develop managed and unmanaged libraries independently. Calibre Content server is the first managed target in Libre and OSS. Only SFTP is available today.
+3. Develop managed and unmanaged libraries independently. Plan Calibre Content server (M1) and [Doxa Server](doxa-server.md) (M2) for Libre and OSS. Only SFTP is available today.
 4. Keep future Google Drive support, authentication and dependencies in the OSS source set.
 
 ### Who owns the catalog?
 
 Cloud Library shares browsing, local book identity, the transfer queue and reading state. Each connection has one catalog owner. Ownership determines who can repair the catalog. Permissions and integrity guarantees are separate questions.
 
-| Track | Catalog owner | First milestone |
+| Track | Catalog owner | Milestones |
 | --- | --- | --- |
-| Managed cloud | A library service publishes the books and formats available to this account. Doxa requests supported operations through its API. | M1 — Calibre Content server |
+| Managed cloud | A library service publishes the books and formats available to this account. Doxa requests supported operations through its API. | M1 — Calibre Content server · M2 — [Doxa Server](doxa-server.md) |
 | Unmanaged cloud | Doxa maintains its catalog, files and recovery records on remote storage. | Phase 2.6 — separate storage operations from catalog management and check SFTP integrity |
 
 Neither milestone depends on the other. Classify the connection by the interface in use. A share containing a Calibre library does not grant Doxa permission to edit Calibre’s files or database. Never run Doxa object maintenance against a managed library.
@@ -75,6 +75,12 @@ Before embedding we explicitly called `save_original_format(id, 'EPUB')` for Lev
 For exact retrieval, probe the versioned [export command](https://github.com/kovidgoyal/calibre/blob/master/src/calibre/db/cli/cmd_export.py) via `POST /cdb/cmd/export/0?library_id=Library` with JSON body `["fmt", id, "EPUB", null]` (numeric book ID) and `Accept: application/x-msgpack`. Hash the decoded binary `result`. Treat this internal interface as version-dependent. Handle an unavailable command or missing format without claiming an exact copy.
 
 Before offering removal of the last local original as recoverable, verify the remote bytes against the saved upload SHA-256. Verify again on retrieval since the server can replace a format. If only `ORIGINAL_EPUB` matches, offer it explicitly as a separate recovery choice. Keep the current edition distinct from the backup.
+
+#### M2 — Doxa Server
+
+Add **Doxa Server** to the planned managed provider picker in both editions. Connect with a library URL and token. Read the index to establish library identity, permissions and upload limits. Any compatible provider can implement the [server specification](doxa-server.md) and [OpenAPI contract](doxa-server.openapi.yaml). Evaluate a Calibre companion before committing to a separate Linux service. Keep the M1 integration independent.
+
+For manual and automatic uploads, persist the target and book UUID before sending the original. The service stores verified bytes and commits a downloadable index entry with a durable metadata job. A successful upload receipt starts **Checking cloud library**. Keep the gray up arrow inside an indeterminate primary ring and keep the book Local. Immediately pull and apply the updated index, including every page. Only show the primary checkmark and move to Downloaded when the [read-back conditions](doxa-server.md#upload-and-read-back) hold. A title or cover can arrive later. On interruption resume verification using the same ID. Keep the original readable and protected.
 
 #### Phase 2.6 — Unmanaged storage integrity (planned)
 
@@ -332,6 +338,8 @@ Fill the ring clockwise by bytes transferred. Use an indeterminate ring until th
 
 #### Upload to cloud
 
+For [Doxa Server](#m2--doxa-server), a completed transfer begins index verification. The receipt alone never changes the arrow to a checkmark.
+
 * With a writable destination already selected, tap the up arrow to start the upload. If multiple destinations exist without a default, choose one. The same action in the selection sheet applies only to untracked local books.
 * Without an attached remote, keep the same up arrow. Open **Library settings → Cloud Library** to connect a writable library, then return to the chosen titles and ask the reader to confirm **Upload to cloud**. Cancel leaves the files local. If the only destination is read-only, offer another destination.
 * Reuse the upload queue even when **Automatically upload new books** is off. A manual upload leaves that setting unchanged. Save any returned remote identity immediately. Keep verification separate from the association. Show the checkmark and move to Downloaded only when the local file matches a verified remote revision. Track a transformed copy without offering a duplicate upload or silently discarding the local original. Sync later changes under the chosen source policy.
@@ -402,3 +410,4 @@ The existing `CloudFolderMaterializationMode` values describe whole roots. Reuse
 7. With disposable books, test single and mixed selections. Cancel permanent deletion and verify both copies and annotations survive. Confirm it and verify that files, bookmarks and annotations disappear across devices. Check a blocked deletion, an interrupted batch and retry.
 8. Tap the up arrow without a remote, cancel setup and verify no upload. Connect a writable destination and retry with automatic uploads off. Verify the up arrow remains inside the ring until verification. Repeat with a mixed selection and check that only eligible books upload once.
 9. Tap the down arrow and verify the download ring surrounds a down arrow. Confirm the book stays closed, its reading position stays unchanged and the synced checkmark appears only after verification.
+10. For M2, hold the index response after a successful upload. Confirm the up arrow stays visible and no duplicate upload occurs after restart. Release a complete matching index with metadata still queued. Verify the primary checkmark appears exactly once. Repeat with the [failure cases](doxa-server.md#conformance-checks-before-rollout).

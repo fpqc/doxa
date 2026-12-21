@@ -1,0 +1,140 @@
+openapi: 3.1.0
+info:
+  title: Doxa Cloud Library
+  version: 1.0.0-draft
+  description: One library per HTTPS base URL. See doxa-server.md for consistency and retry rules.
+security:
+  - bearer: []
+paths:
+  /v1/index:
+    get:
+      operationId: readIndex
+      description: Supply at most one of since and cursor. Omit both for a full snapshot.
+      parameters:
+        - {name: since, in: query, schema: {$ref: '#/components/schemas/Revision'}}
+        - {name: cursor, in: query, schema: {type: string, minLength: 1}}
+      responses:
+        '200':
+          description: One page at a fixed watermark. Apply only after next is null.
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/Page'}
+        '410': {description: Cursor or history expired. Start a new full snapshot.}
+        default: {$ref: '#/components/responses/Error'}
+  /v1/books/{id}:
+    parameters:
+      - name: id
+        in: path
+        required: true
+        schema: {$ref: '#/components/schemas/Id'}
+    put:
+      operationId: uploadOriginal
+      parameters:
+        - {$ref: '#/components/parameters/Digest'}
+        - name: Content-Length
+          in: header
+          required: true
+          schema: {type: integer, minimum: 1, format: int64}
+        - name: Doxa-Format
+          in: header
+          required: true
+          schema: {$ref: '#/components/schemas/Format'}
+      requestBody:
+        required: true
+        content:
+          application/octet-stream: {schema: {type: string, format: binary}}
+      responses:
+        '201': {$ref: '#/components/responses/Receipt'}
+        '200': {$ref: '#/components/responses/Receipt'}
+        '409': {description: ID already bound to different content or format}
+        '410': {description: ID retired}
+        '413': {description: Upload limit exceeded}
+        '422': {description: Digest or byte count mismatch}
+        default: {$ref: '#/components/responses/Error'}
+    get:
+      operationId: downloadOriginal
+      responses:
+        '200':
+          description: Exact original bytes
+          content:
+            application/octet-stream: {schema: {type: string, format: binary}}
+        '404': {description: No visible live book}
+        '503': {description: Original temporarily unavailable}
+        default: {$ref: '#/components/responses/Error'}
+    delete:
+      operationId: removeBook
+      parameters:
+        - {$ref: '#/components/parameters/Digest'}
+      responses:
+        '200': {$ref: '#/components/responses/Receipt'}
+        '412': {description: Expected digest differs}
+        default: {$ref: '#/components/responses/Error'}
+components:
+  securitySchemes:
+    bearer: {type: http, scheme: bearer}
+  parameters:
+    Digest:
+      name: Doxa-SHA256
+      in: header
+      required: true
+      schema: {$ref: '#/components/schemas/Sha256'}
+  responses:
+    Receipt:
+      description: Committed revision of the original operation. Refresh the index to confirm.
+      content:
+        application/json:
+          schema: {$ref: '#/components/schemas/Receipt'}
+    Error:
+      description: 400 invalid request, 401 missing or invalid token, 403 forbidden, 404 unknown resource, 5xx server failure
+  schemas:
+    Id: {type: string, format: uuid}
+    Revision: {type: integer, format: int64, minimum: 0}
+    Sha256: {type: string, pattern: '^[0-9a-f]{64}$'}
+    Format: {type: string, pattern: '^[a-z0-9]+$', examples: [epub]}
+    Receipt:
+      type: object
+      required: [libraryId, id, revision]
+      properties:
+        libraryId: {$ref: '#/components/schemas/Id'}
+        id: {$ref: '#/components/schemas/Id'}
+        revision: {$ref: '#/components/schemas/Revision'}
+    Page:
+      type: object
+      required: [libraryId, revision, permissions, maxUploadBytes, entries, next]
+      properties:
+        libraryId: {$ref: '#/components/schemas/Id'}
+        revision: {$ref: '#/components/schemas/Revision'}
+        permissions:
+          type: array
+          uniqueItems: true
+          items: {type: string, enum: [upload, download, delete]}
+        maxUploadBytes: {type: integer, format: int64, minimum: 0}
+        entries:
+          type: array
+          items:
+            oneOf:
+              - {$ref: '#/components/schemas/Book'}
+              - {$ref: '#/components/schemas/Tombstone'}
+        next: {type: [string, 'null'], minLength: 1}
+    Book:
+      type: object
+      required: [id, revision, format, size, sha256, available, metadata]
+      properties:
+        id: {$ref: '#/components/schemas/Id'}
+        revision: {$ref: '#/components/schemas/Revision'}
+        format: {$ref: '#/components/schemas/Format'}
+        size: {type: integer, format: int64, minimum: 1}
+        sha256: {$ref: '#/components/schemas/Sha256'}
+        available: {type: boolean}
+        metadata: {type: string, enum: [queued, ready, failed]}
+        title: {type: string}
+        authors: {type: array, items: {type: string}}
+        deleted: {const: false}
+    Tombstone:
+      type: object
+      additionalProperties: false
+      required: [id, revision, deleted]
+      properties:
+        id: {$ref: '#/components/schemas/Id'}
+        revision: {$ref: '#/components/schemas/Revision'}
+        deleted: {const: true}
