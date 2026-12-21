@@ -19,6 +19,9 @@ import java.util.concurrent.atomic.AtomicInteger
 private val digestName = Regex("[0-9a-f]{64}")
 private const val MAX_METADATA = 32768
 private const val TIMEOUT = 20000
+private const val SHARED_READS = 4
+private const val SINGLE_READS = 256
+private const val SINGLE_WINDOW = 16 * 1024 * 1024
 
 @Serializable
 data class RemoteBook(val id: String, val name: String, val title: String?, val author: String?, val format: String, val size: Long) {
@@ -110,7 +113,7 @@ class SftpConnection internal constructor(
     private val channels = mutableListOf(primaryChannel())
 
     private fun primaryChannel(): SftpFiles = try {
-        newChannel(TIMEOUT)
+        newChannel(TIMEOUT, primary = true)
     } catch (e: Throwable) {
         session.disconnect()
         throw e
@@ -119,12 +122,15 @@ class SftpConnection internal constructor(
     internal val primary: RemoteLibrary get() = channels.first()
     val connected: Boolean get() = session.isConnected && channels.all { it.connected }
 
-    private fun newChannel(timeout: Int): SftpFiles {
+    private fun newChannel(timeout: Int, primary: Boolean = false): SftpFiles {
         val channel = session.openChannel("sftp") as ChannelSftp
         try {
-            // Bound outstanding reads per channel. Set before connect so the receive buffer matches.
-            channel.bulkRequests = 4
+            // The window is negotiated at open and JSch sizes its input pipe at connect.
+            // Reserve the larger buffer only for the reusable primary channel.
+            if (primary) channel.setLocalWindowSizeMax(SINGLE_WINDOW)
+            channel.bulkRequests = if (primary) SINGLE_READS else SHARED_READS
             channel.connect(timeout)
+            if (primary) channel.bulkRequests = SHARED_READS
             channel.cd(folder)
             return SftpFiles(channel, index)
         } catch (e: Throwable) {
@@ -275,7 +281,8 @@ class SftpConnection internal constructor(
                 workers(items.size) { worker, index ->
                     if (lost.get()) return@workers
                     try {
-                        consume(worker, items[index])
+                        if (items.size == 1) worker.singleDownload { consume(worker, items[index]) }
+                        else consume(worker, items[index])
                         completed[index] = true
                     } catch (_: LostDownload) {
                         // Let the other workers finish committing verified files.
@@ -309,6 +316,16 @@ private class LostDownload(cause: Exception) : IOException(cause)
 
 private class SftpFiles(private val channel: ChannelSftp, private val index: RemoteCatalog) : RemoteLibrary {
     val connected: Boolean get() = channel.isConnected
+    // Only called while the batch mutex grants exclusive access to this idle channel.
+    suspend fun singleDownload(block: suspend () -> Unit) {
+        channel.bulkRequests = SINGLE_READS
+        try {
+            block()
+        } finally {
+            channel.bulkRequests = SHARED_READS
+        }
+    }
+
     private val root = "doxa-v1"
     private fun attributes(path: String) = try {
         channel.lstat(path)

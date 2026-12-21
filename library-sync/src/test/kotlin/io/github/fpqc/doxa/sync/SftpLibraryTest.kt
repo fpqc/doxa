@@ -140,6 +140,16 @@ class SftpLibraryTest {
                 }
                 val books = it.catalog()
                 assertEquals(data.keys, books.toSet())
+                val largest = books.maxBy { it.size }
+                val single = temp.newFile()
+                it.transfer(listOf(largest), true) { worker, book ->
+                    assertSame(it.primary, worker)
+                    worker.download(book, single) {}
+                }
+                assertArrayEquals(data.getValue(largest), single.readBytes())
+                assertEquals(1, logins.get())
+                assertEquals(books.toSet(), it.catalog().toSet())
+
                 val dir = root.resolve("doxa-v2/packs").apply { mkdir() }
                 val packed = java.io.ByteArrayOutputStream()
                 val index = java.io.ByteArrayOutputStream()

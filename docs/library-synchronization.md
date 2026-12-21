@@ -204,6 +204,21 @@ SFTP reached 95% of bare SSH payload throughput and completed within 0.41 s of S
 
 Measure a remote-only library row through the first visible reader page on an uncached file. Keep the catalog on screen for both measurements. Cold means the authenticated SSH session expired and the saved connection details remain usable. Warm means the existing session is still alive. The test includes the verified file, on-disk library state and actual paginated reader launch. See the [Pixel procedure](../library-sync/benchmark/README.md#tap-to-readable-on-pixel-8-pro).
 
+Pixel 8 Pro, Libre Debug, Windows SSHD over USB with 50 ms added each way (106 ms median echo RTT). The primary channel now negotiates a 16 MiB receive window and reserves input space for 256 outstanding reads at connect time. Only individual downloads use the deeper queue. The primary input buffer stays allocated while connected. Bulk reads retain depth four and secondary channels keep their original windows.
+
+Each cell shows seconds from tap before and after tuning. One run per condition, with fresh app data and a verified file digest each time. A visible cover counts as the first page. Frame sampling takes about 50–70 ms, so the smallest book shows no clear change. Transfer rates varied between sessions, so cold minus warm includes more than login time.
+
+| EPUB | SSH | Pixel queue IDs | Verified save (s) | First page (s) |
+| --- | --- | --- | ---: | ---: |
+| Gutenberg 53217 (250 kB) | Warm | 1715 → 1731 | 1.643 → 1.671 | 3.517 → 3.580 |
+| Gutenberg 53217 (250 kB) | Cold | 1717 → 1733 | 4.902 → 4.844 | 6.848 → 6.802 |
+| Gutenberg 48105 (2.02 MB) | Warm | 1719 → 1734 | 3.213 → 2.151 | 6.108 → 5.003 |
+| Gutenberg 48105 (2.02 MB) | Cold | 1721 → 1736 | 5.947 → 5.114 | 8.825 → 8.050 |
+| Re:Zero Ex05 (20 MB) | Warm | 1723 → 1737 | 21.375 → 3.092 | 23.500 → 5.262 |
+| Re:Zero Ex05 (20 MB) | Cold | 1725 → 1738 | 25.881 → 5.278 | 27.894 → 7.383 |
+| Re:Zero Arc 7 (194 MB) | Warm | 1727 → 1739 | 188.076 → 8.268 | 192.213 → 12.039 |
+| Re:Zero Arc 7 (194 MB) | Cold | 1729 → 1740 | 213.733 → 11.125 | 217.372 → 14.889 |
+
 **Follow-up for explicit downloads.** Evaluate starting low-priority pagination after a verified EPUB download that does not immediately open the reader. Reuse valid layout-specific caches and let a foreground open take priority. Invalidate stale results when the file, styles, fonts or viewport change. Measure the time from a 90% jump to the correct readable destination immediately after open, then repeat after idle preparation. Record the exact page count and pending pagination queue separately. A visible first page alone does not establish random access readiness.
 
 #### Indexed storage experiment
