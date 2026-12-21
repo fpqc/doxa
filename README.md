@@ -75,8 +75,19 @@ Build either optimized release from the repository root. Both use R8 and resourc
 | OSS release | `./gradlew :app:assembleOssRelease` | `app/build/outputs/renamed-apk/ossRelease/` |
 | OSS offline release | `./gradlew :app:assembleOssReleaseOffline` | `app/build/outputs/renamed-apk/ossReleaseOffline/` |
 | OSS debug | `./gradlew :app:assembleOssDebug` | `app/build/outputs/renamed-apk/ossDebug/` |
+| OSS Fast (local only) | `./gradlew :app:assembleOssFastRelease -x :app:lintVitalOssFastRelease` | `app/build/outputs/renamed-apk/ossFastRelease/` |
 
 Doxa Debug (`io.github.fpqc.doxa.debug`) uses a red DEBUG launcher badge and a separate library. It installs alongside Doxa.
+
+Use Debug for functional checks and debugger sessions. Use **Doxa Fast** (`io.github.fpqc.doxa.fast`, blue FAST badge) for interactive checks of page turns, overview and other gestures. Fast has its own library, uses the local debug signing key and supports shell profiling. It keeps the release ARM libraries and disables debugging, R8 and resource shrinking. The command above skips only Fast's release lint. Never publish either development APK. Verify performance, optimized code and release checks on signed production before shipping.
+
+On a 16 GB Windows host, try this PowerShell command after configuring the Android environment. Kotlin shares Gradle's heap and the worker limit applies only to this invocation.
+
+```powershell
+.\gradlew.bat :app:assembleOssFastRelease --max-workers=2 '-Pkotlin.compiler.execution.strategy=in-process' -x :app:lintVitalOssFastRelease
+```
+
+On the shared Pixel, use the queued Test installation procedure in [AGENTS.md](AGENTS.md). Check the package before each interaction. See the [Fast comparison](benchmarks.md#fast-development-build) for the measured limits.
 
 The [Rolling Curl spline model](shared/src/buildTools/java/GenerateRollingPageSamples.java) is the source of truth for its geometry. Gradle samples the model into `shared/build/generated/rollingPageSamples/` for the reader and shader. Edit the model when changing the curl.
 

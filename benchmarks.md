@@ -45,3 +45,26 @@ Compare the same gesture across builds. The workloads have different frame count
 ## Local Read Aloud
 
 On the first page of the reopened single-file book, the interval from tapping Read Aloud to the first Android English TTS success event for the reader process was 2.42 s on the reference and 2.52 s on the updated build. One trial each. This measures the engine event. We did not record sound at the speaker.
+
+## Fast development build
+
+On 2026-12-21 we compared the ea77f374 reader on a Pixel 8 Pro in Test at 120 Hz. Use Fast for gesture development and confirm results on signed production. Debug includes its default FPS overlay and rendered substantially more frames during the edge-tap test.
+
+Each row covers four batches after warm-up on *War and Peace* from p172/2,097. We checked the rendered page, pagination readiness, stable process and layout, and thermal status 0. Each batch started with a gfxinfo reset. Turns used six alternating edge taps 950 ms apart. Overview used 20 swipes of 626 px over 48 ms with 320 ms pauses, reversing direction each batch. The page can drift between batches. Percentiles are ranges of Android's batch summaries. Memory is median post-batch PSS.
+
+| Gesture | Build | Janky frames | p50 ms | p95 ms | p99 ms | MiB | Queue |
+|---|---|---:|---:|---:|---:|---:|---:|
+| Turns | Debug | 52/1,996 (2.61%) | 7–8 | 14–16 | 24–32 | 336 | #1908 |
+| Turns | Fast | 24/1,179 (2.04%) | 7–10 | 12–17 | 21–25 | 259 | #1897 |
+| Turns | Production | 24/1,180 (2.03%) | 8–10 | 14–19 | 19–25 | 218 | #1882 |
+| Overview | Debug | 45/4,940 (0.91%) | 6–8 | 13–14 | 16–23 | 308 | #1914 |
+| Overview | Fast | 11/5,055 (0.22%) | 5–6 | 11 | 14–15 | 249 | #1898 |
+| Overview | Production | 7/5,215 (0.13%) | 5 | 10 | 12–14 | 227 | #1883 |
+
+These are development comparisons under existing Android compilation states. We did not force identical ART compilation, test vertical scrolling or establish statistical equivalence. The timed Fast APK preceded the launcher badge and shell profiling manifest. The final APK opened the book and the launcher showed the blue FAST badge (#1918 and #1920). Both Fast APKs contained the same native libraries as production.
+
+### Windows build measurements
+
+On a 16 GB host the first Fast assembly took 8m47s with existing native outputs. Three successive edits to a temporary Kotlin function took 34–36s in Fast and 18–19s in Debug. The retained production build of ea77f374 took 7m07s including 5m47s in R8 on a different edit. No clean build or matched production edit was run.
+
+A second Fast trial using a string-returning function took 35/31/32s with the usual daemons and 32/29/26s with two workers and Kotlin in process. The latter started with a fresh daemon. Each series excludes its initial build. Median Java private working set after each edit fell from 5,084 to 3,328 MiB. Median system-wide page input fell from 489 to 57 MiB per build, including mapped files. Page output varied from 0–383 and 11–870 MiB respectively. Daemon age and other workloads can affect both. Use the [local command](README.md#android-release) as an option on memory-constrained hosts.
