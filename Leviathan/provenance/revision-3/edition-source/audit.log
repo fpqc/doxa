@@ -1,9 +1,0 @@
-R3 release check 3.13.7
-word-diff.tsv 43514 edits independently reversed
-revision-diff.tsv 38114 edits independently reversed
-Lexical flags Counter({'possible boundary to inspect': 835, 'lexical or prosodic ambiguity': 42})
-Corrections Counter({'accepted': 21, 'deferred': 5})
-Navigation labels 671
-Verb counts [('doeth', 1), ('heareth', 6), ('hath', 446), ('doth', 69), ('saith', 148)]
-Summary sample Liberty, what
-SHA256 a3f7df49f50618037f6c0654924655a068970998f8fb424694cb7646befaa180

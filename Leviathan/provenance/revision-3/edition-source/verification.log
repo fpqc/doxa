@@ -1,3 +1,0 @@
-Regression cases passed: 30
-Lexical groups 459 correction decisions 26 review candidates 877 Counter({'ORTH': 263, 'ORTH-C': 109, 'ABBR': 58, 'COMP': 23, 'CORR': 6})
-Verified 726 links and 671 summaries
