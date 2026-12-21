@@ -185,7 +185,12 @@ internal class DirectLocalTtsPlayer(
         val engine = tts ?: return
         val preferred = if (listen) loadListenNativeVoice(appContext) else loadNativeVoice(appContext)
         if (!shouldResolveNativeTtsVoice(preferred, BuildConfig.IS_OFFLINE)) {
-            engine.defaultVoice?.let { engine.voice = it }
+            engine.defaultVoice?.let {
+                engine.voice = it
+                if (BuildConfig.DEBUG) Timber.tag(TTS_LOCAL_SPEAK_DIAG_TAG).d(
+                    "voice-applied matched=${engine.voice?.name == it.name} default=true"
+                )
+            }
             return
         }
         val voice = resolveNativeTtsVoiceForBuild(

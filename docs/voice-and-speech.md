@@ -12,7 +12,7 @@ Each row offers a choice for the same job. The list comes from your selected And
 
 **Google speech** exposes language defaults and individual variants. A row such as *aua · English (Australia) · On device* identifies a variant by its engine code. The matching network option can have the same code. **Language default** lets Google choose within that locale. **System Default Voice** follows Android across languages and engines. **Download needed** means the engine reports that local voice data is missing. A network entry can also require data setup.
 
-In a Pixel 8 Pro Test comparison, Google returned 634 entries including 68 English entries. TTS Server Android 0.9 returned two entries with the same US English locale. One was its default and one a named profile. The count depends on the installation. The comparison enumerated voices without playing samples or changing the default engine.
+In a Pixel 8 Pro Test comparison, Google returned 634 entries including 68 English entries. TTS Server Android 0.9 returned two entries with the same US English locale. One was its default and one a named profile. The count depends on the installation. Google reported 189 network entries and nine installed US English local variants. Both TTS Server entries required a connection. In live tests switching between Read and System Default Voice, the server reported no advancing word position. In that case, switching voices or resuming can repeat the current sentence or paragraph.
 
 | Control | Effect |
 | --- | --- |

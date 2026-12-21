@@ -11,6 +11,8 @@ Validated with LiveVoiceTest on Pixel 8 Pro Test using two installed Google US E
 - Sync on (1857) continued at character 10. Opening the controls holds speech, so the active switch used the service command with controls hidden. The paused switch used the picker. Dismissing the controller kept the reader paused at 22 and Play restarted at 22.
 - Sync off (1858) continued at character 153. Both changes used the picker. Pause and explicit resume both reported 174.
 
+With TTS Server Android as the system engine, use `-e liveVoice server`. Pixel Test 1860 (Sync on) and 1861 (off) switched from Read to the system default and back while paused. Both stayed in the same speech unit and waited for Play. The engine reported no advancing word position during these runs, so both restarts began at offset zero. These selections may resolve to the same narrator.
+
 ## EPUB bookmark markers
 
 The overview packs pip centers at 5 dp and independent 48 dp bookmark targets above the track. Show up to three, four or five ribbons depending on screen width, keeping the return thumbnail clear. The 14 by 18 dp solid ribbons point toward the track. Seek within 15 dp to snap to a marked position. Drag the thumb 13 dp to begin scrubbing.

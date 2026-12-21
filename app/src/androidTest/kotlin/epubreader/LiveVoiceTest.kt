@@ -31,11 +31,25 @@ class LiveVoiceTest {
     private val context = instrumentation.targetContext
     private fun report(line: String) = instrumentation.sendStatus(2, Bundle().apply { putString("stream", line + "\n") })
 
-    private fun voices(): List<String> {
+    private val server = InstrumentationRegistry.getArguments().getString("liveVoice") == "server"
+    private var serverLabel = ""
+
+    private fun voices(): List<String?> {
         val ready = CountDownLatch(1)
         val engine = TextToSpeech(context) { if (it == TextToSpeech.SUCCESS) ready.countDown() }
         try {
             check(ready.await(15, TimeUnit.SECONDS))
+            val catalog = engine.voices
+            report("engine=${engine.defaultEngine} total=${catalog.size} English=${catalog.count { it.locale.language == "en" }} network=${catalog.count { it.isNetworkConnectionRequired }}")
+            if (server) {
+                check(engine.defaultEngine == "com.github.jing332.tts_server_android")
+                check(engine.defaultVoice?.name == SERVER_DEFAULT_ALIAS)
+                val profile = catalog.first { it.name != SERVER_DEFAULT_ALIAS && it.locale == Locale.US && it.isNetworkConnectionRequired }
+                serverLabel = deviceVoiceLabel(profile.locale.displayName, deviceVoiceVariant(profile.name, profile.features.orEmpty()),
+                    context.getString(R.string.voice_requires_network))
+                report("default=${engine.defaultVoice?.name} profile=$serverLabel")
+                return listOf(profile.name, null)
+            }
             check(engine.defaultEngine == "com.google.android.tts")
             val ids = engine.voices.filter { it.locale == Locale.US && !it.isNetworkConnectionRequired &&
                 it.name.endsWith("-local") && "notInstalled" !in it.features.orEmpty()
@@ -71,7 +85,7 @@ class LiveVoiceTest {
     }
 
     @Test fun switchDuringSpeechAndPause() {
-        org.junit.Assume.assumeTrue(InstrumentationRegistry.getArguments().getString("liveVoice") == "yes")
+        org.junit.Assume.assumeTrue(InstrumentationRegistry.getArguments().getString("liveVoice") in listOf("yes", "server"))
         val sync = InstrumentationRegistry.getArguments().getString("pageSync") != "off"
         report("Sync=$sync")
         val names = voices()
@@ -123,24 +137,27 @@ class LiveVoiceTest {
             button(R.string.action_read_aloud)[0].performClick()
             ui.waitForIdle()
             waitFor("running") { state().isPlaying && state().currentText?.contains("river") == true &&
-                state().currentWordStartOffset > state().startOffsetInSource + 8 }
+                (server || state().currentWordStartOffset > state().startOffsetInSource + 8) }
+            if (server) Thread.sleep(2200)
             check(loadReadAloudSync(context) == sync)
             val first = sample("before switch")
-            fun pick(name: String) {
+            fun pick(name: String?) {
                 ui.waitUntil(6000) { button(R.string.menu_tts_settings).fetchSemanticsNodes().isNotEmpty() }
                 button(R.string.menu_tts_settings)[0].performClick()
-                val label = deviceVoiceLabel(Locale.US.displayName, deviceVoiceVariant(name, emptySet()),
+                val label = if (name == null) context.getString(R.string.tts_system_default_voice)
+                    else if (server) serverLabel
+                    else deviceVoiceLabel(Locale.US.displayName, deviceVoiceVariant(name, emptySet()),
                     context.getString(R.string.voice_on_device))
                 val list = hasScrollToIndexAction() and hasAnyDescendant(hasContentDescription(context.getString(R.string.tts_play_sample)))
                 ui.waitUntil(12000) { ui.onAllNodes(list).fetchSemanticsNodes().isNotEmpty() }
-                ui.onAllNodes(list)[0].performScrollToNode(hasText(label))
+                if (name != null) ui.onAllNodes(list)[0].performScrollToNode(hasText(label))
                 ui.onNodeWithText(label).performClick()
                 check(loadNativeVoice(context) == name)
                 androidx.test.espresso.Espresso.pressBack()
                 ui.waitUntil(5000) { ui.onAllNodes(list).fetchSemanticsNodes().isEmpty() }
                 ui.waitForIdle()
             }
-            fun select(name: String) {
+            fun select(name: String?) {
                 ui.runOnIdle {
                     saveNativeVoice(context, name)
                     tts.changeDeviceVoice()
@@ -155,7 +172,7 @@ class LiveVoiceTest {
                 pick(names[1])
             }
             Thread.sleep(1000)
-            waitFor("new voice") { state().isPlaying && state().currentWordStartOffset > first.currentWordStartOffset }
+            waitFor("new voice") { state().isPlaying && (server || state().currentWordStartOffset > first.currentWordStartOffset) }
             val second = sample("before pause")
             check(second.sourceCfi == first.sourceCfi && second.currentChunkIndex == first.currentChunkIndex)
             ui.runOnIdle { tts.pause() }
@@ -182,7 +199,7 @@ class LiveVoiceTest {
                 ui.waitUntil(6000) { button(R.string.content_desc_play_pause).fetchSemanticsNodes().isNotEmpty() }
             }
             button(R.string.content_desc_play_pause)[0].performClick()
-            waitFor("resumed") { state().isPlaying && state().currentWordStartOffset > held.currentWordStartOffset }
+            waitFor("resumed") { state().isPlaying && (server || state().currentWordStartOffset > held.currentWordStartOffset) }
             check(state().currentChunkIndex == held.currentChunkIndex && state().sourceCfi == held.sourceCfi)
             check(loadReadAloudSync(context) == sync)
         } finally {
