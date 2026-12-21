@@ -94,6 +94,24 @@ Pixel 8 Pro Test #1990, *War and Peace* p1148/2,097, 120 Hz, settled pagination,
 
 All four first frames revisited multiple slots before fresh paragraph measurement. On tap one the first fresh measure ran in lazy prefetch. On taps two through four it ran inside 13.5, 15.9 and 19.8 ms measure/layout passes. Those passes composed page 1147 on the backward turns and 1150 on the forward turn (one-based), one beyond the destination. This separates three costs that an optimization limited to paragraph measurement would leave partly or entirely intact. The touch totals include Compose dispatch and any scheduling delays. Debug instrumentation and the different passage preclude direct comparison with Fast. Restored the starting page and refresh setting, then verified the original Debug APK by SHA-256 (#1991).
 
+### Rolling paragraph layout cache in Debug
+
+Starting at 41c808f6, shared a 64-entry Compose TextMeasurer across ordinary paginated paragraphs, including nested flex children. Each measured result provided both drawing and hit-test geometry. Overview, vertical reading, URL paragraphs, highlighted paragraphs, note badges and ruby stayed on the existing path. Pager prefetch and visits warmed the cache. This experiment did not retain layouts from initial pagination or measure sustained turns into unread text.
+
+Pixel 8 Pro Test, 120 Hz, *War and Peace* p1148/2,097, settled pagination, thermal status zero, battery saver off. Six alternating warm-up taps, a screenshot pair, then four batches of six alternating taps with a gfxinfo reset per batch. Read frame history after **each tap** because two Debug turns exceeded 120 entries (#1993 excluded). First frame uses the first frame of the latest sustained animation after a 100 ms gap. Times start at intended vsync. Total jank uses the app summary for all frames in each batch.
+
+| Debug | Request | Median first frame | Late first frames | Janky frames | Batch p99 |
+|---|---:|---:|---:|---:|---:|
+| Original | #1994 | 24.54 ms | 18/24 | 34/1,989 | 22–30 ms |
+| Cache with probes | #1999 | 26.23 ms | 24/24 | 49/1,987 | 25–28 ms |
+| Cache without probes | #2002 | 25.38 ms | 23/24 | 50/1,982 | 25–31 ms |
+
+The initial eligibility filter (#1996) missed this passage entirely. With expanded coverage (#1999), all 156 first layouts of newly mounted paragraphs during the 24 taps returned previously observed MultiParagraph identities. Median lookup time was 0.053 ms. Reuse worked, yet the clean build showed no overall improvement. The sample is too small to establish a systematic regression. Removed the prototype.
+
+The central 90% of reading screenshots (p1148, p1149 and back) matched pixel for pixel on both variants. Overview screenshots (#1995, #2000) matched across the thumbnail strip, page number, selection of p1149, return and reopening overview. No flings. The instrumented cache passed 39 focused unit tests and seven Pixel tests (#2001), including pixel equality on remount, selection by long press, visible highlight and tap, internal link callback, overview reflow and restored hit testing. These are targeted checks on static states.
+
+**Touch variance.** In #1996, summed Activity dispatch for DOWN and UP ranged from 6.25 to 35.57 ms across 24 injected taps. Main-thread CPU time ranged from 6.14 to 34.04 ms. The median elapsed minus CPU time was 0.84 ms (max 1.87 ms). DOWN alone varied from 3.46 to 26.03 ms. The active cache showed similar variation (#1999). A separate scheduler trace (#1998) found seven DOWN events starting Compose touch handling on CPUs 0–3, taking about 14–20 ms to the first trace end, and one starting on CPU 8 taking about 4 ms. Core placement and frequency are plausible contributors. The trace cannot establish causality or predict physical touch performance. Next isolate work done before the reader knows the gesture is a tap.
+
 ## Inverse curl mapping experiment
 
 On 2026-12-21 we tested a per-frame, one-row texture of material-column bounds on Doxa Fast. The shader retained the original perspective interpolation, shading and a fallback search for rounding discrepancies. The prototype allocated a bitmap and sampler per frame. We kept the original renderer after the test.
