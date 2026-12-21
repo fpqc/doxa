@@ -129,6 +129,19 @@ In #1679, a direct tar transfer took 52.737 s. The 500 catalog saves occupied 24
 
 Windows reported USB High Speed with SuperSpeed capability. #1681 and #1682 sent 122,735,993 deterministic bytes from RAM directly through the USB tunnel with no simulated delay or bandwidth cap. The standalone phone sink hashed the bytes without creating books. TCP took 4.792 s for payload (4.801 s overall) and bare JSch took 4.358 s (4.656 s overall). Both digests matched. The tests establish headroom on this cable. They are single samples, not a comparison of encryption costs.
 
+#### Batched download persistence
+
+Doxa commits up to 32 verified downloads per Room insert and catalog save. Opening a book flushes immediately. The coordinator drains the final partial batch even on a transfer error or cancellation. A concurrent local import keeps its row and reading state. Only newly inserted IDs receive verification marks. Room and preferences remain separate commits. Process death before a flush can leave unregistered files, and interruption between commits can leave unverified rows.
+
+Pixel 8 Pro Test, Libre Debug, same 500 Gutenberg books (122,735,993 bytes), uncapped tar over SSH, 50 ms added in each direction. Room ran in memory and files and preferences used app-private internal storage.
+
+| Run | Catalog discovery | Transfer | Total | Catalog saves |
+| --- | ---: | ---: | ---: | ---: |
+| #1676 per book | 5.151 s | 54.379 s | 59.530 s | 500 |
+| #1685 batched | 5.049 s | 28.541 s | 33.590 s | 16 |
+
+The repeat measured 103.28 ms median proxy RTT, one login, 500 verified hashes and thermal status zero. Transfer was 1.91× faster in this pair of runs. Catalog saves took 1.777 s including 0.266 s in preference commits. Room calls took 1.165 s. The test also verified a conflicting insert preserved the original title while a new row succeeded outside the timed interval. Exclude #1684 because SSH timed out waiting for window space after 81,735,680 tar bytes and recovered over ordinary SFTP. The intermittent stall remains unresolved.
+
 #### Indexed storage experiment
 
 The read-only experiment stores one raw immutable blob and a 24,000-byte index. Each record is a 32-byte content digest, big-endian 64-bit offset and 64-bit length. The SHA-256 of the index names both files. Validate offsets against the blob size and coalesce adjacent requested entries. Verify each book against the catalog before publication. The experiment assumes a single pack and does not replace loose objects or implement writer coordination or reclamation.

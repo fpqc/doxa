@@ -21,6 +21,8 @@
 package io.github.fpqc.doxa.data
 
 import androidx.room.Dao
+import androidx.room.Insert
+import androidx.room.OnConflictStrategy
 import androidx.room.Query
 import androidx.room.Transaction
 import androidx.room.Upsert
@@ -48,6 +50,9 @@ data class LibraryRepairRow(
 interface RecentFileDao {
     @Upsert
     suspend fun insertOrUpdateFile(file: RecentFileEntity)
+
+    @Insert(onConflict = OnConflictStrategy.IGNORE)
+    suspend fun insertDownloads(files: List<RecentFileEntity>): List<Long>
 
     @Upsert
     suspend fun insertOrUpdateFiles(files: List<RecentFileEntity>)

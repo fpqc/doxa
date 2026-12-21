@@ -21,6 +21,8 @@ interface AndroidBookStore {
      */
     suspend fun getAllBookIdsForMaintenance(): Set<String>
     suspend fun addRecentFile(item: RecentFileItem)
+    /** Return only newly inserted IDs. A concurrent local import always wins. */
+    suspend fun insertDownloads(items: List<RecentFileItem>): Set<String>
     suspend fun addRecentFiles(items: List<RecentFileItem>)
     suspend fun updateUserEditableMetadata(
         bookId: String,

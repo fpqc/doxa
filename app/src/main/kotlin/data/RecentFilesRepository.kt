@@ -1424,6 +1424,11 @@ class RecentFilesRepository(
         }
     }
 
+    override suspend fun insertDownloads(items: List<RecentFileItem>): Set<String> = withContext(Dispatchers.IO) {
+        val rows = recentFileDao.insertDownloads(items.map { it.toRecentFileEntity() })
+        items.indices.filter { rows[it] != -1L }.mapTo(hashSetOf()) { items[it].bookId }
+    }
+
     override suspend fun addRecentFiles(items: List<RecentFileItem>) = withContext(Dispatchers.IO) {
         if (items.isEmpty()) return@withContext
         items.chunked(900).forEach { chunk ->

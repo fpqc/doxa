@@ -288,6 +288,33 @@ internal class LibrarySftp(
         val server = session(catalog.value.destination, checkNotNull(password))
         val items = books.distinctBy { it.bookId }
         val commits = Mutex()
+        val pendingDownloads = mutableListOf<RecentFileItem>()
+        // Called under commits, or after all workers have stopped. Keep partial successes on failure.
+        suspend fun flushDownloads() {
+            if (pendingDownloads.isEmpty()) return
+            val batch = pendingDownloads.toList()
+            pendingDownloads.clear()
+            val inserted = try {
+                store.insertDownloads(batch)
+            } catch (e: Exception) {
+                for (row in batch) {
+                    if (store.getFileByBookId(row.bookId)?.uriString != row.uriString) {
+                        java.io.File(requireNotNull(row.getUri()?.path)).delete()
+                    }
+                }
+                throw e
+            }
+            for (row in batch) {
+                if (row.bookId !in inserted) java.io.File(requireNotNull(row.getUri()?.path)).delete()
+            }
+            if (inserted.isNotEmpty()) {
+                val latest = catalog.value
+                save(latest.copy(verified = latest.verified + inserted.associateWith { latest.books.getValue(it).id }))
+                inserted.forEach { progress.remove(it) }
+            }
+            check(inserted.size == batch.size) { "A local book already exists" }
+        }
+
         suspend fun process(library: RemoteLibrary, item: RecentFileItem) {
             val id = item.bookId
             progress[id] = 0f
@@ -320,25 +347,23 @@ internal class LibrarySftp(
             } else {
                 val book = current.books.getValue(id)
                 val file = BookImporter(context).createBookFile(UUID.randomUUID().toString() + "." + item.type.name.lowercase())
-                check(store.getFileByBookId(id) == null)
                 library.download(book, file) { onProgress(it, book.size) }
-                withContext(NonCancellable) {
-                    val local = item.copy(uriString = file.toUri().toString(), isAvailable = true,
-                        dateAddedTimestamp = System.currentTimeMillis(), fileContentModifiedTimestamp = file.lastModified())
-                    try {
-                        check(store.getFileByBookId(id) == null)
-                        store.addRecentFile(local)
-                    } finally {
-                        if (store.getFileByBookId(id)?.uriString != local.uriString) file.delete()
+                val local = item.copy(uriString = file.toUri().toString(), isAvailable = true,
+                    dateAddedTimestamp = System.currentTimeMillis(), fileContentModifiedTimestamp = file.lastModified())
+                withContext(NonCancellable + Dispatchers.Main.immediate) {
+                    commits.withLock {
+                        pendingDownloads.add(local)
+                        if (read || pendingDownloads.size >= DOWNLOAD_BATCH_SIZE) flushDownloads()
                     }
+                    if (read) open(local)
                 }
-                book
+                return
             }
             // Merge against the latest committed catalog, even if a sibling transfer fails.
             withContext(NonCancellable + Dispatchers.Main.immediate) {
                 commits.withLock {
                     val latest = catalog.value
-                    val rowKey = if (item.isAvailable) server.rowKeys()[remote.id] ?: remote.id else id
+                    val rowKey = server.rowKeys()[remote.id] ?: remote.id
                     save(latest.copy(libraryId = server.libraryId, legacy = server.legacy, books = latest.books + (rowKey to remote),
                         verified = latest.verified + (id to remote.id)))
                 }
@@ -350,11 +375,17 @@ internal class LibrarySftp(
         }
         val downloads = items.none { it.isAvailable }
         val state = catalog.value
-        usedArchive = if (downloads && items.size > 1 && state.bulkDownload != BulkDownload.SFTP) {
-            server.downloadBatch(items, items.map { state.books.getValue(it.bookId) }, state.bulkDownload, ::process)
-        } else {
-            server.transfer(items, downloads, ::process)
-            false
+        try {
+            usedArchive = if (downloads && items.size > 1 && state.bulkDownload != BulkDownload.SFTP) {
+                server.downloadBatch(items, items.map { state.books.getValue(it.bookId) }, state.bulkDownload, ::process)
+            } else {
+                server.transfer(items, downloads, ::process)
+                false
+            }
+        } finally {
+            withContext(NonCancellable) { flushDownloads() }
         }
     }
 }
+
+internal const val DOWNLOAD_BATCH_SIZE = 32

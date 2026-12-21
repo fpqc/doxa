@@ -80,6 +80,10 @@ class LibrarySftpBenchmark {
         val store = RecentFilesRepository(context, db)
         val scope = CoroutineScope(SupervisorJob() + Dispatchers.Main.immediate)
         val timedStore = object : AndroidBookStore by store {
+            override suspend fun insertDownloads(items: List<RecentFileItem>): Set<String> {
+                val start = System.nanoTime()
+                return store.insertDownloads(items).also { dbNanos.addAndGet(System.nanoTime() - start) }
+            }
             override suspend fun addRecentFile(item: RecentFileItem) {
                 val start = System.nanoTime()
                 store.addRecentFile(item)
@@ -140,6 +144,7 @@ class LibrarySftpBenchmark {
                 val transferMs = measure { sync.request(batch) }
                 report("thermalPeak=$thermalPeak saves=${writes.get()} catalogSaveMs=${catalogNanos.get()/1000000} " +
                     "commitMs=${commitNanos.get()/1000000} dbMs=${dbNanos.get()/1000000}")
+                assertEquals(((count + DOWNLOAD_BATCH_SIZE - 1) / DOWNLOAD_BATCH_SIZE).toLong(), writes.get())
                 assertEquals(mode != BulkDownload.SFTP, sync.usedArchive)
                 report("mode=$mode")
                 assertEquals(rows.keys, sync.catalog.value.syncedIds())
@@ -162,6 +167,11 @@ class LibrarySftpBenchmark {
                     assertEquals(id, hash.digest().hexDigest())
                 }
                 assertEquals(500, root.resolve("books").listFiles()!!.size)
+                // Outside the timed interval, simulate a competing import and a fresh row together.
+                val existing = requireNotNull(store.getFileByBookId(expected.first()))
+                val fresh = existing.copy(bookId = "fresh")
+                assertEquals(setOf("fresh"), store.insertDownloads(listOf(existing.copy(title = "collision"), fresh)))
+                assertEquals(existing.title, store.getFileByBookId(existing.bookId)?.title)
                 report("transferMs=$transferMs bytes=$bytes verified=${expected.size}")
             } finally {
                 scope.coroutineContext.job.cancelAndJoin()
