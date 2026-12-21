@@ -1,0 +1,49 @@
+WEBVTT
+
+00:00:00.000 --> 00:00:06.000
+Open More, then Library settings and Cloud Library.
+
+00:00:07.500 --> 00:00:13.500
+Choose Add cloud library and enter the SFTP server address.
+
+00:00:14.500 --> 00:00:20.500
+Enter the port, username and folder on the server.
+
+00:00:22.200 --> 00:00:26.200
+Check the server fingerprint. Choose a password or an SSH key.
+
+00:00:27.200 --> 00:00:32.200
+Sign in as doxa-tan on the disposable test server.
+
+00:00:35.100 --> 00:00:39.800
+Long-press a book and select the other two.
+
+00:00:40.300 --> 00:00:45.300
+Upload all three books to the Cloud Library.
+
+00:00:54.300 --> 00:00:59.800
+A checkmark means both copies have been verified.
+
+00:01:04.440 --> 00:01:09.440
+Choose Remove downloads to free space on this device.
+
+00:01:12.440 --> 00:01:16.440
+The books remain in the cloud.
+
+00:01:20.170 --> 00:01:26.170
+Select all three again and choose Download.
+
+00:01:29.170 --> 00:01:34.170
+All three downloaded files match the originals.
+
+00:01:38.040 --> 00:01:42.040
+Swipe up on the action drawer to reveal Permanently delete.
+
+00:01:44.140 --> 00:01:48.140
+Check which copies and reading data will be deleted.
+
+00:01:51.240 --> 00:01:56.240
+Doxa removes the books from this device and the SFTP library.
+
+00:02:04.310 --> 00:02:07.210
+The test library is empty.

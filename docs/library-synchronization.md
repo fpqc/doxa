@@ -2,6 +2,8 @@
 
 Android uses the `:cloud-library` module and `io.github.fpqc.doxa.cloudlibrary` package. The rename preserves the existing SFTP layout, connection settings and catalog format.
 
+[Watch the 2 min 7 s Pixel demo](demos/cloud-library.mp4) · [English captions](demos/cloud-library.vtt) · [Screenshot gallery](demos/cloud-library/README.md)
+
 ## Delivery
 
 1. Android targets. **doxa-oss** stays the default. **doxa-libre** has its own application ID and excludes the OSS sources. Both use the free feature policy. The shared legacy cloud adapter is inert. Both debug manifests, resource sets, generated edition IDs and the architecture gate passed.
