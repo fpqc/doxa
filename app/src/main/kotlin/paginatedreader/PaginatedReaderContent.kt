@@ -281,6 +281,7 @@ internal fun PaginatedReaderContent(
     pageTextureBitmap: ImageBitmap? = null,
     pageTextureAlpha: Float = 0f
 ) {
+    val taps = rememberEbookTaps(onTap)
     val coroutineScope = rememberCoroutineScope()
     val density = LocalDensity.current
     val pageViewConfiguration = LocalViewConfiguration.current
@@ -618,7 +619,7 @@ internal fun PaginatedReaderContent(
             val tap = spreadTap.resolve(offset, latestTwoPageSpread.value)
             Timber.tag(TAG_PAGINATED_LINK_DIAG).d("page_general_tap page=$bookPageIndex position=$tap")
             activeSelection = null
-            onTap(tap)
+            taps.tap(tap)
         }
         val latestGeneralTap = rememberUpdatedState(onGeneralTapCallback)
         val onLinkClickCallback: (String) -> Unit = { href ->
@@ -2022,6 +2023,7 @@ internal fun PaginatedReaderContent(
                     )
                     val faces = remember(pagerState) { SpreadFaces() }
                     EpubOverviewPager(
+                        taps = taps,
                         state = pagerState,
                         modifier = Modifier.fillMaxSize().onGloballyPositioned { coords ->
                             pagerWindowBounds =
@@ -2094,7 +2096,7 @@ internal fun PaginatedReaderContent(
                                     if (index > 0) {
                                         SpreadGutter(spreadGutterDp, reading) {
                                             activeSelection = null
-                                            onTap(null)
+                                            taps.tap(null)
                                         }
                                     }
                                     key(bookPage) {

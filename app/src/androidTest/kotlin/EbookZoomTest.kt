@@ -1,5 +1,6 @@
 package io.github.fpqc.doxa.paginatedreader
 
+import androidx.compose.foundation.gestures.detectTapGestures
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.lazy.LazyColumn
@@ -9,10 +10,13 @@ import androidx.compose.foundation.pager.PagerState
 import androidx.compose.foundation.pager.rememberPagerState
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.layout.LayoutCoordinates
 import androidx.compose.ui.layout.onGloballyPositioned
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.test.junit4.createComposeRule
+import androidx.compose.ui.test.click
+import androidx.compose.ui.test.doubleClick
 import androidx.compose.ui.test.onNodeWithTag
 import androidx.compose.ui.test.performTouchInput
 import androidx.compose.ui.test.swipeLeft
@@ -29,14 +33,18 @@ class EbookZoomTest {
     private lateinit var first: LayoutCoordinates
     private val reader get() = compose.onNodeWithTag("reader")
 
+    private var ordinaryTaps = 0
+
     private fun show(reverse: Boolean = false) {
         compose.setContent {
+            val taps = rememberEbookTaps { ordinaryTaps++ }
             pager = rememberPagerState { 2 }
             EpubOverviewPager(
                 pager, Modifier.fillMaxSize().testTag("reader"), reverse,
-                bookmarkCorner = {}, onSelect = null, animationMillis = 0
+                bookmarkCorner = {}, onSelect = null, animationMillis = 0, taps = taps
             ) { index, _ ->
-                Box(Modifier.fillMaxSize().onGloballyPositioned { if (index == 0) first = it })
+                Box(Modifier.fillMaxSize().onGloballyPositioned { if (index == 0) first = it }
+                    .pointerInput(taps) { detectTapGestures(onTap = taps::tap) })
             }
         }
     }
@@ -59,6 +67,30 @@ class EbookZoomTest {
             val dx = first.localToRoot(Offset(100f, 0f)) - first.localToRoot(Offset.Zero)
             assertEquals(scale, dx.x / 100f, 0.01f)
         }
+    }
+
+    @Test fun doubleTapZoomsBothWaysWithoutOpeningControls() {
+        show()
+        reader.performTouchInput { doubleClick(center) }
+        checkPage(0, 2.5f)
+        reader.performTouchInput { doubleClick(center) }
+        checkPage(0)
+        pinch(.1f, .4f)
+        reader.performTouchInput { doubleClick(center) }
+        checkPage(0)
+        assertEquals(0, ordinaryTaps)
+    }
+
+    @Test fun onlySingleCenterTapWaitsForDoubleTap() {
+        show()
+        compose.mainClock.autoAdvance = false
+        reader.performTouchInput { click(center.copy(x = width * .1f)) }
+        compose.runOnIdle { assertEquals(1, ordinaryTaps) }
+        reader.performTouchInput { click(center) }
+        compose.mainClock.advanceTimeBy(150)
+        compose.runOnIdle { assertEquals(1, ordinaryTaps) }
+        compose.mainClock.advanceTimeBy(200)
+        compose.runOnIdle { assertEquals(2, ordinaryTaps) }
     }
 
     @Test fun panThenTurnAndReturnAtNormalSize() {

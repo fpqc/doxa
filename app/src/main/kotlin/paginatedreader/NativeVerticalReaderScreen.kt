@@ -511,6 +511,7 @@ internal fun NativeVerticalReaderScreen(
             }
         }
 
+        val taps = rememberEbookTaps(onTap)
         val listState = rememberLazyListState()
         val blockLayoutMap = remember(paginator) { ReactiveBlockMap() }
         val interruptSearch by rememberUpdatedState(onSearchDrag)
@@ -1135,8 +1136,7 @@ internal fun NativeVerticalReaderScreen(
                 val chapterBoundaryGap = 44.dp * verticalMarginMultiplier.coerceIn(0.75f, 2.5f)
                 LazyColumn(
                     state = listState,
-                    modifier = Modifier.fillMaxSize()
-                        .verticalEbookZoom(listState)
+                    modifier = Modifier.fillMaxSize().verticalEbookZoom(listState, taps)
                         .nestedScroll(speechScrollConnection)
                         .sharedAcceleratedLazyWheelScroll(listState),
                     contentPadding = PaddingValues(top = verticalPadding, bottom = verticalPadding)
@@ -1149,7 +1149,7 @@ internal fun NativeVerticalReaderScreen(
                         val block = item.block
                         val onGeneralTapCallback: (Offset) -> Unit = { offset ->
                             activeSelection = null
-                            onTap(offset)
+                            taps.tap(offset)
                         }
                         val onLinkClickCallback: (String) -> Unit = { href ->
                             if (href.isReaderExternalHref()) {

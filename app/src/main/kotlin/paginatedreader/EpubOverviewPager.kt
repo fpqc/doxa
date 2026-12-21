@@ -42,6 +42,7 @@ internal fun EpubOverviewPager(
     bookmarkCorner: @Composable (Int) -> Unit,
     onSelect: ((Int) -> Unit)?,
     animationMillis: Int,
+    taps: EbookTaps? = null,
     page: @Composable (index: Int, reading: Boolean) -> Unit,
 ) {
     val progress by animateFloatAsState(
@@ -106,7 +107,7 @@ internal fun EpubOverviewPager(
                 }.then(captureOverviewPage(index))
             }
             val zoomable = reading && slot == state.settledPage && pageForSlot == null
-            val zoomFrame = frame.ebookZoom(zoomable) { dx ->
+            val zoomFrame = frame.ebookZoom(zoomable, taps = taps) { dx ->
                 val target = slot + if ((dx > 0) == forwardToRight) 1 else -1
                 if (target in 0 until state.pageCount && !state.isScrollInProgress) {
                     scope.launch { state.animateScrollToPage(target) }

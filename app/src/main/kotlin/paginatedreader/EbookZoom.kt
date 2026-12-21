@@ -1,5 +1,7 @@
 package io.github.fpqc.doxa.paginatedreader
 
+import androidx.compose.animation.core.animate
+import androidx.compose.animation.core.tween
 import androidx.compose.foundation.gestures.animateScrollBy
 import androidx.compose.foundation.lazy.LazyListState
 import androidx.compose.foundation.gestures.awaitEachGesture
@@ -23,12 +25,13 @@ import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.input.pointer.PointerEventPass
 import androidx.compose.ui.input.pointer.pointerInput
 import kotlin.math.abs
+import kotlinx.coroutines.Job
 import kotlinx.coroutines.launch
 
 @Composable
-internal fun Modifier.verticalEbookZoom(list: LazyListState): Modifier {
+internal fun Modifier.verticalEbookZoom(list: LazyListState, taps: EbookTaps? = null): Modifier {
     val scope = rememberCoroutineScope()
-    return ebookZoom(!list.isScrollInProgress, vertical = true) { dy ->
+    return ebookZoom(!list.isScrollInProgress, vertical = true, taps = taps) { dy ->
         scope.launch { list.animateScrollBy(-dy) }
     }
 }
@@ -38,15 +41,32 @@ internal fun Modifier.verticalEbookZoom(list: LazyListState): Modifier {
 internal fun Modifier.ebookZoom(
     enabled: Boolean,
     vertical: Boolean = false,
+    taps: EbookTaps? = null,
     onEdgeSwipe: (Float) -> Unit
 ): Modifier {
     if (!enabled) return this
     val swipe by rememberUpdatedState(onEdgeSwipe)
     var scale by remember { mutableStateOf(1f) }
     var translation by remember { mutableStateOf(Offset.Zero) }
-    return clipToBounds().pointerInput(vertical) {
+    val scope = rememberCoroutineScope()
+    val gesture = remember(scope) { CenterTapGesture(scope) }
+    return clipToBounds().pointerInput(vertical, taps) {
+        var animation: Job? = null
         awaitEachGesture {
             val down = awaitFirstDown(requireUnconsumed = false, pass = PointerEventPass.Initial)
+            animation?.cancel()
+            if (taps != null) gesture.begin(taps, down, size.width, viewConfiguration) { focus ->
+                val start = scale
+                val origin = translation
+                val end = if (start > 1f) 1f else 2.5f
+                val target = if (end == 1f) Offset.Zero else focus * (1f - end)
+                animation = scope.launch {
+                    animate(0f, 1f, animationSpec = tween(300)) { fraction, _ ->
+                        scale = start + (end - start) * fraction
+                        translation = origin + (target - origin) * fraction
+                    }
+                }
+            }
             var pinching = false
             var dragging = false
             var overflow = 0f
@@ -54,6 +74,7 @@ internal fun Modifier.ebookZoom(
             do {
                 val event = awaitPointerEvent(PointerEventPass.Initial)
                 val finger = event.changes.first()
+                if (!finger.pressed) gesture.up(finger.uptimeMillis)
                 val multi = event.changes.count { it.pressed } >= 2
                 pinching = pinching || multi
                 val distance = finger.position - down.position
