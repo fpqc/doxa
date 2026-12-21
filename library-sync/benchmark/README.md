@@ -46,8 +46,12 @@ Place one ordinary file at `books/fixture.epub` under the private benchmark root
 
 Use the shared queue with the latency proxy's `port` for all runs. Follow the USB control procedure above with `UsbThroughputBenchmark`. Pass `usbBytes` (decimal file length), `usbDigest` (Base64 SHA-256 of the file), the server port and fingerprint, and one of these values for `usbTransport`.
 
-* `SCP` runs the original SCP protocol with a 2 MiB receive window. The client checks the single-file header, length, end status and command exit.
+* `SCP` runs the original SCP protocol with a default 2 MiB receive window. The client checks the single-file header, length, end status and command exit.
 * `SFTP` uses JSch with four outstanding reads, as in Doxa.
-* `SFTP64` changes the SFTP read queue to 64. Both SFTP cases retain JSch's 2 MiB channel window.
+* `SFTP64` changes the SFTP read queue to 64.
+* `SFTP256` allows 256 outstanding reads.
+* `SSH_FILE` streams the same fixture directly through an SSH exec channel into the digest sink. Enable the fixed command on the server with `-Dbenchmark.file=true`. This control reads the staged file, unlike the synthetic `SSH` control.
+
+All file modes default to 2 MiB. Set `usbWindowMiB` to override the receive window before connecting the channel. The test checks the configured window and SFTP queue depth after connecting. For the wide-window comparison use `usbWindowMiB=16` with `SSH_FILE`, `SCP` and `SFTP256` through the same proxy.
 
 Each session authenticates independently. Report first-to-last payload time separately from the full elapsed time including SSH connection setup. These are transport controls and do not include Doxa catalog discovery, file publication or database writes. Verify one login, exact byte count and digest, successful test and queue release, then stop the server and remove the temporary copy.

@@ -196,6 +196,14 @@ class BatchServer {
             if (scp != null && command.equals("scp -f fixture.epub")) {
                 return sendFile(Path.of(scp).toRealPath());
             }
+            if (command.equals("doxa-benchmark-file") && Boolean.getBoolean("benchmark.file")) {
+                var file = root.resolve("books/fixture.epub");
+                try (var source = Files.newInputStream(file, LinkOption.NOFOLLOW_LINKS)) {
+                    source.transferTo(out);
+                    out.flush();
+                }
+                return 0;
+            }
             if (command.equals("doxa-benchmark-bytes") && Boolean.getBoolean("benchmark.throughput")) {
                 Payload.send(out);
                 return 0;

@@ -188,6 +188,18 @@ One 194,156,700-byte EPUB, uncapped Windows server, 102.22 ms median proxy RTT. 
 
 Changing only the SFTP read queue increased payload throughput sevenfold to 84% of SCP. A single large file still needs many SFTP reads. Test a deeper queue for large downloads with a session-wide memory budget before changing the six-worker path. Small-file metadata requests remain a separate cost.
 
+#### Single file with a 16 MiB SSH receive window
+
+Same 194,156,700-byte EPUB and Pixel Test setup, 50 ms added each way, measured median proxy RTT 102.70 ms. Each mode used a single 16 MiB channel, one login and the same SHA-256 sink. Bare SSH streamed the staged file through a fixed exec command. All three digests matched.
+
+| Run | Method | Payload (s) | Total (s) | Payload MB/s |
+| --- | --- | ---: | ---: | ---: |
+| #1704 | Bare SSH | 6.456 | 7.661 | 30.07 |
+| #1705 | SCP | 6.911 | 8.443 | 28.09 |
+| #1706 | SFTP, 256 outstanding reads | 6.791 | 8.845 | 28.59 |
+
+SFTP reached 95% of bare SSH payload throughput and completed within 0.41 s of SCP including setup. Treat the small differences as inconclusive with one run each. Relative to #1702 the combined changes increased throughput 25.3×. The experiment does not isolate the two settings, measure multi-channel memory pressure or establish a benefit for many small files. Production defaults remain unchanged.
+
 #### Indexed storage experiment
 
 The read-only experiment stores one raw immutable blob and a 24,000-byte index. Each record is a 32-byte content digest, big-endian 64-bit offset and 64-bit length. The SHA-256 of the index names both files. Validate offsets against the blob size and coalesce adjacent requested entries. Verify each book against the catalog before publication. The experiment assumes a single pack and does not replace loose objects or implement writer coordination or reclamation.

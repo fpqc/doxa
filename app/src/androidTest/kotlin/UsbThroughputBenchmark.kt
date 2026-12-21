@@ -22,6 +22,9 @@ class UsbThroughputBenchmark {
         val mode = args.getString("usbTransport")
         val expected = args.getString("usbBytes")?.toLong() ?: 122735993L
         require(expected > 0)
+        val windowMiB = args.getString("usbWindowMiB")?.toInt() ?: if (mode == "SSH") 1 else 2
+        require(windowMiB in 1..64)
+        val window = windowMiB * 1024 * 1024
         val port = requireNotNull(args.getString("sftpBatchPort")).toInt()
         val pin = requireNotNull(args.getString("sftpFingerprint"))
         val runner = InstrumentationRegistry.getInstrumentation()
@@ -44,7 +47,7 @@ class UsbThroughputBenchmark {
                 it.soTimeout = 30000
                 it.getInputStream().copyTo(sink, 65536)
             }
-            "SSH", "SFTP", "SFTP64", "SCP" -> {
+            "SSH", "SSH_FILE", "SFTP", "SFTP64", "SFTP256", "SCP" -> {
                 val client = JSch()
                 client.hostKeyRepository = object : HostKeyRepository by client.hostKeyRepository {
                     override fun check(host: String, key: ByteArray): Int {
@@ -61,18 +64,20 @@ class UsbThroughputBenchmark {
                     session.timeout = 30000
                     session.connect(20000)
                     when (mode) {
-                        "SFTP", "SFTP64" -> {
+                        "SFTP", "SFTP64", "SFTP256" -> {
                             val channel = session.openChannel("sftp") as ChannelSftp
-                            channel.bulkRequests = if (mode == "SFTP") 4 else 64
-                            channel.connect(20000)
+                            val depth = mode.removePrefix("SFTP").ifEmpty { "4" }.toInt()
+                            channel.bulkRequests = depth
+                            channel.connectWithWindow(window)
+                            assertEquals(depth, channel.bulkRequests)
                             channel.get("/fixture.epub").use { it.copyTo(sink, 65536) }
                         }
-                        "SCP" -> receiveScp(session, expected, sink)
+                        "SCP" -> receiveScp(session, expected, sink, window)
                         else -> {
                             val channel = session.openChannel("exec") as ChannelExec
-                            channel.setCommand("doxa-benchmark-bytes")
+                            channel.setCommand(if (mode == "SSH_FILE") "doxa-benchmark-file" else "doxa-benchmark-bytes")
                             channel.setOutputStream(sink)
-                            channel.connect(20000)
+                            channel.connectWithWindow(window)
                             while (!channel.isClosed && elapsedRealtime() - before < 120000) Thread.sleep(5)
                             assertEquals(0, channel.exitStatus)
                         }
@@ -88,15 +93,20 @@ class UsbThroughputBenchmark {
             assertEquals(expected, count)
             assertEquals(args.getString("usbDigest"), Base64.getEncoder().encodeToString(digest.digest()))
             runner.sendStatus(2, Bundle().apply {
-                putString("stream", "\nmode=$mode bytes=$count payloadMs=${end-start} totalMs=$duration digest=ok\n")
+                putString("stream", "\nmode=$mode bytes=$count payloadMs=${end-start} totalMs=$duration digest=ok windowMiB=$windowMiB\n")
             })
         }
     }
 
+    private fun Channel.connectWithWindow(window: Int) {
+        setLocalWindowSizeMax(window)
+        connect(20000)
+        assertEquals(window, getLocalWindowSizeMax())
+    }
+
     // Single, fixed file only. Never use a server-supplied name as a local path.
-    private fun receiveScp(session: Session, expected: Long, sink: OutputStream) {
+    private fun receiveScp(session: Session, expected: Long, sink: OutputStream, window: Int) {
         val channel = session.openChannel("exec") as ChannelExec
-        channel.setLocalWindowSizeMax(2 * 1024 * 1024) // match JSch SFTP
         channel.setCommand("scp -f fixture.epub")
         val input = DataInputStream(channel.inputStream)
         val output = channel.outputStream
@@ -104,7 +114,7 @@ class UsbThroughputBenchmark {
             output.write(0)
             output.flush()
         }
-        channel.connect(20000)
+        channel.connectWithWindow(window)
         acknowledge()
         val header = StringBuilder()
         while (true) {
