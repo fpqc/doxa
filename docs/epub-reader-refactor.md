@@ -1,5 +1,11 @@
 # Doxa EPUB reader host refactoring guide
 
+## EPUB bookmark markers
+
+The overview track uses 6 dp pips with a contrasting 1 dp ring on a 2 dp line. The ribbon and pip share the slider tint. The ribbon baseline aligns with the preview tip where space allows. Crowded ribbons can move to the lower row while their dots stay at the actual book positions.
+
+OSS Debug and the architecture check passed. Pixel Test #1837 passed nine Compose tests for the pip and ribbon alignment, notch and tap destination, return preview, overview and ebook zoom. The alignment test measures from the ribbon because leading content and spacing shift the track within its row.
+
 ## Overview return thumbnail
 
 Pixel 8 Pro Test #1829 captured a 49 by 99 px frame and 9 px point at 360 dpi in Play Books. Doxa uses a 44 dp body, 4 dp point, 2 dp frame, fine inner gap and 48 dp tap target. Keep the tip 24 dp above the track and reserve the same height before the first scrub. Nearby bookmarks avoid the entire hit area.

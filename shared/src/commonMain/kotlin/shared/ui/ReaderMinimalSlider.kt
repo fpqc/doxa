@@ -43,6 +43,7 @@ fun ReaderMinimalSlider(
     dotFractions: List<Float> = emptyList(),
     progress: (() -> Float)? = null,
     useTouchSlop: Boolean = false,
+    pipOutline: Color? = null,
 ) {
     var widthPx by remember { mutableFloatStateOf(0f) }
     var dragValue by remember { mutableStateOf<Float?>(null) }
@@ -119,7 +120,7 @@ fun ReaderMinimalSlider(
             } else {
                 0f
             }
-            val trackHeight = 4.dp.toPx()
+            val trackHeight = (if (pipOutline == null) 4.dp else 2.dp).toPx()
             val thumbRadius = 7.dp.toPx()
             val centerY = size.height / 2f
             val cornerRadius = CornerRadius(trackHeight / 2f, trackHeight / 2f)
@@ -155,10 +156,12 @@ fun ReaderMinimalSlider(
                 )
             }
 
-            val dotRadius = 3.5.dp.toPx()
+            val dotRadius = 2.dp.toPx()
             for (position in dotFractions) {
                 val x = (size.width * position).coerceIn(0f, size.width)
-                drawCircle(effectiveMarkerColor, dotRadius, Offset(x, centerY))
+                val center = Offset(x, centerY)
+                if (pipOutline != null) drawCircle(pipOutline, dotRadius + 1.dp.toPx(), center)
+                drawCircle(effectiveMarkerColor, dotRadius, center)
             }
 
             val thumbCenterX = if (size.width <= thumbRadius * 2f) {

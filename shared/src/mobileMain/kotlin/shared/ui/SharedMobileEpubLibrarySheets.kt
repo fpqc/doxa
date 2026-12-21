@@ -32,7 +32,9 @@ import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.KeyboardArrowRight
-import androidx.compose.material.icons.filled.Bookmark
+import androidx.compose.foundation.Canvas
+import androidx.compose.ui.graphics.luminance
+import androidx.compose.ui.semantics.semantics
 import androidx.compose.material.icons.filled.MoreVert
 import androidx.compose.material.icons.filled.Search
 import androidx.compose.material.icons.filled.Download
@@ -153,6 +155,7 @@ fun SharedMobileEpubSlider(
     fun sliderStep(page: Int) = ReaderSpreadMath.sliderPositionForPage(page, pageCount, isTwoPageSpread) - 1
     val returnStep = returnPage?.let(::sliderStep)
     // Keep the track stationary when the origin thumbnail appears during a drag.
+    val outline = if (activeColor.luminance() < .45f) Color.White else Color.Black
     val headroom = if (returnPage != null) 38.dp else 0.dp
     val showReturn = progress == null && returnImage != null && returnStep != null && returnStep != sliderValue.roundToInt()
     val visibleBookmarks = if (progress != null) emptyList() else bookmarkPages.filter { !showReturn || sliderStep(it) != returnStep }
@@ -221,6 +224,7 @@ fun SharedMobileEpubSlider(
                     activeColor = activeColor,
                     inactiveColor = if (progress == null) inactiveColor else contentColor.copy(alpha = 0.32f),
                     thumbColor = activeColor,
+                    pipOutline = if (useTouchSlop || returnPage != null || bookmarkPages.isNotEmpty()) outline else null,
                     dotFractions = if (returnFraction == null) bookmarkFractions else (bookmarkFractions + returnFraction).distinct(),
                     modifier = Modifier.absoluteOffset(y = headroom / 2).width(trackWidth).height(32.dp),
                 )
@@ -247,14 +251,16 @@ fun SharedMobileEpubSlider(
                         val left = (anchors[i] - cell / 2).coerceIn(minimum, maxOf(minimum, maxWidth - cell - remaining))
                         previous = left
                         val underThumbnail = targetLeft != null && left < targetLeft + target && left + cell > targetLeft
-                        val edge = if (below[i] || underThumbnail) AbsoluteAlignment.BottomLeft else AbsoluteAlignment.TopLeft
-                        Box(Modifier.align(edge).absoluteOffset(x = left, y = if (edge == AbsoluteAlignment.TopLeft) headroom else 0.dp).size(cell, 22.dp)
+                        val lower = below[i] || underThumbnail
+                        val edge = if (lower) AbsoluteAlignment.BottomLeft else AbsoluteAlignment.TopLeft
+                        val tall = returnPage != null && !lower
+                        val label = readerString("content_desc_bookmark", "Bookmark") + " " + (page + 1)
+                        Box(Modifier.align(edge).absoluteOffset(x = left, y = if (tall) 20.dp else 0.dp)
+                            .size(cell, if (tall) 28.dp else 22.dp)
+                            .semantics { contentDescription = label }
                             .clickable { onBookmarkSelected(page) }, contentAlignment = Alignment.Center) {
-                            Icon(Icons.Filled.Bookmark,
-                                contentDescription = readerString("content_desc_bookmark", "Bookmark") + " " + (page + 1),
-                                tint = MaterialTheme.colorScheme.primary,
-                                modifier = Modifier.size(minOf(cell, 22.dp)),
-                            )
+                            BookmarkRibbon(activeColor, outline, Modifier.size(minOf(cell, if (tall) 22.dp else 17.dp),
+                                if (tall) 28.dp else 22.dp))
                         }
                     }
                 }
@@ -294,6 +300,28 @@ fun SharedMobileEpubSlider(
                 }
             }
         }
+    }
+}
+
+@Composable
+private fun BookmarkRibbon(tint: Color, outline: Color, modifier: Modifier) {
+    Canvas(modifier) {
+        val inset = minOf(1.dp.toPx(), size.width / 4)
+        val right = size.width - inset
+        val bottom = size.height - inset
+        val radius = minOf(3.dp.toPx(), size.width / 4)
+        val ribbon = Path().apply {
+            moveTo(inset, bottom)
+            lineTo(inset, inset + radius)
+            quadraticTo(inset, inset, inset + radius, inset)
+            lineTo(right - radius, inset)
+            quadraticTo(right, inset, right, inset + radius)
+            lineTo(right, bottom)
+            lineTo(center.x, bottom - size.height / 6)
+            close()
+        }
+        drawPath(ribbon, outline, style = Stroke(2 * inset, join = androidx.compose.ui.graphics.StrokeJoin.Round))
+        drawPath(ribbon, tint)
     }
 }
 
