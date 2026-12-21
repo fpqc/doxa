@@ -1,5 +1,11 @@
 # Doxa EPUB reader host refactoring guide
 
+## Ebook illustration zoom
+
+The active reading spread or vertical viewport owns a temporary 1x to 5x transform. A single finger pans until it passes the edge by two touch slops. Releasing then turns one page or scrolls by the excess distance. A pinch cannot turn a page. Changing spreads, entering overview or starting vertical scrolling drops the transform without changing pagination.
+
+OSS Debug and the architecture check passed. Pixel 8 Pro Test #1794 passed three Compose gesture tests using the overview pager in normal and reverse layouts and a vertical list. They cover pinch, pan, edge navigation and reset. These isolated tests did not open a book.
+
 ## Heading font variants
 
 R7 applies small caps to headings and later resets the variant when selecting Cormorant SC. On Pixel 11 the introduction used the embedded face with the earlier OpenType switch still active. In this font that switch maps the default small capitals to lowercase. Preserve an explicit normal variant as an explicit smcp off when merging styles. Generation 48 includes both typography fixes.

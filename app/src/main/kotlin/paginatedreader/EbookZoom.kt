@@ -1,0 +1,92 @@
+package io.github.fpqc.doxa.paginatedreader
+
+import androidx.compose.foundation.gestures.animateScrollBy
+import androidx.compose.foundation.lazy.LazyListState
+import androidx.compose.foundation.gestures.awaitEachGesture
+import androidx.compose.foundation.gestures.awaitFirstDown
+import androidx.compose.foundation.gestures.calculateCentroid
+import androidx.compose.foundation.gestures.calculatePan
+import androidx.compose.foundation.gestures.calculateZoom
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberCoroutineScope
+import androidx.compose.runtime.rememberUpdatedState
+import androidx.compose.runtime.setValue
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clipToBounds
+import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.geometry.isSpecified
+import androidx.compose.ui.graphics.TransformOrigin
+import androidx.compose.ui.graphics.graphicsLayer
+import androidx.compose.ui.input.pointer.PointerEventPass
+import androidx.compose.ui.input.pointer.pointerInput
+import kotlin.math.abs
+import kotlinx.coroutines.launch
+
+@Composable
+internal fun Modifier.verticalEbookZoom(list: LazyListState): Modifier {
+    val scope = rememberCoroutineScope()
+    return ebookZoom(!list.isScrollInProgress, vertical = true) { dy ->
+        scope.launch { list.animateScrollBy(-dy) }
+    }
+}
+
+/** The host forgets the transform when the spread leaves reading mode or the list scrolls. */
+@Composable
+internal fun Modifier.ebookZoom(
+    enabled: Boolean,
+    vertical: Boolean = false,
+    onEdgeSwipe: (Float) -> Unit
+): Modifier {
+    if (!enabled) return this
+    val swipe by rememberUpdatedState(onEdgeSwipe)
+    var scale by remember { mutableStateOf(1f) }
+    var translation by remember { mutableStateOf(Offset.Zero) }
+    return clipToBounds().pointerInput(vertical) {
+        awaitEachGesture {
+            val down = awaitFirstDown(requireUnconsumed = false, pass = PointerEventPass.Initial)
+            var pinching = false
+            var dragging = false
+            var overflow = 0f
+            val slop = viewConfiguration.touchSlop
+            do {
+                val event = awaitPointerEvent(PointerEventPass.Initial)
+                val finger = event.changes.first()
+                val multi = event.changes.count { it.pressed } >= 2
+                pinching = pinching || multi
+                val distance = finger.position - down.position
+                val startDrag = !pinching && !dragging && scale > 1f &&
+                    finger.pressed && distance.getDistance() > slop
+                dragging = dragging || startDrag
+                if (multi || (dragging && !pinching && finger.pressed)) {
+                    val focus = event.calculateCentroid(useCurrent = false)
+                    if (focus.isSpecified) {
+                        val next = (scale * event.calculateZoom()).coerceIn(1f, 5f)
+                        val pan = if (startDrag) distance else event.calculatePan()
+                        // Keep the same point on the page under the moving fingers.
+                        val moved = focus + pan - (focus - translation) * (next / scale)
+                        translation = Offset(
+                            moved.x.coerceIn(size.width * (1f - next), 0f),
+                            moved.y.coerceIn(size.height * (1f - next), 0f)
+                        )
+                        scale = next
+                        val excess = if (vertical) moved.y - translation.y else moved.x - translation.x
+                        val delta = if (vertical) pan.y else pan.x
+                        if (delta != 0f) overflow = if (excess * overflow > 0f) overflow + excess else excess
+                    }
+                }
+                // Keep the trailing finger of a pinch from starting a page turn.
+                if (pinching || dragging) event.changes.forEach { it.consume() }
+            } while (event.changes.any { it.pressed })
+            if (!pinching && abs(overflow) > 2 * slop) swipe(overflow)
+        }
+    }.graphicsLayer {
+        transformOrigin = TransformOrigin(0f, 0f)
+        scaleX = scale
+        scaleY = scale
+        translationX = translation.x
+        translationY = translation.y
+    }
+}

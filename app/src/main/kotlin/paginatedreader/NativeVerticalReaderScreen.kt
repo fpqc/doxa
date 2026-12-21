@@ -1135,8 +1135,8 @@ internal fun NativeVerticalReaderScreen(
                 val chapterBoundaryGap = 44.dp * verticalMarginMultiplier.coerceIn(0.75f, 2.5f)
                 LazyColumn(
                     state = listState,
-                    modifier = Modifier
-                        .fillMaxSize()
+                    modifier = Modifier.fillMaxSize()
+                        .verticalEbookZoom(listState)
                         .nestedScroll(speechScrollConnection)
                         .sharedAcceleratedLazyWheelScroll(listState),
                     contentPadding = PaddingValues(top = verticalPadding, bottom = verticalPadding)

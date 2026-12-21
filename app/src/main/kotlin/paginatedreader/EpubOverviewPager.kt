@@ -15,6 +15,10 @@ import androidx.compose.foundation.pager.PagerState
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberCoroutineScope
+import androidx.compose.ui.platform.LocalLayoutDirection
+import androidx.compose.ui.unit.LayoutDirection
+import kotlinx.coroutines.launch
 import androidx.compose.ui.AbsoluteAlignment
 import androidx.compose.runtime.getValue
 import androidx.compose.ui.Alignment
@@ -55,6 +59,8 @@ internal fun EpubOverviewPager(
                 OverviewFlingBehavior(state, density, maxVelocity) { view.display?.refreshRate }
             }
         } else null
+        val scope = rememberCoroutineScope()
+        val forwardToRight = reverseLayout xor (LocalLayoutDirection.current == LayoutDirection.Rtl)
         HorizontalPager(
             state = state,
             modifier = modifier.background(MaterialTheme.colorScheme.surfaceContainer).then(
@@ -99,7 +105,14 @@ internal fun EpubOverviewPager(
                     }
                 }.then(captureOverviewPage(index))
             }
-            Box(frame) {
+            val zoomable = reading && slot == state.settledPage && pageForSlot == null
+            val zoomFrame = frame.ebookZoom(zoomable) { dx ->
+                val target = slot + if ((dx > 0) == forwardToRight) 1 else -1
+                if (target in 0 until state.pageCount && !state.isScrollInProgress) {
+                    scope.launch { state.animateScrollToPage(target) }
+                }
+            }
+            Box(zoomFrame) {
                 page(index, reading)
                 if (onSelect != null) {
                     Box(Modifier.matchParentSize().clickable { onSelect(index) })
