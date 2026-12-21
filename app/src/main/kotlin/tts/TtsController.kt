@@ -317,6 +317,15 @@ class TtsController(context: Context) : Player.Listener {
     }
 
     @Suppress("unused")
+    fun changeListenVoice(bookId: String) {
+        val args = Bundle().apply { putString(KEY_BOOK_ID, bookId) }
+        mediaController?.sendCustomCommand(CHANGE_LISTEN_VOICE_COMMAND, args)
+    }
+
+    fun changeDeviceVoice() {
+        mediaController?.sendCustomCommand(CHANGE_DEVICE_VOICE_COMMAND, Bundle.EMPTY)
+    }
+
     fun changeSpeaker(speakerId: String) {
         Timber.d("UI sending CHANGE_SPEAKER command.")
         val safeSpeakerId = normalizeTtsSpeakerId(speakerId)

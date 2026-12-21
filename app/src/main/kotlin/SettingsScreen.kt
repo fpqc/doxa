@@ -75,7 +75,6 @@ import io.github.fpqc.doxa.shared.ui.rememberStartupBehaviorValue
 import io.github.fpqc.doxa.shared.ui.rememberReaderMotionPolicy
 import io.github.fpqc.doxa.shared.ui.LocalSharedStringResolver
 import io.github.fpqc.doxa.shared.ui.sharedFadeThrough
-import io.github.fpqc.doxa.tts.isReaderTtsVoiceChangeLocked
 import io.github.fpqc.doxa.tts.loadTtsMode
 import kotlinx.coroutines.launch
 import kotlin.math.max
@@ -556,7 +555,7 @@ fun SettingsScreen(
             },
             currentSpeakerId = ttsState.speakerId,
             onSpeakerChange = viewModel.ttsController::changeSpeaker,
-            isTtsActive = isReaderTtsVoiceChangeLocked(ttsState.playbackSource, ttsState.sessionFinished),
+            onDeviceVoiceChanged = viewModel.ttsController::changeDeviceVoice,
             getAuthToken = { viewModel.getAuthToken() },
             bookTitle = context.getString(R.string.reader_defaults)
         )

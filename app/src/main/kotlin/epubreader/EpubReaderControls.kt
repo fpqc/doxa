@@ -1200,7 +1200,8 @@ fun TtsOverlayControls(
                                         ?: savedName
                                         // Last resort: short id, never a raw 32-hex wall.
                                         ?: if (isFishReferenceId(speakerId)) speakerId.trim().take(6) + "…" else speakerId
-                                } else loadNativeVoice(context)?.split("-")?.lastOrNull() ?: stringResource(R.string.label_default)
+                                } else loadNativeVoice(context)?.takeUnless { it == io.github.fpqc.doxa.tts.SERVER_DEFAULT_ALIAS }
+                                    ?.let { io.github.fpqc.doxa.tts.deviceVoiceVariant(it, emptySet()) } ?: stringResource(R.string.label_default)
 
                                 Text(
                                     voiceName,

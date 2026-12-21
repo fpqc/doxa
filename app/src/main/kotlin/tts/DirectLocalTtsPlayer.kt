@@ -81,6 +81,7 @@ internal class DirectLocalTtsPlayer(
     // Engine state is confined to [engineExecutor].
     private var tts: TextToSpeech? = null
     private var initialized = false
+    private var listen = false
     private val pending = ArrayDeque<PendingSpeak>()
 
     private data class PendingSpeak(
@@ -182,8 +183,11 @@ internal class DirectLocalTtsPlayer(
 
     private fun applyPreferredVoice() {
         val engine = tts ?: return
-        val preferred = loadNativeVoice(appContext)
-        if (!shouldResolveNativeTtsVoice(preferred, BuildConfig.IS_OFFLINE)) return
+        val preferred = if (listen) loadListenNativeVoice(appContext) else loadNativeVoice(appContext)
+        if (!shouldResolveNativeTtsVoice(preferred, BuildConfig.IS_OFFLINE)) {
+            engine.defaultVoice?.let { engine.voice = it }
+            return
+        }
         val voice = resolveNativeTtsVoiceForBuild(
             preferredVoiceName = preferred,
             defaultVoice = engine.defaultVoice,
@@ -192,6 +196,11 @@ internal class DirectLocalTtsPlayer(
             isOfflineBuild = BuildConfig.IS_OFFLINE
         )
         if (voice != null) engine.voice = voice
+    }
+
+    fun refreshVoice(forListen: Boolean = false) = runOnEngineThread {
+        listen = forListen
+        if (initialized) applyPreferredVoice()
     }
 
     fun stop() {

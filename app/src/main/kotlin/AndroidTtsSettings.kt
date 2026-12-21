@@ -71,12 +71,7 @@ fun TtsSettingsSheet(
     onModeChange: (TtsPlaybackManager.TtsMode) -> Unit,
     currentSpeakerId: String,
     onSpeakerChange: (String) -> Unit,
-    isTtsActive: Boolean,
-    // Whether the engine/voice controls are frozen. Defaults to [isTtsActive] (the reader's
-    // rule: any live session freezes settings). Audiobook Listen overrides it because its player
-    // sheet closes the moment playback stops, so demanding a full stop makes the voice
-    // unreachable; there, only actively speaking counts as locked.
-    isVoiceChangeLocked: Boolean = isTtsActive,
+    onDeviceVoiceChanged: () -> Unit = {},
     getAuthToken: suspend () -> String?,
     bookTitle: String,
     // Listen binds these to its independent prefs; Reader uses the defaults.
@@ -193,12 +188,15 @@ fun TtsSettingsSheet(
                 saveCloudVoiceLanguage(context, language)
             },
             onClearCloudVoiceSamples = { cloudTts?.clearVoiceSamples() },
-            deviceVoiceIdentifier = deviceVoice,
+            deviceVoiceIdentifier = deviceVoice.takeUnless { it == io.github.fpqc.doxa.tts.SERVER_DEFAULT_ALIAS },
             onDeviceVoiceChange = { voice ->
-                deviceVoice = voice
-                saveDeviceVoiceName(context, voice)
+                if (voice != deviceVoice) {
+                    deviceVoice = voice
+                    saveDeviceVoiceName(context, voice)
+                    onDeviceVoiceChanged()
+                }
             },
-            voiceChangeLocked = isVoiceChangeLocked,
+            voiceChangeLocked = false,
             trace = { line -> Timber.tag(TTS_SETTINGS_TRACE_TAG).d(line) },
         )
     }

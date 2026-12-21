@@ -209,7 +209,6 @@ import io.github.fpqc.doxa.shared.EpubVisibleTextRange
 import io.github.fpqc.doxa.shared.findEpubBookmarkForLocation
 import io.github.fpqc.doxa.tts.SpeakerSamplePlayer
 import io.github.fpqc.doxa.tts.TtsPlaybackManager
-import io.github.fpqc.doxa.tts.isReaderTtsVoiceChangeLocked
 import io.github.fpqc.doxa.tts.loadReaderTtsOverlaySize
 import io.github.fpqc.doxa.tts.readerTtsOverlayAlignmentBias
 import io.github.fpqc.doxa.tts.saveReaderTtsOverlaySize
@@ -4632,7 +4631,7 @@ internal fun EpubReaderHost(
                 onSpeakerChange = { newSpeaker ->
                     ttsController.changeSpeaker(newSpeaker)
                 },
-                isTtsActive = isReaderTtsVoiceChangeLocked(ttsState.playbackSource, ttsState.sessionFinished),
+                onDeviceVoiceChanged = ttsController::changeDeviceVoice,
                 getAuthToken = { viewModel.getAuthToken() },
                 bookTitle = epubBook.title
             )

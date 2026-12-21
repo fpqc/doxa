@@ -5343,7 +5343,7 @@ private fun PdfViewerScreenOverlays(surfaceState: PdfViewerSurfaceState) {
             onSpeakerChange = { newSpeaker ->
                 ttsController.changeSpeaker(newSpeaker)
             },
-            isTtsActive = isTtsSessionActive,
+            onDeviceVoiceChanged = ttsController::changeDeviceVoice,
             getAuthToken = { viewModel.getAuthToken() },
             bookTitle = bookTitle
         )

@@ -10,6 +10,7 @@ import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
 import androidx.media3.common.util.UnstableApi
 import io.github.fpqc.doxa.BuildConfig
+import io.github.fpqc.doxa.R
 import io.github.fpqc.doxa.PREF_NATIVE_TTS_VOICE
 import io.github.fpqc.doxa.epubreader.loadTtsPitch
 import io.github.fpqc.doxa.epubreader.loadTtsSpeechRate
@@ -212,7 +213,7 @@ internal class SharedMobileEpubTtsAdapter(context: Context) : SharedMobileEpubLo
         enumerationEngine = createTextToSpeechOrNull(appContext) { status ->
             val engine = enumerationEngine ?: return@createTextToSpeechOrNull
             if (status != TextToSpeech.SUCCESS) return@createTextToSpeechOrNull
-            availableVoices = engine.selectableVoices()
+            availableVoices = engine.selectableVoices(appContext)
             val saved = selectedVoiceIdentifier
             if (BuildConfig.IS_OFFLINE && saved != null &&
                 engine.voices.orEmpty().any { it.name == saved && it.isNetworkConnectionRequired }
@@ -231,7 +232,7 @@ internal class SharedMobileEpubTtsAdapter(context: Context) : SharedMobileEpubLo
         previewEngine = createTextToSpeechOrNull(appContext) { status ->
             val engine = previewEngine ?: return@createTextToSpeechOrNull
             if (status != TextToSpeech.SUCCESS) return@createTextToSpeechOrNull
-            availableVoices = engine.selectableVoices()
+            availableVoices = engine.selectableVoices(appContext)
             identifier?.let { id -> engine.voices?.firstOrNull { it.name == id } }?.let { engine.voice = it }
             engine.setSpeechRate(speechRate)
             engine.setPitch(speechPitch)
@@ -282,28 +283,51 @@ internal class SharedMobileEpubTtsAdapter(context: Context) : SharedMobileEpubLo
     }
 }
 
-/** Device voices this build can offer, in display order. OFFLINE hides network-backed ones. */
-private fun TextToSpeech.selectableVoices(): List<SharedMobileEpubVoice> =
-    voices.orEmpty()
-        .filter { !BuildConfig.IS_OFFLINE || !it.isNetworkConnectionRequired }
-        .map { voice ->
-            // Android benchmark (DeviceVoicesTab): the row headline is the locale's display name,
-            // not the engine's `voice.name` ("en-us-x-sfg#female_1-local"), and the language filter
-            // groups by display *language* ("English"). The shared row renders these as
-            // "headline / subtitle" exactly like iOS does for its human-readable voice names.
-            val locale = voice.locale
-            val displayName = locale?.displayName?.takeIf { it.isNotBlank() }
-                ?: runCatching { locale?.toLanguageTag() }.getOrNull()?.takeIf { it.isNotBlank() }
-                ?: voice.name
-            SharedMobileEpubVoice(
-                identifier = voice.name,
-                name = displayName,
-                language = locale?.displayLanguage?.takeIf { it.isNotBlank() } ?: displayName,
-                languageTag = runCatching { locale?.toLanguageTag().orEmpty() }.getOrDefault(""),
-                quality = sharedMobileEpubVoiceQualityForAndroidQuality(voice.quality),
-            )
+/** Keep engine IDs intact for selection and favorites. Strip routing metadata only for display. */
+internal fun deviceVoiceVariant(id: String, features: Set<String>): String {
+    val profile = id.substringAfterLast('_', "")
+    if (profile.toLongOrNull() != null && profile in features) return id.substringBeforeLast('_')
+    val name = id.removeSuffix("-local").removeSuffix("-network")
+    return name.substringAfter("-x-", name)
+}
+
+internal fun deviceVoiceLabel(locale: String, variant: String, connection: String): String =
+    listOf(variant, locale, connection).filter { it.isNotBlank() }.distinct().joinToString(" · ")
+
+private fun TextToSpeech.selectableVoices(appContext: Context): List<SharedMobileEpubVoice> {
+    val offered = voices.orEmpty().filter {
+        (!BuildConfig.IS_OFFLINE || !it.isNetworkConnectionRequired) && it.name != SERVER_DEFAULT_ALIAS
+    }
+    val variants = offered.associateWith { deviceVoiceVariant(it.name, it.features.orEmpty()) }
+    val counts = variants.values.groupingBy { it }.eachCount()
+    return offered.map { voice ->
+        val locale = voice.locale
+        val displayName = locale?.displayName?.takeIf { it.isNotBlank() } ?: voice.name
+        val features = voice.features.orEmpty()
+        val variant = variants.getValue(voice)
+        val title = when {
+            "legacySetLanguageVoice" in features -> appContext.getString(R.string.voice_language_default)
+            variant != voice.name && counts.getValue(variant) > 1 && voice.name.substringAfterLast('_') in features ->
+                voice.name
+            else -> variant
         }
-        .sortedForTtsDisplay()
+        val connection = appContext.getString(when {
+            voice.isNetworkConnectionRequired -> R.string.voice_requires_network
+            TextToSpeech.Engine.KEY_FEATURE_NOT_INSTALLED in features -> R.string.voice_download_needed
+            else -> R.string.voice_on_device
+        })
+        SharedMobileEpubVoice(
+            identifier = voice.name,
+            name = deviceVoiceLabel(displayName, title, connection),
+            language = locale?.displayLanguage?.takeIf { it.isNotBlank() } ?: displayName,
+            languageTag = locale?.toLanguageTag().orEmpty(),
+            quality = sharedMobileEpubVoiceQualityForAndroidQuality(voice.quality),
+        )
+    }.sortedForTtsDisplay()
+}
+
+// TTS Server publishes an extra entry for the same choice as System Default Voice.
+internal const val SERVER_DEFAULT_ALIAS = "DEFAULT_默认"
 
 internal fun sharedMobileTtsHasActiveSession(
     isPlaying: Boolean,

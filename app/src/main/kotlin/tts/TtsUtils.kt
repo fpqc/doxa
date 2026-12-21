@@ -132,17 +132,16 @@ internal fun loadTtsSpeaker(context: Context): String {
     return normalizeTtsSpeakerId(prefs.getString(TTS_SPEAKER_KEY, DEFAULT_SPEAKER_ID))
 }
 
-/**
- * Whether the voice/mode pickers must stay locked. A lock is required
- * whenever a Reader TTS session exists — playing, loading AND paused. A
- * paused session keeps already-generated old-voice audio queued (and the
- * file cache is keyed per voice), so switching voices then resuming would
- * keep playing the previous voice. Finished sessions ([sessionFinished])
- * and the idle state (blank [playbackSource]) stay unlocked: the next
- * start picks up the new voice with a clean queue.
- */
-internal fun isReaderTtsVoiceChangeLocked(playbackSource: String?, sessionFinished: Boolean): Boolean =
-    playbackSource == "READER" && !sessionFinished
+internal data class ReaderVoiceRestart(val index: Int, val play: Boolean)
+
+internal fun readerVoiceRestart(
+    source: String?, finished: Boolean, index: Int, count: Int,
+    playing: Boolean, pendingPlay: Boolean, suppressed: Boolean, listen: Boolean = false,
+): ReaderVoiceRestart? {
+    val expected = if (listen) "AUDIOBOOK_TTS" else "READER"
+    if (source != expected || finished || index !in 0 until count) return null
+    return ReaderVoiceRestart(index, (playing || pendingPlay) && !suppressed)
+}
 
 /**
  * Display name of the selected cloud voice, saved alongside the speaker id at

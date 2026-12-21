@@ -670,12 +670,7 @@ private fun BookTtsPlayerSheet(
     var showListenVoiceSettings by remember { mutableStateOf(false) }
     var listenMode by remember(context) { mutableStateOf(loadListenTtsMode(context)) }
     var listenSpeaker by remember(context) { mutableStateOf(loadListenTtsSpeaker(context)) }
-    // Locked while speaking/loading, free while paused or idle: the reader
-    // benchmark freezes pickers for any live session, but Listen's sheet
-    // closes on stop, which would make the voice unreachable. Paused picks
-    // restart the session on dismiss (below), so they are heard.
-    val listenTtsActive = !inOverlayMode && playback.connected && !playback.sessionFinished
-    val listenTtsVoiceLocked = !inOverlayMode && (playback.isPlaying || playback.isLoading)
+    // Listen applies its independent voice choice when the picker closes.
     var adapterRate by remember { mutableFloatStateOf(prepared.savedProgress?.speechRate ?: loadTtsSpeechRate(context)) }
     var adapterPitch by remember { mutableFloatStateOf(prepared.savedProgress?.pitch ?: loadTtsPitch(context)) }
     val sharedItem = remember(sourceBook, prepared.savedProgress, overlayInfo) {
@@ -783,8 +778,6 @@ private fun BookTtsPlayerSheet(
                 saveListenTtsSpeaker(context, newSpeaker)
                 listenSpeaker = loadListenTtsSpeaker(context)
             },
-            isTtsActive = listenTtsActive,
-            isVoiceChangeLocked = listenTtsVoiceLocked,
             getAuthToken = getAuthToken,
             // Canonical cache title so the Cache tab lists the same files the
             // service reads/writes (shared with Reader for identical chunks).

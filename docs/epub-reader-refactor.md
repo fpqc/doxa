@@ -1,5 +1,9 @@
 # Doxa EPUB reader host refactoring guide
 
+## Live voice changes
+
+Reader voice changes keep the current speech cursor and play intent. Invalidate queued audio before continuing. Device-to-device switches retain the reported range offset. Cloud or engine changes rebuild the current unit. Listen uses its own preferences and checks the book ID before applying a change. See [Voice and speech](voice-and-speech.md).
+
 ## EPUB bookmark markers
 
 The overview packs pip centers at 5 dp and independent 48 dp bookmark targets above the track. Show up to three, four or five ribbons depending on screen width, keeping the return thumbnail clear. The 14 by 18 dp solid ribbons point toward the track. Seek within 15 dp to snap to a marked position. Drag the thumb 13 dp to begin scrubbing.
