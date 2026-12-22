@@ -4,10 +4,15 @@ import androidx.compose.animation.core.Animatable
 import androidx.compose.animation.core.LinearEasing
 import androidx.compose.animation.core.tween
 import androidx.compose.foundation.Image
+import androidx.compose.foundation.gestures.detectTapGestures
+import androidx.compose.ui.input.pointer.pointerInput
+import androidx.compose.ui.semantics.onClick
+import androidx.compose.ui.semantics.semantics
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.stringResource
+import io.github.fpqc.doxa.epubreader.ReaderExperiments
 import kotlinx.coroutines.delay
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.selection.toggleable
@@ -82,6 +87,25 @@ internal fun DemoAnimationSettings(demo: CloudLibraryDemo) {
     if (demo.enabled) TextButton(demo::reset) { Text("Reset demo") }
 }
 
+private val jobs = listOf(
+    R.drawable.doxa_tan_agent to "Doxa-tan, secret agent",
+    R.drawable.doxa_tan_construction to "Doxa-tan, construction worker",
+)
+
+@Composable
+private fun DoxaTanGallery() {
+    var index by remember { mutableIntStateOf(0) }
+    fun nextJob() { index = (index + 1) % jobs.size }
+    val (art, description) = jobs[index]
+    Image(
+        painterResource(art),
+        contentDescription = description,
+        modifier = Modifier.fillMaxWidth().aspectRatio(1.5f)
+            .pointerInput(Unit) { detectTapGestures(onDoubleTap = { nextJob() }) }
+            .semantics { onClick("Show next job") { nextJob(); true } },
+    )
+}
+
 // Delay the Home account action only long enough to distinguish it from a tap sequence.
 @Composable
 internal fun rememberHomeLogoClick(demo: CloudLibraryDemo, openAccount: () -> Unit): () -> Unit {
@@ -95,24 +119,37 @@ internal fun rememberHomeLogoClick(demo: CloudLibraryDemo, openAccount: () -> Un
     }
     if (showAgent) {
         AlertDialog(
-            onDismissRequest = { showAgent = false },
+            onDismissRequest = {},
+            properties = androidx.compose.ui.window.DialogProperties(
+                dismissOnBackPress = false, dismissOnClickOutside = false
+            ),
             text = {
                 Column(Modifier.fillMaxWidth().verticalScroll(rememberScrollState())) {
-                    Image(
-                        painterResource(R.drawable.doxa_tan_agent),
-                        contentDescription = null,
-                        modifier = Modifier.fillMaxWidth().aspectRatio(1.5f),
-                    )
+                    DoxaTanGallery()
                     Text("Agent δ", Modifier.align(Alignment.CenterHorizontally),
                         style = MaterialTheme.typography.headlineSmall)
                     DemoAnimationSettings(demo)
+                    val enabled = ReaderExperiments.preparedTurns
+                    Row(
+                        Modifier.fillMaxWidth().toggleable(enabled, role = Role.Switch) {
+                            ReaderExperiments.preparedTurns = it
+                        }.padding(vertical = 8.dp),
+                        verticalAlignment = Alignment.CenterVertically,
+                    ) {
+                        Column(Modifier.weight(1f).padding(end = 12.dp)) {
+                            Text("Experimental page turns", style = MaterialTheme.typography.titleSmall)
+                            Text("Use prepared pages for single-page EPUB tap turns this session on Android 13 or later.",
+                                style = MaterialTheme.typography.bodySmall)
+                        }
+                        Switch(enabled, null)
+                    }
                 }
             },
             confirmButton = { TextButton({ showAgent = false }) { Text(stringResource(R.string.action_ok)) } },
         )
     }
     return {
-        taps++
+        if (!showAgent) taps++
         if (taps == 10) {
             taps = 0
             showAgent = true

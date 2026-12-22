@@ -1716,13 +1716,17 @@ internal fun EpubReaderHost(
         isTwoPageSpread -> 250
         else -> 400
     }
-    val turnReaderPage: suspend (Int) -> Unit = turn@{ target ->
+    val turnReaderPage: suspend (Int, Boolean) -> Unit = turn@{ target, tap ->
         if (target == paginatedPagerState.currentPage) return@turn
         browseAway()
         val sequence = beginSpeechTurn()
         try {
             if (motionPolicy.shouldAnimate(prefs.isPageTurnAnimationEnabled)) {
-                paginatedPagerState.animateScrollToPage(target, animationSpec = tween(turnDuration))
+                if (!tap || isTwoPageSpread || paginatedJump.pageForSlot != null ||
+                    !paginatedJump.preparedTurn.tryTurn(target, turnDuration)
+                ) {
+                    paginatedPagerState.animateScrollToPage(target, animationSpec = tween(turnDuration))
+                }
             } else paginatedPagerState.scrollToPage(target)
         } finally {
             finishSpeechTurn(sequence)
@@ -3023,7 +3027,7 @@ internal fun EpubReaderHost(
                     }
                 }
             } else null,
-            turnReaderPage = turnReaderPage,
+            turnReaderPage = { turnReaderPage(it, true) },
             onSyncToChunk = if (syncSpeechOnTurn && isTtsSessionActive && isActiveReaderTtsForCurrentBook()) {
                 { cfi, offset, chapter -> startTtsFromSelectionPaginated(cfi, offset, chapter, wholeChunk = true) }
             } else null,
@@ -3591,7 +3595,7 @@ internal fun EpubReaderHost(
                                 if (pageCount <= 0) return@launch
                                 val page = targetPage.coerceIn(0, pageCount - 1)
                                 if (page != paginatedPagerState.currentPage) {
-                                    turnReaderPage(page)
+                                    turnReaderPage(page, false)
                                 }
                             }
                         }
@@ -3627,7 +3631,7 @@ internal fun EpubReaderHost(
                                 if (pageCount > 0) {
                                     val targetPage = (paginatedPagerState.currentPage + 1).coerceAtMost(pageCount - 1)
                                     if (targetPage != paginatedPagerState.currentPage) {
-                                        turnReaderPage(targetPage)
+                                        turnReaderPage(targetPage, false)
                                     }
                                 }
                             }
@@ -3635,7 +3639,7 @@ internal fun EpubReaderHost(
                         onPrevPage = {
                             scope.launch {
                                 val targetPage = (paginatedPagerState.currentPage - 1).coerceAtLeast(0)
-                                turnReaderPage(targetPage)
+                                turnReaderPage(targetPage, false)
                             }
                         }
                     )

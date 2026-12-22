@@ -87,6 +87,7 @@ internal class SpreadFaces {
 @OptIn(ExperimentalFoundationApi::class)
 internal fun Modifier.realisticBookPage(
     pagerState: PagerState,
+    prepared: io.github.fpqc.doxa.epubreader.PreparedTurn,
     pageIndex: Int,
     paperColor: Color,
     isDarkTheme: Boolean,
@@ -104,13 +105,16 @@ internal fun Modifier.realisticBookPage(
     pagerRightToLeft: Boolean = false
 ): Modifier = composed {
 
+    // Curl progress follows the virtual page. Counter-translation must still cancel
+    // the actual pager slot, including the offscreen slot during a reverse turn.
+    val slot = { (pageIndex - pagerState.currentPage) - pagerState.currentPageOffsetFraction }
+    val offset = { slot() - prepared.displacement }
     if (LocalPageTurnStyle.current?.style == PageTurnStyle.PLAY_BOOKS) {
         val dragging = pagerState.interactionSource.collectIsDraggedAsState()
-        val offset = { (pageIndex - pagerState.currentPage) - pagerState.currentPageOffsetFraction }
         return@composed this.graphicsLayer {
             val position = offset()
             if (position > -1f && position <= 1f) {
-                translationX = sharedPaginatedCurlTranslationX(position, size.width, pagerRightToLeft)
+                translationX = sharedPaginatedCurlTranslationX(slot(), size.width, pagerRightToLeft)
             }
         }.androidRollingPageCurl(
             offset, paperColor, textureBitmap, textureAlpha, pagerRightToLeft,
@@ -126,7 +130,7 @@ internal fun Modifier.realisticBookPage(
 
     this
         .graphicsLayer {
-            val pageOffset = (pageIndex - pagerState.currentPage) - pagerState.currentPageOffsetFraction
+            val pageOffset = offset()
 
             // The pager mirrors its placement under reverseLayout, so the
             // counter-translation that pins the curling page on screen flips
@@ -134,7 +138,7 @@ internal fun Modifier.realisticBookPage(
             // sharedPaginatedCurlTranslationX.
             if (pageOffset <= 1f && pageOffset > -1f) {
                 translationX = sharedPaginatedCurlTranslationX(
-                    pageOffset = pageOffset,
+                    pageOffset = slot(),
                     slotWidth = size.width,
                     rightToLeftPagination = pagerRightToLeft
                 )
@@ -148,7 +152,7 @@ internal fun Modifier.realisticBookPage(
         }
         .drawWithContent {
             val drawStart = System.nanoTime()
-            val pageOffset = (pageIndex - pagerState.currentPage) - pagerState.currentPageOffsetFraction
+            val pageOffset = offset()
             fun drawPaperBackground() {
                 drawRect(color = paperColor)
                 if (textureBitmap != null && textureAlpha > 0f) {

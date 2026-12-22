@@ -1789,6 +1789,8 @@ The signed ea77f374 baseline (Test #1882) recorded 24 janky frames out of 1,180.
 
 **First moving frame.** [Two consecutive-turn comparisons](../benchmarks.md#first-animation-callback-and-first-moving-frame) matched all 96 moving draws to Android presentation timestamps. The ordinary first tick set time zero. Supplying it immediately gained little after accounting for request timing. Starting one pixel into motion advanced the offset observer by 24 ms but presentation by only 2.69 ms and worsened p90. Reverted both. Next trace the first nonzero pager delta through measure, draw and presentation with and without new neighbor work. Verify a successful fix with Classic Curl, Rolling Curl and Off before writing a standalone explanation for upstream. Defer Slide and any Readest comparison until stutter is fixed.
 
+**Agent δ page-turn experiment.** [Fast and R8 Pixel comparisons](../benchmarks.md#prepared-page-turns-in-agent-δ) of 96 Rolling Curl edge taps showed earlier progress and no missed first moving deadlines with prepared pages. Misses moved to the handoff. Keep this session experiment off by default while investigating the final pager update. The pager remains authoritative for settled positions, drags, overview and non-tap navigation.
+
 ### Existing constraints
 
 Doxa is an ebook reader. It should be exceptionally responsive on a Pixel 8 Pro, which is a three-year-old flagship device, not contemporary high-end hardware.

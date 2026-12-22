@@ -61,6 +61,7 @@ class PaginatedJump internal constructor(
     private val animationsEnabled: Boolean,
 ) {
     // The route skips the middle of a long jump. Those frames are previews, not slider input.
+    internal val preparedTurn = PreparedTurn(pager)
     private val targetState = SliderJumpTarget()
     internal val sliderTarget get() = targetState.spread
 

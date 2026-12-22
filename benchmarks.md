@@ -356,3 +356,28 @@ These are development comparisons under existing Android compilation states. We 
 On a 16 GB host the first Fast assembly took 8m47s with existing native outputs. Three successive edits to a temporary Kotlin function took 34–36s in Fast and 18–19s in Debug. The retained production build of ea77f374 took 7m07s including 5m47s in R8 on a different edit. No clean build or matched production edit was run.
 
 A second Fast trial using a string-returning function took 35/31/32s with the usual daemons and 32/29/26s with two workers and Kotlin in process. The latter started with a fresh daemon. Each series excludes its initial build. Median Java private working set after each edit fell from 5,084 to 3,328 MiB. Median system-wide page input fell from 489 to 57 MiB per build, including mapped files. Page output varied from 0–383 and 11–870 MiB respectively. Daemon age and other workloads can affect both. Use the [local command](README.md#android-release) as an option on memory-constrained hosts.
+
+## Prepared page turns in Agent δ
+
+Tap the Home logo ten times, enable **Experimental page turns** and press OK. The switch starts off each process and is independent of the simulated cloud transfers. Extra taps outside the dialog and Back leave it open. Double-tap Doxa-tan to cycle through the job gallery.
+
+On Android 13 and later, a single-page animated EPUB edge tap can use the two adjacent pages already placed by the reader. The controller samples the normal easing curve for Android's expected display time, relative to the command. It changes the curl offset while keeping the pager slots fixed and commits the target once under the pager scroll lock. The graphics layer cancels the physical slot translation. The curl renderer receives the virtual position. Drags, keyboard turns, two-page spreads, overview, disabled animation and unsupported configurations keep the existing behavior.
+
+### Pixel 8 Pro comparison
+
+Test user 11, *War and Peace* p168/2,097, 1008 × 2244, 120 Hz, Rolling Curl 400 ms. Each batch verified the page, stable completed pagination session, process, thermal status 0 and low power off. Two warmup turns preceded a frame reset. Twelve measured injected edge taps went three pages forward and three back twice. Each build ran stock, experimental, experimental, stock in the same installed APK. Fast used its normal configuration. A local Gradle init script enabled R8 and resource shrinking for the second Fast APK without changing production signing, package or build settings.
+
+A temporary draw listener sampled signed slot travel in whole pixels before draw. Match each threshold to the first traversal reaching it and use Android's DisplayPresentTime. These are elapsed milliseconds from the reader command, excluding gesture recognition. They measure animation progress, not optical movement of a particular glyph. Late means FrameCompleted exceeded FrameDeadline among matched frames submitted within one second of the command. A late first frame is the first moving traversal missing its deadline. The finish column counts late submissions starting at 340 ms by SyncQueued time.
+
+| Build and path | Queue requests | First px | 8 px | 100 px | 990 px | First late | Finish late | Total late |
+|---|---|---:|---:|---:|---:|---:|---:|---:|
+| Fast stock | 2122, 2132 | 44.01 | 59.06 | 108.82 | 367.99 | 14/24 | 1 | 18/1154 |
+| Fast prepared | 2126, 2130 | 42.99 | 42.99 | 83.93 | 343.64 | 0/24 | 21 | 21/1107 |
+| R8 stock | 2134, 2139 | 47.54 | 60.18 | 109.26 | 368.22 | 13/24 | 0 | 16/1157 |
+| R8 prepared | 2136, 2137 | 44.66 | 44.66 | 85.89 | 345.16 | 0/24 | 18 | 18/1111 |
+
+All 96 commands settled on their intended page. The first sampled displacement grew from 1 px to about 15 px. First movement advanced only 1–3 ms at the median, while substantial movement came 23–25 ms sooner. The clock shifts the motion forward, so the change in 100 px timing cannot be credited entirely to CPU savings. The 90th percentile to first motion fell from 53.22 to 46.65 ms in Fast and 53.12 to 46.69 ms with R8.
+
+All 39 late prepared frames came after the last animation sample at 1,007 or 1,008 px. The listener stops at commit, so the captures cannot tell whether users perceive a final hitch. Total deadline misses did not improve. Keep the switch off by default. Next isolate pager commit and neighbor preparation from the last visual update. Check rapid reversals and interruptions, Classic Curl, Off, selection, links, highlights and overview before promoting this. No physical touch or production tail-latency claim.
+
+Both benchmark APKs used the same temporary probe and preceded the final guard for easing rounding to exactly 1. The installed development build drops the probe and commits immediately at that boundary. No release package was installed.

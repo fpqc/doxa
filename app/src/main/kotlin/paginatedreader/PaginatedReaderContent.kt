@@ -2051,6 +2051,7 @@ internal fun PaginatedReaderContent(
                                 val order = Modifier.zIndex(pagerState.currentPage - index + pagerState.currentPageOffsetFraction)
                                 if (paginatedJump.pageForSlot != null) order else order.realisticBookPage(
                                     pagerState,
+                                    paginatedJump.preparedTurn,
                                     index,
                                     effectiveBg,
                                     isDarkTheme,
