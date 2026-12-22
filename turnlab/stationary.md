@@ -33,3 +33,26 @@ The earlier frame changes which submission bears the cost of resuming rendering.
 Same [animation and presentation method](animated-hints.md) with 60/90/120 ms tap targets. For each turn the analyzer checks the interval from DOWN through the first moving draw. DOWN still uses the prior turn's settled position until UP resets the origin. Every stationary traversal was linked to a non-dropped SurfaceFlinger display frame by vsync ID. The normal View and each requested redraw produced exactly one stationary frame per turn. Skipped View and unchanged pager produced zero. No missing completion timestamps. One APK across successful tickets 2278–2286, with SHA-256 in the evidence. Batches were sequential, without randomization.
 
 Run python animated_hints.py --replay stationary.csv from TurnLab. With local captures pass the ticket numbers instead. Use the [queued build and run procedure](hints.md#reproduction) with --ms 400 --held and --hints baseline or both. Add --stationary skip for View or --stationary down or up for pager. Default normal preserves existing behavior. In order the tickets were View, skipped View, DOWN, baseline, UP, hints, hinted UP, hinted DOWN and repeat UP. The final repeat checked the strongest unhinted result.
+
+## Reader follow-up on War and Peace
+
+**Keep one host redraw for an accepted animated single-page tap that falls through to the stock EPUB pager.** It helped on real text, with a smaller benefit than on solid pages. The real reader calls invalidate immediately before animateScrollToPage, after tap recognition. No performance hints were active.
+
+| Median from release, ms unless specified | Stock | Redraw |
+|---|---:|---:|
+| Turn command | 13.68 | 14.44 |
+| Sync queued | 37.59 | 34.60 |
+| GPU completed | 43.27 | 38.47 |
+| First displayed displacement | 63.10 | 59.78 |
+| At least eight pixels | 78.12 | 73.74 |
+| First moving frame deadline margin | −5.15 | +2.35 |
+| Late first moving frames | 19/24 | 8/24 |
+| Late stationary frames | None submitted | 6/24 |
+
+[Per-turn evidence](evidence/epub-stationary.csv) from successful Pixel 8 Pro Test runs 2291 and 2296. Excluded interrupted run 2292. The instrumented ossFastRelease APK was 9ad7e58d526049f82386ad79c1070164798342f27f7e69ae4ea03faf8ba26c38. This variant is non-debuggable and unminified. The measurements apply to one phone, book, layout and 400 ms turn style. The final build removes logging and gates the redraw to ordinary single-page tap turns. The temporary comparison varied only the invalidate call on that path.
+
+Each run began at page 168 of 2097 after pagination was ready. Two passes each began with a forward and backward warmup, then went three pages forward and three back twice. A shell input client held taps for 60, 90 and 120 ms in rotation, 1.5 s between starts. The treatment alternated by tap and inverted on the second pass. Every measured origin, destination and nominal hold therefore has a matched control. All turns settled on target. The original cover position, library screen and .fast APK were restored.
+
+The app recorded UP event time and sampled the pager offset in a decor draw listener for the first eight traversals after the turn command. Each sample was joined to gfxinfo by traversal interval, then to the SurfaceFlinger display end by vsync ID. Every treatment submitted one stationary frame and every control submitted none in that interval. The display estimate uses rounded displacement. It does not measure optical response.
+
+First movement arrived sooner in 18 of 24 matched comparisons. The median paired improvement was 5.35 ms. The difference of arm medians was 3.32 ms. The first moving frame missed in 10 versus 4 turns in the first run and 9 versus 4 in the repeat. The added stationary frame has its own cost. Its six deadline misses are separate from the eight moving misses. All eight moving misses with the redraw occurred on 60–64 ms taps leaving page 168 or 171 at the beginning of a three-turn sequence. The design ties duration to page and direction reversal, so their individual effects remain unresolved.

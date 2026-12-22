@@ -1722,9 +1722,10 @@ internal fun EpubReaderHost(
         val sequence = beginSpeechTurn()
         try {
             if (motionPolicy.shouldAnimate(prefs.isPageTurnAnimationEnabled)) {
-                if (!tap || isTwoPageSpread || paginatedJump.pageForSlot != null ||
-                    !paginatedJump.preparedTurn.tryTurn(target, turnDuration)
-                ) {
+                val singlePageTap = tap && !isTwoPageSpread && paginatedJump.pageForSlot == null
+                if (!singlePageTap || !paginatedJump.preparedTurn.tryTurn(target, turnDuration)) {
+                    // Submit a stationary frame during the tween's initial zero-offset tick.
+                    if (singlePageTap) view.invalidate()
                     paginatedPagerState.animateScrollToPage(target, animationSpec = tween(turnDuration))
                 }
             } else paginatedPagerState.scrollToPage(target)
