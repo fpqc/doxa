@@ -1,0 +1,3 @@
+evidence/** text eol=lf linguist-generated=true
+gradlew text eol=lf
+gradlew.bat text eol=crlf

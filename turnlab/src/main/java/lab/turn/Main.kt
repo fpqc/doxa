@@ -1,0 +1,584 @@
+package lab.turn
+
+import android.animation.ValueAnimator
+import android.graphics.Canvas
+import android.graphics.Paint
+import android.os.Bundle
+import android.os.Debug
+import android.os.Handler
+import android.os.Looper
+import android.os.SystemClock
+import android.os.Trace
+import androidx.compose.animation.core.Easing
+import androidx.compose.animation.core.FastOutSlowInEasing
+import androidx.compose.animation.core.LinearEasing
+import android.view.MotionEvent
+import android.view.Choreographer
+import android.view.View
+import android.view.animation.PathInterpolator
+import androidx.activity.ComponentActivity
+import androidx.activity.compose.setContent
+import androidx.compose.animation.core.Animatable
+import androidx.compose.animation.core.tween
+import androidx.compose.foundation.Canvas
+import androidx.compose.foundation.background
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.padding
+import androidx.compose.ui.unit.dp
+import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.pager.HorizontalPager
+import androidx.compose.foundation.pager.rememberPagerState
+import androidx.compose.runtime.*
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.drawBehind
+import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.geometry.Size
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.graphicsLayer
+import androidx.compose.ui.layout.layout
+import androidx.compose.ui.layout.onGloballyPositioned
+import androidx.compose.ui.layout.positionInRoot
+import kotlinx.coroutines.*
+import kotlinx.coroutines.flow.first
+import java.io.File
+import kotlin.coroutines.coroutineContext
+import kotlin.math.roundToInt
+
+private const val BLUE = 0xff1869ac.toInt()
+private const val GOLD = 0xffffbc42.toInt()
+
+class Main : ComponentActivity() {
+    private val handler = Handler(Looper.getMainLooper())
+    private val mode by lazy { intent.getStringExtra("mode") ?: "pager" }
+    private val auto by lazy { intent.getBooleanExtra("auto", false) }
+    private val ms by lazy { intent.getIntExtra("ms", 700) }
+    private val count by lazy { intent.getIntExtra("count", 6).coerceIn(1, 60) }
+    private val cadence by lazy { intent.getIntExtra("cadence", 1500).toLong() }
+    private val idle by lazy { intent.getIntExtra("idle", 1600).toLong() }
+    private val probe by lazy { intent.getStringExtra("probe") ?: "full" }
+    private val curve by lazy { intent.getStringExtra("curve") ?: "default" }
+    private val tracing by lazy { intent.getBooleanExtra("trace", false) }
+    private val direct by lazy { intent.getBooleanExtra("direct", false) }
+    private val predict by lazy { intent.getBooleanExtra("predict", false) }
+    private val lab by lazy { intent.getBooleanExtra("lab", false) }
+    private val pairedTouch by lazy { intent.getBooleanExtra("pairedTouch", false) }
+    private var intercept = false
+    private val lean by lazy { intent.getBooleanExtra("lean", false) }
+    private val stress by lazy { intent.getBooleanExtra("stress", false) }
+    private val retained by lazy {
+        RetainedPager(window.decorView, 6, 1, { name, value -> mark(name, value) }) { page ->
+            mark("settled", page.toLong())
+            if (!stress || page == 3 && stressFinal) done()
+        }
+    }
+    private var stressFinal = false
+    private var inset by mutableIntStateOf(0)
+    private var revision by mutableIntStateOf(0)
+    private val slots = SlotBench()
+    private val stage by lazy { intent.getStringExtra("stage") ?: "off" }
+    private fun deferred(id: Int): Boolean {
+        // ABBAAB followed by the complement on the same six positions.
+        val i = id - 3
+        val second = if (id <= 2) id == 2 else
+            (i % 6 in 1..2 || i % 6 == 5) xor (i / 6 % 2 == 1)
+        return second xor (stage == "reverse")
+    }
+
+    private val instant by lazy { ms == 0 }
+    private val windowPages by lazy { intent.getIntExtra("windowPages", 1) }
+    private var colorPage by mutableIntStateOf(0)
+    private var commandTime = 0L
+    private val strip = Strip { page, x ->
+        if (busy && mode == "strip" && page == origin.toInt()) mark("layer", -x.toLong())
+    }
+    private val virtual = Strip(inPager = true) { page, x ->
+        if (page == destination) mark("incoming", -x.toLong())
+    }
+    private val neighbor by lazy { intent.getStringExtra("neighbor") ?: "off" }
+    private var prepare: ((Int) -> Unit)? = null
+    private var cancelPrep: (() -> Unit)? = null
+    private var serial = 0L
+    private var destination = -1
+    private var placed = false
+
+    private fun prepared(id: Int): Boolean = when (neighbor) {
+        "ready" -> true
+        "paired" -> (id - 3) / 6 % 4 in 1..2
+        else -> false
+    }
+    private fun step(id: Int) = if (id <= 2) (if (id == 1) 1 else -1)
+        else if ((id - 3) % 6 < 3) 1 else -1
+    private var turn = 0
+    private var busy = false
+    private var armed = false
+    private lateinit var start: (Int) -> Unit
+    private lateinit var position: () -> Float
+    private var origin = 0f
+    private var width = 0
+    private val times = LongArray(60000)
+    private val cpu = LongArray(times.size)
+    private val names = arrayOfNulls<String>(times.size)
+    private val values = LongArray(times.size)
+    private val ids = IntArray(times.size)
+    private var n = 0
+    private var center by mutableIntStateOf(0)
+    private var driven by mutableFloatStateOf(0f)
+    private var frame: Choreographer.FrameCallback? = null
+
+    private fun mark(name: String, value: Long = 0, id: Int = turn) {
+        if (n == times.size) return
+        if (lab && tracing) {
+            Trace.beginSection("TL $id $name $value")
+            Trace.endSection()
+        }
+        times[n] = System.nanoTime()
+        cpu[n] = Debug.threadCpuTimeNanos()
+        names[n] = name
+        values[n] = value
+        ids[n++] = id
+    }
+
+    private fun pixels() = ((position() - origin) * width).roundToInt().toLong()
+    private var moved = false
+
+    private fun sample() {
+        val dx = (position() - origin) * width
+        if (!moved && dx != 0f) {
+            mark("motion", dx.toRawBits().toLong())
+            moved = true
+        }
+        mark("offset", dx.roundToInt().toLong())
+    }
+
+    private inner class Clock(val base: MonotonicFrameClock) : MonotonicFrameClock {
+        private var index = 0
+        override suspend fun <R> withFrameNanos(onFrame: (Long) -> R): R {
+            mark("wait")
+            val result = base.withFrameNanos {
+                val trace = tracing && ++index <= 5
+                if (trace) Trace.beginSection("LabTick $turn $index")
+                mark("clock", it)
+                val r = onFrame(it)
+                if (probe == "clock") mark("exit") else sample()
+                if (trace) Trace.endSection()
+                r
+            }
+            mark("resume")
+            return result
+        }
+    }
+
+    @Suppress("INVISIBLE_REFERENCE", "INVISIBLE_MEMBER")
+    @OptIn(androidx.compose.foundation.ExperimentalFoundationApi::class)
+    override fun onCreate(savedInstanceState: Bundle?) {
+        super.onCreate(savedInstanceState)
+        window.addFlags(android.view.WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON)
+        File(filesDir, "events.csv").delete()
+        val easing = when (curve) {
+            "linear" -> LinearEasing
+            "threshold" -> Easing { t ->
+                val value = FastOutSlowInEasing.transform(t)
+                if (value * width < .5f) 0f else value
+            }
+            else -> FastOutSlowInEasing
+        }
+        val selected = if (!tracing) easing else Easing { t ->
+            easing.transform(t).also { mark("requested", (it * width).toRawBits().toLong()) }
+        }
+        if (mode == "view") {
+            setContentView(Control())
+        } else setContent {
+            val scope = rememberCoroutineScope()
+            val base = if (lab) 1 else 10
+            val pager = rememberPagerState(initialPage = base) { if (lab) 6 else 21 }
+            val x = remember { Animatable(0f) }
+            val full = Modifier.fillMaxSize()
+            if (mode == "solid") {
+                val composed = if (curve == "compose") colorPage else null
+                Box(full.drawBehind {
+                    val page = composed ?: colorPage
+                    drawRect(Color(if (page % 2 == 0) BLUE else GOLD))
+                    mark("paint", page.toLong())
+                })
+            } else if (mode == "pager" || mode == "commit" || mode == "sub" || mode == "retained") {
+                val item: @Composable (Int) -> Unit = { page ->
+                    val sheet = if (lab && !instant && mode == "commit")
+                        full.then(virtual.page(page - base)).graphicsLayer {} else full
+                    val version = if (stress && page == 5) revision else 0
+                    val paper = sheet.background(Color(if ((page - base + version) % 2 == 0) BLUE else GOLD))
+                    if (!lab && neighbor == "off") Box(paper) else {
+                        val token = remember(page) { (++serial * 100 + page).also { mark("create", it) } }
+                        val checked = if (stage == "off") paper else paper.onGloballyPositioned {
+                            if (it.positionInRoot().x.roundToInt() == 0 && it.size.width == width)
+                                mark("centered", page.toLong())
+                        }
+                        Box(checked.layout { measurable, constraints ->
+                            if (lab) mark("measuring", token)
+                            val child = measurable.measure(constraints)
+                            check(child.width == constraints.maxWidth && child.height == constraints.maxHeight)
+                            mark("measure", token)
+                            layout(child.width, child.height) {
+                                child.place(0, 0)
+                                if (lab) mark("place", token)
+                                if (!placed && page == destination) {
+                                    placed = true
+                                    mark("placed", token)
+                                }
+                            }
+                        })
+                    }
+                }
+                if (mode == "retained") retained.Render(if (stress) full.padding(inset.dp) else full, item)
+                else if (mode == "sub") slots.Render(item)
+                else HorizontalPager(
+                    pager, full, beyondViewportPageCount = if (lab) windowPages else 0
+                ) { page -> item(page) }
+            } else if (mode == "fixed" || mode == "driven" || mode == "strip") {
+                // Three reusable slots. Rebind only the far slot after settling.
+                Box(full) {
+                    for (slot in 0..2) {
+                        val page = center + (slot - center + 1).mod(3) - 1
+                        val motion = if (mode == "strip") full.then(strip.page(page)).graphicsLayer {}
+                        else full.graphicsLayer {
+                            val pos = if (mode == "fixed" && !predict) x.value else driven
+                            translationX = ((page - pos) * size.width).roundToInt().toFloat()
+                            if (turn > 0 && page == origin.toInt()) mark("layer", -translationX.toLong())
+                        }
+                        Box(motion.background(Color(if (page % 2 == 0) BLUE else GOLD)))
+                    }
+                }
+            } else Canvas(full) {
+                drawRect(Color(BLUE))
+                drawRect(Color(GOLD), Offset(x.value * size.width, 0f), Size(size.width / 2, size.height))
+            }
+            SideEffect {
+                if (neighbor != "off") prepare = { id ->
+                    if (prepared(id)) {
+                        val page = pager.currentPage + step(id)
+                        mark("prepare", page.toLong())
+                        val handle = pager.prefetchState.schedulePrecompositionAndPremeasure(
+                            page, pager.premeasureConstraints
+                        ) { mark("ready", page.toLong()) }
+                        cancelPrep = { handle.cancel() }
+                    }
+                }
+                position = if (mode == "retained") { { retained.position - base } } else if (mode == "sub") { { (slots.page - base).toFloat() } } else if (mode == "solid") { { colorPage.toFloat() } } else if (mode == "pager" || mode == "commit") {
+                    { (pager.currentPage - base) + pager.currentPageOffsetFraction + virtual.position }
+                } else if (mode == "strip") { { strip.position } }
+                else if (mode == "driven" || predict) { { driven } } else { { x.value } }
+                start = if (mode == "retained") { direction ->
+                    val target = retained.target + direction
+                    mark("entry", target.toLong())
+                    retained.navigate(target, ms, commandTime)
+                } else if (instant && mode == "solid") { direction ->
+                    mark("mutate")
+                    colorPage += direction
+                    mark("mutated")
+                    done()
+                } else if (mode == "driven") ::drive else { direction ->
+                    if (lab) mark("submit")
+                    scope.launch(if (predict || lab) Dispatchers.Main.immediate else kotlin.coroutines.EmptyCoroutineContext) {
+                        mark("launch")
+                        if (mode == "sub") {
+                            val target = slots.page + direction
+                            mark("entry", target.toLong())
+                            mark("mutate")
+                            slots.move(target, deferred(turn))
+                            mark("mutated")
+                            done()
+                            return@launch
+                        }
+                        if (instant || mode == "commit") {
+                            val target = pager.currentPage + direction
+                            mark("entry", target.toLong())
+                            if (mode == "strip") {
+                                mark("mutate")
+                                strip.moveTo(origin + direction)
+                                center = strip.position.roundToInt()
+                                mark("mutated")
+                                done()
+                                return@launch
+                            }
+                            if (mode == "pager") {
+                                mark("mutate")
+                                if (stage != "off" && deferred(turn)) pager.requestScrollToPage(target)
+                                else pager.scrollToPage(target)
+                                mark("mutated")
+                            } else {
+                                pager.scroll {
+                                    mark("locked")
+                                    with(pager) { updateTargetPage(target) }
+                                    if (!instant) {
+                                        destination = target - base
+                                        timeline { value ->
+                                            virtual.moveTo(if (value < 1f) direction * value else 0f)
+                                            if (value < 1f) sample()
+                                        }
+                                    }
+                                    mark("mutate")
+                                    with(pager) { updateCurrentPage(target) }
+                                    mark("mutated")
+                                }
+                                mark("unlocked")
+                            }
+                            check(!pager.isScrollInProgress && pager.settledPage == target)
+                            mark("settled", target.toLong())
+                            done()
+                            return@launch
+                        }
+                        if (predict) {
+                            mark("entry")
+                            if (mode == "pager") {
+                                val target = pager.currentPage + direction
+                                pager.scroll {
+                                    val distance = direction * pager.layoutInfo.pageSize
+                                    var consumed = 0f
+                                    timeline { value -> consumed += scrollBy(value * distance - consumed) }
+                                }
+                                check(pager.currentPage == target && pager.currentPageOffsetFraction == 0f)
+                            } else if (mode == "strip") {
+                                timeline { value ->
+                                    strip.moveTo(origin + direction * value)
+                                    if (lab) sample()
+                                }
+                                center = strip.position.roundToInt()
+                            } else {
+                                timeline { value -> driven = origin + direction * value }
+                                center = driven.roundToInt()
+                            }
+                            done()
+                            return@launch
+                        }
+                        if (direct && turn > 2) {
+                            val target = pager.currentPage + direction
+                            pager.scroll {
+                                // Undo the interior fraction so the next turn starts with no residual.
+                                for ((i, delta) in floatArrayOf(0f, .31f, .69f, 1f, .31f, -.31f).withIndex()) {
+                                    if (tracing) Trace.beginSection("LabDelta $turn ${i+1}")
+                                    mark("delta", (direction * delta).toRawBits().toLong())
+                                    val consumed = scrollBy(direction * delta)
+                                    mark("consumed", consumed.toRawBits().toLong())
+                                    sample()
+                                    if (tracing) Trace.endSection()
+                                }
+                            }
+                            pager.scrollToPage(target)
+                            done()
+                            return@launch
+                        }
+                        val observer = if (probe != "full") null else launch(start = CoroutineStart.UNDISPATCHED) {
+                            snapshotFlow { position() }.first { it != origin }
+                            mark("observed", pixels())
+                        }
+                        try {
+                            suspend fun animate() {
+                                val spec = tween<Float>(ms, easing = selected)
+                                if (mode == "pager") {
+                                    val target = pager.currentPage + direction
+                                    mark("entry", target.toLong())
+                                    pager.animateScrollToPage(target, animationSpec = spec)
+                                } else {
+                                    mark("entry")
+                                    x.animateTo(if (mode == "fixed") origin + direction else if (origin == 0f) .5f else 0f, spec)
+                                }
+                            }
+                            if (probe == "bare" && (!lab || lean)) animate()
+                            else withContext(Clock(checkNotNull(coroutineContext[MonotonicFrameClock]))) { animate() }
+                        } finally { observer?.cancel() }
+                        if (mode == "fixed") center = x.value.roundToInt()
+                        done()
+                    }
+                }
+            }
+        }
+        val root = window.decorView
+        root.viewTreeObserver.addOnDrawListener {
+            if (turn > 0 && ::position.isInitialized) mark("draw", pixels())
+        }
+        root.postDelayed({
+            check(::start.isInitialized && root.width > 0)
+            width = root.width
+            if (stress) exercise() else if (auto) issue() else armed = true
+        }, if (lab && auto) 8000 else 1000)
+    }
+
+    private fun exercise() {
+        turn = count + 2
+        origin = 0f
+        fun go(page: Int, duration: Int) {
+            mark("go", page.toLong())
+            retained.navigate(page, duration, System.nanoTime())
+        }
+        go(2, 400)
+        handler.postDelayed({ go(1, 400) }, 115)
+        handler.postDelayed({ go(2, 0); go(3, 0); go(4, 0); go(3, 0) }, 550)
+        handler.postDelayed({ check(retained.position == 3f); go(-2, 400) }, 850)
+        handler.postDelayed({ check(retained.position == 0f); go(20, 0) }, 1150)
+        handler.postDelayed({ check(retained.position == 5f); inset = 12; revision++ }, 1450)
+        handler.postDelayed({ inset = 0; revision++ }, 1650)
+        handler.postDelayed({ go(4, 400) }, 1850)
+        handler.postDelayed({ stressFinal = true; go(3, 0) }, 1950)
+    }
+
+    // Android 13+ lab control. The curve starts at the command and is sampled
+    // for the expected presentation of each frame, not its start timestamp.
+    private suspend fun timeline(apply: (Float) -> Unit) {
+        val clock = Choreographer.getInstance()
+        var t = 0f
+        while (t < 1f) {
+            val present = suspendCancellableCoroutine<Long> { continuation ->
+                val callback = Choreographer.VsyncCallback { data ->
+                    continuation.resumeWith(Result.success(data.preferredFrameTimeline.expectedPresentationTimeNanos))
+                }
+                continuation.invokeOnCancellation { clock.removeVsyncCallback(callback) }
+                clock.postVsyncCallback(callback)
+            }
+            mark("expected", present)
+            t = ((present - commandTime) / (ms * 1e6f)).coerceIn(t, 1f)
+            val value = FastOutSlowInEasing.transform(t)
+            apply(value)
+            if (lab && value >= 1f) break
+        }
+    }
+
+    private fun drive(direction: Int) {
+        val clock = Choreographer.getInstance()
+        val zero = System.nanoTime()
+        mark("entry")
+        frame = object : Choreographer.FrameCallback {
+            override fun doFrame(time: Long) {
+                val t = ((time - zero) / (ms * 1e6f)).coerceIn(0f, 1f)
+                driven = origin + direction * FastOutSlowInEasing.transform(t)
+                if (t < 1f) clock.postFrameCallback(this) else {
+                    frame = null
+                    center = driven.roundToInt()
+                    done()
+                }
+            }
+        }.also { clock.postFrameCallback(it) }
+    }
+
+    private inner class Control : View(this@Main) {
+        val paint = Paint().apply { color = GOLD }
+        var fraction = 0f
+        init {
+            position = { fraction }
+            start = if (instant) { direction ->
+                mark("mutate")
+                fraction += direction
+                invalidate()
+                mark("mutated")
+                done()
+            } else { _: Int ->
+                val animator = ValueAnimator.ofFloat(origin, if (origin == 0f) .5f else 0f)
+                animator.duration = ms.toLong()
+                animator.interpolator = PathInterpolator(.4f, 0f, .2f, 1f)
+                animator.addUpdateListener {
+                    mark("update")
+                    fraction = it.animatedValue as Float
+                    sample()
+                    invalidate()
+                }
+                animator.addListener(object : android.animation.AnimatorListenerAdapter() {
+                    override fun onAnimationEnd(animation: android.animation.Animator) = done()
+                })
+                mark("entry")
+                animator.start()
+            }
+        }
+        override fun onDraw(canvas: Canvas) {
+            if (instant) {
+                canvas.drawColor(if (fraction.toInt() % 2 == 0) BLUE else GOLD)
+                mark("paint", fraction.toLong())
+                return
+            }
+            canvas.drawColor(BLUE)
+            canvas.drawRect(width * fraction, 0f, width * (fraction + .5f), height.toFloat(), paint)
+        }
+    }
+
+    override fun dispatchTouchEvent(e: MotionEvent): Boolean {
+        if (lab && !auto && armed && (!busy || mode == "retained") && e.actionMasked == MotionEvent.ACTION_DOWN) {
+            // One regular and one intercepted warmup. Invert assignment
+            // on the second six-turn route so each position sees both.
+            val id = turn + 1
+            intercept = pairedTouch && (if (id <= 2) id == 2 else
+                ((id - 3) % 6 in 1..2 || (id - 3) % 6 == 5) xor ((id - 3) / 6 % 2 == 1))
+            mark("down", e.eventTime, id)
+            if (pairedTouch) mark("intercept", if (intercept) 1 else 0, id)
+        }
+        if (!auto && armed && (!busy || mode == "retained") && e.actionMasked == MotionEvent.ACTION_UP) {
+            issue(e)
+        }
+        return if (intercept) true else super.dispatchTouchEvent(e)
+    }
+
+    private fun issue(e: MotionEvent? = null) {
+        check(!busy || mode == "retained")
+        turn++
+        if (e != null) {
+            if (lab) mark("receipt", e.eventTime)
+            mark("downTime", e.downTime)
+            mark("up", e.eventTime)
+        }
+        val now = SystemClock.uptimeMillis()
+        if (stage != "off") mark("deferred", if (deferred(turn)) 1 else 0)
+        mark("command", now)
+        commandTime = times[n-1]
+        val deadline = now + cadence
+        busy = true
+        origin = position()
+        moved = false
+        if (probe != "bare") android.view.Choreographer.getInstance().postFrameCallback { mark("vsync", it) }
+        if (neighbor != "off") {
+            destination = 10 + origin.roundToInt() + step(turn)
+            placed = false
+            mark("target", destination.toLong())
+        }
+        start(step(turn))
+        if (auto && turn > 2 && turn < count + 2) handler.postAtTime({ issue() }, deadline)
+    }
+
+    private fun done() {
+        mark("end", pixels())
+        cancelPrep?.invoke()
+        cancelPrep = null
+        if (prepare != null && turn in 2 until count + 2) {
+            val next = turn + 1
+            handler.postDelayed({ if (turn + 1 == next) prepare?.invoke(next) }, 100)
+        }
+        busy = false
+        if (lab) {
+            mark("available")
+            handler.post { mark("queue") }
+        }
+        if (turn == 2 && auto) handler.postDelayed({ issue() }, idle)
+        if (turn == count + 2) {
+            armed = false
+            if (lean) handler.postDelayed({ window.decorView.invalidate() }, 1050)
+            handler.postDelayed({
+                val tmp = File(filesDir, "events.tmp")
+                tmp.bufferedWriter().use { out ->
+                    out.appendLine("turn,event,ns,cpu,value")
+                    for (i in 0 until n)
+                        out.appendLine("${ids[i]},${names[i]},${times[i]},${cpu[i]},${values[i]}")
+                }
+                check(tmp.renameTo(File(filesDir, "events.csv")))
+                if (intent.getBooleanExtra("export", false)) {
+                    val bytes = java.io.ByteArrayOutputStream()
+                    java.util.zip.DeflaterOutputStream(bytes).use { it.write(File(filesDir, "events.csv").readBytes()) }
+                    android.util.Base64.encodeToString(bytes.toByteArray(), android.util.Base64.NO_WRAP)
+                        .chunked(3000).forEachIndexed { i, text -> android.util.Log.i("TurnData", "$i $text") }
+                    android.util.Log.i("TurnData", "END $n")
+                }
+            }, if (lean) 1200 else 350)
+        } else if (turn == 1 && auto) handler.postDelayed({ issue() }, 300)
+    }
+
+    override fun onDestroy() {
+        if (mode == "retained") retained.cancel()
+        frame?.let { Choreographer.getInstance().removeFrameCallback(it) }
+        handler.removeCallbacksAndMessages(null)
+        super.onDestroy()
+    }
+}

@@ -1,0 +1,8 @@
+Namespace(mode='pager', framework=None, window=1, stage='off', paired_touch=False, stress=False, lean=True, perfetto=True, inject=True, visual=False, predict=False, frames=True, install=False, tap=False, curve='default', probe='bare', release=True, trace=False, direct=False, neighbor='off', count=6, ms=0, cadence=1500, idle=1600)
+Thermal Status: 0
+    mActiveSfDisplayMode=DisplayMode{id=2, width=1008, height=2244, xDpi=365.76, yDpi=367.726, peakRefreshRate=120.00001, vsyncRate=120.00001, appVsyncOffsetNanos=6233332, presentationDeadlineNanos=11500000, supportedHdrTypes=[2, 4, 3], group=1}
+null
+Thermal Status: 0
+    mActiveSfDisplayMode=DisplayMode{id=2, width=1008, height=2244, xDpi=365.76, yDpi=367.726, peakRefreshRate=120.00001, vsyncRate=120.00001, appVsyncOffsetNanos=6233332, presentationDeadlineNanos=11500000, supportedHdrTypes=[2, 4, 3], group=1}
+null
+pid=5076 sha256=2a2cb8d6e1104a4c4689001f35b5f2322836ce1efe17e6e14472e7e4c042786b
