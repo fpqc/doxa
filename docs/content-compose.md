@@ -18,3 +18,13 @@ The renderer project comes from the sibling Content Compose checkout. Keep chang
 A successful turn means the surface transaction was submitted. It gives no display timestamp. Use compositor presentation data for latency. Wait for the active DoxaPagination session to report ready before warm-up, reset and measurement. Record the app and renderer revisions, device and exact APK. Check the current page, text and layers together after reversals and jumps.
 
 Continuous multi-spread fling, additive velocity, custom curl geometry and scaled overview are outstanding renderer work. Replacing the strip on a distant jump can leave an unpainted interval. Test input, effects, selection, annotations, reflow, media, accessibility and memory on the actual device before expanding the experiment.
+
+## Signed Pixel checkpoint
+
+Doxa `cc8b0420`, renderer `8de62df`, OSS release 0.9.9-rc0-oss (76), R8 and resource shrinking enabled. Both ARM Office Oxide bridges and the official certificate were verified. Queued install 2324 verified the installed APK against SHA-256 `e8747e52c8fe4c4a89ebb587e116782d628ca31110647186a68315057595226e`.
+
+Pixel 8 Pro Test, War and Peace, Chapter XXVII page 4 of 6, 7.9%. In session 2328 the ordinary and experimental settled screenshots matched across all 1008 × 2244 RGB pixels. Only the experiment showed ContentViewport, ContentStrip and three ContentPage layers. A right tap reached page 5 and 8.0%. The left tap returned to page 4 and the saved half-size screenshot matched the starting image. The toggle was restored to off.
+
+Session 2329 waited for the active pagination session to report ready, warmed up with a forward and reverse tap, reset frame statistics and ran two more round trips per mode. The same session remained ready within each run. One process PSS reading was 163945 KiB for ordinary and 138662 KiB for experimental. Graphics accounted for 83632 and 65148 KiB respectively. The baseline ran first. This single pair cannot establish a memory advantage or peak allocation. No command-to-display measurement was collected.
+
+The targeted Doxa JVM suite passed 32 tests across OverviewRoute, OverviewFlight, EpubPageSpread, EpubPageSpreadParity, ReadingSpreads and SpreadTapPosition. The updated Agent dialog instrumentation test compiled. The device check used the signed app through the UI. CI jobs that run Gradle now check out the tested library revision before configuration. Local Gradle configuration, renderer unit tests and release Kotlin compilation passed with the updated settings. Hosted CI has not been run.

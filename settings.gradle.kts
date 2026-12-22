@@ -29,7 +29,12 @@ if (providers.gradleProperty("desktopOnly").orNull.toBoolean()) {
     include(":desktopApp")
 } else {
     include(":content-compose")
-    project(":content-compose").projectDir = file("../content-compose/renderer")
+    val renderer = file("third_party/content-compose/renderer").takeIf { it.isDirectory }
+        ?: file("../content-compose/renderer")
+    require(renderer.resolve("build.gradle.kts").isFile) {
+        "Check out fpqc/content-compose alongside Doxa. See README.md for the tested revision."
+    }
+    project(":content-compose").projectDir = renderer
     include(":app", ":heurisplit", ":cloud-library")
     project(":heurisplit").projectDir = file("third_party/heurisplit")
 }
