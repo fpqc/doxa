@@ -241,6 +241,49 @@ In #2050 the longer route no longer showed the same departing-page composition u
 
 The baseline varied substantially between runs. Compare within each route and build. The longer route regressed and both routes had more finish misses. Neither prototype qualifies as a fix. Removed all experimental code. Rolling Curl and Off validation and an upstream explanation remain gated on a successful candidate.
 
+## Pager window and page stacking
+
+On 51da9327, Pixel 8 Pro Test at 120 Hz, Debug, Classic Curl, 700 ms and Optimized battery, #2054 compared four modes in one temporary APK. Each batch issued three timer turns from War and Peace 1148 to 1151 followed by three back to 1148. All 72 commands reached their destinations with no touch events during measurement. The same pagination, warmup, thermal and refresh checks as the previous experiment applied. No explicit pinning or prefetch. Batch order ABCD CDBA DACB.
+
+- A kept the existing one page beyond each side of the viewport.
+- B changed that count to zero during scrolling and back to one on settling.
+- C kept zero throughout. Compose's own prefetch was still active.
+- D kept one throughout and replaced the per-frame stacking calculation with a constant per-page value during ordinary reading. Subtracting the same pager position from every sibling leaves their relative ordering unchanged. The curl still reads the offset during drawing.
+
+A remembered marker keyed by slot distinguished first entries from repeat executions of the pager item body. Counts cover command entry to the next command or end of batch. They include offscreen items and do not imply full text layout or committed frames. The middle interval covers 100–600 ms. End counts begin at 600 ms. Frame misses are grouped by frame start during the first second as in the preceding study.
+
+| Metric across 18 turns per mode | A | B | C | D |
+| --- | ---: | ---: | ---: | ---: |
+| New slot entries from 600 ms onward | 0 | 24 | 0 | 0 |
+| Repeat item executions in the middle | 5355 | 3927 | 3226 | 0 |
+| Repeat item executions overall | 7043 | 5311 | 4201 | 72 |
+| Median UI thread CPU per turn, ms | 454.04 | 436.26 | 419.68 | 388.08 |
+| Median first observed offset, ms | 39.02 | 38.26 | 39.99 | 41.45 |
+| Misses in first 100 ms | 19 | 11 | 20 | 22 |
+| Misses at 100–600 ms | 5 | 5 | 7 | 5 |
+| Misses at 600–800 ms | 10 | 19 | 7 | 12 |
+| Misses at 800–1000 ms | 2 | 3 | 2 | 0 |
+| Full batch janky frames | 55 | 58 | 59 | 59 |
+
+B recreated the departing page on all 18 turns and a page two positions beyond the destination six times. With A, during one 1149 to 1150 turn, pages 1148 through 1152 each ran the item body 60 times in the middle half-second. The stacking modifier read currentPage and currentPageOffsetFraction in composition even though relative order was invariant. D eliminated these middle executions. The original reader already has a fixed window, so B explains a prototype regression only.
+
+In #2056 a second Debug build removed the item counters and page trace markers while retaining identical command and offset probes. Batch order ADDA DAAD, 24 turns per mode. UI thread CPU is the change in threadCpuTimeNanos from command to animation completion. Middle frame work is the per-turn median HandleInputStart to SyncQueued at 100–600 ms, then the median across turns.
+
+| Median or count | Existing | Constant stacking |
+| --- | ---: | ---: |
+| UI thread CPU per turn | 453.83 ms | 418.82 ms |
+| Middle frame work | 4.02 ms | 3.34 ms |
+| First observed offset | 42.05 ms | 45.57 ms |
+| Command to first frame completion | 40.23 ms | 46.80 ms |
+| Late first frames | 18/24 | 21/24 |
+| Misses in first 100 ms | 24 | 26 |
+| Misses at 100–600 ms | 12 | 10 |
+| Misses at 600–800 ms | 11 | 14 |
+| Misses at 800–1000 ms | 7 | 2 |
+| Full batch janky frames | 83 | 80 |
+
+All six settled edge-tap screenshot pairs matched outside the Debug FPS overlay. No intermediate curl or other style validation. CPU work fell in both comparisons, but startup did not improve and overall misses were mixed. Removed the experiments. Next separate work before the first offset change from actual first-frame presentation, including the delay to the first animation callback. Keep the current pager window as the control.
+
 ## Inverse curl mapping experiment
 
 On 2026-12-21 we tested a per-frame, one-row texture of material-column bounds on Doxa Fast. The shader retained the original perspective interpolation, shading and a fallback search for rounding discrepancies. The prototype allocated a bitmap and sampler per frame. We kept the original renderer after the test.
