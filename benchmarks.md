@@ -284,6 +284,41 @@ In #2056 a second Debug build removed the item counters and page trace markers w
 
 All six settled edge-tap screenshot pairs matched outside the Debug FPS overlay. No intermediate curl or other style validation. CPU work fell in both comparisons, but startup did not improve and overall misses were mixed. Removed the experiments. Next separate work before the first offset change from actual first-frame presentation, including the delay to the first animation callback. Keep the current pager window as the control.
 
+## First animation callback and first moving frame
+
+Pixel 8 Pro Test on d37988d1, Classic Curl, 700 ms, Optimized battery setting, Debug at 120 Hz. Each comparison used one temporary APK and eight six-turn batches in ABBA BAAB order. A was the ordinary pager with a forwarding frame clock. Both modes retained the original pager window and stacking order. Timers went three pages forward from War and Peace 1148 and three back. Same readiness, warmup and deadline checks as the pager experiment.
+
+Time starts at reader command entry. Logged timer dispatch, navigation setup, the first five Compose frame requests, callback entry and exit, coroutine resumption, offset observation and the first Classic Curl draw with a fractional page position. Each moving draw was matched to the Android frame containing it between HandleInputStart and SyncQueued. DisplayPresentTime is Android's reported presentation time, not a camera observation. The callback observer and frame clock wrapper add overhead. Medians are calculated separately. A callback can run during a frame before the requesting coroutine resumes.
+
+In #2060 the regular path took a median 1.31 ms from timer firing to command entry, 8.19 ms from command to requesting the first frame and 3.86 ms from request to callback. The UI thread consumed 3.65 ms of CPU during that last interval, including other work on the thread. The callback itself took 0.31 ms, followed by 9.23 ms until the awaiting coroutine resumed. The first tick set time zero without moving the pager on all 24 turns. The first nonzero offset at frame-clock return occurred on tick two in nine cases and tick three in 15. Median callback entry to moving draw took 29.39 ms. Presentation followed draw by 25.11 ms.
+
+B supplied a synchronous initial timestamp and used the normal clock thereafter, keeping timestamps increasing. In 13/24 trials the next frame timestamp was already behind that initial timestamp and had to be clamped. The first request came earlier in B even before the treatment, so the command-to-callback difference overstates the benefit. From first request to presentation the medians were 59.45 and 58.03 ms.
+
+| #2060, 24 turns per mode | Regular | Immediate time zero |
+| --- | ---: | ---: |
+| First callback from command | 12.86 ms | 3.17 ms |
+| Moving draw | 42.26 ms | 38.45 ms |
+| First moving frame presented | 67.74 ms | 63.77 ms |
+| Presentation p90 | 78.28 ms | 86.23 ms |
+| Late moving frames | 17/24 | 19/24 |
+| Misses within one second | 60 | 53 |
+| Full batch janky frames | 84 | 79 |
+
+In #2062 B combined the synchronous first tick with a one-pixel minimum displacement on the same 700 ms easing curve. It moved on the first tick in 24/24 cases, versus none for A. Median time inside that callback rose from 0.32 to 7.96 ms (p90 27.06 ms in B). From first request to presentation, medians were 55.98 and 55.21 ms. Moving work earlier changed when the observer ran relative to drawing. Using observer time alone would have overstated the response improvement.
+
+| #2062, 24 turns per mode | Regular | Immediate first pixel |
+| --- | ---: | ---: |
+| First callback from command | 12.58 ms | 3.03 ms |
+| First observed offset | 43.32 ms | 19.45 ms |
+| Moving draw | 38.96 ms | 33.10 ms |
+| First moving frame presented | 63.98 ms | 61.29 ms |
+| Presentation p90 | 78.36 ms | 83.98 ms |
+| Late moving frames | 21/24 | 24/24 |
+| Misses within one second | 55 | 53 |
+| Full batch janky frames | 84 | 76 |
+
+All 96 timer turns reached the expected page without touch during measurement. Each comparison also matched six pairs of settled screenshots after edge taps outside the FPS overlay. Intermediate curl frames and other styles were not validated. Neither experiment reliably improved startup. Reverted both. Next trace the first nonzero scroll delta through pager measurement, draw and presentation, separating the costly turns by whether a new neighbor was needed.
+
 ## Inverse curl mapping experiment
 
 On 2026-12-21 we tested a per-frame, one-row texture of material-column bounds on Doxa Fast. The shader retained the original perspective interpolation, shading and a fallback search for rounding discrepancies. The prototype allocated a bitmap and sampler per frame. We kept the original renderer after the test.
