@@ -1781,7 +1781,9 @@ The signed ea77f374 baseline (Test #1882) recorded 24 janky frames out of 1,180.
 
 **Three-way Debug control.** [Timer, touch-only and normal turns](../benchmarks.md#separating-touch-dispatch-from-turn-startup) separated variable input latency from a repeatable startup miss even without touch. Overview fling testing remains paused.
 
-**Timer turn startup.** [Debug traces and pager comparison](../benchmarks.md#timer-turn-startup-and-pager-prefetch) identified synchronous composition and text measurement one page beyond the destination on five of six timer turns. Pinning neighbors and shrinking the pager window during motion moved measurement to the finish. Both modes recorded 52 janky frames across three batches each. Removed the prototype. Next investigate incremental preparation during motion and measure the first offset change and both ends of the turn.
+**Timer turn startup.** [Debug traces and pager comparison](../benchmarks.md#timer-turn-startup-and-pager-prefetch) identified synchronous composition and text measurement one page beyond the destination on five of six timer turns. Pinning neighbors and shrinking the pager window during motion moved measurement to the finish. Both modes recorded 52 janky frames across three batches each. Removed the prototype.
+
+**Mid-turn preparation.** [Two Debug prototypes](../benchmarks.md#preparing-the-next-page-during-motion) improved startup on alternating pages but failed to reduce overall jank consistently. Preparing a neighbor at 30% often duplicated work already done by Compose. Retaining the departing page eliminated one rebuild but consecutive turns regressed. Both changes were removed. Next isolate invalidations caused by changing the pager window and compare against stable-window scrolling on consecutive turns. Verify a successful fix with Classic Curl, Rolling Curl and Off before writing a standalone explanation for upstream. Defer Slide and any Readest comparison until stutter is fixed.
 
 ### Existing constraints
 

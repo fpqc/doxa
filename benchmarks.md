@@ -202,6 +202,45 @@ In #2037, page markers confirmed the extra work on five turns. Moving from 1148 
 
 In #2038 the prototype recomposed four to six page wrappers on the first frame. Text measurement began 687–706 ms after animation callback entry, versus 8–41 ms on the existing pager in #2037. In the untraced #2032 data, misses grouped by frame start fell from 19 to 15 in the first 100 ms but rose from 6 to 14 at 600–800 ms. Next try preparing the incoming neighbor incrementally during the middle of the turn, measuring misses at both ends and tracking the first actual offset change.
 
+## Preparing the next page during motion
+
+Pixel 8 Pro Test, 120 Hz, Doxa Debug on 110fff63, War and Peace, Classic Curl, 700 ms, default Optimized battery setting. Both variants in each APK used the same timer and a snapshot observer for the first nonzero pager offset. The observer records when the change reaches the coroutine. It cannot time presentation on the display. The first completed frame can precede that observation. Each batch followed a verified warmup and frame reset with stable pagination, no touch during the timed turns and checked destinations. Count misses by HandleInputStart relative to command entry, against each frame's own deadline. Full batch counts include frames outside the one-second trial windows.
+
+The first prototype kept the previous experiment's pinned neighbors and smaller moving pager window. It requested lazy precomposition and premeasurement of the page beyond the target after 30% of the animation. This required access to Compose Foundation internals. In #2047, six batches in ABBAAB order alternated pages 1148 and 1149. All 18 requests completed 218–234 ms after command entry.
+
+| Median or count | Existing | Mid-turn request |
+| --- | ---: | ---: |
+| First observed offset change | 44.89 ms | 34.08 ms |
+| First frame completion from command | 46.37 ms | 30.61 ms |
+| First animation interval | 15.61 ms | 11.89 ms |
+| Turn completion | 708.11 ms | 719.99 ms |
+| Late first frames | 18/18 | 14/18 |
+| Misses in first 100 ms | 18 | 14 |
+| Misses at 100–600 ms | 3 | 3 |
+| Misses at 600–800 ms | 9 | 9 |
+| Misses at 800–1000 ms | 9 | 4 |
+| Full batch janky frames | 55 | 56 |
+
+Trace #2045 explains why a completed request is insufficient evidence of useful work. The requested page was already available on this alternating route. The six explicit premeasure slices took about 0.01 ms or less each. Near the finish, the pager's keepAroundItems path composed the **departing** page, which becomes the new neighbor. Text measurement followed. The first frame dump missed part of the trace run, so only the untraced comparison contributes frame statistics. The experiment changed both the pager window and prefetch. No gain can be assigned solely to the explicit request.
+
+The second prototype also pinned the departing page. In #2049, each route had 12 turns per mode, in six-turn batches. The loop alternated 1148 and 1149. The longer route went three pages forward to 1151 and three back. Batch order was loop A/B, longer B/A/A/B, loop B/A, with A the existing pager.
+
+| Median or count | Loop A | Loop B | Longer A | Longer B |
+| --- | ---: | ---: | ---: | ---: |
+| First observed offset change | 61.50 ms | 34.71 ms | 42.74 ms | 44.73 ms |
+| First animation interval | 25.05 ms | 12.78 ms | 5.52 ms | 14.08 ms |
+| First frame duration | 54.88 ms | 22.99 ms | 24.37 ms | 35.85 ms |
+| Late first frames | 12/12 | 12/12 | 10/12 | 12/12 |
+| Misses in first 100 ms | 13 | 12 | 13 | 17 |
+| Misses at 100–600 ms | 6 | 0 | 4 | 2 |
+| Misses at 600–800 ms | 8 | 13 | 8 | 12 |
+| Misses at 800–1000 ms | 1 | 2 | 2 | 0 |
+| Full batch janky frames | 40 | 39 | 43 | 46 |
+
+In #2050 the longer route no longer showed the same departing-page composition under keepAroundItems. Compose's own prefetch was active before some explicit requests, sometimes preparing a page farther ahead. The explicit requests did little measurement work. Scheduling an extra request did not control when Compose spent its time.
+
+The baseline varied substantially between runs. Compare within each route and build. The longer route regressed and both routes had more finish misses. Neither prototype qualifies as a fix. Removed all experimental code. Rolling Curl and Off validation and an upstream explanation remain gated on a successful candidate.
+
 ## Inverse curl mapping experiment
 
 On 2026-12-21 we tested a per-frame, one-row texture of material-column bounds on Doxa Fast. The shader retained the original perspective interpolation, shading and a fallback search for rounding discrepancies. The prototype allocated a bitmap and sampler per frame. We kept the original renderer after the test.
