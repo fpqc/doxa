@@ -22,6 +22,12 @@ public final class HeldTap {
                 // Wait for the injection result, not for UI processing to finish.
                 if (!(Boolean) send.invoke(input, event, 1)) throw new IllegalStateException();
                 event.recycle();
+                if (action == MotionEvent.ACTION_UP && args.length > 0) {
+                    SystemClock.sleep(900);
+                    Process dump = new ProcessBuilder("dumpsys", "gfxinfo", "lab.turn", "framestats")
+                            .redirectOutput(ProcessBuilder.Redirect.INHERIT).start();
+                    if (dump.waitFor() != 0) throw new IllegalStateException("gfxinfo failed");
+                }
                 long deadline = start + (action == MotionEvent.ACTION_DOWN ? hold : 1500);
                 SystemClock.sleep(Math.max(0, deadline - SystemClock.uptimeMillis()));
             }

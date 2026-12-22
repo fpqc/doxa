@@ -49,6 +49,7 @@ private const val GOLD = 0xffffbc42.toInt()
 
 class Main : ComponentActivity() {
     private var hints = 0
+    private var startupCpu = 0L
     private external fun openHint(): Int
     private external fun increase(down: Boolean): Int
     private external fun reportHint(duration: Long): Int
@@ -436,7 +437,18 @@ class Main : ComponentActivity() {
         }
         val root = window.decorView
         root.viewTreeObserver.addOnDrawListener {
-            if (turn > 0 && ::position.isInitialized) mark("draw", pixels())
+            if (turn > 0 && ::position.isInitialized) {
+                val px = pixels()
+                mark("draw", px)
+                if (startupCpu != 0L && px != 0L) {
+                    // The hint session covers startup only. Exclude time suspended
+                    // for vsync and report after the first moving traversal.
+                    val duration = cpu[n-1] - startupCpu
+                    startupCpu = 0L
+                    val id = turn
+                    handler.post { mark("reported", reportHint(duration).toLong(), id) }
+                }
+            }
         }
         root.postDelayed({
             check(::start.isInitialized && root.width > 0)
@@ -512,6 +524,20 @@ class Main : ComponentActivity() {
                 invalidate()
                 mark("mutated")
                 done()
+            } else if (lab && ms == 400) { direction ->
+                // Full-width color boundary with the same easing math as the pager.
+                val animator = ValueAnimator.ofFloat(origin, origin + direction)
+                animator.duration = ms.toLong()
+                animator.interpolator = android.animation.TimeInterpolator { FastOutSlowInEasing.transform(it) }
+                animator.addUpdateListener {
+                    fraction = it.animatedValue as Float
+                    invalidate()
+                }
+                animator.addListener(object : android.animation.AnimatorListenerAdapter() {
+                    override fun onAnimationEnd(animation: android.animation.Animator) = done()
+                })
+                mark("entry")
+                animator.start()
             } else { _: Int ->
                 val animator = ValueAnimator.ofFloat(origin, if (origin == 0f) .5f else 0f)
                 animator.duration = ms.toLong()
@@ -533,6 +559,14 @@ class Main : ComponentActivity() {
             if (instant) {
                 canvas.drawColor(if (fraction.toInt() % 2 == 0) BLUE else GOLD)
                 mark("paint", fraction.toLong())
+                return
+            }
+            if (lab && ms == 400) {
+                val left = kotlin.math.floor(fraction).toInt()
+                val edge = ((1f - (fraction - left)) * width).roundToInt().toFloat()
+                canvas.drawColor(if (left % 2 == 0) BLUE else GOLD)
+                paint.color = if (left % 2 == 0) GOLD else BLUE
+                canvas.drawRect(edge, 0f, width.toFloat(), height.toFloat(), paint)
                 return
             }
             canvas.drawColor(BLUE)
@@ -569,6 +603,7 @@ class Main : ComponentActivity() {
         if (stage != "off") mark("deferred", if (deferred(turn)) 1 else 0)
         mark("command", now)
         commandTime = times[n-1]
+        if (hints != 0 && ms != 0) startupCpu = cpu[n-1]
         if (hints and 2 != 0) mark("upHint", increase(false).toLong())
         val deadline = now + cadence
         busy = true
@@ -645,7 +680,7 @@ class Main : ComponentActivity() {
 
     private fun done() {
         mark("end", pixels())
-        if (hints != 0) {
+        if (hints != 0 && ms == 0) {
             val duration = times[n-1] - commandTime
             val id = turn
             handler.post { mark("reported", reportHint(duration).toLong(), id) }

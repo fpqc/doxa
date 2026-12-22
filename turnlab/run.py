@@ -35,7 +35,9 @@ for key, default in dict(count=6, ms=700, cadence=1500, idle=1600).items():
 a = p.parse_args()
 assert not a.held or (a.hints and a.count==12)
 if a.hints:
-    assert a.mode=="pager" and a.ms==0 and a.inject and a.lean and a.perfetto and a.release
+    assert a.mode in ("pager","view","fixed") and a.ms in (0,400) and a.inject and a.lean and a.perfetto and a.release
+    if a.mode in ("view","fixed"): assert a.ms==400 and a.hints=="baseline"
+    assert not a.ms or (a.held and a.hints in ("baseline","both") and not a.predict)
     assert not a.paired_touch and a.window==1 and a.count in (6,12)
 lab = a.ms in (0,400) or (a.visual and a.mode in ("commit","retained"))
 target = a.pipeline in ("target","invert")
@@ -54,7 +56,7 @@ assert not lab or (a.probe=="bare" and not a.direct and a.neighbor=="off")
 assert a.mode!="sub" or a.stage!="off"
 assert a.ms or a.mode in ("solid","view","pager","commit","strip","sub","retained","sheet","burst")
 assert a.mode!="commit" or (lab and a.window>0)
-assert not (a.ms==400 and a.mode not in ("strip","pager","commit","retained"))
+assert not (a.ms==400 and a.mode not in ("strip","pager","commit","retained") and not (a.mode in ("view","fixed") and a.held))
 assert a.mode!="solid" or not a.ms
 assert a.curve!="compose" or a.mode=="solid"
 assert a.mode != "strip" or a.predict
@@ -155,7 +157,7 @@ try:
             # Keep the shell client and its cleanup inside this foreground command.
             payload = base64.b64encode((base/"held/taps.jar").read_bytes()).decode()
             actions = ("sleep 1.2; CLASSPATH=$tmp/taps.jar app_process /system/bin HeldTap "
-                       ">/dev/null || exit 1; ")
+                       + ("frames || exit 1; echo TRACE_DATA; " if a.ms else ">/dev/null || exit 1; "))
             setup = ('tmp=$(mktemp -d /data/local/tmp/turn-hold.XXXXXXXX) || exit 1; '
                      'trap \'rm -f "$tmp/taps.jar"; rmdir "$tmp"\' EXIT; '
                      f'echo {payload} | base64 -d > "$tmp/taps.jar" || exit 1; '

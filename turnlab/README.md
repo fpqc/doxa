@@ -1,5 +1,7 @@
 # Turn Lab
 
+[Animated hints and View controls](animated-hints.md) compares first motion, opening skips and render submission order.
+
 [CPU hint experiment](hints.md) compares DOWN, UP and both against the stock instant pager with timed taps.
 
 [Root cause analysis](root-cause.md) separates the first movement from sustained fling jank and tests the overview geometry explanation.
