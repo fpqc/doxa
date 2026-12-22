@@ -90,3 +90,9 @@ if (providers.gradleProperty("traceLayout").isPresent) {
         it.instrumentation.transformClassesWith(LayoutVisitor::class.java, InstrumentationScope.ALL) {}
     }
 }
+
+android.testOptions.unitTests.isIncludeAndroidResources = true
+dependencies {
+    testImplementation("junit:junit:4.13.2")
+    testImplementation("org.robolectric:robolectric:4.16.1")
+}
