@@ -1,5 +1,7 @@
 # Turn Lab
 
+[CPU hint experiment](hints.md) compares DOWN, UP and both against the stock instant pager with timed taps.
+
 [Root cause analysis](root-cause.md) separates the first movement from sustained fling jank and tests the overview geometry explanation.
 
 [Earlier presentation and eight-page commands](timelines.md) tests Android timeline selection, immediate buffer submission and Compose behavior across consecutive steps.

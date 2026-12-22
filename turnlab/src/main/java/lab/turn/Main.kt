@@ -48,6 +48,11 @@ private const val BLUE = 0xff1869ac.toInt()
 private const val GOLD = 0xffffbc42.toInt()
 
 class Main : ComponentActivity() {
+    private var hints = 0
+    private external fun openHint(): Int
+    private external fun increase(down: Boolean): Int
+    private external fun reportHint(duration: Long): Int
+    private external fun closeHint()
     private val handler = Handler(Looper.getMainLooper())
     private val mode by lazy { intent.getStringExtra("mode") ?: "pager" }
     private val auto by lazy { intent.getBooleanExtra("auto", false) }
@@ -175,6 +180,11 @@ class Main : ComponentActivity() {
     @OptIn(androidx.compose.foundation.ExperimentalFoundationApi::class)
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
+        hints = intent.getIntExtra("hints", 0)
+        if (hints != 0) {
+            System.loadLibrary("turnhint")
+            check(openHint() == 0)
+        }
         window.addFlags(android.view.WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON)
         File(filesDir, "events.csv").delete()
         val easing = when (curve) {
@@ -538,6 +548,7 @@ class Main : ComponentActivity() {
             intercept = pairedTouch && (if (id <= 2) id == 2 else
                 ((id - 3) % 6 in 1..2 || (id - 3) % 6 == 5) xor ((id - 3) / 6 % 2 == 1))
             mark("down", e.eventTime, id)
+            if (hints and 1 != 0) mark("downHint", increase(true).toLong(), id)
             if (pairedTouch) mark("intercept", if (intercept) 1 else 0, id)
         }
         if (!auto && armed && (!busy || mode == "retained") && e.actionMasked == MotionEvent.ACTION_UP) {
@@ -558,6 +569,7 @@ class Main : ComponentActivity() {
         if (stage != "off") mark("deferred", if (deferred(turn)) 1 else 0)
         mark("command", now)
         commandTime = times[n-1]
+        if (hints and 2 != 0) mark("upHint", increase(false).toLong())
         val deadline = now + cadence
         busy = true
         origin = position()
@@ -633,6 +645,11 @@ class Main : ComponentActivity() {
 
     private fun done() {
         mark("end", pixels())
+        if (hints != 0) {
+            val duration = times[n-1] - commandTime
+            val id = turn
+            handler.post { mark("reported", reportHint(duration).toLong(), id) }
+        }
         cancelPrep?.invoke()
         cancelPrep = null
         if (prepare != null && turn in 2 until count + 2) {
@@ -668,6 +685,7 @@ class Main : ComponentActivity() {
     }
 
     override fun onDestroy() {
+        if (hints != 0) closeHint()
         surface?.close()
         if (mode == "retained") retained.cancel()
         frame?.let { Choreographer.getInstance().removeFrameCallback(it) }

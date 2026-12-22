@@ -15,6 +15,8 @@ p.add_argument("--check-sheet", action="store_true")
 p.add_argument("--stress", action="store_true")
 p.add_argument("--pipeline",choices=["off","forward","reverse","target","invert"],default="off")
 p.add_argument("--lean", action="store_true", help="system trace without per-event atrace markers")
+p.add_argument("--hints", choices=["baseline","down","up","both"])
+p.add_argument("--held", action="store_true", help="use the fixed-duration foreground tap client")
 p.add_argument("--perfetto", action="store_true")
 p.add_argument("--inject", action="store_true", help="inject edge taps and sample frames between turns")
 p.add_argument("--visual", action="store_true", help="slow strip and sample moving and settled screens")
@@ -31,6 +33,10 @@ p.add_argument("--neighbor", choices=["off","stock","ready","paired"], default="
 for key, default in dict(count=6, ms=700, cadence=1500, idle=1600).items():
     p.add_argument("--" + key, default=default, type=int)
 a = p.parse_args()
+assert not a.held or (a.hints and a.count==12)
+if a.hints:
+    assert a.mode=="pager" and a.ms==0 and a.inject and a.lean and a.perfetto and a.release
+    assert not a.paired_touch and a.window==1 and a.count in (6,12)
 lab = a.ms in (0,400) or (a.visual and a.mode in ("commit","retained"))
 target = a.pipeline in ("target","invert")
 assert not a.check_sheet or (target and a.mode=="sheet" and not a.perfetto)
@@ -42,7 +48,7 @@ assert not a.stress or (a.mode=="retained" and a.frames and not a.inject and not
 assert a.mode!="retained" or lab or a.visual
 assert a.stage=="off" or (not a.ms and not a.inject and a.mode in ("pager","sub") and a.count==12 and not a.framework and a.window==1)
 assert not a.paired_touch or (a.mode=="pager" and not a.ms and a.inject and a.count==12)
-assert not a.perfetto or (lab and (a.count<=6 or a.mode=="burst" or a.pipeline!="off" or a.paired_touch or a.stage!="off") and a.frames and (a.inject or not a.ms or a.lean))
+assert not a.perfetto or (lab and (a.count<=6 or a.hints or a.mode=="burst" or a.pipeline!="off" or a.paired_touch or a.stage!="off") and a.frames and (a.inject or not a.ms or a.lean))
 assert not lab or a.frames or a.visual
 assert not lab or (a.probe=="bare" and not a.direct and a.neighbor=="off")
 assert a.mode!="sub" or a.stage!="off"
@@ -97,6 +103,8 @@ args += f" --es pipeline {a.pipeline} --ez lean {str(a.lean).lower()} --ez stres
 args += f" --ez jumpsFirst {str(a.jumps_first).lower()} --ez pairedTouch {str(a.paired_touch).lower()}"
 args += f" --ez lab {str(lab).lower()} --ei windowPages {a.window}"
 args += f" --ez direct {str(a.direct).lower()}"
+if a.hints:
+    args += f" --ei hints {dict(baseline=0,down=1,up=2,both=3)[a.hints]}"
 args += f" --es neighbor {a.neighbor} --ez predict {str(a.predict).lower()}"
 settings = "settings --user 11 "
 hold = a.neighbor != "off" or a.frames or lab
@@ -125,7 +133,7 @@ try:
     elif a.stress:
         time.sleep(11)
     elif a.perfetto:
-        config = (base.parent/"lab.pbtxt").read_text()+f"\nduration_ms: {(8000 if a.inject else 12000)+1500*a.count}\n"
+        config = (base.parent/"lab.pbtxt").read_text()+f"\nduration_ms: {(10000 if a.hints else 8000 if a.inject else 12000)+1500*a.count}\n"
         (out/"config.pbtxt").write_text(config)
         # Both sides of the pipeline stay in the foreground. Drain binary
         # output after the stimuli. The queue normalizes CRLF, so armor it.
@@ -134,9 +142,27 @@ try:
             actions = "sleep 7; " + ("dumpsys gfxinfo lab.turn framestats | grep -E '^(Flags,|0,)'; sleep 0.85; ")*(4 + a.count*3//2)+"echo TRACE_DATA; "
         if a.inject:
             actions = "sleep 1.2; " + "input tap 930 1100; sleep 1.42; "*(a.count+2)
+            if a.hints:
+                # Separate commands add input dispatch overhead. Evaluate the observed event times.
+                actions = "sleep 1.2; "
+                for i in range(a.count+2):
+                    pause = (25,65,105)[(i+1)%3]
+                    actions += (f"input motionevent DOWN 930 1100; sleep 0.{pause:03d}; "
+                                f"input motionevent UP 930 1100; sleep 1.{400-pause:03d}; ")
             if a.ms:
                 actions = "sleep 1.2; " + ("input tap 930 1100; sleep 0.94; dumpsys gfxinfo lab.turn framestats | grep -E '^(Flags,|0,)'; sleep 0.42; ")*(a.count+2)+"echo TRACE_DATA; "
-        cmd = "perfetto --txt -c - -o - | ( "+actions+"base64 )"
+        if a.held:
+            # Keep the shell client and its cleanup inside this foreground command.
+            payload = base64.b64encode((base/"held/taps.jar").read_bytes()).decode()
+            actions = ("sleep 1.2; CLASSPATH=$tmp/taps.jar app_process /system/bin HeldTap "
+                       ">/dev/null || exit 1; ")
+            setup = ('tmp=$(mktemp -d /data/local/tmp/turn-hold.XXXXXXXX) || exit 1; '
+                     'trap \'rm -f "$tmp/taps.jar"; rmdir "$tmp"\' EXIT; '
+                     f'echo {payload} | base64 -d > "$tmp/taps.jar" || exit 1; '
+                     'chmod 444 "$tmp/taps.jar" || exit 1; ')
+        else:
+            setup = ""
+        cmd = setup + "perfetto --txt -c - -o - | ( "+actions+"base64 )"
         raw = phone.shell(cmd, data=config.encode(), timeout=65)
         if a.ms:
             series,raw=raw.split(b"TRACE_DATA",1)

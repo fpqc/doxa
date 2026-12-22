@@ -1,5 +1,7 @@
 # Why a page turn can start slowly and a fling can stay smooth
 
+The [performance hint intervention](hints.md) tests the scheduling explanation directly. For 60–123 ms holds the stock pager spent 38% of layout execution on CPUs 4–8. Hinting on release raised that to 98% and cut median layout from 10.61 to 4.27 ms. Display timing changed less.
+
 ## Why this much work costs milliseconds
 
 **The pager makes a page change into a synchronous tree update. The phone often runs the first update on its slower CPUs.** The same update can cost several times more there, even at similar reported MHz. This explains why optimizing the rectangle itself accomplishes so little, why the penalty returns after a pause and why continuous scrolling can look excellent on the same device. There is also a smaller cost for Compose state delivery without a pager.

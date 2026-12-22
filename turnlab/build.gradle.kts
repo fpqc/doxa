@@ -14,6 +14,9 @@ android {
         targetSdk = 36
     }
     buildFeatures { compose = true }
+    if (providers.gradleProperty("hintLab").isPresent) {
+        sourceSets["main"].jniLibs.srcDir("build/hintLibs")
+    }
     buildTypes {
         getByName("release") {
             signingConfig = signingConfigs.getByName("debug")
