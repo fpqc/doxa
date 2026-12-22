@@ -1791,6 +1791,8 @@ The signed ea77f374 baseline (Test #1882) recorded 24 janky frames out of 1,180.
 
 **Agent δ page-turn experiment.** [Fast and R8 Pixel comparisons](../benchmarks.md#prepared-page-turns-in-agent-δ) of 96 Rolling Curl edge taps showed earlier progress and no missed first moving deadlines with prepared pages. Misses moved to the handoff. Keep this session experiment off by default while investigating the final pager update. The pager remains authoritative for settled positions, drags, overview and non-tap navigation.
 
+**Prepared turn handoff.** [168 Fast turns on Pixel Test](../benchmarks.md#prepared-turn-handoff-in-fast) isolated the new neighbor as the main synchronous pager cost. Splitting preparation and settlement reduced commit CPU and first handoff misses but added later misses. Removed the prototypes and kept the previous Agent δ implementation. Next profile the new page subtree separately during composition, measurement and first draw.
+
 ### Existing constraints
 
 Doxa is an ebook reader. It should be exceptionally responsive on a Pixel 8 Pro, which is a three-year-old flagship device, not contemporary high-end hardware.

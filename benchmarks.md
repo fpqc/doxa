@@ -381,3 +381,51 @@ All 96 commands settled on their intended page. The first sampled displacement g
 All 39 late prepared frames came after the last animation sample at 1,007 or 1,008 px. The listener stops at commit, so the captures cannot tell whether users perceive a final hitch. Total deadline misses did not improve. Keep the switch off by default. Next isolate pager commit and neighbor preparation from the last visual update. Check rapid reversals and interruptions, Classic Curl, Off, selection, links, highlights and overview before promoting this. No physical touch or production tail-latency claim.
 
 Both benchmark APKs used the same temporary probe and preceded the final guard for easing rounding to exactly 1. The installed development build drops the probe and commits immediately at that boundary. No release package was installed.
+
+## Prepared turn handoff in Fast
+
+On c964c49c the experimental reader keeps the pager fixed until the final tick. Its handoff changes the current page, adds a new neighbor to the pager window and releases the scroll lock. Releasing that lock publishes the new settled page, including changes to zoom and preview ownership. These experiments varied when those operations ran. All used Fast and the Agent δ toggle on Pixel 8 Pro Test, Rolling Curl, 400 ms, 120 Hz, thermal status 0. The unchanged reference here is the experimental path, not stock.
+
+Each successful request verified the same rendered page 168/2,097 of *War and Peace*, stable process and completed pagination session. After a forward and reverse warmup and a frame reset, twelve injected edge taps went three pages forward and three back twice. Instrumentation sampled movement through 350 ms after the turn, delaying log formatting until then. Times are medians in ms from command to Android presentation of at least the indicated displacement. Commit CPU measures the synchronous change of position and forced pager update on the UI thread. It excludes earlier preparation and later drawing. Dispatch lag measures intended vsync to Android input handling for the first submission after commit starts.
+
+Count all completed frames with SyncQueued within one second of the command, including frames lacking valid presentation times. Only valid display timestamps qualify for progress. A miss means completion after the frame deadline. Gaps count consecutive presentations over 12 ms apart among submissions through 350 ms. These gaps can occur without a reported missed deadline. Each row below has 12 turns.
+
+| Requests and condition | Commit CPU | Dispatch lag | First px | 100 px | Late first handoff | All misses | Gaps |
+|---|---:|---:|---:|---:|---:|---:|---:|
+| 2150–53 reference | 15.74 | 11.67 | 42.54 | 84.53 | 12 | 12 | 2 |
+| Prepare during motion | 3.29 | 2.21 | 44.36 | 86.06 | 5 | 9 | 13 |
+| Post commit to main queue | 16.00 | 11.47 | 42.95 | 83.51 | 12 | 12 | 4 |
+| Prepare and post | 3.30 | 1.96 | 43.27 | 83.21 | 7 | 9 | 13 |
+| 2155–56 both neighbors after 140 ms idle | 3.14 | 1.92 | 45.19 | 83.70 | 4 | 18 | 2 |
+| Same, settle two ticks later | 3.54 | 1.12 | 43.59 | 84.62 | 3 | 13 | 2 |
+| 2158–59 stagger neighbors, stable stacking | 3.75 | 4.13 | 43.61 | 85.40 | 10 | 19 | 3 |
+| Same, settle two ticks later | 3.68 | 1.64 | 46.31 | 81.98 | 1 | 13 | 1 |
+| 2161–62 split composition and measurement, settle two ticks later | 4.02 | 2.28 | 43.22 | 84.48 | 5 | 7 | 3 |
+| Same, settle 25 ms later | 3.80 | 2.09 | 44.48 | 82.43 | 6 | 7 | 4 |
+
+In the first APK the four conditions rotated across turns and starting positions. Preparation requested the page just beyond the destination at 28% elapsed animation time. Preparation finished before commit every time. It removed about 12 ms from the synchronous update but introduced additional missed display intervals during the curl. Posting deferred the commit by only about 0.09 ms. Preparing both possible neighbors at idle often transferred misses to the idle frames. Splitting requests for composition and measurement 45 ms apart reduced that cost. The split trial included one 97 ms first movement. Later builds changed multiple factors, so compare individual interventions only within each APK.
+
+
+### Same-APK confirmation
+
+Requests 2164–67 ran reference, candidate, candidate, reference. Both used the same derived check for whether a slot owns zoom. The candidate used stable page stacking, split idle preparation for pages two slots away in both directions and two frame-clock ticks before unlocking the pager. The first two turns in every batch were excluded. All 48 measured turns reached their targets.
+
+| Median or count | Reference | Candidate |
+|---|---:|---:|
+| Command to first pixel | 43.11 ms | 45.57 ms |
+| Command to 100 px | 85.09 ms | 83.53 ms |
+| Command to 990 px | 343.66 ms | 344.91 ms |
+| First full-width presentation with valid timestamp | 423.46 ms (22) | 413.54 ms (24) |
+| Commit UI CPU | 17.65 ms | 3.47 ms |
+| Dispatch lag | 14.31 ms | 1.95 ms |
+| Worst frame in each turn, intended vsync to completion | 23.99 ms | 17.40 ms |
+| Late first moving frames | 1/24 | 1/24 |
+| Late first handoff frames | 21/24 | 8/24 |
+| Late frames after 500 ms | 0 | 7 |
+| All missed deadlines | 23/1,118 | 22/1,249 |
+| Turns with at least one miss | 22/24 | 17/24 |
+| Presentation gaps over 12 ms through 350 ms | 3 | 3 |
+
+The candidate reduces the severity of the worst stall and preserves progress to 100 px. First movement was 2.46 ms slower at the median. The misses after 500 ms coincide with additional offscreen work. The small difference in total misses is unconvincing. Every batch's deadline count matched Android's jank summary. These are warmed, spaced commands on one book. They cannot establish rare-jank, rapid-input or physical-touch behavior.
+
+Removed the temporary probes and prototypes. The candidate relied on private Foundation APIs, prepared two extra slots and deferred settled state. Next isolate page subtree composition from measurement and first drawing. Aim to reduce the work of constructing a page instead of moving a complete preparation request elsewhere in the turn. Separately, a future build comparison should alternate Fast and optimized installations before attributing timing differences to R8.
