@@ -158,6 +158,25 @@ In separate timestamp runs, all 24 taps reached the prototype page handler (#201
 
 The reading area matched pixel for pixel at the starting page, next page and back. A long press on the same word produced matching selection handles and menu (#2013, #2017). Overview thumbnails, selecting the neighboring page and returning matched the retained reference (#1995, #2018). No overview flings. The prototype passed 40 focused unit tests and eight Pixel tests (#2021), including a guard that child input received no DOWN on the page target, long-press offsets, highlight taps, link hit bounds and overview reflow. Removed the prototype because the shorter path showed no frame benefit.
 
+### Separating touch dispatch from turn startup
+
+Pixel 8 Pro Test #2024, Debug at 0f376840, 120 Hz, *War and Peace* p1148/2,097. One temporary APK timestamped Activity dispatch, pager, zoom, tap routing and navigation in memory, flushing after each batch. Verified settled pagination, power and thermal state. Warmed up with six normal taps. Reset gfxinfo per batch and rotated the order of three conditions over three rounds of six alternating directions each. Both turning conditions called the same turnReaderPage function, including browsing and speech state, then animateScrollToPage with a 700 ms tween. The internal timer used no touch events. Touch-only used injected edge taps and returned at function entry before changing navigation state. It stayed on p1148 throughout. Verified each requested destination and all 36 completed turns.
+
+| Median time or count | Timer | Touch only | Normal tap |
+|---|---:|---:|---:|
+| DOWN + UP dispatch | — | 20.44 ms | 20.68 ms |
+| DOWN entry to navigation command | — | 22.67 ms | 22.78 ms |
+| Command to first frame completion | 41.61 ms | — | 43.27 ms |
+| First frame duration | 28.38 ms | — | 29.24 ms |
+| Late first frames | 18/18 | — | 17/18 |
+| DOWN entry to first frame completion | — | — | 65.41 ms |
+
+Frame duration runs from intended vsync to FrameCompleted for the first gfxinfo frame whose HandleInputStart was at or after trial start (command entry for timer, Activity DOWN entry for taps). Frame completion is a proxy for response, not a measurement of visible pixels. Every actual turn missed at least one of the first two deadlines. Touch-only recorded a frame starting within 100 ms on just 5/18 trials, versus 3/18 in the preceding 100 ms. The periodic Debug FPS overlay can also draw. No turn-frame metric is assigned to these isolated frames.
+
+Normal touch dispatch ranged from 7.94 to 37.13 ms. Median thread CPU time was 19.77 ms. Dispatch returned before the navigation command on all 18 trials. Splitting normal taps by dispatch time, the faster and slower halves reached the command in 13.69 and 27.75 ms respectively, yet median first frame durations were 28.89 and 29.60 ms. The pager's Y update and zoom setup took 0.10 and 0.17 ms. Synchronous browsing and speech setup together took 0.36 ms on normal turns and 0.66 ms on timer turns. This does not measure later work triggered by those state changes.
+
+Input delays the command. The animation also starts late independently of input. The timer's first frame spent a median 13.86 ms from AnimationStart to PerformTraversalsStart. Investigate that interval with timer-driven turns. These isolated turns cannot explain interruption of ongoing motion. Removed probes and verified the restored Debug APK (#2025).
+
 ## Inverse curl mapping experiment
 
 On 2026-12-21 we tested a per-frame, one-row texture of material-column bounds on Doxa Fast. The shader retained the original perspective interpolation, shading and a fallback search for rounding discrepancies. The prototype allocated a bitmap and sampler per frame. We kept the original renderer after the test.

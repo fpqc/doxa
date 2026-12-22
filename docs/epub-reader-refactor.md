@@ -1777,7 +1777,9 @@ The signed ea77f374 baseline (Test #1882) recorded 24 janky frames out of 1,180.
 
 **Edge tap diagnosis.** [Episteme and Debug results](../benchmarks.md#edge-taps-in-episteme-and-doxa-debug) reproduce the symptom in Episteme and localize almost all sampled pager subcomposition to startup in Doxa Debug. [Debug timing probes](../benchmarks.md#debug-edge-tap-timing) separated touch handling, first-frame calls for 4–6 page slots and later text measurement. The [rolling paragraph cache](../benchmarks.md#rolling-paragraph-layout-cache-in-debug) passed targeted overview and interaction checks but failed to improve warm Debug edge taps. Removed the prototype.
 
-**Finger-down dispatch.** [Skipped unused link interceptors](../benchmarks.md#finger-down-dispatch-in-debug) on text without URLs. Median Debug DOWN fell from 13.9 to 10.3 ms with probes. Without probes the first frame still missed 22/24 deadlines. A [page-level touch target](../benchmarks.md#page-level-touch-target-experiment) reduced peak sampled hit-test depth from 28 to 22 without improving frame times. Removed it after interaction checks. Next isolate recomposition of existing page slots at turn startup. Overview fling testing is paused.
+**Finger-down dispatch.** [Skipped unused link interceptors](../benchmarks.md#finger-down-dispatch-in-debug) on text without URLs. Median Debug DOWN fell from 13.9 to 10.3 ms with probes. Without probes the first frame still missed 22/24 deadlines. A [page-level touch target](../benchmarks.md#page-level-touch-target-experiment) reduced peak sampled hit-test depth from 28 to 22 without improving frame times. Removed it after interaction checks.
+
+**Three-way Debug control.** [Timer, touch-only and normal turns](../benchmarks.md#separating-touch-dispatch-from-turn-startup) separated variable input latency from a repeatable startup miss even without touch. Next isolate the first animation callback interval on timer turns. Overview fling testing remains paused.
 
 ### Existing constraints
 
