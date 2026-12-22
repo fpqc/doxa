@@ -28,6 +28,8 @@ include(":shared")
 if (providers.gradleProperty("desktopOnly").orNull.toBoolean()) {
     include(":desktopApp")
 } else {
+    include(":content-compose")
+    project(":content-compose").projectDir = file("../content-compose/renderer")
     include(":app", ":heurisplit", ":cloud-library")
     project(":heurisplit").projectDir = file("third_party/heurisplit")
 }

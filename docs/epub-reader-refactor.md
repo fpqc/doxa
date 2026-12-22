@@ -1,5 +1,9 @@
 # Doxa EPUB reader host refactoring guide
 
+## Content Compose experiment
+
+See the [integration and validation tracker](content-compose.md) for the Agent δ viewport, renderer revision and remaining work.
+
 ## Live voice changes
 
 Reader voice changes keep the current speech cursor and play intent. Invalidate queued audio before continuing. Device-to-device switches retain the reported range offset. Cloud or engine changes rebuild the current unit. Listen uses its own preferences and checks the book ID before applying a change. See [Voice and speech](voice-and-speech.md).

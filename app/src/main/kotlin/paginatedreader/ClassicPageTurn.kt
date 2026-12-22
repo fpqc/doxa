@@ -87,7 +87,6 @@ internal class SpreadFaces {
 @OptIn(ExperimentalFoundationApi::class)
 internal fun Modifier.realisticBookPage(
     pagerState: PagerState,
-    prepared: io.github.fpqc.doxa.epubreader.PreparedTurn,
     pageIndex: Int,
     paperColor: Color,
     isDarkTheme: Boolean,
@@ -105,10 +104,8 @@ internal fun Modifier.realisticBookPage(
     pagerRightToLeft: Boolean = false
 ): Modifier = composed {
 
-    // Curl progress follows the virtual page. Counter-translation must still cancel
-    // the actual pager slot, including the offscreen slot during a reverse turn.
     val slot = { (pageIndex - pagerState.currentPage) - pagerState.currentPageOffsetFraction }
-    val offset = { slot() - prepared.displacement }
+    val offset = slot
     if (LocalPageTurnStyle.current?.style == PageTurnStyle.PLAY_BOOKS) {
         val dragging = pagerState.interactionSource.collectIsDraggedAsState()
         return@composed this.graphicsLayer {

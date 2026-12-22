@@ -1,5 +1,14 @@
 package io.github.fpqc.doxa.paginatedreader
 
+import androidx.compose.foundation.gestures.Orientation
+import androidx.compose.foundation.gestures.draggable
+import androidx.compose.foundation.gestures.rememberDraggableState
+import androidx.compose.runtime.DisposableEffect
+import androidx.compose.ui.semantics.clearAndSetSemantics
+import dev.contentcompose.ResidentMotion
+import dev.contentcompose.ResidentViewport
+import io.github.fpqc.doxa.epubreader.PaginatedJump
+import io.github.fpqc.doxa.epubreader.ReaderExperiments
 import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.animation.core.tween
 import androidx.compose.foundation.background
@@ -42,6 +51,7 @@ internal fun EpubOverviewPager(
     onSelect: ((Int) -> Unit)?,
     animationMillis: Int,
     taps: EbookTaps? = null,
+    jump: PaginatedJump? = null,
     page: @Composable (index: Int, reading: Boolean) -> Unit,
 ) {
     val progress by animateFloatAsState(
@@ -61,6 +71,12 @@ internal fun EpubOverviewPager(
         } else null
         val scope = rememberCoroutineScope()
         val forwardToRight = reverseLayout xor (LocalLayoutDirection.current == LayoutDirection.Rtl)
+        if (android.os.Build.VERSION.SDK_INT >= 35 && ReaderExperiments.contentCompose &&
+            jump != null && onSelect == null && progress == 0f && state.pageCount > 0
+        ) {
+            ResidentSpreads(state, jump, modifier, forwardToRight, taps, animationMillis, page)
+            return@BoxWithConstraints
+        }
         HorizontalPager(
             state = state,
             modifier = modifier.background(MaterialTheme.colorScheme.surfaceContainer).then(
@@ -117,6 +133,51 @@ internal fun EpubOverviewPager(
                 if (!reading) {
                     Box(Modifier.align(AbsoluteAlignment.TopRight)) { bookmarkCorner(index) }
                 }
+            }
+        }
+    }
+}
+
+@androidx.annotation.RequiresApi(35)
+@Composable
+private fun ResidentSpreads(
+    state: PagerState,
+    jump: PaginatedJump,
+    modifier: Modifier,
+    reverse: Boolean,
+    taps: EbookTaps?,
+    animationMillis: Int,
+    page: @Composable (Int, Boolean) -> Unit,
+) {
+    val motion = remember(jump) { ResidentMotion() }
+    DisposableEffect(jump, motion) {
+        jump.motion = motion
+        onDispose { jump.motion = null }
+    }
+    val scope = rememberCoroutineScope()
+    val count = state.pageCount
+    val center = state.currentPage.coerceIn(0, count - 1)
+    Box(modifier) {
+        // Existing navigation and restore call PagerState.scrollToPage, which awaits first layout.
+        // This empty position mirror owns no content, gesture handling or animation.
+        HorizontalPager(
+            state = state, modifier = Modifier.fillMaxSize().clearAndSetSemantics {},
+            userScrollEnabled = false
+        ) { Box(Modifier.fillMaxSize()) }
+        ResidentViewport(center, count, motion, Modifier.fillMaxSize(), reverse) { index ->
+            val drag = rememberDraggableState { motion.dragBy(it) }
+            Box(Modifier.fillMaxSize().draggable(
+                state = drag,
+                orientation = Orientation.Horizontal,
+                interactionSource = jump.contentDrags,
+                onDragStopped = { velocity ->
+                    motion.target(velocity)?.let { jump.present(it, if (animationMillis == 0) 0 else 220) }
+                }
+            ).ebookZoom(index == center, taps = taps) { dx ->
+                val target = index + if ((dx > 0) == reverse) 1 else -1
+                if (target in 0 until count) scope.launch { jump.present(target, animationMillis) }
+            }) {
+                page(index, true)
             }
         }
     }

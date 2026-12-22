@@ -2028,6 +2028,7 @@ internal fun PaginatedReaderContent(
                     val gutterPx = with(LocalDensity.current) { spreadGutterDp.dp.toPx() }
                     val faces = remember(pagerState) { SpreadFaces() }
                     EpubOverviewPager(
+                        jump = paginatedJump,
                         taps = taps,
                         state = pagerState,
                         modifier = Modifier.fillMaxSize().onGloballyPositioned { coords ->
@@ -2051,7 +2052,6 @@ internal fun PaginatedReaderContent(
                                 val order = Modifier.zIndex(pagerState.currentPage - index + pagerState.currentPageOffsetFraction)
                                 if (paginatedJump.pageForSlot != null) order else order.realisticBookPage(
                                     pagerState,
-                                    paginatedJump.preparedTurn,
                                     index,
                                     effectiveBg,
                                     isDarkTheme,

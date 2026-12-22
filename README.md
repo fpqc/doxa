@@ -62,6 +62,12 @@ git clone https://github.com/fpqc/doxa.git
 cd doxa
 ```
 
+### Content Compose experiment
+
+Android builds require the independent Content Compose repository at `../content-compose` (renderer revision `8de62df`). Gradle uses its renderer module directly. Desktop-only builds do not need it.
+
+On Android 15 and later, tap the library logo ten times and enable **Content Compose** in Agent δ. The setting lasts for the process. Open a paginated EPUB to compare the same content with the default reader. The experiment uses a sliding strip for full-size spreads. Overview, continuous mode and PDF retain their existing rendering paths. See [the integration record](docs/content-compose.md).
+
 ### Android release
 
 For a clean build on Linux, use a JDK 21 toolchain, the Android SDK with platform 37, NDK `28.2.13676358` and CMake `3.22.1`. Set `ANDROID_HOME` to the SDK directory. Install a host C compiler and Rust through `rustup`, with `cargo` on your path. Gradle builds the native Office bridge using the [pinned Rust toolchain and targets](rust/office-oxide-bridge/rust-toolchain.toml).

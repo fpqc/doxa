@@ -537,6 +537,7 @@ kover {
 }
 //noinspection UseTomlInstead
 dependencies {
+    implementation(project(":content-compose"))
     implementation(project(":heurisplit"))
     implementation(project(":cloud-library"))
     implementation("com.github.luben:zstd-jni:1.5.7-4@aar")

@@ -60,8 +60,22 @@ class PaginatedJump internal constructor(
     private val pager: PagerState,
     private val animationsEnabled: Boolean,
 ) {
+    internal val contentDrags = androidx.compose.foundation.interaction.MutableInteractionSource()
+    internal var motion: dev.contentcompose.ResidentMotion? = null
+
+    // PagerState remains the persistence and speech cursor. Never scroll it through intermediate frames.
+    internal suspend fun present(target: Int, millis: Int): Boolean = with(pager) {
+        val controller = motion ?: return false
+        scroll {
+            if (target !in 0 until pager.pageCount) return@scroll
+            updateTargetPage(target)
+            if (!controller.animateTo(target, millis)) controller.reset()
+            if (target in 0 until pager.pageCount) updateCurrentPage(target)
+        }
+        true
+    }
+
     // The route skips the middle of a long jump. Those frames are previews, not slider input.
-    internal val preparedTurn = PreparedTurn(pager)
     private val targetState = SliderJumpTarget()
     internal val sliderTarget get() = targetState.spread
 
@@ -74,6 +88,7 @@ class PaginatedJump internal constructor(
     }
 
     private suspend fun move(target: Int) = with(pager) {
+        if (present(target, 0)) return@with
         if (!animationsEnabled || target == currentPage) {
             scrollToPage(target)
             return@with

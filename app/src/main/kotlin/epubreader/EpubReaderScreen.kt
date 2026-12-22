@@ -1721,13 +1721,13 @@ internal fun EpubReaderHost(
         browseAway()
         val sequence = beginSpeechTurn()
         try {
-            if (motionPolicy.shouldAnimate(prefs.isPageTurnAnimationEnabled)) {
+            val animateTurn = motionPolicy.shouldAnimate(prefs.isPageTurnAnimationEnabled)
+            if (paginatedJump.present(target, if (animateTurn) turnDuration else 0)) return@turn
+            if (animateTurn) {
                 val singlePageTap = tap && !isTwoPageSpread && paginatedJump.pageForSlot == null
-                if (!singlePageTap || !paginatedJump.preparedTurn.tryTurn(target, turnDuration)) {
-                    // Submit a stationary frame during the tween's initial zero-offset tick.
-                    if (singlePageTap) view.invalidate()
-                    paginatedPagerState.animateScrollToPage(target, animationSpec = tween(turnDuration))
-                }
+                // Submit a stationary frame during the tween's initial zero-offset tick.
+                if (singlePageTap) view.invalidate()
+                paginatedPagerState.animateScrollToPage(target, animationSpec = tween(turnDuration))
             } else paginatedPagerState.scrollToPage(target)
         } finally {
             finishSpeechTurn(sequence)
@@ -1736,10 +1736,12 @@ internal fun EpubReaderHost(
 
     val beginDragSpeechTurn by rememberSpeechCallback(::beginSpeechTurn)
     val finishDragSpeechTurn by rememberSpeechCallback(::finishSpeechTurn)
-    LaunchedEffect(bookId, paginatedPagerState, syncSpeechOnTurn, currentRenderMode) {
+    LaunchedEffect(bookId, paginatedPagerState, paginatedJump, syncSpeechOnTurn, currentRenderMode) {
         if (currentRenderMode != RenderMode.PAGINATED) return@LaunchedEffect
         val turns = mutableMapOf<DragInteraction.Start, Long>()
-        paginatedPagerState.interactionSource.interactions.collect { interaction ->
+        kotlinx.coroutines.flow.merge(
+            paginatedPagerState.interactionSource.interactions, paginatedJump.contentDrags.interactions
+        ).collect { interaction ->
             when (interaction) {
                 is DragInteraction.Start -> {
                     latestBrowseAway()

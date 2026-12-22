@@ -129,19 +129,19 @@ internal fun rememberHomeLogoClick(demo: CloudLibraryDemo, openAccount: () -> Un
                     Text("Agent δ", Modifier.align(Alignment.CenterHorizontally),
                         style = MaterialTheme.typography.headlineSmall)
                     DemoAnimationSettings(demo)
-                    val enabled = ReaderExperiments.preparedTurns
+                    val enabled = ReaderExperiments.contentCompose
                     Row(
-                        Modifier.fillMaxWidth().toggleable(enabled, role = Role.Switch) {
-                            ReaderExperiments.preparedTurns = it
+                        Modifier.fillMaxWidth().toggleable(enabled, enabled = android.os.Build.VERSION.SDK_INT >= 35, role = Role.Switch) {
+                            ReaderExperiments.contentCompose = it
                         }.padding(vertical = 8.dp),
                         verticalAlignment = Alignment.CenterVertically,
                     ) {
                         Column(Modifier.weight(1f).padding(end = 12.dp)) {
-                            Text("Experimental page turns", style = MaterialTheme.typography.titleSmall)
-                            Text("Use prepared pages for single-page EPUB tap turns this session on Android 13 or later.",
+                            Text("Content Compose", style = MaterialTheme.typography.titleSmall)
+                            Text("Use sliding EPUB spreads this session on Android 15+. Overview and continuous reading use the standard renderer.",
                                 style = MaterialTheme.typography.bodySmall)
                         }
-                        Switch(enabled, null)
+                        Switch(enabled, null, enabled = android.os.Build.VERSION.SDK_INT >= 35)
                     }
                 }
             },
