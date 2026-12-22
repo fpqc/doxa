@@ -1,3 +1,4 @@
-evidence/** text eol=lf linguist-generated=true
+# Keep captures as mergeable LF text. Omit line diffs and GitHub language counts.
+evidence/** text eol=lf -diff linguist-generated=true
 gradlew text eol=lf
 gradlew.bat text eol=crlf
