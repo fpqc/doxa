@@ -177,6 +177,31 @@ Normal touch dispatch ranged from 7.94 to 37.13 ms. Median thread CPU time was 1
 
 Input delays the command. The animation also starts late independently of input. The timer's first frame spent a median 13.86 ms from AnimationStart to PerformTraversalsStart. Investigate that interval with timer-driven turns. These isolated turns cannot explain interruption of ongoing motion. Removed probes and verified the restored Debug APK (#2025).
 
+## Timer turn startup and pager prefetch
+
+On Pixel 8 Pro Test, Debug at 120 Hz, the 13.86 ms interval in #2024 includes work that Compose performs inside the animation callback. In #2027, matching Android trace slices by frame vsync ID showed nested measure and layout on the UI thread. Five of six turns measured fresh text. On those five the median layout took 27.81 ms, including 9.25 ms composing, 3.96 ms applying changes and 8.88 ms measuring text. Ordinary recomposition outside layout took 3.31 ms. The remaining turn took 9.4 ms in animation without fresh text. Second frames took 3.14–6.29 ms in animation without fresh text. These are separate medians under tracing overhead. The traced first animation median was 30.94 ms, so these times cannot be used to divide up the original 13.86 ms.
+
+For #2032, one temporary Debug APK on 0ac54efb switched between the existing pager and a prototype that pinned both immediate neighbors and changed beyondViewportPageCount from one to zero during scrolling in reading mode. The goal was to let prefetch handle the next page beyond the destination. Both modes used Unrestricted battery usage for Doxa Debug. No separate battery comparison. Six warmed batches of six timer turns in ABBAAB order alternated between pages 1148 and 1149 of 2097 in War and Peace. Pagination was complete, power saver off and thermal status normal. All 36 turns reached their targets without touch. Same frame definitions as #2024, with system tracing off.
+
+| Median or count | Existing | Prototype |
+| --- | ---: | ---: |
+| Command to HandleInputStart | 25.33 ms | 13.64 ms |
+| Intended vsync to HandleInputStart | 2.66 ms | 11.87 ms |
+| AnimationStart to PerformTraversalsStart | 17.88 ms | 13.84 ms |
+| HandleInputStart to SyncQueued | 22.14 ms | 17.42 ms |
+| Command to first frame completion | 49.17 ms | 37.22 ms |
+| First frame duration | 29.66 ms | 35.94 ms |
+| Late first frames | 18/18 | 13/18 |
+| Later misses within one second | 15 | 18 |
+| Full batch janky frames | 52 | 52 |
+| Turn completion | 708.29 ms | 723.73 ms |
+
+The prototype began processing a frame sooner after the command but further past its intended vsync. That explains how response and frame duration can move in opposite directions. Completion does not establish when the page first moved. The prototype did not clearly improve smoothness and was removed.
+
+In #2037, page markers confirmed the extra work on five turns. Moving from 1148 to 1149 composed 1150. Returning to 1148 composed 1147. All five measured fresh text in the first animation callback. The callback with no new page took 10.39 ms. Four callbacks started on CPU 8 at a reported 2.15 GHz and still took 14.34–23.00 ms with at most 0.60 ms off CPU. The slowest started on CPU 7 at 0.40 GHz and took 32.83 ms, including 2.02 ms off CPU and a migration to CPU 8. Core speed may amplify the cost. Scheduler traces cover the callback itself and cannot exclude wake latency before it. Frequency events do not measure actual instruction throughput.
+
+In #2038 the prototype recomposed four to six page wrappers on the first frame. Text measurement began 687–706 ms after animation callback entry, versus 8–41 ms on the existing pager in #2037. In the untraced #2032 data, misses grouped by frame start fell from 19 to 15 in the first 100 ms but rose from 6 to 14 at 600–800 ms. Next try preparing the incoming neighbor incrementally during the middle of the turn, measuring misses at both ends and tracking the first actual offset change.
+
 ## Inverse curl mapping experiment
 
 On 2026-12-21 we tested a per-frame, one-row texture of material-column bounds on Doxa Fast. The shader retained the original perspective interpolation, shading and a fallback search for rounding discrepancies. The prototype allocated a bitmap and sampler per frame. We kept the original renderer after the test.

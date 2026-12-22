@@ -1779,7 +1779,9 @@ The signed ea77f374 baseline (Test #1882) recorded 24 janky frames out of 1,180.
 
 **Finger-down dispatch.** [Skipped unused link interceptors](../benchmarks.md#finger-down-dispatch-in-debug) on text without URLs. Median Debug DOWN fell from 13.9 to 10.3 ms with probes. Without probes the first frame still missed 22/24 deadlines. A [page-level touch target](../benchmarks.md#page-level-touch-target-experiment) reduced peak sampled hit-test depth from 28 to 22 without improving frame times. Removed it after interaction checks.
 
-**Three-way Debug control.** [Timer, touch-only and normal turns](../benchmarks.md#separating-touch-dispatch-from-turn-startup) separated variable input latency from a repeatable startup miss even without touch. Next isolate the first animation callback interval on timer turns. Overview fling testing remains paused.
+**Three-way Debug control.** [Timer, touch-only and normal turns](../benchmarks.md#separating-touch-dispatch-from-turn-startup) separated variable input latency from a repeatable startup miss even without touch. Overview fling testing remains paused.
+
+**Timer turn startup.** [Debug traces and pager comparison](../benchmarks.md#timer-turn-startup-and-pager-prefetch) identified synchronous composition and text measurement one page beyond the destination on five of six timer turns. Pinning neighbors and shrinking the pager window during motion moved measurement to the finish. Both modes recorded 52 janky frames across three batches each. Removed the prototype. Next investigate incremental preparation during motion and measure the first offset change and both ends of the turn.
 
 ### Existing constraints
 
