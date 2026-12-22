@@ -49,6 +49,8 @@ private const val GOLD = 0xffffbc42.toInt()
 
 class Main : ComponentActivity() {
     private var hints = 0
+    private var stationary = "normal"
+    private lateinit var composeOwner: View
     private var startupCpu = 0L
     private external fun openHint(): Int
     private external fun increase(down: Boolean): Int
@@ -182,6 +184,7 @@ class Main : ComponentActivity() {
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
         hints = intent.getIntExtra("hints", 0)
+        stationary = intent.getStringExtra("stationary") ?: "normal"
         if (hints != 0) {
             System.loadLibrary("turnhint")
             check(openHint() == 0)
@@ -207,6 +210,7 @@ class Main : ComponentActivity() {
         } else if (mode == "view") {
             setContentView(Control())
         } else setContent {
+            composeOwner = androidx.compose.ui.platform.LocalView.current
             val scope = rememberCoroutineScope()
             val base = if (lab) 1 else 10
             val pager = rememberPagerState(initialPage = base) { if (mode == "burst") 11 else if (lab) 6 else 21 }
@@ -531,7 +535,7 @@ class Main : ComponentActivity() {
                 animator.interpolator = android.animation.TimeInterpolator { FastOutSlowInEasing.transform(it) }
                 animator.addUpdateListener {
                     fraction = it.animatedValue as Float
-                    invalidate()
+                    if (stationary != "skip" || fraction != origin) invalidate()
                 }
                 animator.addListener(object : android.animation.AnimatorListenerAdapter() {
                     override fun onAnimationEnd(animation: android.animation.Animator) = done()
@@ -583,6 +587,7 @@ class Main : ComponentActivity() {
                 ((id - 3) % 6 in 1..2 || (id - 3) % 6 == 5) xor ((id - 3) / 6 % 2 == 1))
             mark("down", e.eventTime, id)
             if (hints and 1 != 0) mark("downHint", increase(true).toLong(), id)
+            if (stationary == "down") composeOwner.invalidate()
             if (pairedTouch) mark("intercept", if (intercept) 1 else 0, id)
         }
         if (!auto && armed && (!busy || mode == "retained") && e.actionMasked == MotionEvent.ACTION_UP) {
@@ -608,6 +613,7 @@ class Main : ComponentActivity() {
         val deadline = now + cadence
         busy = true
         origin = position()
+        if (stationary == "up") composeOwner.invalidate()
         moved = false
         if (probe != "bare") android.view.Choreographer.getInstance().postFrameCallback { mark("vsync", it) }
         if (neighbor != "off") {

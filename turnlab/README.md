@@ -1,5 +1,7 @@
 # Turn Lab
 
+[Stationary frame controls](stationary.md) tests skipping the first View redraw and issuing one Compose redraw on DOWN or UP.
+
 [Animated hints and View controls](animated-hints.md) compares first motion, opening skips and render submission order.
 
 [CPU hint experiment](hints.md) compares DOWN, UP and both against the stock instant pager with timed taps.

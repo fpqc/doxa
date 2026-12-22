@@ -1,5 +1,7 @@
 # What changes on the first moving frame?
 
+Follow-up [stationary frame tests](stationary.md) isolate the effect of the View's initial redraw and test its converse in Compose.
+
 On the Pixel 8 Pro, hinting at DOWN and UP moved the first displayed pixel **7.31 ms earlier** on the median 400 ms turn. First moving frame deadline misses fell from 19/24 to 4/24. The opening jump from 1 to 9 px disappeared in the hinted sample. The remaining misses matter because they leave little margin for real book content.
 
 ## Pager comparison

@@ -16,6 +16,7 @@ p.add_argument("--stress", action="store_true")
 p.add_argument("--pipeline",choices=["off","forward","reverse","target","invert"],default="off")
 p.add_argument("--lean", action="store_true", help="system trace without per-event atrace markers")
 p.add_argument("--hints", choices=["baseline","down","up","both"])
+p.add_argument("--stationary", choices=["normal","skip","down","up"], default="normal")
 p.add_argument("--held", action="store_true", help="use the fixed-duration foreground tap client")
 p.add_argument("--perfetto", action="store_true")
 p.add_argument("--inject", action="store_true", help="inject edge taps and sample frames between turns")
@@ -33,6 +34,9 @@ p.add_argument("--neighbor", choices=["off","stock","ready","paired"], default="
 for key, default in dict(count=6, ms=700, cadence=1500, idle=1600).items():
     p.add_argument("--" + key, default=default, type=int)
 a = p.parse_args()
+if a.stationary!="normal":
+    assert a.held and a.ms==400 and a.mode in ("view","pager","fixed")
+    assert (a.mode=="view") == (a.stationary=="skip")
 assert not a.held or (a.hints and a.count==12)
 if a.hints:
     assert a.mode in ("pager","view","fixed") and a.ms in (0,400) and a.inject and a.lean and a.perfetto and a.release
@@ -106,6 +110,7 @@ args += f" --ez jumpsFirst {str(a.jumps_first).lower()} --ez pairedTouch {str(a.
 args += f" --ez lab {str(lab).lower()} --ei windowPages {a.window}"
 args += f" --ez direct {str(a.direct).lower()}"
 if a.hints:
+    args += f" --es stationary {a.stationary}"
     args += f" --ei hints {dict(baseline=0,down=1,up=2,both=3)[a.hints]}"
 args += f" --es neighbor {a.neighbor} --ez predict {str(a.predict).lower()}"
 settings = "settings --user 11 "

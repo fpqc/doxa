@@ -1,5 +1,31 @@
 # Why a page turn can start slowly and a fling can stay smooth
 
+## Hypothesis register
+
+Verdicts apply to the precise claim and workload listed. A mechanism can contribute without accounting for the whole difference.
+
+| Claim | Verdict | Decisive observation |
+|---|---|---|
+| Reader content, text measurement or the Doxa host is necessary for the delay | Ruled out | Solid pages reproduce it. |
+| HorizontalPager alone accounts for the gap | Ruled out | [Direct subcomposition](staging.md#does-it-require-a-pager) retains most immediate layout cost. [Prepared layers](animated-hints.md) retain a CPU and render gap without pager or lazy page creation. |
+| Animation easing is required for the penalty | Ruled out | Instant changes also show it. Easing still changes when motion is perceptible. |
+| Prefetch differences explain the speedup in the 104 jumps | Ruled out | Every jump admits a neighbor without speculative preparation. Continuous scrolling can benefit separately. |
+| New app JIT compilation causes the immediate speedup | Ruled out | The third jump finished before the first recorded APK compilation began in both traces. |
+| Debug execution is necessary for the effect | Ruled out | It recurs in optimized release builds. |
+| CPU frequency alone explains the speed difference | Ruled out | Adjacent jumps on higher-clocked slow cores took longer. |
+| Fast-core layout guarantees an on-time first moving frame | Ruled out | [Four of 24 hinted turns](animated-hints.md) missed despite fast-core layout throughout. |
+| Overview geometry and a preceding drag were the 0.9.1 fix | Ruled out | Geometry predated the fix. The drag shifted remeasurements without reducing their total. |
+| Synchronous page admission and layout magnify the effect of CPU placement | Supported | The same operations accelerate on CPUs 4–8. Hinting changes placement and duration. |
+| Snapshot observation, animation dispatch and draw invalidation contribute to remaining CPU work | Partly supported | Draw-only mutation has measurable extra CPU cost. Its individual runtime causes remain unresolved. |
+| ART compilation mode, memory stalls or branch behavior set the absolute cost per operation | Open | These traces do not identify per-method execution mode or hardware counters. |
+| Narrower invalidation and prepared text explain the historical fling improvement | Plausible | The changes match the historical commits. Individual contributions and the later regression remain open. |
+| The View's zero-displacement submission buys render margin | Strongly supported | [Skipping it](stationary.md) increased sync to GPU completion from 1.89 to 10.64 ms. |
+| The View's stationary frame is necessary to hit the same display slot | Ruled out here | Both View arms presented four periods after intended vsync on every turn. |
+| DOWN redraw benefits last equally through all tap durations | Unlikely | Render benefit was strongest on short taps in both hinted and unhinted runs. Duration and route position covary. |
+| A single UP redraw can recover View-like moving-frame margin without replacing the pager | Supported | [Compose host invalidation](stationary.md) moved the first submission ahead of page movement. |
+| Main-thread layout core placement fully explains the rendering gap | Ruled out | Hinted controls ran layout on fast cores throughout yet differed by over 6 ms from sync to GPU completion. |
+| GPU clocks alone explain the render effect | Open | Time changed both before and after command submission. The measurements do not identify power states, driver work or queue waits. |
+
 The [performance hint intervention](hints.md) tests the scheduling explanation directly. For 60–123 ms holds the stock pager spent 38% of layout execution on CPUs 4–8. Hinting on release raised that to 98% and cut median layout from 10.61 to 4.27 ms. Display timing changed less.
 
 ## Why this much work costs milliseconds
