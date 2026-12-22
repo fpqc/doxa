@@ -63,6 +63,8 @@ class Main : ComponentActivity() {
     private val lab by lazy { intent.getBooleanExtra("lab", false) }
     private val pairedTouch by lazy { intent.getBooleanExtra("pairedTouch", false) }
     private var intercept = false
+    private var surface: SheetSurface? = null
+    private var sheetPage = 0
     private val pipeline by lazy { intent.getStringExtra("pipeline") ?: "off" }
     private val lean by lazy { intent.getBooleanExtra("lean", false) }
     private val stress by lazy { intent.getBooleanExtra("stress", false) }
@@ -186,12 +188,17 @@ class Main : ComponentActivity() {
         val selected = if (!tracing) easing else Easing { t ->
             easing.transform(t).also { mark("requested", (it * width).toRawBits().toLong()) }
         }
-        if (mode == "view") {
+        if (mode == "sheet") {
+            check(android.os.Build.VERSION.SDK_INT >= 35)
+            surface = SheetSurface(this, intArrayOf(BLUE, GOLD))
+            position = { sheetPage.toFloat() }
+            start = { direction -> sheetPage += direction }
+        } else if (mode == "view") {
             setContentView(Control())
         } else setContent {
             val scope = rememberCoroutineScope()
             val base = if (lab) 1 else 10
-            val pager = rememberPagerState(initialPage = base) { if (lab) 6 else 21 }
+            val pager = rememberPagerState(initialPage = base) { if (mode == "burst") 11 else if (lab) 6 else 21 }
             val x = remember { Animatable(0f) }
             val full = Modifier.fillMaxSize()
             if (mode == "solid") {
@@ -201,7 +208,7 @@ class Main : ComponentActivity() {
                     drawRect(Color(if (page % 2 == 0) BLUE else GOLD))
                     mark("paint", page.toLong())
                 })
-            } else if (mode == "pager" || mode == "commit" || mode == "sub" || mode == "retained") {
+            } else if (mode == "pager" || mode == "commit" || mode == "sub" || mode == "retained" || mode == "burst") {
                 val item: @Composable (Int) -> Unit = { page ->
                     val sheet = if (lab && !instant && mode == "commit")
                         full.then(virtual.page(page - base)).graphicsLayer {} else full
@@ -263,11 +270,36 @@ class Main : ComponentActivity() {
                         cancelPrep = { handle.cancel() }
                     }
                 }
-                position = if (mode == "retained") { { retained.position - base } } else if (mode == "sub") { { (slots.page - base).toFloat() } } else if (mode == "solid") { { colorPage.toFloat() } } else if (mode == "pager" || mode == "commit") {
+                position = if (mode == "retained") { { retained.position - base } } else if (mode == "sub") { { (slots.page - base).toFloat() } } else if (mode == "solid") { { colorPage.toFloat() } } else if (mode == "pager" || mode == "commit" || mode == "burst") {
                     { (pager.currentPage - base) + pager.currentPageOffsetFraction + virtual.position }
                 } else if (mode == "strip") { { strip.position } }
                 else if (mode == "driven" || predict) { { driven } } else { { x.value } }
-                start = if (mode == "retained") { direction ->
+                start = if (mode == "burst") { _ ->
+                    scope.launch(Dispatchers.Main.immediate) {
+                        val dir = if (turn % 2 == 1) 1 else -1
+                        // In the control, substitute jumps for the first forward scroll.
+                        // Both sequences end with a backward scroll then two jump batches.
+                        val firstScroll = if (intent.getBooleanExtra("jumpsFirst", false)) -1 else -2
+                        val pattern = intArrayOf(0, 8, 25, -1, firstScroll, 0, 8, 25, -1, -2, 8, 25)
+                        val gap = if (turn <= 2) 8 else pattern[(turn - 3) % pattern.size]
+                        mark("gap", gap.toLong())
+                        suspend fun steps(advance: suspend (Int) -> Unit) {
+                            repeat(8) { j ->
+                                if (gap < 0) withFrameNanos { mark("tick", it) }
+                                else if (j > 0 && gap > 0) delay(gap.toLong())
+                                val to = pager.currentPage + dir
+                                mark("step", to.toLong())
+                                advance(to)
+                                check(pager.currentPage == to && pager.currentPageOffsetFraction == 0f)
+                                mark("arrive", to.toLong())
+                            }
+                        }
+                        if (gap == -2) pager.scroll {
+                            steps { scrollBy(dir * pager.layoutInfo.pageSize.toFloat()) }
+                        } else steps { pager.scrollToPage(it) }
+                        done()
+                    }
+                } else if (mode == "retained") { direction ->
                     val target = retained.target + direction
                     mark("entry", target.toLong())
                     retained.navigate(target, ms, commandTime)
@@ -536,8 +568,44 @@ class Main : ComponentActivity() {
             placed = false
             mark("target", destination.toLong())
         }
-        if (pipeline == "off") start(step(turn)) else pipelineTurn()
+        when (pipeline) {
+            "off" -> start(step(turn))
+            "target", "invert" -> targetTurn()
+            else -> pipelineTurn()
+        }
         if (auto && turn > 2 && turn < count + 2) handler.postAtTime({ issue() }, deadline)
+    }
+
+    @android.annotation.TargetApi(35)
+    private fun targetTurn() {
+        check(android.os.Build.VERSION.SDK_INT >= 35)
+        val id = turn
+        val i = (id - 3).coerceAtLeast(0)
+        val arm = if (id <= 2) id-1 else ((if (pipeline == "invert") 2-i%3 else i%3) + i/6)%3
+        mark("targetArm", arm.toLong())
+        start(step(id))
+        fun submit(token: Long?) {
+            mark("submitToken", token ?: -1, id)
+            if (mode == "sheet") {
+                checkNotNull(surface).present(sheetPage.mod(2), token)
+                done()
+            } else if (token != null) {
+                val tx = android.view.SurfaceControl.Transaction().setFrameTimeline(token)
+                check(checkNotNull(window.decorView.rootSurfaceControl).applyTransactionOnDraw(tx))
+            }
+            mark("submitted", 0, id)
+        }
+        if (mode == "sheet" && arm == 2) submit(null)
+        else Choreographer.getInstance().postVsyncCallback { data ->
+            val preferred = data.preferredFrameTimeline
+            val first = data.frameTimelines.first()
+            mark("defaultId", preferred.vsyncId, id)
+            mark("defaultTime", preferred.expectedPresentationTimeNanos, id)
+            mark("firstId", first.vsyncId, id)
+            mark("firstTime", first.expectedPresentationTimeNanos, id)
+            mark("firstDeadline", first.deadlineNanos, id)
+            submit(when (arm) { 0 -> preferred.vsyncId; 1 -> first.vsyncId; else -> null })
+        }
     }
 
     // Rotate the assignment for each six-turn route. Every direction and
@@ -600,6 +668,7 @@ class Main : ComponentActivity() {
     }
 
     override fun onDestroy() {
+        surface?.close()
         if (mode == "retained") retained.cancel()
         frame?.let { Choreographer.getInstance().removeFrameCallback(it) }
         handler.removeCallbacksAndMessages(null)

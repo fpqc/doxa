@@ -5,13 +5,15 @@ import time
 import base64, csv, hashlib, zlib
 
 p = argparse.ArgumentParser()
-p.add_argument("mode", choices=["pager", "rect", "view", "fixed", "driven", "strip", "solid", "commit", "sub", "retained"])
+p.add_argument("mode", choices=["pager", "rect", "view", "fixed", "driven", "strip", "solid", "commit", "sub", "retained", "sheet", "burst"])
 p.add_argument("--framework", choices=["original","stable"], help="use a retained Debug APK in build/framework")
 p.add_argument("--window", type=int, choices=[0,1,5], default=1)
 p.add_argument("--stage", choices=["off","paired","reverse"], default="off")
 p.add_argument("--paired-touch", action="store_true")
+p.add_argument("--jumps-first",action="store_true")
+p.add_argument("--check-sheet", action="store_true")
 p.add_argument("--stress", action="store_true")
-p.add_argument("--pipeline",choices=["off","forward","reverse"],default="off")
+p.add_argument("--pipeline",choices=["off","forward","reverse","target","invert"],default="off")
 p.add_argument("--lean", action="store_true", help="system trace without per-event atrace markers")
 p.add_argument("--perfetto", action="store_true")
 p.add_argument("--inject", action="store_true", help="inject edge taps and sample frames between turns")
@@ -30,16 +32,21 @@ for key, default in dict(count=6, ms=700, cadence=1500, idle=1600).items():
     p.add_argument("--" + key, default=default, type=int)
 a = p.parse_args()
 lab = a.ms in (0,400) or (a.visual and a.mode in ("commit","retained"))
-assert a.pipeline=="off" or (a.mode=="retained" and a.ms==0 and a.inject and a.count==18 and a.lean and a.release and not a.stress and not a.visual)
+target = a.pipeline in ("target","invert")
+assert not a.check_sheet or (target and a.mode=="sheet" and not a.perfetto)
+assert a.mode!="sheet" or target
+assert not a.jumps_first or a.mode=="burst"
+assert a.mode!="burst" or (not a.ms and a.lean and a.release and not a.inject and a.count in (10,12) and a.perfetto)
+assert a.pipeline=="off" or ((a.mode=="retained" or (target and a.mode=="sheet")) and a.ms==0 and a.inject and a.count==(4 if a.check_sheet else 18) and a.lean and a.release and not a.stress and not a.visual)
 assert not a.stress or (a.mode=="retained" and a.frames and not a.inject and not a.perfetto and a.ms==400)
 assert a.mode!="retained" or lab or a.visual
 assert a.stage=="off" or (not a.ms and not a.inject and a.mode in ("pager","sub") and a.count==12 and not a.framework and a.window==1)
 assert not a.paired_touch or (a.mode=="pager" and not a.ms and a.inject and a.count==12)
-assert not a.perfetto or (lab and (a.count<=6 or a.pipeline!="off" or a.paired_touch or a.stage!="off") and a.frames and (a.inject or not a.ms or a.lean))
+assert not a.perfetto or (lab and (a.count<=6 or a.mode=="burst" or a.pipeline!="off" or a.paired_touch or a.stage!="off") and a.frames and (a.inject or not a.ms or a.lean))
 assert not lab or a.frames or a.visual
 assert not lab or (a.probe=="bare" and not a.direct and a.neighbor=="off")
 assert a.mode!="sub" or a.stage!="off"
-assert a.ms or a.mode in ("solid","view","pager","commit","strip","sub","retained")
+assert a.ms or a.mode in ("solid","view","pager","commit","strip","sub","retained","sheet","burst")
 assert a.mode!="commit" or (lab and a.window>0)
 assert not (a.ms==400 and a.mode not in ("strip","pager","commit","retained"))
 assert a.mode!="solid" or not a.ms
@@ -87,7 +94,7 @@ assert path.startswith("/data/app/") and sh(f"sha256sum {path}").split()[0] == s
 args = " ".join(f"--ei {k} {vars(a)[k]}" for k in ("count","ms","cadence","idle"))
 args += f" --es curve {a.curve} --es probe {a.probe} --ez trace {str(a.trace or (a.perfetto and not a.lean)).lower()} --ez export {str(a.release).lower()}"
 args += f" --es pipeline {a.pipeline} --ez lean {str(a.lean).lower()} --ez stress {str(a.stress).lower()} --es stage {a.stage}"
-args += f" --ez pairedTouch {str(a.paired_touch).lower()}"
+args += f" --ez jumpsFirst {str(a.jumps_first).lower()} --ez pairedTouch {str(a.paired_touch).lower()}"
 args += f" --ez lab {str(lab).lower()} --ei windowPages {a.window}"
 args += f" --ez direct {str(a.direct).lower()}"
 args += f" --es neighbor {a.neighbor} --ez predict {str(a.predict).lower()}"
@@ -108,7 +115,14 @@ try:
     print(info[:300], flush=True)
     assert "width=1008, height=2244" in info and "Thermal Status: 0" in info and "vsyncRate=120." in info and pid.isdigit()
     phone.ready()
-    if a.stress:
+    if a.check_sheet:
+        time.sleep(1.5)
+        for i in range(a.count+2):
+            assert "u11 lab.turn/" in focus()
+            sh("input tap 930 1100; sleep 0.35")
+            (out/f"sheet{i}.png").write_bytes(phone.screenshot())
+            time.sleep(.8)
+    elif a.stress:
         time.sleep(11)
     elif a.perfetto:
         config = (base.parent/"lab.pbtxt").read_text()+f"\nduration_ms: {(8000 if a.inject else 12000)+1500*a.count}\n"
@@ -196,7 +210,9 @@ try:
         assert [int(r["value"]) for r in csv.DictReader(data.decode().splitlines()) if r["event"]=="settled"] in ([1,2,3,0,5,3],[1,2,3,3,0,5,3])
     else:
         assert len(ends)==a.count+2
-    if not a.stress and (lab or a.mode in ("pager","fixed","driven","strip")):
+    if a.mode=="burst":
+        assert ends==[8064,-8064]*(a.count//2+1)
+    elif not a.stress and (lab or a.mode in ("pager","fixed","driven","strip")):
         assert ends == [1008,-1008] + [1008 if i%6<3 else -1008 for i in range(a.count)], ends
 finally:
     if hold:

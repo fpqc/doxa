@@ -1,5 +1,7 @@
 # Turn Lab
 
+[Earlier presentation and eight-page commands](timelines.md) tests Android timeline selection, immediate buffer submission and Compose behavior across consecutive steps.
+
 [Animation Off and the Android presentation pipeline](pipeline.md) explains the CPU and display timings. Replay the scheduling experiment with **python pipeline.py --evidence**.
 
 [Retained pager](retained.md) covers the custom Compose pager, optimized measurements, stress test and visual checks.
