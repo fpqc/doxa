@@ -1,5 +1,7 @@
 # Turn Lab
 
+[Resident viewport](viewport.md) compares direct compositor transforms to ordinary Android View rendering on timer commands.
+
 [Stationary frame controls](stationary.md) tests skipping the first View redraw and issuing one Compose redraw on DOWN or UP.
 
 [Animated hints and View controls](animated-hints.md) compares first motion, opening skips and render submission order.

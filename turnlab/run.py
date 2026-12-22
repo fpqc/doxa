@@ -5,7 +5,9 @@ import time
 import base64, csv, hashlib, zlib
 
 p = argparse.ArgumentParser()
-p.add_argument("mode", choices=["pager", "rect", "view", "fixed", "driven", "strip", "solid", "commit", "sub", "retained", "sheet", "burst"])
+p.add_argument("mode", choices=["pager", "rect", "view", "fixed", "driven", "strip", "solid", "commit", "sub", "retained", "sheet", "burst","resident","clockview"])
+p.add_argument("--proof", action="store_true")
+p.add_argument("--stamp", action="store_true")
 p.add_argument("--framework", choices=["original","stable"], help="use a retained Debug APK in build/framework")
 p.add_argument("--window", type=int, choices=[0,1,5], default=1)
 p.add_argument("--stage", choices=["off","paired","reverse"], default="off")
@@ -34,6 +36,12 @@ p.add_argument("--neighbor", choices=["off","stock","ready","paired"], default="
 for key, default in dict(count=6, ms=700, cadence=1500, idle=1600).items():
     p.add_argument("--" + key, default=default, type=int)
 a = p.parse_args()
+viewport=a.mode in ("resident","clockview")
+ceiling=(viewport or a.mode=="view") and a.ms in (0,400) and a.count==12 and a.release and a.lean and not a.inject and not a.tap
+if viewport:
+    assert ceiling or (a.proof and a.mode=="resident" and a.count==4 and a.ms==400 and a.inject and a.frames and not a.perfetto)
+if a.proof: assert a.mode=="resident" and not ceiling
+if a.stamp: assert a.mode=="resident" and ceiling
 if a.stationary!="normal":
     assert a.held and a.ms==400 and a.mode in ("view","pager","fixed")
     assert (a.mode=="view") == (a.stationary=="skip")
@@ -54,13 +62,13 @@ assert not a.stress or (a.mode=="retained" and a.frames and not a.inject and not
 assert a.mode!="retained" or lab or a.visual
 assert a.stage=="off" or (not a.ms and not a.inject and a.mode in ("pager","sub") and a.count==12 and not a.framework and a.window==1)
 assert not a.paired_touch or (a.mode=="pager" and not a.ms and a.inject and a.count==12)
-assert not a.perfetto or (lab and (a.count<=6 or a.hints or a.mode=="burst" or a.pipeline!="off" or a.paired_touch or a.stage!="off") and a.frames and (a.inject or not a.ms or a.lean))
+assert not a.perfetto or (lab and (ceiling or a.count<=6 or a.hints or a.mode=="burst" or a.pipeline!="off" or a.paired_touch or a.stage!="off") and a.frames and (a.inject or not a.ms or a.lean))
 assert not lab or a.frames or a.visual
 assert not lab or (a.probe=="bare" and not a.direct and a.neighbor=="off")
 assert a.mode!="sub" or a.stage!="off"
-assert a.ms or a.mode in ("solid","view","pager","commit","strip","sub","retained","sheet","burst")
+assert a.ms or viewport or a.mode in ("solid","view","pager","commit","strip","sub","retained","sheet","burst")
 assert a.mode!="commit" or (lab and a.window>0)
-assert not (a.ms==400 and a.mode not in ("strip","pager","commit","retained") and not (a.mode in ("view","fixed") and a.held))
+assert not (a.ms==400 and not (viewport or ceiling) and a.mode not in ("strip","pager","commit","retained") and not (a.mode in ("view","fixed") and a.held))
 assert a.mode!="solid" or not a.ms
 assert a.curve!="compose" or a.mode=="solid"
 assert a.mode != "strip" or a.predict
@@ -109,6 +117,8 @@ args += f" --es pipeline {a.pipeline} --ez lean {str(a.lean).lower()} --ez stres
 args += f" --ez jumpsFirst {str(a.jumps_first).lower()} --ez pairedTouch {str(a.paired_touch).lower()}"
 args += f" --ez lab {str(lab).lower()} --ei windowPages {a.window}"
 args += f" --ez direct {str(a.direct).lower()}"
+if a.proof: args += " --ez proof true"
+if a.stamp: args += " --ez stamp true"
 if a.hints:
     args += f" --es stationary {a.stationary}"
     args += f" --ei hints {dict(baseline=0,down=1,up=2,both=3)[a.hints]}"
@@ -130,7 +140,16 @@ try:
     print(info[:300], flush=True)
     assert "width=1008, height=2244" in info and "Thermal Status: 0" in info and "vsyncRate=120." in info and pid.isdigit()
     phone.ready()
-    if a.check_sheet:
+    if a.proof:
+        time.sleep(2)
+        (out/"initial.png").write_bytes(phone.screenshot())
+        for i in range(a.count+2):
+            assert "u11 lab.turn/" in focus()
+            sh("input tap 930 1100")
+            (out/f"moving{i}.png").write_bytes(phone.screenshot())
+            time.sleep(.65)
+            (out/f"leaf{i}.png").write_bytes(phone.screenshot())
+    elif a.check_sheet:
         time.sleep(1.5)
         for i in range(a.count+2):
             assert "u11 lab.turn/" in focus()
@@ -141,11 +160,20 @@ try:
         time.sleep(11)
     elif a.perfetto:
         config = (base.parent/"lab.pbtxt").read_text()+f"\nduration_ms: {(10000 if a.hints else 8000 if a.inject else 12000)+1500*a.count}\n"
+        if ceiling:
+            config = """buffers { size_kb: 32768 fill_policy: RING_BUFFER }
+data_sources { config { name: "android.surfaceflinger.frametimeline" } }
+data_sources { config { name: "linux.ftrace" ftrace_config {
+    atrace_categories: "gfx"
+    atrace_apps: "lab.turn"
+} } }
+duration_ms: 30000
+"""
         (out/"config.pbtxt").write_text(config)
         # Both sides of the pipeline stay in the foreground. Drain binary
         # output after the stimuli. The queue normalizes CRLF, so armor it.
         actions = ""
-        if a.ms and not a.inject:
+        if a.ms and not a.inject and (not ceiling or a.mode!="resident"):
             actions = "sleep 7; " + ("dumpsys gfxinfo lab.turn framestats | grep -E '^(Flags,|0,)'; sleep 0.85; ")*(4 + a.count*3//2)+"echo TRACE_DATA; "
         if a.inject:
             actions = "sleep 1.2; " + "input tap 930 1100; sleep 1.42; "*(a.count+2)
@@ -171,7 +199,7 @@ try:
             setup = ""
         cmd = setup + "perfetto --txt -c - -o - | ( "+actions+"base64 )"
         raw = phone.shell(cmd, data=config.encode(), timeout=65)
-        if a.ms:
+        if a.ms and not (ceiling and a.mode=="resident"):
             series,raw=raw.split(b"TRACE_DATA",1)
             (out/"series.txt").write_bytes(series)
         (out/"lab.pftrace").write_bytes(base64.b64decode(raw))
@@ -232,7 +260,7 @@ try:
     else:
         data = phone.shell(read)
     (out/"events.csv").write_bytes(data)
-    if a.mode in ("retained","pager"):
+    if ceiling or a.mode in ("retained","pager","resident","clockview"):
         (out/"memory.txt").write_text(sh("dumpsys meminfo "+pid))
     end = conditions()
     (out/"run.txt").write_text(f"{a}\n{info}\n{end}\npid={pid} sha256={sha}\n")

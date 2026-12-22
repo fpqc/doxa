@@ -48,6 +48,8 @@ private const val BLUE = 0xff1869ac.toInt()
 private const val GOLD = 0xffffbc42.toInt()
 
 class Main : ComponentActivity() {
+    private var resident: ResidentViewport? = null
+    private var turnClock: TurnClock? = null
     private var hints = 0
     private var stationary = "normal"
     private lateinit var composeOwner: View
@@ -202,7 +204,36 @@ class Main : ComponentActivity() {
         val selected = if (!tracing) easing else Easing { t ->
             easing.transform(t).also { mark("requested", (it * width).toRawBits().toLong()) }
         }
-        if (mode == "sheet") {
+        if (mode == "resident" || mode == "clockview") {
+            check(android.os.Build.VERSION.SDK_INT >= 36)
+            val proof = intent.getBooleanExtra("proof", false)
+            val stamp = intent.getBooleanExtra("stamp", false)
+            val control = if (mode == "clockview") Control().also { setContentView(it) } else null
+            if (control == null) resident = ResidentViewport(this, 4) { page ->
+                Box(Modifier.fillMaxSize().background(Color(if (page % 2 == 0) BLUE else GOLD))) {
+                    if (proof) androidx.compose.foundation.text.BasicText(
+                        "TURN LAB   /   PAGE ${page + 1}", Modifier.padding(48.dp))
+                }
+            }
+            val clock = TurnClock().also { turnClock = it }
+            var x = 0
+            position = { if (width == 0) 0f else x.toFloat() / width }
+            start = { direction ->
+                val from = x
+                val id = turn
+                clock.run(ms, commandTime, width, { distance ->
+                    x = from + direction * distance
+                    val displacement = (direction * distance).toLong()
+                    if (control != null) {
+                        control.fraction = x.toFloat() / width
+                        control.invalidate()
+                    } else {
+                        checkNotNull(resident).move(x, stamp)
+                    }
+                    mark("sent", displacement, id)
+                }, ::done)
+            }
+        } else if (mode == "sheet") {
             check(android.os.Build.VERSION.SDK_INT >= 35)
             surface = SheetSurface(this, intArrayOf(BLUE, GOLD))
             position = { sheetPage.toFloat() }
@@ -726,6 +757,8 @@ class Main : ComponentActivity() {
     }
 
     override fun onDestroy() {
+        turnClock?.cancel()
+        resident?.close()
         if (hints != 0) closeHint()
         surface?.close()
         if (mode == "retained") retained.cancel()
