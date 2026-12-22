@@ -143,6 +143,21 @@ First frames run from intended vsync to completion, so do not add these values t
 
 The central 90% of screenshots at the starting page, next page and back matched pixel for pixel in both pairs. The final build passed 40 targeted unit tests and seven Pixel tests (#2011), covering link hit bounds, switching a paragraph between plain, highlighted and linked text, long-press selection, overview reflow and restored hit testing. No overview flings or optimized builds.
 
+### Page-level touch target experiment
+
+On b282d201 we placed one touch target above plain, single-page paragraphs and below the bookmark. It resolved the paragraph only on long press, using registered coordinates and the existing word selection logic. Pages with links, highlights, mixed content or ambiguous paragraph identities kept their original handlers. Overview also kept its own input path.
+
+Sampled the main thread every 300 µs during six alternating edge taps per build on Pixel 8 Pro Test, *War and Peace* p1148/2,097. Counted nested LayoutNode.hitTest calls per sampled stack, excluding default-argument wrappers. The maximum observed depths for each tap were 27, 28, 28, 27, 28, 28 on the current renderer (#2014) and 21, 22, 22, 22, 22, 22 on the prototype (#2016). These sampled depths do not count every node visited. Even with the paragraph subtree bypassed, Compose still hit-tested the surrounding UI.
+
+In separate timestamp runs, all 24 taps reached the prototype page handler (#2015). Median DOWN was 12.84 ms versus 10.29 ms in the earlier link-optimized run (#2007). These dispatch times vary with scheduling. Repeated the frame comparison without probes at 120 Hz using the same per-tap history, settled pagination, warm-up and four six-tap batches described above.
+
+| Debug | Median first frame | First frame p90 | Late first frames | Janky frames | Batch p99 |
+|---|---:|---:|---:|---:|---:|
+| Current #2019 | 28.19 ms | 35.67 ms | 22/24 | 48/1,985 | 27–31 ms |
+| Page target #2020 | 29.23 ms | 37.58 ms | 23/24 | 47/1,980 | 28–34 ms |
+
+The reading area matched pixel for pixel at the starting page, next page and back. A long press on the same word produced matching selection handles and menu (#2013, #2017). Overview thumbnails, selecting the neighboring page and returning matched the retained reference (#1995, #2018). No overview flings. The prototype passed 40 focused unit tests and eight Pixel tests (#2021), including a guard that child input received no DOWN on the page target, long-press offsets, highlight taps, link hit bounds and overview reflow. Removed the prototype because the shorter path showed no frame benefit.
+
 ## Inverse curl mapping experiment
 
 On 2026-12-21 we tested a per-frame, one-row texture of material-column bounds on Doxa Fast. The shader retained the original perspective interpolation, shading and a fallback search for rounding discrepancies. The prototype allocated a bitmap and sampler per frame. We kept the original renderer after the test.
