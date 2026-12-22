@@ -1,5 +1,7 @@
 # Turn Lab
 
+[Animation Off and the Android presentation pipeline](pipeline.md) explains the CPU and display timings. Replay the scheduling experiment with **python pipeline.py --evidence**.
+
 [Retained pager](retained.md) covers the custom Compose pager, optimized measurements, stress test and visual checks.
 
 [Instant turns and the 17 ms layout](staging.md) compares both pager APIs with direct SubcomposeLayout and partitions the Perfetto traces.

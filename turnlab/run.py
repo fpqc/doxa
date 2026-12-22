@@ -11,6 +11,7 @@ p.add_argument("--window", type=int, choices=[0,1,5], default=1)
 p.add_argument("--stage", choices=["off","paired","reverse"], default="off")
 p.add_argument("--paired-touch", action="store_true")
 p.add_argument("--stress", action="store_true")
+p.add_argument("--pipeline",choices=["off","forward","reverse"],default="off")
 p.add_argument("--lean", action="store_true", help="system trace without per-event atrace markers")
 p.add_argument("--perfetto", action="store_true")
 p.add_argument("--inject", action="store_true", help="inject edge taps and sample frames between turns")
@@ -29,11 +30,12 @@ for key, default in dict(count=6, ms=700, cadence=1500, idle=1600).items():
     p.add_argument("--" + key, default=default, type=int)
 a = p.parse_args()
 lab = a.ms in (0,400) or (a.visual and a.mode in ("commit","retained"))
+assert a.pipeline=="off" or (a.mode=="retained" and a.ms==0 and a.inject and a.count==18 and a.lean and a.release and not a.stress and not a.visual)
 assert not a.stress or (a.mode=="retained" and a.frames and not a.inject and not a.perfetto and a.ms==400)
 assert a.mode!="retained" or lab or a.visual
 assert a.stage=="off" or (not a.ms and not a.inject and a.mode in ("pager","sub") and a.count==12 and not a.framework and a.window==1)
 assert not a.paired_touch or (a.mode=="pager" and not a.ms and a.inject and a.count==12)
-assert not a.perfetto or (lab and (a.count<=6 or a.paired_touch or a.stage!="off") and a.frames and (a.inject or not a.ms or a.lean))
+assert not a.perfetto or (lab and (a.count<=6 or a.pipeline!="off" or a.paired_touch or a.stage!="off") and a.frames and (a.inject or not a.ms or a.lean))
 assert not lab or a.frames or a.visual
 assert not lab or (a.probe=="bare" and not a.direct and a.neighbor=="off")
 assert a.mode!="sub" or a.stage!="off"
@@ -84,7 +86,7 @@ sha = hashlib.sha256(apk.read_bytes()).hexdigest()
 assert path.startswith("/data/app/") and sh(f"sha256sum {path}").split()[0] == sha
 args = " ".join(f"--ei {k} {vars(a)[k]}" for k in ("count","ms","cadence","idle"))
 args += f" --es curve {a.curve} --es probe {a.probe} --ez trace {str(a.trace or (a.perfetto and not a.lean)).lower()} --ez export {str(a.release).lower()}"
-args += f" --ez lean {str(a.lean).lower()} --ez stress {str(a.stress).lower()} --es stage {a.stage}"
+args += f" --es pipeline {a.pipeline} --ez lean {str(a.lean).lower()} --ez stress {str(a.stress).lower()} --es stage {a.stage}"
 args += f" --ez pairedTouch {str(a.paired_touch).lower()}"
 args += f" --ez lab {str(lab).lower()} --ei windowPages {a.window}"
 args += f" --ez direct {str(a.direct).lower()}"

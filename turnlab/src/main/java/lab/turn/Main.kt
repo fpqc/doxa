@@ -63,6 +63,7 @@ class Main : ComponentActivity() {
     private val lab by lazy { intent.getBooleanExtra("lab", false) }
     private val pairedTouch by lazy { intent.getBooleanExtra("pairedTouch", false) }
     private var intercept = false
+    private val pipeline by lazy { intent.getStringExtra("pipeline") ?: "off" }
     private val lean by lazy { intent.getBooleanExtra("lean", false) }
     private val stress by lazy { intent.getBooleanExtra("stress", false) }
     private val retained by lazy {
@@ -535,8 +536,31 @@ class Main : ComponentActivity() {
             placed = false
             mark("target", destination.toLong())
         }
-        start(step(turn))
+        if (pipeline == "off") start(step(turn)) else pipelineTurn()
         if (auto && turn > 2 && turn < count + 2) handler.postAtTime({ issue() }, deadline)
+    }
+
+    // Rotate the assignment for each six-turn route. Every direction and
+    // destination sees all three cases. Sleep holds the UI thread without
+    // burning CPU. Post the observer only after the actual draw invalidation.
+    private fun pipelineTurn() {
+        val id = turn
+        val i = (id - 3).coerceAtLeast(0)
+        val arm = if (id < 3) 0 else ((if (pipeline == "reverse") 2 - i % 3 else i % 3) + i / 6) % 3
+        mark("arm", arm.toLong())
+        if (arm == 1) SystemClock.sleep(10)
+        mark("beforeStart")
+        start(step(id))
+        mark("afterStart")
+        Choreographer.getInstance().postVsyncCallback { data ->
+            val preferred = data.preferredFrameTimeline
+            mark("preferredId", preferred.vsyncId, id)
+            mark("preferredPresent", preferred.expectedPresentationTimeNanos, id)
+            mark("preferredDeadline", preferred.deadlineNanos, id)
+            mark("earliestPresent", data.frameTimelines.first().expectedPresentationTimeNanos, id)
+        }
+        if (arm == 2) SystemClock.sleep(10)
+        mark("unblocked")
     }
 
     private fun done() {
