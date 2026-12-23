@@ -138,7 +138,7 @@ internal fun rememberHomeLogoClick(demo: CloudLibraryDemo, openAccount: () -> Un
                     ) {
                         Column(Modifier.weight(1f).padding(end = 12.dp)) {
                             Text("Compose Content", style = MaterialTheme.typography.titleSmall)
-                            Text("Use prepared EPUB spreads this session on Android 15+. Overview and continuous reading use the standard renderer.",
+                            Text("Use prepared EPUB pages in reading and overview this session on Android 15+. Continuous scrolling is unchanged.",
                                 style = MaterialTheme.typography.bodySmall)
                         }
                         Switch(enabled, null, enabled = android.os.Build.VERSION.SDK_INT >= 35)
