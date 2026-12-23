@@ -2040,3 +2040,9 @@ Exercise engineering judgment about when to stop. If further decomposition would
 The objective is a faster-to-understand, safer-to-modify, equally performant reader with sound architectural foundations.
 
 We are not trying to make Doxa conform to an architectural textbook. We are trying to make an already good application substantially less fragile without sacrificing the qualities that make it good.
+
+### Stage 3.6 regression · nested annotations
+
+[Episteme #665](https://github.com/Aryan-Raj3112/episteme/issues/665) places two highlighted words in a list inside a styled caption. Native continuous reading now scopes the flow item to its descendant text blocks. Both Android readers carry the resolved highlights through containers and look up ranges and note endpoints on the text block that draws them. Saved annotations need no migration.
+
+The reduced Pixel 8 Pro Test fixture has two identical list items and marks only the second. Both tests failed before the change with zero highlight pixels on the target. Both passed in queue 2365, including the unmarked sibling check. OSS Debug and the instrumentation APK built. All 26 page-scope tests and the vertical isolation test passed. The attached EPUB was inspected for structure. The instrumented test exercises the corresponding block tree directly.

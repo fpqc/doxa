@@ -85,6 +85,27 @@ class PaginatedHighlightPageScopeTest {
     )
 
     @Test
+    fun `nested list ranges and note endpoints belong to the text leaf`() {
+        val item = ListItemBlock(
+            content = AnnotatedString("Item [22] marked"), itemMarker = null, style = BlockStyle(),
+            cfi = "/4/6/2", blockIndex = 7
+        )
+        val list = FlexContainerBlock(listOf(item), blockIndex = 8)
+        val caption = FlexContainerBlock(listOf(list), blockIndex = 9)
+        val leaves = listOf(caption).extractTextBlocks()
+        val mark = quoteOnlyHighlight("marked").copy(note = "test")
+        val result = resolvePaginatedPageHighlights(
+            PaginatedPageScope(0, leaves), listOf(mark), EpubChapterTextIndex.of(0, leaves.toSemanticTextBlocks())
+        )
+        assertEquals(listOf(10..15), result.rangesForBlock(7)[mark.id])
+        assertEquals(16, result.noteBadgeEndsForBlock(7)[mark.id])
+        for (index in listOf(8, 9)) {
+            assertTrue(result.rangesForBlock(index).isEmpty())
+            assertTrue(result.noteBadgeEndsForBlock(index).isEmpty())
+        }
+    }
+
+    @Test
     fun `ranged highlight paints only the block that contains its offsets`() {
         val blocks = chapterBlocks()
         val start = blocks[0].startCharOffsetInSource + 6

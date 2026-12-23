@@ -1372,13 +1372,7 @@ internal fun PaginatedReaderContent(
                                                             textMeasurer = textMeasurer,
                                                             onLinkClickCallback = onLinkClickCallback,
                                                             onGeneralTapCallback = onGeneralTapCallback,
-                                                            userHighlights = pageUserHighlights.highlights,
-                                                            // The child owns its text, so it owns its ranges: keying the
-                                                            // lookup on the container's index found nothing and every
-                                                            // highlight inside a flex column (every paragraph of a book
-                                                            // that wraps its chapter in a column) went unpainted.
-                                                            highlightRanges = pageUserHighlights.rangesForBlock(childBlock.blockIndex),
-                                                            noteBadgeEndOffsets = pageUserHighlights.noteBadgeEndsForBlock(childBlock.blockIndex),
+                                                            pageHighlights = pageUserHighlights,
                                                             activeSelection = activeSelection,
                                                             onSelectionChange = handleWordPress,
                                                             onHighlightClick = { highlight, _ ->
@@ -2776,15 +2770,7 @@ internal fun RenderFlexChildBlock(
     textMeasurer: TextMeasurer,
     onLinkClickCallback: (String) -> Unit,
     onGeneralTapCallback: (Offset) -> Unit,
-    userHighlights: List<UserHighlight>,
-    highlightRanges: Map<String, List<IntRange>>,
-    /**
-     * Exclusive end offset, in this block's own coordinates, of each highlight that *ends* here. A
-     * highlight that merely passes through this block gets nothing, so a note mark never lands in the
-     * middle of a paragraph it is still crossing. See
-     * [io.github.fpqc.doxa.paginatedreader.PaginatedPageHighlights.noteBadgeEndsForBlock].
-     */
-    noteBadgeEndOffsets: Map<String, Int> = emptyMap(),
+    pageHighlights: PaginatedPageHighlights,
     activeSelection: PaginatedSelection?,
     onSelectionChange: (PaginatedSelection?) -> Unit,
     onHighlightClick: (UserHighlight, Rect) -> Unit,
@@ -2868,9 +2854,10 @@ internal fun RenderFlexChildBlock(
             onLinkClick = onLinkClickCallback,
             onGeneralTap = onGeneralTapCallback,
             block = block,
-            userHighlights = userHighlights,
-            highlightRanges = highlightRanges,
-            noteBadgeEndOffsets = noteBadgeEndOffsets,
+            // Only the text leaf owns offsets. Container indices can never address a nested list item.
+            userHighlights = pageHighlights.highlights,
+            highlightRanges = pageHighlights.rangesForBlock(block.blockIndex),
+            noteBadgeEndOffsets = pageHighlights.noteBadgeEndsForBlock(block.blockIndex),
             activeSelection = activeSelection,
             onSelectionChange = onSelectionChange,
             onHighlightClick = onHighlightClick,
@@ -3119,9 +3106,7 @@ internal fun RenderFlexChildBlock(
                         textMeasurer = textMeasurer,
                         onLinkClickCallback = onLinkClickCallback,
                         onGeneralTapCallback = onGeneralTapCallback,
-                        userHighlights = userHighlights,
-                        highlightRanges = highlightRanges,
-                        noteBadgeEndOffsets = noteBadgeEndOffsets,
+                        pageHighlights = pageHighlights,
                         activeSelection = activeSelection,
                         onSelectionChange = onSelectionChange,
                         onHighlightClick = onHighlightClick,

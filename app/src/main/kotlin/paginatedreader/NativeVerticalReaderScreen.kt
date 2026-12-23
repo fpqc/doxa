@@ -1217,20 +1217,19 @@ internal fun NativeVerticalReaderScreen(
                                     themeTextColor = effectiveText
                                 ).content.first()
                             }
-                            // The vertical flow shows one block at a time, so scoping is by that block alone. Highlights
-                            // created in a WebView surface have no absolute offsets, so they are
-                            // located against the whole chapter first and then narrowed to this block.
+                            // A single flow item can contain a styled caption, list and several text leaves.
+                            val itemTextBlocks = remember(block) { listOf(block).extractTextBlocks() }
                             val chapterTextIndex = chapterHighlightIndexes.forChapter(chapterIndex)
                             val pageUserHighlights = resolvePaginatedPageHighlights(
                                 scope = PaginatedPageScope(
                                     chapterIndex = chapterIndex,
-                                    textBlocks = listOfNotNull(block as? TextContentBlock)
+                                    textBlocks = itemTextBlocks
                                 ),
                                 highlights = userHighlights,
                                 chapterTextIndex = chapterTextIndex
                             )
                             val selectionStartsHere = activeSelection?.startPageIndex == chapterIndex &&
-                                activeSelection?.startBlockIndex == block.blockIndex
+                                itemTextBlocks.any { it.blockIndex == activeSelection?.startBlockIndex }
                             LaunchedEffect(pageUserHighlights, selectionStartsHere) {
                                 if (selectionStartsHere) {
                                     selectionBlockHighlights.value = pageUserHighlights
@@ -1265,9 +1264,7 @@ internal fun NativeVerticalReaderScreen(
                                     textMeasurer = textMeasurer,
                                     onLinkClickCallback = onLinkClickCallback,
                                     onGeneralTapCallback = onGeneralTapCallback,
-                                    userHighlights = pageUserHighlights.highlights,
-                                    highlightRanges = pageUserHighlights.rangesForBlock(block.blockIndex),
-                                    noteBadgeEndOffsets = pageUserHighlights.noteBadgeEndsForBlock(block.blockIndex),
+                                    pageHighlights = pageUserHighlights,
                                     activeSelection = activeSelection,
                                     onSelectionChange = { selection ->
                                         val seek = syncTarget
@@ -1667,15 +1664,7 @@ internal fun NativeVerticalPage(
     textMeasurer: TextMeasurer,
     onLinkClickCallback: (String) -> Unit,
     onGeneralTapCallback: (Offset) -> Unit,
-    userHighlights: List<UserHighlight>,
-    highlightRanges: Map<String, List<IntRange>>,
-    /**
-     * Exclusive end offset, in this block's own coordinates, of each highlight that *ends* here. A
-     * highlight that merely passes through this block gets nothing, so a note mark never lands in the
-     * middle of a paragraph it is still crossing. See
-     * [io.github.fpqc.doxa.paginatedreader.PaginatedPageHighlights.noteBadgeEndsForBlock].
-     */
-    noteBadgeEndOffsets: Map<String, Int> = emptyMap(),
+    pageHighlights: PaginatedPageHighlights,
     activeSelection: PaginatedSelection?,
     onSelectionChange: (PaginatedSelection?) -> Unit,
     onHighlightClick: (UserHighlight, Rect) -> Unit,
@@ -1712,9 +1701,7 @@ internal fun NativeVerticalPage(
                 textMeasurer = textMeasurer,
                 onLinkClickCallback = onLinkClickCallback,
                 onGeneralTapCallback = onGeneralTapCallback,
-                userHighlights = userHighlights,
-                highlightRanges = highlightRanges,
-                noteBadgeEndOffsets = noteBadgeEndOffsets,
+                pageHighlights = pageHighlights,
                 activeSelection = activeSelection,
                 onSelectionChange = onSelectionChange,
                 onHighlightClick = onHighlightClick,
@@ -1745,15 +1732,7 @@ internal fun NativeVerticalContentBlock(
     textMeasurer: TextMeasurer,
     onLinkClickCallback: (String) -> Unit,
     onGeneralTapCallback: (Offset) -> Unit,
-    userHighlights: List<UserHighlight>,
-    highlightRanges: Map<String, List<IntRange>>,
-    /**
-     * Exclusive end offset, in this block's own coordinates, of each highlight that *ends* here. A
-     * highlight that merely passes through this block gets nothing, so a note mark never lands in the
-     * middle of a paragraph it is still crossing. See
-     * [io.github.fpqc.doxa.paginatedreader.PaginatedPageHighlights.noteBadgeEndsForBlock].
-     */
-    noteBadgeEndOffsets: Map<String, Int> = emptyMap(),
+    pageHighlights: PaginatedPageHighlights,
     activeSelection: PaginatedSelection?,
     onSelectionChange: (PaginatedSelection?) -> Unit,
     onHighlightClick: (UserHighlight, Rect) -> Unit,
@@ -1832,9 +1811,7 @@ internal fun NativeVerticalContentBlock(
                     textMeasurer = textMeasurer,
                     onLinkClickCallback = onLinkClickCallback,
                     onGeneralTapCallback = onGeneralTapCallback,
-                    userHighlights = userHighlights,
-                    highlightRanges = highlightRanges,
-                    noteBadgeEndOffsets = noteBadgeEndOffsets,
+                    pageHighlights = pageHighlights,
                     activeSelection = activeSelection,
                     onSelectionChange = onSelectionChange,
                     onHighlightClick = onHighlightClick,
@@ -1918,9 +1895,7 @@ internal fun NativeVerticalContentBlock(
                     textMeasurer = textMeasurer,
                     onLinkClickCallback = onLinkClickCallback,
                     onGeneralTapCallback = onGeneralTapCallback,
-                    userHighlights = userHighlights,
-                    highlightRanges = highlightRanges,
-                    noteBadgeEndOffsets = noteBadgeEndOffsets,
+                    pageHighlights = pageHighlights,
                     activeSelection = activeSelection,
                     onSelectionChange = onSelectionChange,
                     onHighlightClick = onHighlightClick,
