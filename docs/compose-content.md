@@ -2,22 +2,22 @@
 
 ## Experimental scope
 
-Agent δ's process-local switch replaces the prepared single-tap experiment. It defaults off and requires API 35. The ordinary page curl, animation preference, lazy pager and overview remain available with the switch off. With it on, full-size EPUB reading uses flat slides. Neither a folded page nor the overview scale transition can be represented by a translation of an opaque strip.
+Agent δ's process-local switch replaces the prepared single-tap experiment. It defaults off and requires API 35. The ordinary page curl, animation preference, lazy pager and overview remain available with the switch off. With it on, slides are the default. Rolling curl is a separate opt-in. Overview reuses the strip.
 
-The renderer project comes from the sibling Compose Content checkout. Keep changes to buffer management, composition hosting, input routing and surface motion there. The independent renderer at `7e8bb7b` (package `io.github.fpqc.composecontent`) passes its six JVM tests, release AAR build and sample debug build.
+The renderer project comes from the sibling Compose Content checkout. Keep changes to buffer management, composition hosting, input routing and surface motion there. The experimental branch uses the sibling renderer at `3ded4eb` (package `io.github.fpqc.composecontent`). The published dependency pin still predates these interfaces.
 
 ## Ownership
 
 - Doxa supplies the existing spread composable, including the typography, tables, artwork, highlights and bookmark corner. Doxa resolves gestures, navigation requests, reading direction, spread membership, zoom and speech synchronization.
 - ResidentViewport keeps three composition slots keyed by spread. It records them into immutable buffers and sends physical movement directly to SurfaceControl. Child surfaces sit below the window through a SurfaceView. Gesture coordinates and accessibility refer to the committed spread.
 - The empty HorizontalPager supplies first layout and the existing PagerState contract for direct restore, search and speech calls. It cannot accept gestures or draw book pages. Animated Compose Content turns hold the pager mutation and commit once. Nonresident jumps change the logical cursor immediately. The new pixels arrive asynchronously. A recycled slot rejects callbacks from a previous generation.
-- Toolbars, scrubber, dialogs and settings remain in the window composition. Overview detaches the host and uses the existing scaled cards, fling and momentum behavior. Returning to reading recreates the three compositions.
+- Toolbars, scrubber, dialogs and settings remain in the window composition. Overview projects the same three resident surfaces into scaled cards. Doxa owns gesture handling and fling policy.
 
 ## Validation boundaries
 
 A successful turn means the surface transaction was submitted. It gives no display timestamp. Use compositor presentation data for latency. Wait for the active DoxaPagination session to report ready before warm-up, reset and measurement. Record the app and renderer revisions, device and exact APK. Check the current page, text and layers together after reversals and jumps.
 
-Continuous multi-spread fling, additive velocity, custom curl geometry and scaled overview are outstanding renderer work. Replacing the strip on a distant jump can leave an unpainted interval. Test input, effects, selection, annotations, reflow, media, accessibility and memory on the actual device before expanding the experiment.
+Continuous multi-spread fling and additive velocity still need validation across slot changes. Replacing the strip on a distant jump can leave an unpainted interval. Test input, effects, selection, annotations, reflow, media, accessibility and memory on the actual device before expanding the experiment.
 
 ## Signed Pixel checkpoint
 
@@ -39,7 +39,7 @@ The library and Gradle project now use `compose-content`. The Android namespace,
 
 Task 1 introduced frame leases, vsync-coalesced shader draws and compositor fade and slide in the independent Apache-2.0 renderer. On compile SDK 37.1 both BOMs 2026.06.01 and 2026.12.00 passed all eleven JVM tests, built the release AAR and assembled the sample. Gradle resolved UI 1.11.4 and 1.13.1 respectively. Version 1.13.1 requires compile SDK 37.1. Neither build proves presentation latency.
 
-Doxa handles renderer failure by disabling the session experiment, counting the fallback and logging the reason. The live paginated surface normally consumes MathJax output as SVG. MathJax-backed blocks conservatively trigger the standard pager. The structural vertical isolation test checks that the mode dispatch still chooses the native vertical host without a switch subscription. It cannot measure runtime or establish performance equivalence. No hardware results from this branch yet.
+Doxa handles renderer failure by disabling the session experiment, counting the fallback and logging the reason. The live paginated surface normally consumes MathJax output as SVG. MathJax-backed blocks conservatively trigger the standard pager. The structural vertical isolation test checks that the mode dispatch still chooses the native vertical host without a switch subscription. It cannot measure runtime or establish performance equivalence.
 
 ## Task 2 · Rolling curl
 
@@ -58,3 +58,16 @@ Fast session 2340, War and Peace starting on the cover, preserved the strip and 
 With Compose Content enabled in Agent δ, choose 12 or 300 turns per path before opening a paginated book. The debug runner waits for final chapter counts and an empty queue, then alternates between the starting spread and a neighbor. Each path gets two warm-up turns. Commands run at a Choreographer callback. No real touch input is involved. The runner rejects layout changes, changed fallback count and cursor mismatch. It writes render-ab-*.csv under the Debug app's files directory after both paths finish. No book text or identity is included.
 
 The timestamps measure commands and logical completion only. The process CPU clock has millisecond granularity. PSS is sampled outside turns. Use a separate Fast Perfetto capture for presentation and release timing. DEX inspection confirmed the runner markers in Debug and absent in Fast. The two APKs were assembled and the Android test sources compiled. No debug APK was published.
+
+## Fast overview timing
+
+Doxa 5ab8f3d2, renderer 3ded4eb, Fast 76, SHA-256 `552ae42ac1d955ecc8c0f87f4c03007e54b79193be48d364c58da651034e77bc`. Test profile, Pixel 8 Pro at 120 Hz, saver off, thermal status 0, battery at least 80%. War and Peace cover, pagination ready and warm-up complete. Sessions 2343 and 2344 completed 240 injected center-tap round trips in 12 batches. No physical finger or vsync phase control. The strip and three page layer IDs survived every batch within each session. The final page was the cover.
+
+Run `python scripts/render/overview.py TRACE_PROCESSOR build/seek/2343 build/seek/2344` from Doxa. Exclude clipped boundary pairs. All 220 complete pairs had both commit markers and linked window frames. Times in ms from request, median / p95 / max.
+
+| Direction | Window commit | First linked window display | Full or partial jank in 300 ms |
+| --- | --- | --- | --- |
+| Enter | 20.877 / 25.139 / 33.472 | 55.354 / 62.082 / 74.055 | 874 / 6160 |
+| Return | 13.528 / 18.351 / 24.490 | 46.774 / 58.000 / 64.420 | 453 / 6520 |
+
+FrameTimeline joins presented window frames to the corresponding display token. It excludes drops and cannot identify the first changed book pixels or rule out a blank frame. Jank here uses distinct linked displays flagged Full or Partial. The historical 24/1180 sample uses different conditions. Further work is needed before recommending overview.
