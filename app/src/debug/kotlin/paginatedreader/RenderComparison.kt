@@ -60,7 +60,7 @@ internal object RenderComparison {
             }
             var start = -1
             val failures = ReaderExperiments.fallbackCount
-            val output = StringBuilder("path,turn,target,commandNs,phaseNs,logicalEndNs,uiCpuNs,processCpuMs,pssKiB,fallbacks,staleCursor\n")
+            val output = StringBuilder("path,turn,target,commandNs,phaseNs,logicalEndNs,uiCpuNs,processCpuMs,pssKiB,fallbacks,staleCursor,pageBuffers,rgbaBytes,preparedBefore,preparedAfter,obsoleteWrites\n")
             suspend fun settle() = withTimeout(120_000L) {
                 while (!paginator.measurementIdle() || state.isScrollInProgress || state.pageCount < 2) delay(100)
             }
@@ -84,6 +84,7 @@ internal object RenderComparison {
                         check(state.pageCount == size && paginator.generation == generation) { "Layout changed" }
                         check(failures == ReaderExperiments.fallbackCount) { "Renderer fallback" }
                         val target = if (turn % 2 == 0) start + step else start
+                        val before = jump.motion?.sample(target)
                         val vsync = tick()
                         val cpu = Debug.threadCpuTimeNanos()
                         val process = android.os.Process.getElapsedCpuTime()
@@ -103,7 +104,10 @@ internal object RenderComparison {
                         if (turn >= 0) {
                             val pss = if (turn % 10 == 0 || turn == count - 1)
                                 withContext(Dispatchers.Default) { Debug.getPss() } else -1L
-                            output.appendLine("$path,$turn,$target,$command,${command-vsync},$end,$ui,$total,$pss,${ReaderExperiments.fallbackCount-failures},$stale")
+                            val after = jump.motion?.sample(target)
+                            val residency = listOf(after?.buffers, after?.rgbaBytes, before?.prepared,
+                                after?.prepared, after?.obsoleteWrites).joinToString(",") { it?.toString().orEmpty() }
+                            output.appendLine("$path,$turn,$target,$command,${command-vsync},$end,$ui,$total,$pss,${ReaderExperiments.fallbackCount-failures},$stale,$residency")
                         }
                     }
                 }
