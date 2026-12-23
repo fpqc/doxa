@@ -7,6 +7,7 @@ import androidx.compose.runtime.setValue
 /** Process lifetime only. The library and reader have separate compositions. */
 internal object ReaderExperiments {
     var composeContent by mutableStateOf(false)
+    var shaderCurl by mutableStateOf(false)
     var fallbackCount = 0
         private set
 

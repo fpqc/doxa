@@ -40,3 +40,9 @@ The library and Gradle project now use `compose-content`. The Android namespace,
 Task 1 introduced frame leases, vsync-coalesced shader draws and compositor fade and slide in the independent Apache-2.0 renderer. On compile SDK 37.1 both BOMs 2026.06.01 and 2026.12.00 passed all eleven JVM tests, built the release AAR and assembled the sample. Gradle resolved UI 1.11.4 and 1.13.1 respectively. Version 1.13.1 requires compile SDK 37.1. Neither build proves presentation latency.
 
 Doxa handles renderer failure by disabling the session experiment, counting the fallback and logging the reason. The live paginated surface normally consumes MathJax output as SVG. MathJax-backed blocks conservatively trigger the standard pager. The structural vertical isolation test checks that the mode dispatch still chooses the native vertical host without a switch subscription. It cannot measure runtime or establish performance equivalence. No hardware results from this branch yet.
+
+## Task 2 · Rolling curl
+
+The upstream EPUB animation originated in Aryan's commit 1ce353ad. Doxa's rolling profile and AGSL history starts with fpqc commits 403def1d and adeff3e8. No file header granting an independent license was found. The existing Doxa shared Android source set owns the shader and its state. The Compose modifier uses its native effect through asComposeRenderEffect. The experimental adapter applies the same effect to ordered RenderNode faces. Classic Curl stays entirely in Doxa. The Apache library contains neither implementation.
+
+The Fast build and eight shared geometry tests passed. CurlAdapterParityTest compiled for 30 poses with a tolerance of three RGB levels and 0.1% outlying pixels. It isolates adapter drawing from surface presentation. Pixel parity and timing on the device are unverified. Leave the additional Rolling curl switch off pending measurements.

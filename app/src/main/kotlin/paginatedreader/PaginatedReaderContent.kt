@@ -2035,6 +2035,9 @@ internal fun PaginatedReaderContent(
                     val faces = remember(pagerState) { SpreadFaces() }
                     EpubOverviewPager(
                         jump = paginatedJump,
+                        spread = isTwoPageSpread,
+                        paper = effectiveBg,
+                        turnAnimation = isPageTurnAnimationEnabled,
                         taps = taps,
                         state = pagerState,
                         modifier = Modifier.fillMaxSize().onGloballyPositioned { coords ->

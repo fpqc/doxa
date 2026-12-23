@@ -41,7 +41,7 @@ fun Modifier.androidRollingPageCurl(
             rightToLeft, spread, backwardProvider, draggingProvider
         )
     }
-    val effect = remember(spread, rightToLeft) { CurlEffect(spread, rightToLeft) }
+    val effect = remember(spread, rightToLeft) { RollingCurlEffect(spread, rightToLeft) }
     val texture: Brush? = remember(textureBitmap) {
         textureBitmap?.let { ShaderBrush(ImageShader(it, TileMode.Repeated, TileMode.Repeated)) }
     }
@@ -52,7 +52,7 @@ fun Modifier.androidRollingPageCurl(
             effect.reset()
             null
         } else {
-            effect.frame(size.width, size.height, offset, backwardProvider(), draggingProvider(), dark)
+            effect.frame(size.width, size.height, offset, backwardProvider(), draggingProvider(), dark).asComposeRenderEffect()
         }
     }.drawWithContent {
         drawRect(paperColor)
@@ -156,7 +156,7 @@ half4 main(float2 p) {
 """
 
 @RequiresApi(33)
-private class CurlEffect(private val spread: Boolean, private val rtl: Boolean) {
+class RollingCurlEffect(private val spread: Boolean, private val rtl: Boolean) {
     private val motion = RollingPageMotion()
     private val sheet = RollingPageGeometry()
     private val shader = RuntimeShader(CurlShader).apply {
@@ -168,7 +168,7 @@ private class CurlEffect(private val spread: Boolean, private val rtl: Boolean) 
     fun reset() = motion.reset()
 
     fun frame(width: Float, height: Float, offset: Float, backward: Boolean, dragging: Boolean, dark: Boolean):
-        androidx.compose.ui.graphics.RenderEffect {
+        RenderEffect {
         val progress = motion.frame(offset, backward, spread, dragging)
         val front = motion.front
         val mirror = rtl != motion.reverseSpread
@@ -180,6 +180,6 @@ private class CurlEffect(private val spread: Boolean, private val rtl: Boolean) 
             "style", if (front) 1f else 0f, if (mirror) 1f else 0f,
             minOf(1f, progress * 16f, (1f - progress) * 16f), if (dark) 1f else 0f
         )
-        return RenderEffect.createRuntimeShaderEffect(shader, "page").asComposeRenderEffect()
+        return RenderEffect.createRuntimeShaderEffect(shader, "page")
     }
 }

@@ -138,10 +138,26 @@ internal fun rememberHomeLogoClick(demo: CloudLibraryDemo, openAccount: () -> Un
                     ) {
                         Column(Modifier.weight(1f).padding(end = 12.dp)) {
                             Text("Compose Content", style = MaterialTheme.typography.titleSmall)
-                            Text("Use sliding EPUB spreads this session on Android 15+. Overview and continuous reading use the standard renderer.",
+                            Text("Use prepared EPUB spreads this session on Android 15+. Overview and continuous reading use the standard renderer.",
                                 style = MaterialTheme.typography.bodySmall)
                         }
                         Switch(enabled, null, enabled = android.os.Build.VERSION.SDK_INT >= 35)
+                    }
+                    if (enabled) {
+                        val curl = ReaderExperiments.shaderCurl
+                        Row(
+                            Modifier.fillMaxWidth().toggleable(curl, role = Role.Switch) {
+                                ReaderExperiments.shaderCurl = it
+                            }.padding(vertical = 8.dp),
+                            verticalAlignment = Alignment.CenterVertically,
+                        ) {
+                            Column(Modifier.weight(1f).padding(end = 12.dp)) {
+                                Text("Rolling curl", style = MaterialTheme.typography.titleSmall)
+                                Text("Use the GPU shader for animated EPUB turns. Leave off for slides.",
+                                    style = MaterialTheme.typography.bodySmall)
+                            }
+                            Switch(curl, null)
+                        }
                     }
                 }
             },

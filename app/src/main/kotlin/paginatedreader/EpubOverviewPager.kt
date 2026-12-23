@@ -52,6 +52,9 @@ internal fun EpubOverviewPager(
     animationMillis: Int,
     taps: EbookTaps? = null,
     jump: PaginatedJump? = null,
+    spread: Boolean = false,
+    paper: androidx.compose.ui.graphics.Color = androidx.compose.ui.graphics.Color.White,
+    turnAnimation: Boolean = true,
     page: @Composable (index: Int, reading: Boolean) -> Unit,
 ) {
     val progress by animateFloatAsState(
@@ -74,7 +77,8 @@ internal fun EpubOverviewPager(
         if (android.os.Build.VERSION.SDK_INT >= 35 && ReaderExperiments.composeContent &&
             jump != null && onSelect == null && progress == 0f && state.pageCount > 0
         ) {
-            ResidentSpreads(state, jump, modifier, forwardToRight, taps, animationMillis, page)
+            ResidentSpreads(state, jump, modifier, forwardToRight, taps,
+                if (turnAnimation) animationMillis else 0, spread, paper, page)
             return@BoxWithConstraints
         }
         HorizontalPager(
@@ -147,9 +151,15 @@ private fun ResidentSpreads(
     reverse: Boolean,
     taps: EbookTaps?,
     animationMillis: Int,
+    spread: Boolean,
+    paper: androidx.compose.ui.graphics.Color,
     page: @Composable (Int, Boolean) -> Unit,
 ) {
-    val motion = remember(jump) { ResidentMotion(onFailure = ReaderExperiments::fallback) }
+    val useCurl = animationMillis > 0 && ReaderExperiments.shaderCurl
+    val motion = remember(jump, useCurl, spread, paper) {
+        val effect = if (useCurl) ResidentCurl(spread, paper) else io.github.fpqc.composecontent.Transition.Slide
+        ResidentMotion(effect, ReaderExperiments::fallback)
+    }
     DisposableEffect(jump, motion) {
         jump.motion = motion
         onDispose { jump.motion = null }
