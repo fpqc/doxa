@@ -12,14 +12,15 @@ import kotlinx.coroutines.selects.select
  * Pages emitted by the opening document only. Keep them separate from completed
  * cache entries. A block may run over several pages, so require the exact range.
  */
-internal class OpeningPages(val target: Locator, private val lookahead: Int) {
+internal class OpeningPages(val target: Locator) {
     private val pages = ArrayList<Page>()
     private val characters = ArrayList<Long>()
     private var match = -1
     val ready = CompletableDeferred<Int>()
+    val following = CompletableDeferred<Unit>()
 
     @Synchronized
-    fun append(page: Page) {
+    fun append(page: Page): Boolean {
         val text = flattenTextContentBlocksForSharedNavigation(page.content)
         characters.add((characters.lastOrNull() ?: 0L) + text.sumOf { it.content.length })
         if (match < 0 && text.any {
@@ -27,7 +28,12 @@ internal class OpeningPages(val target: Locator, private val lookahead: Int) {
                     target.charOffset - it.startCharOffsetInSource in it.content.text.indices
             }) match = pages.size
         pages.add(page)
-        if (match >= 0 && pages.size > match + lookahead) ready.complete(match)
+        if (match < 0) return false
+        val distance = pages.lastIndex - match
+        if (distance == 0) ready.complete(match)
+        if (distance == 1) following.complete(Unit)
+        // Publish the first turn promptly, then batch the remaining updates.
+        return distance in 1..2 || pages.size % 8 == 0
     }
 
     @Synchronized fun page(index: Int) = pages.getOrNull(index)
@@ -114,14 +120,23 @@ internal suspend fun BookPaginator.readablePage(target: Locator, paired: Boolean
     }
     preceding.await()
     val page = local ?: resolveChapterPage(target) ?: return@coroutineScope null
-    val wanted = page + if (paired) 4 else 2
-    val available = if (local != null && !complete.isCompleted) pending!!.size() else complete.await()?.size ?: 0
-    var needed = wanted - available
-    var next = file + 1
-    while (needed > 0 && next < sourceCount) {
-        needed -= ensureSpineItemPaginated(next++)?.size ?: break
-    }
+    // Anchor before suspending again so corrections cannot change spread parity.
+    val start = chapterStartPageIndices[file] ?: return@coroutineScope null
     spreads.attach(file)
-    if (local != null) reserveOpening(file, available)
+    if (needsFacingPage(start + page - spreads.origin, paired)) {
+        val hasPartner = if (local == null) (complete.await()?.size ?: 0) > page + 1 else select {
+            pending!!.following.onAwait { true }
+            complete.onAwait { (it?.size ?: 0) > page + 1 }
+        }
+        if (!hasPartner) {
+            for (next in file + 1 until sourceCount) {
+                val pages = ensureSpineItemPaginated(next) ?: break
+                if (pages.isNotEmpty()) break
+            }
+        }
+    }
+    if (local != null) reserveOpening(file, pending!!.size())
     (chapterStartPageIndices[file] ?: return@coroutineScope null) + page
 }
+
+internal fun needsFacingPage(pageFromOrigin: Int, paired: Boolean) = paired && pageFromOrigin % 2 == 0

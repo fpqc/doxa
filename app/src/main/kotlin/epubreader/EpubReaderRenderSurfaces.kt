@@ -682,7 +682,13 @@ internal fun EpubRenderState.EpubReaderRenderSurfaces(
                                 },
                                 chapterHighlightIndexes = chapterHighlightIndexes
                             )
-                            if (!isPagerInitialized || navigation.isPaginatedReconfigurationRestoring) {
+                            if (isPagerInitialized) {
+                                EpubReflowOverlay(
+                                    restoring = navigation.isPaginatedReconfigurationRestoring,
+                                    background = effectiveBg,
+                                    foreground = effectiveText
+                                )
+                            } else {
                                 Box(
                                     modifier = Modifier.fillMaxSize(),
                                     contentAlignment = Alignment.Center

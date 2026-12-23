@@ -1996,11 +1996,9 @@ internal fun PaginatedReaderContent(
         }
     }
 
-    if (uiState.isLoading) {
-        Box(modifier = Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
-            CircularProgressIndicator()
-        }
-    } else {
+    // The host owns opening and reflow feedback. A new paginator starts loading
+    // before the host receives its restoration callback.
+    if (!uiState.isLoading) {
         Timber.tag("ReflowPaginationDiag").d("PaginatedReaderContent: isLoading=false, totalPageCount=${uiState.totalPageCount}")
         if (uiState.totalPageCount > 0) {
 

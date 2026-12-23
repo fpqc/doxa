@@ -203,7 +203,7 @@ class BookPaginator(
     private val pageProto = proto.withBookFonts(fontFamilyMap)
     internal val spreads = ReadingSpreads()
     internal val browsing = MutableStateFlow(false)
-    internal val opening = reflowTarget?.let { OpeningPages(it, 3) }
+    internal val opening = reflowTarget?.let { OpeningPages(it) }
     internal val sourceCount get() = chapters.size
     internal fun layoutAsync(file: Int) = paginatorScope.async { ensureSpineItemPaginated(file) }
     internal fun reserveOpening(file: Int, count: Int) {
@@ -1485,11 +1485,9 @@ class BookPaginator(
             val stream = opening?.takeIf { it.target.chapterIndex == spineIndex && part.size == blocks.size && spineIndex !in finalizedChapterCounts }
             paginateSourceBlocks(part, SOURCE_WORK_BUDGET, constraints.maxHeight, measurementProvider, density,
                 onPageCommitted = { page ->
-                    if (stream != null) {
-                        stream.append(page)
-                        val count = stream.size()
-                        if (count % 8 == 0 && stream.ready.isCompleted) paginatorScope.launch(Dispatchers.Main) {
-                            reserveOpening(spineIndex, count)
+                    if (stream != null && stream.append(page)) {
+                        paginatorScope.launch(Dispatchers.Main) {
+                            reserveOpening(spineIndex, stream.size())
                             generation++
                         }
                     }

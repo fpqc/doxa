@@ -7,13 +7,8 @@
 // composable bounds generated method sizes.
 package io.github.fpqc.doxa.epubreader
 
-import androidx.compose.animation.AnimatedVisibility
-import androidx.compose.animation.EnterTransition
-import androidx.compose.animation.ExitTransition
 import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.animation.core.tween
-import androidx.compose.animation.fadeIn
-import androidx.compose.animation.fadeOut
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
@@ -45,6 +40,7 @@ import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableFloatStateOf
 import androidx.compose.runtime.mutableLongStateOf
@@ -83,37 +79,31 @@ import kotlinx.coroutines.withContext
 import kotlin.math.roundToInt
 
 @Composable
-internal fun EpubReaderTocNavigationOverlay(
-    isVisible: Boolean,
-    motionPolicy: ReaderMotionPolicy
+internal fun EpubReflowOverlay(
+    restoring: Boolean,
+    background: Color,
+    foreground: Color
 ) {
-    AnimatedVisibility(
-        visible = isVisible,
-        enter = if (motionPolicy.reduceMotion) {
-            EnterTransition.None
-        } else {
-            fadeIn()
-        },
-        exit = if (motionPolicy.reduceMotion) {
-            ExitTransition.None
-        } else {
-            fadeOut()
-        }
+    if (!restoring) return
+
+    // Cover provisional pages immediately. Cached restores should never flash a spinner.
+    var showSpinner by remember { mutableStateOf(false) }
+    LaunchedEffect(Unit) {
+        delay(150)
+        showSpinner = true
+    }
+    Box(
+        modifier = Modifier.fillMaxSize().background(background).clickable { },
+        contentAlignment = Alignment.Center
     ) {
-        Box(
-            modifier = Modifier
-                .fillMaxSize()
-                .background(MaterialTheme.colorScheme.background.copy(alpha = 0.7f))
-                .clickable(enabled = true) { },
-            contentAlignment = Alignment.Center
-        ) {
+        if (showSpinner) {
             Column(horizontalAlignment = Alignment.CenterHorizontally) {
-                CircularProgressIndicator()
+                CircularProgressIndicator(color = foreground)
                 Spacer(Modifier.height(16.dp))
                 Text(
-                    stringResource(R.string.navigating_to_chapter),
+                    stringResource(R.string.loading_page),
                     style = MaterialTheme.typography.bodyMedium,
-                    color = MaterialTheme.colorScheme.onBackground
+                    color = foreground
                 )
             }
         }

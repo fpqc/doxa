@@ -5,12 +5,25 @@ import org.junit.Assert.*
 import org.junit.Test
 
 class ReadingSpreadsTest {
-    @Test fun splitParagraphWaitsForExactRangeAndLookahead() {
-        val opening = OpeningPages(Locator(4, 2, 30), 2)
+    @Test fun firstPassageBecomesReadableWhileTheFileIsStillStreaming() {
+        val opening = OpeningPages(Locator(0, 0, 0))
+        opening.append(Page(listOf(ParagraphBlock(AnnotatedString("text"), blockIndex = 0))))
+        assertFalse(opening.following.isCompleted)
+        assertTrue(opening.ready.isCompleted)
+        assertEquals(0, kotlinx.coroutines.runBlocking { opening.ready.await() })
+    }
+
+    @Test fun splitParagraphWaitsOnlyForExactRange() {
+        val opening = OpeningPages(Locator(4, 2, 30))
         fun append(offset: Int) = opening.append(Page(listOf(ParagraphBlock(
             AnnotatedString("a".repeat(10)), blockIndex = 2, startCharOffsetInSource = offset))))
-        for (offset in 0..40 step 10) append(offset)
+        for (offset in 0..20 step 10) append(offset)
         assertFalse(opening.ready.isCompleted)
+        append(30)
+        assertTrue(opening.ready.isCompleted)
+        assertFalse(opening.following.isCompleted)
+        assertTrue(append(40))
+        assertTrue(opening.following.isCompleted)
         append(50)
         assertEquals(3, kotlinx.coroutines.runBlocking { opening.ready.await() })
         assertEquals(30, (opening.page(3)!!.content.first() as ParagraphBlock).startCharOffsetInSource)
@@ -24,6 +37,14 @@ class ReadingSpreadsTest {
         assertEquals(26, view.spreadCount(507, false))
         view.finished(4)
         assertEquals(500, view.spreadCount(507, false))
+    }
+
+    @Test fun onlyTheFirstHalfOfAPairNeedsAnotherPage() {
+        assertFalse(needsFacingPage(0, false))
+        assertFalse(needsFacingPage(7, false))
+        assertTrue(needsFacingPage(0, true))
+        assertFalse(needsFacingPage(7, true))
+        assertTrue(needsFacingPage(8, true))
     }
 
     @Test fun priorCorrectionsPreserveBothPagesAndAutomaticTurns() {

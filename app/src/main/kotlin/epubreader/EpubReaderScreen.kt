@@ -4601,10 +4601,6 @@ internal fun EpubReaderHost(
                         }
                     )
                 }
-                EpubReaderTocNavigationOverlay(
-                    isVisible = navigation.isNavigatingByToc,
-                    motionPolicy = motionPolicy
-                )
                 EpubHighlightNoteEditorSheet(
                     navigation = navigation,
                     userHighlights = userHighlights,
