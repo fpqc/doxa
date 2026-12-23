@@ -202,32 +202,42 @@ class ReaderControlTest {
     }
 
     @Test fun visualOptionsGroupLayoutBeforeBarsAndUseDefaultFirstSegments() {
-        var slider by mutableStateOf(true)
         ui.setContent {
             val context = androidx.compose.ui.platform.LocalContext.current
             val prefs = remember { EpubReaderReadingPrefsState(context).apply { showScreenOrientationSheet = true } }
             MaterialTheme {
                 CompositionLocalProvider(LocalPageTurnStyle provides PageTurnStylePreference(PageTurnStyle.PLAY_BOOKS) {}) {
-                    EpubDisplaySheets(prefs, true, slider) { slider = !slider }
+                    EpubDisplaySheets(prefs, true)
                 }
             }
         }
         ui.waitForIdle()
         ui.onNodeWithText("Screen Orientation").assertIsDisplayed()
         val sections = listOf("Screen Orientation", "Page Spread", "Page turn style", "Hide Images",
-            "Status bar", "Position", "Navigation Slider", "System UI (Status & Navigation Bars)")
+            "Status bar", "Position", "System UI (Status & Navigation Bars)")
         val tops = sections.map { ui.onNodeWithText(it).fetchSemanticsNode().positionInRoot.y }
         assertTrue(tops.zipWithNext().all { (a, b) -> a < b })
         fun left(label: String) = ui.onNodeWithText(label).fetchSemanticsNode().positionInRoot.x
         val off = ui.onAllNodesWithText("Off")
         assertTrue(left("Rolling Curl") < off.onFirst().fetchSemanticsNode().positionInRoot.x)
         assertTrue(off.onFirst().fetchSemanticsNode().positionInRoot.x < left("Classic Curl"))
-        ui.onNodeWithText("Navigation Slider").performScrollTo()
-        assertTrue(left("On") < off.onLast().fetchSemanticsNode().positionInRoot.x)
-        off.onLast().performClick()
-        ui.runOnIdle { assertFalse(slider) }
-        ui.onNodeWithText("On").performClick()
-        ui.runOnIdle { assertTrue(slider) }
+        ui.onNodeWithText("Navigation Slider").assertDoesNotExist()
+    }
+
+    @Test fun verticalReturnMarkerWorksWithoutAPageThumbnail() {
+        var selected = -1
+        ui.setContent {
+            MaterialTheme {
+                EpubReaderPageSlider(
+                    returnPage = 6, onOverviewBookmark = { selected = it },
+                    showBookPageCount = true, onOpenChapters = {}, isVisible = true,
+                    totalPages = 100, sliderCurrentPage = 51f, isTwoPageSpread = false,
+                    totalBookPageCount = 0, onScrub = {}, onJumpToPage = {}, onScrubFinished = {}
+                )
+            }
+        }
+        ui.onNodeWithContentDescription("Return to page 7").assertIsDisplayed().performClick()
+        ui.runOnIdle { assertEquals(6, selected) }
     }
 
     @Test fun multipleTextSavesApplyOnceAndGlobalConfirmationCanBeRestored() {

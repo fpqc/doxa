@@ -3,6 +3,7 @@ package io.github.fpqc.doxa.epubreader
 import io.github.fpqc.doxa.paginatedreader.BookPaginator
 import io.github.fpqc.doxa.paginatedreader.Locator
 import io.github.fpqc.doxa.shared.ReaderLocator
+import io.github.fpqc.doxa.shared.reader.ReaderJumpHistory
 import io.mockk.coEvery
 import io.mockk.mockk
 import kotlinx.coroutines.awaitCancellation
@@ -15,6 +16,18 @@ import org.junit.Test
 
 class EpubHistoryJumpTest {
     private val location = Locator(2, 4, 9)
+
+    @Test fun sliderPreservesVerticalTextOffsetAndRespectsNewerOverviewReturns() = runTest {
+        val origin = location.toEpubJumpLocator(pageIndex = 6)
+        val target = Locator(3, 1, 0).toEpubJumpLocator(pageIndex = 50)
+        val history = ReaderJumpHistory().record(origin, target, 4)
+        assertNull(history.sliderReturn(preferOverview = true, pageCount = 100))
+        assertNull(history.sliderReturn(preferOverview = false, pageCount = 6))
+        val marker = history.sliderReturn(preferOverview = false, pageCount = 100)!!
+        val jump = EpubHistoryJump(marker, 3, null) { _, _ -> error("Expected native anchor") }
+        assertEquals(EpubHistoryJump.Landing(6, location), jump.nativeVertical(100))
+        assertEquals(target, history.stepBack().sliderReturn(false, 100))
+    }
 
     private fun jump(cfi: String, page: Int? = null, paginator: BookPaginator? = null) =
         EpubHistoryJump(ReaderLocator(chapterIndex = 2, pageIndex = page, cfi = cfi), 4, paginator) { _, _ -> location }

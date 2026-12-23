@@ -152,7 +152,6 @@ import io.github.fpqc.doxa.paginatedreader.EpubPageSpread
 import io.github.fpqc.doxa.shared.ui.SharedMobileAutoScrollControls
 import io.github.fpqc.doxa.shared.ui.SharedMobileAutoScrollHelpLabels
 import io.github.fpqc.doxa.shared.ui.SharedMobileAutoScrollLabels
-import io.github.fpqc.doxa.shared.ui.SharedMobileEpubJumpHistoryBar
 import io.github.fpqc.doxa.shared.ui.SharedMobileEpubScrubBubble
 import io.github.fpqc.doxa.shared.ui.SharedMobileEpubSlider
 import io.github.fpqc.doxa.tts.GEMINI_TTS_SPEAKERS
@@ -297,7 +296,6 @@ internal fun EpubReaderTopBar(
      */
     hasMediaOverlayNarration: Boolean = false,
     isMediaOverlayActive: Boolean = false,
-    isSliderActive: Boolean,
     tapToNavigateEnabled: Boolean,
     volumeScrollEnabled: Boolean,
     isPageTurnAnimationEnabled: Boolean,
@@ -329,7 +327,6 @@ internal fun EpubReaderTopBar(
     onOrientationChange: (ReaderScreenOrientationMode) -> Unit,
     onOpenPerceptionLines: () -> Unit,
     perceptionLinesVisible: Boolean,
-    onOpenSlider: () -> Unit,
     onOpenDrawer: () -> Unit,
     onToggleFormat: () -> Unit,
     onToggleSearch: () -> Unit,
@@ -443,9 +440,6 @@ internal fun EpubReaderTopBar(
     val panel = ControlPanel(layout.fit(rememberBarSpace(hasMediaOverlayNarration)), entries)
     if (showShade && isVisible && !searchState.isSearchActive) {
         val extras = buildList {
-            if (!isSliderActive && ReaderTool.TOC.control in layout[Place.AVAILABLE]) {
-                entries[ReaderTool.TOC.control]?.let { add(it) }
-            }
             onToggleReflow?.let {
                 add(ReaderAction(Control("reflow"), context.getString(R.string.revert_to_original), Icons.Default.FileOpen, click = it))
             }
@@ -488,7 +482,7 @@ internal fun EpubReaderTopBar(
                 onVisualOptions = onOpenVisualOptions,
                 onBrightness = onOpenBrightness,
                 onOpenToc = onOpenDrawer,
-                onOpenSlider = onOpenSlider,
+                onOpenSlider = onOpenDrawer,
                 onFileInfo = onOpenFileInfo,
                 onCustomizeTools = onCustomizeTools,
                 onScreenOrientation = onOpenScreenOrientation,
@@ -507,14 +501,12 @@ internal fun EpubReaderTopBar(
                 volumeScrollEnabled = volumeScrollEnabled,
                 // Android's hidden-tools rows keep their own localized titles and sheet routing.
                 hiddenToolItem = { tool, dismiss ->
-                    HiddenEpubToolMenuItem(
+                    if (tool != ReaderTool.SLIDER) HiddenEpubToolMenuItem(
                         tool = tool,
-                        isSliderActive = isSliderActive,
                         showMoreMenu = dismiss,
                         onOpenDictionarySettings = onOpenDictionarySettings,
                         onOpenThemeSettings = onToggleFormat,
                         onOpenBrightness = onOpenBrightness,
-                        onOpenSlider = onOpenSlider,
                         onOpenDrawer = onOpenDrawer,
                         onToggleFormat = onToggleFormat,
                         onToggleSearch = onToggleSearch,
@@ -561,7 +553,7 @@ internal fun EpubReaderTopBar(
                 hasMediaOverlayNarration = hasMediaOverlayNarration,
                 isMediaOverlayActive = isMediaOverlayActive,
                 onToggleMediaOverlay = onToggleMediaOverlay,
-                isSliderActive = isSliderActive,
+                isSliderActive = true,
                 isSearchActive = searchState.isSearchActive,
                 searchContent = {
                     if (bookSearch != null) bookSearch() else SearchTopBar(
@@ -575,49 +567,6 @@ internal fun EpubReaderTopBar(
         }
     }
     return panel
-}
-
-/**
- * Android adapter over the shared jump-history bar.
- *
- * Layout, sizes and icons live once in [SharedMobileEpubJumpHistoryBar]; Android keeps only the
- * host-owned visibility animation (`AnimatedVisibility` + [ReaderMotionPolicy]). Both hosts now
- * share Android's accessibility labels, so nothing Android renders changes.
- */
-@Composable
-fun EpubJumpHistoryBar(
-    modifier: Modifier = Modifier,
-    showStandardBars: Boolean,
-    searchStateActive: Boolean,
-    backLabel: String?,
-    forwardLabel: String?,
-    onBack: () -> Unit,
-    onForward: () -> Unit,
-    onClear: () -> Unit,
-    readerMotionPolicy: ReaderMotionPolicy = ReaderMotionPolicy(),
-) {
-    AnimatedVisibility(
-        visible = showStandardBars && !searchStateActive && (backLabel != null || forwardLabel != null),
-        enter = if (readerMotionPolicy.reduceMotion) {
-            androidx.compose.animation.EnterTransition.None
-        } else {
-            slideInVertically(animationSpec = tween(200)) { fullHeight -> fullHeight } + fadeIn(animationSpec = tween(200))
-        },
-        exit = if (readerMotionPolicy.reduceMotion) {
-            androidx.compose.animation.ExitTransition.None
-        } else {
-            slideOutVertically(animationSpec = tween(200)) { fullHeight -> fullHeight } + fadeOut(animationSpec = tween(200))
-        },
-        modifier = modifier
-    ) {
-        SharedMobileEpubJumpHistoryBar(
-            backLabel = backLabel,
-            forwardLabel = forwardLabel,
-            onBack = onBack,
-            onForward = onForward,
-            onClear = onClear
-        )
-    }
 }
 
 @Composable
@@ -667,6 +616,7 @@ fun EpubReaderPageSlider(
     returnPage: Int? = null,
     returnImage: androidx.compose.ui.graphics.ImageBitmap? = null,
     onOverviewBookmark: ((Int) -> Unit)? = null,
+    overviewOpen: Boolean = false,
     bookmarkPages: List<Int> = emptyList(),
     showBookPageCount: Boolean,
     onOpenChapters: () -> Unit,
@@ -711,7 +661,7 @@ fun EpubReaderPageSlider(
     ) {
         SharedMobileEpubSlider(
             progress = progress,
-            useTouchSlop = onOverviewBookmark != null,
+            useTouchSlop = overviewOpen,
             returnPage = returnPage,
             returnImage = returnImage,
             onBookmarkSelected = onOverviewBookmark ?: { page -> onJumpToPage(stepForBookPage(page)) },
@@ -881,18 +831,12 @@ fun AutoScrollControls(
 }
 
 @Composable
-private fun ToolPreviewIcon(tool: ReaderTool, isSliderActive: Boolean = false) {
+private fun ToolPreviewIcon(tool: ReaderTool) {
     val title = stringResource(tool.titleRes)
     when (tool) {
         ReaderTool.DICTIONARY -> Icon(painterResource(id = R.drawable.apps), contentDescription = title, modifier = Modifier.size(20.dp))
         ReaderTool.THEME -> Icon(painterResource(id = R.drawable.palette), contentDescription = title, modifier = Modifier.size(20.dp))
         ReaderTool.BRIGHTNESS -> Icon(painterResource(id = R.drawable.contrast), contentDescription = title, modifier = Modifier.size(20.dp))
-        ReaderTool.SLIDER -> Icon(
-            painterResource(id = R.drawable.slider),
-            contentDescription = title,
-            modifier = Modifier.size(20.dp),
-            tint = if (isSliderActive) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.onSurface
-        )
         ReaderTool.TOC -> Icon(SharedReaderIcons.Chapters, contentDescription = title, modifier = Modifier.size(20.dp))
         ReaderTool.FORMAT -> Icon(painterResource(id = R.drawable.format_size), contentDescription = title, modifier = Modifier.size(20.dp))
         ReaderTool.SEARCH -> Icon(Icons.Default.Search, contentDescription = title, modifier = Modifier.size(20.dp))
@@ -909,12 +853,10 @@ private fun ToolPreviewIcon(tool: ReaderTool, isSliderActive: Boolean = false) {
 @Composable
 private fun HiddenEpubToolMenuItem(
     tool: ReaderTool,
-    isSliderActive: Boolean,
     showMoreMenu: () -> Unit,
     onOpenDictionarySettings: () -> Unit,
     onOpenThemeSettings: () -> Unit,
     onOpenBrightness: () -> Unit,
-    onOpenSlider: () -> Unit,
     onOpenDrawer: () -> Unit,
     onToggleFormat: () -> Unit,
     onToggleSearch: () -> Unit,
@@ -931,7 +873,6 @@ private fun HiddenEpubToolMenuItem(
                 ReaderTool.DICTIONARY -> onOpenDictionarySettings()
                 ReaderTool.THEME -> onOpenThemeSettings()
                 ReaderTool.BRIGHTNESS -> onOpenBrightness()
-                ReaderTool.SLIDER -> onOpenSlider()
                 ReaderTool.TOC -> onOpenDrawer()
                 ReaderTool.FORMAT -> onToggleFormat()
                 ReaderTool.SEARCH -> onToggleSearch()
@@ -942,12 +883,7 @@ private fun HiddenEpubToolMenuItem(
                 else -> Unit
             }
         },
-        leadingIcon = { ToolPreviewIcon(tool, isSliderActive = isSliderActive) },
-        trailingIcon = if (tool == ReaderTool.SLIDER && isSliderActive) {
-            {
-                Icon(Icons.Default.Check, contentDescription = stringResource(R.string.content_desc_enabled))
-            }
-        } else null
+        leadingIcon = { ToolPreviewIcon(tool) }
     )
 }
 

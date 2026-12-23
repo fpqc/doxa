@@ -32,6 +32,7 @@ import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.foundation.Canvas
+import androidx.compose.material.icons.automirrored.filled.ArrowBack
 import androidx.compose.material.icons.automirrored.filled.KeyboardArrowRight
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.material.icons.filled.MoreVert
@@ -237,7 +238,6 @@ fun SharedMobileEpubSlider(
                 steps.forEachIndexed { index, step ->
                     val isReturn = step == returnStep && !atOrigin
                     val page = (if (isReturn) returnPage else bookmarks[step]) ?: return@forEachIndexed
-                    if (isReturn && returnImage == null) return@forEachIndexed
                     val label = if (isReturn) readerString("return_to_page", "Return to page %1\$d", page + 1)
                         else readerString("content_desc_bookmark", "Bookmark") + " " + (page + 1)
                     Box(
@@ -252,6 +252,8 @@ fun SharedMobileEpubSlider(
                             val height = minOf(40.dp, 44.dp / aspect)
                             Image(returnImage, null, Modifier.size(width + 4.dp, height + 8.dp)
                                 .returnPageFrame(activeColor).padding(2.dp, 2.dp, 2.dp, 6.dp))
+                        } else if (isReturn) {
+                            Icon(Icons.AutoMirrored.Filled.ArrowBack, null, Modifier.size(32.dp), tint = activeColor)
                         } else {
                             QuickBookmarkRibbon(activeColor)
                         }

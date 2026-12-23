@@ -264,7 +264,7 @@ internal fun EpubReaderPageSliderLayer(
     totalBookPageCount: Int,
     currentRenderMode: RenderMode,
     nativeVerticalTotalPages: Int,
-    paddingAboveJumpBar: Dp,
+    sliderBottomPadding: Dp,
     isPageInfoVisible: Boolean,
     pageInfoPosition: PageInfoPosition,
     pageInfoBarHeight: Dp,
@@ -299,7 +299,8 @@ internal fun EpubReaderPageSliderLayer(
         progress = progress,
         returnPage = returnPage,
         returnImage = returnImage,
-        onOverviewBookmark = onOverviewBookmark.takeIf { overviewOpen },
+        onOverviewBookmark = onOverviewBookmark.takeIf { overviewOpen || returnPage != null },
+        overviewOpen = overviewOpen,
         bookmarkPages = bookmarkPages,
         showBookPageCount = progress != null || (currentRenderMode == RenderMode.PAGINATED && totalBookPageCount > 0) ||
             (currentRenderMode == RenderMode.VERTICAL_SCROLL && nativeVerticalTotalPages > 0),
@@ -347,7 +348,7 @@ internal fun EpubReaderPageSliderLayer(
         },
         modifier = modifier
             .padding(
-                bottom = paddingAboveJumpBar +
+                bottom = sliderBottomPadding +
                     if (isPageInfoVisible && pageInfoPosition == PageInfoPosition.BOTTOM) {
                         pageInfoBarHeight
                     } else {

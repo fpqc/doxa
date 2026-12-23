@@ -664,7 +664,16 @@ internal fun NativeVerticalReaderScreen(
             }
             val chapters = flowChapters ?: return false
             val currentFlowItems = buildNativeVerticalFlowItems(chapters)
-            val exactDelta = resolveNativeVerticalScrollDeltaForLocator(
+            val targetIndex = findNativeVerticalFlowItemIndexForLocator(
+                items = currentFlowItems,
+                chapters = chapters,
+                locator = locator
+            ) ?: return false
+            // LazyColumn can reuse an attached layout for another block. Only
+            // trust cached coordinates while the target key is on screen.
+            val targetKey = currentFlowItems[targetIndex].key
+            val visible = listState.layoutInfo.visibleItemsInfo.any { it.key == targetKey }
+            val exactDelta = if (!visible) null else resolveNativeVerticalScrollDeltaForLocator(
                 rootWindowBounds = rootWindowBounds,
                 chapterLayoutMap = chapterLayoutMap,
                 flowItems = currentFlowItems,
@@ -693,11 +702,6 @@ internal fun NativeVerticalReaderScreen(
                 if (keepVisible || abs(exactDelta) > 1f) return true
             }
 
-            val targetIndex = findNativeVerticalFlowItemIndexForLocator(
-                items = currentFlowItems,
-                chapters = chapters,
-                locator = locator
-            ) ?: return false
             if (animate) {
                 listState.animateScrollToItem(targetIndex)
             } else {

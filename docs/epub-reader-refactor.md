@@ -19,7 +19,11 @@ With TTS Server Android as the system engine, use `-e liveVoice server`. Pixel T
 
 ## EPUB bookmark markers
 
-The overview packs pip centers at 5 dp and independent 48 dp bookmark targets above the track. Use three slots below 360 dp smallest width, four from 360 dp and five from 400 dp. One slot belongs to the starting position. A bookmark there shows its ribbon until the reader moves away, then the return thumbnail takes its place. An unmarked starting position has only a pip until the reader moves away. Keep the slot while the thumbnail loads.
+The Android EPUB slider is always enabled with the reader controls. The PDF visibility preference is independent. The slider replaces the separate jump history bar. Paginated chapter and search returns keep their overview marker. Vertical jumps use a return arrow at the saved compatibility page and navigate through the full text locator. History offers the previous position first, then the next position when there is no previous one.
+
+For vertical jumps, check that the requested flow item key is visible before trusting attached layout coordinates. The Pixel reproduced a jump from item 15 toward item 19 when returning to item 0. OSS Debug and 115 targeted JVM tests passed. Pixel Test #2372 verified the vertical chapter round trip on a temporary EPUB, the marker without a thumbnail and removal of the visibility setting. Pixel Test #2368 verified the slow and cached reflow overlay states.
+
+The overview packs pip centers at 5 dp and independent 48 dp bookmark targets above the track. Use three slots below 360 dp smallest width, four from 360 dp and five from 400 dp. One slot belongs to the starting position. A bookmark there shows its ribbon until the reader moves away, then the return thumbnail takes its place. An unmarked starting position has only a pip until the reader moves away. Show a return arrow while the thumbnail is unavailable.
 
 When space is tight, drop lower priority positions before sorting by page. Merge overlapping groups around their current mean center, clamp the group to the track and check its neighbors again. Apply the same rule separately to the pips for the retained positions.
 

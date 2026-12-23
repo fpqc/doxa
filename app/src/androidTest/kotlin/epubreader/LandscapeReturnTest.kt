@@ -24,6 +24,14 @@ class LandscapeReturnTest {
     @Test fun returnToOpeningPage() {
         val mode = InstrumentationRegistry.getArguments().getString("landscapeSpread")
         org.junit.Assume.assumeTrue(mode in listOf("SINGLE", "TWO_PAGE"))
+        checkChapterReturn(ReaderPageSpreadMode.valueOf(requireNotNull(mode)), "PAGINATED")
+    }
+
+    @Test fun verticalChapterReturn() {
+        checkChapterReturn(ReaderPageSpreadMode.SINGLE, "VERTICAL_SCROLL")
+    }
+
+    private fun checkChapterReturn(spread: ReaderPageSpreadMode, renderMode: String) {
         val instrumentation = InstrumentationRegistry.getInstrumentation()
         val context = instrumentation.targetContext
         val prefs = context.getSharedPreferences(SETTINGS_PREFS_NAME, 0)
@@ -44,8 +52,8 @@ class LandscapeReturnTest {
         }
         val id = runBlocking { requireNotNull(FileHasher.calculateSha256 { file.inputStream() }) }
         try {
-            savePageSpreadMode(context, ReaderPageSpreadMode.valueOf(requireNotNull(mode)))
-            check(reader.edit().putString("render_mode", "PAGINATED").commit())
+            savePageSpreadMode(context, spread)
+            check(reader.edit().putString("render_mode", renderMode).commit())
             val intent = Intent(context, MainActivity::class.java).apply {
                 action = Intent.ACTION_VIEW
                 setDataAndType(shareableCacheUri(context, file), "application/epub+zip")
@@ -58,7 +66,8 @@ class LandscapeReturnTest {
                 Thread.sleep(1200)
                 val root = ui.onNodeWithTag("ReaderContainer")
                 val bounds = root.fetchSemanticsNode().boundsInRoot
-                check(bounds.width > bounds.height)
+                if (renderMode == "PAGINATED") check(bounds.width > bounds.height)
+                else ui.onNodeWithTag("NativeVerticalReader").assertExists()
                 val chapters = ui.onAllNodesWithContentDescription(context.getString(R.string.content_desc_chapters_menu))
                 if (chapters.fetchSemanticsNodes().isEmpty()) root.performTouchInput { click(center) }
                 ui.waitUntil(6000) { chapters.fetchSemanticsNodes().isNotEmpty() }

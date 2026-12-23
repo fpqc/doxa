@@ -17,14 +17,11 @@ import io.github.fpqc.doxa.shared.ui.SharedPerceptionLinesSheet
 
 @Composable
 internal fun EpubDisplaySheets(
-    prefs: EpubReaderReadingPrefsState, paginated: Boolean, sliderVisible: Boolean, onClose: (() -> Unit)? = null,
+    prefs: EpubReaderReadingPrefsState, paginated: Boolean, onClose: (() -> Unit)? = null,
     page: io.github.fpqc.doxa.shared.SharedSettingsDestination? = null,
-    toggleSlider: () -> Unit,
 ) {
     if (page == io.github.fpqc.doxa.shared.SharedSettingsDestination.VISUAL_OPTIONS || prefs.showVisualOptionsSheet || prefs.showSpreadSettings || prefs.showScreenOrientationSheet) {
         VisualOptionsSheet(
-            sliderVisible = sliderVisible,
-            onSliderChange = { if (it != sliderVisible) toggleSlider() },
             highlightSpread = prefs.showSpreadSettings,
             orientationControls = { expanded ->
                 Column(Modifier.fillMaxWidth().highlightSetting(prefs.showScreenOrientationSheet, expanded)) {

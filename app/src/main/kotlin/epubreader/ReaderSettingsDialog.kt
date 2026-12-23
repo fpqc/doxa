@@ -9,7 +9,6 @@ import io.github.fpqc.doxa.saveReaderBrightnessSettings
 import io.github.fpqc.doxa.RenderMode
 import io.github.fpqc.doxa.loadBookReplacementPreferences
 import io.github.fpqc.doxa.saveBookReplacementPreferences
-import io.github.fpqc.doxa.rememberReaderSliderVisibility
 import io.github.fpqc.doxa.saveEpubRightToLeftPagination
 import io.github.fpqc.doxa.shared.ReaderTtsReplacementPreferences
 import io.github.fpqc.doxa.shared.SharedSettingsDestination as Destination
@@ -107,8 +106,7 @@ internal fun ReaderSettingsPage(
             { prefs.tapToNavigateEnabled = it; saveTapToNavigateSetting(context, it) },
             { prefs.volumeScrollEnabled = it; saveVolumeScrollSetting(context, it) }, close)
         Destination.VISUAL_OPTIONS, Destination.PERCEPTION_LINES -> {
-            var slider by rememberReaderSliderVisibility(context)
-            EpubDisplaySheets(prefs, true, slider, page = destination) { slider = !slider }
+            EpubDisplaySheets(prefs, true, page = destination)
         }
         Destination.DICTIONARY_APPS -> ReaderLookupSettings(rememberEpubReaderDictionaryToolsState(context), isProUser, close)
         Destination.TEXT_REPLACEMENTS, Destination.GLOBAL_TTS_REPLACEMENTS -> {

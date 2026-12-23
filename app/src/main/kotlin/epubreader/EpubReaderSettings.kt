@@ -1172,8 +1172,6 @@ fun loadRemoveEdgePadding(context: Context): Boolean {
 @Composable
 fun VisualOptionsSheet(
     orientationControls: @Composable (Boolean) -> Unit,
-    sliderVisible: Boolean,
-    onSliderChange: (Boolean) -> Unit,
     turnAnimation: Boolean,
     changeTurnAnimation: (Boolean) -> Unit,
     systemUiMode: SystemUiMode,
@@ -1195,8 +1193,6 @@ fun VisualOptionsSheet(
     SharedReaderVisualOptionsSheet(
         orientationControls = orientationControls,
         spreadModifier = { expanded -> Modifier.highlightSetting(highlightSpread, expanded) },
-        sliderVisible = sliderVisible,
-        onSliderChange = onSliderChange,
         turnAnimation = turnAnimation,
         changeTurnAnimation = changeTurnAnimation,
         systemUiMode = systemUiMode,

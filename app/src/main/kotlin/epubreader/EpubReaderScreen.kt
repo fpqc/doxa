@@ -175,12 +175,10 @@ import io.github.fpqc.doxa.epub.hasReadableExtractedContent
 import io.github.fpqc.doxa.fetchAiDefinition
 import io.github.fpqc.doxa.loadBookReplacementPreferences
 import io.github.fpqc.doxa.loadReaderBrightnessSettings
-import io.github.fpqc.doxa.rememberReaderSliderVisibility
 import io.github.fpqc.doxa.loadReaderTextureBitmap
 import io.github.fpqc.doxa.loadTtsReplacementPreferences
 import io.github.fpqc.doxa.readerSliderBookmarkPosition
 import io.github.fpqc.doxa.readerSliderChromeColors
-import io.github.fpqc.doxa.readerSliderToggleState
 import io.github.fpqc.doxa.paginatedreader.EpubPageSpread
 import io.github.fpqc.doxa.paginatedreader.EpubSpreadBlinkTag
 import io.github.fpqc.doxa.paginatedreader.BookPaginator
@@ -235,7 +233,6 @@ import io.github.fpqc.doxa.shared.ui.rememberReaderMotionPolicy
 import io.github.fpqc.doxa.shared.ui.SharedPerceptionLinesOverlay
 import io.github.fpqc.doxa.shared.ui.SharedReaderPageInfoBarSidePadding
 import io.github.fpqc.doxa.shared.ui.SharedReaderEpubBottomBarHeight
-import io.github.fpqc.doxa.shared.ui.sharedMobileEpubSliderBottomPadding
 import io.github.fpqc.doxa.shared.ui.sharedMobileEpubMediaOverlayBottomPadding
 import io.github.fpqc.doxa.shared.ui.sharedMobileEpubPageInfoBarContentHeight
 import io.github.fpqc.doxa.shared.ui.sharedMobileEpubPageInfoCornerClearance
@@ -492,7 +489,6 @@ internal fun EpubReaderHost(
     }
     val bookId = readerCacheBookId
 
-    var isPageSliderVisible by rememberReaderSliderVisibility(context)
 
     val locatorConverter = remember(context, readerCacheBookId) {
         LocatorConverter(
@@ -964,7 +960,7 @@ internal fun EpubReaderHost(
         searchReturn = origin.takeIf { it.anchor != null }
         overviewReturn = origin
     }
-    val useSliderReturn = isPageSliderVisible && currentRenderMode == RenderMode.PAGINATED
+    val useSliderReturn = currentRenderMode == RenderMode.PAGINATED
     // A touch interrupting a fling updates settledPage. Only thumbnail and jump
     // consumers need that position, so keep the read out of the reader host.
     val visiblePageReturn by remember(
@@ -1009,7 +1005,7 @@ internal fun EpubReaderHost(
         (paginator as? BookPaginator)?.chapterStartPageIndices?.get(position.chapter)?.plus(position.offset)
     }
     val countingProgress = (paginator as? BookPaginator)?.paginationProgress.takeIf { pageWaitState == PageWait.COUNTING }
-    val epubSliderChromeVisible = isPageSliderVisible && showBars &&
+    val epubSliderChromeVisible = showBars &&
         (isEpubSliderReady || countingProgress != null) && (pageOverviewOpen || !navigation.showFormatAdjustmentBars)
     val speakerPlayer = remember(context, scope) {
         SpeakerSamplePlayer(context, scope, getAuthToken = { viewModel.getAuthToken() })
@@ -2050,35 +2046,13 @@ internal fun EpubReaderHost(
         slider.currentPage = position.currentPage
     }
 
-    LaunchedEffect(bookId, isPageSliderVisible) {
-        if (isPageSliderVisible) {
-            resetEpubSliderBookmark()
-        }
-    }
-
-    fun toggleEpubPageSlider() {
-        if (!isPageSliderVisible && currentRenderMode == RenderMode.PAGINATED && paginatedPagerState.pageCount <= 0) {
-            showBanner("Book is not paginated yet.")
-            return
-        }
-
-        val nextState = readerSliderToggleState(
-            isCurrentlyToggledOn = isPageSliderVisible,
-            currentPage = currentEpubSliderPage()
-        )
-        slider.currentPage = nextState.bookmarkPosition.currentPage
-        isPageSliderVisible = nextState.isToggledOn
-        showBars = true
-        if (nextState.isToggledOn) {
-            navigation.showFormatAdjustmentBars = false
-        }
-    }
+    LaunchedEffect(bookId) { resetEpubSliderBookmark() }
 
     val sliderInteractive = epubSliderChromeVisible && isEpubSliderReady
-    PagerPageEffect(paginatedPagerState, isPageSliderVisible, sliderInteractive, currentRenderMode, nativeVerticalCurrentPage, slider.isScrubbing, paginatedJump.sliderTarget) {
-        if (isPageSliderVisible && !sliderInteractive) {
+    PagerPageEffect(paginatedPagerState, sliderInteractive, currentRenderMode, nativeVerticalCurrentPage, slider.isScrubbing, paginatedJump.sliderTarget) {
+        if (!sliderInteractive) {
             resetEpubSliderBookmark()
-        } else if (sliderInteractive) {
+        } else {
             slider.syncPage(currentEpubSliderPage(), paginatedJump.sliderTarget.takeIf { pageOverviewOpen })
         }
     }
@@ -2377,7 +2351,11 @@ internal fun EpubReaderHost(
     }
 
     val bookmarkLimit = overviewBookmarkLimit(configuration.smallestScreenWidthDp)
-    val sliderOrigin = returnBookPage.takeIf { pageOverviewOpen }
+    val historyReturn = epubJumpHistory.sliderReturn(
+        preferOverview = useSliderReturn && lastJumpUsesSlider,
+        pageCount = if (isNativeVerticalMode) nativeVerticalTotalPages else totalBookPageCount()
+    )
+    val sliderOrigin = historyReturn?.pageIndex ?: returnBookPage.takeIf { pageOverviewOpen }
     val recentBookmarkPages = remember(bookmarks, bookmarkPageMap, bookmarkLimit, sliderOrigin, isTwoPageSpread, totalBookPageCount()) {
         recentEpubBookmarkPages(bookmarks, bookmarkPageMap, bookmarkLimit, sliderOrigin, ::bookPageToSpread)
     }
@@ -2586,20 +2564,6 @@ internal fun EpubReaderHost(
             "external_scroll_complete targetPage=$targetPageIndex currentPage=${paginatedPagerState.currentPage} anchor=$resolvedLocator epoch=$navigationEpoch"
         )
         return true
-    }
-
-    fun SharedReaderLocator.epubJumpLabel(): String {
-        val targetPageIndex = pageIndex
-        val targetCfi = cfi.orEmpty()
-        if (targetPageIndex != null && (targetCfi.isBlank() || targetCfi.startsWith("android-page:"))) {
-            return context.getString(R.string.pdf_page_short, targetPageIndex + 1)
-        }
-        val chapter = chapterIndex
-        return if (chapter != null) {
-            chapters.getOrNull(chapter)?.title?.takeIf { it.isNotBlank() } ?: context.getString(R.string.chapter_number_format, chapter + 1)
-        } else {
-            context.getString(R.string.location_generic)
-        }
     }
 
     fun navigateToDrawerItem(index: Int, image: EpubReaderImageReference? = null) {
@@ -3462,7 +3426,7 @@ internal fun EpubReaderHost(
             }
         } else null
 
-        val navigationLayers: @Composable BoxScope.(androidx.compose.ui.unit.Dp) -> Unit = { paddingAboveJumpBar ->
+        val navigationLayers: @Composable BoxScope.(androidx.compose.ui.unit.Dp) -> Unit = { sliderBottomPadding ->
             EpubFootnoteNavigationSheet(
                 navigation = navigation,
                 epubBook = epubBook,
@@ -3491,8 +3455,14 @@ internal fun EpubReaderHost(
             EpubReaderPageSliderLayer(
                 progress = countingProgress?.let { { it.fraction } },
                 returnPage = sliderOrigin,
-                returnImage = overviewReturn?.thumbnail,
-                onOverviewBookmark = searchActions.overviewJump,
+                returnImage = overviewReturn?.thumbnail.takeIf { pageOverviewOpen && historyReturn == null },
+                onOverviewBookmark = { page ->
+                    when {
+                        historyReturn == null || page != historyReturn.pageIndex -> searchActions.overviewJump(page)
+                        historyReturn == epubJumpHistory.backLocator -> goBackInEpubJumpHistory()
+                        else -> goForwardInEpubJumpHistory()
+                    }
+                },
                 bookmarkPages = if (currentRenderMode == RenderMode.PAGINATED) recentBookmarkPages else emptyList(),
                 onOpenChapters = openChapters,
                 slider = slider,
@@ -3507,7 +3477,7 @@ internal fun EpubReaderHost(
                 totalBookPageCount = totalBookPageCount(),
                 currentRenderMode = currentRenderMode,
                 nativeVerticalTotalPages = nativeVerticalTotalPages,
-                paddingAboveJumpBar = paddingAboveJumpBar,
+                sliderBottomPadding = sliderBottomPadding,
                 isPageInfoVisible = isPageInfoVisible,
                 pageInfoPosition = prefs.pageInfoPosition,
                 pageInfoBarHeight = pageInfoBarHeight,
@@ -3568,10 +3538,7 @@ internal fun EpubReaderHost(
             }
             val effectiveTopPadding = stableChromeTopPadding
 
-            val epubJumpBackLabel = epubJumpHistory.backLocator?.epubJumpLabel()
-            val epubJumpForwardLabel = epubJumpHistory.forwardLocator?.epubJumpLabel()
-            val showJumpHistoryBars = showBars && !(useSliderReturn && lastJumpUsesSlider)
-            val isEpubJumpHistoryVisible = showJumpHistoryBars && !searchState.isSearchActive && (epubJumpBackLabel != null || epubJumpForwardLabel != null)
+
             @Composable
             fun readerPageNavigationModifier(): Modifier {
                 val keyboardLineScrollPx = with(density) {
@@ -3799,10 +3766,9 @@ internal fun EpubReaderHost(
                 val pageInfoChromeTopPadding = epubPageInfoTopPadding(
                     prefs.pageInfoPosition, topBarVisible, textTabStrip != null,
                 )
-                val paddingAboveJumpBar = sharedMobileEpubSliderBottomPadding(bottomChromePadding, isEpubJumpHistoryVisible)
                 val pageInfoChromeBottomPadding =
                     if (prefs.pageInfoPosition == PageInfoPosition.BOTTOM && showBars) {
-                        paddingAboveJumpBar
+                        bottomChromePadding
                     } else {
                         0.dp
                     }
@@ -4088,7 +4054,6 @@ internal fun EpubReaderHost(
                             }
                         }
                     },
-                    isSliderActive = isPageSliderVisible,
                     tapToNavigateEnabled = prefs.tapToNavigateEnabled,
                     volumeScrollEnabled = prefs.volumeScrollEnabled,
                     isPageTurnAnimationEnabled = prefs.isPageTurnAnimationEnabled,
@@ -4183,7 +4148,6 @@ internal fun EpubReaderHost(
                     onOpenPerceptionLines = { prefs.showPerceptionLinesSheet = true },
                     perceptionLinesVisible = prefs.perceptionLines.enabled,
                     onOpenAiHub = { showAiHubSheet = true },
-                    onOpenSlider = ::toggleEpubPageSlider,
                     onOpenDrawer = openChapters,
                     onToggleFormat = {
                         navigation.showFormatAdjustmentBars = !navigation.showFormatAdjustmentBars
@@ -4239,18 +4203,13 @@ internal fun EpubReaderHost(
                 val ttsOverlayPadding = rememberAnimatedDpState(
                     targetValue = if (showBars) bottomChromePadding + 16.dp +
                         (if (epubSliderChromeVisible) {
-                            if (pageOverviewOpen) 108.dp else 52.dp
+                            if (pageOverviewOpen || historyReturn != null) 108.dp else 52.dp
                         } else 0.dp) +
-                        (if (isEpubJumpHistoryVisible) 40.dp else 0.dp) +
                         (if (isPageInfoVisible && prefs.pageInfoPosition == PageInfoPosition.BOTTOM) pageInfoBarHeight else 0.dp)
                     else 32.dp,
                     durationMillis = motionPolicy.durationMillis(200),
                 )
 
-                // The narration card's own lift, which unlike the read-aloud overlay's has to clear
-                // the jump bar and a bottom-positioned page info bar as well as the toolbar. It was
-                // sharing `ttsOverlayPadding`, which reserves for the toolbar only, so the jump bar
-                // painted over the card's lower ~24dp.
                 val mediaOverlayBottomPadding = rememberAnimatedDpState(
                     targetValue = sharedMobileEpubMediaOverlayBottomPadding(
                         bottomChromePadding = bottomChromePadding,
@@ -4263,7 +4222,7 @@ internal fun EpubReaderHost(
                         } else {
                             0.dp
                         },
-                        jumpBarVisible = isEpubJumpHistoryVisible,
+                        jumpBarVisible = false,
                         chromeVisible = showBars
                     ),
                     durationMillis = motionPolicy.durationMillis(200),
@@ -4460,20 +4419,6 @@ internal fun EpubReaderHost(
                     )
                 }
 
-                EpubJumpHistoryBar(
-                    modifier = Modifier
-                        .align(Alignment.BottomCenter)
-                        .padding(bottom = bottomChromePadding),
-                    showStandardBars = showJumpHistoryBars,
-                    searchStateActive = searchState.isSearchActive,
-                    backLabel = epubJumpBackLabel,
-                    forwardLabel = epubJumpForwardLabel,
-                    onBack = ::goBackInEpubJumpHistory,
-                    onForward = ::goForwardInEpubJumpHistory,
-                    onClear = { epubJumpHistory = epubJumpHistory.clear() },
-                    readerMotionPolicy = motionPolicy,
-                )
-
                 // The listen transport, stacked above the toolbar. Its stop button is the way
                 // out of the read-aloud block without leaving the book.
                 SharedMobileNowListeningBarHost(
@@ -4615,7 +4560,7 @@ internal fun EpubReaderHost(
                     onSearchLookup = { text -> onSearchLookup(text) }
                 )
 
-                navigationLayers(paddingAboveJumpBar)
+                navigationLayers(bottomChromePadding)
             }
         }
 
@@ -4675,7 +4620,7 @@ internal fun EpubReaderHost(
             ReaderLookupSettings(dictTools, isProUser) { dictTools.showDictionarySettingsSheet = false }
         }
 
-        EpubDisplaySheets(prefs, currentRenderMode == RenderMode.PAGINATED, isPageSliderVisible, toggleSlider = ::toggleEpubPageSlider)
+        EpubDisplaySheets(prefs, currentRenderMode == RenderMode.PAGINATED)
 
         if (showNewTabSheet) {
             EpubNewTabSheet(

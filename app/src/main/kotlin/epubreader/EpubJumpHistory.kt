@@ -3,6 +3,14 @@ package io.github.fpqc.doxa.epubreader
 import io.github.fpqc.doxa.paginatedreader.EpubPageSpread
 import io.github.fpqc.doxa.paginatedreader.Locator
 import io.github.fpqc.doxa.shared.ReaderLocator
+import io.github.fpqc.doxa.shared.reader.ReaderJumpHistory
+
+// The slider uses zero-based book pages. Keep the full locator for precise vertical returns.
+internal fun ReaderJumpHistory.sliderReturn(preferOverview: Boolean, pageCount: Int): ReaderLocator? {
+    if (preferOverview) return null
+    fun ReaderLocator.inRange() = pageIndex?.let { it in 0 until pageCount } == true
+    return backLocator?.takeIf { it.inRange() } ?: forwardLocator?.takeIf { it.inRange() }
+}
 
 /**
  * Returns the page that represents the reader position at the moment an explicit jump starts.
