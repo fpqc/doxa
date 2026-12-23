@@ -2,20 +2,29 @@
 
 ## Experimental scope
 
-Agent δ's process-local switch replaces the prepared single-tap experiment. It defaults off and requires API 35. The ordinary page curl, animation preference, lazy pager and overview remain available with the switch off. With it on, slides are the default. Rolling curl is a separate opt-in. Overview reuses the retained layers.
+Agent δ's process-local switch replaces the prepared single-tap experiment. It defaults off and requires API 35. The ordinary page curl, animation preference, lazy pager and overview remain available with the switch off. With it on, slides are the default. Classic curl and Rolling curl are separate choices in Agent δ. Both respect the animation switch. Overview reuses the retained layers.
 
-The renderer project comes from the sibling Compose Content checkout. Keep changes to buffer management, composition hosting, input routing and surface motion there. The retained implementation requires sibling revision `e82e25b` on the render infrastructure branch (package `io.github.fpqc.composecontent`). The published dependency pin still predates these interfaces.
+The renderer project comes from the sibling Compose Content checkout. Keep changes to buffer management, composition hosting, input routing and surface motion there. The retained implementation uses sibling revision `da18fdb` on the render infrastructure branch (package `io.github.fpqc.composecontent`). The published dependency pin still predates these interfaces.
 
 ## Ownership
 
 - Doxa supplies the existing spread composable, including the typography, tables, artwork, highlights and bookmark corner. Doxa resolves gestures, navigation requests, reading direction, spread membership, zoom and speech synchronization.
-- ResidentViewport keeps the current spread and adjacent spreads in the same Compose tree. Slides invalidate drawing on fixed layers. Rolling curl uses Transition.Stack and the existing androidRollingPageCurl modifier. The bitmap adapter remains available for experimental compositor comparison.
+- ResidentViewport keeps the current spread and adjacent spreads in the same Compose tree. Slides invalidate drawing on fixed layers. Both curls use Transition.Stack. Doxa reuses realisticBookPage with no pager counter-translation. Classic reads the offset while drawing. Rolling reads it in androidRollingPageCurl’s graphicsLayer. Neither needs a SurfaceControl hand-off, hardware-buffer readback or an explicit GPU fence. The bitmap adapter remains available for experimental compositor comparison.
 - The empty HorizontalPager supplies first layout and the existing PagerState contract for direct restore, search and speech calls. It cannot accept gestures or draw book pages. Animated Compose Content turns hold the pager mutation and commit once. Nonresident jumps change the logical cursor immediately.
 - Overview scales and positions the same layers. Doxa owns gesture handling and fling policy.
 
 ## Retained checkpoint
 
 The standalone renderer passed 16 JVM tests and assembled the sample from a clean snapshot. Doxa assembled OSS Debug and the instrumentation APK. Pixel 8 Pro Test profile 11, queue #2354, passed all four targeted checks. RetainedViewportTest covers forward and backward movement, reversal of physical direction, taps, stable composition during a slide, overview geometry, fade blending, timed settlement and direct jumps. CurlAdapterParityTest.compareRetainedLayersAtTheSamePose compares 30 fixed poses against the ordinary Compose modifier with the existing pixel tolerance. These are synthetic functional checks. Live EPUB performance and extended reader interaction remain unverified.
+
+## Real EPUB checkpoint
+
+Pixel 8 Pro Test profile 11, dark mode, War and Peace, Chapter XXI pages 5 and 6. These are functional checks with injected input. The comparison excludes the first 80 pixels of height containing Debug FPS text. Tolerance was 3/255 per RGB channel.
+
+- Queue 2357 compared settled standard and retained slide pages before a turn, on the next page and after returning. All three were identical. Overview returned to the starting page.
+- Queue 2358 verified selection. Queue 2359 stopped at the annotation cleanup check and was discarded. Queue 2360 verified the open editor for the temporary word “plenary”, enabled Rolling curl and captured the yellow background and letters curving together. The adjacent page matched the clean reference, and the original highlight returned pixel-for-pixel. Deleting just that annotation restored the clean reference. These checks predate the three-choice menu.
+- Doxa `48785480` and renderer `da18fdb`, Debug SHA-256 `bda056c398eefbf2d82620e106f1cec82522868618a890b4fd5ed835876e84e5`. Queue 2361 passed 10 instrumentation tests, including classic spread faces forward, backward and RTL on both paths. Queue 2362 exercised both retained curl choices on real text. Six settled images matched the ordinary reader exactly. Both mid-drag captures showed distinct folds.
+- Debug residency samples for retained pages indicate attached nodes with a measured viewport. Zero RGBA bytes means no explicit page buffers owned by this backend. It does not quantify framework graphics memory or guarantee that off-screen pixels are current.
 
 ## Validation boundaries
 
@@ -79,3 +88,18 @@ Run `python scripts/render/overview.py TRACE_PROCESSOR build/seek/2343 build/see
 | Return | 13.528 / 18.351 / 24.490 | 46.774 / 58.000 / 64.420 | 453 / 6520 |
 
 FrameTimeline joins presented window frames to the corresponding display token. It excludes drops and cannot identify the first changed book pixels or rule out a blank frame. Jank here uses distinct linked displays flagged Full or Partial. The historical 24/1180 sample uses different conditions. Further work is needed before recommending overview.
+
+## Retained Fast timing
+
+Queue 2363, Doxa 48785480, renderer da18fdb, Fast SHA-256 `2c5a390ad7db26543b960e576e3d06147cd22d79dcbd437c95cfcc8b43d9576a`. Pixel 8 Pro Test at 120 Hz, thermal status 0, battery at least 80%, saver off. War and Peace, Chapter IV pages 1 and 2. Same process, one warm-up pair and gfxinfo reset per path after pagination ready. Twelve injected forward and twelve backward taps per condition in table order. No physical touch or vsync phase control. No fallback logged. The starting page, default switch and minimum refresh setting were restored.
+
+Analyze using `python scripts/render/retained.py TRACE_PROCESSOR build/seek/2363`. The latency proxy measures dispatch of injected UP on the app thread to the first linked window display whose app frame started afterward. It does not detect changed pixels. Intervals use distinct linked presentations within 600 ms of each UP. Times in ms. Jank uses gfxinfo across each batch. The historical 24/1180 workload is a reference only.
+
+| Path | UP to window median / p95 / max | Interval median / p95 / p99 | Janky frames | postAndWait median / p95 |
+| --- | --- | --- | --- | --- |
+| Ordinary | 33.81 / 36.82 / 38.58 | 8.33 / 8.44 / 16.69 | 23 / 1204 | 0.17 / 0.51 |
+| Slide | 42.57 / 52.32 / 52.77 | 8.34 / 8.44 / 16.71 | 25 / 1237 | 0.23 / 0.43 |
+| Classic | 44.39 / 51.14 / 55.04 | 8.33 / 8.44 / 16.73 | 25 / 1236 | 0.24 / 0.43 |
+| Rolling | 41.37 / 46.24 / 47.31 | 8.33 / 8.46 / 16.70 | 24 / 1246 | 0.24 / 0.54 |
+
+For events starting 80–300 ms after dispatch, each retained path recorded zero Compose:recompose, AndroidOwner:measureAndLayout or Constructing StaticLayout slices. The ordinary path recorded 3263, 653 and 48 respectively. These are main-thread trace slices across the window and can include nested work. postAndWait is a framework marker, not a GPU completion measurement. The observations support avoiding per-frame layout and show no clear added synchronization stall. They do not establish a first-frame improvement. Keep all three opt-in and isolate scheduling between tap dispatch and the first changing draw before expanding rollout.
