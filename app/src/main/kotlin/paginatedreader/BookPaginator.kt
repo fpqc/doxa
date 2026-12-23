@@ -270,6 +270,10 @@ class BookPaginator(
     internal val paginationProgress = PaginationProgress(chapters.map { it.plainTextCharacterCount() })
     private val countWrites = PageCountWrites(DurablePaginationCacheWriteScope) { updateAndSaveConfigurationCache() }
     private val measurement = PaginationMeasurement()
+    internal fun measurementIdle(): Boolean =
+        !isDisposed() && initialWorkScheduled && paginationQueue.isEmpty() &&
+            chaptersBeingProcessed.isEmpty() && finalizedChapterCounts.size == chapters.size
+
     private fun reportFinalCounts() {
         if (isDisposed() || !initialWorkScheduled || paginationQueue.isNotEmpty() ||
             chaptersBeingProcessed.isNotEmpty()) return

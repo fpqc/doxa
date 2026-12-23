@@ -171,6 +171,10 @@ android {
         }
     }
 
+    for (type in listOf("release", "fastRelease", "releaseOffline")) {
+        sourceSets.getByName(type).kotlin.srcDir("src/nonDebug/kotlin")
+    }
+
     compileOptions {
         sourceCompatibility = JavaVersion.VERSION_21
         targetCompatibility = JavaVersion.VERSION_21

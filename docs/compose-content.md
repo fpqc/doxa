@@ -52,3 +52,9 @@ The Fast build and eight shared geometry tests passed. CurlAdapterParityTest com
 The experiment now keeps the same SurfaceView, strip and page slots mounted through overview. It scales and spaces layers directly. This removes the read-to-overview hide transaction. CC.enterOverview and CC.exitOverview mark the request. CC.overviewWindowCommitted and CC.readerWindowCommitted mark the window draw commit. Neither marker alone proves the displayed pixels. The ordinary reader retains its existing pager.
 
 Fast session 2340, War and Peace starting on the cover, preserved the strip and three layer IDs through entry and return. The full-size cover differed by at most one RGB level per channel. The next page matched exactly at 504 × 1122. Both met a tolerance of 3/255 per channel at every sampled pixel. Fifteen Doxa unit tests passed. The resident projection tests cover fractional rebasing and the inverse transform for taps.
+
+## Debug comparison
+
+With Compose Content enabled in Agent δ, choose 12 or 300 turns per path before opening a paginated book. The debug runner waits for final chapter counts and an empty queue, then alternates between the starting spread and a neighbor. Each path gets two warm-up turns. Commands run at a Choreographer callback. No real touch input is involved. The runner rejects layout changes, changed fallback count and cursor mismatch. It writes render-ab-*.csv under the Debug app's files directory after both paths finish. No book text or identity is included.
+
+The timestamps measure commands and logical completion only. The process CPU clock has millisecond granularity. PSS is sampled outside turns. Use a separate Fast Perfetto capture for presentation and release timing. DEX inspection confirmed the runner markers in Debug and absent in Fast. The two APKs were assembled and the Android test sources compiled. No debug APK was published.

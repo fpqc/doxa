@@ -798,6 +798,10 @@ internal fun PaginatedReaderScreen(
             generation = paginator.generation
         )
 
+        if (io.github.fpqc.doxa.BuildConfig.DEBUG) {
+            RenderComparison.run(paginator, pagerState, paginatedJump,
+                if (isPageTurnAnimationEnabled && overviewAnimationMillis > 0) 400 else 0)
+        }
         PaginatedReaderContent(
             uiState = uiState, spreads = paginator.spreads,
             pagerState = pagerState,

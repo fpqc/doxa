@@ -144,6 +144,7 @@ internal fun rememberHomeLogoClick(demo: CloudLibraryDemo, openAccount: () -> Un
                         Switch(enabled, null, enabled = android.os.Build.VERSION.SDK_INT >= 35)
                     }
                     if (enabled) {
+                        if (BuildConfig.DEBUG) io.github.fpqc.doxa.paginatedreader.RenderComparison.controls()
                         val curl = ReaderExperiments.shaderCurl
                         Row(
                             Modifier.fillMaxWidth().toggleable(curl, role = Role.Switch) {
