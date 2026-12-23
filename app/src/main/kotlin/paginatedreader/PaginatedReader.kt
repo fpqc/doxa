@@ -802,6 +802,7 @@ internal fun PaginatedReaderScreen(
             uiState = uiState, spreads = paginator.spreads,
             pagerState = pagerState,
             isPageTurnAnimationEnabled = isPageTurnAnimationEnabled && onOverviewPageSelected == null,
+            residentTurnAnimation = isPageTurnAnimationEnabled,
             paginatedJump = paginatedJump,
             captureOverviewPage = captureOverviewPage,
             bookmarkCorner = bookmarkCorner,

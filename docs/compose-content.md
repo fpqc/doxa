@@ -46,3 +46,9 @@ Doxa handles renderer failure by disabling the session experiment, counting the 
 The upstream EPUB animation originated in Aryan's commit 1ce353ad. Doxa's rolling profile and AGSL history starts with fpqc commits 403def1d and adeff3e8. No file header granting an independent license was found. The existing Doxa shared Android source set owns the shader and its state. The Compose modifier uses its native effect through asComposeRenderEffect. The experimental adapter applies the same effect to ordered RenderNode faces. Classic Curl stays entirely in Doxa. The Apache library contains neither implementation.
 
 The Fast build and eight shared geometry tests passed. CurlAdapterParityTest compiled for 30 poses with a tolerance of three RGB levels and 0.1% outlying pixels. It isolates adapter drawing from surface presentation. Pixel parity and timing on the device are unverified. Leave the additional Rolling curl switch off pending measurements.
+
+## Task 3 · Resident overview
+
+The experiment now keeps the same SurfaceView, strip and page slots mounted through overview. It scales and spaces layers directly. This removes the read-to-overview hide transaction. CC.enterOverview and CC.exitOverview mark the request. CC.overviewWindowCommitted and CC.readerWindowCommitted mark the window draw commit. Neither marker alone proves the displayed pixels. The ordinary reader retains its existing pager.
+
+Fast session 2340, War and Peace starting on the cover, preserved the strip and three layer IDs through entry and return. The full-size cover differed by at most one RGB level per channel. The next page matched exactly at 504 × 1122. Both met a tolerance of 3/255 per channel at every sampled pixel. Fifteen Doxa unit tests passed. The resident projection tests cover fractional rebasing and the inverse transform for taps.

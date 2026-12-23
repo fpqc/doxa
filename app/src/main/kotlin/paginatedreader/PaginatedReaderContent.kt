@@ -211,6 +211,7 @@ internal fun PaginatedReaderContent(
     pagerState: PagerState,
     isPageTurnAnimationEnabled: Boolean,
     paginatedJump: PaginatedJump,
+    residentTurnAnimation: Boolean = isPageTurnAnimationEnabled,
     captureOverviewPage: @Composable (Int) -> Modifier = { Modifier },
     bookmarkCorner: @Composable (Int) -> Unit = {},
     onOverviewPageSelected: ((Int) -> Unit)? = null,
@@ -2037,7 +2038,7 @@ internal fun PaginatedReaderContent(
                         jump = paginatedJump,
                         spread = isTwoPageSpread,
                         paper = effectiveBg,
-                        turnAnimation = isPageTurnAnimationEnabled,
+                        turnAnimation = residentTurnAnimation,
                         taps = taps,
                         state = pagerState,
                         modifier = Modifier.fillMaxSize().onGloballyPositioned { coords ->
