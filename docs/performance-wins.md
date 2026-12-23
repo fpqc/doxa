@@ -11,6 +11,15 @@ Android device; the Android results below come from the arm64 emulator and are l
 
 ## Future optimization agenda
 
+- [ ] **RetainedPager CPU hints on Android.** Test whether hints save another
+  1-2 ms on a prepared turn. [Previous hint results](../turnlab/animated-hints.md)
+  cover the stock pager. Compare [RetainedPager](../turnlab/retained.md) with
+  hints off and with DOWN + UP hints in alternating optimized TurnLab runs.
+  Match injected tap duration and vsync phase on the Pixel 8 Pro at 120 Hz.
+  Separate instant and animated turns. Report release to first changed display
+  (median and p95), missed deadlines and UI CPU through submission. Check
+  whether more turns actually reach an earlier refresh before trying Doxa.
+
 - [ ] **EPUB overview during initial pagination** (optional). Profile contention
   between background pagination and rapid flings immediately after opening a
   large, uncached book. On a Pixel 8 Pro at 120 Hz, one recorded cold run of
