@@ -9,6 +9,7 @@ import android.content.Intent
 import android.os.Build
 import android.util.Log
 import android.widget.Toast
+import io.github.fpqc.doxa.epubreader.ReaderExperiments
 import io.github.fpqc.doxa.epubreader.PaginatedJump
 import io.github.fpqc.doxa.copyPlainTextToClipboard
 import androidx.compose.ui.unit.isSpecified
@@ -1459,6 +1460,11 @@ internal fun PaginatedReaderContent(
                                             }
                                         }
                                         is MathBlock -> {
+                                            if (block.isFromMathJax && ReaderExperiments.composeContent) {
+                                                androidx.compose.runtime.SideEffect {
+                                                    ReaderExperiments.fallback("MathJax page $bookPageIndex")
+                                                }
+                                            }
                                             val svgContent = block.svgContent?.takeIf { it.isNotBlank() }
                                             Timber.d(
                                                 "PaginatedReader: Rendering MathBlock. Alt: '${block.altText}', Has SVG: ${svgContent != null}"

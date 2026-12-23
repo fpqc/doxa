@@ -34,3 +34,9 @@ Session 2331 verified a forward drag to page 5, reverse drag to page 4, long-pre
 ## Rename checkpoint
 
 The library and Gradle project now use `compose-content`. The Android namespace, Kotlin package and Gradle group are `io.github.fpqc.composecontent`. Doxa compiled the debug app and Android test sources and merged the production manifest against the renamed library. The signed Pixel checkpoint above predates this rename.
+
+## Render infrastructure experiments
+
+Task 1 introduced frame leases, vsync-coalesced shader draws and compositor fade and slide in the independent Apache-2.0 renderer. On compile SDK 37.1 both BOMs 2026.06.01 and 2026.12.00 passed all eleven JVM tests, built the release AAR and assembled the sample. Gradle resolved UI 1.11.4 and 1.13.1 respectively. Version 1.13.1 requires compile SDK 37.1. Neither build proves presentation latency.
+
+Doxa handles renderer failure by disabling the session experiment, counting the fallback and logging the reason. The live paginated surface normally consumes MathJax output as SVG. MathJax-backed blocks conservatively trigger the standard pager. The structural vertical isolation test checks that the mode dispatch still chooses the native vertical host without a switch subscription. It cannot measure runtime or establish performance equivalence. No hardware results from this branch yet.

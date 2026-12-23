@@ -149,7 +149,7 @@ private fun ResidentSpreads(
     animationMillis: Int,
     page: @Composable (Int, Boolean) -> Unit,
 ) {
-    val motion = remember(jump) { ResidentMotion() }
+    val motion = remember(jump) { ResidentMotion(onFailure = ReaderExperiments::fallback) }
     DisposableEffect(jump, motion) {
         jump.motion = motion
         onDispose { jump.motion = null }
