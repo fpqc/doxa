@@ -129,15 +129,15 @@ internal fun rememberHomeLogoClick(demo: CloudLibraryDemo, openAccount: () -> Un
                     Text("Agent δ", Modifier.align(Alignment.CenterHorizontally),
                         style = MaterialTheme.typography.headlineSmall)
                     DemoAnimationSettings(demo)
-                    val enabled = ReaderExperiments.contentCompose
+                    val enabled = ReaderExperiments.composeContent
                     Row(
                         Modifier.fillMaxWidth().toggleable(enabled, enabled = android.os.Build.VERSION.SDK_INT >= 35, role = Role.Switch) {
-                            ReaderExperiments.contentCompose = it
+                            ReaderExperiments.composeContent = it
                         }.padding(vertical = 8.dp),
                         verticalAlignment = Alignment.CenterVertically,
                     ) {
                         Column(Modifier.weight(1f).padding(end = 12.dp)) {
-                            Text("Content Compose", style = MaterialTheme.typography.titleSmall)
+                            Text("Compose Content", style = MaterialTheme.typography.titleSmall)
                             Text("Use sliding EPUB spreads this session on Android 15+. Overview and continuous reading use the standard renderer.",
                                 style = MaterialTheme.typography.bodySmall)
                         }

@@ -26,12 +26,12 @@ jobs:
           ref: Doxa
           fetch-depth: 0
 
-      - name: Check out Content Compose
+      - name: Check out Compose Content
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
         with:
-          repository: fpqc/content-compose
-          ref: 8de62df171d2167a7664742eaa8bc16050b1c9cc
-          path: third_party/content-compose
+          repository: fpqc/compose-content
+          ref: 7e8bb7bce93ca431a026bd9f0a8f479bed43a81e
+          path: third_party/compose-content
           persist-credentials: false
 
       - name: Build OSS releases

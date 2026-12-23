@@ -1,8 +1,8 @@
 # Doxa EPUB reader host refactoring guide
 
-## Content Compose experiment
+## Compose Content experiment
 
-See the [integration and validation tracker](content-compose.md) for the Agent δ viewport, renderer revision and remaining work.
+See the [integration and validation tracker](compose-content.md) for the Agent δ viewport, renderer revision and remaining work.
 
 ## Live voice changes
 

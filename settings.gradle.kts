@@ -28,13 +28,13 @@ include(":shared")
 if (providers.gradleProperty("desktopOnly").orNull.toBoolean()) {
     include(":desktopApp")
 } else {
-    include(":content-compose")
-    val renderer = file("third_party/content-compose/renderer").takeIf { it.isDirectory }
-        ?: file("../content-compose/renderer")
+    include(":compose-content")
+    val renderer = file("third_party/compose-content/renderer").takeIf { it.isDirectory }
+        ?: file("../compose-content/renderer")
     require(renderer.resolve("build.gradle.kts").isFile) {
-        "Check out fpqc/content-compose alongside Doxa. See README.md for the tested revision."
+        "Check out fpqc/compose-content alongside Doxa. See README.md for the tested revision."
     }
-    project(":content-compose").projectDir = renderer
+    project(":compose-content").projectDir = renderer
     include(":app", ":heurisplit", ":cloud-library")
     project(":heurisplit").projectDir = file("third_party/heurisplit")
 }

@@ -61,7 +61,7 @@ class PaginatedJump internal constructor(
     private val animationsEnabled: Boolean,
 ) {
     internal val contentDrags = androidx.compose.foundation.interaction.MutableInteractionSource()
-    internal var motion: dev.contentcompose.ResidentMotion? = null
+    internal var motion: io.github.fpqc.composecontent.ResidentMotion? = null
 
     // PagerState remains the persistence and speech cursor. Never scroll it through intermediate frames.
     internal suspend fun present(target: Int, millis: Int): Boolean = with(pager) {

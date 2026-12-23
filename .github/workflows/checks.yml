@@ -25,9 +25,9 @@ jobs:
       - &renderer
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
         with:
-          repository: fpqc/content-compose
-          ref: 8de62df171d2167a7664742eaa8bc16050b1c9cc
-          path: third_party/content-compose
+          repository: fpqc/compose-content
+          ref: 7e8bb7bce93ca431a026bd9f0a8f479bed43a81e
+          path: third_party/compose-content
           persist-credentials: false
       - &java
         uses: actions/setup-java@d1374f8ac74474200d16ef8ecee22c7ae7a51880 # v6.3.0
@@ -41,7 +41,7 @@ jobs:
         env:
           # Robolectric downloads Android runtime jars outside Gradle's resolver.
           JAVA_TOOL_OPTIONS: -Drobolectric.dependency.repo.url=https://maven-central.storage-download.googleapis.com/maven2
-        run: ./gradlew -I scripts/ci_repositories.gradle --continue --max-workers=2 :content-compose:testDebugUnitTest :app:testOssDebugUnitTest :shared:testAndroidHostTest
+        run: ./gradlew -I scripts/ci_repositories.gradle --continue --max-workers=2 :compose-content:testDebugUnitTest :app:testOssDebugUnitTest :shared:testAndroidHostTest
       - &reports
         name: Upload failure reports
         if: failure()

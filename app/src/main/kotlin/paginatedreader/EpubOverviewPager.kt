@@ -5,8 +5,8 @@ import androidx.compose.foundation.gestures.draggable
 import androidx.compose.foundation.gestures.rememberDraggableState
 import androidx.compose.runtime.DisposableEffect
 import androidx.compose.ui.semantics.clearAndSetSemantics
-import dev.contentcompose.ResidentMotion
-import dev.contentcompose.ResidentViewport
+import io.github.fpqc.composecontent.ResidentMotion
+import io.github.fpqc.composecontent.ResidentViewport
 import io.github.fpqc.doxa.epubreader.PaginatedJump
 import io.github.fpqc.doxa.epubreader.ReaderExperiments
 import androidx.compose.animation.core.animateFloatAsState
@@ -71,7 +71,7 @@ internal fun EpubOverviewPager(
         } else null
         val scope = rememberCoroutineScope()
         val forwardToRight = reverseLayout xor (LocalLayoutDirection.current == LayoutDirection.Rtl)
-        if (android.os.Build.VERSION.SDK_INT >= 35 && ReaderExperiments.contentCompose &&
+        if (android.os.Build.VERSION.SDK_INT >= 35 && ReaderExperiments.composeContent &&
             jump != null && onSelect == null && progress == 0f && state.pageCount > 0
         ) {
             ResidentSpreads(state, jump, modifier, forwardToRight, taps, animationMillis, page)

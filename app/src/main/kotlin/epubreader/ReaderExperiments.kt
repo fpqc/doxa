@@ -6,5 +6,5 @@ import androidx.compose.runtime.setValue
 
 /** Process lifetime only. The library and reader have separate compositions. */
 internal object ReaderExperiments {
-    var contentCompose by mutableStateOf(false)
+    var composeContent by mutableStateOf(false)
 }

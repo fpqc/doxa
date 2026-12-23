@@ -1,6 +1,6 @@
 # Moving prepared Compose content at the compositor
 
-The experiment measures an upper bound for a small, fully resident document. The standalone **Content Compose** library is a separate project with live compositions. Its performance is not measured by these numbers.
+The experiment measures an upper bound for a small, fully resident document. The standalone **Compose Content** library is a separate project with live compositions. Its performance is not measured by these numbers.
 
 ## The boundary
 

@@ -1,16 +1,16 @@
-# Content Compose in Doxa
+# Compose Content in Doxa
 
 ## Experimental scope
 
 Agent δ's process-local switch replaces the prepared single-tap experiment. It defaults off and requires API 35. The ordinary page curl, animation preference, lazy pager and overview remain available with the switch off. With it on, full-size EPUB reading uses flat slides. Neither a folded page nor the overview scale transition can be represented by a translation of an opaque strip.
 
-The renderer project comes from the sibling Content Compose checkout. Keep changes to buffer management, composition hosting, input routing and surface motion there. The independent renderer at `8de62df` passes its six JVM tests, release AAR build and sample debug build.
+The renderer project comes from the sibling Compose Content checkout. Keep changes to buffer management, composition hosting, input routing and surface motion there. The independent renderer at `7e8bb7b` (package `io.github.fpqc.composecontent`) passes its six JVM tests, release AAR build and sample debug build.
 
 ## Ownership
 
 - Doxa supplies the existing spread composable, including the typography, tables, artwork, highlights and bookmark corner. Doxa resolves gestures, navigation requests, reading direction, spread membership, zoom and speech synchronization.
 - ResidentViewport keeps three composition slots keyed by spread. It records them into immutable buffers and sends physical movement directly to SurfaceControl. Child surfaces sit below the window through a SurfaceView. Gesture coordinates and accessibility refer to the committed spread.
-- The empty HorizontalPager supplies first layout and the existing PagerState contract for direct restore, search and speech calls. It cannot accept gestures or draw book pages. Animated Content Compose turns hold the pager mutation and commit once. Nonresident jumps change the logical cursor immediately. The new pixels arrive asynchronously. A recycled slot rejects callbacks from a previous generation.
+- The empty HorizontalPager supplies first layout and the existing PagerState contract for direct restore, search and speech calls. It cannot accept gestures or draw book pages. Animated Compose Content turns hold the pager mutation and commit once. Nonresident jumps change the logical cursor immediately. The new pixels arrive asynchronously. A recycled slot rejects callbacks from a previous generation.
 - Toolbars, scrubber, dialogs and settings remain in the window composition. Overview detaches the host and uses the existing scaled cards, fling and momentum behavior. Returning to reading recreates the three compositions.
 
 ## Validation boundaries
@@ -30,3 +30,7 @@ Session 2329 waited for the active pagination session to report ready, warmed up
 The targeted Doxa JVM suite passed 32 tests across OverviewRoute, OverviewFlight, EpubPageSpread, EpubPageSpreadParity, ReadingSpreads and SpreadTapPosition. The updated Agent dialog instrumentation test compiled. The device check used the signed app through the UI. CI jobs that run Gradle now check out the tested library revision before configuration. Local Gradle configuration, renderer unit tests and release Kotlin compilation passed with the updated settings. Hosted CI has not been run.
 
 Session 2331 verified a forward drag to page 5, reverse drag to page 4, long-press selection and both handles. Entering overview removed ContentStrip. Reopening the centered card recreated it. The half-size RGB captures after the reverse drag and after reentry each matched the initial capture. No annotation was saved.
+
+## Rename checkpoint
+
+The library and Gradle project now use `compose-content`. The Android namespace, Kotlin package and Gradle group are `io.github.fpqc.composecontent`. Doxa compiled the debug app and Android test sources and merged the production manifest against the renamed library. The signed Pixel checkpoint above predates this rename.

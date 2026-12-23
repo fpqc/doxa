@@ -119,14 +119,14 @@ class CloudLibraryDemoTest {
             compose.mainClock.autoAdvance = true
         }
         compose.onNodeWithText("Agent δ").assertIsDisplayed()
-        val experiment = compose.onNodeWithText("Content Compose")
+        val experiment = compose.onNodeWithText("Compose Content")
         experiment.assertExists()
         if (android.os.Build.VERSION.SDK_INT >= 35) {
-            val before = io.github.fpqc.doxa.epubreader.ReaderExperiments.contentCompose
+            val before = io.github.fpqc.doxa.epubreader.ReaderExperiments.composeContent
             experiment.performClick()
             try {
                 compose.runOnIdle {
-                    assertEquals(!before, io.github.fpqc.doxa.epubreader.ReaderExperiments.contentCompose)
+                    assertEquals(!before, io.github.fpqc.doxa.epubreader.ReaderExperiments.composeContent)
                     assertTrue(!demo.enabled)
                 }
             } finally {
