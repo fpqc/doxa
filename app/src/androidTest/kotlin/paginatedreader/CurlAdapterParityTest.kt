@@ -22,6 +22,9 @@ import androidx.compose.ui.test.junit4.v2.createComposeRule
 import androidx.compose.ui.test.onNodeWithTag
 import androidx.test.filters.SdkSuppress
 import io.github.fpqc.composecontent.TurnFrame
+import io.github.fpqc.composecontent.ResidentMotion
+import io.github.fpqc.composecontent.ResidentViewport
+import io.github.fpqc.composecontent.Transition
 import io.github.fpqc.doxa.shared.ui.androidRollingPageCurl
 import kotlin.math.abs
 import org.junit.Assert.assertTrue
@@ -44,7 +47,11 @@ class CurlAdapterParityTest {
         repeat(12) { canvas.drawText("Page $id   line $it", 12f + it, 32f * (it + 1), paint) }
     }
 
-    @Test fun compareBothAdaptersAtTheSamePose() {
+    @Test fun compareBothAdaptersAtTheSamePose() = compare(false)
+    @Test fun compareRetainedLayersAtTheSamePose() = compare(true)
+
+    private fun compare(retained: Boolean) {
+        val motion = ResidentMotion(Transition.Stack)
         val pages = List(4, ::page)
         var plugIn by mutableStateOf(false)
         var index by mutableStateOf(0)
@@ -59,7 +66,18 @@ class CurlAdapterParityTest {
             val scene = if (backward) 1f - frame.progress else frame.progress
             val size = with(LocalDensity.current) { Modifier.size(320.toDp(), 480.toDp()) }
             Box(size.testTag("frame").background(Color.White)) {
-                if (plugIn) {
+                if (plugIn && retained) {
+                    ResidentViewport(if (backward) 1 else 0, 2, motion, Modifier.fillMaxSize(),
+                        reverse = frame.reversedLayout) { id ->
+                        Canvas(Modifier.fillMaxSize().androidRollingPageCurl(
+                            { motion.pageOffset(id) }, Color.White,
+                            rightToLeft = frame.reversedLayout, spread = spread,
+                            backwardProvider = { motion.backward },
+                        )) {
+                            drawContext.canvas.nativeCanvas.drawBitmap(if (id == 0) first else second, 0f, 0f, null)
+                        }
+                    }
+                } else if (plugIn) {
                     Canvas(Modifier.fillMaxSize()) {
                         effect.draw(drawContext.canvas.nativeCanvas, if (backward) second else first,
                             if (backward) first else second, frame)
@@ -86,6 +104,7 @@ class CurlAdapterParityTest {
             }
             val a = node.captureToImage().toPixelMap()
             ui.runOnIdle { plugIn = true }
+            if (retained) ui.runOnIdle { motion.progress(if (back) -progress else progress) }
             val b = node.captureToImage().toPixelMap()
             var outside = 0
             for (y in 0 until a.height) for (x in 0 until a.width) {

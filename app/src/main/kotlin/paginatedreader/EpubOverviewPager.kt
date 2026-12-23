@@ -6,6 +6,8 @@ import androidx.compose.ui.graphics.toArgb
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.runtime.rememberUpdatedState
 import io.github.fpqc.composecontent.StripProjection
+import io.github.fpqc.composecontent.Transition
+import io.github.fpqc.doxa.shared.ui.androidRollingPageCurl
 import androidx.compose.foundation.gestures.draggable
 import androidx.compose.foundation.gestures.rememberDraggableState
 import androidx.compose.runtime.DisposableEffect
@@ -164,8 +166,8 @@ private fun ResidentSpreads(
     page: @Composable (Int, Boolean) -> Unit,
 ) {
     val useCurl = animationMillis > 0 && ReaderExperiments.shaderCurl
-    val motion = remember(jump, useCurl, spread, paper) {
-        val effect = if (useCurl) ResidentCurl(spread, paper) else io.github.fpqc.composecontent.Transition.Slide
+    val motion = remember(jump, useCurl) {
+        val effect = if (useCurl) Transition.Stack else Transition.Slide
         ResidentMotion(effect, ReaderExperiments::fallback)
     }
     DisposableEffect(jump, motion) {
@@ -188,7 +190,15 @@ private fun ResidentSpreads(
             background = MaterialTheme.colorScheme.surfaceContainer.toArgb()
         ) { index ->
             val drag = rememberDraggableState { motion.dragBy(it) }
-            Box(Modifier.fillMaxSize().draggable(
+            val face = if (useCurl) Modifier.androidRollingPageCurl(
+                pageOffsetProvider = { motion.pageOffset(index) },
+                paperColor = paper,
+                rightToLeft = reverse,
+                spread = spread,
+                backwardProvider = { motion.backward },
+                draggingProvider = { motion.dragging },
+            ) else Modifier
+            Box(Modifier.fillMaxSize().then(face).draggable(
                 state = drag,
                 orientation = Orientation.Horizontal,
                 interactionSource = jump.contentDrags,

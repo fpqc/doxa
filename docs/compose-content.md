@@ -2,22 +2,30 @@
 
 ## Experimental scope
 
-Agent δ's process-local switch replaces the prepared single-tap experiment. It defaults off and requires API 35. The ordinary page curl, animation preference, lazy pager and overview remain available with the switch off. With it on, slides are the default. Rolling curl is a separate opt-in. Overview reuses the strip.
+Agent δ's process-local switch replaces the prepared single-tap experiment. It defaults off and requires API 35. The ordinary page curl, animation preference, lazy pager and overview remain available with the switch off. With it on, slides are the default. Rolling curl is a separate opt-in. Overview reuses the retained layers.
 
-The renderer project comes from the sibling Compose Content checkout. Keep changes to buffer management, composition hosting, input routing and surface motion there. The experimental branch uses the sibling renderer at `3ded4eb` (package `io.github.fpqc.composecontent`). The published dependency pin still predates these interfaces.
+The renderer project comes from the sibling Compose Content checkout. Keep changes to buffer management, composition hosting, input routing and surface motion there. The retained implementation requires sibling revision `e82e25b` on the render infrastructure branch (package `io.github.fpqc.composecontent`). The published dependency pin still predates these interfaces.
 
 ## Ownership
 
 - Doxa supplies the existing spread composable, including the typography, tables, artwork, highlights and bookmark corner. Doxa resolves gestures, navigation requests, reading direction, spread membership, zoom and speech synchronization.
-- ResidentViewport keeps three composition slots keyed by spread. It records them into immutable buffers and sends physical movement directly to SurfaceControl. Child surfaces sit below the window through a SurfaceView. Gesture coordinates and accessibility refer to the committed spread.
-- The empty HorizontalPager supplies first layout and the existing PagerState contract for direct restore, search and speech calls. It cannot accept gestures or draw book pages. Animated Compose Content turns hold the pager mutation and commit once. Nonresident jumps change the logical cursor immediately. The new pixels arrive asynchronously. A recycled slot rejects callbacks from a previous generation.
-- Toolbars, scrubber, dialogs and settings remain in the window composition. Overview projects the same three resident surfaces into scaled cards. Doxa owns gesture handling and fling policy.
+- ResidentViewport keeps the current spread and adjacent spreads in the same Compose tree. Slides invalidate drawing on fixed layers. Rolling curl uses Transition.Stack and the existing androidRollingPageCurl modifier. The bitmap adapter remains available for experimental compositor comparison.
+- The empty HorizontalPager supplies first layout and the existing PagerState contract for direct restore, search and speech calls. It cannot accept gestures or draw book pages. Animated Compose Content turns hold the pager mutation and commit once. Nonresident jumps change the logical cursor immediately.
+- Overview scales and positions the same layers. Doxa owns gesture handling and fling policy.
+
+## Retained checkpoint
+
+The standalone renderer passed 16 JVM tests and assembled the sample from a clean snapshot. Doxa assembled OSS Debug and the instrumentation APK. Pixel 8 Pro Test profile 11, queue #2354, passed all four targeted checks. RetainedViewportTest covers forward and backward movement, reversal of physical direction, taps, stable composition during a slide, overview geometry, fade blending, timed settlement and direct jumps. CurlAdapterParityTest.compareRetainedLayersAtTheSamePose compares 30 fixed poses against the ordinary Compose modifier with the existing pixel tolerance. These are synthetic functional checks. Live EPUB performance and extended reader interaction remain unverified.
 
 ## Validation boundaries
 
-A successful turn means the surface transaction was submitted. It gives no display timestamp. Use compositor presentation data for latency. Wait for the active DoxaPagination session to report ready before warm-up, reset and measurement. Record the app and renderer revisions, device and exact APK. Check the current page, text and layers together after reversals and jumps.
+A successful retained turn means the final draw offset was requested. It gives no display timestamp. Use compositor presentation data for latency. Wait for the active DoxaPagination session to report ready before warm-up, reset and measurement. Record the app and renderer revisions, device and exact APK. Check the current page, text and layers together after reversals and jumps.
 
-Continuous multi-spread fling and additive velocity still need validation across slot changes. Replacing the strip on a distant jump can leave an unpainted interval. Test input, effects, selection, annotations, reflow, media, accessibility and memory on the actual device before expanding the experiment.
+Continuous multi-spread fling and additive velocity still need validation across slot changes. Distant jumps need a fresh composition. Test input, effects, selection, annotations, reflow, media, accessibility and memory on the actual device before expanding the experiment.
+
+## Historical compositor checkpoints
+
+The following results predate the retained backend.
 
 ## Signed Pixel checkpoint
 
