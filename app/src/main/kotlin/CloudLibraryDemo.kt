@@ -13,6 +13,8 @@ import androidx.compose.foundation.verticalScroll
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.stringResource
 import io.github.fpqc.doxa.epubreader.ReaderExperiments
+import io.github.fpqc.doxa.shared.ui.PageTurnStyle
+import androidx.compose.foundation.selection.selectable
 import kotlinx.coroutines.delay
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.selection.toggleable
@@ -145,19 +147,20 @@ internal fun rememberHomeLogoClick(demo: CloudLibraryDemo, openAccount: () -> Un
                     }
                     if (enabled) {
                         if (BuildConfig.DEBUG) io.github.fpqc.doxa.paginatedreader.RenderComparison.controls()
-                        val curl = ReaderExperiments.shaderCurl
-                        Row(
-                            Modifier.fillMaxWidth().toggleable(curl, role = Role.Switch) {
-                                ReaderExperiments.shaderCurl = it
-                            }.padding(vertical = 8.dp),
-                            verticalAlignment = Alignment.CenterVertically,
-                        ) {
-                            Column(Modifier.weight(1f).padding(end = 12.dp)) {
-                                Text("Rolling curl", style = MaterialTheme.typography.titleSmall)
-                                Text("Use the GPU shader for animated EPUB turns. Leave off for slides.",
-                                    style = MaterialTheme.typography.bodySmall)
+                        for ((label, style) in listOf(
+                            "Slide" to null,
+                            "Classic curl" to PageTurnStyle.IBOOKS,
+                            "Rolling curl" to PageTurnStyle.PLAY_BOOKS,
+                        )) {
+                            val selected = ReaderExperiments.curlStyle == style
+                            Row(
+                                Modifier.fillMaxWidth().heightIn(min = 48.dp)
+                                    .selectable(selected, role = Role.RadioButton) { ReaderExperiments.curlStyle = style },
+                                verticalAlignment = Alignment.CenterVertically,
+                            ) {
+                                RadioButton(selected, null)
+                                Text(label, Modifier.padding(start = 12.dp), style = MaterialTheme.typography.titleSmall)
                             }
-                            Switch(curl, null)
                         }
                     }
                 }

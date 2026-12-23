@@ -2034,10 +2034,20 @@ internal fun PaginatedReaderContent(
                     )
                     val gutterPx = with(LocalDensity.current) { spreadGutterDp.dp.toPx() }
                     val faces = remember(pagerState) { SpreadFaces() }
+                    fun Modifier.readerFace(index: Int, retained: io.github.fpqc.composecontent.ResidentMotion? = null) =
+                        realisticBookPage(
+                            pagerState, index, effectiveBg, isDarkTheme, pageTurnTouchY,
+                            pageTextureBitmap, pageTextureAlpha,
+                            spineCreaseEnabled = isTwoPageSpread,
+                            faces = faces.takeIf { isTwoPageSpread },
+                            spreadGutterPx = gutterPx,
+                            pagerRightToLeft = pagerRightToLeft,
+                            retained = retained,
+                            retainedStyle = if (retained == null) null else io.github.fpqc.doxa.epubreader.ReaderExperiments.curlStyle,
+                        )
                     EpubOverviewPager(
                         jump = paginatedJump,
-                        spread = isTwoPageSpread,
-                        paper = effectiveBg,
+                        retainedPageModifier = { index, motion -> Modifier.readerFace(index, motion) },
                         turnAnimation = residentTurnAnimation,
                         taps = taps,
                         state = pagerState,
@@ -2060,19 +2070,7 @@ internal fun PaginatedReaderContent(
                         readingPageModifier = { index ->
                             if (!isPageTurnAnimationEnabled) Modifier else {
                                 val order = Modifier.zIndex(pagerState.currentPage - index + pagerState.currentPageOffsetFraction)
-                                if (paginatedJump.pageForSlot != null) order else order.realisticBookPage(
-                                    pagerState,
-                                    index,
-                                    effectiveBg,
-                                    isDarkTheme,
-                                    pageTurnTouchY,
-                                    pageTextureBitmap,
-                                    pageTextureAlpha,
-                                    spineCreaseEnabled = isTwoPageSpread,
-                                    faces = faces.takeIf { isTwoPageSpread },
-                                    spreadGutterPx = gutterPx,
-                                    pagerRightToLeft = pagerRightToLeft
-                                )
+                                if (paginatedJump.pageForSlot != null) order else order.readerFace(index)
                             }
                         },
                         bookmarkCorner = bookmarkCorner,

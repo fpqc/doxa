@@ -7,7 +7,6 @@ import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.runtime.rememberUpdatedState
 import io.github.fpqc.composecontent.StripProjection
 import io.github.fpqc.composecontent.Transition
-import io.github.fpqc.doxa.shared.ui.androidRollingPageCurl
 import androidx.compose.foundation.gestures.draggable
 import androidx.compose.foundation.gestures.rememberDraggableState
 import androidx.compose.runtime.DisposableEffect
@@ -59,8 +58,7 @@ internal fun EpubOverviewPager(
     animationMillis: Int,
     taps: EbookTaps? = null,
     jump: PaginatedJump? = null,
-    spread: Boolean = false,
-    paper: androidx.compose.ui.graphics.Color = androidx.compose.ui.graphics.Color.White,
+    retainedPageModifier: (Int, ResidentMotion) -> Modifier = { _, _ -> Modifier },
     turnAnimation: Boolean = true,
     page: @Composable (index: Int, reading: Boolean) -> Unit,
 ) {
@@ -69,7 +67,7 @@ internal fun EpubOverviewPager(
     ) {
         val reverse = reverseLayout xor (LocalLayoutDirection.current == LayoutDirection.Rtl)
         ResidentSpreads(state, jump, modifier, reverse, taps, if (turnAnimation) animationMillis else 0,
-            spread, paper, onSelect, animationMillis, page)
+            retainedPageModifier, bookmarkCorner, onSelect, animationMillis, page)
         return
     }
     val progress by animateFloatAsState(
@@ -159,13 +157,13 @@ private fun ResidentSpreads(
     reverse: Boolean,
     taps: EbookTaps?,
     animationMillis: Int,
-    spread: Boolean,
-    paper: androidx.compose.ui.graphics.Color,
+    retainedPageModifier: (Int, ResidentMotion) -> Modifier,
+    bookmarkCorner: @Composable (Int) -> Unit,
     onSelect: ((Int) -> Unit)?,
     overviewMillis: Int,
     page: @Composable (Int, Boolean) -> Unit,
 ) {
-    val useCurl = animationMillis > 0 && ReaderExperiments.shaderCurl
+    val useCurl = animationMillis > 0 && ReaderExperiments.curlStyle != null
     val motion = remember(jump, useCurl) {
         val effect = if (useCurl) Transition.Stack else Transition.Slide
         ResidentMotion(effect, ReaderExperiments::fallback)
@@ -190,14 +188,7 @@ private fun ResidentSpreads(
             background = MaterialTheme.colorScheme.surfaceContainer.toArgb()
         ) { index ->
             val drag = rememberDraggableState { motion.dragBy(it) }
-            val face = if (useCurl) Modifier.androidRollingPageCurl(
-                pageOffsetProvider = { motion.pageOffset(index) },
-                paperColor = paper,
-                rightToLeft = reverse,
-                spread = spread,
-                backwardProvider = { motion.backward },
-                draggingProvider = { motion.dragging },
-            ) else Modifier
+            val face = if (useCurl) retainedPageModifier(index, motion) else Modifier
             Box(Modifier.fillMaxSize().then(face).draggable(
                 state = drag,
                 orientation = Orientation.Horizontal,
@@ -209,7 +200,10 @@ private fun ResidentSpreads(
                 val target = index + if ((dx > 0) == reverse) 1 else -1
                 if (target in 0 until count) scope.launch { jump.present(target, animationMillis) }
             }) {
-                page(index, true)
+                page(index, onSelect == null)
+                if (onSelect != null) {
+                    Box(Modifier.align(AbsoluteAlignment.TopRight)) { bookmarkCorner(index) }
+                }
             }
         }
         if (onSelect != null) {

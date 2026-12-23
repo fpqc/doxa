@@ -7,7 +7,7 @@ import androidx.compose.runtime.setValue
 /** Process lifetime only. The library and reader have separate compositions. */
 internal object ReaderExperiments {
     var composeContent by mutableStateOf(false)
-    var shaderCurl by mutableStateOf(false)
+    var curlStyle by mutableStateOf<io.github.fpqc.doxa.shared.ui.PageTurnStyle?>(null)
     var fallbackCount = 0
         private set
 

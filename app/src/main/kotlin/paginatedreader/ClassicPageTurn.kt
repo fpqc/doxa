@@ -31,6 +31,7 @@ import androidx.compose.ui.graphics.layer.drawLayer
 import androidx.compose.ui.graphics.rememberGraphicsLayer
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.toIntSize
+import io.github.fpqc.composecontent.ResidentMotion
 import io.github.fpqc.doxa.shared.ui.LocalPageTurnStyle
 import io.github.fpqc.doxa.shared.ui.PageTurnStyle
 import io.github.fpqc.doxa.shared.ui.SpreadPageFoldGeometry
@@ -101,12 +102,22 @@ internal fun Modifier.realisticBookPage(
      * [sharedPaginatedPagerRightToLeft] so the fold and the counter-translation
      * follow the placement the pager actually produced.
      */
-    pagerRightToLeft: Boolean = false
+    pagerRightToLeft: Boolean = false,
+    retained: ResidentMotion? = null,
+    retainedStyle: PageTurnStyle? = null,
 ): Modifier = composed {
 
     val slot = { (pageIndex - pagerState.currentPage) - pagerState.currentPageOffsetFraction }
-    val offset = slot
-    if (LocalPageTurnStyle.current?.style == PageTurnStyle.PLAY_BOOKS) {
+    // Stack positions both faces at the origin. Read progress only in layer/draw callbacks.
+    val offset: () -> Float = { retained?.pageOffset(pageIndex) ?: slot() }
+    val style = if (retained == null) LocalPageTurnStyle.current?.style else retainedStyle
+    if (style == PageTurnStyle.PLAY_BOOKS) {
+        if (retained != null) return@composed this.androidRollingPageCurl(
+            offset, paperColor, textureBitmap, textureAlpha, pagerRightToLeft,
+            spread = spineCreaseEnabled,
+            backwardProvider = { retained.backward },
+            draggingProvider = { retained.dragging }
+        )
         val dragging = pagerState.interactionSource.collectIsDraggedAsState()
         return@composed this.graphicsLayer {
             val position = offset()
@@ -133,7 +144,7 @@ internal fun Modifier.realisticBookPage(
             // counter-translation that pins the curling page on screen flips
             // sign for right-to-left pagination. See
             // sharedPaginatedCurlTranslationX.
-            if (pageOffset <= 1f && pageOffset > -1f) {
+            if (retained == null && pageOffset <= 1f && pageOffset > -1f) {
                 translationX = sharedPaginatedCurlTranslationX(
                     pageOffset = slot(),
                     slotWidth = size.width,
