@@ -64,7 +64,7 @@ cd doxa
 
 ### Compose Content experiment
 
-Android builds require the independent [Compose Content repository](https://github.com/fpqc/compose-content) at `../compose-content` (renderer revision `7e8bb7b`). Gradle uses its renderer module directly. CI checks out the pinned revision under `third_party/compose-content`, which takes precedence if present. Desktop-only builds do not need it.
+Android builds require the independent [Compose Content repository](https://github.com/fpqc/compose-content) at `../compose-content` (renderer revision `da18fdb`). Gradle uses its renderer module directly. CI checks out the pinned revision under `third_party/compose-content`, which takes precedence if present. Desktop-only builds do not need it.
 
 On Android 15 and later, tap the library logo ten times and enable **Compose Content** in Agent δ. The setting lasts for the process. Open a paginated EPUB to compare the same content with the default reader. The experiment uses a sliding strip for full-size spreads. Overview, continuous mode and PDF retain their existing rendering paths. See [the integration record](docs/compose-content.md).
 

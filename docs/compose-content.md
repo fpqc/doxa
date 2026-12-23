@@ -4,7 +4,7 @@
 
 Agent δ's process-local switch replaces the prepared single-tap experiment. It defaults off and requires API 35. The ordinary page curl, animation preference, lazy pager and overview remain available with the switch off. With it on, slides are the default. Classic curl and Rolling curl are separate choices in Agent δ. Both respect the animation switch. Overview reuses the retained layers.
 
-The renderer project comes from the sibling Compose Content checkout. Keep changes to buffer management, composition hosting, input routing and surface motion there. The retained implementation uses sibling revision `da18fdb` on the render infrastructure branch (package `io.github.fpqc.composecontent`). The published dependency pin still predates these interfaces.
+The renderer project comes from the sibling Compose Content checkout. Keep changes to buffer management, composition hosting, input routing and surface motion there. The retained implementation uses sibling revision `da18fdb` (package `io.github.fpqc.composecontent`). Both Android workflows pin this revision.
 
 ## Ownership
 
