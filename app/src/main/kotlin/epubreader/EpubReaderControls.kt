@@ -360,6 +360,7 @@ internal fun EpubReaderTopBar(
     /** The reflow reader's tab strip, painted as a second band of this same chrome. */
     tabStrip: (@Composable () -> Unit)? = null,
     bookSearch: (@Composable () -> Unit)? = null,
+    onStartRsvp: () -> Unit = {},
 ): ControlPanel {
     val context = LocalContext.current
     val aiAvailable = areReaderAiFeaturesEnabled(context)
@@ -411,6 +412,8 @@ internal fun EpubReaderTopBar(
             checked = isBookmarked, click = onToggleBookmark)
         addTool(ReaderTool.AUTO_SCROLL, enabled = !paged && !isTtsActive,
             click = onStartAutoScroll)
+        add(ReaderAction(rsvpControl, context.getString(R.string.menu_rsvp_speed_read),
+            rsvpControl.editorIcon(), click = onStartRsvp))
         addTool(ReaderTool.VISUAL_OPTIONS, click = onOpenVisualOptions)
         addTool(ReaderTool.BOOK_REPLACEMENTS, click = onOpenBookReplacements)
         addTool(ReaderTool.FILE_INFO, click = onOpenFileInfo)
@@ -900,6 +903,7 @@ fun TtsOverlayControls(
     onSyncChange: ((Boolean) -> Unit)? = null,
     onTogglePlayback: () -> Unit = { if (ttsState.isPlaying) ttsController.pause() else ttsController.resume() },
     onOpenTtsSettings: () -> Unit,
+    onStartRsvp: (() -> Unit)? = null,
     onClose: () -> Unit,
     modifier: Modifier = Modifier,
     credits: Int,
@@ -1089,6 +1093,16 @@ fun TtsOverlayControls(
                         )
                     }
 
+                    if (onStartRsvp != null) {
+                        IconButton(onClick = onStartRsvp, modifier = Modifier.size(36.dp)) {
+                            Icon(
+                                SharedReaderIcons.RsvpSpeedRead,
+                                stringResource(R.string.menu_rsvp_speed_read),
+                                modifier = Modifier.size(18.dp),
+                                tint = MaterialTheme.colorScheme.onSurfaceVariant,
+                            )
+                        }
+                    }
                     CompactPlayerSizeButtons(size, onOverlaySizeChange)
                 }
             } else {
@@ -1166,6 +1180,16 @@ fun TtsOverlayControls(
 
                         Spacer(Modifier.width(8.dp))
 
+                        if (onStartRsvp != null) {
+                            IconButton(onClick = onStartRsvp, modifier = Modifier.size(36.dp)) {
+                                Icon(
+                                    SharedReaderIcons.RsvpSpeedRead,
+                                    stringResource(R.string.menu_rsvp_speed_read),
+                                    modifier = Modifier.size(18.dp),
+                                    tint = MaterialTheme.colorScheme.onSurfaceVariant,
+                                )
+                            }
+                        }
                         IconButton(onClick = onOpenTtsSettings, modifier = Modifier.size(36.dp)) {
                             Icon(Icons.Default.Settings, stringResource(R.string.menu_tts_settings),
                                 modifier = Modifier.size(18.dp), tint = MaterialTheme.colorScheme.onSurfaceVariant)

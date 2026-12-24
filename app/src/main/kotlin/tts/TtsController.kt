@@ -429,6 +429,7 @@ class TtsController(context: Context) : Player.Listener {
                 ?: customState.getInt("startOffset", -1)
             val currentWordSourceCfi = customState.getString("currentWordSourceCfi")
             val currentWordStartOffset = customState.getInt("currentWordStartOffset", -1)
+            val currentWordEndOffset = customState.getInt("currentWordEndOffset", -1)
             val currentState = _ttsState.value
             _ttsState.value = currentState.copy(
                 isPlaying = effectiveIsPlaying,
@@ -487,6 +488,7 @@ class TtsController(context: Context) : Player.Listener {
                 sessionEndedByStop = sessionEndedByStop,
                 currentWordSourceCfi = if (isPlaybackActive) currentWordSourceCfi else null,
                 currentWordStartOffset = if (isPlaybackActive) currentWordStartOffset else -1,
+                currentWordEndOffset = if (isPlaybackActive) currentWordEndOffset else -1,
                 sessionFinished = sessionFinished,
                 // Monotonic chapter-completion event. A layout bundle that predates the field
                 // keeps the last value instead of falling back to 0, so a watcher cannot see

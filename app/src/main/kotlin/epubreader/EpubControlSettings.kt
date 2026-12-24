@@ -58,6 +58,7 @@ private val controlIcons: Map<Control, () -> ImageVector> = mapOf(
     ReaderTool.SCREEN_ORIENTATION.control to { SharedReaderIcons.ScreenRotation },
     ReaderTool.TTS_CONTROLS.control to { SharedReaderIcons.TextToSpeech },
     gesturesControl to { SharedReaderIcons.TouchApp },
+    rsvpControl to { SharedReaderIcons.RsvpSpeedRead },
 )
 
 internal val readerControls = controlIcons.keys.toList()
@@ -94,6 +95,7 @@ internal fun settingsPanel(layout: ControlLayout, aiAvailable: Boolean, labelFor
     val entries = readerControls.filter { aiAvailable || it != ReaderTool.AI_FEATURES.control }.associateWith { key ->
         val label = when (key) {
             gesturesControl -> R.string.reader_gestures
+            rsvpControl -> R.string.menu_rsvp_speed_read
             spreadControl -> R.string.visual_options_epub_page_spread
             else -> requireNotNull(ReaderTool.fromId(key.id)).titleRes
         }

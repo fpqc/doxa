@@ -7,6 +7,27 @@ import org.junit.Test
 class DirectLocalTtsPlayerTest {
 
     @Test
+    fun `resumed range maps both source boundaries`() {
+        assertEquals(142 to 147, resolveLocalTtsSourceRange(100, 30, 12, 17, true))
+    }
+
+    @Test
+    fun `replacement text has no exact word end`() {
+        assertEquals(100 to -1, resolveLocalTtsSourceRange(100, 30, 12, 17, false))
+    }
+
+    @Test
+    fun `empty or reversed range retains only the start`() {
+        assertEquals(142 to -1, resolveLocalTtsSourceRange(100, 30, 12, 12, true))
+        assertEquals(142 to -1, resolveLocalTtsSourceRange(100, 30, 12, 10, true))
+    }
+
+    @Test
+    fun `unknown source has no range`() {
+        assertEquals(-1 to -1, resolveLocalTtsSourceRange(-1, 30, 12, 17, true))
+    }
+
+    @Test
     fun `utterance id round trips generation chunk and resume offset`() {
         val id = localTtsUtteranceId(generation = 12, chunkIndex = 34, spokenStartOffset = 56)
 

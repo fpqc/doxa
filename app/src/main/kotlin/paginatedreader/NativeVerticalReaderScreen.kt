@@ -54,6 +54,7 @@ import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
@@ -654,7 +655,7 @@ internal fun NativeVerticalReaderScreen(
             if (keepVisible && ttsHighlightInfo != null && speechMatchesChapter(speechSource, locator.chapterIndex)) {
                 if (manualSpeechScroll || nativeSpeechLinesInViewport(rootWindowBounds, blockLayoutMap).any {
                         it.sourceIndex == locator.chapterIndex &&
-                            it.intersects(ttsHighlightInfo.blockCfi, ttsHighlightInfo.startAbs, ttsHighlightInfo.length)
+                            it.intersects(ttsHighlightInfo.blockCfi, locator.charOffset, 1)
                     }) return true
             }
             ensurePlaceholderFlowChapters()
@@ -1255,6 +1256,7 @@ internal fun NativeVerticalReaderScreen(
                                         detectTapGestures(onTap = onGeneralTapCallback)
                                     }
                             ) {
+                                CompositionLocalProvider(LocalReaderChapterIndex provides chapterIndex) {
                                 NativeVerticalContentBlock(
                                     block = displayBlock,
                                     pageIndex = chapterIndex,
@@ -1289,6 +1291,7 @@ internal fun NativeVerticalReaderScreen(
                                     imageLoader = imageLoader,
                                     modifier = Modifier.fillMaxWidth()
                                 )
+                                }
                             }
                         }
                     }
@@ -3202,7 +3205,9 @@ internal fun TextWithEmphasis(
         logCutoffIfNeeded(layout, it)
         if (layout != null && block.cfi != null) onRegisterLayout?.invoke(layout, it)
     }
-    Box(modifier = modifier) {
+    Box(modifier = modifier.rsvpBackgroundHighlight(latestTextLayoutResult, block, themeBackgroundColor, themeTextColor, isDarkTheme,
+        LocalReaderChapterIndex.current, LocalRsvpBackgroundHighlight.current,
+        LocalTtsWordHighlight.current, LocalRsvpWordHitRegistry.current.takeUnless { isPreview })) {
         Text(text = shapingDisplayText, style = style, modifier = Modifier
         .fillMaxWidth()
         .then(registration)

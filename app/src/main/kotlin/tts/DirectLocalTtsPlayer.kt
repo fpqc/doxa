@@ -50,6 +50,21 @@ internal fun resolveLocalTtsSourceOffset(
     return sourceStartOffset + spokenStartOffset.coerceAtLeast(0) + rangeStart.coerceAtLeast(0)
 }
 
+internal fun resolveLocalTtsSourceRange(
+    sourceStartOffset: Int,
+    spokenStartOffset: Int,
+    rangeStart: Int,
+    rangeEnd: Int,
+    visibleTextMatchesSpokenText: Boolean
+): Pair<Int, Int> {
+    if (sourceStartOffset < 0) return -1 to -1
+    if (!visibleTextMatchesSpokenText) return sourceStartOffset to -1
+    val base = sourceStartOffset + spokenStartOffset.coerceAtLeast(0)
+    val start = base + rangeStart.coerceAtLeast(0)
+    val end = if (rangeEnd > rangeStart) base + rangeEnd else -1
+    return start to end
+}
+
 interface DirectLocalTtsListener {
     fun onReady(generation: Int, chunkIndex: Int)
     fun onStart(utterance: LocalTtsUtterance)
