@@ -21,6 +21,8 @@
 
 - Speed Read now uses only the fixed word band. The bottom player owns Settings, Close and the same size controls as Read Aloud. Removed the top bar and obsolete layout preferences. 184 targeted tests and three Pixel Test fixtures passed (#2395), including tap versus hold in TextWithEmphasis. War and Peace checks (#2397–2399) verified a tap on Pierre, first words on manual turns 42 to 43 and back, all three sizes and a return to paused playback on “was” at 400 WPM. Continuous scrolling was not exercised on device in this pass.
 
+- Continuous drag regression reproduced in War and Peace with Speed Read closed (#2407). Keep the zoom pointer handler attached and reset its transform in place. The LazyColumn zoom fixture passed on Pixel Test #2409 and the full swipe across the Chapter VIII break worked in #2411.
+
 ## Compose Content experiment
 
 See the [integration and validation tracker](compose-content.md) for the Agent δ viewport, renderer revision and remaining work.

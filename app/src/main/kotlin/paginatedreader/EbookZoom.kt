@@ -11,6 +11,8 @@ import androidx.compose.foundation.gestures.calculatePan
 import androidx.compose.foundation.gestures.calculateZoom
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.DisposableEffect
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.snapshotFlow
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
@@ -32,7 +34,7 @@ import kotlinx.coroutines.launch
 @Composable
 internal fun Modifier.verticalEbookZoom(list: LazyListState, taps: EbookTaps? = null): Modifier {
     val scope = rememberCoroutineScope()
-    return ebookZoom(!list.isScrollInProgress, vertical = true, taps = taps) { dy ->
+    return ebookZoom(true, verticalList = list, taps = taps) { dy ->
         scope.launch { list.animateScrollBy(-dy) }
     }
 }
@@ -41,19 +43,33 @@ internal fun Modifier.verticalEbookZoom(list: LazyListState, taps: EbookTaps? = 
 @Composable
 internal fun Modifier.ebookZoom(
     enabled: Boolean,
-    vertical: Boolean = false,
+    verticalList: LazyListState? = null,
     taps: EbookTaps? = null,
     onEdgeSwipe: (Float) -> Unit
 ): Modifier {
     if (!enabled) return this
+    val vertical = verticalList != null
     val swipe by rememberUpdatedState(onEdgeSwipe)
     var scale by remember { mutableStateOf(1f) }
     var translation by remember { mutableStateOf(Offset.Zero) }
     val scope = rememberCoroutineScope()
     val gesture = remember(scope, taps?.settings) { CenterTapGesture(scope) }
     DisposableEffect(gesture) { onDispose { gesture.cancel() } }
+    // Removing a pointer node on the first scroll delta cancels LazyColumn's active drag.
+    // Reset the transform in place and keep the gesture chain stable until up.
+    var animation by remember { mutableStateOf<Job?>(null) }
+    LaunchedEffect(verticalList) {
+        if (verticalList == null) return@LaunchedEffect
+        snapshotFlow { verticalList.isScrollInProgress }.collect { scrolling ->
+            if (scrolling) {
+                animation?.cancel()
+                gesture.cancel()
+                scale = 1f
+                translation = Offset.Zero
+            }
+        }
+    }
     return clipToBounds().pointerInput(vertical, taps, gesture) {
-        var animation: Job? = null
         awaitEachGesture {
             val down = awaitFirstDown(requireUnconsumed = false, pass = PointerEventPass.Initial)
             animation?.cancel()

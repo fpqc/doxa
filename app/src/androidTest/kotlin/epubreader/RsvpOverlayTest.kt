@@ -1,8 +1,10 @@
 package io.github.fpqc.doxa.epubreader
 
 import androidx.compose.foundation.layout.*
-import androidx.compose.foundation.rememberScrollState
-import androidx.compose.foundation.verticalScroll
+import androidx.compose.foundation.lazy.LazyColumn
+import androidx.compose.foundation.lazy.LazyListState
+import androidx.compose.foundation.lazy.rememberLazyListState
+import io.github.fpqc.doxa.paginatedreader.verticalEbookZoom
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
@@ -38,7 +40,7 @@ class RsvpOverlayTest {
     @Test fun detachedWindowKeepsWordAndDockFixedWhileBrowsing() {
         val context = InstrumentationRegistry.getInstrumentation().targetContext
         lateinit var session: RsvpSession
-        lateinit var scroll: androidx.compose.foundation.ScrollState
+        lateinit var scroll: LazyListState
         var closed = false
         lateinit var pages: RsvpPages
         ui.setContent {
@@ -53,10 +55,11 @@ class RsvpOverlayTest {
                     session.open(Fixture, null, 0)
                     onDispose { session.dispose() }
                 }
-                scroll = rememberScrollState()
+                scroll = rememberLazyListState()
                 Box(Modifier.fillMaxSize().testTag("reader")) {
-                    Text("The paper in this book came from an old mill. ".repeat(300),
-                        Modifier.fillMaxSize().verticalScroll(scroll))
+                    LazyColumn(state = scroll, modifier = Modifier.fillMaxSize().verticalEbookZoom(scroll)) {
+                        items(300) { Text("The paper in this book came from an old mill.") }
+                    }
                     Slider(0.2f, {}, Modifier.align(Alignment.BottomCenter).height(56.dp).testTag("book-slider"))
                     RsvpOverlay(session, MaterialTheme.colorScheme.surface, MaterialTheme.colorScheme.onSurface,
                         56.dp, pages::step) { closed = true }
@@ -87,7 +90,7 @@ class RsvpOverlayTest {
             swipe(Offset(center.x, height * .22f), Offset(center.x, height * .08f), 320)
         }
         ui.runOnIdle {
-            assertTrue(scroll.value > 0)
+            assertTrue(scroll.firstVisibleItemIndex > 0)
             assertEquals(0, session.currentWordIndex)
         }
         assertEquals(dock, play.fetchSemanticsNode().boundsInRoot)
