@@ -4,11 +4,13 @@ import android.icu.text.BreakIterator
 import androidx.activity.compose.BackHandler
 import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.animation.core.tween
+import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.background
 import androidx.compose.foundation.focusable
 import androidx.compose.foundation.gestures.awaitEachGesture
 import androidx.compose.foundation.gestures.awaitFirstDown
+import androidx.compose.foundation.gestures.detectTapGestures
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.selection.toggleable
@@ -30,15 +32,20 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.compositeOver
 import androidx.compose.ui.graphics.drawscope.withTransform
 import androidx.compose.ui.graphics.vector.ImageVector
+import androidx.compose.ui.hapticfeedback.HapticFeedbackType
 import androidx.compose.ui.input.key.Key
 import androidx.compose.ui.input.key.KeyEventType
 import androidx.compose.ui.input.key.key
 import androidx.compose.ui.input.key.onPreviewKeyEvent
 import androidx.compose.ui.input.key.type
+import androidx.compose.ui.input.pointer.PointerEventPass
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.input.pointer.positionChange
 import androidx.compose.ui.layout.LayoutCoordinates
 import androidx.compose.ui.layout.onGloballyPositioned
+import androidx.compose.ui.layout.onSizeChanged
+import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.ui.platform.LocalHapticFeedback
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.contentDescription
@@ -49,6 +56,7 @@ import androidx.compose.ui.text.*
 import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
+import androidx.compose.ui.unit.IntOffset
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.lifecycle.Lifecycle
@@ -141,16 +149,124 @@ internal fun RsvpOverlay(
         color = bg.copy(alpha = scrimAlpha),
         contentColor = fg
     ) {
-        BoxWithConstraints(
-            Modifier.statusBarsPadding().navigationBarsPadding().displayCutoutPadding()
-        ) {
+        BoxWithConstraints(Modifier.fillMaxSize()) {
+            val density = LocalDensity.current
+            val haptics = LocalHapticFeedback.current
+            val safeInsets = WindowInsets.safeDrawing
+            val topSafePx = safeInsets.getTop(density).toFloat()
+            val bottomSafePx = safeInsets.getBottom(density).toFloat()
+            val containerHeightPx = with(density) { maxHeight.toPx() }
             val dockLimit = maxHeight * 0.46f
-            Column(Modifier.fillMaxSize(), horizontalAlignment = Alignment.CenterHorizontally) {
+            val dockGapPx = with(density) { 16.dp.toPx() }
+            var headerHeightPx by remember { mutableIntStateOf(0) }
+            var dockHeightPx by remember { mutableIntStateOf(0) }
+            val minHeaderY = topSafePx
+            val maxHeaderY = (containerHeightPx - bottomSafePx - dockHeightPx - headerHeightPx - dockGapPx)
+                .coerceAtLeast(minHeaderY)
+            val travelPx = (maxHeaderY - minHeaderY).coerceAtLeast(0f)
+            var isDraggingHeader by remember(session) { mutableStateOf(false) }
+            var headerOffsetPx by remember(session) {
+                mutableFloatStateOf(minHeaderY + session.settings.headerVerticalFraction * travelPx)
+            }
+            val effectiveHeaderY = if (isDraggingHeader) {
+                headerOffsetPx.coerceIn(minHeaderY, maxHeaderY)
+            } else {
+                minHeaderY + session.settings.headerVerticalFraction.coerceIn(0f, 1f) * travelPx
+            }
+            val latestSession by rememberUpdatedState(session)
+            val latestHaptics by rememberUpdatedState(haptics)
+            val latestMinY by rememberUpdatedState(minHeaderY)
+            val latestMaxY by rememberUpdatedState(maxHeaderY)
+            val latestEffectiveHeaderY by rememberUpdatedState(effectiveHeaderY)
+            val headerBg = if (transparency > 0f || isDraggingHeader) {
+                bg.copy(alpha = maxOf(0.78f, scrimAlpha))
+            } else Color.Transparent
+
+            // Layer 1: full-screen stage so top-of-screen words above the header stay tappable.
+            Box(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
+                when {
+                    session.isLoading -> Column(horizontalAlignment = Alignment.CenterHorizontally) {
+                        CircularProgressIndicator(color = fg)
+                        Text(stringResource(R.string.rsvp_loading), Modifier.padding(12.dp))
+                    }
+                    session.isEmptyBook -> RsvpMessage(
+                        R.string.rsvp_empty_book, R.string.rsvp_close, onClose
+                    )
+                    session.isLoadFailed -> RsvpMessage(
+                        R.string.rsvp_load_failed, R.string.rsvp_retry
+                    ) { session.retryOpen() }
+                    session.isAtBookEnd -> RsvpMessage(
+                        R.string.rsvp_book_finished, R.string.rsvp_restart_chapter
+                    ) { session.seekInCurrentSpine(0f) }
+                    else -> RsvpWordStage(
+                        session, fg, red, guide, bg, transparency, isRightToLeftPagination,
+                        onFlipPageWhenPaused, hitTestBackgroundWord
+                    )
+                }
+            }
+
+            // Layer 2: press-and-hold anywhere on the header bar to reposition vertically.
+            Surface(
+                modifier = Modifier
+                    .align(Alignment.TopCenter)
+                    .offset { IntOffset(0, effectiveHeaderY.roundToInt()) }
+                    .windowInsetsPadding(WindowInsets.displayCutout.only(WindowInsetsSides.Horizontal))
+                    .fillMaxWidth()
+                    .onSizeChanged { headerHeightPx = it.height }
+                    .pointerInput(Unit) {
+                        detectTapGestures {}
+                    }
+                    .pointerInput(Unit) {
+                        awaitEachGesture {
+                            val down = awaitFirstDown(requireUnconsumed = false, pass = PointerEventPass.Initial)
+                            val releasedOrMoved = withTimeoutOrNull(viewConfiguration.longPressTimeoutMillis) {
+                                while (true) {
+                                    val event = awaitPointerEvent(PointerEventPass.Initial)
+                                    val change = event.changes.firstOrNull { it.id == down.id }
+                                        ?: return@withTimeoutOrNull true
+                                    if (!change.pressed) return@withTimeoutOrNull true
+                                    if ((change.position - down.position).getDistance() > viewConfiguration.touchSlop) {
+                                        return@withTimeoutOrNull true
+                                    }
+                                }
+                                @Suppress("UNREACHABLE_CODE") true
+                            }
+                            if (releasedOrMoved == true) return@awaitEachGesture
+                            isDraggingHeader = true
+                            var currentY = latestEffectiveHeaderY
+                            headerOffsetPx = currentY
+                            latestHaptics.performHapticFeedback(HapticFeedbackType.LongPress)
+                            try {
+                                while (true) {
+                                    val event = awaitPointerEvent(PointerEventPass.Initial)
+                                    val change = event.changes.firstOrNull { it.id == down.id } ?: break
+                                    change.consume()
+                                    if (!change.pressed) break
+                                    currentY = (currentY + change.positionChange().y).coerceIn(latestMinY, latestMaxY)
+                                    headerOffsetPx = currentY
+                                }
+                            } finally {
+                                if (isDraggingHeader) {
+                                    isDraggingHeader = false
+                                    val span = (latestMaxY - latestMinY).coerceAtLeast(1f)
+                                    val fraction = if (latestMaxY > latestMinY) {
+                                        ((headerOffsetPx - latestMinY) / span).coerceIn(0f, 1f)
+                                    } else 0f
+                                    latestSession.updateSettings { it.copy(headerVerticalFraction = fraction) }
+                                }
+                            }
+                        }
+                    },
+                shape = if (transparency > 0f || isDraggingHeader) RoundedCornerShape(16.dp) else RoundedCornerShape(0.dp),
+                color = headerBg,
+                contentColor = fg,
+                border = if (isDraggingHeader) BorderStroke(1.5.dp, red.copy(alpha = 0.85f)) else null
+            ) {
                 RsvpHeader(
                     session, reduceMotion,
                     showReadAloud = canStartReadAloud && ready,
                     onContinueWithReadAloud = onContinueWithReadAloud,
-                    headerBg = if (transparency > 0f) bg.copy(alpha = maxOf(0.78f, scrimAlpha)) else Color.Transparent,
+                    headerBg = Color.Transparent,
                     onClose = { if (!session.isClosing) onClose() }
                 ) {
                     if (!session.isClosing) {
@@ -158,37 +274,26 @@ internal fun RsvpOverlay(
                         sheet = true
                     }
                 }
-                Box(Modifier.fillMaxWidth().weight(1f), contentAlignment = Alignment.Center) {
-                    when {
-                        session.isLoading -> Column(horizontalAlignment = Alignment.CenterHorizontally) {
-                            CircularProgressIndicator(color = fg)
-                            Text(stringResource(R.string.rsvp_loading), Modifier.padding(12.dp))
-                        }
-                        session.isEmptyBook -> RsvpMessage(
-                            R.string.rsvp_empty_book, R.string.rsvp_close, onClose
-                        )
-                        session.isLoadFailed -> RsvpMessage(
-                            R.string.rsvp_load_failed, R.string.rsvp_retry
-                        ) { session.retryOpen() }
-                        session.isAtBookEnd -> RsvpMessage(
-                            R.string.rsvp_book_finished, R.string.rsvp_restart_chapter
-                        ) { session.seekInCurrentSpine(0f) }
-                        else -> RsvpWordStage(
-                            session, fg, red, guide, bg, transparency, isRightToLeftPagination,
-                            onFlipPageWhenPaused, hitTestBackgroundWord
-                        )
-                    }
-                }
-                if (ready) {
-                    Surface(
-                        modifier = Modifier.padding(horizontal = 12.dp, vertical = 8.dp)
-                            .widthIn(max = 460.dp).fillMaxWidth().heightIn(max = dockLimit),
-                        shape = RoundedCornerShape(28.dp),
-                        color = dockColor,
-                        contentColor = fg
-                    ) {
-                        RsvpDock(session)
-                    }
+            }
+
+            // Layer 3: floating bottom dock (absorbs taps on its padding so they don't seek behind it).
+            if (ready) {
+                Surface(
+                    modifier = Modifier
+                        .align(Alignment.BottomCenter)
+                        .navigationBarsPadding()
+                        .windowInsetsPadding(WindowInsets.displayCutout.only(WindowInsetsSides.Horizontal))
+                        .padding(horizontal = 12.dp, vertical = 8.dp)
+                        .widthIn(max = 460.dp)
+                        .fillMaxWidth()
+                        .heightIn(max = dockLimit)
+                        .onSizeChanged { dockHeightPx = it.height }
+                        .pointerInput(Unit) { detectTapGestures {} },
+                    shape = RoundedCornerShape(28.dp),
+                    color = dockColor,
+                    contentColor = fg
+                ) {
+                    RsvpDock(session)
                 }
             }
         }

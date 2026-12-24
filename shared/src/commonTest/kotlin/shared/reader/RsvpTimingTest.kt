@@ -64,19 +64,26 @@ class RsvpTimingTest {
         assertEquals(0.25f, defaults.backgroundTransparency)
         assertFalse(defaults.keepControlsVisible)
         assertTrue(defaults.trackWordInBackground)
+        assertEquals(0f, defaults.headerVerticalFraction)
 
         assertEquals(0f, RsvpSettings(backgroundTransparency = -0.5f).normalized().backgroundTransparency)
         assertEquals(1f, RsvpSettings(backgroundTransparency = 2f).normalized().backgroundTransparency)
         assertEquals(0.25f, RsvpSettings(backgroundTransparency = Float.NaN).normalized().backgroundTransparency)
 
+        assertEquals(0f, RsvpSettings(headerVerticalFraction = -0.5f).normalized().headerVerticalFraction)
+        assertEquals(1f, RsvpSettings(headerVerticalFraction = 1.5f).normalized().headerVerticalFraction)
+        assertEquals(0f, RsvpSettings(headerVerticalFraction = Float.NaN).normalized().headerVerticalFraction)
+
         val preserved = RsvpSettings(
             backgroundTransparency = 0.45f,
             keepControlsVisible = true,
             trackWordInBackground = false,
+            headerVerticalFraction = 0.35f,
         ).normalized()
         assertEquals(0.45f, preserved.backgroundTransparency)
         assertTrue(preserved.keepControlsVisible)
         assertFalse(preserved.trackWordInBackground)
+        assertEquals(0.35f, preserved.headerVerticalFraction)
     }
 
     @Test

@@ -16,6 +16,7 @@ data class RsvpSettings(
     val backgroundTransparency: Float = DEFAULT_BACKGROUND_TRANSPARENCY,
     val keepControlsVisible: Boolean = false,
     val trackWordInBackground: Boolean = true,
+    val headerVerticalFraction: Float = DEFAULT_HEADER_VERTICAL_FRACTION,
 ) {
     val effectiveTargetWpm: Int
         get() = maxOf(wpm.coerceIn(MIN_WPM, MAX_WPM), rampTargetWpm.coerceIn(MIN_WPM, MAX_WPM))
@@ -29,6 +30,11 @@ data class RsvpSettings(
             DEFAULT_BACKGROUND_TRANSPARENCY
         } else {
             backgroundTransparency.coerceIn(MIN_BACKGROUND_TRANSPARENCY, MAX_BACKGROUND_TRANSPARENCY)
+        },
+        headerVerticalFraction = if (headerVerticalFraction.isNaN()) {
+            DEFAULT_HEADER_VERTICAL_FRACTION
+        } else {
+            headerVerticalFraction.coerceIn(MIN_HEADER_VERTICAL_FRACTION, MAX_HEADER_VERTICAL_FRACTION)
         },
     )
 
@@ -46,6 +52,9 @@ data class RsvpSettings(
         const val MIN_BACKGROUND_TRANSPARENCY = 0f
         const val MAX_BACKGROUND_TRANSPARENCY = 1f
         const val DEFAULT_BACKGROUND_TRANSPARENCY = 0.25f
+        const val MIN_HEADER_VERTICAL_FRACTION = 0f
+        const val MAX_HEADER_VERTICAL_FRACTION = 1f
+        const val DEFAULT_HEADER_VERTICAL_FRACTION = 0f
     }
 }
 

@@ -27,6 +27,7 @@ class RsvpPreferencesTest {
         assertEquals(0.25f, loaded.backgroundTransparency, 0f)
         assertEquals(false, loaded.keepControlsVisible)
         assertEquals(true, loaded.trackWordInBackground)
+        assertEquals(0f, loaded.headerVerticalFraction, 0f)
     }
 
     @Test fun roundTrip() {
@@ -43,6 +44,7 @@ class RsvpPreferencesTest {
             backgroundTransparency = 0.6f,
             keepControlsVisible = true,
             trackWordInBackground = false,
+            headerVerticalFraction = 0.4f,
         )
         saveRsvpSettings(context, settings)
         assertEquals(settings, loadRsvpSettings(context))
@@ -78,5 +80,14 @@ class RsvpPreferencesTest {
 
         prefs.edit { putFloat("rsvp_background_transparency", Float.NaN) }
         assertEquals(0.25f, loadRsvpSettings(context).backgroundTransparency, 0f)
+
+        prefs.edit { putFloat("rsvp_header_vertical_fraction", -0.5f) }
+        assertEquals(0f, loadRsvpSettings(context).headerVerticalFraction, 0f)
+
+        prefs.edit { putFloat("rsvp_header_vertical_fraction", 1.5f) }
+        assertEquals(1f, loadRsvpSettings(context).headerVerticalFraction, 0f)
+
+        prefs.edit { putFloat("rsvp_header_vertical_fraction", Float.NaN) }
+        assertEquals(0f, loadRsvpSettings(context).headerVerticalFraction, 0f)
     }
 }

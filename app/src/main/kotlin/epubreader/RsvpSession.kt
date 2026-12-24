@@ -159,7 +159,10 @@ internal class RsvpSession(
             return
         }
         if (currentWord == null) return
-        val gen = generation
+        launchPlaybackLoop(source, generation)
+    }
+
+    private fun launchPlaybackLoop(source: RsvpSpineProvider, gen: Int) {
         isPlaying = true
         val job = scope.launch(start = CoroutineStart.LAZY) {
             try {
@@ -285,7 +288,14 @@ internal class RsvpSession(
         val source = provider ?: return null
         if (!isOpen || isClosing || isLoading || isLoadFailed) return null
         if (!continuePlaying && isPlaying) return null
-        if (continuePlaying && isPlaying) pause()
+        val seamlessResume = continuePlaying && isPlaying
+        if (seamlessResume) {
+            // Clear playbackJob before cancel so the old loop's finally leaves isPlaying true.
+            val oldPlayback = playbackJob
+            playbackJob = null
+            oldPlayback?.cancel()
+            isFixationBeat = false
+        }
         playAfterSeek = continuePlaying
         openJob?.cancel()
         val gen = generation
@@ -315,10 +325,15 @@ internal class RsvpSession(
                 if (currentCoroutineContext()[Job] == openJob) openJob = null
                 if (playAfterSeek) {
                     playAfterSeek = false
-                    play()
+                    if (isPlaying) {
+                        if (!isAtBookEnd && currentWord != null) launchPlaybackLoop(source, gen) else isPlaying = false
+                    } else {
+                        play()
+                    }
                 }
             } else {
                 playAfterSeek = false
+                if (seamlessResume) isPlaying = false
                 if (currentCoroutineContext()[Job] == openJob) openJob = null
             }
         }

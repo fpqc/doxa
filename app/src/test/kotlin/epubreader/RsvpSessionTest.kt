@@ -439,6 +439,38 @@ class RsvpSessionTest {
         reader.dispose()
     }
 
+    @Test fun seekToAnchorWithContinuePlayingKeepsIsPlayingTrueDuringSeek() = runTest {
+        val gate = CompletableDeferred<Unit>()
+        val base = FakeProvider("Alpha beta", "Second page words")
+        val delayed = object : RsvpSpineProvider by base {
+            override suspend fun loadSpine(spineIndex: Int): RsvpSpineLoadResult {
+                if (spineIndex == 1) gate.await()
+                return base.loadSpine(spineIndex)
+            }
+        }
+        val reader = session(RsvpSettings(wpm = 300, smartPunctuationPause = false))
+        reader.open(delayed, null, 0)
+        runCurrent()
+        reader.play()
+        assertTrue(reader.isPlaying)
+
+        val seek = reader.seekToAnchor(Locator(1, 4, 20), 1, continuePlaying = true)
+        runCurrent()
+        assertTrue(reader.isPlaying)
+
+        gate.complete(Unit)
+        seek?.join()
+        runCurrent()
+        assertEquals(1, reader.currentSpineIndex)
+        assertEquals("Second", reader.currentWord?.text)
+        assertTrue(reader.isPlaying)
+
+        advanceTimeBy(200)
+        runCurrent()
+        assertEquals("page", reader.currentWord?.text)
+        reader.dispose()
+    }
+
     private fun TestScope.session(
         settings: RsvpSettings = RsvpSettings(),
         persist: (RsvpSettings) -> Unit = {},
