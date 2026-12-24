@@ -487,6 +487,7 @@ class TtsController(context: Context) : Player.Listener {
                 sessionEndedByStop = sessionEndedByStop,
                 currentWordSourceCfi = if (isPlaybackActive) currentWordSourceCfi else null,
                 currentWordStartOffset = if (isPlaybackActive) currentWordStartOffset else -1,
+                currentWordEndOffset = if (isPlaybackActive) customState.getInt("currentWordEndOffset", -1) else -1,
                 sessionFinished = sessionFinished,
                 // Monotonic chapter-completion event. A layout bundle that predates the field
                 // keeps the last value instead of falling back to 0, so a watcher cannot see

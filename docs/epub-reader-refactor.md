@@ -7,6 +7,8 @@
 
 - Android session and paginator adapter passed 18 session tests, including cancellation, seek and resume, source boundaries and end of book.
 
+- Read Aloud defaults to an orange word over its original yellow band. Voice and speech controls the setting. Only exact single-word device ranges qualify. Replacement speech, missing timing and authored narration retain the original paint path. DirectLocalTtsPlayerTest and SharedPlaybackFragmentTest passed (26 tests).
+
 ## Compose Content experiment
 
 See the [integration and validation tracker](compose-content.md) for the Agent δ viewport, renderer revision and remaining work.

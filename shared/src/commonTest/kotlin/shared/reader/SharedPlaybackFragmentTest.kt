@@ -19,6 +19,21 @@ import kotlin.test.assertTrue
  * be a regression in a read-aloud feature that has nothing to do with parity.
  */
 class SharedPlaybackFragmentTest {
+    @Test
+    fun wordPaintClipsInsideTheUnchangedBand() {
+        val band = fragment()
+        val focused = band.withWord("/6/4", 108, 114)
+        val painted = AnnotatedString("abcdef").withPlaybackFragmentBackground(
+            focused, "/6/4", 110, 6, Color.Yellow
+        )
+        assertEquals(listOf(Color.Yellow, SharedPlaybackFragment.wordColor), painted.spanStyles.map { it.item.background })
+        assertEquals(listOf(0 to 6, 0 to 4), painted.spanStyles.map { it.start to it.end })
+        assertEquals(band, focused.copy(word = null))
+        assertEquals(band, band.withWord("/6/8", 108, 114))
+        assertEquals(band, band.withWord("/6/4", 148, 151))
+        assertEquals(band, band.withWord("/6/4", 110, 110))
+    }
+
 
     private fun fragment(cfi: String? = "/6/4", start: Int = 100, length: Int = 50) =
         SharedPlaybackFragment.ofLength(cfi, start, length)

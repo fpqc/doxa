@@ -34,6 +34,11 @@ internal fun ReaderPlaybackSettings(apply: (Float, Float) -> Unit) {
             sync = it
             saveReadAloudSync(context, it)
         }
+        var highlightWords by remember { mutableStateOf(loadWordHighlight(context)) }
+        ReaderPreferenceSwitch(R.string.tts_highlight_word, highlightWords) {
+            highlightWords = it
+            saveWordHighlight(context, it)
+        }
         Text(stringResource(R.string.tts_controller_size))
         SingleChoiceSegmentedButtonRow(Modifier.fillMaxWidth()) {
             ReaderTtsOverlaySize.entries.forEachIndexed { index, option ->

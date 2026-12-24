@@ -270,6 +270,7 @@ class TtsPlaybackManager(
         val sessionEndedByStop: Boolean = false,
         val currentWordSourceCfi: String? = null,
         val currentWordStartOffset: Int = -1,
+        val currentWordEndOffset: Int = -1,
         val sessionFinished: Boolean = false,
         /**
          * Monotonic event counter: advances once per chapter that finished naturally.
@@ -886,6 +887,7 @@ class TtsPlaybackManager(
                 startOffsetInSource = targetChunk.startOffsetInSource,
                 currentWordSourceCfi = null,
                 currentWordStartOffset = -1,
+                currentWordEndOffset = -1,
                 sessionFinished = false
             ) }
             val waitGeneration = currentPlaybackGeneration()
@@ -981,6 +983,7 @@ class TtsPlaybackManager(
                 startOffsetInSource = targetChunk.startOffsetInSource,
                 currentWordSourceCfi = null,
                 currentWordStartOffset = -1,
+                currentWordEndOffset = -1,
                 sessionFinished = false
             ) }
             wordTrackingJob?.cancel()
@@ -1014,6 +1017,7 @@ class TtsPlaybackManager(
             startOffsetInSource = targetChunk.startOffsetInSource,
             currentWordSourceCfi = null,
             currentWordStartOffset = -1,
+            currentWordEndOffset = -1,
             sessionFinished = false
         ) }
 
@@ -1164,6 +1168,7 @@ class TtsPlaybackManager(
             sourceCfi = chunk.sourceCfi,
             startOffsetInSource = chunk.startOffsetInSource,
             currentWordSourceCfi = chunk.sourceCfi,
+            currentWordEndOffset = -1,
             currentWordStartOffset = resolveLocalTtsSourceOffset(
                 chunk.startOffsetInSource, spokenOffset, 0, chunk.spokenText.ifBlank { chunk.text } == chunk.text,
             ),
@@ -1293,6 +1298,7 @@ class TtsPlaybackManager(
     override fun onRangeStart(utterance: LocalTtsUtterance, start: Int, end: Int) {
         scope.launch(Dispatchers.Main) {
             if (!isPlaybackGenerationActive(utterance.generation) || currentTtsMode != TtsMode.BASE) return@launch
+            if (utterance.chunkIndex != _ttsState.value.currentChunkIndex) return@launch
             val chunk = textChunks.getOrNull(utterance.chunkIndex) ?: return@launch
             localLatestRangeOffset = (utterance.spokenStartOffset + start)
                 .coerceIn(0, chunk.spokenText.ifBlank { chunk.text }.length)
@@ -1304,7 +1310,11 @@ class TtsPlaybackManager(
             )
             _ttsState.update { it.copy(
                 currentWordSourceCfi = chunk.sourceCfi,
-                currentWordStartOffset = sourceOffset
+                currentWordStartOffset = sourceOffset,
+                currentWordEndOffset = localWordEnd(
+                    chunk.startOffsetInSource, utterance.spokenStartOffset, start, end,
+                    chunk.text, chunk.spokenText
+                )
             ) }
         }
     }
@@ -1357,6 +1367,7 @@ class TtsPlaybackManager(
             isPlaying = false,
             currentWordSourceCfi = null,
             currentWordStartOffset = -1,
+            currentWordEndOffset = -1,
             sessionFinished = true,
             completionRequest = if (it.sessionFinished) it.completionRequest else ReaderSpeechRequests.current(),
             completionCount = nextTtsCompletionCount(it.completionCount, it.sessionFinished)
@@ -1908,6 +1919,7 @@ class TtsPlaybackManager(
             bookProgressPercent = calculateBookProgressPercent(safeChunkIndex),
             currentWordSourceCfi = null,
             currentWordStartOffset = -1,
+            currentWordEndOffset = -1,
             sessionFinished = true,
             completionRequest = if (it.sessionFinished) it.completionRequest else ReaderSpeechRequests.current(),
             completionCount = nextTtsCompletionCount(it.completionCount, it.sessionFinished)
@@ -2371,6 +2383,7 @@ class TtsPlaybackManager(
             startOffsetInSource = chunk.startOffsetInSource,
             currentWordSourceCfi = null,
             currentWordStartOffset = -1,
+            currentWordEndOffset = -1,
             sessionFinished = false
         ) }
 
@@ -2412,6 +2425,7 @@ class TtsPlaybackManager(
             startOffsetInSource = chunk.startOffsetInSource,
             currentWordSourceCfi = null,
             currentWordStartOffset = -1,
+            currentWordEndOffset = -1,
             sessionFinished = false
         ) }
 
@@ -2455,7 +2469,8 @@ class TtsPlaybackManager(
             wordTrackingJob?.cancel()
             nextState = nextState.copy(
                 currentWordSourceCfi = null,
-                currentWordStartOffset = -1
+                currentWordStartOffset = -1,
+                currentWordEndOffset = -1
             )
 
             val currentChunkIndex = currentChunkIndexFromPlayer()
@@ -2528,6 +2543,7 @@ class TtsPlaybackManager(
                 isLoading = nextState.isLoading,
                 currentWordSourceCfi = nextState.currentWordSourceCfi,
                 currentWordStartOffset = nextState.currentWordStartOffset,
+                currentWordEndOffset = nextState.currentWordEndOffset,
                 currentChunkIndex = nextState.currentChunkIndex,
                 totalChunks = nextState.totalChunks,
                 bookProgressPercent = nextState.bookProgressPercent,
@@ -2914,7 +2930,8 @@ class TtsPlaybackManager(
                     if (_ttsState.value.currentWordStartOffset != currentWordOffset || _ttsState.value.currentWordSourceCfi != sourceCfi) {
                         _ttsState.update { it.copy(
                             currentWordSourceCfi = sourceCfi,
-                            currentWordStartOffset = currentWordOffset
+                            currentWordStartOffset = currentWordOffset,
+                            currentWordEndOffset = -1
                         ) }
                     }
                 }
@@ -3210,6 +3227,7 @@ class TtsPlaybackManager(
             putBoolean("sessionEndedByStop", state.sessionEndedByStop)
             putString("currentWordSourceCfi", state.currentWordSourceCfi)
             putInt("currentWordStartOffset", state.currentWordStartOffset)
+            putInt("currentWordEndOffset", state.currentWordEndOffset)
             putBoolean("sessionFinished", state.sessionFinished)
             putBoolean("bookStream", state.bookStream)
             if (state.bookStream) putString("streamText", state.currentText)

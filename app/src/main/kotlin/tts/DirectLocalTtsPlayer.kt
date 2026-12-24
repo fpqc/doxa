@@ -50,6 +50,18 @@ internal fun resolveLocalTtsSourceOffset(
     return sourceStartOffset + spokenStartOffset.coerceAtLeast(0) + rangeStart.coerceAtLeast(0)
 }
 
+// Only a verbatim utterance has an exact UTF-16 mapping into the displayed text.
+internal fun localWordEnd(
+    source: Int, resume: Int, start: Int, end: Int, text: String, spoken: String
+): Int {
+    if (source < 0 || resume !in 0..text.length || start < 0 || end <= start) return -1
+    if (end > text.length - resume || spoken.ifBlank { text } != text) return -1
+    // Some engines report the entire utterance. Keep the passage color for a phrase.
+    val range = text.substring(resume + start, resume + end)
+    if (range.isBlank() || range.any { it.isWhitespace() }) return -1
+    return source + resume + end
+}
+
 interface DirectLocalTtsListener {
     fun onReady(generation: Int, chunkIndex: Int)
     fun onStart(utterance: LocalTtsUtterance)

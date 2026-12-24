@@ -316,6 +316,13 @@ private fun verticalOverlayRects(
         for (rect in layout.rectsForRange(fragmentRange.first, fragmentRange.last + 1)) {
             out.add(rect to ttsHighlightColor)
         }
+        sharedPlaybackFragmentRangeInBlock(
+            ttsHighlightInfo?.word, block.cfi, block.startCharOffsetInSource, block.content.length
+        )?.let { word ->
+            for (rect in layout.rectsForRange(word.first, word.last + 1)) {
+                out.add(rect to SharedPlaybackFragment.wordColor)
+            }
+        }
     }
     for ((highlightId, ranges) in highlightRanges) {
         val highlight = highlightById[highlightId] ?: continue

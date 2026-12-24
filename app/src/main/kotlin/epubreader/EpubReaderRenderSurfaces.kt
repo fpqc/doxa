@@ -131,6 +131,7 @@ internal fun EpubRenderState.EpubReaderRenderSurfaces(
      * a second one: arbitration stops one engine when the other starts, so there is never more than
      * one live position, and the band inherits read-aloud's paint-only, never-tappable semantics.
      */
+    highlightWords: Boolean = false,
     mediaOverlayFragment: SharedPlaybackFragment? = null,
     currentEpubJumpLocatorFn: () -> SharedReaderLocator?,
     paginatedJumpLocatorForPageFn: (Int, Locator?, Int?, Boolean) -> SharedReaderLocator?,
@@ -247,11 +248,15 @@ internal fun EpubRenderState.EpubReaderRenderSurfaces(
     // The one live playback band, shared by every surface below. A media overlay wins when it has
     // one, because it is the engine that is actually playing — read-aloud was stopped when it
     // started and its last chunk is history, not a position.
-    val activePlaybackFragment = mediaOverlayFragment ?: SharedPlaybackFragment.ofLength(
+    val speechBand = SharedPlaybackFragment.ofLength(
         blockCfi = ttsState.sourceCfi,
         startAbs = ttsState.startOffsetInSource,
         length = ttsState.currentText?.length ?: 0
     ).takeIf { ttsState.currentText != null && ttsState.sourceCfi != null && ttsState.startOffsetInSource != -1 }
+
+    val activePlaybackFragment = mediaOverlayFragment ?: if (highlightWords) {
+        speechBand?.withWord(ttsState.currentWordSourceCfi, ttsState.currentWordStartOffset, ttsState.currentWordEndOffset)
+    } else speechBand
 
                 when (currentRenderMode) {
                     RenderMode.VERTICAL_SCROLL -> {

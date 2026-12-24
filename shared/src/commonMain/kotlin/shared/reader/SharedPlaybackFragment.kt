@@ -27,6 +27,7 @@ data class SharedPlaybackFragment(
     val blockCfi: String?,
     val startAbs: Int,
     val endAbs: Int,
+    val word: SharedPlaybackFragment? = null,
 ) {
     /** The chunk's own length, before it is clipped to any one block. */
     val length: Int get() = (endAbs - startAbs).coerceAtLeast(0)
@@ -34,7 +35,15 @@ data class SharedPlaybackFragment(
     /** True when the fragment covers no text at all and must not be painted. */
     val isEmpty: Boolean get() = endAbs <= startAbs
 
+    /** Keep the speech band and its navigation coordinates unchanged. */
+    fun withWord(cfi: String?, start: Int, end: Int): SharedPlaybackFragment {
+        if (!matchesBlock(cfi) || start < startAbs || end <= start || end > endAbs) return this
+        return copy(word = SharedPlaybackFragment(cfi, start, end))
+    }
+
     companion object {
+        val wordColor = Color(0xBDFF8700)
+
         /**
          * Builds a fragment from a start offset and a text length, the shape Android's TTS state
          * carries (`startOffsetInSource` + the chunk text). An empty or negative length yields an
@@ -133,5 +142,8 @@ fun AnnotatedString.withPlaybackFragmentBackground(
             start = range.first,
             end = range.last + 1
         )
+        sharedPlaybackFragmentRangeInBlock(fragment?.word, blockCfi, blockStartAbs, blockLength)?.let {
+            addStyle(SpanStyle(background = SharedPlaybackFragment.wordColor), it.first, it.last + 1)
+        }
     }
 }

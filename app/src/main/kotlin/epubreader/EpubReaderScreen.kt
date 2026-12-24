@@ -690,6 +690,11 @@ internal fun EpubReaderHost(
     var pendingTtsLocateRequest by remember { mutableStateOf(false) }
     var pendingTtsLocateReason by remember { mutableStateOf<String?>(null) }
     var hasQueuedInitialTtsLocate by remember(epubBook.title) { mutableStateOf(false) }
+    var highlightWords by remember(context) { mutableStateOf(loadWordHighlight(context)) }
+    androidx.lifecycle.compose.LifecycleResumeEffect(context) {
+        highlightWords = loadWordHighlight(context)
+        onPauseOrDispose { }
+    }
     var syncSpeechOnTurn by remember(context, bookId) { mutableStateOf(loadReadAloudSync(context)) }
     var speechView by rememberSaveable(bookId) { mutableStateOf(SpeechViewport.Attached) }
 
@@ -2953,6 +2958,8 @@ internal fun EpubReaderHost(
             isProUser = isProUser,
             currentChapterInPaginatedMode = { currentChapterInPaginatedMode },
             ttsState = ttsState,
+            highlightWords = highlightWords && isActiveReaderTtsForCurrentBook() &&
+                !mediaOverlayPlaybackState.hasBook && !ttsState.sessionFinished && !ttsState.sessionEndedByStop,
             mediaOverlayFragment = mediaOverlayProjection?.fragment,
             currentEpubJumpLocatorFn = ::currentEpubJumpLocator,
             paginatedJumpLocatorForPageFn = ::paginatedJumpLocatorForPage,

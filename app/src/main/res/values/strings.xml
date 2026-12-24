@@ -942,6 +942,7 @@
     <string name="menu_change_reading_mode">Change Reading Mode</string>
     <string name="menu_right_to_left_pagination">Paginated (right-to-left)</string>
     <string name="menu_auto_scroll">Auto Scroll</string>
+    <string name="tts_highlight_word">Highlight current word</string>
     <string name="menu_perception_lines">Perception Lines</string>
     <string name="menu_perception_lines_desc">Two guide rails that rest the eye between fixes</string>
     <string name="perception_lines_show">Show lines</string>

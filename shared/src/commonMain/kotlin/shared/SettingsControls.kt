@@ -97,6 +97,7 @@ internal val settingsControls = mapOf(
         SharedText("app_theme_create_title", "Create App Theme"),
     ),
     VOICE_SPEECH to listOf(
+        SharedText("tts_highlight_word", "Highlight current word"),
         SharedText("tts_speech_rate", "Speech rate"),
         SharedText("tts_pitch", "Pitch"),
         SharedText("tts_sync_pages", "Sync"),

@@ -1399,3 +1399,12 @@ fun FormatSlider(
         }
     }
 }
+
+internal fun loadWordHighlight(context: Context) =
+    context.getSharedPreferences(SETTINGS_PREFS_NAME, Context.MODE_PRIVATE)
+        .getBoolean("read_aloud_word_highlight", true)
+
+internal fun saveWordHighlight(context: Context, enabled: Boolean) {
+    context.getSharedPreferences(SETTINGS_PREFS_NAME, Context.MODE_PRIVATE)
+        .edit { putBoolean("read_aloud_word_highlight", enabled) }
+}

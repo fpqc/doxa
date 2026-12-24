@@ -5,6 +5,16 @@ import org.junit.Assert.assertNull
 import org.junit.Test
 
 class DirectLocalTtsPlayerTest {
+    @Test
+    fun wordEndRequiresExactResumedRange() {
+        assertEquals(109, localWordEnd(100, 4, 1, 5, "zero word", ""))
+        assertEquals(-1, localWordEnd(100, 4, 1, 6, "zero word", ""))
+        assertEquals(-1, localWordEnd(100, 4, 1, 1, "zero word", ""))
+        assertEquals(-1, localWordEnd(100, 4, 1, 5, "zero word", "zero edit"))
+        assertEquals(-1, localWordEnd(100, 0, 0, 9, "zero word", "zero word"))
+        assertEquals(-1, localWordEnd(-1, 0, 0, 4, "word", "word"))
+    }
+
 
     @Test
     fun `utterance id round trips generation chunk and resume offset`() {
