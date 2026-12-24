@@ -45,7 +45,7 @@ class ReaderControlTest {
         val context = androidx.test.platform.app.InstrumentationRegistry.getInstrumentation().targetContext
         val pages = mapOf(
             SharedSettingsDestination.READER_SCREEN to R.string.reader_brightness_system,
-            SharedSettingsDestination.SPEED_READ to R.string.rsvp_detach,
+            SharedSettingsDestination.SPEED_READ to R.string.rsvp_page_dim,
             SharedSettingsDestination.READER_MODE to R.string.menu_reading_mode_vertical,
             SharedSettingsDestination.GESTURES to R.string.menu_tap_to_turn_pages,
             SharedSettingsDestination.VISUAL_OPTIONS to R.string.visual_options_screen_orientation,

@@ -1467,7 +1467,7 @@ fun TtsOverlayControls(
 }
 
 @Composable
-private fun CompactPlayerSizeButtons(
+internal fun CompactPlayerSizeButtons(
     size: ReaderTtsOverlaySize,
     onOverlaySizeChange: (ReaderTtsOverlaySize) -> Unit,
 ) {

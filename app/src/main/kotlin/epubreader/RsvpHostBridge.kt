@@ -29,29 +29,3 @@ internal fun resolveRsvpLaunchAnchor(
     val locator = secondLocator ?: firstLocator ?: lastKnownLocator
     return locator to (locator?.chapterIndex ?: paginator?.findChapterIndexForPage(firstPage) ?: currentChapterIndex)
 }
-
-internal suspend fun syncReaderAfterRsvpClose(
-    locator: Locator?,
-    isNativeVerticalMode: Boolean,
-    currentPaginator: () -> BookPaginator?,
-    expectedPaginator: BookPaginator?,
-    scrollPaginatedToJumpPage: suspend (Int, Locator?) -> Boolean,
-    requestVerticalScroll: (Locator) -> Unit,
-    saveResolvedPosition: suspend (Locator) -> Unit,
-): Boolean {
-    if (locator == null || expectedPaginator == null || currentPaginator() !== expectedPaginator) return false
-    if (isNativeVerticalMode) {
-        requestVerticalScroll(locator)
-        if (currentPaginator() !== expectedPaginator) return false
-        saveResolvedPosition(locator)
-        return true
-    }
-    val page = expectedPaginator.findStablePageForLocator(locator)
-        ?: expectedPaginator.findStableSpineStartPage(locator.chapterIndex)
-        ?: return false
-    if (currentPaginator() !== expectedPaginator) return false
-    val landed = scrollPaginatedToJumpPage(page, locator)
-    if (!landed || currentPaginator() !== expectedPaginator) return false
-    saveResolvedPosition(locator)
-    return true
-}

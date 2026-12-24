@@ -62,8 +62,6 @@ class RsvpTimingTest {
     fun pageDimDefaultsAndNormalization() {
         val defaults = RsvpSettings()
         assertEquals(0.25f, defaults.pageDim)
-        assertFalse(defaults.keepControlsVisible)
-        assertFalse(defaults.detached)
 
         assertEquals(0f, RsvpSettings(pageDim = -0.5f).normalized().pageDim)
         assertEquals(1f, RsvpSettings(pageDim = 2f).normalized().pageDim)
@@ -71,12 +69,8 @@ class RsvpTimingTest {
 
         val preserved = RsvpSettings(
             pageDim = 0.45f,
-            keepControlsVisible = true,
-            detached = true,
         ).normalized()
         assertEquals(0.45f, preserved.pageDim)
-        assertTrue(preserved.keepControlsVisible)
-        assertTrue(preserved.detached)
     }
 
     @Test

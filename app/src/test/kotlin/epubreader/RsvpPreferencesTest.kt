@@ -24,9 +24,8 @@ class RsvpPreferencesTest {
     @Test fun wordHighlightDefaultsOnAndStaysIndependentOfSpeedRead() {
         assertEquals(true, loadWordHighlight(context))
         saveWordHighlight(context, false)
-        saveRsvpSettings(context, RsvpSettings(detached = true, pageDim = 0.65f))
+        saveRsvpSettings(context, RsvpSettings(pageDim = 0.65f))
         assertEquals(false, loadWordHighlight(context))
-        assertEquals(true, loadRsvpSettings(context).detached)
         assertEquals(0.65f, loadRsvpSettings(context).pageDim, 0f)
     }
 
@@ -34,8 +33,6 @@ class RsvpPreferencesTest {
         val loaded = loadRsvpSettings(context)
         assertEquals(RsvpSettings(), loaded)
         assertEquals(0.25f, loaded.pageDim, 0f)
-        assertEquals(false, loaded.keepControlsVisible)
-        assertEquals(false, loaded.detached)
     }
 
     @Test fun roundTrip() {
@@ -50,8 +47,6 @@ class RsvpPreferencesTest {
             darkFocusBackdrop = true,
             fontMode = RsvpFontMode.READER_SERIF,
             pageDim = 0.6f,
-            keepControlsVisible = true,
-            detached = true,
         )
         saveRsvpSettings(context, settings)
         assertEquals(settings, loadRsvpSettings(context))

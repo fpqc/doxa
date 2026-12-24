@@ -40,6 +40,8 @@ import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.LifecycleEventObserver
 import androidx.lifecycle.compose.LocalLifecycleOwner
 import io.github.fpqc.doxa.R
+import io.github.fpqc.doxa.tts.ReaderTtsOverlaySize
+import androidx.compose.ui.res.painterResource
 import io.github.fpqc.doxa.shared.reader.RsvpDisplayStyle
 import io.github.fpqc.doxa.shared.reader.RsvpFontMode
 import io.github.fpqc.doxa.shared.reader.RsvpSettings
@@ -69,27 +71,7 @@ internal fun RsvpOverlay(
     val bg = if (focus) Color.Black else readerBackground
     val fg = if (focus) Color.White else readerText
     val accent = if (bg.luminance() < 0.4f) Color(0xFFEF5350) else Color(0xFFD32F2F)
-    val header: @Composable () -> Unit = {
-        Row(Modifier.fillMaxWidth().padding(horizontal = 4.dp), verticalAlignment = Alignment.CenterVertically) {
-            RsvpIcon(Icons.Default.Close, R.string.rsvp_close) { if (!session.isClosing) onClose() }
-            Column(Modifier.weight(1f).padding(end = 6.dp)) {
-                Text(session.chapterTitle?.takeIf { it.isNotBlank() } ?: stringResource(R.string.menu_rsvp_speed_read),
-                    style = MaterialTheme.typography.titleSmall, maxLines = 1, overflow = TextOverflow.Ellipsis)
-                RsvpBookProgress(session)
-            }
-            val mode = session.settings.displayStyle
-            FilledTonalButton(onClick = {
-                session.setDisplayStyle(if (mode == RsvpDisplayStyle.LETTER_LOCK) RsvpDisplayStyle.NORMAL
-                    else RsvpDisplayStyle.LETTER_LOCK)
-            }, contentPadding = PaddingValues(horizontal = 14.dp)) {
-                Text(stringResource(mode.label), style = MaterialTheme.typography.labelLarge)
-            }
-            RsvpIcon(Icons.Default.Settings, R.string.rsvp_settings) {
-                session.pause()
-                sheet = true
-            }
-        }
-    }
+    var size by remember(session) { mutableStateOf(ReaderTtsOverlaySize.LARGE) }
     val stage: @Composable () -> Unit = {
         CompositionLocalProvider(LocalContentColor provides fg) {
             when {
@@ -106,43 +88,34 @@ internal fun RsvpOverlay(
     val ready = session.currentWord != null && !session.isClosing
     val border = BorderStroke(1.dp, colors.outlineVariant.copy(alpha = 0.8f))
     BackHandler(!sheet && !session.isClosing, onClose)
-    if (session.settings.detached) {
-        // Leave exposed page areas and the book slider in the reader's hit test path.
-        BoxWithConstraints(
-            Modifier.fillMaxSize().zIndex(100f).padding(bottom = sliderInset)
-                .background(Color.Black.copy(alpha = session.settings.pageDim)).statusBarsPadding()
-        ) {
-            val compact = maxHeight < 420.dp
-            val dockLimit = if (compact) maxHeight * 0.38f else minOf(194.dp, maxHeight * 0.38f)
-            val band = minOf((session.settings.fontSizeSp * 1.6f + 54).dp, maxHeight * 0.26f)
-            Surface(Modifier.align(Alignment.TopCenter), shape = RoundedCornerShape(16.dp),
-                color = colors.surfaceContainerHigh.copy(alpha = 0.94f), content = header)
-            // Reserve the same dock footprint throughout playback, including seeks and loading.
-            Box(Modifier.fillMaxSize().padding(top = 48.dp, bottom = dockLimit + 12.dp),
-                contentAlignment = Alignment.Center) {
-                Box(Modifier.fillMaxWidth().height(band).background(bg.copy(alpha = 0.8f)),
-                    contentAlignment = Alignment.Center) { stage() }
-            }
-            if (ready) {
-                Surface(
-                    Modifier.align(Alignment.BottomCenter).padding(horizontal = 12.dp, vertical = 6.dp)
-                        .widthIn(max = 460.dp).fillMaxWidth().heightIn(max = dockLimit),
-                    shape = RoundedCornerShape(28.dp), color = colors.surfaceContainerHigh.copy(alpha = 0.96f),
-                    border = border
-                ) { RsvpDock(session, onPageStep, compact) }
-            }
+    BoxWithConstraints(
+        Modifier.fillMaxSize().zIndex(100f).padding(bottom = sliderInset)
+            .background(Color.Black.copy(alpha = session.settings.pageDim)).statusBarsPadding()
+    ) {
+        // Keep fixation at the same screen coordinate when the controls change size.
+        val dockLimit = minOf(196.dp, maxHeight * 0.42f)
+        val band = minOf((session.settings.fontSizeSp * 1.6f + 54).dp, maxHeight * 0.26f)
+        Box(Modifier.fillMaxSize().padding(bottom = dockLimit),
+            contentAlignment = Alignment.Center) {
+            Box(Modifier.fillMaxWidth().height(band).background(bg.copy(alpha = 0.8f)),
+                contentAlignment = Alignment.Center) { stage() }
         }
-    } else {
-        Box(Modifier.fillMaxSize().zIndex(100f).padding(bottom = sliderInset)
-            .background(Color.Black.copy(alpha = 0.25f)), contentAlignment = Alignment.Center) {
-            Surface(Modifier.padding(12.dp).widthIn(max = 560.dp).fillMaxWidth(),
-                shape = RoundedCornerShape(28.dp), color = colors.surfaceContainerHigh, border = border) {
-                Column(Modifier.padding(8.dp), horizontalAlignment = Alignment.CenterHorizontally) {
-                    header()
-                    Box(Modifier.fillMaxWidth().heightIn(max = 200.dp).fillMaxHeight(0.36f)
-                        .background(bg, RoundedCornerShape(20.dp)), contentAlignment = Alignment.Center) { stage() }
-                    if (ready) RsvpDock(session, onPageStep)
-                }
+        val shown = if (ready) size else ReaderTtsOverlaySize.LARGE
+        val micro = shown == ReaderTtsOverlaySize.SMALL
+        Surface(
+            Modifier.align(if (micro) Alignment.BottomEnd else Alignment.BottomCenter)
+                .padding(horizontal = 12.dp, vertical = 6.dp)
+                .widthIn(max = 560.dp).heightIn(max = dockLimit)
+                .then(if (micro) Modifier else Modifier.fillMaxWidth()),
+            shape = RoundedCornerShape(28.dp), color = colors.surfaceContainerHigh, border = border
+        ) {
+            if (shown == ReaderTtsOverlaySize.LARGE) {
+                RsvpDock(session, onPageStep, ready, { size = it }, {
+                    session.pause()
+                    sheet = true
+                }, onClose)
+            } else {
+                CompactRsvpDock(session, shown) { size = it }
             }
         }
     }
@@ -255,16 +228,6 @@ private val RsvpDisplayStyle.label: Int
     }
 
 @Composable
-private fun RsvpBookProgress(session: RsvpSession) {
-    val percent by remember(session) {
-        derivedStateOf {
-            session.bookProgress?.takeIf { it.isFinite() }?.let { (it.coerceIn(0f, 1f) * 100).roundToInt() }
-        }
-    }
-    percent?.let { Digits("$it%") }
-}
-
-@Composable
 private fun Digits(value: String, style: TextStyle = MaterialTheme.typography.labelMedium) {
     Text(value, style = style.copy(fontFeatureSettings = "tnum"), maxLines = 1)
 }
@@ -277,22 +240,37 @@ private fun RsvpIcon(icon: ImageVector, label: Int, action: () -> Unit) {
 }
 
 @Composable
-private fun RsvpDock(session: RsvpSession, onPageStep: (Int) -> Unit, compact: Boolean = false) {
-    val playing = session.isPlaying
-    val expanded = session.settings.detached || !playing || session.settings.keepControlsVisible
+private fun RsvpDock(
+    session: RsvpSession,
+    onPageStep: (Int) -> Unit,
+    ready: Boolean,
+    resize: (ReaderTtsOverlaySize) -> Unit,
+    settings: () -> Unit,
+    close: () -> Unit,
+) {
     Column(
-        Modifier.verticalScroll(rememberScrollState()).padding(horizontal = 16.dp, vertical = 10.dp),
+        Modifier.verticalScroll(rememberScrollState()).padding(horizontal = 12.dp, vertical = 8.dp),
         horizontalAlignment = Alignment.CenterHorizontally
     ) {
-        if (compact) RsvpTransport(session, onPageStep)
-        RsvpSpeed(session, playing, expanded)
-        if (!expanded) {
-            Text(
-                stringResource(R.string.rsvp_tap_to_pause),
-                style = MaterialTheme.typography.labelMedium,
-                modifier = Modifier.alpha(0.72f)
-            )
-        } else {
+        Row(verticalAlignment = Alignment.CenterVertically) {
+            Column(Modifier.weight(1f).padding(start = 8.dp)) { RsvpSpeed(session) }
+            IconButton(settings, Modifier.size(36.dp)) {
+                Icon(Icons.Default.Settings, stringResource(R.string.rsvp_settings), Modifier.size(18.dp))
+            }
+            if (ready) {
+                IconButton({ resize(ReaderTtsOverlaySize.MEDIUM) }, Modifier.size(36.dp)) {
+                    Icon(Icons.Default.KeyboardArrowDown, stringResource(R.string.rsvp_mini), Modifier.size(16.dp))
+                }
+                IconButton({ resize(ReaderTtsOverlaySize.SMALL) }, Modifier.size(36.dp)) {
+                    Icon(Icons.Default.KeyboardArrowRight, stringResource(R.string.rsvp_micro), Modifier.size(16.dp))
+                }
+            }
+            IconButton(close, Modifier.size(40.dp)) {
+                Icon(Icons.Default.Close, stringResource(R.string.rsvp_close), Modifier.size(18.dp),
+                    tint = MaterialTheme.colorScheme.error)
+            }
+        }
+        if (ready) {
             Row(verticalAlignment = Alignment.CenterVertically) {
                 RsvpIcon(Icons.Default.Remove, R.string.rsvp_decrease_speed) { session.adjustWpm(-25) }
                 WpmSlider(session.rampState.displayWpm(), R.string.rsvp_speed_wpm, Modifier.weight(1f)) {
@@ -300,8 +278,46 @@ private fun RsvpDock(session: RsvpSession, onPageStep: (Int) -> Unit, compact: B
                 }
                 RsvpIcon(Icons.Default.Add, R.string.rsvp_increase_speed) { session.adjustWpm(25) }
             }
-            if (!compact) RsvpTransport(session, onPageStep)
+            RsvpTransport(session, onPageStep)
         }
+    }
+}
+
+@Composable
+private fun CompactRsvpDock(
+    session: RsvpSession,
+    size: ReaderTtsOverlaySize,
+    resize: (ReaderTtsOverlaySize) -> Unit,
+) {
+    val mini = size == ReaderTtsOverlaySize.MEDIUM
+    Row(Modifier.heightIn(min = 64.dp).padding(8.dp), verticalAlignment = Alignment.CenterVertically) {
+        if (mini) {
+            Column(Modifier.weight(1f).padding(horizontal = 10.dp)) {
+                Text(session.chapterTitle?.takeIf { it.isNotBlank() } ?: stringResource(R.string.menu_rsvp_speed_read),
+                    style = MaterialTheme.typography.labelLarge, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                Digits(stringResource(R.string.rsvp_wpm_value, session.rampState.displayWpm()),
+                    MaterialTheme.typography.labelSmall)
+            }
+            IconButton({ session.jumpSection(false) }, Modifier.size(40.dp)) {
+                Icon(Icons.Default.SkipPrevious, stringResource(R.string.rsvp_prev_chapter))
+            }
+        }
+        val primary = MaterialTheme.colorScheme.primary
+        IconButton(session::togglePlayPause) {
+            Box(Modifier.size(if (mini) 44.dp else 36.dp)
+                .background(primary.copy(alpha = 0.2f), androidx.compose.foundation.shape.CircleShape),
+                contentAlignment = Alignment.Center) {
+                Icon(painterResource(if (session.isPlaying) R.drawable.pause else R.drawable.play),
+                    stringResource(if (session.isPlaying) R.string.rsvp_pause else R.string.rsvp_play),
+                    Modifier.size(if (mini) 22.dp else 20.dp), tint = primary)
+            }
+        }
+        if (mini) {
+            IconButton({ session.jumpSection(true) }, Modifier.size(40.dp)) {
+                Icon(Icons.Default.SkipNext, stringResource(R.string.rsvp_next_chapter))
+            }
+        }
+        CompactPlayerSizeButtons(size, resize)
     }
 }
 
@@ -328,36 +344,21 @@ private fun RsvpTransport(session: RsvpSession, onPageStep: (Int) -> Unit) {
 }
 
 @Composable
-private fun RsvpSpeed(session: RsvpSession, playing: Boolean, expanded: Boolean) {
+private fun RsvpSpeed(session: RsvpSession) {
     val ramp = session.rampState
     val increasing = ramp.enabled && ramp.targetWpm > ramp.startWpm
-    Row(
-        verticalAlignment = Alignment.CenterVertically,
-        horizontalArrangement = Arrangement.spacedBy(8.dp)
-    ) {
-        Digits(
-            stringResource(R.string.rsvp_wpm_value, ramp.displayWpm()),
-            if (playing) MaterialTheme.typography.titleMedium else MaterialTheme.typography.titleLarge
-        )
+    Row(verticalAlignment = Alignment.CenterVertically) {
+        Digits(stringResource(R.string.rsvp_wpm_value, ramp.displayWpm()), MaterialTheme.typography.titleMedium)
         if (increasing) {
-            Box(
-                Modifier.background(LocalContentColor.current.copy(alpha = 0.09f), RoundedCornerShape(50))
-                    .padding(horizontal = 10.dp, vertical = 4.dp)
-            ) {
-                Digits(stringResource(R.string.rsvp_ramp_badge, ramp.targetWpm))
-            }
-            if (expanded) {
-                TextButton(onClick = { session.resetRamp() }) {
-                    Text(stringResource(R.string.rsvp_ramp_reset), color = LocalContentColor.current)
-                }
+            TextButton(onClick = session::resetRamp, contentPadding = PaddingValues(horizontal = 4.dp)) {
+                Text(stringResource(R.string.rsvp_ramp_reset))
             }
         }
     }
     if (increasing) {
-        LinearProgressIndicator(
-            progress = { session.rampState.rampProgress() },
-            modifier = Modifier.fillMaxWidth().padding(top = 4.dp).height(2.dp)
-        )
+        Digits(stringResource(R.string.rsvp_ramp_badge, ramp.targetWpm))
+        LinearProgressIndicator(progress = { session.rampState.rampProgress() },
+            modifier = Modifier.fillMaxWidth().padding(top = 4.dp).height(2.dp))
     }
 }
 
@@ -408,15 +409,10 @@ private fun RsvpOptions(
 ) {
     Column(Modifier.fillMaxWidth().padding(horizontal = 22.dp, vertical = 12.dp),
         verticalArrangement = Arrangement.spacedBy(10.dp)) {
-        SettingSwitch(R.string.rsvp_detach, R.string.rsvp_detach_desc, settings.detached) { enabled ->
-            updateSettings { it.copy(detached = enabled) }
-        }
-        if (settings.detached) {
-            SettingLabel(R.string.rsvp_page_dim, "${(settings.pageDim * 100).roundToInt()}%")
-            val label = stringResource(R.string.rsvp_page_dim)
-            ReaderMinimalSlider(settings.pageDim, { dim -> updateSettings { it.copy(pageDim = dim) } },
-                valueRange = 0f..1f, modifier = Modifier.semantics { contentDescription = label })
-        }
+        SettingLabel(R.string.rsvp_page_dim, "${(settings.pageDim * 100).roundToInt()}%")
+        val label = stringResource(R.string.rsvp_page_dim)
+        ReaderMinimalSlider(settings.pageDim, { dim -> updateSettings { it.copy(pageDim = dim) } },
+            valueRange = 0f..1f, modifier = Modifier.semantics { contentDescription = label })
         Text(stringResource(R.string.rsvp_display_style), style = MaterialTheme.typography.titleSmall)
         Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
             RsvpDisplayStyle.entries.forEach { mode ->
@@ -463,9 +459,6 @@ private fun RsvpOptions(
         SettingSwitch(
             R.string.rsvp_dark_focus, R.string.rsvp_dark_focus_desc, settings.darkFocusBackdrop
         ) { enabled -> updateSettings { it.copy(darkFocusBackdrop = enabled) } }
-        if (!settings.detached) SettingSwitch(
-            R.string.rsvp_keep_controls_visible, R.string.rsvp_keep_controls_visible_desc, settings.keepControlsVisible
-        ) { enabled -> updateSettings { it.copy(keepControlsVisible = enabled) } }
     }
 }
 

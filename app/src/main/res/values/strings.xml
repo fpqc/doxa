@@ -943,8 +943,8 @@
     <string name="menu_right_to_left_pagination">Paginated (right-to-left)</string>
     <string name="menu_auto_scroll">Auto Scroll</string>
     <string name="tts_highlight_word">Highlight current word</string>
-    <string name="rsvp_detach">Detach word window</string>
-    <string name="rsvp_detach_desc">Swipe the page behind the window. Closing keeps your browsing position.</string>
+    <string name="rsvp_mini">Show mini player</string>
+    <string name="rsvp_micro">Show micro player</string>
     <string name="rsvp_page_dim">Dim page</string>
     <string name="menu_rsvp_speed_read">Speed Read (RSVP)</string>
     <string name="rsvp_mode_letter_lock">Letter Lock</string>
@@ -971,8 +971,6 @@
     <string name="rsvp_smart_pause_desc">Slightly lengthen long words and pauses at commas and periods</string>
     <string name="rsvp_dark_focus">Dark focus backdrop</string>
     <string name="rsvp_dark_focus_desc">Use a high-contrast dark background while speed reading</string>
-    <string name="rsvp_keep_controls_visible">Always show bottom controls</string>
-    <string name="rsvp_keep_controls_visible_desc">Keep Play, speed slider, and skip buttons visible while playing</string>
     <string name="rsvp_tap_to_start">Tap word to start</string>
     <string name="rsvp_tap_to_pause">Tap word to pause</string>
     <string name="rsvp_loading">Preparing words…</string>

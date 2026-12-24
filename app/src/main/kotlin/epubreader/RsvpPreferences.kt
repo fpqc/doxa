@@ -16,8 +16,6 @@ private const val SMART_PAUSE = "rsvp_smart_pause"
 private const val DARK_FOCUS = "rsvp_dark_focus"
 private const val FONT_MODE = "rsvp_font_mode"
 private const val PAGE_DIM = "rsvp_page_dim"
-private const val KEEP_CONTROLS_VISIBLE = "rsvp_keep_controls_visible"
-private const val DETACHED = "rsvp_detached"
 
 internal fun loadRsvpSettings(context: Context): RsvpSettings {
     val prefs = context.getSharedPreferences(SETTINGS_PREFS_NAME, Context.MODE_PRIVATE)
@@ -35,8 +33,6 @@ internal fun loadRsvpSettings(context: Context): RsvpSettings {
         darkFocusBackdrop = prefs.getBoolean(DARK_FOCUS, defaults.darkFocusBackdrop),
         fontMode = RsvpFontMode.entries.firstOrNull { it.name == fontMode } ?: defaults.fontMode,
         pageDim = prefs.getFloat(PAGE_DIM, defaults.pageDim),
-        keepControlsVisible = prefs.getBoolean(KEEP_CONTROLS_VISIBLE, defaults.keepControlsVisible),
-        detached = prefs.getBoolean(DETACHED, defaults.detached),
     ).normalized()
 }
 
@@ -53,7 +49,5 @@ internal fun saveRsvpSettings(context: Context, settings: RsvpSettings) {
         putBoolean(DARK_FOCUS, normalized.darkFocusBackdrop)
         putString(FONT_MODE, normalized.fontMode.name)
         putFloat(PAGE_DIM, normalized.pageDim)
-        putBoolean(KEEP_CONTROLS_VISIBLE, normalized.keepControlsVisible)
-        putBoolean(DETACHED, normalized.detached)
     }
 }

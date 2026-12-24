@@ -4088,22 +4088,8 @@ internal fun EpubReaderHost(
                 if (rsvpPages != null) {
                     RsvpOverlay(rsvpSession, effectiveBg, effectiveText, searchInset.coerceAtLeast(bottomPadding),
                         onPageStep = rsvpPages::step) {
-                        scope.launch {
-                            rsvpSession.closeWithSync { locator ->
-                                if (rsvpSession.settings.detached) return@closeWithSync
-                                syncReaderAfterRsvpClose(
-                                    locator, isNativeVerticalMode, { paginator as? BookPaginator }, rsvpPaginator,
-                                    { page, loc ->
-                                        val spread = bookPageToSpread(page)
-                                        spread in 0 until paginatedPagerState.pageCount &&
-                                            scrollPaginatedToJumpPage(page, loc) && paginatedPagerState.currentPage == spread
-                                    },
-                                    { requestNativeVerticalLocatorScroll(it) },
-                                    { saveResolvedLocatorPosition(it, null) }
-                                )
-                            }
-                            rsvpPaginator = null
-                        }
+                        rsvpSession.dispose()
+                        rsvpPaginator = null
                     }
                 }
 

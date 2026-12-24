@@ -14,8 +14,6 @@ data class RsvpSettings(
     val darkFocusBackdrop: Boolean = false,
     val fontMode: RsvpFontMode = RsvpFontMode.MONOSPACE,
     val pageDim: Float = DEFAULT_PAGE_DIM,
-    val keepControlsVisible: Boolean = false,
-    val detached: Boolean = false,
 ) {
     val effectiveTargetWpm: Int
         get() = maxOf(wpm.coerceIn(MIN_WPM, MAX_WPM), rampTargetWpm.coerceIn(MIN_WPM, MAX_WPM))
