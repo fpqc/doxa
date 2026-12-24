@@ -15,6 +15,8 @@ private const val FONT_SIZE = "rsvp_font_size_sp"
 private const val SMART_PAUSE = "rsvp_smart_pause"
 private const val DARK_FOCUS = "rsvp_dark_focus"
 private const val FONT_MODE = "rsvp_font_mode"
+private const val BACKGROUND_TRANSPARENCY = "rsvp_background_transparency"
+private const val KEEP_CONTROLS_VISIBLE = "rsvp_keep_controls_visible"
 
 internal fun loadRsvpSettings(context: Context): RsvpSettings {
     val prefs = context.getSharedPreferences(SETTINGS_PREFS_NAME, Context.MODE_PRIVATE)
@@ -31,6 +33,8 @@ internal fun loadRsvpSettings(context: Context): RsvpSettings {
         smartPunctuationPause = prefs.getBoolean(SMART_PAUSE, defaults.smartPunctuationPause),
         darkFocusBackdrop = prefs.getBoolean(DARK_FOCUS, defaults.darkFocusBackdrop),
         fontMode = RsvpFontMode.entries.firstOrNull { it.name == fontMode } ?: defaults.fontMode,
+        backgroundTransparency = prefs.getFloat(BACKGROUND_TRANSPARENCY, defaults.backgroundTransparency),
+        keepControlsVisible = prefs.getBoolean(KEEP_CONTROLS_VISIBLE, defaults.keepControlsVisible),
     ).normalized()
 }
 
@@ -46,5 +50,7 @@ internal fun saveRsvpSettings(context: Context, settings: RsvpSettings) {
         putBoolean(SMART_PAUSE, normalized.smartPunctuationPause)
         putBoolean(DARK_FOCUS, normalized.darkFocusBackdrop)
         putString(FONT_MODE, normalized.fontMode.name)
+        putFloat(BACKGROUND_TRANSPARENCY, normalized.backgroundTransparency)
+        putBoolean(KEEP_CONTROLS_VISIBLE, normalized.keepControlsVisible)
     }
 }

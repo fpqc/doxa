@@ -59,6 +59,24 @@ class RsvpTimingTest {
     }
 
     @Test
+    fun backgroundTransparencyDefaultsAndNormalization() {
+        val defaults = RsvpSettings()
+        assertEquals(0f, defaults.backgroundTransparency)
+        assertFalse(defaults.keepControlsVisible)
+
+        assertEquals(0f, RsvpSettings(backgroundTransparency = -0.5f).normalized().backgroundTransparency)
+        assertEquals(1f, RsvpSettings(backgroundTransparency = 2f).normalized().backgroundTransparency)
+        assertEquals(0f, RsvpSettings(backgroundTransparency = Float.NaN).normalized().backgroundTransparency)
+
+        val preserved = RsvpSettings(
+            backgroundTransparency = 0.45f,
+            keepControlsVisible = true,
+        ).normalized()
+        assertEquals(0.45f, preserved.backgroundTransparency)
+        assertTrue(preserved.keepControlsVisible)
+    }
+
+    @Test
     fun fromSettingsClampsAndEnablesOnlyForAHigherTarget() {
         val ramp = RsvpRampState.fromSettings(
             RsvpSettings(wpm = 300, rampEnabled = true, rampTargetWpm = 600, rampDurationSeconds = 180)

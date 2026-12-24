@@ -13,6 +13,8 @@ data class RsvpSettings(
     val smartPunctuationPause: Boolean = true,
     val darkFocusBackdrop: Boolean = false,
     val fontMode: RsvpFontMode = RsvpFontMode.MONOSPACE,
+    val backgroundTransparency: Float = DEFAULT_BACKGROUND_TRANSPARENCY,
+    val keepControlsVisible: Boolean = false,
 ) {
     val effectiveTargetWpm: Int
         get() = maxOf(wpm.coerceIn(MIN_WPM, MAX_WPM), rampTargetWpm.coerceIn(MIN_WPM, MAX_WPM))
@@ -22,6 +24,11 @@ data class RsvpSettings(
         rampTargetWpm = rampTargetWpm.coerceIn(MIN_WPM, MAX_WPM),
         rampDurationSeconds = rampDurationSeconds.coerceIn(MIN_RAMP_DURATION_SEC, MAX_RAMP_DURATION_SEC),
         fontSizeSp = fontSizeSp.coerceIn(MIN_FONT_SIZE_SP, MAX_FONT_SIZE_SP),
+        backgroundTransparency = if (backgroundTransparency.isNaN()) {
+            DEFAULT_BACKGROUND_TRANSPARENCY
+        } else {
+            backgroundTransparency.coerceIn(MIN_BACKGROUND_TRANSPARENCY, MAX_BACKGROUND_TRANSPARENCY)
+        },
     )
 
     companion object {
@@ -35,6 +42,9 @@ data class RsvpSettings(
         const val MIN_FONT_SIZE_SP = 24f
         const val MAX_FONT_SIZE_SP = 68f
         const val DEFAULT_FONT_SIZE_SP = 42f
+        const val MIN_BACKGROUND_TRANSPARENCY = 0f
+        const val MAX_BACKGROUND_TRANSPARENCY = 1f
+        const val DEFAULT_BACKGROUND_TRANSPARENCY = 0f
     }
 }
 

@@ -23,7 +23,9 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.alpha
 import androidx.compose.ui.focus.FocusRequester
 import androidx.compose.ui.focus.focusRequester
+import androidx.compose.ui.geometry.CornerRadius
 import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.compositeOver
 import androidx.compose.ui.graphics.drawscope.withTransform
@@ -84,18 +86,25 @@ internal fun RsvpOverlay(
     val bg = if (focus) Color(0xFF141414) else readerBackground
     val fg = if (focus) Color(0xFFE6E6E6) else readerText
     val red = if (dark) Color(0xFFEF5350) else Color(0xFFD32F2F)
-    val guide = fg.copy(alpha = if (dark) 0.24f else 0.18f)
+    val transparency = session.settings.backgroundTransparency.coerceIn(0f, 1f)
+    val scrimAlpha = 1f - transparency
+    val guide = fg.copy(alpha = if (transparency > 0f) 0.42f else if (dark) 0.24f else 0.18f)
     val dock = fg.copy(alpha = if (dark) 0.08f else 0.05f).compositeOver(bg)
+    val dockColor = dock.copy(alpha = if (transparency > 0f) 0.90f else 1f)
     val ready = !session.isLoading && !session.isEmptyBook && !session.isLoadFailed &&
         !session.isAtBookEnd && session.currentWord != null
 
-    Surface(modifier.fillMaxSize().focusRequester(overlayFocus).focusable(), color = bg, contentColor = fg) {
+    Surface(modifier.fillMaxSize().focusRequester(overlayFocus).focusable(), color = bg.copy(alpha = scrimAlpha), contentColor = fg) {
         BoxWithConstraints(
             Modifier.statusBarsPadding().navigationBarsPadding().displayCutoutPadding()
         ) {
             val dockLimit = maxHeight * 0.46f
             Column(Modifier.fillMaxSize(), horizontalAlignment = Alignment.CenterHorizontally) {
-                RsvpHeader(session, reduceMotion, onClose = { if (!session.isClosing) onClose() }) {
+                RsvpHeader(
+                    session, reduceMotion,
+                    headerBg = if (transparency > 0f) bg.copy(alpha = maxOf(0.78f, scrimAlpha)) else Color.Transparent,
+                    onClose = { if (!session.isClosing) onClose() }
+                ) {
                     if (!session.isClosing) {
                         session.pause()
                         sheet = true
@@ -116,7 +125,7 @@ internal fun RsvpOverlay(
                         session.isAtBookEnd -> RsvpMessage(
                             R.string.rsvp_book_finished, R.string.rsvp_restart_chapter
                         ) { session.seekInCurrentSpine(0f) }
-                        else -> RsvpWordStage(session, fg, red, guide)
+                        else -> RsvpWordStage(session, fg, red, guide, bg, transparency)
                     }
                 }
                 if (ready) {
@@ -124,7 +133,7 @@ internal fun RsvpOverlay(
                         modifier = Modifier.padding(horizontal = 12.dp, vertical = 8.dp)
                             .widthIn(max = 460.dp).fillMaxWidth().heightIn(max = dockLimit),
                         shape = RoundedCornerShape(28.dp),
-                        color = dock,
+                        color = dockColor,
                         contentColor = fg
                     ) {
                         RsvpDock(session)
@@ -152,7 +161,7 @@ private val RsvpFontMode.family: FontFamily
     }
 
 @Composable
-private fun RsvpWordStage(session: RsvpSession, fg: Color, red: Color, guide: Color) {
+private fun RsvpWordStage(session: RsvpSession, fg: Color, red: Color, guide: Color, bg: Color, transparency: Float) {
     val measurer = rememberTextMeasurer(cacheSize = 0)
     val characters = remember { BreakIterator.getCharacterInstance() }
     val settings = session.settings
@@ -174,6 +183,23 @@ private fun RsvpWordStage(session: RsvpSession, fg: Color, red: Color, guide: Co
     ) {
         val halfBand = minOf(size.height / 2f - 1.dp.toPx(), style.fontSize.toPx() * 0.8f + 26.dp.toPx())
         if (halfBand <= 0f) return@Canvas
+        if (transparency > 0f) {
+            val bandAlpha = (0.84f * (1f - transparency * 0.55f)).coerceIn(0.32f, 0.88f)
+            if (locked) {
+                drawRect(
+                    bg.copy(alpha = bandAlpha),
+                    topLeft = Offset(0f, center.y - halfBand),
+                    size = Size(size.width, 2f * halfBand)
+                )
+            } else {
+                drawRoundRect(
+                    bg.copy(alpha = bandAlpha),
+                    topLeft = Offset(12.dp.toPx(), center.y - halfBand),
+                    size = Size((size.width - 24.dp.toPx()).coerceAtLeast(1f), 2f * halfBand),
+                    cornerRadius = CornerRadius(24.dp.toPx())
+                )
+            }
+        }
         if (locked) {
             val tick = minOf(24.dp.toPx(), halfBand * 0.4f)
             for (side in listOf(-1f, 1f)) {
@@ -243,14 +269,14 @@ private val RsvpDisplayStyle.label: Int
     }
 
 @Composable
-private fun RsvpHeader(session: RsvpSession, reduceMotion: Boolean, onClose: () -> Unit, settings: () -> Unit) {
+private fun RsvpHeader(session: RsvpSession, reduceMotion: Boolean, headerBg: Color, onClose: () -> Unit, settings: () -> Unit) {
     val opacity by animateFloatAsState(
-        if (session.isPlaying) 0.55f else 1f,
+        if (session.isPlaying && !session.settings.keepControlsVisible) 0.55f else 1f,
         animationSpec = tween(if (reduceMotion) 0 else 180),
         label = "RSVP controls"
     )
     Row(
-        Modifier.fillMaxWidth().alpha(opacity).padding(horizontal = 4.dp),
+        Modifier.fillMaxWidth().background(headerBg).alpha(opacity).padding(horizontal = 4.dp),
         verticalAlignment = Alignment.CenterVertically
     ) {
         RsvpIcon(Icons.Default.Close, R.string.rsvp_close, onClose)
@@ -307,12 +333,13 @@ private fun RsvpIcon(icon: ImageVector, label: Int, action: () -> Unit) {
 @Composable
 private fun RsvpDock(session: RsvpSession) {
     val playing = session.isPlaying
+    val expanded = !playing || session.settings.keepControlsVisible
     Column(
         Modifier.verticalScroll(rememberScrollState()).padding(horizontal = 16.dp, vertical = 10.dp),
         horizontalAlignment = Alignment.CenterHorizontally
     ) {
-        RsvpSpeed(session, playing)
-        if (playing) {
+        RsvpSpeed(session, playing, expanded)
+        if (!expanded) {
             LinearProgressIndicator(
                 progress = { session.chapterFraction() },
                 modifier = Modifier.fillMaxWidth().padding(vertical = 7.dp).height(3.dp),
@@ -340,8 +367,12 @@ private fun RsvpDock(session: RsvpSession) {
             ) {
                 RsvpIcon(Icons.Default.SkipPrevious, R.string.rsvp_prev_chapter) { session.jumpSpine(-1) }
                 RsvpIcon(SharedReaderIcons.FastRewind, R.string.rsvp_prev_sentence) { session.jumpSentence(false) }
-                FilledIconButton(onClick = { session.play() }, modifier = Modifier.size(56.dp)) {
-                    Icon(Icons.Default.PlayArrow, stringResource(R.string.rsvp_play), Modifier.size(24.dp))
+                FilledIconButton(onClick = { session.togglePlayPause() }, modifier = Modifier.size(56.dp)) {
+                    Icon(
+                        if (playing) Icons.Default.Pause else Icons.Default.PlayArrow,
+                        stringResource(if (playing) R.string.rsvp_pause else R.string.rsvp_play),
+                        Modifier.size(24.dp)
+                    )
                 }
                 RsvpIcon(SharedReaderIcons.FastForward, R.string.rsvp_next_sentence) { session.jumpSentence(true) }
                 RsvpIcon(Icons.Default.SkipNext, R.string.rsvp_next_chapter) { session.jumpSpine(1) }
@@ -351,7 +382,7 @@ private fun RsvpDock(session: RsvpSession) {
 }
 
 @Composable
-private fun RsvpSpeed(session: RsvpSession, playing: Boolean) {
+private fun RsvpSpeed(session: RsvpSession, playing: Boolean, expanded: Boolean) {
     val ramp = session.rampState
     val increasing = ramp.enabled && ramp.targetWpm > ramp.startWpm
     Row(
@@ -369,7 +400,7 @@ private fun RsvpSpeed(session: RsvpSession, playing: Boolean) {
             ) {
                 Digits(stringResource(R.string.rsvp_ramp_badge, ramp.targetWpm))
             }
-            if (!playing) {
+            if (expanded) {
                 TextButton(onClick = { session.resetRamp() }) {
                     Text(stringResource(R.string.rsvp_ramp_reset), color = LocalContentColor.current)
                 }
@@ -426,6 +457,7 @@ private fun RsvpSettingsSheet(session: RsvpSession, red: Color, dismiss: () -> U
     val settings = session.settings
     ModalBottomSheet(
         onDismissRequest = dismiss,
+        scrimColor = Color.Black.copy(alpha = if (settings.backgroundTransparency > 0f) 0.16f else 0.32f),
         sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true)
     ) {
         Column(
@@ -480,6 +512,27 @@ private fun RsvpSettingsSheet(session: RsvpSession, red: Color, dismiss: () -> U
             SettingSwitch(
                 R.string.rsvp_dark_focus, R.string.rsvp_dark_focus_desc, settings.darkFocusBackdrop
             ) { enabled -> session.updateSettings { it.copy(darkFocusBackdrop = enabled) } }
+            val transparencyPercent = (settings.backgroundTransparency * 100f).roundToInt()
+            val transparencyLabel = stringResource(R.string.rsvp_background_transparency)
+            SettingLabel(R.string.rsvp_background_transparency, "$transparencyPercent%")
+            Text(
+                stringResource(R.string.rsvp_background_transparency_desc),
+                style = MaterialTheme.typography.bodySmall,
+                color = MaterialTheme.colorScheme.onSurfaceVariant
+            )
+            Slider(
+                value = settings.backgroundTransparency,
+                onValueChange = { value ->
+                    val snapped = (value * 20f).roundToInt() / 20f
+                    session.updateSettings { it.copy(backgroundTransparency = snapped) }
+                },
+                valueRange = RsvpSettings.MIN_BACKGROUND_TRANSPARENCY..RsvpSettings.MAX_BACKGROUND_TRANSPARENCY,
+                steps = 19,
+                modifier = Modifier.semantics { contentDescription = transparencyLabel }
+            )
+            SettingSwitch(
+                R.string.rsvp_keep_controls_visible, R.string.rsvp_keep_controls_visible_desc, settings.keepControlsVisible
+            ) { enabled -> session.updateSettings { it.copy(keepControlsVisible = enabled) } }
         }
     }
 }

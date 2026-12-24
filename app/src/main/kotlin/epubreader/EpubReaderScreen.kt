@@ -4452,6 +4452,12 @@ internal fun EpubReaderHost(
                 }
 
                 if (rsvpSession.isOpen) {
+                    RsvpBackgroundFollowEffect(
+                        rsvpSession, isNativeVerticalMode, { paginator as? BookPaginator }, rsvpPaginator,
+                        { paginatedPagerState.currentPage }, { paginatedPagerState.pageCount }, ::bookPageToSpread,
+                        turnReaderPage, { page, target -> scrollPaginatedToJumpPage(page, target) },
+                        { requestNativeVerticalLocatorScroll(it) }
+                    )
                     RsvpOverlay(rsvpSession, effectiveBg, effectiveText, isDarkTheme, motionPolicy.reduceMotion,
                         onClose = {
                             scope.launch {

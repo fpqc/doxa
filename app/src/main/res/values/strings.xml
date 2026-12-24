@@ -967,6 +967,10 @@
     <string name="rsvp_smart_pause_desc">Slightly lengthen long words and pauses at commas and periods</string>
     <string name="rsvp_dark_focus">Dark focus backdrop</string>
     <string name="rsvp_dark_focus_desc">Use a high-contrast dark background while speed reading</string>
+    <string name="rsvp_background_transparency">Background transparency</string>
+    <string name="rsvp_background_transparency_desc">See pages turning behind the word as you read</string>
+    <string name="rsvp_keep_controls_visible">Always show bottom controls</string>
+    <string name="rsvp_keep_controls_visible_desc">Keep Play, speed slider, and skip buttons visible while playing</string>
     <string name="rsvp_tap_to_start">Tap word to start</string>
     <string name="rsvp_tap_to_pause">Tap word to pause</string>
     <string name="rsvp_loading">Preparing words…</string>

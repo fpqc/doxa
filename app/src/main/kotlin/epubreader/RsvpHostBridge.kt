@@ -1,8 +1,16 @@
 package io.github.fpqc.doxa.epubreader
 
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.rememberUpdatedState
+import androidx.compose.runtime.snapshotFlow
 import io.github.fpqc.doxa.paginatedreader.BookPaginator
 import io.github.fpqc.doxa.paginatedreader.Locator
 import io.github.fpqc.doxa.paginatedreader.readerSearchTextBlocks
+import kotlin.math.abs
+import kotlinx.coroutines.delay
+import kotlinx.coroutines.flow.conflate
 
 internal fun resolveRsvpLaunchAnchor(
     isNativeVerticalMode: Boolean,
@@ -54,4 +62,66 @@ internal suspend fun syncReaderAfterRsvpClose(
     if (!landed || currentPaginator() !== expectedPaginator) return false
     saveResolvedPosition(locator)
     return true
+}
+
+@Composable
+internal fun RsvpBackgroundFollowEffect(
+    session: RsvpSession,
+    isNativeVerticalMode: Boolean,
+    currentPaginator: () -> BookPaginator?,
+    expectedPaginator: BookPaginator?,
+    currentSpread: () -> Int,
+    spreadCount: () -> Int,
+    bookPageToSpread: (Int) -> Int,
+    turnReaderPage: suspend (Int, Boolean) -> Unit,
+    scrollPaginatedToJumpPage: suspend (Int, Locator?) -> Boolean,
+    requestVerticalScroll: (Locator) -> Unit,
+) {
+    val latestCurrentPaginator by rememberUpdatedState(currentPaginator)
+    val latestCurrentSpread by rememberUpdatedState(currentSpread)
+    val latestSpreadCount by rememberUpdatedState(spreadCount)
+    val latestBookPageToSpread by rememberUpdatedState(bookPageToSpread)
+    val latestTurnReaderPage by rememberUpdatedState(turnReaderPage)
+    val latestScrollPaginatedToJumpPage by rememberUpdatedState(scrollPaginatedToJumpPage)
+    val latestRequestVerticalScroll by rememberUpdatedState(requestVerticalScroll)
+
+    LaunchedEffect(
+        session,
+        session.isOpen,
+        session.isClosing,
+        session.settings.backgroundTransparency > 0f,
+        isNativeVerticalMode,
+        expectedPaginator,
+    ) {
+        if (!session.isOpen || session.isClosing || session.settings.backgroundTransparency <= 0f || expectedPaginator == null) {
+            return@LaunchedEffect
+        }
+        var lastVerticalKey: Pair<Int, Int>? = null
+        snapshotFlow { session.currentWord }.conflate().collect { word ->
+            if (word == null || session.isClosing || latestCurrentPaginator() !== expectedPaginator) return@collect
+            val locator = Locator(word.spineIndex, word.blockIndex, word.charOffset)
+            if (isNativeVerticalMode) {
+                val key = word.spineIndex to word.blockIndex
+                if (key != lastVerticalKey) {
+                    lastVerticalKey = key
+                    latestRequestVerticalScroll(locator)
+                    delay(450L)
+                }
+            } else {
+                val targetPage = expectedPaginator.findStablePageForLocator(locator) ?: return@collect
+                if (session.isClosing || latestCurrentPaginator() !== expectedPaginator) return@collect
+                val targetSpread = latestBookPageToSpread(targetPage)
+                val activeSpread = latestCurrentSpread()
+                val count = latestSpreadCount()
+                if (targetSpread in 0 until count && targetSpread != activeSpread) {
+                    if (abs(targetSpread - activeSpread) == 1) {
+                        latestTurnReaderPage(targetSpread, false)
+                    } else {
+                        latestScrollPaginatedToJumpPage(targetPage, locator)
+                    }
+                }
+                delay(250L)
+            }
+        }
+    }
 }
