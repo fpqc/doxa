@@ -267,6 +267,10 @@ class BookPaginator(
     @Volatile private var initialWorkScheduled = false
     internal var preparingPageCounts by mutableStateOf(true)
         private set
+    internal val hasFinalPageCounts: Boolean
+        get() = !isLoading && !preparingPageCounts && totalPageCount > 0 &&
+            finalizedChapterCounts.size == chapters.size
+
     internal val paginationProgress = PaginationProgress(chapters.map { it.plainTextCharacterCount() })
     private val countWrites = PageCountWrites(DurablePaginationCacheWriteScope) { updateAndSaveConfigurationCache() }
     private val measurement = PaginationMeasurement()
@@ -1954,6 +1958,25 @@ class BookPaginator(
     suspend fun resolveChapterPage(locator: Locator): Int? {
         val pages = ensureSpineItemPaginated(locator.chapterIndex) ?: return null
         return findPageInChapterForLocator(locator, pages)
+    }
+
+    /** Measured counts may be restored before the in-memory text index. */
+    internal suspend fun indexedTextPage(locator: Locator): Int? = withContext(Dispatchers.IO) {
+        val source = locator.chapterIndex
+        if (chapterTextRangeIndex[source] == null) ensureSpineItemPaginated(source)
+        val local = chapterTextRangeIndex[source]?.pageForTextPosition(locator)
+            ?: return@withContext findPageForLocator(locator)
+        chapterStartPageIndices[source]?.plus(local)
+    }
+
+    internal suspend fun firstTextOnPage(page: Int): Locator? = withContext(Dispatchers.IO) {
+        val source = findChapterIndexForPage(page) ?: return@withContext null
+        if (chapterPageNavigationIndex[source] == null) ensureSpineItemPaginated(source)
+        val start = chapterStartPageIndices[source] ?: return@withContext null
+        val entry = chapterPageNavigationIndex[source]?.getOrNull(page - start) ?: return@withContext null
+        val block = entry.firstTextBlockIndex ?: return@withContext null
+        if (entry.firstTextEndOffset <= entry.firstTextCharOffset) return@withContext null
+        Locator(source, block, entry.firstTextCharOffset)
     }
 
     suspend fun findPageForLocator(locator: Locator): Int? {

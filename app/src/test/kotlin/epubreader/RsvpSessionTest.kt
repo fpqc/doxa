@@ -13,6 +13,7 @@ import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.NonCancellable
 import kotlinx.coroutines.async
 import kotlinx.coroutines.delay
+import kotlinx.coroutines.launch
 import kotlinx.coroutines.test.StandardTestDispatcher
 import kotlinx.coroutines.test.TestScope
 import kotlinx.coroutines.test.advanceTimeBy
@@ -96,6 +97,45 @@ class RsvpSessionTest {
         jump(true, "Three")
         jump(false, "Two")
         reader.dispose()
+    }
+
+    @Test fun pageStepsUsePhysicalPagesAcrossSourcesAndSkipIllustrations() = runTest {
+        val reader = session()
+        val book = FakeProvider("One Two Three", "Four Five")
+        val starts = listOf(Locator(0, 4, 20), Locator(0, 4, 24), null, Locator(1, 4, 20))
+        val pages = RsvpPages(reader, starts.size, this, { at ->
+            when {
+                at.chapterIndex == 1 -> 3
+                at.charOffset >= 24 -> 1
+                else -> 0
+            }
+        }, { starts[it] })
+        reader.open(book, null, 0)
+        runCurrent()
+        val tracking = launch { pages.track() }
+        try {
+            runCurrent()
+            assertEquals(0, pages.page)
+            pages.step(1)
+            runCurrent()
+            assertEquals("Two", reader.currentWord?.text)
+            pages.goTo(3)
+            runCurrent()
+            assertEquals("Four", reader.currentWord?.text)
+            pages.step(-1)
+            runCurrent()
+            assertEquals("Two", reader.currentWord?.text)
+            pages.step(1)
+            runCurrent()
+            assertEquals("Four", reader.currentWord?.text)
+            pages.step(1)
+            runCurrent()
+            assertEquals("Four", reader.currentWord?.text)
+        } finally {
+            tracking.cancel()
+            pages.dispose()
+            reader.dispose()
+        }
     }
 
     @Test fun missingTocUsesReadableFilesInBothDirections() = runTest {

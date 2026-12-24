@@ -35,10 +35,15 @@ class RsvpOverlayTest {
         lateinit var session: RsvpSession
         lateinit var scroll: androidx.compose.foundation.ScrollState
         var closed = false
+        lateinit var pages: RsvpPages
         ui.setContent {
             MaterialTheme {
                 val scope = rememberCoroutineScope()
                 session = remember { RsvpSession(RsvpSettings(detached = true), {}, scope) }
+                pages = remember(session) {
+                    RsvpPages(session, 4, scope, { it.charOffset / 180 }, { Locator(0, 0, it * 180) })
+                }
+                LaunchedEffect(pages) { pages.track() }
                 DisposableEffect(session) {
                     session.open(Fixture, null, 0)
                     onDispose { session.dispose() }
@@ -49,7 +54,7 @@ class RsvpOverlayTest {
                         Modifier.fillMaxSize().verticalScroll(scroll))
                     Slider(0.2f, {}, Modifier.align(Alignment.BottomCenter).height(56.dp).testTag("book-slider"))
                     RsvpOverlay(session, MaterialTheme.colorScheme.surface, MaterialTheme.colorScheme.onSurface,
-                        56.dp) { closed = true }
+                        56.dp, pages::step) { closed = true }
                 }
             }
         }
@@ -72,6 +77,10 @@ class RsvpOverlayTest {
         ui.waitUntil(5000) { session.currentWordIndex == 60 }
         ui.onNodeWithContentDescription(context.getString(R.string.rsvp_prev_chapter)).performClick()
         ui.waitUntil(5000) { session.currentWordIndex == 0 }
+        ui.onNodeWithContentDescription(context.getString(R.string.rsvp_next_page)).performClick()
+        ui.waitUntil(5000) { session.currentWordIndex == 30 && pages.page == 1 }
+        ui.onNodeWithContentDescription(context.getString(R.string.rsvp_prev_page)).performClick()
+        ui.waitUntil(5000) { session.currentWordIndex == 0 && pages.page == 0 }
         play.performClick()
         ui.waitUntil(5000) { session.currentWordIndex > 0 }
         ui.onNodeWithContentDescription(context.getString(R.string.rsvp_pause)).performClick()

@@ -13,6 +13,8 @@
 
 - Outer Speed Read buttons now use the authored TOC with readable file fallback when no TOC exists. The debug build passed 162 automated tests. Pixel request #2382 lost its launcher precondition before instrumentation and is excluded. Pending owner testing, repeat the TOC fixture, investigate playback reports and review the attached and detached styling against Doxa controls.
 
+- RSVP requires measured pagination in both modes. Its page buttons skip illustration-only pages. The single book slider seeks physical pages, while long presses seek exact source words. Orange follows the cursor through the existing paint paths. The dock uses ReaderMinimalSlider and no chapter track. Debug build passed 163 targeted tests including immediate reverse after a seek.
+
 ## Compose Content experiment
 
 See the [integration and validation tracker](compose-content.md) for the Agent δ viewport, renderer revision and remaining work.

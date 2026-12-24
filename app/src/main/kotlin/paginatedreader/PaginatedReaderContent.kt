@@ -292,9 +292,13 @@ internal fun PaginatedReaderContent(
     val imageLoader = context.imageLoader
     val textMeasurer = rememberTextMeasurer()
     var activeSelection by remember { mutableStateOf<PaginatedSelection?>(null) }
+    val rsvp = io.github.fpqc.doxa.epubreader.LocalRsvpPages.current
     val handleWordPress: (PaginatedSelection?) -> Unit = { selection ->
         val chapter = selection?.let { onGetChapterIndex(it.startPageIndex) }
-        if (onSyncToChunk != null && selection != null && chapter != null) {
+        if (rsvp != null && selection != null && chapter != null) {
+            activeSelection = null
+            rsvp.select(selection, chapter)
+        } else if (onSyncToChunk != null && selection != null && chapter != null) {
             activeSelection = null
             onSyncToChunk(selection.startBaseCfi, selection.startBlockCharOffset + selection.startOffset, chapter)
         } else activeSelection = selection
@@ -428,12 +432,13 @@ internal fun PaginatedReaderContent(
         }
         var pageLayoutCoordinates by remember { mutableStateOf<LayoutCoordinates?>(null) }
         val searchMark = selectedMark?.inChapter(pageChapterIndex)
-        val ttsHighlightInfo = playbackFragment.takeIf { speechMatchesChapter(speechChapter, pageChapterIndex) }
         // Page char range derived from the fetched blocks. Unknown until content
         // arrives; the scope filter then falls back to chapter-only behavior.
         val pageTextBlocks = remember(pageContent) {
             pageContent?.content?.extractTextBlocks().orEmpty()
         }
+        val ttsHighlightInfo = if (rsvp != null) rsvp.highlight(pageChapterIndex, pageTextBlocks)
+            else playbackFragment.takeIf { speechMatchesChapter(speechChapter, pageChapterIndex) }
         // Only link-bearing pages need a window-to-block hit test on finger down.
         val hasPageLinks = remember(pageTextBlocks) {
             pageTextBlocks.any { it.content.hasReaderLinks() }
@@ -765,8 +770,8 @@ internal fun PaginatedReaderContent(
 
                             val searchHighlightColor =
                                 MaterialTheme.colorScheme.primary.copy(alpha = 0.4f)
-                            val ttsHighlightColor =
-                                MaterialTheme.colorScheme.secondary.copy(alpha = 0.5f)
+                            val ttsHighlightColor = if (rsvp != null) SharedPlaybackFragment.wordColor
+                                else MaterialTheme.colorScheme.secondary.copy(alpha = 0.5f)
 
                         // Vertical-rl pages render with the native tategaki engine
                         // (VerticalPageContent): same layout code pagination measures

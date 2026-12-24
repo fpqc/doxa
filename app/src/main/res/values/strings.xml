@@ -981,13 +981,12 @@
     <string name="rsvp_retry">Retry</string>
     <string name="rsvp_book_finished">End of book</string>
     <string name="rsvp_restart_chapter">Restart text section</string>
-    <string name="rsvp_prev_sentence">Previous sentence</string>
-    <string name="rsvp_next_sentence">Next sentence</string>
+    <string name="rsvp_prev_page">Previous page</string>
+    <string name="rsvp_next_page">Next page</string>
     <string name="rsvp_prev_chapter">Previous text section</string>
     <string name="rsvp_next_chapter">Next text section</string>
     <string name="rsvp_decrease_speed">Decrease speed</string>
     <string name="rsvp_increase_speed">Increase speed</string>
-    <string name="rsvp_word_progress">%1$d / %2$d</string>
     <string name="rsvp_close">Close speed read</string>
     <string name="rsvp_settings">Speed read settings</string>
     <string name="rsvp_play">Play</string>

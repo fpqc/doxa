@@ -249,6 +249,7 @@ internal fun EpubFootnoteNavigationSheet(
 
 @Composable
 internal fun EpubReaderPageSliderLayer(
+    rsvpPages: RsvpPages? = null,
     returnPage: Int? = null,
     returnImage: androidx.compose.ui.graphics.ImageBitmap? = null,
     onOverviewBookmark: ((Int) -> Unit)? = null,
@@ -280,6 +281,20 @@ internal fun EpubReaderPageSliderLayer(
     paginatedJumpLocatorForPage: (Int) -> Locator?,
     jumpPaginatedToPage: suspend (Int, Locator?) -> Unit
 ) {
+    if (rsvpPages != null) {
+        // Both layouts use physical book pages here. The normal vertical slider is proportional.
+        EpubReaderPageSlider(
+            showBookPageCount = true, onOpenChapters = onOpenChapters, isVisible = isVisible,
+            totalPages = rsvpPages.count, totalBookPageCount = rsvpPages.count, isTwoPageSpread = false,
+            sliderCurrentPage = (rsvpPages.page.coerceAtLeast(0) + 1).toFloat(),
+            onScrub = {}, onScrubFinished = {}, onJumpToPage = { rsvpPages.goTo(it - 1) },
+            modifier = modifier.padding(bottom = sliderBottomPadding +
+                if (isPageInfoVisible && pageInfoPosition == PageInfoPosition.BOTTOM) pageInfoBarHeight else 0.dp),
+            activeColor = MaterialTheme.colorScheme.primary, inactiveColor = MaterialTheme.colorScheme.primary,
+            contentColor = colors.contentColor, readerMotionPolicy = motionPolicy
+        )
+        return
+    }
     fun scrollVertical(page: Int): Boolean {
         when {
             currentRenderMode == RenderMode.VERTICAL_SCROLL -> scrollNativeProgress(

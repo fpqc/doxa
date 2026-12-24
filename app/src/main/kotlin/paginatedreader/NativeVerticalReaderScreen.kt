@@ -175,6 +175,7 @@ import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.collectLatest
+import kotlinx.coroutines.flow.conflate
 import kotlinx.coroutines.flow.distinctUntilChanged
 import kotlinx.coroutines.flow.filter
 import kotlinx.coroutines.flow.first
@@ -521,6 +522,7 @@ internal fun NativeVerticalReaderScreen(
             }
         }
         val currentSpeech by rememberUpdatedState(visibleSpeech)
+        val rsvp = io.github.fpqc.doxa.epubreader.LocalRsvpPages.current
         val syncTarget by rememberUpdatedState(onSyncToChunk)
         val syncPlaying by rememberUpdatedState(syncScrollWhilePlaying)
         var manualSpeechScroll by remember(paginator) { mutableStateOf(false) }
@@ -739,6 +741,18 @@ internal fun NativeVerticalReaderScreen(
                 }
             }
             return true
+        }
+
+        LaunchedEffect(rsvp, paginator) {
+            if (rsvp == null) return@LaunchedEffect
+            snapshotFlow { rsvp.session.currentPositionSnapshot() }.conflate().collect { at ->
+                if (at == null || listState.isScrollInProgress) return@collect
+                val visible = nativeSpeechLinesInViewport(rootWindowBounds, blockLayoutMap).any { line ->
+                    line.sourceIndex == at.chapterIndex && line.block.blockIndex == at.blockIndex &&
+                        at.charOffset - line.block.startCharOffsetInSource in line.start until line.end
+                }
+                if (!visible) scrollToFlowLocator(at, animate = false, keepVisible = true)
+            }
         }
 
         suspend fun scrollToCompatPage(pageIndex: Int, animate: Boolean): Boolean {
@@ -1056,7 +1070,8 @@ internal fun NativeVerticalReaderScreen(
         }
 
         val searchHighlightColor = MaterialTheme.colorScheme.primary.copy(alpha = 0.4f)
-        val ttsHighlightColor = MaterialTheme.colorScheme.secondary.copy(alpha = 0.5f)
+        val ttsHighlightColor = if (rsvp != null) SharedPlaybackFragment.wordColor
+            else MaterialTheme.colorScheme.secondary.copy(alpha = 0.5f)
         var activeSelection by remember { mutableStateOf<PaginatedSelection?>(null) }
         // Resolved highlights of the block the active selection starts in, published by that block.
         // The selection menu lives outside the flow items, so it cannot resolve placement itself;
@@ -1263,7 +1278,8 @@ internal fun NativeVerticalReaderScreen(
                                     hideImages = hideImages,
                                     searchMark = searchMark?.inChapter(chapterIndex),
                                     searchHighlightColor = searchHighlightColor,
-                                    ttsHighlightInfo = ttsHighlightInfo.takeIf { speechMatchesChapter(speechSource, chapterIndex) },
+                                    ttsHighlightInfo = if (rsvp != null) rsvp.highlight(chapterIndex, itemTextBlocks)
+                                        else ttsHighlightInfo.takeIf { speechMatchesChapter(speechSource, chapterIndex) },
                                     ttsHighlightColor = ttsHighlightColor,
                                     textMeasurer = textMeasurer,
                                     onLinkClickCallback = onLinkClickCallback,
@@ -1272,7 +1288,10 @@ internal fun NativeVerticalReaderScreen(
                                     activeSelection = activeSelection,
                                     onSelectionChange = { selection ->
                                         val seek = syncTarget
-                                        if (selection != null && seek != null) {
+                                        if (selection != null && rsvp != null) {
+                                            activeSelection = null
+                                            rsvp.select(selection, chapterIndex)
+                                        } else if (selection != null && seek != null) {
                                             activeSelection = null
                                             seek(selection.startBaseCfi, selection.startBlockCharOffset + selection.startOffset, chapterIndex)
                                         } else activeSelection = selection

@@ -1015,8 +1015,30 @@ internal fun EpubReaderHost(
     }
     var rsvpPaginator by remember(readerCacheBookId) { mutableStateOf<BookPaginator?>(null) }
     DisposableEffect(rsvpSession) { onDispose { rsvpSession.dispose() } }
-    val detachedRsvp = rsvpSession.isOpen && rsvpSession.settings.detached
-    val epubSliderChromeVisible = (showBars || detachedRsvp) &&
+    val rsvpPages = remember(rsvpSession.isOpen, rsvpPaginator, paginator) {
+        rsvpPaginator?.takeIf { rsvpSession.isOpen && it === paginator }?.let { book ->
+            RsvpPages(rsvpSession, book.totalPageCount, scope, book::indexedTextPage, book::firstTextOnPage)
+        }
+    }
+    LaunchedEffect(rsvpPages) { rsvpPages?.track() }
+    DisposableEffect(rsvpPages) { onDispose { rsvpPages?.dispose() } }
+    LaunchedEffect(rsvpPaginator, paginator) {
+        if (rsvpPaginator != null && rsvpPaginator !== paginator) {
+            rsvpSession.dispose()
+            rsvpPaginator = null
+        }
+    }
+    LaunchedEffect(rsvpPages, isNativeVerticalMode, isTwoPageSpread, paginatedPagerState) {
+        if (rsvpPages == null || isNativeVerticalMode) return@LaunchedEffect
+        snapshotFlow { rsvpPages.page }.collectLatest { page ->
+            if (page < 0) return@collectLatest
+            val spread = bookPageToSpread(page)
+            if (spread in 0 until paginatedPagerState.pageCount && spread != paginatedPagerState.currentPage) {
+                paginatedPagerState.scrollToPage(spread)
+            }
+        }
+    }
+    val epubSliderChromeVisible = (showBars || rsvpPages != null) &&
         (isEpubSliderReady || countingProgress != null) && (pageOverviewOpen || !navigation.showFormatAdjustmentBars)
     val speakerPlayer = remember(context, scope) {
         SpeakerSamplePlayer(context, scope, getAuthToken = { viewModel.getAuthToken() })
@@ -3466,6 +3488,7 @@ internal fun EpubReaderHost(
             )
 
             EpubReaderPageSliderLayer(
+                rsvpPages = rsvpPages,
                 progress = countingProgress?.let { { it.fraction } },
                 returnPage = sliderOrigin,
                 returnImage = overviewReturn?.thumbnail.takeIf { pageOverviewOpen && historyReturn == null },
@@ -3649,7 +3672,9 @@ internal fun EpubReaderHost(
                     .focusable()
                     .then(readerPageNavigationModifier())
             ) {
-                renderSurfaces()
+                androidx.compose.runtime.CompositionLocalProvider(LocalRsvpPages provides rsvpPages) {
+                    renderSurfaces()
+                }
 
                 SharedPerceptionLinesOverlay(
                     settings = prefs.perceptionLines,
@@ -4006,8 +4031,9 @@ internal fun EpubReaderHost(
 
                 EpubReaderNavBarScrims(MaterialTheme.colorScheme.surface)
 
-                if (rsvpSession.isOpen) {
-                    RsvpOverlay(rsvpSession, effectiveBg, effectiveText, searchInset.coerceAtLeast(bottomPadding)) {
+                if (rsvpPages != null) {
+                    RsvpOverlay(rsvpSession, effectiveBg, effectiveText, searchInset.coerceAtLeast(bottomPadding),
+                        onPageStep = rsvpPages::step) {
                         scope.launch {
                             rsvpSession.closeWithSync { locator ->
                                 if (rsvpSession.settings.detached) return@closeWithSync
@@ -4156,6 +4182,10 @@ internal fun EpubReaderHost(
                     onStartRsvp = start@{
                         val book = paginator as? BookPaginator ?: return@start
                         if (isTtsSessionActive || mediaOverlayPlaybackState.hasBook || rsvpSession.isOpen) return@start
+                        if (!book.hasFinalPageCounts) {
+                            Toast.makeText(context, R.string.paginating_stream, Toast.LENGTH_SHORT).show()
+                            return@start
+                        }
                         val (locator, chapter) = resolveRsvpLaunchAnchor(
                             isNativeVerticalMode, book, paginatedPagerState.settledPage, ::spreadToBookPage,
                             isTwoPageSpread, ::currentNativeVerticalLocator, lastKnownLocator, currentChapterIndex
