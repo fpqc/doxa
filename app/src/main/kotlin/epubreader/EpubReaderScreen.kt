@@ -91,6 +91,7 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.derivedStateOf
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableFloatStateOf
@@ -186,6 +187,7 @@ import io.github.fpqc.doxa.paginatedreader.BookPaginator
 import io.github.fpqc.doxa.paginatedreader.HeaderBlock
 import io.github.fpqc.doxa.paginatedreader.IPaginator
 import io.github.fpqc.doxa.paginatedreader.ListItemBlock
+import io.github.fpqc.doxa.paginatedreader.LocalRsvpBackgroundHighlight
 import io.github.fpqc.doxa.paginatedreader.Locator
 import io.github.fpqc.doxa.paginatedreader.LocatorConverter
 import io.github.fpqc.doxa.paginatedreader.NativeVerticalLocation
@@ -202,6 +204,7 @@ import io.github.fpqc.doxa.saveEpubRightToLeftPagination
 import io.github.fpqc.doxa.saveTtsReplacementPreferences
 import io.github.fpqc.doxa.shared.ReaderBookReplacementPreferences
 import io.github.fpqc.doxa.shared.ReaderTtsReplacementPreferences
+import io.github.fpqc.doxa.shared.SharedReaderTtsAvailability
 import io.github.fpqc.doxa.shared.ReaderLocator as SharedReaderLocator
 import io.github.fpqc.doxa.shared.EpubBlockPosition
 import io.github.fpqc.doxa.shared.EpubVisibleTextRange
@@ -1032,6 +1035,8 @@ internal fun EpubReaderHost(
     val rsvpSession = remember(readerCacheBookId) {
         RsvpSession(loadRsvpSettings(context), { saveRsvpSettings(context, it) }, scope)
     }
+    val rsvpResume = remember(readerCacheBookId) { RsvpResumeState() }
+    val rsvpHighlightState = remember(rsvpSession, rsvpResume) { derivedStateOf { rsvpResume.activeHighlight(rsvpSession) } }
     var rsvpPaginator by remember(readerCacheBookId) { mutableStateOf<BookPaginator?>(null) }
     var rsvpLaunchJob by remember(readerCacheBookId) { mutableStateOf<Job?>(null) }
     DisposableEffect(rsvpSession) { onDispose { rsvpLaunchJob?.cancel(); rsvpSession.dispose() } }
@@ -1199,6 +1204,7 @@ internal fun EpubReaderHost(
     }
 
     fun browseAway() {
+        rsvpResume.clear()
         sectionJump = null
         speechView = speechView.browse(syncSpeechOnTurn, isActiveReaderTtsForCurrentBook())
         if (speechView == SpeechViewport.Detached) {
@@ -2898,6 +2904,8 @@ internal fun EpubReaderHost(
         }
     }
     val readAloudAvailability = listenUi.availability
+    fun readFromRsvp(loc: Locator) = launchReadAloudFromRsvpLocator(scope, loc, epubBook, bookId, locatorConverter,
+        { cfi, off, ch -> startTtsFromSelectionPaginated(cfi, off, ch, false) }, { requestSpeechPermission(::startTts) })
     val onToggleReadAloud: () -> Unit = {
         if (isTtsSessionActive || syncController.state.phase is SyncPhase.Starting) {
             applySync(SyncEvent.Stop)
@@ -2907,7 +2915,8 @@ internal fun EpubReaderHost(
             // Muted and inert while a listen session owns the audio: the chrome already says why,
             // and the listen bar's stop button is how the reader frees read-aloud.
         } else {
-            requestSpeechPermission(::startTts)
+            val resumeLoc = rsvpResume.consumeForTts()
+            if (resumeLoc != null) readFromRsvp(resumeLoc) else requestSpeechPermission(::startTts)
         }
     }
 
@@ -3643,7 +3652,7 @@ internal fun EpubReaderHost(
                     .focusable()
                     .then(readerPageNavigationModifier())
             ) {
-                renderSurfaces()
+                CompositionLocalProvider(LocalRsvpBackgroundHighlight provides rsvpHighlightState) { renderSurfaces() }
 
                 SharedPerceptionLinesOverlay(
                     settings = prefs.perceptionLines,
@@ -4139,6 +4148,7 @@ internal fun EpubReaderHost(
                                     isAutoScrollPlaying = false
                                     showBars = false
                                     navigation.showFormatAdjustmentBars = false
+                                    rsvpResume.clear()
                                     rsvpPaginator = book
                                     val anchor = resolveRsvpLaunchAnchor(
                                         isNativeVerticalMode, book, paginatedPagerState.settledPage, ::spreadToBookPage,
@@ -4451,6 +4461,7 @@ internal fun EpubReaderHost(
                     )
                 }
 
+                RsvpResumeClearEffect(rsvpResume, searchState.isSearchActive)
                 if (rsvpSession.isOpen) {
                     RsvpBackgroundFollowEffect(
                         rsvpSession, isNativeVerticalMode, { paginator as? BookPaginator }, rsvpPaginator,
@@ -4458,28 +4469,27 @@ internal fun EpubReaderHost(
                         turnReaderPage, { page, target -> scrollPaginatedToJumpPage(page, target) },
                         { requestNativeVerticalLocatorScroll(it) }
                     )
+                    fun closeRsvp(continueWithTts: Boolean) {
+                        scope.launch {
+                            val target = finishRsvpClose(
+                                rsvpSession, rsvpResume, isNativeVerticalMode, { paginator as? BookPaginator }, rsvpPaginator,
+                                { page, loc ->
+                                    val spread = bookPageToSpread(page)
+                                    spread in 0 until paginatedPagerState.pageCount &&
+                                        scrollPaginatedToJumpPage(page, loc) && paginatedPagerState.currentPage == spread
+                                },
+                                { requestNativeVerticalLocatorScroll(it) }, { saveResolvedLocatorPosition(it, null) }, continueWithTts
+                            )
+                            rsvpPaginator = null
+                            if (!continueWithTts) showBars = true
+                            runCatching { containerFocusRequester.requestFocus() }
+                            if (continueWithTts && target != null) readFromRsvp(target)
+                        }
+                    }
                     RsvpOverlay(rsvpSession, effectiveBg, effectiveText, isDarkTheme, motionPolicy.reduceMotion,
-                        onClose = {
-                            scope.launch {
-                                val expected = rsvpPaginator
-                                rsvpSession.closeWithSync { loc ->
-                                    syncReaderAfterRsvpClose(
-                                        loc, isNativeVerticalMode, { paginator as? BookPaginator }, expected,
-                                        { page, target ->
-                                            val spread = bookPageToSpread(page)
-                                            spread in 0 until paginatedPagerState.pageCount &&
-                                                scrollPaginatedToJumpPage(page, target) &&
-                                                paginatedPagerState.currentPage == spread
-                                        },
-                                        { requestNativeVerticalLocatorScroll(it) },
-                                        { saveResolvedLocatorPosition(it, null) }
-                                    )
-                                }
-                                rsvpPaginator = null
-                                showBars = true
-                                runCatching { containerFocusRequester.requestFocus() }
-                            }
-                        }, modifier = Modifier.zIndex(100f), onPausePosition = { lastKnownLocator = it })
+                        onClose = { closeRsvp(false) }, modifier = Modifier.zIndex(100f), onPausePosition = { lastKnownLocator = it },
+                        canStartReadAloud = readAloudAvailability == SharedReaderTtsAvailability.AVAILABLE && !listenUi.readAloudBlocked,
+                        onContinueWithReadAloud = { closeRsvp(true) })
                 }
 
                 // The listen transport, stacked above the toolbar. Its stop button is the way

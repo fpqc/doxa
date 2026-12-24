@@ -61,6 +61,8 @@ internal fun RsvpOverlay(
     onClose: () -> Unit,
     modifier: Modifier = Modifier,
     onPausePosition: (Locator) -> Unit = {},
+    canStartReadAloud: Boolean = false,
+    onContinueWithReadAloud: () -> Unit = {},
 ) {
     var sheet by remember(session) { mutableStateOf(false) }
     val overlayFocus = remember { FocusRequester() }
@@ -102,6 +104,8 @@ internal fun RsvpOverlay(
             Column(Modifier.fillMaxSize(), horizontalAlignment = Alignment.CenterHorizontally) {
                 RsvpHeader(
                     session, reduceMotion,
+                    showReadAloud = canStartReadAloud && ready,
+                    onContinueWithReadAloud = onContinueWithReadAloud,
                     headerBg = if (transparency > 0f) bg.copy(alpha = maxOf(0.78f, scrimAlpha)) else Color.Transparent,
                     onClose = { if (!session.isClosing) onClose() }
                 ) {
@@ -269,7 +273,15 @@ private val RsvpDisplayStyle.label: Int
     }
 
 @Composable
-private fun RsvpHeader(session: RsvpSession, reduceMotion: Boolean, headerBg: Color, onClose: () -> Unit, settings: () -> Unit) {
+private fun RsvpHeader(
+    session: RsvpSession,
+    reduceMotion: Boolean,
+    headerBg: Color,
+    showReadAloud: Boolean,
+    onContinueWithReadAloud: () -> Unit,
+    onClose: () -> Unit,
+    settings: () -> Unit,
+) {
     val opacity by animateFloatAsState(
         if (session.isPlaying && !session.settings.keepControlsVisible) 0.55f else 1f,
         animationSpec = tween(if (reduceMotion) 0 else 180),
@@ -303,6 +315,9 @@ private fun RsvpHeader(session: RsvpSession, reduceMotion: Boolean, headerBg: Co
                 stringResource(mode.label), Modifier.padding(horizontal = 14.dp, vertical = 9.dp),
                 style = MaterialTheme.typography.labelLarge
             )
+        }
+        if (showReadAloud) RsvpIcon(SharedReaderIcons.TextToSpeech, R.string.rsvp_continue_read_aloud) {
+            if (!session.isClosing) onContinueWithReadAloud()
         }
         RsvpIcon(Icons.Default.Settings, R.string.rsvp_settings, settings)
     }

@@ -971,6 +971,7 @@
     <string name="rsvp_background_transparency_desc">See pages turning behind the word as you read</string>
     <string name="rsvp_keep_controls_visible">Always show bottom controls</string>
     <string name="rsvp_keep_controls_visible_desc">Keep Play, speed slider, and skip buttons visible while playing</string>
+    <string name="rsvp_continue_read_aloud">Continue with Read Aloud</string>
     <string name="rsvp_tap_to_start">Tap word to start</string>
     <string name="rsvp_tap_to_pause">Tap word to pause</string>
     <string name="rsvp_loading">Preparing words…</string>

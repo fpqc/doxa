@@ -2,15 +2,28 @@ package io.github.fpqc.doxa.epubreader
 
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.Stable
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.rememberUpdatedState
+import androidx.compose.runtime.setValue
 import androidx.compose.runtime.snapshotFlow
+import io.github.fpqc.doxa.epub.EpubBook
 import io.github.fpqc.doxa.paginatedreader.BookPaginator
 import io.github.fpqc.doxa.paginatedreader.Locator
+import io.github.fpqc.doxa.paginatedreader.LocatorConverter
+import io.github.fpqc.doxa.paginatedreader.RsvpBackgroundHighlight
 import io.github.fpqc.doxa.paginatedreader.readerSearchTextBlocks
+import io.github.fpqc.doxa.paginatedreader.toBackgroundHighlight
+import io.github.fpqc.doxa.shared.reader.RsvpWord
 import kotlin.math.abs
+import kotlinx.coroutines.CancellationException
+import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.conflate
+import kotlinx.coroutines.launch
+import kotlinx.coroutines.withContext
 
 internal fun resolveRsvpLaunchAnchor(
     isNativeVerticalMode: Boolean,
@@ -124,4 +137,86 @@ internal fun RsvpBackgroundFollowEffect(
             }
         }
     }
+}
+
+@Stable
+internal class RsvpResumeState {
+    var stoppedWord by mutableStateOf<RsvpWord?>(null)
+        private set
+    var stoppedLocator by mutableStateOf<Locator?>(null)
+        private set
+
+    fun arm(word: RsvpWord?, locator: Locator?) {
+        if (word == null && locator == null) return clear()
+        stoppedWord = if (word != null && locator != null &&
+            word.spineIndex == locator.chapterIndex && word.blockIndex == locator.blockIndex
+        ) {
+            val delta = locator.charOffset - word.charOffset
+            word.copy(charOffset = locator.charOffset, charEnd = (word.charEnd + delta).coerceAtLeast(locator.charOffset))
+        } else word
+        stoppedLocator = locator ?: word?.let { Locator(it.spineIndex, it.blockIndex, it.charOffset) }
+    }
+
+    fun consumeForTts(): Locator? = stoppedLocator.also { clear() }
+
+    fun clear() {
+        stoppedWord = null
+        stoppedLocator = null
+    }
+
+    fun activeHighlight(session: RsvpSession): RsvpBackgroundHighlight? =
+        if (session.isOpen) session.currentWord?.toBackgroundHighlight(stopped = false)
+        else stoppedWord?.toBackgroundHighlight(stopped = true)
+}
+
+internal suspend fun finishRsvpClose(
+    session: RsvpSession,
+    resume: RsvpResumeState,
+    isNativeVerticalMode: Boolean,
+    currentPaginator: () -> BookPaginator?,
+    expectedPaginator: BookPaginator?,
+    scrollPaginatedToJumpPage: suspend (Int, Locator?) -> Boolean,
+    requestVerticalScroll: (Locator) -> Unit,
+    saveResolvedPosition: suspend (Locator) -> Unit,
+    continueWithTts: Boolean,
+): Locator? {
+    val lastWord = session.currentWord
+    var resolved: Locator? = null
+    session.closeWithSync { loc ->
+        resolved = loc
+        syncReaderAfterRsvpClose(
+            loc, isNativeVerticalMode, currentPaginator, expectedPaginator,
+            scrollPaginatedToJumpPage, requestVerticalScroll, saveResolvedPosition,
+        )
+    }
+    val targetLocator = resolved ?: lastWord?.let { Locator(it.spineIndex, it.blockIndex, it.charOffset) }
+    if (continueWithTts) resume.clear() else resume.arm(lastWord, targetLocator)
+    return targetLocator
+}
+
+internal fun launchReadAloudFromRsvpLocator(
+    scope: CoroutineScope,
+    locator: Locator,
+    epubBook: EpubBook,
+    bookId: String?,
+    locatorConverter: LocatorConverter,
+    startFromSelection: (String, Int, Int) -> Unit,
+    fallbackStartTts: () -> Unit,
+) {
+    scope.launch {
+        val cfi = try {
+            withContext(Dispatchers.Default) { locatorConverter.getCfiFromLocator(epubBook, locator, bookId) }
+        } catch (cancelled: CancellationException) {
+            throw cancelled
+        } catch (_: Exception) {
+            null
+        }
+        if (cfi != null) startFromSelection(cfi, locator.charOffset, locator.chapterIndex)
+        else fallbackStartTts()
+    }
+}
+
+@Composable
+internal fun RsvpResumeClearEffect(resume: RsvpResumeState, searchActive: Boolean) {
+    LaunchedEffect(searchActive) { if (searchActive) resume.clear() }
 }

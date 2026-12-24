@@ -804,6 +804,7 @@ internal fun PaginatedReaderContent(
                         // alignment centres an overlong page inside the page box, which cuts the first
                         // line in half (visible as soon as a page opens with a block that has a top
                         // margin) instead of letting the page clip at the bottom where it belongs.
+                        androidx.compose.runtime.CompositionLocalProvider(LocalReaderChapterIndex provides pageChapterIndex) {
                         Column(
                             modifier = Modifier
                                 .fillMaxWidth()
@@ -1974,6 +1975,7 @@ internal fun PaginatedReaderContent(
                                     }
                                 }
                             }
+                        }
                         }
                         }
                     } else {
