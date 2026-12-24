@@ -1,5 +1,6 @@
 package io.github.fpqc.doxa.epubreader
 
+import androidx.annotation.OptIn
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
@@ -10,6 +11,7 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.runtime.setValue
 import androidx.compose.runtime.snapshotFlow
+import androidx.media3.common.util.UnstableApi
 import io.github.fpqc.doxa.epub.EpubBook
 import io.github.fpqc.doxa.paginatedreader.BookPaginator
 import io.github.fpqc.doxa.paginatedreader.Locator
@@ -18,6 +20,7 @@ import io.github.fpqc.doxa.paginatedreader.RsvpBackgroundHighlight
 import io.github.fpqc.doxa.paginatedreader.readerSearchTextBlocks
 import io.github.fpqc.doxa.paginatedreader.toBackgroundHighlight
 import io.github.fpqc.doxa.shared.reader.RsvpWord
+import io.github.fpqc.doxa.tts.TtsPlaybackManager
 import kotlin.math.abs
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CoroutineScope
@@ -441,4 +444,79 @@ internal fun launchReadAloudFromRsvpLocator(
 @Composable
 internal fun RsvpResumeClearEffect(resume: RsvpResumeState, searchActive: Boolean) {
     LaunchedEffect(searchActive) { if (searchActive) resume.clear() }
+}
+
+@OptIn(UnstableApi::class)
+internal suspend fun resolveActiveTtsLocator(
+    ttsState: TtsPlaybackManager.TtsState,
+    activeChapterIndex: Int?,
+    epubBook: EpubBook,
+    bookId: String?,
+    locatorConverter: LocatorConverter,
+): Locator? {
+    if (ttsState.sessionEndedByStop || ttsState.sessionFinished) return null
+    val chapter = activeChapterIndex ?: ttsState.chapterIndex ?: return null
+    val cfi = ttsState.currentWordSourceCfi?.takeIf { it.isNotBlank() }
+        ?: ttsState.sourceCfi?.takeIf { it.isNotBlank() }
+        ?: return null
+    val offset = ttsState.currentWordStartOffset.takeIf { it >= 0 }
+        ?: ttsState.startOffsetInSource.takeIf { it >= 0 }
+    val base = try {
+        withContext(Dispatchers.Default) {
+            locatorConverter.getLocatorFromCfi(epubBook, chapter, cfi, bookId)
+        }
+    } catch (cancelled: CancellationException) {
+        throw cancelled
+    } catch (_: Exception) {
+        null
+    } ?: return null
+    return if (offset != null) base.copy(charOffset = offset) else base
+}
+
+@OptIn(UnstableApi::class)
+internal suspend fun launchRsvpFromReader(
+    awaitPaginator: suspend () -> BookPaginator?,
+    isActiveReaderTts: () -> Boolean,
+    ttsStateProvider: () -> TtsPlaybackManager.TtsState,
+    activeSpeechSource: () -> Int?,
+    epubBook: EpubBook,
+    bookId: String?,
+    locatorConverter: LocatorConverter,
+    stopTts: () -> Unit,
+    stopMediaOverlay: () -> Unit,
+    stopAutoScroll: () -> Unit,
+    hideChrome: () -> Unit,
+    clearResume: () -> Unit,
+    onPaginatorReady: (BookPaginator) -> Unit,
+    resolveViewportAnchor: (BookPaginator) -> Pair<Locator?, Int>,
+    session: RsvpSession,
+) {
+    val book = awaitPaginator() ?: return
+    // Capture exact active TTS word coordinate BEFORE stopping TTS.
+    val ttsLocator = if (isActiveReaderTts()) {
+        resolveActiveTtsLocator(ttsStateProvider(), activeSpeechSource(), epubBook, bookId, locatorConverter)
+    } else null
+    if (isActiveReaderTts()) stopTts()
+    stopMediaOverlay()
+    stopAutoScroll()
+    hideChrome()
+    clearResume()
+    onPaginatorReady(book)
+    val (anchorLocator, anchorChapter) = if (ttsLocator != null) {
+        ttsLocator to ttsLocator.chapterIndex
+    } else {
+        resolveViewportAnchor(book)
+    }
+    session.open(PaginatorRsvpSpineProvider(book), anchorLocator, anchorChapter)
+}
+
+internal fun resolveOverviewPlayTargetPage(
+    syncEnabled: Boolean,
+    isHeld: Boolean,
+    ttsSpread: Int?,
+    settledSpread: Int,
+    spreadToBookPage: (Int) -> Int,
+): Int? {
+    if (!syncEnabled || isHeld || ttsSpread == null || ttsSpread == settledSpread) return null
+    return spreadToBookPage(settledSpread)
 }

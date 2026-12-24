@@ -27,12 +27,18 @@ import androidx.annotation.OptIn
 import androidx.compose.foundation.pager.PagerState
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberUpdatedState
+import androidx.compose.runtime.setValue
 import androidx.core.content.edit
 import androidx.media3.common.util.UnstableApi
 import io.github.fpqc.doxa.RenderMode
+import io.github.fpqc.doxa.epub.EpubBook
 import io.github.fpqc.doxa.paginatedreader.BookPaginator
-import io.github.fpqc.doxa.paginatedreader.EpubPageSpread
+import io.github.fpqc.doxa.paginatedreader.Locator
+import io.github.fpqc.doxa.paginatedreader.LocatorConverter
 import io.github.fpqc.doxa.paginatedreader.IPaginator
 import io.github.fpqc.doxa.tts.TtsController
 import io.github.fpqc.doxa.tts.TtsPlaybackManager
@@ -120,27 +126,92 @@ fun TtsHighlightHandler(
     isTwoPageSpread: Boolean = false,
     totalBookPageCount: Int = 0,
 ) {
-    LaunchedEffect(follow, ttsState.sourceCfi, ttsState.startOffsetInSource, paginator, ttsChapterIndex, ttsState.chapterIndex) {
+    val targetPagerPage = resolveTtsFollowTargetSpread(
+        follow, currentRenderMode, ttsState, paginator, ttsChapterIndex, isTwoPageSpread, totalBookPageCount,
+    )
+    // Words on the same spread must not restart an illustration dwell.
+    LaunchedEffect(follow, currentRenderMode, targetPagerPage, paginator, pagerState) {
         if (!follow || currentRenderMode != RenderMode.PAGINATED) return@LaunchedEffect
-
-        val cfi = ttsState.sourceCfi ?: return@LaunchedEffect
-        val offset = ttsState.startOffsetInSource.takeIf { it != -1 } ?: return@LaunchedEffect
-        val chapterIdx = ttsChapterIndex ?: return@LaunchedEffect
-        // The paused chunk can outlive a turn until the service accepts the new start.
-        if (!speechMatchesChapter(ttsState.chapterIndex, chapterIdx)) return@LaunchedEffect
-        val pag = paginator ?: return@LaunchedEffect
-
-        val targetPage = pag.findPageForCfiAndOffset(chapterIdx, cfi, offset)
-
-        if (targetPage != null) {
-            // In split view the pager speaks spreads: follow only when the
-            // target book page is outside the visible spread.
-            val targetPagerPage = (pag as? BookPaginator)?.spreads
-                ?.bookPageToSpread(targetPage, totalBookPageCount, isTwoPageSpread) ?: targetPage
-            val isVisible = pagerState.currentPage == targetPagerPage
-            if (!isVisible && !manualSpeechTurnActive() && beforeFollow(targetPagerPage)) {
-                pagerState.scrollToPage(targetPagerPage)
-            }
+        val target = targetPagerPage ?: return@LaunchedEffect
+        val isVisible = pagerState.currentPage == target
+        if (!isVisible && !manualSpeechTurnActive() && beforeFollow(target)) {
+            pagerState.scrollToPage(target)
         }
+    }
+}
+
+@OptIn(UnstableApi::class)
+internal fun activeSpeechPosition(ttsState: TtsPlaybackManager.TtsState): Pair<String, Int>? {
+    val wordCfi = ttsState.currentWordSourceCfi?.takeIf { it.isNotBlank() }
+    val wordOffset = ttsState.currentWordStartOffset.takeIf { it >= 0 }
+    if (wordCfi != null && wordOffset != null) return wordCfi to wordOffset
+    val chunkCfi = ttsState.sourceCfi?.takeIf { it.isNotBlank() }
+    val chunkOffset = ttsState.startOffsetInSource.takeIf { it >= 0 }
+    if (chunkCfi != null && chunkOffset != null) return chunkCfi to chunkOffset
+    return null
+}
+
+@OptIn(UnstableApi::class)
+internal fun resolveTtsFollowTargetSpread(
+    follow: Boolean,
+    renderMode: RenderMode,
+    ttsState: TtsPlaybackManager.TtsState,
+    paginator: IPaginator?,
+    ttsChapterIndex: Int?,
+    isTwoPageSpread: Boolean,
+    totalBookPageCount: Int,
+): Int? {
+    if (!follow || renderMode != RenderMode.PAGINATED) return null
+    val (cfi, offset) = activeSpeechPosition(ttsState) ?: return null
+    val chapterIdx = ttsChapterIndex ?: return null
+    if (!speechMatchesChapter(ttsState.chapterIndex, chapterIdx)) return null
+    val pag = paginator ?: return null
+    val targetPage = pag.findPageForCfiAndOffset(chapterIdx, cfi, offset) ?: return null
+    return (pag as? BookPaginator)?.spreads
+        ?.bookPageToSpread(targetPage, totalBookPageCount, isTwoPageSpread) ?: targetPage
+}
+
+@OptIn(UnstableApi::class)
+@Composable
+internal fun TtsVerticalFollowEffect(
+    isNativeVerticalMode: Boolean,
+    followsSpeech: Boolean,
+    isActiveReaderTts: Boolean,
+    ttsState: TtsPlaybackManager.TtsState,
+    activeTtsChapterIndex: Int?,
+    epubBook: EpubBook,
+    bookId: String?,
+    locatorConverter: LocatorConverter,
+    paginator: IPaginator?,
+    onLog: (String) -> Unit,
+    requestVerticalLocatorScroll: (Locator, Int?, Int) -> Unit,
+) {
+    val active = activeSpeechPosition(ttsState)
+    var cachedKey by remember(bookId, paginator) { mutableStateOf<Pair<Int, String>?>(null) }
+    var cachedTarget by remember(bookId, paginator) { mutableStateOf<Pair<Locator, Int?>?>(null) }
+    LaunchedEffect(
+        isNativeVerticalMode, followsSpeech, isActiveReaderTts, active?.first, active?.second,
+        activeTtsChapterIndex, ttsState.chapterIndex,
+    ) {
+        if (!isNativeVerticalMode || !followsSpeech || !isActiveReaderTts || ttsState.currentText.isNullOrBlank()) {
+            return@LaunchedEffect
+        }
+        activeTtsChapterIndex ?: return@LaunchedEffect
+        if (!speechMatchesChapter(ttsState.chapterIndex, activeTtsChapterIndex)) return@LaunchedEffect
+        val (cfi, offset) = active ?: return@LaunchedEffect
+        val key = activeTtsChapterIndex to cfi
+        val (baseLocator, fallbackPage) = cachedTarget?.takeIf { cachedKey == key } ?: run {
+            val locator = locatorConverter.getLocatorFromCfi(epubBook, activeTtsChapterIndex, cfi, bookId)
+            if (locator == null) {
+                onLog("Could not resolve speech CFI $cfi in chapter $activeTtsChapterIndex")
+                return@LaunchedEffect
+            }
+            val book = paginator as? BookPaginator
+            val page = book?.findStablePageForLocator(locator.copy(charOffset = offset))
+                ?: book?.findStableSpineStartPage(activeTtsChapterIndex)
+            cachedKey = key
+            (locator to page).also { cachedTarget = it }
+        }
+        requestVerticalLocatorScroll(baseLocator.copy(charOffset = offset), fallbackPage, activeTtsChapterIndex)
     }
 }

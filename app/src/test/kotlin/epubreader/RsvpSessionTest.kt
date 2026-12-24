@@ -424,6 +424,21 @@ class RsvpSessionTest {
         reader.dispose()
     }
 
+    @Test fun seekToAnchorWithContinuePlayingJumpsWhilePlayingAndResumes() = runTest {
+        val reader = session(RsvpSettings(smartPunctuationPause = false))
+        reader.open(FakeProvider("Alpha beta gamma", "Second page words"), null, 0)
+        runCurrent()
+        reader.play()
+        assertTrue(reader.isPlaying)
+
+        reader.seekToAnchor(Locator(1, 4, 27), 1, continuePlaying = true)?.join()
+        runCurrent()
+        assertEquals(1, reader.currentSpineIndex)
+        assertEquals("page", reader.currentWord?.text)
+        assertTrue(reader.isPlaying)
+        reader.dispose()
+    }
+
     private fun TestScope.session(
         settings: RsvpSettings = RsvpSettings(),
         persist: (RsvpSettings) -> Unit = {},

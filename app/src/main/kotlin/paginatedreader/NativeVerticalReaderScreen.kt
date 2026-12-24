@@ -655,7 +655,7 @@ internal fun NativeVerticalReaderScreen(
             if (keepVisible && ttsHighlightInfo != null && speechMatchesChapter(speechSource, locator.chapterIndex)) {
                 if (manualSpeechScroll || nativeSpeechLinesInViewport(rootWindowBounds, blockLayoutMap).any {
                         it.sourceIndex == locator.chapterIndex &&
-                            it.intersects(ttsHighlightInfo.blockCfi, ttsHighlightInfo.startAbs, ttsHighlightInfo.length)
+                            it.intersects(ttsHighlightInfo.blockCfi, locator.charOffset, 1)
                     }) return true
             }
             ensurePlaceholderFlowChapters()
@@ -3207,7 +3207,7 @@ internal fun TextWithEmphasis(
     }
     Box(modifier = modifier.rsvpBackgroundHighlight(latestTextLayoutResult, block, themeBackgroundColor, themeTextColor, isDarkTheme,
         LocalReaderChapterIndex.current, LocalRsvpBackgroundHighlight.current,
-    )) {
+        LocalTtsWordHighlight.current, LocalRsvpWordHitRegistry.current.takeUnless { isPreview })) {
         Text(text = shapingDisplayText, style = style, modifier = Modifier
         .fillMaxWidth()
         .then(registration)

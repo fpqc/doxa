@@ -37,6 +37,8 @@ import androidx.compose.ui.input.key.onPreviewKeyEvent
 import androidx.compose.ui.input.key.type
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.input.pointer.positionChange
+import androidx.compose.ui.layout.LayoutCoordinates
+import androidx.compose.ui.layout.onGloballyPositioned
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.contentDescription
@@ -75,6 +77,7 @@ internal fun RsvpOverlay(
     onContinueWithReadAloud: () -> Unit = {},
     isRightToLeftPagination: Boolean = false,
     onFlipPageWhenPaused: (Int) -> Unit = {},
+    hitTestBackgroundWord: (Offset) -> Locator? = { null },
 ) {
     var sheet by remember(session) { mutableStateOf(false) }
     val overlayFocus = remember { FocusRequester() }
@@ -171,7 +174,8 @@ internal fun RsvpOverlay(
                             R.string.rsvp_book_finished, R.string.rsvp_restart_chapter
                         ) { session.seekInCurrentSpine(0f) }
                         else -> RsvpWordStage(
-                            session, fg, red, guide, bg, transparency, isRightToLeftPagination, onFlipPageWhenPaused
+                            session, fg, red, guide, bg, transparency, isRightToLeftPagination,
+                            onFlipPageWhenPaused, hitTestBackgroundWord
                         )
                     }
                 }
@@ -217,6 +221,7 @@ private fun RsvpWordStage(
     transparency: Float,
     isRightToLeftPagination: Boolean,
     onFlipPageWhenPaused: (Int) -> Unit,
+    hitTestBackgroundWord: (Offset) -> Locator?,
 ) {
     val measurer = rememberTextMeasurer(cacheSize = 0)
     val characters = remember { BreakIterator.getCharacterInstance() }
@@ -231,8 +236,13 @@ private fun RsvpWordStage(
     val latestSession by rememberUpdatedState(session)
     val latestRtl by rememberUpdatedState(isRightToLeftPagination)
     val latestOnFlipPage by rememberUpdatedState(onFlipPageWhenPaused)
+    val latestTransparency by rememberUpdatedState(transparency)
+    val latestHitTestBackgroundWord by rememberUpdatedState(hitTestBackgroundWord)
+    var stageCoordinates by remember { mutableStateOf<LayoutCoordinates?>(null) }
+    var bandHalfHeightPx by remember { mutableFloatStateOf(0f) }
     Canvas(
         Modifier.fillMaxSize()
+            .onGloballyPositioned { stageCoordinates = it }
             .semantics {
                 role = Role.Button
                 onClick(label = label) {
@@ -275,12 +285,25 @@ private fun RsvpWordStage(
                             latestOnFlipPage(if (latestRtl) -rawDelta else rawDelta)
                         }
                     } else if (!cancelled && !latestSession.isClosing) {
-                        latestSession.togglePlayPause()
+                        val coords = stageCoordinates?.takeIf { it.isAttached }
+                        val stageCenterY = (coords?.size?.height ?: 0) / 2f
+                        val outsideBand = bandHalfHeightPx > 0f && abs(down.position.y - stageCenterY) > bandHalfHeightPx
+                        if (latestTransparency > 0f && outsideBand && coords != null) {
+                            val hit = latestHitTestBackgroundWord(coords.localToWindow(down.position))
+                            if (hit != null) {
+                                latestSession.seekToAnchor(hit, hit.chapterIndex, continuePlaying = latestSession.isPlaying)
+                            } else {
+                                latestSession.togglePlayPause()
+                            }
+                        } else {
+                            latestSession.togglePlayPause()
+                        }
                     }
                 }
             }
     ) {
         val halfBand = minOf(size.height / 2f - 1.dp.toPx(), style.fontSize.toPx() * 0.8f + 26.dp.toPx())
+        bandHalfHeightPx = halfBand
         if (halfBand <= 0f) return@Canvas
         if (transparency > 0f) {
             val bandAlpha = (0.84f * (1f - transparency * 0.55f)).coerceIn(0.32f, 0.88f)

@@ -174,4 +174,39 @@ class RsvpResumeStateTest {
         assertEquals(listOf(1, 0), turnedTo)
         session.dispose()
     }
+
+    @Test fun resolveOverviewPlayTargetPageOnlyRetargetsChangedUnheldSyncedSpread() {
+        val spreadToBookPage: (Int) -> Int = { it * 2 }
+        assertNull(
+            resolveOverviewPlayTargetPage(
+                syncEnabled = false, isHeld = false, ttsSpread = 2, settledSpread = 5,
+                spreadToBookPage = spreadToBookPage,
+            )
+        )
+        assertNull(
+            resolveOverviewPlayTargetPage(
+                syncEnabled = true, isHeld = true, ttsSpread = 2, settledSpread = 5,
+                spreadToBookPage = spreadToBookPage,
+            )
+        )
+        assertNull(
+            resolveOverviewPlayTargetPage(
+                syncEnabled = true, isHeld = false, ttsSpread = null, settledSpread = 5,
+                spreadToBookPage = spreadToBookPage,
+            )
+        )
+        assertNull(
+            resolveOverviewPlayTargetPage(
+                syncEnabled = true, isHeld = false, ttsSpread = 5, settledSpread = 5,
+                spreadToBookPage = spreadToBookPage,
+            )
+        )
+        assertEquals(
+            10,
+            resolveOverviewPlayTargetPage(
+                syncEnabled = true, isHeld = false, ttsSpread = 2, settledSpread = 5,
+                spreadToBookPage = spreadToBookPage,
+            )
+        )
+    }
 }

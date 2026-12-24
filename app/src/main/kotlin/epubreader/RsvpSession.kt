@@ -276,10 +276,17 @@ internal class RsvpSession(
 
     fun restartCurrentChapter() = seekInCurrentSpine(0f)
 
-    fun seekToAnchor(locator: Locator?, chapterIndex: Int, direction: Int = 1): Job? {
+    fun seekToAnchor(
+        locator: Locator?,
+        chapterIndex: Int,
+        direction: Int = 1,
+        continuePlaying: Boolean = false,
+    ): Job? {
         val source = provider ?: return null
-        if (!isOpen || isClosing || isLoading || isLoadFailed || isPlaying) return null
-        playAfterSeek = false
+        if (!isOpen || isClosing || isLoading || isLoadFailed) return null
+        if (!continuePlaying && isPlaying) return null
+        if (continuePlaying && isPlaying) pause()
+        playAfterSeek = continuePlaying
         openJob?.cancel()
         val gen = generation
         val step = if (direction < 0) -1 else 1

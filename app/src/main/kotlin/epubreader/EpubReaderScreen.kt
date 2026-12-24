@@ -188,6 +188,10 @@ import io.github.fpqc.doxa.paginatedreader.HeaderBlock
 import io.github.fpqc.doxa.paginatedreader.IPaginator
 import io.github.fpqc.doxa.paginatedreader.ListItemBlock
 import io.github.fpqc.doxa.paginatedreader.LocalRsvpBackgroundHighlight
+import io.github.fpqc.doxa.paginatedreader.LocalRsvpWordHitRegistry
+import io.github.fpqc.doxa.paginatedreader.LocalTtsWordHighlight
+import io.github.fpqc.doxa.paginatedreader.RsvpWordHitRegistry
+import io.github.fpqc.doxa.paginatedreader.ttsWordHighlightFromState
 import io.github.fpqc.doxa.paginatedreader.Locator
 import io.github.fpqc.doxa.paginatedreader.LocatorConverter
 import io.github.fpqc.doxa.paginatedreader.NativeVerticalLocation
@@ -1036,6 +1040,7 @@ internal fun EpubReaderHost(
         RsvpSession(loadRsvpSettings(context), { saveRsvpSettings(context, it) }, scope)
     }
     val rsvpResume = remember(readerCacheBookId) { RsvpResumeState() }
+    val rsvpWordHitRegistry = remember(readerCacheBookId) { RsvpWordHitRegistry() }
     val rsvpHighlightState = remember(rsvpSession, rsvpResume) { derivedStateOf { rsvpResume.activeHighlight(rsvpSession) } }
     var rsvpPaginator by remember(readerCacheBookId) { mutableStateOf<BookPaginator?>(null) }
     var rsvpLaunchJob by remember(readerCacheBookId) { mutableStateOf<Job?>(null) }
@@ -1439,7 +1444,7 @@ internal fun EpubReaderHost(
     fun readerVisible() = syncLifecycle.currentState.isAtLeast(Lifecycle.State.RESUMED) &&
         (context.getSystemService(android.content.Context.POWER_SERVICE) as android.os.PowerManager).isInteractive
 
-    fun controlsVisible() = showBars || searchState.isSearchActive || navigation.showFormatAdjustmentBars
+    fun controlsVisible() = searchState.isSearchActive || navigation.showFormatAdjustmentBars
 
     fun visibleSpeechPosition(): SpeechPosition = when {
         currentRenderMode == RenderMode.PAGINATED -> SpeechPosition.Page(spreadToBookPage(paginatedPagerState.settledPage))
@@ -1449,7 +1454,6 @@ internal fun EpubReaderHost(
 
     fun enterSyncedReading() {
         if (syncSpeechOnTurn) {
-            showBars = false
             navigation.showFormatAdjustmentBars = false
             search.close()
         }
@@ -1779,7 +1783,7 @@ internal fun EpubReaderHost(
     )
 
     TtsHighlightHandler(
-        follow = followsSpeech && (!syncSpeechOnTurn || !showBars) && isActiveReaderTtsForCurrentBook(),
+        follow = followsSpeech && (!syncSpeechOnTurn || !controlsVisible()) && isActiveReaderTtsForCurrentBook(),
         beforeFollow = follow@{ target ->
             val from = paginatedPagerState.currentPage
             val book = paginator as? BookPaginator ?: return@follow true
@@ -1798,7 +1802,7 @@ internal fun EpubReaderHost(
             finished
         },
         manualSpeechTurnActive = { syncController.state.phase is SyncPhase.Turning ||
-            syncController.state.phase is SyncPhase.Waiting || (syncSpeechOnTurn && showBars) },
+            syncController.state.phase is SyncPhase.Waiting || (syncSpeechOnTurn && controlsVisible()) },
         ttsState = ttsState,
         currentRenderMode = currentRenderMode,
         paginator = paginator,
@@ -1967,46 +1971,11 @@ internal fun EpubReaderHost(
         )
     }
 
-    LaunchedEffect(
-        isNativeVerticalMode,
-        syncSpeechOnTurn,
-        ttsState.currentText,
-        ttsState.sourceCfi,
-        ttsState.startOffsetInSource,
-        ttsState.chapterIndex,
-        pendingSpeechSource,
-        speechView
-    ) {
-        if (!isNativeVerticalMode || !followsSpeech) return@LaunchedEffect
-        if (!isActiveReaderTtsForCurrentBook()) return@LaunchedEffect
-        if (ttsState.currentText.isNullOrBlank()) return@LaunchedEffect
-
-        val activeTtsChapterIndex = activeSpeechSource() ?: return@LaunchedEffect
-        val sourceCfi = ttsState.sourceCfi?.takeIf { it.isNotBlank() } ?: return@LaunchedEffect
-        val sourceOffset = ttsState.startOffsetInSource.takeIf { it >= 0 } ?: return@LaunchedEffect
-        val baseLocator = locatorConverter.getLocatorFromCfi(
-            epubBook,
-            activeTtsChapterIndex,
-            sourceCfi,
-            bookId
-        ) ?: run {
-            logTtsChapterDiag("Native vertical TTS follow skipped: locator conversion failed. cfi=${sourceCfi.take(48)} offset=$sourceOffset")
-            return@LaunchedEffect
-        }
-        val locator = baseLocator.copy(charOffset = sourceOffset)
-        val fallbackPage = (paginator as? BookPaginator)?.findStablePageForLocator(locator)
-            ?: (paginator as? BookPaginator)?.findStableSpineStartPage(activeTtsChapterIndex)
-
-        logTtsChapterDiag(
-            "Native vertical following TTS chunk. chapter=$activeTtsChapterIndex " +
-                "block=${locator.blockIndex} offset=${locator.charOffset} cfi=${sourceCfi.take(48)}"
-        )
-        requestNativeVerticalLocatorScroll(
-            locator = locator,
-            fallbackPage = fallbackPage,
-            fallbackChapterIndex = activeTtsChapterIndex,
-            keepVisible = true
-        )
+    TtsVerticalFollowEffect(
+        isNativeVerticalMode, followsSpeech, isActiveReaderTtsForCurrentBook(), ttsState,
+        activeSpeechSource(), epubBook, bookId, locatorConverter, paginator, ::logTtsChapterDiag
+    ) { loc, fallbackPage, chapter ->
+        requestNativeVerticalLocatorScroll(loc, fallbackPage, chapter, keepVisible = true)
     }
 
     EpubReaderSearchEffects(search, searchFocusRequester, paginatedPagerState, currentRenderMode == RenderMode.PAGINATED)
@@ -3002,11 +2971,21 @@ internal fun EpubReaderHost(
                         hideBars = { showBars = false },
                     )
                 } else scope.launch {
+                    val changed = paginatedPagerState.settledPage != spread
                     paginatedJump.toSpread(spread)
                     if (!showBars) return@launch
                     showBars = false
                     if (syncSpeechOnTurn && readerVisible()) {
-                        applySync(SyncEvent.Close(SpeechPosition.Page(spreadToBookPage(spread)), selected = true))
+                        if (syncController.state.phase is SyncPhase.Held) {
+                            applySync(SyncEvent.Close(SpeechPosition.Page(spreadToBookPage(spread)), selected = true))
+                        } else if (changed && isActiveReaderTtsForCurrentBook() && !ttsState.sessionEndedByStop && !ttsState.sessionFinished) {
+                            val playing = ttsState.isPlaying || ttsState.isLoading
+                            val page = spreadToBookPage(spread)
+                            val request = ReaderSpeechRequests.next()
+                            syncController.dispatch(SyncEvent.Start(SpeechPosition.Page(page), play = playing))
+                            syncController.trackStart(request)
+                            startNativeSpeech(request, destinationPage = page, startPaused = !playing)
+                        }
                     }
                 }
             } else null,
@@ -3378,15 +3357,15 @@ internal fun EpubReaderHost(
 
         val speechReturn: @Composable BoxScope.() -> Unit = {
             val chapter = activeSpeechSource()
-            val cfi = ttsState.sourceCfi
+            val activePos = activeSpeechPosition(ttsState)
             if (!syncSpeechOnTurn && isTtsSessionActive && isActiveReaderTtsForCurrentBook() &&
                 !searchState.isSearchActive && !navigation.showFormatAdjustmentBars &&
-                chapter != null && cfi != null && !ttsState.sessionEndedByStop && !ttsState.sessionFinished) {
+                chapter != null && activePos != null && !ttsState.sessionEndedByStop && !ttsState.sessionFinished) {
                 EpubSpeechReturn(
-                    showBars, chapter, cfi, ttsState.startOffsetInSource, ttsState.currentText.orEmpty(),
+                    showBars, chapter, activePos.first, activePos.second, ttsState.currentText.orEmpty(),
                     currentRenderMode == RenderMode.PAGINATED, isTwoPageSpread, paginatedPagerState, paginator,
                     nativeVerticalLocationState,
-                    { locatorConverter.getLocatorFromCfi(epubBook, chapter, cfi) },
+                    { locatorConverter.getLocatorFromCfi(epubBook, chapter, activePos.first) },
                 ) {
                     speechView = SpeechViewport.Attached
                     showBars = false
@@ -3652,7 +3631,14 @@ internal fun EpubReaderHost(
                     .focusable()
                     .then(readerPageNavigationModifier())
             ) {
-                CompositionLocalProvider(LocalRsvpBackgroundHighlight provides rsvpHighlightState) { renderSurfaces() }
+                val ttsWordHighlightState = rememberUpdatedState(
+                    ttsWordHighlightFromState(ttsState, activeSpeechSource(), isActiveReaderTtsForCurrentBook(), mediaOverlayProjection != null)
+                )
+                CompositionLocalProvider(
+                    LocalRsvpBackgroundHighlight provides rsvpHighlightState,
+                    LocalTtsWordHighlight provides ttsWordHighlightState,
+                    LocalRsvpWordHitRegistry provides rsvpWordHitRegistry,
+                ) { renderSurfaces() }
 
                 SharedPerceptionLinesOverlay(
                     settings = prefs.perceptionLines,
@@ -4009,6 +3995,33 @@ internal fun EpubReaderHost(
 
                 EpubReaderNavBarScrims(MaterialTheme.colorScheme.surface)
 
+                fun startRsvp() {
+                    if (rsvpSession.isOpen || rsvpSession.isClosing || rsvpLaunchJob?.isActive == true) return
+                    rsvpLaunchJob = scope.launch {
+                        try {
+                            launchRsvpFromReader(
+                                ::awaitBookPaginator, ::isActiveReaderTtsForCurrentBook, { ttsController.ttsState.value },
+                                ::activeSpeechSource, epubBook, bookId, locatorConverter,
+                                { if (syncSpeechOnTurn) applySync(SyncEvent.Stop); ttsController.stop() },
+                                { if (mediaOverlayPlaybackState.hasBook) mediaOverlaySession?.stop() },
+                                {
+                                    autoScrollResumeJob.value?.cancel(); autoScrollResumeJob.value = null
+                                    isAutoScrollModeActive = false; isAutoScrollPlaying = false
+                                },
+                                { showBars = false; navigation.showFormatAdjustmentBars = false },
+                                rsvpResume::clear, { rsvpPaginator = it },
+                                { book ->
+                                    resolveRsvpLaunchAnchor(
+                                        isNativeVerticalMode, book, paginatedPagerState.settledPage, ::spreadToBookPage,
+                                        isTwoPageSpread, ::currentNativeVerticalLocator, lastKnownLocator, currentChapterIndex,
+                                    )
+                                },
+                                rsvpSession,
+                            )
+                        } finally { rsvpLaunchJob = null }
+                    }
+                }
+
                 // Animated Top Bar
                 val controlPanel = EpubReaderTopBar(
                     controls = controlLayout,
@@ -4135,32 +4148,7 @@ internal fun EpubReaderHost(
                         prefs.volumeScrollEnabled = enabled
                         saveVolumeScrollSetting(context, enabled)
                     },
-                    onStartRsvp = {
-                        if (!rsvpSession.isOpen && !rsvpSession.isClosing && rsvpLaunchJob?.isActive != true) {
-                            rsvpLaunchJob = scope.launch {
-                                try {
-                                    val book = awaitBookPaginator() ?: return@launch
-                                    if (isActiveReaderTtsForCurrentBook()) ttsController.stop()
-                                    if (mediaOverlayPlaybackState.hasBook) mediaOverlaySession?.stop()
-                                    autoScrollResumeJob.value?.cancel()
-                                    autoScrollResumeJob.value = null
-                                    isAutoScrollModeActive = false
-                                    isAutoScrollPlaying = false
-                                    showBars = false
-                                    navigation.showFormatAdjustmentBars = false
-                                    rsvpResume.clear()
-                                    rsvpPaginator = book
-                                    val anchor = resolveRsvpLaunchAnchor(
-                                        isNativeVerticalMode, book, paginatedPagerState.settledPage, ::spreadToBookPage,
-                                        isTwoPageSpread, ::currentNativeVerticalLocator, lastKnownLocator, currentChapterIndex
-                                    )
-                                    rsvpSession.open(PaginatorRsvpSpineProvider(book), anchor.first, anchor.second)
-                                } finally {
-                                    rsvpLaunchJob = null
-                                }
-                            }
-                        }
-                    },
+                    onStartRsvp = ::startRsvp,
                     onStartAutoScroll = {
                         isAutoScrollModeActive = true
                         isAutoScrollPlaying = true
@@ -4304,15 +4292,29 @@ internal fun EpubReaderHost(
                         },
                         syncEnabled = syncSpeechOnTurn,
                         onSyncChange = changePageSync,
+                        onStartRsvp = ::startRsvp,
                         onTogglePlayback = {
                             if (ttsState.isPlaying) {
                                 if (syncSpeechOnTurn) applySync(SyncEvent.Pause)
                                 ttsController.pause()
                             } else if (syncSpeechOnTurn) {
-                                applySync(SyncEvent.Play)
-                            } else {
-                                ttsController.resume()
-                            }
+                                val ttsSpread = if (currentRenderMode == RenderMode.PAGINATED) {
+                                    val ch = activeSpeechSource()
+                                    activeSpeechPosition(ttsState)?.let { (c, o) ->
+                                        if (ch != null) (paginator as? BookPaginator)?.findPageForCfiAndOffset(ch, c, o)?.let(::bookPageToSpread) else null
+                                    }
+                                } else null
+                                val targetPage = if (currentRenderMode == RenderMode.PAGINATED) {
+                                    resolveOverviewPlayTargetPage(true, syncController.state.phase is SyncPhase.Held,
+                                        ttsSpread, paginatedPagerState.settledPage, ::spreadToBookPage)
+                                } else null
+                                if (targetPage != null) {
+                                    val request = ReaderSpeechRequests.next()
+                                    syncController.dispatch(SyncEvent.Start(SpeechPosition.Page(targetPage)))
+                                    syncController.trackStart(request)
+                                    scope.launch { startNativeSpeech(request, destinationPage = targetPage) }
+                                } else applySync(SyncEvent.Play)
+                            } else ttsController.resume()
                         },
                         onOpenTtsSettings = { showTtsSettingsSheet = true },
                         onClose = {
@@ -4498,7 +4500,8 @@ internal fun EpubReaderHost(
                         canStartReadAloud = readAloudAvailability == SharedReaderTtsAvailability.AVAILABLE && !listenUi.readAloudBlocked,
                         onContinueWithReadAloud = { closeRsvp(true) },
                         isRightToLeftPagination = prefs.rightToLeftPagination,
-                        onFlipPageWhenPaused = rsvpPageFlipper::flip)
+                        onFlipPageWhenPaused = rsvpPageFlipper::flip,
+                        hitTestBackgroundWord = rsvpWordHitRegistry::hitTestWord)
                 }
 
                 // The listen transport, stacked above the toolbar. Its stop button is the way
