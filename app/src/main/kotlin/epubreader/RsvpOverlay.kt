@@ -17,6 +17,8 @@ import androidx.compose.material3.*
 import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.layout.onGloballyPositioned
+import androidx.compose.ui.layout.boundsInWindow
 import androidx.compose.ui.draw.alpha
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.graphics.Color
@@ -55,6 +57,7 @@ internal fun RsvpOverlay(
     readerText: Color,
     sliderInset: Dp,
     onPageStep: (Int) -> Unit,
+    flow: RsvpPages? = null,
     onClose: () -> Unit,
 ) {
     var sheet by remember(session) { mutableStateOf(false) }
@@ -97,7 +100,9 @@ internal fun RsvpOverlay(
         val band = minOf((session.settings.fontSizeSp * 1.6f + 54).dp, maxHeight * 0.26f)
         Box(Modifier.fillMaxSize().padding(bottom = dockLimit),
             contentAlignment = Alignment.Center) {
-            Box(Modifier.fillMaxWidth().height(band).background(bg.copy(alpha = 0.8f)),
+            Box(Modifier.fillMaxWidth().height(band)
+                .onGloballyPositioned { flow?.bandBottom = it.boundsInWindow().bottom }
+                .background(bg.copy(alpha = 0.8f)),
                 contentAlignment = Alignment.Center) { stage() }
         }
         val shown = if (ready) size else ReaderTtsOverlaySize.LARGE
@@ -106,11 +111,12 @@ internal fun RsvpOverlay(
             Modifier.align(if (micro) Alignment.BottomEnd else Alignment.BottomCenter)
                 .padding(horizontal = 12.dp, vertical = 6.dp)
                 .widthIn(max = 560.dp).heightIn(max = dockLimit)
+                .onGloballyPositioned { flow?.playerTop = it.boundsInWindow().top }
                 .then(if (micro) Modifier else Modifier.fillMaxWidth()),
             shape = RoundedCornerShape(28.dp), color = colors.surfaceContainerHigh, border = border
         ) {
             if (shown == ReaderTtsOverlaySize.LARGE) {
-                RsvpDock(session, onPageStep, ready, { size = it }, {
+                RsvpDock(session, onPageStep, ready, flow != null, { size = it }, {
                     session.pause()
                     sheet = true
                 }, onClose)
@@ -244,6 +250,7 @@ private fun RsvpDock(
     session: RsvpSession,
     onPageStep: (Int) -> Unit,
     ready: Boolean,
+    continuous: Boolean,
     resize: (ReaderTtsOverlaySize) -> Unit,
     settings: () -> Unit,
     close: () -> Unit,
@@ -278,7 +285,7 @@ private fun RsvpDock(
                 }
                 RsvpIcon(Icons.Default.Add, R.string.rsvp_increase_speed) { session.adjustWpm(25) }
             }
-            RsvpTransport(session, onPageStep)
+            RsvpTransport(session, onPageStep, continuous)
         }
     }
 }
@@ -322,7 +329,7 @@ private fun CompactRsvpDock(
 }
 
 @Composable
-private fun RsvpTransport(session: RsvpSession, onPageStep: (Int) -> Unit) {
+private fun RsvpTransport(session: RsvpSession, onPageStep: (Int) -> Unit, continuous: Boolean) {
     val playing = session.isPlaying
     Row(
         Modifier.fillMaxWidth(),
@@ -330,7 +337,7 @@ private fun RsvpTransport(session: RsvpSession, onPageStep: (Int) -> Unit) {
         verticalAlignment = Alignment.CenterVertically
     ) {
         RsvpIcon(Icons.Default.SkipPrevious, R.string.rsvp_prev_chapter) { session.jumpSection(forward = false) }
-        RsvpIcon(SharedReaderIcons.FastRewind, R.string.rsvp_prev_page) { onPageStep(-1) }
+        RsvpIcon(SharedReaderIcons.FastRewind, if (continuous) R.string.rsvp_prev_screen else R.string.rsvp_prev_page) { onPageStep(-1) }
         FilledIconButton(onClick = { session.togglePlayPause() }, modifier = Modifier.size(56.dp)) {
             Icon(
                 if (playing) Icons.Default.Pause else Icons.Default.PlayArrow,
@@ -338,7 +345,7 @@ private fun RsvpTransport(session: RsvpSession, onPageStep: (Int) -> Unit) {
                 Modifier.size(24.dp)
             )
         }
-        RsvpIcon(SharedReaderIcons.FastForward, R.string.rsvp_next_page) { onPageStep(1) }
+        RsvpIcon(SharedReaderIcons.FastForward, if (continuous) R.string.rsvp_next_screen else R.string.rsvp_next_page) { onPageStep(1) }
         RsvpIcon(Icons.Default.SkipNext, R.string.rsvp_next_chapter) { session.jumpSection(forward = true) }
     }
 }

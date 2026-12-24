@@ -99,6 +99,33 @@ class RsvpSessionTest {
         reader.dispose()
     }
 
+    @Test fun continuousButtonsAndScrollUseLiveLocatorsWithoutPagination() = runTest {
+        val reader = session()
+        val flow = RsvpPages(reader, this)
+        reader.open(FakeProvider("one two six ten"), null, 0)
+        runCurrent()
+        flow.track()
+        assertEquals(-1, flow.page)
+        flow.flowStep = { Locator(0, 4, if (it > 0) 28 else 20) }
+        flow.step(1)
+        runCurrent()
+        assertEquals("six", reader.currentWord?.text)
+        flow.step(-1)
+        runCurrent()
+        assertEquals("one", reader.currentWord?.text)
+        assertFalse(reader.isPlaying)
+        reader.play()
+        val id = flow.beginTurn()
+        advanceTimeBy(1200)
+        assertEquals("one", reader.currentWord?.text)
+        flow.settleFlow(id, Locator(0, 4, 24))
+        runCurrent()
+        assertEquals("two", reader.currentWord?.text)
+        assertTrue(reader.isPlaying)
+        flow.dispose()
+        reader.dispose()
+    }
+
     @Test fun manualTurnsHoldPlaybackAndSeekOnlyTheLastSettledPage() = runTest {
         val reader = session()
         val pages = RsvpPages(reader, 3, this, { 0 }, { Locator(0, 4, 20 + it * 4) })

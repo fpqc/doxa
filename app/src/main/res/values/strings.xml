@@ -979,6 +979,8 @@
     <string name="rsvp_retry">Retry</string>
     <string name="rsvp_book_finished">End of book</string>
     <string name="rsvp_restart_chapter">Restart text section</string>
+    <string name="rsvp_prev_screen">Rewind one screen</string>
+    <string name="rsvp_next_screen">Advance one screen</string>
     <string name="rsvp_prev_page">Previous page</string>
     <string name="rsvp_next_page">Next page</string>
     <string name="rsvp_prev_chapter">Previous text section</string>

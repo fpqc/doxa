@@ -23,6 +23,8 @@
 
 - Continuous drag regression reproduced in War and Peace with Speed Read closed (#2407). Keep the zoom pointer handler attached and reset its transform in place. The LazyColumn zoom fixture passed on Pixel Test #2409 and the full swipe across the Chapter VIII break worked in #2411.
 
+- Continuous Speed Read no longer waits for page counts or projects words to physical pages. Its native proportional slider seeks the flow. Manual scroll selects the first fully visible line, both directions count one viewport of complete lines from the active line and playback aims two thirds down the viewport inside the measured gap. Paginated mode still uses physical pages. 188 targeted tests and three Pixel Test checks passed (#2409). War and Peace #2412 advanced from “to” to “which” and back, #2413 verified word following below the band, and #2414 restored the passage and reader controls.
+
 ## Compose Content experiment
 
 See the [integration and validation tracker](compose-content.md) for the Agent δ viewport, renderer revision and remaining work.

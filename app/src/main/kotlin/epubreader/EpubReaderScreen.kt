@@ -1021,9 +1021,10 @@ internal fun EpubReaderHost(
     }
     var rsvpPaginator by remember(readerCacheBookId) { mutableStateOf<BookPaginator?>(null) }
     DisposableEffect(rsvpSession) { onDispose { rsvpSession.dispose() } }
-    val rsvpPages = remember(rsvpSession.isOpen, rsvpPaginator, paginator) {
+    val rsvpPages = remember(rsvpSession.isOpen, rsvpPaginator, paginator, isNativeVerticalMode) {
         rsvpPaginator?.takeIf { rsvpSession.isOpen && it === paginator }?.let { book ->
-            RsvpPages(rsvpSession, book.totalPageCount, scope, book::indexedTextPage, book::firstTextOnPage)
+            if (isNativeVerticalMode) RsvpPages(rsvpSession, scope)
+            else RsvpPages(rsvpSession, book.totalPageCount, scope, book::indexedTextPage, book::firstTextOnPage)
         }
     }
     LaunchedEffect(rsvpPages) { rsvpPages?.track() }
@@ -4087,7 +4088,7 @@ internal fun EpubReaderHost(
 
                 if (rsvpPages != null) {
                     RsvpOverlay(rsvpSession, effectiveBg, effectiveText, searchInset.coerceAtLeast(bottomPadding),
-                        onPageStep = rsvpPages::step) {
+                        onPageStep = rsvpPages::step, flow = rsvpPages.takeIf { isNativeVerticalMode }) {
                         rsvpSession.dispose()
                         rsvpPaginator = null
                     }
@@ -4222,7 +4223,7 @@ internal fun EpubReaderHost(
                     onStartRsvp = start@{
                         val book = paginator as? BookPaginator ?: return@start
                         if (isTtsSessionActive || mediaOverlayPlaybackState.hasBook || rsvpSession.isOpen) return@start
-                        if (!book.hasFinalPageCounts) {
+                        if (!isNativeVerticalMode && !book.hasFinalPageCounts) {
                             Toast.makeText(context, R.string.paginating_stream, Toast.LENGTH_SHORT).show()
                             return@start
                         }

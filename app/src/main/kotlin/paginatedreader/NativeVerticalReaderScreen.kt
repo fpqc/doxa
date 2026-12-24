@@ -175,7 +175,6 @@ import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.collectLatest
-import kotlinx.coroutines.flow.conflate
 import kotlinx.coroutines.flow.distinctUntilChanged
 import kotlinx.coroutines.flow.filter
 import kotlinx.coroutines.flow.first
@@ -526,11 +525,16 @@ internal fun NativeVerticalReaderScreen(
         val syncTarget by rememberUpdatedState(onSyncToChunk)
         val syncPlaying by rememberUpdatedState(syncScrollWhilePlaying)
         var manualSpeechScroll by remember(paginator) { mutableStateOf(false) }
-        val speechScrollConnection = remember(paginator) {
+        var rsvpTurn by remember(rsvp) { mutableStateOf<Long?>(null) }
+        fun beginManualScroll() {
+            if (rsvp != null && rsvpTurn == null) rsvpTurn = rsvp.beginTurn()
+            if (syncPlaying) manualSpeechScroll = true
+        }
+        val speechScrollConnection = remember(paginator, rsvp) {
             object : NestedScrollConnection {
                 override fun onPostScroll(consumed: Offset, available: Offset, source: NestedScrollSource): Offset {
-                    if (source == NestedScrollSource.UserInput && consumed.y != 0f && syncPlaying) {
-                        manualSpeechScroll = true
+                    if (source == NestedScrollSource.UserInput && consumed.y != 0f) {
+                        beginManualScroll()
                     }
                     return Offset.Zero
                 }
@@ -743,15 +747,36 @@ internal fun NativeVerticalReaderScreen(
             return true
         }
 
+        fun visibleLines() = nativeSpeechLinesInViewport(rootWindowBounds, blockLayoutMap)
+
+        LaunchedEffect(rsvp, rsvpTurn) {
+            val id = rsvpTurn ?: return@LaunchedEffect
+            do {
+                withFrameNanos { }
+                snapshotFlow { listState.isScrollInProgress }.first { !it }
+                withFrameNanos { }
+            } while (listState.isScrollInProgress)
+            rsvp?.settleFlow(id, visibleLines().fullyVisible(rootWindowBounds).firstOrNull()?.lineStart())
+            rsvpTurn = null
+        }
+
         LaunchedEffect(rsvp, paginator) {
             if (rsvp == null) return@LaunchedEffect
-            snapshotFlow { rsvp.session.currentPositionSnapshot() }.conflate().collect { at ->
-                if (at == null || listState.isScrollInProgress) return@collect
-                val visible = nativeSpeechLinesInViewport(rootWindowBounds, blockLayoutMap).any { line ->
-                    line.sourceIndex == at.chapterIndex && line.block.blockIndex == at.blockIndex &&
-                        at.charOffset - line.block.startCharOffsetInSource in line.start until line.end
+            snapshotFlow {
+                Triple(rsvp.session.currentPositionSnapshot(), rsvp.session.isPlaying, rsvp.bandBottom to rsvp.playerTop)
+            }.collectLatest { (position, playing, gap) ->
+                val at = position ?: return@collectLatest
+                if (rsvp.moving || listState.isScrollInProgress) return@collectLatest
+                var line = visibleLines().firstOrNull { it.containsWord(at) }
+                if (line == null) {
+                    scrollToFlowLocator(at, animate = false, keepVisible = true)
+                    withFrameNanos { }
+                    line = visibleLines().firstOrNull { it.containsWord(at) }
                 }
-                if (!visible) scrollToFlowLocator(at, animate = false, keepVisible = true)
+                if (playing && line != null && !rsvp.moving) {
+                    val delta = line.followDelta(rootWindowBounds, gap.first, gap.second)
+                    if (abs(delta) > 1f) listState.scrollBy(delta)
+                }
             }
         }
 
@@ -776,6 +801,50 @@ internal fun NativeVerticalReaderScreen(
                 nativeVerticalCompatPageForProgress(progressPercent, totalPageCount)
             )
             return true
+        }
+
+        // Retain overlap so a line clipped at either edge is counted once on the next pass.
+        suspend fun stepLines(direction: Int): Locator? {
+            val viewport = rootWindowBounds
+            if (viewport.height <= 0f) return null
+            val initial = visibleLines().fullyVisible(viewport)
+            val step = RsvpLineStep(initial, rsvp?.session?.currentPositionSnapshot(), direction)
+            var target = step.visit(initial)
+            while (target == null) {
+                val moved = listState.scrollBy(direction * viewport.height * 0.75f)
+                if (abs(moved) < 1f) break
+                withFrameNanos { }
+                val pending = listState.layoutInfo.visibleItemsInfo.mapNotNull {
+                    latestFlowItems.getOrNull(it.index)?.takeIf { item ->
+                        item.kind == NativeVerticalFlowItemKind.UNLOADED_CHAPTER
+                    }?.chapterIndex
+                }
+                if (pending.isNotEmpty()) {
+                    for (chapter in pending) loadFlowChapter(chapter, reason = "rsvp_step")
+                    withFrameNanos { }
+                }
+                target = step.visit(visibleLines().fullyVisible(viewport))
+            }
+            val at = target ?: step.last ?: return null
+            val line = visibleLines().firstOrNull { it.containsWord(at) }
+            if (line == null) scrollToFlowLocator(at, animate = false, keepVisible = true)
+            else if (rsvp != null) listState.scrollBy(line.followDelta(viewport, rsvp.bandBottom, rsvp.playerTop))
+            return at
+        }
+
+        val progressSeek by rememberUpdatedState<suspend (Float) -> Locator?> { percent ->
+            if (scrollToProgressPercent(percent)) {
+                withFrameNanos { }
+                visibleLines().fullyVisible(rootWindowBounds).firstOrNull()?.lineStart()
+            } else null
+        }
+        DisposableEffect(rsvp, paginator) {
+            rsvp?.flowStep = { stepLines(it) }
+            rsvp?.flowProgress = { progressSeek(it) }
+            onDispose {
+                rsvp?.flowStep = null
+                rsvp?.flowProgress = null
+            }
         }
 
         LaunchedEffect(paginator) {
@@ -951,7 +1020,7 @@ internal fun NativeVerticalReaderScreen(
         LaunchedEffect(scrollDeltaRequestId, scrollDeltaRequest, scrollDeltaRequestAnimated) {
             val delta = scrollDeltaRequest ?: return@LaunchedEffect
             if (delta != 0f) {
-                if (syncPlaying) manualSpeechScroll = true
+                beginManualScroll()
                 if (scrollDeltaRequestAnimated) {
                     listState.animateScrollBy(delta)
                 } else {

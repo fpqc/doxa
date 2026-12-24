@@ -282,12 +282,16 @@ internal fun EpubReaderPageSliderLayer(
     jumpPaginatedToPage: suspend (Int, Locator?) -> Unit
 ) {
     if (rsvpPages != null) {
-        // Both layouts use physical book pages here. The normal vertical slider is proportional.
+        val vertical = currentRenderMode == RenderMode.VERTICAL_SCROLL
+        val steps = if (vertical) nativeVerticalTotalPages else rsvpPages.count
         EpubReaderPageSlider(
             showBookPageCount = true, onOpenChapters = onOpenChapters, isVisible = isVisible,
-            totalPages = rsvpPages.count, totalBookPageCount = rsvpPages.count, isTwoPageSpread = false,
-            sliderCurrentPage = (rsvpPages.page.coerceAtLeast(0) + 1).toFloat(),
-            onScrub = {}, onScrubFinished = {}, onJumpToPage = { rsvpPages.goTo(it - 1) },
+            totalPages = steps, totalBookPageCount = steps, isTwoPageSpread = false,
+            sliderCurrentPage = if (vertical) slider.currentPage else (rsvpPages.page.coerceAtLeast(0) + 1).toFloat(),
+            onScrub = {}, onScrubFinished = {}, onJumpToPage = {
+                if (vertical) rsvpPages.goToProgress(nativeVerticalProgressForCompatPage(it - 1, steps))
+                else rsvpPages.goTo(it - 1)
+            },
             modifier = modifier.padding(bottom = sliderBottomPadding +
                 if (isPageInfoVisible && pageInfoPosition == PageInfoPosition.BOTTOM) pageInfoBarHeight else 0.dp),
             activeColor = MaterialTheme.colorScheme.primary, inactiveColor = MaterialTheme.colorScheme.primary,

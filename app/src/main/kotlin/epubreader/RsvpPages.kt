@@ -10,19 +10,36 @@ import kotlinx.coroutines.Job
 import kotlinx.coroutines.flow.conflate
 import kotlinx.coroutines.launch
 
-/** The page is a projection of the word, never the viewport's position. */
+/** Continuous layout supplies live lines. Only a paginated reader projects words to pages. */
 internal class RsvpPages(
     val session: RsvpSession,
-    val count: Int,
     private val scope: CoroutineScope,
-    private val pageFor: suspend (Locator) -> Int?,
-    private val firstText: suspend (Int) -> Locator?,
 ) {
+    private class Pagination(
+        val count: Int,
+        val pageFor: suspend (Locator) -> Int?,
+        val firstText: suspend (Int) -> Locator?,
+    )
+
+    private var pagination: Pagination? = null
+    constructor(session: RsvpSession, count: Int, scope: CoroutineScope,
+                pageFor: suspend (Locator) -> Int?, firstText: suspend (Int) -> Locator?) : this(session, scope) {
+        pagination = Pagination(count, pageFor, firstText)
+    }
+
+    val count get() = pagination?.count ?: 0
+    var flowStep: (suspend (Int) -> Locator?)? = null
+    var flowProgress: (suspend (Float) -> Locator?)? = null
+    var bandBottom by mutableFloatStateOf(0f)
+    var playerTop by mutableFloatStateOf(Float.POSITIVE_INFINITY)
+    var moving by mutableStateOf(false)
+        private set
     var page by mutableIntStateOf(-1)
         private set
     private var seek: Job? = null
 
     suspend fun track() {
+        val pageFor = pagination?.pageFor ?: return
         snapshotFlow { session.currentPositionSnapshot() }.conflate().collect { position ->
             if (position != null) pageFor(position)?.let { page = it }
         }
@@ -31,13 +48,16 @@ internal class RsvpPages(
     private var turnId = 0L
 
     fun beginTurn(): Long {
+        ++turnId
         seek?.cancel()
+        moving = pagination == null
         session.holdForTurn(true)
-        return ++turnId
+        return turnId
     }
 
     // Only explicit user turns come here. Following the orange word never starts a turn.
     fun settleTurn(id: Long, from: Int, to: Int) {
+        val firstText = pagination?.firstText ?: return
         if (id != turnId) return
         seek = scope.launch {
             try {
@@ -54,23 +74,49 @@ internal class RsvpPages(
     private fun interruptTurn() {
         ++turnId
         seek?.cancel()
+        moving = false
         session.holdForTurn(false)
     }
 
-    fun step(delta: Int) = request { current -> current + delta }
+    fun step(delta: Int) {
+        if (pagination != null) request { current -> current + delta }
+        else moveInFlow { flowStep?.invoke(delta) }
+    }
+
+    fun goToProgress(percent: Float) = moveInFlow { flowProgress?.invoke(percent) }
+
+    fun settleFlow(id: Long, at: Locator?) {
+        if (id != turnId) return
+        if (at != null) session.seekToAnchor(at, at.chapterIndex, continuePlaying = session.isPlaying)
+        moving = false
+        session.holdForTurn(false)
+    }
+
+    private fun moveInFlow(destination: suspend () -> Locator?) {
+        val id = beginTurn()
+        seek = scope.launch {
+            var target: Locator? = null
+            try {
+                target = destination()
+            } finally {
+                settleFlow(id, target)
+            }
+        }
+    }
 
     fun goTo(target: Int) = request { target }
 
     private fun request(destination: (Int) -> Int) {
         // Input can arrive before Compose publishes the new page after a seek.
+        val layout = pagination ?: return
         val at = session.currentPositionSnapshot() ?: return
         interruptTurn()
         seek = scope.launch {
-            val current = pageFor(at) ?: return@launch
+            val current = layout.pageFor(at) ?: return@launch
             val target = destination(current)
             if (target !in 0 until count) return@launch
             val direction = if (target < current) -1 else 1
-            val locator = readablePage(target, count, direction, firstText) ?: return@launch
+            val locator = readablePage(target, count, direction, layout.firstText) ?: return@launch
             session.seekToAnchor(locator, locator.chapterIndex, direction, continuePlaying = session.isPlaying)
         }
     }
