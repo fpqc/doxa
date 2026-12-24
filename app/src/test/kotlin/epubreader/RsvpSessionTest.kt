@@ -1,0 +1,394 @@
+package io.github.fpqc.doxa.epubreader
+
+import io.github.fpqc.doxa.paginatedreader.Locator
+import io.github.fpqc.doxa.shared.reader.RsvpDisplayStyle
+import io.github.fpqc.doxa.shared.reader.RsvpSettings
+import io.github.fpqc.doxa.shared.reader.RsvpSourceBlock
+import io.github.fpqc.doxa.shared.reader.tokenizeBlocks
+import kotlinx.coroutines.CompletableDeferred
+import kotlinx.coroutines.ExperimentalCoroutinesApi
+import kotlinx.coroutines.NonCancellable
+import kotlinx.coroutines.async
+import kotlinx.coroutines.delay
+import kotlinx.coroutines.test.StandardTestDispatcher
+import kotlinx.coroutines.test.TestScope
+import kotlinx.coroutines.test.advanceTimeBy
+import kotlinx.coroutines.test.runCurrent
+import kotlinx.coroutines.test.runTest
+import kotlinx.coroutines.withContext
+import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
+import org.junit.Assert.assertNull
+import org.junit.Assert.assertTrue
+import org.junit.Test
+
+@OptIn(ExperimentalCoroutinesApi::class)
+class RsvpSessionTest {
+    @Test fun opensAtAuthoredWordAndClosesAtItsExactCoordinate() = runTest {
+        val book = FakeProvider("Alpha beta gamma")
+        val reader = session()
+        reader.open(book, Locator(0, 4, 26), 0)
+        assertTrue(reader.isLoading)
+        runCurrent()
+        assertFalse(reader.isLoading)
+        assertEquals("beta", reader.currentWord?.text)
+        assertEquals("Source 0 at 106", reader.chapterTitle)
+        assertEquals(0f, reader.bookProgress)
+        assertEquals(Locator(0, 4, 26), reader.closeAndResolveLocator())
+        assertEquals(106, book.resolvedAuthoredOffset)
+        assertFalse(reader.isOpen)
+    }
+
+    @Test fun skipsEmptySpinesAndStepsInBothDirections() = runTest {
+        val reader = session()
+        val book = FakeProvider("First last", "", "Next other", "")
+        reader.open(book, null, 1)
+        runCurrent()
+        assertEquals("Next", reader.currentWord?.text)
+        reader.stepWord(-1)
+        runCurrent()
+        assertEquals("last", reader.currentWord?.text)
+        reader.stepWord(1)
+        runCurrent()
+        assertEquals("Next", reader.currentWord?.text)
+        reader.jumpSpine(-1)
+        runCurrent()
+        assertEquals("First", reader.currentWord?.text)
+        reader.open(book, null, 3)
+        runCurrent()
+        assertEquals(2, reader.currentSpineIndex)
+        reader.dispose()
+    }
+
+    @Test fun jumpsBetweenSentencesAndAcrossEmptySpines() = runTest {
+        val reader = session()
+        reader.open(FakeProvider("One ends. Final.", "", "Second starts."), null, 0)
+        runCurrent()
+        reader.jumpSentence(forward = true)
+        runCurrent()
+        assertEquals("Final.", reader.currentWord?.text)
+        reader.jumpSentence(forward = true)
+        runCurrent()
+        assertEquals("Second", reader.currentWord?.text)
+        reader.jumpSentence(forward = false)
+        runCurrent()
+        assertEquals("Final.", reader.currentWord?.text)
+        reader.jumpSentence(forward = false)
+        runCurrent()
+        assertEquals("One", reader.currentWord?.text)
+        reader.dispose()
+    }
+
+    @Test fun rampFreezesOnBackgroundAndManualSpeedRebasesIt() = runTest {
+        val persisted = mutableListOf<RsvpSettings>()
+        val reader = session(
+            settings = RsvpSettings(
+                wpm = 100, rampEnabled = true, rampTargetWpm = 900,
+                rampDurationSeconds = 30, smartPunctuationPause = false,
+            ),
+            persist = { persisted.add(it) },
+        )
+        reader.open(FakeProvider("word ".repeat(1000)), null, 0)
+        runCurrent()
+        reader.play()
+        advanceTimeBy(5_000)
+        assertTrue(reader.rampState.displayWpm() > 100)
+        reader.onHostBackgrounded()
+        val paused = reader.rampState
+        assertFalse(reader.isPlaying)
+        advanceTimeBy(35_000)
+        assertEquals(paused, reader.rampState)
+        reader.updateSettings { it.copy(fontSizeSp = 46f) }
+        assertEquals(paused, reader.rampState)
+        reader.setWpm(350)
+        assertEquals(350, reader.rampState.displayWpm())
+        assertEquals(0L, reader.rampState.elapsedActiveMs)
+        assertEquals(900, reader.rampState.targetWpm)
+        assertEquals(350, persisted.last().wpm)
+        reader.play()
+        advanceTimeBy(32_000)
+        assertEquals(900, reader.rampState.displayWpm())
+        assertFalse(reader.rampState.isRamping())
+        reader.dispose()
+    }
+
+    @Test fun fixationBeatOnlyAppearsInLetterLock() = runTest {
+        val waits = mutableListOf<Long>()
+        val book = FakeProvider("One")
+        val reader = session(RsvpSettings(wpm = 300, smartPunctuationPause = false)) {
+            waits += it
+            delay(it)
+        }
+        reader.open(book, null, 0)
+        runCurrent()
+        reader.play()
+        advanceTimeBy(200)
+        runCurrent()
+        assertTrue(reader.isFixationBeat)
+        assertEquals(listOf(200L, 70L), waits)
+        reader.setDisplayStyle(RsvpDisplayStyle.NORMAL)
+        assertFalse(reader.isFixationBeat)
+        reader.pause()
+        assertEquals(1, reader.wordsReadInSession)
+        reader.open(book, null, 0)
+        runCurrent()
+        waits.clear()
+        reader.play()
+        advanceTimeBy(200)
+        runCurrent()
+        assertFalse(reader.isFixationBeat)
+        assertTrue(reader.isAtBookEnd)
+        assertFalse(reader.isPlaying)
+        reader.play()
+        assertFalse(reader.isPlaying)
+        assertEquals(listOf(200L), waits)
+        reader.restartCurrentChapter()
+        runCurrent()
+        assertFalse(reader.isAtBookEnd)
+        reader.dispose()
+    }
+
+    @Test fun playingCrossesEmptySpinesAndStopsAtBookEnd() = runTest {
+        val reader = session(RsvpSettings(displayStyle = RsvpDisplayStyle.NORMAL, smartPunctuationPause = false))
+        reader.open(FakeProvider("One", "", "Two", ""), null, 0)
+        runCurrent()
+        reader.play()
+        advanceTimeBy(200)
+        runCurrent()
+        assertEquals("Two", reader.currentWord?.text)
+        assertEquals(1, reader.wordsReadInSession)
+        advanceTimeBy(200)
+        runCurrent()
+        assertTrue(reader.isAtBookEnd)
+        assertEquals(1f, reader.bookProgress)
+        assertEquals(2, reader.wordsReadInSession)
+        reader.dispose()
+    }
+
+    @Test fun reportsEmptyBookAndCannotPlay() = runTest {
+        val reader = session()
+        reader.open(FakeProvider("", " "), null, 1)
+        runCurrent()
+        assertTrue(reader.isEmptyBook)
+        assertFalse(reader.isLoading)
+        assertNull(reader.currentWord)
+        reader.play()
+        assertFalse(reader.isPlaying)
+        assertNull(reader.closeAndResolveLocator())
+    }
+
+    @Test fun lateLoadCannotOverwriteReopenedSession() = runTest {
+        val gate = CompletableDeferred<Unit>()
+        val old = FakeProvider("Old")
+        val blocked = object : RsvpSpineProvider by old {
+            override suspend fun loadSpine(spineIndex: Int): RsvpSpineLoadResult =
+                withContext(NonCancellable) {
+                    gate.await()
+                    old.loadSpine(spineIndex)
+                }
+        }
+        val reader = session()
+        reader.open(blocked, null, 0)
+        runCurrent()
+        assertTrue(reader.isLoading)
+        assertNull(reader.closeAndResolveLocator())
+        reader.open(FakeProvider("New"), null, 0)
+        runCurrent()
+        gate.complete(Unit)
+        runCurrent()
+        assertEquals("New", reader.currentWord?.text)
+        assertFalse(reader.isLoading)
+        reader.dispose()
+    }
+
+    @Test fun closeResolutionCannotRetargetAReopenedSession() = runTest {
+        val gate = CompletableDeferred<Unit>()
+        val old = FakeProvider("Old")
+        val blocked = object : RsvpSpineProvider by old {
+            override suspend fun resolveLocator(
+                spineIndex: Int,
+                blockIndex: Int,
+                charOffset: Int,
+                authoredOffset: Int?,
+            ): Locator {
+                gate.await()
+                return old.resolveLocator(spineIndex, blockIndex, charOffset, authoredOffset)
+            }
+        }
+        val reader = session()
+        reader.open(blocked, null, 0)
+        runCurrent()
+        val closed = async { reader.closeAndResolveLocator() }
+        runCurrent()
+        reader.open(FakeProvider("New"), null, 0)
+        runCurrent()
+        gate.complete(Unit)
+        assertNull(closed.await())
+        assertTrue(reader.isOpen)
+        assertEquals("New", reader.currentWord?.text)
+        reader.dispose()
+    }
+
+    @Test fun transientFailureDoesNotPoisonCacheOrMarkBookEnd() = runTest {
+        var failSecond = true
+        val base = FakeProvider("One", "Two")
+        val flaky = object : RsvpSpineProvider by base {
+            override suspend fun loadSpine(spineIndex: Int): RsvpSpineLoadResult =
+                if (spineIndex == 1 && failSecond) RsvpSpineLoadResult.Unavailable else base.loadSpine(spineIndex)
+        }
+        val reader = session(RsvpSettings(displayStyle = RsvpDisplayStyle.NORMAL, smartPunctuationPause = false))
+        reader.open(flaky, null, 0)
+        runCurrent()
+        reader.play()
+        advanceTimeBy(200)
+        runCurrent()
+        assertFalse(reader.isPlaying)
+        assertFalse(reader.isAtBookEnd)
+        assertEquals("One", reader.currentWord?.text)
+        failSecond = false
+        reader.play()
+        advanceTimeBy(200)
+        runCurrent()
+        assertEquals("Two", reader.currentWord?.text)
+        reader.dispose()
+    }
+
+    @Test fun closeWithSyncStaysOpenWhileResolvingAndIgnoresDuplicateClose() = runTest {
+        val gate = CompletableDeferred<Unit>()
+        val syncStarted = CompletableDeferred<Unit>()
+        val base = FakeProvider("Alpha")
+        val delayed = object : RsvpSpineProvider by base {
+            override suspend fun resolveLocator(
+                spineIndex: Int,
+                blockIndex: Int,
+                charOffset: Int,
+                authoredOffset: Int?,
+            ): Locator {
+                gate.await()
+                return base.resolveLocator(spineIndex, blockIndex, charOffset, authoredOffset)
+            }
+        }
+        val reader = session()
+        reader.open(delayed, null, 0)
+        runCurrent()
+        var syncCalls = 0
+        val first = async {
+            reader.closeWithSync {
+                syncCalls++
+                syncStarted.complete(Unit)
+            }
+        }
+        runCurrent()
+        assertTrue(reader.isOpen)
+        assertTrue(reader.isClosing)
+        val second = async { reader.closeWithSync { syncCalls++ } }
+        runCurrent()
+        second.await()
+        gate.complete(Unit)
+        syncStarted.await()
+        first.await()
+        assertEquals(1, syncCalls)
+        assertFalse(reader.isOpen)
+        assertFalse(reader.isClosing)
+    }
+
+    @Test fun openClearsLoadingWithoutWaitingForSlowBookProgress() = runTest {
+        val progressGate = CompletableDeferred<Unit>()
+        val base = FakeProvider("Alpha beta")
+        val slowMeta = object : RsvpSpineProvider by base {
+            override suspend fun progressFor(spineIndex: Int, authoredOffset: Int?, isBookEnd: Boolean): Float {
+                progressGate.await()
+                return 0.5f
+            }
+        }
+        val reader = session()
+        reader.open(slowMeta, null, 0)
+        runCurrent()
+        assertFalse(reader.isLoading)
+        assertEquals("Alpha", reader.currentWord?.text)
+        assertNull(reader.bookProgress)
+        progressGate.complete(Unit)
+        runCurrent()
+        assertEquals(0.5f, reader.bookProgress)
+        reader.dispose()
+    }
+
+    @Test fun initialUnavailableSetsFailureAndRetryRecovers() = runTest {
+        var fail = true
+        val base = FakeProvider("Recovered word")
+        val flaky = object : RsvpSpineProvider by base {
+            override suspend fun loadSpine(spineIndex: Int): RsvpSpineLoadResult =
+                if (fail) RsvpSpineLoadResult.Unavailable else base.loadSpine(spineIndex)
+        }
+        val reader = session()
+        reader.open(flaky, null, 0)
+        runCurrent()
+        assertFalse(reader.isLoading)
+        assertFalse(reader.isEmptyBook)
+        assertTrue(reader.isLoadFailed)
+        reader.play()
+        assertFalse(reader.isPlaying)
+        fail = false
+        reader.retryOpen()
+        runCurrent()
+        assertFalse(reader.isLoadFailed)
+        assertEquals("Recovered", reader.currentWord?.text)
+        reader.dispose()
+    }
+
+    @Test fun ignoresPlayAndStepWhileClosing() = runTest {
+        val gate = CompletableDeferred<Unit>()
+        val base = FakeProvider("Alpha beta")
+        val delayed = object : RsvpSpineProvider by base {
+            override suspend fun resolveLocator(
+                spineIndex: Int,
+                blockIndex: Int,
+                charOffset: Int,
+                authoredOffset: Int?,
+            ): Locator {
+                gate.await()
+                return base.resolveLocator(spineIndex, blockIndex, charOffset, authoredOffset)
+            }
+        }
+        val reader = session()
+        reader.open(delayed, null, 0)
+        runCurrent()
+        val closing = async { reader.closeWithSync {} }
+        runCurrent()
+        assertTrue(reader.isClosing)
+        reader.play()
+        reader.stepWord(1)
+        runCurrent()
+        assertFalse(reader.isPlaying)
+        assertEquals("Alpha", reader.currentWord?.text)
+        gate.complete(Unit)
+        closing.await()
+        assertFalse(reader.isOpen)
+        assertFalse(reader.isClosing)
+    }
+
+    private fun TestScope.session(
+        settings: RsvpSettings = RsvpSettings(),
+        persist: (RsvpSettings) -> Unit = {},
+        delayFn: suspend (Long) -> Unit = { delay(it) },
+    ) = RsvpSession(settings, persist, this, StandardTestDispatcher(testScheduler), delayFn)
+
+    private class FakeProvider(vararg texts: String) : RsvpSpineProvider {
+        private val spines = texts.mapIndexed { index, text ->
+            RsvpSpineData(index, tokenizeBlocks(index, listOf(RsvpSourceBlock(4, text, 20, 100))), "Source $index")
+        }
+        override val spineCount get() = spines.size
+        var resolvedAuthoredOffset: Int? = null
+
+        override suspend fun loadSpine(spineIndex: Int): RsvpSpineLoadResult =
+            spines.getOrNull(spineIndex)?.let(RsvpSpineLoadResult::Loaded) ?: RsvpSpineLoadResult.Unavailable
+        override suspend fun captureAuthoredOffset(locator: Locator) = locator.charOffset + 80
+        override suspend fun resolveLocator(spineIndex: Int, blockIndex: Int, charOffset: Int, authoredOffset: Int?): Locator {
+            resolvedAuthoredOffset = authoredOffset
+            return Locator(spineIndex, blockIndex, charOffset)
+        }
+        override suspend fun titleFor(spineIndex: Int, authoredOffset: Int?) = "Source $spineIndex at $authoredOffset"
+        override suspend fun progressFor(spineIndex: Int, authoredOffset: Int?, isBookEnd: Boolean) =
+            if (isBookEnd) 1f else spineIndex.toFloat() / spineCount
+    }
+}

@@ -58,6 +58,19 @@ object SharedReaderIcons {
         "M444,160L516,160L516,552L596,552L480,760L364,552L444,552Z" +
             "M272,820L688,820Q720,820 720,852Q720,884 688,884L272,884Q240,884 240,852" +
             "Q240,820 272,820Z"
+    // Speed reading (RSVP): top and bottom rails bracket a single focal line, with centered
+    // reticle ticks and a rounded focal diamond on the focal point, matching the 72-unit stroke
+    // weight and rounded terminals of the other shared 960-grid glyphs.
+    private const val RSVP_SPEED_READ_PATH =
+        "M180,156L780,156Q816,156 816,192Q816,228 780,228L180,228Q144,228 144,192" +
+            "Q144,156 180,156Z" +
+            "M180,732L780,732Q816,732 816,768Q816,804 780,804L180,804Q144,804 144,768" +
+            "Q144,732 180,732Z" +
+            "M444,204L516,204L516,348Q516,384 480,384Q444,384 444,348Z" +
+            "M444,612Q444,576 480,576Q516,576 516,612L516,756L444,756Z" +
+            "M480,396Q492,396 500,404L556,460Q564,468 564,480Q564,492 556,500L500,556" +
+            "Q492,564 480,564Q468,564 460,556L404,500Q396,492 396,480Q396,468 404,460" +
+            "L460,404Q468,396 480,396Z"
 
     // The four below are Material **Symbols** glyphs copied verbatim from the Android
     // `drawable-nodpi/*.xml` the reader chrome used before it was repointed at the shared bars
@@ -120,6 +133,7 @@ object SharedReaderIcons {
     val PageTurn: ImageVector by lazy { iconOf("ReaderPageTurn", PAGE_TURN_PATH) }
     val KeepScreenOn: ImageVector by lazy { iconOf("ReaderKeepScreenOn", KEEP_SCREEN_ON_PATH) }
     val AutoScroll: ImageVector by lazy { iconOf("ReaderAutoScroll", AUTO_SCROLL_PATH) }
+    val RsvpSpeedRead: ImageVector by lazy { iconOf("ReaderRsvpSpeedRead", RSVP_SPEED_READ_PATH) }
     val Palette: ImageVector by lazy { iconOf("ReaderPalette", PALETTE_PATH) }
     val Ai: ImageVector by lazy { iconOf("ReaderAi", AI_PATH) }
     val Close: ImageVector by lazy { iconOf("ReaderClose", CLOSE_PATH) }

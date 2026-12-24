@@ -40,6 +40,7 @@ import android.net.Uri
 import android.os.Build
 import android.widget.Toast
 import androidx.activity.compose.BackHandler
+import androidx.compose.ui.zIndex
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.annotation.RequiresApi
@@ -1028,8 +1029,14 @@ internal fun EpubReaderHost(
 
     var isKeepScreenOn by remember { mutableStateOf(loadKeepScreenOn(context)) }
 
-    DisposableEffect(isKeepScreenOn) {
-        view.keepScreenOn = isKeepScreenOn
+    val rsvpSession = remember(readerCacheBookId) {
+        RsvpSession(loadRsvpSettings(context), { saveRsvpSettings(context, it) }, scope)
+    }
+    var rsvpPaginator by remember(readerCacheBookId) { mutableStateOf<BookPaginator?>(null) }
+    var rsvpLaunchJob by remember(readerCacheBookId) { mutableStateOf<Job?>(null) }
+    DisposableEffect(rsvpSession) { onDispose { rsvpLaunchJob?.cancel(); rsvpSession.dispose() } }
+    DisposableEffect(isKeepScreenOn, rsvpSession.isOpen, rsvpSession.isPlaying) {
+        view.keepScreenOn = isKeepScreenOn || (rsvpSession.isOpen && rsvpSession.isPlaying)
         onDispose {
             view.keepScreenOn = false
         }
@@ -3588,7 +3595,7 @@ internal fun EpubReaderHost(
 
                 return Modifier
                     .volumeScrollHandler(
-                        volumeScrollEnabled = prefs.volumeScrollEnabled,
+                        volumeScrollEnabled = prefs.volumeScrollEnabled && !rsvpSession.isOpen,
                         renderMode = currentRenderMode,
                         isTtsActive = isTtsSessionActive,
                         isMusicActive = isMusicActive,
@@ -3614,7 +3621,7 @@ internal fun EpubReaderHost(
                         }
                     )
                     .epubReaderKeyboardNavigationHandler(
-                        enabled = !searchState.isSearchActive,
+                        enabled = !searchState.isSearchActive && !rsvpSession.isOpen,
                         renderMode = currentRenderMode,
                         isRightToLeftPagination = prefs.rightToLeftPagination,
                         verticalLineScrollPx = keyboardLineScrollPx,
@@ -4119,6 +4126,31 @@ internal fun EpubReaderHost(
                         prefs.volumeScrollEnabled = enabled
                         saveVolumeScrollSetting(context, enabled)
                     },
+                    onStartRsvp = {
+                        if (!rsvpSession.isOpen && !rsvpSession.isClosing && rsvpLaunchJob?.isActive != true) {
+                            rsvpLaunchJob = scope.launch {
+                                try {
+                                    val book = awaitBookPaginator() ?: return@launch
+                                    if (isActiveReaderTtsForCurrentBook()) ttsController.stop()
+                                    if (mediaOverlayPlaybackState.hasBook) mediaOverlaySession?.stop()
+                                    autoScrollResumeJob.value?.cancel()
+                                    autoScrollResumeJob.value = null
+                                    isAutoScrollModeActive = false
+                                    isAutoScrollPlaying = false
+                                    showBars = false
+                                    navigation.showFormatAdjustmentBars = false
+                                    rsvpPaginator = book
+                                    val anchor = resolveRsvpLaunchAnchor(
+                                        isNativeVerticalMode, book, paginatedPagerState.settledPage, ::spreadToBookPage,
+                                        isTwoPageSpread, ::currentNativeVerticalLocator, lastKnownLocator, currentChapterIndex
+                                    )
+                                    rsvpSession.open(PaginatorRsvpSpineProvider(book), anchor.first, anchor.second)
+                                } finally {
+                                    rsvpLaunchJob = null
+                                }
+                            }
+                        }
+                    },
                     onStartAutoScroll = {
                         isAutoScrollModeActive = true
                         isAutoScrollPlaying = true
@@ -4417,6 +4449,31 @@ internal fun EpubReaderHost(
                         },
                         readerMotionPolicy = motionPolicy
                     )
+                }
+
+                if (rsvpSession.isOpen) {
+                    RsvpOverlay(rsvpSession, effectiveBg, effectiveText, isDarkTheme, motionPolicy.reduceMotion,
+                        onClose = {
+                            scope.launch {
+                                val expected = rsvpPaginator
+                                rsvpSession.closeWithSync { loc ->
+                                    syncReaderAfterRsvpClose(
+                                        loc, isNativeVerticalMode, { paginator as? BookPaginator }, expected,
+                                        { page, target ->
+                                            val spread = bookPageToSpread(page)
+                                            spread in 0 until paginatedPagerState.pageCount &&
+                                                scrollPaginatedToJumpPage(page, target) &&
+                                                paginatedPagerState.currentPage == spread
+                                        },
+                                        { requestNativeVerticalLocatorScroll(it) },
+                                        { saveResolvedLocatorPosition(it, null) }
+                                    )
+                                }
+                                rsvpPaginator = null
+                                showBars = true
+                                runCatching { containerFocusRequester.requestFocus() }
+                            }
+                        }, modifier = Modifier.zIndex(100f), onPausePosition = { lastKnownLocator = it })
                 }
 
                 // The listen transport, stacked above the toolbar. Its stop button is the way

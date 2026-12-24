@@ -10,6 +10,7 @@ internal data class Control(val id: String) {
 internal val ReaderTool.control get() = Control(id)
 internal val spreadControl = Control("page_spread")
 internal val gesturesControl = Control("gestures")
+internal val rsvpControl = Control("rsvp")
 internal enum class Place { TOP, BOTTOM, SHADE, AVAILABLE }
 
 internal data class BarSpace(val top: Int, val bottom: Int) {
@@ -112,7 +113,7 @@ internal data class ControlLayout(
             val shade = listOf(
                 ReaderTool.BRIGHTNESS.control, ReaderTool.SCREEN_ORIENTATION.control, spreadControl,
                 ReaderTool.READING_MODE.control, ReaderTool.BOOKMARK.control, ReaderTool.KEEP_SCREEN_ON.control,
-                ReaderTool.AUTO_SCROLL.control,
+                ReaderTool.AUTO_SCROLL.control, rsvpControl,
             )
             return ControlLayout(
                 mapOf(Place.TOP to top, Place.BOTTOM to emptyList(), Place.SHADE to shade,
@@ -137,7 +138,10 @@ internal data class ControlLayout(
                 if (place == Place.SHADE && c == ReaderTool.VISUAL_OPTIONS.control) group.add(0, c)
                 else group.add(c)
             }
-            groups.getValue(Place.SHADE).add(gesturesControl)
+            groups.getValue(Place.SHADE).apply {
+                add(gesturesControl)
+                add(rsvpControl)
+            }
             groups.getValue(Place.AVAILABLE).add(spreadControl)
             return ControlLayout(groups, setOf(ReaderTool.READING_MODE.control,
                 ReaderTool.AUTO_SCROLL.control, ReaderTool.BOOK_REPLACEMENTS.control, ReaderTool.VISUAL_OPTIONS.control))

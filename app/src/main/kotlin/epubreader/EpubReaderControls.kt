@@ -360,6 +360,7 @@ internal fun EpubReaderTopBar(
     /** The reflow reader's tab strip, painted as a second band of this same chrome. */
     tabStrip: (@Composable () -> Unit)? = null,
     bookSearch: (@Composable () -> Unit)? = null,
+    onStartRsvp: () -> Unit = {},
 ): ControlPanel {
     val context = LocalContext.current
     val aiAvailable = areReaderAiFeaturesEnabled(context)
@@ -411,6 +412,8 @@ internal fun EpubReaderTopBar(
             checked = isBookmarked, click = onToggleBookmark)
         addTool(ReaderTool.AUTO_SCROLL, enabled = !paged && !isTtsActive,
             click = onStartAutoScroll)
+        add(ReaderAction(rsvpControl, context.getString(R.string.menu_rsvp_speed_read),
+            rsvpControl.editorIcon(), click = onStartRsvp))
         addTool(ReaderTool.VISUAL_OPTIONS, click = onOpenVisualOptions)
         addTool(ReaderTool.BOOK_REPLACEMENTS, click = onOpenBookReplacements)
         addTool(ReaderTool.FILE_INFO, click = onOpenFileInfo)
