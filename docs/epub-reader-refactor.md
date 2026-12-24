@@ -5,6 +5,8 @@
 - Adapted randoomdude’s tokenizer, timing, ramp and word model from [PR #4](https://github.com/fpqc/doxa/pull/4) at ef5b162c. RSVP owns its cursor. The speech controller remains responsible for Sync, overview, manual turns and return to speech.
 - Shared Android host tests passed for 14 tokenizer and 10 timing cases, including punctuation, source offsets and normalized preferences.
 
+- Android session and paginator adapter passed 18 session tests, including cancellation, seek and resume, source boundaries and end of book.
+
 ## Compose Content experiment
 
 See the [integration and validation tracker](compose-content.md) for the Agent δ viewport, renderer revision and remaining work.
