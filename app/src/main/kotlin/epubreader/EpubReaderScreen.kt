@@ -4395,6 +4395,7 @@ internal fun EpubReaderHost(
                                 if (syncSpeechOnTurn) applySync(SyncEvent.Pause)
                                 ttsController.pause()
                             } else if (syncSpeechOnTurn) {
+                                Toast.makeText(context, R.string.tts_sync_play_hint, Toast.LENGTH_SHORT).show()
                                 applySync(SyncEvent.Play)
                             } else {
                                 ttsController.resume()

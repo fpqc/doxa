@@ -753,6 +753,7 @@
     <string name="tts_sync_enabled">Sync on. Turn a page or hold text to read there.</string>
     <string name="tts_sync_scroll_enabled">Sync on. Scroll or hold text to read there.</string>
     <string name="tts_sync_disabled">Sync Disabled</string>
+    <string name="tts_sync_play_hint">Long-press Play to toggle sync.</string>
     <string name="tts_toggle_page_sync">Toggle speech and page sync</string>
     <string name="tts_locate_chunk">Back to Read Aloud</string>
     <string name="tts_advanced">Advanced</string>

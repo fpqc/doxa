@@ -31,6 +31,8 @@
 
 - The unified library drawer consumes Android Back while opening or open. The library Back unit tests passed. Pixel Test #2426–2431 confirmed the original view after closing the menu in Home, Library, Shelves, Listen, Tags, Folders and Catalogs. Back on Home with the menu closed returned to the launcher (#2432).
 
+- Read Aloud shows the long-press Sync hint on explicit Play with Sync enabled in all three player sizes. Debug build and 246 focused tests passed. Verified the packaged string with aapt2. Pixel verification pending unlock.
+
 ## Compose Content experiment
 
 See the [integration and validation tracker](compose-content.md) for the Agent δ viewport, renderer revision and remaining work.
