@@ -39,6 +39,7 @@ enum class SharedSettingsDestination {
     EPUB_THEME_TEXTURE,
     READER_SCREEN,
     READER_MODE,
+    SPEED_READ,
     VISUAL_OPTIONS,
     GESTURES,
     PERCEPTION_LINES,
@@ -68,6 +69,7 @@ fun SharedSettingsDestination.parentDestination(): SharedSettingsDestination? {
         SharedSettingsDestination.EPUB_THEME_TEXTURE,
         SharedSettingsDestination.READER_SCREEN,
         SharedSettingsDestination.READER_MODE,
+        SharedSettingsDestination.SPEED_READ,
         SharedSettingsDestination.VISUAL_OPTIONS,
         SharedSettingsDestination.GESTURES,
         SharedSettingsDestination.PERCEPTION_LINES,
@@ -351,6 +353,8 @@ private fun detailPage(destination: SharedSettingsDestination): SharedSettingsPa
             t("tts_summary_android", "Choose cloud or device voices and speech behavior")
         SharedSettingsDestination.READER_SCREEN -> t("reader_screen", "Brightness and Keep Screen On") to
             t("reader_screen_summary", "Use system brightness or adjust it for reading, and keep the screen on")
+        SharedSettingsDestination.SPEED_READ -> t("menu_rsvp_speed_read", "Speed Read (RSVP)") to
+            t("rsvp_summary", "Word speed, focus, timing and detached window")
         SharedSettingsDestination.READER_MODE -> t("reader_mode", "Reading mode") to
             t("reader_mode_summary", "Paginated left to right, right to left or vertical scrolling")
         SharedSettingsDestination.VISUAL_OPTIONS -> t("reader_visual", "Page layout & display") to
@@ -598,6 +602,7 @@ private fun SharedSettingsHubInput.readerCategory() = SharedSettingsCategorySpec
             readerItem(SharedSettingsDestination.GESTURES, listOf("tap", "volume", "buttons")),
         ) + toolbarRows()),
         SharedSettingsItemGroup(t("section_words", "Words"), listOf(
+            readerItem(SharedSettingsDestination.SPEED_READ, listOf("rsvp", "speed reading", "wpm", "letter lock")),
             readerItem(SharedSettingsDestination.DICTIONARY_APPS, listOf("dictionary", "translate", "lookup")),
             readerItem(SharedSettingsDestination.TEXT_REPLACEMENTS, listOf("replace", "regex", "corrections")),
         )),

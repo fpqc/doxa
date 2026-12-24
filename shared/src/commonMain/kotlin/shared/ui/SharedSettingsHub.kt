@@ -1196,6 +1196,7 @@ internal fun SharedSettingsDestination.iconForSettingsDestination(): ImageVector
         SharedSettingsDestination.EPUB_THEME_TEXTURE,
         SharedSettingsDestination.PDF_APPEARANCE_DEFAULTS -> SharedReaderIcons.Palette
         SharedSettingsDestination.READER_SCREEN -> SharedReaderIcons.Contrast
+        SharedSettingsDestination.SPEED_READ -> SharedReaderIcons.RsvpSpeedRead
         SharedSettingsDestination.READER_MODE -> SharedReaderIcons.MenuBook
         SharedSettingsDestination.VISUAL_OPTIONS,
         SharedSettingsDestination.EPUB_VISUAL_DEFAULTS -> SharedReaderIcons.PageLayout

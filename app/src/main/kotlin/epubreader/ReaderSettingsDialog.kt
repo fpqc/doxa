@@ -85,6 +85,7 @@ internal fun ReaderSettingsPage(
     val prefs = rememberEpubReaderReadingPrefsState(context)
     val paged = mode == RenderMode.PAGINATED
     when (destination) {
+        Destination.SPEED_READ -> RsvpSettingsPage()
         Destination.READER_MODE -> if (modeLocked) LaunchedEffect(Unit) { close() } else ReadingModePicker(
             readerModeLabel(paged, prefs.rightToLeftPagination), setMode,
             { prefs.rightToLeftPagination = it; saveEpubRightToLeftPagination(context, it) }, close,

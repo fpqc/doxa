@@ -1010,7 +1010,13 @@ internal fun EpubReaderHost(
         (paginator as? BookPaginator)?.chapterStartPageIndices?.get(position.chapter)?.plus(position.offset)
     }
     val countingProgress = (paginator as? BookPaginator)?.paginationProgress.takeIf { pageWaitState == PageWait.COUNTING }
-    val epubSliderChromeVisible = showBars &&
+    val rsvpSession = remember(readerCacheBookId) {
+        RsvpSession(loadRsvpSettings(context), { saveRsvpSettings(context, it) }, scope)
+    }
+    var rsvpPaginator by remember(readerCacheBookId) { mutableStateOf<BookPaginator?>(null) }
+    DisposableEffect(rsvpSession) { onDispose { rsvpSession.dispose() } }
+    val detachedRsvp = rsvpSession.isOpen && rsvpSession.settings.detached
+    val epubSliderChromeVisible = (showBars || detachedRsvp) &&
         (isEpubSliderReady || countingProgress != null) && (pageOverviewOpen || !navigation.showFormatAdjustmentBars)
     val speakerPlayer = remember(context, scope) {
         SpeakerSamplePlayer(context, scope, getAuthToken = { viewModel.getAuthToken() })
@@ -1033,8 +1039,8 @@ internal fun EpubReaderHost(
 
     var isKeepScreenOn by remember { mutableStateOf(loadKeepScreenOn(context)) }
 
-    DisposableEffect(isKeepScreenOn) {
-        view.keepScreenOn = isKeepScreenOn
+    DisposableEffect(isKeepScreenOn, rsvpSession.isPlaying) {
+        view.keepScreenOn = isKeepScreenOn || rsvpSession.isPlaying
         onDispose {
             view.keepScreenOn = false
         }
@@ -4000,6 +4006,27 @@ internal fun EpubReaderHost(
 
                 EpubReaderNavBarScrims(MaterialTheme.colorScheme.surface)
 
+                if (rsvpSession.isOpen) {
+                    RsvpOverlay(rsvpSession, effectiveBg, effectiveText, searchInset.coerceAtLeast(bottomPadding)) {
+                        scope.launch {
+                            rsvpSession.closeWithSync { locator ->
+                                if (rsvpSession.settings.detached) return@closeWithSync
+                                syncReaderAfterRsvpClose(
+                                    locator, isNativeVerticalMode, { paginator as? BookPaginator }, rsvpPaginator,
+                                    { page, loc ->
+                                        val spread = bookPageToSpread(page)
+                                        spread in 0 until paginatedPagerState.pageCount &&
+                                            scrollPaginatedToJumpPage(page, loc) && paginatedPagerState.currentPage == spread
+                                    },
+                                    { requestNativeVerticalLocatorScroll(it) },
+                                    { saveResolvedLocatorPosition(it, null) }
+                                )
+                            }
+                            rsvpPaginator = null
+                        }
+                    }
+                }
+
                 // Animated Top Bar
                 val controlPanel = EpubReaderTopBar(
                     controls = controlLayout,
@@ -4125,6 +4152,21 @@ internal fun EpubReaderHost(
                     onToggleVolumeScroll = { enabled ->
                         prefs.volumeScrollEnabled = enabled
                         saveVolumeScrollSetting(context, enabled)
+                    },
+                    onStartRsvp = start@{
+                        val book = paginator as? BookPaginator ?: return@start
+                        if (isTtsSessionActive || mediaOverlayPlaybackState.hasBook || rsvpSession.isOpen) return@start
+                        val (locator, chapter) = resolveRsvpLaunchAnchor(
+                            isNativeVerticalMode, book, paginatedPagerState.settledPage, ::spreadToBookPage,
+                            isTwoPageSpread, ::currentNativeVerticalLocator, lastKnownLocator, currentChapterIndex
+                        )
+                        autoScrollResumeJob.value?.cancel()
+                        isAutoScrollModeActive = false
+                        isAutoScrollPlaying = false
+                        showBars = false
+                        rsvpPaginator = book
+                        rsvpSession.updateSettings { loadRsvpSettings(context) }
+                        rsvpSession.open(PaginatorRsvpSpineProvider(book), locator, chapter)
                     },
                     onStartAutoScroll = {
                         isAutoScrollModeActive = true

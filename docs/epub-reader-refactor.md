@@ -9,6 +9,8 @@
 
 - Read Aloud defaults to an orange word over its original yellow band. Voice and speech controls the setting. Only exact single-word device ranges qualify. Replacement speech, missing timing and authored narration retain the original paint path. DirectLocalTtsPlayerTest and SharedPlaybackFragmentTest passed (26 tests).
 
+- Speed Read lives in Reader controls under Words. The gear shares the settings page. The attached panel returns to the current word. The detached band leaves browsing independent and preserves the browsed page on close. The first debug checkpoint passed 151 targeted tests and Pixel Test request #2378 (two fixture checks of settings, scrolling, Letter Lock, dock placement, play and pause).
+
 ## Compose Content experiment
 
 See the [integration and validation tracker](compose-content.md) for the Agent δ viewport, renderer revision and remaining work.

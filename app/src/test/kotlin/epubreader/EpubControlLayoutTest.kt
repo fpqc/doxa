@@ -21,7 +21,7 @@ class EpubControlLayoutTest {
         assertTrue(suggested.compactLabels)
         assertEquals(listOf(ReaderTool.BRIGHTNESS.control, ReaderTool.SCREEN_ORIENTATION.control,
             spreadControl, ReaderTool.READING_MODE.control, ReaderTool.BOOKMARK.control,
-            ReaderTool.KEEP_SCREEN_ON.control, ReaderTool.AUTO_SCROLL.control), suggested[Place.SHADE])
+            ReaderTool.KEEP_SCREEN_ON.control, ReaderTool.AUTO_SCROLL.control, rsvpControl), suggested[Place.SHADE])
         assertEquals(Place.AVAILABLE, suggested.home(ReaderTool.VISUAL_OPTIONS.control))
         assertEquals(Place.AVAILABLE, suggested.home(ReaderTool.FILE_INFO.control))
         assertTrue(ReaderTool.BRIGHTNESS.control in suggested.wide)
@@ -143,6 +143,8 @@ class EpubControlLayoutTest {
         val auto = ReaderTool.AUTO_SCROLL.control
         assertEquals(base[Place.SHADE] - auto, base.forReadingMode(true)[Place.SHADE])
         assertEquals(base[Place.SHADE] - spreadControl, base.forReadingMode(false)[Place.SHADE])
+        assertTrue(rsvpControl in base.forReadingMode(true)[Place.SHADE])
+        assertTrue(rsvpControl in base.forReadingMode(false)[Place.SHADE])
         val saved = base.move(spreadControl, Place.BOTTOM, 0, space)
         assertTrue(saved.forReadingMode(false)[Place.BOTTOM].isEmpty())
         assertEquals(listOf(spreadControl), saved.forReadingMode(true)[Place.BOTTOM])
