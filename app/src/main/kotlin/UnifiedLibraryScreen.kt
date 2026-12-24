@@ -1051,6 +1051,11 @@ fun UnifiedLibraryScreen(
         }
     }
 
+    // Register after section handlers so Back closes the menu before changing the screen beneath it.
+    BackHandler(enabled = accountDrawerState.isOpen || accountDrawerState.targetValue == DrawerValue.Open) {
+        scope.launch { accountDrawerState.close() }
+    }
+
     if (showAudiobookAddSheet) {
         AudiobookAddSheet(
             onChooseFiles = {
