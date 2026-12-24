@@ -33,6 +33,8 @@
 
 - Read Aloud shows the long-press Sync hint on explicit Play with Sync enabled in all three player sizes. Debug build and 246 focused tests passed. Verified the packaged string with aapt2. Pixel verification pending unlock.
 
+- Pixel #2434 reproduced a 21 px horizontal shift on the first exit frame on the previous APK. Keep the visible mapping through dismissal and limit the slide to 12 dp. Debug passed 246 focused tests. Pixel Test #2441 passed 12 checks including the thumb center and height on eight consecutive exit frames at both ends and among clustered bookmarks.
+
 ## Compose Content experiment
 
 See the [integration and validation tracker](compose-content.md) for the Agent δ viewport, renderer revision and remaining work.

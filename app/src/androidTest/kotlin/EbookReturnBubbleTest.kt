@@ -62,6 +62,59 @@ class EbookReturnBubbleTest {
         assertEquals(original, trackBounds())
     }
 
+    @Test fun overviewThumbKeepsItsCenterAndShapeWhileExiting() {
+        val visible = mutableStateOf(true)
+        val page = mutableIntStateOf(1)
+        compose.setContent {
+            Box(Modifier.size(320.dp, 180.dp).background(Color.White).testTag("frame")) {
+                EpubReaderPageSlider(
+                    showBookPageCount = true, onOpenChapters = {}, isVisible = visible.value,
+                    overviewOpen = visible.value, totalPages = 2000, sliderCurrentPage = page.intValue.toFloat(),
+                    returnPage = if (visible.value) page.intValue - 1 else null,
+                    bookmarkPages = listOf(999, 1000, 1001),
+                    totalBookPageCount = 2000, isTwoPageSpread = false, onScrub = {},
+                    onJumpToPage = {}, onScrubFinished = {}, activeColor = Color.Red,
+                    inactiveColor = Color.Red, contentColor = Color.Black,
+                    modifier = Modifier.align(Alignment.BottomCenter).padding(bottom = 32.dp)
+                )
+            }
+        }
+        // The row with the most red pixels is the track. Look above and below it
+        // to isolate the circular thumb from the track and small bookmark dots.
+        fun thumb(): Pair<Int, Int> {
+            val pixels = compose.onNodeWithTag("frame").captureToImage().toPixelMap()
+            val offset = with(compose.density) { 5.dp.roundToPx() }
+            fun red(x: Int, y: Int) = pixels[x, y].let { it.red - it.green > .15f }
+            val bottom = pixels.height - with(compose.density) { 32.dp.roundToPx() }
+            val track = (bottom - offset * 10 until bottom).maxBy { y ->
+                (0 until pixels.width step 4).count { x -> red(x, y) }
+            }
+            val xs = (0 until pixels.width).filter { red(it, track - offset) }
+            assertTrue("No thumb on page ${page.intValue}", xs.isNotEmpty())
+            val x = (xs.first() + xs.last()) / 2
+            val height = (track - 2 * offset until minOf(bottom, track + 2 * offset)).count { red(x, it) }
+            return x to height
+        }
+        for (at in listOf(1, 2000, 1000)) {
+            compose.runOnIdle { page.intValue = at; visible.value = true }
+            compose.waitForIdle()
+            val initial = thumb()
+            compose.mainClock.autoAdvance = false
+            try {
+                compose.runOnIdle { visible.value = false }
+                repeat(8) { frame ->
+                    compose.mainClock.advanceTimeByFrame()
+                    val current = thumb()
+                    assertEquals("Page $at exit frame $frame x", initial.first.toFloat(), current.first.toFloat(), 1f)
+                    assertEquals("Page $at exit frame $frame height", initial.second.toFloat(), current.second.toFloat(), 2f)
+                }
+            } finally {
+                compose.mainClock.autoAdvance = true
+                compose.waitForIdle()
+            }
+        }
+    }
+
     @Test fun animatedPageCounterStaysOutOfFooter() {
         val visible = mutableStateOf(true)
         compose.setContent {

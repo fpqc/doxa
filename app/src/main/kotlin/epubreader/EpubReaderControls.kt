@@ -93,6 +93,7 @@ import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.SideEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableFloatStateOf
 import androidx.compose.runtime.remember
@@ -598,6 +599,14 @@ internal fun EpubReaderBottomBar(
     }
 }
 
+private data class EpubSliderFrame(
+    val page: EpubSliderBookPage,
+    val overview: Boolean,
+    val returnPage: Int?,
+    val returnImage: androidx.compose.ui.graphics.ImageBitmap?,
+    val bookmarks: List<Int>,
+)
+
 /**
  * Android adapter over the shared page slider.
  *
@@ -649,29 +658,37 @@ fun EpubReaderPageSlider(
         epubSliderStepForBookPage(bookPage, isTwoPageSpread, totalBookPageCount)
     }
 
+    // Keep the entire thumb above the footer even at the end of the fade.
+    val travel = with(LocalDensity.current) { 12.dp.roundToPx() }
     AnimatedVisibility(
         visible = isVisible,
         enter = if (readerMotionPolicy.reduceMotion) {
             androidx.compose.animation.EnterTransition.None
         } else {
-            slideInVertically(animationSpec = tween(200)) { fullHeight -> fullHeight } + fadeIn(animationSpec = tween(200))
+            slideInVertically(animationSpec = tween(200)) { travel } + fadeIn(animationSpec = tween(200))
         },
         exit = if (readerMotionPolicy.reduceMotion) {
             androidx.compose.animation.ExitTransition.None
         } else {
-            slideOutVertically(animationSpec = tween(200)) { fullHeight -> fullHeight } + fadeOut(animationSpec = tween(200))
+            slideOutVertically(animationSpec = tween(200)) { travel } + fadeOut(animationSpec = tween(200))
         },
         // The slide is translated inside the padded slot. Never paint the count over
         // the page-info row or system navigation area during entry or dismissal.
         modifier = modifier.clipToBounds()
     ) {
+        // The host clears overview and its return target on the first exit frame.
+        // Keep the last visible mapping until disposal, including packed bookmark positions.
+        val live = EpubSliderFrame(current, overviewOpen, returnPage, returnImage, bookmarkPages)
+        var lastVisible by remember { mutableStateOf(live) }
+        if (isVisible) SideEffect { lastVisible = live }
+        val frame = if (isVisible) live else lastVisible
         SharedMobileEpubSlider(
             progress = progress,
-            useTouchSlop = overviewOpen,
-            returnPage = returnPage,
-            returnImage = returnImage,
+            useTouchSlop = frame.overview,
+            returnPage = frame.returnPage,
+            returnImage = frame.returnImage,
             onBookmarkSelected = onOverviewBookmark ?: { page -> onJumpToPage(stepForBookPage(page)) },
-            bookmarkPages = bookmarkPages,
+            bookmarkPages = frame.bookmarks,
             showBookPageCount = showBookPageCount,
             leadingContent = {
                 IconButton(onClick = onOpenChapters, modifier = Modifier.size(40.dp)) {
@@ -682,8 +699,8 @@ fun EpubReaderPageSlider(
                     )
                 }
             },
-            pageIndex = current.pageIndex,
-            pageCount = current.pageCount,
+            pageIndex = frame.page.pageIndex,
+            pageCount = frame.page.pageCount,
             isTwoPageSpread = isTwoPageSpread,
             activeColor = if (activeColor == Color.Unspecified) {
                 MaterialTheme.colorScheme.primary
