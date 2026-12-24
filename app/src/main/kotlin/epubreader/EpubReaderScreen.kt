@@ -231,6 +231,8 @@ import io.github.fpqc.doxa.shared.ui.SharedMobileReaderScaffold
 import io.github.fpqc.doxa.shared.ui.SharedMobileReaderRecoveryGate
 import io.github.fpqc.doxa.shared.ui.rememberReaderMotionPolicy
 import io.github.fpqc.doxa.shared.ui.SharedPerceptionLinesOverlay
+import io.github.fpqc.doxa.shared.ui.SharedEpubSliderMarkerHeight
+import io.github.fpqc.doxa.shared.ui.SharedEpubSliderRowHeight
 import io.github.fpqc.doxa.shared.ui.SharedReaderPageInfoBarSidePadding
 import io.github.fpqc.doxa.shared.ui.SharedReaderEpubBottomBarHeight
 import io.github.fpqc.doxa.shared.ui.sharedMobileEpubMediaOverlayBottomPadding
@@ -3569,7 +3571,8 @@ internal fun EpubReaderHost(
                 currentRenderMode = currentRenderMode,
                 nativeVerticalTotalPages = nativeVerticalTotalPages,
                 sliderBottomPadding = sliderBottomPadding,
-                isPageInfoVisible = isPageInfoVisible,
+                // Keep space for a synced info row until the slider finishes exiting.
+                isPageInfoVisible = shouldShowEpubPageInfoBar(prefs.pageInfoMode, showBars || rsvpPages == null),
                 pageInfoPosition = prefs.pageInfoPosition,
                 pageInfoBarHeight = pageInfoBarHeight,
                 colors = epubReaderSliderColors,
@@ -4070,7 +4073,12 @@ internal fun EpubReaderHost(
                     )
                 }
 
-                val searchInset = if (epubSliderChromeVisible) with(density) { search.sliderHeightPx.toDp() } else 0.dp
+                val markerInset = if (rsvpPages == null && (pageOverviewOpen || historyReturn != null)) {
+                    SharedEpubSliderMarkerHeight
+                } else 0.dp
+                val searchInset = if (epubSliderChromeVisible) with(density) {
+                    (search.sliderHeightPx.toDp() - SharedEpubSliderMarkerHeight + markerInset).coerceAtLeast(0.dp)
+                } else 0.dp
                 Box(modifier = Modifier.fillMaxSize().padding(bottom = searchInset)) {
                     EpubReaderSearchOverlay(
                         pageWait = pageWaitState,
@@ -4323,7 +4331,7 @@ internal fun EpubReaderHost(
                 val ttsOverlayPadding = rememberAnimatedDpState(
                     targetValue = if (showBars) bottomChromePadding + 16.dp +
                         (if (epubSliderChromeVisible) {
-                            if (pageOverviewOpen || historyReturn != null) 108.dp else 52.dp
+                            SharedEpubSliderRowHeight + markerInset
                         } else 0.dp) +
                         (if (isPageInfoVisible && prefs.pageInfoPosition == PageInfoPosition.BOTTOM) pageInfoBarHeight else 0.dp)
                     else 32.dp,

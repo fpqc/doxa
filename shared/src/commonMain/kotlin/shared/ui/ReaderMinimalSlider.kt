@@ -137,7 +137,11 @@ fun ReaderMinimalSlider(
                 0f
             }
             val trackHeight = (if (pipOutline == null) 4.dp else 2.dp).toPx()
-            val thumbRadius = if (!useTouchSlop) 7.dp.toPx() else if (pressed) 12.dp.toPx() else 9.dp.toPx()
+            val thumbRadius = when {
+                pipOutline == null && !useTouchSlop -> 7.dp
+                pressed -> 12.dp
+                else -> 9.dp
+            }.toPx()
             val centerY = size.height / 2f
             val cornerRadius = CornerRadius(trackHeight / 2f, trackHeight / 2f)
             val activeWidth = size.width * fraction

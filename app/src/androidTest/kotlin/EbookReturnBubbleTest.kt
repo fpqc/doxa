@@ -2,6 +2,11 @@ package io.github.fpqc.doxa
 
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.clickable
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.ui.Alignment
+import io.github.fpqc.doxa.epubreader.EpubReaderPageSlider
 import androidx.compose.foundation.layout.size
 import io.github.fpqc.doxa.epubreader.EpubOverviewReturn
 import io.github.fpqc.doxa.epubreader.OverviewPagePosition
@@ -24,6 +29,71 @@ import org.junit.Test
 
 class EbookReturnBubbleTest {
     @get:Rule val compose = createComposeRule()
+
+    @Test fun markerChangesKeepTrackBoundsAndEmptySpacePassesTapsToBook() {
+        val overview = mutableStateOf(false)
+        var taps = 0
+        compose.setContent {
+            Box(Modifier.size(300.dp, 150.dp).background(Color.White).clickable { taps++ }.testTag("book")) {
+                SharedMobileEpubSlider(
+                    pageIndex = 5, pageCount = 11, isTwoPageSpread = false,
+                    activeColor = Color.Red, inactiveColor = Color.Red, contentColor = Color.Black,
+                    showBookPageCount = true, onPageSelected = {}, useTouchSlop = overview.value,
+                    returnPage = if (overview.value) 3 else null,
+                    modifier = Modifier.align(Alignment.BottomCenter).testTag("slider")
+                )
+            }
+        }
+        val slider = compose.onNodeWithTag("slider", useUnmergedTree = true)
+        fun trackBounds(): List<Int> {
+            val image = slider.captureToImage().toPixelMap()
+            val y = image.height - with(compose.density) { 30.dp.roundToPx() }
+            val red = (0 until image.width).filter { image[it, y].red > .85f && image[it, y].green < .2f }
+            assertTrue(red.size > image.width / 3)
+            val center = (red.first() + red.last()) / 2
+            val thumb = (0 until image.height).count { image[center, it].green < .2f }
+            return listOf(image.height, red.first(), red.last(), thumb)
+        }
+        val original = trackBounds()
+        slider.performTouchInput { click(Offset(center.x, 16.dp.toPx())) }
+        compose.runOnIdle { assertEquals(1, taps); overview.value = true }
+        assertEquals(original, trackBounds())
+        compose.runOnIdle { overview.value = false }
+        assertEquals(original, trackBounds())
+    }
+
+    @Test fun animatedPageCounterStaysOutOfFooter() {
+        val visible = mutableStateOf(true)
+        compose.setContent {
+            Box(Modifier.size(320.dp, 180.dp).background(Color.White).testTag("frame")) {
+                EpubReaderPageSlider(
+                    showBookPageCount = true, onOpenChapters = {}, isVisible = visible.value,
+                    overviewOpen = visible.value, totalPages = 2000, sliderCurrentPage = 1200f,
+                    isTwoPageSpread = false, totalBookPageCount = 2000, onScrub = {},
+                    onJumpToPage = {}, onScrubFinished = {}, contentColor = Color.Black,
+                    modifier = Modifier.align(Alignment.BottomCenter).padding(bottom = 32.dp)
+                )
+            }
+        }
+        compose.waitForIdle()
+        compose.mainClock.autoAdvance = false
+        try {
+            for (show in listOf(false, true)) {
+                compose.runOnIdle { visible.value = show }
+                repeat(8) { frame ->
+                    compose.mainClock.advanceTimeBy(32)
+                    val image = compose.onNodeWithTag("frame").captureToImage().toPixelMap()
+                    val footer = image.height - with(compose.density) { 32.dp.roundToPx() }
+                    for (y in footer until image.height step 2) {
+                        assertTrue("Counter crossed footer, entering=$show frame=$frame",
+                            (image.width * 3 / 4 until image.width step 2).all { image[it, y].red > .98f })
+                    }
+                }
+            }
+        } finally {
+            compose.mainClock.autoAdvance = true
+        }
+    }
 
     @Test fun returnAtBothEndsKeepsItsPointAndTouchTarget() {
         val page = mutableIntStateOf(0)

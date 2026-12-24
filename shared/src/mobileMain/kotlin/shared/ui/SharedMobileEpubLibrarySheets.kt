@@ -113,6 +113,9 @@ import androidx.compose.material.icons.filled.Close
 import androidx.compose.ui.text.style.TextAlign
 import kotlinx.coroutines.delay
 
+val SharedEpubSliderMarkerHeight = 48.dp
+val SharedEpubSliderRowHeight = 60.dp
+
 /**
  * EPUB page scrubber: prev/next steppers around a minimal slider, plus the
  * step-position callback that drives the host's "Page X of Y" bubble.
@@ -159,16 +162,16 @@ fun SharedMobileEpubSlider(
     val bookmarks = remember(bookmarkPages, pageCount, isTwoPageSpread, progress != null) {
         if (progress != null) emptyMap() else bookmarkPages.distinctBy(::sliderStep).associateBy(::sliderStep)
     }
-    val overview = useTouchSlop || returnPage != null || bookmarkPages.isNotEmpty()
-    val headroom = if (overview) 48.dp else 0.dp
-    Box(
-        modifier = modifier
-            .fillMaxWidth()
+    // Keep the track and count in the same place while markers enter or leave.
+    // Only the lower row intercepts empty-space taps. The strip above belongs to the book
+    // except where a return preview or bookmark supplies its own touch target.
+    val headroom = SharedEpubSliderMarkerHeight
+    Box(modifier.fillMaxWidth()) {
+        Box(Modifier.align(Alignment.BottomCenter).fillMaxWidth().height(SharedEpubSliderRowHeight)
             .clickable(
                 indication = null,
                 interactionSource = remember { androidx.compose.foundation.interaction.MutableInteractionSource() }
-            ) {},
-    ) {
+            ) {})
         Row(
             modifier = Modifier
                 .fillMaxWidth()
@@ -181,11 +184,11 @@ fun SharedMobileEpubSlider(
         ) {
             Box(Modifier.absoluteOffset(y = headroom / 2)) { leadingContent() }
             BoxWithConstraints(
-                Modifier.weight(1f).height(if (overview) 96.dp else 32.dp),
+                Modifier.weight(1f).height(headroom + 48.dp),
                 contentAlignment = Alignment.Center,
             ) {
                 val density = LocalDensity.current
-                val target = if (overview) minOf(48.dp, maxWidth) else 0.dp
+                val target = minOf(48.dp, maxWidth)
                 val trackWidth = maxWidth - target
                 val targetPx = with(density) { target.roundToPx() }.coerceAtLeast(1)
                 val trackPx = with(density) { trackWidth.roundToPx() }
@@ -230,10 +233,10 @@ fun SharedMobileEpubSlider(
                     activeColor = activeColor,
                     inactiveColor = if (progress == null) inactiveColor else contentColor.copy(alpha = 0.32f),
                     thumbColor = activeColor,
-                    pipOutline = if (overview) MaterialTheme.colorScheme.surface else null,
+                    pipOutline = MaterialTheme.colorScheme.surface,
                     dotFractions = fractions,
                     modifier = Modifier.absoluteOffset(y = headroom / 2).width(trackWidth)
-                        .height(if (overview) 48.dp else 32.dp),
+                        .height(48.dp),
                 )
                 steps.forEachIndexed { index, step ->
                     val isReturn = step == returnStep && !atOrigin
@@ -242,7 +245,7 @@ fun SharedMobileEpubSlider(
                         else readerString("content_desc_bookmark", "Bookmark") + " " + (page + 1)
                     Box(
                         Modifier.align(AbsoluteAlignment.TopLeft).absoluteOffset(x = with(density) { centers[index].toDp() })
-                            .size(target, 48.dp).semantics { contentDescription = label }
+                            .size(target, headroom).semantics { contentDescription = label }
                             .clickable { onBookmarkSelected(page) },
                         contentAlignment = Alignment.BottomCenter,
                     ) {

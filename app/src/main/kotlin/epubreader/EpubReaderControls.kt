@@ -100,6 +100,7 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.draw.clipToBounds
 import androidx.compose.ui.draw.rotate
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.graphics.Color
@@ -660,7 +661,9 @@ fun EpubReaderPageSlider(
         } else {
             slideOutVertically(animationSpec = tween(200)) { fullHeight -> fullHeight } + fadeOut(animationSpec = tween(200))
         },
-        modifier = modifier
+        // The slide is translated inside the padded slot. Never paint the count over
+        // the page-info row or system navigation area during entry or dismissal.
+        modifier = modifier.clipToBounds()
     ) {
         SharedMobileEpubSlider(
             progress = progress,
