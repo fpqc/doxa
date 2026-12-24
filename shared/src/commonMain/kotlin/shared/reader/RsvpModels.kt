@@ -15,6 +15,7 @@ data class RsvpSettings(
     val fontMode: RsvpFontMode = RsvpFontMode.MONOSPACE,
     val backgroundTransparency: Float = DEFAULT_BACKGROUND_TRANSPARENCY,
     val keepControlsVisible: Boolean = false,
+    val trackWordInBackground: Boolean = true,
 ) {
     val effectiveTargetWpm: Int
         get() = maxOf(wpm.coerceIn(MIN_WPM, MAX_WPM), rampTargetWpm.coerceIn(MIN_WPM, MAX_WPM))
@@ -44,7 +45,7 @@ data class RsvpSettings(
         const val DEFAULT_FONT_SIZE_SP = 42f
         const val MIN_BACKGROUND_TRANSPARENCY = 0f
         const val MAX_BACKGROUND_TRANSPARENCY = 1f
-        const val DEFAULT_BACKGROUND_TRANSPARENCY = 0f
+        const val DEFAULT_BACKGROUND_TRANSPARENCY = 0.25f
     }
 }
 

@@ -6,9 +6,9 @@ import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.animation.core.tween
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.background
-import androidx.compose.foundation.clickable
 import androidx.compose.foundation.focusable
-import androidx.compose.foundation.interaction.MutableInteractionSource
+import androidx.compose.foundation.gestures.awaitEachGesture
+import androidx.compose.foundation.gestures.awaitFirstDown
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.selection.toggleable
@@ -30,9 +30,18 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.compositeOver
 import androidx.compose.ui.graphics.drawscope.withTransform
 import androidx.compose.ui.graphics.vector.ImageVector
+import androidx.compose.ui.input.key.Key
+import androidx.compose.ui.input.key.KeyEventType
+import androidx.compose.ui.input.key.key
+import androidx.compose.ui.input.key.onPreviewKeyEvent
+import androidx.compose.ui.input.key.type
+import androidx.compose.ui.input.pointer.pointerInput
+import androidx.compose.ui.input.pointer.positionChange
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.onClick
+import androidx.compose.ui.semantics.role
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.*
 import androidx.compose.ui.text.font.FontFamily
@@ -49,6 +58,7 @@ import io.github.fpqc.doxa.shared.reader.RsvpDisplayStyle
 import io.github.fpqc.doxa.shared.reader.RsvpFontMode
 import io.github.fpqc.doxa.shared.reader.RsvpSettings
 import io.github.fpqc.doxa.shared.ui.SharedReaderIcons
+import kotlin.math.abs
 import kotlin.math.roundToInt
 
 @Composable
@@ -63,6 +73,8 @@ internal fun RsvpOverlay(
     onPausePosition: (Locator) -> Unit = {},
     canStartReadAloud: Boolean = false,
     onContinueWithReadAloud: () -> Unit = {},
+    isRightToLeftPagination: Boolean = false,
+    onFlipPageWhenPaused: (Int) -> Unit = {},
 ) {
     var sheet by remember(session) { mutableStateOf(false) }
     val overlayFocus = remember { FocusRequester() }
@@ -96,7 +108,36 @@ internal fun RsvpOverlay(
     val ready = !session.isLoading && !session.isEmptyBook && !session.isLoadFailed &&
         !session.isAtBookEnd && session.currentWord != null
 
-    Surface(modifier.fillMaxSize().focusRequester(overlayFocus).focusable(), color = bg.copy(alpha = scrimAlpha), contentColor = fg) {
+    Surface(
+        modifier.fillMaxSize().focusRequester(overlayFocus).focusable().onPreviewKeyEvent { event ->
+            if (event.type != KeyEventType.KeyDown || sheet || session.isClosing) return@onPreviewKeyEvent false
+            when (event.key) {
+                Key.Spacebar -> if (ready) {
+                    session.togglePlayPause()
+                    true
+                } else false
+                Key.PageDown -> if (!session.isPlaying && ready) {
+                    onFlipPageWhenPaused(1)
+                    true
+                } else false
+                Key.PageUp -> if (!session.isPlaying && ready) {
+                    onFlipPageWhenPaused(-1)
+                    true
+                } else false
+                Key.DirectionRight -> if (!session.isPlaying && ready) {
+                    onFlipPageWhenPaused(if (isRightToLeftPagination) -1 else 1)
+                    true
+                } else false
+                Key.DirectionLeft -> if (!session.isPlaying && ready) {
+                    onFlipPageWhenPaused(if (isRightToLeftPagination) 1 else -1)
+                    true
+                } else false
+                else -> false
+            }
+        },
+        color = bg.copy(alpha = scrimAlpha),
+        contentColor = fg
+    ) {
         BoxWithConstraints(
             Modifier.statusBarsPadding().navigationBarsPadding().displayCutoutPadding()
         ) {
@@ -129,7 +170,9 @@ internal fun RsvpOverlay(
                         session.isAtBookEnd -> RsvpMessage(
                             R.string.rsvp_book_finished, R.string.rsvp_restart_chapter
                         ) { session.seekInCurrentSpine(0f) }
-                        else -> RsvpWordStage(session, fg, red, guide, bg, transparency)
+                        else -> RsvpWordStage(
+                            session, fg, red, guide, bg, transparency, isRightToLeftPagination, onFlipPageWhenPaused
+                        )
                     }
                 }
                 if (ready) {
@@ -165,7 +208,16 @@ private val RsvpFontMode.family: FontFamily
     }
 
 @Composable
-private fun RsvpWordStage(session: RsvpSession, fg: Color, red: Color, guide: Color, bg: Color, transparency: Float) {
+private fun RsvpWordStage(
+    session: RsvpSession,
+    fg: Color,
+    red: Color,
+    guide: Color,
+    bg: Color,
+    transparency: Float,
+    isRightToLeftPagination: Boolean,
+    onFlipPageWhenPaused: (Int) -> Unit,
+) {
     val measurer = rememberTextMeasurer(cacheSize = 0)
     val characters = remember { BreakIterator.getCharacterInstance() }
     val settings = session.settings
@@ -176,14 +228,57 @@ private fun RsvpWordStage(session: RsvpSession, fg: Color, red: Color, guide: Co
         fontSize = settings.fontSizeSp.sp
     )
     val label = stringResource(if (session.isPlaying) R.string.rsvp_tap_to_pause else R.string.rsvp_tap_to_start)
+    val latestSession by rememberUpdatedState(session)
+    val latestRtl by rememberUpdatedState(isRightToLeftPagination)
+    val latestOnFlipPage by rememberUpdatedState(onFlipPageWhenPaused)
     Canvas(
-        Modifier.fillMaxSize().clickable(
-            interactionSource = remember { MutableInteractionSource() },
-            indication = null,
-            role = Role.Button,
-            onClickLabel = label,
-            onClick = { if (!session.isClosing) session.togglePlayPause() }
-        )
+        Modifier.fillMaxSize()
+            .semantics {
+                role = Role.Button
+                onClick(label = label) {
+                    if (!latestSession.isClosing) latestSession.togglePlayPause()
+                    true
+                }
+            }
+            .pointerInput(Unit) {
+                val slop = viewConfiguration.touchSlop
+                val flipThresholdPx = 48.dp.toPx()
+                awaitEachGesture {
+                    val down = awaitFirstDown(requireUnconsumed = false)
+                    var totalX = 0f
+                    var totalY = 0f
+                    var draggingHorizontal = false
+                    var cancelled = false
+                    while (true) {
+                        val event = awaitPointerEvent()
+                        val change = event.changes.firstOrNull { it.id == down.id } ?: break
+                        if (!change.pressed) break
+                        if (change.isConsumed && !draggingHorizontal) {
+                            cancelled = true
+                            break
+                        }
+                        val delta = change.positionChange()
+                        totalX += delta.x
+                        totalY += delta.y
+                        if (!latestSession.isPlaying && !latestSession.isClosing) {
+                            if (!draggingHorizontal && abs(totalX) > slop && abs(totalX) > abs(totalY) * 1.2f) {
+                                draggingHorizontal = true
+                            }
+                            if (draggingHorizontal) change.consume()
+                        } else if (abs(totalX) > slop || abs(totalY) > slop) {
+                            cancelled = true
+                        }
+                    }
+                    if (draggingHorizontal) {
+                        if (!cancelled && abs(totalX) >= flipThresholdPx && !latestSession.isPlaying && !latestSession.isClosing) {
+                            val rawDelta = if (totalX < 0f) 1 else -1
+                            latestOnFlipPage(if (latestRtl) -rawDelta else rawDelta)
+                        }
+                    } else if (!cancelled && !latestSession.isClosing) {
+                        latestSession.togglePlayPause()
+                    }
+                }
+            }
     ) {
         val halfBand = minOf(size.height / 2f - 1.dp.toPx(), style.fontSize.toPx() * 0.8f + 26.dp.toPx())
         if (halfBand <= 0f) return@Canvas
@@ -545,6 +640,10 @@ private fun RsvpSettingsSheet(session: RsvpSession, red: Color, dismiss: () -> U
                 steps = 19,
                 modifier = Modifier.semantics { contentDescription = transparencyLabel }
             )
+            SettingSwitch(
+                R.string.rsvp_track_word_background, R.string.rsvp_track_word_background_desc,
+                settings.trackWordInBackground
+            ) { enabled -> session.updateSettings { it.copy(trackWordInBackground = enabled) } }
             SettingSwitch(
                 R.string.rsvp_keep_controls_visible, R.string.rsvp_keep_controls_visible_desc, settings.keepControlsVisible
             ) { enabled -> session.updateSettings { it.copy(keepControlsVisible = enabled) } }

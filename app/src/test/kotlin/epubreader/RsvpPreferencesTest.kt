@@ -24,8 +24,9 @@ class RsvpPreferencesTest {
     @Test fun defaults() {
         val loaded = loadRsvpSettings(context)
         assertEquals(RsvpSettings(), loaded)
-        assertEquals(0f, loaded.backgroundTransparency, 0f)
+        assertEquals(0.25f, loaded.backgroundTransparency, 0f)
         assertEquals(false, loaded.keepControlsVisible)
+        assertEquals(true, loaded.trackWordInBackground)
     }
 
     @Test fun roundTrip() {
@@ -41,6 +42,7 @@ class RsvpPreferencesTest {
             fontMode = RsvpFontMode.READER_SERIF,
             backgroundTransparency = 0.6f,
             keepControlsVisible = true,
+            trackWordInBackground = false,
         )
         saveRsvpSettings(context, settings)
         assertEquals(settings, loadRsvpSettings(context))
@@ -75,6 +77,6 @@ class RsvpPreferencesTest {
         assertEquals(1f, loadRsvpSettings(context).backgroundTransparency, 0f)
 
         prefs.edit { putFloat("rsvp_background_transparency", Float.NaN) }
-        assertEquals(0f, loadRsvpSettings(context).backgroundTransparency, 0f)
+        assertEquals(0.25f, loadRsvpSettings(context).backgroundTransparency, 0f)
     }
 }

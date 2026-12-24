@@ -17,6 +17,7 @@ private const val DARK_FOCUS = "rsvp_dark_focus"
 private const val FONT_MODE = "rsvp_font_mode"
 private const val BACKGROUND_TRANSPARENCY = "rsvp_background_transparency"
 private const val KEEP_CONTROLS_VISIBLE = "rsvp_keep_controls_visible"
+private const val TRACK_WORD_BACKGROUND = "rsvp_track_word_background"
 
 internal fun loadRsvpSettings(context: Context): RsvpSettings {
     val prefs = context.getSharedPreferences(SETTINGS_PREFS_NAME, Context.MODE_PRIVATE)
@@ -35,6 +36,7 @@ internal fun loadRsvpSettings(context: Context): RsvpSettings {
         fontMode = RsvpFontMode.entries.firstOrNull { it.name == fontMode } ?: defaults.fontMode,
         backgroundTransparency = prefs.getFloat(BACKGROUND_TRANSPARENCY, defaults.backgroundTransparency),
         keepControlsVisible = prefs.getBoolean(KEEP_CONTROLS_VISIBLE, defaults.keepControlsVisible),
+        trackWordInBackground = prefs.getBoolean(TRACK_WORD_BACKGROUND, defaults.trackWordInBackground),
     ).normalized()
 }
 
@@ -52,5 +54,6 @@ internal fun saveRsvpSettings(context: Context, settings: RsvpSettings) {
         putString(FONT_MODE, normalized.fontMode.name)
         putFloat(BACKGROUND_TRANSPARENCY, normalized.backgroundTransparency)
         putBoolean(KEEP_CONTROLS_VISIBLE, normalized.keepControlsVisible)
+        putBoolean(TRACK_WORD_BACKGROUND, normalized.trackWordInBackground)
     }
 }

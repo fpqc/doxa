@@ -969,6 +969,8 @@
     <string name="rsvp_dark_focus_desc">Use a high-contrast dark background while speed reading</string>
     <string name="rsvp_background_transparency">Background transparency</string>
     <string name="rsvp_background_transparency_desc">See pages turning behind the word as you read</string>
+    <string name="rsvp_track_word_background">Highlight tracked word</string>
+    <string name="rsvp_track_word_background_desc">Show a high-contrast opaque window with red text on the active word in the background and when stopped</string>
     <string name="rsvp_keep_controls_visible">Always show bottom controls</string>
     <string name="rsvp_keep_controls_visible_desc">Keep Play, speed slider, and skip buttons visible while playing</string>
     <string name="rsvp_continue_read_aloud">Continue with Read Aloud</string>

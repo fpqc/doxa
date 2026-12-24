@@ -367,6 +367,63 @@ class RsvpSessionTest {
         assertFalse(reader.isClosing)
     }
 
+    @Test fun seekToAnchorMovesPausedCursorToNewPageWithoutResettingRamp() = runTest {
+        val reader = session(
+            RsvpSettings(
+                wpm = 100, rampEnabled = true, rampTargetWpm = 900,
+                rampDurationSeconds = 30, smartPunctuationPause = false,
+            )
+        )
+        reader.open(FakeProvider("Alpha beta gamma", "Second page words"), null, 0)
+        runCurrent()
+        reader.play()
+        advanceTimeBy(5_000)
+        reader.pause()
+        val rampBefore = reader.rampState
+        val readBefore = reader.wordsReadInSession
+        assertTrue(readBefore > 0)
+        assertTrue(rampBefore.elapsedActiveMs > 0L)
+
+        reader.seekToAnchor(Locator(1, 4, 27), 1)?.join()
+        runCurrent()
+        assertEquals(1, reader.currentSpineIndex)
+        assertEquals("page", reader.currentWord?.text)
+        assertEquals(rampBefore, reader.rampState)
+        assertEquals(readBefore, reader.wordsReadInSession)
+
+        reader.play()
+        assertNull(reader.seekToAnchor(Locator(0, 4, 20), 0))
+        assertEquals(1, reader.currentSpineIndex)
+        reader.dispose()
+    }
+
+    @Test fun playTappedDuringSeekStartsFromNewPage() = runTest {
+        val gate = CompletableDeferred<Unit>()
+        val base = FakeProvider("First chapter", "Second chapter")
+        val delayed = object : RsvpSpineProvider by base {
+            override suspend fun loadSpine(spineIndex: Int): RsvpSpineLoadResult {
+                if (spineIndex == 1) gate.await()
+                return base.loadSpine(spineIndex)
+            }
+        }
+        val reader = session(RsvpSettings(smartPunctuationPause = false))
+        reader.open(delayed, null, 0)
+        runCurrent()
+        assertEquals("First", reader.currentWord?.text)
+
+        val seek = reader.seekToAnchor(null, 1)
+        runCurrent()
+        reader.play()
+        assertFalse(reader.isPlaying)
+        gate.complete(Unit)
+        seek?.join()
+        runCurrent()
+        assertEquals(1, reader.currentSpineIndex)
+        assertEquals("Second", reader.currentWord?.text)
+        assertTrue(reader.isPlaying)
+        reader.dispose()
+    }
+
     private fun TestScope.session(
         settings: RsvpSettings = RsvpSettings(),
         persist: (RsvpSettings) -> Unit = {},

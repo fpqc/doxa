@@ -1,10 +1,12 @@
 package io.github.fpqc.doxa.epubreader
 
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.Stable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.runtime.setValue
 import androidx.compose.runtime.snapshotFlow
@@ -20,6 +22,7 @@ import kotlin.math.abs
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.Job
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.conflate
 import kotlinx.coroutines.launch
@@ -89,6 +92,7 @@ internal fun RsvpBackgroundFollowEffect(
     turnReaderPage: suspend (Int, Boolean) -> Unit,
     scrollPaginatedToJumpPage: suspend (Int, Locator?) -> Boolean,
     requestVerticalScroll: (Locator) -> Unit,
+    isFlipInFlight: () -> Boolean = { false },
 ) {
     val latestCurrentPaginator by rememberUpdatedState(currentPaginator)
     val latestCurrentSpread by rememberUpdatedState(currentSpread)
@@ -97,6 +101,7 @@ internal fun RsvpBackgroundFollowEffect(
     val latestTurnReaderPage by rememberUpdatedState(turnReaderPage)
     val latestScrollPaginatedToJumpPage by rememberUpdatedState(scrollPaginatedToJumpPage)
     val latestRequestVerticalScroll by rememberUpdatedState(requestVerticalScroll)
+    val latestFlipInFlight by rememberUpdatedState(isFlipInFlight)
 
     LaunchedEffect(
         session,
@@ -111,7 +116,7 @@ internal fun RsvpBackgroundFollowEffect(
         }
         var lastVerticalKey: Pair<Int, Int>? = null
         snapshotFlow { session.currentWord }.conflate().collect { word ->
-            if (word == null || session.isClosing || latestCurrentPaginator() !== expectedPaginator) return@collect
+            if (word == null || session.isClosing || latestFlipInFlight() || latestCurrentPaginator() !== expectedPaginator) return@collect
             val locator = Locator(word.spineIndex, word.blockIndex, word.charOffset)
             if (isNativeVerticalMode) {
                 val key = word.spineIndex to word.blockIndex
@@ -164,9 +169,226 @@ internal class RsvpResumeState {
         stoppedLocator = null
     }
 
-    fun activeHighlight(session: RsvpSession): RsvpBackgroundHighlight? =
-        if (session.isOpen) session.currentWord?.toBackgroundHighlight(stopped = false)
+    fun activeHighlight(session: RsvpSession): RsvpBackgroundHighlight? {
+        if (!session.settings.trackWordInBackground) return null
+        return if (session.isOpen) session.currentWord?.toBackgroundHighlight(stopped = false)
         else stoppedWord?.toBackgroundHighlight(stopped = true)
+    }
+}
+
+internal suspend fun flipPageWhileRsvpPaused(
+    delta: Int,
+    session: RsvpSession,
+    isNativeVerticalMode: Boolean,
+    paginator: BookPaginator?,
+    currentSpread: () -> Int,
+    spreadCount: () -> Int,
+    spreadToBookPage: (Int) -> Int,
+    isTwoPageSpread: Boolean,
+    turnReaderPage: suspend (Int, Boolean) -> Unit,
+    currentVerticalPage: () -> Int,
+    verticalPageCount: () -> Int,
+    scrollVerticalToPage: (Int) -> Unit,
+    currentVerticalLocator: () -> Locator?,
+    currentChapterIndex: () -> Int,
+    onFlipInFlightChanged: (Boolean) -> Unit = {},
+    targetSpreadOverride: Int? = null,
+): Boolean {
+    if (delta == 0 || !session.isOpen || session.isClosing || session.isPlaying || session.isLoading) return false
+    val step = if (delta > 0) 1 else -1
+    if (isNativeVerticalMode) {
+        val count = verticalPageCount()
+        if (count <= 0) return false
+        val activePage = currentVerticalPage()
+        val targetPage = (activePage + step).coerceIn(0, count - 1)
+        if (targetPage == activePage) return false
+        onFlipInFlightChanged(true)
+        try {
+            scrollVerticalToPage(targetPage)
+            if (!session.isOpen || session.isClosing || session.isPlaying) return false
+            if (paginator != null && paginator.getLocatorForPage(targetPage) == null) {
+                paginator.findChapterIndexForPage(targetPage)?.let { paginator.ensureSpineItemPaginated(it) }
+            }
+            if (!session.isOpen || session.isClosing || session.isPlaying) return false
+            val locator = paginator?.getLocatorForPage(targetPage) ?: currentVerticalLocator()
+            val resolvedChapter = locator?.chapterIndex
+                ?: paginator?.findChapterIndexForPage(targetPage)
+                ?: currentChapterIndex()
+            session.seekToAnchor(locator, resolvedChapter, direction = step)?.join()
+            return true
+        } finally {
+            onFlipInFlightChanged(false)
+        }
+    } else {
+        val count = spreadCount()
+        if (count <= 0) return false
+        val activeSpread = currentSpread()
+        val targetSpread = (targetSpreadOverride ?: (activeSpread + step)).coerceIn(0, count - 1)
+        if (targetSpread == activeSpread) return false
+        onFlipInFlightChanged(true)
+        try {
+            turnReaderPage(targetSpread, false)
+            if (!session.isOpen || session.isClosing || session.isPlaying) return false
+            val firstBookPage = spreadToBookPage(targetSpread)
+            if (paginator != null && paginator.getLocatorForPage(firstBookPage) == null) {
+                paginator.findChapterIndexForPage(firstBookPage)?.let { paginator.ensureSpineItemPaginated(it) }
+            }
+            if (isTwoPageSpread && paginator != null && paginator.getLocatorForPage(firstBookPage + 1) == null) {
+                paginator.findChapterIndexForPage(firstBookPage + 1)?.let { paginator.ensureSpineItemPaginated(it) }
+            }
+            if (!session.isOpen || session.isClosing || session.isPlaying) return false
+            val (locator, chapter) = resolveRsvpLaunchAnchor(
+                isNativeVerticalMode = false,
+                paginator = paginator,
+                settledSpread = targetSpread,
+                spreadToBookPage = spreadToBookPage,
+                isTwoPageSpread = isTwoPageSpread,
+                currentVerticalLocator = currentVerticalLocator,
+                lastKnownLocator = null,
+                currentChapterIndex = currentChapterIndex(),
+            )
+            session.seekToAnchor(locator, chapter, direction = step)?.join()
+            return true
+        } finally {
+            onFlipInFlightChanged(false)
+        }
+    }
+}
+
+@Stable
+internal class RsvpPausedPageFlipper(
+    private val session: RsvpSession,
+    private val scope: CoroutineScope,
+    private val isNativeVerticalMode: () -> Boolean,
+    private val currentPaginator: () -> BookPaginator?,
+    private val expectedPaginator: () -> BookPaginator?,
+    private val currentSpread: () -> Int,
+    private val spreadCount: () -> Int,
+    private val spreadToBookPage: () -> (Int) -> Int,
+    private val isTwoPageSpread: () -> Boolean,
+    private val turnReaderPage: () -> suspend (Int, Boolean) -> Unit,
+    private val currentVerticalPage: () -> Int,
+    private val verticalPageCount: () -> Int,
+    private val scrollVerticalToPage: () -> (Int) -> Unit,
+    private val currentVerticalLocator: () -> () -> Locator?,
+    private val currentChapterIndex: () -> Int,
+) {
+    var isFlipInFlight by mutableStateOf(false)
+        private set
+    private var flipJob: Job? = null
+    private var pendingSpread: Int? = null
+
+    fun flip(delta: Int) {
+        if (delta == 0 || !session.isOpen || session.isClosing || session.isPlaying || session.isLoading) return
+        val step = if (delta > 0) 1 else -1
+        val vertical = isNativeVerticalMode()
+        val nextTargetSpread = if (!vertical) {
+            val count = spreadCount()
+            if (count <= 0) return
+            val base = if (flipJob?.isActive == true) pendingSpread ?: currentSpread() else currentSpread()
+            val target = (base + step).coerceIn(0, count - 1)
+            if (target == base && flipJob?.isActive != true) return
+            pendingSpread = target
+            target
+        } else {
+            null
+        }
+        flipJob?.cancel()
+        val activePaginator = expectedPaginator() ?: currentPaginator()
+        lateinit var job: Job
+        job = scope.launch {
+            try {
+                flipPageWhileRsvpPaused(
+                    delta = step,
+                    session = session,
+                    isNativeVerticalMode = vertical,
+                    paginator = activePaginator,
+                    currentSpread = currentSpread,
+                    spreadCount = spreadCount,
+                    spreadToBookPage = spreadToBookPage(),
+                    isTwoPageSpread = isTwoPageSpread(),
+                    turnReaderPage = turnReaderPage(),
+                    currentVerticalPage = currentVerticalPage,
+                    verticalPageCount = verticalPageCount,
+                    scrollVerticalToPage = scrollVerticalToPage(),
+                    currentVerticalLocator = currentVerticalLocator(),
+                    currentChapterIndex = currentChapterIndex,
+                    onFlipInFlightChanged = { inFlight -> if (flipJob === job) isFlipInFlight = inFlight },
+                    targetSpreadOverride = nextTargetSpread,
+                )
+            } finally {
+                if (flipJob === job) {
+                    pendingSpread = null
+                    isFlipInFlight = false
+                    flipJob = null
+                }
+            }
+        }
+        flipJob = job
+    }
+
+    fun cancel() {
+        flipJob?.cancel()
+        flipJob = null
+        pendingSpread = null
+        isFlipInFlight = false
+    }
+}
+
+@Composable
+internal fun rememberRsvpPausedPageFlipper(
+    session: RsvpSession,
+    scope: CoroutineScope,
+    isNativeVerticalMode: Boolean,
+    currentPaginator: () -> BookPaginator?,
+    expectedPaginator: BookPaginator?,
+    currentSpread: () -> Int,
+    spreadCount: () -> Int,
+    spreadToBookPage: (Int) -> Int,
+    isTwoPageSpread: Boolean,
+    turnReaderPage: suspend (Int, Boolean) -> Unit,
+    currentVerticalPage: () -> Int,
+    verticalPageCount: () -> Int,
+    scrollVerticalToPage: (Int) -> Unit,
+    currentVerticalLocator: () -> Locator?,
+    currentChapterIndex: () -> Int,
+): RsvpPausedPageFlipper {
+    val latestIsVertical by rememberUpdatedState(isNativeVerticalMode)
+    val latestCurrentPaginator by rememberUpdatedState(currentPaginator)
+    val latestExpectedPaginator by rememberUpdatedState(expectedPaginator)
+    val latestCurrentSpread by rememberUpdatedState(currentSpread)
+    val latestSpreadCount by rememberUpdatedState(spreadCount)
+    val latestSpreadToBookPage by rememberUpdatedState(spreadToBookPage)
+    val latestIsTwoPageSpread by rememberUpdatedState(isTwoPageSpread)
+    val latestTurnReaderPage by rememberUpdatedState(turnReaderPage)
+    val latestCurrentVerticalPage by rememberUpdatedState(currentVerticalPage)
+    val latestVerticalPageCount by rememberUpdatedState(verticalPageCount)
+    val latestScrollVerticalToPage by rememberUpdatedState(scrollVerticalToPage)
+    val latestCurrentVerticalLocator by rememberUpdatedState(currentVerticalLocator)
+    val latestCurrentChapterIndex by rememberUpdatedState(currentChapterIndex)
+    val flipper = remember(session, scope) {
+        RsvpPausedPageFlipper(
+            session = session,
+            scope = scope,
+            isNativeVerticalMode = { latestIsVertical },
+            currentPaginator = { latestCurrentPaginator() },
+            expectedPaginator = { latestExpectedPaginator },
+            currentSpread = { latestCurrentSpread() },
+            spreadCount = { latestSpreadCount() },
+            spreadToBookPage = { latestSpreadToBookPage },
+            isTwoPageSpread = { latestIsTwoPageSpread },
+            turnReaderPage = { latestTurnReaderPage },
+            currentVerticalPage = { latestCurrentVerticalPage() },
+            verticalPageCount = { latestVerticalPageCount() },
+            scrollVerticalToPage = { latestScrollVerticalToPage },
+            currentVerticalLocator = { latestCurrentVerticalLocator },
+            currentChapterIndex = { latestCurrentChapterIndex() },
+        )
+    }
+    DisposableEffect(flipper) {
+        onDispose { flipper.cancel() }
+    }
+    return flipper
 }
 
 internal suspend fun finishRsvpClose(

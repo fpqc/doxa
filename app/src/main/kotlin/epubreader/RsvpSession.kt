@@ -84,6 +84,7 @@ internal class RsvpSession(
     private var preloadedNext: Pair<Int, Int?>? = null
     private var wordCounted = false
     private var beatCompleted = false
+    private var playAfterSeek = false
     private var cacheLock = Mutex()
     private val cache = LinkedHashMap<Int, RsvpSpineData>(6, 0.75f, true)
 
@@ -98,6 +99,7 @@ internal class RsvpSession(
 
     fun open(provider: RsvpSpineProvider, startLocator: Locator?, startChapterIndex: Int) {
         dispose()
+        playAfterSeek = false
         this.provider = provider
         lastLaunchAnchor = startLocator to startChapterIndex
         val gen = generation
@@ -151,9 +153,12 @@ internal class RsvpSession(
 
     fun play() {
         val source = provider ?: return
-        if (!isOpen || isClosing || isLoading || isEmptyBook || isLoadFailed || isAtBookEnd || isPlaying ||
-            openJob?.isActive == true || currentWord == null
-        ) return
+        if (!isOpen || isClosing || isLoading || isEmptyBook || isLoadFailed || isAtBookEnd || isPlaying) return
+        if (openJob?.isActive == true) {
+            playAfterSeek = true
+            return
+        }
+        if (currentWord == null) return
         val gen = generation
         isPlaying = true
         val job = scope.launch(start = CoroutineStart.LAZY) {
@@ -209,6 +214,7 @@ internal class RsvpSession(
     }
 
     fun pause() {
+        playAfterSeek = false
         playbackJob?.cancel()
         playbackJob = null
         isPlaying = false
@@ -270,6 +276,49 @@ internal class RsvpSession(
 
     fun restartCurrentChapter() = seekInCurrentSpine(0f)
 
+    fun seekToAnchor(locator: Locator?, chapterIndex: Int, direction: Int = 1): Job? {
+        val source = provider ?: return null
+        if (!isOpen || isClosing || isLoading || isLoadFailed || isPlaying) return null
+        playAfterSeek = false
+        openJob?.cancel()
+        val gen = generation
+        val step = if (direction < 0) -1 else 1
+        lastLaunchAnchor = locator to chapterIndex
+        val job = scope.launch {
+            val start = (locator?.chapterIndex ?: chapterIndex).coerceIn(0, (source.spineCount - 1).coerceAtLeast(0))
+            val forward = findSpine(source, start, step, gen)
+            val result = when (forward) {
+                is SpineSearchResult.Found -> forward
+                SpineSearchResult.EndReached -> findSpine(source, start - step, -step, gen)
+                SpineSearchResult.Unavailable -> SpineSearchResult.Unavailable
+            }
+            if (gen != generation) return@launch
+            if (result is SpineSearchResult.Found) {
+                val spine = result.spine
+                val anchor = locator?.takeIf { it.chapterIndex == spine.spineIndex }
+                val index = if (anchor == null) {
+                    if (step < 0 && spine.spineIndex < start) spine.words.lastIndex else 0
+                } else withContext(ioDispatcher) {
+                    val authoredOffset = source.captureAuthoredOffset(anchor)
+                    findStartWordIndex(spine.words, anchor.blockIndex, anchor.charOffset, authoredOffset)
+                }
+                if (gen != generation) return@launch
+                selectWord(source, spine, index.coerceIn(spine.words.indices), gen, forceMetadata = true)
+                preloadNext(source, gen)
+                if (currentCoroutineContext()[Job] == openJob) openJob = null
+                if (playAfterSeek) {
+                    playAfterSeek = false
+                    play()
+                }
+            } else {
+                playAfterSeek = false
+                if (currentCoroutineContext()[Job] == openJob) openJob = null
+            }
+        }
+        openJob = job
+        return job
+    }
+
     private fun navigate(
         destination: suspend (RsvpSpineProvider, RsvpSpineData, Int, Int) -> Pair<RsvpSpineData, Int>?,
     ) {
@@ -277,15 +326,24 @@ internal class RsvpSession(
         val spine = currentSpine ?: return
         if (!isOpen || isClosing || isLoading || isLoadFailed) return
         pause()
+        playAfterSeek = false
         openJob?.cancel()
         val gen = generation
         val index = currentWordIndex
         openJob = scope.launch {
-            val (targetSpine, targetIndex) = destination(source, spine, index, gen) ?: return@launch
+            val (targetSpine, targetIndex) = destination(source, spine, index, gen) ?: run {
+                playAfterSeek = false
+                return@launch
+            }
             ensureActive()
             if (gen != generation) return@launch
             selectWord(source, targetSpine, targetIndex, gen, forceMetadata = true)
             preloadNext(source, gen)
+            if (currentCoroutineContext()[Job] == openJob) openJob = null
+            if (playAfterSeek) {
+                playAfterSeek = false
+                play()
+            }
         }
     }
 
@@ -329,6 +387,7 @@ internal class RsvpSession(
         val word = currentWord
         val spine = currentSpineIndex
         pause()
+        playAfterSeek = false
         isClosing = true
         openJob?.cancel()
         preloadJob?.cancel()
@@ -355,6 +414,7 @@ internal class RsvpSession(
 
     fun dispose() {
         generation++
+        playAfterSeek = false
         pause()
         openJob?.cancel()
         preloadJob?.cancel()

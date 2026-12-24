@@ -13,7 +13,6 @@ import androidx.compose.ui.geometry.CornerRadius
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.Color
-import androidx.compose.ui.graphics.compositeOver
 import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.graphics.drawscope.clipRect
 import androidx.compose.ui.text.TextLayoutResult
@@ -82,8 +81,8 @@ internal val LocalReaderChapterIndex: ProvidableCompositionLocal<Int?> = composi
 internal fun Modifier.rsvpBackgroundHighlight(
     latestTextLayoutResult: State<TextLayoutResult?>,
     block: TextContentBlock,
-    themeBackgroundColor: Color,
-    themeTextColor: Color,
+    @Suppress("UNUSED_PARAMETER") themeBackgroundColor: Color,
+    @Suppress("UNUSED_PARAMETER") themeTextColor: Color,
     isDarkTheme: Boolean,
     chapterIndex: Int?,
     highlightState: State<RsvpBackgroundHighlight?>,
@@ -99,16 +98,16 @@ internal fun Modifier.rsvpBackgroundHighlight(
     val pe = local.pivotEnd.coerceIn(0, textLen)
     if (ws >= we) return@drawWithContent
 
-    val redColor = if (isDarkTheme) Color(0xFFEF5350) else Color(0xFFD32F2F)
-    val windowFill = themeTextColor.copy(alpha = if (isDarkTheme) 0.14f else 0.06f)
-        .compositeOver(themeBackgroundColor.copy(alpha = 1f))
-    val borderColor = redColor.copy(alpha = if (mark.stopped) 0.85f else 0.72f)
-    val padX = 3.dp.toPx()
-    val padY = 1.dp.toPx()
+    val windowFill = if (isDarkTheme) Color.White else Color(0xFF141414)
+    val redColor = if (isDarkTheme) Color(0xFFD32F2F) else Color(0xFFFF5252)
+    val borderColor = redColor.copy(alpha = if (mark.stopped) 1f else 0.9f)
+    val pivotTint = redColor.copy(alpha = if (isDarkTheme) 0.16f else 0.22f)
+    val padX = 3.5.dp.toPx()
+    val padY = 1.5.dp.toPx()
     val radius = CornerRadius(5.dp.toPx())
-    val border = Stroke(1.dp.toPx())
+    val border = Stroke(1.25.dp.toPx())
     val pivotRadius = CornerRadius(3.dp.toPx())
-    val barHeight = 1.5.dp.toPx()
+    val barHeight = 2.dp.toPx()
 
     for (line in layout.getLineForOffset(ws)..layout.getLineForOffset(we - 1)) {
         val segStart = maxOf(ws, layout.getLineStart(line))
@@ -118,10 +117,10 @@ internal fun Modifier.rsvpBackgroundHighlight(
 
         val lineTop = layout.getLineTop(line)
         val lineBottom = layout.getLineBottom(line)
-        val winLeft = (segLeft - padX).coerceAtLeast(0f)
-        val winRight = (segRight + padX).coerceAtMost(size.width.coerceAtLeast(winLeft + 1f))
-        val winTop = (lineTop - padY).coerceAtLeast(0f)
-        val winBottom = (lineBottom + padY).coerceAtMost(size.height.coerceAtLeast(winTop + 1f))
+        val winLeft = segLeft - padX
+        val winRight = segRight + padX
+        val winTop = lineTop - padY
+        val winBottom = lineBottom + padY
         val windowOrigin = Offset(winLeft, winTop)
         val windowSize = Size(winRight - winLeft, winBottom - winTop)
         drawRoundRect(windowFill, windowOrigin, windowSize, radius)
@@ -133,7 +132,7 @@ internal fun Modifier.rsvpBackgroundHighlight(
         if (pivot != null) {
             val (pLeft, pRight) = pivot
             drawRoundRect(
-                redColor.copy(alpha = 0.20f),
+                pivotTint,
                 Offset(pLeft, lineTop),
                 Size(pRight - pLeft, lineBottom - lineTop),
                 pivotRadius,
@@ -142,13 +141,7 @@ internal fun Modifier.rsvpBackgroundHighlight(
         }
 
         clipRect(segLeft - 0.5f, lineTop, segRight + 0.5f, lineBottom) {
-            drawText(textLayoutResult = layout, color = redColor.copy(alpha = 0.88f))
-        }
-        if (pivot != null) {
-            val (pLeft, pRight) = pivot
-            clipRect(pLeft - 0.5f, lineTop, pRight + 0.5f, lineBottom) {
-                drawText(textLayoutResult = layout, color = redColor)
-            }
+            drawText(textLayoutResult = layout, color = redColor)
         }
     }
 }

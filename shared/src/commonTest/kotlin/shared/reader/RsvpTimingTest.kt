@@ -61,19 +61,22 @@ class RsvpTimingTest {
     @Test
     fun backgroundTransparencyDefaultsAndNormalization() {
         val defaults = RsvpSettings()
-        assertEquals(0f, defaults.backgroundTransparency)
+        assertEquals(0.25f, defaults.backgroundTransparency)
         assertFalse(defaults.keepControlsVisible)
+        assertTrue(defaults.trackWordInBackground)
 
         assertEquals(0f, RsvpSettings(backgroundTransparency = -0.5f).normalized().backgroundTransparency)
         assertEquals(1f, RsvpSettings(backgroundTransparency = 2f).normalized().backgroundTransparency)
-        assertEquals(0f, RsvpSettings(backgroundTransparency = Float.NaN).normalized().backgroundTransparency)
+        assertEquals(0.25f, RsvpSettings(backgroundTransparency = Float.NaN).normalized().backgroundTransparency)
 
         val preserved = RsvpSettings(
             backgroundTransparency = 0.45f,
             keepControlsVisible = true,
+            trackWordInBackground = false,
         ).normalized()
         assertEquals(0.45f, preserved.backgroundTransparency)
         assertTrue(preserved.keepControlsVisible)
+        assertFalse(preserved.trackWordInBackground)
     }
 
     @Test

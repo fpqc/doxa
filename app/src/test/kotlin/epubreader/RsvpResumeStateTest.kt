@@ -9,8 +9,10 @@ import kotlinx.coroutines.test.StandardTestDispatcher
 import kotlinx.coroutines.test.runCurrent
 import kotlinx.coroutines.test.runTest
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
 import org.junit.Assert.assertNull
 import org.junit.Assert.assertSame
+import org.junit.Assert.assertTrue
 import org.junit.Test
 
 @OptIn(ExperimentalCoroutinesApi::class)
@@ -79,5 +81,97 @@ class RsvpResumeStateTest {
         assertEquals(resolved, close(true))
         assertNull(resume.activeHighlight(session))
         assertNull(resume.stoppedLocator)
+    }
+
+    @Test fun disablingTrackWordHidesHighlightButKeepsTtsResumeLocator() = runTest {
+        val session = RsvpSession(
+            RsvpSettings(trackWordInBackground = false), {}, this, StandardTestDispatcher(testScheduler)
+        )
+        val provider = object : RsvpSpineProvider {
+            override val spineCount = 1
+            override suspend fun loadSpine(spineIndex: Int) =
+                RsvpSpineLoadResult.Loaded(RsvpSpineData(0, listOf(word), null))
+            override suspend fun captureAuthoredOffset(locator: Locator) = null
+            override suspend fun resolveLocator(
+                spineIndex: Int, blockIndex: Int, charOffset: Int, authoredOffset: Int?,
+            ) = resolved
+            override suspend fun titleFor(spineIndex: Int, authoredOffset: Int?) = null
+            override suspend fun progressFor(spineIndex: Int, authoredOffset: Int?, isBookEnd: Boolean) = null
+        }
+        session.open(provider, null, 0)
+        runCurrent()
+        assertNull(resume.activeHighlight(session))
+        finishRsvpClose(
+            session, resume, false, { null }, null, { _, _ -> false }, {}, {}, continueWithTts = false,
+        )
+        assertNull(resume.activeHighlight(session))
+        assertSame(resolved, resume.consumeForTts())
+    }
+
+    @Test fun flipPageWhileRsvpPausedTurnsPageAndRetargetsSession() = runTest {
+        val session = RsvpSession(RsvpSettings(), {}, this, StandardTestDispatcher(testScheduler))
+        val provider = object : RsvpSpineProvider {
+            override val spineCount = 3
+            override suspend fun loadSpine(spineIndex: Int) = RsvpSpineLoadResult.Loaded(
+                RsvpSpineData(
+                    spineIndex,
+                    listOf(RsvpWord("Spine$spineIndex", 0, spineIndex, 0, 0, 6)),
+                    "S$spineIndex",
+                )
+            )
+            override suspend fun captureAuthoredOffset(locator: Locator) = null
+            override suspend fun resolveLocator(
+                spineIndex: Int, blockIndex: Int, charOffset: Int, authoredOffset: Int?,
+            ) = Locator(spineIndex, blockIndex, charOffset)
+            override suspend fun titleFor(spineIndex: Int, authoredOffset: Int?) = "S$spineIndex"
+            override suspend fun progressFor(spineIndex: Int, authoredOffset: Int?, isBookEnd: Boolean) = 0f
+        }
+        var spread = 0
+        val turnedTo = mutableListOf<Int>()
+        val inFlightLog = mutableListOf<Boolean>()
+        suspend fun flip(delta: Int) = flipPageWhileRsvpPaused(
+            delta = delta,
+            session = session,
+            isNativeVerticalMode = false,
+            paginator = null,
+            currentSpread = { spread },
+            spreadCount = { 3 },
+            spreadToBookPage = { it },
+            isTwoPageSpread = false,
+            turnReaderPage = { target, _ ->
+                turnedTo += target
+                spread = target
+            },
+            currentVerticalPage = { 0 },
+            verticalPageCount = { 0 },
+            scrollVerticalToPage = {},
+            currentVerticalLocator = { null },
+            currentChapterIndex = { spread },
+            onFlipInFlightChanged = { inFlightLog += it },
+        )
+
+        session.open(provider, null, 0)
+        runCurrent()
+        assertEquals("Spine0", session.currentWord?.text)
+
+        assertFalse(flip(-1))
+        assertTrue(turnedTo.isEmpty())
+
+        assertTrue(flip(1))
+        runCurrent()
+        assertEquals(1, spread)
+        assertEquals("Spine1", session.currentWord?.text)
+        assertEquals(listOf(true, false), inFlightLog)
+
+        assertTrue(flip(-1))
+        runCurrent()
+        assertEquals(0, spread)
+        assertEquals("Spine0", session.currentWord?.text)
+
+        session.play()
+        assertFalse(flip(1))
+        assertEquals(0, spread)
+        assertEquals(listOf(1, 0), turnedTo)
+        session.dispose()
     }
 }

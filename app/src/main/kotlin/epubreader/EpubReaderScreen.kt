@@ -4463,11 +4463,18 @@ internal fun EpubReaderHost(
 
                 RsvpResumeClearEffect(rsvpResume, searchState.isSearchActive)
                 if (rsvpSession.isOpen) {
+                    val rsvpPageFlipper = rememberRsvpPausedPageFlipper(
+                        rsvpSession, scope, isNativeVerticalMode, { paginator as? BookPaginator }, rsvpPaginator,
+                        { paginatedPagerState.currentPage }, { paginatedPagerState.pageCount }, ::spreadToBookPage,
+                        isTwoPageSpread, turnReaderPage, { nativeVerticalCurrentPage }, { nativeVerticalTotalPages },
+                        { verticalScrollRequests.nativeVerticalScrollRequest = it }, ::currentNativeVerticalLocator,
+                        { currentChapterIndex }
+                    )
                     RsvpBackgroundFollowEffect(
                         rsvpSession, isNativeVerticalMode, { paginator as? BookPaginator }, rsvpPaginator,
                         { paginatedPagerState.currentPage }, { paginatedPagerState.pageCount }, ::bookPageToSpread,
                         turnReaderPage, { page, target -> scrollPaginatedToJumpPage(page, target) },
-                        { requestNativeVerticalLocatorScroll(it) }
+                        { requestNativeVerticalLocatorScroll(it) }, { rsvpPageFlipper.isFlipInFlight }
                     )
                     fun closeRsvp(continueWithTts: Boolean) {
                         scope.launch {
@@ -4489,7 +4496,9 @@ internal fun EpubReaderHost(
                     RsvpOverlay(rsvpSession, effectiveBg, effectiveText, isDarkTheme, motionPolicy.reduceMotion,
                         onClose = { closeRsvp(false) }, modifier = Modifier.zIndex(100f), onPausePosition = { lastKnownLocator = it },
                         canStartReadAloud = readAloudAvailability == SharedReaderTtsAvailability.AVAILABLE && !listenUi.readAloudBlocked,
-                        onContinueWithReadAloud = { closeRsvp(true) })
+                        onContinueWithReadAloud = { closeRsvp(true) },
+                        isRightToLeftPagination = prefs.rightToLeftPagination,
+                        onFlipPageWhenPaused = rsvpPageFlipper::flip)
                 }
 
                 // The listen transport, stacked above the toolbar. Its stop button is the way
