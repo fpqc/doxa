@@ -1,6 +1,7 @@
 package io.github.fpqc.doxa.epubreader
 
 import io.github.fpqc.doxa.epub.SourcePoint
+import io.github.fpqc.doxa.epub.SourceToc
 import io.github.fpqc.doxa.paginatedreader.BookPaginator
 import io.github.fpqc.doxa.paginatedreader.Locator
 import io.github.fpqc.doxa.paginatedreader.data.point
@@ -24,6 +25,7 @@ internal sealed interface RsvpSpineLoadResult {
 
 internal interface RsvpSpineProvider {
     val spineCount: Int
+    suspend fun toc(): SourceToc? = null
     suspend fun loadSpine(spineIndex: Int): RsvpSpineLoadResult
     suspend fun captureAuthoredOffset(locator: Locator): Int?
     suspend fun resolveLocator(spineIndex: Int, blockIndex: Int, charOffset: Int, authoredOffset: Int?): Locator?
@@ -37,6 +39,7 @@ internal class PaginatorRsvpSpineProvider(
     private val cpuDispatcher: CoroutineDispatcher = Dispatchers.Default,
 ) : RsvpSpineProvider {
     override val spineCount get() = paginator.sourceCount
+    override suspend fun toc() = paginator.layoutSources?.toc()
 
     override suspend fun loadSpine(spineIndex: Int): RsvpSpineLoadResult {
         if (spineIndex !in 0 until spineCount) return RsvpSpineLoadResult.Unavailable

@@ -4,6 +4,7 @@ import androidx.compose.runtime.Stable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
+import io.github.fpqc.doxa.epub.SourcePoint
 import io.github.fpqc.doxa.paginatedreader.Locator
 import io.github.fpqc.doxa.shared.reader.RsvpDisplayStyle
 import io.github.fpqc.doxa.shared.reader.RsvpRampState
@@ -261,12 +262,50 @@ internal class RsvpSession(
         }
     }
 
-    fun jumpSpine(delta: Int) {
-        if (delta == 0) return
-        navigate { source, spine, _, gen ->
-            val direction = if (delta > 0) 1 else -1
-            (findSpine(source, spine.spineIndex + direction, direction, gen)
-                as? SpineSearchResult.Found)?.spine?.let { it to 0 }
+    fun jumpSection(forward: Boolean) {
+        navigate { source, spine, index, gen ->
+            val direction = if (forward) 1 else -1
+            val toc = try {
+                withContext(ioDispatcher) { source.toc() }
+            } catch (cancelled: kotlinx.coroutines.CancellationException) {
+                throw cancelled
+            } catch (_: java.io.IOException) {
+                return@navigate null
+            }
+            // SourceToc synthesizes file markers when neither NAV nor NCX has usable entries.
+            if (toc == null || toc.rows.firstOrNull()?.entry == null) {
+                val adjacent = findSpine(source, spine.spineIndex + direction, direction, gen)
+                return@navigate (adjacent as? SpineSearchResult.Found)?.spine?.let { it to 0 }
+            }
+
+            val word = spine.words[index]
+            val offset = word.authoredOffset ?: withContext(ioDispatcher) {
+                source.captureAuthoredOffset(Locator(spine.spineIndex, word.blockIndex, word.charOffset))
+            } ?: return@navigate null
+            val current = SourcePoint(spine.spineIndex, offset)
+            // Previous means the entry preceding the active section, even mid-sentence.
+            var marker = if (forward) toc.next(current) else toc.previous(toc.active(current)?.start ?: current)
+            while (marker != null) {
+                val start = marker.start
+                val target = if (start.sourceIndex == spine.spineIndex) spine else {
+                    when (val loaded = loadSpine(source, start.sourceIndex, gen)) {
+                        RsvpSpineLoadResult.Unavailable -> return@navigate null
+                        is RsvpSpineLoadResult.Loaded -> loaded.data
+                    }
+                }
+                val first = target.words.indexOfFirst { candidate ->
+                    val at = candidate.authoredOffset
+                    at != null && at + candidate.text.length > start.offset
+                }
+                if (first >= 0) {
+                    val point = SourcePoint(start.sourceIndex, target.words[first].authoredOffset!!)
+                    if (forward && point > current || !forward && point < current &&
+                        toc.active(point)?.start == start) return@navigate target to first
+                }
+                // An illustration or trailing anchor can have no displayable word.
+                marker = if (forward) toc.next(start) else toc.previous(start)
+            }
+            null
         }
     }
 

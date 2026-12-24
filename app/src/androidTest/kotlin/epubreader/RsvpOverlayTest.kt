@@ -15,6 +15,9 @@ import androidx.compose.ui.unit.dp
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import androidx.test.platform.app.InstrumentationRegistry
 import io.github.fpqc.doxa.R
+import io.github.fpqc.doxa.epub.EpubTocEntry
+import io.github.fpqc.doxa.epub.SourceDocument
+import io.github.fpqc.doxa.epub.SourceToc
 import io.github.fpqc.doxa.paginatedreader.Locator
 import io.github.fpqc.doxa.shared.reader.RsvpSettings
 import io.github.fpqc.doxa.shared.reader.RsvpWord
@@ -65,6 +68,10 @@ class RsvpOverlayTest {
             assertEquals(0, session.currentWordIndex)
         }
         assertEquals(dock, play.fetchSemanticsNode().boundsInRoot)
+        ui.onNodeWithContentDescription(context.getString(R.string.rsvp_next_chapter)).performClick()
+        ui.waitUntil(5000) { session.currentWordIndex == 60 }
+        ui.onNodeWithContentDescription(context.getString(R.string.rsvp_prev_chapter)).performClick()
+        ui.waitUntil(5000) { session.currentWordIndex == 0 }
         play.performClick()
         ui.waitUntil(5000) { session.currentWordIndex > 0 }
         ui.onNodeWithContentDescription(context.getString(R.string.rsvp_pause)).performClick()
@@ -74,8 +81,13 @@ class RsvpOverlayTest {
 
     private object Fixture : RsvpSpineProvider {
         override val spineCount = 1
+        override suspend fun toc() = SourceToc.resolve(
+            listOf(SourceDocument(0, "mill", "The old mill")),
+            listOf(EpubTocEntry("Paper", "mill", null, 0), EpubTocEntry("Ink", "mill", "ink", 0)),
+            emptyList()
+        ) { sequenceOf("ink" to 360) }
         override suspend fun loadSpine(spineIndex: Int) = RsvpSpineLoadResult.Loaded(
-            RsvpSpineData(0, List(120) { RsvpWord("paper", 1, 0, 0, it * 6, it * 6 + 5) }, "The old mill")
+            RsvpSpineData(0, List(120) { RsvpWord("paper", 1, 0, 0, it * 6, it * 6 + 5, authoredOffset = it * 6) }, "The old mill")
         )
         override suspend fun captureAuthoredOffset(locator: Locator) = locator.charOffset
         override suspend fun resolveLocator(spineIndex: Int, blockIndex: Int, charOffset: Int, authoredOffset: Int?) =

@@ -322,7 +322,7 @@ private fun RsvpTransport(session: RsvpSession) {
         horizontalArrangement = Arrangement.SpaceEvenly,
         verticalAlignment = Alignment.CenterVertically
     ) {
-        RsvpIcon(Icons.Default.SkipPrevious, R.string.rsvp_prev_chapter) { session.jumpSpine(-1) }
+        RsvpIcon(Icons.Default.SkipPrevious, R.string.rsvp_prev_chapter) { session.jumpSection(forward = false) }
         RsvpIcon(SharedReaderIcons.FastRewind, R.string.rsvp_prev_sentence) { session.jumpSentence(false) }
         FilledIconButton(onClick = { session.togglePlayPause() }, modifier = Modifier.size(56.dp)) {
             Icon(
@@ -332,7 +332,7 @@ private fun RsvpTransport(session: RsvpSession) {
             )
         }
         RsvpIcon(SharedReaderIcons.FastForward, R.string.rsvp_next_sentence) { session.jumpSentence(true) }
-        RsvpIcon(Icons.Default.SkipNext, R.string.rsvp_next_chapter) { session.jumpSpine(1) }
+        RsvpIcon(Icons.Default.SkipNext, R.string.rsvp_next_chapter) { session.jumpSection(forward = true) }
     }
 }
 

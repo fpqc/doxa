@@ -1,5 +1,8 @@
 package io.github.fpqc.doxa.epubreader
 
+import io.github.fpqc.doxa.epub.EpubTocEntry
+import io.github.fpqc.doxa.epub.SourceDocument
+import io.github.fpqc.doxa.epub.SourceToc
 import io.github.fpqc.doxa.paginatedreader.Locator
 import io.github.fpqc.doxa.shared.reader.RsvpDisplayStyle
 import io.github.fpqc.doxa.shared.reader.RsvpSettings
@@ -51,12 +54,66 @@ class RsvpSessionTest {
         reader.stepWord(1)
         runCurrent()
         assertEquals("Next", reader.currentWord?.text)
-        reader.jumpSpine(-1)
+        reader.jumpSection(forward = false)
         runCurrent()
         assertEquals("First", reader.currentWord?.text)
         reader.open(book, null, 3)
         runCurrent()
         assertEquals(2, reader.currentSpineIndex)
+        reader.dispose()
+    }
+
+    @Test fun sectionButtonsFollowAuthoredMarkersWithinAndAcrossFiles() = runTest {
+        val reader = session()
+        val base = FakeProvider("One more Two words", "Unlisted", "", "Intro Three")
+        val files = List(4) { SourceDocument(it, "s$it", "file $it") }
+        val entries = listOf(
+            EpubTocEntry("First", "s0", null, 0),
+            EpubTocEntry("Second", "s0", "two", 0),
+            EpubTocEntry("Nested", "s0", "two", 1),
+            EpubTocEntry("Picture", "s2", null, 0),
+            EpubTocEntry("Third", "s3", "three", 0)
+        )
+        val book = object : RsvpSpineProvider by base {
+            override suspend fun toc() = SourceToc.resolve(files, entries, emptyList()) {
+                sequenceOf("two" to 109, "three" to 106)
+            }
+        }
+        reader.open(book, null, 0)
+        runCurrent()
+        fun jump(forward: Boolean, expected: String) {
+            reader.jumpSection(forward)
+            runCurrent()
+            assertEquals(expected, reader.currentWord?.text)
+        }
+        jump(false, "One")
+        jump(true, "Two")
+        reader.stepWord(1)
+        runCurrent()
+        jump(false, "One")
+        jump(true, "Two")
+        jump(true, "Three")
+        jump(true, "Three")
+        jump(false, "Two")
+        reader.dispose()
+    }
+
+    @Test fun missingTocUsesReadableFilesInBothDirections() = runTest {
+        val reader = session()
+        val base = FakeProvider("One", "", "Two")
+        val book = object : RsvpSpineProvider by base {
+            override suspend fun toc() = SourceToc.resolve(
+                List(3) { SourceDocument(it, "s$it", "file $it") }, emptyList(), emptyList()
+            ) { emptySequence() }
+        }
+        reader.open(book, null, 0)
+        runCurrent()
+        reader.jumpSection(forward = true)
+        runCurrent()
+        assertEquals("Two", reader.currentWord?.text)
+        reader.jumpSection(forward = false)
+        runCurrent()
+        assertEquals("One", reader.currentWord?.text)
         reader.dispose()
     }
 

@@ -11,6 +11,8 @@
 
 - Speed Read lives in Reader controls under Words. The gear shares the settings page. The attached panel returns to the current word. The detached band leaves browsing independent and preserves the browsed page on close. The first debug checkpoint passed 151 targeted tests and Pixel Test request #2378 (two fixture checks of settings, scrolling, Letter Lock, dock placement, play and pause).
 
+- Outer Speed Read buttons now use the authored TOC with readable file fallback when no TOC exists. The debug build passed 162 automated tests. Pixel request #2382 lost its launcher precondition before instrumentation and is excluded. Pending owner testing, repeat the TOC fixture, investigate playback reports and review the attached and detached styling against Doxa controls.
+
 ## Compose Content experiment
 
 See the [integration and validation tracker](compose-content.md) for the Agent δ viewport, renderer revision and remaining work.
