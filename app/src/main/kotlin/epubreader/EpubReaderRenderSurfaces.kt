@@ -138,6 +138,7 @@ internal fun EpubRenderState.EpubReaderRenderSurfaces(
     recordEpubJumpFn: (SharedReaderLocator?, SharedReaderLocator?) -> Unit,
     bottomToolbarEmpty: Boolean,
     paginatedJump: PaginatedJump,
+    verticalPreview: EpubOverviewReturn? = null,
     captureOverviewPage: @Composable (Int) -> Modifier = { Modifier },
     bookmarkCorner: @Composable (Int) -> Unit = {},
     onOverviewPageSelected: ((Int) -> Unit)?,
@@ -269,6 +270,7 @@ internal fun EpubRenderState.EpubReaderRenderSurfaces(
                                 .fillMaxSize()
                                 .padding(top = contentTopPadding)
                                 .padding(bottom = contentBottomPadding)
+                                .then(androidx.compose.runtime.key(verticalPreview) { verticalPreview?.capture() ?: Modifier })
                                 .testTag("ReaderContainer")
                         ) {
                             if (chapters.isEmpty()) {

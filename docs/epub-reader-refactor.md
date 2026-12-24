@@ -15,6 +15,8 @@
 
 - RSVP requires measured pagination in both modes. Its page buttons skip illustration-only pages. The single book slider seeks physical pages, while long presses seek exact source words. Orange follows the cursor through the existing paint paths. The dock uses ReaderMinimalSlider and no chapter track. Debug build passed 163 targeted tests including immediate reverse after a seek.
 
+- Jump history now pairs each return with its captured thumbnail. A page turn dismisses the active history marker and preserves Back and Forward. Debug passed 183 targeted tests and both Pixel Test fixtures (#2384). In War and Peace, overview showed the page 35 thumbnail on page 454, returned to page 35 and showed no stale marker after turning to page 36 (#2393). Restored page 35. Continuous word tracking and long presses still need real-book device coverage.
+
 ## Compose Content experiment
 
 See the [integration and validation tracker](compose-content.md) for the Agent δ viewport, renderer revision and remaining work.

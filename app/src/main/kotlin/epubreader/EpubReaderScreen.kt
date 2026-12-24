@@ -959,9 +959,15 @@ internal fun EpubReaderHost(
         val chapter = book.findChapterIndexForPage(page) ?: return null
         return OverviewPagePosition(chapter, page - (book.chapterStartPageIndices[chapter] ?: return null))
     }
-    var lastJumpUsesSlider by remember(readerCacheBookId) { mutableStateOf(false) }
+    val historyVisit = remember(readerCacheBookId, paginator, currentRenderMode, isTwoPageSpread) {
+        EpubReturnVisit()
+    }
+    val verticalPreview = if (isNativeVerticalMode && showBars) {
+        val page = nativeVerticalLocation?.compatPageIndex ?: nativeVerticalCurrentPage
+        remember(readerCacheBookId, paginator, page) { EpubOverviewReturn(OverviewPagePosition(0, page)) }
+    } else null
     fun setSliderJumpOrigin(origin: EpubOverviewReturn) {
-        lastJumpUsesSlider = true
+        historyVisit.dismiss()
         searchReturn = origin.takeIf { it.anchor != null }
         overviewReturn = origin
     }
@@ -1234,7 +1240,11 @@ internal fun EpubReaderHost(
     }
 
     val followsSpeech = speechView.follows(syncSpeechOnTurn)
-    val latestBrowseAway by rememberSpeechCallback(::browseAway)
+    fun manualBrowse() {
+        if (!pageOverviewOpen) historyVisit.dismiss()
+        browseAway()
+    }
+    val latestBrowseAway by rememberSpeechCallback(::manualBrowse)
 
     fun clearPendingTtsRelocationState(reason: String) {
         logTtsChapterDiag("Clearing pending TTS relocation state. reason=$reason")
@@ -1747,7 +1757,7 @@ internal fun EpubReaderHost(
     }
     val turnReaderPage: suspend (Int, Boolean) -> Unit = turn@{ target, tap ->
         if (target == paginatedPagerState.currentPage) return@turn
-        browseAway()
+        manualBrowse()
         val sequence = beginSpeechTurn()
         try {
             val animateTurn = motionPolicy.shouldAnimate(prefs.isPageTurnAnimationEnabled)
@@ -2384,10 +2394,17 @@ internal fun EpubReaderHost(
     }
 
     val bookmarkLimit = overviewBookmarkLimit(configuration.smallestScreenWidthDp)
-    val historyReturn = epubJumpHistory.sliderReturn(
-        preferOverview = useSliderReturn && lastJumpUsesSlider,
-        pageCount = if (isNativeVerticalMode) nativeVerticalTotalPages else totalBookPageCount()
-    )
+    val historyReturn = historyVisit.marker(epubJumpHistory,
+        if (isNativeVerticalMode) nativeVerticalTotalPages else totalBookPageCount())
+    // Wait for the jump itself before expiring on the next full-size turn (including playback).
+    LaunchedEffect(historyReturn, epubJumpHistory, pageOverviewOpen, isNativeVerticalMode, historyVisit) {
+        if (historyReturn == null || pageOverviewOpen || isNativeVerticalMode) return@LaunchedEffect
+        val page = epubJumpHistory.locators.getOrNull(epubJumpHistory.cursor)?.pageIndex ?: return@LaunchedEffect
+        val destination = bookPageToSpread(page)
+        snapshotFlow { paginatedPagerState.settledPage }.first { it == destination }
+        snapshotFlow { paginatedPagerState.settledPage }.first { it != destination }
+        historyVisit.dismiss()
+    }
     val sliderOrigin = historyReturn?.pageIndex ?: returnBookPage.takeIf { pageOverviewOpen }
     val recentBookmarkPages = remember(bookmarks, bookmarkPageMap, bookmarkLimit, sliderOrigin, isTwoPageSpread, totalBookPageCount()) {
         recentEpubBookmarkPages(bookmarks, bookmarkPageMap, bookmarkLimit, sliderOrigin, ::bookPageToSpread)
@@ -2533,17 +2550,34 @@ internal fun EpubReaderHost(
         )
     }
 
+    fun rememberJumpOrigin(history: ReaderJumpHistory, origin: SharedReaderLocator?) {
+        val page = origin?.pageIndex
+        val preview = when {
+            page == null -> null
+            isNativeVerticalMode -> verticalPreview?.takeIf { it.position.offset == page }
+            else -> {
+                val position = overviewPosition(bookPageToSpread(page))
+                visiblePageReturn?.takeIf { it.position == position }
+                    ?: overviewReturn?.takeIf { it.position == position }
+            }
+        }
+        historyVisit.landed(history, origin, preview)
+    }
+
     fun recordEpubJump(
         target: SharedReaderLocator?,
         currentLocator: SharedReaderLocator? = currentEpubJumpLocator()
     ) {
         if (target != null && target != currentLocator) browseAway()
-        lastJumpUsesSlider = false
-        epubJumpHistory = epubJumpHistory.record(
+        val updated = epubJumpHistory.record(
             currentLocator = currentLocator,
             targetLocator = target,
             chapterCount = chapters.size
         )
+        if (updated != epubJumpHistory) {
+            rememberJumpOrigin(updated, currentLocator)
+            epubJumpHistory = updated
+        }
     }
 
     fun paginatedJumpLocatorForPage(
@@ -2674,6 +2708,7 @@ internal fun EpubReaderHost(
         )
         val target = refreshedHistory.backLocator ?: return
         epubJumpHistory = refreshedHistory.stepBack()
+        rememberJumpOrigin(epubJumpHistory, refreshedHistory.locators.getOrNull(refreshedHistory.cursor))
         navigateToEpubJumpLocator(target)
     }
 
@@ -2684,6 +2719,7 @@ internal fun EpubReaderHost(
         )
         val target = refreshedHistory.forwardLocator ?: return
         epubJumpHistory = refreshedHistory.stepForward()
+        rememberJumpOrigin(epubJumpHistory, refreshedHistory.locators.getOrNull(refreshedHistory.cursor))
         navigateToEpubJumpLocator(target)
     }
 
@@ -2976,7 +3012,7 @@ internal fun EpubReaderHost(
             motionPolicy = motionPolicy,
             navigation = navigation,
             searchSession = search,
-            onBrowse = ::browseAway,
+            onBrowse = ::manualBrowse,
             speechBook = speechBook,
             overlaySource = mediaOverlayProjection?.chapterIndex,
             paginatedPagerState = paginatedPagerState,
@@ -2994,6 +3030,7 @@ internal fun EpubReaderHost(
             recordEpubJumpFn = ::recordEpubJump,
             bottomToolbarEmpty = bottomBarTools.isEmpty(),
             paginatedJump = paginatedJump,
+            verticalPreview = verticalPreview,
             captureOverviewPage = { spread ->
                 val page = when {
                     pageWaitState != PageWait.NONE -> null
@@ -3491,7 +3528,8 @@ internal fun EpubReaderHost(
                 rsvpPages = rsvpPages,
                 progress = countingProgress?.let { { it.fraction } },
                 returnPage = sliderOrigin,
-                returnImage = overviewReturn?.thumbnail.takeIf { pageOverviewOpen && historyReturn == null },
+                returnImage = if (historyReturn != null) historyVisit.preview(historyReturn)?.thumbnail
+                    else overviewReturn?.thumbnail.takeIf { pageOverviewOpen },
                 onOverviewBookmark = { page ->
                     when {
                         historyReturn == null || page != historyReturn.pageIndex -> searchActions.overviewJump(page)

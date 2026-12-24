@@ -1,9 +1,31 @@
 package io.github.fpqc.doxa.epubreader
 
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.setValue
 import io.github.fpqc.doxa.paginatedreader.EpubPageSpread
 import io.github.fpqc.doxa.paginatedreader.Locator
 import io.github.fpqc.doxa.shared.ReaderLocator
 import io.github.fpqc.doxa.shared.reader.ReaderJumpHistory
+
+/** A return belongs to one visit. Dismissing it does not discard Back/Forward history. */
+internal class EpubReturnVisit {
+    private val images = mutableMapOf<ReaderLocator, EpubOverviewReturn>()
+    private var active by mutableStateOf<ReaderJumpHistory?>(null)
+
+    fun landed(history: ReaderJumpHistory, origin: ReaderLocator?, preview: EpubOverviewReturn?) {
+        images.keys.retainAll(history.locators.toSet())
+        if (origin != null && origin in history.locators && preview != null) images[origin] = preview
+        active = history
+    }
+
+    fun marker(history: ReaderJumpHistory, pageCount: Int): ReaderLocator? =
+        if (active == history) history.sliderReturn(false, pageCount) else null
+
+    fun preview(target: ReaderLocator): EpubOverviewReturn? = images[target]
+
+    fun dismiss() { active = null }
+}
 
 // The slider uses zero-based book pages. Keep the full locator for precise vertical returns.
 internal fun ReaderJumpHistory.sliderReturn(preferOverview: Boolean, pageCount: Int): ReaderLocator? {

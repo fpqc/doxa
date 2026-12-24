@@ -17,6 +17,28 @@ import org.junit.Test
 class EpubHistoryJumpTest {
     private val location = Locator(2, 4, 9)
 
+    @Test fun markerUsesItsOwnThumbnailAndStaysDismissedAcrossLaterTurns() {
+        val origin = location.toEpubJumpLocator(6)
+        val target = Locator(3, 1, 0).toEpubJumpLocator(50)
+        val history = ReaderJumpHistory().record(origin, target, 4)
+        val visit = EpubReturnVisit()
+        val first = EpubOverviewReturn(OverviewPagePosition(2, 0))
+        val second = EpubOverviewReturn(OverviewPagePosition(3, 0))
+        visit.landed(history, origin, first)
+        assertEquals(origin, visit.marker(history, 100))
+        assertEquals(first, visit.preview(origin))
+        assertNull(visit.preview(target))
+        visit.dismiss()
+        assertNull(visit.marker(history, 100))
+        assertEquals(origin, history.backLocator)
+        val back = history.stepBack()
+        visit.landed(back, target, second)
+        assertEquals(target, visit.marker(back, 100))
+        assertEquals(second, visit.preview(target))
+        assertEquals(first, visit.preview(origin))
+        assertNull(visit.marker(history, 100))
+    }
+
     @Test fun sliderPreservesVerticalTextOffsetAndRespectsNewerOverviewReturns() = runTest {
         val origin = location.toEpubJumpLocator(pageIndex = 6)
         val target = Locator(3, 1, 0).toEpubJumpLocator(pageIndex = 50)
