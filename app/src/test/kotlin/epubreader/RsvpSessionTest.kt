@@ -99,6 +99,35 @@ class RsvpSessionTest {
         reader.dispose()
     }
 
+    @Test fun manualTurnsHoldPlaybackAndSeekOnlyTheLastSettledPage() = runTest {
+        val reader = session()
+        val pages = RsvpPages(reader, 3, this, { 0 }, { Locator(0, 4, 20 + it * 4) })
+        reader.open(FakeProvider("one two six ten"), null, 0)
+        runCurrent()
+        reader.play()
+        val first = pages.beginTurn()
+        advanceTimeBy(1500)
+        assertEquals("one", reader.currentWord?.text)
+        val last = pages.beginTurn()
+        pages.settleTurn(last, 0, 2)
+        pages.settleTurn(first, 0, 1)
+        runCurrent()
+        assertEquals("six", reader.currentWord?.text)
+        assertTrue(reader.isPlaying)
+        reader.pause()
+        pages.settleTurn(pages.beginTurn(), 2, 1)
+        runCurrent()
+        assertEquals("two", reader.currentWord?.text)
+        assertFalse(reader.isPlaying)
+        reader.stepWord(1)
+        runCurrent()
+        pages.settleTurn(pages.beginTurn(), 1, 1)
+        runCurrent()
+        assertEquals("six", reader.currentWord?.text)
+        pages.dispose()
+        reader.dispose()
+    }
+
     @Test fun pageStepsUsePhysicalPagesAcrossSourcesAndSkipIllustrations() = runTest {
         val reader = session()
         val book = FakeProvider("One Two Three", "Four Five")

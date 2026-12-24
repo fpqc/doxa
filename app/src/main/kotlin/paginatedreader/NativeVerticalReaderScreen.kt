@@ -2731,6 +2731,7 @@ internal fun TextWithEmphasis(
     val highlightPaintKey = remember(highlightRanges, highlightById) {
         paginatedHighlightPaintKey(highlightRanges, highlightById)
     }
+    val seekOnTap = !isPreview && io.github.fpqc.doxa.epubreader.LocalRsvpPages.current != null
     val latestOnSelectionChange = rememberUpdatedState(onSelectionChange)
     val latestOnLinkClick = rememberUpdatedState(onLinkClick)
     val latestOnGeneralTap = rememberUpdatedState(onGeneralTap)
@@ -3227,7 +3228,7 @@ internal fun TextWithEmphasis(
         .then(registration)
         .then(customDrawer)
         .then(noteBadgeDrawer)
-        .then(if (!hasLinks) Modifier else Modifier.pointerInput(displayText, viewConfiguration.touchSlop) {
+        .then(if (!hasLinks || seekOnTap) Modifier else Modifier.pointerInput(displayText, viewConfiguration.touchSlop) {
             awaitEachGesture {
                 awaitReaderLinkTap(
                     source = "TextWithEmphasis:block=${block.blockIndex}",
@@ -3241,69 +3242,76 @@ internal fun TextWithEmphasis(
                 )
             }
         })
-        .pointerInput(userHighlights, displayText) {
-            detectTapGestures(
-                onLongPress = { offset ->
-                    latestTextLayoutResult.value?.let { layout ->
-                        val charOffset = layout.getOffsetForPosition(offset)
-                        val wordBoundary = layout.getWordBoundary(charOffset)
+        .pointerInput(userHighlights, displayText, seekOnTap) {
+            val pressWord: (Offset) -> Unit = { offset ->
+                latestTextLayoutResult.value?.let { layout ->
+                    val charOffset = layout.getOffsetForPosition(offset)
+                    val wordBoundary = layout.getWordBoundary(charOffset)
 
-                        var start = wordBoundary.start
-                        var end = wordBoundary.end
+                    var start = wordBoundary.start
+                    var end = wordBoundary.end
 
-                        val textStr = text.text
-                        while (start < end && start < textStr.length && !textStr[start].isLetterOrDigit()) start++
-                        while (end > start && end <= textStr.length && !textStr[end - 1].isLetterOrDigit()) end--
+                    val textStr = text.text
+                    while (start < end && start < textStr.length && !textStr[start].isLetterOrDigit()) start++
+                    while (end > start && end <= textStr.length && !textStr[end - 1].isLetterOrDigit()) end--
 
-                        if (start < end && block.cfi != null) {
-                            layoutCoordinates?.let { coords ->
-                                if (coords.isAttached) {
-                                    val maxIdx = maxOf(0, textStr.length - 1)
-                                    val startBox = layout.getBoundingBox(start.coerceIn(0, maxIdx))
-                                    val endBox = layout.getBoundingBox((end - 1).coerceIn(0, maxIdx))
+                    if (start < end && block.cfi != null) {
+                        layoutCoordinates?.let { coords ->
+                            if (coords.isAttached) {
+                                val maxIdx = maxOf(0, textStr.length - 1)
+                                val startBox = layout.getBoundingBox(start.coerceIn(0, maxIdx))
+                                val endBox = layout.getBoundingBox((end - 1).coerceIn(0, maxIdx))
 
-                                    val topLeftWin = coords.localToWindow(startBox.topLeft)
-                                    val bottomRightWin = coords.localToWindow(endBox.bottomRight)
+                                val topLeftWin = coords.localToWindow(startBox.topLeft)
+                                val bottomRightWin = coords.localToWindow(endBox.bottomRight)
 
-                                    val selText = textStr.substring(start, end)
+                                val selText = textStr.substring(start, end)
 
-                                    val startBlockAbs = when (block) {
-                                        is ParagraphBlock -> block.startCharOffsetInSource
-                                        is HeaderBlock -> block.startCharOffsetInSource
-                                        is QuoteBlock -> block.startCharOffsetInSource
-                                        is ListItemBlock -> block.startCharOffsetInSource
-                                    }
+                                val startBlockAbs = when (block) {
+                                    is ParagraphBlock -> block.startCharOffsetInSource
+                                    is HeaderBlock -> block.startCharOffsetInSource
+                                    is QuoteBlock -> block.startCharOffsetInSource
+                                    is ListItemBlock -> block.startCharOffsetInSource
+                                }
 
-                                    latestOnSelectionChange.value(
-                                        PaginatedSelection(
-                                            startBlockIndex = block.blockIndex,
-                                            endBlockIndex = block.blockIndex,
-                                            startBaseCfi = block.cfi!!,
-                                            endBaseCfi = block.cfi!!,
-                                            startOffset = start,
-                                            endOffset = end,
-                                            text = selText,
-                                            rect = Rect(topLeftWin, bottomRightWin),
-                                            startPageIndex = pageIndex,
-                                            endPageIndex = pageIndex,
-                                            startBlockCharOffset = startBlockAbs,
-                                            endBlockCharOffset = startBlockAbs,
-                                            textPerBlock = mapOf(
-                                                buildSelectionBlockKey(
-                                                    pageIndex = pageIndex,
-                                                    blockIndex = block.blockIndex,
-                                                    blockCharOffset = startBlockAbs
-                                                ) to selText
-                                            )
+                                latestOnSelectionChange.value(
+                                    PaginatedSelection(
+                                        startBlockIndex = block.blockIndex,
+                                        endBlockIndex = block.blockIndex,
+                                        startBaseCfi = block.cfi!!,
+                                        endBaseCfi = block.cfi!!,
+                                        startOffset = start,
+                                        endOffset = end,
+                                        text = selText,
+                                        rect = Rect(topLeftWin, bottomRightWin),
+                                        startPageIndex = pageIndex,
+                                        endPageIndex = pageIndex,
+                                        startBlockCharOffset = startBlockAbs,
+                                        endBlockCharOffset = startBlockAbs,
+                                        textPerBlock = mapOf(
+                                            buildSelectionBlockKey(
+                                                pageIndex = pageIndex,
+                                                blockIndex = block.blockIndex,
+                                                blockCharOffset = startBlockAbs
+                                            ) to selText
                                         )
                                     )
-                                }
+                                )
                             }
                         }
                     }
-                },
+                }
+            }
+            detectTapGestures(
+                onLongPress = if (seekOnTap) ({ _ -> }) else pressWord,
                 onTap = { offset ->
                     latestTextLayoutResult.value?.let { layout ->
+                        if (seekOnTap) {
+                            val line = layout.getLineForVerticalPosition(offset.y)
+                            if (offset.x in layout.getLineLeft(line)..layout.getLineRight(line)) pressWord(offset)
+                            else latestOnGeneralTap.value(offset)
+                            return@detectTapGestures
+                        }
                         val hit = getHighlightAt(offset, layout)
                         if (hit != null) {
                             val (highlight, localRect) = hit

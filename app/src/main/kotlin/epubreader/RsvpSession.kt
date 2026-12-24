@@ -24,6 +24,8 @@ import kotlinx.coroutines.Job
 import kotlinx.coroutines.currentCoroutineContext
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.ensureActive
+import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.sync.withLock
@@ -79,6 +81,9 @@ internal class RsvpSession(
     private var generation = 0
     private var openJob: Job? = null
     private var playbackJob: Job? = null
+    private val turning = MutableStateFlow(false)
+
+    fun holdForTurn(hold: Boolean) { turning.value = hold }
     private var preloadJob: Job? = null
     private var metaJob: Job? = null
     private var preloadFrom: Int? = null
@@ -189,6 +194,8 @@ internal class RsvpSession(
                         isFixationBeat = false
                         beatCompleted = true
                     }
+                    // A user turn owns the destination until the pager settles. Keep Play/Pause live.
+                    if (turning.value) turning.first { !it }
                     if (currentWordIndex < spine.words.lastIndex) {
                         selectWord(source, spine, currentWordIndex + 1, gen)
                     } else {

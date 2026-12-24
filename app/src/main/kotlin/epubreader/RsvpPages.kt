@@ -28,6 +28,35 @@ internal class RsvpPages(
         }
     }
 
+    private var turnId = 0L
+
+    fun beginTurn(): Long {
+        seek?.cancel()
+        session.holdForTurn(true)
+        return ++turnId
+    }
+
+    // Only explicit user turns come here. Following the orange word never starts a turn.
+    fun settleTurn(id: Long, from: Int, to: Int) {
+        if (id != turnId) return
+        seek = scope.launch {
+            try {
+                if (from == to || to !in 0 until count) return@launch
+                val direction = if (to < from) -1 else 1
+                val at = readablePage(to, count, direction, firstText) ?: return@launch
+                if (id == turnId) session.seekToAnchor(at, at.chapterIndex, direction, session.isPlaying)
+            } finally {
+                if (id == turnId) session.holdForTurn(false)
+            }
+        }
+    }
+
+    private fun interruptTurn() {
+        ++turnId
+        seek?.cancel()
+        session.holdForTurn(false)
+    }
+
     fun step(delta: Int) = request { current -> current + delta }
 
     fun goTo(target: Int) = request { target }
@@ -35,7 +64,7 @@ internal class RsvpPages(
     private fun request(destination: (Int) -> Int) {
         // Input can arrive before Compose publishes the new page after a seek.
         val at = session.currentPositionSnapshot() ?: return
-        seek?.cancel()
+        interruptTurn()
         seek = scope.launch {
             val current = pageFor(at) ?: return@launch
             val target = destination(current)
@@ -47,7 +76,7 @@ internal class RsvpPages(
     }
 
     fun select(selection: PaginatedSelection, source: Int) {
-        seek?.cancel()
+        interruptTurn()
         val at = Locator(source, selection.startBlockIndex, selection.startBlockCharOffset + selection.startOffset)
         session.seekToAnchor(at, source, continuePlaying = session.isPlaying)
     }
@@ -62,7 +91,7 @@ internal class RsvpPages(
         return SharedPlaybackFragment(block.cfi ?: return null, word.charOffset, word.charEnd)
     }
 
-    fun dispose() { seek?.cancel() }
+    fun dispose() = interruptTurn()
 }
 
 internal val LocalRsvpPages = staticCompositionLocalOf<RsvpPages?> { null }

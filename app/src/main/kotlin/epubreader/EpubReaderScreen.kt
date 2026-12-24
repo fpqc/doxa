@@ -1750,6 +1750,23 @@ internal fun EpubReaderHost(
         }
     }
 
+    fun beginReaderTurn(): () -> Unit {
+        val pages = rsvpPages
+        if (pages == null) {
+            val sequence = beginSpeechTurn()
+            return { finishSpeechTurn(sequence) }
+        }
+        val from = spreadToBookPage(paginatedPagerState.settledPage)
+        val id = pages.beginTurn()
+        return {
+            scope.launch {
+                androidx.compose.runtime.withFrameNanos { }
+                snapshotFlow { paginatedPagerState.isScrollInProgress }.first { !it }
+                pages.settleTurn(id, from, spreadToBookPage(paginatedPagerState.settledPage))
+            }
+        }
+    }
+
     val turnDuration = when {
         LocalPageTurnStyle.current?.style != PageTurnStyle.PLAY_BOOKS -> 700
         isTwoPageSpread -> 250
@@ -1758,7 +1775,7 @@ internal fun EpubReaderHost(
     val turnReaderPage: suspend (Int, Boolean) -> Unit = turn@{ target, tap ->
         if (target == paginatedPagerState.currentPage) return@turn
         manualBrowse()
-        val sequence = beginSpeechTurn()
+        val finishTurn = beginReaderTurn()
         try {
             val animateTurn = motionPolicy.shouldAnimate(prefs.isPageTurnAnimationEnabled)
             if (paginatedJump.present(target, if (animateTurn) turnDuration else 0)) return@turn
@@ -1769,25 +1786,24 @@ internal fun EpubReaderHost(
                 paginatedPagerState.animateScrollToPage(target, animationSpec = tween(turnDuration))
             } else paginatedPagerState.scrollToPage(target)
         } finally {
-            finishSpeechTurn(sequence)
+            finishTurn()
         }
     }
 
-    val beginDragSpeechTurn by rememberSpeechCallback(::beginSpeechTurn)
-    val finishDragSpeechTurn by rememberSpeechCallback(::finishSpeechTurn)
+    val beginDragTurn by rememberSpeechCallback(::beginReaderTurn)
     LaunchedEffect(bookId, paginatedPagerState, paginatedJump, syncSpeechOnTurn, currentRenderMode) {
         if (currentRenderMode != RenderMode.PAGINATED) return@LaunchedEffect
-        val turns = mutableMapOf<DragInteraction.Start, Long>()
+        val turns = mutableMapOf<DragInteraction.Start, () -> Unit>()
         kotlinx.coroutines.flow.merge(
             paginatedPagerState.interactionSource.interactions, paginatedJump.contentDrags.interactions
         ).collect { interaction ->
             when (interaction) {
                 is DragInteraction.Start -> {
                     latestBrowseAway()
-                    turns[interaction] = beginDragSpeechTurn()
+                    turns[interaction] = beginDragTurn()
                 }
-                is DragInteraction.Stop -> turns.remove(interaction.start)?.let(finishDragSpeechTurn)
-                is DragInteraction.Cancel -> turns.remove(interaction.start)?.let(finishDragSpeechTurn)
+                is DragInteraction.Stop -> turns.remove(interaction.start)?.invoke()
+                is DragInteraction.Cancel -> turns.remove(interaction.start)?.invoke()
             }
         }
     }

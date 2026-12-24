@@ -17,6 +17,8 @@
 
 - Jump history now pairs each return with its captured thumbnail. A page turn dismisses the active history marker and preserves Back and Forward. Debug passed 183 targeted tests and both Pixel Test fixtures (#2384). In War and Peace, overview showed the page 35 thumbnail on page 454, returned to page 35 and showed no stale marker after turning to page 36 (#2393). Restored page 35. Continuous word tracking and long presses still need real-book device coverage.
 
+- Manual taps, keys and swipes use Read Aloud’s page turn boundaries. RSVP holds advancement until settling, keeps the current word on a canceled turn and retargets a completed turn to the first readable word. Single taps on text replace long presses in both modes. RSVP and ReadAloudSyncController unit suites passed.
+
 ## Compose Content experiment
 
 See the [integration and validation tracker](compose-content.md) for the Agent δ viewport, renderer revision and remaining work.
