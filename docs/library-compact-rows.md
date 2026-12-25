@@ -189,6 +189,8 @@ Classify books by their stored copies even when the network is down. An in-progr
 
 ### Single-book actions
 
+For a Calibre book with multiple readable formats, include **Choose format** in the single-book sheet, including for a downloaded book. Long-pressing the down arrow opens the picker directly. Preserve ordinary row long-press selection and omit the picker action from multi-selection. Follow the [Android format selection rules](library-synchronization.md#android-format-selection) for tap defaults, replacement and advanced offline storage. Keep the compact row free of extra controls.
+
 ![Three expanded action sheets for a local-only book, a remote-only book and a downloaded book with a removable download](library-book-actions.svg)
 
 [Open the full-size action sheets](library-book-actions.svg). The earlier illustration includes a book header. Omit it in both positions. The highlighted row identifies the book. Keep the shortcuts directly below the handle throughout the drag, preserving their horizontal position. Follow the finger and settle on release, stopping just below the last action. Keep the delete action inaccessible while collapsed. Keep **Add to shelf** and the appropriate finish action after the transfer shortcut. Show **Copy properties to…** last for an eligible single book. Change the first shortcut according to the file’s location.

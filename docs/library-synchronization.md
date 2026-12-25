@@ -49,7 +49,24 @@ Allow a verified downloaded revision to be removed when it can be retrieved agai
 
 #### M1 — Calibre Content server
 
-Start with the built-in Content server. Select a library, list books and available formats, fetch one format, then reopen offline. Bind the Doxa ID to the destination, library, server book identity and format. Track the revision independently. Test read-only and writable accounts separately.
+Start with the built-in Content server. Select a library, list books and available formats, fetch one format, then reopen offline. Bind one Doxa book to the destination, library and server book identity. Track formats and their revisions under that binding. Test read-only and writable accounts separately.
+
+##### Android format selection
+
+Show one row per book. Keep the full server format inventory even when only one file is saved locally. Count only existing formats the Android reader supports through [FileCapabilities](../shared/src/commonMain/kotlin/shared/FileCapabilities.kt). Never request Calibre conversion. Retrieve the stored bytes through raw export where available. Treat an exposed backup such as `ORIGINAL_EPUB` as an explicit recovery choice outside automatic selection.
+
+| Available choices for a new download | Single tap |
+| --- | --- |
+| One supported format, including MOBI or DOCX | Fetch it immediately. |
+| Multiple supported formats including EPUB | Fetch EPUB immediately. |
+| Multiple supported formats without EPUB | Show **Choose format** before starting any transfer. |
+| No supported format | Explain which formats are available. Leave the queue unchanged. |
+
+Tapping the row downloads and opens. Tapping the down arrow only downloads. Preserve that intent through the picker. Long-press the down arrow to choose an alternate directly, even when EPUB exists. Long-press the row for the existing [single-book sheet](library-compact-rows.md#single-book-actions) with **Choose format**. Keep this action available after download so the passive checkmark needs no gesture. List format, known size and saved status. Cancel changes nothing. A normal tap on an available book resumes its active local format, even if EPUB becomes available later.
+
+By default keep one app-managed download per book on this device. When switching, name the outgoing and incoming formats and confirm replacement. Stage and verify the new file before switching. Retire only a closed, replaceable download under the existing removal rules. If the old copy is protected, explain why and leave it intact. Never remove a user original or change the server. Failure or cancellation preserves the previous active copy. Retain positions, bookmarks and annotations separately by format across switches.
+
+With multiple downloads enabled, choosing another format retains existing downloads. Allow opening any saved format offline. Resume the last opened format on row tap. Download alone does not change that preference. Keep a single library row and show per-format availability and removal inside the picker.
 
 * Verify [book and format discovery](https://github.com/kovidgoyal/calibre/blob/master/src/calibre/srv/ajax.py) and [file delivery](https://github.com/kovidgoyal/calibre/blob/master/src/calibre/srv/content.py) against supported versions. Calibre can write metadata into served formats.
 * For permitted [add and delete operations](https://github.com/kovidgoyal/calibre/blob/master/src/calibre/srv/cdb.py), handle duplicates explicitly and reconcile a returned book ID with the server catalog. Import plugins can transform files. Test a changed file, lost response and revoked access.
@@ -349,6 +366,8 @@ For [Doxa Server](#m2--doxa-server), a completed transfer begins index verificat
 
 Configure sources and their storage policy here. Apply storage choices per device. Allow individual books in an on-demand source to be kept offline. Preserve explicitly configured mirrors and offline folders when upgrading.
 
+Under **Advanced**, offer **Keep multiple formats per book** on Android, off by default. Explain “Keep more than one format of the same book on this device.” This controls [local storage](#android-format-selection) independently of which formats the reader can pick. Turning it off retains existing copies. Ask which to keep before a subsequent replacement. Never silently prune files.
+
 | Mode | File behavior |
 | --- | --- |
 | **On demand** (default for new remote libraries) | Fetch on open or explicit download. Retain a reusable copy in Doxa’s cache. Under storage pressure, evict only replaceable copies that are closed and have no pending local changes. |
@@ -411,3 +430,4 @@ The existing `CloudFolderMaterializationMode` values describe whole roots. Reuse
 8. Tap the up arrow without a remote, cancel setup and verify no upload. Connect a writable destination and retry with automatic uploads off. Verify the up arrow remains inside the ring until verification. Repeat with a mixed selection and check that only eligible books upload once.
 9. Tap the down arrow and verify the download ring surrounds a down arrow. Confirm the book stays closed, its reading position stays unchanged and the synced checkmark appears only after verification.
 10. For M2, hold the index response after a successful upload. Confirm the up arrow stays visible and no duplicate upload occurs after restart. Release a complete matching index with metadata still queued. Verify the primary checkmark appears exactly once. Repeat with the [failure cases](doxa-server.md#conformance-checks-before-rollout).
+11. For M1, test DOCX alone, EPUB plus PDF, MOBI plus PDF and unsupported-only records. Exercise row tap, arrow tap, alternate selection and cancellation. Check that no conversion request occurs. Interrupt a replacement and verify offline reopen of the old copy. Enable multiple formats, save both, switch offline and confirm separate positions. Disable the option and verify neither copy disappears.
