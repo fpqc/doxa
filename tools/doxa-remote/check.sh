@@ -2,7 +2,9 @@
 # Run from the canonical checkout. The observer has no connection to this process.
 set -euo pipefail
 mkdir -p build
-exec >>build/monitor.log 2>&1
+stem=${2:-monitor}
+[[ $stem =~ ^monitor(-[A-Za-z0-9_-]{1,48})?$ ]] || exit 2
+exec >>"build/$stem.log" 2>&1
 trap 'rc=$?; if [ "$rc" -eq 0 ]; then echo BUILD PASSED; else echo BUILD FAILED "$rc"; fi' EXIT
 export H=$HOME/.doxa-2a CARGO_HOME=$HOME/.doxa-2a/cargo RUSTUP_HOME=$HOME/.doxa-2a/rustup
 export PATH=$CARGO_HOME/bin:$PATH

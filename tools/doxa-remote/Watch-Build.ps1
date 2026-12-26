@@ -1,11 +1,12 @@
-# One observer per Windows session. Closing the terminal cannot signal the build.
+# One observer per log name. Closing the terminal cannot signal the build.
 param([Parameter(Mandatory)][string]$Log)
-$mutex = [System.Threading.Mutex]::new($false,'Local\DoxaHelperBuildMonitor')
+$stem = [IO.Path]::GetFileNameWithoutExtension($Log)
+$mutex = [System.Threading.Mutex]::new($false,"Local\DoxaHelperBuildMonitor-$stem")
 try {
     try { $owns = $mutex.WaitOne(0) }
     catch [System.Threading.AbandonedMutexException] { $owns = $true }
     if (-not $owns) { return }
-    $Host.UI.RawUI.WindowTitle = 'monitor'
+    $Host.UI.RawUI.WindowTitle = if ($stem -eq 'monitor') { 'monitor' } else { 'monitor | ' + ($stem -replace '^monitor-', '') }
     Write-Host 'Doxa    Closing this monitor does not stop the build.' -ForegroundColor Cyan
     Write-Host $Log -ForegroundColor DarkGray
     Get-Content -LiteralPath $Log -Tail 20 -Wait -Encoding UTF8 | ForEach-Object {

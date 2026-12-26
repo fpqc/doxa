@@ -24,6 +24,14 @@ Keep `episteme-upstream` aligned with `upstream/main` by fast-forward only. Make
 
 Ask the user before creating any branch, including temporary branches and branches created with a worktree. Explain the benefit and wait for approval. Keep changes small and independently reviewable. Get explicit approval before publishing rewritten history, force-pushing or deleting remote branches.
 
+## Build progress
+
+For builds and long-running tests, including Gradle and Cargo, show live output in a visible terminal titled `monitor` with a short agent or task label. Reuse one window and log for that agent’s successive runs. Concurrent agents must use separate logs and windows so their output never interleaves. Give parallel jobs within one thread distinct labels.
+
+Run the build independently of the viewer. Append output to an ignored log with a run divider, current phase, compiler or test output and final result. The monitor only tails that log. Closing it must leave the build running. Use the build process exit code to verify success. Keep credentials out of the log.
+
+The [remote helper runner](tools/doxa-remote/Check-Remote.ps1) selects a monitor by Codex thread. Pass `-MonitorId <label>` for a separate job. Other builds can use [Watch-Build.ps1](tools/doxa-remote/Watch-Build.ps1) with `-Log <agent-specific log path>`.
+
 ## Reader development
 
 Follow Doxa’s own interaction design and architecture. Keep useful upstream HTML, CSS, layout, pagination and renderer improvements practical to adapt. Review related tests when bringing over a fix. Preserve attribution, licensing and Git ancestry.
