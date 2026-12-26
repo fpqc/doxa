@@ -617,7 +617,7 @@ fun UnifiedLibraryScreen(
                     canPullToSync = (canPullToSync || sftp?.connected == true) && !cloudLibraryDemo.enabled,
                     isRefreshing = uiState.isRefreshing || sftp?.busy == true || sftp?.client?.working == true,
                     onRefresh = {
-                        if (sftp?.connected == true) sftp.client?.pullInventory() ?: sftp.refresh()
+                        if (sftp?.connected == true) sftp.client.pullInventory()
                         if (canPullToSync) viewModel.refreshLibrary()
                     },
                     reduceMotion = rememberReaderMotionPolicy().reduceMotion,

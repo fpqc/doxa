@@ -10,7 +10,6 @@ import android.net.ConnectivityManager
 import android.net.NetworkCapabilities
 import androidx.compose.runtime.*
 import androidx.core.net.toUri
-import io.github.fpqc.doxa.cloudlibrary.RemoteBook
 import io.github.fpqc.doxa.cloudlibrary.v3.*
 import io.github.fpqc.doxa.data.AndroidBookStore
 import io.github.fpqc.doxa.data.RecentFileItem

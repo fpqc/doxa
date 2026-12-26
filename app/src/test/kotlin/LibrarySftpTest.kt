@@ -1,9 +1,6 @@
 package io.github.fpqc.doxa
 
 import io.github.fpqc.doxa.data.RecentFileItem
-import io.github.fpqc.doxa.cloudlibrary.RemoteBook
-import kotlinx.serialization.encodeToString
-import kotlinx.serialization.json.Json
 import org.junit.Assert.*
 import org.junit.Test
 
@@ -34,8 +31,7 @@ class LibrarySftpTest {
         val matching = local.copy(bookId = remote.id)
         assertSame(matching, catalog.merge(listOf(matching)).single())
         assertTrue(catalog.downloadedIds().isEmpty())
-        val verified = catalog.copy(verified = mapOf(local.bookId to remote.id))
-        val restored = Json.decodeFromString<SftpCatalog>(Json.encodeToString(verified))
+        val restored = catalog.copy(verified = mapOf(local.bookId to remote.id))
         assertSame(local, restored.merge(listOf(local)).single())
         val filter = CollectionOptions(storage = LibraryTransfer.DOWNLOADED, downloadedBookIds = restored.downloadedIds())
         assertTrue(filter.matches(local))

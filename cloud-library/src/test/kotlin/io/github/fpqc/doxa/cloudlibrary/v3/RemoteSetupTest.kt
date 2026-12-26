@@ -78,7 +78,11 @@ class RemoteSetupTest {
         server.keyPairProvider = SimpleGeneratorHostKeyProvider(temp.root.resolve("host").toPath())
         server.fileSystemFactory = VirtualFileSystemFactory(root.toPath())
         server.subsystemFactories = listOf(SftpSubsystemFactory.Builder().build())
-        server.setPasswordAuthenticator { user, secret, _ -> user == "reader" && secret == password }
+        val logins = java.util.concurrent.atomic.AtomicInteger()
+        server.setPasswordAuthenticator { user, secret, _ ->
+            logins.incrementAndGet()
+            user == "reader" && secret == password
+        }
         server.start()
         try {
             val queue = TransferQueue()
@@ -86,6 +90,8 @@ class RemoteSetupTest {
                 SftpLibrary("127.0.0.1", server.port, "reader", "/books", pin, password)
                     .prepareRemote(HelperBundle { error("No asset access") }, queue, prior)
             val pin = assertThrows(UntrustedServer::class.java) { login(null) }.fingerprint
+            assertThrows(UntrustedServer::class.java) { login("wrong pin") }
+            assertEquals(0, logins.get())
             val state = login(pin).use { setup ->
                 val request = setup.propose(Mode.SFTP)
                 assertTrue(request.warning)
@@ -130,6 +136,17 @@ class RemoteSetupTest {
                         put("sha256", bytes.sha()); put("generationId", g); put("kind", "content")
                     }, output = out)
                     assertArrayEquals(bytes, out.toByteArray())
+                    // Damage a disposable object without changing its size or revision.
+                    val content = books.resolve("objects/${bytes.sha()}/$g/content")
+                    assertArrayEquals(bytes, content.readBytes())
+                    content.writeBytes(ByteArray(bytes.size))
+                    assertThrows(IllegalArgumentException::class.java) {
+                        provider.request(Command.READ, buildJsonObject {
+                            put("sha256", bytes.sha()); put("generationId", g); put("kind", "content")
+                        }, output = ByteArrayOutputStream())
+                    }
+                    assertArrayEquals(ByteArray(bytes.size), content.readBytes())
+                    content.writeBytes(bytes)
                     val device = id()
                     val position = buildJsonObject {
                         put("schema", 3); put("generationId", g); put("libraryId", provider.state.binding.libraryId)

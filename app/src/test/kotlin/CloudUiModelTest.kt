@@ -2,7 +2,6 @@ package io.github.fpqc.doxa
 
 import io.github.fpqc.doxa.data.BookMetadataEdit
 import io.github.fpqc.doxa.shared.opds.OpdsCatalog
-import io.github.fpqc.doxa.cloudlibrary.RemoteBook
 import okhttp3.*
 import okhttp3.HttpUrl.Companion.toHttpUrl
 import okhttp3.ResponseBody.Companion.toResponseBody

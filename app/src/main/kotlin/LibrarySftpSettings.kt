@@ -6,7 +6,6 @@ import androidx.compose.ui.platform.LocalContext
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
-import io.github.fpqc.doxa.cloudlibrary.BulkDownload
 import io.github.fpqc.doxa.cloudlibrary.v3.*
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.rememberScrollState
@@ -14,7 +13,6 @@ import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
-import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.text.input.PasswordVisualTransformation
@@ -30,84 +28,33 @@ internal fun CloudProviderOptions(onSftp: () -> Unit) {
 
 @Composable
 internal fun SftpSettings(sftp: LibrarySftp) {
-    sftp.remote?.let { remote ->
-        Column(Modifier.padding(horizontal = 20.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
-            remote.state?.let { state ->
-                with(state.binding) { Text("$account@$host:$port$root") }
-                Text(when (remote.provider?.readOnly) {
-                    true -> "Connected read-only"
-                    false -> "Connected"
-                    null -> "Sign in to reconnect"
-                })
-                sftp.client?.let { CloudOptions(it) }
-                Button({ sftp.setup = true }, enabled = !sftp.busy && sftp.client?.working != true) { Text("Connect or manage helper") }
-                TextButton(sftp::forgetRemote, enabled = !sftp.busy && sftp.client?.working != true) { Text("Forget connection and keep files") }
-            } ?: CloudProviderOptions(sftp::refresh)
-        }
-        return
-    }
-    val catalog by sftp.catalog.collectAsState()
-    val server = catalog.destination
+    val remote = sftp.remote
     Column(Modifier.padding(horizontal = 20.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
-        if (server.fingerprint == null) {
-            CloudProviderOptions(sftp::refresh)
-            return@Column
-        }
-        Text("SFTP library", style = MaterialTheme.typography.titleMedium)
-        Text("${server.user}@${server.host}:${server.port}${server.folder}")
-        Text("${catalog.books.size} books · " + if (sftp.connected) "Connected" else "Sign in to refresh")
-        Text("Browse the catalog and download books on demand. Downloaded books stay on this device.")
-        if (sftp.busy) LinearProgressIndicator(Modifier.fillMaxWidth())
-        Button({ sftp.refresh() }, Modifier.fillMaxWidth(), enabled = !sftp.busy) {
-            Text(if (sftp.connected) "Refresh catalog" else "Connect to SFTP")
-        }
-        if (catalog.libraryId != null) {
-            Row(verticalAlignment = Alignment.CenterVertically) {
-                Column(Modifier.weight(1f).padding(end = 12.dp)) {
-                    Text("Use tar for bulk downloads")
-                    Text("Runs tar over SSH on a trusted server. Uses SFTP if tar is unavailable.",
-                        style = MaterialTheme.typography.bodySmall)
-                }
-                Switch(
-                    checked = catalog.bulkDownload == BulkDownload.TAR,
-                    onCheckedChange = { sftp.bulkDownload(if (it) BulkDownload.TAR else BulkDownload.SFTP) },
-                    enabled = !sftp.busy,
-                )
-            }
-        }
-        if (sftp.connected && catalog.legacy) {
-            var confirm by remember { mutableStateOf(false) }
-            TextButton({ confirm = true }, enabled = !sftp.busy) { Text("Upgrade remote catalog") }
-            if (confirm) AlertDialog(
-                onDismissRequest = { confirm = false },
-                title = { Text("Upgrade remote catalog?") },
-                text = { Text("Pause other writers first. Doxa will download and re-upload each book to a new folder. Allow space for a second copy on the server and one book on this device. Older clients will keep using the original folder. Changes there won’t appear in the new catalog.") },
-                confirmButton = { TextButton({ confirm = false; sftp.migrate() }) { Text("Upgrade") } },
-                dismissButton = { TextButton({ confirm = false }) { Text("Cancel") } },
-            )
-        }
-        Row(verticalAlignment = Alignment.CenterVertically) {
-            Column(Modifier.weight(1f).padding(end = 12.dp)) {
-                Text("Automatically upload new books")
-                Text("Upload new imports to this folder when connected.", style = MaterialTheme.typography.bodySmall)
-            }
-            Switch(catalog.autoSince != null, sftp::autoUpload, enabled = !sftp.busy && sftp.connected)
-        }
-        TextButton(sftp::forget, enabled = !sftp.busy) { Text("Forget server and keep local books") }
+        remote.state?.let { state ->
+            with(state.binding) { Text("$account@$host:$port$root") }
+            Text(when (remote.provider?.readOnly) {
+                true -> "Connected read-only"
+                false -> "Connected"
+                null -> "Sign in to reconnect"
+            })
+            CloudOptions(sftp.client)
+            Button({ sftp.setup = true }, enabled = !sftp.busy && !sftp.client.working) { Text(if (BuildConfig.FLAVOR == "libre") "Connect or manage helper" else "Connect") }
+            TextButton(sftp::forgetRemote, enabled = !sftp.busy && !sftp.client.working) { Text("Forget connection and keep files") }
+        } ?: CloudProviderOptions(sftp::refresh)
     }
 }
 
 @Composable
 internal fun SftpDialogs(sftp: LibrarySftp) {
     val remote = sftp.remote
-    if (!sftp.setup && sftp.message == null) sftp.client?.let { CloudDialogs(it) }
-    remote?.proposal?.let { RemoteApproval(sftp, it); return }
+    if (!sftp.setup && sftp.message == null) CloudDialogs(sftp.client)
+    remote.proposal?.let { RemoteApproval(sftp, it); return }
     val catalog by sftp.catalog.collectAsState()
     if (sftp.setup) key(catalog.destination) {
-        val saved = remote?.state?.binding?.run { SftpDestination(host, port, account, root, fingerprint) }
+        val saved = remote.state?.binding?.run { SftpDestination(host, port, account, root, fingerprint) }
             ?: catalog.destination
-        var mode by remember { mutableStateOf(remote?.state?.mode ?: Mode.SFTP) }
-        var id by remember { mutableStateOf(remote?.state?.binding?.libraryId.orEmpty()) }
+        var mode by remember { mutableStateOf(remote.state?.mode ?: Mode.SFTP) }
+        var id by remember { mutableStateOf(remote.state?.binding?.libraryId.orEmpty()) }
         var removal by remember { mutableStateOf<ArtifactRecord?>(null) }
         val editable = saved.fingerprint == null
         var host by remember { mutableStateOf(saved.host) }
@@ -155,27 +102,25 @@ internal fun SftpDialogs(sftp: LibrarySftp) {
         val cancel = { if (!sftp.busy) sftp.cancelRequest() }
         AlertDialog(
             onDismissRequest = cancel,
-            title = { Text(if (remote == null) "Connect to SFTP" else "Cloud Library") },
+            title = { Text("Cloud Library") },
             text = {
                 Column(Modifier.verticalScroll(rememberScrollState()), verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                    if (remote != null) {
-                        Text("Use an existing, dedicated directory. An empty directory can become a new library.")
-                        for (choice in Mode.entries) {
-                            FilterChip(mode == choice && removal == null, { mode = choice; removal = null }, {
-                                Text(when (choice) {
-                                    Mode.SFTP -> "SFTP-only"
-                                    Mode.SHELL -> "Shell · Detect automatically"
-                                    Mode.RESTRICTED -> "Preinstalled restricted key"
-                                })
-                            }, enabled = !sftp.busy)
-                        }
-                        if (mode == Mode.RESTRICTED && editable)
-                            OutlinedTextField(id, { id = it }, label = { Text("Library UUID") }, singleLine = true)
-                        if (remote.state?.mode != Mode.RESTRICTED) for (item in remote.state?.installed.orEmpty()) {
-                            FilterChip(removal == item, { removal = item }, {
-                                Text("Uninstall helper " + item.digest.take(12))
-                            }, enabled = !sftp.busy)
-                        }
+                    Text("Use an existing, dedicated directory. An empty directory can become a new library.")
+                    if (BuildConfig.FLAVOR == "libre") for (choice in Mode.entries) {
+                        FilterChip(mode == choice && removal == null, { mode = choice; removal = null }, {
+                            Text(when (choice) {
+                                Mode.SFTP -> "SFTP-only"
+                                Mode.SHELL -> "Shell · Detect automatically"
+                                Mode.RESTRICTED -> "Preinstalled restricted key"
+                            })
+                        }, enabled = !sftp.busy)
+                    }
+                    if (mode == Mode.RESTRICTED && editable)
+                        OutlinedTextField(id, { id = it }, label = { Text("Library UUID") }, singleLine = true)
+                    if (remote.state?.mode != Mode.RESTRICTED) for (item in remote.state?.installed.orEmpty()) {
+                        FilterChip(removal == item, { removal = item }, {
+                            Text("Uninstall helper " + item.digest.take(12))
+                        }, enabled = !sftp.busy)
                     }
                     if (canEdit) {
                         OutlinedTextField(host, { host = it }, label = { Text("Host") }, singleLine = true)
@@ -216,7 +161,7 @@ internal fun SftpDialogs(sftp: LibrarySftp) {
                     sftp.connect(target, password, if (useKey) privateKey else null, mode, id.trim(), removal) { fingerprint = it }
                 }, enabled = !sftp.busy && host.isNotBlank() && user.isNotBlank() && folder.startsWith("/") &&
                     (port.toIntOrNull() ?: 0) in 1..65535 && !reading &&
-                    (remote == null || folder.trim() != "/") &&
+                    folder.trim() != "/" &&
                     (fingerprint == null || (mode != Mode.RESTRICTED || useKey && id.isNotBlank()) &&
                         if (useKey) privateKey != null else password.isNotEmpty())) {
                     Text(when {
@@ -226,14 +171,6 @@ internal fun SftpDialogs(sftp: LibrarySftp) {
                     })
                 }
             },
-        )
-    } else if (sftp.pending.isNotEmpty() && sftp.connected && !sftp.busy) {
-        AlertDialog(
-            onDismissRequest = sftp::cancelRequest,
-            title = { Text(if (sftp.pending.first().isAvailable) "Upload to cloud" else "Download") },
-            text = { Text("Transfer ${sftp.pending.size} book(s) with ${catalog.destination.host}?") },
-            confirmButton = { TextButton(sftp::confirm) { Text("Continue") } },
-            dismissButton = { TextButton(sftp::cancelRequest) { Text("Cancel") } },
         )
     }
     sftp.message?.let { message ->
