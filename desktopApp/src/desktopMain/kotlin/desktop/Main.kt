@@ -36,6 +36,7 @@ import io.github.fpqc.doxa.shared.ReaderTabKind
 import io.github.fpqc.doxa.shared.AppFontPreference
 import io.github.fpqc.doxa.shared.BannerMessage
 import io.github.fpqc.doxa.shared.BookItem
+import io.github.fpqc.doxa.shared.canEditEmbeddedFileMetadata
 import io.github.fpqc.doxa.shared.BookShelfRef
 import io.github.fpqc.doxa.shared.CloudBookTombstone
 import io.github.fpqc.doxa.shared.CustomFontItem
@@ -89,9 +90,6 @@ import io.github.fpqc.doxa.shared.reader.ReaderPaginationMode
 import io.github.fpqc.doxa.shared.reader.ReaderReadingMode
 import io.github.fpqc.doxa.shared.reader.ReaderSessionState
 import io.github.fpqc.doxa.shared.reader.ReaderSettings
-import io.github.fpqc.doxa.shared.reader.SharedEpubCoverUpdate
-import io.github.fpqc.doxa.shared.reader.SharedEpubMetadataEditor
-import io.github.fpqc.doxa.shared.reader.SharedEpubMetadataUpdate
 import io.github.fpqc.doxa.shared.reader.SharedEpubPaginationCache
 import io.github.fpqc.doxa.shared.reader.SharedBookLoadSemanticMode
 import io.github.fpqc.doxa.shared.reader.SharedJvmBookLoader
@@ -3267,50 +3265,6 @@ internal fun EpistemeDesktopApp(
         }
     }
 
-    fun writeDesktopEpubMetadata(original: BookItem, updated: BookItem): BookItem {
-        val file = File(original.path ?: error("Book path is missing."))
-        require(file.isFile && file.canWrite()) { "EPUB file is not writable." }
-        val backup = File(
-            File(desktopUserDataRoot(), "metadata_backups").apply { mkdirs() },
-            "${original.id.toDesktopSafeFileName()}.epub"
-        )
-        val coverUpdate = when {
-            updated.coverImagePath == original.coverImagePath -> null
-            updated.coverImagePath.isNullOrBlank() -> SharedEpubMetadataEditor.readCover(backup)
-                ?.let { cover -> SharedEpubCoverUpdate(bytes = cover.bytes, extension = cover.extension) }
-            else -> File(updated.coverImagePath).takeIf { it.isFile }?.let { coverFile ->
-                SharedEpubCoverUpdate(bytes = coverFile.readBytes(), extension = coverFile.extension)
-            }
-        }
-        val snapshot = SharedEpubMetadataEditor.rewriteInPlace(
-            source = file,
-            backup = backup,
-            update = SharedEpubMetadataUpdate(
-                title = updated.title,
-                author = updated.author,
-                description = updated.description,
-                seriesName = updated.seriesName,
-                seriesIndex = updated.seriesIndex,
-                cover = coverUpdate
-            )
-        )
-        return updated.copy(
-            title = snapshot.title ?: updated.title,
-            author = snapshot.author,
-            description = snapshot.description,
-            seriesName = snapshot.seriesName,
-            seriesIndex = snapshot.seriesIndex,
-            originalTitle = original.originalTitle ?: original.title,
-            originalAuthor = original.originalAuthor ?: original.author,
-            originalSeriesName = original.originalSeriesName ?: original.seriesName,
-            originalSeriesIndex = original.originalSeriesIndex ?: original.seriesIndex,
-            originalDescription = original.originalDescription ?: original.description,
-            coverImagePath = updated.coverImagePath ?: original.coverImagePath,
-            fileSize = file.length(),
-            fileContentModifiedTimestamp = file.lastModified()
-        )
-    }
-
     fun updateBookMetadata(updated: BookItem) = applyBookMetadataUpdate(updated)
 
     fun recordBookOpened(bookId: String) {
@@ -5266,8 +5220,7 @@ internal fun EpistemeDesktopApp(
         }
 
         bookInfoDialogFor?.let { book ->
-            val canEditEmbeddedMetadata = book.type == FileType.EPUB &&
-                book.path?.let { File(it).isFile && File(it).canWrite() } == true
+            val canEditEmbeddedMetadata = book.canEditEmbeddedFileMetadata()
             val canRenameDisplayName = book.type != FileType.EPUB
             SharedBookInfoDialog(
                 book = book,

@@ -624,7 +624,6 @@ class ReaderIosBridge internal constructor(
     private var cloudLocalDataClearHandler: (() -> Unit)? = null
     private var accountDeletionHandler: (() -> Unit)? = null
     private var folderFileDeletionHandler: ((String, List<String>) -> Unit)? = null
-    private var folderFileReplacementHandler: ((String, String) -> String?)? = null
     private var folderFileAdditionHandler: ((String, String, String) -> String?)? = null
     internal var audiobookPlayHandler: ((String, Double, Double) -> Unit)? = null
     internal var audiobookPauseHandler: (() -> Unit)? = null
@@ -1380,10 +1379,6 @@ class ReaderIosBridge internal constructor(
         folderScanWatermarks = folders
     }
 
-    fun setFolderFileReplacementHandler(handler: (String, String) -> String?) {
-        folderFileReplacementHandler = handler
-    }
-
     fun setFolderFileAdditionHandler(handler: (folderName: String, sourcePath: String, fileName: String) -> String?) {
         folderFileAdditionHandler = handler
     }
@@ -1562,22 +1557,6 @@ class ReaderIosBridge internal constructor(
     /** An entry's uncompressed length, which AVFoundation requires before it can seek. */
     fun mediaOverlayEntryLength(entryPath: String): Double =
         (mediaOverlayEntryLengthHandler?.invoke(entryPath) ?: 0L).toDouble()
-
-    internal fun replaceFolderManagedFile(folderName: String, managedPath: String): IosFolderReplacement? {
-        val fields = folderFileReplacementHandler?.invoke(folderName, managedPath)
-            ?.split('\t') ?: return null
-        val fileSize = fields.getOrNull(0)?.toLongOrNull() ?: return null
-        val modifiedAt = fields.getOrNull(1)?.toLongOrNull() ?: return null
-        importedFiles = importedFiles.map { file ->
-            if (file.path == managedPath) {
-                file.copy(fileSize = fileSize, lastModifiedTimestamp = modifiedAt)
-            } else {
-                file
-            }
-        }
-        persistImportedFiles(importedFiles)
-        return IosFolderReplacement(fileSize = fileSize, lastModifiedTimestamp = modifiedAt)
-    }
 
     fun removeFolderManagedFiles(folderName: String, filePaths: List<String>) {
         if (folderName.isBlank() || filePaths.isEmpty()) return
@@ -2047,7 +2026,7 @@ class ReaderIosBridge internal constructor(
         // is a no-op — but it is listed defensively rather than left to a
         // future edit that could turn it into a recursive delete of a path the
         // user owns.
-        listOf("Imports", "Documents", "Covers", "Fonts", "LocalFolders", "PdfSidecars", "MetadataBackups")
+        listOf("Imports", "Documents", "Covers", "Fonts", "LocalFolders", "PdfSidecars")
             .mapNotNull { directoryName -> appSupportPath?.let { "$it/$directoryName" } }
             .forEach { path -> fileManager.removeItemAtPath(path, error = null) }
 
@@ -2585,11 +2564,6 @@ private data class IosMobileLibraryNavigation(
 internal data class IosPendingCloudSync(
     val remoteSnapshotJson: String,
     val downloadedBookPaths: Map<String, String>,
-)
-
-internal data class IosFolderReplacement(
-    val fileSize: Long,
-    val lastModifiedTimestamp: Long,
 )
 
 private const val IosImportedFilesDefaultsKey = "reader_ios_imported_files_v1"
@@ -10146,94 +10120,6 @@ private fun SharedReaderScreenState.withUpdatedIosMetadata(edited: BookItem): Sh
     val current = rawLibraryBooks.firstOrNull { it.id == edited.id } ?: return this
     return withUpdatedIosBook(current.withUserEditedMetadata(edited))
 }
-
-private fun persistIosEpubMetadataEdit(current: BookItem, edited: BookItem): Result<BookItem> = runCatching {
-    val updated = current.withUserEditedMetadata(edited)
-    if (current.type != FileType.EPUB || updated === current) return@runCatching updated
-    // A linked-folder book is the user's own file, not an app-owned import.
-    // Rewriting the EPUB in place would modify a file the user may sync through
-    // another app, and the sidecar in `EpistemeSyncData/` is the supported way
-    // to carry a title/author edit for a folder book. Refuse rather than
-    // silently touching their data; the in-memory edit still applies.
-    if (SharedIosBookSourceRef.isProviderRef(current.path)) {
-        IosDiagnosticLogStore.record(
-            LOCAL_FOLDER_SCAN_LOG_TAG,
-            "epubMetadata.skipped id=${current.id} reason=linked_folder_book path=${current.path}",
-        )
-        return@runCatching updated
-    }
-    val sourcePath = current.path?.takeIf(String::isNotBlank)
-        ?: error("Book file is not available.")
-    require(NSFileManager.defaultManager.fileExistsAtPath(sourcePath)) {
-        "Book file is not available."
-    }
-    val appSupport = NSFileManager.defaultManager.URLsForDirectory(
-        directory = NSApplicationSupportDirectory,
-        inDomains = NSUserDomainMask,
-    ).firstOrNull() as? NSURL ?: error("Application Support is unavailable.")
-    val backupDirectory = appSupport.URLByAppendingPathComponent("MetadataBackups", isDirectory = true)
-        ?.path ?: error("Metadata backup directory is unavailable.")
-    NSFileManager.defaultManager.createDirectoryAtPath(
-        path = backupDirectory,
-        withIntermediateDirectories = true,
-        attributes = null,
-        error = null,
-    )
-    val backupPath = "$backupDirectory/${current.id.normalizedId()}.epub"
-    if (!NSFileManager.defaultManager.fileExistsAtPath(backupPath)) {
-        require(NSFileManager.defaultManager.copyItemAtPath(sourcePath, backupPath, error = null)) {
-            "Could not preserve the original EPUB."
-        }
-    }
-    val temporaryPath = "${NSTemporaryDirectory().trimEnd('/')}/${current.id.normalizedId()}-metadata.epub"
-    NSFileManager.defaultManager.removeItemAtPath(temporaryPath, error = null)
-    try {
-        val restoringOriginalMetadata =
-            updated.title == (current.originalTitle?.takeIf(String::isNotBlank)
-                ?: current.displayName.substringBeforeLast('.', current.displayName)) &&
-                updated.author == current.originalAuthor &&
-                updated.description == current.originalDescription &&
-                updated.seriesName == current.originalSeriesName &&
-                updated.seriesIndex == current.originalSeriesIndex &&
-                current.originalMetadataExists()
-        val result = rewriteIosEpubMetadata(
-            sourcePath = sourcePath,
-            destinationPath = temporaryPath,
-            title = updated.title,
-            author = updated.author,
-            description = updated.description,
-            seriesName = updated.seriesName,
-            seriesIndex = updated.seriesIndex,
-            coverPath = updated.coverImagePath?.takeIf { it != current.coverImagePath },
-            restoreCoverFromPath = backupPath.takeIf { restoringOriginalMetadata },
-        )
-        require(rename(temporaryPath, sourcePath) == 0) {
-            "Could not replace the EPUB with the edited copy."
-        }
-        val attributes = NSFileManager.defaultManager.attributesOfItemAtPath(sourcePath, error = null)
-        val fileSize = (attributes?.get(NSFileSize) as? NSNumber)?.longLongValue ?: updated.fileSize
-        val modifiedAt = currentTimestamp()
-        val generatedCoverPath = result.coverBytes
-            ?.takeIf(ByteArray::isNotEmpty)
-            ?.let { persistIosGeneratedCover(updated, it) }
-        updated.copy(
-            title = result.title,
-            author = result.author,
-            description = result.description,
-            seriesName = result.seriesName,
-            seriesIndex = result.seriesIndex,
-            coverImagePath = generatedCoverPath ?: updated.coverImagePath,
-            fileSize = fileSize,
-            fileContentModifiedTimestamp = modifiedAt,
-        )
-    } finally {
-        NSFileManager.defaultManager.removeItemAtPath(temporaryPath, error = null)
-    }
-}
-
-private fun BookItem.originalMetadataExists(): Boolean =
-    listOf(originalTitle, originalAuthor, originalSeriesName, originalDescription)
-        .any { !it.isNullOrBlank() } || originalSeriesIndex != null
 
 private fun performIosPdfNativeAction(
     book: BookItem,

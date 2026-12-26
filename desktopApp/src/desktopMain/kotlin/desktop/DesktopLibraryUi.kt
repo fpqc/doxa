@@ -52,15 +52,6 @@ import io.github.fpqc.doxa.shared.ui.SharedStableOutlinedTextField
 import io.github.fpqc.doxa.shared.ui.readerString
 import java.io.File
 
-internal fun BookItem.hasEmbeddedMetadataChange(updated: BookItem): Boolean {
-    return title != updated.title ||
-        author != updated.author ||
-        description != updated.description ||
-        seriesName != updated.seriesName ||
-        seriesIndex != updated.seriesIndex ||
-        coverImagePath != updated.coverImagePath
-}
-
 internal fun String.toDesktopSafeFileName(): String {
     return replace(Regex("[^A-Za-z0-9._-]"), "_").take(120).ifBlank { "book" }
 }

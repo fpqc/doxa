@@ -235,9 +235,6 @@ struct ContentView: View {
             bridge.setFolderFileDeletionHandler { folderName, managedPaths in
                 deleteImportedFolderFiles(folderName: folderName, managedPaths: managedPaths)
             }
-            bridge.setFolderFileReplacementHandler { folderName, managedPath in
-                replaceImportedFolderFile(folderName: folderName, managedPath: managedPath)
-            }
             bridge.setFolderFileAdditionHandler { folderName, sourcePath, fileName in
                 addImportedFolderFile(folderName: folderName, sourcePath: sourcePath, fileName: fileName)
             }
@@ -1111,50 +1108,6 @@ private func uniqueImportedFolderFileName(
         suffix += 1
     }
     return candidate
-}
-
-private func replaceImportedFolderFile(folderName: String, managedPath: String) -> String? {
-    guard let bookmark = storedImportedFolderBookmark(folderName: folderName) else { return nil }
-    guard let sourceRoot = try? resolveImportedFolderBookmark(bookmark, folderName: folderName).url,
-          let appSupport = try? FileManager.default.url(
-            for: .applicationSupportDirectory,
-            in: .userDomainMask,
-            appropriateFor: nil,
-            create: true
-          ) else {
-        return nil
-    }
-
-    let managedRoot = appSupport
-        .appendingPathComponent("LocalFolders", isDirectory: true)
-        .appendingPathComponent(safeLocalFolderName(folderName), isDirectory: true)
-        .standardizedFileURL
-    let managedURL = URL(fileURLWithPath: managedPath).standardizedFileURL
-    guard managedURL.path.hasPrefix(managedRoot.path + "/") else { return nil }
-    let relativePath = String(managedURL.path.dropFirst(managedRoot.path.count + 1))
-    let sourceURL = sourceRoot.appendingPathComponent(relativePath).standardizedFileURL
-    guard sourceURL.path.hasPrefix(sourceRoot.standardizedFileURL.path + "/") else { return nil }
-
-    let didStartAccessing = sourceRoot.startAccessingSecurityScopedResource()
-    defer {
-        if didStartAccessing {
-            sourceRoot.stopAccessingSecurityScopedResource()
-        }
-    }
-    let temporaryURL = sourceURL.deletingLastPathComponent()
-        .appendingPathComponent(".reader-\(UUID().uuidString).tmp")
-    do {
-        let fileManager = FileManager.default
-        try fileManager.copyItem(at: managedURL, to: temporaryURL)
-        _ = try fileManager.replaceItemAt(sourceURL, withItemAt: temporaryURL)
-        let values = try sourceURL.resourceValues(forKeys: [.fileSizeKey, .contentModificationDateKey])
-        let fileSize = Int64(values.fileSize ?? 0)
-        let modifiedAt = Int64((values.contentModificationDate?.timeIntervalSince1970 ?? 0) * 1000)
-        return "\(fileSize)\t\(modifiedAt)"
-    } catch {
-        try? FileManager.default.removeItem(at: temporaryURL)
-        return nil
-    }
 }
 
 private struct ImportedFolderScan: Sendable {

@@ -42,7 +42,7 @@ fun BookItem.canExportOriginalFile(): Boolean {
     return path != null && !isOpdsStream()
 }
 
-/** Mirrors Android's embedded-metadata editor gate. Only a local EPUB can be rewritten. */
+/** Local metadata overrides need a book, never write access to the original. */
 fun BookItem.canEditEmbeddedFileMetadata(): Boolean {
     return path != null && !isOpdsStream()
 }
