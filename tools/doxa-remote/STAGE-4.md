@@ -16,7 +16,7 @@ Use the monitored WSL workflow in AGENTS.md with disk and memory preflight. Allo
 
 The monitored WSL run reported 24 cloud tests, one catalog interop case and one OpenSSH case (2m 16s). Libre Debug and shared host reports contained 1,902 and 3,318 tests respectively, with no errors, failures or skips (8m 12s including reused tasks). The isolated instrumentation rebuild took 49s incrementally. These are elapsed task runs, not a filesystem comparison.
 
-Pixel 8 Pro Test queue successes were #2480 (forced writable), #2481 (forced read-only) and #2482 (SFTP manual verification). The tests drive the real Library details UI and coordinator against a disposable store. The extra default Wi-Fi run (#2484) stopped at the lock screen before installation, so automatic verification remains unconfirmed on device. They use the same pinned SSH connection flow but do not navigate the full app from launch.
+Pixel 8 Pro Test queue successes were #2480 (forced writable), #2481 (forced read-only) and #2482 (SFTP manual verification). The tests drive the real Library details UI and coordinator against a disposable store. After a locked-screen preflight (#2484), #2486 passed automatic SFTP verification on Wi-Fi with fresh defaults in 20.557s for the full instrumentation case. They use the same pinned SSH connection flow but do not navigate the full app from launch.
 
 | Gate | Exercised | Still open |
 | --- | --- | --- |
