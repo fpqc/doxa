@@ -162,7 +162,7 @@ internal object PdfiumAnnotationExporter {
                     return@withContext
                 }
 
-                val exported = PdfiumEngineProvider.withPdfium {
+                val exported = withExportRuntime(sourceFile) {
                     if (!NativePdfiumBridge.ensureLoaded()) {
                         false
                     } else {
@@ -215,9 +215,7 @@ internal object PdfiumAnnotationExporter {
                 }
 
                 if (!exported) {
-                    Timber.tag(EXPORT_GEOM_TAG).w("Native PDF bridge unavailable; exporting original PDF without annotation flattening.")
-                    FileInputStream(sourceFile).use { input -> input.copyTo(destStream) }
-                    return@withContext
+                    throw IOException("PDFium could not write the annotations. Your original PDF is unchanged.")
                 }
 
                 FileInputStream(destFile).use { input -> input.copyTo(destStream) }
@@ -905,10 +903,22 @@ internal object PdfiumAnnotationExporter {
         return overlay
     }
 
+    // Resolving native symbols does not initialize PDFium. Its Android binding owns
+    // the library lifetime through open documents. Keep a reference for each JNI
+    // operation, even if export is the first PDF action in a fresh process.
+    private suspend fun <T> withExportRuntime(source: File, action: () -> T): T =
+        PdfiumEngineProvider.withPdfium {
+            val core = PdfiumCoreProvider.coreOrNull
+                ?: throw IOException("PDFium is unavailable. Reinstall Doxa before exporting annotations.")
+            ParcelFileDescriptor.open(source, ParcelFileDescriptor.MODE_READ_ONLY).use { descriptor ->
+                core.newDocument(descriptor).use { action() }
+            }
+        }
+
     private suspend fun readPdfPageSizes(sourceFile: File): List<PdfiumPageSize> {
         // PDFium is the authority: the native bridge maps ink strokes with these exact
         // rotated sizes and rotations, so /AP geometry built from them stays aligned.
-        val pdfiumSizes = PdfiumEngineProvider.withPdfium {
+        val pdfiumSizes = withExportRuntime(sourceFile) {
             readPdfiumPageGeometry(sourceFile.absolutePath)
         }
         if (!pdfiumSizes.isNullOrEmpty()) return pdfiumSizes

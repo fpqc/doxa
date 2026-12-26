@@ -1769,6 +1769,13 @@ Java_io_github_fpqc_doxa_pdf_NativePdfiumBridge_exportAnnotatedPdf(
         close_page_func(page);
     }
 
+    // A source stream can leave a transform active (e.g. Android PdfDocument's
+    // y inversion). Isolate it with q/Q before PDFium generates another stream.
+    // Reload so PDFium computes the final graphics state from the wrapped page.
+    using WrapPage = int (*)(void*, const FsMatrixBridge*, const void*);
+    auto wrapPage = reinterpret_cast<WrapPage>(dlsym(pdfium_handle, "FPDFPage_TransFormWithClip"));
+    const FsMatrixBridge identity{1, 0, 0, 1, 0, 0};
+    std::vector<bool> isolated(pageCount, false);
     for (size_t i = 0; i < rasterPageIndices.size(); i++) {
         if (i >= rasterWidths.size() || i >= rasterHeights.size() || i >= rasterPixelOffsets.size() ||
             (i + 1) * 4 > rasterBounds.size()) {
@@ -1794,6 +1801,25 @@ Java_io_github_fpqc_doxa_pdf_NativePdfiumBridge_exportAnnotatedPdf(
         if (!page) {
             hadFailure = true;
             continue;
+        }
+
+        if (!isolated[pageIndex]) {
+            const bool wrapped = wrapPage && wrapPage(page, &identity, nullptr);
+            // A blank page may have no Contents entry to wrap.
+            if (!wrapped && (!count_objects_func || count_objects_func(page) != 0)) {
+                close_page_func(page);
+                hadFailure = true;
+                continue;
+            }
+            if (wrapped) {
+                close_page_func(page);
+                page = load_page_func(document, pageIndex);
+                if (!page) {
+                    hadFailure = true;
+                    continue;
+                }
+            }
+            isolated[pageIndex] = true;
         }
 
         float pageWidth = get_page_width_bridge(page);
@@ -2181,14 +2207,12 @@ Java_io_github_fpqc_doxa_pdf_NativePdfiumBridge_exportAnnotatedPdf(
     close_document_func(document);
     releaseRasterResources();
 
-    if (!saved) {
+    // This is the private staging file. Never publish a partially annotated
+    // copy or report success to the save/share UI when any page failed.
+    if (!saved || hadFailure) {
         LOGE("PdfiumExport: Save result=%d hadFailure=%d", saved, hadFailure ? 1 : 0);
         remove(dest.c_str());
         return JNI_FALSE;
-    }
-
-    if (hadFailure) {
-        LOGE("PdfiumExport: Saved PDF with partial annotation/text failures.");
     }
 
     return JNI_TRUE;
