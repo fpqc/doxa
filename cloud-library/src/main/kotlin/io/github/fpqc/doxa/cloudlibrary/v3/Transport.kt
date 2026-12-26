@@ -9,6 +9,7 @@ import java.util.UUID
 internal data class Entry(val uid:Int,val mode:Int,val size:Long,val directory:Boolean,val regular:Boolean)
 
 internal interface Host : Closeable {
+    val connected: Boolean get() = true
     val atomicReplace: Boolean get() = false
     val home:String
     fun stat(path:String): Entry?
@@ -51,6 +52,7 @@ internal class JschHost(private val session:Session): Host {
         }
     }
     private val channel get()=sftp.value
+    override val connected get() = session.isConnected && (!sftp.isInitialized() || channel.isConnected)
     override val atomicReplace get() = channel.getExtension("posix-rename@openssh.com") == "1"
     override val home get()=channel.home
     override fun stat(path:String)=try {

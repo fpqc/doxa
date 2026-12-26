@@ -211,6 +211,16 @@ class RemoteSetupTest {
                 }
             }
             assertFalse(Json.encodeToString(state).contains(password))
+            login(pin, state).use { saved ->
+                saved.accept(saved.propose(Mode.SFTP)).use { provider ->
+                    val revision = provider.cleanRevision()
+                    server.activeSessions.forEach { it.close(true).await(5000) }
+                    assertThrows(CloudConnectionLost::class.java) { provider.cleanRevision() }
+                    login(pin, state).use { fresh ->
+                        fresh.accept(fresh.propose(Mode.SFTP)).use { assertEquals(revision, it.cleanRevision()) }
+                    }
+                }
+            }
             login(pin, state).use { assertFalse(it.propose(Mode.SFTP).warning) }
             login(pin, state.copy(mode = Mode.SHELL, sftpWarningAccepted = false)).use {
                 assertTrue(it.propose(Mode.SFTP).warning)

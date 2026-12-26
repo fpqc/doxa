@@ -4,6 +4,16 @@ import org.junit.Assert.*
 import org.junit.Test
 
 class TransferDisplayTest {
+    @Test fun failureMessagesGiveANextStepWithoutInventingAConflict() {
+        val lost = libraryFailure("Remove download", io.github.fpqc.doxa.cloudlibrary.v3.CloudConnectionLost())
+        assertTrue(lost.contains("Reconnect") && lost.contains("Download kept"))
+        val unknown = libraryFailure("Refresh library", IllegalStateException("private diagnostic"))
+        assertTrue(unknown.contains("Refresh library") && unknown.contains("reconnect"))
+        assertFalse(unknown.contains("conflict") || unknown.contains("private diagnostic"))
+        val busy = libraryFailure("Upload", io.github.fpqc.doxa.cloudlibrary.v3.SetupFailure("BUSY"))
+        assertTrue(busy.contains("Wait"))
+    }
+
     @Test fun onlyPayloadAdvancesTheRing() {
         for (upload in listOf(true, false)) {
             var row = TransferView("1", "A", upload)

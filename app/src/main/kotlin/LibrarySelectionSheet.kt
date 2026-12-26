@@ -138,8 +138,12 @@ internal fun LibrarySelectionSheet(
     val readOnly = primary?.manager?.provider?.readOnly == true && selected.all { primary.record(it.bookId) != null }
     val downloadedBookIds = LocalDownloadedIds.current
     fun transfer(book: RecentFileItem) = demo?.state(book.bookId, book.libraryTransfer(downloadedBookIds)) ?: book.libraryTransfer(downloadedBookIds)
+    var showMore by remember(selected.map { it.bookId }) { mutableStateOf(false) }
     val actions = buildList {
-        addAll(transferShortcuts(selected.map(::transfer).filter { demo != null || it != LibraryTransfer.DOWNLOADED || onRemoveDownloads != null }) { action ->
+        val offline = demo == null && primary?.liveCatalog != true
+        if (offline && primary?.library != null) {
+            add(LibraryShortcut("Reconnect", Icons.Default.Cloud) { sftp?.requireSignIn() })
+        } else if (!offline) addAll(transferShortcuts(selected.map(::transfer).filter { demo != null || it != LibraryTransfer.DOWNLOADED || onRemoveDownloads != null }) { action ->
             val group = selected.filter { transfer(it) == action }
             when {
                 demo != null -> group.forEach { demo.play(it.bookId, action, reduceMotion) }
@@ -163,29 +167,55 @@ internal fun LibrarySelectionSheet(
         if (selected.size == 1 && onCopy != null) {
             add(LibraryShortcut("Copy properties to…", Icons.Default.ContentCopy, onCopy))
         }
-        add(LibraryShortcut("Pin / unpin", Icons.Default.PushPin, onPin))
-        add(LibraryShortcut("Tags", Icons.Default.Tag, onTag))
-        add(LibraryShortcut("Select all", Icons.Default.SelectAll, onSelectAll))
-        onInfo?.let { add(LibraryShortcut("Book info", Icons.Default.Info, it)) }
-        onSave?.let { add(LibraryShortcut("Export original", Icons.Default.Save, it)) }
-        if (primary != null && primary.library != null && selected.size == 1) {
-            val row = selected.single()
-            add(LibraryShortcut("Ask on import", Icons.Default.Info) { primary.resetChoice() })
-            if (primary.record(row.bookId) != null) {
-                add(LibraryShortcut("Refresh reading data", Icons.Default.Check) { primary.refreshBook(row) })
-                if (row.isAvailable && primary.manager.provider?.readOnly == false &&
-                    (EmbeddedEbookMetadataExtractor.canExtractEmbeddedCover(row.type) || row.type == FileType.PDF))
-                    add(LibraryShortcut("Re-extract metadata", Icons.Default.Info) { primary.extractionPrompt=row })
-                add(LibraryShortcut("Hide", Icons.Default.Close) { primary.hide(row.bookId, true); onTransferred() })
-                if (row.isAvailable && row.bookId !in downloadedBookIds && !readOnly)
-                    add(LibraryShortcut("Verify upload", Icons.Default.Check) { primary.verifyPrompt = row })
-                primary.reading.conflicts.filter { it.id == row.bookId }.forEach { conflict ->
-                    add(LibraryShortcut("Note conflict", Icons.Default.Info) { primary.reading.reviewing = conflict })
+        add(LibraryShortcut("More", Icons.Default.MoreVert) { showMore = true })
+    }
+    if (showMore) {
+        val secondary = buildList {
+            add(LibraryShortcut("Pin / unpin", Icons.Default.PushPin, onPin))
+            add(LibraryShortcut("Tags", Icons.Default.Tag, onTag))
+            add(LibraryShortcut("Select all", Icons.Default.SelectAll, onSelectAll))
+            onInfo?.let { add(LibraryShortcut("Book info", Icons.Default.Info, it)) }
+            onSave?.let { add(LibraryShortcut("Export original", Icons.Default.Save, it)) }
+            if (primary != null && primary.liveCatalog && selected.size == 1) {
+                val row = selected.single()
+                if (primary.record(row.bookId) != null) {
+                    add(LibraryShortcut("Refresh reading data", Icons.Default.Check) { primary.refreshBook(row) })
+                    if (row.isAvailable && primary.manager.provider?.readOnly == false &&
+                        (EmbeddedEbookMetadataExtractor.canExtractEmbeddedCover(row.type) || row.type == FileType.PDF))
+                        add(LibraryShortcut("Re-extract metadata", Icons.Default.Info) { primary.extractionPrompt=row })
+                    add(LibraryShortcut("Hide", Icons.Default.Close) { primary.hide(row.bookId, true); onTransferred() })
+                    if (row.isAvailable && row.bookId !in downloadedBookIds && !readOnly)
+                        add(LibraryShortcut("Verify upload", Icons.Default.Check) { primary.verifyPrompt = row })
+                    primary.reading.conflicts.filter { it.id == row.bookId }.forEach { conflict ->
+                        add(LibraryShortcut("Note conflict", Icons.Default.Info) { primary.reading.reviewing = conflict })
+                    }
                 }
             }
+            onShare?.let { add(LibraryShortcut("Share", Icons.Default.Share, it)) }
+            onExportAnnotations?.let { add(LibraryShortcut("Export annotations", Icons.Default.Share, it)) }
         }
-        onShare?.let { add(LibraryShortcut("Share", Icons.Default.Share, it)) }
-        onExportAnnotations?.let { add(LibraryShortcut("Export annotations", Icons.Default.Share, it)) }
+        AlertDialog(
+            onDismissRequest = { showMore = false },
+            title = { Text("More actions") },
+            text = {
+                Column(Modifier.verticalScroll(rememberScrollState())) {
+                    for (action in secondary) {
+                        Row(
+                            Modifier.fillMaxWidth().clickable(role = Role.Button) {
+                                showMore = false
+                                action.run()
+                            }.heightIn(min = 48.dp),
+                            verticalAlignment = Alignment.CenterVertically,
+                            horizontalArrangement = Arrangement.spacedBy(16.dp),
+                        ) {
+                            Icon(action.icon, null)
+                            Text(action.title, style = MaterialTheme.typography.bodyLarge)
+                        }
+                    }
+                }
+            },
+            confirmButton = { TextButton({ showMore = false }) { Text("Done") } },
+        )
     }
     val context = LocalContext.current
     val history = remember { context.getSharedPreferences("library_shelf_shortcuts", Context.MODE_PRIVATE) }
@@ -365,6 +395,35 @@ internal fun LibraryDeletionWarning(
             TextButton(if (blocked) notice else confirm, enabled = blocked || cloudHost != null || acknowledged, colors = ButtonDefaults.textButtonColors(contentColor = MaterialTheme.colorScheme.error)) {
                 Text("Permanently delete")
             }
+        },
+    )
+}
+
+@Composable
+internal fun CloseDownloadsDialog(
+    downloads: List<RecentFileItem>,
+    openIds: Set<String>,
+    dismiss: () -> Unit,
+    close: (String) -> Unit,
+    remove: (List<RecentFileItem>) -> Unit,
+) {
+    val open = downloads.filter { it.bookId in openIds }.distinctBy { it.bookId }
+    val subject = when (open.size) {
+        0 -> "The selected books are now closed."
+        1 -> "“${open.single().cardTitle()}” is open. Doxa will close it before removing the download."
+        else -> "Doxa will close ${open.size} open books before removing the selected downloads."
+    }
+    AlertDialog(
+        onDismissRequest = dismiss,
+        title = { Text(if (downloads.size == 1) "Remove download?" else "Remove ${downloads.size} downloads?") },
+        text = { Text("$subject Cloud Library will keep your reading progress, annotations, and a copy of each book.") },
+        dismissButton = { TextButton(dismiss) { Text("Cancel") } },
+        confirmButton = {
+            TextButton({
+                dismiss()
+                open.forEach { close(it.bookId) }
+                remove(downloads)
+            }) { Text(if (open.isEmpty()) "Remove" else "Close and remove") }
         },
     )
 }

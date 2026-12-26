@@ -98,6 +98,10 @@ internal fun LibraryTransferControl(
     }
     val plate = if (overlay) Modifier.background(colors.surfaceContainer.copy(alpha = .94f), CircleShape) else Modifier
     val entry = sftp?.transfers?.rows?.get(book.bookId)
+    // Cached membership is useful offline, but cannot attest to a live upload.
+    if (demo == null && !downloading && !book.bookId.startsWith("preview-") &&
+        sftp?.client?.liveCatalog != true && shown != LibraryTransfer.DOWNLOAD &&
+        (entry == null || entry.step == TransferStep.COMPLETE)) return
     if (entry != null && (entry.step != TransferStep.COMPLETE || shown == LibraryTransfer.DOWNLOADED)) {
         TransferBadge(entry, modifier.then(plate)) { sftp?.transfers?.focus = book.bookId }
         return

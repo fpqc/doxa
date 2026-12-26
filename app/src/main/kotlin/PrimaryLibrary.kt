@@ -71,6 +71,26 @@ internal fun JsonObject.editable()=BookMetadataEdit(
 internal data class RemovalPrompt(val row:RecentFileItem,val plan:Removal)
 internal data class TransferStatus(val title:String,val phase:String,val done:Long=0,val total:Long=0)
 
+internal fun libraryFailure(operation: String, error: Exception): String = when (error) {
+    is CloudConnectionLost -> if (operation == "Remove download")
+        "SSH disconnected before the cloud copy could be verified. Download kept. Reconnect and try Remove download again."
+        else "SSH disconnected during $operation. Pull down to reconnect and check the library."
+    is SetupFailure -> when (error.reason) {
+        "Library conflict" -> "Conflicting versions of this book were found. Open Cloud Library and choose Verify library."
+        "BUSY" -> "Another device is writing to this library. Wait for it to finish and refresh."
+        "READ_ONLY", "ACCESS_DENIED" -> "The server denied this operation. Check write permission for your SSH account."
+        "Remote command did not complete" -> "The helper didn’t finish. Reconnect and refresh before retrying."
+        else -> if (error.reason.matches(Regex("[A-Z_]{1,32}")))
+            "$operation failed on the server (${error.reason}). Reconnect and verify the library before retrying."
+            else error.reason
+    }
+    is IntegrityFailure -> "${error.reason}. Open Cloud Library and choose Verify library before removing any copy."
+    is SecurityException -> "Access denied during $operation. Check file access and your SSH account permissions."
+    is FileNotFoundException -> "File unavailable during $operation. Check that the file still exists and Doxa can open it."
+    is IOException -> "$operation stopped while reading or writing data. Check the connection and available storage."
+    else -> "$operation couldn’t finish. Pull down to refresh. If it fails again, reconnect in Cloud Library."
+}
+
 internal class PrimaryLibrary(
     val context:Context, val store:AndroidBookStore, val scope:CoroutineScope,
     val ui:LibrarySftp, val manager:RemoteLibrarySetup, val open:(RecentFileItem)->Unit
@@ -92,6 +112,8 @@ internal class PrimaryLibrary(
     var working by mutableStateOf(false)
     val library get()=manager.state?.binding?.libraryId
     val remote get()=manager.provider ?: throw SetupFailure("Sign in to resume.")
+    private var confirmedProvider by mutableStateOf<RemoteProvider?>(null)
+    val liveCatalog get() = confirmedProvider != null && confirmedProvider === manager.provider && index?.library == library
     val reading=CloudReading(this)
     fun wifi():Boolean {
         val cm=context.getSystemService(Context.CONNECTIVITY_SERVICE) as? ConnectivityManager ?: return false
@@ -181,6 +203,7 @@ internal class PrimaryLibrary(
             ui.message = "Deleted on another device. Unsent edits remain here for review."
         check(prefs.edit().putString(pref("index"),Json.encodeToString(data)).commit())
         display(data)
+        confirmedProvider = remote
         toPublish = data.takeIf { publish && !remote.readOnly }
         catalogMessage = null
     }
@@ -248,8 +271,14 @@ internal class PrimaryLibrary(
     private suspend fun refreshNow(force:Boolean=false, inspectDamage:Boolean=false) {
         val job = currentCoroutineContext().job
         val inspect=inspectDamage || (force && remote.state.mode!=Mode.SFTP)
-        val result=remote.discover(index,force,inspect) { job.ensureActive() }
-        if (result.source==Discovery.LOCAL) return
+        val provider = remote
+        val result = try { provider.discover(index,force,inspect) { job.ensureActive() } }
+        catch (e: Exception) { confirmedProvider = null; throw e }
+        if (result.source==Discovery.LOCAL) {
+            confirmedProvider = provider
+            return
+        }
+        confirmedProvider = null
         val data=result.inventory
         diagnostics=data.takeIf { it.incomplete }
         if (data.incomplete) {
@@ -309,10 +338,11 @@ internal class PrimaryLibrary(
         }
     }
 
-    private fun launch(title:String, action:suspend ()->Unit) {
+    private fun launch(title:String, retryRefresh:Boolean = false, action:suspend ()->Unit) {
         scope.launch(Dispatchers.IO) {
             loaded.await()
             lock.withLock {
+                val session = manager.provider
                 task=currentCoroutineContext().job
                 working=true
                 status=TransferStatus(title,"Checking library")
@@ -325,13 +355,12 @@ internal class PrimaryLibrary(
                     status=TransferStatus(title,"Cancelled")
                     throw e
                 } catch(e:Exception) {
-                    val reason=when(e) {
-                        is SetupFailure -> e.reason
-                        is IntegrityFailure -> e.reason+" · review both copies"
-                        is SecurityException -> "Access denied · sign in again"
-                        is IOException -> "Network interrupted · retry"
-                        else -> "Library conflict · review before retrying"
+                    if (e is IOException && e !is SetupFailure && e !is IntegrityFailure) confirmedProvider = null
+                    if (e is CloudConnectionLost && ui.lostConnection(session, retryRefresh)) {
+                        status = null
+                        return@withLock
                     }
+                    val reason = libraryFailure(title, e)
                     status=(status ?: TransferStatus(title,"")).copy(phase=reason)
                     if (transfers.active == null) ui.message = reason
                     else if (reason == "Uploaded · verification pending") {
@@ -444,7 +473,45 @@ internal class PrimaryLibrary(
             else request(listOf(row))
         }
     }
-    fun forget() { transfers.rows.clear();transfers.focus=null;extractionPrompt=null;diagnostics=null;recovery=null;checkDamage=false;toPublish=null;catalogMessage=null;validLocal.clear();reading.offer=null;reading.reviewing=null;reading.conflicts=emptyList();index=null;hidden=emptySet();ui.catalog.value=SftpCatalog();status=null;batch=emptyList() }
+    suspend fun forget() = withContext(Dispatchers.IO) {
+        loaded.await()
+        lock.withLock {
+            // Discard the outgoing projection before dropping its binding. Never
+            // erase local annotations, pending edits, or original book files.
+            val id = library
+            if (id != null) {
+                val edit = prefs.edit().remove("$id/index")
+                for (key in prefs.all.keys) {
+                    if (key.startsWith("$id/verified/") || key.startsWith("$id/cover/")) edit.remove(key)
+                }
+                check(edit.commit())
+            }
+            manager.forget()
+            confirmedProvider = null
+            requestedOpen.clear()
+            transfers.rows.clear()
+            transfers.focus = null
+            extractionPrompt = null
+            verifyPrompt = null
+            hidePrompt = emptyList()
+            removal = null
+            diagnostics = null
+            recovery = null
+            checkDamage = false
+            toPublish = null
+            catalogMessage = null
+            validLocal.clear()
+            reading.current = null
+            reading.offer = null
+            reading.reviewing = null
+            reading.conflicts = emptyList()
+            index = null
+            hidden = emptySet()
+            ui.catalog.value = SftpCatalog()
+            status = null
+            batch = emptyList()
+        }
+    }
     fun refresh(force:Boolean=false,inspectDamage:Boolean=false) {
         if(manager.provider==null) { ui.requireSignIn();return }
         launch("Cloud Library") {
@@ -464,7 +531,7 @@ internal class PrimaryLibrary(
         }
     }
 
-    fun pullInventory()=launch("Refresh library") { refreshNow() }
+    fun pullInventory()=launch("Refresh library", retryRefresh = true) { refreshNow() }
 
     fun audit()=launch("Verify library") {
         val data=remote.inventory(inspectDamage=true,hints=index)
@@ -755,10 +822,11 @@ internal class PrimaryLibrary(
 
     fun remove(rows:List<RecentFileItem>,permanent:Boolean) {
         if(permanent && rows.size!=1) { ui.message="Review one cloud book at a time.";return }
-        launch("Remove") {
+        launch(if (permanent) "Prepare deletion" else "Remove download") {
             refreshNow()
             for(row in rows) {
-                val record=requireNotNull(record(row.bookId))
+                val record=record(row.bookId)
+                    ?: throw SetupFailure("This book is no longer in the cloud catalog. Refresh the library and select it again.")
                 if(record.damage!=null || diagnostics?.problems?.containsKey(record.scope.bookHash)==true)
                     throw SetupFailure("Original kept. Review the damaged book in Library details.")
                 if(permanent) {
@@ -766,10 +834,11 @@ internal class PrimaryLibrary(
                     removal=RemovalPrompt(row,remote.prepareRemoval(record,AnnotationIds.device,row.bookId,System.currentTimeMillis()))
                 } else {
                     val file=localCopy(row,record)
+                        ?: throw SetupFailure("This download is already gone. Refresh the library.")
                     remote.verify(record,readBack=true)
-                    requireNotNull(file)
                     refreshNow()
-                    check(this@PrimaryLibrary.record(row.bookId)==record && localCopy(row,record)==file)
+                    if (this@PrimaryLibrary.record(row.bookId)!=record || localCopy(row,record)!=file)
+                        throw SetupFailure("The book changed during verification. Download kept. Refresh and select it again.")
                     detach(row,file)
                 }
             }
@@ -781,14 +850,17 @@ internal class PrimaryLibrary(
     private suspend fun localCopy(row: RecentFileItem, r: EntryRecord): LocalCopy? {
         val db = store.getFileByBookId(row.bookId)
         if (!row.isAvailable) { check(db?.isAvailable != true); return null }
-        check(db != null && db.isAvailable && db.uriString == row.uriString && db.sourceFolderUri == null)
+        if (db == null || !db.isAvailable || db.uriString != row.uriString)
+            throw SetupFailure("The local copy moved or is no longer available. Refresh and select the book again.")
+        if (db.sourceFolderUri != null) throw SetupFailure("This file belongs to a linked folder. Manage it in that folder.")
         val uri = requireNotNull(row.getUri())
         val managed = when (uri.scheme) {
             "content" -> null
             "file" -> {
                 val path = File(requireNotNull(uri.path))
                 val dir = File(context.filesDir, "books")
-                check(path.isAbsolute && path.isFile && uri.authority.isNullOrEmpty())
+                if (!path.isAbsolute || !path.isFile || !uri.authority.isNullOrEmpty())
+                    throw SetupFailure("Doxa can’t locate the local file. Restore it or select the file again.")
                 when {
                     path.parentFile?.canonicalFile != dir.canonicalFile -> null
                     dir.canonicalFile != File(context.filesDir.canonicalFile,"books") ||
@@ -806,10 +878,12 @@ internal class PrimaryLibrary(
 
     private suspend fun detach(row: RecentFileItem, copy: LocalCopy) = withContext(NonCancellable) {
         val uri = requireNotNull(row.uriString)
-        check(store.detachDownload(row.bookId, uri))
+        if (!store.detachDownload(row.bookId, uri))
+            throw SetupFailure("The local library entry changed. File kept. Refresh and select it again.")
         if (copy.managed != null && !copy.managed.delete()) {
-            check(store.restoreDownload(row.bookId, uri))
-            throw IOException()
+            if (!store.restoreDownload(row.bookId, uri))
+                throw SetupFailure("Doxa couldn’t delete the file or restore its library entry. Reopen the local file.")
+            throw SetupFailure("Android couldn’t delete the file. Download kept. Close other apps using it and try again.")
         }
         transfers.rows.remove(row.bookId)
         record(row.bookId)?.let {

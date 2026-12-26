@@ -38,6 +38,10 @@ Run the build independently of the viewer. Append output to an ignored log with 
 
 The [remote helper runner](tools/doxa-remote/Check-Remote.ps1) selects a monitor by Codex thread. Pass `-MonitorId <label>` for a separate job. Other builds can use [Watch-Build.ps1](tools/doxa-remote/Watch-Build.ps1) with `-Log <agent-specific log path> -StartMinimized`. Save the returned run ID and append `----- monitor closed <run ID> -----` to that log in a finally block.
 
+## User-facing errors
+
+Explain what went wrong or give a concrete recovery step whenever showing an error. Name the affected action. Reserve conflict messages for verified conflicts. Keep secrets, raw exception details and private file paths out of the UI.
+
 ## Reader development
 
 Follow Doxa’s own interaction design and architecture. Keep useful upstream HTML, CSS, layout, pagination and renderer improvements practical to adapt. Review related tests when bringing over a fix. Preserve attribution, licensing and Git ancestry.

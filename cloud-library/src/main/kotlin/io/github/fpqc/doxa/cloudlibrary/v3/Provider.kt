@@ -5,6 +5,8 @@ import kotlinx.serialization.json.*
 import java.io.*
 import java.util.UUID
 
+class CloudConnectionLost(cause: Throwable? = null) : IOException("SSH connection closed", cause)
+
 enum class Command(val wire:String,val writes:Boolean=false) {
     STAT("stat"), LIST("list"), SCAN("scan"), HASH("hash"), READ("read"), STATUS("status"),
     EVENT_LIST("event list"),STAGE("stage",true),COMMIT("commit",true),
@@ -32,7 +34,7 @@ internal abstract class BoundProvider(
         private set
     @Synchronized final override fun request(command:Command,args:JsonObject,operation:String?,
                                              input:InputStream?,output:OutputStream?):JsonObject {
-        check(!closed)
+        if (closed || !host.connected) throw CloudConnectionLost()
         if(command.writes){
             check(!readOnly)
             check(state.mode!=Mode.SFTP || state.sftpWarningAccepted)
@@ -40,7 +42,17 @@ internal abstract class BoundProvider(
         if(command.writes||command==Command.STATUS) require(operation!=null&&uuidName.matches(operation))
         else require(operation==null)
         require((command==Command.STAGE)==(input!=null)&&(command==Command.READ)==(output!=null))
-        return exchange(command,args,operation,input,output)
+        return try {
+            exchange(command,args,operation,input,output)
+        } catch (e: java.util.concurrent.CancellationException) {
+            throw e
+        } catch (e: Exception) {
+            // A stale channel can fail after the preflight, including while reading a reply.
+            if (!host.connected || e is java.net.SocketException || e is java.net.SocketTimeoutException ||
+                e is com.jcraft.jsch.JSchException ||
+                (e is com.jcraft.jsch.SftpException && e.id in 6..7)) throw CloudConnectionLost(e)
+            throw e
+        }
     }
     @Synchronized override fun close(){closed=true;host.close()}
 }

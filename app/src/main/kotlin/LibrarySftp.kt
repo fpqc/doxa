@@ -170,6 +170,18 @@ internal class LibrarySftp(
         }
     }
 
+    internal suspend fun lostConnection(failed: RemoteProvider?, retryRefresh: Boolean): Boolean {
+        if (failed == null || remote.provider !== failed) return false
+        remote.disconnect()
+        return withContext(Dispatchers.Main) {
+            connected = false
+            if (retryRefresh && vault.saved && !busy) {
+                reconnect()
+                true
+            } else false
+        }
+    }
+
     fun disconnect() = runTask {
         if (client.working) throw SetupFailure("Wait for the current library operation to finish.")
         cancelRequest()
@@ -193,9 +205,8 @@ internal class LibrarySftp(
         if (remote.queue.snapshot().isNotEmpty()) throw SetupFailure("Finish or cancel pending transfers before forgetting this library.")
         reconnectError = null
         vault.clear()
-        remote.forget()
-        connected = false
         client.forget()
+        connected = false
     }
 
     fun upgrade() {

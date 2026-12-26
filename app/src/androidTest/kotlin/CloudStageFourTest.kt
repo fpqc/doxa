@@ -93,10 +93,15 @@ class CloudStageFourTest {
                         Column {
                             CloudLibraryButton()
                             LibraryTransferControl(item, false)
+                            LibraryTransferControl(item.copy(bookId = "cached"), false, transfer = LibraryTransfer.DOWNLOADED)
+                            LibraryTransferControl(item.copy(bookId = "remote", isAvailable = false), false)
                         }
                     }
                 }
             }
+            compose.onNodeWithTag("Transfer_upload").assertDoesNotExist()
+            compose.onNodeWithContentDescription("Downloaded").assertDoesNotExist()
+            compose.onNodeWithTag("Transfer_remote").assertExists()
             compose.runOnIdle {
                 ui.setup = true
             }
@@ -178,6 +183,15 @@ class CloudStageFourTest {
                         withTimeout(30_000) { while (restarted.busy) delay(20) }
                         check(restarted.connected && restarted.message == null) { restarted.reconnectError.orEmpty() }
                         withTimeout(30_000) { while (restarted.client.working) delay(20) }
+                        // Simulate a cached provider whose underlying connection died during idle.
+                        val stale = restarted.client.remote
+                        stale.close()
+                        restarted.client.pullInventory()
+                        withTimeout(30_000) {
+                            while (restarted.remote.provider == null || restarted.remote.provider === stale ||
+                                restarted.busy || restarted.client.working || !restarted.client.liveCatalog) delay(20)
+                        }
+                        check(restarted.message == null && restarted.connected)
                         restarted.disconnect()
                         withTimeout(30_000) { while (restarted.busy) delay(20) }
                         check(!restarted.connected && restarted.remote.state?.binding == binding && CloudVault(context).saved)
@@ -198,6 +212,8 @@ class CloudStageFourTest {
             }
             check(client.remote.readOnly != writable && ui.remote.proposal == null)
             val selection=mutableStateOf<RecentFileItem?>(null)
+            val removing=mutableStateOf<RecentFileItem?>(null)
+            val closed=mutableListOf<String>()
             compose.setContent {
                 MaterialTheme {
                     Box(Modifier.fillMaxSize(),contentAlignment=Alignment.BottomCenter) {
@@ -210,6 +226,13 @@ class CloudStageFourTest {
                                 onInfo=null,onSave=null,onShare=null,onExportAnnotations=null,inShelf=false,
                                 onDelete={ selection.value=null;client.remove(listOf(row),true) }
                             )
+                        }
+                    }
+                    removing.value?.let { book ->
+                        CloseDownloadsDialog(listOf(book), setOf(book.bookId, "unrelated"),
+                            { removing.value = null }, { closed.add(it) }) {
+                            check(closed == listOf(book.bookId))
+                            client.remove(it, false)
                         }
                     }
                     CloudDialogs(client)
@@ -303,11 +326,24 @@ class CloudStageFourTest {
                 return requireNotNull(runBlocking { store.getFileByBookId(digest) }).also { check(it.isAvailable) }
             }
             val first = download()
-            client.remove(listOf(first), false)
+            check(client.liveCatalog)
+            compose.runOnIdle { removing.value = first }
+            compose.onNodeWithText("Cancel").performClick()
+            compose.runOnIdle {
+                check(closed.isEmpty() && digest in ui.catalog.value.downloadedIds())
+                removing.value = first
+            }
+            compose.onNodeWithText("Close and remove").performClick()
             awaitAction { digest !in ui.catalog.value.downloadedIds() }
             val second = download()
             fun swipeToAction(label:String) {
                 compose.runOnIdle { selection.value=second }
+                compose.onNodeWithTag("LibraryShortcuts").performScrollToNode(hasText("More"))
+                compose.onNodeWithText("Tags").assertDoesNotExist()
+                compose.onNodeWithText("More").performClick()
+                compose.onNodeWithText("Tags").assertIsDisplayed()
+                compose.onNodeWithText(label).assertDoesNotExist()
+                compose.onNodeWithText("Done").performClick()
                 compose.onNodeWithText(label).assertDoesNotExist()
                 compose.onNodeWithTag("LibrarySelectionSheet").performTouchInput {
                     swipe(Offset(center.x,20f),Offset(center.x,-height*.75f),durationMillis=280)
@@ -382,8 +418,12 @@ class CloudStageFourTest {
                 awaitAction { digest in client.hidden }
                 check(digest !in ui.catalog.value.downloadedIds())
             }
-            runBlocking { ui.remote.forget() }
+            val previous = requireNotNull(client.library)
+            check(client.prefs.contains("$previous/index"))
+            runBlocking { client.forget() }
             check(ui.remote.provider == null && ui.remote.state == null)
+            check(!client.liveCatalog && client.index == null && ui.catalog.value.books.isEmpty())
+            check(client.prefs.all.keys.none { it == "$previous/index" || it.startsWith("$previous/verified/") || it.startsWith("$previous/cover/") })
         } finally {
             credentials.fill(0)
             scope.cancel()

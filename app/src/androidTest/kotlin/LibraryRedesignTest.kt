@@ -59,7 +59,8 @@ class LibraryRedesignTest {
                 compose.runOnIdle { size = viewport; layout = view }
                 compose.onNodeWithText("More").assertIsDisplayed()
                 compose.onNodeWithTag("FilterALL").assertIsDisplayed()
-                compose.onNodeWithTag("Transfer_b1").assertIsDisplayed().assertHasClickAction()
+                compose.onNodeWithTag("Transfer_b1").assertDoesNotExist()
+                compose.onNodeWithTag("Transfer_b2").assertIsDisplayed().assertHasClickAction()
                     .performTouchInput { click() }
                 compose.onNodeWithText("Cloud Library is under construction").assertIsDisplayed()
                 compose.onNodeWithText("OK").performClick()

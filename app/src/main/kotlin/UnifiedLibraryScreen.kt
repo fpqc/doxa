@@ -486,15 +486,28 @@ fun UnifiedLibraryScreen(
     val cloudActions = sftp?.takeIf {
         !cloudLibraryDemo.enabled && !uiState.isSyncEnabled && it.canRemove(selectedItems)
     }
+    val openIds = (uiState.openTabs + uiState.textOpenTabs).mapTo(mutableSetOf()) { it.bookId }
+    var pendingDownloads by remember(selectedItems.map { it.bookId }, catalog?.libraryId) {
+        mutableStateOf<List<RecentFileItem>?>(null)
+    }
     fun removeCloudBooks(items: List<RecentFileItem>, permanent: Boolean) {
         val service = cloudActions ?: return
-        val open = uiState.openTabs + uiState.textOpenTabs
-        if (items.any { item -> open.any { it.bookId == item.bookId } }) {
-            service.message = "Close the selected books before removing them."
+        if (!permanent && items.any { it.bookId in openIds }) {
+            pendingDownloads = items
+        } else if (permanent && items.any { it.bookId in openIds }) {
+            service.message = "Close the selected books before permanently deleting them."
         } else if (!service.busy) {
             service.remove(items, permanent)
             viewModel.clearContextualAction()
         }
+    }
+    pendingDownloads?.let { downloads ->
+        if (cloudActions != null && cloudActions.client.liveCatalog && cloudActions.canRemove(downloads)) {
+            CloseDownloadsDialog(downloads, openIds, { pendingDownloads = null }, viewModel::closeTabFromLibrary) {
+                cloudActions.remove(it, false)
+                viewModel.clearContextualAction()
+            }
+        } else LaunchedEffect(Unit) { pendingDownloads = null }
     }
     val copyBook = selectedItems.singleOrNull()
     val canCopy = remember(context, copyBook) { copyBook != null && PropertySource(context, copyBook).eligible }
@@ -614,10 +627,11 @@ fun UnifiedLibraryScreen(
                     onImport = importBooks,
                     onAddAudiobook = { showAudiobookAddSheet = true },
                     onNewShelf = viewModel::showCreateShelfDialog,
-                    canPullToSync = (canPullToSync || sftp?.connected == true) && !cloudLibraryDemo.enabled,
+                    canPullToSync = (canPullToSync || sftp?.remote?.state != null) && !cloudLibraryDemo.enabled,
                     isRefreshing = uiState.isRefreshing || sftp?.busy == true,
                     onRefresh = {
                         if (sftp?.connected == true) sftp.client.pullInventory()
+                        else if (sftp?.remote?.state != null) sftp.requireSignIn()
                         if (canPullToSync) viewModel.refreshLibrary()
                     },
                     reduceMotion = rememberReaderMotionPolicy().reduceMotion,
