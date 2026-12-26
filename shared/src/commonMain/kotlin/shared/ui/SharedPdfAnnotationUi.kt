@@ -426,8 +426,6 @@ fun SharedPdfInteractionDock(
                             SharedPdfAndroidPathIcon(
                                 pathData = if (isStylusOnlyMode) SharedPdfAndroidDoNotTouchPath else SharedPdfAndroidTouchAppPath,
                                 tint = if (isStylusOnlyMode) Color(0xFFE57373) else Color.White.copy(alpha = 0.76f),
-                                viewportWidth = 24f,
-                                viewportHeight = 24f,
                                 modifier = Modifier.size(20.dp)
                             )
                         }

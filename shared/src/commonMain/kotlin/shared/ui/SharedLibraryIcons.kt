@@ -1,107 +1,25 @@
 package io.github.fpqc.doxa.shared.ui
 
-import androidx.compose.ui.graphics.Color
-import androidx.compose.ui.graphics.SolidColor
+import androidx.compose.material.icons.filled.materialIcon
 import androidx.compose.ui.graphics.vector.ImageVector
-import androidx.compose.ui.graphics.vector.path
-import androidx.compose.ui.unit.dp
 
-/**
- * Library glyphs that the vendored Material Symbols set does not carry.
- *
- * Same construction as `androidx.compose.material.icons.filled` in this module (24dp box, 960-unit
- * grid, Symbols geometry) so it is indistinguishable from the icons next to it, but kept out of that
- * package because it is an app-level glyph rather than a copy of Google's file.
- */
+// Material Symbols Outlined, optical size 24 and weight 400.
 object SharedLibraryIcons {
-
-    /**
-     * A bulleted list: three dots against three rules.
-     *
-     * The bars reuse the exact rows and extents of `FormatListNumbered` (x 360..840, rows 200/440/680),
-     * so switching between the two never shifts the icon's optical weight.
-     */
     val ListBulleted: ImageVector by lazy {
-        ImageVector.Builder(
-            name = "ListBulleted",
-            defaultWidth = 24.dp,
-            defaultHeight = 24.dp,
-            viewportWidth = 960f,
-            viewportHeight = 960f,
-        ).apply {
-            path(fill = SolidColor(Color.Black)) {
-                // Bullets, centred on the same column the numbered glyph uses for its digits.
-                moveTo(200f, 180f)
-                arcToRelative(60f, 60f, 0f, isMoreThanHalf = true, isPositiveArc = true, dx1 = 0f, dy1 = 120f)
-                arcToRelative(60f, 60f, 0f, isMoreThanHalf = true, isPositiveArc = true, dx1 = 0f, dy1 = -120f)
-                close()
-                moveTo(200f, 420f)
-                arcToRelative(60f, 60f, 0f, isMoreThanHalf = true, isPositiveArc = true, dx1 = 0f, dy1 = 120f)
-                arcToRelative(60f, 60f, 0f, isMoreThanHalf = true, isPositiveArc = true, dx1 = 0f, dy1 = -120f)
-                close()
-                moveTo(200f, 660f)
-                arcToRelative(60f, 60f, 0f, isMoreThanHalf = true, isPositiveArc = true, dx1 = 0f, dy1 = 120f)
-                arcToRelative(60f, 60f, 0f, isMoreThanHalf = true, isPositiveArc = true, dx1 = 0f, dy1 = -120f)
-                close()
-                // Rules.
-                moveTo(360f, 760f)
-                lineTo(360f, 680f)
-                lineTo(840f, 680f)
-                lineTo(840f, 760f)
-                close()
-                moveTo(360f, 520f)
-                lineTo(360f, 440f)
-                lineTo(840f, 440f)
-                lineTo(840f, 520f)
-                close()
-                moveTo(360f, 280f)
-                lineTo(360f, 200f)
-                lineTo(840f, 200f)
-                lineTo(840f, 280f)
-                close()
-            }
-        }.build()
+        libraryIcon("ListBulleted", "M360 760V680H840V760ZM360 520V440H840V520ZM360 280V200H840V280ZM200 800Q167 800 143.5 776.5Q120 753 120 720Q120 687 143.5 663.5Q167 640 200 640Q233 640 256.5 663.5Q280 687 280 720Q280 753 256.5 776.5Q233 800 200 800ZM200 560Q167 560 143.5 536.5Q120 513 120.0 480.0Q120 447 143.5 423.5Q167 400 200 400Q233 400 256.5 423.5Q280 447 280.0 480.0Q280 513 256.5 536.5Q233 560 200 560ZM200.0 320.0Q167 320 143.5 296.5Q120 273 120.0 240.0Q120 207 143.5 183.5Q167 160 200.0 160.0Q233 160 256.5 183.5Q280 207 280.0 240.0Q280 273 256.5 296.5Q233 320 200.0 320.0Z")
     }
 
-    /**
-     * A 2x2 grid of rounded tiles - the "grid view" counterpart to [ListBulleted].
-     *
-     * Same tile geometry as the Symbols `grid_view` (four 300-unit tiles on the 960 grid, 64-unit
-     * corners), so the two view-mode glyphs sit at the same optical weight.
-     */
     val GridView: ImageVector by lazy {
-        ImageVector.Builder(
-            name = "GridView",
-            defaultWidth = 24.dp,
-            defaultHeight = 24.dp,
-            viewportWidth = 960f,
-            viewportHeight = 960f,
-        ).apply {
-            path(fill = SolidColor(Color.Black)) {
-                roundedTile(left = 120f, top = 120f)
-                roundedTile(left = 540f, top = 120f)
-                roundedTile(left = 120f, top = 540f)
-                roundedTile(left = 540f, top = 540f)
-            }
-        }.build()
+        libraryIcon("GridView", "M120 440V120H440V440ZM120 840V520H440V840ZM520 440V120H840V440ZM520 840V520H840V840ZM200 360H360V200H200ZM600 360H760V200H600ZM600 760H760V600H600ZM200 760H360V600H200ZM600 360ZM600 600ZM360 600ZM360 360Z")
     }
 
-    private const val TileSize = 300f
-    private const val TileCorner = 64f
-
-    private fun androidx.compose.ui.graphics.vector.PathBuilder.roundedTile(left: Float, top: Float) {
-        val right = left + TileSize
-        val bottom = top + TileSize
-        val c = TileCorner
-        moveTo(left + c, top)
-        lineTo(right - c, top)
-        arcTo(c, c, 0f, isMoreThanHalf = false, isPositiveArc = true, x1 = right, y1 = top + c)
-        lineTo(right, bottom - c)
-        arcTo(c, c, 0f, isMoreThanHalf = false, isPositiveArc = true, x1 = right - c, y1 = bottom)
-        lineTo(left + c, bottom)
-        arcTo(c, c, 0f, isMoreThanHalf = false, isPositiveArc = true, x1 = left, y1 = bottom - c)
-        lineTo(left, top + c)
-        arcTo(c, c, 0f, isMoreThanHalf = false, isPositiveArc = true, x1 = left + c, y1 = top)
-        close()
-    }
+    private fun libraryIcon(name: String, path: String) = materialIcon(
+        name = name,
+        defaultWidth = 24f,
+        defaultHeight = 24f,
+        viewportWidth = 960f,
+        viewportHeight = 960f,
+        autoMirror = false,
+        paths = listOf(path),
+    )
 }

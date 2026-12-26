@@ -32,8 +32,8 @@ import kotlinx.coroutines.delay
 
 // Visual contracts only. Availability never proves that two copies match.
 internal enum class LibraryTransfer(val action: String, val icon: ImageVector, val location: String) {
-    UPLOAD("Upload to cloud", Icons.Default.ArrowUpward, "Local only"),
-    DOWNLOAD("Download", Icons.Default.ArrowDownward, "Cloud only"),
+    UPLOAD("Upload to cloud", Icons.Default.Upload, "Local only"),
+    DOWNLOAD("Download", Icons.Default.Download, "Cloud only"),
     DOWNLOADED("Remove download", Icons.Default.RemoveCircleOutline, "Downloaded"),
 }
 
@@ -100,7 +100,7 @@ internal fun LibraryTransferControl(
         if (animate) LaunchedEffect(scale) { scale.animateTo(1f, spring(dampingRatio = .62f)) }
         Box(modifier.size(48.dp), contentAlignment = Alignment.Center) {
             Box(Modifier.size(34.dp).then(plate), contentAlignment = Alignment.Center) {
-                Icon(Icons.Default.Check, if (demo != null) "Demo: downloaded, " + book.cardTitle() else shown.location,
+                Icon(Icons.Default.DownloadDone, if (demo != null) "Demo: downloaded, " + book.cardTitle() else shown.location,
                     Modifier.graphicsLayer { scaleX = scale.value; scaleY = scale.value }, tint = colors.primary)
             }
         }

@@ -331,7 +331,7 @@ internal fun ShadeContent(
                 HorizontalDivider()
                 Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
                     IconButton(onClick = { close(); edit() }) {
-                        Icon(Icons.Default.Edit, stringResource(R.string.qs_edit))
+                        Icon(Icons.Default.Dashboard2Edit, stringResource(R.string.qs_edit))
                     }
                     IconButton(onClick = { close(); settings() }) {
                         Icon(Icons.Default.Settings, stringResource(R.string.qs_settings))

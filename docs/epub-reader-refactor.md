@@ -1436,6 +1436,15 @@ To repeat locally, use the workspace reader-check Gradle init script for the iso
 
 ## Project tracker
 
+### Material Symbols Outlined review
+
+- [x] Use Upload, Download and DownloadDone for library transfers and Dashboard2Edit for Quick Settings. Keep the removal action distinct.
+- [x] Align the four near matches and eight differing designs with the 24 optical size, weight 400 symbols. Use format_align_left for Paragraph, fit_width for Perception Lines and swipe_left for Page Turn.
+- [x] Keep the original RSVP SpeedRead design.
+- [ ] Review AutoScroll, KeepScreenOn, PageLayout, PageSpread and TextBox. Leave their artwork unchanged pending review.
+
+Source and vector checks passed for the four controls, 15 updated designs and six retained designs. The Windows debug build was stopped on request. Architecture verification reported a failure. Android build, unit tests and device checks remain pending.
+
 Update this section at each checkpoint. Link evidence and commits so the next agent can resume from the last validated change.
 
 - [x] **Investigation** — Map dependencies, state owners, lifetimes and renderer boundaries. Record architectural problems and risks with evidence.
