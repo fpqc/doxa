@@ -303,7 +303,7 @@ Before confirming, check access to every affected copy. If a remote is offline o
 
 See the [SFTP checkpoint](library-synchronization.md#android-sftp-checkpoint) for implemented transfers and storage filters. Multiple destinations, remote deletion and conflict resolution remain planned.
 
-After this interaction model is complete, follow the [owner enrollment and guest sharing plan](specs/doxa-remote.md#planned-owner-enrollment-and-guest-sharing). Guest reading data stays local until identity-scoped sync is available.
+After this interaction model is complete, follow the [owner enrollment and guest sharing plan](specs/doxa-remote.md#planned-owner-enrollment-and-guest-sharing). Guests keep reading data local. Friends sync progress, annotations, highlights and bookmarks in one personal sidecar per book.
 
 ## Preferences and implementation
 
