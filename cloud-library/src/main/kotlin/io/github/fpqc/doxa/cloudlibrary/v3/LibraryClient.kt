@@ -47,7 +47,8 @@ data class EntryRecord(val scope: BookGeneration, val data: JsonObject) {
 @Serializable
 data class Inventory(val library:String, val revision:Long, val books:Map<String,EntryRecord>,
                      val problems:Map<String,String>,val retired:Set<String>,val checked:Long,
-                     val withoutSidecars:Set<String> = emptySet())
+                     val withoutSidecars:Set<String> = emptySet(),
+                     val views:Map<String,CatalogView> = emptyMap(), val projected:Boolean=false)
 
 class IntegrityFailure(val reason:String):IOException(reason)
 

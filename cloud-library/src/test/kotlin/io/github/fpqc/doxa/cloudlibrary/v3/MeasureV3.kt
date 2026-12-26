@@ -140,14 +140,20 @@ object MeasureV3 {
             println("K5 $count Shell inline=$inline pages=$pages reads=$reads bytes=$transferred ms=${elapsed(start)} virtualColdMs=${100*(pages+reads+2)}")
         }
         val start=System.nanoTime()
-        val snapshot=Json.encodeToString(prior!!).encodeToByteArray()
+        val data=sftp.discover(rebuild=true).inventory
+        check(sftp.publishCatalog(data)==Publication.PUBLISHED)
         val made=elapsed(start)
-        val digest=snapshot.sha()
-        fun valid(data:ByteArray?)=data!=null && data.sha()==digest && Json.decodeFromString<Inventory>(data.decodeToString()).revision==4L
-        check(valid(snapshot) && !valid(null) && !valid(snapshot.copyOf(snapshot.size-1)))
-        val restored=Json.decodeFromString<Inventory>(snapshot.decodeToString())
-        check(restored.books==expected)
-        println("K5 $count C hypothetical whole cache bytes=${snapshot.size} writeMs=$made roundTripMs=${elapsed(start)} retainedAfterTwo=${2*snapshot.size} residualTitles=$count")
+        val snapshot=host.files.getValue("/test/catalog/current")
+        host.reset()
+        val readStart=System.nanoTime()
+        val hit=sftp.discover()
+        check(hit.source==Discovery.SHARED && hit.inventory.books==expected)
+        println("K5 $count C SFTP bytes=${snapshot.size} rebuildAndPublishMs=$made cacheMs=${elapsed(readStart)} calls=${host.calls} listPages=${host.pages} reads=${host.gets} virtualMs=${100*host.calls}")
+        host.reset()
+        check(sftp.discover(hit.inventory).source==Discovery.LOCAL && host.calls==1L)
+        snapshot[0]=0
+        check(sftp.discover().source==Discovery.SCAN)
+
     }
 
     private fun positions(devices:Int) {

@@ -593,6 +593,77 @@ internal class SftpProvider(host: Host, state: ConnectionState) : BoundProvider(
         return proof
     }
 
+    private fun catalog(command: Command, args: JsonObject, op: String?, rev: Long,
+                        input: InputStream?, output: OutputStream?): JsonObject {
+        val folder = "$root/catalog"
+        if (command == Command.READ) {
+            val slot = args.text("slot")
+            require(slot in catalogSlots && args.long("expectedRevision") == rev)
+            host.checkDirectory(folder)
+            val path = "$folder/$slot"
+            val entry = host.stat(path) ?: throw SetupFailure("Missing catalog")
+            require(entry.regular && entry.size in 1L..CATALOG_LIMIT.toLong())
+            return transfer(path, output)
+        }
+        require(command == Command.STAGE || command == Command.COMMIT)
+        require(op != null && uuidName.matches(op))
+        val length = args.long("length")
+        val digest = args.text("sha256")
+        require(length in 1L..CATALOG_LIMIT.toLong() && hashName.matches(digest))
+        directory(folder)
+        val pending = "$folder/.pending-$op"
+        val ready = "$folder/.ready-$op"
+        val evidence = buildJsonObject { put("length",length); put("sha256",digest) }
+        if (command == Command.STAGE) {
+            check(host.stat(pending) == null && host.stat(ready) == null)
+            val body = requireNotNull(input).bounded(length.toInt())
+            require(body.size.toLong() == length && body.sha() == digest)
+            host.put(pending, body.inputStream())
+            check(transfer(pending,null) == evidence)
+            host.rename(pending,ready)
+            return evidence
+        }
+        require(rev == args.long("expectedRevision"))
+        val reply = JsonObject(evidence + ("revision" to JsonPrimitive(rev)))
+        val temporary = host.stat(ready)
+        if (temporary == null) {
+            check(catalogSlots.any { slot ->
+                val path = "$folder/$slot"
+                host.stat(path)?.size == length && transfer(path,null) == evidence
+            })
+            return reply
+        }
+        require(temporary.regular && temporary.size == length && transfer(ready,null) == evidence)
+        // A transport failure while inspecting either existing slot aborts publication.
+        // Only a fully read, malformed cache may be treated as disposable.
+        fun slotRevision(slot:String):Long {
+            val path = "$folder/$slot"
+            val entry = host.stat(path) ?: return -1
+            require(entry.regular && entry.size in 0L..CATALOG_LIMIT.toLong())
+            val bytes = host.get(path).use { it.bounded(CATALOG_LIMIT) }
+            check(bytes.size.toLong() == entry.size)
+            val data = try { CatalogCodec.read(bytes,binding.libraryId) }
+                catch (_: IllegalArgumentException) { return -1 }
+                catch (_: NoSuchElementException) { return -1 }
+            check(data.revision <= rev)
+            return data.revision
+        }
+        val slot = if (host.atomicReplace) "current" else {
+            val a = slotRevision("current")
+            val b = slotRevision("alternate")
+            if (a < 0 || a < b) "current" else "alternate"
+        }
+        val path = "$folder/$slot"
+        val existing = host.stat(path)
+        check(existing == null || existing.regular)
+        check(revision() == rev)
+        if (existing != null && !host.atomicReplace) host.remove(path,false)
+        check(revision() == rev)
+        host.rename(ready,path)
+        check(transfer(path,null) == evidence)
+        return reply
+    }
+
     override fun exchange(command: Command, args: JsonObject, operation: String?,
                           input: InputStream?, output: OutputStream?): JsonObject {
         val rev = revision()
@@ -601,6 +672,11 @@ internal class SftpProvider(host: Host, state: ConnectionState) : BoundProvider(
             put("revision", rev)
         }
         check((rev % 2 == 0L || command == Command.STATUS || (command==Command.COMMIT && "scope" in args && args["finalizeOnly"]==JsonPrimitive(true))) && host.inspect(root) == binding.libraryId)
+        if(args["kind"]==JsonPrimitive("catalog")) {
+            val result=catalog(command,args,operation,rev,input,output)
+            check(revision()==rev)
+            return result
+        }
         if(command==Command.APPEND) return appendEvents(requireNotNull(operation),args.getValue("scope").jsonObject,rev)
         if(command==Command.DELETE) return deleteConfirmed(requireNotNull(operation),args,rev)
         if(command==Command.COMMIT && "scope" in args)

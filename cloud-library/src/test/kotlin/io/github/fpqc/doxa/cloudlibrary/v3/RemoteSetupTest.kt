@@ -174,6 +174,14 @@ class RemoteSetupTest {
                     assertArrayEquals(cover,provider.cover(rec))
                     provider.publish(rec,id(),null,{ error("duplicate") }) {}
                     provider.verify(rec)
+                    val scan = provider.discover()
+                    assertEquals(Discovery.SCAN,scan.source)
+                    assertEquals(Publication.PUBLISHED,provider.publishCatalog(scan.inventory))
+                    val cache = provider.discover()
+                    assertEquals(Discovery.SHARED,cache.source)
+                    assertEquals(scan.inventory.books,cache.inventory.books)
+                    assertEquals(scan.inventory.retired,cache.inventory.retired)
+                    assertEquals(Discovery.LOCAL,provider.discover(cache.inventory).source)
                     provider.state
                 }
             }
@@ -195,6 +203,84 @@ class RemoteSetupTest {
                 }
             }
         } finally { server.stop(true) }
+    }
+
+    @Test fun boundedCatalogSurvivesFailedReplacementAndModeSwitch() {
+        val fixture=Fixture()
+        var replace=false
+        var fail=false
+        val host=object:Host by fixture {
+            override val atomicReplace get()=replace
+            override fun rename(from:String,to:String) {
+                if(to.endsWith("/current") || to.endsWith("/alternate")) {
+                    if(fail) throw IOException()
+                    if(!replace) check(stat(to)==null)
+                }
+                fixture.rename(from,to)
+            }
+        }
+        val provider=SftpProvider(host,ConnectionState(binding, Mode.SFTP,sftpWarningAccepted=true))
+        val first=provider.discover().inventory
+        fun bump(n:Int)=fixture.put("/books/revision",ByteArray(n).inputStream())
+        fun slot(name:String)=fixture.get("/books/catalog/$name").use { it.readBytes() }
+        assertEquals(Publication.PUBLISHED,provider.publishCatalog(first))
+        val old=slot("current")
+        bump(2)
+        val second=provider.discover()
+        assertEquals(Discovery.SCAN,second.source)
+        assertEquals(Publication.PUBLISHED,provider.publishCatalog(second.inventory))
+        assertArrayEquals(old,slot("current"))
+        val good=slot("alternate")
+        assertEquals(Discovery.SHARED,provider.discover().source)
+        fail=true
+        assertEquals(Publication.UNCONFIRMED,provider.publishCatalog(second.inventory))
+        assertArrayEquals(good,slot("alternate"))
+        assertEquals(Discovery.SHARED,provider.discover().source)
+        fail=false
+        replace=true
+        assertEquals(Publication.PUBLISHED,provider.publishCatalog(second.inventory))
+        val rebuilt=slot("current")
+        assertFalse(rebuilt.contentEquals(old))
+        fail=true
+        assertEquals(Publication.UNCONFIRMED,provider.publishCatalog(second.inventory))
+        assertArrayEquals(rebuilt,slot("current"))
+        for(name in catalogSlots) fixture.put("/books/catalog/$name",rebuilt.copyOf(90).inputStream())
+        assertEquals(Discovery.SCAN,provider.discover().source)
+        assertEquals(Discovery.SCAN,provider.discover(first,true).source)
+        assertEquals(Publication.LOCAL_ONLY,provider.publishCatalog(first))
+        val ro=object:RemoteProvider by provider { override val readOnly=true }
+        assertEquals(Publication.LOCAL_ONLY,ro.publishCatalog(second.inventory))
+        bump(3)
+        assertTrue(runCatching { ro.discover() }.isFailure)
+        bump(0)
+        assertTrue(runCatching { ro.discover(second.inventory) }.isFailure)
+    }
+
+    @Test fun cacheValidatesBindingContentsAndLostReply() {
+        val provider=SftpProvider(Fixture(),ConnectionState(binding,Mode.SFTP,sftpWarningAccepted=true))
+        val base=provider.discover().inventory
+        val key=BookGeneration(binding.libraryId,"a".repeat(64),kotlin.uuid.Uuid.generateV7().toString())
+        val record=EntryRecord.create(key,42,"book.epub","EPUB",buildJsonObject { put("title","First") },123L)
+        val hash=key.bookHash
+        val data=base.copy(books=mapOf(hash to record),views=mapOf(hash to CatalogView(buildJsonObject { put("title","Updated") },true)))
+        val bytes=CatalogCodec.encode(data)
+        val read=CatalogCodec.read(bytes,binding.libraryId,0)
+        assertEquals(data.books,read.books)
+        assertEquals(data.views,read.views)
+        assertTrue(runCatching { CatalogCodec.read(bytes,id(),0) }.isFailure)
+        assertTrue(runCatching { CatalogCodec.read(bytes,binding.libraryId,2) }.isFailure)
+        bytes[12]=0
+        assertTrue(runCatching { CatalogCodec.read(bytes,binding.libraryId) }.isFailure)
+        val lost=object:RemoteProvider by provider {
+            override fun request(command:Command,args:JsonObject,operation:String?,input:InputStream?,output:OutputStream?):JsonObject {
+                val response=provider.request(command,args,operation,input,output)
+                if(command==Command.COMMIT) throw IOException()
+                return response
+            }
+        }
+        assertEquals(Publication.PUBLISHED,lost.publishCatalog(base))
+        assertEquals(Discovery.SHARED,provider.discover().source)
+        assertEquals(Publication.LOCAL_ONLY,provider.publishCatalog(base.copy(problems=mapOf(hash to "Incomplete"))))
     }
 
     private inner class Fixture(val restricted: Boolean = false) : Host {
