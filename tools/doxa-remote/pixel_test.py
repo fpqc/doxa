@@ -18,6 +18,8 @@ def run():
         cmd += " --writable"
     if "--sftp" in sys.argv:
         cmd += " --sftp"
+    if "--cancel-verify" in sys.argv:
+        cmd += " --cancel-verify"
     if "--damage" in sys.argv:
         assert "--writable" in sys.argv
         cmd += " --damage"
@@ -28,9 +30,12 @@ def run():
             proc.stdin.flush()
             config = proc.stdout.readline()
             cfg = json.loads(config)
-            cfg["writable"] = "--writable" in sys.argv
+            # Plain SFTP has write capability even in the no-mutation verification drill.
+            cfg["writable"] = "--writable" in sys.argv or "--sftp" in sys.argv
             cfg["sftp"] = "--sftp" in sys.argv
+            cfg["cancel"] = "--cancel-verify" in sys.argv
             cfg["damage"] = "--damage" in sys.argv
+            cfg["lostWifi"] = "--lost-wifi" in sys.argv
             cfg["auto"] = "--auto" in sys.argv
             port = str(cfg["port"])
             # WSL localhost forwarding can appear just after the guest starts listening.
@@ -74,7 +79,7 @@ def test(phone):
         sh(f"run-as {app} --user 11 sh -c 'umask 077; mkdir -p cache; cat >cache/stage4-{token}.key'",
            data=base64.b64decode(cfg["key"]))
         args = " ".join(f"-e {k} {shlex.quote(str(v))}" for k,v in dict(
-            token=token,damage=str(cfg["damage"]).lower(),auto=str(cfg["auto"]).lower(), sftp=str(cfg["sftp"]).lower(),writable=str(cfg["writable"]).lower(),fixturePort=cfg["port"],library=cfg["library"],pin=cfg["pin"],account=cfg["account"]).items())
+            cancel=str(cfg["cancel"]).lower(),token=token,lostWifi=str(cfg["lostWifi"]).lower(),damage=str(cfg["damage"]).lower(),auto=str(cfg["auto"]).lower(), sftp=str(cfg["sftp"]).lower(),writable=str(cfg["writable"]).lower(),fixturePort=cfg["port"],library=cfg["library"],pin=cfg["pin"],account=cfg["account"]).items())
         result = sh(f"am instrument --user 11 -w {args} -e class io.github.fpqc.doxa.CloudStageFourTest "
                     f"{app}.test/androidx.test.runner.AndroidJUnitRunner",timeout=240)
         print(result[:1800])

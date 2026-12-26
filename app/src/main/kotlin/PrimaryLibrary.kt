@@ -93,7 +93,7 @@ internal class PrimaryLibrary(
     val remote get()=manager.provider ?: throw SetupFailure("Sign in to resume.")
     val reading=CloudReading(this)
     fun wifi():Boolean {
-        val cm=context.getSystemService(Context.CONNECTIVITY_SERVICE) as ConnectivityManager
+        val cm=context.getSystemService(Context.CONNECTIVITY_SERVICE) as? ConnectivityManager ?: return false
         return cm.getNetworkCapabilities(cm.activeNetwork)?.hasTransport(NetworkCapabilities.TRANSPORT_WIFI)==true
     }
     fun pref(key:String)="$library/$key"

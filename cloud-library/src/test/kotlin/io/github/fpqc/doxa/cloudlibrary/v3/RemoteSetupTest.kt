@@ -664,6 +664,42 @@ class RemoteSetupTest {
         }
     }
 
+    @Test fun interruptedRemovalCanCloseTheRevisionWithoutInheritingPermissionToUnlink() {
+        for (afterFence in listOf(false,true)) {
+            val disk=Fixture()
+            val peer=sftp(disk)
+            val book=record()
+            peer.publish(book,id(),null,testBytes::inputStream) {}
+            val plan=peer.prepareRemoval(book,id(),null,5)
+            val phone=sftp(object:Host by disk {
+                override fun rename(from:String,to:String) {
+                    if(to.startsWith("/books/lifecycle/")) {
+                        if(afterFence) disk.rename(from,to)
+                        throw IOException("disconnected")
+                    }
+                    disk.rename(from,to)
+                }
+            })
+            assertThrows(IOException::class.java) { phone.removeConfirmed(plan,plan.digest) }
+            val args=buildJsonObject { put("scope",plan.scope);put("finalizeOnly",true) }
+            check(peer.request(Command.STAT).long("revision")==3L)
+            val other=JsonObject(plan.scope+("recordDigest" to JsonPrimitive("0".repeat(64))))
+            check(runCatching { peer.request(Command.COMMIT,JsonObject(args+("scope" to other)),plan.op) }.isFailure)
+            if(afterFence) {
+                repeat(2) {
+                    check(peer.request(Command.COMMIT,args,plan.op).text("state")=="removalPending")
+                    check(peer.cleanRevision()==4L)
+                }
+                check(book.scope.bookHash in peer.inventory().retired)
+            } else {
+                check(runCatching { peer.request(Command.COMMIT,args,plan.op) }.isFailure)
+                check(peer.request(Command.STAT).long("revision")==3L)
+            }
+            val k=book.scope
+            assertArrayEquals(testBytes,disk.get("/books/objects/${k.bookHash}/${k.generationId}/content").use { it.readBytes() })
+        }
+    }
+
     private inner class Fixture(val restricted: Boolean = false) : Host {
         private val root = temp.newFolder()
         private val permissions = mutableMapOf<String, Int>()

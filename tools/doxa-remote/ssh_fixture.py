@@ -78,6 +78,12 @@ def pixel(base):
     helper.chmod(0o700)
     t.exe = [str(helper)]
     t.record = t.encode(dict(json.loads(t.record), format="EPUB", originalFilename="fixture.epub"))
+    if "--cancel-verify" in sys.argv:
+        assert "--sftp" in sys.argv and "--writable" not in sys.argv and "--damage" not in sys.argv
+        t.data=b"0123456789abcdef" * 1048576
+        t.h=t.sha(t.data)
+        t.record=t.encode(dict(json.loads(t.record),sha256=t.h,length=len(t.data)))
+        t.scope.update(sha256=t.h,length=len(t.data))
     t.scope["recordDigest"] = t.sha(t.record)
     sftp = "--sftp" in sys.argv
     volume = base/"volume"

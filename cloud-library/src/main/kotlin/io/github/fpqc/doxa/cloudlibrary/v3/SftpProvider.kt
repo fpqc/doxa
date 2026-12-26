@@ -585,6 +585,57 @@ internal class SftpProvider(host: Host, state: ConnectionState) : BoundProvider(
         val info=stream(k,dev).descriptors.single { it["sha256"]==args["segmentDigest"] }
         return transfer(segmentPath(streamRoot(k)+"/$dev",info),output).also { check(it["sha256"]==info["sha256"]) }
     }
+    private fun retirementIntent(op:String,s:JsonObject,digest:String)=buildJsonObject {
+            put("operationId",op);put("libraryId",binding.libraryId)
+            putJsonObject("scope") {
+                for(f in listOf("action","expectedRevision","sha256","generationId")) put(f,s.getValue(f))
+                put("manifestDigest",digest)
+            }
+    }
+    /** An explicit handoff may finish a visible tombstone, never unlink another handler's files. */
+    private fun reconcileRetirement(op:String,s:JsonObject,rev:Long,finalize:Boolean):JsonObject {
+        val expected=s.long("expectedRevision")
+        require(expected>=0 && expected%2==0L && expected<rev && s.text("operationId")==op &&
+            s.text("libraryId")==binding.libraryId && s.text("rootId")==root.encodeToByteArray().sha())
+        val k=BookGeneration(binding.libraryId,s.text("sha256"),s.text("generationId"))
+        val digest=s.canonical().sha()
+        val dir="$root/operations/$op"
+        host.checkDirectory(dir)
+        require(json("$dir/intent.json")==retirementIntent(op,s,digest))
+        val recorded=host.stat("$dir/receipt.json")!=null
+        if(rev>expected+1) {
+            require(recorded)
+            return json("$dir/receipt.json").also {
+                require(it.text("operationId")==op && it.text("scopeDigest")==digest)
+            }
+        }
+        val life=chain(k.bookHash)
+        val tomb=s.getValue("tombstone").jsonObject
+        val fence=tomb.canonical().sha()
+        require(life.head==JsonPrimitive(fence) && k.generationId in life.removed && life.active==null &&
+            json("$root/lifecycle/${k.bookHash}/$fence.json")==tomb)
+        if(!finalize) return buildJsonObject { put("state","published");put("scopeDigest",digest) }
+        for(other in children("$root/operations")) {
+            if(other==op) continue
+            require(uuidName.matches(other))
+            val journal="$root/operations/$other"
+            host.checkDirectory(journal)
+            if(host.stat("$journal/intent.json")!=null && host.stat("$journal/receipt.json")==null)
+                require(json("$journal/intent.json").getValue("scope").jsonObject["expectedRevision"]!=s["expectedRevision"])
+        }
+        val retain=s["retained"]==buildJsonArray { add("generation") }
+        val result=if(recorded) json("$dir/receipt.json").also {
+            require(it.text("operationId")==op && it.text("scopeDigest")==digest)
+        } else buildJsonObject {
+            put("state",if(retain) "retained" else "removalPending")
+            put("scopeDigest",digest); put("operationId",op)
+        }
+        require(revision()==rev && chain(k.bookHash)==life)
+        if(!recorded) publish("$dir/receipt.json",result)
+        advance(rev)
+        return result
+    }
+
     private fun deleteConfirmed(op:String,args:JsonObject,rev:Long):JsonObject {
         val s=args["scope"]?.jsonObject ?: run {
             val path="$root/staging/$op"
@@ -645,13 +696,7 @@ internal class SftpProvider(host: Host, state: ConnectionState) : BoundProvider(
         }
         val dir=directory("$root/lifecycle/$h")
         val journal=directory("$root/operations/$op")
-        publish("$journal/intent.json",buildJsonObject {
-            put("operationId",op);put("libraryId",binding.libraryId)
-            putJsonObject("scope") {
-                for(f in listOf("action","expectedRevision","sha256","generationId")) put(f,s.getValue(f))
-                put("manifestDigest",digest)
-            }
-        })
+        publish("$journal/intent.json",retirementIntent(op,s,digest))
         check(key(s)==k)
         advance(rev)
         val fence=tomb.canonical().sha()
@@ -758,6 +803,11 @@ internal class SftpProvider(host: Host, state: ConnectionState) : BoundProvider(
             return membership(key(args),rev)
         if(command==Command.APPEND) return appendEvents(requireNotNull(operation),args.getValue("scope").jsonObject,rev)
         if(command==Command.DELETE) return deleteConfirmed(requireNotNull(operation),args,rev)
+        if(command==Command.STATUS || command==Command.COMMIT && args["finalizeOnly"]==JsonPrimitive(true)) {
+            val scope=args["scope"]?.jsonObject
+            if(scope?.get("action")==JsonPrimitive("delete"))
+                return reconcileRetirement(requireNotNull(operation),scope,rev,command==Command.COMMIT)
+        }
         if(command==Command.COMMIT && "scope" in args)
             return publication(requireNotNull(operation), args, false, rev)
         val result = if (command in setOf(Command.READ, Command.HASH) && args["kind"] == JsonPrimitive("position"))

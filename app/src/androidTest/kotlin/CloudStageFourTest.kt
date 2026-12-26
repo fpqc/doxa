@@ -28,6 +28,13 @@ import java.security.MessageDigest
 private class FixtureContext(base:Context) : android.content.ContextWrapper(base), java.io.Closeable {
     private val dir=java.nio.file.Files.createTempDirectory(base.cacheDir.toPath(),"stage4-").toFile()
     private val names=mutableSetOf<String>()
+    @Volatile var networkChecksLeft=Int.MAX_VALUE
+    override fun getSystemService(name:String):Any? {
+        // Fail the second connectivity lookup, inside automatic read-back. Never touch the radio.
+        if(name==Context.CONNECTIVITY_SERVICE && networkChecksLeft!=Int.MAX_VALUE && networkChecksLeft-- <= 0)
+            return null
+        return super.getSystemService(name)
+    }
     private fun child(name:String)=File(dir,name).apply { check(isDirectory || mkdir() || isDirectory) }
     override fun getFilesDir()=child("files")
     override fun getNoBackupFilesDir()=child("no-backup")
@@ -64,6 +71,7 @@ class CloudStageFourTest {
         val db = Room.inMemoryDatabaseBuilder(context, AppDatabase::class.java).build()
         val sftp = args.getString("sftp") == "true"
         val auto = args.getString("auto") == "true"
+        val lostWifi = args.getString("lostWifi") == "true"
         val writable = args.getString("writable") == "true"
         val store = RecentFilesRepository(context, db)
         val ui = LibrarySftp(context, store, scope) {}
@@ -104,6 +112,18 @@ class CloudStageFourTest {
                     check(message.startsWith(prefix)) { message }
                     ui.message = null
                 }
+            }
+            if(args.getString("cancel")=="true") {
+                val revision=client.remote.cleanRevision()
+                click("Verify library")
+                compose.onNodeWithText("Data charges may apply",substring=true).assertExists()
+                compose.onNodeWithText("Verify").performClick()
+                compose.waitUntil(45_000) { client.status?.phase=="Verifying" }
+                compose.onNodeWithText("Cancel").performClick()
+                completed("Verification cancelled. Checked 0 of 1")
+                check(client.remote.cleanRevision()==revision)
+                runBlocking { ui.remote.forget() }
+                return
             }
             if (args.getString("damage")=="true") {
                 check(writable)
@@ -195,12 +215,19 @@ class CloudStageFourTest {
                 val local = RecentFileItem(id,android.net.Uri.fromFile(source).toString(),FileType.TXT,
                     source.name,1,title="Uploaded",fileSize=source.length())
                 runBlocking { check(id in store.insertDownloads(listOf(local))) }
-                if(sftp && !auto) client.remember("verify",false)
+                if(lostWifi) {
+                    check(sftp && !auto && client.enabled("verify") && client.wifi())
+                    context.networkChecksLeft=1
+                } else if(sftp && !auto) client.remember("verify",false)
                 client.request(listOf(local))
                 if(sftp && !auto) {
                     completed("Uploaded · verification pending")
                     check(id !in ui.catalog.value.downloadedIds())
-                    client.request(listOf(local),manual=true)
+                    if(lostWifi) {
+                        check(context.networkChecksLeft<0 && ui.remote.queue.snapshot().single().localId==id)
+                        context.networkChecksLeft=Int.MAX_VALUE
+                    }
+                    client.request(listOf(local),manual=!lostWifi)
                     compose.waitUntil(45_000) { !client.working && id in ui.catalog.value.downloadedIds() }
                     check(ui.remote.queue.snapshot().isEmpty())
                     ui.message=null
