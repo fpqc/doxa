@@ -112,8 +112,9 @@
     native <methods>;
 }
 
-# JSch looks up SSH algorithms and authentication handlers by class name.
--keep,allowoptimization class com.jcraft.jsch.** { public <init>(); }
+# JSch loads handlers reflectively. UserAuthPublicKey and UserAuthPassword
+# have package-private constructors, so a public-only rule breaks release login.
+-keep,allowoptimization class com.jcraft.jsch.** { <init>(); }
 # Optional desktop agent sockets, external logging backends and crypto providers.
 -dontwarn com.sun.jna.**
 -dontwarn org.newsclub.net.unix.**
