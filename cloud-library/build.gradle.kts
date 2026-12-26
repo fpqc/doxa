@@ -25,3 +25,15 @@ tasks.register<JavaExec>("measureV3") {
     mainClass.set("io.github.fpqc.doxa.cloudlibrary.v3.MeasureV3")
     maxHeapSize = "512m"
 }
+
+// Run explicitly on x86-64 Linux. Ordinary JVM tests need neither Android assets nor Rust.
+tasks.register<Test>("checkCatalogInterop") {
+    description = "Round-trip a disposable shared catalog between SSHD and the packaged helper"
+    dependsOn(":app:stageLibreRemote")
+    testClassesDirs = sourceSets["test"].output.classesDirs
+    classpath = sourceSets["test"].runtimeClasspath
+    filter { includeTestsMatching("*.RemoteSetupTest.sftpOnlyLoopback") }
+    val assets = rootProject.layout.projectDirectory.dir("app/build/generated/doxaRemote/assets/doxa-remote")
+    inputs.dir(assets)
+    systemProperty("doxa.catalog.fixture.assets", assets.asFile.absolutePath)
+}

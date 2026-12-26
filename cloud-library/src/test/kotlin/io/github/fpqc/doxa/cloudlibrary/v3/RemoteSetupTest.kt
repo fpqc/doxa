@@ -182,6 +182,9 @@ class RemoteSetupTest {
                     assertEquals(scan.inventory.books,cache.inventory.books)
                     assertEquals(scan.inventory.retired,cache.inventory.retired)
                     assertEquals(Discovery.LOCAL,provider.discover(cache.inventory).source)
+                    System.getProperty("doxa.catalog.fixture.assets")?.let { dir ->
+                        checkInterop(books, provider, File(dir))
+                    }
                     provider.state
                 }
             }
@@ -203,6 +206,45 @@ class RemoteSetupTest {
                 }
             }
         } finally { server.stop(true) }
+    }
+
+    // Opt-in Linux check. SFTP uses the loopback server above. Shell routes the
+    // same framed stdin/stdout through the verified packaged binary over local pipes.
+    private fun checkInterop(books:File, client:RemoteProvider, assets:File) {
+        val bundle=HelperBundle { name -> assets.resolve(name).inputStream() }
+        val artifact=bundle.artifact(Architecture.X64)
+        val exe=temp.newFile("catalog-helper")
+        exe.writeBytes(bundle.bytes(artifact))
+        check(exe.setExecutable(true,true))
+        val transport=object:Host by Fixture(true) {
+            override fun <T> execute(command:String, request:InputStream, consume:(InputStream)->T):T {
+                check(command=="./"+artifact.path)
+                val process=ProcessBuilder(exe.absolutePath).redirectError(ProcessBuilder.Redirect.INHERIT).start()
+                try {
+                    process.outputStream.use { request.copyTo(it) }
+                    return process.inputStream.use(consume).also { check(process.waitFor()==0) }
+                } finally { if(process.isAlive) process.destroyForcibly() }
+            }
+        }
+        val config=client.state.copy(binding=client.state.binding.copy(root=books.canonicalPath),mode=Mode.SHELL)
+        val shell=ShellProvider(transport,config,Shell(transport,artifact,false),false)
+        val first=shell.discover()
+        assertEquals(Discovery.SHARED,first.source)
+        val prior=first.inventory
+        val revision=shell.cleanRevision()
+        val cache=books.resolve("catalog")
+        for(slot in catalogSlots) cache.resolve(slot).takeIf { it.isFile }?.writeText("corrupt")
+        val fallback=shell.discover()
+        assertEquals(Discovery.SCAN,fallback.source)
+        assertEquals(prior.books,fallback.inventory.books)
+        assertEquals(prior.views,fallback.inventory.views)
+        assertEquals(prior.retired,fallback.inventory.retired)
+        assertEquals(Publication.PUBLISHED,shell.publishCatalog(fallback.inventory))
+        val other=client.discover()
+        assertEquals(Discovery.SHARED,other.source)
+        assertEquals(prior.books,other.inventory.books)
+        assertEquals(prior.retired,other.inventory.retired)
+        assertEquals(revision,client.cleanRevision())
     }
 
     @Test fun boundedCatalogSurvivesFailedReplacementAndModeSwitch() {
