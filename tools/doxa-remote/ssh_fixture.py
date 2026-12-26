@@ -84,6 +84,10 @@ def pixel(base):
     volume.mkdir()
     t.setup(volume/"fixture")
     t.call("commit",dict(scope=t.scope))
+    if "--damage" in sys.argv:
+        assert "--writable" in sys.argv
+        (t.live().parent/"record.json").unlink()
+        (t.root/"operations"/t.op/"receipt.json").unlink()
     def snapshot():
         return {str(f.relative_to(t.root)): t.sha(f.read_bytes()) if f.is_file() else None for f in t.root.rglob("*")}
     before = snapshot()
@@ -95,7 +99,12 @@ def pixel(base):
         print(json.dumps(dict(cfg,library=t.library,key=base64.b64encode((base/"client").read_bytes()).decode())),flush=True)
         if sys.stdin.readline().strip() != "finished":
             return
-    if writable:
+    if "--damage" in sys.argv:
+        assert t.live().read_bytes()==t.data and not (t.live().parent/"record.json").exists()
+        copies=list((t.root/"objects"/t.h).glob("*/content"))
+        assert len(copies)==2 and all(f.read_bytes()==t.data for f in copies)
+        assert len(list((t.root/"lifecycle"/t.h).glob("*.json")))==1
+    elif writable:
         assert not t.live().exists()
         assert len(list((t.root/"lifecycle"/t.h).glob("*.json"))) == 1
         copies = list((t.root/"objects").glob("*/*/content"))

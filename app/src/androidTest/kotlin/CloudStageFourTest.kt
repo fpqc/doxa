@@ -18,19 +18,42 @@ import org.junit.*
 import java.io.File
 import java.security.MessageDigest
 
-/** Opt-in. Only on a disposable Libre Debug install with the queue's transient reverse port. */
+/** Keep instrumentation data out of the installed reader's files, settings and database. */
+private class FixtureContext(base:Context) : android.content.ContextWrapper(base), java.io.Closeable {
+    private val dir=java.nio.file.Files.createTempDirectory(base.cacheDir.toPath(),"stage4-").toFile()
+    private val names=mutableSetOf<String>()
+    private fun child(name:String)=File(dir,name).apply { check(isDirectory || mkdir() || isDirectory) }
+    override fun getFilesDir()=child("files")
+    override fun getNoBackupFilesDir()=child("no-backup")
+    override fun getCacheDir()=child("cache")
+    override fun getApplicationContext():Context=this
+    @Synchronized override fun getSharedPreferences(name:String,mode:Int):android.content.SharedPreferences {
+        check(name.matches(Regex("[A-Za-z0-9_.-]+")))
+        val scoped=dir.name+"-"+name
+        names.add(scoped)
+        return baseContext.getSharedPreferences(scoped,mode)
+    }
+    @Synchronized override fun close() {
+        names.forEach { baseContext.deleteSharedPreferences(it) }
+        check(dir.deleteRecursively())
+    }
+}
+
+/** Opt-in via the shared queue's transient reverse port. Never use the reader's actual library. */
 class CloudStageFourTest {
     @get:Rule val compose = createComposeRule()
 
     @Test fun libraryDetails() {
         val args = InstrumentationRegistry.getArguments()
         Assume.assumeTrue(args.containsKey("fixturePort"))
-        val context = InstrumentationRegistry.getInstrumentation().targetContext
-        check(context.packageName == "io.github.fpqc.doxa.libre.stage4.debug")
-        check(context.getSharedPreferences("cloud_library_v3", Context.MODE_PRIVATE).all.isEmpty())
-        val key = File(context.cacheDir, "stage4.key")
+        val app = InstrumentationRegistry.getInstrumentation().targetContext
+        check(app.packageName == "io.github.fpqc.doxa.libre.debug")
+        val token=requireNotNull(args.getString("token"))
+        check(token.matches(Regex("[a-f0-9]{32}")))
+        val key = File(app.cacheDir, "stage4-$token.key")
         val credentials = key.readBytes()
         check(key.delete())
+        val context=FixtureContext(app)
         val scope = CoroutineScope(SupervisorJob() + Dispatchers.Main)
         val db = Room.inMemoryDatabaseBuilder(context, AppDatabase::class.java).build()
         val sftp = args.getString("sftp") == "true"
@@ -63,6 +86,44 @@ class CloudStageFourTest {
                     check(message.startsWith(prefix)) { message }
                     ui.message = null
                 }
+            }
+            if (args.getString("damage")=="true") {
+                check(writable)
+                val src=File(context.cacheDir,"verified.txt").apply { writeText("synthetic".repeat(103)) }
+                val h=MessageDigest.getInstance("SHA-256").digest(src.readBytes()).joinToString("") { "%02x".format(it) }
+                val row=RecentFileItem(h,android.net.Uri.fromFile(src).toString(),FileType.TXT,
+                    src.name,1,title="Verified copy",fileSize=src.length())
+                runBlocking { check(h in store.insertDownloads(listOf(row))) }
+                click("Rebuild catalog")
+                completed("Catalog rebuild incomplete")
+                if(sftp) {
+                    compose.onNodeWithText("Check books").performClick()
+                    completed("Catalog rebuild incomplete")
+                }
+                check(client.index==null)
+                val damaged=requireNotNull(client.diagnostics).recoverable.getValue(h)
+                val before=client.remote.cleanRevision()
+                repeat(2) { attempt ->
+                    click("Recover as a new book")
+                    compose.waitUntil(45_000) { client.recovery!=null && !client.working }
+                    if(attempt==0) {
+                        compose.onNodeWithText("Cancel").performClick()
+                        check(client.remote.cleanRevision()==before)
+                    } else {
+                        compose.onNode(hasText("Recover as a new book") and hasAnyAncestor(isDialog()) and hasClickAction()).performClick()
+                        completed("Recovered as a new book")
+                    }
+                }
+                click("Rebuild catalog")
+                completed("Catalog rebuilt on this device")
+                val after=requireNotNull(client.index)
+                val fresh=after.books.getValue(h)
+                check(h in after.retired && fresh.scope!=damaged.key && client.localId(fresh)!=h)
+                check("Leftover files" in after.problems.values && client.remote.pull(fresh.scope).segments.isEmpty())
+                check(client.remote.positions(fresh.scope).isEmpty() && src.readText()=="synthetic".repeat(103))
+                check(ui.catalog.value.downloadedIds().isEmpty())
+                runBlocking { ui.remote.forget() }
+                return
             }
             repeat(2) {
                 click("Rebuild catalog")
@@ -149,6 +210,7 @@ class CloudStageFourTest {
             credentials.fill(0)
             scope.cancel()
             db.close()
+            context.close()
         }
     }
 }

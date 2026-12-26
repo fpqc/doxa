@@ -153,10 +153,7 @@ android {
 
     buildTypes {
         debug {
-            // Disposable user data for the opt-in Stage 4 instrumentation only.
-            applicationIdSuffix = if (providers.gradleProperty("doxaStageFour").orNull == "true") {
-                ".stage4.debug"
-            } else ".debug"
+            applicationIdSuffix = ".debug"
         }
         release {
             val storePath = localProperties.getProperty("MYAPP_RELEASE_STORE_FILE")
