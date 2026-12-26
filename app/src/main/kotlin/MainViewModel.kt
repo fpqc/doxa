@@ -3460,9 +3460,10 @@ open class MainViewModel(application: Application) : AndroidViewModel(applicatio
      * touch the network: the Room row written just before this call is the
      * durable record.
      */
-    private fun scheduleReadingPositionFlush(bookId: String, reason: String) {
+    private fun scheduleReaderMetadataFlush(bookId: String, reason: String) {
         sftp?.client?.dirty(bookId)
-        if (!uiState.value.isSyncEnabled) return
+        // Folder writes work offline. Resolve eligibility on the slow flush
+        // cadence so turning a page never needs an extra Room lookup.
         pendingReadingPositionFlushes.add(bookId)
         logCloudSyncTrace {
             "android.position.pending book=$bookId trigger=$reason pending=${pendingReadingPositionFlushes.size}"
@@ -3528,6 +3529,7 @@ open class MainViewModel(application: Application) : AndroidViewModel(applicatio
      * manifest, so they go through [folderMirrorStore] instead.
      */
     private suspend fun flushBookMetadataToCloud(bookId: String, reason: String) {
+        if (!uiState.value.isSyncEnabled && bookStore.getFileByBookId(bookId)?.sourceFolderUri == null) return
         // Cloud/sidecar reads still come from the legacy library row; copy the latest progress
         // just before reading it. This runs on the slow flush cadence, not on every page turn.
         bookStore.mirrorReadingProgressToRecentFiles(bookId)
@@ -7692,7 +7694,7 @@ open class MainViewModel(application: Application) : AndroidViewModel(applicatio
             "android.reader.highlights_save book=$targetBookId highlights=${highlightsJson.cloudSyncAnnotationSummary()}"
         }
         bookStore.updateHighlights(targetBookId, highlightsJson)
-        sftp?.client?.dirty(targetBookId)
+        scheduleReaderMetadataFlush(targetBookId, reason = "highlights")
     }
 
     private val _reflowWorkInfo = MutableStateFlow<WorkInfo?>(null)
@@ -8527,9 +8529,9 @@ open class MainViewModel(application: Application) : AndroidViewModel(applicatio
                         "afterChar=${locator.charOffset} afterProgress=$progress",
                 )
                 if (positionWritten && it.isDerivedReflowBookId()) {
-                    scheduleReadingPositionFlush(it.removeSuffix("_reflow"), reason = "reflow_pdf_position")
+                    scheduleReaderMetadataFlush(it.removeSuffix("_reflow"), reason = "reflow_pdf_position")
                 }
-                scheduleReadingPositionFlush(it, reason = "epub_position")
+                scheduleReaderMetadataFlush(it, reason = "epub_position")
             }
         }
     }
@@ -8682,7 +8684,7 @@ open class MainViewModel(application: Application) : AndroidViewModel(applicatio
                     }
                 }
                 bookStore.updateBookmarks(bookId, bookmarksJson)
-                sftp?.client?.dirty(bookId)
+                scheduleReaderMetadataFlush(bookId, reason = "bookmarks")
             }
         }
         pendingBookmarkSaveJobs[bookId] = job
@@ -8732,8 +8734,8 @@ open class MainViewModel(application: Application) : AndroidViewModel(applicatio
                         "afterPage=$page afterProgress=$progress",
                 )
                 // Room is the durable record; the cloud copy follows on the
-                // slow cadence. See scheduleReadingPositionFlush.
-                scheduleReadingPositionFlush(book.bookId, reason = "pdf_position")
+                // slow cadence. See scheduleReaderMetadataFlush.
+                scheduleReaderMetadataFlush(book.bookId, reason = "pdf_position")
             } ?: run {
                 cloudFolderLogW(
                     "event=reader_position_save_skip kind=pdf reason=book_not_found " +

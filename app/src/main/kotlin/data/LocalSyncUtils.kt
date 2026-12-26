@@ -124,7 +124,13 @@ object LocalSyncUtils {
         }
         val entries = ArrayList<SyncFileEntry>()
         val childrenUri = DocumentsContract.buildChildDocumentsUriUsingTree(sourceFolderUri, parentDocumentId)
-        resolver.query(childrenUri, projection, null, null, null)?.use { cursor ->
+        val listing = resolver.query(childrenUri, projection, null, null, null)
+            ?: throw java.io.IOException("Cannot list folder for sidecar sync")
+        listing.use { cursor ->
+            if (cursor.extras.getBoolean(DocumentsContract.EXTRA_LOADING) ||
+                cursor.extras.containsKey(DocumentsContract.EXTRA_ERROR)) {
+                throw java.io.IOException("Incomplete folder listing for sidecar sync")
+            }
             val idCol = cursor.getColumnIndexOrThrow(DocumentsContract.Document.COLUMN_DOCUMENT_ID)
             val nameCol = cursor.getColumnIndexOrThrow(DocumentsContract.Document.COLUMN_DISPLAY_NAME)
             val mimeCol = cursor.getColumnIndexOrThrow(DocumentsContract.Document.COLUMN_MIME_TYPE)
@@ -257,10 +263,10 @@ object LocalSyncUtils {
             null -> {
                 // Not every provider answers a document-id probe (and it can fail transiently), so
                 // fall back to one listing of the root before creating anything.
-                val existingEntry = runCatching {
+                val children = runCatching {
                     queryChildEntries(context, sourceFolderUri, rootDocId, includeStats = false)
-                        .firstOrNull { it.name == SYNC_SUBFOLDER_NAME }
                 }.getOrNull() ?: return null
+                val existingEntry = children.firstOrNull { it.name == SYNC_SUBFOLDER_NAME }
                 when {
                     existingEntry == null -> {
                         if (!createIfMissing) return null

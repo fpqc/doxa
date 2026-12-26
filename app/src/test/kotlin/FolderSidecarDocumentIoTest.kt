@@ -62,6 +62,37 @@ class FolderSidecarDocumentIoTest {
     }
 
     @Test
+    fun `unavailable listing never causes a second sync directory`() = runBlocking {
+        provider.listingUnavailable = true
+        assertEquals(false, LocalSyncUtils.saveMetadataToFolder(context, treeUri, metadata("offline", 100L)))
+        assertEquals(0, provider.childCount(ROOT_ID))
+    }
+
+    @Test
+    fun `offline folder creates sidecars and restores edits without local timestamps`() = runBlocking {
+        val id = "offline-book"
+        val saved = metadata(id, 100L).copy(
+            bookmarksJson = """[{"id":"bm","chapterIndex":2}]""",
+            highlightsJson = """[{"id":"hl","text":"Harbor"}]"""
+        )
+        assertTrue(LocalSyncUtils.saveMetadataToFolder(context, treeUri, saved))
+        val edited = saved.copy(lastModifiedTimestamp = 200L, locatorCharOffset = 37,
+            highlightsJson = """[{"id":"hl","text":"Harbor","note":"new note"}]""")
+        assertTrue(LocalSyncUtils.saveMetadataToFolder(context, treeUri, edited))
+        assertTrue(LocalSyncUtils.saveAnnotationSidecar(context, treeUri, id, """{"page":3}""", 200L))
+
+        // A fresh reader knows neither the book nor its previous modification time.
+        val restored = LocalSyncUtils.getAllFolderMetadata(context, treeUri).getValue(id)
+        assertEquals(edited.bookmarksJson, restored.bookmarksJson)
+        assertEquals(edited.highlightsJson, restored.highlightsJson)
+        assertEquals(37, restored.locatorCharOffset)
+        assertEquals(edited.lastPositionCfi, restored.lastPositionCfi)
+        val sidecar = checkNotNull(LocalSyncUtils.getAnnotationSidecar(context, treeUri, id))
+        assertEquals(200L, sidecar.first)
+        assertTrue(sidecar.second.contains("\"page\":3"))
+    }
+
+    @Test
     fun `saving metadata for a large folder stays bounded in provider queries`() = runBlocking {
         provider.addDirectory(ROOT_ID, LOCAL_FOLDER_SYNC_DATA_DIR)
         val bookId = "book-target"
@@ -419,6 +450,7 @@ class FolderSidecarDocumentIoTest {
         private val childrenByParent = mutableMapOf<String, MutableList<Node>>()
         private val nodesById = mutableMapOf<String, Node>()
 
+        var listingUnavailable = false
         var queryCount = 0
             private set
         var openCount = 0
@@ -464,7 +496,8 @@ class FolderSidecarDocumentIoTest {
             selection: String?,
             selectionArgs: Array<out String>?,
             sortOrder: String?
-        ): Cursor {
+        ): Cursor? {
+            if (listingUnavailable && isChildrenUri(uri)) return null
             queryCount++
             val documentId = documentIdOf(uri)
             val columns = projection ?: DEFAULT_PROJECTION
