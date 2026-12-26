@@ -18,6 +18,22 @@ class ImportedFileCacheTest {
     val temp = TemporaryFolder()
 
     @Test
+    fun `a temporary-looking book id keeps its active chapters during cleanup`() {
+        val context = contextWithCache(temp.newFolder("cache"))
+        for (id in listOf("tmp", "tmp:notes", "tmp_title")) {
+            val active = ImportedFileCache.prepareActiveBookDir(context, id)
+            val chapter = File(active, "chapter.xhtml").apply { writeText("Harbor") }
+            val scratch = ImportedFileCache.createTemporaryBookDir(context, id, "index")
+            active.setLastModified(1_000L)
+            scratch.setLastModified(1_000L)
+            ImportedFileCache.deleteStaleTemporaryBookDirs(context, olderThanMillis = 5_000L, nowMillis = 10_000L)
+            assertTrue(ImportedFileCache.isActiveBookDir(active.name))
+            assertEquals("Harbor", chapter.readText())
+            assertFalse(scratch.exists())
+        }
+    }
+
+    @Test
     fun `active directory names are sanitized stable and marked active`() {
         val first = ImportedFileCache.activeBookDirName("Book:/One?*")
         val second = ImportedFileCache.activeBookDirName("Book:/One?*")

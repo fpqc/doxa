@@ -12,7 +12,10 @@ object ImportedFileCache {
     private val invalidSegmentChars = Regex("[^A-Za-z0-9._-]+")
 
     fun activeBookDirName(bookId: String): String {
-        return "$ACTIVE_PREFIX${bookMarker(bookId)}"
+        // A sanitized id such as "tmp:notes" starts with the reserved
+        // temporary prefix. Keep live chapters out of the age-based sweep.
+        val name = "$ACTIVE_PREFIX${bookMarker(bookId)}"
+        return if (isTemporaryBookDir(name)) "${ACTIVE_PREFIX}_${bookMarker(bookId)}" else name
     }
 
     fun activeBookDir(context: Context, bookId: String): File {
