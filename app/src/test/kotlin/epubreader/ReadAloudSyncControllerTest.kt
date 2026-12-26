@@ -112,10 +112,11 @@ class ReadAloudSyncControllerTest {
         assertEquals(listOf(SyncAction.Load(moved, sync.state.request + 1, true)), send(SyncEvent.Close(moved)))
     }
 
-    @Test fun appPlayClosesControlsAndResumesTheHeldPassage() {
+    @Test fun appPlayLeavesTheHeldOverviewAlone() {
         open(false)
-        assertEquals(listOf(SyncAction.CloseControls, SyncAction.Resume), send(SyncEvent.Play))
-        assertTrue(send(SyncEvent.Close(next)).isEmpty())
+        val before = sync.state
+        assertEquals(listOf(SyncAction.ShowPlayHint), send(SyncEvent.Play))
+        assertEquals(before, sync.state)
     }
 
     @Test fun headphonePlayArmsSilentHoldAndLaterPauseOrStopCancelsIt() {

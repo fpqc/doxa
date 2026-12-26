@@ -37,7 +37,7 @@
 
 - The unified library drawer consumes Android Back while opening or open. The library Back unit tests passed. Pixel Test #2426–2431 confirmed the original view after closing the menu in Home, Library, Shelves, Listen, Tags, Folders and Catalogs. Back on Home with the menu closed returned to the launcher (#2432).
 
-- Read Aloud shows the long-press Sync hint on explicit Play with Sync enabled in all three player sizes. Debug build and 246 focused tests passed. Verified the packaged string with aapt2. Pixel Test #2445 confirmed “Long-press Play to toggle sync.” on the full player in War and Peace. Playback stopped and the passage and launcher were restored (#2446–2447).
+- Read Aloud shows only the long-press Sync hint on explicit Play with Sync enabled in all three player sizes. A tap preserves the held passage and overview. Headset Play keeps its separate policy. ReadAloudSyncControllerTest covers the hint and state. Earlier visual validation follows. Debug build and 246 focused tests passed. Verified the packaged string with aapt2. Pixel Test #2445 confirmed “Long-press Play to toggle sync.” on the full player in War and Peace. Playback stopped and the passage and launcher were restored (#2446–2447).
 
 - Pixel #2434 reproduced a 21 px horizontal shift on the first exit frame on the previous APK. Keep the visible mapping through dismissal and limit the slide to 12 dp. Debug passed 246 focused tests. Pixel Test #2441 passed 12 checks including the thumb center and height on eight consecutive exit frames at both ends and among clustered bookmarks.
 

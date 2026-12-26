@@ -38,6 +38,7 @@ internal sealed interface SyncEvent {
 internal sealed interface SyncAction {
     data object Silence : SyncAction
     data object Resume : SyncAction
+    data object ShowPlayHint : SyncAction
     data object CloseControls : SyncAction
     data class Load(val position: SpeechPosition, val request: Long, val play: Boolean) : SyncAction
 }
@@ -181,7 +182,7 @@ internal class ReadAloudSyncController {
             SyncEvent.ExternalPlay -> if (phase is SyncPhase.Held)
                 change(phase.copy(resumeOnClose = true), invalidate = false)
                 else change(SyncPhase.Playing)
-            SyncEvent.Play -> listOf(SyncAction.CloseControls) + resume((phase as? SyncPhase.Held)?.pending)
+            SyncEvent.Play -> listOf(SyncAction.ShowPlayHint)
             SyncEvent.Pause -> change(if (phase is SyncPhase.Held) phase.copy(resumeOnClose = false, pending = null)
                 else SyncPhase.Paused)
             SyncEvent.Stop, SyncEvent.Detach -> {
