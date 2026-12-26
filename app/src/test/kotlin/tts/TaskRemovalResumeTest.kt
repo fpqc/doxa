@@ -40,4 +40,22 @@ class TaskRemovalResumeTest {
         assertNull(TaskRemovalResume.decode("123:3:-1", 111))
         assertNull(TaskRemovalResume.decode("123:3", 111))
     }
+
+    @Test fun checkpointsOnParagraphChangesAndLongBlockBoundariesButNotWords() {
+        val writer = SpeechCheckpointWriter()
+        fun next(start: Int, block: String = "/4", word: Int = 10): SourcePoint? {
+            val chunk = unit.copy(sourceCfi = block, authored = SpeechRange(start, start + 4, null))
+            return writer.next(playing.copy(sourceCfi = block, currentWordStartOffset = word), listOf(unit, chunk))
+        }
+        assertEquals(SourcePoint(3, 10), next(10))
+        assertNull(next(10, word = 12))
+        assertNull(next(210))
+        assertEquals(SourcePoint(3, 1010), next(1010))
+        assertEquals(SourcePoint(3, 1100), next(1100, "/6"))
+        assertEquals(SourcePoint(3, 1010), next(1010))
+        assertEquals(SourcePoint(3, 10), next(10))
+        assertEquals(SourcePoint(3, 40), next(40, ""))
+        assertNull(next(40, "", word = 45))
+        assertEquals(SourcePoint(3, 80), next(80, ""))
+    }
 }

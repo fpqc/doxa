@@ -310,6 +310,11 @@ class TtsPlaybackManager(
 
     init {
         player.addListener(this)
+        // Observe attachment on the same looper as the reader. apply() queues the disk write.
+        scope.launch(Dispatchers.Main.immediate) {
+            val checkpoints = SpeechCheckpointWriter()
+            _ttsState.collect { checkpoints.observe(appContext, it, textChunks) }
+        }
         _ttsState.onEach { newState ->
             updateSessionControls(newState)
         }.launchIn(scope)
