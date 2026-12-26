@@ -7,6 +7,11 @@ import shutil
 import subprocess as sp
 import tempfile
 import tomllib
+import sys
+
+sys.dont_write_bytecode = True
+os.environ["PYTHONDONTWRITEBYTECODE"] = "1"
+os.environ.pop("DOXA_MATRIX",None)
 
 assert __debug__
 targets = {
@@ -19,7 +24,7 @@ cache = Path(os.environ.get("CARGO_HOME", Path.home()/".cargo"))
 rust = sp.check_output(["rustc","-Vv"], text=True)
 assert "4fe83d837d4fb63f0c49e9bf5c74ea07cb8ced25" in rust
 inputs = [Path(s) for s in ("Cargo.lock","Cargo.toml",".cargo/config.toml","canonical-vectors.json")]
-inputs += sorted(Path("src").glob("*.rs"))
+inputs += sorted(Path("src").rglob("*.rs"))
 
 
 def digest(path):
@@ -75,6 +80,7 @@ def build(base, identity):
                RUSTFLAGS=f"--remap-path-prefix={base}=/build -C target-feature=+crt-static")
     files = {}
     for target,machine in targets.items():
+        print(f"{base.name} | {target}", flush=True)
         space(base)
         sp.run(["cargo","build","--frozen","--release","--target",target],cwd=cwd,env=env,check=True)
         binary = base/"target"/target/"release/doxa-remote"
@@ -85,6 +91,7 @@ def build(base, identity):
         prefix = {"ARM":["qemu-arm"],"AArch64":["qemu-aarch64"]}.get(machine,[])
         sp.run([*prefix,binary,"--version"],check=True,stdout=sp.DEVNULL)
         sp.run(["python3","test.py",*prefix,binary],check=True)
+        sp.run(["python3","events_test.py",*prefix,binary],check=True)
         files[target] = dict(sha256=digest(binary),length=binary.stat().st_size)
     manifest = dict(sourceDigest=identity, compiler=rust, protocol="1.0", version="0.1.0", targets=files)
     (base/"manifest.json").write_text(json.dumps(manifest,sort_keys=True,indent=2)+"\n")

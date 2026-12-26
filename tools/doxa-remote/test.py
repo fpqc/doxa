@@ -32,7 +32,7 @@ ref = dict(kind="content", sha256=h, generationId=generation)
 def packet(cmd, args=None, body=b"", **extra):
     req = dict(protocol="1.0", requestId=uid(), command=cmd, args=args or {},
                root=str(root), libraryId=library)
-    if cmd in ("init", "stage", "commit", "status"):
+    if cmd in ("init", "stage", "commit", "status", "event append", "delete", "cleanup"):
         req["operationId"] = op
     req.update(extra)
     b = encode(req)
@@ -129,7 +129,9 @@ def basic(base):
     assert live().read_bytes() == damaged
     live().write_bytes(data)
     for _ in range(130):
-        (root/"staging"/uid()).mkdir()
+        abandoned = root/"staging"/uid()
+        abandoned.mkdir()
+        (abandoned/"content").write_bytes(b"partial")
     first = call("scan")
     assert not first["final"] and len(first["entries"]) == 128
     page = dict(cursor=first["cursor"], revision=first["revision"])
@@ -274,10 +276,15 @@ def retired(base):
     print("tombstone recovery OK")
 
 
-with tempfile.TemporaryDirectory() as tmp:
+def run_suite(tmp):
     base = Path(tmp)
     basic(base)
     retired(base)
     if os.getenv("DOXA_MATRIX"):
         stage_barriers(base)
         barriers(base)
+
+
+if __name__ == "__main__":
+    with tempfile.TemporaryDirectory() as tmp:
+        run_suite(tmp)

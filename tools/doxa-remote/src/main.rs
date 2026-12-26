@@ -17,11 +17,17 @@ fn serve() -> Result<bool> {
                 None,
             ));
         }
-        ensure(cli.is_empty() || cli == ["--read-only"], "DENIED")?;
+        let (fixed, readonly) = match cli.as_slice() {
+            [] => (None, false),
+            [ro] if ro == "--read-only" => (None, true),
+            [flag, path] if flag == "--root" => (Some(path), false),
+            [flag, path, ro] if flag == "--root" && ro == "--read-only" => (Some(path), true),
+            _ => return Err(Fault("DENIED")),
+        };
         unsafe {
             libc::alarm(300);
         }
-        let q = frame(&mut input)?;
+        let mut q = frame(&mut input)?;
         uuid(&q["requestId"])?;
         rid = q["requestId"].clone();
         ensure(q["protocol"] == "1.0", "UNSUPPORTED_VERSION")?;
@@ -31,7 +37,19 @@ fn serve() -> Result<bool> {
                 libc::alarm(0);
             }
         }
-        store::run(&q, &mut input, !cli.is_empty())
+        // Never interpret SSH_ORIGINAL_COMMAND or accept a substitute binding.
+        if let Some(root) = fixed {
+            ensure(q.get("root").is_none(), "DENIED")?;
+            ensure(
+                root.bytes()
+                    .all(|b| b.is_ascii_alphanumeric() || b"/._-".contains(&b)),
+                "UNSAFE_PATH",
+            )?;
+            if !matches!(q["command"].as_str(), Some("version" | "capabilities")) {
+                q["root"] = json!(root);
+            }
+        }
+        store::run(&q, &mut input, readonly)
     })();
     let ok = result.is_ok();
     let (mut v, body) = match result {

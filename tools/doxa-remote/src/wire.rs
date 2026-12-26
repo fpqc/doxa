@@ -150,7 +150,10 @@ pub fn canonical(v: &V) -> Vec<u8> {
     o
 }
 pub fn parse(b: &[u8]) -> Result<V> {
-    ensure(b.len() <= MAX, "LIMIT")?;
+    parse_limit(b, MAX)
+}
+pub fn parse_limit(b: &[u8], limit: usize) -> Result<V> {
+    ensure(b.len() <= limit, "LIMIT")?;
     let v = Level(0)
         .deserialize(&mut serde_json::Deserializer::from_slice(b))
         .map_err(|_| Fault("BAD_JSON"))?;

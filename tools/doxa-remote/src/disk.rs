@@ -185,6 +185,12 @@ impl Dir {
         to.sync()
     }
     pub fn put(&self, s: &str, b: &[u8]) -> Result<()> {
+        self.atomic(s, b, false)
+    }
+    pub fn replace_position(&self, b: &[u8]) -> Result<()> {
+        self.atomic("position.json", b, true)
+    }
+    fn atomic(&self, s: &str, b: &[u8], replace: bool) -> Result<()> {
         ensure(b.len() <= MAX, "LIMIT")?;
         let mut random = [0; 16];
         File::open("/dev/urandom")?.read_exact(&mut random)?;
@@ -192,7 +198,32 @@ impl Dir {
         let mut f = self.create(&tmp)?;
         write(&mut f, b)?;
         sync(&f)?;
-        self.publish(&tmp, self, s)
+        if !replace {
+            return self.publish(&tmp, self, s);
+        }
+        let from = name(&tmp)?;
+        let to = name(s)?;
+        point("position-replace")?;
+        checked(unsafe { libc::renameat(self.fd(), from.as_ptr(), self.fd(), to.as_ptr()) })?;
+        point("position-replaced")?;
+        self.sync()
+    }
+    pub fn unlink_confirmed(&self, s: &str) -> Result<()> {
+        let n = name(s)?;
+        point("unlink")?;
+        checked(unsafe { libc::unlinkat(self.fd(), n.as_ptr(), 0) })?;
+        self.sync()
+    }
+    pub fn identity(&self) -> Result<String> {
+        let m = self.0.metadata()?;
+        Ok(format!("{}-{}", m.dev(), m.ino()))
+    }
+    pub fn descend(&self, parts: &[&str], create: bool) -> Result<Self> {
+        let mut d = Self(self.0.try_clone()?);
+        for k in parts {
+            d = if create { d.dir(k)? } else { d.sub(k)? };
+        }
+        Ok(d)
     }
     pub fn lock_operation(&self) -> Result<()> {
         // The operation directory outlives staging and is never renamed.

@@ -1,6 +1,6 @@
-# doxa-remote · Stage 2a review
+# doxa-remote · Stage 2b review
 
-Linux core only. No Android installation, forced commands, event publication, destructive commands or production deployment. Never run the fixtures against an existing library. Linux must provide openat2, renameat2 with no replacement, directory fsync, advisory locks and /proc/self/fd. An unsupported primitive fails closed.
+Linux core only. This checkpoint includes destructive operations. No Android integration or production deployment. Never run the fixtures against an existing library. Linux must provide openat2, renameat2 with no replacement, directory fsync, advisory locks and /proc/self/fd. An unsupported primitive fails closed.
 
 ## Reproduce the checkpoint
 
@@ -20,6 +20,8 @@ cargo fmt --check
 cargo test --frozen --target x86_64-unknown-linux-musl
 cargo build --frozen --features fault-tests --target x86_64-unknown-linux-musl
 DOXA_MATRIX=1 python3 test.py "$CARGO_TARGET_DIR/x86_64-unknown-linux-musl/debug/doxa-remote"
+DOXA_MATRIX=1 python3 events_test.py "$CARGO_TARGET_DIR/x86_64-unknown-linux-musl/debug/doxa-remote"
+TEST_SSHD=/usr/sbin/sshd python3 forced.py "$CARGO_TARGET_DIR/x86_64-unknown-linux-musl/debug/doxa-remote"
 python3 reproduce.py
 ```
 
@@ -32,4 +34,16 @@ See [the v3 specification](../../docs/specs/doxa-remote.md). The executable take
 * Stage each of content, record and optional cover with the same operation ID. Each header contains kind, length and sha256, followed by exactly the declared bytes. A verified marker outside the staged directory proves each stream reached EOF. After a partial stream retain the stage and use a fresh operation.
 * Commit and status carry operationId and args.scope. The first-publication scope contains action=publish, sha256, length, generationId, recordDigest, predecessorTombstoneDigest=null and expectedRevision. Status is read-only. Only commit with args.finalizeOnly=true may settle a proven interrupted operation without starting new work. An aborted receipt requires a new attempt. A duplicate result references the verified existing generation.
 * Stat returns the library ID and revision. Scan and list use a cursor with the same revision for subsequent pages. Inventory is bounded in memory and rescans the namespace per page. It is a correctness baseline for later measurements. Hash accepts a stageId or the published sha256 and generationId. Read returns published bytes. Both require a kind.
-* Retirement recovery consumes fixture evidence only. A first-generation fence suppresses reads. Publication of tombstones, successor chains and event semantics wait for Stage 2b. The --read-only switch tests mutation rejection and does not confine a forced key.
+
+## Stage 2b protocol
+
+[events_test.py](events_test.py) provides executable requests. Always supply the library ID on bound requests. Use `--root /absolute/safe/path` with the optional `--read-only` flag for a forced key. In this mode omit root in requests. The helper ignores the original SSH command. The server owner must install the forced key with `restrict` and keep other credentials separate. The server fixture uses only a temporary loopback listener and disposable account keys, with strict file permissions. Never deploy a test build.
+
+* Stage a canonical segment with kind `segment`, then send `event append` with the same operationId and a scope containing action `append`, sha256, generationId, deviceId, segmentDigest and expectedRevision. Use `status` and finalize-only commit for uncertain outcomes. Ordinals begin at zero, event sequences at one. Both batches and seals carry previousSealed and previousBatch, null initially. A seal repeats all events for the ordinal and references the final batch. Every event row has event and digest. Kotlin owns projections.
+* `event list` accepts sha256, generationId and optional deviceId and afterSequence. Pass the returned revision and cursor for subsequent pages. Read a segment by kind, sha256, generationId, deviceId and segmentDigest. The validation baseline reconstructs per-book structural evidence on each command. K5 must measure the cost before adopting the layout.
+* Position commit takes an inline position and previousSequence. The helper stages and replaces the 16 KiB slot locally on the server. Read kind position to reconcile. No revision, journal or sidecar event is created for a position update.
+* Delete and cleanup use the SHA-256 of the exact canonical scope as confirmation. Bind to rootId from stat, operationId, libraryId, expectedRevision, action, sha256, generationId, recordDigest, tombstone, files, localEffects and retained. Files use paths relative to the selected generation prefixed by objects or sidecars and map to length and sha256. The helper independently enumerates and hashes the generation. It accepts only complete exact sets and an empty retained array. For large scopes, stage kind manifest with the same operation ID, then supply manifestDigest in place of scope. Cap staged manifests at 16 MiB. Recovery never repeats an unlink. Cleanup is confined to verified retired generations, including late sidecars. Unknown entries or live references block cleanup. Re-add uses a new generation and the previous tombstone digest.
+
+## Windows build monitor
+
+Run `./tools/doxa-remote/Check-Remote.ps1 -Reproduce` on the prepared host. Omit `-Reproduce` for the short suite. The foreground WSL job writes to the ignored `build/monitor.log` directly. One PowerShell window named `monitor` follows the file across runs. Closing the viewer leaves the build alone. To reopen without building, run `./tools/doxa-remote/Watch-Build.ps1 -Log ./build/monitor.log` in another PowerShell terminal. The named mutex prevents duplicate observers. Phase progress measures completed steps, not remaining seconds. The runner expects the local Y-drive Ubuntu-Calibre tool layout in check.sh. It does not install packages, switch repositories or invoke Gradle.

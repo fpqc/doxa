@@ -1,3 +1,5 @@
+mod events;
+mod lifecycle;
 use crate::{disk::*, wire::*};
 use serde_json::{Value as V, json};
 use std::{
@@ -60,9 +62,17 @@ fn check_file(f: &File, h: &str, n: u64) -> Result<()> {
 }
 fn stage(root: &Dir, op: &str, a: &V, r: &mut impl Read) -> Result<V> {
     fields(a, &["kind", "length", "sha256"])?;
-    let k = part(&a["kind"])?;
+    let k = if a["kind"] == "segment" {
+        "segment"
+    } else if a["kind"] == "manifest" {
+        "manifest"
+    } else {
+        part(&a["kind"])?
+    };
     let n = number(&a["length"])?;
     let h = sha(&a["sha256"])?;
+    ensure(k != "segment" || n <= 4 * 1024 * 1024, "LIMIT")?;
+    ensure(k != "manifest" || n <= 16 * 1024 * 1024, "LIMIT")?;
     ensure(k != "record.json" || n <= MAX as u64, "LIMIT")?;
     let journal = root.sub("operations")?.dir(op)?;
     journal.lock_operation()?;
@@ -147,38 +157,8 @@ fn validate_record(v: &V, id: &str, h: &str, g: &str) -> Result<()> {
     }
     Ok(())
 }
-// Stage 2a can recognize retirement evidence. Creating tombstones and adding
-// successors require the full lifecycle chain validation of B3.
 fn fence(root: &Dir, id: &str, h: &str, g: &str) -> Result<Option<V>> {
-    let life = root.sub("lifecycle")?;
-    if !life.exists(h)? {
-        return Ok(None);
-    }
-    let d = life.sub(h)?;
-    let mut found = None;
-    for e in d.entries()? {
-        let k = e?;
-        ensure(k.ends_with(".json") && found.is_none(), "CONFLICT")?;
-        let v = d.json(&k)?;
-        ensure(
-            k == format!("{}.json", digest(&canonical(&v)))
-                && v["libraryId"] == id
-                && v["sha256"] == h
-                && v["generationId"] == g,
-            "CONFLICT",
-        )?;
-        for f in ["operationId", "eventId", "deviceId"] {
-            uuid(&v[f])?;
-        }
-        number(&v["acceptedAtMillis"])?;
-        sha(&v["recordDigest"])?;
-        ensure(
-            v.get("predecessorTombstoneDigest") == Some(&V::Null),
-            "CONFLICT",
-        )?;
-        found = Some(v);
-    }
-    Ok(found)
+    Ok(lifecycle::chain(root, id, h)?.retired.remove(g))
 }
 fn verified(d: &Dir, id: &str, h: &str, g: &str, a: &V) -> Result<V> {
     let rec = d.json("record.json")?;
@@ -235,7 +215,8 @@ fn validate_scope(a: &V) -> Result<()> {
     uuid(&a["generationId"])?;
     number(&a["length"])?;
     ensure(
-        a.get("predecessorTombstoneDigest") == Some(&V::Null)
+        a.get("predecessorTombstoneDigest")
+            .is_some_and(|v| v.is_null() || sha(v).is_ok())
             && number(&a["expectedRevision"])? % 2 == 0
             && matches!(a["action"].as_str(), Some("publish" | "delete")),
         "CONFLICT",
@@ -269,7 +250,11 @@ fn transaction(root: &Dir, id: &str, op: &str, a: &V, finalize: bool, status: bo
     let stages = root.sub("staging")?;
     let objects = root.sub("objects")?;
     let intent = json!({"libraryId":id,"operationId":op,"scope":a});
-    let dead = fence(root, id, h, g)?;
+    let chain = lifecycle::chain(root, id, h)?;
+    let dead = chain.retired.get(g).cloned();
+    if dead.is_none() {
+        ensure(chain.head == a["predecessorTombstoneDigest"], "CONFLICT")?;
+    }
     let deleting = a["action"] == "delete";
     if dead.is_some() && !deleting {
         return Err(Fault("TOMBSTONED"));
@@ -288,13 +273,11 @@ fn transaction(root: &Dir, id: &str, op: &str, a: &V, finalize: bool, status: bo
     }
     // A second uploader may have chosen a different generation for identical
     // bytes. Acknowledge the winner without publishing a second directory.
-    let mut existing = None;
-    if objects.exists(h)? {
-        for k in objects.sub(h)?.entries()? {
-            ensure(existing.replace(k?).is_none(), "CONFLICT")?;
-        }
-    }
+    let existing = lifecycle::current(root, h, &chain)?;
     if let Some(winner) = existing.as_deref().filter(|x| *x != g) {
+        // Ordinary first uploads deduplicate. Two explicit successors to a
+        // deletion fence must not silently adopt one another's generation.
+        ensure(chain.head.is_null(), "CONFLICT")?;
         ensure(!begun && !finalize && !deleting && rev % 2 == 0, "CONFLICT")?;
         let candidate = stages.sub(op)?;
         verified(&candidate, id, h, g, a)?;
@@ -316,7 +299,11 @@ fn transaction(root: &Dir, id: &str, op: &str, a: &V, finalize: bool, status: bo
         }
         return Ok(result);
     }
-    let published = existing.is_some();
+    let published = if deleting {
+        objects.exists(h)? && objects.sub(h)?.exists(g)?
+    } else {
+        existing.is_some()
+    };
     let completed = j.exists("receipt.json")?;
     if completed || finalize || deleting {
         ensure(begun, "INDETERMINATE")?;
@@ -465,6 +452,16 @@ fn markers(j: &Dir, d: &Dir) -> Result<()> {
     }
     Ok(())
 }
+fn has_files(d: &Dir, depth: u8) -> Result<bool> {
+    ensure(depth < 6, "LIMIT")?;
+    for e in d.entries()? {
+        let k = e?;
+        if d.file(&k).is_ok() || has_files(&d.sub(&k)?, depth + 1)? {
+            return Ok(true);
+        }
+    }
+    Ok(false)
+}
 fn inventory(root: &Dir, id: &str, a: &V) -> Result<V> {
     fields(a, &["cursor", "revision"])?;
     let rev = root.revision()?;
@@ -490,6 +487,11 @@ fn inventory(root: &Dir, id: &str, a: &V) -> Result<V> {
         for e in dir.entries()? {
             let h = e?;
             let hv = json!(h);
+            if ns == "staging" && uuid(&hv).is_ok() && dir.sub(&h)?.entries()?.next().is_none() {
+                // Publishing an event moves the only file out of this directory.
+                // An empty container is not an abandoned transfer.
+                continue;
+            }
             if ns == "staging" || sha(&hv).is_err() {
                 add(
                     format!("{ns}/{h}"),
@@ -502,8 +504,23 @@ fn inventory(root: &Dir, id: &str, a: &V) -> Result<V> {
                 let g = child?;
                 let key = format!("{ns}/{h}/{g}");
                 if ns == "lifecycle" {
+                    if g.starts_with(".pending-") {
+                        add(key, json!({"kind":"leftover"}));
+                        continue;
+                    }
                     let t = sub.json(&g)?;
                     ensure(format!("{}.json", digest(&canonical(&t))) == g, "CONFLICT")?;
+                    let generation = uuid(&t["generationId"])?;
+                    match root.descend(&["sidecars", &h, generation], false) {
+                        Ok(side) if has_files(&side, 0)? => {
+                            add(
+                                format!("sidecars/{h}/{generation}"),
+                                json!({"kind":"leftover","sha256":h,"generationId":generation}),
+                            );
+                        }
+                        Ok(_) | Err(Fault("NOT_FOUND")) => {}
+                        Err(e) => return Err(e),
+                    }
                     add(
                         key,
                         json!({"kind":"lifecycle","sha256":h,"digest":digest(&canonical(&t))}),
@@ -514,13 +531,22 @@ fn inventory(root: &Dir, id: &str, a: &V) -> Result<V> {
                     add(key, json!({"kind":"leftover"}));
                     continue;
                 }
+                if fence(root, id, &h, &g)?.is_some() {
+                    if sub.sub(&g)?.entries()?.next().is_some() {
+                        add(key, json!({"kind":"leftover","sha256":h,"generationId":g}));
+                    }
+                    continue;
+                }
                 let obj = sub.sub(&g)?;
                 let record = obj
                     .json("record.json")
                     .and_then(|r| validate_record(&r, id, &h, &g));
-                let kind = if fence(root, id, &h, &g)?.is_some() {
-                    "tombstoned"
-                } else if !obj.exists("content")? {
+                let chain = lifecycle::chain(root, id, &h)?;
+                ensure(
+                    lifecycle::current(root, &h, &chain)?.as_deref() == Some(g.as_str()),
+                    "CONFLICT",
+                )?;
+                let kind = if !obj.exists("content")? {
                     "missingContent"
                 } else {
                     obj.file("content")?;
@@ -555,13 +581,45 @@ pub fn run(q: &V, r: &mut impl Read, readonly: bool) -> Result<(V, Option<File>)
     if matches!(cmd, "version" | "capabilities") {
         fields(q, &["command", "protocol", "requestId", "args"])?;
         fields(a, &[])?;
+        let mut operations = vec![
+            "version",
+            "capabilities",
+            "status",
+            "hash",
+            "read",
+            "stat",
+            "scan",
+            "list",
+            "event list",
+        ];
+        if !readonly {
+            operations.extend([
+                "init",
+                "stage",
+                "commit",
+                "event append",
+                "delete",
+                "cleanup",
+            ]);
+        }
         return Ok((
-            json!({"version":env!("CARGO_PKG_VERSION"),"buildId":option_env!("DOXA_BUILD").unwrap_or("development"),"arch":std::env::consts::ARCH,"schema":3,"protocol":"1.0","timeMillis":now()?,"readOnly":readonly,"maxHeader":MAX,"operations":["version","capabilities","init","stage","commit","status","hash","read","stat","scan","list"]}),
+            json!({"version":env!("CARGO_PKG_VERSION"),"buildId":option_env!("DOXA_BUILD").unwrap_or("development"),"arch":std::env::consts::ARCH,"schema":3,"protocol":"1.0","timeMillis":now()?,"readOnly":readonly,"maxHeader":MAX,"operations":operations}),
             None,
         ));
     }
-    let mutation = matches!(cmd, "init" | "stage" | "commit");
-    ensure(!mutation || !readonly, "READ_ONLY")?;
+    let mutation = matches!(
+        cmd,
+        "init" | "stage" | "commit" | "event append" | "delete" | "cleanup"
+    );
+    if readonly {
+        ensure(
+            matches!(
+                cmd,
+                "stat" | "hash" | "scan" | "list" | "read" | "event list" | "status"
+            ),
+            "READ_ONLY",
+        )?;
+    }
     let mut allowed = vec![
         "protocol",
         "requestId",
@@ -588,18 +646,36 @@ pub fn run(q: &V, r: &mut impl Read, readonly: bool) -> Result<(V, Option<File>)
     let _lock = if cmd == "stage" {
         None
     } else {
-        Some(root.lock(cmd == "commit")?)
+        Some(root.lock(mutation)?)
     };
     let rev = root.revision()?;
     let mut raw = None;
     let value = match cmd {
         "stat" | "init" => {
             fields(a, &[])?;
-            json!({"libraryId":id,"revision":rev})
+            json!({"libraryId":id,"revision":rev,"rootId":root.identity()?})
         }
         "stage" => {
             ensure(rev % 2 == 0, "BUSY")?;
             stage(&root, op, a, r)?
+        }
+        "event list" => {
+            ensure(rev % 2 == 0, "BUSY")?;
+            events::list(&root, id, a)?
+        }
+        "event append" => events::append(&root, id, op, a, cmd)?,
+        "delete" | "cleanup" => lifecycle::destructive(&root, id, op, a, cmd)?,
+        "commit" if a.get("position").is_some() => {
+            ensure(rev % 2 == 0, "BUSY")?;
+            events::position(&root, id, a)?
+        }
+        "commit" | "status" if a["scope"]["action"] == "append" => {
+            events::append(&root, id, op, a, cmd)?
+        }
+        "commit" | "status"
+            if a["scope"].get("files").is_some() || a.get("manifestDigest").is_some() =>
+        {
+            lifecycle::destructive(&root, id, op, a, cmd)?
         }
         "commit" | "status" => {
             fields(a, &["scope", "finalizeOnly"])?;
@@ -613,22 +689,27 @@ pub fn run(q: &V, r: &mut impl Read, readonly: bool) -> Result<(V, Option<File>)
         "list" | "scan" => inventory(&root, id, a)?,
         "hash" | "read" => {
             ensure(rev % 2 == 0, "BUSY")?;
-            let k = part(&a["kind"])?;
-            let d = if cmd == "hash" && a.get("stageId").is_some() {
-                fields(a, &["stageId", "kind"])?;
-                root.sub("staging")?.sub(uuid(&a["stageId"])?)?
+            let mut f = if matches!(a["kind"].as_str(), Some("segment" | "position")) {
+                events::read(&root, id, a)?
             } else {
-                fields(a, &["sha256", "generationId", "kind"])?;
-                let h = sha(&a["sha256"])?;
-                let g = uuid(&a["generationId"])?;
-                ensure(fence(&root, id, h, g)?.is_none(), "TOMBSTONED")?;
-                let parent = root.sub("objects")?.sub(h)?;
-                for e in parent.entries()? {
-                    ensure(e? == g, "CONFLICT")?;
-                }
-                parent.sub(g)?
+                let k = part(&a["kind"])?;
+                let d = if cmd == "hash" && a.get("stageId").is_some() {
+                    fields(a, &["stageId", "kind"])?;
+                    root.sub("staging")?.sub(uuid(&a["stageId"])?)?
+                } else {
+                    fields(a, &["sha256", "generationId", "kind"])?;
+                    let h = sha(&a["sha256"])?;
+                    let g = uuid(&a["generationId"])?;
+                    ensure(fence(&root, id, h, g)?.is_none(), "TOMBSTONED")?;
+                    let c = lifecycle::chain(&root, id, h)?;
+                    ensure(
+                        lifecycle::current(&root, h, &c)?.as_deref() == Some(g),
+                        "CONFLICT",
+                    )?;
+                    root.descend(&["objects", h, g], false)?
+                };
+                d.file(k)?
             };
-            let mut f = d.file(k)?;
             let (h, n) = transfer(&f, io::sink())?;
             if cmd == "read" {
                 use std::io::Seek;
