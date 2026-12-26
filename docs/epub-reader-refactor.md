@@ -1,5 +1,9 @@
 # Doxa EPUB reader host refactoring guide
 
+## Rolling Curl on dark paper
+
+Both the Android shader and the strip renderer now shade the bend and cast shadows with black. The dark-paper strength and curl geometry are unchanged. RollingViewportTest checks for white light leaking onto black and green pages at four drag positions. On Pixel 8 Pro Test, the previous Libre Debug build failed all four cases (#2597). After upgrade (#2598), forward, backward, mirrored backward and spread drags passed along with both CurlAdapterParityTest comparisons (#2599).
+
 ## Overview bookmarks and return navigation (validation pending)
 
 - Space visible ribbons and return previews by their rendered widths plus 2 dp. Split overlapping tap regions at the midpoint. A hidden return leaves the bookmark slot available.

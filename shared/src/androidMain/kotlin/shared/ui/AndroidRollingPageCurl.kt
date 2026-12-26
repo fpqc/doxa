@@ -89,7 +89,7 @@ uniform shader page;
 uniform shader poses;
 uniform float2 viewport;
 uniform float4 geometry; // pose row, spine, fold column, fold x
-uniform float4 style;    // front, mirrored, shadow strength, ink
+uniform float4 style;    // front, mirrored, shadow strength, dark paper
 
 float2 projectColumn(float index) {
     float3 raw = poses.eval(float2(index + 0.5, geometry.x)).rgb;
@@ -151,7 +151,7 @@ half4 main(float2 p) {
         }
     }
     half4 color = page.eval(p) * half(coverage);
-    return mix(color, half4(half3(style.w), 1.0), half(shade * style.z));
+    return mix(color, half4(0.0, 0.0, 0.0, 1.0), half(shade * style.z));
 }
 """
 

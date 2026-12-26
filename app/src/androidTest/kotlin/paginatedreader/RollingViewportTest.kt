@@ -59,9 +59,9 @@ class RollingViewportTest {
                 ui.waitForIdle()
                 val image = viewport.captureToImage().toPixelMap()
                 val row = image.height / 2
-                // Both pages have zero red. Even a shadow over the pager leaves red exposed.
-                val exposed = (1 until image.width - 1).count { image[it, row].red > .4f }
-                assertTrue("Exposed $exposed of ${image.width} columns at offset ${state.currentPageOffsetFraction}", exposed <= 1)
+                // Neither page contains red. A white shadow or exposed pager adds red.
+                val exposed = (1 until image.width - 1).count { image[it, row].red > 2f / 255f }
+                assertTrue("Unexpected red in $exposed of ${image.width} columns at offset ${state.currentPageOffsetFraction}", exposed <= 1)
             }
             assertTrue(state.currentPage != state.settledPage)
         } finally {

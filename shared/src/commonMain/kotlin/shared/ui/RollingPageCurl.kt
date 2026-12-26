@@ -89,7 +89,7 @@ fun Modifier.rollingPageCurl(
         }
 
         val strength = minOf(1f, progress * 16f, (1f - progress) * 16f)
-        val shade = if (darkPaper) Color.White else Color.Black
+        val shade = Color.Black
         fun shadow(edge: Float, extent: Float) {
             val a = screen(edge)
             val b = screen(edge + extent)
