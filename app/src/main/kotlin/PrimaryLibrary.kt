@@ -371,7 +371,7 @@ internal class PrimaryLibrary(
             catch(e:IntegrityFailure) { problems.add(r.name+" · "+e.reason) }
         }
         check(remote.cleanRevision()==data.revision)
-        ui.message="Verified "+data.books.size+" books. "+problems.size+" issues.\n"+problems.take(12).joinToString("\n")
+        ui.message="Verified "+data.books.size+(if(data.books.size==1) " book. " else " books. ")+problems.size+" issues.\n"+problems.take(12).joinToString("\n")
     }
     private var last=0L
     private fun progress(title:String,phase:String,count:Long,total:Long) {
@@ -652,7 +652,8 @@ internal class PrimaryLibrary(
         check(db?.uriString==row.uriString && db?.sourceFolderUri==null && row.getUri()?.scheme=="file")
         val path=File(requireNotNull(row.getUri()?.path))
         val dir=File(context.filesDir,"books").canonicalFile
-        check(path.parentFile==dir && path.canonicalFile==path && path.isFile)
+        if(path.parentFile!=dir || path.canonicalFile!=path || !path.isFile)
+            throw SetupFailure("Original kept. Only downloads managed by Doxa can be removed.")
         check(hash(row)==(r.scope.bookHash to r.length))
         return path
     }

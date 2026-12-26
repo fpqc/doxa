@@ -140,7 +140,7 @@ class RemoteSetupTest {
                     val content = books.resolve("objects/${bytes.sha()}/$g/content")
                     assertArrayEquals(bytes, content.readBytes())
                     content.writeBytes(ByteArray(bytes.size))
-                    assertThrows(IllegalArgumentException::class.java) {
+                    assertThrows(IntegrityFailure::class.java) {
                         provider.request(Command.READ, buildJsonObject {
                             put("sha256", bytes.sha()); put("generationId", g); put("kind", "content")
                         }, output = ByteArrayOutputStream())
@@ -342,6 +342,203 @@ class RemoteSetupTest {
         assertEquals(Publication.LOCAL_ONLY,provider.publishCatalog(base.copy(problems=mapOf(hash to "Incomplete"))))
     }
 
+    private fun sftp(host: Host) = SftpProvider(host, ConnectionState(binding,Mode.SFTP,sftpWarningAccepted=true))
+    private val testBytes = "fixture".toByteArray()
+    private fun record(parent: String? = null) = EntryRecord.create(
+        BookGeneration(binding.libraryId,testBytes.sha(),kotlin.uuid.Uuid.generateV7().toString()),
+        testBytes.size.toLong(),"fixture.epub","EPUB",buildJsonObject {},1,predecessor=parent)
+
+    @Test fun lostPublicationCanOnlyBeFinalizedWithEvidence() {
+        for (afterRename in listOf(false,true)) {
+            val disk = Fixture()
+            val first = sftp(object : Host by disk {
+                override fun rename(from: String, to: String) {
+                    if (to.startsWith("/books/objects/")) {
+                        if (afterRename) disk.rename(from,to)
+                        throw IOException("disconnect")
+                    }
+                    disk.rename(from,to)
+                }
+            })
+            val op = id()
+            lateinit var intent: JsonObject
+            val book = record()
+            assertThrows(IOException::class.java) {
+                first.publish(book,op,null,testBytes::inputStream) { intent=it }
+            }
+            val peer = sftp(disk)
+            assertThrows(SetupFailure::class.java) { peer.discover(rebuild=true) }
+            val final = JsonObject(intent+("finalizeOnly" to JsonPrimitive(true)))
+            if (afterRename) {
+                repeat(2) { assertEquals("complete",peer.request(Command.COMMIT,final,op).text("state")) }
+                peer.verify(book)
+                assertEquals(2L,peer.cleanRevision())
+            } else {
+                assertThrows(IllegalArgumentException::class.java) { peer.request(Command.COMMIT,final,op) }
+                assertEquals(1L,peer.request(Command.STAT).long("revision"))
+            }
+        }
+    }
+
+    @Test fun staleDeleteAndLatePositionsCannotReachTheNextGeneration() {
+        val disk = Fixture()
+        var replace = false
+        val client = sftp(object : Host by disk { override val atomicReplace get() = replace })
+        val peer = sftp(disk)
+        val book = record()
+        val key = book.scope
+        val device = id()
+        client.publish(book,id(),null,testBytes::inputStream) {}
+        val plan = client.prepareRemoval(book,id(),null,1)
+        fun position(seq:Int) = buildJsonObject {
+            put("previousSequence",seq-1)
+            putJsonObject("position") {
+                put("schema",3); put("generationId",key.generationId); put("libraryId",key.libraryId)
+                put("bookHash",key.bookHash); put("format","EPUB"); put("deviceId",device)
+                put("sequence",seq); put("updatedAtMillis",seq)
+                putJsonObject("locator") { put("offset",seq) }
+            }
+        }
+        peer.request(Command.COMMIT,position(1),id())
+        assertThrows(SetupFailure::class.java) { client.request(Command.COMMIT,position(2),id()) }
+        assertEquals(1L,client.positions(key).single().long("sequence"))
+        replace=true
+        client.request(Command.COMMIT,position(2),id())
+        assertEquals(2L,client.cleanRevision())
+        assertThrows(IllegalArgumentException::class.java) { client.removeConfirmed(plan,plan.digest) }
+        client.verify(book)
+        val current = client.prepareRemoval(book,id(),null,2)
+        assertEquals("complete",client.removeConfirmed(current,current.digest))
+        val late = "/books/sidecars/${key.bookHash}/${key.generationId}/$device/position.json"
+        disk.put(late,position(3).getValue("position").canonical().inputStream())
+        val successor = record(current.scope.getValue("tombstone").canonical().sha())
+        peer.publish(successor,id(),null,testBytes::inputStream) {}
+        assertTrue(peer.positions(successor.scope).isEmpty())
+        val scan = peer.discover(rebuild=true).inventory
+        assertEquals(successor,scan.books.getValue(key.bookHash))
+        assertTrue("Leftover files" in scan.problems.values)
+        assertNotNull(disk.stat(late))
+        assertTrue(runCatching { client.request(Command.COMMIT,position(3),id()) }.isFailure)
+    }
+
+    @Test fun independentStreamExperimentRequiresHeadRecheckEvenOnCleanRevision() {
+        val disk = Fixture()
+        val phone = sftp(disk)
+        val tablet = sftp(disk)
+        val r = record()
+        val k = r.scope
+        phone.publish(r,id(),null,testBytes::inputStream) {}
+        val baseline = phone.cleanRevision()
+        val clock = EventClock(1800000000000,0)
+        val writers = List(2) { EventWriter(k,id(),true) }
+        val highlight = kotlin.uuid.Uuid.generateV7().toString()
+        val facts = mutableSetOf<LibraryEvent>()
+        // Candidate only. Publish one device's immutable segments without advancing revision.
+        fun write(writer: EventWriter, count:Int) {
+            val stream = StreamState(k,writer.device)
+            val events = List(count) { i ->
+                val kind = when {
+                    i==0 && writer==writers[0] -> "highlight"
+                    i==1 -> "note"
+                    else -> "bookmark"
+                }
+                val version = kotlin.uuid.Uuid.generateV7().toString()
+                val item = if(kind=="bookmark") kotlin.uuid.Uuid.generateV7().toString() else highlight
+                val payload=buildJsonObject {
+                    if(kind=="note") {
+                        put("versionId",version); put("text",writer.device); putJsonArray("supersedes") {}
+                    } else {
+                        put("action","create"); putJsonObject("fields") { putJsonObject("locator") { put("offset",i) } }
+                    }
+                }
+                writer.draft(clock,i+1L,kind,item,null,payload,version)!!
+            }
+            facts.addAll(events)
+            val folder = "/books/sidecars/${k.bookHash}/${k.generationId}/${writer.device}"
+            while (stream.sequence < count) {
+                phone.confirmRecord(r)
+                val batch = stream.next(events.drop(stream.sequence.toInt()))
+                val info = stream.accept(batch)
+                val sub = if(info.text("kind")=="sealed") "sealed" else "tails/"+info.long("ordinal")
+                val target = "$folder/$sub/"+info.text("name")
+                var path = ""
+                for(part in target.substringBeforeLast('/').drop(1).split('/')) {
+                    path+="/$part"
+                    if(disk.stat(path)==null) disk.mkdir(path)
+                }
+                val temp = "/books/staging/"+id()
+                disk.put(temp,batch.canonical().inputStream())
+                disk.rename(temp,target)
+                phone.confirmRecord(r)
+            }
+        }
+        write(writers.first(),513)
+        val initial = tablet.listSegments(k)
+        val stale = tablet.pull(k)
+        write(writers.last(),2)
+        assertEquals(baseline,phone.cleanRevision())
+        assertNotEquals(initial,tablet.listSegments(k))
+        val replay = phone.pull(k)
+        assertEquals(facts,replay.history().facts.toSet())
+        val caughtUp = tablet.pull(k,stale)
+        assertEquals(replay,caughtUp)
+        assertEquals(caughtUp,tablet.pull(k,caughtUp))
+        assertTrue(caughtUp.history().project().notes.getValue(highlight).conflict)
+        assertTrue(replay.segments.any { it.text("kind")=="sealed" })
+        // A batch containing metadata still goes through the production revision protocol.
+        val author = EventWriter(k,id(),true)
+        val change = author.draft(clock,1,"metadata",kotlin.uuid.Uuid.generateV7().toString(),null,
+            buildJsonObject { put("origin","user"); putJsonObject("fields") { put("title","New") } })!!
+        val mark = author.draft(clock,2,"bookmark",kotlin.uuid.Uuid.generateV7().toString(),null,
+            buildJsonObject { put("action","create"); putJsonObject("fields") { putJsonObject("locator") { put("offset",1) } } })!!
+        phone.push(replay,author.device,listOf(change,mark)) { _,_ -> }
+        assertEquals(baseline+2,tablet.cleanRevision())
+        assertEquals("New",tablet.pull(k,caughtUp).history().project().metadata.text("title"))
+    }
+
+    @Test fun helperRejectsUnsafeParentsAndInterruptedInstalls() {
+        for (foreign in listOf(true,false)) {
+            val disk = Fixture()
+            val parent = disk.home + "/.local"
+            disk.mkdir(parent)
+            val host = object: Host by disk {
+                override fun stat(path:String) = disk.stat(path)?.let {
+                    when {
+                        path!=parent -> it
+                        foreign -> it.copy(uid=500)
+                        else -> it.copy(mode=511)
+                    }
+                }
+            }
+            val setup = RemoteSetup(host,bundle(),binding,null,TransferQueue())
+            val issue = assertThrows(SetupFailure::class.java) { setup.propose(Mode.SHELL) }
+            assertTrue(issue.reason.contains(if(foreign) "owner" else "permissions"))
+            assertTrue(disk.list(parent).isEmpty())
+        }
+        val disk = Fixture()
+        val broken = object: Host by disk {
+            override fun rename(from:String,to:String) {
+                if (from.contains("/.stage-")) throw IOException("lost install")
+                disk.rename(from,to)
+            }
+        }
+        val first = RemoteSetup(broken,bundle(),binding,null,TransferQueue())
+        assertThrows(IOException::class.java) { first.accept(first.propose(Mode.SHELL)) }
+        assertEquals(listOf("uname -m"),disk.commands)
+        val retry = RemoteSetup(disk,bundle(),binding,null,TransferQueue())
+        val approved = retry.propose(Mode.SHELL)
+        assertEquals(Approval.INSTALL,approved.action)
+        val state = retry.accept(approved).use { it.state }
+        val denied = object: Host by disk {
+            override fun remove(path:String,directory:Boolean) { throw IOException("lost uninstall") }
+        }
+        val remove = RemoteSetup(denied,bundle(),binding,state,TransferQueue())
+        assertThrows(IOException::class.java) { remove.uninstall(remove.removal(state.installed.single())) }
+        assertNotNull(disk.stat(disk.home+"/"+state.installed.single().path))
+        assertEquals(binding.libraryId,disk.inspect(binding.root))
+    }
+
+
     private inner class Fixture(val restricted: Boolean = false) : Host {
         private val root = temp.newFolder()
         private val permissions = mutableMapOf<String, Int>()
@@ -366,7 +563,7 @@ class RemoteSetupTest {
         override fun mkdir(path: String) { check(file(path).mkdir()) }
         override fun rename(from: String, to: String) { check(file(from).renameTo(file(to))) }
         override fun put(path: String, body: InputStream, append: Boolean) {
-            file(path).outputStream().use { body.copyTo(it) }
+            FileOutputStream(file(path), append).use { body.copyTo(it) }
         }
         override fun remove(path: String, directory: Boolean) { check(file(path).delete()) }
         override fun close() {}

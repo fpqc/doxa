@@ -101,7 +101,7 @@ internal class LibrarySftp(
     }
 
     fun cancelRequest() {
-        remote.cancel()
+        remote.cancelProposal()
         setup = false
     }
 

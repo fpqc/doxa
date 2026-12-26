@@ -166,7 +166,8 @@ internal class Shell(private val host:Host,private val artifact:Artifact,private
             val result=r.getValue("result").jsonObject
             if(output==null) require(stream.read()==-1)
             else {
-                if (args["kind"] == JsonPrimitive("content")) require(result["sha256"] == args["sha256"])
+                if (args["kind"] == JsonPrimitive("content") && result["sha256"] != args["sha256"])
+                    throw IntegrityFailure("Digest mismatch")
                 stream.checked(output,result.long("length"),result.text("sha256"))
             }
             result

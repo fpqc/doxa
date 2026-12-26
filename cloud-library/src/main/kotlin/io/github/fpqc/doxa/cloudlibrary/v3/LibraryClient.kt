@@ -206,13 +206,18 @@ fun RemoteProvider.verify(record:EntryRecord, destination:OutputStream?=null, re
     val stream=destination!=null || readBack || state.mode==Mode.SFTP
     val digest=MessageDigest.getInstance("SHA-256")
     var count=0L
-    val info=if(!stream) request(Command.HASH,args) else request(Command.READ,args,output=object:OutputStream(){
-        override fun write(b:Int)=write(byteArrayOf(b.toByte()),0,1)
-        override fun write(b:ByteArray,off:Int,len:Int) {
-            if(len>record.length-count) throw IntegrityFailure("Length mismatch")
-            digest.update(b,off,len);destination?.write(b,off,len);count+=len;progress(count)
-        }
-    })
+    val info=try {
+        if(!stream) request(Command.HASH,args) else request(Command.READ,args,output=object:OutputStream(){
+            override fun write(b:Int)=write(byteArrayOf(b.toByte()),0,1)
+            override fun write(b:ByteArray,off:Int,len:Int) {
+                if(len>record.length-count) throw IntegrityFailure("Length mismatch")
+                digest.update(b,off,len);destination?.write(b,off,len);count+=len;progress(count)
+            }
+        })
+    } catch (failure: IntegrityFailure) {
+        if (count > 0 && count != record.length) throw IntegrityFailure("Length mismatch")
+        throw failure
+    }
     if(info.long("length")!=record.length || stream && count!=record.length) throw IntegrityFailure("Length mismatch")
     if(info.text("sha256")!=key.bookHash || stream && digest.digest().hex()!=key.bookHash)
         throw IntegrityFailure("Digest mismatch")
@@ -275,5 +280,9 @@ fun RemoteProvider.removeConfirmed(plan:Removal,confirmation:String):String {
         put("confirmation",confirmation)
     },plan.op)
     require(result.text("scopeDigest")==confirmation)
-    return result.text("state")
+    // The helper calls a completed delete "tombstoned". A failed unlink has its own outcome.
+    return when (val state = result.text("state")) {
+        "tombstoned" -> "complete"
+        else -> state
+    }
 }

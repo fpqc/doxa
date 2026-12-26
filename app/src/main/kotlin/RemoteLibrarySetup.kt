@@ -39,14 +39,14 @@ internal class RemoteLibrarySetup(context: Context, scope: CoroutineScope, conne
         }
     }
 
-    fun cancel() {
+    fun cancelProposal() {
         proposal = null
         session?.close()
         session = null
     }
 
     suspend fun prepare(client: SftpLibrary, mode: Mode, id: String, removal: ArtifactRecord?) {
-        cancel()
+        cancelProposal()
         withContext(Dispatchers.IO) {
             val setup = client.prepareRemote(bundle, queue, state, state?.binding?.libraryId ?:
                 if (mode == Mode.RESTRICTED) id else UUID.randomUUID().toString())
@@ -75,13 +75,13 @@ internal class RemoteLibrarySetup(context: Context, scope: CoroutineScope, conne
             next = null
         } finally {
             next?.close()
-            cancel()
+            cancelProposal()
         }
     }
 
     suspend fun forget() = withContext(Dispatchers.IO) {
         check(queue.snapshot().isEmpty())
-        cancel()
+        cancelProposal()
         provider?.close()
         provider = null
         save("binding", null)

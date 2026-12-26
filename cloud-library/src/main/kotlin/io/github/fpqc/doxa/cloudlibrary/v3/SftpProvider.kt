@@ -114,6 +114,17 @@ internal class SftpProvider(host: Host, state: ConnectionState) : BoundProvider(
         return host.list(path)
     }
 
+    // Deletion leaves empty folders. Only actual late files need a leftover diagnostic.
+    private fun hasRetiredFiles(path: String, depth: Int = 0): Boolean {
+        require(depth < 6)
+        return children(path).any { name ->
+            require(name.matches(Regex("[a-z0-9.-]{1,128}")) && name != "." && name != "..")
+            val child = "$path/$name"
+            val entry = requireNotNull(host.stat(child))
+            entry.regular || hasRetiredFiles(child, depth + 1)
+        }
+    }
+
     private class Chain(val removed: Set<String>, val head: JsonElement, val active: String?)
 
     private fun chain(hash: String): Chain {
@@ -179,6 +190,13 @@ internal class SftpProvider(host: Host, state: ConnectionState) : BoundProvider(
                 if(e.reason!="Library conflict") throw e
                 add("conflict/$hash",buildJsonObject { put("kind","conflict");put("sha256",hash) })
                 continue
+            }
+            if (hash in sidecars) for (generation in chain.removed) {
+                require(uuidName.matches(generation))
+                if (hasRetiredFiles("$root/sidecars/$hash/$generation"))
+                    add("sidecars/$hash/$generation",buildJsonObject {
+                        put("kind","leftover"); put("sha256",hash); put("generationId",generation)
+                    })
             }
             for (name in children("$root/lifecycle/$hash")) {
                 if (name.startsWith(".pending-")) continue
@@ -705,8 +723,8 @@ internal class SftpProvider(host: Host, state: ConnectionState) : BoundProvider(
                     "$root/objects/$h/$g"
                 }
                 transfer("$path/" + part(args), output).also {
-                    if (command == Command.READ && args.text("kind") == "content")
-                        require(it["sha256"] == args["sha256"])
+                    if (command == Command.READ && args.text("kind") == "content" && it["sha256"] != args["sha256"])
+                        throw IntegrityFailure("Digest mismatch")
                 }
             }
             else -> throw SetupFailure("This operation needs the v3 client projection and publication checks.")
