@@ -2484,7 +2484,7 @@ open class MainViewModel(application: Application) : AndroidViewModel(applicatio
                     Timber.tag("ReaderRestore").i("Restored reader session for ${item.bookId} (${item.type}).")
                 }
                 item.type in EPUB_READER_FILE_TYPES -> {
-                    val resume = SourceResume.read(item)
+                    val resume = io.github.fpqc.doxa.tts.TaskRemovalResume.take(appContext, item) ?: SourceResume.read(item)
 
                     _internalState.update { state ->
                         if (state.selectedBookId != null || state.selectedPdfUri != null || state.selectedEpubUri != null) {
@@ -8093,7 +8093,8 @@ open class MainViewModel(application: Application) : AndroidViewModel(applicatio
                     val recentItem = bookStore.getFileByBookId(bookId)
                     Timber.tag("FileOpenPerf")
                         .d("[$bookId] Branch: ${type.name} | elapsed=${System.currentTimeMillis() - openBookStartTime}ms")
-                    val resume = SourceResume.read(recentItem).takeIf { initialLocatorOverride == null }
+                    val fromSpeech = io.github.fpqc.doxa.tts.TaskRemovalResume.take(appContext, recentItem)
+                    val resume = (fromSpeech ?: SourceResume.read(recentItem)).takeIf { initialLocatorOverride == null }
                     val locator = initialLocatorOverride ?: resume?.locator
                     val cfi = initialCfiOverride ?: resume?.cfi
                     logCloudSyncTrace {

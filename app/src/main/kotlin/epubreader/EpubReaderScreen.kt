@@ -215,7 +215,6 @@ import io.github.fpqc.doxa.tts.readerTtsOverlayAlignmentBias
 import io.github.fpqc.doxa.tts.saveReaderTtsOverlaySize
 import io.github.fpqc.doxa.shared.reader.ReaderJumpHistory
 import io.github.fpqc.doxa.shared.reader.SharedMediaOverlayProjection
-import io.github.fpqc.doxa.shared.ui.SharedMobileEpubMediaOverlayBar
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.CoroutineStart
 import kotlinx.coroutines.Dispatchers
@@ -1245,6 +1244,11 @@ internal fun EpubReaderHost(
     }
 
     val followsSpeech = speechView.follows(syncSpeechOnTurn)
+    androidx.compose.runtime.LaunchedEffect(bookId, followsSpeech, ttsState.bookId, ttsState.playbackSource) {
+        if (isActiveReaderTtsForCurrentBook()) {
+            io.github.fpqc.doxa.tts.TaskRemovalResume.detachedBook = if (followsSpeech) null else bookId
+        }
+    }
     fun manualBrowse() {
         if (!pageOverviewOpen) historyVisit.dismiss()
         browseAway()
@@ -4826,52 +4830,4 @@ private fun PagerPageEffect(
     block: suspend CoroutineScope.() -> Unit
 ) {
     LaunchedEffect(pager.currentPage, *keys, block = block)
-}
-
-@Composable
-private fun EpubNarrationBar(
-    mediaOverlaySession: io.github.fpqc.doxa.shared.reader.SharedMediaOverlaySession?,
-    mediaOverlayPlaybackState: io.github.fpqc.doxa.shared.reader.SharedMediaOverlayPlaybackState,
-    narrator: String?,
-    showBars: Boolean,
-    reduceMotion: Boolean,
-    modifier: Modifier,
-) {
-    val session = mediaOverlaySession ?: return
-    val mediaOverlayClipCount = session.clipCount
-    val mediaOverlayClipIndex = mediaOverlayPlaybackState.clipIndex
-    val mediaOverlayBarSubtitle = listOfNotNull(
-        mediaOverlayPlaybackState.narrator?.takeIf { it.isNotBlank() },
-        if (mediaOverlayClipCount > 0) "${mediaOverlayClipIndex + 1} / $mediaOverlayClipCount" else null
-    ).joinToString(" · ")
-    AnimatedVisibility(
-        visible = mediaOverlayPlaybackState.hasBook && showBars,
-        enter = if (reduceMotion) {
-            androidx.compose.animation.EnterTransition.None
-        } else {
-            slideInVertically(animationSpec = tween(200)) { it } + fadeIn(animationSpec = tween(200))
-        },
-        exit = if (reduceMotion) {
-            androidx.compose.animation.ExitTransition.None
-        } else {
-            slideOutVertically(animationSpec = tween(200)) { it } + fadeOut(animationSpec = tween(200))
-        },
-        modifier = modifier
-    ) {
-        SharedMobileEpubMediaOverlayBar(
-            title = narrator?.takeIf { it.isNotBlank() } ?: stringResource(R.string.media_overlay_title),
-            subtitle = mediaOverlayBarSubtitle,
-            isPlaying = mediaOverlayPlaybackState.isPlaying,
-            isLoading = mediaOverlayPlaybackState.isLoading,
-            speed = mediaOverlayPlaybackState.speed,
-            canSkipPrevious = mediaOverlayClipIndex > 0,
-            canSkipNext = mediaOverlayClipCount > 0 && mediaOverlayClipIndex < mediaOverlayClipCount - 1,
-            onTogglePlayPause = { session.togglePlayPause() },
-            onPreviousClip = { session.previousClip() },
-            onNextClip = { session.nextClip() },
-            onSpeedSelected = { session.setSpeed(it) },
-            onStop = { session.stop() },
-            modifier = Modifier.fillMaxWidth()
-        )
-    }
 }
