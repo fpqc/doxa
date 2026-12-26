@@ -1,0 +1,175 @@
+package io.github.fpqc.doxa.cloudlibrary.v3
+
+import com.jcraft.jsch.*
+import kotlinx.serialization.json.*
+import java.io.*
+import java.security.MessageDigest
+import java.util.UUID
+
+internal data class Entry(val uid:Int,val mode:Int,val size:Long,val directory:Boolean,val regular:Boolean)
+
+internal interface Host : Closeable {
+    val atomicReplace: Boolean get() = false
+    val home:String
+    fun stat(path:String): Entry?
+    fun list(path:String): List<String>
+    fun mkdir(path:String)
+    fun chmod(path:String,mode:Int)
+    fun put(path:String,body:InputStream,append:Boolean=false)
+    fun get(path:String): InputStream
+    fun rename(from:String,to:String)
+    fun remove(path:String,directory:Boolean)
+    fun <T> execute(command:String, request:InputStream, consume:(InputStream)->T):T
+}
+
+// User data goes only through SFTP operations or framed stdin.
+internal class JschHost(private val session:Session): Host {
+    private val sftp = lazy {
+        (session.openChannel("sftp") as ChannelSftp).apply {
+            setLocalWindowSizeMax(16*1024*1024)
+            bulkRequests=256
+            connect(20_000)
+        }
+    }
+    private val channel get()=sftp.value
+    override val atomicReplace get() = channel.getExtension("posix-rename@openssh.com") == "1"
+    override val home get()=channel.home
+    override fun stat(path:String)=try {
+        val a=channel.lstat(path)
+        val type=a.permissions and 0xf000
+        require(!a.isLink && type in listOf(0x4000,0x8000))
+        Entry(a.uId,a.permissions and 4095,a.size,a.isDir,type==0x8000)
+    } catch(e:SftpException){
+        if(e.id!=ChannelSftp.SSH_FX_NO_SUCH_FILE) throw e
+        null
+    }
+    override fun list(path:String)=channel.ls(path).map { it.filename }.filterNot { it=="."||it==".." }
+    override fun mkdir(path:String)=channel.mkdir(path)
+    override fun chmod(path:String,mode:Int)=channel.chmod(mode,path)
+    override fun put(path:String,body:InputStream,append:Boolean){
+        channel.put(body,path,if(append) ChannelSftp.APPEND else ChannelSftp.OVERWRITE)
+    }
+    override fun get(path:String):InputStream=channel.get(path)
+    override fun rename(from:String,to:String)=channel.rename(from,to)
+    override fun remove(path:String,directory:Boolean){
+        if(directory) channel.rmdir(path) else channel.rm(path)
+    }
+    override fun <T> execute(command:String,request:InputStream,consume:(InputStream)->T):T {
+        val exec=session.openChannel("exec") as ChannelExec
+        try{
+            exec.setCommand(command)
+            exec.setPty(false)
+            exec.setInputStream(request,true)
+            val stream=exec.inputStream
+            exec.connect(20_000)
+            val result=stream.use(consume)
+            val until=System.nanoTime()+5_000_000_000L
+            while(!exec.isClosed&&System.nanoTime()<until) Thread.sleep(10)
+            if(!exec.isClosed||exec.exitStatus!=0) throw SetupFailure("Remote command did not complete")
+            return result
+        }finally{exec.disconnect()}
+    }
+    override fun close()=session.disconnect()
+}
+
+internal fun safePath(path:String):String {
+    require(path.startsWith('/')&&path.encodeToByteArray().size<=4096)
+    require(path.drop(1).split('/').all { it.isNotEmpty()&&it!="."&&it!=".." })
+    require(path.none { it.isISOControl()||it in "*?\\" })
+    return path
+}
+internal fun Host.checkDirectory(path:String){
+    var part=""
+    safePath(path).drop(1).split('/').forEach {
+        part+="/$it"
+        require(stat(part)?.directory==true)
+    }
+}
+
+internal fun JsonElement.canonical():ByteArray {
+    fun emit(v:JsonElement):String=when(v){
+        is JsonObject -> v.keys.sorted().joinToString(",", "{","}") { JsonPrimitive(it).toString()+":"+emit(v.getValue(it)) }
+        is JsonArray -> v.joinToString(",","[","]") { emit(it) }
+        is JsonPrimitive -> v.toString().also {
+            require(v.isString||it in setOf("null","true","false")||
+                (v.longOrNull?.let { n->n in -9007199254740991L..9007199254740991L&&n.toString()==it }==true))
+        }
+    }
+    return emit(this).encodeToByteArray(throwOnInvalidSequence=true)
+}
+internal fun decode(bytes:ByteArray):JsonObject {
+    var quoted=false
+    var escape=false
+    var depth=0
+    val text=bytes.decodeToString(throwOnInvalidSequence=true)
+    for(c in text) when {
+        escape->escape=false
+        quoted&&c=='\\'->escape=true
+        c=='"'->quoted=!quoted
+        !quoted&&(c=='{'||c=='[')->require(++depth<=32)
+        !quoted&&(c=='}'||c==']')->require(--depth>=0)
+    }
+    val value=Json.parseToJsonElement(text).jsonObject
+    require(value.canonical().contentEquals(bytes))
+    return value
+}
+internal fun InputStream.frame():JsonObject {
+    val input=DataInputStream(this)
+    val size=input.readInt()
+    require(size in 1..65536)
+    return decode(ByteArray(size).also(input::readFully))
+}
+internal fun InputStream.checked(out:OutputStream,length:Long,expected:String){
+    require(length>=0&&hashName.matches(expected))
+    val hash=MessageDigest.getInstance("SHA-256")
+    var left=length
+    val b=ByteArray(65536)
+    while(left>0){
+        val n=read(b,0,minOf(left,b.size.toLong()).toInt())
+        if(n<0) throw EOFException()
+        hash.update(b,0,n)
+        out.write(b,0,n)
+        left-=n
+    }
+    require(read()==-1&&hash.digest().hex()==expected)
+}
+
+internal class Shell(private val host:Host,private val artifact:Artifact,private val forced:Boolean) {
+    private val launcher="./"+artifact.path
+    fun bootstrap()=host.execute("$launcher --version",byteArrayOf().inputStream()){
+        val reply=it.frame()
+        require(it.read()==-1&&reply["ok"]==JsonPrimitive(true))
+        reply.getValue("result").jsonObject
+    }
+    fun call(command:String,args:JsonObject=JsonObject(emptyMap()),binding:Binding?=null,
+             operation:String?=null,input:InputStream?=null,output:OutputStream?=null):JsonObject {
+        val id=UUID.randomUUID().toString()
+        val body=buildJsonObject {
+            put("protocol","1.0"); put("requestId",id); put("command",command); put("args",args)
+            if(binding!=null){
+                put("libraryId",binding.libraryId)
+                if(!forced) put("root",binding.root)
+            }
+            if(operation!=null) put("operationId",operation)
+        }.canonical()
+        require(body.size<=65536 && (input!=null)==(command=="stage") && (output!=null)==(command=="read"))
+        val buf=ByteArrayOutputStream()
+        DataOutputStream(buf).apply { writeInt(body.size);write(body) }
+        val request=SequenceInputStream(buf.toByteArray().inputStream(),input?:byteArrayOf().inputStream())
+        return host.execute(launcher,request){ stream->
+            val r=stream.frame()
+            require(r.text("requestId")==id && r.text("protocol")=="1.0")
+            if(r["ok"]!=JsonPrimitive(true)){
+                val reason=r.text("code")
+                throw SetupFailure(if(reason.matches(Regex("[A-Z_]{1,32}"))) reason else "Invalid helper reply")
+            }
+            val result=r.getValue("result").jsonObject
+            if(output==null) require(stream.read()==-1)
+            else {
+                if (args["kind"] == JsonPrimitive("content")) require(result["sha256"] == args["sha256"])
+                stream.checked(output,result.long("length"),result.text("sha256"))
+            }
+            result
+        }
+    }
+}

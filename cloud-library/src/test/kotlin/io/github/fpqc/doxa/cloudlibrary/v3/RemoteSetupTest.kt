@@ -1,0 +1,314 @@
+package io.github.fpqc.doxa.cloudlibrary.v3
+
+import io.github.fpqc.doxa.cloudlibrary.SftpLibrary
+import io.github.fpqc.doxa.cloudlibrary.UntrustedServer
+import kotlinx.serialization.encodeToString
+import kotlinx.serialization.json.*
+import org.apache.sshd.common.file.virtualfs.VirtualFileSystemFactory
+import org.apache.sshd.server.SshServer
+import org.apache.sshd.server.keyprovider.SimpleGeneratorHostKeyProvider
+import org.apache.sshd.sftp.server.SftpSubsystemFactory
+import org.junit.Assert.*
+import org.junit.Rule
+import org.junit.Test
+import org.junit.rules.TemporaryFolder
+import java.io.*
+import java.util.UUID
+
+class RemoteSetupTest {
+    @get:Rule val temp = TemporaryFolder()
+    private fun id() = UUID.randomUUID().toString()
+    private val binding = Binding("test", 22, "reader", "SHA256:pin", "/books", id())
+    private fun bundle(salt: String = "", corrupt: Boolean = false, wrong: Boolean = false): HelperBundle {
+        val manifest = buildJsonObject {
+            put("schema", 3)
+            put("version", "0.1.0")
+            for (name in listOf("minProtocol", "maxProtocol", "protocol")) put(name, "1.0")
+            put("sourceDigest", "a".repeat(64))
+            put("sourceRevision", "b".repeat(40))
+            putJsonObject("targets") {
+                for (entry in Architecture.entries) putJsonObject(entry.target) {
+                    put("target", if (wrong) "incorrect" else entry.target)
+                    put("architecture", entry.target.substringBefore('-'))
+                    val bytes = (entry.target + salt).toByteArray()
+                    put("length", bytes.size)
+                    put("sha256", bytes.sha())
+                }
+            }
+        }
+        return HelperBundle { file ->
+            if (file == "manifest.json") manifest.canonical().inputStream()
+            else (file + salt).toByteArray().also { if (corrupt) it[0] = 0 }.inputStream()
+        }
+    }
+
+    @Test fun canonicalFramesMatchHelperVectors() {
+        val file = File("../tools/doxa-remote/canonical-vectors.json")
+        val rows = Json.parseToJsonElement(file.readText()).jsonArray
+        for (row in rows) {
+            val bytes = row.jsonObject.text("canonical").toByteArray()
+            assertEquals(row.jsonObject.text("sha256"), decode(bytes).canonical().sha())
+        }
+        assertThrows(IllegalArgumentException::class.java) { decode("""{"x":1,"x":2}""".toByteArray()) }
+        assertThrows(IllegalArgumentException::class.java) { decode("""{"x":1} """.toByteArray()) }
+    }
+    @Test fun exactArchitecturesAndAllAssets() {
+        for ((raw, arch) in mapOf("x86_64" to Architecture.X64, "armv7l" to Architecture.ARM32,
+            "armv8l" to Architecture.ARM32, "aarch64" to Architecture.ARM64)) {
+            assertEquals(arch, Architecture.detect((raw + "\n").toByteArray()))
+            val corrupt = bundle(corrupt = true)
+            assertThrows(SetupFailure::class.java) { corrupt.bytes(corrupt.artifact(arch)) }
+        }
+        assertThrows(IllegalArgumentException::class.java) { bundle(wrong = true).artifact(Architecture.X64) }
+        for (bad in listOf("", "x86_64\nx86_64", "armv7l ", "a".repeat(66), "x86_64\u0000")) {
+            assertThrows(SetupFailure::class.java) { Architecture.detect(bad.toByteArray()) }
+        }
+        assertTrue(assertThrows(SetupFailure::class.java) {
+            Architecture.detect("riscv64".toByteArray())
+        }.reason.contains("riscv64"))
+    }
+
+    @Test fun sftpOnlyLoopback() {
+        val root = temp.newFolder()
+        val books = root.resolve("books").also { it.mkdir() }
+        val password = id()
+        val server = SshServer.setUpDefaultServer()
+        server.host = "127.0.0.1"
+        server.port = 0
+        server.keyPairProvider = SimpleGeneratorHostKeyProvider(temp.root.resolve("host").toPath())
+        server.fileSystemFactory = VirtualFileSystemFactory(root.toPath())
+        server.subsystemFactories = listOf(SftpSubsystemFactory.Builder().build())
+        server.setPasswordAuthenticator { user, secret, _ -> user == "reader" && secret == password }
+        server.start()
+        try {
+            val queue = TransferQueue()
+            fun login(pin: String?, prior: ConnectionState? = null) =
+                SftpLibrary("127.0.0.1", server.port, "reader", "/books", pin, password)
+                    .prepareRemote(HelperBundle { error("No asset access") }, queue, prior)
+            val pin = assertThrows(UntrustedServer::class.java) { login(null) }.fingerprint
+            val state = login(pin).use { setup ->
+                val request = setup.propose(Mode.SFTP)
+                assertTrue(request.warning)
+                assertThrows(IllegalArgumentException::class.java) { setup.accept(request) }
+                assertTrue(books.list()!!.isEmpty())
+                setup.accept(request, true).use { provider ->
+                    val bytes = ByteArray(98127) { it.toByte() }
+                    val args = buildJsonObject {
+                        put("kind", "content"); put("sha256", bytes.sha()); put("length", bytes.size)
+                    }
+                    val op = id()
+                    provider.request(Command.STAGE, args, op, bytes.inputStream())
+                    val hash = provider.request(Command.HASH, buildJsonObject {
+                        put("stageId", op); put("kind", "content")
+                    })
+                    assertEquals(bytes.sha(), hash.text("sha256"))
+                    val g = id().replaceRange(14, 15, "7")
+                    val record = buildJsonObject {
+                        put("schema", 3); put("generationId", g); put("libraryId", provider.state.binding.libraryId)
+                        put("sha256", bytes.sha()); put("length", bytes.size)
+                        put("format", "EPUB"); put("originalFilename", "Test.epub")
+                        put("importedAtMillis", 1); put("predecessorTombstoneDigest", JsonNull)
+                        putJsonObject("provenance") { put("kind", "local"); put("id", "fixture") }
+                        putJsonObject("metadata") {}
+                    }.canonical()
+                    provider.request(Command.STAGE, buildJsonObject {
+                        put("kind", "record"); put("length", record.size); put("sha256", record.sha())
+                    }, op, record.inputStream())
+                    val publish = buildJsonObject {
+                        putJsonObject("scope") {
+                            put("action", "publish"); put("expectedRevision", 0); put("generationId", g)
+                            put("sha256", bytes.sha()); put("length", bytes.size)
+                            put("recordDigest", record.sha()); put("predecessorTombstoneDigest", JsonNull)
+                        }
+                    }
+                    val receipt = provider.request(Command.COMMIT, publish, op)
+                    assertEquals(receipt, provider.request(Command.STATUS, publish, op))
+                    assertEquals(2L, provider.request(Command.STAT).long("revision"))
+                    assertEquals("object", provider.request(Command.SCAN).getValue("entries").jsonArray.single().jsonObject.text("kind"))
+                    val out = ByteArrayOutputStream()
+                    provider.request(Command.READ, buildJsonObject {
+                        put("sha256", bytes.sha()); put("generationId", g); put("kind", "content")
+                    }, output = out)
+                    assertArrayEquals(bytes, out.toByteArray())
+                    val device = id()
+                    val position = buildJsonObject {
+                        put("schema", 3); put("generationId", g); put("libraryId", provider.state.binding.libraryId)
+                        put("bookHash", bytes.sha()); put("format", "EPUB"); put("deviceId", device)
+                        put("sequence", 1); put("updatedAtMillis", 100)
+                        putJsonObject("locator") { put("offset", 27) }
+                    }
+                    val change = buildJsonObject { put("position", position); put("previousSequence", 0) }
+                    val beforeWarning = SftpProvider(Fixture(true), provider.state.copy(sftpWarningAccepted = false))
+                    assertThrows(IllegalStateException::class.java) { beforeWarning.request(Command.COMMIT, change, id()) }
+                    provider.request(Command.COMMIT, change, id())
+                    assertEquals(2L, provider.request(Command.STAT).long("revision"))
+                    assertEquals(position.canonical().sha(), provider.request(Command.HASH, buildJsonObject {
+                        put("kind", "position"); put("generationId", g); put("deviceId", device); put("sha256", bytes.sha())
+                    }).text("sha256"))
+                    provider.state
+                }
+            }
+            assertFalse(Json.encodeToString(state).contains(password))
+            login(pin, state).use { assertFalse(it.propose(Mode.SFTP).warning) }
+            login(pin, state.copy(mode = Mode.SHELL, sftpWarningAccepted = false)).use {
+                assertTrue(it.propose(Mode.SFTP).warning)
+            }
+            fun snapshot() = books.walk().associate { it.relativeTo(books).path to
+                if (it.isDirectory) "dir" else it.readBytes().sha() }
+            for (schema in listOf(1, 2, 4, 3)) {
+                val file = books.resolve("library.json")
+                file.writeBytes(JsonObject(decode(file.readBytes()) + ("schema" to JsonPrimitive(schema))).canonical())
+                if (schema == 3) books.resolve("doxa-v2").mkdir()
+                val before = snapshot()
+                for (mode in listOf(Mode.SFTP, Mode.SHELL)) {
+                    login(pin).use { assertThrows(SetupFailure::class.java) { it.propose(mode) } }
+                    assertEquals(before, snapshot())
+                }
+            }
+        } finally { server.stop(true) }
+    }
+
+    private inner class Fixture(val restricted: Boolean = false) : Host {
+        private val root = temp.newFolder()
+        private val permissions = mutableMapOf<String, Int>()
+        private fun file(path: String) = root.resolve(path.drop(1)).also { check(!restricted) }
+        override val home get() = "/home/reader"
+        var blocked = false
+        var denied = false
+        val commands = mutableListOf<String>()
+        init {
+            if (!restricted) {
+                file(home).mkdirs()
+                file("/books").mkdir()
+                SftpProvider(this, ConnectionState(binding, Mode.SFTP, sftpWarningAccepted = true)).initialize()
+            }
+        }
+        override fun stat(path: String) = file(path).takeIf { it.exists() }?.let {
+            Entry(1, permissions[path] ?: 448, it.length(), it.isDirectory, it.isFile)
+        }
+        override fun get(path: String) = file(path).inputStream()
+        override fun list(path: String) = file(path).list()!!.toList()
+        override fun chmod(path: String, mode: Int) { permissions[path] = mode }
+        override fun mkdir(path: String) { check(file(path).mkdir()) }
+        override fun rename(from: String, to: String) { check(file(from).renameTo(file(to))) }
+        override fun put(path: String, body: InputStream, append: Boolean) {
+            file(path).outputStream().use { body.copyTo(it) }
+        }
+        override fun remove(path: String, directory: Boolean) { check(file(path).delete()) }
+        override fun close() {}
+        override fun <T> execute(command: String, request: InputStream, consume: (InputStream) -> T): T {
+            commands.add(command)
+            if (blocked) throw IOException()
+            if (command == "uname -m") return consume("x86_64\n".byteInputStream())
+            val bootstrap = command.endsWith(" --version")
+            if (bootstrap && denied) throw IOException()
+            val q = if (bootstrap) null else request.frame()
+            if (restricted) check(q != null && "root" !in q)
+            val reply = buildJsonObject {
+                put("protocol", "1.0")
+                put("ok", true)
+                put("requestId", q?.get("requestId") ?: JsonNull)
+                putJsonObject("result") {
+                    put("version", "0.1.0")
+                    put("arch", "x86_64")
+                    put("buildId", "a".repeat(64))
+                    put("schema", 3)
+                    put("protocol", "1.0")
+                    put("maxHeader", 65536)
+                    put("readOnly", restricted)
+                    putJsonArray("operations") {
+                        add("init")
+                        Command.entries.filter { !restricted || !it.writes }.forEach { add(it.wire) }
+                    }
+                    put("libraryId", binding.libraryId)
+                    put("rootId", "1-2")
+                    put("revision", 0)
+                }
+            }.canonical()
+            val buffer = ByteArrayOutputStream()
+            DataOutputStream(buffer).apply { writeInt(reply.size); write(reply) }
+            return consume(buffer.toByteArray().inputStream())
+        }
+    }
+
+    @Test fun restrictedKeyNeverProbesOrInstalls() {
+        val host = Fixture(true)
+        val setup = RemoteSetup(host, bundle(), binding, null, TransferQueue())
+        val proposal = setup.propose(Mode.RESTRICTED)
+        assertTrue(host.commands.isEmpty())
+        setup.accept(proposal).use {
+            assertTrue(it.readOnly)
+            assertThrows(IllegalStateException::class.java) { it.request(Command.COMMIT, operation = id()) }
+        }
+        assertEquals(2, host.commands.size)
+    }
+
+    @Test fun legacyFoldersAndCorruptInstallAreNeverAdopted() {
+        for (legacy in listOf("doxa-v1", "doxa-v2")) {
+            val host = Fixture()
+            val bytes = "untouched".toByteArray()
+            val root = "/$legacy"
+            host.mkdir(root)
+            host.put("$root/catalog.json", bytes.inputStream())
+            val setup = RemoteSetup(host, bundle(), binding.copy(root = root), null, TransferQueue())
+            for (mode in listOf(Mode.SHELL, Mode.SFTP)) {
+                assertThrows(SetupFailure::class.java) { setup.propose(mode) }
+                assertEquals(listOf("catalog.json"), host.list(root))
+                assertArrayEquals(bytes, host.get("$root/catalog.json").use { it.readBytes() })
+            }
+            assertTrue(host.commands.isEmpty())
+        }
+        val host = Fixture()
+        val setup = RemoteSetup(host, bundle(corrupt = true), binding, null, TransferQueue())
+        assertThrows(SetupFailure::class.java) { setup.accept(setup.propose(Mode.SHELL)) }
+        assertNull(host.stat(host.home + "/.local"))
+    }
+
+    @Test fun installUpdateUninstallAndExplicitFallback() {
+        val host = Fixture()
+        val queue = TransferQueue()
+        fun setup(salt: String = "", prior: ConnectionState? = null) =
+            RemoteSetup(host, bundle(salt), binding, prior, queue)
+        host.blocked = true
+        assertThrows(SetupFailure::class.java) { setup().propose(Mode.SHELL) }
+        val sftp = setup()
+        sftp.accept(sftp.propose(Mode.SFTP), true).close()
+        assertEquals(listOf("uname -m"), host.commands)
+        host.blocked = false
+        val first = setup()
+        val install = first.propose(Mode.SHELL)
+        assertEquals(Approval.INSTALL, install.action)
+        assertNull(host.stat(host.home + "/.local"))
+        val prior = first.accept(install).use { it.state }
+        val second = setup("new", prior)
+        val update = second.propose(Mode.SHELL)
+        assertEquals(Approval.UPDATE, update.action)
+        val updated = second.accept(update).use { it.state }
+        assertEquals(2, updated.installed.size)
+        val third = setup("new", updated)
+        val remove = third.removal(prior.installed.single())
+        val kept = third.uninstall(remove)
+        assertEquals(1, kept.installed.size)
+        assertEquals(binding.libraryId, host.inspect(binding.root))
+        val denied = setup("new", kept)
+        host.denied = true
+        assertThrows(SetupFailure::class.java) { denied.accept(denied.propose(Mode.SHELL)) }
+    }
+    @Test fun uncertainWritesSurviveRestartAndBlockSwitch() {
+        var disk = ""
+        val queue = TransferQueue { disk = Json.encodeToString(it) }
+        val item = Pending(binding.libraryId, "a".repeat(64), id(), "local", Work.DOWNLOAD)
+        queue.enqueue(item)
+        assertEquals(item, queue.enqueue(item.copy(operationId = id())))
+        assertEquals(item, queue.start(binding.libraryId))
+        assertNull(queue.start(binding.libraryId))
+        assertThrows(SetupFailure::class.java) { queue.handoff {} }
+        queue.finish(item.operationId, true)
+        queue.enqueue(item.copy(work = Work.POSITION))
+        queue.start(binding.libraryId)
+        val restart = TransferQueue(Json.decodeFromString<List<Pending>>(disk))
+        assertThrows(SetupFailure::class.java) { restart.handoff {} }
+        restart.reconcile(item.operationId, true)
+        restart.handoff { assertTrue(restart.snapshot().isEmpty()) }
+    }
+}

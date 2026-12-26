@@ -65,7 +65,7 @@ def audit(directory):
             assert any(digest(x)==p["checksum"] for x in (cache/"registry/cache").glob("*/"+crate))
 
 
-def build(base, identity):
+def build(base, identity, test=True):
     cwd = base/"source"
     home = base/"cargo"
     for f in inputs:
@@ -89,9 +89,10 @@ def build(base, identity):
         if machine=="ARM":
             assert "hard-float ABI" in elf
         prefix = {"ARM":["qemu-arm"],"AArch64":["qemu-aarch64"]}.get(machine,[])
-        sp.run([*prefix,binary,"--version"],check=True,stdout=sp.DEVNULL)
-        sp.run(["python3","test.py",*prefix,binary],check=True)
-        sp.run(["python3","events_test.py",*prefix,binary],check=True)
+        if test:
+            sp.run([*prefix,binary,"--version"],check=True,stdout=sp.DEVNULL)
+            sp.run(["python3","test.py",*prefix,binary],check=True)
+            sp.run(["python3","events_test.py",*prefix,binary],check=True)
         files[target] = dict(sha256=digest(binary),length=binary.stat().st_size)
     manifest = dict(sourceDigest=identity, compiler=rust, protocol="1.0", version="0.1.0", targets=files)
     (base/"manifest.json").write_text(json.dumps(manifest,sort_keys=True,indent=2)+"\n")
@@ -102,6 +103,29 @@ with tempfile.TemporaryDirectory() as tmp:
     space(base)
     identity=build_id()
     audit(base)
+    if sys.argv[1:] == ["--package"]:
+        # Only the compiler inputs and exact release binaries accepted in A4.
+        assert identity == "5f3534a9632eb20e8c9f559fe8fb8e6a90a65eac2fc3eaaee29b9e4459b0b3b1"
+        expected = {
+            "x86_64-unknown-linux-musl":"15ba9470347b7db9d066de3f60d7b8d955b5f25fcd473e0210521670a767437f",
+            "aarch64-unknown-linux-musl":"4c25ad43dfa154e90480bb8b933ec78f3a1a25713f837809779a66e9f1ad517b",
+            "armv7-unknown-linux-musleabihf":"0c7c07c0f876bd17393013ef446648cd75bf6d5645dab034cbc20e12f70dc26b",
+        }
+        build(base,identity,test=False)
+        assert identity == build_id()
+        out = source.parents[1]/"app/build/generated/doxaRemote/assets/doxa-remote"
+        out.mkdir(parents=True,exist_ok=True)
+        manifest=json.loads((base/"manifest.json").read_text())
+        for target,meta in manifest["targets"].items():
+            assert meta["sha256"] == expected[target]
+            meta.update(architecture=target.split("-")[0],target=target)
+            shutil.copyfile(base/"target"/target/"release/doxa-remote",out/target)
+            assert digest(out/target)==expected[target]
+        manifest.update(sourceRevision="45af0aac391a8108c5cd45ed5b0085d7fa740b18",
+                        minProtocol="1.0",maxProtocol="1.0",schema=3)
+        shutil.copyfile(base/"NOTICES",out/"NOTICES")
+        (out/"manifest.json").write_text(json.dumps(manifest,sort_keys=True,indent=2)+"\n")
+        sys.exit(0)
     one,two=base/"first",base/"different-path"
     for path in (one,two):
         assert identity==build_id()

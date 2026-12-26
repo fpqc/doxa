@@ -1,0 +1,133 @@
+package io.github.fpqc.doxa
+
+import android.content.Context
+import androidx.compose.foundation.layout.*
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.verticalScroll
+import androidx.compose.material3.*
+import androidx.compose.runtime.*
+import androidx.compose.ui.Modifier
+import io.github.fpqc.doxa.cloudlibrary.SftpLibrary
+import io.github.fpqc.doxa.cloudlibrary.v3.*
+import kotlinx.coroutines.*
+import kotlinx.serialization.encodeToString
+import kotlinx.serialization.json.Json
+import java.util.UUID
+
+/** Only non-secret transport bindings and queue identities survive process death. */
+internal class RemoteLibrarySetup(context: Context, scope: CoroutineScope) {
+    private val prefs = context.getSharedPreferences("cloud_library_v3", Context.MODE_PRIVATE)
+    private val bundle = HelperBundle { context.assets.open("doxa-remote/$it") }
+    private fun save(key: String, value: String?) {
+        check(prefs.edit().putString(key, value).commit())
+    }
+    val queue = TransferQueue(Json.decodeFromString<List<Pending>>(prefs.getString("queue", null) ?: "[]")) {
+        save("queue", Json.encodeToString(it))
+    }
+    var state by mutableStateOf(prefs.getString("binding", null)?.let { Json.decodeFromString<ConnectionState>(it) })
+        private set
+    var proposal by mutableStateOf<Proposal?>(null)
+        private set
+    private var session: RemoteSetup? = null
+    var provider by mutableStateOf<RemoteProvider?>(null)
+        private set
+
+    init {
+        scope.coroutineContext[Job]?.invokeOnCompletion {
+            session?.close()
+            provider?.close()
+        }
+    }
+
+    fun cancel() {
+        proposal = null
+        session?.close()
+        session = null
+    }
+
+    suspend fun prepare(client: SftpLibrary, mode: Mode, id: String, removal: ArtifactRecord?) {
+        cancel()
+        withContext(Dispatchers.IO) {
+            val setup = client.prepareRemote(bundle, queue, state, state?.binding?.libraryId ?:
+                if (mode == Mode.RESTRICTED) id else UUID.randomUUID().toString())
+            try {
+                val next = if (removal == null) setup.propose(mode) else setup.removal(removal)
+                session = setup
+                proposal = next
+            } catch (e: Throwable) {
+                setup.close()
+                throw e
+            }
+        }
+    }
+
+    suspend fun approve(expected: Proposal, acknowledged: Boolean) = withContext(Dispatchers.IO) {
+        check(expected === proposal)
+        val setup = checkNotNull(session)
+        var next: RemoteProvider? = null
+        try {
+            val updated = if (expected.action == Approval.UNINSTALL) setup.uninstall(expected)
+                else setup.accept(expected, acknowledged).also { next = it }.state
+            save("binding", Json.encodeToString(updated))
+            provider?.close()
+            state = updated
+            provider = next
+            next = null
+        } finally {
+            next?.close()
+            cancel()
+        }
+    }
+
+    suspend fun forget() = withContext(Dispatchers.IO) {
+        check(queue.snapshot().isEmpty())
+        cancel()
+        provider?.close()
+        provider = null
+        save("binding", null)
+        state = null
+    }
+}
+
+@Composable
+internal fun RemoteApproval(sftp: LibrarySftp, request: Proposal) {
+    var acknowledged by remember(request) { mutableStateOf(false) }
+    val label = when (request.action) {
+        Approval.INSTALL -> "Install helper"
+        Approval.UPDATE -> "Update helper"
+        Approval.EXECUTE -> "Run verified helper"
+        Approval.SFTP_ONLY -> "Use SFTP-only"
+        Approval.FORCED -> "Connect with restricted key"
+        Approval.UNINSTALL -> "Uninstall helper"
+    }
+    val cancel = { if (!sftp.busy) sftp.cancelRequest() }
+    AlertDialog(onDismissRequest = cancel, title = { Text(label) }, text = {
+        Column(Modifier.verticalScroll(rememberScrollState())) {
+            with(request.binding) {
+                Text("$account@$host:$port$root")
+                Text("Library $libraryId")
+            }
+            if (request.createsLibrary) Text("Create a new Doxa library in this empty directory.")
+            request.artifact?.let {
+                Text("Run doxa-remote over SSH to verify books and publish library changes. Older versions stay installed.")
+                Text(it.architecture.target)
+                Text("SHA-256 " + it.digest)
+                Text("~/" + it.path)
+            }
+            request.removal?.let {
+                Text("Remove only this verified helper and its empty version directory. Keep the library and SSH configuration.")
+                Text("~/" + it.path)
+            }
+            if (request.warning) {
+                Text(SINGLE_WRITER_WARNING)
+                Row {
+                    Checkbox(acknowledged, { acknowledged = it }, enabled = !sftp.busy)
+                    Text("I will use one writing device at a time.")
+                }
+            }
+        }
+    }, confirmButton = {
+        TextButton({ sftp.approveRemote(request, acknowledged) },
+            enabled = !sftp.busy && (!request.warning || acknowledged)) { Text(label) }
+    }, dismissButton = { TextButton(cancel, enabled = !sftp.busy) { Text("Cancel") } })
+}

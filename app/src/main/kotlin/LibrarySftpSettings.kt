@@ -7,6 +7,7 @@ import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 import io.github.fpqc.doxa.cloudlibrary.BulkDownload
+import io.github.fpqc.doxa.cloudlibrary.v3.*
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.text.KeyboardOptions
@@ -29,6 +30,21 @@ internal fun CloudProviderOptions(onSftp: () -> Unit) {
 
 @Composable
 internal fun SftpSettings(sftp: LibrarySftp) {
+    sftp.remote?.let { remote ->
+        Column(Modifier.padding(horizontal = 20.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
+            remote.state?.let { state ->
+                with(state.binding) { Text("$account@$host:$port$root") }
+                Text(when (remote.provider?.readOnly) {
+                    true -> "Connected read-only"
+                    false -> "Connected"
+                    null -> "Sign in to reconnect"
+                })
+                Button(sftp::refresh, enabled = !sftp.busy) { Text("Connect or manage helper") }
+                TextButton(sftp::forgetRemote, enabled = !sftp.busy) { Text("Forget connection and keep files") }
+            } ?: CloudProviderOptions(sftp::refresh)
+        }
+        return
+    }
     val catalog by sftp.catalog.collectAsState()
     val server = catalog.destination
     Column(Modifier.padding(horizontal = 20.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
@@ -82,9 +98,15 @@ internal fun SftpSettings(sftp: LibrarySftp) {
 
 @Composable
 internal fun SftpDialogs(sftp: LibrarySftp) {
+    val remote = sftp.remote
+    remote?.proposal?.let { RemoteApproval(sftp, it); return }
     val catalog by sftp.catalog.collectAsState()
     if (sftp.setup) key(catalog.destination) {
-        val saved = catalog.destination
+        val saved = remote?.state?.binding?.run { SftpDestination(host, port, account, root, fingerprint) }
+            ?: catalog.destination
+        var mode by remember { mutableStateOf(remote?.state?.mode ?: Mode.SFTP) }
+        var id by remember { mutableStateOf(remote?.state?.binding?.libraryId.orEmpty()) }
+        var removal by remember { mutableStateOf<ArtifactRecord?>(null) }
         val editable = saved.fingerprint == null
         var host by remember { mutableStateOf(saved.host) }
         var port by remember { mutableStateOf(saved.port.toString()) }
@@ -131,9 +153,28 @@ internal fun SftpDialogs(sftp: LibrarySftp) {
         val cancel = { if (!sftp.busy) sftp.cancelRequest() }
         AlertDialog(
             onDismissRequest = cancel,
-            title = { Text("Connect to SFTP") },
+            title = { Text(if (remote == null) "Connect to SFTP" else "Cloud Library") },
             text = {
                 Column(Modifier.verticalScroll(rememberScrollState()), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                    if (remote != null) {
+                        Text("Use an existing, dedicated directory. An empty directory can become a new library.")
+                        for (choice in Mode.entries) {
+                            FilterChip(mode == choice && removal == null, { mode = choice; removal = null }, {
+                                Text(when (choice) {
+                                    Mode.SFTP -> "SFTP-only"
+                                    Mode.SHELL -> "Shell · Detect automatically"
+                                    Mode.RESTRICTED -> "Preinstalled restricted key"
+                                })
+                            }, enabled = !sftp.busy)
+                        }
+                        if (mode == Mode.RESTRICTED && editable)
+                            OutlinedTextField(id, { id = it }, label = { Text("Library UUID") }, singleLine = true)
+                        if (remote.state?.mode != Mode.RESTRICTED) for (item in remote.state?.installed.orEmpty()) {
+                            FilterChip(removal == item, { removal = item }, {
+                                Text("Uninstall helper " + item.digest.take(12))
+                            }, enabled = !sftp.busy)
+                        }
+                    }
                     if (canEdit) {
                         OutlinedTextField(host, { host = it }, label = { Text("Host") }, singleLine = true)
                         OutlinedTextField(port, { port = it }, label = { Text("Port") }, singleLine = true,
@@ -170,10 +211,12 @@ internal fun SftpDialogs(sftp: LibrarySftp) {
             confirmButton = {
                 Button({
                     val target = SftpDestination(host.trim(), port.toInt(), user.trim(), folder.trim(), fingerprint)
-                    sftp.connect(target, password, if (useKey) privateKey else null) { fingerprint = it }
+                    sftp.connect(target, password, if (useKey) privateKey else null, mode, id.trim(), removal) { fingerprint = it }
                 }, enabled = !sftp.busy && host.isNotBlank() && user.isNotBlank() && folder.startsWith("/") &&
                     (port.toIntOrNull() ?: 0) in 1..65535 && !reading &&
-                    (fingerprint == null || if (useKey) privateKey != null else password.isNotEmpty())) {
+                    (remote == null || folder.trim() != "/") &&
+                    (fingerprint == null || (mode != Mode.RESTRICTED || useKey && id.isNotBlank()) &&
+                        if (useKey) privateKey != null else password.isNotEmpty())) {
                     Text(when {
                         fingerprint == null -> "Check server"
                         editable -> "Trust and connect"

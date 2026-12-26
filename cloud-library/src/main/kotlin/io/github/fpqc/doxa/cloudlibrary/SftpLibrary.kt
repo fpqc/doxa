@@ -1,6 +1,7 @@
 package io.github.fpqc.doxa.cloudlibrary
 
 import com.jcraft.jsch.*
+import io.github.fpqc.doxa.cloudlibrary.v3.*
 import kotlinx.coroutines.*
 import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.sync.withLock
@@ -56,6 +57,19 @@ class SftpLibrary(
     fun <T> connect(action: (RemoteLibrary) -> T): T = open().use { action(it.primary) }
 
     fun open(cache: CatalogCache = CatalogCache()) = SftpConnection(folder, ::authenticate, cache)
+
+    /** This path must never construct a legacy connection or open a subsystem on a forced key. */
+    fun prepareRemote(bundle: HelperBundle, queue: TransferQueue, prior: ConnectionState? = null,
+                      libraryId: String = prior?.binding?.libraryId ?: UUID.randomUUID().toString()): RemoteSetup {
+        val ssh = authenticate()
+        try {
+            val binding = Binding(host, port, user, requireNotNull(pin), folder, libraryId)
+            return RemoteSetup(JschHost(ssh), bundle, binding, prior, queue)
+        } catch (e: Throwable) {
+            ssh.disconnect()
+            throw e
+        }
+    }
 
     private fun authenticate(): Session {
         val client = JSch()
@@ -144,6 +158,9 @@ class SftpConnection internal constructor(
             channel.connect(timeout)
             if (primary) channel.bulkRequests = SHARED_READS
             channel.cd(folder)
+            require(channel.attrs("library.json") == null && channel.attrs("doxa-v3") == null) {
+                "Use the v3 connection for this folder"
+            }
             return SftpFiles(channel, index)
         } catch (e: Throwable) {
             channel.disconnect()

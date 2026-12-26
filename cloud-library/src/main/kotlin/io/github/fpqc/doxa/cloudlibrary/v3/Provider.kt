@@ -1,0 +1,109 @@
+package io.github.fpqc.doxa.cloudlibrary.v3
+
+import kotlinx.serialization.Serializable
+import kotlinx.serialization.json.*
+import java.io.*
+import java.util.UUID
+
+enum class Command(val wire:String,val writes:Boolean=false) {
+    STAT("stat"), LIST("list"), SCAN("scan"), HASH("hash"), READ("read"), STATUS("status"),
+    EVENT_LIST("event list"),STAGE("stage",true),COMMIT("commit",true),
+    APPEND("event append",true),DELETE("delete",true),CLEANUP("cleanup",true)
+}
+
+/** Blocking transport boundary. The caller owns the temporary download until verification succeeds. */
+interface RemoteProvider:Closeable {
+    val state:ConnectionState
+    val readOnly:Boolean
+    fun request(command:Command,args:JsonObject=JsonObject(emptyMap()),operation:String?=null,
+                input:InputStream?=null,output:OutputStream?=null):JsonObject
+}
+
+internal abstract class BoundProvider(
+    protected val host:Host,initial:ConnectionState,final override val readOnly:Boolean
+):RemoteProvider {
+    final override var state = initial
+        protected set
+    protected val binding=state.binding
+    abstract fun initialize()
+    protected abstract fun exchange(command:Command,args:JsonObject,operation:String?,
+                                    input:InputStream?,output:OutputStream?):JsonObject
+    private var closed=false
+    @Synchronized final override fun request(command:Command,args:JsonObject,operation:String?,
+                                             input:InputStream?,output:OutputStream?):JsonObject {
+        check(!closed)
+        if(command.writes){
+            check(!readOnly)
+            check(state.mode!=Mode.SFTP || state.sftpWarningAccepted)
+        }
+        if(command.writes||command==Command.STATUS) require(operation!=null&&uuidName.matches(operation))
+        else require(operation==null)
+        require((command==Command.STAGE)==(input!=null)&&(command==Command.READ)==(output!=null))
+        return exchange(command,args,operation,input,output)
+    }
+    @Synchronized override fun close(){closed=true;host.close()}
+}
+internal class ShellProvider(host:Host,state:ConnectionState,private val shell:Shell,readOnly:Boolean)
+    :BoundProvider(host,state,readOnly){
+    fun bindIdentity(identity: String) { state = state.copy(rootId = identity) }
+    override fun initialize(){
+        check(!readOnly)
+        shell.call("init",binding=binding,operation=UUID.randomUUID().toString())
+    }
+    override fun exchange(command:Command,args:JsonObject,operation:String?,input:InputStream?,output:OutputStream?)=
+        shell.call(command.wire,args,binding,operation,input,output)
+}
+
+@Serializable enum class Work { DOWNLOAD, UPLOAD, POSITION, EVENTS, DELETE, CLEANUP }
+@Serializable data class Pending(
+    val libraryId:String,val bookHash:String,val generationId:String,val localId:String,
+    val work:Work,val operationId:String=UUID.randomUUID().toString(),val uncertain:Boolean=false
+) {
+    init {
+        require(hashName.matches(bookHash)&&localId.isNotBlank())
+        listOf(libraryId,generationId,operationId).forEach { require(uuidName.matches(it)) }
+    }
+    fun sameBook(other:Pending)=libraryId==other.libraryId&&bookHash==other.bookHash&&generationId==other.generationId
+}
+
+/** Persist identifiers only. An interrupted mutation requires status before replay or handoff. */
+class TransferQueue(initial:List<Pending> = emptyList(),private val save:(List<Pending>)->Unit={}) {
+    private var items=initial.toList()
+    private var active:Pending?=null
+    private var changing=false
+    @Synchronized fun snapshot()=items.toList()
+    private fun persist(next:List<Pending>){ save(next);items=next }
+    @Synchronized fun enqueue(item:Pending):Pending {
+        check(!changing)
+        items.find { it.operationId==item.operationId }?.let { require(it==item);return it }
+        if(item.work==Work.DOWNLOAD) items.find { it.work==item.work&&it.sameBook(item) }?.let { return it }
+        persist(items+item)
+        return item
+    }
+    @Synchronized fun start(libraryId:String):Pending? {
+        if(changing||active!=null) return null
+        val item=items.firstOrNull { it.libraryId==libraryId }?:return null
+        check(!item.uncertain)
+        if(item.work!=Work.DOWNLOAD) persist(items.map { if(it==item) it.copy(uncertain=true) else it })
+        active=item
+        return item
+    }
+    @Synchronized fun finish(id:String,confirmed:Boolean) {
+        check(active?.operationId==id)
+        active=null
+        if(confirmed) persist(items.filterNot { it.operationId==id })
+    }
+    @Synchronized fun reconcile(id:String,committed:Boolean) {
+        check(!changing&&active==null&&items.any{it.operationId==id&&it.uncertain})
+        persist(if(committed) items.filterNot{it.operationId==id} else items.map {
+            if(it.operationId==id)it.copy(uncertain=false) else it
+        })
+    }
+    internal fun <T> handoff(reconnect: Boolean = false, block:()->T):T {
+        synchronized(this){
+            if(changing||active!=null||(!reconnect && items.any{it.uncertain})) throw SetupFailure("Finish transfers and reconcile pending changes first.")
+            changing=true
+        }
+        return try { block() } finally { synchronized(this){changing=false} }
+    }
+}

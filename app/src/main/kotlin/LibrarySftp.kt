@@ -7,6 +7,7 @@ import io.github.fpqc.doxa.data.AndroidBookStore
 import io.github.fpqc.doxa.data.RecentFileItem
 import io.github.fpqc.doxa.data.getUri
 import io.github.fpqc.doxa.cloudlibrary.*
+import io.github.fpqc.doxa.cloudlibrary.v3.*
 import kotlinx.coroutines.*
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.sync.Mutex
@@ -70,6 +71,7 @@ internal class LibrarySftp(
     private val open: (RecentFileItem) -> Unit,
 ) {
     private val prefs = context.getSharedPreferences("sftp_library_v1", Context.MODE_PRIVATE)
+    val remote = if (BuildConfig.FLAVOR == "libre") RemoteLibrarySetup(context, scope) else null
     val catalog = MutableStateFlow(SftpCatalog())
     private var password: String? = null
     private var privateKey: ByteArray? = null
@@ -87,7 +89,7 @@ internal class LibrarySftp(
     private var openAfter = false
     private var importsPending = false
     private val loaded = scope.async(Dispatchers.IO) {
-        val saved = prefs.getString("catalog", null)
+        val saved = if (remote == null) prefs.getString("catalog", null) else null
         if (saved != null) catalog.value = Json.decodeFromString<SftpCatalog>(saved)
     }
 
@@ -111,6 +113,7 @@ internal class LibrarySftp(
     }
 
     private suspend fun session(target: SftpDestination, secret: String, key: ByteArray? = privateKey): SftpConnection {
+        check(remote == null)
         connection?.takeIf {
             target == catalog.value.destination && secret == password && key === privateKey && it.connected
         }?.let { return it }
@@ -156,6 +159,8 @@ internal class LibrarySftp(
                 success = true
             } catch (e: CancellationException) {
                 throw e
+            } catch (e: SetupFailure) {
+                message = e.reason
             } catch (e: LibraryConflict) {
                 failure = e
                 message = "Verification failed. Your original file was kept. Check both copies before retrying."
@@ -185,12 +190,37 @@ internal class LibrarySftp(
     }
 
     fun cancelRequest() {
+        remote?.cancel()
         pending = emptyList()
         openAfter = false
         setup = false
     }
 
-    fun connect(target: SftpDestination, secret: String, key: ByteArray? = null, challenge: (String) -> Unit) = runTask {
+    fun approveRemote(proposal: Proposal, acknowledged: Boolean) = runTask {
+        val manager = checkNotNull(remote)
+        manager.approve(proposal, acknowledged)
+        message = when {
+            proposal.action == Approval.UNINSTALL -> "Helper removed. Library kept."
+            manager.provider?.readOnly == true -> "Connected read-only"
+            else -> "Cloud Library connected"
+        }
+        cancelRequest()
+    }
+
+    fun forgetRemote() = runTask { checkNotNull(remote).forget() }
+
+    fun connect(target: SftpDestination, secret: String, key: ByteArray? = null,
+                mode: Mode = Mode.SFTP, id: String = "", removal: ArtifactRecord? = null,
+                challenge: (String) -> Unit) = runTask {
+        if (remote != null) {
+            try {
+                remote.prepare(target.client(secret, key), mode, id, removal)
+            } catch (e: UntrustedServer) {
+                if (target.fingerprint != null) throw e
+                challenge(e.fingerprint)
+            }
+            return@runTask
+        }
         val old = catalog.value
         require(old.destination.fingerprint == null || target == old.destination)
         val list = try {
@@ -265,6 +295,11 @@ internal class LibrarySftp(
     }
 
     fun request(books: List<RecentFileItem>, read: Boolean = false) {
+        if (remote != null) {
+            if (remote.provider == null) setup = true
+            else message = "Book transfers are unavailable in this preview."
+            return
+        }
         if (books.isEmpty()) return
         if (busy) {
             if (books.any { it.bookId !in progress }) message = "Another transfer is running. Try again when it finishes."

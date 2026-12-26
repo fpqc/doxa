@@ -1,4 +1,6 @@
-# doxa-remote · Stage 2b review
+# doxa-remote
+
+The [Stage 3a review](STAGE-3A.md) covers Libre packaging, SSH setup and the provider boundary. The following instructions reproduce the Stage 2b helper independently.
 
 Linux core only. This checkpoint includes destructive operations. No Android integration or production deployment. Never run the fixtures against an existing library. Linux must provide openat2, renameat2 with no replacement, directory fsync, advisory locks and /proc/self/fd. An unsupported primitive fails closed.
 

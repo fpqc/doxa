@@ -24,6 +24,25 @@ plugins {
 }
 
 val localProperties = Properties()
+abstract class LibreRemoteAssets : Sync() {
+    @get:org.gradle.api.tasks.OutputDirectory
+    abstract val generated: org.gradle.api.file.DirectoryProperty
+}
+
+val stageLibreRemote = tasks.register<Exec>("stageLibreRemote") {
+    val helper = rootProject.file("tools/doxa-remote")
+    workingDir(helper)
+    inputs.files(fileTree(helper) {
+        include("src/**/*.rs", ".cargo/config.toml", "Cargo.*", "canonical-vectors.json", "package.sh", "reproduce.py")
+    }).withPathSensitivity(PathSensitivity.RELATIVE)
+    outputs.dir(layout.buildDirectory.dir("generated/doxaRemote/assets"))
+    if (System.getProperty("os.name").startsWith("Windows")) {
+        commandLine("wsl.exe", "-d", "Ubuntu-Calibre", "--", "bash", "package.sh")
+    } else {
+        commandLine("bash", "package.sh")
+    }
+}
+
 val localPropertiesFile = rootProject.file("local.properties")
 if (localPropertiesFile.exists()) {
     localPropertiesFile.inputStream().use { localProperties.load(it) }
@@ -227,6 +246,13 @@ android {
 androidComponents {
     onVariants(selector().all()) { variant ->
         val flavor = variant.productFlavors.firstOrNull()?.second.orEmpty()
+        if (flavor == "libre") {
+            val assets = tasks.register<LibreRemoteAssets>("wire${variant.name.replaceFirstChar { it.uppercase() }}RemoteAssets") {
+                from(stageLibreRemote)
+                into(generated)
+            }
+            variant.sources.assets?.addGeneratedSourceDirectory(assets, LibreRemoteAssets::generated)
+        }
         val buildType = variant.buildType.orEmpty()
         val versionName = variant.outputs.single().versionName
         val taskName = "copy${variant.name.replaceFirstChar { it.uppercase() }}Apk"
