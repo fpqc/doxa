@@ -32,11 +32,11 @@ Check host and guest memory and disk first. Coordinate heavy jobs, start with on
 
 ## Build progress
 
-For builds and long-running tests, including Gradle and Cargo, show live output in a visible terminal titled `monitor` with a short agent or task label. Reuse one window and log for that agent’s successive runs. Concurrent agents must use separate logs and windows so their output never interleaves. Give parallel jobs within one thread distinct labels.
+For builds and long-running tests, including Gradle and Cargo, start a minimized terminal without taking focus, titled `monitor` with a short agent or task label. Reuse the log across runs. Close each job’s own viewer when it finishes, including on failure. Concurrent agents must use separate logs and windows so their output never interleaves. Give parallel jobs within one thread distinct labels.
 
 Run the build independently of the viewer. Append output to an ignored log with a run divider, current phase, compiler or test output and final result. The monitor only tails that log. Closing it must leave the build running. Use the build process exit code to verify success. Keep credentials out of the log.
 
-The [remote helper runner](tools/doxa-remote/Check-Remote.ps1) selects a monitor by Codex thread. Pass `-MonitorId <label>` for a separate job. Other builds can use [Watch-Build.ps1](tools/doxa-remote/Watch-Build.ps1) with `-Log <agent-specific log path>`.
+The [remote helper runner](tools/doxa-remote/Check-Remote.ps1) selects a monitor by Codex thread. Pass `-MonitorId <label>` for a separate job. Other builds can use [Watch-Build.ps1](tools/doxa-remote/Watch-Build.ps1) with `-Log <agent-specific log path> -StartMinimized`. Save the returned run ID and append `----- monitor closed <run ID> -----` to that log in a finally block.
 
 ## Reader development
 
@@ -50,6 +50,8 @@ See the [reader architecture and validation record](docs/epub-reader-refactor.md
 - Preserve request and chapter checks across speech suspension and disposal. The Sync controller decides playback policy. Renderer adapters resolve visible text.
 
 ## Shared ADB queue
+
+Pixel 8 Pro queued runs wake the display automatically after verifying Test. The runner checks that the keyguard clears naturally before invoking the script. A sleeping display alone needs no user intervention. Stop on a real lock or wrong profile. Never dismiss the keyguard or change profiles. Probes leave display power alone.
 
 On the shared Windows host every agent and worktree must use this one runner, including for setup, diagnostics and failure recovery. **Never call ADB directly**, start a separate server, run legacy recording helpers, copy the runner, delete queue files or override the device fence. Use 64-bit Python from PowerShell with permissions for localhost, Windows jobs and process identity checks.
 

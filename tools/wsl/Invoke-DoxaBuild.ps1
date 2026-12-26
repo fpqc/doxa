@@ -15,15 +15,14 @@ $stem = "monitor-$Label"
 $guard = [Threading.Mutex]::new($false, "Local\DoxaBuild-$Label")
 try { $owned = $guard.WaitOne(0) } catch [Threading.AbandonedMutexException] { $owned = $true }
 if (!$owned) { $guard.Dispose(); throw "Monitor $Label is busy." }
+$monitorRun = $null
 Push-Location (Resolve-Path "$PSScriptRoot/../..")
 try {
     New-Item -ItemType Directory -Force build | Out-Null
     $log = Join-Path (Get-Location) "build/$stem.log"
     Add-Content -LiteralPath $log -Value "----- $(Get-Date) | WSL $Label | $Tasks -----"
     $viewer = Resolve-Path 'tools/doxa-remote/Watch-Build.ps1'
-    Start-Process -FilePath (Get-Command pwsh).Source -ArgumentList @(
-        '-NoProfile','-File', ('"{0}"' -f $viewer), '-Log', ('"{0}"' -f $log)
-    ) -WindowStyle Normal
+    $monitorRun = & $viewer -Log $log -StartMinimized
     $minimum = if ($Tasks.Count) { 12GB } else { 2GB }
     $ram = (Get-CimInstance Win32_OperatingSystem).FreePhysicalMemory * 1KB
     Get-PSDrive C,Y *>> $log
@@ -42,6 +41,9 @@ try {
     Add-Content -LiteralPath $log -Value "FAILED $_"
     throw
 } finally {
+    if ($monitorRun) {
+        Add-Content -LiteralPath $log -Value "----- monitor closed $monitorRun -----" -ErrorAction Continue
+    }
     if ($log) { Get-Content -LiteralPath $log -Tail 12 }
     Pop-Location
     $guard.ReleaseMutex()

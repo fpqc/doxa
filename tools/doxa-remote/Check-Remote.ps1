@@ -9,6 +9,7 @@ if (-not $MonitorId -and $env:CODEX_THREAD_ID) {
     $MonitorId = [Convert]::ToHexString([Security.Cryptography.SHA256]::HashData($bytes)).Substring(0,12)
 }
 $stem = if ($MonitorId) { "monitor-$MonitorId" } else { 'monitor' }
+$monitorRun = $null
 Push-Location (Resolve-Path "$PSScriptRoot/../..")
 try {
     New-Item -ItemType Directory -Force build | Out-Null
@@ -20,9 +21,7 @@ try {
             $existing.Dispose()
         } else {
             $viewer = Join-Path $PSScriptRoot 'Watch-Build.ps1'
-            Start-Process -FilePath (Get-Command pwsh).Source -ArgumentList @(
-                '-NoProfile','-File', ('"{0}"' -f $viewer), '-Log', ('"{0}"' -f $log)
-            ) -WindowStyle Normal
+            $monitorRun = & $viewer -Log $log -StartMinimized
         }
     }
     $mode = if ($Reproduce) { 'all' } else { 'quick' }
@@ -31,5 +30,8 @@ try {
     Get-Content -LiteralPath $log -Tail 25
     if ($code -ne 0) { throw "Helper checks failed ($code). See $log" }
 } finally {
+    if ($monitorRun) {
+        Add-Content -LiteralPath $log -Value "----- monitor closed $monitorRun -----" -ErrorAction Continue
+    }
     Pop-Location
 }
