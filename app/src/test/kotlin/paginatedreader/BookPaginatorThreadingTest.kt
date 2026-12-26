@@ -74,7 +74,7 @@ class BookPaginatorThreadingTest {
         )
         listOf(
             "chapterContentVersion(chapter, extractionBasePath)", // CRCs the chapter's backing file
-            "proto.decodeFromByteArray",
+            "pageProto.decodeFromByteArray",
             "applyPageRuntimeIndexes(spineIndex, pages)",
         ).forEach { work ->
             val at = loadBody.indexOf(work)

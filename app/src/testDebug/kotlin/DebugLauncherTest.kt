@@ -10,7 +10,12 @@ class DebugLauncherTest {
     @Test fun debugInstallsAlongsideProductionWithBothLauncherShapesBadged() {
         val manifest = File(requireNotNull(System.getProperty("doxa.test.mergedManifest")))
         val xml = DocumentBuilderFactory.newInstance().newDocumentBuilder().parse(manifest)
-        assertEquals("io.github.fpqc.doxa.debug", xml.documentElement.getAttribute("package"))
+        val expected = when (BuildConfig.FLAVOR) {
+            "libre" -> "io.github.fpqc.doxa.libre.debug"
+            "oss" -> "io.github.fpqc.doxa.debug"
+            else -> error("Unknown debug flavor " + BuildConfig.FLAVOR)
+        }
+        assertEquals(expected, xml.documentElement.getAttribute("package"))
         val root = listOf(File("src/debug/res"), File("app/src/debug/res")).first { it.isDirectory }
         for (name in listOf("ic_launcher", "ic_launcher_round")) {
             assertTrue(root.resolve("mipmap-anydpi-v26/$name.xml").readText().contains("@drawable/doxa_debug_foreground"))
