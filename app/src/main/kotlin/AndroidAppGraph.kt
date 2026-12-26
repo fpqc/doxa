@@ -44,7 +44,6 @@ internal class AndroidAppGraph(context: Context) {
     val odtParser by lazy { OdtParser(context) }
     val singleFileImporter by lazy { SingleFileImporter(context) }
     val bookImporter by lazy { BookImporter(context) }
-    val epubMetadataFileEditor by lazy { EpubMetadataFileEditor(context) }
     val pageLayoutRepository by lazy { PageLayoutRepository(context) }
     val pdfRichTextRepository by lazy { PdfRichTextRepository(context) }
     val pdfTextBoxRepository by lazy { PdfTextBoxRepository(context) }

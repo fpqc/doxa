@@ -134,6 +134,8 @@ internal fun LibrarySelectionSheet(
     val demo = LocalCloudLibraryDemo.current?.takeIf { it.enabled }
     val reduceMotion = io.github.fpqc.doxa.shared.ui.rememberReaderMotionPolicy().reduceMotion
     val sftp = LocalSftp.current
+    val primary = sftp?.client
+    val readOnly = primary?.manager?.provider?.readOnly == true && selected.all { primary.record(it.bookId) != null }
     val downloadedBookIds = LocalDownloadedIds.current
     fun transfer(book: RecentFileItem) = demo?.state(book.bookId, book.libraryTransfer(downloadedBookIds)) ?: book.libraryTransfer(downloadedBookIds)
     val actions = buildList {
@@ -165,7 +167,19 @@ internal fun LibrarySelectionSheet(
         add(LibraryShortcut("Tags", Icons.Default.Tag, onTag))
         add(LibraryShortcut("Select all", Icons.Default.SelectAll, onSelectAll))
         onInfo?.let { add(LibraryShortcut("Book info", Icons.Default.Info, it)) }
-        onSave?.let { add(LibraryShortcut("Save a copy", Icons.Default.Save, it)) }
+        onSave?.let { add(LibraryShortcut("Export original", Icons.Default.Save, it)) }
+        if (primary != null && primary.library != null && selected.size == 1) {
+            val row = selected.single()
+            add(LibraryShortcut("Ask on import", Icons.Default.Info) { primary.resetChoice() })
+            if (primary.record(row.bookId) != null) {
+                add(LibraryShortcut("Hide", Icons.Default.Close) { primary.hide(row.bookId, true); onTransferred() })
+                if (row.isAvailable && row.bookId !in downloadedBookIds && !readOnly)
+                    add(LibraryShortcut("Verify upload", Icons.Default.Check) { primary.verifyPrompt = row })
+                primary.reading.conflicts.filter { it.id == row.bookId }.forEach { conflict ->
+                    add(LibraryShortcut("Note conflict", Icons.Default.Info) { primary.reading.reviewing = conflict })
+                }
+            }
+        }
         onShare?.let { add(LibraryShortcut("Share", Icons.Default.Share, it)) }
         onExportAnnotations?.let { add(LibraryShortcut("Export annotations", Icons.Default.Share, it)) }
     }
@@ -282,12 +296,12 @@ internal fun LibrarySelectionSheet(
                 Column(if (expanded) Modifier else Modifier.clearAndSetSemantics { }) {
                     HorizontalDivider(Modifier.padding(16.dp))
                     TextButton(
-                        onDelete, enabled = expanded, modifier = Modifier.fillMaxWidth().padding(bottom = 16.dp),
+                        if (readOnly && !inShelf) ({ primary?.hidePrompt = selected }) else onDelete, enabled = expanded, modifier = Modifier.fillMaxWidth().padding(bottom = 16.dp),
                         colors = ButtonDefaults.textButtonColors(contentColor = MaterialTheme.colorScheme.error),
                     ) {
                         Icon(Icons.Default.Delete, null)
                         Spacer(Modifier.width(8.dp))
-                        Text(if (inShelf) "Remove from shelf" else "Permanently delete")
+                        Text(if (inShelf) "Remove from shelf" else if (readOnly) "Delete on this device and hide" else "Permanently delete")
                     }
                 }
             }
@@ -308,6 +322,7 @@ internal fun LibraryDeletionWarning(
     // Do not run the legacy deletion callback for any part of a remote or mixed selection.
     val blocked = cloudHost == null && (hasCloudCopies || remote.isNotEmpty())
     val notice = rememberCloudLibraryNotice()
+    var acknowledged by remember(books) { mutableStateOf(false) }
     val subject = books.singleOrNull()?.cardTitle() ?: "${books.size} books"
     AlertDialog(
         onDismissRequest = dismiss,
@@ -329,6 +344,12 @@ internal fun LibraryDeletionWarning(
                 } else {
                     Text("This will delete the $copies, along with all bookmarks and annotations. This cannot be undone.")
                 }
+                if (!blocked && cloudHost == null) {
+                    Row {
+                        Checkbox(acknowledged, { acknowledged = it })
+                        Text("I understand this cannot be undone")
+                    }
+                }
                 if (!blocked && originals.isNotEmpty()) {
                     Text("Original files in linked folders will also be deleted:", Modifier.padding(top = 12.dp))
                     originals.forEach { Text(it.displayName) }
@@ -337,7 +358,7 @@ internal fun LibraryDeletionWarning(
         },
         dismissButton = { TextButton(dismiss) { Text("Cancel") } },
         confirmButton = {
-            TextButton(if (blocked) notice else confirm, colors = ButtonDefaults.textButtonColors(contentColor = MaterialTheme.colorScheme.error)) {
+            TextButton(if (blocked) notice else confirm, enabled = blocked || cloudHost != null || acknowledged, colors = ButtonDefaults.textButtonColors(contentColor = MaterialTheme.colorScheme.error)) {
                 Text("Permanently delete")
             }
         },

@@ -386,7 +386,9 @@ internal fun LibraryCollection(
             returnAnchor = null
         }
     }
+    val primary = LocalSftp.current?.client
     io.github.fpqc.doxa.shared.ui.SharedAndroidUnifiedLibraryHome(
+        searchFooter = if (primary != null && query.isNotBlank()) ({ AdditionalSearch(primary, query) }) else null,
         books = books,
         continueReading = null,
         listState = scroll.rows,

@@ -1648,8 +1648,10 @@ private fun PdfViewerScreenContent(
         }
     }
 
-    val onHighlightDelete = remember {
+    val onHighlightDelete = remember(currentBookId) {
         { id: String ->
+            val item = userHighlights.find { it.id == id }?.identity?.itemId
+            if (item != null) currentBookId?.let { viewModel?.sftp?.client?.reading?.deleted(it, listOf(item)) }
             userHighlights.removeAll { it.id == id }
             Unit
         }
@@ -4914,6 +4916,9 @@ private fun PdfViewerScreenOverlays(surfaceState: PdfViewerSurfaceState) {
                         }
                     },
                     onDeleteBookmark = { bookmarkToDelete ->
+                        bookmarkToDelete.identity?.itemId?.let { item ->
+                            currentBookId?.let { viewModel?.sftp?.client?.reading?.deleted(it, listOf(item)) }
+                        }
                         val updatedBookmarks = bookmarks - bookmarkToDelete
                         bookmarks = updatedBookmarks
                         currentBookId?.let {

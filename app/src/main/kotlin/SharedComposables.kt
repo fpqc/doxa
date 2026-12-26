@@ -392,7 +392,7 @@ fun FileInfoDialog(
         resolvedPath == "In-App Storage" -> stringResource(R.string.source_in_app)
         else -> resolvedPath.replace("Internal storage", stringResource(R.string.internal_storage))
     }
-    val canEditEmbeddedMetadata = item.type == FileType.EPUB && !isOpdsStream && item.uriString != null
+    val canEditEmbeddedMetadata = !isOpdsStream && item.uriString != null
     val sharedBook = remember(item) {
         item.toSharedBookItem().copy(displayName = item.displayName)
     }

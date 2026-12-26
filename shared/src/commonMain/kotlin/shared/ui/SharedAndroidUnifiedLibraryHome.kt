@@ -110,6 +110,7 @@ fun <T> SharedAndroidUnifiedLibraryHome(
     gridState: LazyGridState = rememberLazyGridState(),
     resultState: LazyListState = rememberLazyListState(),
     filterStrip: (@Composable () -> Unit)? = null,
+    searchFooter: (@Composable () -> Unit)? = null,
     modifier: Modifier = Modifier,
 ) {
     val resolvedGridCells = gridCells ?: widthClass.bookGridCells()
@@ -183,6 +184,7 @@ fun <T> SharedAndroidUnifiedLibraryHome(
                     onAction = onEmptyAction,
                     testTag = "UnifiedLibraryHomeEmpty",
                 )
+                searchFooter?.let { footer -> LazyColumn(Modifier.weight(1f)) { item { footer() } } }
             }
 
             contentSearchActive -> {
@@ -218,6 +220,7 @@ fun <T> SharedAndroidUnifiedLibraryHome(
                                 bookListItem(book)
                             }
                         }
+                        searchFooter?.let { footer -> item { footer() } }
                     }
                 }
             }
@@ -240,7 +243,10 @@ fun <T> SharedAndroidUnifiedLibraryHome(
                                 SharedGridBottomClearance,
                             ),
                             verticalArrangement = Arrangement.spacedBy(spacing),
-                        ) { items(books, key = itemKey) { bookListItem(it) } }
+                        ) {
+                            items(books, key = itemKey) { bookListItem(it) }
+                            searchFooter?.let { footer -> item { footer() } }
+                        }
                     } else {
                         LazyVerticalGrid(
                             columns = resolvedGridCells,
@@ -254,7 +260,12 @@ fun <T> SharedAndroidUnifiedLibraryHome(
                             ),
                             horizontalArrangement = Arrangement.spacedBy(SharedSpacing.Lg),
                             verticalArrangement = Arrangement.spacedBy(SharedSpacing.Lg),
-                        ) { items(books, key = itemKey) { bookCard(it) } }
+                        ) {
+                            items(books, key = itemKey) { bookCard(it) }
+                            searchFooter?.let { footer ->
+                                item(span = { androidx.compose.foundation.lazy.grid.GridItemSpan(maxLineSpan) }) { footer() }
+                            }
+                        }
                     }
                 }
             }

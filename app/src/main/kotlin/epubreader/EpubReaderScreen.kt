@@ -531,6 +531,12 @@ internal fun EpubReaderHost(
     val editingUri = uiState.selectedEpubUri
     val annotations = remember(readerCacheBookId) {
         AnnotationSession(AnnotationRecords(restored.highlights, restored.bookmarks), viewModel.annotationWrites) { prior, next ->
+            if (editingBookId != null) {
+                val removed = prior.highlights.mapNotNull { it.identity?.itemId } + prior.bookmarks.mapNotNull { it.identity?.itemId }
+                val kept = next.highlights.mapNotNull { it.identity?.itemId } + next.bookmarks.mapNotNull { it.identity?.itemId }
+                val deleted = removed - kept.toSet()
+                if (deleted.isNotEmpty()) viewModel.sftp?.client?.reading?.deleted(editingBookId, deleted)
+            }
             if (prior.highlights != next.highlights && editingBookId != null) {
                 val json = highlightsToJson(quoteMigration.highlights(next.highlights, saving = true))
                 viewModel.saveHighlights(editingBookId, json)

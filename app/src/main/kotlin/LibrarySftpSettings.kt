@@ -39,8 +39,9 @@ internal fun SftpSettings(sftp: LibrarySftp) {
                     false -> "Connected"
                     null -> "Sign in to reconnect"
                 })
-                Button(sftp::refresh, enabled = !sftp.busy) { Text("Connect or manage helper") }
-                TextButton(sftp::forgetRemote, enabled = !sftp.busy) { Text("Forget connection and keep files") }
+                sftp.client?.let { CloudOptions(it) }
+                Button({ sftp.setup = true }, enabled = !sftp.busy && sftp.client?.working != true) { Text("Connect or manage helper") }
+                TextButton(sftp::forgetRemote, enabled = !sftp.busy && sftp.client?.working != true) { Text("Forget connection and keep files") }
             } ?: CloudProviderOptions(sftp::refresh)
         }
         return
@@ -99,6 +100,7 @@ internal fun SftpSettings(sftp: LibrarySftp) {
 @Composable
 internal fun SftpDialogs(sftp: LibrarySftp) {
     val remote = sftp.remote
+    if (!sftp.setup && sftp.message == null) sftp.client?.let { CloudDialogs(it) }
     remote?.proposal?.let { RemoteApproval(sftp, it); return }
     val catalog by sftp.catalog.collectAsState()
     if (sftp.setup) key(catalog.destination) {

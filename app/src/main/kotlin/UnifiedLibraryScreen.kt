@@ -399,6 +399,8 @@ fun UnifiedLibraryScreen(
         pendingSaveOriginalItem = null
         if (destination != null && item?.uriString != null) {
             viewModel.saveOriginalFile(item.uriString.toUri(), destination)
+        } else if (destination != null && item != null) {
+            sftp?.client?.export(item, destination)
         }
     }
     val saveMarkdownAnnotationsLauncher = rememberLauncherForActivityResult(
@@ -613,7 +615,7 @@ fun UnifiedLibraryScreen(
                     onAddAudiobook = { showAudiobookAddSheet = true },
                     onNewShelf = viewModel::showCreateShelfDialog,
                     canPullToSync = (canPullToSync || sftp?.connected == true) && !cloudLibraryDemo.enabled,
-                    isRefreshing = uiState.isRefreshing || sftp?.busy == true,
+                    isRefreshing = uiState.isRefreshing || sftp?.busy == true || sftp?.client?.working == true,
                     onRefresh = {
                         if (sftp?.connected == true) sftp.refresh()
                         if (canPullToSync) viewModel.refreshLibrary()
@@ -763,7 +765,7 @@ fun UnifiedLibraryScreen(
                                         }
                                     },
                                     onSave = selectedItems.singleOrNull()
-                                        ?.takeIf { it.canExportOriginalFile() }
+                                        ?.takeIf { it.canExportOriginalFile() || sftp?.client?.record(it.bookId) != null }
                                         ?.let { item ->
                                             {
                                                 pendingSaveOriginalItem = item
@@ -837,6 +839,10 @@ fun UnifiedLibraryScreen(
                                     modifier = Modifier.padding(padding),
                                     books = collectionBooks,
                                     filterStrip = {
+                                        sftp?.client?.let { client ->
+                                            TransferLine(client)
+                                            if (!sftp.connected) client.index?.let { Text("Offline · Last updated " + java.text.DateFormat.getDateTimeInstance().format(java.util.Date(it.checked))) }
+                                        }
                                         LibraryFilterStrip(
                                             options, uiState.rawLibraryFiles, searchedBooks, uiState.syncedFolders,
                                             uiState.allTags.associate { it.id to it.name },

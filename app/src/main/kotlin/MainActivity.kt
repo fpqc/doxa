@@ -273,6 +273,7 @@ open class MainActivity : AppCompatActivity() {
             ) {
                 CompositionLocalProvider(LocalUriHandler provides safeUriHandler) {
                     Box(modifier = Modifier.fillMaxSize()) {
+                        viewModel.sftp?.client?.let { ReadingDialogs(it) }
                         AppNavigation(
                             navController = navController,
                             windowSizeClass = windowSizeClass,

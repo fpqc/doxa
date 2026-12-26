@@ -33,6 +33,8 @@ internal data class SftpDestination(
 internal data class SftpCatalog(
     val destination: SftpDestination = SftpDestination(),
     val books: Map<String, RemoteBook> = emptyMap(),
+    val covers: Map<String,String> = emptyMap(),
+    val hidden: Set<String> = emptySet(),
     val verified: Map<String, String> = emptyMap(),
     val autoSince: Long? = null,
     val libraryId: String? = null,
@@ -47,13 +49,13 @@ internal data class SftpCatalog(
         if (books.isEmpty()) return local
         val known = local.mapTo(mutableSetOf()) { it.bookId }
         val mapped = verified.filterKeys { it in known }.values.toSet()
-        return local + books.mapNotNull { (key, book) ->
-            if (key in known || book.id in mapped) null else book.row(key)
+        return local.filterNot { it.bookId in hidden } + books.mapNotNull { (key, book) ->
+            if (key in hidden || key in known || book.id in mapped) null else book.row(key)?.copy(coverImagePath = covers[key])
         }
     }
 }
 
-private fun RemoteBook.row(key: String): RecentFileItem? {
+internal fun RemoteBook.row(key: String): RecentFileItem? {
     val type = ANDROID_READABLE_FILE_TYPES.find { it.name == format } ?: return null
     return RecentFileItem(key, null, type, name, 0L, title = title, author = author,
         fileSize = size, isRecent = false, isAvailable = false)
@@ -73,6 +75,7 @@ internal class LibrarySftp(
     private val prefs = context.getSharedPreferences("sftp_library_v1", Context.MODE_PRIVATE)
     val remote = if (BuildConfig.FLAVOR == "libre") RemoteLibrarySetup(context, scope) else null
     val catalog = MutableStateFlow(SftpCatalog())
+    val client = remote?.let { PrimaryLibrary(context, store, scope, this, it, open) }
     private var password: String? = null
     private var privateKey: ByteArray? = null
     var connected by mutableStateOf(false)
@@ -199,6 +202,8 @@ internal class LibrarySftp(
     fun approveRemote(proposal: Proposal, acknowledged: Boolean) = runTask {
         val manager = checkNotNull(remote)
         manager.approve(proposal, acknowledged)
+        connected = manager.provider != null
+        if (connected) client?.refresh()
         message = when {
             proposal.action == Approval.UNINSTALL -> "Helper removed. Library kept."
             manager.provider?.readOnly == true -> "Connected read-only"
@@ -207,7 +212,7 @@ internal class LibrarySftp(
         cancelRequest()
     }
 
-    fun forgetRemote() = runTask { checkNotNull(remote).forget() }
+    fun forgetRemote() = runTask { checkNotNull(remote).forget(); connected = false; client?.forget() }
 
     fun connect(target: SftpDestination, secret: String, key: ByteArray? = null,
                 mode: Mode = Mode.SFTP, id: String = "", removal: ArtifactRecord? = null,
@@ -261,6 +266,7 @@ internal class LibrarySftp(
     }
 
     fun refresh() {
+        client?.let { it.refresh(); return }
         val secret = password
         if (secret == null) setup = true else connect(catalog.value.destination, secret, privateKey) {}
     }
@@ -276,7 +282,8 @@ internal class LibrarySftp(
         save(catalog.value.copy(autoSince = if (enabled) System.currentTimeMillis() else null))
     }
 
-    fun added() {
+    fun added(ids: List<String> = emptyList()) {
+        client?.let { it.added(ids); return }
         scope.launch {
             if (connected && catalog.value.autoSince != null) {
                 if (busy) importsPending = true else runTask { uploadNew() }
@@ -295,11 +302,7 @@ internal class LibrarySftp(
     }
 
     fun request(books: List<RecentFileItem>, read: Boolean = false) {
-        if (remote != null) {
-            if (remote.provider == null) setup = true
-            else message = "Book transfers are unavailable in this preview."
-            return
-        }
+        client?.let { it.request(books, read); return }
         if (books.isEmpty()) return
         if (busy) {
             if (books.any { it.bookId !in progress }) message = "Another transfer is running. Try again when it finishes."
@@ -337,6 +340,7 @@ internal class LibrarySftp(
     }
 
     fun remove(items: List<RecentFileItem>, permanent: Boolean) {
+        client?.let { it.remove(items, permanent); return }
         if (busy || !canRemove(items)) return
         if (!connected) {
             setup = true

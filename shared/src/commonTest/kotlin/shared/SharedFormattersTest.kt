@@ -33,9 +33,9 @@ class SharedFormattersTest {
     }
 
     @Test
-    fun `embedded metadata editing requires a local epub like Android`() {
+    fun `metadata overrides work on local books of every format`() {
         assertTrue(book(FileType.EPUB).canEditEmbeddedFileMetadata())
-        assertFalse(book(FileType.PDF).canEditEmbeddedFileMetadata())
+        assertTrue(book(FileType.PDF).canEditEmbeddedFileMetadata())
         assertFalse(book(FileType.EPUB).copy(path = null).canEditEmbeddedFileMetadata())
         assertFalse(
             book(FileType.EPUB)

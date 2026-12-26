@@ -6021,34 +6021,10 @@ private fun ReaderIosApp(
 
     fun updateIosBookMetadata(book: BookItem) {
         val current = state.rawLibraryBooks.firstOrNull { it.id == book.id } ?: return
-        scope.launch {
-            withContext(Dispatchers.Default) {
-                persistIosEpubMetadataEdit(current, book)
-            }.onSuccess { persisted ->
-                val folderName = current.sourceFolder
-                if (!folderName.isNullOrBlank() && !persisted.path.isNullOrBlank()) {
-                    val replacement = bridge.replaceFolderManagedFile(folderName, persisted.path)
-                    if (replacement == null) {
-                        showMessage("Could not write the edited EPUB back to $folderName")
-                        refreshFolders()
-                    } else {
-                        val synced = persisted.copy(
-                            fileSize = replacement.fileSize,
-                            fileContentModifiedTimestamp = replacement.lastModifiedTimestamp,
-                        )
-                        state = state.withUpdatedIosBook(synced)
-                        if (activeReaderBook?.id == synced.id) activeReaderBook = synced
-                        showMessage("EPUB metadata updated")
-                    }
-                } else {
-                    state = state.withUpdatedIosBook(persisted)
-                    if (activeReaderBook?.id == persisted.id) activeReaderBook = persisted
-                    showMessage("EPUB metadata updated")
-                }
-            }.onFailure {
-                showMessage(it.message ?: "Could not update EPUB metadata")
-            }
-        }
+        val updated = book.copy(path = current.path, fileSize = current.fileSize,
+            fileContentModifiedTimestamp = current.fileContentModifiedTimestamp)
+        state = state.withUpdatedIosBook(updated)
+        if (activeReaderBook?.id == updated.id) activeReaderBook = updated
     }
 
     LaunchedEffect(bridge.pendingCloudSync) {

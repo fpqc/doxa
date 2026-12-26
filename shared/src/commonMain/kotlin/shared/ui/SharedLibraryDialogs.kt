@@ -399,7 +399,7 @@ fun SharedBookInfoDialog(
                 SharedBookInfoTopBar(
                     title = if (isEditing) {
                         if (canEditEmbeddedMetadata) {
-                            readerString("desktop_edit_epub_metadata", "Edit EPUB metadata")
+                            "Edit metadata"
                         } else {
                             readerString("desktop_rename_in_app", "Rename in app")
                         }
@@ -557,10 +557,7 @@ fun SharedBookInfoDialog(
             title = { Text(readerString("dialog_restore_original_metadata", "Restore original metadata?")) },
             text = {
                 Text(
-                    readerString(
-                        "dialog_restore_original_metadata_desc",
-                        "This will write the original title, author, series, and summary back into the EPUB file. Reading progress, tags, and notes will not change."
-                    )
+                    "Restore the original metadata in Doxa? Your file, reading progress, tags and notes will stay unchanged."
                 )
             },
             confirmButton = {
@@ -649,7 +646,7 @@ private fun SharedBookMetadataInfoContent(
                 )
             }
         val provenance = when {
-            book.type == FileType.EPUB && hasMetadataChanges -> readerString("metadata_provenance_epub_edited", "EPUB metadata edited")
+            hasMetadataChanges -> "Metadata edited in Doxa"
             book.type == FileType.EPUB -> readerString("metadata_provenance_from_epub", "Metadata from EPUB file")
             displayNameChanged || hasMetadataChanges -> readerString("metadata_provenance_display_name_changed", "Display name changed in app")
             else -> readerString("metadata_provenance_from_file", "Metadata from file")
@@ -766,6 +763,7 @@ private fun SharedBookMetadataEditContent(
     coverEditorContent: (@Composable () -> Unit)?,
 ) {
     SharedInfoSection(title = readerString("label_editable_metadata", "Editable metadata")) {
+        Text("Your edits live in Doxa. They don’t change the book file. Other apps will still show the original metadata.")
         SharedStableOutlinedTextField(
             value = titleInput,
             onValueChange = onTitleChange,

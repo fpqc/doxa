@@ -340,7 +340,6 @@ open class MainViewModel(application: Application) : AndroidViewModel(applicatio
     private val odtParser get() = appGraph.odtParser
     private val singleFileImporter get() = appGraph.singleFileImporter
     private val bookImporter get() = appGraph.bookImporter
-    private val epubMetadataFileEditor get() = appGraph.epubMetadataFileEditor
     private val pageLayoutRepository get() = appGraph.pageLayoutRepository
     private val pdfRichTextRepository get() = appGraph.pdfRichTextRepository
     private val pdfTextBoxRepository get() = appGraph.pdfTextBoxRepository
@@ -1755,6 +1754,7 @@ open class MainViewModel(application: Application) : AndroidViewModel(applicatio
      * tab belonged to the reader on screen; from the library it would pull the user into a book.
      */
     private fun closeTab(bookId: String, openReplacement: Boolean) {
+        sftp?.client?.leave(bookId)
         Timber.tag("PdfTabSync").i("ViewModel: closeTab called for $bookId (openReplacement=$openReplacement)")
         val projectedState = uiState.value
         val availableBookIds = projectedState.rawLibraryFiles.mapTo(mutableSetOf()) { it.bookId }
@@ -3147,6 +3147,7 @@ open class MainViewModel(application: Application) : AndroidViewModel(applicatio
             }
             try {
                 withContext(Dispatchers.IO) {
+                    require(sourceUri != destUri)
                     copyUriBytes(sourceUri, destUri)
                 }
                 showBanner(appContext.getString(R.string.banner_original_pdf_saved))
@@ -3277,6 +3278,7 @@ open class MainViewModel(application: Application) : AndroidViewModel(applicatio
             }
             try {
                 withContext(Dispatchers.IO) {
+                    require(sourceUri != destUri)
                     copyUriBytes(sourceUri, destUri)
                 }
                 showBanner(appContext.getString(R.string.banner_original_file_saved))
@@ -3415,12 +3417,7 @@ open class MainViewModel(application: Application) : AndroidViewModel(applicatio
     }
 
     private fun copyUriBytes(sourceUri: Uri, destUri: Uri) {
-        val contentResolver = appContext.contentResolver
-        contentResolver.openInputStream(sourceUri)?.use { input ->
-            contentResolver.openOutputStream(destUri)?.use { output ->
-                input.copyTo(output)
-            } ?: error("Could not open destination file.")
-        } ?: error("Could not open source file.")
+        exportOriginal(appContext.contentResolver, sourceUri, destUri)
     }
 
     private fun queueCloudMetadataUpload(bookId: String, reason: String, debounce: Boolean = true) {
@@ -3464,6 +3461,7 @@ open class MainViewModel(application: Application) : AndroidViewModel(applicatio
      * durable record.
      */
     private fun scheduleReadingPositionFlush(bookId: String, reason: String) {
+        sftp?.client?.dirty(bookId)
         if (!uiState.value.isSyncEnabled) return
         pendingReadingPositionFlushes.add(bookId)
         logCloudSyncTrace {
@@ -3631,6 +3629,7 @@ open class MainViewModel(application: Application) : AndroidViewModel(applicatio
                     startedActivityCountForFlush = 0
                     viewModelScope.launch(Dispatchers.IO) {
                         flushPendingReadingPositions(reason = "app_background")
+                        sftp?.client?.leave()
                     }
                 }
 
@@ -6880,7 +6879,8 @@ open class MainViewModel(application: Application) : AndroidViewModel(applicatio
         customDisplayName: String? = null,
         isRecent: Boolean,
         sourceFolderUri: String? = null,
-        bundleResult: CalibreBundleResult? = null
+        bundleResult: CalibreBundleResult? = null,
+        batch: MutableList<String>? = null
     ) = withContext(Dispatchers.IO) {
         val addStart = System.currentTimeMillis()
         Timber.tag("FileOpenPerf")
@@ -7146,7 +7146,9 @@ open class MainViewModel(application: Application) : AndroidViewModel(applicatio
             )
         }
         bookStore.addRecentFile(newItem)
-        if (isNewBook && sourceFolderUri == null) sftp?.added()
+        if (isNewBook && sourceFolderUri == null) {
+            if (batch != null) batch.add(bookId) else sftp?.added(listOf(bookId))
+        }
         Timber.i("Added/Updated $displayName ($type) to recent files via repository.")
 
         if (_internalState.value.libraryState.searchInsideFiles) {
@@ -7374,6 +7376,7 @@ open class MainViewModel(application: Application) : AndroidViewModel(applicatio
                 ).withClearedLibraryBookSelection()
             }
 
+            val batch = mutableListOf<String>()
             var outcomeCounts = SharedImportOutcomeCounts()
 
             withContext(Dispatchers.IO) {
@@ -7392,6 +7395,7 @@ open class MainViewModel(application: Application) : AndroidViewModel(applicatio
                             customDisplayName = displayName,
                             isRecent = false,
                             sourceFolderUri = null,
+                            batch = batch,
                             bundleResult = importResult.bundleResult
                         )
                         outcomeCounts = outcomeCounts.record(MobileImportOutcome.ADDED)
@@ -7410,6 +7414,7 @@ open class MainViewModel(application: Application) : AndroidViewModel(applicatio
                 }
             }
 
+            sftp?.added(batch)
             _internalState.update {
                 val feedback = SharedImportPlanner.feedbackForCounts(
                     counts = outcomeCounts,
@@ -7687,6 +7692,7 @@ open class MainViewModel(application: Application) : AndroidViewModel(applicatio
             "android.reader.highlights_save book=$targetBookId highlights=${highlightsJson.cloudSyncAnnotationSummary()}"
         }
         bookStore.updateHighlights(targetBookId, highlightsJson)
+        sftp?.client?.dirty(targetBookId)
     }
 
     private val _reflowWorkInfo = MutableStateFlow<WorkInfo?>(null)
@@ -8675,6 +8681,7 @@ open class MainViewModel(application: Application) : AndroidViewModel(applicatio
                     }
                 }
                 bookStore.updateBookmarks(bookId, bookmarksJson)
+                sftp?.client?.dirty(bookId)
             }
         }
         pendingBookmarkSaveJobs[bookId] = job
@@ -8840,6 +8847,7 @@ open class MainViewModel(application: Application) : AndroidViewModel(applicatio
         }
         val currentSelection = _internalState.value.contextualActionItems
         if (currentSelection.isEmpty() && sftp?.downloadOnOpen(item) == true) return
+        if (currentSelection.isEmpty()) sftp?.client?.opened(item.bookId)
         if (currentSelection.isNotEmpty()) {
             Timber.d("Toggling selection for: ${item.displayName}")
             _internalState.update { it.withSharedLibraryAction(SharedLibraryAction.BookSelectionToggled(item.bookId)) }
@@ -10076,96 +10084,32 @@ open class MainViewModel(application: Application) : AndroidViewModel(applicatio
         }
     }
 
-    fun updateBookMetadata(bookId: String, metadata: BookMetadataEdit) {
-        viewModelScope.launch {
-            val currentItem = bookStore.getFileByBookId(bookId) ?: return@launch
-            if (currentItem.type != FileType.EPUB) {
-                showBanner("Only EPUB files support embedded metadata editing right now.", isError = true)
-                return@launch
-            }
+    fun updateBookMetadata(bookId: String, metadata: BookMetadataEdit) = editOverrides(bookId, metadata)
+    fun restoreOriginalBookMetadata(bookId: String) = editOverrides(bookId, null)
 
-            val editResult = epubMetadataFileEditor.writeMetadata(currentItem, metadata)
-            editResult.onFailure { error ->
-                Timber.e(error, "Failed to update EPUB metadata for $bookId")
-                showBanner("Could not update EPUB metadata.", isError = true)
-            }.onSuccess { result ->
-                cleanupBookDataLocally(bookId)
-                val savedMetadata = BookMetadataEdit(
-                    title = result.metadata.title ?: metadata.title,
-                    author = result.metadata.author,
-                    seriesName = result.metadata.seriesName,
-                    seriesIndex = result.metadata.seriesIndex,
-                    description = result.metadata.description
-                )
-                val coverPath = result.cover?.let { cover ->
-                    currentItem.uriString?.toUri()?.let { uri ->
-                        bookArtifactStore.saveEmbeddedCoverToCache(cover.bytes, uri, cover.extension)
+    private fun editOverrides(bookId: String, edit: BookMetadataEdit?) {
+        viewModelScope.launch {
+            try {
+                val item = bookStore.getFileByBookId(bookId) ?: return@launch
+                val cloud = sftp?.client
+                val original = cloud?.original(item)
+                val change = edit ?: original
+                val cover = edit?.coverImageUri?.let { source ->
+                    withContext(Dispatchers.IO) {
+                        val bytes = requireNotNull(appContext.contentResolver.openInputStream(source.toUri()))
+                            .use { it.readBytesLimitedCover() }
+                        val image = cloudThumbnail(bytes)
+                        bookArtifactStore.saveEmbeddedCoverToCache(requireNotNull(image), requireNotNull(item.getUri()), "jpg")
                     }
                 }
-                bookStore.updateUserEditableMetadata(
-                    bookId = bookId,
-                    metadata = savedMetadata,
-                    fileSize = result.fileSize,
-                    fileContentModifiedTimestamp = result.fileContentModifiedTimestamp,
-                    coverImagePath = coverPath
-                )
-                val updatedItem = bookStore.getFileByBookId(bookId)
-                if (updatedItem != null && uiState.value.isSyncEnabled && updatedItem.sourceFolderUri == null) {
-                    uploadNewBookAndMetadata(updatedItem)
-                }
-                showBanner("EPUB metadata updated.")
-            }
-        }
-    }
-
-    fun restoreOriginalBookMetadata(bookId: String) {
-        viewModelScope.launch {
-            val currentItem = bookStore.getFileByBookId(bookId) ?: return@launch
-            if (currentItem.type != FileType.EPUB) {
-                showBanner("Only EPUB files support embedded metadata restore right now.", isError = true)
-                return@launch
-            }
-            val originalTitle = currentItem.originalTitle ?: currentItem.title
-            if (originalTitle.isNullOrBlank() &&
-                currentItem.originalAuthor.isNullOrBlank() &&
-                currentItem.originalSeriesName.isNullOrBlank() &&
-                currentItem.originalDescription.isNullOrBlank() &&
-                currentItem.originalSeriesIndex == null
-            ) {
-                showBanner("No original EPUB metadata is available.", isError = true)
-                return@launch
-            }
-
-            val metadata = BookMetadataEdit(
-                title = originalTitle ?: currentItem.displayName.substringBeforeLast('.', currentItem.displayName),
-                author = currentItem.originalAuthor,
-                seriesName = currentItem.originalSeriesName,
-                seriesIndex = currentItem.originalSeriesIndex,
-                description = currentItem.originalDescription,
-                restoreOriginalCover = true
-            )
-            val editResult = epubMetadataFileEditor.writeMetadata(currentItem, metadata)
-            editResult.onFailure { error ->
-                Timber.e(error, "Failed to restore EPUB metadata for $bookId")
-                showBanner("Could not restore EPUB metadata.", isError = true)
-            }.onSuccess { result ->
-                cleanupBookDataLocally(bookId)
-                val coverPath = result.cover?.let { cover ->
-                    currentItem.uriString?.toUri()?.let { uri ->
-                        bookArtifactStore.saveEmbeddedCoverToCache(cover.bytes, uri, cover.extension)
-                    }
-                }
-                bookStore.restoreOriginalMetadata(
-                    bookId = bookId,
-                    fileSize = result.fileSize,
-                    fileContentModifiedTimestamp = result.fileContentModifiedTimestamp,
-                    coverImagePath = coverPath
-                )
-                val restoredItem = bookStore.getFileByBookId(bookId)
-                if (restoredItem != null && uiState.value.isSyncEnabled && restoredItem.sourceFolderUri == null) {
-                    uploadNewBookAndMetadata(restoredItem)
-                }
-                showBanner("Original EPUB metadata restored.")
+                if (change == null) bookStore.restoreOriginalMetadata(bookId)
+                else if (cloud != null) cloud.edit(item, change, cover)
+                else bookStore.updateUserEditableMetadata(bookId, change, coverImagePath = cover)
+                showBanner(if (edit == null) "Original metadata restored." else "Metadata saved in Doxa.")
+            } catch (cancel: kotlinx.coroutines.CancellationException) {
+                throw cancel
+            } catch (_: Exception) {
+                showBanner("Could not save metadata. The file is unchanged.", isError = true)
             }
         }
     }

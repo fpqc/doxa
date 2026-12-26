@@ -3263,7 +3263,7 @@ internal fun EpistemeDesktopApp(
         replaceLibrary(result.state, records = result.shelfRecords, refs = result.shelfRefs)
         result.state.rawLibraryBooks.firstOrNull { it.id == updated.id }?.let { book ->
             syncBookSidecars(book)
-            queueCloudBookMetadataSync(book, uploadContent = book.fileContentModifiedTimestamp > 0L)
+            queueCloudBookMetadataSync(book, uploadContent = false)
         }
     }
 
@@ -3311,28 +3311,7 @@ internal fun EpistemeDesktopApp(
         )
     }
 
-    fun updateBookMetadata(updated: BookItem) {
-        val original = state.rawLibraryBooks.firstOrNull { it.id == updated.id }
-        if (original != null && original.type == FileType.EPUB && original.hasEmbeddedMetadataChange(updated)) {
-            scope.launch {
-                val rewritten = runCatching {
-                    withContext(Dispatchers.IO) {
-                        writeDesktopEpubMetadata(original, updated)
-                    }
-                }
-                rewritten.onSuccess(::applyBookMetadataUpdate)
-                    .onFailure { error ->
-                        logDesktopDiagnostic("EpistemeDesktopMetadata") {
-                            "epub_metadata_update_failed book=${updated.id} error=\"${error.message.orEmpty().logPreview()}\""
-                        }
-                        updateState(state.copy(bannerMessage = BannerMessage("Could not update EPUB metadata.")))
-                    }
-            }
-            return
-        }
-
-        applyBookMetadataUpdate(updated)
-    }
+    fun updateBookMetadata(updated: BookItem) = applyBookMetadataUpdate(updated)
 
     fun recordBookOpened(bookId: String) {
         val now = System.currentTimeMillis()

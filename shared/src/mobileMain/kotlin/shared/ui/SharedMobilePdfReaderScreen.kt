@@ -5062,9 +5062,7 @@ fun SharedMobilePdfReaderHost(
                 opdsLabel = readerString("source_opds", "Source: OPDS Stream"),
                 inAppLabel = readerString("source_in_app", "In-App Storage"),
             ),
-            canEditEmbeddedMetadata = false,
-            canRenameDisplayName = true,
-            canRestoreEmbeddedMetadata = false,
+            canRenameDisplayName = false,
             // Android benchmark: the reader's book info shows tag chips and opens
             // the tri-state tag sheet instead of a comma-separated text field.
             editLibraryTags = false,
@@ -5082,7 +5080,7 @@ fun SharedMobilePdfReaderHost(
                 onBookInfoChange(updated)
                 showFileInformation = false
             },
-            onRestore = {},
+            onRestore = { onBookInfoChange(it); showFileInformation = false },
         )
     }
     if (showAiHub) {

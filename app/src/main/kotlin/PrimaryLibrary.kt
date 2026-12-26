@@ -1,0 +1,588 @@
+package io.github.fpqc.doxa
+
+import android.content.Context
+import io.github.fpqc.doxa.shared.opds.*
+import android.graphics.Bitmap
+import android.graphics.BitmapFactory
+import android.net.ConnectivityManager
+import android.net.NetworkCapabilities
+import androidx.compose.runtime.*
+import androidx.core.net.toUri
+import io.github.fpqc.doxa.cloudlibrary.RemoteBook
+import io.github.fpqc.doxa.cloudlibrary.v3.*
+import io.github.fpqc.doxa.data.AndroidBookStore
+import io.github.fpqc.doxa.data.RecentFileItem
+import io.github.fpqc.doxa.data.BookMetadataEdit
+import io.github.fpqc.doxa.data.getUri
+import io.github.fpqc.doxa.shared.AnnotationIds
+import kotlinx.coroutines.*
+import kotlinx.coroutines.sync.Mutex
+import kotlinx.coroutines.sync.withLock
+import kotlinx.serialization.encodeToString
+import kotlinx.serialization.json.*
+import java.io.*
+import java.security.MessageDigest
+import java.util.UUID
+
+internal fun InputStream.readBytesLimitedCover():ByteArray {
+    val out=ByteArrayOutputStream()
+    val buf=ByteArray(32768)
+    while(true) {
+        val count=read(buf)
+        if(count<0) break
+        require(out.size()+count<=16*1024*1024)
+        out.write(buf,0,count)
+    }
+    return out.toByteArray()
+}
+
+internal fun cloudThumbnail(bytes:ByteArray):ByteArray {
+    val bounds=BitmapFactory.Options().apply { inJustDecodeBounds=true }
+    BitmapFactory.decodeByteArray(bytes,0,bytes.size,bounds)
+    require(bounds.outMimeType in setOf("image/jpeg","image/png","image/webp") &&
+        bounds.outWidth in 1..8192 && bounds.outHeight in 1..8192 &&
+        bounds.outWidth.toLong()*bounds.outHeight<=32_000_000)
+    bounds.inJustDecodeBounds=false
+    while(maxOf(bounds.outWidth,bounds.outHeight)/bounds.inSampleSize.coerceAtLeast(1)>640)
+        bounds.inSampleSize=bounds.inSampleSize.coerceAtLeast(1)*2
+    val bitmap=requireNotNull(BitmapFactory.decodeByteArray(bytes,0,bytes.size,bounds))
+    return try {
+        val out=ByteArrayOutputStream()
+        check(bitmap.compress(Bitmap.CompressFormat.JPEG,85,out) && out.size()<=524288)
+        out.toByteArray()
+    } finally { bitmap.recycle() }
+}
+
+internal fun RecentFileItem.editable()=BookMetadataEdit(title,author,seriesName,seriesIndex,description)
+internal fun BookMetadataEdit.fields()=buildJsonObject {
+    put("title",title);put("authors",author?.let { JsonArray(listOf(JsonPrimitive(it))) } ?: JsonNull)
+    put("series",seriesName);put("seriesIndex",seriesIndex?.toString());put("description",description)
+}
+internal fun JsonObject.editable()=BookMetadataEdit(
+    this["title"]?.jsonPrimitive?.contentOrNull,
+    (this["authors"] as? JsonArray)?.joinToString { it.jsonPrimitive.content },
+    this["series"]?.jsonPrimitive?.contentOrNull,
+    this["seriesIndex"]?.jsonPrimitive?.contentOrNull?.toDoubleOrNull()?.takeIf { it.isFinite() },
+    this["description"]?.jsonPrimitive?.contentOrNull
+)
+
+internal data class RemovalPrompt(val row:RecentFileItem,val plan:Removal)
+internal data class TransferStatus(val title:String,val phase:String,val done:Long=0,val total:Long=0)
+
+internal class PrimaryLibrary(
+    val context:Context, val store:AndroidBookStore, val scope:CoroutineScope,
+    val ui:LibrarySftp, val manager:RemoteLibrarySetup, val open:(RecentFileItem)->Unit
+) {
+    val prefs=context.getSharedPreferences("primary_v3",Context.MODE_PRIVATE)
+    private val lock=Mutex()
+
+    private val requestedOpen=java.util.concurrent.ConcurrentHashMap.newKeySet<String>()
+    private var task:Job?=null
+    var status by mutableStateOf<TransferStatus?>(null)
+    var removal by mutableStateOf<RemovalPrompt?>(null)
+    var batch by mutableStateOf<List<String>>(emptyList())
+    var verifyPrompt by mutableStateOf<RecentFileItem?>(null)
+    var details by mutableStateOf(false)
+    var hidden by mutableStateOf<Set<String>>(emptySet())
+    var index by mutableStateOf<Inventory?>(null)
+    var working by mutableStateOf(false)
+    val library get()=manager.state?.binding?.libraryId
+    val remote get()=manager.provider ?: throw SetupFailure("Sign in to resume.")
+    val reading=CloudReading(this)
+    fun wifi():Boolean {
+        val cm=context.getSystemService(Context.CONNECTIVITY_SERVICE) as ConnectivityManager
+        return cm.getNetworkCapabilities(cm.activeNetwork)?.hasTransport(NetworkCapabilities.TRANSPORT_WIFI)==true
+    }
+    fun pref(key:String)="$library/$key"
+    fun enabled(key:String)=prefs.getBoolean(pref(key),true)
+    fun remember(key:String,value:Boolean) { prefs.edit().putBoolean(pref(key),value).apply() }
+    fun record(id:String)=ui.catalog.value.books[id]?.id?.let { index?.books?.get(it) }
+    private fun key(r:EntryRecord)=r.scope.bookHash+"/"+r.scope.generationId
+    fun localId(r:EntryRecord)=prefs.getString(pref("id/"+key(r)),null) ?: r.scope.bookHash
+    private fun verifiedKey(r:EntryRecord)=pref("verified/"+key(r))
+    fun original(row:RecentFileItem):BookMetadataEdit {
+        val name="original/"+row.bookId
+        val current=prefs.getString(name,null)
+        if(current!=null) return Json.parseToJsonElement(current).jsonObject.editable()
+        val original=if(row.originalTitle!=null)
+            BookMetadataEdit(row.originalTitle,row.originalAuthor,row.originalSeriesName,row.originalSeriesIndex,row.originalDescription)
+            else row.editable()
+        check(prefs.edit().putString(name,original.fields().toString()).commit())
+        return original
+    }
+    suspend fun edit(row:RecentFileItem, change:BookMetadataEdit, cover:String?)=withContext(Dispatchers.IO) {
+        original(row)
+        val prior=row.editable().fields()
+        val changes=JsonObject(change.fields().filter { prior[it.key]!=it.value })
+        if(changes.isNotEmpty() || cover!=null) {
+            reading.saveMetadata(row,changes,cover)
+            leave(row.bookId)
+        }
+    }
+
+    private val loaded=scope.async(Dispatchers.IO) {
+        val saved=library?.let { prefs.getString(pref("index"),null) }
+        if(saved!=null) runCatching { display(Json.decodeFromString<Inventory>(saved)) }
+    }
+    internal fun display(data:Inventory) {
+        check(library==data.library)
+        index=data
+        val binding=requireNotNull(manager.state).binding
+        val rows=mutableMapOf<String,RemoteBook>()
+        val verified=mutableMapOf<String,String>()
+        val covers=mutableMapOf<String,String>()
+        val invisible=mutableSetOf<String>()
+        for((hash,r) in data.books) {
+            val id=localId(r)
+            val fields=reading.metadata(r)
+            val metadata=fields.editable()
+            if(reading.hidden(r)) invisible.add(id)
+            rows[id]=RemoteBook(hash,r.name,metadata.title,metadata.author,r.format,r.length)
+            prefs.getString(pref("cover/"+key(r)),null)?.let { covers[id]=it }
+            if(prefs.getLong(verifiedKey(r),0)>0) verified[id]=hash
+        }
+        hidden=invisible
+        ui.catalog.value=SftpCatalog(destination=SftpDestination(binding.host,binding.port,binding.account,binding.root,binding.fingerprint),
+            libraryId=data.library,books=rows,verified=verified,covers=covers,hidden=invisible)
+    }
+
+    private suspend fun refreshNow(force:Boolean=false) {
+        val p=remote
+        val data=p.inventory(if(force) null else index)
+        if(data===index) return
+        for(r in data.books.values) {
+            currentCoroutineContext().ensureActive()
+            val cacheKey=pref("cover/"+key(r))
+            if("cover" in r.data && !prefs.contains(cacheKey)) runCatching {
+                val image=cloudThumbnail(requireNotNull(p.cover(r)))
+                val file=File(context.cacheDir,"cloud-"+r.scope.generationId+".jpg")
+                file.writeBytes(image)
+                prefs.edit().putString(cacheKey,file.path).apply()
+            }
+        }
+        check(p.cleanRevision()==data.revision)
+        check(prefs.edit().putString(pref("index"),Json.encodeToString(data)).commit())
+        display(data)
+    }
+
+    private fun launch(title:String, action:suspend ()->Unit) {
+        scope.launch(Dispatchers.IO) {
+            loaded.await()
+            lock.withLock {
+                task=currentCoroutineContext().job
+                working=true
+                status=TransferStatus(title,"Checking library")
+                try {
+                    action()
+                    status=null
+                } catch(e:CancellationException) {
+                    status=TransferStatus(title,"Cancelled")
+                    throw e
+                } catch(e:Exception) {
+                    val reason=when(e) {
+                        is SetupFailure -> e.reason
+                        is IntegrityFailure -> e.reason+" · review both copies"
+                        is SecurityException -> "Access denied · sign in again"
+                        is IOException -> "Network interrupted · retry"
+                        else -> "Library conflict · review before retrying"
+                    }
+                    status=(status ?: TransferStatus(title,"")).copy(phase=reason)
+                    ui.message=reason
+                } finally {
+                    working=false
+                    task=null
+                    ui.progress.clear()
+                }
+            }
+        }
+    }
+    var hidePrompt by mutableStateOf<List<RecentFileItem>>(emptyList())
+    fun hideLocal(rows:List<RecentFileItem>) {
+        hidePrompt=emptyList()
+        launch("Delete on this device and hide") {
+            check(remote.readOnly)
+            for(row in rows) {
+                refreshNow()
+                val r=requireNotNull(record(row.bookId))
+                if(row.isAvailable) {
+                    val file=requireNotNull(localCopy(row,r))
+                    remote.verify(r,readBack=true)
+                    refreshNow()
+                    check(record(row.bookId)==r && localCopy(row,r)==file)
+                    detach(row,file)
+                }
+                reading.hide(row.bookId,true)
+            }
+            display(index!!)
+        }
+    }
+
+    fun resetChoice() {
+        prefs.edit().remove(pref("import")).apply()
+        ui.message="Doxa will ask next time you add books."
+    }
+
+    fun downloadSource(source:OpdsCatalog,entry:OpdsEntry,link:OpdsAcquisition)=launch(entry.title) {
+        acquire(AdditionalSource(source),entry,link)
+    }
+
+    fun export(row:RecentFileItem,destination:android.net.Uri)=launch("Export original") {
+        val r=requireNotNull(record(row.bookId))
+        val file=File.createTempFile("original",".part",context.cacheDir)
+        try {
+            val job=currentCoroutineContext().job
+            file.outputStream().use { out ->
+                remote.verify(r,out) { job.ensureActive();progress(row.displayName,"Reading",it,r.length) }
+            }
+            job.ensureActive()
+            requireNotNull(context.contentResolver.openOutputStream(destination,"wt")).use { output ->
+                file.inputStream().use { check(it.copyTo(output)==r.length) }
+            }
+        } finally { file.delete() }
+    }
+
+    fun cancel() { task?.cancel() }
+    fun forget() { index=null;hidden=emptySet();ui.catalog.value=SftpCatalog();status=null;batch=emptyList() }
+    fun refresh(force:Boolean=false) {
+        if(manager.provider==null) { ui.setup=true;return }
+        launch("Cloud Library") {
+            if(!force) drain()
+            refreshNow(force)
+            if(force) {
+                reading.refresh(true)
+                display(index!!)
+                ui.message="Rebuilt catalog · "+index!!.books.size+" books. No remote files changed."
+                return@launch
+            }
+            reading.refresh()
+            refreshNow()
+            display(requireNotNull(index))
+        }
+    }
+
+    fun audit()=launch("Verify library") {
+        val data=remote.inventory()
+        val problems=data.problems.values.toMutableList()
+        for((i,r) in data.books.values.withIndex()) {
+            val job=currentCoroutineContext().job
+            status=TransferStatus(r.name,"Verifying "+(i+1)+" of "+data.books.size,0,r.length)
+            try { remote.verify(r) { job.ensureActive();progress(r.name,"Verifying",it,r.length) } }
+            catch(e:IntegrityFailure) { problems.add(r.name+" · "+e.reason) }
+        }
+        check(remote.cleanRevision()==data.revision)
+        ui.message="Verified "+data.books.size+" books. "+problems.size+" issues.\n"+problems.take(12).joinToString("\n")
+    }
+    private var last=0L
+    private fun progress(title:String,phase:String,count:Long,total:Long) {
+        val now=android.os.SystemClock.elapsedRealtime()
+        if(count==total || now-last>=100) {
+            status=TransferStatus(title,phase,count,total)
+            ui.progress.keys.toList().firstOrNull()?.let { ui.progress[it]=(count.toFloat()/total).coerceIn(0f,1f) }
+            last=now
+        }
+    }
+
+    fun added(ids:List<String>,explicit:Boolean=false) {
+        if(library==null || ids.isEmpty()) return
+        scope.launch {
+            loaded.await()
+            val fresh=ids.distinct().filterNot { it in index?.books.orEmpty() }
+            if(fresh.size!=ids.distinct().size) ui.message="Already in your cloud library."
+            if(fresh.isEmpty()) return@launch
+            when(if(explicit) null else prefs.getString(pref("import"),null)) {
+                "device" -> Unit
+                "upload" -> queueImports(fresh)
+                else -> batch=(batch+fresh).distinct()
+            }
+        }
+    }
+    fun answer(upload:Boolean,save:Boolean) {
+        val ids=batch
+        batch=emptyList()
+        if(save) prefs.edit().putString(pref("import"),if(upload) "upload" else "device").apply()
+        if(upload) queueImports(ids)
+    }
+    private fun queueImports(ids:List<String>) {
+        scope.launch { request(ids.mapNotNull { store.getFileByBookId(it) }) }
+    }
+    fun request(items:List<RecentFileItem>,read:Boolean=false,manual:Boolean=false) {
+        if(items.isEmpty()) return
+        if(library==null) { ui.setup=true;return }
+        val id=library!!
+        if(read) requestedOpen.addAll(items.map { it.bookId })
+        launch(items.first().displayName) {
+            require(library==id)
+            for(row in items) {
+                require(!row.isOpdsStream() && row.sourceFolderUri==null)
+                val k=record(row.bookId)?.scope
+                if(!row.isAvailable) require(k!=null)
+                if(!manager.queue.snapshot().any { it.libraryId==id && it.localId==row.bookId }) {
+                    val hash=k?.bookHash ?: hash(row).first
+                    manager.queue.enqueue(Pending(id,hash,k?.generationId ?: AnnotationIds.next(),row.bookId,
+                        if(row.isAvailable) Work.UPLOAD else Work.DOWNLOAD))
+                }
+            }
+            if(manager.provider==null) { ui.setup=true;throw SetupFailure("Sign in to resume.") }
+            drain(if(manual) items.first().bookId else null)
+        }
+    }
+    private fun input(item:RecentFileItem):InputStream {
+        val uri=requireNotNull(item.getUri())
+        require(uri.scheme in setOf("file","content"))
+        return context.contentResolver.openInputStream(uri) ?: throw FileNotFoundException()
+    }
+    private suspend fun hash(row:RecentFileItem):Pair<String,Long> {
+        val md=MessageDigest.getInstance("SHA-256")
+        val job=currentCoroutineContext().job
+        var total=0L
+        input(row).use { source ->
+            val buf=ByteArray(65536)
+            while(true) {
+                job.ensureActive()
+                val n=source.read(buf)
+                if(n<0) break
+                md.update(buf,0,n);total+=n
+                progress(row.displayName,"Hashing",total,row.fileSize.coerceAtLeast(1))
+            }
+        }
+        return md.digest().joinToString("") { "%02x".format(it) } to total
+    }
+
+    private suspend fun drain(manual:String?=null) {
+        val q=manager.queue
+        val id=requireNotNull(library)
+        val provider=remote
+        for(work in q.snapshot().filter { it.libraryId==id }) {
+            currentCoroutineContext().ensureActive()
+            var op=work.operationId
+            var receipt=pref("receipt/$op")
+            val local=store.getFileByBookId(work.localId)
+            if(work.uncertain) {
+                var restage=true
+                prefs.getString(receipt,null)?.let {
+                    val args=Json.parseToJsonElement(it).jsonObject
+                    val proof=provider.request(Command.STATUS,args,op)
+                    when(proof["state"]?.jsonPrimitive?.content) {
+                        "complete" -> restage=false
+                        "absent","staging","aborted" -> Unit
+                        "published" -> {
+                            provider.request(Command.COMMIT,JsonObject(args+("finalizeOnly" to JsonPrimitive(true))),op)
+                            restage=false
+                        }
+                        else -> throw SetupFailure("Publication needs review.")
+                    }
+                    prefs.edit().remove(receipt).apply()
+                }
+                if(restage) {
+                    op=q.restage(op).operationId
+                    receipt=pref("receipt/$op")
+                } else q.reconcile(op,false)
+            }
+            refreshNow()
+            val book=index!!.books[work.bookHash]
+            if(work.bookHash in index!!.retired && book?.scope?.generationId!=work.generationId) {
+                // Do not silently attach an old retry to another generation.
+                q.start(id,op) ?: return
+                q.finish(op,true)
+                ui.message="Deleted on another device. Local copy and reading data kept for review."
+                continue
+            }
+            val title=local?.displayName ?: book?.name ?: "Book"
+            val uploading=work.work==Work.UPLOAD
+            if(uploading && book==null && enabled("wifi") && !wifi()) {
+                status=TransferStatus(title,"Waiting for Wi-Fi")
+                ui.message="Waiting for Wi-Fi"
+                continue
+            }
+            val active=q.start(id,op) ?: return
+            check(active.operationId==op)
+            ui.progress[work.localId]=0f
+            var done=false
+            try {
+                val job=currentCoroutineContext().job
+                if(uploading) {
+                    val row=requireNotNull(local)
+                    val (digest,len)=hash(row)
+                    if(digest!=work.bookHash) throw IntegrityFailure("Local file changed")
+                    if(book==null) {
+                        if(provider.readOnly) throw SecurityException()
+                        val cover=runCatching {
+                            val path=requireNotNull(row.coverImagePath)
+                            File(path).inputStream().use { cloudThumbnail(it.readBytesLimitedCover()) }
+                        }.getOrNull()
+                        val rec=EntryRecord.create(BookGeneration(id,digest,work.generationId),len,
+                            row.displayName.substringAfterLast('/').substringAfterLast('\\'),row.type.name,
+                            original(row).fields(),System.currentTimeMillis(),cover)
+                        provider.publish(rec,op,cover,{
+                            object:FilterInputStream(input(row)) {
+                                var sent=0L
+                                override fun read(b:ByteArray,off:Int,len:Int):Int {
+                                    job.ensureActive()
+                                    if(enabled("wifi") && !wifi()) throw SetupFailure("Waiting for Wi-Fi")
+                                    val n=super.read(b,off,len)
+                                    if(n>0) { sent+=n;progress(title,"Uploading",sent,rec.length) }
+                                    return n
+                                }
+                            }
+                        }) { args->check(prefs.edit().putString(receipt,args.toString()).commit()) }
+                        refreshNow(true)
+                    } else if(!work.uncertain) ui.message="Already in your cloud library."
+                    val actual=index!!.books.getValue(digest)
+                    if(actual.length!=len) throw IntegrityFailure("Length mismatch")
+                    check(prefs.edit().putString(pref("id/"+key(actual)),row.bookId).remove(receipt).commit())
+                    display(index!!)
+                    if(provider.state.mode==Mode.SFTP && manual!=work.localId && (!enabled("verify") || !wifi()))
+                        { ui.message="Uploaded · verification pending";continue }
+                    status=TransferStatus(title,"Verifying",0,len)
+                    provider.verify(actual) {
+                        job.ensureActive()
+                        if(provider.state.mode==Mode.SFTP && manual!=work.localId && !wifi()) throw SetupFailure("Uploaded · verification pending")
+                        progress(title,"Verifying",it,len)
+                    }
+                    job.ensureActive()
+                    check(hash(requireNotNull(store.getFileByBookId(row.bookId)))==(digest to len))
+                    refreshNow()
+                    check(index!!.books[digest]==actual)
+                    stamp(actual)
+                    dirty(row.bookId)
+                } else {
+                    val record=requireNotNull(book)
+                    check(record.scope.generationId==work.generationId)
+                    val id=work.localId
+                    val row=requireNotNull(ui.catalog.value.books[id]?.row(id))
+                    val file=BookImporter(context).createBookFile(UUID.randomUUID().toString()+"."+row.type.name.lowercase())
+                    var installed=false
+                    try {
+                        file.outputStream().use { out ->
+                            provider.verify(record,out) { job.ensureActive();progress(title,"Downloading",it,record.length) }
+                            out.fd.sync()
+                        }
+                        job.ensureActive()
+                        refreshNow()
+                        check(index!!.books[record.scope.bookHash]==record)
+                        val newRow=row.copy(uriString=file.toUri().toString(),isAvailable=true,coverImagePath=ui.catalog.value.covers[id],
+                            dateAddedTimestamp=System.currentTimeMillis(),fileContentModifiedTimestamp=file.lastModified())
+                        withContext(NonCancellable) {
+                            installed=id in store.insertDownloads(listOf(newRow)) || store.restoreDownload(id,requireNotNull(newRow.uriString))
+                            check(installed)
+                            stamp(record)
+                        }
+                        if(requestedOpen.remove(id)) withContext(Dispatchers.Main) { open(newRow) }
+                    } finally {
+                        if(!installed && store.getFileByBookId(id)?.uriString!=file.toUri().toString()) file.delete()
+                    }
+                }
+                done=true
+            } catch(e:Exception) {
+                if(e is IntegrityFailure && book!=null) {
+                    prefs.edit().remove(verifiedKey(book)).apply()
+                    display(index!!)
+                }
+                throw e
+            } finally {
+                q.finish(op,done)
+                ui.progress.remove(work.localId)
+            }
+        }
+    }
+    private fun stamp(r:EntryRecord) {
+        check(prefs.edit().putLong(verifiedKey(r),System.currentTimeMillis()).commit())
+        display(index!!)
+    }
+
+    fun opened(id:String) {
+        if(library==null) return
+        if(reading.current!=id) leave()
+        reading.current=id
+        if(manager.provider!=null) launch("Reading data") {
+            refreshNow()
+            reading.sync(id,true)
+            display(index!!)
+        }
+    }
+    fun dirty(id:String) {
+        if(library!=null) prefs.edit().putString(pref("dirty/$id"),UUID.randomUUID().toString()).apply()
+    }
+    fun leave(id:String?=reading.current) {
+        if(id==null || library==null) return
+        if(reading.current==id) { reading.current=null;reading.offer=null }
+        dirty(id)
+        if(manager.provider!=null) launch("Saving reading data") {
+            refreshNow()
+            reading.sync(id,false)
+            display(index!!)
+        }
+    }
+    fun hide(id:String,value:Boolean) {
+        reading.hide(id,value)
+        index?.let(::display)
+        leave(id)
+    }
+
+    fun remove(rows:List<RecentFileItem>,permanent:Boolean) {
+        if(permanent && rows.size!=1) { ui.message="Review one cloud book at a time.";return }
+        launch("Remove") {
+            refreshNow()
+            for(row in rows) {
+                val record=requireNotNull(record(row.bookId))
+                if(permanent) {
+                    if(remote.readOnly) throw SecurityException()
+                    removal=RemovalPrompt(row,remote.prepareRemoval(record,AnnotationIds.device,row.bookId,System.currentTimeMillis()))
+                } else {
+                    val file=localCopy(row,record)
+                    remote.verify(record,readBack=true)
+                    requireNotNull(file)
+                    refreshNow()
+                    check(this@PrimaryLibrary.record(row.bookId)==record && localCopy(row,record)==file)
+                    detach(row,file)
+                }
+            }
+        }
+    }
+    private suspend fun localCopy(row:RecentFileItem,r:EntryRecord):File? {
+        val db=store.getFileByBookId(row.bookId)
+        if(!row.isAvailable) { check(db?.isAvailable!=true);return null }
+        check(db?.uriString==row.uriString && db?.sourceFolderUri==null && row.getUri()?.scheme=="file")
+        val path=File(requireNotNull(row.getUri()?.path))
+        val dir=File(context.filesDir,"books").canonicalFile
+        check(path.parentFile==dir && path.canonicalFile==path && path.isFile)
+        check(hash(row)==(r.scope.bookHash to r.length))
+        return path
+    }
+    private suspend fun detach(row:RecentFileItem,file:File) {
+        val uri=requireNotNull(row.uriString)
+        check(store.detachDownload(row.bookId,uri))
+        if(!file.delete()) {
+            store.restoreDownload(row.bookId,uri)
+            throw IOException()
+        }
+        record(row.bookId)?.let { prefs.edit().remove(verifiedKey(it)).apply() }
+        display(index!!)
+    }
+    fun confirm(prompt:RemovalPrompt) {
+        if(removal!==prompt) return
+        removal=null
+        launch(prompt.row.displayName) {
+            val row=prompt.row
+            val r=requireNotNull(record(row.bookId))
+            require(r.scope.generationId==prompt.plan.scope["generationId"]?.jsonPrimitive?.content)
+            val file=localCopy(row,r)
+            val result=remote.removeConfirmed(prompt.plan,prompt.plan.digest)
+            check(result in setOf("complete","removalPending"))
+            if(file!=null) detach(row,file)
+            store.deleteFilePermanently(listOf(row.bookId))
+            reading.erase(r)
+            refreshNow(true)
+            ui.message=if(result=="complete") "Permanently deleted." else "Book retired · Leftover files need review."
+        }
+    }
+}
+
+internal fun exportOriginal(resolver:android.content.ContentResolver,source:android.net.Uri,destination:android.net.Uri) {
+    require(source!=destination)
+    if(source.scheme=="file" && destination.scheme=="file")
+        require(File(requireNotNull(source.path)).canonicalFile!=File(requireNotNull(destination.path)).canonicalFile)
+    requireNotNull(resolver.openInputStream(source)).use { input ->
+        requireNotNull(resolver.openOutputStream(destination,"wt")).use { output -> input.copyTo(output) }
+    }
+}

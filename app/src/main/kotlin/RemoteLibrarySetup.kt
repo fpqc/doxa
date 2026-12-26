@@ -15,7 +15,7 @@ import kotlinx.serialization.json.Json
 import java.util.UUID
 
 /** Only non-secret transport bindings and queue identities survive process death. */
-internal class RemoteLibrarySetup(context: Context, scope: CoroutineScope) {
+internal class RemoteLibrarySetup(context: Context, scope: CoroutineScope, connected: RemoteProvider? = null) {
     private val prefs = context.getSharedPreferences("cloud_library_v3", Context.MODE_PRIVATE)
     private val bundle = HelperBundle { context.assets.open("doxa-remote/$it") }
     private fun save(key: String, value: String?) {
@@ -24,12 +24,12 @@ internal class RemoteLibrarySetup(context: Context, scope: CoroutineScope) {
     val queue = TransferQueue(Json.decodeFromString<List<Pending>>(prefs.getString("queue", null) ?: "[]")) {
         save("queue", Json.encodeToString(it))
     }
-    var state by mutableStateOf(prefs.getString("binding", null)?.let { Json.decodeFromString<ConnectionState>(it) })
+    var state by mutableStateOf(connected?.state ?: prefs.getString("binding", null)?.let { Json.decodeFromString<ConnectionState>(it) })
         private set
     var proposal by mutableStateOf<Proposal?>(null)
         private set
     private var session: RemoteSetup? = null
-    var provider by mutableStateOf<RemoteProvider?>(null)
+    var provider by mutableStateOf<RemoteProvider?>(connected)
         private set
 
     init {
