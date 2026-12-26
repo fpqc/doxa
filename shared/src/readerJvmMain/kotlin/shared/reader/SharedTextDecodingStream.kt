@@ -92,6 +92,23 @@ private fun InputStream.readUpTo(maxBytes: Int): ByteArray {
     return if (filled == maxBytes) buffer else buffer.copyOf(filled)
 }
 
+/** Decode a bounded preview. An incomplete UTF-8 suffix at the byte limit
+ * is not evidence of a legacy encoding. Consume at most one byte of lookahead. */
+fun decodeTextPreview(source: InputStream, maxBytes: Int): String {
+    require(maxBytes > 0)
+    val sample = source.readUpTo(maxBytes)
+    if (sample.size == maxBytes && source.read() in 0x80..0xBF &&
+        SharedTextDecoding.detectSharedTextBom(sample) in listOf(null, SharedTextDecoding.SharedTextBomKind.Utf8) &&
+        0.toByte() !in sample) {
+        val end = utf8ValidatedPrefixEnd(sample)
+        if (end > 0 && end < sample.size) {
+            val prefix = sample.decodeToString(0, end)
+            if ('\uFFFD' !in prefix) return prefix.removePrefix("\uFEFF")
+        }
+    }
+    return SharedTextDecoding.decode(sample)
+}
+
 /**
  * Returns the end index of the sample prefix that is safe to validate as UTF-8.
  * A trailing truncated multi-byte sequence (possible only when the sample was cut

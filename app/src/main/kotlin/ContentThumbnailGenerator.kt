@@ -15,7 +15,7 @@ import io.github.fpqc.doxa.epub.OdtParser
 import io.github.fpqc.doxa.pdf.ArchiveDocumentWrapper
 import io.github.fpqc.doxa.pdf.PdfCoverGenerator
 import io.github.fpqc.doxa.pptx.PptxCoverGenerator
-import io.github.fpqc.doxa.shared.reader.SharedTextDecoding
+import io.github.fpqc.doxa.shared.reader.decodeTextPreview
 import io.github.fpqc.doxa.shared.office.SharedOfficeOxide
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
@@ -230,12 +230,12 @@ internal class ContentThumbnailGenerator(context: Context) {
     }
 
     private fun extractHtmlText(input: InputStream): String? {
-        val raw = SharedTextDecoding.decode(input.readBytesLimited(MAX_TEXT_SOURCE_BYTES))
+        val raw = decodeTextPreview(input, MAX_TEXT_SOURCE_BYTES)
         return Jsoup.parse(raw).body().text().takeIf { it.isNotBlank() }
     }
 
     private fun readPlainText(input: InputStream): String? {
-        return SharedTextDecoding.decode(input.readBytesLimited(MAX_TEXT_SOURCE_BYTES))
+        return decodeTextPreview(input, MAX_TEXT_SOURCE_BYTES)
             .takeIf { it.isNotBlank() }
     }
 
