@@ -105,11 +105,11 @@ with tempfile.TemporaryDirectory() as tmp:
     audit(base)
     if sys.argv[1:] == ["--package"]:
         # Only the compiler inputs and exact release binaries accepted in A4.
-        assert identity == "5f3534a9632eb20e8c9f559fe8fb8e6a90a65eac2fc3eaaee29b9e4459b0b3b1"
+        assert identity == "aeba1dfb286e6940a79dfc4b09e582c0012b2c9d5a296ee53e64ad0e20ce6bbb"
         expected = {
-            "x86_64-unknown-linux-musl":"15ba9470347b7db9d066de3f60d7b8d955b5f25fcd473e0210521670a767437f",
-            "aarch64-unknown-linux-musl":"4c25ad43dfa154e90480bb8b933ec78f3a1a25713f837809779a66e9f1ad517b",
-            "armv7-unknown-linux-musleabihf":"0c7c07c0f876bd17393013ef446648cd75bf6d5645dab034cbc20e12f70dc26b",
+            "x86_64-unknown-linux-musl":"6b021e711cacb5375f84f3dbbb822a91d2aec661e1bad0f243f7914589ef52a9",
+            "aarch64-unknown-linux-musl":"1faff9fc64f4d14f60572678c3a9bee3e50b36b31a394801a9159467a9a6e9ab",
+            "armv7-unknown-linux-musleabihf":"ad66e7ee92898fe0956e55d2b1c3f8ceb664d2a173bb1f861835faf4f73f275b",
         }
         build(base,identity,test=False)
         assert identity == build_id()
@@ -121,7 +121,7 @@ with tempfile.TemporaryDirectory() as tmp:
             meta.update(architecture=target.split("-")[0],target=target)
             shutil.copyfile(base/"target"/target/"release/doxa-remote",out/target)
             assert digest(out/target)==expected[target]
-        manifest.update(sourceRevision="45af0aac391a8108c5cd45ed5b0085d7fa740b18",
+        manifest.update(sourceRevision="fea6b07e18d5a4942d80c942a5706a86f127e9a9",
                         minProtocol="1.0",maxProtocol="1.0",schema=3)
         shutil.copyfile(base/"NOTICES",out/"NOTICES")
         (out/"manifest.json").write_text(json.dumps(manifest,sort_keys=True,indent=2)+"\n")
