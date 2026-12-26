@@ -27,6 +27,7 @@ private fun CheckLine(text:String,value:Boolean,change:(Boolean)->Unit) {
 internal fun CloudOptions(client:PrimaryLibrary) {
     val data=client.index
     val ready=client.manager.provider!=null && !client.working
+    client.catalogMessage?.let { Text(it) }
     Text("Library details",style=MaterialTheme.typography.titleMedium)
     data?.let { Text(it.books.size.toString()+" books · Last updated "+date(it.checked)) }
     Text("Add books through Doxa. Metadata edits stay in Doxa. Other apps still see the original file.")
@@ -96,7 +97,7 @@ internal fun CloudDialogs(client:PrimaryLibrary) {
         AlertDialog(onDismissRequest=dismiss,title={ Text("Permanently delete?") },
             text={ Column(Modifier.verticalScroll(rememberScrollState())) {
                 Text(prompt.row.displayName+" on "+client.manager.state?.binding?.host)
-                Text("Remove "+prompt.plan.files+" cloud files, the device copy and all bookmarks and annotations. A deletion record remains.")
+                Text("Remove "+prompt.plan.files+" cloud files, the device copy and all bookmarks and annotations. A deletion record remains. An older fallback catalog can retain metadata until its slot is reused.")
                 Text("Confirmation "+prompt.plan.digest.take(16))
                 if(client.manager.state?.mode==Mode.SFTP) Text("Use only one writing device. SFTP cannot exclude other writers.")
                 CheckLine("I understand this cannot be undone",checked) { checked=it }

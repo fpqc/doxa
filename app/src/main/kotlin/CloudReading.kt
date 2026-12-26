@@ -57,14 +57,24 @@ internal class CloudReading(private val desk:PrimaryLibrary) {
         edit.commit()
     }
     fun metadata(r:EntryRecord):JsonObject {
-        val raw=prefs.getString(prefix(r)+"metadata",null) ?: return r.metadata
+        val k=prefix(r)
+        val catalog=desk.index
+        if(catalog?.projected==true && !prefs.contains(k+"override") && !prefs.getBoolean(k+"privateMetadata",false))
+            return catalog.views[r.scope.bookHash]?.metadata ?: r.metadata
+        val raw=prefs.getString(k+"metadata",null) ?: return r.metadata
         return Json.parseToJsonElement(raw).jsonObject
     }
     fun recover(r:EntryRecord,fields:JsonObject) {
         check(prefs.edit().putString(prefix(r)+"recover",fields.toString()).commit())
         desk.dirty(desk.localId(r))
     }
-    fun hidden(r:EntryRecord)=prefs.getBoolean(prefix(r)+"hidden",false)
+    fun hidden(r:EntryRecord):Boolean {
+        val k=prefix(r)
+        val catalog=desk.index
+        if(catalog?.projected==true && !prefs.contains(k+"visibility") && !prefs.getBoolean(k+"private",false))
+            return catalog.views[r.scope.bookHash]?.hidden==true
+        return prefs.getBoolean(k+"hidden",false)
+    }
     fun hide(id:String,hidden:Boolean) {
         val r=desk.record(id) ?: return
         val edit=prefs.edit().putBoolean(prefix(r)+"hidden",hidden)
@@ -146,22 +156,12 @@ internal class CloudReading(private val desk:PrimaryLibrary) {
         }
     }
 
-    suspend fun refresh(rebuild:Boolean=false,inventoryOnly:Boolean=false) {
+    suspend fun refresh() {
         val inventory=desk.index ?: return
-        val previous=prefs.getLong(desk.pref("projected"),-1)
-        for(r in inventory.books.values) {
+        for (r in inventory.books.values) {
             val id=desk.localId(r)
-            val pending=prefs.contains(desk.pref("dirty/$id"))
-            if(r.scope.bookHash in inventory.withoutSidecars && !pending && current!=id &&
-                !prefs.contains(prefix(r)+"metadata") && !prefs.contains(prefix(r)+"hidden")) continue
-            if(rebuild || previous!=inventory.revision || pending || current==id)
-                sync(id,current==id,rebuild,inventoryOnly,r)
+            if (current==id || prefs.contains(desk.pref("dirty/$id"))) sync(id,current==id)
         }
-        if(inventory.revision!=desk.remote.cleanRevision()) {
-            if(rebuild || inventoryOnly) throw SetupFailure("Library changed. Retry the refresh.")
-            return
-        }
-        prefs.edit().putLong(desk.pref("projected"),inventory.revision).apply()
     }
 
     fun deleted(id:String,items:Collection<String>) {
@@ -184,14 +184,13 @@ internal class CloudReading(private val desk:PrimaryLibrary) {
         desk.leave(shown.id)
     }
 
-    suspend fun sync(id:String,opening:Boolean,rebuild:Boolean=false,inventoryOnly:Boolean=false,
-                     target:EntryRecord?=null) {
-        val record=target ?: desk.record(id) ?: return
+    suspend fun sync(id:String,opening:Boolean) {
+        val record=desk.record(id) ?: return
         val server=desk.remote
         val key=prefix(record)
         val saved=load(record)
-        val journal=server.pull(record.scope,if(rebuild) Journal(record.scope) else saved.journal)
-        if((rebuild || inventoryOnly) && journal.segments.isEmpty() && saved.pending.isEmpty() && saved.journal.segments.isEmpty()) return
+        val baseline=desk.index
+        val journal=server.pull(record.scope,saved.journal)
         val history=journal.history()
         val facts=history.facts
         val pending=saved.pending.map { LibraryEvent.read(it.encodeToByteArray()) }.filterNot { it in facts }.toMutableList()
@@ -212,11 +211,11 @@ internal class CloudReading(private val desk:PrimaryLibrary) {
                 ?: throw SetupFailure("Device time looks wrong. Changes are saved here.")
             pending.add(row)
         }
-        if(!rebuild && !inventoryOnly) store.mirrorReadingProgressToRecentFiles(id)
-        val row=if(rebuild || inventoryOnly) null else store.getFileByBookId(id)?.takeIf { it.isAvailable }
+        store.mirrorReadingProgressToRecentFiles(id)
+        val row=store.getFileByBookId(id)?.takeIf { it.isAvailable }
         val snapshot=row?.let { ReaderSnapshot.capture(desk,it) }
         val previous=saved.journal.history().project()
-        if(!server.readOnly && !rebuild && !inventoryOnly) {
+        if(!server.readOnly) {
             if(clock.accepted()==null) throw SetupFailure("Device time looks wrong. Changes are saved here.")
             prefs.edit().putLong("clock",clock.deviceTime).apply()
             for((name,value) in intents) {
@@ -269,27 +268,29 @@ internal class CloudReading(private val desk:PrimaryLibrary) {
                 }
             }
         }
-        if(rebuild || inventoryOnly) {
-            val editor=prefs.edit()
-            if(!prefs.contains(key+"override") && !prefs.getBoolean(key+"privateMetadata",false))
-                editor.putString(key+"metadata",JsonObject(record.metadata+prior.metadata).toString())
-            if(!prefs.contains(key+"visibility") && !prefs.getBoolean(key+"private",false))
-                editor.putBoolean(key+"hidden",prior.hidden==true)
-            check(editor.commit())
-            persist(record,saved.copy(journal=journal))
-            return
-        }
         val checkpoint=SavedStream(journal,pending.map { it.row().decodeToString() },
             fingerprints=snapshot?.entries?.associate { it.data.identity.itemId to it.data.identity.eventId }.orEmpty())
         persist(record,checkpoint)
         val editor=prefs.edit()
         for(k in consumed) if(prefs.all[k]==intents[k]) editor.remove(k)
         check(editor.commit())
+        var expected=baseline?.revision
         val final=if(pending.isNotEmpty() && !server.readOnly) server.push(journal,device,pending) { op,args ->
+            val priorRevision=args.getValue("scope").jsonObject.getValue("expectedRevision").jsonPrimitive.long
+            expected=if(expected==priorRevision) priorRevision+2 else null
             check(prefs.edit().putString(key+"append",op+args.toString()).commit())
         } else journal
         val projected=final.history().project(record.metadata)
         require(projected.quarantined.isEmpty() && projected.pending.isEmpty())
+        if(baseline?.projected==true && pending.isNotEmpty() && !server.readOnly) {
+            val hash=record.scope.bookHash
+            val revision=server.cleanRevision()
+            if(expected==revision && revision>baseline.revision && baseline.books[hash]==record) {
+                val view=CatalogView(projected.metadata,projected.hidden==true)
+                desk.accept(baseline.copy(revision=revision,checked=System.currentTimeMillis(),
+                    views=baseline.views+(hash to view),withoutSidecars=baseline.withoutSidecars-hash),true)
+            }
+        }
         val changes=prefs.edit().remove(key+"append")
         val fields=JsonObject(record.metadata+projected.metadata)
         if(!prefs.contains(key+"override") && !prefs.getBoolean(key+"privateMetadata",false)) {

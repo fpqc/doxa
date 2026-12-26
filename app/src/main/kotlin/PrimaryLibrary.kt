@@ -153,7 +153,7 @@ internal class PrimaryLibrary(
             val metadata=fields.editable()
             if(reading.hidden(r)) invisible.add(id)
             rows[id]=RemoteBook(hash,r.name,metadata.title,metadata.author,r.format,r.length)
-            prefs.getString(pref("cover/"+key(r)),null)?.let { covers[id]=it }
+            prefs.getString(pref("cover/"+key(r)),null)?.takeIf { File(it).isFile }?.let { covers[id]=it }
             if(verifiedKey(r) in validLocal && prefs.contains(verifiedKey(r))) verified[id]=hash
         }
         hidden=invisible
@@ -161,28 +161,67 @@ internal class PrimaryLibrary(
             libraryId=data.library,books=rows,verified=verified,covers=covers,hidden=invisible)
     }
 
-    private suspend fun refreshNow(force:Boolean=false) {
-        val p=remote
-        val data=p.inventory(if(force) null else index)
-        if(data===index) return
-        val retired=index?.books.orEmpty().values.filter { old ->
-            old.scope.bookHash in data.retired && old.scope.generationId!=data.books[old.scope.bookHash]?.scope?.generationId
+    private var toPublish: Inventory? = null
+    var catalogMessage by mutableStateOf<String?>(null)
+        private set
+
+    internal fun accept(data: Inventory, publish: Boolean) {
+        check(data.projected && data.library == library && remote.cleanRevision() == data.revision)
+        val retired = index?.books.orEmpty().values.filter { old ->
+            old.scope.bookHash in data.retired && old.scope.generationId != data.books[old.scope.bookHash]?.scope?.generationId
         }
-        if(retired.any { prefs.contains(pref("dirty/"+localId(it))) })
-            ui.message="Deleted on another device. Unsent edits remain here for review."
-        for(r in data.books.values) {
-            currentCoroutineContext().ensureActive()
-            val cacheKey=pref("cover/"+key(r))
-            if("cover" in r.data && prefs.getString(cacheKey,null)?.let { File(it).isFile }!=true) runCatching {
-                val image=cloudThumbnail(requireNotNull(p.cover(r)))
-                val file=File(context.cacheDir,"cloud-"+r.scope.generationId+".jpg")
-                file.writeBytes(image)
-                prefs.edit().putString(cacheKey,file.path).apply()
-            }
-        }
-        check(p.cleanRevision()==data.revision)
+        if (retired.any { prefs.contains(pref("dirty/" + localId(it))) })
+            ui.message = "Deleted on another device. Unsent edits remain here for review."
         check(prefs.edit().putString(pref("index"),Json.encodeToString(data)).commit())
         display(data)
+        toPublish = data.takeIf { publish && !remote.readOnly }
+        catalogMessage = null
+    }
+
+    private suspend fun refreshNow(force: Boolean = false) {
+        val job = currentCoroutineContext().job
+        val result = remote.discover(index,force) { job.ensureActive() }
+        if (force && result.inventory.problems.keys.any { !it.startsWith("leftover-") })
+            throw SetupFailure("Catalog rebuild incomplete. Review unresolved books with Verify library.")
+        if (result.source != Discovery.LOCAL) accept(result.inventory,result.source == Discovery.SCAN)
+    }
+
+    // Coalesce a batch into one publication. A failed write cannot revoke local acceptance.
+    private suspend fun publishPending() {
+        val snapshot = toPublish ?: return
+        toPublish = null
+        if (snapshot !== index || manager.provider == null || library != snapshot.library) return
+        val job = currentCoroutineContext().job
+        val result = remote.publishCatalog(snapshot) { job.ensureActive() }
+        catalogMessage = when (result) {
+            Publication.PUBLISHED -> "Shared catalog updated"
+            Publication.LOCAL_ONLY -> "Shared catalog not updated. Local catalog kept."
+            Publication.UNCONFIRMED -> "Shared catalog update unconfirmed. Local catalog kept."
+        }
+    }
+
+    // Keep discovery independent of the number of covers. Cancel off-screen work.
+    suspend fun loadCover(id: String) = withContext(Dispatchers.IO) {
+        val r = record(id) ?: return@withContext
+        if ("cover" !in r.data || manager.provider == null) return@withContext
+        lock.withLock {
+            ensureActive()
+            if (record(id) != r || library != r.scope.libraryId) return@withLock
+            try {
+                val key = pref("cover/"+key(r))
+                val image = cloudThumbnail(requireNotNull(remote.cover(r)))
+                ensureActive()
+                val file = File(context.cacheDir,"cloud-"+r.scope.generationId+".jpg")
+                file.writeBytes(image)
+                prefs.edit().putString(key,file.path).apply()
+                val current = ui.catalog.value
+                ui.catalog.value = current.copy(covers=current.covers + (id to file.path))
+            } catch (cancel: CancellationException) {
+                throw cancel
+            } catch (_: Exception) {
+                // Missing artwork leaves the normal placeholder.
+            }
+        }
     }
 
     private fun launch(title:String, action:suspend ()->Unit) {
@@ -194,6 +233,7 @@ internal class PrimaryLibrary(
                 status=TransferStatus(title,"Checking library")
                 try {
                     action()
+                    publishPending()
                     status=null
                 } catch(e:CancellationException) {
                     status=TransferStatus(title,"Cancelled")
@@ -209,6 +249,8 @@ internal class PrimaryLibrary(
                     status=(status ?: TransferStatus(title,"")).copy(phase=reason)
                     ui.message=reason
                 } finally {
+                    // Never carry a write from a failed or cancelled action into Verify library.
+                    toPublish=null
                     working=false
                     task=null
                     ui.progress.clear()
@@ -298,25 +340,16 @@ internal class PrimaryLibrary(
     }
 
     fun cancel() { task?.cancel() }
-    fun forget() { validLocal.clear();reading.offer=null;reading.reviewing=null;reading.conflicts=emptyList();index=null;hidden=emptySet();ui.catalog.value=SftpCatalog();status=null;batch=emptyList() }
+    fun forget() { toPublish=null;catalogMessage=null;validLocal.clear();reading.offer=null;reading.reviewing=null;reading.conflicts=emptyList();index=null;hidden=emptySet();ui.catalog.value=SftpCatalog();status=null;batch=emptyList() }
     fun refresh(force:Boolean=false) {
         if(manager.provider==null) { ui.setup=true;return }
         launch("Cloud Library") {
             if(force) {
-                val previous=index
-                try {
-                    val candidate=remote.inventory()
-                    index=candidate
-                    reading.refresh(true)
-                    check(remote.cleanRevision()==candidate.revision)
-                    check(prefs.edit().putString(pref("index"),Json.encodeToString(candidate)).commit())
-                    display(candidate)
-                } catch(e:Throwable) {
-                    index=previous
-                    if(previous!=null) display(previous)
-                    throw e
-                }
-                ui.message="Rebuilt catalog · "+index!!.books.size+" books. No remote files changed."
+                refreshNow(true)
+                publishPending()
+                val data=requireNotNull(index)
+                ui.message="Catalog rebuilt on this device · "+data.books.size+" books · "+data.problems.size+
+                    " issues. "+(catalogMessage ?: "Read-only. No remote files changed.")
                 return@launch
             }
             drain()
@@ -327,13 +360,7 @@ internal class PrimaryLibrary(
         }
     }
 
-    fun pullInventory()=launch("Refresh library") {
-        val previous=index
-        refreshNow()
-        if(previous===index && prefs.getLong(pref("projected"),-1)==index?.revision) return@launch
-        reading.refresh(inventoryOnly=true)
-        display(index!!)
-    }
+    fun pullInventory()=launch("Refresh library") { refreshNow() }
 
     fun audit()=launch("Verify library") {
         val data=remote.inventory()
@@ -488,7 +515,7 @@ internal class PrimaryLibrary(
                         val rec=EntryRecord.create(BookGeneration(id,digest,work.generationId),len,
                             row.displayName.substringAfterLast('/').substringAfterLast('\\'),row.type.name,
                             original(row).fields(),System.currentTimeMillis(),cover)
-                        provider.publish(rec,op,cover,{
+                        val updated=provider.publish(rec,op,cover,{
                             object:FilterInputStream(input(row)) {
                                 var sent=0L
                                 override fun read(b:ByteArray,off:Int,len:Int):Int {
@@ -499,8 +526,8 @@ internal class PrimaryLibrary(
                                     return n
                                 }
                             }
-                        }) { args->check(prefs.edit().putString(receipt,args.toString()).commit()) }
-                        refreshNow(true)
+                        },previous=index) { args->check(prefs.edit().putString(receipt,args.toString()).commit()) }
+                        accept(updated,true)
                     } else if(!work.uncertain) ui.message="Already in your cloud library."
                     val actual=index!!.books.getValue(digest)
                     if(actual.length!=len) throw IntegrityFailure("Length mismatch")
@@ -653,7 +680,14 @@ internal class PrimaryLibrary(
             if(file!=null) detach(row,file)
             store.deleteFilePermanently(listOf(row.bookId))
             reading.erase(r)
-            refreshNow(true)
+            val before=requireNotNull(index)
+            val hash=r.scope.bookHash
+            val revision=remote.cleanRevision()
+            if(result=="complete" && before.revision+2==revision && before.books[hash]==r)
+                accept(before.copy(books=before.books-hash,views=before.views-hash,
+                    retired=before.retired+hash,withoutSidecars=before.withoutSidecars-hash,
+                    revision=revision,checked=System.currentTimeMillis()),true)
+            else refreshNow(true)
             ui.message=if(result=="complete") "Permanently deleted." else "Book retired · Leftover files need review."
         }
     }

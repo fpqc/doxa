@@ -92,6 +92,10 @@ internal fun LibraryTransferControl(
     val shown = demo?.state(book.bookId, transfer) ?: transfer
     val ring = demo?.progress(book.bookId)
     val sftp = LocalSftp.current?.takeIf { demo == null && !downloading && !book.bookId.startsWith("preview-") }
+    val client = sftp?.client
+    if (client != null && sftp?.connected == true && book.coverImagePath == null) {
+        LaunchedEffect(client, book.bookId, client.record(book.bookId)?.scope) { client.loadCover(book.bookId) }
+    }
     val fraction = sftp?.progress?.get(book.bookId)
     val plate = if (overlay) Modifier.background(colors.surfaceContainer.copy(alpha = .94f), CircleShape) else Modifier
     if (shown == LibraryTransfer.DOWNLOADED) {

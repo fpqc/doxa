@@ -22,6 +22,7 @@ class CloudOriginalTest {
     private inner class Peer(mode:Mode,override val readOnly:Boolean):RemoteProvider {
         override val state=ConnectionState(Binding("host",22,"test","SHA256:test","/root",UUID.randomUUID().toString()),mode)
         val objects=mutableMapOf<String,ByteArray>()
+        val records=mutableMapOf<String,ByteArray>()
         private val staged=mutableMapOf<String,ByteArray>()
         private val rows=mutableListOf<JsonObject>()
         var loseReceipt=false
@@ -35,6 +36,7 @@ class CloudOriginalTest {
                 Command.STAT -> Unit
                 Command.HASH,Command.READ -> {
                     val bytes=if("segmentDigest" in args) staged.getValue(args.getValue("segmentDigest").jsonPrimitive.content)
+                        else if(args["kind"]==JsonPrimitive("record")) records.getValue(hash!!)
                         else objects.getValue(hash!!)
                     output?.write(bytes)
                     put("sha256",sha(bytes));put("length",bytes.size)
@@ -88,6 +90,7 @@ class CloudOriginalTest {
                     peer.objects[hash]=bytes.copyOf()
                     val record=EntryRecord.create(key,file.length(),file.name,type.name,row.editable().fields(),1800000000000L)
                     val original=record.digest
+                    peer.records[hash]=record.encoded()
                     library.display(Inventory(key.libraryId,0,mapOf(hash to record),emptyMap(),emptySet(),0))
                     fun unchanged() {
                         assertEquals(hash,sha(file.readBytes()))

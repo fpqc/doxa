@@ -8,7 +8,8 @@ import kotlin.uuid.Uuid
 
 @Serializable
 data class EntryRecord(val scope: BookGeneration, val data: JsonObject) {
-    val digest get() = data.canonical().sha()
+    fun encoded() = data.canonical()
+    val digest get() = encoded().sha()
     val length get() = data.long("length")
     val metadata get() = data["metadata"]?.jsonObject ?: JsonObject(emptyMap())
     val name get() = data.text("originalFilename")
@@ -140,11 +141,14 @@ internal fun RemoteProvider.stage(op:String,kind:String,bytes:ByteArray) {
 }
 
 fun RemoteProvider.publish(record:EntryRecord, op:String, cover:ByteArray?, input:()->InputStream,
-                           beforeCommit:(JsonObject)->Unit):Inventory {
+                           previous:Inventory?=null, beforeCommit:(JsonObject)->Unit):Inventory {
     val key=record.scope
     require(!readOnly && key.libraryId==state.binding.libraryId)
-    val current=inventory()
-    if(key.bookHash in current.books) return current
+    val current=discover(previous).inventory
+    current.books[key.bookHash]?.let {
+        confirmRecord(it)
+        return current
+    }
     check(key.bookHash !in current.problems)
     if(key.bookHash in current.retired && record.data["predecessorTombstoneDigest"]==JsonNull)
         throw SetupFailure("Deleted on another device. Local original kept. Add again requires confirmation.")
@@ -165,7 +169,21 @@ fun RemoteProvider.publish(record:EntryRecord, op:String, cover:ByteArray?, inpu
     }
     beforeCommit(args)
     request(Command.COMMIT,args,op)
-    return inventory().also { check(it.books.getValue(key.bookHash).length==record.length) }
+    val rev=cleanRevision()
+    if(rev==current.revision+2) {
+        confirmRecord(record)
+        check(cleanRevision()==rev)
+        return current.copy(revision=rev,checked=System.currentTimeMillis(),
+            books=current.books+(key.bookHash to record),withoutSidecars=current.withoutSidecars+key.bookHash)
+    }
+    return discover(rebuild=true).inventory.also { check(it.books.getValue(key.bookHash).length==record.length) }
+}
+
+/** A projection cannot certify a generation or authorize a transfer by itself. */
+fun RemoteProvider.confirmRecord(record:EntryRecord) {
+    require(state.binding.libraryId==record.scope.libraryId)
+    val live=decode(readSmall(record.scope.address("record"),65536))
+    if(live!=record.data) throw IntegrityFailure("Live record differs from catalog")
 }
 
 fun RemoteProvider.cover(record:EntryRecord):ByteArray? {
@@ -183,6 +201,7 @@ fun RemoteProvider.verify(record:EntryRecord, destination:OutputStream?=null, re
     val key=record.scope
     require(key.libraryId==state.binding.libraryId)
     val rev=cleanRevision()
+    confirmRecord(record)
     val args=key.address("content")
     val stream=destination!=null || readBack || state.mode==Mode.SFTP
     val digest=MessageDigest.getInstance("SHA-256")
@@ -210,6 +229,7 @@ fun RemoteProvider.prepareRemoval(record:EntryRecord,device:String,localId:Strin
     val key=record.scope
     check(!readOnly && state.binding.libraryId==key.libraryId)
     val rev=cleanRevision()
+    confirmRecord(record)
     val stat=request(Command.STAT)
     val op=java.util.UUID.randomUUID().toString()
     val all=linkedMapOf<String,JsonElement>()
