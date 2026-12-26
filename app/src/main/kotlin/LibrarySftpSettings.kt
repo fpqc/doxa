@@ -35,10 +35,16 @@ internal fun SftpSettings(sftp: LibrarySftp) {
             Text(when (remote.provider?.readOnly) {
                 true -> "Connected read-only"
                 false -> "Connected"
-                null -> "Sign in to reconnect"
+                null -> if (sftp.vault.saved) "Disconnected · Sign-in saved" else "Sign in to reconnect"
             })
+            sftp.reconnectError?.let { Text(it, color = MaterialTheme.colorScheme.error) }
+            val ready = !sftp.busy && !sftp.client.working
+            if (sftp.vault.saved) {
+                Button({ sftp.reconnect() }, enabled = ready) { Text("Reconnect") }
+                TextButton(sftp::clearSignIn, enabled = ready) { Text("Clear saved sign-in") }
+            }
             CloudOptions(sftp.client)
-            Button({ sftp.setup = true }, enabled = !sftp.busy && !sftp.client.working) { Text(if (BuildConfig.FLAVOR == "libre") "Connect or manage helper" else "Connect") }
+            Button({ sftp.setup = true }, enabled = !sftp.busy && !sftp.client.working) { Text(if (sftp.vault.saved) "Change sign-in or manage helper" else "Sign in or manage helper") }
             TextButton(sftp::forgetRemote, enabled = !sftp.busy && !sftp.client.working) { Text("Forget connection and keep files") }
         } ?: CloudProviderOptions(sftp::refresh)
     }
@@ -47,8 +53,9 @@ internal fun SftpSettings(sftp: LibrarySftp) {
 @Composable
 internal fun SftpDialogs(sftp: LibrarySftp) {
     val remote = sftp.remote
+    LaunchedEffect(sftp) { sftp.onLibraryShown() }
     if (!sftp.setup && sftp.message == null) CloudDialogs(sftp.client)
-    remote.proposal?.let { RemoteApproval(sftp, it); return }
+    if (sftp.setup || !sftp.busy) remote.proposal?.let { RemoteApproval(sftp, it); return }
     val catalog by sftp.catalog.collectAsState()
     if (sftp.setup) key(catalog.destination) {
         val saved = remote.state?.binding?.run { SftpDestination(host, port, account, root, fingerprint) }
@@ -62,7 +69,7 @@ internal fun SftpDialogs(sftp: LibrarySftp) {
         var user by remember { mutableStateOf(saved.user) }
         var folder by remember { mutableStateOf(saved.folder) }
         var password by remember { mutableStateOf("") }
-        var useKey by remember { mutableStateOf(false) }
+        var useKey by remember { mutableStateOf(sftp.lastKey) }
         var privateKey by remember { mutableStateOf<ByteArray?>(null) }
         var reading by remember { mutableStateOf(false) }
         val context = LocalContext.current
@@ -72,6 +79,7 @@ internal fun SftpDialogs(sftp: LibrarySftp) {
                 reading = true
                 privateKey?.fill(0)
                 privateKey = null
+                password = ""
                 try {
                     privateKey = withContext(Dispatchers.IO) {
                         require(uri.scheme == "content")
@@ -149,7 +157,15 @@ internal fun SftpDialogs(sftp: LibrarySftp) {
                             label = { Text(if (useKey) "Passphrase (optional)" else "Password") }, singleLine = true,
                             visualTransformation = PasswordVisualTransformation(),
                             keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Password))
-                        Text("Credentials stay in memory for this session.", style = MaterialTheme.typography.bodySmall)
+                        if (useKey && privateKey == null) {
+                            Text("Choose your private key to sign in. A public key (.pub) won't work.",
+                                style = MaterialTheme.typography.bodySmall)
+                        }
+                        if (removal == null) {
+                            Text(if (useKey) "Android Keystore saves RSA and P-256 SSH keys for automatic sign-in. The passphrase is used only for import. Clear saved sign-in in Cloud Library settings."
+                                else "Passwords are used for this session only. Use an SSH key for automatic sign-in.",
+                                style = MaterialTheme.typography.bodySmall)
+                        }
                     }
                     if (sftp.busy) LinearProgressIndicator()
                 }

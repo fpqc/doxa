@@ -16,7 +16,6 @@ import androidx.compose.ui.test.*
 import androidx.compose.ui.test.junit4.createComposeRule
 import androidx.room.Room
 import androidx.test.platform.app.InstrumentationRegistry
-import io.github.fpqc.doxa.cloudlibrary.SftpLibrary
 import io.github.fpqc.doxa.cloudlibrary.v3.*
 import io.github.fpqc.doxa.data.*
 import kotlinx.coroutines.*
@@ -137,13 +136,45 @@ class CloudStageFourTest {
         val ui = LibrarySftp(context, store, scope) {}
         val client = ui.client
         try {
-            val login = SftpLibrary("127.0.0.1", args.getString("fixturePort")!!.toInt(),
-                args.getString("account")!!, "/fixture", args.getString("pin")!!, "", credentials)
+            val target = SftpDestination("127.0.0.1", args.getString("fixturePort")!!.toInt(),
+                args.getString("account")!!, "/fixture", args.getString("pin")!!)
             runBlocking {
-                ui.remote.prepare(login, if(sftp) Mode.SFTP else Mode.RESTRICTED, args.getString("library")!!, null)
+                val mode = if (sftp) Mode.SFTP else Mode.RESTRICTED
+                val id = args.getString("library")!!
+                ui.remote.prepare(target.client("", credentials), mode, id, null)
                 val proposal = requireNotNull(ui.remote.proposal)
                 check(proposal.warning == sftp)
                 ui.remote.approve(proposal, sftp)
+                val binding = proposal.binding
+                val vault = CloudVault(context)
+                try {
+                    val keyPair = com.jcraft.jsch.KeyPair.load(com.jcraft.jsch.JSch(), credentials, null)
+                    val locked = java.io.ByteArrayOutputStream().also {
+                        keyPair.writePrivateKey(it, "test-import".encodeToByteArray())
+                    }.toByteArray()
+                    keyPair.dispose()
+                    credentials.fill(0)
+                    vault.save(binding, requireNotNull(io.github.fpqc.doxa.cloudlibrary.importSshIdentity(locked, "test-import")))
+                    locked.fill(0)
+                    ui.remote.disconnect()
+                    val fresh = CloudVault(context)
+                    check(fresh.saved)
+                    check(runCatching { fresh.read(binding.copy(port = 1234)) }.isFailure)
+                    if (writable && !sftp && args.getString("damage") != "true" && args.getString("cancel") != "true") {
+                        val restarted = LibrarySftp(context, store, scope) {}
+                        restarted.onLibraryShown()
+                        withTimeout(30_000) { while (restarted.busy) delay(20) }
+                        check(restarted.connected && restarted.message == null) { restarted.reconnectError.orEmpty() }
+                        withTimeout(30_000) { while (restarted.client.working) delay(20) }
+                        restarted.remote.disconnect()
+                    }
+                    ui.remote.prepare(fresh.read(binding), mode, binding.libraryId, null)
+                    ui.remote.approve(requireNotNull(ui.remote.proposal), false)
+                } finally {
+                    vault.clear()
+                }
+                check(!CloudVault(context).saved)
+                check(runCatching { vault.read(binding) }.isFailure)
             }
             check(client.remote.readOnly != writable && ui.remote.proposal == null)
             val selection=mutableStateOf<RecentFileItem?>(null)

@@ -6,6 +6,7 @@ plugins {
 kotlin { jvmToolchain(21) }
 
 dependencies {
+    implementation("org.bouncycastle:bcpkix-jdk18on:1.80.2")
     implementation("com.github.mwiede:jsch:2.28.9")
     implementation("org.jetbrains.kotlinx:kotlinx-coroutines-core:${libs.versions.kotlinxCoroutines.get()}")
     implementation("org.jetbrains.kotlinx:kotlinx-serialization-json:1.7.3")

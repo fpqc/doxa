@@ -14,6 +14,18 @@ import java.util.concurrent.atomic.AtomicInteger
 class SftpLibraryTest {
     @get:Rule val temp = TemporaryFolder()
 
+    @Test fun importP256ForSshSigning() {
+        val key = com.jcraft.jsch.KeyPair.genKeyPair(com.jcraft.jsch.JSch(), com.jcraft.jsch.KeyPair.ECDSA, 256)
+        val pem = java.io.ByteArrayOutputStream().also { key.writePrivateKey(it, "test".encodeToByteArray()) }
+        val imported = requireNotNull(importSshIdentity(pem.toByteArray(), "test"))
+        val data = "authentication".encodeToByteArray()
+        val signed = SshSigner(imported.key, imported.blob).identity().getSignature(data)
+        val verifier = key.verifier
+        verifier.update(data)
+        assertTrue(verifier.verify(signed))
+        key.dispose()
+    }
+
     @Test fun privateKeyLoginChecksHostWithoutPasswordFallback() {
         val server = SshServer.setUpDefaultServer()
         server.host = "127.0.0.1"
@@ -42,6 +54,22 @@ class SftpLibraryTest {
             assertEquals(0, attempts.get())
             assertTrue(login(pin, "", plain))
             assertTrue(login(pin, "secret", locked))
+            val identity = requireNotNull(importSshIdentity(locked, "secret"))
+            assertTrue(identity.blob.contentEquals(importSshIdentity(plain, "")!!.blob))
+            identity.certificate.verify(identity.certificate.publicKey)
+            val signer = SshSigner(identity.key, identity.blob)
+            repeat(2) {
+                SftpLibrary("127.0.0.1", server.port, "reader", "/books", pin, "", signer = signer)
+                    .prepareRemote(HelperBundle { error("No asset access") }, TransferQueue())
+                    .use { assertTrue(it.propose(Mode.SFTP).warning) }
+            }
+            assertThrows(SetupFailure::class.java) { importSshIdentity(locked, "") }
+            assertThrows(SetupFailure::class.java) { importSshIdentity(locked, "wrong") }
+            assertThrows(SetupFailure::class.java) { importSshIdentity(expected.encodeToByteArray(), "") }
+            val rejected = com.jcraft.jsch.JSchException("Auth fail for methods publickey")
+            assertTrue(cloudLoginFailure(rejected, true).contains("SSH key"))
+            assertTrue(cloudLoginFailure(rejected, false).contains("Password"))
+            assertTrue(cloudLoginFailure(java.net.ConnectException(), true).contains("port"))
             assertThrows(com.jcraft.jsch.JSchException::class.java) { login(pin, "incorrect", locked) }
         } finally {
             server.stop(true)

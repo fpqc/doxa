@@ -435,7 +435,7 @@ internal class PrimaryLibrary(
 
     fun retryTransfer(id: String) {
         if (working) return
-        if (manager.provider == null) { ui.setup = true; return }
+        if (manager.provider == null) { ui.requireSignIn(); return }
         scope.launch {
             val row = store.getFileByBookId(id) ?: ui.catalog.value.books[id]?.row(id)
             if (row == null) { transfers.rows.remove(id); return@launch }
@@ -446,7 +446,7 @@ internal class PrimaryLibrary(
     }
     fun forget() { transfers.rows.clear();transfers.focus=null;extractionPrompt=null;diagnostics=null;recovery=null;checkDamage=false;toPublish=null;catalogMessage=null;validLocal.clear();reading.offer=null;reading.reviewing=null;reading.conflicts=emptyList();index=null;hidden=emptySet();ui.catalog.value=SftpCatalog();status=null;batch=emptyList() }
     fun refresh(force:Boolean=false,inspectDamage:Boolean=false) {
-        if(manager.provider==null) { ui.setup=true;return }
+        if(manager.provider==null) { ui.requireSignIn();return }
         launch("Cloud Library") {
             if(force) {
                 refreshNow(true,inspectDamage)
@@ -524,7 +524,7 @@ internal class PrimaryLibrary(
     }
     fun request(items:List<RecentFileItem>,read:Boolean=false,manual:Boolean=false) {
         if(items.isEmpty()) return
-        if(library==null) { ui.setup=true;return }
+        if(library==null) { ui.requireSignIn();return }
         val id=library!!
         if(read) requestedOpen.addAll(items.map { it.bookId })
         items.forEach(transfers::queue)
@@ -544,7 +544,7 @@ internal class PrimaryLibrary(
                 if (manager.provider == null) transfers.stop("Sign in to resume")
                 else transfers.queued(row)
             }
-            if(manager.provider==null) { ui.setup=true;throw SetupFailure("Sign in to resume.") }
+            if(manager.provider==null) { ui.requireSignIn();return@launch }
             drain(if(manual) items.first().bookId else null)
         }
     }

@@ -14,7 +14,7 @@ import kotlinx.serialization.encodeToString
 import kotlinx.serialization.json.Json
 import java.util.UUID
 
-/** Only non-secret transport bindings and queue identities survive process death. */
+/** Preferences hold only non-secret bindings and queue identities. CloudVault is separate. */
 internal class RemoteLibrarySetup(context: Context, scope: CoroutineScope, connected: RemoteProvider? = null) {
     private val prefs = context.getSharedPreferences("cloud_library_v3", Context.MODE_PRIVATE)
     private val bundle = HelperBundle { context.assets.open("doxa-remote/$it") }
@@ -77,6 +77,12 @@ internal class RemoteLibrarySetup(context: Context, scope: CoroutineScope, conne
             next?.close()
             cancelProposal()
         }
+    }
+
+    fun disconnect() {
+        cancelProposal()
+        provider?.close()
+        provider = null
     }
 
     suspend fun forget() = withContext(Dispatchers.IO) {

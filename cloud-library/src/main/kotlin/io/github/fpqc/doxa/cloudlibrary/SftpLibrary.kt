@@ -15,6 +15,7 @@ class UntrustedServer(val fingerprint: String) : IOException("Verify the server 
 class SftpLibrary(
     private val host: String, private val port: Int, private val user: String,
     private val folder: String, private val pin: String?, private val password: String, private val privateKey: ByteArray? = null,
+    private val signer: SshSigner? = null,
 ) {
     init {
         require(host.isNotBlank() && host.none { it.isWhitespace() || it in "/@" })
@@ -51,7 +52,10 @@ class SftpLibrary(
         val session = client.getSession(user, host, port)
         try {
             session.setConfig("StrictHostKeyChecking", "yes")
-            if (privateKey == null) {
+            if (signer != null) {
+                session.setConfig("PreferredAuthentications", "publickey")
+                client.addIdentity(signer.identity(), null)
+            } else if (privateKey == null) {
                 session.setConfig("PreferredAuthentications", "password")
                 session.setPassword(password.encodeToByteArray())
             } else {
@@ -72,6 +76,8 @@ class SftpLibrary(
                 refused?.let { throw UntrustedServer(it) }
                 throw e
             }
+            // The authenticated session must not retain an import-time private key.
+            client.removeAllIdentity()
             session.serverAliveInterval = 15_000
             session.serverAliveCountMax = 2
             return session
@@ -79,5 +85,29 @@ class SftpLibrary(
             session.disconnect()
             throw e
         }
+    }
+}
+
+fun cloudLoginFailure(error: Exception, usingKey: Boolean): String {
+    val causes = generateSequence<Throwable>(error) { it.cause }.take(8).toList()
+    return when {
+        error is UntrustedServer -> "Server fingerprint changed. Verify the host key before reconnecting."
+        error is SetupFailure -> error.reason
+        causes.any { it is java.net.UnknownHostException } -> "Can't find the server. Check its host name and network."
+        causes.any { it is java.net.SocketTimeoutException } -> "SSH timed out. Check the server address and network."
+        causes.any { it is java.net.ConnectException } -> "Can't connect to the SSH port. Check the port and whether the server is running."
+        causes.any { it is java.net.NoRouteToHostException } -> "No network route to this server. Check Wi-Fi or VPN."
+        error is SftpException && error.id == ChannelSftp.SSH_FX_PERMISSION_DENIED ->
+            "SSH connected. Access to the remote folder was denied."
+        error is SftpException && error.id == ChannelSftp.SSH_FX_NO_SUCH_FILE ->
+            "SSH connected. Check that the absolute library folder exists."
+        causes.any { it is java.security.InvalidKeyException } ->
+            "Android couldn't sign with this key. Clear saved sign-in and choose the private key again."
+        error is JSchException && error.message.orEmpty().contains("Auth fail", ignoreCase = true) ->
+            if (usingKey) "SSH key sign-in failed. Check the username and authorized public key, or choose another private key."
+            else "Password sign-in failed. Check the username and password, or choose SSH key."
+        error is JSchException -> "SSH negotiation failed. Check the server, port and supported authentication methods."
+        error is IllegalArgumentException -> "Check the host, port, username and absolute folder path."
+        else -> "Could not open Cloud Library. Check the connection and access to the library folder."
     }
 }
