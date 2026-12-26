@@ -261,6 +261,8 @@ internal fun serializePdfBookmarksToJson(bookmarks: Iterable<PdfBookmark>): Stri
         .forEach { bookmark ->
             array.put(
                 JSONObject().apply {
+                    bookmark.identity?.let { put("identity", JSONObject(it.json().toString())) }
+                    bookmark.insertionId?.let { put("insertionId", it) }
                     put("pageIndex", bookmark.pageIndex)
                     put("title", bookmark.title)
                     put("totalPages", bookmark.totalPages)
@@ -791,7 +793,10 @@ internal fun PdfNavigationDrawerContent(
                         testTag = { bookmark -> "BookmarkItem_${bookmark.pageIndex}" },
                         onNavigateToBookmark = { bookmark ->
                             onCloseDrawer()
-                            onPageSelected(bookmark.pageIndex)
+                            val insertion = bookmark.insertionId
+                            if (insertion == null) onPageSelected(bookmark.pageIndex)
+                            else virtualPages.indexOfFirst { it is VirtualPage.BlankPage && it.id == insertion }
+                                .takeIf { it >= 0 }?.let(onPageSelected)
                         },
                         onRenameBookmark = onRenameBookmark,
                         onDeleteBookmark = onDeleteBookmark,

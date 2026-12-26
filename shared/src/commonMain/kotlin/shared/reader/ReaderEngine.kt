@@ -1,5 +1,8 @@
 package io.github.fpqc.doxa.shared.reader
 
+import io.github.fpqc.doxa.shared.AnnotationIdentity
+import io.github.fpqc.doxa.shared.AnnotationIds
+import io.github.fpqc.doxa.shared.afterEdit
 import io.github.fpqc.doxa.paginatedreader.SemanticBlock
 import io.github.fpqc.doxa.paginatedreader.SemanticFlexContainer
 import io.github.fpqc.doxa.paginatedreader.SemanticImage
@@ -29,7 +32,8 @@ data class ReaderBookmark(
     val chapterTitle: String,
     val preview: String,
     val label: String? = null,
-    val locator: ReaderLocator = ReaderLocator(pageIndex = pageIndex, textQuote = preview)
+    val locator: ReaderLocator = ReaderLocator(pageIndex = pageIndex, textQuote = preview),
+    val identity: AnnotationIdentity? = null,
 )
 
 data class ReaderSearchResult(
@@ -136,7 +140,7 @@ class ReaderEngine(
             reader = reader,
             bookmarks = bookmarks
                 .mapNotNull { it.normalizedForBook(book, pages) }
-                .distinctBy { it.locationKey() }
+                .distinctBy { it.identity?.itemId ?: it.id }
                 .sortedWith(compareBy<ReaderBookmark> { it.pageIndex }.thenBy { it.locator.startOffset ?: -1 }),
             highlights = highlights
                 .map { it.withNormalizedLocator() }
@@ -671,7 +675,8 @@ class ReaderEngine(
             state.bookmarks - existing
         } else {
             state.bookmarks + ReaderBookmark(
-                id = bookmarkId(state.reader.book.id, targetPageIndex, normalizedLocator),
+                id = AnnotationIds.next(),
+                identity = AnnotationIds.create(),
                 pageIndex = targetPageIndex,
                 chapterTitle = chapterTitle ?: page.chapterTitle,
                 preview = preview ?: page.text.preview(),
@@ -689,12 +694,12 @@ class ReaderEngine(
         if (highlight.text.isBlank()) return state
         val normalized = highlight.withNormalizedLocator()
         val existingIndex = state.highlights.indexOfFirst {
-            it.id == normalized.id ||
-                (it.chapterIndex == normalized.chapterIndex && it.locator.sameLocation(normalized.locator))
+            it.id == normalized.id
         }
         val updated = state.highlights.toMutableList()
         if (existingIndex >= 0) {
             updated[existingIndex] = updated[existingIndex].copy(
+                identity = updated[existingIndex].identity.afterEdit(),
                 cfi = normalized.cfi,
                 text = normalized.text,
                 color = normalized.color,

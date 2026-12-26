@@ -413,7 +413,7 @@ internal fun EpubRenderState.EpubReaderRenderSurfaces(
                                         )
                                         if (navigation.pendingNoteForNewHighlight) {
                                             navigation.pendingNoteForNewHighlight = false
-                                            navigation.highlightToNoteCfi = finalCfi
+                                            navigation.highlightToNoteCfi = userHighlights.last().id
                                         }
                                     },
                                     onHighlightRecolored = onHighlightRecolored,
@@ -616,7 +616,7 @@ internal fun EpubRenderState.EpubReaderRenderSurfaces(
                                         newColorArgb = colorArgb,
                                         newStyle = style
                                     )
-                                    val savedHighlight = userHighlights.find {
+                                    val savedHighlight = userHighlights.lastOrNull {
                                         it.chapterIndex == chapterIndex && it.cfi == finalCfi
                                     }
                                     Timber.tag(TAG_PAGINATED_HIGHLIGHT_DIAG).d(
@@ -630,7 +630,7 @@ internal fun EpubRenderState.EpubReaderRenderSurfaces(
                                     )
                                     if (navigation.pendingNoteForNewHighlight) {
                                         navigation.pendingNoteForNewHighlight = false
-                                        navigation.highlightToNoteCfi = finalCfi
+                                        navigation.highlightToNoteCfi = userHighlights.last().id
                                     }
                                 },
                                 onHighlightRecolored = onHighlightRecolored,

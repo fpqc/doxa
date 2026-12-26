@@ -217,7 +217,8 @@ fun processAndAddHighlight(
         textQuote = newText
     ),
     newColorArgb: Int? = null,
-    newStyle: HighlightStyle = HighlightStyle.BACKGROUND
+    newStyle: HighlightStyle = HighlightStyle.BACKGROUND,
+    editId: String? = null
 ): String {
     return EpubAnnotationSerializer.processAndAddHighlight(
         newCfi = newCfi,
@@ -227,7 +228,8 @@ fun processAndAddHighlight(
         currentList = currentList,
         locator = locator,
         newColorArgb = newColorArgb,
-        newStyle = newStyle
+        newStyle = newStyle,
+        editId = editId
     )
 }
 

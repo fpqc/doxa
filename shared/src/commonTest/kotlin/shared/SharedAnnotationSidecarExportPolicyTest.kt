@@ -14,10 +14,8 @@ import kotlin.test.assertTrue
  * Because the sidecar merges last-writer-wins, that empty state outranked the
  * peer's real annotations and they never arrived.
  *
- * These tests encode the three cases that must hold forever:
- *  - a real local edit is stamped with wall clock
- *  - a clear only ever outranks the snapshot it is clearing
- *  - nothing is published when there is neither a payload nor a prior sidecar
+ * Only a real edit can advance the timestamp. Even a prior export cannot
+ * authorize an empty snapshot to clear data.
  */
 class SharedAnnotationSidecarExportPolicyTest {
 
@@ -58,74 +56,11 @@ class SharedAnnotationSidecarExportPolicyTest {
     }
 
     @Test
-    fun clearOutranksTheSnapshotItClearsButNotTheWallClock() {
-        val decision = decideSharedAnnotationSidecarExport(
-            hasLocalPayload = false,
-            newestLocalArtifactTimestamp = 0L,
-            priorSidecarTimestamp = PEER_SIDECAR_TS,
-            now = NOW,
-        )
-
-        val plan = assertIs<SharedAnnotationSidecarExportDecision.Write>(decision).plan
-        assertTrue(plan.isClear, "empty local state against a prior sidecar is a clear")
-        assertEquals(PEER_SIDECAR_TS + 1L, plan.timestamp)
-        assertTrue(
-            plan.timestamp > PEER_SIDECAR_TS,
-            "a clear that does not outrank its target would be ignored by the merge",
-        )
-        assertTrue(
-            plan.timestamp < NOW,
-            "a clear must not claim to be newer than the peer's real edits; " +
-                "that is what erased annotations across devices",
-        )
-    }
-
-    @Test
-    fun deviceThatHasNotImportedYetPublishesNothing() {
-        // The core regression. No local payload and no sidecar means this
-        // device has no basis for claiming the book has no annotations.
-        val decision = decideSharedAnnotationSidecarExport(
-            hasLocalPayload = false,
-            newestLocalArtifactTimestamp = 0L,
-            priorSidecarTimestamp = 0L,
-            now = NOW,
-        )
-
-        assertIs<SharedAnnotationSidecarExportDecision.Skip>(decision)
-    }
-
-    @Test
-    fun saturatedPriorTimestampStaysSaturated() {
-        // Long.MAX_VALUE is the existing "permanently cleared" sentinel and
-        // must not overflow to a negative value.
-        val decision = decideSharedAnnotationSidecarExport(
-            hasLocalPayload = false,
-            newestLocalArtifactTimestamp = 0L,
-            priorSidecarTimestamp = Long.MAX_VALUE,
-            now = NOW,
-        )
-
-        val plan = assertIs<SharedAnnotationSidecarExportDecision.Write>(decision).plan
-        assertEquals(Long.MAX_VALUE, plan.timestamp)
-    }
-
-    @Test
-    fun clearNeverOutranksARealPeerEditMadeAfterIt() {
-        // End-to-end shape of the bug: device B clears (or has simply not
-        // imported) while device A makes a real edit afterwards. A must win.
-        val peerRealEditTs = 1_700_000_500_000L
-        val deviceAClear = assertIs<SharedAnnotationSidecarExportDecision.Write>(
-            decideSharedAnnotationSidecarExport(
-                hasLocalPayload = false,
-                newestLocalArtifactTimestamp = 0L,
-                priorSidecarTimestamp = PEER_SIDECAR_TS,
-                now = PEER_SIDECAR_TS,
-            ),
-        ).plan.timestamp
-
-        assertTrue(
-            peerRealEditTs > deviceAClear,
-            "the peer's later real edit must win over the clear",
-        )
+    fun emptySnapshotsNeverClearEvenAfterPriorExport() {
+        for (prior in listOf(0L, PEER_SIDECAR_TS, Long.MAX_VALUE)) {
+            assertIs<SharedAnnotationSidecarExportDecision.Skip>(
+                decideSharedAnnotationSidecarExport(false, 0L, prior, NOW)
+            )
+        }
     }
 }

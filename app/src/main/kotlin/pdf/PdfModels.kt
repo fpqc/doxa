@@ -1,6 +1,7 @@
 package io.github.fpqc.doxa.pdf
 
 import android.content.Context
+import io.github.fpqc.doxa.shared.afterEdit
 import androidx.annotation.OptIn
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
@@ -30,6 +31,19 @@ internal sealed interface HistoryAction {
         val before: List<PdfAnnotation>,
         val after: List<PdfAnnotation>
     ) : HistoryAction
+}
+
+/** Replaying user history is a new edit, even when restoring a previously deleted stroke. */
+internal fun Map<Int, List<PdfAnnotation>>.stampRestoredInk(
+    before: Map<Int, List<PdfAnnotation>>,
+): Map<Int, List<PdfAnnotation>> = mapValues { (page, strokes) ->
+    if (strokes === before[page]) return@mapValues strokes
+    val previous = before[page].orEmpty().associateBy { it.id }
+    strokes.map { stroke ->
+        val old = previous[stroke.id]
+        if (old == stroke) stroke
+        else stroke.copy(identity = (old?.identity ?: stroke.identity).afterEdit())
+    }
 }
 
 /** Restore [snapshot] versions (matched by id) into [current] page list. */

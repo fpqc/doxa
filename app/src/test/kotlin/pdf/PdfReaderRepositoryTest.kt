@@ -229,24 +229,9 @@ class PdfReaderRepositoryTest {
 
         val loaded = repository.loadAnnotations("book")
 
-        // Encode canonicalizes coordinates to 5 decimals; expectations must mirror that.
-        val canonical = annotations.mapValues { (_, list) ->
-            list.map { annotation ->
-                annotation.copy(
-                    points = annotation.points.map { point ->
-                        point.copy(
-                            x = roundToLegacyPrecision(point.x),
-                            y = roundToLegacyPrecision(point.y)
-                        )
-                    }
-                )
-            }
-        }
-        assertEquals(canonical, loaded)
+        // Even the streaming path must preserve every coordinate and item identity.
+        assertEquals(annotations, loaded)
     }
-
-    private fun roundToLegacyPrecision(value: Float): Float =
-        (kotlin.math.round(value.toDouble() * 100_000.0) / 100_000.0).toFloat()
 
     @Test
     fun `PdfAnnotationRepository stores deleted annotation tombstones for sync`() = runTest {

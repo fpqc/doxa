@@ -126,7 +126,7 @@ internal fun EpubHighlightNoteEditorSheet(
 ) {
     val context = LocalContext.current
     val highlightToNoteCfi = navigation.highlightToNoteCfi ?: return
-    val targetHighlight = userHighlights.find {
+    val targetHighlight = userHighlights.find { it.id == highlightToNoteCfi } ?: userHighlights.find {
         it.cfi == highlightToNoteCfi || it.cfi.contains(highlightToNoteCfi)
     } ?: return
     AnnotationBottomSheet(

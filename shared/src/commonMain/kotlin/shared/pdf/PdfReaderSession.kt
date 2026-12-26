@@ -1,5 +1,8 @@
 package io.github.fpqc.doxa.shared.pdf
 
+import io.github.fpqc.doxa.shared.AnnotationIdentity
+import io.github.fpqc.doxa.shared.AnnotationIds
+import io.github.fpqc.doxa.shared.afterEdit
 import io.github.fpqc.doxa.shared.reader.ReaderSettings
 import io.github.fpqc.doxa.shared.PdfDisplayMode
 import io.github.fpqc.doxa.shared.SearchHighlightMode
@@ -22,7 +25,9 @@ data class SharedPdfSearchResult(
 data class SharedPdfBookmark(
     val pageIndex: Int,
     val label: String = "",
-    val createdAt: Long = 0L
+    val createdAt: Long = 0L,
+    val identity: AnnotationIdentity? = null,
+    val insertionId: String? = null,
 )
 
 /** Formats a spread-aware compact page label, mirroring Android's pdfPageRangeLabel. */
@@ -609,10 +614,11 @@ sealed interface SharedPdfReaderAction {
     data class BookmarkToggled(
         val pageIndex: Int,
         val label: String = "",
-        val createdAt: Long = 0L
+        val createdAt: Long = 0L,
+        val insertionId: String? = null,
     ) : SharedPdfReaderAction
-    data class BookmarkRenamed(val pageIndex: Int, val label: String) : SharedPdfReaderAction
-    data class BookmarkDeleted(val pageIndex: Int) : SharedPdfReaderAction
+    data class BookmarkRenamed(val pageIndex: Int, val label: String, val itemId: String? = null) : SharedPdfReaderAction
+    data class BookmarkDeleted(val pageIndex: Int, val itemId: String? = null) : SharedPdfReaderAction
     data class InsertBlankPageAt(
         val displayIndex: Int,
         val widthPx: Float,
@@ -678,7 +684,7 @@ fun SharedPdfReaderState.reduce(
         return copy(pageIndex = target.coerceIn(0, lastPageIndex)).coerced(zoomSpec)
     }
 
-    return when (action) {
+    val result = when (action) {
         is SharedPdfReaderAction.GoToPage -> goToPage(action.pageIndex)
         SharedPdfReaderAction.PreviousPage -> goToPage(pageIndex - 1)
         SharedPdfReaderAction.NextPage -> goToPage(pageIndex + 1)
@@ -782,11 +788,13 @@ fun SharedPdfReaderState.reduce(
         is SharedPdfReaderAction.BookmarksLoaded -> copy(bookmarks = action.bookmarks.normalizedBookmarks(lastPdfPageIndex))
         is SharedPdfReaderAction.BookmarkToggled -> {
             val page = action.pageIndex.coerceIn(0, lastPdfPageIndex)
-            val withoutPage = bookmarks.filterNot { it.pageIndex == page }
+            val withoutPage = bookmarks.firstOrNull { it.pageIndex == page && it.insertionId == action.insertionId }?.let { bookmarks - it } ?: bookmarks
             val nextBookmarks = if (withoutPage.size == bookmarks.size) {
                 withoutPage + SharedPdfBookmark(
                     pageIndex = page,
                     label = action.label.ifBlank { "Page ${page + 1}" },
+                    identity = AnnotationIds.create(action.createdAt),
+                    insertionId = action.insertionId,
                     createdAt = action.createdAt
                 )
             } else {
@@ -796,15 +804,17 @@ fun SharedPdfReaderState.reduce(
         }
         is SharedPdfReaderAction.BookmarkRenamed -> {
             val page = action.pageIndex.coerceIn(0, lastPdfPageIndex)
-            copy(
-                bookmarks = bookmarks.map { bookmark ->
-                    if (bookmark.pageIndex == page) bookmark.copy(label = action.label.trim().ifBlank { "Page ${page + 1}" }) else bookmark
-                }.normalizedBookmarks(lastPdfPageIndex)
-            )
+            val target = bookmarks.target(page, action.itemId)
+            copy(bookmarks = bookmarks.map { bookmark ->
+                if (bookmark != target) bookmark else bookmark.copy(
+                    identity = bookmark.identity.afterEdit(bookmark.createdAt),
+                    label = action.label.trim().ifBlank { "Page ${page + 1}" },
+                )
+            }.normalizedBookmarks(lastPdfPageIndex))
         }
         is SharedPdfReaderAction.BookmarkDeleted -> {
-            val page = action.pageIndex.coerceIn(0, lastPdfPageIndex)
-            copy(bookmarks = bookmarks.filterNot { it.pageIndex == page }.normalizedBookmarks(lastPdfPageIndex))
+            val target = bookmarks.target(action.pageIndex.coerceIn(0, lastPdfPageIndex), action.itemId)
+            if (target == null) this else copy(bookmarks = bookmarks - target)
         }
         is SharedPdfReaderAction.InsertBlankPageAt -> {
             val layout = virtualPageLayout
@@ -989,6 +999,19 @@ fun SharedPdfReaderState.reduce(
             }
         }
     }.coerced(zoomSpec)
+    if (result.annotations == annotations || action is SharedPdfReaderAction.AnnotationsLoaded) return result
+    val previous = annotations.associateBy { it.id }
+    return result.copy(annotations = result.annotations.map { mark ->
+        val old = previous[mark.id]
+        when {
+            old == mark -> mark
+            old?.identity != null -> mark.copy(identity = old.identity.afterEdit(old.createdAt))
+            old == null && mark.identity != null &&
+                (action is SharedPdfReaderAction.UndoAnnotationEdit || action is SharedPdfReaderAction.RedoAnnotationEdit) ->
+                mark.copy(identity = mark.identity.afterEdit())
+            else -> mark
+        }
+    })
 }
 
 private fun SharedPdfReaderState.toolConfigFor(tool: PdfInkTool): PdfToolConfig {
@@ -1342,10 +1365,13 @@ private fun Int.wrapIndex(size: Int): Int {
     }
 }
 
+private fun List<SharedPdfBookmark>.target(page: Int, id: String?) =
+    singleOrNull { if (id != null) it.identity?.itemId == id else it.pageIndex == page }
+
 private fun List<SharedPdfBookmark>.normalizedBookmarks(lastPageIndex: Int): List<SharedPdfBookmark> {
     return asSequence()
         .filter { it.pageIndex in 0..lastPageIndex }
-        .distinctBy { it.pageIndex }
+        .distinctBy { it.identity?.itemId ?: it.insertionId ?: it.pageIndex.toString() }
         .sortedBy { it.pageIndex }
         .toList()
 }

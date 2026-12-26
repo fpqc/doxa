@@ -19,6 +19,9 @@
  */
 package io.github.fpqc.doxa.pdf
 
+import io.github.fpqc.doxa.shared.AnnotationIdentity
+import io.github.fpqc.doxa.shared.AnnotationIds
+import io.github.fpqc.doxa.shared.afterEdit
 import android.graphics.Bitmap
 import android.graphics.Rect
 import android.graphics.RectF
@@ -118,7 +121,6 @@ import io.github.fpqc.doxa.shared.ui.sharedMobileAnnotationSheetInsets
 import timber.log.Timber
 import java.text.DateFormat
 import java.util.Date
-import java.util.UUID
 
 enum class OcrLanguage(@StringRes val displayNameRes: Int) {
     LATIN(R.string.ocr_language_latin),
@@ -145,7 +147,7 @@ private class MenuActionItem(
 typealias PdfHighlightColor = io.github.fpqc.doxa.shared.pdf.PdfHighlightColor
 
 data class PdfUserHighlight(
-    val id: String = UUID.randomUUID().toString(),
+    val id: String = AnnotationIds.next(),
     val pageIndex: Int,
     val bounds: List<RectF>,
     val color: PdfHighlightColor,
@@ -154,7 +156,8 @@ data class PdfUserHighlight(
     val range: Pair<Int, Int>,
     val style: HighlightStyle = HighlightStyle.BACKGROUND,
     val note: String? = null,
-    val comments: List<SharedPdfAnnotationComment> = emptyList()
+    val comments: List<SharedPdfAnnotationComment> = emptyList(),
+    val identity: AnnotationIdentity? = AnnotationIds.create(),
 ) {
     fun resolvedColor(customHighlightColors: Map<PdfHighlightColor, Color> = emptyMap()): Color {
         customHighlightColors[color]?.let { return it }
@@ -880,6 +883,7 @@ fun PdfAnnotationBottomSheet(
                                     comments.map { comment ->
                                         if (comment.id == editingCommentId) {
                                             comment.copy(
+                                                identity = comment.identity.afterEdit(comment.createdAt),
                                                 author = author,
                                                 contents = contents,
                                                 modifiedAt = now
@@ -890,7 +894,8 @@ fun PdfAnnotationBottomSheet(
                                     }
                                 } else {
                                     comments + SharedPdfAnnotationComment(
-                                        id = UUID.randomUUID().toString(),
+                                        id = AnnotationIds.next(),
+                                        identity = AnnotationIds.create(now),
                                         parentId = replyTargetId,
                                         author = author,
                                         contents = contents,

@@ -1,5 +1,8 @@
 package io.github.fpqc.doxa.shared.ui
 
+import io.github.fpqc.doxa.shared.AnnotationIdentity
+import io.github.fpqc.doxa.shared.AnnotationIds
+import io.github.fpqc.doxa.shared.afterEdit
 import androidx.compose.animation.core.Animatable
 import androidx.compose.animation.core.VectorConverter
 import androidx.compose.animation.core.AnimationVector2D
@@ -1119,6 +1122,7 @@ fun SharedMobilePdfReaderHost(
     }
     val displayPageCount = virtualLayout.size
     val currentPdfIndex = readerState.currentNearestPdfPageIndex ?: 0
+    val insertionId = (virtualLayout.getOrNull(readerState.pageIndex) as? SharedPdfVirtualPage.BlankPage)?.insertion?.id
     val currentPageRender = rememberSharedMobilePdfPageRender(
         book,
         currentPdfIndex,
@@ -1644,7 +1648,7 @@ fun SharedMobilePdfReaderHost(
         if (isExisting) {
             dispatch(SharedPdfReaderAction.AnnotationUpdated(annotation))
         } else {
-            dispatch(SharedPdfReaderAction.AnnotationAdded(annotation))
+            dispatch(SharedPdfReaderAction.AnnotationAdded(annotation.copy(identity = AnnotationIds.create())))
         }
     }
 
@@ -1668,7 +1672,7 @@ fun SharedMobilePdfReaderHost(
                 if (readerState.annotations.any { it.id == source.id }) {
                     dispatch(SharedPdfReaderAction.AnnotationUpdated(source))
                 } else {
-                    dispatch(SharedPdfReaderAction.AnnotationAdded(source))
+                    dispatch(SharedPdfReaderAction.AnnotationAdded(source.copy(identity = AnnotationIds.create())))
                 }
                 val srcBounds = source.bounds ?: draft.bounds
                 val width = (srcBounds.right - srcBounds.left).coerceAtLeast(0f)
@@ -1681,7 +1685,7 @@ fun SharedMobilePdfReaderHost(
                     bounds = PdfPageBounds(newLeft, newTop, newLeft + width, newTop + height),
                     createdAt = currentTimestamp(),
                 )
-                dispatch(SharedPdfReaderAction.AnnotationAdded(duplicate))
+                dispatch(SharedPdfReaderAction.AnnotationAdded(duplicate.copy(identity = AnnotationIds.create())))
                 startEditingTextBox(duplicate)
             }
             SharedPdfTextBoxMenuAction.LOCK -> {
@@ -1892,7 +1896,7 @@ fun SharedMobilePdfReaderHost(
             strokeWidth = readerState.strokeWidth,
             createdAt = currentTimestamp()
         )
-        dispatch(SharedPdfReaderAction.AnnotationAdded(annotation))
+        dispatch(SharedPdfReaderAction.AnnotationAdded(annotation.copy(identity = AnnotationIds.create())))
         activeStroke.clear()
         commitEraseBatch(pageIndex)
     }
@@ -2131,7 +2135,7 @@ fun SharedMobilePdfReaderHost(
             rangeEndIndex = range.end,
             createdAt = currentTimestamp()
         )
-        dispatch(SharedPdfReaderAction.AnnotationAdded(annotation))
+        dispatch(SharedPdfReaderAction.AnnotationAdded(annotation.copy(identity = AnnotationIds.create())))
         if (openNote) {
             noteAnnotationId = annotation.id
         }
@@ -2468,9 +2472,9 @@ fun SharedMobilePdfReaderHost(
                     scope.launch { drawerState.close() }
                 },
                 onDeleteHighlight = { dispatch(SharedPdfReaderAction.AnnotationDeleted(it.id)) },
-                onToggleBookmark = { dispatch(SharedPdfReaderAction.BookmarkToggled(currentPdfIndex, createdAt = currentTimestamp())) },
-                onRenameBookmark = { pageIndex, label -> dispatch(SharedPdfReaderAction.BookmarkRenamed(pageIndex, label)) },
-                onDeleteBookmark = { pageIndex -> dispatch(SharedPdfReaderAction.BookmarkDeleted(pageIndex)) },
+                onToggleBookmark = { dispatch(SharedPdfReaderAction.BookmarkToggled(currentPdfIndex, createdAt = currentTimestamp(), insertionId = insertionId)) },
+                onRenameBookmark = { mark, label -> dispatch(SharedPdfReaderAction.BookmarkRenamed(mark.pageIndex, label, mark.identity?.itemId)) },
+                onDeleteBookmark = { mark -> dispatch(SharedPdfReaderAction.BookmarkDeleted(mark.pageIndex, mark.identity?.itemId)) },
                 onGoToDisplayPage = { displayIndex ->
                     navigateToPage(displayIndex, reason = PdfNavigationReason.TABLE_OF_CONTENTS)
                     scope.launch { drawerState.close() }
@@ -2515,7 +2519,7 @@ fun SharedMobilePdfReaderHost(
                             displayMode = readerState.displayMode,
                             isSearchActive = readerState.isSearchActive,
                             searchQuery = readerState.searchQuery,
-                            isBookmarked = readerState.bookmarks.any { it.pageIndex == currentPdfIndex },
+                            isBookmarked = readerState.bookmarks.any { it.pageIndex == currentPdfIndex && it.insertionId == insertionId },
                             onBack = closeReader,
                             onOpenSplit = onOpenSplit,
                             onOpenDrawer = { scope.launch { drawerState.open() } },
@@ -2525,7 +2529,7 @@ fun SharedMobilePdfReaderHost(
                             },
                             onCloseSearch = { dispatch(SharedPdfReaderAction.SearchClosed) },
                             onToggleBookmark = {
-                                dispatch(SharedPdfReaderAction.BookmarkToggled(currentPdfIndex, createdAt = currentTimestamp()))
+                                dispatch(SharedPdfReaderAction.BookmarkToggled(currentPdfIndex, createdAt = currentTimestamp(), insertionId = insertionId))
                             },
                             onToggleDisplayMode = ::toggleDisplayMode,
                             rightToLeftPagination = rightToLeftPagination,
@@ -6323,8 +6327,8 @@ private fun SharedMobilePdfReaderDrawer(
     onEditNote: (SharedPdfAnnotation) -> Unit,
     onDeleteHighlight: (SharedPdfAnnotation) -> Unit,
     onToggleBookmark: () -> Unit,
-    onRenameBookmark: (Int, String) -> Unit,
-    onDeleteBookmark: (Int) -> Unit,
+    onRenameBookmark: (SharedPdfBookmark, String) -> Unit,
+    onDeleteBookmark: (SharedPdfBookmark) -> Unit,
     onGoToDisplayPage: (Int) -> Unit,
     pdfPassword: String?,
     tabsEnabled: Boolean,
@@ -6397,7 +6401,7 @@ private fun SharedMobilePdfReaderDrawer(
                     )
                     PdfDrawerSection.BOOKMARKS -> SharedMobilePdfBookmarksDrawerPage(
                         state = state,
-                        onGoToPage = onGoToPage,
+                        onGoToPage = onGoToDisplayPage,
                         onRenameBookmark = onRenameBookmark,
                         onDeleteBookmark = onDeleteBookmark,
                         modifier = Modifier.fillMaxSize()
@@ -6746,8 +6750,8 @@ private fun SharedMobilePdfEmptyDrawerPage(
 private fun SharedMobilePdfBookmarksDrawerPage(
     state: SharedPdfReaderState,
     onGoToPage: (Int) -> Unit,
-    onRenameBookmark: (Int, String) -> Unit,
-    onDeleteBookmark: (Int) -> Unit,
+    onRenameBookmark: (SharedPdfBookmark, String) -> Unit,
+    onDeleteBookmark: (SharedPdfBookmark) -> Unit,
     modifier: Modifier = Modifier
 ) {
     if (state.bookmarks.isEmpty()) {
@@ -6763,16 +6767,21 @@ private fun SharedMobilePdfBookmarksDrawerPage(
         modifier = modifier,
         contentPadding = PaddingValues(start = 0.dp, top = 8.dp, end = 0.dp, bottom = 16.dp)
     ) {
-        items(state.bookmarks.sortedBy { it.pageIndex }, key = { "bookmark_${it.pageIndex}_${it.createdAt}" }) { bookmark ->
+        items(state.bookmarks.sortedBy { it.pageIndex }, key = { it.identity?.itemId ?: "bookmark_${it.pageIndex}_${it.createdAt}" }) { bookmark ->
+            val displayIndex = if (bookmark.insertionId == null) {
+                sharedPdfDisplayIndexFor(state.virtualPageLayout, bookmark.pageIndex)
+            } else state.virtualPageLayout.indexOfFirst {
+                it is SharedPdfVirtualPage.BlankPage && it.insertion.id == bookmark.insertionId
+            }
             NavigationDrawerItem(
                 icon = { Icon(Icons.Default.Bookmark, contentDescription = null) },
                 label = { Text(bookmark.label.ifBlank { "Page ${bookmark.pageIndex + 1}" }) },
-                selected = bookmark.pageIndex == (state.currentNearestPdfPageIndex ?: 0),
-                onClick = { onGoToPage(bookmark.pageIndex) },
+                selected = displayIndex == state.pageIndex,
+                onClick = { if (displayIndex >= 0) onGoToPage(displayIndex) },
                 badge = {
                     Box {
                         IconButton(onClick = { menuBookmark = bookmark }) { Icon(Icons.Default.MoreVert, contentDescription = readerString("content_desc_more_options_bookmark", "Bookmark options"), modifier = Modifier.size(18.dp)) }
-                        SharedDropdownMenu(expanded = menuBookmark?.pageIndex == bookmark.pageIndex, onDismissRequest = { menuBookmark = null }) {
+                        SharedDropdownMenu(expanded = menuBookmark == bookmark, onDismissRequest = { menuBookmark = null }) {
                             DropdownMenuItem(text = { Text("Rename") }, onClick = { renameBookmark = bookmark; menuBookmark = null })
                             DropdownMenuItem(text = { Text("Delete") }, onClick = { deleteBookmark = bookmark; menuBookmark = null })
                         }
@@ -6788,7 +6797,7 @@ private fun SharedMobilePdfBookmarksDrawerPage(
             onDismissRequest = { renameBookmark = null },
             title = { Text("Rename Bookmark") },
             text = { OutlinedTextField(value = label, onValueChange = { label = it }, label = { Text("New name") }, singleLine = true) },
-            confirmButton = { TextButton(onClick = { onRenameBookmark(bookmark.pageIndex, label); renameBookmark = null }) { Text("Rename") } },
+            confirmButton = { TextButton(onClick = { onRenameBookmark(bookmark, label); renameBookmark = null }) { Text("Rename") } },
             dismissButton = { TextButton(onClick = { renameBookmark = null }) { Text("Cancel") } }
         )
     }
@@ -6797,7 +6806,7 @@ private fun SharedMobilePdfBookmarksDrawerPage(
             onDismissRequest = { deleteBookmark = null },
             title = { Text("Delete Bookmark?") },
             text = { Text("This bookmark will be removed from the document.") },
-            confirmButton = { TextButton(onClick = { onDeleteBookmark(bookmark.pageIndex); deleteBookmark = null }) { Text("Delete", color = MaterialTheme.colorScheme.error) } },
+            confirmButton = { TextButton(onClick = { onDeleteBookmark(bookmark); deleteBookmark = null }) { Text("Delete", color = MaterialTheme.colorScheme.error) } },
             dismissButton = { TextButton(onClick = { deleteBookmark = null }) { Text("Cancel") } }
         )
     }

@@ -57,6 +57,14 @@ class MyApplication : Application(), ImageLoaderFactory, Configuration.Provider 
 
     override fun onCreate() {
         super.onCreate()
+        // Keep installation identity out of Android backup and account migration.
+        val installation = java.io.File(noBackupFilesDir, "annotation-device-id")
+        if (!installation.exists()) {
+            val tmp = java.io.File.createTempFile("annotation-", ".tmp", noBackupFilesDir)
+            tmp.writeText(java.util.UUID.randomUUID().toString())
+            if (!tmp.renameTo(installation)) tmp.delete()
+        }
+        io.github.fpqc.doxa.shared.AnnotationIds.install(installation.readText())
         registerSharedAndroidMobileApplicationContext(this)
         // Pro installs Play Integrity (debug: debug provider); OSS is a no-op.
         installAppCheck()

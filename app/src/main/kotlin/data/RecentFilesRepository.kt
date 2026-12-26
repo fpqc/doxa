@@ -546,42 +546,11 @@ class RecentFilesRepository(
                 "richBytes=${if (hasRichText) richTextFile.length() else 0L} folder=$folderUriString"
         )
 
-        val existingSidecarBeforeClear = if (
-            !hasInk && !hasDeletedInk && !hasRichText && !hasLayout && !hasTextBoxes && !hasHighlights
-        ) {
-            if (appStorageRoot != null) {
-                LocalSyncUtils.getAnnotationSidecarFromAppStorage(appStorageRoot, bookId)
-            } else {
-                LocalSyncUtils.getAnnotationSidecar(
-                    context = context,
-                    sourceFolderUri = folderUriString.toUri(),
-                    bookId = bookId,
-                )
-            }
-        } else {
-            null
-        }
-        val existingSidecarHasAnnotationState = existingSidecarBeforeClear?.second?.let { payload ->
-            val hasExplicitPayload = SharedPdfAnnotationSidecarCodec.hasExplicitAnnotationPayload(payload)
-            val hasDeletionTombstones =
-                SharedPdfAnnotationSidecarCodec.annotationDeletionsFromJson(payload).isNotEmpty()
-            val alreadyCleared =
-                SharedPdfAnnotationSidecarCodec.hasExplicitEmptyAnnotationPayload(payload)
-            (hasExplicitPayload || hasDeletionTombstones) && !alreadyCleared
-        } == true
+        // Only explicit item tombstones may remove peer annotations.
+        if (!hasInk && !hasDeletedInk && !hasRichText && !hasLayout && !hasTextBoxes && !hasHighlights)
+            return@withContext true
 
-        if (!hasInk && !hasDeletedInk && !hasRichText && !hasLayout && !hasTextBoxes && !hasHighlights) {
-            if (!existingSidecarHasAnnotationState) {
-                Timber.tag("FolderAnnotationSync").d(
-                    "No annotations found locally for bookId: $bookId and no remote annotation state needs clearing."
-                )
-                return@withContext true
-            }
-            Timber.tag("FolderAnnotationSync").i(
-                "Local annotation payload is empty; committing explicit clear for bookId=$bookId"
-            )
-        }
-
+        var complete = true
         val bundleJson = JSONObject()
 
         fun putJsonSafe(key: String, file: File) {
@@ -592,12 +561,15 @@ class RecentFilesRepository(
                         "android.folder.export.readRichText book=$bookId rawLen=${content.length} file=${file.absolutePath}"
                     )
                 }
-                if (content.startsWith("[")) {
-                    bundleJson.put(key, JSONArray(content))
-                } else if (content.startsWith("{")) {
-                    bundleJson.put(key, JSONObject(content))
+                val parsed = org.json.JSONTokener(content)
+                when (val value = parsed.nextValue()) {
+                    is JSONArray -> if (value.length() > 0) bundleJson.put(key, value)
+                    is JSONObject -> if (value.length() > 0) bundleJson.put(key, value)
+                    else -> complete = false
                 }
+                if (parsed.nextClean() != 0.toChar()) complete = false
             } catch (e: Exception) {
+                complete = false
                 if (key == "text") {
                     Timber
                         .e(e, "android.folder.export.richTextParseFailed book=$bookId")
@@ -622,48 +594,20 @@ class RecentFilesRepository(
         val tsBox = if(hasTextBoxes) textBoxFile.lastModified() else 0L
         val tsHighlight = if(hasHighlights) highlightFile.lastModified() else 0L
 
-        val hasLocalPayload =
-            hasInk || hasDeletedInk || hasRichText || hasLayout || hasTextBoxes || hasHighlights
+        if (!complete) return@withContext false
+        val hasLocalPayload = bundleJson.length() > 0
         val maxFileTs = maxOf(tsInk, tsDeletedInk, tsText, tsLayout, tsBox, tsHighlight)
-        // Single source of truth for the export timestamp rules, shared with iOS.
-        // See SharedAnnotationSidecarExportPolicy for why a clear may not use
-        // wall clock.
-        val exportDecision = decideSharedAnnotationSidecarExport(
-            hasLocalPayload = hasLocalPayload,
-            newestLocalArtifactTimestamp = maxFileTs,
-            priorSidecarTimestamp = existingSidecarBeforeClear?.first ?: 0L,
-            now = System.currentTimeMillis(),
-        )
-        val plan = when (exportDecision) {
-            is SharedAnnotationSidecarExportDecision.Skip -> {
-                // No local annotations and no prior sidecar to clear. This
-                // device simply has never seen an annotation for this book —
-                // most often because it has not imported the peer's sidecar
-                // yet. Returning true means "nothing to export": the durable
-                // pending row is cleared and no manifest revision is burned.
-                Timber.tag("FolderAnnotationSync").d(
-                    "No local annotations and no prior sidecar for bookId: $bookId; nothing to export."
-                )
-                cloudFolderLogD(
-                    "event=annotation_sidecar_write_skip book=${cloudFolderSafeId(bookId)} " +
-                        "reason=no_local_payload_no_prior_sidecar",
-                )
-                return@withContext true
-            }
-            is SharedAnnotationSidecarExportDecision.Write -> exportDecision.plan
+        val plan = when (val decision = decideSharedAnnotationSidecarExport(
+            hasLocalPayload, maxFileTs, 0L, System.currentTimeMillis()
+        )) {
+            is SharedAnnotationSidecarExportDecision.Skip -> return@withContext true
+            is SharedAnnotationSidecarExportDecision.Write -> decision.plan
         }
         val finalTs = plan.timestamp
 
         Timber.tag("FolderAnnotationSync").d("Pushing annotation bundle for $bookId to folder. finalTs=$finalTs")
 
-        val canonicalBundleJson = if (plan.isClear) {
-            SharedPdfAnnotationSidecarCodec.clearAllAnnotationsDataJson(
-                previousDataJson = existingSidecarBeforeClear?.second,
-                deletedAt = finalTs,
-            )
-        } else {
-            SharedPdfAnnotationSidecarCodec.canonicalizeDataJson(bundleJson.toString())
-        }
+        val canonicalBundleJson = SharedPdfAnnotationSidecarCodec.canonicalizeDataJson(bundleJson.toString())
         if (hasRichText) {
             Timber.d(
                 "android.folder.export.saveSidecar book=$bookId timestamp=$finalTs canonicalLen=${canonicalBundleJson.length}"

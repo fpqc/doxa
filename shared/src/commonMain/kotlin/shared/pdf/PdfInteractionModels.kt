@@ -1,5 +1,8 @@
 package io.github.fpqc.doxa.shared.pdf
 
+import io.github.fpqc.doxa.shared.AnnotationIdentity
+import io.github.fpqc.doxa.shared.AnnotationIds
+import io.github.fpqc.doxa.shared.afterEdit
 import kotlin.math.abs
 import kotlin.math.atan2
 
@@ -81,7 +84,8 @@ data class SharedPdfAnnotationComment(
     val author: String = "",
     val contents: String = "",
     val createdAt: Long = 0L,
-    val modifiedAt: Long = 0L
+    val modifiedAt: Long = 0L,
+    val identity: AnnotationIdentity? = null,
 )
 
 const val DEFAULT_SHARED_PDF_COMMENT_AUTHOR = "Reader"
@@ -156,6 +160,7 @@ data class SharedPdfAnnotation(
      * to false so old payloads stay byte-compatible; old readers ignore it.
      */
     val isLocked: Boolean = false,
+    val identity: AnnotationIdentity? = null,
 )
 
 fun sharedPdfHighlightAnnotation(

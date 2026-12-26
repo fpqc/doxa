@@ -934,6 +934,7 @@ private fun JsonElement.asReaderBookmarkOrNull(): ReaderBookmark? {
     val obj = runCatching { jsonObject }.getOrNull() ?: return null
     val pageIndex = obj.int("pageIndex") ?: return null
     return ReaderBookmark(
+        identity = AnnotationIds.decode(obj["identity"]),
         id = obj.string("id") ?: return null,
         pageIndex = pageIndex,
         chapterTitle = obj.string("chapterTitle") ?: "",
@@ -959,6 +960,7 @@ private fun JsonElement.asReaderHighlightOrNull(): UserHighlight? {
         ?.let { colorId -> HighlightColor.entries.firstOrNull { it.id == colorId } }
         ?: HighlightColor.YELLOW
     return UserHighlight(
+        identity = AnnotationIds.decode(obj["identity"]),
         id = obj.string("id") ?: return null,
         cfi = cfi,
         text = text,
@@ -966,6 +968,7 @@ private fun JsonElement.asReaderHighlightOrNull(): UserHighlight? {
         chapterIndex = chapterIndex,
         note = obj.string("note")?.takeIf { it.isNotBlank() },
         colorArgb = obj.int("colorArgb"),
+        style = HighlightStyle.fromId(obj.string("style")),
         locator = obj["locator"]
             ?.takeUnless { it is JsonNull }
             ?.asReaderLocatorOrNull()
@@ -1092,6 +1095,7 @@ private fun SharedPdfReaderViewport?.asJson(): JsonElement {
 private fun ReaderBookmark.toJsonObject(): JsonObject {
     return JsonObject(
         mapOf(
+            "identity" to (identity?.json() ?: JsonNull),
             "id" to JsonPrimitive(id),
             "pageIndex" to JsonPrimitive(pageIndex),
             "chapterTitle" to JsonPrimitive(chapterTitle),
@@ -1105,10 +1109,12 @@ private fun ReaderBookmark.toJsonObject(): JsonObject {
 private fun UserHighlight.toJsonObject(): JsonObject {
     return JsonObject(
         mapOf(
+            "identity" to (identity?.json() ?: JsonNull),
             "id" to JsonPrimitive(id),
             "cfi" to JsonPrimitive(cfi),
             "text" to JsonPrimitive(text),
             "colorId" to JsonPrimitive(color.id),
+            "style" to JsonPrimitive(style.id),
             "colorArgb" to colorArgb.asJson(),
             "chapterIndex" to JsonPrimitive(chapterIndex),
             "note" to note.asJson(),

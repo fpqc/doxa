@@ -171,6 +171,7 @@ class EpubAnnotationSerializerTest {
         EpubAnnotationSerializer.processAndAddHighlight(
             newCfi = "same-cfi",
             newText = "Updated",
+            editId = initialId,
             newColor = HighlightColor.GREEN,
             chapterIndex = 0,
             currentList = highlights,
@@ -220,6 +221,7 @@ class EpubAnnotationSerializerTest {
         EpubAnnotationSerializer.processAndAddHighlight(
             newCfi = "changed-cfi",
             newText = "Stable quote updated",
+            editId = initialId,
             newColor = HighlightColor.BLUE,
             chapterIndex = 0,
             currentList = highlights,

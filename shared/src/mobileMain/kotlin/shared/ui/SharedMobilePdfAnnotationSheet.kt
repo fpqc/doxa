@@ -1,5 +1,8 @@
 package io.github.fpqc.doxa.shared.ui
 
+import io.github.fpqc.doxa.shared.AnnotationIdentity
+import io.github.fpqc.doxa.shared.AnnotationIds
+import io.github.fpqc.doxa.shared.afterEdit
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
@@ -210,9 +213,10 @@ internal fun SharedMobilePdfAnnotationBottomSheet(
                                 val author = commentAuthor.trim().ifBlank { DEFAULT_SHARED_PDF_COMMENT_AUTHOR }
                                 val now = currentTimestamp()
                                 val next = if (editingCommentId != null) {
-                                    comments.map { if (it.id == editingCommentId) it.copy(author = author, contents = contents, modifiedAt = now) else it }
+                                    comments.map { if (it.id == editingCommentId) it.copy(identity = it.identity.afterEdit(it.createdAt), author = author, contents = contents, modifiedAt = now) else it }
                                 } else {
                                     comments + SharedPdfAnnotationComment(
+                                        identity = AnnotationIds.create(now),
                                         id = "pdf_comment_${now}_${comments.size}", parentId = replyTargetId,
                                         author = author, contents = contents, createdAt = now, modifiedAt = now
                                     )

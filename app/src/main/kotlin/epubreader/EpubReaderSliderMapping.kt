@@ -61,7 +61,7 @@ internal fun epubSliderStepForBookPage(
 }
 
 /** EPUB fragment paths can repeat in different chapters. */
-internal val Bookmark.locationKey: String get() = "$chapterIndex:$cfi"
+internal val Bookmark.locationKey: String get() = identity?.itemId ?: "$chapterIndex:$cfi"
 
 internal fun overviewBookmarkLimit(smallestWidthDp: Int): Int = when {
     smallestWidthDp >= 400 -> 5

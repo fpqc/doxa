@@ -365,12 +365,12 @@ class EpubReaderPreferencesAndAnnotationsTest {
     }
 
     @Test
-    fun `processAndAddHighlight updates exact cfi match and appends overlaps independently`() {
+    fun `processAndAddHighlight updates by id and appends identical and overlapping ranges independently`() {
         val highlights = mutableListOf(
             UserHighlight(id = "existing", cfi = "/4/2:10", text = "Old", color = HighlightColor.YELLOW, chapterIndex = 1, note = "keep")
         )
 
-        val updatedCfi = processAndAddHighlight("/4/2:10", "New", HighlightColor.PURPLE, chapterIndex = 1, currentList = highlights)
+        val updatedCfi = processAndAddHighlight("/4/2:10", "New", HighlightColor.PURPLE, chapterIndex = 1, currentList = highlights, editId = "existing")
         val addedCfi = processAndAddHighlight("/4/2:11", "Overlap", HighlightColor.CYAN, chapterIndex = 1, currentList = highlights)
 
         assertEquals("/4/2:10", updatedCfi)
@@ -381,6 +381,10 @@ class EpubReaderPreferencesAndAnnotationsTest {
         assertEquals(HighlightColor.PURPLE, highlights[0].color)
         assertEquals("keep", highlights[0].note)
         assertEquals("Overlap", highlights[1].text)
+        processAndAddHighlight("/4/2:10", "New", HighlightColor.CYAN, chapterIndex = 1, currentList = highlights)
+        assertEquals(3, highlights.size)
+        assertEquals(3, highlights.map { it.id }.distinct().size)
+        assertEquals("keep", highlights.first().note)
     }
 
     @Test

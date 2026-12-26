@@ -24,6 +24,9 @@
 
 package io.github.fpqc.doxa.pdf
 
+import io.github.fpqc.doxa.shared.AnnotationIdentity
+import io.github.fpqc.doxa.shared.AnnotationIds
+import io.github.fpqc.doxa.shared.afterEdit
 import android.Manifest
 import android.annotation.SuppressLint
 import android.app.Activity
@@ -1633,6 +1636,7 @@ private fun PdfViewerScreenContent(
             if (index != -1) {
                 val old = userHighlights[index]
                 userHighlights[index] = old.copy(
+                    identity = old.identity.afterEdit(),
                     color = newColor,
                     colorArgb = customHighlightColors[newColor]?.toArgb() ?: newColor.color.toArgb(),
                     style = newStyle ?: old.style
@@ -2074,7 +2078,8 @@ private fun PdfViewerScreenContent(
                     val newTop = (source.relativeBounds.bottom + PDF_TEXT_BOX_DUPLICATE_GAP_REL)
                         .coerceIn(0f, (1f - height).coerceAtLeast(0f))
                     val duplicate = source.copy(
-                        id = generateShortId(),
+                        id = AnnotationIds.next(),
+                        identity = AnnotationIds.create(),
                         relativeBounds = Rect(newLeft, newTop, newLeft + width, newTop + height),
                     )
                     Timber.tag("PdfTextBoxDebug").i(
@@ -2087,7 +2092,7 @@ private fun PdfViewerScreenContent(
                     val next = !source.isLocked
                     Timber.tag("PdfTextBoxDebug").i("Viewer: TextBox menu lock [ID: $boxId] locked=$next")
                     val idx = textBoxes.indexOfFirst { it.id == boxId }
-                    if (idx != -1) textBoxes[idx] = source.copy(isLocked = next)
+                    if (idx != -1) textBoxes[idx] = source.copy(identity = source.identity.afterEdit(), isLocked = next)
                 }
             }
         }
@@ -2442,6 +2447,7 @@ private fun PdfViewerScreenContent(
     val onToggleBookmark: (Int) -> Unit = { pageIndex ->
         // Snapshot the book id at invocation: text extraction below is async and
         // a tab switch mid-extraction must not attribute the edit to the new book.
+        val insertionId = (virtualPages.getOrNull(pageIndex) as? VirtualPage.BlankPage)?.id
         val toggleBookId = currentBookId
         val toggleUri = effectivePdfUri
         coroutineScope.launch {
@@ -2449,7 +2455,7 @@ private fun PdfViewerScreenContent(
 
             if (bookmarks.any { it.pageIndex == pageIndex }) {
                 Timber.d("Bookmark exists. Removing...")
-                val updatedBookmarks = bookmarks.filterNot { it.pageIndex == pageIndex }.toSet()
+                val updatedBookmarks = bookmarks - bookmarks.first { it.pageIndex == pageIndex }
                 bookmarks = updatedBookmarks
                 toggleBookId?.let {
                     surfaceState.bookmarkCache[it] = updatedBookmarks
@@ -2529,6 +2535,8 @@ private fun PdfViewerScreenContent(
                 Timber.d("Final Bookmark Title: '$finalTitle'")
 
                 val updatedBookmarks = bookmarks + PdfBookmark(
+                    identity = AnnotationIds.create(),
+                    insertionId = insertionId,
                     pageIndex = pageIndex, title = finalTitle, totalPages = totalPages
                 )
                 bookmarks = updatedBookmarks
@@ -4895,7 +4903,7 @@ private fun PdfViewerScreenOverlays(surfaceState: PdfViewerSurfaceState) {
                     },
                     onRenameBookmark = { bookmarkToRename, newTitle ->
                         if (newTitle.isNotBlank()) {
-                            val updatedBookmark = bookmarkToRename.copy(title = newTitle)
+                            val updatedBookmark = bookmarkToRename.copy(title = newTitle, identity = bookmarkToRename.identity.afterEdit())
                             val updatedBookmarks = (bookmarks - bookmarkToRename) + updatedBookmark
                             bookmarks = updatedBookmarks
                             currentBookId?.let {
@@ -5425,6 +5433,7 @@ private fun PdfViewerScreenOverlays(surfaceState: PdfViewerSurfaceState) {
                     if (index != -1) {
                         userHighlights[index] =
                             userHighlights[index].copy(
+                                identity = userHighlights[index].identity.afterEdit(),
                                 note = noteText.takeIf { it.isNotBlank() },
                                 comments = comments
                             )
@@ -5436,6 +5445,7 @@ private fun PdfViewerScreenOverlays(surfaceState: PdfViewerSurfaceState) {
                     if (index != -1) {
                         userHighlights[index] =
                             userHighlights[index].copy(
+                                identity = userHighlights[index].identity.afterEdit(),
                                 note = noteText.takeIf { it.isNotBlank() },
                                 comments = comments
                             )
@@ -7476,7 +7486,7 @@ private fun applyTextBoxAlignment(
             "parasOut=${pdfTextBoxTraceParagraphs(paragraphs)}"
     )
     val idx = textBoxes.indexOfFirst { it.id == box.id }
-    if (idx != -1) textBoxes[idx] = box.copy(paragraphs = paragraphs)
+    if (idx != -1) textBoxes[idx] = box.copy(identity = box.identity.afterEdit(), paragraphs = paragraphs)
 }
 
 private fun applyTextBoxListType(
@@ -7503,7 +7513,7 @@ private fun applyTextBoxListType(
     )
     val idx = textBoxes.indexOfFirst { it.id == box.id }
     if (idx != -1) {
-        textBoxes[idx] = box.copy(
+        textBoxes[idx] = box.copy(identity = box.identity.afterEdit(),
             text = result.text,
             paragraphs = result.paragraphs.trimmedRichParagraphs()
         )
@@ -8072,7 +8082,8 @@ private fun androidx.compose.foundation.layout.BoxWithConstraintsScope.PdfViewer
                             if (page != null && selected.isNotEmpty()) {
                                 val copies = selected.map { annotation ->
                                     annotation.copy(
-                                        id = java.util.UUID.randomUUID().toString(),
+                                        identity = AnnotationIds.create(),
+                                        id = AnnotationIds.next(),
                                         points = annotation.points.map { point ->
                                             point.copy(
                                                 x = (point.x + 0.03f).coerceIn(0f, 1f),
@@ -8117,6 +8128,7 @@ private fun androidx.compose.foundation.layout.BoxWithConstraintsScope.PdfViewer
                                     val keepAlpha = annotation.inkType == InkType.HIGHLIGHTER ||
                                         annotation.inkType == InkType.HIGHLIGHTER_ROUND
                                     annotation.copy(
+                                        identity = annotation.identity.afterEdit(),
                                         color = if (keepAlpha) {
                                             color.copy(alpha = annotation.color.alpha)
                                         } else {
@@ -8145,7 +8157,7 @@ private fun androidx.compose.foundation.layout.BoxWithConstraintsScope.PdfViewer
                                 val current = allAnnotations[page] ?: emptyList()
                                 allAnnotations = allAnnotations + (page to current.map { annotation ->
                                     if (annotation.id !in inkSelection.selectedIds) annotation
-                                    else annotation.copy(strokeWidth = thickness)
+                                    else annotation.copy(identity = annotation.identity.afterEdit(), strokeWidth = thickness)
                                 })
                             }
                         }
@@ -8400,7 +8412,7 @@ private fun androidx.compose.foundation.layout.BoxWithConstraintsScope.PdfViewer
                                             "newLength=${updatedBox.text.length} matched=${idx != -1} " +
                                             "selected=${updatedBox.id == selectedTextBoxId} textBoxEditMode=$isDrawingActive"
                                     )
-                                    if (idx != -1) textBoxes[idx] = updatedBox
+                                    if (idx != -1) textBoxes[idx] = updatedBox.copy(identity = textBoxes[idx].identity.afterEdit())
                                 },
                                 onTextBoxMenuAction = surfaceState.onTextBoxMenuAction,
                                 onTextBoxParagraphUiStateChanged = { state, selection ->
@@ -8435,7 +8447,7 @@ private fun androidx.compose.foundation.layout.BoxWithConstraintsScope.PdfViewer
                                     val idx = textBoxes.indexOfFirst { it.id == boxId }
                                     if (idx != -1) {
                                         val oldBox = textBoxes[idx]
-                                        textBoxes[idx] = oldBox.copy(pageIndex = newPageIndex, relativeBounds = newBounds)
+                                        textBoxes[idx] = oldBox.copy(identity = oldBox.identity.afterEdit(), pageIndex = newPageIndex, relativeBounds = newBounds)
                                     }
                                 },
                                 isAutoScrollPlaying = isAutoScrollPlaying,
@@ -10396,7 +10408,7 @@ private fun androidx.compose.foundation.layout.BoxWithConstraintsScope.PdfViewer
                                         val pageAnnotations =
                                             allAnnotations[pageIndex] ?: emptyList()
 
-                                        val newForPage = pageAnnotations - annotation
+                                        val newForPage = pageAnnotations.filterNot { it.id == annotation.id }
                                         allAnnotations =
                                             allAnnotations + (pageIndex to newForPage)
 
@@ -10448,6 +10460,7 @@ private fun androidx.compose.foundation.layout.BoxWithConstraintsScope.PdfViewer
                                         redoStack.add(action)
                                     }
                                 }
+                                allAnnotations = allAnnotations.stampRestoredInk(annotationsBeforeUndo)
                                 // Undo is a real edit, so the undone strokes leave
                                 // the sidecar right now, and any the sidecar still
                                 // carries get a tombstone: without one the next
@@ -10484,7 +10497,7 @@ private fun androidx.compose.foundation.layout.BoxWithConstraintsScope.PdfViewer
                                                 currentAllAnnotations[pageIndex]
                                                     ?: emptyList()
                                             val newForPage =
-                                                pageList - annotations.toSet()
+                                                annotations.mapTo(hashSetOf()) { it.id }.let { ids -> pageList.filterNot { it.id in ids } }
                                             currentAllAnnotations =
                                                 currentAllAnnotations + (pageIndex to newForPage)
                                         }
@@ -10524,6 +10537,7 @@ private fun androidx.compose.foundation.layout.BoxWithConstraintsScope.PdfViewer
                                         undoStack.add(action)
                                     }
                                 }
+                                allAnnotations = allAnnotations.stampRestoredInk(annotationsBeforeRedo)
                                 // A redo restores strokes, except when it redoes a
                                 // removal: those have to leave the file too.
                                 surfaceState.persistInkAnnotationsNow(
@@ -11248,7 +11262,7 @@ private fun androidx.compose.foundation.layout.BoxWithConstraintsScope.PdfViewer
                             val newFontSizePx = with(currentDensity) { newStyle.fontSize.toPx() }
                             val newFontSizeNorm = if (estimatedPageHeightPx > 0) newFontSizePx / estimatedPageHeightPx else old.fontSize
 
-                            textBoxes[idx] = old.copy(
+                            textBoxes[idx] = old.copy(identity = old.identity.afterEdit(),
                                 color = newStyle.color,
                                 backgroundColor = newStyle.background,
                                 fontSize = newFontSizeNorm,
@@ -11282,7 +11296,7 @@ private fun androidx.compose.foundation.layout.BoxWithConstraintsScope.PdfViewer
                         val idx = textBoxes.indexOfFirst { it.id == selectedTextBoxId }
                         if (idx != -1) {
                             val oldBox = textBoxes[idx]
-                            textBoxes[idx] = oldBox.copy(fontPath = path, fontName = name)
+                            textBoxes[idx] = oldBox.copy(identity = oldBox.identity.afterEdit(), fontPath = path, fontName = name)
                         }
                     }
                 },
@@ -12650,7 +12664,7 @@ private fun PdfViewerPaginationPage(
                     "newLength=${updatedBox.text.length} matched=${idx != -1} " +
                     "selected=${updatedBox.id == selectedTextBoxId} textBoxEditMode=$isDrawingActive"
             )
-            if (idx != -1) textBoxes[idx] = updatedBox
+            if (idx != -1) textBoxes[idx] = updatedBox.copy(identity = textBoxes[idx].identity.afterEdit())
         },
         onTextBoxSelect = { id ->
             Timber.tag(PDF_TEXT_BOX_INPUT_TRACE_TAG).d(
@@ -12817,7 +12831,7 @@ private fun PdfViewerPaginationPage(
                         val fontScale = if (paginationDragPageHeight > 0 && renderedHeight > 0)
                             paginationDragPageHeight / renderedHeight else 1f
 
-                        textBoxes[idx] = oldBox.copy(
+                        textBoxes[idx] = oldBox.copy(identity = oldBox.identity.afterEdit(),
                             pageIndex = targetPage,
                             relativeBounds = Rect(finalRelX, finalRelY, finalRelX + relW, finalRelY + relH),
                             fontSize = oldBox.fontSize * fontScale

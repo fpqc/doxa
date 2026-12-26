@@ -1,5 +1,8 @@
 package io.github.fpqc.doxa.shared.ui
 
+import io.github.fpqc.doxa.shared.AnnotationIdentity
+import io.github.fpqc.doxa.shared.AnnotationIds
+import io.github.fpqc.doxa.shared.afterEdit
 import io.github.fpqc.doxa.shared.ui.SharedDrawerScrollbar
 import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.core.Animatable
@@ -131,7 +134,6 @@ import io.github.fpqc.doxa.shared.cardTitle
 import io.github.fpqc.doxa.shared.isDerivedReflowBookId
 import io.github.fpqc.doxa.shared.currentTimestamp
 import io.github.fpqc.doxa.shared.matchingReaderBookmark
-import io.github.fpqc.doxa.shared.withoutMatchingReaderBookmarks
 import io.github.fpqc.doxa.shared.readerLifecycleAction
 import io.github.fpqc.doxa.shared.readerAutoScrollPixelsPerSecond
 import io.github.fpqc.doxa.shared.readerAutoScrollBoundaryAction
@@ -2199,6 +2201,7 @@ fun SharedMobileEpubReaderScreen(
         val endOffset = locator.endOffset ?: (startOffset + text.length)
         val timestamp = currentTimestamp()
         val highlight = UserHighlight(
+            identity = AnnotationIds.create(),
             id = "ios_epub_note_$timestamp",
             cfi = locator.cfi ?: "desktop:$chapterIndex:$startOffset:$endOffset",
             text = text,
@@ -2212,18 +2215,26 @@ fun SharedMobileEpubReaderScreen(
                 textQuote = text
             )
         )
-        highlights = highlights.filterNot { it.cfi == highlight.cfi } + highlight
+        highlights = highlights + highlight
         editingHighlight = highlight
+    }
+
+    fun saveNativeHighlight(highlight: UserHighlight) {
+        val old = highlights.firstOrNull { it.id == highlight.id }
+        if (old != null && old.copy(identity = highlight.identity) == highlight) return
+        val identity = if (old == null) highlight.identity ?: AnnotationIds.create() else old.identity.afterEdit()
+        highlights = highlights.filterNot { it.id == highlight.id } + highlight.copy(identity = identity)
     }
 
     fun toggleBookmark() {
         val locator = currentLocator ?: return
         val existing = bookmarks.matchingReaderBookmark(locator, currentPageIndex)
         bookmarks = if (existing != null) {
-            bookmarks.withoutMatchingReaderBookmarks(locator, currentPageIndex)
+            bookmarks - existing
         } else {
             val chapterIndex = locator.chapterIndex?.coerceIn(0, loadedBook?.chapters?.lastIndex ?: 0) ?: 0
             bookmarks + ReaderBookmark(
+                identity = AnnotationIds.create(),
                 id = "ios_epub_bookmark_${currentTimestamp()}",
                 pageIndex = currentPageIndex,
                 chapterTitle = loadedBook?.chapters?.getOrNull(chapterIndex)?.title ?: "Chapter ${chapterIndex + 1}",
@@ -2429,7 +2440,7 @@ fun SharedMobileEpubReaderScreen(
                             },
                             onRenameBookmark = { bookmark, label ->
                                 bookmarks = bookmarks.map { existing ->
-                                    if (existing.id == bookmark.id) existing.copy(label = label.trim().ifBlank { null }) else existing
+                                    if (existing.id == bookmark.id) existing.copy(identity = existing.identity.afterEdit(), label = label.trim().ifBlank { null }) else existing
                                 }
                             },
                             onDeleteBookmark = { bookmark -> bookmarks = bookmarks.filterNot { it.id == bookmark.id } }
@@ -2451,7 +2462,7 @@ fun SharedMobileEpubReaderScreen(
                                 // recoloredTo, not a bare copy: the WebView reconciles by the named
                                 // colour, so writing only the ARGB left it skipping the repaint.
                                 highlights = highlights.map { current ->
-                                    if (current.id == highlight.id) current.recoloredTo(colorArgb) else current
+                                    if (current.id == highlight.id) current.recoloredTo(colorArgb).copy(identity = current.identity.afterEdit()) else current
                                 }
                             },
                             onDeleteHighlight = { highlight ->
@@ -2951,7 +2962,7 @@ fun SharedMobileEpubReaderScreen(
                                         refreshSelectedTocIndex()
                                     },
                                     onHighlightCreated = { highlight ->
-                                        highlights = highlights.filterNot { it.id == highlight.id } + highlight
+                                        saveNativeHighlight(highlight)
                                     },
                                     onHighlightSelected = { id ->
                                         editingHighlight = highlights.firstOrNull { it.id == id }
@@ -3083,7 +3094,7 @@ fun SharedMobileEpubReaderScreen(
                                 refreshSelectedTocIndex()
                             },
                             onHighlightCreated = { highlight ->
-                                highlights = highlights.filterNot { it.id == highlight.id } + highlight
+                                saveNativeHighlight(highlight)
                             },
                             onHighlightSelected = { id ->
                                 editingHighlight = highlights.firstOrNull { it.id == id }
@@ -3502,9 +3513,7 @@ fun SharedMobileEpubReaderScreen(
                                                 "offsets=${highlight.locator.startOffset}..${highlight.locator.endOffset} " +
                                                 "textChars=${highlight.text.length}"
                                         )
-                                        highlights = highlights
-                                            .filterNot { existing -> existing.cfi == highlight.cfi }
-                                            .plus(highlight)
+                                        saveNativeHighlight(highlight)
                                     }
                                     SharedMobileEpubHighlightShiftBridgeMethod -> payload.sharedMobileEpubHighlightShiftMessageOrNull()?.let { message ->
                                         writeSharedReaderDiagnostic(SharedMobileEpubHighlightShiftTag, message)
@@ -4785,7 +4794,8 @@ fun SharedMobileEpubReaderScreen(
         )
     }
     editingHighlight?.let { highlight ->
-        fun update(updated: UserHighlight) {
+        fun update(change: UserHighlight) {
+            val updated = change.copy(identity = highlight.identity.afterEdit())
             highlights = highlights.map { current ->
                 if (current.id == updated.id) updated else current
             }

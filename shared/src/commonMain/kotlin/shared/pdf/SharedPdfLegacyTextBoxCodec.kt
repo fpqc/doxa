@@ -1,5 +1,8 @@
 package io.github.fpqc.doxa.shared.pdf
 
+import io.github.fpqc.doxa.shared.AnnotationIdentity
+import io.github.fpqc.doxa.shared.AnnotationIds
+import io.github.fpqc.doxa.shared.afterEdit
 import kotlinx.serialization.encodeToString
 import kotlinx.serialization.json.Json
 import kotlinx.serialization.json.JsonArray
@@ -32,6 +35,7 @@ data class SharedPdfLegacyTextBox(
     val paragraphs: List<SharedPdfRichParagraph> = emptyList(),
     /** Locked boxes keep text/style editing but drop move/resize chrome. */
     val isLocked: Boolean = false,
+    val identity: AnnotationIdentity? = null,
 )
 
 /** Byte-compatible policy for Android's original PDF text-box sidecar. */
@@ -41,6 +45,7 @@ object SharedPdfLegacyTextBoxCodec {
     fun encode(textBoxes: List<SharedPdfLegacyTextBox>): String {
         val array = JsonArray(textBoxes.map { box ->
             JsonObject(buildMap {
+                box.identity?.let { put("identity", it.json()) }
                 put("id", JsonPrimitive(box.id))
                 put("pageIndex", JsonPrimitive(box.pageIndex))
                 put("text", JsonPrimitive(box.text))
@@ -75,6 +80,7 @@ object SharedPdfLegacyTextBoxCodec {
                 val bounds = obj.requiredObject("bounds")
                 val boxText = obj.string("text").orEmpty()
                 SharedPdfLegacyTextBox(
+                    identity = AnnotationIds.decode(obj["identity"]),
                     id = obj.requiredString("id"),
                     pageIndex = obj.requiredInt("pageIndex"),
                     bounds = PdfPageBounds(

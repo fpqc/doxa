@@ -62,12 +62,13 @@ class PdfReaderSerializerTest {
         val first = decoded.getValue(0).single()
         assertEquals(AnnotationType.INK, first.type)
         assertEquals("ink-1", first.id)
+        assertEquals(annotations.getValue(0).first().identity, first.identity)
         assertEquals("Desktop note", first.note)
         assertEquals(InkType.FOUNTAIN_PEN, first.inkType)
         assertEquals(Color(0xFF336699).toArgb(), first.color.toArgb())
         assertEquals(0.0125f, first.strokeWidth, 0.00001f)
-        assertEquals(0.12346f, first.points[0].x, 0.00001f)
-        assertEquals(0.98765f, first.points[0].y, 0.00001f)
+        assertEquals(0.123456f, first.points[0].x, 0f)
+        assertEquals(0.987654f, first.points[0].y, 0f)
         assertEquals(10L, first.points[0].timestamp)
         assertEquals(InkType.HIGHLIGHTER_ROUND, decoded.getValue(2).single().inkType)
     }
@@ -78,7 +79,7 @@ class PdfReaderSerializerTest {
             mapOf(
                 1 to listOf(
                     PdfAnnotation(
-                        id = "shape",
+                        id = "shape", identity = null,
                         type = AnnotationType.INK,
                         inkType = InkType.PENCIL,
                         pageIndex = 1,
@@ -92,7 +93,7 @@ class PdfReaderSerializerTest {
         )
 
         assertEquals(
-            "[{\"id\":\"shape\",\"pageIndex\":1,\"annotationType\":\"INK\",\"inkType\":\"PENCIL\",\"color\":-15654349,\"strokeWidth\":0.25,\"note\":\"Note\",\"points\":[{\"x\":0.12346,\"y\":0.5,\"t\":9}]}]",
+            "[{\"id\":\"shape\",\"pageIndex\":1,\"annotationType\":\"INK\",\"inkType\":\"PENCIL\",\"color\":-15654349,\"strokeWidth\":0.25,\"note\":\"Note\",\"points\":[{\"x\":0.123456,\"y\":0.5,\"t\":9}]}]",
             json,
         )
     }
@@ -258,7 +259,7 @@ class PdfReaderSerializerTest {
         val json = TextBoxSerializer.toJson(
             listOf(
                 PdfTextBox(
-                    id = "shape",
+                    id = "shape", identity = null,
                     pageIndex = 1,
                     relativeBounds = Rect(0f, 0.25f, 1f, 0.5f),
                     text = "Text",
@@ -303,7 +304,7 @@ class PdfReaderSerializerTest {
         val unlockedJson = TextBoxSerializer.toJson(
             listOf(
                 PdfTextBox(
-                    id = "shape",
+                    id = "shape", identity = null,
                     pageIndex = 1,
                     relativeBounds = Rect(0f, 0.25f, 1f, 0.5f),
                     text = "Text",
@@ -434,7 +435,7 @@ class PdfReaderSerializerTest {
         val json = HighlightSerializer.toJson(
             listOf(
                 PdfUserHighlight(
-                    id = "shape",
+                    id = "shape", identity = null,
                     pageIndex = 1,
                     bounds = listOf(RectF(0f, 0f, 1f, 1f)),
                     color = PdfHighlightColor.RED,

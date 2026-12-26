@@ -1,5 +1,8 @@
 package io.github.fpqc.doxa.shared.pdf
 
+import io.github.fpqc.doxa.shared.AnnotationIdentity
+import io.github.fpqc.doxa.shared.AnnotationIds
+import io.github.fpqc.doxa.shared.afterEdit
 import io.github.fpqc.doxa.shared.HighlightStyle
 import kotlinx.serialization.json.Json
 import kotlinx.serialization.json.JsonArray
@@ -28,6 +31,7 @@ data class SharedPdfLegacyHighlight(
     val style: HighlightStyle,
     val note: String?,
     val comments: List<SharedPdfAnnotationComment>,
+    val identity: AnnotationIdentity? = null,
 )
 
 /** Byte-shape-compatible policy for Android's pre-shared PDF highlight sidecar. */
@@ -37,6 +41,7 @@ object SharedPdfLegacyHighlightCodec {
     fun encode(highlights: List<SharedPdfLegacyHighlight>): String = buildJsonArray {
         highlights.forEach { highlight ->
             add(buildJsonObject {
+                highlight.identity?.let { put("identity", it.json()) }
                 put("id", JsonPrimitive(highlight.id.orEmpty()))
                 put("pageIndex", JsonPrimitive(highlight.pageIndex))
                 put("color", JsonPrimitive(highlight.colorName))
@@ -67,6 +72,7 @@ object SharedPdfLegacyHighlightCodec {
             json.parseToJsonElement(value).jsonArray.map { element ->
                 val obj = element.jsonObject
                 SharedPdfLegacyHighlight(
+                    identity = AnnotationIds.decode(obj["identity"]),
                     id = obj.string("id")?.takeIf { it.isNotBlank() } ?: newId(),
                     pageIndex = obj.int("pageIndex") ?: error("Missing pageIndex"),
                     bounds = obj["bounds"]?.jsonArray.orEmpty().map { boundsElement ->
@@ -93,9 +99,10 @@ object SharedPdfLegacyHighlightCodec {
 
     private fun encodedComments(comments: List<SharedPdfAnnotationComment>): JsonArray = buildJsonArray {
         comments.forEach { comment ->
-            val contents = comment.contents.trim()
+            val contents = if (comment.identity != null) comment.contents else comment.contents.trim()
             if (contents.isBlank()) return@forEach
             add(buildJsonObject {
+                comment.identity?.let { put("identity", it.json()) }
                 put("id", JsonPrimitive(comment.id))
                 comment.parentId?.takeIf { it.isNotBlank() }?.let { put("parentId", JsonPrimitive(it)) }
                 comment.author.takeIf { it.isNotBlank() }?.let { put("author", JsonPrimitive(it)) }
@@ -114,11 +121,12 @@ object SharedPdfLegacyHighlightCodec {
             val contents = sequenceOf("contents", "text", "comment")
                 .mapNotNull { key -> obj.string(key) }
                 .firstOrNull { it.isNotBlank() }
-                ?.trim()
+                ?.let { if ("identity" in obj) it else it.trim() }
                 .orEmpty()
             if (contents.isBlank()) return@mapNotNull null
             val createdAt = obj.long("createdAt") ?: obj.long("created") ?: 0L
             SharedPdfAnnotationComment(
+                identity = AnnotationIds.decode(obj["identity"]),
                 id = obj.string("id")?.takeIf { it.isNotBlank() } ?: newId(),
                 parentId = (obj.string("parentId") ?: obj.string("inReplyTo"))?.takeIf { it.isNotBlank() },
                 author = obj.string("author").orEmpty().trim(),

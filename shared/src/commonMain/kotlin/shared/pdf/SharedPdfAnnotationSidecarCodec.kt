@@ -1,5 +1,8 @@
 package io.github.fpqc.doxa.shared.pdf
 
+import io.github.fpqc.doxa.shared.AnnotationIdentity
+import io.github.fpqc.doxa.shared.AnnotationIds
+import io.github.fpqc.doxa.shared.afterEdit
 import io.github.fpqc.doxa.shared.HighlightStyle
 import io.github.fpqc.doxa.shared.localFolderSyncSha256ShortHex
 import kotlinx.serialization.builtins.ListSerializer
@@ -322,6 +325,7 @@ object SharedPdfAnnotationSidecarCodec {
                 ?: obj.string("type")
                 ?: PdfInkTool.PEN.name
             SharedPdfAnnotation(
+                identity = AnnotationIds.decode(obj["identity"]),
                 id = obj.string("id") ?: stableAnnotationId("ink", element),
                 pageIndex = obj.int("pageIndex") ?: return@mapNotNull null,
                 kind = PdfAnnotationKind.INK,
@@ -330,7 +334,7 @@ object SharedPdfAnnotationSidecarCodec {
                 note = obj.string("note"),
                 colorArgb = obj.int("color") ?: SharedPdfAnnotationDefaults.configFor(PdfInkTool.PEN).colorArgb,
                 strokeWidth = obj.float("strokeWidth") ?: SharedPdfAnnotationDefaults.configFor(PdfInkTool.PEN).strokeWidth,
-                createdAt = points.firstOrNull()?.timestamp ?: 0L
+                createdAt = obj.long("createdAt") ?: 0L
             )
         }
     }
@@ -343,6 +347,7 @@ object SharedPdfAnnotationSidecarCodec {
             val rawFontSize = obj.float("fontSize") ?: 16f
             val boxText = obj.string("text").orEmpty()
             SharedPdfAnnotation(
+                identity = AnnotationIds.decode(obj["identity"]),
                 id = obj.string("id") ?: stableAnnotationId("text", element),
                 pageIndex = obj.int("pageIndex") ?: return@mapNotNull null,
                 kind = PdfAnnotationKind.TEXT,
@@ -388,6 +393,7 @@ object SharedPdfAnnotationSidecarCodec {
 
             val colorName = obj.string("color") ?: "YELLOW"
             SharedPdfAnnotation(
+                identity = AnnotationIds.decode(obj["identity"]),
                 id = obj.string("id") ?: stableAnnotationId("highlight", element),
                 pageIndex = obj.int("pageIndex") ?: return@mapNotNull null,
                 kind = PdfAnnotationKind.HIGHLIGHT,
@@ -397,7 +403,7 @@ object SharedPdfAnnotationSidecarCodec {
                 text = obj.string("text").orEmpty(),
                 note = obj.string("note"),
                 comments = obj.array("comments").toSharedPdfAnnotationComments(),
-                colorArgb = SharedPdfAndroidHighlightColors.argbForName(colorName),
+                colorArgb = obj.int("colorArgb") ?: SharedPdfAndroidHighlightColors.argbForName(colorName),
                 highlightStyle = HighlightStyle.fromId(obj.string("style")),
                 rangeStartIndex = rangeStart,
                 rangeEndIndex = inclusiveRangeEnd
@@ -411,6 +417,7 @@ object SharedPdfAnnotationSidecarCodec {
                 .map { annotation ->
                     JsonObject(
                         buildMap {
+                            annotation.identity?.let { put("identity", it.json()) }
                             put("id", JsonPrimitive(annotation.id))
                             put("pageIndex", JsonPrimitive(annotation.pageIndex))
                             put("annotationType", JsonPrimitive("INK"))
@@ -445,6 +452,7 @@ object SharedPdfAnnotationSidecarCodec {
                     val bounds = requireNotNull(annotation.bounds)
                     JsonObject(
                         buildMap {
+                            annotation.identity?.let { put("identity", it.json()) }
                             put("id", JsonPrimitive(annotation.id))
                             put("pageIndex", JsonPrimitive(annotation.pageIndex))
                             put("text", JsonPrimitive(annotation.text))
@@ -472,8 +480,10 @@ object SharedPdfAnnotationSidecarCodec {
                 .map { annotation ->
                     JsonObject(
                         buildMap {
+                            annotation.identity?.let { put("identity", it.json()) }
                             put("id", JsonPrimitive(annotation.id))
                             put("pageIndex", JsonPrimitive(annotation.pageIndex))
+                            put("colorArgb", JsonPrimitive(annotation.colorArgb))
                             put("color", JsonPrimitive(SharedPdfAndroidHighlightColors.nearestName(annotation.colorArgb)))
                             put("style", JsonPrimitive(annotation.highlightStyle.id))
                             put("text", JsonPrimitive(annotation.text))
@@ -597,6 +607,7 @@ object SharedPdfAnnotationSidecarCodec {
                 ?: obj.string("comment")
                 ?: return@mapNotNull null
             SharedPdfAnnotationComment(
+                identity = AnnotationIds.decode(obj["identity"]),
                 id = obj.string("id") ?: stableAnnotationId("comment", element),
                 parentId = obj.string("parentId") ?: obj.string("inReplyTo"),
                 author = obj.string("author").orEmpty(),
@@ -613,10 +624,11 @@ object SharedPdfAnnotationSidecarCodec {
 
     private fun List<SharedPdfAnnotationComment>.toJsonArrayOrNull(): JsonArray? {
         val comments = mapNotNull { comment ->
-            val contents = comment.contents.trim()
+            val contents = if (comment.identity != null) comment.contents else comment.contents.trim()
             if (contents.isBlank()) return@mapNotNull null
             JsonObject(
                 buildMap {
+                    comment.identity?.let { put("identity", it.json()) }
                     put("id", JsonPrimitive(comment.id))
                     comment.parentId?.takeIf { it.isNotBlank() }?.let { put("parentId", JsonPrimitive(it)) }
                     comment.author.takeIf { it.isNotBlank() }?.let { put("author", JsonPrimitive(it)) }

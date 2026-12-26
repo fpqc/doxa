@@ -600,12 +600,12 @@ class SharedPdfAnnotationSerializerTest {
         )
 
         assertEquals(
-            "[{\"id\":\"ink\",\"pageIndex\":2,\"annotationType\":\"INK\",\"inkType\":\"PENCIL\",\"color\":-16777216,\"strokeWidth\":0.25,\"note\":\"Note\",\"points\":[{\"x\":0.12346,\"y\":0.5,\"t\":7}]}]",
+            "[{\"id\":\"ink\",\"pageIndex\":2,\"annotationType\":\"INK\",\"inkType\":\"PENCIL\",\"color\":-16777216,\"strokeWidth\":0.25,\"note\":\"Note\",\"points\":[{\"x\":0.123456,\"y\":0.5,\"t\":7}]}]",
             encoded,
         )
         val decoded = SharedPdfLegacyInkCodec.decode(encoded) { "generated" }
         assertEquals("ink", decoded.annotations.single().id)
-        assertEquals(PdfPagePoint(0.12346f, 0.5f, 7L), decoded.annotations.single().points.single())
+        assertEquals(PdfPagePoint(0.123456f, 0.5f, 7L), decoded.annotations.single().points.single())
     }
 
     @Test

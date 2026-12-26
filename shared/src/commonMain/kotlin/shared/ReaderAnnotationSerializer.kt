@@ -23,7 +23,7 @@ object EpubAnnotationSerializer {
         val root = runCatching { json.parseToJsonElement(rawJson).jsonArray }.getOrNull() ?: return emptySet()
         return root.mapNotNull { element ->
             when (element) {
-                is JsonObject -> element.asBookmarkOrNull(chapterTitles)
+                is JsonObject -> runCatching { element.asBookmarkOrNull(chapterTitles) }.getOrNull()
                 else -> element.contentOrNull()
                     ?.let { rawBookmark -> parseBookmarkObject(rawBookmark, chapterTitles) }
             }
@@ -61,7 +61,7 @@ object EpubAnnotationSerializer {
     fun parseHighlightJsonLenient(rawJson: String?): UserHighlight? {
         if (rawJson.isNullOrBlank()) return null
         val element = runCatching { json.parseToJsonElement(rawJson) }.getOrNull() ?: return null
-        return element.asHighlightLenientOrNull()
+        return runCatching { element.asHighlightLenientOrNull() }.getOrNull()
     }
 
     fun highlightsToJson(highlights: Collection<UserHighlight>): String {
@@ -83,7 +83,8 @@ object EpubAnnotationSerializer {
             textQuote = newText
         ),
         newColorArgb: Int? = null,
-        newStyle: HighlightStyle = HighlightStyle.BACKGROUND
+        newStyle: HighlightStyle = HighlightStyle.BACKGROUND,
+        editId: String? = null
     ): String {
         val normalizedLocator = locator.withFallbacks(
             chapterIndex = chapterIndex,
@@ -91,13 +92,13 @@ object EpubAnnotationSerializer {
             textQuote = newText
         )
         val exactMatchIndex = currentList.indexOfFirst {
-            it.chapterIndex == chapterIndex &&
-                (it.cfi == newCfi || it.locator.sameLocation(normalizedLocator))
+            it.id == editId
         }
 
         if (exactMatchIndex != -1) {
             val existing = currentList[exactMatchIndex]
             currentList[exactMatchIndex] = existing.copy(
+                identity = existing.identity.afterEdit(),
                 cfi = newCfi,
                 color = newColor,
                 colorArgb = newColorArgb,
@@ -112,9 +113,12 @@ object EpubAnnotationSerializer {
             return newCfi
         }
 
+        require(editId == null) { "Highlight is no longer present" }
+        val identity = AnnotationIds.create()
         currentList.add(
             UserHighlight(
-                id = stableHighlightId(newCfi, chapterIndex),
+                id = identity.itemId,
+                identity = identity,
                 cfi = newCfi,
                 text = newText,
                 color = newColor,
@@ -139,7 +143,8 @@ object EpubAnnotationSerializer {
     private fun EpubBookmark.toJsonObject(): JsonObject {
         return JsonObject(
             buildMap {
-                if (createdAtMillis > 0L) put("createdAtMillis", JsonPrimitive(createdAtMillis))
+                identity?.let { put("identity", it.json()) }
+                if (createdAtMillis > 0L || identity != null) put("createdAtMillis", JsonPrimitive(createdAtMillis))
                 put("cfi", JsonPrimitive(cfi))
                 put("chapterTitle", JsonPrimitive(chapterTitle))
                 put("label", label.asJson())
@@ -158,6 +163,7 @@ object EpubAnnotationSerializer {
         val chapterIndex = int("chapterIndex")
             ?: chapterTitles.indexOfFirst { it == chapterTitle }.coerceAtLeast(0)
         return EpubBookmark(
+            identity = AnnotationIds.decode(this["identity"]),
             createdAtMillis = this["createdAtMillis"]?.contentOrNull()?.toLongOrNull() ?: 0L,
             cfi = cfi,
             chapterTitle = chapterTitle,
@@ -194,6 +200,7 @@ object EpubAnnotationSerializer {
         val colorArgb = int("colorArgb") ?: long("colorArgb")?.toInt()
         val style = HighlightStyle.fromId(string("style"))
         return UserHighlight(
+            identity = AnnotationIds.decode(this["identity"]),
             id = string("id")?.takeIf { it.isNotBlank() } ?: stableHighlightId(cfi, chapterIndex),
             cfi = cfi,
             text = text,
@@ -238,6 +245,7 @@ object EpubAnnotationSerializer {
         return JsonObject(
             mapOf(
                 "id" to JsonPrimitive(id),
+                "identity" to (identity?.json() ?: JsonNull),
                 "cfi" to JsonPrimitive(cfi),
                 "text" to JsonPrimitive(text),
                 "colorId" to JsonPrimitive(color.id),

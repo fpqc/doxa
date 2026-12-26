@@ -14,12 +14,8 @@ package io.github.fpqc.doxa.shared
  * This was observed live: one device wrote a 31-byte empty annotation sidecar
  * moments before writing its real one, and the peer's highlights never arrived.
  *
- * The rule these helpers encode:
- *  - a real local edit is stamped with wall clock, because the user just made it
- *  - a clear may only outrank the snapshot it is clearing, so it is derived
- *    from that snapshot alone
- *  - with neither local annotations nor a prior sidecar there is nothing
- *    truthful to publish, so nothing is published
+ * Absence is not evidence of deletion. Explicit, identified tombstones
+ * are payload too. Never manufacture a clear from an empty snapshot.
  */
 sealed interface SharedAnnotationSidecarExportDecision {
     /** Publish [SharedPdfAnnotationSidecarExportPlan]'s payload with its timestamp. */
@@ -45,7 +41,7 @@ data class SharedPdfAnnotationSidecarExportPlan(
  * @param newestLocalArtifactTimestamp the newest local artifact mtime, used only
  *   when there is a payload to stamp.
  * @param priorSidecarTimestamp timestamp of the sidecar already in local folder
- *   storage, or 0 when none exists. A clear is only ever derived from this.
+ *   storage. Kept for existing callers. Never authorizes a clear.
  * @param now current wall clock, injected so the rule is testable.
  */
 fun decideSharedAnnotationSidecarExport(
@@ -65,21 +61,5 @@ fun decideSharedAnnotationSidecarExport(
             ),
         )
     }
-    if (priorSidecarTimestamp <= 0L) {
-        // No annotations and nothing to clear. Publishing an empty sidecar here
-        // would assert an absence this device has no basis for.
-        return SharedAnnotationSidecarExportDecision.Skip
-    }
-    // A clear must outrank the snapshot it clears, otherwise the merge treats
-    // the two as peers and keeps the annotations. Saturating at MAX_VALUE
-    // preserves the existing "permanently cleared" signal.
-    val clearTimestamp =
-        if (priorSidecarTimestamp == Long.MAX_VALUE) Long.MAX_VALUE
-        else priorSidecarTimestamp + 1L
-    return SharedAnnotationSidecarExportDecision.Write(
-        SharedPdfAnnotationSidecarExportPlan(
-            timestamp = clearTimestamp,
-            isClear = true,
-        ),
-    )
+    return SharedAnnotationSidecarExportDecision.Skip
 }

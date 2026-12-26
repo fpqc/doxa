@@ -1,5 +1,8 @@
 package io.github.fpqc.doxa.shared.pdf
 
+import io.github.fpqc.doxa.shared.AnnotationIdentity
+import io.github.fpqc.doxa.shared.AnnotationIds
+import io.github.fpqc.doxa.shared.afterEdit
 import kotlinx.serialization.encodeToString
 import kotlinx.serialization.json.Json
 import kotlinx.serialization.json.JsonArray
@@ -13,7 +16,6 @@ import kotlinx.serialization.json.jsonArray
 import kotlinx.serialization.json.jsonObject
 import kotlinx.serialization.json.jsonPrimitive
 import kotlinx.serialization.json.longOrNull
-import kotlin.math.round
 
 data class SharedPdfLegacyInkAnnotation(
     val id: String,
@@ -24,6 +26,7 @@ data class SharedPdfLegacyInkAnnotation(
     val strokeWidth: Float,
     val points: List<PdfPagePoint>,
     val note: String? = null,
+    val identity: AnnotationIdentity? = null,
 )
 
 data class SharedPdfLegacyInkDecodeResult(
@@ -57,6 +60,7 @@ object SharedPdfLegacyInkCodec {
      */
     internal fun toJsonElement(annotation: SharedPdfLegacyInkAnnotation): JsonObject =
         JsonObject(buildMap {
+            annotation.identity?.let { put("identity", it.json()) }
             put("id", JsonPrimitive(annotation.id))
             put("pageIndex", JsonPrimitive(annotation.pageIndex))
             put("annotationType", JsonPrimitive(annotation.annotationTypeName))
@@ -66,8 +70,8 @@ object SharedPdfLegacyInkCodec {
             annotation.note?.takeIf { it.isNotBlank() }?.let { put("note", JsonPrimitive(it)) }
             put("points", JsonArray(annotation.points.take(MAX_POINTS_PER_ANNOTATION).map { point ->
                 JsonObject(linkedMapOf(
-                    "x" to JsonPrimitive(point.x.roundedLegacyCoordinate()),
-                    "y" to JsonPrimitive(point.y.roundedLegacyCoordinate()),
+                    "x" to JsonPrimitive(point.x),
+                    "y" to JsonPrimitive(point.y),
                     "t" to JsonPrimitive(point.timestamp),
                 ))
             }))
@@ -119,6 +123,7 @@ object SharedPdfLegacyInkCodec {
             }
             annotations.add(
                 SharedPdfLegacyInkAnnotation(
+                    identity = AnnotationIds.decode(obj["identity"]),
                     id = obj.string("id") ?: newId(),
                     pageIndex = pageIndex,
                     annotationTypeName = obj.string("annotationType") ?: "INK",
@@ -136,8 +141,6 @@ object SharedPdfLegacyInkCodec {
             pointsWereCapped = pointsWereCapped,
         )
     }
-
-    private fun Float.roundedLegacyCoordinate(): Double = round(toDouble() * 100_000.0) / 100_000.0
 
     private fun JsonElement.objectOrNull(): JsonObject? =
         takeUnless { it is JsonNull }?.let { runCatching { it.jsonObject }.getOrNull() }

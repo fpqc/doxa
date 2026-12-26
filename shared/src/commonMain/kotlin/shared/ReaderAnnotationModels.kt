@@ -19,7 +19,8 @@ data class EpubBookmark(
         pageIndex = pageInChapter?.minus(1),
         textQuote = snippet
     ),
-    val createdAtMillis: Long = 0L
+    val createdAtMillis: Long = 0L,
+    val identity: AnnotationIdentity? = null,
 )
 
 enum class HighlightColor(val id: String, val color: Color, val cssClass: String) {
@@ -433,7 +434,8 @@ data class UserHighlight(
         chapterIndex = chapterIndex,
         cfi = cfi,
         textQuote = text
-    )
+    ),
+    val identity: AnnotationIdentity? = null,
 ) {
     val effectiveColor: Color
         get() = colorArgb?.let { Color(it) } ?: color.color

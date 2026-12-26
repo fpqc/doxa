@@ -19,6 +19,9 @@
  */
 package io.github.fpqc.doxa.pdf.data
 
+import io.github.fpqc.doxa.shared.AnnotationIdentity
+import io.github.fpqc.doxa.shared.AnnotationIds
+import io.github.fpqc.doxa.shared.afterEdit
 import android.graphics.RectF
 import androidx.compose.ui.geometry.Rect
 import androidx.compose.ui.graphics.Color
@@ -44,7 +47,6 @@ import io.github.fpqc.doxa.shared.pdf.SharedPdfRichParagraph
 import io.github.fpqc.doxa.shared.pdf.trimmedRichParagraphs
 import timber.log.Timber
 import java.io.InputStream
-import java.util.UUID
 
 data class PdfTextBox(
     val id: String,
@@ -68,6 +70,7 @@ data class PdfTextBox(
      * flag survives sessions and cloud sync.
      */
     val isLocked: Boolean = false,
+    val identity: AnnotationIdentity? = AnnotationIds.create(),
 )
 
 data class PdfAnnotation(
@@ -77,9 +80,16 @@ data class PdfAnnotation(
     val points: List<PdfPoint>,
     val color: Color,
     val strokeWidth: Float,
-    val id: String = UUID.randomUUID().toString(),
-    val note: String? = null
+    val id: String = AnnotationIds.next(),
+    val note: String? = null,
+    val identity: AnnotationIdentity? = AnnotationIds.create(),
 )
+
+// Missing legacy aliases are local decode slots, never v3 identities.
+private fun legacyAliases(type: String): () -> String {
+    var index = 0
+    return { "legacy-$type-" + index++ }
+}
 
 object AnnotationSerializer {
     fun toJson(annotations: Map<Int, List<PdfAnnotation>>): String {
@@ -93,6 +103,7 @@ object AnnotationSerializer {
     fun toLegacyAnnotations(annotations: Map<Int, List<PdfAnnotation>>): List<SharedPdfLegacyInkAnnotation> =
         annotations.values.flatten().map { annotation ->
             SharedPdfLegacyInkAnnotation(
+                identity = annotation.identity,
                 id = annotation.id,
                 pageIndex = annotation.pageIndex,
                 annotationTypeName = annotation.type.name,
@@ -106,7 +117,7 @@ object AnnotationSerializer {
 
     fun fromJson(json: String): Map<Int, List<PdfAnnotation>> {
         if (json.isBlank()) return emptyMap()
-        return fromDecoded(SharedPdfLegacyInkCodec.decode(json) { UUID.randomUUID().toString() })
+        return fromDecoded(SharedPdfLegacyInkCodec.decode(json, legacyAliases("ink")))
     }
 
     /**
@@ -115,7 +126,7 @@ object AnnotationSerializer {
      * (see SharedPdfLegacyInkStreamDecoder).
      */
     fun fromJson(stream: InputStream): Map<Int, List<PdfAnnotation>> {
-        return fromDecoded(SharedPdfLegacyInkStreamDecoder.decode(stream) { UUID.randomUUID().toString() })
+        return fromDecoded(SharedPdfLegacyInkStreamDecoder.decode(stream, legacyAliases("ink")))
     }
 
     private fun fromDecoded(decoded: SharedPdfLegacyInkDecodeResult): Map<Int, List<PdfAnnotation>> {
@@ -129,6 +140,7 @@ object AnnotationSerializer {
                 points = annotation.points.map { PdfPoint(it.x, it.y, it.timestamp) },
                 color = Color(annotation.colorArgb),
                 strokeWidth = annotation.strokeWidth,
+                identity = annotation.identity,
                 id = annotation.id,
                 note = annotation.note,
             )
@@ -144,6 +156,7 @@ object TextBoxSerializer {
     fun toJson(textBoxes: List<PdfTextBox>): String {
         return SharedPdfLegacyTextBoxCodec.encode(textBoxes.map { box ->
             SharedPdfLegacyTextBox(
+                identity = box.identity,
                 id = box.id,
                 pageIndex = box.pageIndex,
                 bounds = PdfPageBounds(
@@ -171,6 +184,7 @@ object TextBoxSerializer {
     fun fromJson(json: String): List<PdfTextBox> {
         return SharedPdfLegacyTextBoxCodec.decode(json).map { box ->
             PdfTextBox(
+                identity = box.identity,
                 id = box.id,
                 pageIndex = box.pageIndex,
                 relativeBounds = Rect(box.bounds.left, box.bounds.top, box.bounds.right, box.bounds.bottom),
@@ -195,6 +209,7 @@ object HighlightSerializer {
     fun toJson(highlights: List<PdfUserHighlight>): String {
         return SharedPdfLegacyHighlightCodec.encode(highlights.map { highlight ->
             SharedPdfLegacyHighlight(
+                identity = highlight.identity,
                 id = highlight.id,
                 pageIndex = highlight.pageIndex,
                 bounds = highlight.bounds.map { PdfPageBounds(it.left, it.top, it.right, it.bottom) },
@@ -211,9 +226,10 @@ object HighlightSerializer {
     }
 
     fun fromJson(json: String): List<PdfUserHighlight> {
-        return SharedPdfLegacyHighlightCodec.decode(json) { UUID.randomUUID().toString() }.map { highlight ->
+        return SharedPdfLegacyHighlightCodec.decode(json, legacyAliases("highlight")).map { highlight ->
             PdfUserHighlight(
-                id = highlight.id ?: UUID.randomUUID().toString(),
+                identity = highlight.identity,
+                id = requireNotNull(highlight.id),
                 pageIndex = highlight.pageIndex,
                 bounds = highlight.bounds.map { RectF(it.left, it.top, it.right, it.bottom) },
                 color = runCatching { PdfHighlightColor.valueOf(highlight.colorName) }

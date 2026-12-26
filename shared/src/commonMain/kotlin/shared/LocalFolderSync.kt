@@ -212,7 +212,9 @@ data class SharedFolderBookMetadata(
                 )
                 val pageIndex = locator.pageIndex ?: bookmark.pageInChapter?.minus(1) ?: 0
                 ReaderBookmark(
-                    id = "bookmark_${localFolderSyncSha256ShortHex("$bookId:$index:${bookmark.cfi}")}",
+                    identity = bookmark.identity,
+                    label = bookmark.label,
+                    id = bookmark.identity?.itemId ?: "bookmark_${localFolderSyncSha256ShortHex("$bookId:$index:${bookmark.cfi}")}",
                     pageIndex = pageIndex.coerceAtLeast(0),
                     chapterTitle = bookmark.chapterTitle,
                     preview = bookmark.snippet,
@@ -625,9 +627,11 @@ private fun ReaderBookmark.toEpubBookmarkOrNull(): EpubBookmark? {
     val chapterIndex = locator.chapterIndex ?: 0
     val cfi = locator.cfi ?: "desktop:$chapterIndex:$pageIndex"
     return EpubBookmark(
+        identity = identity,
+        createdAtMillis = identity?.createdAtMillis ?: 0L,
         cfi = cfi,
         chapterTitle = chapterTitle,
-        label = null,
+        label = label,
         snippet = preview,
         pageInChapter = pageIndex + 1,
         totalPagesInChapter = null,

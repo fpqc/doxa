@@ -24,6 +24,9 @@
 
 package io.github.fpqc.doxa.epubreader
 
+import io.github.fpqc.doxa.shared.AnnotationIdentity
+import io.github.fpqc.doxa.shared.AnnotationIds
+import io.github.fpqc.doxa.shared.afterEdit
 import io.github.fpqc.doxa.paginatedreader.data.CapturedPosition
 import io.github.fpqc.doxa.SourceResume
 import io.github.fpqc.doxa.isModBuild
@@ -2391,7 +2394,9 @@ internal fun EpubReaderHost(
         }
         val baseCfi = block.cfi ?: return
         val cfi = if (offset > 0) "$baseCfi:$offset" else baseCfi
+        val bookmarkStamp = AnnotationIds.create()
         val bookmark = Bookmark(
+            identity = bookmarkStamp,
             cfi = cfi,
             chapterTitle = epubBook.chapters.getOrNull(chapter)?.title ?: context.getString(R.string.unknown_chapter),
             snippet = (block as? TextContentBlock)?.content?.text.orEmpty().take(150),
@@ -2399,7 +2404,7 @@ internal fun EpubReaderHost(
             totalPagesInChapter = bookPaginator.chapterPageCounts[chapter],
             chapterIndex = chapter,
             locator = Locator(chapter, block.blockIndex, offset).toEpubJumpLocator(cfiOverride = cfi),
-            createdAtMillis = System.currentTimeMillis(),
+            createdAtMillis = bookmarkStamp.createdAtMillis,
         )
         bookmark.pageInChapter?.let { bookmarkChapterPages += bookmark.locationKey to (it - 1) }
         updateBookmarks(bookmarks + bookmark)
@@ -3814,8 +3819,10 @@ internal fun EpubReaderHost(
                                         val pageInChapter = chapterStartPage?.let {
                                             nativeVerticalCurrentPage - it + 1
                                         }
+                                        val newBookmarkStamp = AnnotationIds.create()
                                         val newBookmark = Bookmark(
-                                            createdAtMillis = System.currentTimeMillis(),
+                                            identity = newBookmarkStamp,
+                                            createdAtMillis = newBookmarkStamp.createdAtMillis,
                                             cfi = finalCfi,
                                             locator = locator.toEpubJumpLocator(cfiOverride = finalCfi),
                                             chapterTitle = chapterTitle,
