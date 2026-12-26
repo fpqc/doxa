@@ -18,3 +18,10 @@ dependencies {
 tasks.test {
     systemProperty("java.io.tmpdir", layout.buildDirectory.dir("tmp/test").get().asFile.absolutePath)
 }
+
+tasks.register<JavaExec>("measureV3") {
+    description = "Measure disposable v3 workloads with a virtual RTT clock"
+    classpath = sourceSets["test"].runtimeClasspath
+    mainClass.set("io.github.fpqc.doxa.cloudlibrary.v3.MeasureV3")
+    maxHeapSize = "512m"
+}
