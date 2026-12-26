@@ -71,4 +71,69 @@ class PdfExportRoundTripTest {
             output.delete()
         }
     }
+
+    // A 90-degree page with an existing note from another editor. Keep the
+    // cross-reference offsets byte-based by using only ASCII in this fixture.
+    private fun rotatedPage(): ByteArray {
+        val objects = listOf(
+            "<< /Type /Catalog /Pages 2 0 R >>",
+            "<< /Type /Pages /Count 1 /Kids [3 0 R] >>",
+            "<< /Type /Page /Parent 2 0 R /MediaBox [0 0 600 400] /Rotate 90 " +
+                "/Resources << >> /Contents 4 0 R /Annots [5 0 R] >>",
+            "<< /Length 3 >>\nstream\nq Q\nendstream",
+            "<< /Type /Annot /Subtype /Text /Rect [510 320 530 340] /Contents (Original note) >>"
+        )
+        return buildString {
+            append("%PDF-1.7\n")
+            val offsets = objects.mapIndexed { index, body ->
+                val offset = length
+                append("${index + 1} 0 obj\n$body\nendobj\n")
+                offset
+            }
+            val table = length
+            append("xref\n0 6\n0000000000 65535 f \n")
+            offsets.forEach { append(it.toString().padStart(10, '0')).append(" 00000 n \n") }
+            append("trailer\n<< /Root 1 0 R /Size 6 >>\nstartxref\n$table\n%%EOF\n")
+        }.toByteArray()
+    }
+
+    @Test fun rotatedExportKeepsExistingNoteAndUprightText() {
+        val context = InstrumentationRegistry.getInstrumentation().targetContext
+        val source = File.createTempFile("rotated", ".pdf", context.cacheDir)
+        val output = File.createTempFile("annotated", ".pdf", context.cacheDir)
+        try {
+            val original = rotatedPage()
+            source.writeBytes(original)
+            val box = PdfTextBox("rotated", 0, Rect(.1f, .1f, .9f, .45f),
+                "TTTT", Color.Black, Color.Transparent, .045f)
+            output.outputStream().use { stream ->
+                runBlocking {
+                    PdfiumAnnotationExporter.exportAnnotatedPdf(context, Uri.fromFile(source), stream,
+                        null, emptyMap(), textBoxes = listOf(box))
+                }
+            }
+            check(source.readBytes().contentEquals(original))
+            if (InstrumentationRegistry.getArguments().getString("keepFixture") == "true") {
+                output.copyTo(File(context.cacheDir, "rotated-export.pdf"), overwrite = true)
+            }
+            check(output.readText(Charsets.ISO_8859_1).contains("(Original note)"))
+            PdfRenderer(ParcelFileDescriptor.open(output, ParcelFileDescriptor.MODE_READ_ONLY)).use { renderer ->
+                renderer.openPage(0).use { page ->
+                    check(page.width == 400 && page.height == 600)
+                    val bitmap = Bitmap.createBitmap(400, 600, Bitmap.Config.ARGB_8888)
+                    bitmap.eraseColor(android.graphics.Color.WHITE)
+                    page.render(bitmap, null, null, PdfRenderer.Page.RENDER_MODE_FOR_DISPLAY)
+                    val rows = (60..180).map { y -> (40..180).count { x ->
+                        android.graphics.Color.red(bitmap.getPixel(x, y)) < 128
+                    } }
+                    val top = rows.indexOfFirst { it > 4 }
+                    check(top >= 0 && top + 14 < rows.size && rows.subList(top, top + 4).max() > 2 * rows[top + 14])
+                    bitmap.recycle()
+                }
+            }
+        } finally {
+            source.delete()
+            output.delete()
+        }
+    }
 }
