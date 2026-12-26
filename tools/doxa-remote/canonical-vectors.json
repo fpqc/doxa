@@ -1,0 +1,22 @@
+[
+  {
+    "canonical": "{}",
+    "sha256": "44136fa355b3678a1146ad16f7e8649e94fb4fc21fe77e8310c060f61caaff8a"
+  },
+  {
+    "canonical": "{\"A\":\"e\u0301\",\"b\":\"\u00e9\",\"\ud800\udc00\":\"non-BMP\",\"\ue000\":\"end\"}",
+    "sha256": "89fb3d03ab78569ea0654b2d6aa4877f026f21a40cc8464f2206ef84cd653d57"
+  },
+  {
+    "canonical": "{\"escape\":\"\\u0000\\t\\n\\b\\f\\r\\\"\\\\/\"}",
+    "sha256": "edc3e95306a77d3874be0f8d02cd50525f3a50af7e6f5f526edec243ccecd09b"
+  },
+  {
+    "canonical": "{\"bits\":\"3f800000\",\"decimal\":\"-10.0200\",\"high\":9007199254740991,\"low\":-9007199254740991,\"zero\":0}",
+    "sha256": "b5f5780322290018fb8f625633dbaa5f3740f92f93a5f0c41f2dace96f2c5b81"
+  },
+  {
+    "canonical": "{\"array\":[3,1,2],\"references\":[\"01\",\"02\",\"03\"]}",
+    "sha256": "219e66a58ee02653f05df94745198f3c655a02703b128d0350a9c7f9c4074d46"
+  }
+]

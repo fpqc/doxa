@@ -1,0 +1,3 @@
+[target.'cfg(target_env = "musl")']
+linker = "rust-lld"
+rustflags = ["-C", "target-feature=+crt-static"]
