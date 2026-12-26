@@ -315,6 +315,49 @@ def faults(base):
                 assert len(call("event list",book)["entries"])==(kind=="sealed")+(out["state"]=="complete")
     print("interrupted batches, seals, deletion and failed unlink OK",flush=True)
 
+def recovery_faults(base):
+    # A handler may finalize the exact retirement but never inherit unlink authority.
+    def prepare(path,kind):
+        fresh(path)
+        if kind == "retain":
+            (t.live().parent/"record.json").unlink()
+            (t.root/"operations"/t.op/"receipt.json").unlink()
+            m=manifest()
+            m["scope"].update(retained=["generation"], files={})
+            m["confirmation"]=sha(encode(m["scope"]))
+        else:
+            m=manifest()
+            if kind=="cleanup":
+                trace=delete_trace
+                unlink=next(i for i,line in enumerate(trace) if line.split()[1]==b"unlink")
+                assert destructive(m,DOXA_FAIL=str(unlink))[0]["state"]=="removalPending"
+                m=manifest("cleanup",m["scope"]["tombstone"])
+        s=m["scope"]
+        return packet(s["action"],m,operationId=s["operationId"]),s
+    for kind in ("ordinary","cleanup","retain"):
+        b,s=prepare(base/f"newtrace-{kind}",kind)
+        trace=invoke(b,DOXA_TRACE="1")[2].splitlines()
+        if kind=="ordinary":
+            delete_trace=trace
+        for i,line in enumerate(trace):
+            phase=line.split()[1]
+            if phase not in (b"dirty",b"marked-dirty",b"tombstoned",b"unlink",b"receipt",b"marked-clean"):
+                continue
+            b,s=prepare(base/f"new-{kind}-{i}",kind)
+            t.interrupt(b,i,"kill")
+            remaining=manifest()["scope"]["files"]
+            for _ in range(2):
+                result=call("commit",dict(scope=s,finalizeOnly=True),operationId=s["operationId"])
+                assert call("stat")["revision"]%2==0
+                assert manifest()["scope"]["files"]==remaining
+            if kind=="retain":
+                assert t.live().read_bytes()==t.data
+                assert result["state"] in ("retained","aborted")
+                invoke(packet("read",t.ref),result["state"]=="retained")
+            if kind=="cleanup":
+                invoke(packet("read",t.ref),True)
+    print("interrupted retirement, unlink and explicit cleanup OK",flush=True)
+
 with tempfile.TemporaryDirectory() as tmp:
     base=Path(tmp)
     immutable(base)
@@ -325,3 +368,4 @@ with tempfile.TemporaryDirectory() as tmp:
     deletion(base)
     if os.getenv("DOXA_MATRIX"):
         faults(base)
+        recovery_faults(base)

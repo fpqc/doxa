@@ -352,7 +352,9 @@ pub(super) fn destructive(root: &Dir, id: &str, op: &str, a: &V, cmd: &str) -> R
         )?;
         unique_intent(&ops, op, expected)?;
         ensure(
-            files.iter().all(|(p, v)| approved.get(p) == Some(v))
+            // Retirement preserves the complete generation. Finalization only reconciles
+            // the exact fence and receipt and must never enter the unlink path.
+            ((retain && same) || files.iter().all(|(p, v)| approved.get(p) == Some(v)))
                 && (if deleting {
                     committed || (retired.is_none() && same)
                 } else {

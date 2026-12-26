@@ -67,6 +67,7 @@ def matrix(base):
                 t.stage_barriers(base)
                 t.barriers(base)
                 events.faults(base)
+                events.recovery_faults(base)
                 print("SSH exec barriers",counts)
             finally:
                 master.terminate()
