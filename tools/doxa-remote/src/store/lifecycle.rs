@@ -109,6 +109,70 @@ pub(super) fn live(root: &Dir, id: &str, h: &str, g: &str) -> Result<V> {
     Ok(rec)
 }
 
+// Exceptional path only. Never infer membership from a catalog or a bare object.
+pub(super) fn membership(root: &Dir, id: &str, h: &str, g: &str) -> Result<V> {
+    let c = chain(root, id, h)?;
+    ensure(
+        current(root, h, &c)?.as_deref() == Some(g) && !c.retired.contains_key(g),
+        "CONFLICT",
+    )?;
+    let d = root.descend(&["objects", h, g], false)?;
+    ensure(
+        d.json("record.json")
+            .and_then(|r| validate_record(&r, id, h, g))
+            .is_err(),
+        "CONFLICT",
+    )?;
+    let ops = root.sub("operations")?;
+    let mut found = None;
+    let rev = root.revision()?;
+    ensure(rev % 2 == 0, "BUSY")?;
+    for name in ops.entries()? {
+        let op = name?;
+        if uuid(&json!(op)).is_err() {
+            continue;
+        }
+        let j = ops.sub(&op)?;
+        if !j.exists("intent.json")? {
+            continue;
+        }
+        let intent = j.json("intent.json")?;
+        let a = &intent["scope"];
+        if a["action"] != "publish" || a["sha256"] != h || a["generationId"] != g {
+            continue;
+        }
+        ensure(
+            found.is_none() && intent == json!({"libraryId":id,"operationId":op,"scope":a}),
+            "CONFLICT",
+        )?;
+        validate_scope(a)?;
+        ensure(
+            a["predecessorTombstoneDigest"] == c.head && number(&a["expectedRevision"])? < rev,
+            "CONFLICT",
+        )?;
+        let mut expected = proof(a, id, &op, "complete");
+        if j.exists("receipt.json")? {
+            ensure(j.json("receipt.json")? == expected, "CONFLICT")?;
+        } else {
+            expected["state"] = json!("missingReceipt");
+        }
+        found = Some(expected);
+    }
+    let evidence = found.ok_or(Fault("NOT_FOUND"))?;
+    check_file(&d.file("content")?, h, number(&evidence["length"])?)?;
+    Ok(evidence)
+}
+
+pub(super) fn readable(root: &Dir, id: &str, h: &str, g: &str) -> Result<()> {
+    if live(root, id, h, g).is_err() {
+        ensure(
+            membership(root, id, h, g)?["state"] == "complete",
+            "CONFLICT",
+        )?;
+    }
+    Ok(())
+}
+
 fn recognized(parts: &[&str]) -> bool {
     let decimal = |s: &str| s.parse::<u64>().is_ok_and(|n| n.to_string() == s);
     let hashed = |s: &str, count: usize| {
@@ -254,8 +318,13 @@ pub(super) fn destructive(root: &Dir, id: &str, op: &str, a: &V, cmd: &str) -> R
     let retired = c.retired.get(g);
     let files = inventory(root, h, g)?;
     let approved = scope["files"].as_object().ok_or(Fault("BAD_JSON"))?;
-    let same =
-        files.len() == approved.len() && files.iter().all(|(p, v)| approved.get(p) == Some(v));
+    // Recovery retires exactly one damaged generation. No path is approved for unlink.
+    let retain = deleting && scope["retained"] == json!(["generation"]);
+    let same = if retain {
+        approved.is_empty() && scope["localEffects"] == json!([])
+    } else {
+        files.len() == approved.len() && files.iter().all(|(p, v)| approved.get(p) == Some(v))
+    };
     let committed = if deleting {
         retired == Some(t)
     } else {
@@ -302,18 +371,26 @@ pub(super) fn destructive(root: &Dir, id: &str, op: &str, a: &V, cmd: &str) -> R
         ensure(expected == rev && rev % 2 == 0, "STALE")?;
         ensure(
             scope["localEffects"].is_array()
-                && scope["retained"] == json!([])
+                && (retain || scope["retained"] == json!([]))
                 && same
                 && !files.is_empty(),
             "CONFLICT",
         )?;
         let record = sha(&scope["recordDigest"])?;
         if deleting {
-            let rec = live(root, id, h, g)?;
-            ensure(
-                digest(&canonical(&rec)) == record && files["objects/content"]["sha256"] == h,
-                "CONFLICT",
-            )?;
+            if retain {
+                let evidence = membership(root, id, h, g)?;
+                ensure(
+                    evidence["state"] == "missingReceipt" && evidence["recordDigest"] == record,
+                    "CONFLICT",
+                )?;
+            } else {
+                let rec = live(root, id, h, g)?;
+                ensure(
+                    digest(&canonical(&rec)) == record && files["objects/content"]["sha256"] == h,
+                    "CONFLICT",
+                )?;
+            }
             fields(
                 t,
                 &[
@@ -364,12 +441,14 @@ pub(super) fn destructive(root: &Dir, id: &str, op: &str, a: &V, cmd: &str) -> R
         }
         // Partial failure never rolls back the retirement. Explicit cleanup must
         // enumerate remaining names again and obtain a new confirmation.
-        if remove(root, h, g, &files).is_err() {
+        if !retain && remove(root, h, g, &files).is_err() {
             return finish(root, op, expected, &hash, "removalPending");
         }
     }
     let state = if finalize && deleting && !committed {
         "aborted"
+    } else if retain {
+        "retained"
     } else if finalize && !files.is_empty() {
         "removalPending"
     } else if deleting {

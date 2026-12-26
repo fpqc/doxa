@@ -774,6 +774,10 @@ pub fn run(q: &V, r: &mut impl Read, readonly: bool) -> Result<(V, Option<File>)
             transaction(&root, id, op, &a["scope"], finalize, cmd == "status")?
         }
         "list" | "scan" => inventory(&root, id, a)?,
+        "hash" if a["kind"] == "membership" => {
+            fields(a, &["kind", "sha256", "generationId"])?;
+            lifecycle::membership(&root, id, sha(&a["sha256"])?, uuid(&a["generationId"])?)?
+        }
         "hash" | "read" => {
             ensure(rev % 2 == 0, "BUSY")?;
             let mut f = if a["kind"] == "catalog" {

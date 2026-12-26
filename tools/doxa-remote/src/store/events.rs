@@ -383,7 +383,7 @@ fn binding(v: &V, id: &str, h: &str, g: &str) -> Result<()> {
     )
 }
 fn index(root: &Dir, id: &str, h: &str, g: &str, target: &str) -> Result<(Index, Stream)> {
-    lifecycle::live(root, id, h, g)?;
+    lifecycle::readable(root, id, h, g)?;
     let mut idx = Index::default();
     let mut selected = Stream::default();
     let book = match root.descend(&["sidecars", h, g], false) {
@@ -619,7 +619,7 @@ pub(super) fn list(root: &Dir, id: &str, a: &V) -> Result<V> {
         _ => return Err(Fault("BAD_JSON")),
     };
     let rows = if positions {
-        lifecycle::live(root, id, h, g)?;
+        lifecycle::readable(root, id, h, g)?;
         let mut rows = Vec::new();
         match root.descend(&["sidecars", h, g], false) {
             Ok(book) => {
@@ -683,7 +683,7 @@ pub(super) fn read(root: &Dir, id: &str, a: &V) -> Result<File> {
     let dev = device(&a["deviceId"])?;
     if a["kind"] == "position" {
         fields(a, &["kind", "sha256", "generationId", "deviceId"])?;
-        lifecycle::live(root, id, h, g)?;
+        lifecycle::readable(root, id, h, g)?;
         let d = root.descend(&["sidecars", h, g, dev], false)?;
         position_valid(&d.json("position.json")?, id, h, g, dev)?;
         return d.file("position.json");
