@@ -80,9 +80,9 @@ class TransferQueue(initial:List<Pending> = emptyList(),private val save:(List<P
         persist(items+item)
         return item
     }
-    @Synchronized fun start(libraryId:String):Pending? {
+    @Synchronized fun start(libraryId:String,operationId:String?=null):Pending? {
         if(changing||active!=null) return null
-        val item=items.firstOrNull { it.libraryId==libraryId }?:return null
+        val item=items.firstOrNull { it.libraryId==libraryId && (operationId==null || it.operationId==operationId) }?:return null
         check(!item.uncertain)
         if(item.work!=Work.DOWNLOAD) persist(items.map { if(it==item) it.copy(uncertain=true) else it })
         active=item
@@ -92,6 +92,15 @@ class TransferQueue(initial:List<Pending> = emptyList(),private val save:(List<P
         check(active?.operationId==id)
         active=null
         if(confirmed) persist(items.filterNot { it.operationId==id })
+    }
+    // Staged bytes may have survived a disconnect. Never reuse their operation path.
+    @Synchronized fun restage(id:String):Pending {
+        check(!changing && active==null)
+        val old=items.single { it.operationId==id }
+        require(old.work==Work.UPLOAD && old.uncertain)
+        val fresh=old.copy(operationId=UUID.randomUUID().toString(),uncertain=false)
+        persist(items.map { if(it==old) fresh else it })
+        return fresh
     }
     @Synchronized fun reconcile(id:String,committed:Boolean) {
         check(!changing&&active==null&&items.any{it.operationId==id&&it.uncertain})

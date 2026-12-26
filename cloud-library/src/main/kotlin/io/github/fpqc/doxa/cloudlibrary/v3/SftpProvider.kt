@@ -156,13 +156,22 @@ internal class SftpProvider(host: Host, state: ConnectionState) : BoundProvider(
         return r
     }
 
+    // Reuse the bounded remainder only for the exact next page of this clean scan.
+    private var remainder: Triple<Long,String,java.util.TreeMap<String,JsonObject>>? = null
     private fun inventory(args: JsonObject, rev: Long): JsonObject {
         val cursor = if ("cursor" in args) args.text("cursor").also { require(args.long("revision") == rev) } else ""
-        val page = java.util.TreeMap<String, JsonObject>()
+        val continuation = remainder?.takeIf { cursor.isNotEmpty() && it.first == rev && it.second == cursor && args["records"]==JsonPrimitive(true) }
+        remainder = null
+        val page = continuation?.third ?: java.util.TreeMap<String, JsonObject>()
+        var budget = 64L * 1024 * 1024
         fun add(key: String, row: JsonObject) {
-            if (key > cursor) page[key] = row
-            if (page.size > 129) page.pollLastEntry()
+            if (key > cursor) {
+                page[key] = row
+                budget -= row.canonical().size
+                require(budget >= 0 && page.size <= 100000)
+            }
         }
+        if (continuation == null) {
         val hashes = (children("$root/objects") + children("$root/lifecycle")).distinct()
         for (hash in hashes) {
             val chain = try { chain(hash) } catch(e:SetupFailure) {
@@ -203,11 +212,13 @@ internal class SftpProvider(host: Host, state: ConnectionState) : BoundProvider(
                 put("kind", "leftover"); put("entryDigest", stage.toByteArray().sha())
             })
         }
-        val more = page.size > 128
-        if (more) page.pollLastEntry()
+        }
+        val entries = List(minOf(128,page.size)) { page.pollFirstEntry() }
+        val more = page.isNotEmpty()
+        if (more && args["records"]==JsonPrimitive(true)) remainder = Triple(rev,entries.last().key,page)
         return buildJsonObject {
-            put("entries", JsonArray(page.values.toList()))
-            put("cursor", if (more) JsonPrimitive(page.lastKey()) else JsonNull)
+            put("entries", JsonArray(entries.map { it.value }))
+            put("cursor", if (more) JsonPrimitive(entries.last().key) else JsonNull)
             put("final", !more)
             put("revision", rev)
         }
@@ -269,7 +280,9 @@ internal class SftpProvider(host: Host, state: ConnectionState) : BoundProvider(
 
     private fun publication(op: String, args: JsonObject, status: Boolean, rev: Long): JsonObject {
         val scope = args.getValue("scope").jsonObject
-        require(scope.text("action") == "publish" && "finalizeOnly" !in args)
+        require(scope.text("action") == "publish")
+        val finalize = args["finalizeOnly"] == JsonPrimitive(true)
+        require(!finalize || !status)
         val h = scope.text("sha256")
         val g = scope.text("generationId")
         require(uuidName.matches(g) && g[14] == '7')
@@ -294,8 +307,25 @@ internal class SftpProvider(host: Host, state: ConnectionState) : BoundProvider(
         host.checkDirectory(journal)
         val begun = host.stat("$journal/intent.json") != null
         if (begun) require(json("$journal/intent.json") == intent)
-        if (host.stat("$journal/receipt.json") != null) {
-            require(begun && json("$journal/receipt.json") == proof && rev >= expected + 2 && chain.active == g)
+        val recorded = host.stat("$journal/receipt.json") != null
+        if (recorded) {
+            require(begun && json("$journal/receipt.json") == proof && chain.active == g)
+            if (rev >= expected + 2) return proof
+            require(rev == expected + 1)
+        }
+        if (finalize) {
+            require(begun && rev == expected + 1 && chain.active == g && host.stat(staged)==null)
+            val live=record(published,h,g,chain.head)
+            require(live.canonical().sha()==scope.text("recordDigest") && live["length"]==scope["length"])
+            val content=transfer("$published/content",null)
+            require(content.text("sha256")==h && content["length"]==live["length"])
+            live["cover"]?.jsonObject?.let { cover ->
+                val check=transfer("$published/cover",null)
+                require(check["sha256"]==cover["sha256"] && check["length"]==cover["length"])
+            }
+            check(revision()==rev && this.chain(h).active==g)
+            if(!recorded) publish("$journal/receipt.json",proof)
+            advance(rev)
             return proof
         }
         if (status) return outcome(when {
@@ -352,9 +382,8 @@ internal class SftpProvider(host: Host, state: ConnectionState) : BoundProvider(
         return if(info.text("kind")=="sealed") "$base/sealed/$name" else "$base/tails/$n/$name"
     }
 
-    private fun stream(k:BookGeneration,dev:String):StreamState {
+    private fun names(k:BookGeneration,dev:String):List<Triple<Long,Long,String>> {
         val base=streamRoot(k)+"/"+deviceId(dev)
-        val state=StreamState(k,dev)
         val ordered=mutableListOf<Triple<Long,Long,String>>()
         for (dir in children("$base/tails")) {
             val n=dir.toLong()
@@ -368,7 +397,13 @@ internal class SftpProvider(host: Host, state: ConnectionState) : BoundProvider(
             require(name.matches(Regex("[0-9]+-[a-f0-9]{64}[.]json")))
             ordered.add(Triple(name.substringBefore('-').toLong(),Long.MAX_VALUE,"$base/sealed/$name"))
         }
-        for((_,_,path) in ordered.sortedWith(compareBy({it.first},{it.second}))) {
+        return ordered.sortedWith(compareBy({it.first},{it.second}))
+    }
+
+    private fun stream(k:BookGeneration,dev:String):StreamState {
+        val base=streamRoot(k)+"/"+deviceId(dev)
+        val state=StreamState(k,dev)
+        for((_,_,path) in names(k,dev)) {
             val env=segment(path)
             require(segmentPath(base,state.accept(env))==path)
         }
@@ -379,6 +414,26 @@ internal class SftpProvider(host: Host, state: ConnectionState) : BoundProvider(
         host.checkDirectory(path.substringBeforeLast('/'))
         require(host.stat(path)?.regular==true)
         return decode(host.get(path).use { it.bounded(SEGMENT_LIMIT) })
+    }
+
+    private val listedPaths = mutableMapOf<String,String>()
+    @Synchronized internal fun listSegments(k:BookGeneration):List<JsonObject> {
+        require(k==key(k.address()))
+        listedPaths.clear()
+        val base=streamRoot(k)
+        val devices=children(base).sorted()
+        require(devices.size<=4096)
+        return buildList {
+            for(dev in devices) for((ordinal,first,path) in names(k,dev)) {
+                val name=path.substringAfterLast('/')
+                val digest=name.substringAfterLast('-').removeSuffix(".json")
+                check(size<100000 && listedPaths.put(digest,path)==null)
+                add(buildJsonObject {
+                    put("deviceId",dev);put("ordinal",ordinal);put("name",name);put("sha256",digest)
+                    put("kind",if(first==Long.MAX_VALUE) "sealed" else "batch")
+                })
+            }
+        }
     }
 
     private fun eventPage(args:JsonObject,rev:Long):JsonObject {
@@ -451,6 +506,11 @@ internal class SftpProvider(host: Host, state: ConnectionState) : BoundProvider(
     private fun readSegment(args:JsonObject,output:OutputStream?):JsonObject {
         val k=key(args)
         val dev=deviceId(args.text("deviceId"))
+        val hash=args.text("segmentDigest")
+        listedPaths[hash]?.let { path ->
+            require(path.startsWith(streamRoot(k)+"/$dev/"))
+            return transfer(path,output).also { check(it.text("sha256")==hash) }
+        }
         val info=stream(k,dev).descriptors.single { it["sha256"]==args["segmentDigest"] }
         return transfer(segmentPath(streamRoot(k)+"/$dev",info),output).also { check(it["sha256"]==info["sha256"]) }
     }
@@ -539,7 +599,7 @@ internal class SftpProvider(host: Host, state: ConnectionState) : BoundProvider(
             put("libraryId", binding.libraryId)
             put("revision", rev)
         }
-        check((rev % 2 == 0L || command == Command.STATUS) && host.inspect(root) == binding.libraryId)
+        check((rev % 2 == 0L || command == Command.STATUS || (command==Command.COMMIT && "scope" in args && args["finalizeOnly"]==JsonPrimitive(true))) && host.inspect(root) == binding.libraryId)
         if(command==Command.APPEND) return appendEvents(requireNotNull(operation),args.getValue("scope").jsonObject,rev)
         if(command==Command.DELETE) return deleteConfirmed(requireNotNull(operation),args,rev)
         if(command==Command.COMMIT && "scope" in args)
