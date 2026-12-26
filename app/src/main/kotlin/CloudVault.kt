@@ -28,7 +28,8 @@ internal class CloudVault(context: Context) {
         private set
 
     suspend fun save(binding: Binding, identity: ImportedIdentity) = withContext(Dispatchers.IO) {
-        clear()
+        // Profile changes and alternate logins must never overwrite a saved key.
+        check(!prefs.contains("sshAlias"))
         val name = alias(binding)
         val policy = KeyProtection.Builder(PURPOSE_SIGN)
             .setDigests(DIGEST_SHA256, DIGEST_SHA512)
@@ -57,7 +58,7 @@ internal class CloudVault(context: Context) {
         val signer = try {
             SshSigner(handle(store(), name), Base64.getDecoder().decode(requireNotNull(prefs.getString("sshPublic", null))))
         } catch (_: Exception) {
-            throw SetupFailure("Android couldn't open the saved SSH key. Clear saved sign-in and choose the private key again.")
+            throw SetupFailure("Android couldn't open the saved SSH key. Delete the saved key and choose the private key again.")
         }
         with(binding) { SftpLibrary(host, port, account, root, fingerprint, "", signer = signer) }
     }
@@ -70,7 +71,7 @@ internal class CloudVault(context: Context) {
             check(prefs.edit().remove("sshAlias").remove("sshPublic").commit())
             saved = false
         } catch (_: Exception) {
-            throw SetupFailure("Could not clear the saved SSH key. Try Clear saved sign-in again.")
+            throw SetupFailure("Could not clear the saved SSH key. Try again in Cloud Library settings.")
         }
     }
 }

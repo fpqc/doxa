@@ -11,6 +11,7 @@ internal class SftpProvider(host: Host, state: ConnectionState) : BoundProvider(
     private fun revision() = requireNotNull(host.stat("$root/revision")).also { require(it.regular) }.size
 
     override fun initialize() {
+        host.requireHelperAbsent()
         check(state.sftpWarningAccepted && host.inspect(root) == null)
         for (file in listOf("lock", "revision")) {
             require(host.stat("$root/$file") == null)
@@ -904,6 +905,7 @@ internal class SftpProvider(host: Host, state: ConnectionState) : BoundProvider(
 
     override fun exchange(command: Command, args: JsonObject, operation: String?,
                           input: InputStream?, output: OutputStream?): JsonObject {
+        if (command.writes) host.requireHelperAbsent()
         val rev = revision()
         if (command == Command.STAT) return buildJsonObject {
             put("libraryId", binding.libraryId)

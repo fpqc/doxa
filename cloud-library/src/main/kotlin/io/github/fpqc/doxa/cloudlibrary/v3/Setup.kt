@@ -32,6 +32,27 @@ private val requiredDirs=setOf("objects","staging","sidecars","operations","life
 private val requiredFiles=setOf("library.json","lock","revision")
 private const val BASE=".local/lib/doxa-remote"
 
+// Account-wide, including installations unknown to this device. SFTP cannot
+// lock out a simultaneous install or external SSH clients. Keep single-writer discipline.
+private fun Host.helperFiles(): List<String> {
+    try {
+        val start = home
+        var path = if (start == "/") "" else safePath(start)
+        for (part in BASE.split('/')) {
+            path += "/$part"
+            val entry = stat(path) ?: return emptyList()
+            require(entry.directory)
+        }
+        return list(path)
+    } catch (e: Exception) {
+        throw SetupFailure("Cannot verify that the Doxa helper is absent from this SSH account. SFTP-only access is paused.")
+    }
+}
+
+internal fun Host.requireHelperAbsent() {
+    if (helperFiles().isNotEmpty()) throw SetupFailure("Doxa helper detected. Reconnect to use Shell. Pending changes are kept.")
+}
+
 internal fun Host.inspect(root:String):String? {
     // The selected path is the exact v3 root. Never create a v3 store beside legacy contents.
     checkDirectory(root)
@@ -55,8 +76,15 @@ internal fun Host.inspect(root:String):String? {
 enum class Approval { INSTALL, UPDATE, EXECUTE, SFTP_ONLY, FORCED, UNINSTALL }
 class Proposal internal constructor(
     val action:Approval,val binding:Binding,val artifact:Artifact?,val createsLibrary:Boolean,
-    val warning:Boolean,val removal:ArtifactRecord?=null
-)
+    val warning:Boolean,val removal:ArtifactRecord?=null, val fallbackReason:String?=null,
+    val mayDeclineInstall:Boolean=false
+) {
+    // Verification and the capabilities handshake still run in accept().
+    val needsConfirmation get() = createsLibrary || warning || when (action) {
+        Approval.INSTALL, Approval.UPDATE, Approval.UNINSTALL -> true
+        Approval.EXECUTE, Approval.FORCED, Approval.SFTP_ONLY -> false
+    }
+}
 
 internal class Installer(private val host:Host,private val bundle:HelperBundle,private val root:String) {
     private val home get()=safePath(host.home)
@@ -132,27 +160,41 @@ class RemoteSetup internal constructor(
     private var pending:Proposal?=null
     private var active=false
     init { require(prior==null||prior.binding==endpoint) }
-    fun propose(mode:Mode):Proposal {
+    fun propose(mode:Mode, allowLimitedAccount:Boolean = false):Proposal {
         check(!active)
         pending=null
+        // A saved SFTP choice must not override an installation on another device.
+        // Forced keys never attempt file access or architecture detection.
+        val files = if (mode == Mode.RESTRICTED) emptyList() else host.helperFiles()
+        val discovered = files.isNotEmpty()
+        val selected = if (discovered) Mode.SHELL else mode
         val existing=if(mode==Mode.RESTRICTED) endpoint.libraryId else host.inspect(endpoint.root)
         if(prior!=null && existing!=prior.binding.libraryId) throw SetupFailure("Library identity changed")
         val bound=endpoint.copy(libraryId=existing?:endpoint.libraryId)
-        val entry=if(mode==Mode.SHELL){
-            val reply=try {host.execute("uname -m",byteArrayOf().inputStream()){it.bounded(65)}}
-                catch(_:Exception){throw SetupFailure("SSH detection unavailable. Choose SFTP-only or a restricted key.")}
-            bundle.artifact(Architecture.detect(reply))
+        val entry=if(selected==Mode.SHELL){
+            val arch = try {
+                val reply = try { host.execute("uname -m", byteArrayOf().inputStream()) { it.bounded(65) } }
+                    catch (_: Exception) { throw SetupFailure("SSH command execution is unavailable.") }
+                Architecture.detect(reply)
+            } catch (e: SetupFailure) {
+                if (discovered || !allowLimitedAccount) throw e
+                host.requireHelperAbsent()
+                return Proposal(Approval.SFTP_ONLY, bound, null, existing == null, true,
+                    fallbackReason = e.reason).also { pending = it }
+            }
+            bundle.artifact(arch)
         }else null
-        val action=when(mode){
+        val action=when(selected){
             Mode.RESTRICTED->Approval.FORCED
             Mode.SFTP->Approval.SFTP_ONLY
             Mode.SHELL->when{
                 installer.verify(ArtifactRecord(entry!!.digest,entry.size))->Approval.EXECUTE
-                prior?.installed?.isNotEmpty()==true->Approval.UPDATE
+                files.any { !it.startsWith(".stage-") } -> Approval.UPDATE
                 else->Approval.INSTALL
             }
         }
-        return Proposal(action,bound,entry,existing==null,mode==Mode.SFTP&&prior?.sftpWarningAccepted!=true)
+        return Proposal(action,bound,entry,existing==null,selected==Mode.SFTP&&prior?.sftpWarningAccepted!=true,
+            mayDeclineInstall = action == Approval.INSTALL && !discovered)
             .also { pending=it }
     }
     fun removal(record:ArtifactRecord):Proposal {
@@ -166,7 +208,9 @@ class RemoteSetup internal constructor(
         val rec=requireNotNull(approved.removal)
         val state=requireNotNull(prior)
         installer.uninstall(rec)
-        state.copy(installed=state.installed-rec,activeDigest=state.activeDigest?.takeUnless { it==rec.digest })
+        val remaining = host.helperFiles().isNotEmpty()
+        state.copy(installed=state.installed-rec, activeDigest=state.activeDigest?.takeUnless { it==rec.digest },
+            mode = if (remaining) Mode.SHELL else Mode.SFTP, sftpWarningAccepted = false)
     }
     private fun reconnect(p: Proposal) = prior != null && prior.binding == p.binding && when (prior.mode) {
         Mode.SFTP -> p.action == Approval.SFTP_ONLY
@@ -187,8 +231,9 @@ class RemoteSetup internal constructor(
             else->Mode.SHELL
         }
         val state=ConnectionState(binding,mode,approved.artifact?.digest,
-            prior?.sftpWarningAccepted==true||approved.warning&&acknowledged,installed,prior?.rootId)
+            mode==Mode.SFTP && (prior?.sftpWarningAccepted==true||approved.warning&&acknowledged),installed,prior?.rootId)
         val provider=if(mode==Mode.SFTP){
+            host.requireHelperAbsent()
             SftpProvider(host,state).also { if(approved.createsLibrary) it.initialize() }
         }else{
             // A restricted key ignores the command. Never probe CPU, SFTP or install through it.
@@ -200,7 +245,7 @@ class RemoteSetup internal constructor(
                 if(approved.action!=Approval.EXECUTE) installer.install(entry)
                 require(installer.verify(rec))
                 val version=try {client.bootstrap()}catch(_:Exception){
-                    throw SetupFailure("Helper execution failed. Check execution permissions or select SFTP-only.")
+                    throw SetupFailure("Helper execution failed. Check execution permissions. SFTP-only is blocked while the helper is installed.")
                 }
                 require(version.text("version")==entry.version&&version.text("arch")==entry.architecture.helperName)
                 artifacts=(artifacts+rec).distinct()

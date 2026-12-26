@@ -51,7 +51,7 @@ internal class RemoteLibrarySetup(context: Context, scope: CoroutineScope, conne
             val setup = client.prepareRemote(bundle, queue, state, state?.binding?.libraryId ?:
                 if (mode == Mode.RESTRICTED) id else UUID.randomUUID().toString())
             try {
-                val next = if (removal == null) setup.propose(mode) else setup.removal(removal)
+                val next = if (removal == null) setup.propose(mode, allowLimitedAccount = true) else setup.removal(removal)
                 session = setup
                 proposal = next
             } catch (e: Throwable) {
@@ -59,6 +59,11 @@ internal class RemoteLibrarySetup(context: Context, scope: CoroutineScope, conne
                 throw e
             }
         }
+    }
+
+    suspend fun declineInstall(expected: Proposal) = withContext(Dispatchers.IO) {
+        check(expected === proposal && expected.mayDeclineInstall)
+        proposal = checkNotNull(session).propose(Mode.SFTP)
     }
 
     suspend fun approve(expected: Proposal, acknowledged: Boolean) = withContext(Dispatchers.IO) {
@@ -102,7 +107,7 @@ internal fun RemoteApproval(sftp: LibrarySftp, request: Proposal) {
         Approval.INSTALL -> "Install helper"
         Approval.UPDATE -> "Update helper"
         Approval.EXECUTE -> "Run verified helper"
-        Approval.SFTP_ONLY -> "Use SFTP-only"
+        Approval.SFTP_ONLY -> "Continue with SFTP"
         Approval.FORCED -> "Connect with restricted key"
         Approval.UNINSTALL -> "Uninstall helper"
     }
@@ -123,6 +128,11 @@ internal fun RemoteApproval(sftp: LibrarySftp, request: Proposal) {
             request.removal?.let {
                 Text("Remove only this verified helper and its empty version directory. Keep the library and SSH configuration.")
                 Text("~/" + it.path)
+            }
+            request.fallbackReason?.let { Text(it) }
+            if (request.mayDeclineInstall) {
+                Text("You can use SFTP without installing the helper and upgrade later.")
+                TextButton({ sftp.declineInstall(request) }, enabled = !sftp.busy) { Text("Continue with SFTP") }
             }
             if (request.warning) {
                 Text(SINGLE_WRITER_WARNING)

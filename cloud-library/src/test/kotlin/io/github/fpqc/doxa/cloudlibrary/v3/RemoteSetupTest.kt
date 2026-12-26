@@ -568,6 +568,7 @@ class RemoteSetupTest {
         val retry = RemoteSetup(disk,bundle(),binding,null,TransferQueue())
         val approved = retry.propose(Mode.SHELL)
         assertEquals(Approval.INSTALL,approved.action)
+        assertFalse(approved.mayDeclineInstall)
         val state = retry.accept(approved).use { it.state }
         val denied = object: Host by disk {
             override fun remove(path:String,directory:Boolean) { throw IOException("lost uninstall") }
@@ -831,6 +832,70 @@ class RemoteSetupTest {
         assertNull(host.stat(host.home + "/.local"))
     }
 
+    @Test fun oneConnectionDeclineReopenAndUpgradeWithoutChangingIdentity() {
+        val host = Fixture()
+        fun setup(prior: ConnectionState? = null) = RemoteSetup(host, bundle(), binding, prior, TransferQueue())
+        host.blocked = true
+        val limited = setup().propose(Mode.SHELL, allowLimitedAccount = true)
+        assertTrue(limited.warning && limited.fallbackReason != null)
+        assertEquals(Approval.SFTP_ONLY, limited.action)
+        host.blocked = false
+        val first = setup()
+        assertTrue(first.propose(Mode.SHELL).mayDeclineInstall)
+        val plain = first.accept(first.propose(Mode.SFTP), true).use { it.state }
+        val saved = setup(plain)
+        val resume = saved.propose(plain.mode)
+        assertFalse(resume.needsConfirmation)
+        saved.accept(resume).close()
+        val upgrade = setup(plain)
+        val offer = upgrade.propose(Mode.SHELL)
+        assertEquals(Approval.INSTALL, offer.action)
+        val upgraded = upgrade.accept(offer).use { it.state }
+        assertEquals(plain.binding, upgraded.binding)
+        val oldDevice = setup(plain)
+        oldDevice.accept(oldDevice.propose(plain.mode)).use { assertEquals(Mode.SHELL, it.state.mode) }
+        host.blocked = true
+        assertThrows(SetupFailure::class.java) { setup().propose(Mode.SHELL, allowLimitedAccount = true) }
+        host.blocked = false
+        val owner = setup(upgraded)
+        val after = owner.uninstall(owner.removal(upgraded.installed.single()))
+        assertTrue(setup(after).propose(after.mode).warning)
+    }
+
+    @Test fun accountGuardCoversFreshProfilesPendingApprovalAndStaleWriters() {
+        val host = Fixture()
+        fun setup() = RemoteSetup(host, bundle(), binding, null, TransferQueue())
+        val stale = setup().let { it.accept(it.propose(Mode.SFTP), true) }
+        val pending = setup()
+        val proposal = pending.propose(Mode.SFTP)
+        val shell = setup()
+        val state = shell.accept(shell.propose(Mode.SHELL)).use { it.state }
+        val discovered = setup()
+        val next = discovered.propose(Mode.SFTP)
+        assertEquals(Approval.EXECUTE, next.action)
+        assertFalse(next.needsConfirmation)
+        discovered.accept(next).use { assertEquals(Mode.SHELL, it.state.mode) }
+        host.denied = true
+        val failed = setup()
+        assertThrows(SetupFailure::class.java) { failed.accept(failed.propose(Mode.SFTP)) }
+        host.denied = false
+        assertThrows(SetupFailure::class.java) { pending.accept(proposal, true) }
+        for (cmd in Command.entries.filter { it.writes }) {
+            assertThrows(SetupFailure::class.java) {
+                stale.request(cmd, operation=UUID.randomUUID().toString(),
+                    input=if (cmd == Command.STAGE) byteArrayOf().inputStream() else null)
+            }
+        }
+        stale.close()
+        val owner = RemoteSetup(host, bundle(), binding, state, TransferQueue())
+        owner.uninstall(owner.removal(state.installed.single()))
+        assertTrue(setup().propose(Mode.SFTP).warning)
+        val denied = object : Host by host {
+            override fun stat(path: String): Entry? = throw IOException("permission denied")
+        }
+        assertThrows(SetupFailure::class.java) { denied.requireHelperAbsent() }
+    }
+
     @Test fun installUpdateUninstallAndExplicitFallback() {
         val host = Fixture()
         val queue = TransferQueue()
@@ -847,15 +912,24 @@ class RemoteSetupTest {
         assertEquals(Approval.INSTALL, install.action)
         assertNull(host.stat(host.home + "/.local"))
         val prior = first.accept(install).use { it.state }
+        assertTrue(install.needsConfirmation)
+        val existing = setup(prior = prior)
+        val verified = existing.propose(Mode.SHELL)
+        assertEquals(Approval.EXECUTE, verified.action)
+        assertFalse(verified.needsConfirmation)
+        existing.accept(verified).close()
         val second = setup("new", prior)
         val update = second.propose(Mode.SHELL)
         assertEquals(Approval.UPDATE, update.action)
+        assertTrue(update.needsConfirmation)
         val updated = second.accept(update).use { it.state }
         assertEquals(2, updated.installed.size)
         val third = setup("new", updated)
         val remove = third.removal(prior.installed.single())
+        assertTrue(remove.needsConfirmation)
         val kept = third.uninstall(remove)
         assertEquals(1, kept.installed.size)
+        assertEquals(Approval.UPDATE, setup().propose(Mode.SFTP).action)
         assertEquals(binding.libraryId, host.inspect(binding.root))
         val denied = setup("new", kept)
         host.denied = true

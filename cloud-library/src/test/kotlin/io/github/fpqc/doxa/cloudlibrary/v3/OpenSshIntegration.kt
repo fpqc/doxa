@@ -68,7 +68,18 @@ class OpenSshIntegration {
         return RemoteSetup(host, HelperBundle { assets.resolve(it).inputStream() }, endpoint, prior, queue)
     }
 
-    private fun connect(mode: Mode): RemoteProvider = setup().use {
+    private fun connect(mode: Mode): RemoteProvider {
+        // The disposable owner explicitly removes every version before switching.
+        if (mode == Mode.SFTP) for (record in prior?.installed.orEmpty()) {
+            setup().use { blocked ->
+                check(blocked.propose(mode).action == Approval.EXECUTE)
+            }
+            setup().use { prior = it.uninstall(it.removal(record)) }
+        }
+        return open(mode)
+    }
+
+    private fun open(mode: Mode): RemoteProvider = setup().use {
         val n = execs
         val proposal = it.propose(mode)
         if (proposal.warning) Assert.assertThrows(IllegalArgumentException::class.java) { it.accept(proposal) }

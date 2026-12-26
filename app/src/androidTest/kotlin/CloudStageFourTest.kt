@@ -89,6 +89,7 @@ class CloudStageFourTest {
             compose.setContent {
                 MaterialTheme {
                     CompositionLocalProvider(LocalSftp provides ui) {
+                        if (ui.setup) SftpDialogs(ui)
                         Column {
                             CloudLibraryButton()
                             LibraryTransferControl(item, false)
@@ -96,6 +97,15 @@ class CloudStageFourTest {
                     }
                 }
             }
+            compose.runOnIdle {
+                ui.setup = true
+            }
+            compose.onNodeWithText("SSH key").performScrollTo().performClick()
+            compose.onNodeWithText("Host").assertExists()
+            compose.onNodeWithText("Passphrase (optional)").assertExists()
+            compose.onNodeWithText("Choose private key").assertExists()
+            compose.onNodeWithText("Check server").assertExists()
+            compose.onNodeWithText("Cancel").performClick()
             compose.runOnIdle {
                 transfers.start("upload", "Novel", Work.UPLOAD)
                 transfers.report(TransferStatus("Novel", "Uploading", 51, 100))
@@ -107,7 +117,7 @@ class CloudStageFourTest {
             compose.onNodeWithText("Waiting to download").assertIsDisplayed()
             compose.onNodeWithContentDescription("Cancel transfer").assertExists()
             compose.onNodeWithText("Cloud Library settings").performClick()
-            compose.onNodeWithText("SFTP").assertExists()
+            compose.onNodeWithText("SSH").assertExists()
         } finally {
             scope.cancel()
             db.close()
@@ -154,7 +164,9 @@ class CloudStageFourTest {
                     }.toByteArray()
                     keyPair.dispose()
                     credentials.fill(0)
-                    vault.save(binding, requireNotNull(io.github.fpqc.doxa.cloudlibrary.importSshIdentity(locked, "test-import")))
+                    val imported = requireNotNull(io.github.fpqc.doxa.cloudlibrary.importSshIdentity(locked, "test-import"))
+                    vault.save(binding, imported)
+                    check(runCatching { CloudVault(context).save(binding, imported) }.isFailure)
                     locked.fill(0)
                     ui.remote.disconnect()
                     val fresh = CloudVault(context)
@@ -166,6 +178,14 @@ class CloudStageFourTest {
                         withTimeout(30_000) { while (restarted.busy) delay(20) }
                         check(restarted.connected && restarted.message == null) { restarted.reconnectError.orEmpty() }
                         withTimeout(30_000) { while (restarted.client.working) delay(20) }
+                        restarted.disconnect()
+                        withTimeout(30_000) { while (restarted.busy) delay(20) }
+                        check(!restarted.connected && restarted.remote.state?.binding == binding && CloudVault(context).saved)
+                        restarted.configureWithSavedKey(mode, null)
+                        withTimeout(30_000) { while (restarted.busy) delay(20) }
+                        check(restarted.remote.proposal == null && restarted.remote.state?.binding == binding)
+                        withTimeout(30_000) { while (restarted.busy || restarted.client.working) delay(20) }
+                        check(restarted.connected && CloudVault(context).saved)
                         restarted.remote.disconnect()
                     }
                     ui.remote.prepare(fresh.read(binding), mode, binding.libraryId, null)
