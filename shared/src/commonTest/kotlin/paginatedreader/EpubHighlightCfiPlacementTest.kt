@@ -58,6 +58,15 @@ class EpubHighlightCfiPlacementTest {
     )
 
     @Test
+    fun `stale offsets containing extra words yield to the precise repeated word CFI`() {
+        val index = index(paragraph(1, "Haus und Haus"))
+        val mark = highlight("/4/2/2:9", "Haus", blockIndex = 1, start = 0, end = 13)
+        val placed = assertNotNull(index.anchorFor(mark))
+        assertEquals(9, placed.absoluteStart)
+        assertEquals(13, placed.absoluteEnd)
+    }
+
+    @Test
     fun `places a highlight on the copy of the words its cfi names`() {
         val index = index(paragraph(0, "without a doubt, without a care"))
         val secondCopy = "without a doubt, ".length

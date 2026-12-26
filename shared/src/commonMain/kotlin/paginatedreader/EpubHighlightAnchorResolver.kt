@@ -351,6 +351,25 @@ fun anchorFor(highlight: UserHighlight): HighlightAnchor? {
         val quote = highlight.locator.textQuote?.takeIf { it.isNotBlank() } ?: highlight.text
         if (quote.isBlank()) return null
         if (storedRangeAgreesWithQuote(highlight.locator, quote)) {
+            // Keep the saved selection (handles may extend beyond a trimmed quote).
+            // When it spans several copies, a precise CFI can disambiguate which
+            // one to paint. Never move outside the saved selection or guess by search.
+            val locator = highlight.locator
+            val start = locator.startOffset ?: return null
+            val end = locator.endOffset ?: return null
+            val cfi = locator.cfi
+            if (cfi != null && end - start > quote.length) {
+                val point = cfiPoint(cfi.substringBefore('|'))
+                if (point != null) {
+                    val at = blockStarts[point.block] + point.local
+                    val slice = buffer.substring(start, end)
+                    if (at >= start && at <= end - quote.length && buffer.startsWith(quote, at) &&
+                        slice.indexOf(quote) != slice.lastIndexOf(quote)
+                    ) {
+                        return toAnchor(at, at + quote.length, HighlightAnchorConfidence.Resolved)?.toHighlightAnchor()
+                    }
+                }
+            }
             return storedAnchor(highlight)
         }
         // Before searching: the locator's CFI names the block and the characters inside it, which is
