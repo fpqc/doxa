@@ -172,6 +172,7 @@ internal class SftpProvider(host: Host, state: ConnectionState) : BoundProvider(
             }
         }
         if (continuation == null) {
+        val sidecars=children("$root/sidecars").toSet()
         val hashes = (children("$root/objects") + children("$root/lifecycle")).distinct()
         for (hash in hashes) {
             val chain = try { chain(hash) } catch(e:SetupFailure) {
@@ -202,7 +203,7 @@ internal class SftpProvider(host: Host, state: ConnectionState) : BoundProvider(
                 }
                 add("objects/$hash/$g", buildJsonObject {
                     put("kind", kind); put("sha256", hash); put("generationId", g)
-                    if(args["records"]==JsonPrimitive(true)) inline?.let { put("record",it) }
+                    if(args["records"]==JsonPrimitive(true)) inline?.let { put("record",it);put("sidecars",hash in sidecars) }
                 })
             }
         }

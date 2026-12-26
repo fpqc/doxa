@@ -46,7 +46,8 @@ data class EntryRecord(val scope: BookGeneration, val data: JsonObject) {
 
 @Serializable
 data class Inventory(val library:String, val revision:Long, val books:Map<String,EntryRecord>,
-                     val problems:Map<String,String>,val retired:Set<String>,val checked:Long)
+                     val problems:Map<String,String>,val retired:Set<String>,val checked:Long,
+                     val withoutSidecars:Set<String> = emptySet())
 
 class IntegrityFailure(val reason:String):IOException(reason)
 
@@ -96,6 +97,7 @@ fun RemoteProvider.inventory(previous:Inventory?=null):Inventory {
     val books=linkedMapOf<String,EntryRecord>()
     val problems=mutableMapOf<String,String>()
     val retired=mutableSetOf<String>()
+    val withoutSidecars=mutableSetOf<String>()
     val conflicts=mutableSetOf<String>()
     pages(Command.SCAN,rev,buildJsonObject { put("records",true) }) { row ->
         val kind=row.text("kind")
@@ -119,6 +121,7 @@ fun RemoteProvider.inventory(previous:Inventory?=null):Inventory {
                 val key=BookGeneration(id,h,row.text("generationId"))
                 val data=row["record"]?.jsonObject ?: decode(readSmall(key.address("record"),65536))
                 val record=EntryRecord(key,data)
+                if(row["sidecars"]==JsonPrimitive(false)) withoutSidecars.add(h)
                 if(books.put(h,record)!=null) { conflicts.add(h); problems[h]="Library conflict" }
             }
             else -> error("Unrecognized inventory entry")
@@ -126,7 +129,7 @@ fun RemoteProvider.inventory(previous:Inventory?=null):Inventory {
     }
     conflicts.forEach(books::remove)
     check(cleanRevision()==rev)
-    return Inventory(id,rev,books,problems,retired,System.currentTimeMillis())
+    return Inventory(id,rev,books,problems,retired,System.currentTimeMillis(),withoutSidecars)
 }
 
 internal fun RemoteProvider.stage(op:String,kind:String,bytes:ByteArray) {

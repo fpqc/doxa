@@ -1,6 +1,8 @@
 package io.github.fpqc.doxa
 
 import android.content.Context
+import io.github.fpqc.doxa.pdf.PdfiumCoreProvider
+import io.github.fpqc.doxa.pdf.PdfiumEngineProvider
 import io.github.fpqc.doxa.shared.opds.*
 import android.graphics.Bitmap
 import android.graphics.BitmapFactory
@@ -98,7 +100,8 @@ internal class PrimaryLibrary(
     fun remember(key:String,value:Boolean) { prefs.edit().putBoolean(pref(key),value).apply() }
     fun record(id:String)=ui.catalog.value.books[id]?.id?.let { index?.books?.get(it) }
     private fun key(r:EntryRecord)=r.scope.bookHash+"/"+r.scope.generationId
-    fun localId(r:EntryRecord)=prefs.getString(pref("id/"+key(r)),null) ?: r.scope.bookHash
+    fun localId(r:EntryRecord)=prefs.getString(pref("id/"+key(r)),null)
+        ?: if(r.data["predecessorTombstoneDigest"]!=JsonNull) key(r).replace('/','-') else r.scope.bookHash
     private fun verifiedKey(r:EntryRecord)=pref("verified/"+key(r))
     fun original(row:RecentFileItem):BookMetadataEdit {
         val name="original/"+row.bookId
@@ -120,9 +123,21 @@ internal class PrimaryLibrary(
         }
     }
 
+    private val validLocal=java.util.concurrent.ConcurrentHashMap.newKeySet<String>()
     private val loaded=scope.async(Dispatchers.IO) {
         val saved=library?.let { prefs.getString(pref("index"),null) }
-        if(saved!=null) runCatching { display(Json.decodeFromString<Inventory>(saved)) }
+        if(saved!=null) runCatching {
+            val cached=Json.decodeFromString<Inventory>(saved)
+            display(cached)
+            for(r in cached.books.values) {
+                if(!prefs.contains(verifiedKey(r))) continue
+                val local=store.getFileByBookId(localId(r)) ?: continue
+                if(local.isAvailable && runCatching { hash(local)==(r.scope.bookHash to r.length) }.getOrDefault(false))
+                    validLocal.add(verifiedKey(r))
+            }
+            status=null
+            display(cached)
+        }.onFailure { ui.message="Cached library unavailable. Reconnect and rebuild the catalog." }
     }
     internal fun display(data:Inventory) {
         check(library==data.library)
@@ -139,7 +154,7 @@ internal class PrimaryLibrary(
             if(reading.hidden(r)) invisible.add(id)
             rows[id]=RemoteBook(hash,r.name,metadata.title,metadata.author,r.format,r.length)
             prefs.getString(pref("cover/"+key(r)),null)?.let { covers[id]=it }
-            if(prefs.getLong(verifiedKey(r),0)>0) verified[id]=hash
+            if(verifiedKey(r) in validLocal && prefs.contains(verifiedKey(r))) verified[id]=hash
         }
         hidden=invisible
         ui.catalog.value=SftpCatalog(destination=SftpDestination(binding.host,binding.port,binding.account,binding.root,binding.fingerprint),
@@ -150,10 +165,15 @@ internal class PrimaryLibrary(
         val p=remote
         val data=p.inventory(if(force) null else index)
         if(data===index) return
+        val retired=index?.books.orEmpty().values.filter { old ->
+            old.scope.bookHash in data.retired && old.scope.generationId!=data.books[old.scope.bookHash]?.scope?.generationId
+        }
+        if(retired.any { prefs.contains(pref("dirty/"+localId(it))) })
+            ui.message="Deleted on another device. Unsent edits remain here for review."
         for(r in data.books.values) {
             currentCoroutineContext().ensureActive()
             val cacheKey=pref("cover/"+key(r))
-            if("cover" in r.data && !prefs.contains(cacheKey)) runCatching {
+            if("cover" in r.data && prefs.getString(cacheKey,null)?.let { File(it).isFile }!=true) runCatching {
                 val image=cloudThumbnail(requireNotNull(p.cover(r)))
                 val file=File(context.cacheDir,"cloud-"+r.scope.generationId+".jpg")
                 file.writeBytes(image)
@@ -217,6 +237,42 @@ internal class PrimaryLibrary(
         }
     }
 
+    fun refreshBook(row:RecentFileItem)=launch("Refresh reading data") {
+        refreshNow()
+        reading.sync(row.bookId,true)
+        display(index!!)
+    }
+
+    private suspend fun extract(row:RecentFileItem):BookMetadataEdit {
+        if(row.type==FileType.PDF) {
+            val uri=requireNotNull(row.getUri())
+            return requireNotNull(context.contentResolver.openFileDescriptor(uri,"r")).use { fd ->
+                var fields=BookMetadataEdit(null,null,null,null,null)
+                PdfiumEngineProvider.withPdfium {
+                    PdfiumCoreProvider.core.newDocument(fd).use { doc ->
+                        val meta=doc.getDocumentMeta()
+                        fields=fields.copy(title=meta.title,author=meta.author)
+                    }
+                }
+                fields
+            }
+        }
+        val embedded=EmbeddedEbookMetadataExtractor.extract(row.type,row.displayName,{ input(row) },false)
+        return BookMetadataEdit(embedded.title,embedded.author,embedded.seriesName,embedded.seriesIndex,embedded.description)
+    }
+
+    fun recoverMetadata(row:RecentFileItem)=launch("Re-extract metadata") {
+        val r=requireNotNull(record(row.bookId))
+        require(!remote.readOnly && hash(row)==(r.scope.bookHash to r.length))
+        val extracted=JsonObject(extract(row).fields().filterValues { it!=JsonNull })
+        if(extracted.isEmpty()) throw SetupFailure("No metadata found. Original kept.")
+        check(hash(row)==(r.scope.bookHash to r.length))
+        reading.recover(r,extracted)
+        reading.sync(row.bookId,false)
+        display(index!!)
+        ui.message="Checked "+extracted.keys.joinToString()+". User edits take priority. The original record and cover are unchanged."
+    }
+
     fun resetChoice() {
         prefs.edit().remove(pref("import")).apply()
         ui.message="Doxa will ask next time you add books."
@@ -242,22 +298,41 @@ internal class PrimaryLibrary(
     }
 
     fun cancel() { task?.cancel() }
-    fun forget() { index=null;hidden=emptySet();ui.catalog.value=SftpCatalog();status=null;batch=emptyList() }
+    fun forget() { validLocal.clear();reading.offer=null;reading.reviewing=null;reading.conflicts=emptyList();index=null;hidden=emptySet();ui.catalog.value=SftpCatalog();status=null;batch=emptyList() }
     fun refresh(force:Boolean=false) {
         if(manager.provider==null) { ui.setup=true;return }
         launch("Cloud Library") {
-            if(!force) drain()
-            refreshNow(force)
             if(force) {
-                reading.refresh(true)
-                display(index!!)
+                val previous=index
+                try {
+                    val candidate=remote.inventory()
+                    index=candidate
+                    reading.refresh(true)
+                    check(remote.cleanRevision()==candidate.revision)
+                    check(prefs.edit().putString(pref("index"),Json.encodeToString(candidate)).commit())
+                    display(candidate)
+                } catch(e:Throwable) {
+                    index=previous
+                    if(previous!=null) display(previous)
+                    throw e
+                }
                 ui.message="Rebuilt catalog · "+index!!.books.size+" books. No remote files changed."
                 return@launch
             }
+            drain()
+            refreshNow()
             reading.refresh()
             refreshNow()
             display(requireNotNull(index))
         }
+    }
+
+    fun pullInventory()=launch("Refresh library") {
+        val previous=index
+        refreshNow()
+        if(previous===index && prefs.getLong(pref("projected"),-1)==index?.revision) return@launch
+        reading.refresh(inventoryOnly=true)
+        display(index!!)
     }
 
     fun audit()=launch("Verify library") {
@@ -444,6 +519,10 @@ internal class PrimaryLibrary(
                     refreshNow()
                     check(index!!.books[digest]==actual)
                     stamp(actual)
+                    if(book==null && !work.uncertain && row.editable()!=original(row)) {
+                        val first=original(row).fields()
+                        reading.saveMetadata(row,JsonObject(row.editable().fields().filter { it.value!=first[it.key] }),null)
+                    }
                     dirty(row.bookId)
                 } else {
                     val record=requireNotNull(book)
@@ -460,6 +539,7 @@ internal class PrimaryLibrary(
                         job.ensureActive()
                         refreshNow()
                         check(index!!.books[record.scope.bookHash]==record)
+                        check(store.getFileByBookId(id)?.isAvailable!=true)
                         val newRow=row.copy(uriString=file.toUri().toString(),isAvailable=true,coverImagePath=ui.catalog.value.covers[id],
                             dateAddedTimestamp=System.currentTimeMillis(),fileContentModifiedTimestamp=file.lastModified())
                         withContext(NonCancellable) {
@@ -487,6 +567,7 @@ internal class PrimaryLibrary(
     }
     private fun stamp(r:EntryRecord) {
         check(prefs.edit().putLong(verifiedKey(r),System.currentTimeMillis()).commit())
+        validLocal.add(verifiedKey(r))
         display(index!!)
     }
 

@@ -105,6 +105,14 @@ class CloudOriginalTest {
                     assertEquals("Edited",store.getFileByBookId(hash)?.title)
                     val before=peer.pull(key).history().facts
                     assertEquals(if(readOnly) 0 else 1,before.size)
+                    if(!readOnly) {
+                        library.reading.recover(record,buildJsonObject { put("title","Extracted") })
+                        library.reading.sync(hash,false)
+                        val events=peer.pull(key).history().facts
+                        check(events.any { it.payload["origin"]==JsonPrimitive("reextracted") })
+                        assertEquals("Edited",store.getFileByBookId(hash)?.title)
+                        unchanged()
+                    }
                     library.reading.saveMetadata(row,library.original(row).fields(),null)
                     library.reading.sync(hash,false)
                     assertEquals("Original",store.getFileByBookId(hash)?.title)

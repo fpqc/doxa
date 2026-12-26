@@ -91,7 +91,7 @@ object MeasureV3 {
             println("K5 $count SFTP-A $case calls=${host.calls} listPages=${host.pages} reads=${host.gets} bytes=${host.bytes} ms=${elapsed(start)} virtualMs=${100*host.calls}")
         }
         val rows=records.map { r -> buildJsonObject {
-            put("sha256",r.scope.bookHash);put("generationId",r.scope.generationId);put("kind","object");put("record",r.data)
+            put("sha256",r.scope.bookHash);put("generationId",r.scope.generationId);put("kind","object");put("record",r.data);put("sidecars",false)
         } }
         for(inline in listOf(true,false)) {
             var reads=0

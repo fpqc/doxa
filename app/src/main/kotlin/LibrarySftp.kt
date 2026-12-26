@@ -49,7 +49,12 @@ internal data class SftpCatalog(
         if (books.isEmpty()) return local
         val known = local.mapTo(mutableSetOf()) { it.bookId }
         val mapped = verified.filterKeys { it in known }.values.toSet()
-        return local.filterNot { it.bookId in hidden } + books.mapNotNull { (key, book) ->
+        val visible = local.filterNot { it.bookId in hidden }.map { row ->
+            val book = books[row.bookId]
+            if (row.isAvailable || book == null) row
+            else row.copy(title = book.title, author = book.author, coverImagePath = covers[row.bookId] ?: row.coverImagePath)
+        }
+        return visible + books.mapNotNull { (key, book) ->
             if (key in hidden || key in known || book.id in mapped) null else book.row(key)?.copy(coverImagePath = covers[key])
         }
     }
