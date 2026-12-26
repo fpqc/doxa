@@ -41,8 +41,27 @@ class OpenSshIntegration {
                 execs++
                 check(command == "uname -m" ||
                     Regex("[.]/[.]local/lib/doxa-remote/[0-9a-f]{64}/doxa-remote( --version)?").matches(command))
-                val launch = if (noExec && command != "uname -m") "exit 126" else command
-                return raw.execute("cd '${base.path}' && $launch", request, consume)
+                if (noExec && command != "uname -m") {
+                    // The real install still uses safe ancestors. Execute the same bytes on a private
+                    // directory of an existing noexec filesystem. Never mount or remount anything.
+                    val mount=File("/run/lock")
+                    check(File("/proc/mounts").readLines().any {
+                        val fields=it.split(' ')
+                        fields[1]==mount.path && "noexec" in fields[3].split(',')
+                    })
+                    val dir=java.nio.file.Files.createTempDirectory(mount.toPath(),"doxa-noexec-").toFile()
+                    val exe=dir.resolve("helper")
+                    try {
+                        base.resolve(command.substringBefore(' ')).copyTo(exe)
+                        check(exe.setExecutable(true,true))
+                        check(!exe.canExecute())
+                        return raw.execute("'${exe.path}' --version",request,consume)
+                    } finally {
+                        exe.delete()
+                        check(dir.delete())
+                    }
+                }
+                return raw.execute("cd '${base.path}' && $command", request, consume)
             }
         }
         val endpoint = prior?.binding ?: Binding("127.0.0.1",port,login,config.text("pin"),root.path,id())

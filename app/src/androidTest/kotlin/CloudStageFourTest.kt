@@ -2,6 +2,12 @@ package io.github.fpqc.doxa
 
 import android.content.Context
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.runtime.CompositionLocalProvider
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.geometry.Offset
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.MaterialTheme
@@ -72,9 +78,21 @@ class CloudStageFourTest {
                 ui.remote.approve(proposal, sftp)
             }
             check(client.remote.readOnly != writable && ui.remote.proposal == null)
+            val selection=mutableStateOf<RecentFileItem?>(null)
             compose.setContent {
                 MaterialTheme {
-                    Column(Modifier.verticalScroll(rememberScrollState())) { CloudOptions(client) }
+                    Box(Modifier.fillMaxSize(),contentAlignment=Alignment.BottomCenter) {
+                        val row=selection.value
+                        if(row==null) Column(Modifier.verticalScroll(rememberScrollState())) { CloudOptions(client) }
+                        else CompositionLocalProvider(LocalSftp provides ui) {
+                            LibrarySelectionSheet(
+                                selected=listOf(row), shelves=emptyList(), marks=emptyMap(),
+                                onFinish={ _,_ -> }, onShelf={}, onSelectAll={}, onPin={}, onAddToShelf={}, onTag={},
+                                onInfo=null,onSave=null,onShare=null,onExportAnnotations=null,inShelf=false,
+                                onDelete={ selection.value=null;client.remove(listOf(row),true) }
+                            )
+                        }
+                    }
                     CloudDialogs(client)
                 }
             }
@@ -157,6 +175,15 @@ class CloudStageFourTest {
             client.remove(listOf(first), false)
             awaitAction { digest !in ui.catalog.value.downloadedIds() }
             val second = download()
+            fun swipeToAction(label:String) {
+                compose.runOnIdle { selection.value=second }
+                compose.onNodeWithText(label).assertDoesNotExist()
+                compose.onNodeWithTag("LibrarySelectionSheet").performTouchInput {
+                    swipe(Offset(center.x,20f),Offset(center.x,-height*.75f),durationMillis=280)
+                }
+                compose.waitForIdle()
+                compose.onNodeWithText(label).assertIsEnabled().performClick()
+            }
             if (writable) {
                 if (auto) {
                     check(sftp && client.enabled("wifi") && client.enabled("verify") && client.wifi()) {
@@ -184,7 +211,7 @@ class CloudStageFourTest {
                 completed("Original kept")
                 check(source.readText()=="Stage four original")
                 repeat(2) { attempt ->
-                    client.remove(listOf(second),true)
+                    swipeToAction("Permanently delete")
                     awaitAction { client.removal != null }
                     compose.onNodeWithText("Permanently delete").assertIsNotEnabled()
                     if (attempt == 0) {
@@ -200,7 +227,9 @@ class CloudStageFourTest {
                     }
                 }
             } else {
-                client.hideLocal(listOf(second))
+                swipeToAction("Delete on this device and hide")
+                compose.runOnIdle { selection.value=null }
+                compose.onNodeWithText("Delete on this device and hide").performClick()
                 awaitAction { digest in client.hidden }
                 check(digest !in ui.catalog.value.downloadedIds())
             }

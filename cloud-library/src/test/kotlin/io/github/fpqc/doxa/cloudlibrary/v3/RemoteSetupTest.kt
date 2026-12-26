@@ -92,6 +92,11 @@ class RemoteSetupTest {
             val pin = assertThrows(UntrustedServer::class.java) { login(null) }.fingerprint
             assertThrows(UntrustedServer::class.java) { login("wrong pin") }
             assertEquals(0, logins.get())
+            assertThrows(Exception::class.java) {
+                SftpLibrary("127.0.0.1",server.port,"reader","/books",pin,id())
+                    .prepareRemote(HelperBundle { error("No asset access") },queue,null).close()
+            }
+            assertTrue(logins.get()>0 && books.list()!!.isEmpty())
             val state = login(pin).use { setup ->
                 val request = setup.propose(Mode.SFTP)
                 assertTrue(request.warning)
@@ -593,6 +598,70 @@ class RemoteSetupTest {
         assertEquals(2L,provider.cleanRevision())
         assertArrayEquals(testBytes,disk.get("$dir/content").use { it.readBytes() })
         assertTrue(h !in provider.inventory().retired)
+    }
+
+    @Test fun positionRetirementInterleavingsAndPermissionLoss() {
+        for (edge in listOf("beforeWrite","beforeRename","afterRename","lostReply","deniedUnlink")) {
+            val disk=Fixture()
+            val peer=sftp(disk)
+            val r=record()
+            val k=r.scope
+            peer.publish(r,id(),null,testBytes::inputStream) {}
+            val device=id()
+            val pos=buildJsonObject {
+                put("previousSequence",0)
+                putJsonObject("position") {
+                    put("schema",3);put("deviceId",device);put("format","EPUB")
+                    put("libraryId",k.libraryId);put("bookHash",k.bookHash);put("generationId",k.generationId)
+                    put("sequence",1); put("updatedAtMillis",10)
+                    putJsonObject("locator") { put("offset",7) }
+                }
+            }
+            var successor:EntryRecord?=null
+            fun retire() {
+                val plan=peer.prepareRemoval(r,id(),null,4)
+                check(peer.removeConfirmed(plan,plan.digest)=="complete")
+                val next=record(plan.scope.getValue("tombstone").canonical().sha())
+                peer.publish(next,id(),null,testBytes::inputStream) {}
+                successor=next
+            }
+            var guarded=false
+            val phone=sftp(object:Host by disk {
+                override fun put(path:String,body:InputStream,append:Boolean) {
+                    if(edge=="beforeWrite" && path.contains("/$device/.pending-")) retire()
+                    disk.put(path,body,append)
+                }
+                override fun rename(from:String,to:String) {
+                    if(!to.endsWith("/position.json")) return disk.rename(from,to)
+                    if(edge=="beforeRename") {
+                        // Unapproved pending bytes prevent a concurrent destructive operation.
+                        guarded=runCatching { retire() }.isFailure
+                    }
+                    disk.rename(from,to)
+                    if(edge=="afterRename" || edge=="lostReply") retire()
+                    if(edge=="lostReply") throw IOException("disconnected")
+                }
+                override fun remove(path:String,directory:Boolean) { throw IOException("permission revoked") }
+            })
+            if(edge=="deniedUnlink") {
+                val plan=phone.prepareRemoval(r,id(),null,4)
+                assertEquals("removalPending",phone.removeConfirmed(plan,plan.digest))
+                check(k.bookHash in peer.inventory().retired && k.bookHash !in peer.inventory().books)
+                check(disk.stat("/books/objects/${k.bookHash}/${k.generationId}/content")!=null)
+                continue
+            }
+            val result=runCatching { phone.request(Command.COMMIT,pos,id()) }
+            if(edge=="beforeRename") {
+                check(guarded && result.isSuccess)
+                retire()
+            } else check(result.isFailure)
+            val next=checkNotNull(successor)
+            check(peer.positions(next.scope).isEmpty())
+            check(runCatching { phone.request(Command.COMMIT,pos,id()) }.isFailure)
+            val scan=peer.inventory()
+            check(scan.books[k.bookHash]==next && k.bookHash in scan.retired)
+            if(edge=="beforeWrite") check("Leftover files" in scan.problems.values)
+        }
     }
 
     private inner class Fixture(val restricted: Boolean = false) : Host {
