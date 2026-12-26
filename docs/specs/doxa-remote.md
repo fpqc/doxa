@@ -420,6 +420,29 @@ References are to `4719f566`. In 3c switch callers to overrides. In 3d remove ob
 | **Delete on this device and hide** never writes to a read-only source or loses an unverified original. | 3c K4, 4 I5 |
 | Open on a second device, accept or decline the newer position, and verify bookmarks, highlights and note conflicts follow the book. | 3b K2–K3, 3c K4, 4 I2–I4 |
 
+### Planned owner enrollment and guest sharing
+
+Schedule this work **after the [Cloud Library interaction model](../library-compact-rows.md#cloud-library)**. Until then retain session-only credentials and manual restricted-key installation. Track each step separately.
+
+- [ ] **Protect personal reading data before issuing invitations.** Initially guests browse the shared catalog and download books. Keep their progress, bookmarks and annotations on their device. Explain this in **Join library**. Never queue these changes for cloud upload. Keep guest caches and pending work separate from owner sessions even for the same library UUID and SSH account.
+
+  Existing read-only access still permits reads. Require a guest capability enforced by the helper that exposes only shared book content and public catalog data. Exclude personal sidecars and derived reading data from every response, including raw reads, directory listings, scans, hashes, events, status and catalog projections. Refuse sharing on older helpers. Test with an owner and two guests, including direct requests for known private paths and switching roles offline.
+
+  Defer guest sync until each reader has a stable identity with separately authorized sidecars. A replaceable SSH key cannot serve as that identity. Require owner approval to bind a replacement device to an existing reader. Reinviting a guest alone must never transfer reading history.
+
+- [ ] **Remember a key on Android.** During initial setup the owner verifies the host and chooses **Load SSH key file** or **Paste SSH key**, supplying a passphrase if needed. Offer **Remember on this device** for either transport. Protect the imported credential with a non-exportable [Android Keystore](https://developer.android.com/privacy-and-security/keystore) key, hardware-backed where available. Persist only the encrypted credential and required binding metadata. Never save the passphrase. Keep the original key for recovery outside Doxa.
+
+  Allow silent use or an optional biometric or device credential prompt once per app session. Unlock the credential in memory, clear it on session lock and pause protected background work while locked. Test reconnect without per-transfer prompts, explicit forget, key invalidation and reimport. Forgetting removes local access and does not revoke a server key.
+
+- [ ] **Share library with the full helper.** Only the owner or an authorized administrator can issue or revoke invitations. Use the original setup SSH connection after explicit confirmation and verification of permission to manage the active authorized keys file. Never change SSH configuration through SFTP-only mode or a restricted helper key. Preserve unrelated entries and stop on conflicting edits.
+
+  1. The owner chooses **Share library**, names the guest and confirms **Read-only**. Generate a fresh keypair on the owner device. Install the public key with a restricted forced command bound to the verified library root and guest policy. Verify the restrictions before displaying the QR code.
+  2. The friend scans once. Open **Join library** with the library name, server, read-only access and credential already filled in. Include the account, port, host fingerprint, library UUID and root in the invitation. Verify the pinned server and binding before accepting the library. The friend taps **Join library** without handling keys or passwords.
+  3. For direct private-key transfer, scan inside Doxa. Treat the QR as a copyable credential valid until revoked. Discard the temporary owner-side private key when sharing ends. Never log invitation contents. For system-camera launch, reserve `doxa://` for a non-secret reference with separately authenticated, single-use redemption. Never put a private key or bearer token in a [custom-scheme link](https://developer.android.com/privacy-and-security/risks/unsafe-use-of-deeplinks).
+  4. **Manage access** lists grants by name and fingerprint. Revoke only the selected entry. A replacement phone needs a new invitation through Doxa. A copied private key can still authenticate elsewhere, so require device-bound enrollment before promising enforced non-transferability.
+
+  Test cancellation and cleanup of unused grants, changed pins, wrong libraries, denied shell and SFTP access, and revocation on reconnect without disturbing another guest. Explain that revocation cannot recall downloaded books or terminate existing SSH sessions by itself.
+
 ## Handler checkpoints
 
 C with B and A fallbacks is approved ahead of Stage 3d. Segment layout and further discovery optimizations remain subject to K5 review. Concurrent SFTP publication still requires I3 safety evidence. Stop for handler review before 3d.
