@@ -96,8 +96,12 @@ internal fun LibraryTransferControl(
     if (client != null && sftp?.connected == true && book.coverImagePath == null) {
         LaunchedEffect(client, book.bookId, client.record(book.bookId)?.scope) { client.loadCover(book.bookId) }
     }
-    val fraction = sftp?.progress?.get(book.bookId)
     val plate = if (overlay) Modifier.background(colors.surfaceContainer.copy(alpha = .94f), CircleShape) else Modifier
+    val entry = sftp?.transfers?.rows?.get(book.bookId)
+    if (entry != null && (entry.step != TransferStep.COMPLETE || shown == LibraryTransfer.DOWNLOADED)) {
+        TransferBadge(entry, modifier.then(plate)) { sftp?.transfers?.focus = book.bookId }
+        return
+    }
     if (shown == LibraryTransfer.DOWNLOADED) {
         val animate = demo != null && transfer != shown && !reduceMotion
         val scale = remember(book.bookId, animate) { Animatable(if (animate) .55f else 1f) }
@@ -133,8 +137,6 @@ internal fun LibraryTransferControl(
                     modifier = Modifier.size(32.dp).testTag("DemoRing_" + book.bookId),
                     color = colors.primary, strokeWidth = 2.dp,
                 )
-            } else if (fraction != null) {
-                CircularProgressIndicator(progress = { fraction }, modifier = Modifier.size(32.dp), strokeWidth = 2.dp)
             } else if (downloading || pulse) {
                 if (reduceMotion) {
                     CircularProgressIndicator(progress = { 1f }, modifier = Modifier.size(32.dp), strokeWidth = 2.dp)

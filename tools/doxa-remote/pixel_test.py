@@ -83,7 +83,7 @@ def test(phone):
         result = sh(f"am instrument --user 11 -w {args} -e class io.github.fpqc.doxa.CloudStageFourTest "
                     f"{app}.test/androidx.test.runner.AndroidJUnitRunner",timeout=240)
         print(result[:1800])
-        assert "OK (1 test)" in result
+        assert "OK (3 tests)" in result
     finally:
         if token:
             sh(f"run-as {app} --user 11 rm -f cache/stage4-{token}.key")

@@ -62,7 +62,7 @@ internal class CloudLibraryDemo(private val scope: CoroutineScope) {
         val ring = Animatable(0f)
         rings[id] = ring
         scope.launch {
-            ring.animateTo(1f, tween(2200, easing = LinearEasing))
+            ring.animateTo(1f, tween(TRANSFER_SWEEP_MS, easing = LinearEasing))
             // A reset or a new take invalidates any pending completion.
             if (rings[id] === ring) {
                 states[id] = LibraryTransfer.DOWNLOADED

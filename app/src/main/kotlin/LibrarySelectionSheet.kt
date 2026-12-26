@@ -146,7 +146,7 @@ internal fun LibrarySelectionSheet(
                 action == LibraryTransfer.DOWNLOADED && onRemoveDownloads != null -> onRemoveDownloads(group)
                 sftp != null && action != LibraryTransfer.DOWNLOADED -> {
                     sftp.request(group)
-                    if (sftp.busy) onTransferred()
+                    onTransferred()
                 }
                 else -> notice()
             }

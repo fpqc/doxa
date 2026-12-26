@@ -76,7 +76,7 @@ internal class LibrarySftp(
     var busy by mutableStateOf(false)
         private set
     var message by mutableStateOf<String?>(null)
-    val progress = mutableStateMapOf<String, Float>()
+    val transfers = TransferDisplay(scope)
 
     val client = PrimaryLibrary(context, store, scope, this, remote, open)
 
@@ -150,7 +150,7 @@ internal class LibrarySftp(
         return state.libraryId != null && items.isNotEmpty() && items.all { item ->
             val book = state.books[item.bookId]
             book != null && !item.isOpdsStream() && item.sourceFolderUri == null &&
-                (!item.isAvailable || (item.getUri()?.scheme == "file" && state.verified[item.bookId] == book.id))
+                (!item.isAvailable || (item.getUri()?.scheme in setOf("file","content") && state.verified[item.bookId] == book.id))
         }
     }
 }

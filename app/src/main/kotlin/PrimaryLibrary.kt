@@ -79,6 +79,7 @@ internal class PrimaryLibrary(
     private val lock=Mutex()
 
     private val requestedOpen=java.util.concurrent.ConcurrentHashMap.newKeySet<String>()
+    private val transfers get() = ui.transfers
     private var task:Job?=null
     var status by mutableStateOf<TransferStatus?>(null)
     var removal by mutableStateOf<RemovalPrompt?>(null)
@@ -126,6 +127,11 @@ internal class PrimaryLibrary(
 
     private val validLocal=java.util.concurrent.ConcurrentHashMap.newKeySet<String>()
     private val loaded=scope.async(Dispatchers.IO) {
+        for (pending in manager.queue.snapshot().filter { it.libraryId == library }) {
+            val row = store.getFileByBookId(pending.localId)
+            transfers.rows.putIfAbsent(pending.localId, TransferView(pending.localId,
+                row?.cardTitle() ?: "Book", pending.work == Work.UPLOAD, TransferStep.WAITING, "Sign in to resume"))
+        }
         val saved=library?.let { prefs.getString(pref("index"),null) }
         if(saved!=null) runCatching {
             val cached=Json.decodeFromString<Inventory>(saved)
@@ -315,6 +321,7 @@ internal class PrimaryLibrary(
                     publishPending()
                     status=null
                 } catch(e:CancellationException) {
+                    transfers.stop("Cancelled · ready to resume")
                     status=TransferStatus(title,"Cancelled")
                     throw e
                 } catch(e:Exception) {
@@ -326,13 +333,17 @@ internal class PrimaryLibrary(
                         else -> "Library conflict · review before retrying"
                     }
                     status=(status ?: TransferStatus(title,"")).copy(phase=reason)
-                    ui.message=reason
+                    if (transfers.active == null) ui.message = reason
+                    else if (reason == "Uploaded · verification pending") {
+                        transfers.stop("Verification pending")
+                        ui.message = reason
+                    } else transfers.stop(reason, failed = true)
                 } finally {
                     // Never carry a write from a failed or cancelled action into Verify library.
                     toPublish=null
                     working=false
                     task=null
-                    ui.progress.clear()
+                    transfers.stop("Waiting to resume")
                 }
             }
         }
@@ -421,7 +432,19 @@ internal class PrimaryLibrary(
     }
 
     fun cancel() { task?.cancel() }
-    fun forget() { extractionPrompt=null;diagnostics=null;recovery=null;checkDamage=false;toPublish=null;catalogMessage=null;validLocal.clear();reading.offer=null;reading.reviewing=null;reading.conflicts=emptyList();index=null;hidden=emptySet();ui.catalog.value=SftpCatalog();status=null;batch=emptyList() }
+
+    fun retryTransfer(id: String) {
+        if (working) return
+        if (manager.provider == null) { ui.setup = true; return }
+        scope.launch {
+            val row = store.getFileByBookId(id) ?: ui.catalog.value.books[id]?.row(id)
+            if (row == null) { transfers.rows.remove(id); return@launch }
+            if (row.isAvailable && record(id) != null && remote.state.mode == Mode.SFTP)
+                verifyPrompt = row
+            else request(listOf(row))
+        }
+    }
+    fun forget() { transfers.rows.clear();transfers.focus=null;extractionPrompt=null;diagnostics=null;recovery=null;checkDamage=false;toPublish=null;catalogMessage=null;validLocal.clear();reading.offer=null;reading.reviewing=null;reading.conflicts=emptyList();index=null;hidden=emptySet();ui.catalog.value=SftpCatalog();status=null;batch=emptyList() }
     fun refresh(force:Boolean=false,inspectDamage:Boolean=false) {
         if(manager.provider==null) { ui.setup=true;return }
         launch("Cloud Library") {
@@ -471,7 +494,7 @@ internal class PrimaryLibrary(
         val now=android.os.SystemClock.elapsedRealtime()
         if(count==total || now-last>=100) {
             status=TransferStatus(title,phase,count,total)
-            ui.progress.keys.toList().firstOrNull()?.let { ui.progress[it]=(count.toFloat()/total).coerceIn(0f,1f) }
+            transfers.report(TransferStatus(title,phase,count,total))
             last=now
         }
     }
@@ -504,9 +527,11 @@ internal class PrimaryLibrary(
         if(library==null) { ui.setup=true;return }
         val id=library!!
         if(read) requestedOpen.addAll(items.map { it.bookId })
+        items.forEach(transfers::queue)
         launch(items.first().displayName) {
             require(library==id)
             for(row in items) {
+                transfers.start(row.bookId, row.cardTitle(), if(row.isAvailable) Work.UPLOAD else Work.DOWNLOAD)
                 require(!row.isOpdsStream() && row.sourceFolderUri==null)
                 if(record(row.bookId)?.format=="UNKNOWN") throw SetupFailure("Unavailable metadata. Add a matching local copy and rebuild the catalog to identify its format.")
                 val k=record(row.bookId)?.scope
@@ -516,6 +541,8 @@ internal class PrimaryLibrary(
                     manager.queue.enqueue(Pending(id,hash,k?.generationId ?: AnnotationIds.next(),row.bookId,
                         if(row.isAvailable) Work.UPLOAD else Work.DOWNLOAD))
                 }
+                if (manager.provider == null) transfers.stop("Sign in to resume")
+                else transfers.queued(row)
             }
             if(manager.provider==null) { ui.setup=true;throw SetupFailure("Sign in to resume.") }
             drain(if(manual) items.first().bookId else null)
@@ -552,6 +579,7 @@ internal class PrimaryLibrary(
             var op=work.operationId
             var receipt=pref("receipt/$op")
             val local=store.getFileByBookId(work.localId)
+            transfers.start(work.localId, local?.cardTitle() ?: ui.catalog.value.books[work.localId]?.name ?: "Book", work.work)
             if(work.uncertain) {
                 var restage=true
                 prefs.getString(receipt,null)?.let {
@@ -579,6 +607,8 @@ internal class PrimaryLibrary(
                 // Do not silently attach an old retry to another generation.
                 q.start(id,op) ?: return
                 q.finish(op,true)
+                transfers.stop("Deleted remotely")
+                transfers.rows.remove(work.localId)
                 ui.message="Deleted on another device. Local copy and reading data kept for review."
                 continue
             }
@@ -586,12 +616,12 @@ internal class PrimaryLibrary(
             val uploading=work.work==Work.UPLOAD
             if(uploading && book==null && enabled("wifi") && !wifi()) {
                 status=TransferStatus(title,"Waiting for Wi-Fi")
-                ui.message="Waiting for Wi-Fi"
+                transfers.stop("Waiting for Wi-Fi")
                 continue
             }
             val active=q.start(id,op) ?: return
             check(active.operationId==op)
-            ui.progress[work.localId]=0f
+            last=0L
             var done=false
             try {
                 val job=currentCoroutineContext().job
@@ -627,8 +657,9 @@ internal class PrimaryLibrary(
                     check(prefs.edit().putString(pref("id/"+key(actual)),row.bookId).remove(receipt).commit())
                     display(index!!)
                     if(provider.state.mode==Mode.SFTP && manual!=work.localId && (!enabled("verify") || !wifi()))
-                        { ui.message="Uploaded · verification pending";continue }
+                        { transfers.stop("Verification pending"); ui.message="Uploaded · verification pending";continue }
                     status=TransferStatus(title,"Verifying",0,len)
+                    transfers.report(TransferStatus(title,"Verifying",0,len))
                     provider.verify(actual) {
                         job.ensureActive()
                         if(provider.state.mode==Mode.SFTP && manual!=work.localId && !wifi()) throw SetupFailure("Uploaded · verification pending")
@@ -683,7 +714,7 @@ internal class PrimaryLibrary(
                 throw e
             } finally {
                 q.finish(op,done)
-                ui.progress.remove(work.localId)
+                if (done) transfers.complete(work.localId)
             }
         }
     }
@@ -744,25 +775,47 @@ internal class PrimaryLibrary(
             }
         }
     }
-    private suspend fun localCopy(row:RecentFileItem,r:EntryRecord):File? {
-        val db=store.getFileByBookId(row.bookId)
-        if(!row.isAvailable) { check(db?.isAvailable!=true);return null }
-        check(db?.uriString==row.uriString && db?.sourceFolderUri==null && row.getUri()?.scheme=="file")
-        val path=File(requireNotNull(row.getUri()?.path))
-        val dir=File(context.filesDir,"books").canonicalFile
-        if(path.parentFile!=dir || path.canonicalFile!=path || !path.isFile)
-            throw SetupFailure("Original kept. Only downloads managed by Doxa can be removed.")
-        check(hash(row)==(r.scope.bookHash to r.length))
-        return path
+    // Membership says nothing about ownership of the source file. Only unlink direct,
+    // regular children of the private books directory. Never unlink an external URI.
+    private data class LocalCopy(val managed: File?)
+    private suspend fun localCopy(row: RecentFileItem, r: EntryRecord): LocalCopy? {
+        val db = store.getFileByBookId(row.bookId)
+        if (!row.isAvailable) { check(db?.isAvailable != true); return null }
+        check(db != null && db.isAvailable && db.uriString == row.uriString && db.sourceFolderUri == null)
+        val uri = requireNotNull(row.getUri())
+        val managed = when (uri.scheme) {
+            "content" -> null
+            "file" -> {
+                val path = File(requireNotNull(uri.path))
+                val dir = File(context.filesDir, "books")
+                check(path.isAbsolute && path.isFile && uri.authority.isNullOrEmpty())
+                when {
+                    path.parentFile?.canonicalFile != dir.canonicalFile -> null
+                    dir.canonicalFile != File(context.filesDir.canonicalFile,"books") ||
+                        path.canonicalFile != File(dir.canonicalFile,path.name) ->
+                        throw SetupFailure("Original kept. Check the local file path.")
+                    else -> path.canonicalFile
+                }
+            }
+            else -> throw SetupFailure("Original kept. Unsupported local source.")
+        }
+        if (hash(row) != (r.scope.bookHash to r.length))
+            throw IntegrityFailure("Local file changed")
+        return LocalCopy(managed)
     }
-    private suspend fun detach(row:RecentFileItem,file:File) {
-        val uri=requireNotNull(row.uriString)
-        check(store.detachDownload(row.bookId,uri))
-        if(!file.delete()) {
-            store.restoreDownload(row.bookId,uri)
+
+    private suspend fun detach(row: RecentFileItem, copy: LocalCopy) = withContext(NonCancellable) {
+        val uri = requireNotNull(row.uriString)
+        check(store.detachDownload(row.bookId, uri))
+        if (copy.managed != null && !copy.managed.delete()) {
+            check(store.restoreDownload(row.bookId, uri))
             throw IOException()
         }
-        record(row.bookId)?.let { prefs.edit().remove(verifiedKey(it)).apply() }
+        transfers.rows.remove(row.bookId)
+        record(row.bookId)?.let {
+            validLocal.remove(verifiedKey(it))
+            prefs.edit().remove(verifiedKey(it)).apply()
+        }
         display(index!!)
     }
     fun confirm(prompt:RemovalPrompt) {
@@ -773,6 +826,8 @@ internal class PrimaryLibrary(
             val r=requireNotNull(record(row.bookId))
             require(r.scope.generationId==prompt.plan.scope["generationId"]?.jsonPrimitive?.content)
             val file=localCopy(row,r)
+            if (file != null && file.managed == null)
+                throw SetupFailure("Remove download first. The original outside Doxa will be kept.")
             val result=remote.removeConfirmed(prompt.plan,prompt.plan.digest)
             check(result in setOf("complete","removalPending"))
             if(file!=null) detach(row,file)

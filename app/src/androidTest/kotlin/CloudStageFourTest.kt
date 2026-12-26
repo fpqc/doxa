@@ -56,6 +56,66 @@ private class FixtureContext(base:Context) : android.content.ContextWrapper(base
 class CloudStageFourTest {
     @get:Rule val compose = createComposeRule()
 
+    @Test fun instantDownloadStillSweepsBeforeTheCheck() {
+        val complete = TransferView("fast","Fast",false,TransferStep.COMPLETE,"Verified",1f)
+        var reduced = false
+        compose.mainClock.autoAdvance = false
+        try {
+            compose.setContent {
+                reduced = io.github.fpqc.doxa.shared.ui.rememberReaderMotionPolicy().reduceMotion
+                MaterialTheme { TransferBadge(complete, Modifier) {} }
+            }
+            val ring = compose.onNodeWithTag("TransferRing_fast", useUnmergedTree = true)
+            compose.mainClock.advanceTimeBy(1100)
+            if (!reduced) {
+                val progress = ring.fetchSemanticsNode().config[androidx.compose.ui.semantics.SemanticsProperties.ProgressBarRangeInfo]
+                check(progress.current in 0.40f..0.55f) { progress.current }
+            }
+            compose.mainClock.advanceTimeBy(1450)
+            ring.assertDoesNotExist()
+        } finally {
+            compose.mainClock.autoAdvance = true
+        }
+    }
+
+    @Test fun transferSheet() {
+        val app = InstrumentationRegistry.getInstrumentation().targetContext
+        val context = FixtureContext(app)
+        val scope = CoroutineScope(SupervisorJob() + Dispatchers.Main)
+        val db = Room.inMemoryDatabaseBuilder(context, AppDatabase::class.java).build()
+        try {
+            val ui = LibrarySftp(context, RecentFilesRepository(context, db), scope) {}
+            val item = RecentFileItem("upload", null, FileType.TXT, "Novel", 1)
+            val transfers = ui.transfers
+            compose.setContent {
+                MaterialTheme {
+                    CompositionLocalProvider(LocalSftp provides ui) {
+                        Column {
+                            CloudLibraryButton()
+                            LibraryTransferControl(item, false)
+                        }
+                    }
+                }
+            }
+            compose.runOnIdle {
+                transfers.start("upload", "Novel", Work.UPLOAD)
+                transfers.report(TransferStatus("Novel", "Uploading", 51, 100))
+                transfers.rows["queued"] = TransferView("queued", "Waiting book", false)
+            }
+            compose.onNodeWithTag("TransferRing_upload", useUnmergedTree = true).assertExists()
+            compose.onNodeWithTag("Transfer_upload").performClick()
+            compose.onNodeWithText("Transfers").assertIsDisplayed()
+            compose.onNodeWithText("Waiting to download").assertIsDisplayed()
+            compose.onNodeWithContentDescription("Cancel transfer").assertExists()
+            compose.onNodeWithText("Cloud Library settings").performClick()
+            compose.onNodeWithText("SFTP").assertExists()
+        } finally {
+            scope.cancel()
+            db.close()
+            context.close()
+        }
+    }
+
     @Test fun libraryDetails() {
         val args = InstrumentationRegistry.getArguments()
         Assume.assumeTrue(args.containsKey("fixturePort"))
@@ -235,8 +295,19 @@ class CloudStageFourTest {
                 awaitAction { id in ui.catalog.value.downloadedIds() }
                 check(client.index!!.books.size == 2)
                 client.remove(listOf(local),false)
-                completed("Original kept")
-                check(source.readText()=="Stage four original")
+                awaitAction { id !in ui.catalog.value.downloadedIds() }
+                val detached = requireNotNull(runBlocking { store.getFileByBookId(id) })
+                check(!detached.isAvailable && detached.uriString == null)
+                check(source.readText() == "Stage four original")
+                client.request(listOf(detached))
+                awaitAction { id in ui.catalog.value.downloadedIds() }
+                val restored = requireNotNull(runBlocking { store.getFileByBookId(id) })
+                val managed = File(requireNotNull(android.net.Uri.parse(restored.uriString!!).path))
+                check(managed.parentFile == File(context.filesDir,"books"))
+                check(managed.readBytes().contentEquals(source.readBytes()))
+                client.remove(listOf(restored), false)
+                awaitAction { id !in ui.catalog.value.downloadedIds() }
+                check(!managed.exists() && source.readText() == "Stage four original")
                 repeat(2) { attempt ->
                     swipeToAction("Permanently delete")
                     awaitAction { client.removal != null }

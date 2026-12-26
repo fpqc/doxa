@@ -76,7 +76,7 @@ internal fun CloudOptions(client:PrimaryLibrary) {
             Text(" "+(client.ui.catalog.value.books[note.id]?.name ?: "Note"))
         }
     }
-    TransferLine(client)
+    if (client.ui.transfers.active == null) TransferLine(client)
 }
 
 @Composable

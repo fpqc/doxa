@@ -72,20 +72,43 @@ internal fun CloudLibraryButton() {
     val connected = service?.connected == true
     val focus = androidx.compose.ui.platform.LocalFocusManager.current
     var show by rememberSaveable { mutableStateOf(false) }
+    val transfers = service?.transfers
+    val demo = LocalCloudLibraryDemo.current?.enabled == true
+    val pending = !demo && transfers != null && transfers.rows.isNotEmpty()
+    var showTransfers by remember { mutableStateOf(false) }
+    fun dismiss() {
+        transfers?.focus = null
+        showTransfers = false
+        show = false
+    }
     IconButton(onClick = {
         focus.clearFocus()
+        showTransfers = pending
         show = true
     }) {
+        if (pending && transfers?.active != null) {
+            if (io.github.fpqc.doxa.shared.ui.rememberReaderMotionPolicy().reduceMotion)
+                CircularProgressIndicator(progress = { 1f }, modifier = Modifier.size(34.dp), strokeWidth = 2.dp)
+            else CircularProgressIndicator(Modifier.size(34.dp), strokeWidth = 2.dp)
+        } else if (pending) {
+            Badge(Modifier.offset(x = 11.dp, y = (-10).dp), containerColor = MaterialTheme.colorScheme.primary)
+        }
         if (connected) Icon(Icons.Default.Cloud, stringResource(R.string.cloud_library_connected),
             tint = MaterialTheme.colorScheme.primary)
         else Icon(painterResource(R.drawable.cloud_off), stringResource(R.string.cloud_library_disconnected),
             tint = MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = .72f))
     }
-    if (show) ModalBottomSheet(
-        onDismissRequest = { show = false },
+    if (show || transfers?.focus != null) ModalBottomSheet(
+        onDismissRequest = ::dismiss,
         sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true),
     ) {
-        Column(Modifier.verticalScroll(rememberScrollState()).padding(bottom = 16.dp)) {
+        if (service != null && (showTransfers || transfers?.focus != null)) {
+            TransferSheet(service, settings = {
+                transfers?.focus = null
+                showTransfers = false
+                show = true
+            }, dismiss = ::dismiss)
+        } else Column(Modifier.verticalScroll(rememberScrollState()).padding(bottom = 16.dp)) {
             val configured = service?.catalog?.collectAsState()?.value?.destination?.fingerprint != null
             Text(stringResource(if (configured) R.string.cloud_library_title else R.string.cloud_provider_connect),
                 Modifier.padding(horizontal = 20.dp, vertical = 8.dp), style = MaterialTheme.typography.titleLarge)

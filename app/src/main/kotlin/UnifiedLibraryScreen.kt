@@ -493,7 +493,7 @@ fun UnifiedLibraryScreen(
             service.message = "Close the selected books before removing them."
         } else if (!service.busy) {
             service.remove(items, permanent)
-            if (service.busy) viewModel.clearContextualAction()
+            viewModel.clearContextualAction()
         }
     }
     val copyBook = selectedItems.singleOrNull()
@@ -615,7 +615,7 @@ fun UnifiedLibraryScreen(
                     onAddAudiobook = { showAudiobookAddSheet = true },
                     onNewShelf = viewModel::showCreateShelfDialog,
                     canPullToSync = (canPullToSync || sftp?.connected == true) && !cloudLibraryDemo.enabled,
-                    isRefreshing = uiState.isRefreshing || sftp?.busy == true || sftp?.client?.working == true,
+                    isRefreshing = uiState.isRefreshing || sftp?.busy == true,
                     onRefresh = {
                         if (sftp?.connected == true) sftp.client.pullInventory()
                         if (canPullToSync) viewModel.refreshLibrary()
@@ -840,7 +840,6 @@ fun UnifiedLibraryScreen(
                                     books = collectionBooks,
                                     filterStrip = {
                                         sftp?.client?.let { client ->
-                                            TransferLine(client)
                                             if (!sftp.connected) client.index?.let { Text("Offline · Last updated " + java.text.DateFormat.getDateTimeInstance().format(java.util.Date(it.checked))) }
                                         }
                                         LibraryFilterStrip(
