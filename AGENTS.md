@@ -24,6 +24,12 @@ Keep `episteme-upstream` aligned with `upstream/main` by fast-forward only. Make
 
 Ask the user before creating any branch, including temporary branches and branches created with a worktree. Explain the benefit and wait for approval. Keep changes small and independently reviewable. Get explicit approval before publishing rewritten history, force-pushing or deleting remote branches.
 
+## Shared Windows host and WSL
+
+Follow [the WSL build guide](BUILDING-WSL.md) before Android, Gradle or native builds. Keep the Windows checkout authoritative for source, Git, instructions and handoffs. Prefer the Y-drive `Ubuntu-Calibre` instance with agent-specific ext4 build trees refreshed from Windows before every build, including uncommitted inputs and the selected renderer. Run Gradle inside the ext4 tree. Use the portable Windows Android fallback until Linux Android tooling and the requested variant are validated. Report the environment used.
+
+Check host and guest memory and disk first. Coordinate heavy jobs, start with one Gradle worker and in-process Kotlin on this 16 GB host, and keep overrides per invocation. Avoid IDE indexing and persistent language servers. Keep device access on the Windows shared queue.
+
 ## Build progress
 
 For builds and long-running tests, including Gradle and Cargo, show live output in a visible terminal titled `monitor` with a short agent or task label. Reuse one window and log for that agent’s successive runs. Concurrent agents must use separate logs and windows so their output never interleaves. Give parallel jobs within one thread distinct labels.
