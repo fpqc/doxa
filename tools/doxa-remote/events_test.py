@@ -178,7 +178,7 @@ def manifest(action="delete",dead=None):
     stat=call("stat")
     files={}
     for ns in ["objects","sidecars"]:
-        root=t.root/ns/t.h/t.generation
+        root=t.root/ns/(t.h+"."+t.generation) if ns=="objects" else t.root/ns/t.h/t.generation
         for f in root.rglob("*"):
             if f.is_file():
                 b=f.read_bytes()
@@ -239,7 +239,7 @@ def deletion(base):
     assert call("event list",dict(book,generationId=g))["entries"]==[]
     assert invoke(packet("read",dict(t.ref,generationId=g)))[1]==t.data
     # An unlinked live generation and a fork both quarantine this hash.
-    rogue=t.root/"objects"/t.h/v7()
+    rogue=t.root/"objects"/(t.h+"."+v7())
     rogue.mkdir()
     invoke(packet("scan"),True)
     rogue.rmdir()

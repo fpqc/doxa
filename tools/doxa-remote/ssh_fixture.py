@@ -107,13 +107,13 @@ def pixel(base):
             return
     if "--damage" in sys.argv:
         assert t.live().read_bytes()==t.data and not (t.live().parent/"record.json").exists()
-        copies=list((t.root/"objects"/t.h).glob("*/content"))
+        copies=list((t.root/"objects").glob(t.h+".*/content"))
         assert len(copies)==2 and all(f.read_bytes()==t.data for f in copies)
         assert len(list((t.root/"lifecycle"/t.h).glob("*.json")))==1
     elif writable:
         assert not t.live().exists()
         assert len(list((t.root/"lifecycle"/t.h).glob("*.json"))) == 1
-        copies = list((t.root/"objects").glob("*/*/content"))
+        copies = list((t.root/"objects").glob("*/content"))
         assert len(copies)==1 and copies[0].read_bytes()==b"Stage four original"
     else:
         assert snapshot() == before

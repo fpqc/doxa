@@ -26,15 +26,27 @@ fn init(root: &Dir, id: &str) -> Result<()> {
         sync(&root.create("revision")?)?;
         root.put(
             "library.json",
-            &canonical(&json!({"libraryId":id,"schema":3,"encoding":1,"createdAtMillis":now()?})),
+            &canonical(&json!({"libraryId":id,"schema":3,"layout":"bundle1","encoding":1,"createdAtMillis":now()?})),
         )?;
     }
     Ok(())
 }
 fn bind(root: &Dir, id: &str) -> Result<()> {
     let v = root.json("library.json")?;
-    fields(&v, &["libraryId", "encoding", "schema", "createdAtMillis"])?;
-    ensure(v["schema"] == 3 && v["encoding"] == 1, "UNSUPPORTED_SCHEMA")?;
+    fields(
+        &v,
+        &[
+            "libraryId",
+            "encoding",
+            "schema",
+            "createdAtMillis",
+            "layout",
+        ],
+    )?;
+    ensure(
+        v["layout"] == "bundle1" && v["schema"] == 3 && v["encoding"] == 1,
+        "UNSUPPORTED_SCHEMA",
+    )?;
     number(&v["createdAtMillis"])?;
     ensure(v["libraryId"] == id, "WRONG_LIBRARY")?;
     for d in DIRS {
@@ -316,7 +328,7 @@ fn transaction(root: &Dir, id: &str, op: &str, a: &V, finalize: bool, status: bo
         let candidate = stages.sub(op)?;
         verified(&candidate, id, h, g, a)?;
         markers(&j, &candidate)?;
-        let d = objects.sub(h)?.sub(winner)?;
+        let d = objects.sub(&format!("{h}.{winner}"))?;
         let rec = d.json("record.json")?;
         let mut actual = a.clone();
         actual["recordDigest"] = json!(digest(&canonical(&rec)));
@@ -334,7 +346,7 @@ fn transaction(root: &Dir, id: &str, op: &str, a: &V, finalize: bool, status: bo
         return Ok(result);
     }
     let published = if deleting {
-        objects.exists(h)? && objects.sub(h)?.exists(g)?
+        objects.exists(&format!("{h}.{g}"))?
     } else {
         existing.is_some()
     };
@@ -358,7 +370,7 @@ fn transaction(root: &Dir, id: &str, op: &str, a: &V, finalize: bool, status: bo
             "tombstoned"
         }
     } else if published {
-        let d = objects.sub(h)?.sub(g)?;
+        let d = objects.sub(&format!("{h}.{g}"))?;
         verified(&d, id, h, g, a)?;
         if deleting { "aborted" } else { "complete" }
     } else {
@@ -410,7 +422,7 @@ fn transaction(root: &Dir, id: &str, op: &str, a: &V, finalize: bool, status: bo
         ensure(rev == n + 1, "STALE")?;
         unique_intent(&ops, op, n)?;
         if !deleting && published {
-            objects.sub(h)?.sync()?;
+            objects.sync()?;
             stages.sync()?;
         }
         if !deleting && !published {
@@ -442,7 +454,7 @@ fn transaction(root: &Dir, id: &str, op: &str, a: &V, finalize: bool, status: bo
                 && record.get("parentGenerationId").is_none(),
             "BAD_JSON",
         )?;
-        let target = objects.dir(h)?;
+
         d.sync()?;
         stages.sync()?;
         objects.sync()?;
@@ -454,7 +466,7 @@ fn transaction(root: &Dir, id: &str, op: &str, a: &V, finalize: bool, status: bo
         j.sync()?;
         ops.sync()?;
         root.advance(n)?;
-        stages.publish(op, &target, g)?;
+        stages.publish(op, &objects, &format!("{h}.{g}"))?;
     }
     let result = if finalize {
         proof
@@ -496,8 +508,13 @@ fn has_files(d: &Dir, depth: u8) -> Result<bool> {
     }
     Ok(false)
 }
-fn inventory(root: &Dir, id: &str, a: &V) -> Result<V> {
-    fields(a, &["cursor", "revision", "records"])?;
+fn inventory(root: &Dir, id: &str, a: &V, request: &V) -> Result<V> {
+    fields(a, &["cursor", "revision", "records", "stream"])?;
+    let stream = a["stream"] == true;
+    ensure(
+        a.get("stream").is_none() || (stream && a["records"] == true && a.get("cursor").is_none()),
+        "BAD_JSON",
+    )?;
     let records = match a.get("records") {
         None => false,
         Some(V::Bool(v)) => *v,
@@ -512,153 +529,166 @@ fn inventory(root: &Dir, id: &str, a: &V) -> Result<V> {
         ""
     };
     ensure(cursor.len() <= 1024, "LIMIT")?;
+    // Index names once. Keep rows small until their output page is ready.
     let mut keys = std::collections::BTreeMap::new();
-    let mut add = |key: String, v: V| {
+    let mut add = |key: String, v: V| -> Result<()> {
         if key.as_str() > cursor {
             keys.insert(key, v);
-            if keys.len() > 129 {
-                keys.pop_last();
-            }
+            ensure(keys.len() <= 100_000, "LIMIT")?;
         }
+        Ok(())
     };
-    for ns in ["objects", "lifecycle", "staging"] {
-        let dir = root.sub(ns)?;
-        for e in dir.entries()? {
-            let h = e?;
-            let hv = json!(h);
-            if ns == "staging" && uuid(&hv).is_ok() && dir.sub(&h)?.entries()?.next().is_none() {
-                // Publishing an event moves the only file out of this directory.
-                // An empty container is not an abandoned transfer.
-                continue;
-            }
-            if ns == "staging" || sha(&hv).is_err() {
+    let objects = root.sub("objects")?;
+    let mut groups = std::collections::BTreeMap::<String, Vec<String>>::new();
+    for e in objects.entries()? {
+        let name = e?;
+        let (h, g) = name.split_once('.').ok_or(Fault("UNSUPPORTED_SCHEMA"))?;
+        sha(&json!(h))?;
+        uuid(&json!(g))?;
+        groups.entry(h.into()).or_default().push(g.into());
+        ensure(groups.len() <= 100_000, "LIMIT")?;
+    }
+    let life = root.sub("lifecycle")?;
+    for e in life.entries()? {
+        let h = e?;
+        sha(&json!(h))?;
+        groups.entry(h).or_default();
+    }
+    let stages = root.sub("staging")?;
+    for e in stages.entries()? {
+        let op = e?;
+        if uuid(&json!(op)).is_ok() && stages.sub(&op)?.entries()?.next().is_none() {
+            continue;
+        }
+        add(
+            format!("staging/{op}"),
+            json!({"kind":"leftover","entryDigest":digest(op.as_bytes())}),
+        )?;
+    }
+    for (h, gens) in groups {
+        let chain = match lifecycle::chain(root, id, &h) {
+            Ok(c) => c,
+            Err(Fault("CONFLICT")) => {
                 add(
-                    format!("{ns}/{h}"),
-                    json!({"kind":"leftover","entryDigest":digest(h.as_bytes())}),
-                );
+                    format!("conflict/{h}"),
+                    json!({"kind":"conflict","sha256":h}),
+                )?;
                 continue;
             }
-            let sub = dir.sub(&h)?;
-            if records {
-                match lifecycle::chain(root, id, &h).and_then(|c| lifecycle::current(root, &h, &c))
-                {
-                    Err(Fault("CONFLICT")) => {
-                        add(
-                            format!("conflict/{h}"),
-                            json!({"kind":"conflict","sha256":h}),
-                        );
-                        continue;
-                    }
-                    Err(e) => return Err(e),
-                    Ok(_) => {}
+            Err(e) => return Err(e),
+        };
+        if life.exists(&h)? {
+            for e in life.sub(&h)?.entries()? {
+                let name = e?;
+                if name.starts_with(".pending-") {
+                    add(format!("lifecycle/{h}/{name}"), json!({"kind":"leftover"}))?;
                 }
             }
-            for child in sub.entries()? {
-                let g = child?;
-                let key = format!("{ns}/{h}/{g}");
-                if ns == "lifecycle" {
-                    if g.starts_with(".pending-") {
-                        add(key, json!({"kind":"leftover"}));
-                        continue;
-                    }
-                    let t = sub.json(&g)?;
-                    ensure(format!("{}.json", digest(&canonical(&t))) == g, "CONFLICT")?;
-                    let generation = uuid(&t["generationId"])?;
-                    match root.descend(&["sidecars", &h, generation], false) {
-                        Ok(side) if has_files(&side, 0)? => {
-                            add(
-                                format!("sidecars/{h}/{generation}"),
-                                json!({"kind":"leftover","sha256":h,"generationId":generation}),
-                            );
-                        }
-                        Ok(_) | Err(Fault("NOT_FOUND")) => {}
-                        Err(e) => return Err(e),
-                    }
+        }
+        for (g, t) in &chain.retired {
+            let hash = digest(&canonical(t));
+            add(
+                format!("lifecycle/{h}/{hash}.json"),
+                json!({"kind":"lifecycle","sha256":h,"digest":hash}),
+            )?;
+            match root.descend(&["sidecars", &h, g], false) {
+                Ok(side) if has_files(&side, 0)? => add(
+                    format!("sidecars/{h}/{g}"),
+                    json!({"kind":"leftover","sha256":h,"generationId":g}),
+                )?,
+                Ok(_) | Err(Fault("NOT_FOUND")) => {}
+                Err(e) => return Err(e),
+            }
+        }
+        if gens
+            .iter()
+            .filter(|g| !chain.retired.contains_key(*g))
+            .count()
+            > 1
+        {
+            ensure(records, "CONFLICT")?;
+            add(
+                format!("conflict/{h}"),
+                json!({"kind":"conflict","sha256":h}),
+            )?;
+            continue;
+        }
+        for g in gens {
+            let key = format!("objects/{h}.{g}");
+            let obj = objects.sub(&format!("{h}.{g}"))?;
+            if chain.retired.contains_key(&g) {
+                if obj.entries()?.next().is_some() {
+                    add(key, json!({"kind":"leftover","sha256":h,"generationId":g}))?;
+                }
+                continue;
+            }
+            let rec = obj.json("record.json");
+            if let Ok(ref r) = rec {
+                if r.get("predecessorTombstoneDigest") != Some(&chain.head) {
                     add(
-                        key,
-                        json!({"kind":"lifecycle","sha256":h,"digest":digest(&canonical(&t))}),
-                    );
+                        format!("conflict/{h}"),
+                        json!({"kind":"conflict","sha256":h}),
+                    )?;
                     continue;
                 }
-                if uuid(&json!(g)).is_err() {
-                    add(key, json!({"kind":"leftover"}));
-                    continue;
-                }
-                if fence(root, id, &h, &g)?.is_some() {
-                    if sub.sub(&g)?.entries()?.next().is_some() {
-                        add(key, json!({"kind":"leftover","sha256":h,"generationId":g}));
-                    }
-                    continue;
-                }
-                let obj = sub.sub(&g)?;
-                let record = obj
-                    .json("record.json")
-                    .and_then(|r| validate_record(&r, id, &h, &g));
-                let chain = lifecycle::chain(root, id, &h)?;
-                ensure(
-                    lifecycle::current(root, &h, &chain)?.as_deref() == Some(g.as_str()),
-                    "CONFLICT",
-                )?;
-                let kind = if !obj.exists("content")? {
-                    "missingContent"
-                } else {
-                    obj.file("content")?;
-                    match record {
-                        Ok(()) => "object",
-                        Err(Fault("NOT_FOUND")) => "missingRecord",
-                        Err(_) => "malformedRecord",
-                    }
-                };
-                add(key, json!({"kind":kind,"sha256":h,"generationId":g}));
             }
+            let kind = if !obj.exists("content")? {
+                "missingContent"
+            } else {
+                obj.file("content")?;
+                match rec.and_then(|r| validate_record(&r, id, &h, &g)) {
+                    Ok(()) => "object",
+                    Err(Fault("NOT_FOUND")) => "missingRecord",
+                    Err(_) => "malformedRecord",
+                }
+            };
+            add(key, json!({"kind":kind,"sha256":h,"generationId":g}))?;
         }
     }
-    // End the page at the byte budget instead of forcing one extra SSH
-    // command for every remaining record. An oversized first record still
-    // advances the cursor and can be fetched with read.
-    let mut more = keys.len() > 128;
-    if more {
-        keys.pop_last();
-    }
-    if records {
-        let sidecars = root.sub("sidecars")?;
-        let mut remaining = 60000usize;
-        let mut count = 0;
-        for v in keys.values_mut() {
-            if v["kind"] == "object" {
-                let h = sha(&v["sha256"])?;
-                let rec = root
-                    .descend(&["objects", h, uuid(&v["generationId"])?], false)?
-                    .json("record.json")?;
-                let present = sidecars.exists(h)?;
-                v["sidecars"] = json!(present);
-                v["record"] = rec;
-            }
-            let cost = canonical(v).len() + 1;
-            if cost > remaining {
-                if count == 0 {
-                    v.as_object_mut().ok_or(Fault("BAD_JSON"))?.remove("record");
-                    count = 1;
-                }
-                break;
-            }
-            remaining -= cost;
-            count += 1;
+    let sidecars = root.sub("sidecars")?;
+    let mut page = Vec::new();
+    let mut last = String::new();
+    let mut bytes = 0;
+    let mut sent = 0usize;
+    for (key, mut row) in keys {
+        if records && row["kind"] == "object" {
+            let h = sha(&row["sha256"])?;
+            let g = uuid(&row["generationId"])?;
+            let rec = objects.sub(&format!("{h}.{g}"))?.json("record.json")?;
+            let present = sidecars.exists(h)?;
+            row["sidecars"] = json!(present);
+            row["record"] = rec;
         }
-        while keys.len() > count {
-            keys.pop_last();
-            more = true;
+        let mut cost = canonical(&row).len() + 1;
+        if cost > 60000 {
+            row.as_object_mut()
+                .ok_or(Fault("BAD_JSON"))?
+                .remove("record");
+            cost = canonical(&row).len() + 1;
         }
+        if page.len() == 128 || bytes + cost > 60000 {
+            ensure(root.revision()? == rev, "STALE")?;
+            let part = json!({"entries":page,"cursor":last,"final":false,"revision":rev});
+            if !stream {
+                return Ok(part);
+            }
+            let frame =
+                canonical(&json!({"protocol":"1.0","requestId":request,"ok":true,"result":part}));
+            sent += frame.len();
+            ensure(frame.len() <= MAX && sent <= 64 * 1024 * 1024, "LIMIT")?;
+            use std::io::Write;
+            let mut out = io::stdout().lock();
+            out.write_all(&(frame.len() as u32).to_be_bytes())?;
+            out.write_all(&frame)?;
+            page.clear();
+            bytes = 0;
+        }
+        last = key;
+        page.push(row);
+        bytes += cost;
     }
-    let next = if more {
-        keys.last_key_value().map(|(k, _)| k)
-    } else {
-        None
-    };
     ensure(root.revision()? == rev, "STALE")?;
-    Ok(
-        json!({"entries":keys.values().collect::<Vec<_>>(),"cursor":next,"final":!more,"revision":rev}),
-    )
+    Ok(json!({"entries":page,"cursor":null,"final":true,"revision":rev}))
 }
 pub fn run(q: &V, r: &mut impl Read, readonly: bool) -> Result<(V, Option<File>)> {
     let cmd = string(&q["command"])?;
@@ -773,7 +803,7 @@ pub fn run(q: &V, r: &mut impl Read, readonly: bool) -> Result<(V, Option<File>)
             };
             transaction(&root, id, op, &a["scope"], finalize, cmd == "status")?
         }
-        "list" | "scan" => inventory(&root, id, a)?,
+        "list" | "scan" => inventory(&root, id, a, &q["requestId"])?,
         "hash" if a["kind"] == "membership" => {
             fields(a, &["kind", "sha256", "generationId"])?;
             lifecycle::membership(&root, id, sha(&a["sha256"])?, uuid(&a["generationId"])?)?
@@ -805,7 +835,7 @@ pub fn run(q: &V, r: &mut impl Read, readonly: bool) -> Result<(V, Option<File>)
                         lifecycle::current(&root, h, &c)?.as_deref() == Some(g),
                         "CONFLICT",
                     )?;
-                    root.descend(&["objects", h, g], false)?
+                    root.descend(&["objects", &format!("{h}.{g}")], false)?
                 };
                 d.file(k)?
             };

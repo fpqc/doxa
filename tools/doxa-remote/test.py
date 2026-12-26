@@ -65,7 +65,7 @@ def setup(path):
 
 
 def live():
-    return root / "objects" / h / generation / "content"
+    return root / "objects" / (h+"."+generation) / "content"
 
 
 def check():
@@ -118,7 +118,7 @@ def basic(base):
     for command in ("commit", "status", "commit"):
         result = call(command, dict(scope=other_scope), operationId=duplicate)
         assert result["state"] == "duplicate" and result["existingGenerationId"] == generation
-    assert not (root/"objects"/h/candidate).exists()
+    assert not (root/"objects"/(h+"."+candidate)).exists()
     assert call("stat")["revision"] == 2
     # Equal size does not establish equality. The helper must never repair a
     # damaged original by overwriting it with another upload.
@@ -142,6 +142,15 @@ def basic(base):
     assert last["final"] and len(entries) == 1 + len(expected)
     assert {e["entryDigest"] for e in entries if e["kind"]=="leftover"} == expected
     invoke(packet("scan", dict(page, revision=0)), True)
+    reply=sp.run(exe,input=packet("scan",dict(records=True,stream=True)),capture_output=True,check=True).stdout
+    frames=[]
+    while reply:
+        n,=struct.unpack(">I",reply[:4])
+        assert 0<n<=65536
+        frames.append(json.loads(reply[4:4+n])["result"])
+        reply=reply[4+n:]
+    assert [x["final"] for x in frames]==[False,True]
+    assert sum(len(x["entries"]) for x in frames)==len(entries)
     assert sha(live().read_bytes()) == h
     print("basic OK", exe, flush=True)
 

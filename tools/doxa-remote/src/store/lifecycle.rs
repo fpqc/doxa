@@ -72,18 +72,19 @@ pub(super) fn chain(root: &Dir, id: &str, h: &str) -> Result<Chain> {
 }
 pub(super) fn current(root: &Dir, h: &str, c: &Chain) -> Result<Option<String>> {
     let objects = root.sub("objects")?;
-    if !objects.exists(h)? {
-        return Ok(None);
-    }
-    let parent = objects.sub(h)?;
+    let prefix = format!("{h}.");
     let mut active = None;
-    for k in parent.entries()? {
-        let g = k?;
+    for k in objects.entries()? {
+        let key = k?;
+        let Some(g) = key.strip_prefix(&prefix) else {
+            continue;
+        };
+        let g = g.to_owned();
         if c.retired.contains_key(&g) {
             continue;
         }
         uuid(&json!(g))?;
-        let d = parent.sub(&g)?;
+        let d = objects.sub(&key)?;
         if let Ok(rec) = d.json("record.json") {
             ensure(
                 rec.get("predecessorTombstoneDigest") == Some(&c.head),
@@ -98,7 +99,7 @@ pub(super) fn live(root: &Dir, id: &str, h: &str, g: &str) -> Result<V> {
     let c = chain(root, id, h)?;
     ensure(!c.retired.contains_key(g), "TOMBSTONED")?;
     ensure(current(root, h, &c)?.as_deref() == Some(g), "CONFLICT")?;
-    let d = root.descend(&["objects", h, g], false)?;
+    let d = root.descend(&["objects", &format!("{h}.{g}")], false)?;
     let rec = d.json("record.json")?;
     validate_record(&rec, id, h, g)?;
     ensure(
@@ -116,7 +117,7 @@ pub(super) fn membership(root: &Dir, id: &str, h: &str, g: &str) -> Result<V> {
         current(root, h, &c)?.as_deref() == Some(g) && !c.retired.contains_key(g),
         "CONFLICT",
     )?;
-    let d = root.descend(&["objects", h, g], false)?;
+    let d = root.descend(&["objects", &format!("{h}.{g}")], false)?;
     ensure(
         d.json("record.json")
             .and_then(|r| validate_record(&r, id, h, g))
@@ -213,7 +214,12 @@ fn walk(d: &Dir, path: &str, out: &mut BTreeMap<String, V>) -> Result<()> {
 fn inventory(root: &Dir, h: &str, g: &str) -> Result<BTreeMap<String, V>> {
     let mut map = BTreeMap::new();
     for ns in ["objects", "sidecars"] {
-        match root.descend(&[ns, h, g], false) {
+        let dir = if ns == "objects" {
+            root.descend(&[ns, &format!("{h}.{g}")], false)
+        } else {
+            root.descend(&[ns, h, g], false)
+        };
+        match dir {
             Ok(d) => walk(&d, ns, &mut map)?,
             Err(Fault("NOT_FOUND")) => {}
             Err(e) => return Err(e),
@@ -225,7 +231,12 @@ fn remove(root: &Dir, h: &str, g: &str, paths: &BTreeMap<String, V>) -> Result<(
     for (path, v) in paths {
         let mut p: Vec<_> = path.split('/').collect();
         let file = p.pop().ok_or(Fault("BAD_JSON"))?;
-        p.splice(1..1, [h, g]);
+        let key = format!("{h}.{g}");
+        if p[0] == "objects" {
+            p.insert(1, &key);
+        } else {
+            p.splice(1..1, [h, g]);
+        }
         let d = root.descend(&p, false)?;
         check_file(&d.file(file)?, sha(&v["sha256"])?, number(&v["length"])?)?;
         d.unlink_confirmed(file)?;
