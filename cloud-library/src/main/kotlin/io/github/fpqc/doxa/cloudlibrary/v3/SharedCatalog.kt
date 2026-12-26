@@ -14,7 +14,7 @@ internal val catalogSlots = listOf("current", "alternate")
 @Serializable
 data class CatalogView(val metadata: JsonObject, val hidden: Boolean)
 
-enum class Discovery { LOCAL, SHARED, SCAN }
+enum class Discovery { LOCAL, SHARED, SCAN, REPAIRED }
 enum class Publication { PUBLISHED, LOCAL_ONLY, UNCONFIRMED }
 data class DiscoveryResult(val inventory: Inventory, val source: Discovery)
 
@@ -42,6 +42,13 @@ fun RemoteProvider.discover(previous: Inventory? = null, rebuild: Boolean = fals
         return DiscoveryResult(snapshot, Discovery.SHARED)
     }
     checkpoint()
+    if (!rebuild && !inspectDamage && previous!=null && this is SftpProvider) {
+        val repaired=try { repair(previous,rev,checkpoint) }
+        catch (cancel:CancellationException) { throw cancel }
+        catch (_:Exception) { null }
+        if (repaired!=null) return DiscoveryResult(repaired,Discovery.REPAIRED)
+        check(cleanRevision()==rev)
+    }
     val scan = inventory(inspectDamage=inspectDamage,hints=previous)
     check(scan.revision == rev)
     val views = linkedMapOf<String,CatalogView>()

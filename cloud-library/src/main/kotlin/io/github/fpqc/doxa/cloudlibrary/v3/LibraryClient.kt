@@ -72,6 +72,8 @@ internal fun RemoteProvider.readSmall(args:JsonObject,cap:Int):ByteArray {
 
 internal fun RemoteProvider.pages(cmd:Command,rev:Long,args:JsonObject=buildJsonObject {},
                                   accept:(JsonObject)->Unit) {
+    if (this is ShellProvider && cmd==Command.SCAN && args["records"]==JsonPrimitive(true))
+        return streamScan(rev,accept)
     var cursor:String?=null
     val seen=hashSetOf<String>()
     do {

@@ -72,8 +72,8 @@ object MeasureV3 {
             val content="test-$i".encodeToByteArray()
             val k=BookGeneration(id,content.sha(),Uuid.generateV7().toString())
             val obj="/test/objects/"+k.bookHash
-            val base=obj+"/"+k.generationId
-            host.mkdir(obj);host.mkdir(base)
+            val base=obj+"."+k.generationId
+            host.mkdir(base)
             val record=EntryRecord.create(k,content.size.toLong(),"book$i.epub","EPUB",
                 buildJsonObject { put("title","Book $i") },time)
             host.put("$base/record.json",record.data.canonical().inputStream())

@@ -110,7 +110,7 @@ class OpenSshIntegration {
             intent = it
             check(root.resolve("staging/$op/content").hash() == digest)
         }
-        check(root.resolve("objects/$digest/${key.generationId}/content").hash() == digest)
+        check(root.resolve("objects/$digest.${key.generationId}/content").hash() == digest)
         check(client.request(Command.STATUS,requireNotNull(intent),op).text("recordDigest") == record.digest)
         observed.verify(record)
         check(reads == if (client.state.mode == Mode.SHELL) 0 else 1)
@@ -191,7 +191,7 @@ class OpenSshIntegration {
 
     private fun damage(records: List<EntryRecord>) {
         fun objectFile(n: Int, name: String) = records[n].scope.run {
-            root.resolve("objects/$bookHash/$generationId/$name")
+            root.resolve("objects/$bookHash.$generationId/$name")
         }
         val bad = objectFile(0,"content")
         val deleted = objectFile(1,"record.json")
@@ -241,7 +241,7 @@ class OpenSshIntegration {
             }
         }
         val k=r.scope
-        val dir=root.resolve("objects/$hash/"+k.generationId)
+        val dir=root.resolve("objects/$hash."+k.generationId)
         val record=dir.resolve("record.json")
         val receipt=root.resolve("operations/$op/receipt.json")
         val proof=decode(receipt.readBytes())

@@ -13,6 +13,25 @@ internal interface Host : Closeable {
     val home:String
     fun stat(path:String): Entry?
     fun list(path:String): List<String>
+    fun recent(path:String): List<String> = list(path)
+    fun bundles(paths:List<String>): Map<String,BundleRead> = paths.associateWith { dir ->
+        checkDirectory(dir)
+        val content=stat("$dir/content")
+        require(content==null || content.regular)
+        val record=stat("$dir/record.json")
+        require(record==null || record.regular)
+        BundleRead(content?.size,record!=null,record?.takeIf { it.size in 1L..65536L }?.let {
+            get("$dir/record.json").use { it.bounded(65536) }
+        })
+    }
+    fun unresolved(dirs:List<String>)=dirs.filter { dir ->
+        checkDirectory(dir)
+        stat("$dir/intent.json")!=null && stat("$dir/receipt.json")==null
+    }
+    fun publish(from:String,to:String) {
+        require(stat(to)==null)
+        rename(from,to)
+    }
     fun mkdir(path:String)
     fun chmod(path:String,mode:Int)
     fun put(path:String,body:InputStream,append:Boolean=false)
@@ -44,6 +63,24 @@ internal class JschHost(private val session:Session): Host {
         null
     }
     override fun list(path:String)=channel.ls(path).map { it.filename }.filterNot { it=="."||it==".." }
+    override fun recent(path:String) = channel.ls(path).asSequence()
+        .filter { it.filename!="." && it.filename!=".." }
+        .sortedByDescending { it.attrs.mTime.toUInt() }.map { it.filename }.toList()
+
+    // Keep the subsystem separate from the ordinary JSch channel. Never
+    // reuse a stream after a short read, cancellation or protocol error.
+    private var pipeline:SftpBatch?=null
+    private fun <T> batch(block:(SftpBatch)->T):T {
+        val current=pipeline ?: SftpBatch(session).also { pipeline=it }
+        try { return block(current) } catch (e:Exception) {
+            pipeline=null
+            current.close()
+            throw e
+        }
+    }
+    override fun bundles(paths:List<String>)=batch { it.records(paths) }
+    override fun unresolved(dirs:List<String>)=batch { it.unresolved(dirs) }
+    override fun publish(from:String,to:String)=batch { it.publish(from,to) }
     override fun mkdir(path:String)=channel.mkdir(path)
     override fun chmod(path:String,mode:Int)=channel.chmod(mode,path)
     override fun put(path:String,body:InputStream,append:Boolean){
@@ -142,7 +179,8 @@ internal class Shell(private val host:Host,private val artifact:Artifact,private
         reply.getValue("result").jsonObject
     }
     fun call(command:String,args:JsonObject=JsonObject(emptyMap()),binding:Binding?=null,
-             operation:String?=null,input:InputStream?=null,output:OutputStream?=null):JsonObject {
+             operation:String?=null,input:InputStream?=null,output:OutputStream?=null,
+             page:((JsonObject)->Unit)?=null):JsonObject {
         val id=UUID.randomUUID().toString()
         val body=buildJsonObject {
             put("protocol","1.0"); put("requestId",id); put("command",command); put("args",args)
@@ -157,13 +195,23 @@ internal class Shell(private val host:Host,private val artifact:Artifact,private
         DataOutputStream(buf).apply { writeInt(body.size);write(body) }
         val request=SequenceInputStream(buf.toByteArray().inputStream(),input?:byteArrayOf().inputStream())
         return host.execute(launcher,request){ stream->
+            fun reply():JsonObject {
             val r=stream.frame()
             require(r.text("requestId")==id && r.text("protocol")=="1.0")
             if(r["ok"]!=JsonPrimitive(true)){
                 val reason=r.text("code")
                 throw SetupFailure(if(reason.matches(Regex("[A-Z_]{1,32}"))) reason else "Invalid helper reply")
             }
-            val result=r.getValue("result").jsonObject
+            return r.getValue("result").jsonObject
+            }
+            var result=reply()
+            if(page!=null) {
+                while(true) {
+                    page(result)
+                    if(result["final"]==JsonPrimitive(true)) break
+                    result=reply()
+                }
+            }
             if(output==null) require(stream.read()==-1)
             else {
                 if (args["kind"] == JsonPrimitive("content") && result["sha256"] != args["sha256"])

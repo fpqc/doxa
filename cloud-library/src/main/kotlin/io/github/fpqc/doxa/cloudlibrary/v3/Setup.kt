@@ -47,7 +47,8 @@ internal fun Host.inspect(root:String):String? {
     val meta=decode(get("$root/library.json").use { it.bounded(65536) })
     if(meta.long("schema")!=3L||meta.long("encoding")!=1L)
         throw SetupFailure("Only Doxa library schema 3 is supported.")
-    require(meta.keys==setOf("schema","encoding","libraryId","createdAtMillis")&&meta.long("createdAtMillis")>=0)
+    if(meta["layout"]!=JsonPrimitive("bundle1")) throw SetupFailure("Unsupported pre-release library layout. Select a new empty folder. No files were changed.")
+    require(meta.keys==setOf("schema","encoding","libraryId","createdAtMillis","layout")&&meta.long("createdAtMillis")>=0)
     return meta.text("libraryId").also { require(uuidName.matches(it)) }
 }
 

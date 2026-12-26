@@ -262,7 +262,7 @@ internal class PrimaryLibrary(
                 books[h]=verified
             }
         }
-        accept(data.copy(books=books),result.source==Discovery.SCAN)
+        accept(data.copy(books=books),result.source==Discovery.SCAN || result.source==Discovery.REPAIRED)
     }
 
     // Coalesce a batch into one publication. A failed write cannot revoke local acceptance.

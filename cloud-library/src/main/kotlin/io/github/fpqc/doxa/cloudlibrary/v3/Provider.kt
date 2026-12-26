@@ -28,7 +28,8 @@ internal abstract class BoundProvider(
     abstract fun initialize()
     protected abstract fun exchange(command:Command,args:JsonObject,operation:String?,
                                     input:InputStream?,output:OutputStream?):JsonObject
-    private var closed=false
+    protected var closed=false
+        private set
     @Synchronized final override fun request(command:Command,args:JsonObject,operation:String?,
                                              input:InputStream?,output:OutputStream?):JsonObject {
         check(!closed)
@@ -45,6 +46,30 @@ internal abstract class BoundProvider(
 }
 internal class ShellProvider(host:Host,state:ConnectionState,private val shell:Shell,readOnly:Boolean)
     :BoundProvider(host,state,readOnly){
+    @Synchronized fun streamScan(rev:Long,accept:(JsonObject)->Unit) {
+        check(!closed)
+        var last=""
+        var count=0
+        var bytes=0L
+        val rows=ArrayList<JsonObject>()
+        shell.call("scan",buildJsonObject { put("records",true);put("stream",true) },binding,page={ page ->
+            require(page.long("revision")==rev)
+            val entries=page.getValue("entries").jsonArray
+            count+=entries.size
+            bytes+=page.canonical().size
+            require(entries.size<=128 && count<=100000 && bytes<=64L*1024*1024)
+            val end=page["cursor"]==JsonNull
+            require(page["final"]==JsonPrimitive(end))
+            if (!end) {
+                val cursor=page.text("cursor")
+                require(entries.isNotEmpty() && cursor.length<=1024 && cursor>last)
+                last=cursor
+            }
+            entries.forEach { rows.add(it.jsonObject) }
+        })
+        // Only inspect covers and missing records after the shared scan lock is released.
+        rows.forEach(accept)
+    }
     fun bindIdentity(identity: String) { state = state.copy(rootId = identity) }
     override fun initialize(){
         check(!readOnly)

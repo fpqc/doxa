@@ -142,7 +142,7 @@ class RemoteSetupTest {
                     }, output = out)
                     assertArrayEquals(bytes, out.toByteArray())
                     // Damage a disposable object without changing its size or revision.
-                    val content = books.resolve("objects/${bytes.sha()}/$g/content")
+                    val content = books.resolve("objects/${bytes.sha()}.$g/content")
                     assertArrayEquals(bytes, content.readBytes())
                     content.writeBytes(ByteArray(bytes.size))
                     assertThrows(IntegrityFailure::class.java) {
@@ -353,11 +353,46 @@ class RemoteSetupTest {
         BookGeneration(binding.libraryId,testBytes.sha(),kotlin.uuid.Uuid.generateV7().toString()),
         testBytes.size.toLong(),"fixture.epub","EPUB",buildJsonObject {},1,predecessor=parent)
 
+    @Test fun shortlistRequiresAnUnbrokenJournalAndCannotReplaceRebuild() {
+        val disk=Fixture()
+        val provider=sftp(disk)
+        val initial=provider.discover().inventory
+        val op=id()
+        val book=record()
+        provider.publish(book,op,null,testBytes::inputStream) {}
+        val added=provider.discover(initial)
+        assertEquals(Discovery.REPAIRED,added.source)
+        assertEquals(provider.discover(rebuild=true).inventory.books,added.inventory.books)
+        val dev=id()
+        val event=EventWriter(book.scope,dev,true).draft(EventClock(1800000000000,0),1,"metadata",
+            kotlin.uuid.Uuid.generateV7().toString(),null,buildJsonObject {
+                put("origin","user")
+                putJsonObject("fields") { put("title","Revised") }
+            })!!
+        provider.push(Journal(book.scope),dev,listOf(event)) { _,_-> }
+        for (old in listOf(initial,added.inventory)) {
+            val result=provider.discover(old)
+            assertEquals(Discovery.REPAIRED,result.source)
+            assertEquals("Revised",result.inventory.views.getValue(testBytes.sha()).metadata.text("title"))
+            assertEquals(provider.discover(rebuild=true).inventory.views,result.inventory.views)
+        }
+        assertEquals(Discovery.SCAN,provider.discover(initial,rebuild=true).source)
+        val beforeDelete=provider.discover(rebuild=true).inventory
+        val plan=provider.prepareRemoval(book,dev,null,1800000000001)
+        provider.removeConfirmed(plan,plan.digest)
+        val removed=provider.discover(beforeDelete)
+        assertEquals(Discovery.REPAIRED,removed.source)
+        assertTrue(removed.inventory.books.isEmpty())
+        assertTrue(testBytes.sha() in removed.inventory.retired)
+        disk.remove("/books/operations/$op/receipt.json",false)
+        assertEquals(Discovery.SCAN,provider.discover(initial).source)
+    }
+
     @Test fun lostPublicationCanOnlyBeFinalizedWithEvidence() {
         for (afterRename in listOf(false,true)) {
             val disk = Fixture()
             val first = sftp(object : Host by disk {
-                override fun rename(from: String, to: String) {
+                override fun publish(from: String, to: String) {
                     if (to.startsWith("/books/objects/")) {
                         if (afterRename) disk.rename(from,to)
                         throw IOException("disconnect")
@@ -578,7 +613,7 @@ class RemoteSetupTest {
         val op=id()
         val cached=provider.publish(book,op,null,testBytes::inputStream) {}
         val h=book.scope.bookHash
-        val dir="/books/objects/$h/"+book.scope.generationId
+        val dir="/books/objects/$h."+book.scope.generationId
         disk.remove("$dir/record.json",false)
         val readOnly=object:RemoteProvider by provider { override val readOnly=true }
         val restored=readOnly.discover(cached,true,true).inventory
@@ -647,7 +682,7 @@ class RemoteSetupTest {
                 val plan=phone.prepareRemoval(r,id(),null,4)
                 assertEquals("removalPending",phone.removeConfirmed(plan,plan.digest))
                 check(k.bookHash in peer.inventory().retired && k.bookHash !in peer.inventory().books)
-                check(disk.stat("/books/objects/${k.bookHash}/${k.generationId}/content")!=null)
+                check(disk.stat("/books/objects/${k.bookHash}.${k.generationId}/content")!=null)
                 continue
             }
             val result=runCatching { phone.request(Command.COMMIT,pos,id()) }
@@ -672,7 +707,7 @@ class RemoteSetupTest {
             peer.publish(book,id(),null,testBytes::inputStream) {}
             val plan=peer.prepareRemoval(book,id(),null,5)
             val phone=sftp(object:Host by disk {
-                override fun rename(from:String,to:String) {
+                override fun publish(from:String,to:String) {
                     if(to.startsWith("/books/lifecycle/")) {
                         if(afterFence) disk.rename(from,to)
                         throw IOException("disconnected")
@@ -696,7 +731,7 @@ class RemoteSetupTest {
                 check(peer.request(Command.STAT).long("revision")==3L)
             }
             val k=book.scope
-            assertArrayEquals(testBytes,disk.get("/books/objects/${k.bookHash}/${k.generationId}/content").use { it.readBytes() })
+            assertArrayEquals(testBytes,disk.get("/books/objects/${k.bookHash}.${k.generationId}/content").use { it.readBytes() })
         }
     }
 
