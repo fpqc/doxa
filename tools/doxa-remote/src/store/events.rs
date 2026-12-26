@@ -602,6 +602,7 @@ pub(super) fn list(root: &Dir, id: &str, a: &V) -> Result<V> {
             "generationId",
             "deviceId",
             "afterSequence",
+            "positions",
             "cursor",
             "revision",
         ],
@@ -611,8 +612,39 @@ pub(super) fn list(root: &Dir, id: &str, a: &V) -> Result<V> {
     let dev = a.get("deviceId").map(device).transpose()?.unwrap_or("");
     let rev = root.revision()?;
     let after = a.get("afterSequence").map(number).transpose()?.unwrap_or(0);
-    let (idx, _) = index(root, id, h, g, dev)?;
-    let tag = digest(&canonical(&json!([id, h, g, dev, after, rev])));
+    // A device can have a position without ever creating an annotation.
+    let positions = match a.get("positions") {
+        None => false,
+        Some(V::Bool(v)) => *v,
+        _ => return Err(Fault("BAD_JSON")),
+    };
+    let rows = if positions {
+        lifecycle::live(root, id, h, g)?;
+        let mut rows = Vec::new();
+        match root.descend(&["sidecars", h, g], false) {
+            Ok(book) => {
+                let mut devices = book.entries()?.take(4097).collect::<Result<Vec<_>>>()?;
+                ensure(devices.len() <= 4096, "LIMIT")?;
+                devices.sort();
+                for name in devices {
+                    device(&json!(name))?;
+                    let d = book.sub(&name)?;
+                    if d.exists("position.json")? {
+                        let value = d.json("position.json")?;
+                        let n = position_valid(&value, id, h, g, &name)?;
+                        let bytes = canonical(&value);
+                        rows.push(json!({"deviceId":name,"kind":"position","lastSequence":n,"sha256":digest(&bytes),"length":bytes.len()}));
+                    }
+                }
+            }
+            Err(Fault("NOT_FOUND")) => {}
+            Err(e) => return Err(e),
+        }
+        rows
+    } else {
+        index(root, id, h, g, dev)?.0.entries
+    };
+    let tag = digest(&canonical(&json!([id, h, g, dev, after, rev, positions])));
     let mut offset = 0usize;
     if let Some(v) = a.get("cursor") {
         ensure(a["revision"] == rev, "STALE")?;
@@ -626,7 +658,7 @@ pub(super) fn list(root: &Dir, id: &str, a: &V) -> Result<V> {
     let mut bytes = 0;
     let mut more = false;
     let mut skip = offset;
-    for e in idx.entries {
+    for e in rows {
         if (!dev.is_empty() && e["deviceId"] != dev) || number(&e["lastSequence"])? <= after {
             continue;
         }

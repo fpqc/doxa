@@ -113,6 +113,9 @@ def slots(base):
     assert before==sorted((t.root/"operations").rglob("*"))
     assert call("stat")["revision"]==2
     assert call("event list",book)["entries"]==[]
+    positions=call("event list",dict(book,positions=True))["entries"]
+    assert len(positions)==1 and positions[0]["deviceId"]==dev and positions[0]["lastSequence"]==2
+    assert call("scan",dict(records=True))["entries"][0]["record"]["sha256"]==book["sha256"]
     print("position monotonicity, replay and isolation OK",flush=True)
 
 

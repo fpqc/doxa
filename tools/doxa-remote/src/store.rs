@@ -463,7 +463,12 @@ fn has_files(d: &Dir, depth: u8) -> Result<bool> {
     Ok(false)
 }
 fn inventory(root: &Dir, id: &str, a: &V) -> Result<V> {
-    fields(a, &["cursor", "revision"])?;
+    fields(a, &["cursor", "revision", "records"])?;
+    let records = match a.get("records") {
+        None => false,
+        Some(V::Bool(v)) => *v,
+        _ => return Err(Fault("BAD_JSON")),
+    };
     let rev = root.revision()?;
     ensure(rev % 2 == 0, "BUSY")?;
     let cursor = if let Some(c) = a.get("cursor") {
@@ -500,6 +505,20 @@ fn inventory(root: &Dir, id: &str, a: &V) -> Result<V> {
                 continue;
             }
             let sub = dir.sub(&h)?;
+            if records {
+                match lifecycle::chain(root, id, &h).and_then(|c| lifecycle::current(root, &h, &c))
+                {
+                    Err(Fault("CONFLICT")) => {
+                        add(
+                            format!("conflict/{h}"),
+                            json!({"kind":"conflict","sha256":h}),
+                        );
+                        continue;
+                    }
+                    Err(e) => return Err(e),
+                    Ok(_) => {}
+                }
+            }
             for child in sub.entries()? {
                 let g = child?;
                 let key = format!("{ns}/{h}/{g}");
@@ -557,6 +576,26 @@ fn inventory(root: &Dir, id: &str, a: &V) -> Result<V> {
                     }
                 };
                 add(key, json!({"kind":kind,"sha256":h,"generationId":g}));
+            }
+        }
+    }
+    // Bound the reply independently of record size. Large records use ordinary read.
+    if records {
+        let mut budget =
+            60000usize.saturating_sub(keys.values().map(|v| canonical(v).len() + 1).sum());
+        for v in keys.values_mut() {
+            if v["kind"] == "object" {
+                let rec = root
+                    .descend(
+                        &["objects", sha(&v["sha256"])?, uuid(&v["generationId"])?],
+                        false,
+                    )?
+                    .json("record.json")?;
+                let cost = canonical(&rec).len() + 12;
+                if cost <= budget {
+                    budget -= cost;
+                    v["record"] = rec;
+                }
             }
         }
     }
