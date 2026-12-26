@@ -1,6 +1,8 @@
 package io.github.fpqc.doxa.data
 
 import androidx.room.Room
+import io.github.fpqc.doxa.shared.EpubAnnotationSerializer
+import io.github.fpqc.doxa.shared.EpubBookmark
 import io.github.fpqc.doxa.FileType
 import kotlinx.coroutines.test.runTest
 import org.junit.After
@@ -32,6 +34,51 @@ class ReadingProgressDaoTest {
     @After
     fun tearDown() {
         db.close()
+    }
+
+    @Test
+    fun `populated v42 upgrades and unknown schemas never reset bookmarks`() = runTest {
+        val context = RuntimeEnvironment.getApplication()
+        val name = "bookmark-upgrade-test.db"
+        suspend fun withLibrary(action: suspend (AppDatabase) -> Unit) {
+            val library = AppDatabase.libraryBuilder(context, name).allowMainThreadQueries().build()
+            try {
+                action(library)
+            } finally {
+                library.close()
+            }
+        }
+        val marker = EpubBookmark("outer", "Test", snippet = "Harbor", pageInChapter = null,
+            totalPagesInChapter = null, chapterIndex = 2)
+        val json = EpubAnnotationSerializer.bookmarksToJson(listOf(marker))
+        try {
+            withLibrary { library ->
+                library.recentFileDao().insertOrUpdateFile(book().copy(bookmarks = json, lastChapterIndex = 2))
+                // Schema 43 added only the progress projection.
+                library.openHelper.writableDatabase.apply {
+                    execSQL("DROP TABLE reading_progress")
+                    version = 42
+                }
+            }
+            withLibrary { library ->
+                val row = checkNotNull(library.recentFileDao().getFileByBookId("book-1"))
+                assertEquals(json, row.bookmarks)
+                assertEquals("Harbor", EpubAnnotationSerializer.parseBookmarksJson(row.bookmarks).single().snippet)
+                library.openHelper.writableDatabase.version = 999
+            }
+            val failure = runCatching { withLibrary { it.openHelper.writableDatabase } }.exceptionOrNull()
+            check(failure is IllegalStateException) { "Expected a missing migration, got $failure" }
+            android.database.sqlite.SQLiteDatabase.openDatabase(context.getDatabasePath(name).path,
+                null, android.database.sqlite.SQLiteDatabase.OPEN_READONLY).use { raw ->
+                assertEquals(999, raw.version)
+                raw.rawQuery("SELECT bookmarks FROM recent_files WHERE bookId = 'book-1'", null).use {
+                    check(it.moveToFirst())
+                    assertEquals(json, it.getString(0))
+                }
+            }
+        } finally {
+            context.deleteDatabase(name)
+        }
     }
 
     @Test
