@@ -87,7 +87,7 @@ Doxa Debug (`io.github.fpqc.doxa.debug`) uses a red DEBUG launcher badge and a s
 
 Use Debug for functional checks and debugger sessions. Use **Doxa Fast** (`io.github.fpqc.doxa.fast`, blue FAST badge) for interactive checks of page turns, overview and other gestures. Fast has its own library, uses the local debug signing key and supports shell profiling. It keeps the release ARM libraries and disables debugging, R8 and resource shrinking. The command above skips only Fast's release lint. Never publish either development APK. Verify performance, optimized code and release checks on signed production before shipping.
 
-On the shared Windows host, follow the [WSL build guide](BUILDING-WSL.md) for Android builds, memory limits, live monitoring and the Windows fallback. For a standalone Windows Fast build with enough free memory, the following PowerShell example uses two workers and in-process Kotlin for this invocation.
+On the shared Windows host, follow the [WSL build guide](BUILDING-WSL.md) for the shared development checkout, Android builds, live monitoring and Windows handoff. For a standalone Windows Fast build with enough free memory, the following PowerShell example uses two workers and in-process Kotlin for this invocation.
 
 ```powershell
 .\gradlew.bat :app:assembleOssFastRelease --max-workers=2 '-Pkotlin.compiler.execution.strategy=in-process' -x :app:lintVitalOssFastRelease

@@ -26,7 +26,7 @@ try {
         }
     }
     $mode = if ($Reproduce) { 'all' } else { 'quick' }
-    & wsl.exe -d Ubuntu-Calibre -- bash tools/doxa-remote/check.sh $mode $stem
+    & wsl.exe -d Ubuntu-Calibre --exec bash -c 'export DOXA_MONITOR_DIR="$PWD/build"; cd "$HOME/src/doxa" && exec flock "$HOME/src/.doxa-build.lock" bash tools/doxa-remote/check.sh "$@"' helper $mode $stem
     $code = $LASTEXITCODE
     Get-Content -LiteralPath $log -Tail 25
     if ($code -ne 0) { throw "Helper checks failed ($code). See $log" }

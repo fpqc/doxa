@@ -26,7 +26,7 @@ Ask the user before creating any branch, including temporary branches and branch
 
 ## Shared Windows host and WSL
 
-Follow [the WSL build guide](BUILDING-WSL.md) before Android, Gradle or native builds. Keep the Windows checkout authoritative for source, Git, instructions and handoffs. Prefer the Y-drive `Ubuntu-Calibre` instance with agent-specific ext4 build trees refreshed from Windows before every build, including uncommitted inputs and the selected renderer. Run Gradle inside the ext4 tree. Use the portable Windows Android fallback until Linux Android tooling and the requested variant are validated. Report the environment used.
+Use [one shared WSL checkout](BUILDING-WSL.md) in Y-drive Ubuntu-Calibre at `~/src/doxa` for all source edits, Git commits and builds. Read the Windows workspace instructions and local handoff at session start. Keep machine rules and coordination there. Read and edit tracked project instructions in WSL. Coordinate changes with other agents and commit only owned paths. Windows is a downstream mirror. After committing, run `./tools/wsl/Update-Windows.ps1` in the Windows Doxa directory. Preserve divergent or overlapping edits for review. Push to GitHub only on explicit request.
 
 Check host and guest memory and disk first. Coordinate heavy jobs, start with one Gradle worker and in-process Kotlin on this 16 GB host, and keep overrides per invocation. Avoid IDE indexing and persistent language servers. Keep device access on the Windows shared queue.
 
