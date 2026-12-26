@@ -151,7 +151,9 @@ half4 main(float2 p) {
         }
     }
     half4 color = page.eval(p) * half(coverage);
-    return mix(color, half4(0.0, 0.0, 0.0, 1.0), half(shade * style.z));
+    // On black paper only the exposed page beyond the moving tip catches light.
+    float ink = (!spread && !onLeaf) ? style.w : 0.0;
+    return mix(color, half4(half3(ink), 1.0), half(shade * style.z));
 }
 """
 

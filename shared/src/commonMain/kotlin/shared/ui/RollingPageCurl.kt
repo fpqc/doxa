@@ -89,7 +89,7 @@ fun Modifier.rollingPageCurl(
         }
 
         val strength = minOf(1f, progress * 16f, (1f - progress) * 16f)
-        val shade = Color.Black
+        val shade = if (!spread && darkPaper) Color.White else Color.Black
         fun shadow(edge: Float, extent: Float) {
             val a = screen(edge)
             val b = screen(edge + extent)
@@ -129,7 +129,7 @@ fun Modifier.rollingPageCurl(
             clipRect(left = minOf(a, b), right = maxOf(a, b)) {
                 withTransform({ transform(matrix) }) { drawLayer(pageLayer) }
                 val compression = 1f - kotlin.math.abs(x1 - x0) * 100f / (kotlin.math.abs(span) * (column - i))
-                if (compression > 0f) drawRect(shade, alpha = compression * strength * 0.18f)
+                if (compression > 0f) drawRect(Color.Black, alpha = compression * strength * 0.18f)
             }
         }
     }

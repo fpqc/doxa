@@ -29,6 +29,28 @@ class RollingViewportTest {
     @Test fun mirroredBackward() = drag(backward = true, rtl = true)
     @Test fun spread() = drag(backward = true, spread = true)
 
+    @Test fun darkTipHighlight() = tip(Color.Black)
+    @Test fun lightTipShadow() = tip(Color.White)
+
+    private fun tip(paper: Color) {
+        ui.setContent {
+            Box(Modifier.fillMaxSize().background(paper).testTag("paper")) {
+                Box(Modifier.fillMaxSize().androidRollingPageCurl({ -.65f }, paper, draggingProvider = { true }))
+            }
+        }
+        val frame = ui.onNodeWithTag("paper").captureToImage()
+        val image = frame.toPixelMap()
+        val row = image.height / 2
+        fun contrast(x: Int) = kotlin.math.abs(image[x, row].red - paper.red)
+        val peak = (0 until image.width).maxBy { contrast(it) }
+        assertTrue("Missing tip contrast", contrast(peak) > .07f)
+        assertTrue("Tip at $peak", peak in image.width / 5..image.width * 4 / 5)
+        assertTrue("Wide tip shadow", contrast(peak + image.width / 6) < .01f)
+        if (paper == Color.Black) {
+            assertTrue("Lit binding", (0 until peak - 1).all { contrast(it) < .01f })
+        }
+    }
+
     private fun drag(backward: Boolean, rtl: Boolean = false, spread: Boolean = false) {
         lateinit var state: PagerState
         ui.setContent {
@@ -59,8 +81,12 @@ class RollingViewportTest {
                 ui.waitForIdle()
                 val image = viewport.captureToImage().toPixelMap()
                 val row = image.height / 2
-                // Neither page contains red. A white shadow or exposed pager adds red.
-                val exposed = (1 until image.width - 1).count { image[it, row].red > 2f / 255f }
+                // Only the green page beyond a single moving tip may catch light.
+                val exposed = (1 until image.width - 1).count {
+                    val pixel = image[it, row]
+                    val tip = !spread && pixel.green > .99f && pixel.red <= .12f
+                    !tip && pixel.red > 2f / 255f
+                }
                 assertTrue("Unexpected red in $exposed of ${image.width} columns at offset ${state.currentPageOffsetFraction}", exposed <= 1)
             }
             assertTrue(state.currentPage != state.settledPage)

@@ -2,7 +2,9 @@
 
 ## Rolling Curl on dark paper
 
-Both the Android shader and the strip renderer now shade the bend and cast shadows with black. The dark-paper strength and curl geometry are unchanged. RollingViewportTest checks for white light leaking onto black and green pages at four drag positions. On Pixel 8 Pro Test, the previous Libre Debug build failed all four cases (#2597). After upgrade (#2598), forward, backward, mirrored backward and spread drags passed along with both CurlAdapterParityTest comparisons (#2599).
+Play Books single-page checks on the numbered fixture (Pixel Test #2606, #2609–2612) showed a moving highlight on black and a shadow on white. The initial fix (#2597–2599) also removed the moving highlight. Both Doxa renderers now keep that highlight only beyond the single-page tip. Shading on the turning sheet and in spreads stays black. No Play Books spread comparison was made.
+
+Libre Debug #2614–2616 passed six viewport and two adapter tests. On uniform black and white pages the sampled left edge stayed at 0 and 255. The tip reached 28 and 189 respectively, compared with 34 and 154 in Play Books at a different drag distance. The check covers highlight placement, not exact contrast or trajectory.
 
 ## Overview bookmarks and return navigation (validation pending)
 
