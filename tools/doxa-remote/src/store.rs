@@ -579,29 +579,42 @@ fn inventory(root: &Dir, id: &str, a: &V) -> Result<V> {
             }
         }
     }
-    // Bound the reply independently of record size. Large records use ordinary read.
-    if records {
-        let mut budget =
-            60000usize.saturating_sub(keys.values().map(|v| canonical(v).len() + 1).sum());
-        for v in keys.values_mut() {
-            if v["kind"] == "object" {
-                let rec = root
-                    .descend(
-                        &["objects", sha(&v["sha256"])?, uuid(&v["generationId"])?],
-                        false,
-                    )?
-                    .json("record.json")?;
-                let cost = canonical(&rec).len() + 12;
-                if cost <= budget {
-                    budget -= cost;
-                    v["record"] = rec;
-                }
-            }
-        }
-    }
-    let more = keys.len() > 128;
+    // End the page at the byte budget instead of forcing one extra SSH
+    // command for every remaining record. An oversized first record still
+    // advances the cursor and can be fetched with read.
+    let mut more = keys.len() > 128;
     if more {
         keys.pop_last();
+    }
+    if records {
+        let sidecars = root.sub("sidecars")?;
+        let mut remaining = 60000usize;
+        let mut count = 0;
+        for v in keys.values_mut() {
+            if v["kind"] == "object" {
+                let h = sha(&v["sha256"])?;
+                let rec = root
+                    .descend(&["objects", h, uuid(&v["generationId"])?], false)?
+                    .json("record.json")?;
+                let present = sidecars.exists(h)?;
+                v["sidecars"] = json!(present);
+                v["record"] = rec;
+            }
+            let cost = canonical(v).len() + 1;
+            if cost > remaining {
+                if count == 0 {
+                    v.as_object_mut().ok_or(Fault("BAD_JSON"))?.remove("record");
+                    count = 1;
+                }
+                break;
+            }
+            remaining -= cost;
+            count += 1;
+        }
+        while keys.len() > count {
+            keys.pop_last();
+            more = true;
+        }
     }
     let next = if more {
         keys.last_key_value().map(|(k, _)| k)

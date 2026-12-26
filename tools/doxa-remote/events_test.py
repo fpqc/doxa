@@ -115,7 +115,8 @@ def slots(base):
     assert call("event list",book)["entries"]==[]
     positions=call("event list",dict(book,positions=True))["entries"]
     assert len(positions)==1 and positions[0]["deviceId"]==dev and positions[0]["lastSequence"]==2
-    assert call("scan",dict(records=True))["entries"][0]["record"]["sha256"]==book["sha256"]
+    entry=call("scan",dict(records=True))["entries"][0]
+    assert entry["record"]["sha256"]==book["sha256"] and entry["sidecars"] is True
     print("position monotonicity, replay and isolation OK",flush=True)
 
 
