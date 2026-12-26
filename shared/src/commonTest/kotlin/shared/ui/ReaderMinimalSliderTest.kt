@@ -55,7 +55,24 @@ class ReaderMinimalSliderTest {
         assertEquals(listOf(0f, 48f, 100f), spacedSliderCenters(listOf(0f, .05f, .5f), 200f, 48f))
     }
 
-    @Test fun ribbonTargetsSpreadIndependentlyFromPips() {
+    @Test fun clusteredRibbonsDoNotMoveDistantBookmarks() {
+        // 3px per dp, two ribbons near the left edge and a distant third.
+        val markers = spacedMarkerCenters(listOf(0f, .02f, .484f), 742, listOf(48, 48, 48))
+        assertEquals(listOf(0f, 48f, 359f), markers)
+        assertEquals(listOf(10f, 30f), spacedMarkerCenters(listOf(.1f, .3f), 100, listOf(16, 16)))
+    }
+
+    @Test fun previewUsesItsOwnWidthAndOnlyDisplacesCollidingRibbons() {
+        assertEquals(listOf(40f, 60f, 90f),
+            spacedMarkerCenters(listOf(.49f, .51f, .9f), 100, listOf(16, 24, 16)))
+        val pins = linkedSetOf(20, 5, 80)
+        assertEquals(listOf(5, 20, 80), visibleMarkerSteps(pins, null, 32, 16, 24))
+        assertEquals(listOf(5, 20, 80), visibleMarkerSteps(pins, 20, 40, 16, 24))
+        assertEquals(listOf(20, 30), visibleMarkerSteps(pins, 30, 32, 16, 24))
+        assertEquals(listOf(30), visibleMarkerSteps(pins, 30, 0, 16, 24))
+    }
+
+    @Test fun uniformSpacingClampsToTrack() {
         assertEquals(listOf(26f, 74f), spacedSliderCenters(listOf(.49f, .51f), 100f, 48f))
         assertEquals(listOf(0f, 15f, 30f), spacedSliderCenters(listOf(0f, .1f, 1f), 30f, 48f))
         assertEquals(listOf(0f), spacedSliderCenters(listOf(1f), 0f, 48f))

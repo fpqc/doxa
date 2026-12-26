@@ -205,7 +205,7 @@ class EbookReturnBubbleTest {
         assertTrue(at(38, 24).green > .9f)
     }
 
-    @Test fun bookmarkedOriginExchangesRibbonAndPreviewWithoutMovingNeighbors() {
+    @Test fun bookmarkedOriginExchangesRibbonAndPreviewWithSeparateTapRegions() {
         val page = mutableIntStateOf(50)
         val image = ImageBitmap(65, 144)
         var selected = -1
@@ -222,16 +222,36 @@ class EbookReturnBubbleTest {
         val neighbor = compose.onNodeWithContentDescription("Bookmark 52")
         val original = ribbon.fetchSemanticsNode().boundsInRoot
         val right = neighbor.fetchSemanticsNode().boundsInRoot
-        assertEquals(with(compose.density) { 48.dp.roundToPx().toFloat() }, right.left - original.left, 1f)
+        assertEquals(with(compose.density) { 16.dp.roundToPx().toFloat() }, original.width, 1f)
+        assertEquals(original.right, right.left, 1f)
+        neighbor.performTouchInput { click(Offset(2f, center.y)) }
+        compose.runOnIdle { assertEquals(51, selected) }
         bubble.assertDoesNotExist()
         compose.runOnIdle { page.intValue = 51 }
         ribbon.assertDoesNotExist()
-        assertEquals(original, bubble.fetchSemanticsNode().boundsInRoot)
-        assertEquals(right, neighbor.fetchSemanticsNode().boundsInRoot)
-        bubble.performClick()
+        val preview = bubble.fetchSemanticsNode().boundsInRoot
+        assertTrue(preview.width > original.width)
+        assertEquals(preview.right, neighbor.fetchSemanticsNode().boundsInRoot.left, 1f)
+        bubble.performTouchInput { click(Offset(width - 2f, center.y)) }
         compose.runOnIdle { assertEquals(50, selected); page.intValue = selected }
         bubble.assertDoesNotExist()
         assertEquals(original, ribbon.fetchSemanticsNode().boundsInRoot)
+    }
+
+    @Test fun hiddenReturnDoesNotDisplaceNearbyBookmark() {
+        val origin = mutableStateOf<Int?>(null)
+        compose.setContent {
+            SharedMobileEpubSlider(
+                pageIndex = 500, pageCount = 1001, isTwoPageSpread = false,
+                activeColor = Color.Red, inactiveColor = Color.Gray, contentColor = Color.Black,
+                onPageSelected = {}, returnPage = origin.value, bookmarkPages = listOf(501)
+            )
+        }
+        val ribbon = compose.onNodeWithContentDescription("Bookmark 502")
+        val before = ribbon.fetchSemanticsNode().boundsInRoot
+        compose.runOnIdle { origin.value = 500 }
+        compose.onNodeWithContentDescription("Return to page 501").assertDoesNotExist()
+        assertEquals(before, ribbon.fetchSemanticsNode().boundsInRoot)
     }
 
     @Test fun bookmarkAlignsWithOutlinedPipAndNavigates() {

@@ -4,6 +4,8 @@ enum class MobileEpubReaderBackAction {
     CLOSE_DRAWER,
     STOP_AUTO_SCROLL,
     CLOSE_SEARCH,
+    RETURN_TO_ORIGIN,
+    CLOSE_OVERVIEW,
     SAVE_AND_EXIT,
 }
 
@@ -11,10 +13,14 @@ fun selectMobileEpubReaderBackAction(
     drawerOpen: Boolean,
     autoScrollActive: Boolean,
     searchActive: Boolean,
+    overviewOpen: Boolean = false,
+    awayFromOrigin: Boolean = false,
 ): MobileEpubReaderBackAction = when {
     drawerOpen -> MobileEpubReaderBackAction.CLOSE_DRAWER
     autoScrollActive -> MobileEpubReaderBackAction.STOP_AUTO_SCROLL
     searchActive -> MobileEpubReaderBackAction.CLOSE_SEARCH
+    overviewOpen && awayFromOrigin -> MobileEpubReaderBackAction.RETURN_TO_ORIGIN
+    overviewOpen -> MobileEpubReaderBackAction.CLOSE_OVERVIEW
     else -> MobileEpubReaderBackAction.SAVE_AND_EXIT
 }
 

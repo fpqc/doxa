@@ -25,6 +25,16 @@ class MobileReaderBackPolicyTest {
     }
 
     @Test
+    fun overviewReturnsBeforeClosingAndYieldsToSearchAndDrawer() {
+        fun back(away: Boolean, search: Boolean = false, drawer: Boolean = false) =
+            selectMobileEpubReaderBackAction(drawer, false, search, overviewOpen = true, awayFromOrigin = away)
+        assertEquals(MobileEpubReaderBackAction.RETURN_TO_ORIGIN, back(true))
+        assertEquals(MobileEpubReaderBackAction.CLOSE_OVERVIEW, back(false))
+        assertEquals(MobileEpubReaderBackAction.CLOSE_SEARCH, back(true, search = true))
+        assertEquals(MobileEpubReaderBackAction.CLOSE_DRAWER, back(true, drawer = true))
+    }
+
+    @Test
     fun pdfPreservesAndroidPriorityAcrossEveryDismissibleLayer() {
         val orderedFlags = listOf<(MobilePdfReaderBackState) -> MobilePdfReaderBackState>(
             { it.copy(passwordPromptVisible = true) },

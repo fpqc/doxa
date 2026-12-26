@@ -158,7 +158,7 @@ fun SharedMobileEpubSlider(
         .coerceIn(0, lastSliderPosition).toFloat()
     fun sliderStep(page: Int) = ReaderSpreadMath.sliderPositionForPage(page, pageCount, isTwoPageSpread) - 1
     val returnStep = returnPage?.takeIf { progress == null }?.let(::sliderStep)
-    val atOrigin = returnStep == sliderValue.roundToInt()
+    val previewStep = returnStep?.takeUnless { it == sliderValue.roundToInt() }
     val bookmarks = remember(bookmarkPages, pageCount, isTwoPageSpread, progress != null) {
         if (progress != null) emptyMap() else bookmarkPages.distinctBy(::sliderStep).associateBy(::sliderStep)
     }
@@ -192,15 +192,19 @@ fun SharedMobileEpubSlider(
                 val trackWidth = maxWidth - target
                 val targetPx = with(density) { target.roundToPx() }.coerceAtLeast(1)
                 val trackPx = with(density) { trackWidth.roundToPx() }
-                val capacity = 1 + trackPx / targetPx
-                val steps = remember(bookmarks, returnStep, capacity) {
-                    (listOfNotNull(returnStep) + bookmarks.keys).distinct().take(capacity).sorted()
+                val aspect = returnImage?.let { it.width.toFloat() / it.height }
+                val previewWidth = if (aspect == null) 32.dp else minOf(44.dp, 40.dp * aspect) + 4.dp
+                // A 2dp clearance between visible shapes. Touch targets never push artwork apart.
+                val ribbonPx = with(density) { (14.dp + 2.dp).roundToPx() }
+                val previewPx = with(density) { (previewWidth + 2.dp).roundToPx() }
+                val steps = remember(bookmarks, previewStep, trackPx, ribbonPx, previewPx) {
+                    visibleMarkerSteps(bookmarks.keys, previewStep, trackPx, ribbonPx, previewPx)
                 }
                 val fractions = remember(steps, lastSliderPosition) {
                     steps.map { it.toFloat() / lastSliderPosition.coerceAtLeast(1) }
                 }
-                val centers = remember(fractions, trackPx, targetPx) {
-                    spacedSliderCenters(fractions, trackPx.toFloat(), targetPx.toFloat())
+                val centers = remember(fractions, trackPx, ribbonPx, previewPx, previewStep, steps) {
+                    spacedMarkerCenters(fractions, trackPx, steps.map { if (it == previewStep) previewPx else ribbonPx })
                 }
                 ReaderMinimalSlider(
                     progress = progress,
@@ -239,21 +243,18 @@ fun SharedMobileEpubSlider(
                         .height(48.dp),
                 )
                 steps.forEachIndexed { index, step ->
-                    val isReturn = step == returnStep && !atOrigin
+                    val isReturn = step == previewStep
                     val page = (if (isReturn) returnPage else bookmarks[step]) ?: return@forEachIndexed
                     val label = if (isReturn) readerString("return_to_page", "Return to page %1\$d", page + 1)
                         else readerString("content_desc_bookmark", "Bookmark") + " " + (page + 1)
                     Box(
                         Modifier.align(AbsoluteAlignment.TopLeft).absoluteOffset(x = with(density) { centers[index].toDp() })
-                            .size(target, headroom).semantics { contentDescription = label }
-                            .clickable { onBookmarkSelected(page) },
+                            .size(target, headroom),
                         contentAlignment = Alignment.BottomCenter,
                     ) {
-                        if (isReturn && returnImage != null) {
-                            val aspect = returnImage.width.toFloat() / returnImage.height
-                            val width = minOf(44.dp, 40.dp * aspect)
+                        if (isReturn && returnImage != null && aspect != null) {
                             val height = minOf(40.dp, 44.dp / aspect)
-                            Image(returnImage, null, Modifier.size(width + 4.dp, height + 8.dp)
+                            Image(returnImage, null, Modifier.size(previewWidth, height + 8.dp)
                                 .returnPageFrame(activeColor).padding(2.dp, 2.dp, 2.dp, 6.dp))
                         } else if (isReturn) {
                             Icon(Icons.AutoMirrored.Filled.ArrowBack, null, Modifier.size(32.dp), tint = activeColor)
@@ -261,6 +262,18 @@ fun SharedMobileEpubSlider(
                             QuickBookmarkRibbon(activeColor)
                         }
                     }
+                    // Split overlapping 48dp targets at their midpoint, leaving distant gaps to the page.
+                    val x = centers[index]
+                    val left = centers.getOrNull(index - 1)?.let { ((it + x + targetPx) / 2).roundToInt() } ?: 0
+                    val right = centers.getOrNull(index + 1)?.let { ((it + x + targetPx) / 2).roundToInt() }
+                        ?: (trackPx + targetPx)
+                    val start = maxOf(x.toInt(), left)
+                    val end = minOf(x.toInt() + targetPx, right)
+                    Box(Modifier.align(AbsoluteAlignment.TopLeft)
+                        .absoluteOffset(x = with(density) { start.toDp() })
+                        .size(with(density) { (end - start).toDp() }, headroom)
+                        .semantics { contentDescription = label }
+                        .clickable { onBookmarkSelected(page) })
                 }
             }
             if (showBookPageCount) {

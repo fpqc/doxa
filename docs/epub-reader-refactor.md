@@ -1,5 +1,11 @@
 # Doxa EPUB reader host refactoring guide
 
+## Overview bookmarks and return navigation (validation pending)
+
+- Space visible ribbons and return previews by their rendered widths plus 2 dp. Split overlapping tap regions at the midpoint. A hidden return leaves the bookmark slot available.
+- In paginated overview, accept the current page to clear the origin. Back retraces a jump within overview. Chapter selection stays in overview. A full-screen search preview remains resumable until the first page turn.
+- Play Books reference checks on the numbered fixture covered slider taps, dragging, flings, search, chapter selection and Back (Pixel Test requests #2454, #2457-2464 and #2466). Doxa compilation, automated tests and device checks remain pending.
+
 ## Speed Read and word highlighting (PR #4)
 
 - Adapted randoomdude’s tokenizer, timing, ramp and word model from [PR #4](https://github.com/fpqc/doxa/pull/4) at ef5b162c. RSVP owns its cursor. The speech controller remains responsible for Sync, overview, manual turns and return to speech.

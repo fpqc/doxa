@@ -986,25 +986,18 @@ internal fun EpubReaderHost(
     }
     LaunchedEffect(pageOverviewOpen, overviewReturn, searchState.isSearchActive, paginator, isPagerInitialized, readerCacheBookId, isTwoPageSpread) {
         if (searchState.isSearchActive) return@LaunchedEffect
-        if (!isPagerInitialized) return@LaunchedEffect
-        if (pageOverviewOpen) {
-            if (overviewReturn == null) {
-                overviewPosition(paginatedPagerState.currentPage)?.let { position ->
-                    overviewReturn = visiblePageReturn?.takeIf { it.position == position } ?: EpubOverviewReturn(position)
-                }
-            }
-        } else if (overviewReturn != null && searchReturn == null) {
-            // Repagination also changes settledPage. Only ordinary overview
-            // markers expire on a page change. A search return is consumed
-            // by landing on its target or replaced by the next jump.
-            val exitPosition = overviewPosition(paginatedPagerState.currentPage)
-            snapshotFlow { overviewPosition(paginatedPagerState.settledPage) }
-                .first { it != null && it != exitPosition }
+        if (!pageOverviewOpen) {
+            // Accepting a page ends this visit. Full-screen search previews retain
+            // their own origin in EpubSearchSession until the reader turns a page.
             overviewReturn = null
+            searchReturn = null
+        } else if (isPagerInitialized && overviewReturn == null) {
+            overviewPosition(paginatedPagerState.currentPage)?.let { position ->
+                overviewReturn = visiblePageReturn?.takeIf { it.position == position } ?: EpubOverviewReturn(position)
+            }
         }
     }
-    // A search return survives repagination. Keep the chapter-relative shortcut
-    // for ordinary overview visits only while their layout is unchanged.
+    // Keep a search anchor across repagination within the same overview visit.
     val marker = overviewReturn
     val returnAnchor = marker?.anchor
     val resolvedReturnPage by produceState<Int?>(null, marker, paginator, returnAnchor, isTwoPageSpread,
@@ -2425,8 +2418,12 @@ internal fun EpubReaderHost(
         historyVisit.dismiss()
     }
     val sliderOrigin = historyReturn?.pageIndex ?: returnBookPage.takeIf { pageOverviewOpen }
-    val recentBookmarkPages = remember(bookmarks, bookmarkPageMap, bookmarkLimit, sliderOrigin, isTwoPageSpread, totalBookPageCount()) {
-        recentEpubBookmarkPages(bookmarks, bookmarkPageMap, bookmarkLimit, sliderOrigin, ::bookPageToSpread)
+    // Only a visible preview can consume one of the quick bookmark slots.
+    val visibleOrigin by remember(sliderOrigin, paginatedPagerState, paginator, isTwoPageSpread) {
+        derivedStateOf { sliderOrigin?.takeUnless { bookPageToSpread(it) == paginatedPagerState.currentPage } }
+    }
+    val recentBookmarkPages = remember(bookmarks, bookmarkPageMap, bookmarkLimit, visibleOrigin, isTwoPageSpread, totalBookPageCount()) {
+        recentEpubBookmarkPages(bookmarks, bookmarkPageMap, bookmarkLimit, visibleOrigin, ::bookPageToSpread)
     }
 
     LaunchedEffect(bookmarks, paginator, (paginator?.totalPageCount ?: 0) > 0) {
@@ -2680,7 +2677,7 @@ internal fun EpubReaderHost(
                     if (paged) scrollPaginatedToJumpPage(target.page, target.locator, fallbackToChapterStart = target.chapterStart)
                     else requestNativeVerticalLocatorScroll(target.locator, target.page, index)
                 }
-                if ((image != null || target != null) && showBars) showBars = false
+                if (image != null || target != null) showBars = paged && image == null
             } finally {
                 if (paged && book != null) navigation.isNavigatingByToc = false
             }
@@ -2844,8 +2841,20 @@ internal fun EpubReaderHost(
         }
     }
 
+    fun jumpInOverview(page: Int) {
+        scope.launch(start = CoroutineStart.UNDISPATCHED) {
+            spreads().retarget((paginator as? BookPaginator)?.findChapterIndexForPage(page) ?: -1)
+            paginatedJump.toSpread(bookPageToSpread(page))
+        }
+    }
+
     BackHandler(enabled = true) {
-        when (selectMobileEpubReaderBackAction(drawerState.isOpen, isAutoScrollModeActive, searchState.isSearchActive)) {
+        val away = pageOverviewOpen && returnBookPage?.let {
+            paginatedPagerState.isScrollInProgress || paginatedPagerState.currentPage != bookPageToSpread(it)
+        } == true
+        when (selectMobileEpubReaderBackAction(
+            drawerState.isOpen, isAutoScrollModeActive, searchState.isSearchActive, pageOverviewOpen, away
+        )) {
             MobileEpubReaderBackAction.CLOSE_DRAWER -> scope.launch {
                 Timber.d("Back pressed: Closing drawer")
                 drawerState.close()
@@ -2858,6 +2867,8 @@ internal fun EpubReaderHost(
             MobileEpubReaderBackAction.CLOSE_SEARCH -> {
                 leaveSearch(collapse = false)
             }
+            MobileEpubReaderBackAction.RETURN_TO_ORIGIN -> returnBookPage?.let(::jumpInOverview)
+            MobileEpubReaderBackAction.CLOSE_OVERVIEW -> showBars = false
             MobileEpubReaderBackAction.SAVE_AND_EXIT -> {
                 Timber.d("Back pressed: Navigating back. Position will be saved first.")
                 triggerSaveAndExit()
@@ -3137,8 +3148,7 @@ internal fun EpubReaderHost(
                 onNavigateToTocEntry = { tocIndex, _ ->
                     scope.launch {
                         drawerState.close()
-                        jumpToTocRow(tocIndex)
-                        if (showBars) showBars = false
+                        if (jumpToTocRow(tocIndex)) showBars = currentRenderMode == RenderMode.PAGINATED
                     }
                 },
                 onNavigateToChapter = { navigateToDrawerItem(it) },
@@ -3479,17 +3489,7 @@ internal fun EpubReaderHost(
                 if (isNativeVerticalMode) nativeVerticalCurrentPage
                 else spreadToBookPage(paginatedPagerState.settledPage)
             },
-            overviewJump = { page ->
-                scope.launch(start = CoroutineStart.UNDISPATCHED) {
-                    spreads().retarget((paginator as? BookPaginator)?.findChapterIndexForPage(page) ?: -1)
-                    val spread = bookPageToSpread(page)
-                    paginatedJump.toSpread(spread)
-                    if (page == returnBookPage && paginatedPagerState.currentPage == spread && searchReturn != null) {
-                        searchReturn = null
-                        overviewReturn = null
-                    }
-                }
-            },
+            overviewJump = ::jumpInOverview,
         )
         // Only the reflow reader's own tab set, and never for a reflow view (see reflowSession).
         val textTabStrip: (@Composable () -> Unit)? = if (
