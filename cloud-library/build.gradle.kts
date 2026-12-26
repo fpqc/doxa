@@ -35,3 +35,28 @@ tasks.register<Test>("checkCatalogInterop") {
     inputs.dir(assets)
     systemProperty("doxa.catalog.fixture.assets", assets.asFile.absolutePath)
 }
+
+// Uses temporary server keys, an isolated helper home and synthetic large books on Linux.
+tasks.test { exclude("**/OpenSshIntegration*.class") }
+tasks.register<Test>("checkOpenSsh") {
+    dependsOn(":app:stageLibreRemote")
+    testClassesDirs = sourceSets["test"].output.classesDirs
+    classpath = sourceSets["test"].runtimeClasspath
+    filter { includeTestsMatching("*.OpenSshIntegration.roundTrips") }
+    val assets = rootProject.file("app/build/generated/doxaRemote/assets/doxa-remote")
+    val script = rootProject.file("tools/doxa-remote/ssh_fixture.py")
+    inputs.dir(assets)
+    inputs.file(script)
+    systemProperty("stage4.assets",assets.absolutePath)
+    systemProperty("stage4.server",script.absolutePath)
+    testLogging.showStandardStreams = true
+    outputs.upToDateWhen { false }
+}
+
+// Reuse the compiled test harness without embedding test server code in the APK.
+val pixelClasspath = sourceSets["test"].runtimeClasspath
+tasks.register("preparePixelSftp") {
+    dependsOn(tasks.testClasses)
+    val target = layout.buildDirectory.file("stage4-classpath")
+    doLast { target.get().asFile.writeText(pixelClasspath.asPath) }
+}

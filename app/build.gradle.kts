@@ -153,9 +153,9 @@ android {
 
     buildTypes {
         debug {
-            // Disposable user data for the opt-in tap-to-readable instrumentation only.
-            applicationIdSuffix = if (providers.gradleProperty("doxaTapBenchmark").orNull == "true") {
-                ".tapbench.debug"
+            // Disposable user data for the opt-in Stage 4 instrumentation only.
+            applicationIdSuffix = if (providers.gradleProperty("doxaStageFour").orNull == "true") {
+                ".stage4.debug"
             } else ".debug"
         }
         release {

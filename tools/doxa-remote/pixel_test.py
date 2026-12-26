@@ -1,0 +1,83 @@
+"""Run from the Windows mirror after copying both matching Libre Debug APKs to build/stage4."""
+import base64
+import json
+import os
+from pathlib import Path
+import shlex
+import socket
+import subprocess as sp
+import sys
+import time
+
+def run():
+    root = Path(__file__).resolve().parents[2]
+    queue = root.parent/"local-tools/adb_session.py"
+    cmd = ("cd ~/src/doxa && exec python3 -B tools/doxa-remote/ssh_fixture.py "
+           "app/build/generated/doxaRemote/assets/doxa-remote/x86_64-unknown-linux-musl")
+    if "--writable" in sys.argv:
+        cmd += " --writable"
+    if "--sftp" in sys.argv:
+        cmd += " --sftp"
+    with sp.Popen(["wsl.exe","-d","Ubuntu-Calibre","--","bash","-c",cmd],
+                  stdout=sp.PIPE,stdin=sp.PIPE) as proc:
+        try:
+            proc.stdin.write(b"fixture\n")
+            proc.stdin.flush()
+            config = proc.stdout.readline()
+            cfg = json.loads(config)
+            cfg["writable"] = "--writable" in sys.argv
+            cfg["sftp"] = "--sftp" in sys.argv
+            cfg["auto"] = "--auto" in sys.argv
+            port = str(cfg["port"])
+            # WSL localhost forwarding can appear just after the guest starts listening.
+            for attempt in range(30):
+                try:
+                    with socket.create_connection(("127.0.0.1",int(port)),1):
+                        break
+                except OSError:
+                    if attempt == 29:
+                        raise
+                    time.sleep(.3)
+            sp.run([sys.executable,queue,"--reverse-port",port,"run","remote-stage4",__file__],
+                   env=dict(os.environ,DOXA_TEST_SESSION=json.dumps(cfg)),check=True)
+            proc.stdin.write(b"finished\n")
+        finally:
+            proc.stdin.close()
+            if proc.wait(timeout=12):
+                raise RuntimeError("fixture failed or store changed")
+
+def test(phone):
+    cfg = json.loads(os.environ.pop("DOXA_TEST_SESSION"))
+    def sh(cmd,**opts):
+        return phone.shell(cmd,**opts).decode().strip()
+    app = "io.github.fpqc.doxa.libre.stage4.debug"
+    assert "UserInfo{11:Test:" in sh("pm list users") and sh("am get-current-user")=="11"
+    focus = sh("dumpsys window | grep mCurrentFocus")
+    assert "u11 io.github.fpqc.doxa.debug/" in focus or "u11 com.google.android.apps.nexuslauncher/" in focus,focus
+    assert app not in sh("pm list packages --user 11")
+    phone.ready()
+    installed = []
+    try:
+        for name,package in [("app",app),("test",app+".test")]:
+            data = (Path(__file__).resolve().parents[2]/"build"/"stage4"/(name+".apk")).read_bytes()
+            result = sh(f"pm install -t --user 11 -S {len(data)}",data=data,timeout=240)
+            assert "Success" in result,result
+            installed.append(package)
+        sh(f"run-as {app} --user 11 sh -c 'umask 077; mkdir -p cache; cat >cache/stage4.key'",
+           data=base64.b64decode(cfg["key"]))
+        args = " ".join(f"-e {k} {shlex.quote(str(v))}" for k,v in dict(
+            auto=str(cfg["auto"]).lower(), sftp=str(cfg["sftp"]).lower(),writable=str(cfg["writable"]).lower(),fixturePort=cfg["port"],library=cfg["library"],pin=cfg["pin"],account=cfg["account"]).items())
+        result = sh(f"am instrument --user 11 -w {args} -e class io.github.fpqc.doxa.CloudStageFourTest "
+                    f"{app}.test/androidx.test.runner.AndroidJUnitRunner",timeout=240)
+        print(result[:1800])
+        assert "OK (1 test)" in result
+    finally:
+        for package in reversed(installed):
+            assert "Success" in sh(f"pm uninstall --user 11 {package}")
+        assert sh("am get-current-user")=="11" and app not in sh("pm list packages --user 11")
+
+if __name__=="__main__":
+    if "phone" in globals():
+        test(phone)
+    else:
+        run()
