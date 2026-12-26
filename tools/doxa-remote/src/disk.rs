@@ -187,6 +187,18 @@ impl Dir {
     pub fn put(&self, s: &str, b: &[u8]) -> Result<()> {
         self.atomic(s, b, false)
     }
+    // Fixed cache names only. Never expose replacement of an arbitrary store path.
+    pub fn replace_catalog(&self, op: &str) -> Result<()> {
+        let from = name(&format!(".ready-{op}"))?;
+        let to = name("current")?;
+        if self.exists("current")? {
+            self.file("current")?;
+        }
+        point("catalog-replace")?;
+        checked(unsafe { libc::renameat(self.fd(), from.as_ptr(), self.fd(), to.as_ptr()) })?;
+        point("catalog-replaced")?;
+        self.sync()
+    }
     pub fn replace_position(&self, b: &[u8]) -> Result<()> {
         self.atomic("position.json", b, true)
     }

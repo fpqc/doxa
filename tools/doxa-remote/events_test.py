@@ -120,6 +120,33 @@ def slots(base):
     print("position monotonicity, replay and isolation OK",flush=True)
 
 
+def catalogs(base):
+    fresh(base/"catalog")
+    rev=call("stat")["revision"]
+    args=dict(kind="catalog",slot="current",expectedRevision=rev)
+    def publish(data):
+        op=uid()
+        ref=dict(kind="catalog",sha256=sha(data),length=len(data))
+        call("stage",ref,data,operationId=op)
+        return packet("commit",dict(ref,expectedRevision=rev),operationId=op)
+    first=publish(b"one")
+    invoke(first)
+    invoke(first)
+    second=publish(b"two")
+    assert invoke(packet("read",args))[1]==b"one"
+    invoke(second)
+    assert invoke(packet("read",args))[1]==b"two"
+    assert call("stat")["revision"]==rev
+    invoke(packet("read",dict(args,slot="../lock")),True)
+    alt=t.root/"catalog"/"alternate"
+    alt.write_bytes(b"from SFTP")
+    assert invoke(packet("read",dict(args,slot="alternate")))[1]==b"from SFTP"
+    next_job=publish(b"stale")
+    with (t.root/"revision").open("ab") as f: f.write(b"00")
+    invoke(next_job,True)
+    assert (alt.parent/"current").read_bytes()==b"two"
+    print("atomic catalog replacement, replay, fallback slot and stale commit OK",flush=True)
+
 def pagination(base):
     fresh(base/"pages")
     d=t.root/"sidecars"/t.h/t.generation/dev/"tails"/"0"
@@ -293,6 +320,7 @@ with tempfile.TemporaryDirectory() as tmp:
     immutable(base)
     slots(base)
     pagination(base)
+    catalogs(base)
     readonly(base)
     deletion(base)
     if os.getenv("DOXA_MATRIX"):
