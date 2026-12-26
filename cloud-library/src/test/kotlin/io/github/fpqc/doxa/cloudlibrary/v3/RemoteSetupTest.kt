@@ -145,6 +145,35 @@ class RemoteSetupTest {
                     assertEquals(position.canonical().sha(), provider.request(Command.HASH, buildJsonObject {
                         put("kind", "position"); put("generationId", g); put("deviceId", device); put("sha256", bytes.sha())
                     }).text("sha256"))
+                    val catalog = provider.inventory()
+                    val original = catalog.books.getValue(bytes.sha())
+                    assertSame(catalog,provider.inventory(catalog))
+                    assertEquals(position,provider.positions(original.scope).single())
+                    provider.verify(original)
+                    val writer = EventWriter(original.scope,device,true)
+                    val evt = writer.draft(EventClock(1800000000000,0),1,"metadata",
+                        kotlin.uuid.Uuid.generateV7().toString(),null,buildJsonObject {
+                            put("origin","user");putJsonObject("fields") { put("title","Edit") }
+                        })!!
+                    val journal = provider.push(Journal(original.scope),device,listOf(evt)) { _,_-> }
+                    assertEquals("Edit",journal.history().project().metadata.text("title"))
+                    assertEquals(journal,provider.pull(original.scope,journal))
+                    provider.verify(original)
+                    val plan = provider.prepareRemoval(original,device,null,1800000000001)
+                    assertThrows(IllegalArgumentException::class.java) { provider.removeConfirmed(plan,"bad") }
+                    assertEquals("complete",provider.removeConfirmed(plan,plan.digest))
+                    val empty = provider.inventory()
+                    assertTrue(empty.books.isEmpty())
+                    assertTrue(bytes.sha() in empty.retired)
+                    val fresh = "fresh book".toByteArray()
+                    val cover = byteArrayOf(1,2,3)
+                    val rec = EntryRecord.create(original.scope.copy(bookHash=fresh.sha()),
+                        fresh.size.toLong(),"file.epub","EPUB",buildJsonObject {},100,cover)
+                    val index = provider.publish(rec,id(),cover,{fresh.inputStream()}) {}
+                    assertEquals(rec,index.books[fresh.sha()])
+                    assertArrayEquals(cover,provider.cover(rec))
+                    provider.publish(rec,id(),null,{ error("duplicate") }) {}
+                    provider.verify(rec)
                     provider.state
                 }
             }

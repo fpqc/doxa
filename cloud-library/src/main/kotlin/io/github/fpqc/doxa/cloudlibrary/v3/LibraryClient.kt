@@ -1,0 +1,255 @@
+package io.github.fpqc.doxa.cloudlibrary.v3
+
+import kotlinx.serialization.Serializable
+import kotlinx.serialization.json.*
+import java.io.*
+import java.security.MessageDigest
+import kotlin.uuid.Uuid
+
+@Serializable
+data class EntryRecord(val scope: BookGeneration, val data: JsonObject) {
+    val digest get() = data.canonical().sha()
+    val length get() = data.long("length")
+    val metadata get() = data["metadata"]?.jsonObject ?: JsonObject(emptyMap())
+    val name get() = data.text("originalFilename")
+    val format get() = data.text("format")
+    init {
+        require(data.long("schema")==3L && data.text("libraryId")==scope.libraryId &&
+            data.text("sha256")==scope.bookHash && data.text("generationId")==scope.generationId)
+        require(name.isNotBlank() && name.length<=4096 && name.none { it.isISOControl() || it in "/\\" })
+        require(format.matches(Regex("[A-Z0-9]{1,12}")) && length>0 && data.long("importedAtMillis")>=0)
+        require("predecessorTombstoneDigest" in data && ("metadata" in data || data.text("extractionStatus").isNotBlank()))
+        val source=data.getValue("provenance").jsonObject
+        require(source.text("kind").isNotBlank() && source.text("id").isNotBlank())
+        metadata.forEach { (k,v) ->
+            if (v != JsonNull && k=="authors") v.jsonArray.forEach { require(it.jsonPrimitive.isString) }
+            if (v != JsonNull && k in setOf("title","language","series","description","seriesIndex")) require(v.jsonPrimitive.isString)
+        }
+        require(data.canonical().size<=65536)
+    }
+
+    companion object {
+        fun create(scope:BookGeneration, length:Long, name:String, format:String, metadata:JsonObject,
+                   imported:Long, cover:ByteArray?=null, predecessor:String?=null) = EntryRecord(scope, buildJsonObject {
+            put("schema",3); put("libraryId",scope.libraryId); put("generationId",scope.generationId)
+            put("sha256",scope.bookHash); put("length",length); put("originalFilename",name)
+            put("format",format); put("importedAtMillis",imported); put("metadata",metadata)
+            putJsonObject("provenance") { put("kind","local"); put("id",scope.bookHash) }
+            put("predecessorTombstoneDigest",predecessor?.let(::JsonPrimitive) ?: JsonNull)
+            if(cover!=null) putJsonObject("cover") {
+                require(cover.size in 1..524288)
+                put("sha256",cover.sha()); put("length",cover.size); put("mimeType","image/jpeg")
+            }
+        })
+    }
+}
+
+@Serializable
+data class Inventory(val library:String, val revision:Long, val books:Map<String,EntryRecord>,
+                     val problems:Map<String,String>,val retired:Set<String>,val checked:Long)
+
+class IntegrityFailure(val reason:String):IOException(reason)
+
+internal fun BookGeneration.address(kind:String?=null) = buildJsonObject {
+    put("sha256",bookHash); put("generationId",generationId)
+    if(kind!=null) put("kind",kind)
+}
+
+internal fun RemoteProvider.readSmall(args:JsonObject,cap:Int):ByteArray {
+    val out=ByteArrayOutputStream()
+    val info=request(Command.READ,args,output=object:OutputStream() {
+        override fun write(b:Int) { require(out.size()<cap);out.write(b) }
+        override fun write(b:ByteArray,off:Int,len:Int) { require(len<=cap-out.size());out.write(b,off,len) }
+    })
+    return out.toByteArray().also { require(it.size.toLong()==info.long("length") && it.sha()==info.text("sha256")) }
+}
+
+internal fun RemoteProvider.pages(cmd:Command,rev:Long,args:JsonObject=buildJsonObject {},
+                                  accept:(JsonObject)->Unit) {
+    var cursor:String?=null
+    val seen=hashSetOf<String>()
+    do {
+        val result=request(cmd,buildJsonObject {
+            args.forEach { (k,v)->put(k,v) }
+            cursor?.let { put("cursor",it);put("revision",rev) }
+        })
+        require(result.long("revision")==rev)
+        val entries=result.getValue("entries").jsonArray
+        require(entries.size<=128)
+        entries.forEach { accept(it.jsonObject) }
+        cursor=if(result["cursor"]==JsonNull) null else result.text("cursor")
+        require(result["final"]==JsonPrimitive(cursor==null))
+        cursor?.let { require(entries.isNotEmpty() && it.length<=1024 && seen.add(it)) }
+    } while(cursor!=null)
+}
+
+fun RemoteProvider.cleanRevision():Long {
+    val stat=request(Command.STAT)
+    check(stat.text("libraryId")==state.binding.libraryId)
+    return stat.long("revision").also { if(it<0 || it%2!=0L) throw SetupFailure("Unfinished operation. Reconcile before refreshing.") }
+}
+
+fun RemoteProvider.inventory(previous:Inventory?=null):Inventory {
+    val id=state.binding.libraryId
+    val rev=cleanRevision()
+    if(previous?.library==id && previous.revision==rev) return previous
+    val books=linkedMapOf<String,EntryRecord>()
+    val problems=mutableMapOf<String,String>()
+    val retired=mutableSetOf<String>()
+    val conflicts=mutableSetOf<String>()
+    pages(Command.SCAN,rev,buildJsonObject { put("records",true) }) { row ->
+        val kind=row.text("kind")
+        if(kind=="leftover") {
+            problems["leftover-"+problems.size]="Leftover files"
+            return@pages
+        }
+        val h=row.text("sha256")
+        require(hashName.matches(h))
+        when(kind) {
+            "lifecycle" -> retired.add(h)
+            "missingRecord","missingContent","malformedRecord","conflict" -> {
+                conflicts.add(h)
+                problems[h]=when(kind) {
+                    "conflict" -> "Library conflict"
+                    "missingContent" -> "Missing content"
+                    else -> "Unavailable metadata · "+kind
+                }
+            }
+            "object" -> {
+                val key=BookGeneration(id,h,row.text("generationId"))
+                val data=row["record"]?.jsonObject ?: decode(readSmall(key.address("record"),65536))
+                val record=EntryRecord(key,data)
+                if(books.put(h,record)!=null) { conflicts.add(h); problems[h]="Library conflict" }
+            }
+            else -> error("Unrecognized inventory entry")
+        }
+    }
+    conflicts.forEach(books::remove)
+    check(cleanRevision()==rev)
+    return Inventory(id,rev,books,problems,retired,System.currentTimeMillis())
+}
+
+internal fun RemoteProvider.stage(op:String,kind:String,bytes:ByteArray) {
+    request(Command.STAGE,buildJsonObject {
+        put("kind",kind);put("length",bytes.size);put("sha256",bytes.sha())
+    },op,bytes.inputStream())
+}
+
+fun RemoteProvider.publish(record:EntryRecord, op:String, cover:ByteArray?, input:()->InputStream,
+                           beforeCommit:(JsonObject)->Unit):Inventory {
+    val key=record.scope
+    require(!readOnly && key.libraryId==state.binding.libraryId)
+    val current=inventory()
+    if(key.bookHash in current.books) return current
+    check(key.bookHash !in current.problems)
+    if(key.bookHash in current.retired && record.data["predecessorTombstoneDigest"]==JsonNull)
+        throw SetupFailure("Deleted on another device. Local original kept. Add again requires confirmation.")
+    input().use { stream ->
+        request(Command.STAGE,buildJsonObject {
+            put("kind","content");put("length",record.length);put("sha256",key.bookHash)
+        },op,stream)
+    }
+    cover?.let { stage(op,"cover",it) }
+    stage(op,"record",record.data.canonical())
+    val args=buildJsonObject {
+        putJsonObject("scope") {
+            put("action","publish"); put("expectedRevision",current.revision)
+            put("sha256",key.bookHash);put("generationId",key.generationId)
+            put("recordDigest",record.digest);put("length",record.length)
+            put("predecessorTombstoneDigest",record.data.getValue("predecessorTombstoneDigest"))
+        }
+    }
+    beforeCommit(args)
+    request(Command.COMMIT,args,op)
+    return inventory().also { check(it.books.getValue(key.bookHash).length==record.length) }
+}
+
+fun RemoteProvider.cover(record:EntryRecord):ByteArray? {
+    val ref=record.data["cover"]?.jsonObject ?: return null
+    require(record.scope.libraryId==state.binding.libraryId && ref.long("length") in 1L..524288L &&
+        ref.text("mimeType") in setOf("image/jpeg","image/png","image/webp"))
+    return readSmall(record.scope.address("cover"),524288).also {
+        require(it.size.toLong()==ref.long("length") && it.sha()==ref.text("sha256"))
+    }
+}
+
+/** A null destination on Shell uses hash. SFTP and eviction checks stream to a counting sink. */
+fun RemoteProvider.verify(record:EntryRecord, destination:OutputStream?=null, readBack:Boolean=false,
+                          progress:(Long)->Unit={}) {
+    val key=record.scope
+    require(key.libraryId==state.binding.libraryId)
+    val rev=cleanRevision()
+    val args=key.address("content")
+    val stream=destination!=null || readBack || state.mode==Mode.SFTP
+    val digest=MessageDigest.getInstance("SHA-256")
+    var count=0L
+    val info=if(!stream) request(Command.HASH,args) else request(Command.READ,args,output=object:OutputStream(){
+        override fun write(b:Int)=write(byteArrayOf(b.toByte()),0,1)
+        override fun write(b:ByteArray,off:Int,len:Int) {
+            if(len>record.length-count) throw IntegrityFailure("Length mismatch")
+            digest.update(b,off,len);destination?.write(b,off,len);count+=len;progress(count)
+        }
+    })
+    if(info.long("length")!=record.length || stream && count!=record.length) throw IntegrityFailure("Length mismatch")
+    if(info.text("sha256")!=key.bookHash || stream && digest.digest().hex()!=key.bookHash)
+        throw IntegrityFailure("Digest mismatch")
+    check(cleanRevision()==rev)
+}
+
+data class Removal internal constructor(val scope:JsonObject) {
+    val digest get()=scope.canonical().sha()
+    val op get()=scope.text("operationId")
+    val files get()=scope.getValue("files").jsonObject.size
+}
+
+fun RemoteProvider.prepareRemoval(record:EntryRecord,device:String,localId:String?,now:Long):Removal {
+    val key=record.scope
+    check(!readOnly && state.binding.libraryId==key.libraryId)
+    val rev=cleanRevision()
+    val stat=request(Command.STAT)
+    val op=java.util.UUID.randomUUID().toString()
+    val all=linkedMapOf<String,JsonElement>()
+    fun file(path:String,digest:String,length:Long) {
+        require(hashName.matches(digest) && length>=0 && path !in all)
+        all[path]=buildJsonObject { put("sha256",digest);put("length",length) }
+    }
+    file("objects/content",key.bookHash,record.length)
+    file("objects/record.json",record.digest,record.data.canonical().size.toLong())
+    record.data["cover"]?.jsonObject?.let { file("objects/cover",it.text("sha256"),it.long("length")) }
+    for((dev,stream) in pull(key).streams()) for(d in stream.descriptors) {
+        val area=if(d.text("kind")=="sealed") "sealed" else "tails/"+d.long("ordinal")
+        file("sidecars/$dev/$area/"+d.text("name"),d.text("sha256"),d.long("length"))
+    }
+    for(p in positions(key)) {
+        val bytes=p.canonical()
+        file("sidecars/"+p.text("deviceId")+"/position.json",bytes.sha(),bytes.size.toLong())
+    }
+    check(cleanRevision()==rev)
+    val tomb=buildJsonObject {
+        key.address().forEach { (k,v)->put(k,v) }
+        put("deviceId",device);put("eventId",Uuid.generateV7().toString());put("acceptedAtMillis",now)
+        put("operationId",op);put("libraryId",key.libraryId);put("recordDigest",record.digest)
+        put("predecessorTombstoneDigest",record.data.getValue("predecessorTombstoneDigest"))
+    }
+    return Removal(buildJsonObject {
+        key.address().forEach { (k,v)->put(k,v) }
+        put("libraryId",key.libraryId);put("operationId",op);put("action","delete")
+        put("rootId",stat["rootId"] ?: JsonPrimitive(state.binding.root.encodeToByteArray().sha()))
+        put("expectedRevision",rev);put("files",JsonObject(all));put("recordDigest",record.digest)
+        put("tombstone",tomb);putJsonArray("retained") {}
+        putJsonArray("localEffects") { localId?.let { add(it.encodeToByteArray().sha()) } }
+    })
+}
+
+fun RemoteProvider.removeConfirmed(plan:Removal,confirmation:String):String {
+    require(confirmation==plan.digest && plan.scope.text("libraryId")==state.binding.libraryId)
+    check(!readOnly && cleanRevision()==plan.scope.long("expectedRevision"))
+    val bytes=plan.scope.canonical()
+    if(bytes.size>60000) stage(plan.op,"manifest",bytes)
+    val result=request(Command.DELETE,buildJsonObject {
+        if(bytes.size>60000) put("manifestDigest",confirmation) else put("scope",plan.scope)
+        put("confirmation",confirmation)
+    },plan.op)
+    require(result.text("scopeDigest")==confirmation)
+    return result.text("state")
+}
