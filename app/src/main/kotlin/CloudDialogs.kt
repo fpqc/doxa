@@ -44,8 +44,29 @@ internal fun CloudOptions(client:PrimaryLibrary) {
             if(client.manager.state?.mode==Mode.SFTP) " SFTP reads all bytes over your connection. Data charges may apply." else "") },
         confirmButton={ TextButton({ warn=false;client.audit() }) { Text("Verify") } },
         dismissButton={ TextButton({ warn=false }) { Text("Cancel") } })
-    for((key,problem) in data?.problems.orEmpty().entries.take(30))
+    val review=client.diagnostics?.takeIf { it.library==client.library }
+    if (client.checkDamage) AlertDialog(onDismissRequest={ client.checkDamage=false },
+        title={ Text("Check damaged books?") },
+        text={ Text("Doxa will read affected books and covers over SFTP to verify library membership. Data charges may apply. Cancel to keep the previous catalog.") },
+        confirmButton={ TextButton({ client.checkDamage=false; client.refresh(true,true) }) { Text("Check books") } },
+        dismissButton={ TextButton({ client.checkDamage=false }) { Text("Cancel") } })
+    if (review?.incomplete==true) Text("Catalog rebuild incomplete. Previous catalog kept. Check damaged books before using this library.")
+    for((key,problem) in (review ?: data)?.problems.orEmpty().entries.take(30)) {
         Text(problem+" · "+key.take(12)+" · No changes made")
+        val d=review?.recoverable?.get(key)
+        if(d!=null && client.manager.provider?.readOnly==false) {
+            TextButton({ client.reviewRecovery(d) },enabled=ready) { Text("Recover as a new book") }
+        } else if(review!=null && key !in review.books && !key.startsWith("leftover-")) {
+            Text("Recovery blocked. The library could not verify this generation and its history.")
+        }
+    }
+    client.recovery?.let { (plan,row) ->
+        AlertDialog(onDismissRequest={ client.recovery=null },title={ Text("Recover as a new book?") },
+            text={ Text(row.displayName+" · "+plan.damaged.key.bookHash.take(12)+
+                "\nDoxa will upload a verified copy with empty history. Positions, annotations and pending changes stay with the old generation. Its files remain under Leftover files.") },
+            confirmButton={ TextButton(client::startFresh,enabled=ready) { Text("Recover as a new book") } },
+            dismissButton={ TextButton({ client.recovery=null }) { Text("Cancel") } })
+    }
     for(id in client.hidden) {
         TextButton({ client.hide(id,false) }) { Text("Unhide "+(client.ui.catalog.value.books[id]?.name ?: id.take(12))) }
     }
@@ -81,6 +102,14 @@ internal fun CloudDialogs(client:PrimaryLibrary) {
                 CheckLine("Remember this answer for this library",save) { save=it } } },
             dismissButton={ TextButton({ client.answer(false,save) }) { Text("Only on this device") } },
             confirmButton={ TextButton({ client.answer(true,save) }) { Text("Upload to cloud") } })
+        return
+    }
+    client.extractionPrompt?.let { row ->
+        val dismiss={ client.extractionPrompt=null }
+        AlertDialog(onDismissRequest=dismiss,title={ Text("Re-extract metadata?") },
+            text={ Text("Doxa can recover metadata from this device’s copy. The original file and record will stay unchanged. Covers stay on this device.") },
+            dismissButton={ TextButton(dismiss) { Text("Cancel") } },
+            confirmButton={ TextButton({ dismiss();client.recoverMetadata(row) }) { Text("Re-extract metadata") } })
         return
     }
     client.verifyPrompt?.let { row ->

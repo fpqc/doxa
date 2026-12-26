@@ -125,7 +125,7 @@ internal class SftpProvider(host: Host, state: ConnectionState) : BoundProvider(
         }
     }
 
-    private class Chain(val removed: Set<String>, val head: JsonElement, val active: String?)
+    private data class Chain(val removed: Set<String>, val head: JsonElement, val active: String?)
 
     private fun chain(hash: String): Chain {
         require(hashName.matches(hash))
@@ -251,11 +251,17 @@ internal class SftpProvider(host: Host, state: ConnectionState) : BoundProvider(
         require(uuidName.matches(g) && g[14] == '7' && uuidName.matches(device) && device[14] == '4')
         val live = chain(h)
         require(live.active == g)
-        val rec = record("$root/objects/$h/$g", h, g, live.head)
+        val rec = try {
+            record("$root/objects/$h/$g",h,g,live.head)
+        } catch (e:Exception) {
+            if (write || e is java.util.concurrent.CancellationException) throw e
+            require(membership(BookGeneration(binding.libraryId,h,g),revision()).text("state")=="complete")
+            null
+        }
         fun validate(v: JsonObject): Long {
             require(v.canonical().size <= 16384 && v.long("schema") == 3L)
             require(v.text("libraryId") == binding.libraryId && v.text("bookHash") == h &&
-                v.text("generationId") == g && v.text("deviceId") == device && v["format"] == rec["format"])
+                v.text("generationId") == g && v.text("deviceId") == device && (rec==null || v["format"] == rec["format"]) && v.text("format").isNotBlank())
             require(v.long("updatedAtMillis") >= 0 && v.getValue("locator").jsonObject.isNotEmpty())
             if ("page" in v) require(v.long("page") >= 0)
             if ("fraction" in v) require(v.text("fraction").matches(Regex("0|1|0[.][0-9]+")))
@@ -297,6 +303,57 @@ internal class SftpProvider(host: Host, state: ConnectionState) : BoundProvider(
         check(revision() == expected + 1)
     }
 
+    private fun publicationProof(op:String,scope:JsonObject) = buildJsonObject {
+            put("libraryId", binding.libraryId); put("operationId", op)
+            for (key in listOf("sha256", "generationId", "recordDigest", "length", "predecessorTombstoneDigest"))
+                put(key, scope.getValue(key))
+            put("scopeDigest", scope.canonical().sha()); put("state", "complete")
+        }
+    // Exceptional scan. A receipt alone, a stale catalog or a matching title is insufficient.
+    private fun membership(k: BookGeneration, rev: Long): JsonObject {
+        val h = k.bookHash
+        val g = k.generationId
+        val live = chain(h)
+        require(live.active == g && rev % 2 == 0L)
+        val dir = "$root/objects/$h/$g"
+        host.checkDirectory(dir)
+        if (host.stat("$dir/record.json") != null) {
+            val valid = try {
+                record(dir,h,g,live.head)
+                true
+            } catch (_: IllegalArgumentException) { false }
+              catch (_: NoSuchElementException) { false }
+            require(!valid)
+        }
+        var found: JsonObject? = null
+        for (op in children("$root/operations")) {
+            if (!uuidName.matches(op)) continue
+            val path = "$root/operations/$op"
+            host.checkDirectory(path)
+            if (host.stat("$path/intent.json") == null) continue
+            val intent = json("$path/intent.json")
+            val s = intent.getValue("scope").jsonObject
+            if (s["action"] != JsonPrimitive("publish") || s["sha256"] != JsonPrimitive(h) ||
+                s["generationId"] != JsonPrimitive(g)) continue
+            require(found == null && intent.size == 3 && intent.text("operationId") == op &&
+                intent.text("libraryId") == binding.libraryId && s.size == 7)
+            val expected = s.long("expectedRevision")
+            require(expected in 0 until rev && expected % 2 == 0L &&
+                s["predecessorTombstoneDigest"] == live.head && hashName.matches(s.text("recordDigest")))
+            val proof = publicationProof(op,s)
+            found = if (host.stat("$path/receipt.json") != null) {
+                require(json("$path/receipt.json") == proof)
+                proof
+            } else JsonObject(proof + ("state" to JsonPrimitive("missingReceipt")))
+        }
+        val evidence = requireNotNull(found)
+        val content = transfer("$dir/content",null)
+        if (content.text("sha256") != h || content["length"] != evidence["length"])
+            throw IntegrityFailure("Damaged content")
+        require(chain(h) == live && revision() == rev)
+        return evidence
+    }
+
     private fun publication(op: String, args: JsonObject, status: Boolean, rev: Long): JsonObject {
         val scope = args.getValue("scope").jsonObject
         require(scope.text("action") == "publish")
@@ -315,12 +372,7 @@ internal class SftpProvider(host: Host, state: ConnectionState) : BoundProvider(
         val intent = buildJsonObject {
             put("libraryId", binding.libraryId); put("operationId", op); put("scope", scope)
         }
-        val proof = buildJsonObject {
-            put("libraryId", binding.libraryId); put("operationId", op)
-            for (key in listOf("sha256", "generationId", "recordDigest", "length", "predecessorTombstoneDigest"))
-                put(key, scope.getValue(key))
-            put("scopeDigest", scope.canonical().sha()); put("state", "complete")
-        }
+        val proof = publicationProof(op,scope)
         fun outcome(value: String) = buildJsonObject { put("state", value) }
         if (host.stat(journal) == null && status) return outcome("absent")
         host.checkDirectory(journal)
@@ -543,9 +595,10 @@ internal class SftpProvider(host: Host, state: ConnectionState) : BoundProvider(
             }
         }
         val digest=s.canonical().sha()
+        val retain=s["retained"]==buildJsonArray { add("generation") }
         require(args.text("confirmation")==digest && s.text("libraryId")==binding.libraryId &&
             s.text("rootId")==root.encodeToByteArray().sha() && s.text("operationId")==op &&
-            s.text("action")=="delete" && s.long("expectedRevision")==rev && s.getValue("retained").jsonArray.isEmpty())
+            s.text("action")=="delete" && s.long("expectedRevision")==rev && (retain || s.getValue("retained").jsonArray.isEmpty()))
         val k=key(s)
         val h=k.bookHash
         val g=k.generationId
@@ -578,12 +631,18 @@ internal class SftpProvider(host: Host, state: ConnectionState) : BoundProvider(
                 }
             }
         }
-        collect("$root/objects/$h/$g","objects")
-        collect(streamRoot(k),"sidecars")
         val approved=s.getValue("files").jsonObject
-        require(paths.keys==approved.keys && approved.getValue("objects/content").jsonObject.text("sha256")==h &&
-            approved.getValue("objects/record.json").jsonObject["sha256"]==s["recordDigest"])
-        paths.forEach { (name,path)->require(transfer(path,null)==approved[name]) }
+        if (retain) {
+            require(approved.isEmpty() && s.getValue("localEffects").jsonArray.isEmpty())
+            val evidence=membership(k,rev)
+            require(evidence.text("state")=="missingReceipt" && evidence["recordDigest"]==s["recordDigest"])
+        } else {
+            collect("$root/objects/$h/$g","objects")
+            collect(streamRoot(k),"sidecars")
+            require(paths.keys==approved.keys && approved.getValue("objects/content").jsonObject.text("sha256")==h &&
+                approved.getValue("objects/record.json").jsonObject["sha256"]==s["recordDigest"])
+            paths.forEach { (name,path)->require(transfer(path,null)==approved[name]) }
+        }
         val dir=directory("$root/lifecycle/$h")
         val journal=directory("$root/operations/$op")
         publish("$journal/intent.json",buildJsonObject {
@@ -598,7 +657,7 @@ internal class SftpProvider(host: Host, state: ConnectionState) : BoundProvider(
         val fence=tomb.canonical().sha()
         publish("$dir/$fence.json",tomb)
         require(chain(h).head==JsonPrimitive(fence))
-        val outcome=try {
+        val outcome=if(retain) "retained" else try {
             for((name,path) in paths) {
                 require(revision()==rev+1 && chain(h).head==JsonPrimitive(fence) && transfer(path,null)==approved[name])
                 host.remove(path,false)
@@ -695,6 +754,8 @@ internal class SftpProvider(host: Host, state: ConnectionState) : BoundProvider(
             check(revision()==rev)
             return result
         }
+        if (command == Command.HASH && args["kind"] == JsonPrimitive("membership"))
+            return membership(key(args),rev)
         if(command==Command.APPEND) return appendEvents(requireNotNull(operation),args.getValue("scope").jsonObject,rev)
         if(command==Command.DELETE) return deleteConfirmed(requireNotNull(operation),args,rev)
         if(command==Command.COMMIT && "scope" in args)

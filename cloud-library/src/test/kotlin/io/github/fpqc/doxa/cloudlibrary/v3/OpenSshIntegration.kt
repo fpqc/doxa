@@ -208,6 +208,85 @@ class OpenSshIntegration {
         check(saved.renameTo(missing) && orphan.resolve("content").delete() && orphan.delete())
     }
 
+    private fun damagedGeneration(mode:Mode) {
+        val bytes="disposable recovery $mode".toByteArray()
+        val cover="cover".toByteArray()
+        val hash=bytes.sha()
+        val op=id()
+        val peer=if(mode==Mode.SHELL) Mode.SFTP else Mode.SHELL
+        val r=connect(mode).use { client ->
+            val k=BookGeneration(client.state.binding.libraryId,hash,generation())
+            EntryRecord.create(k,bytes.size.toLong(),"damaged.epub","EPUB",buildJsonObject {},1,cover).also {
+                client.publish(it,op,cover,bytes::inputStream) {}
+                reading(client,it)
+            }
+        }
+        val k=r.scope
+        val dir=root.resolve("objects/$hash/"+k.generationId)
+        val record=dir.resolve("record.json")
+        val receipt=root.resolve("operations/$op/receipt.json")
+        val proof=decode(receipt.readBytes())
+        check(proof.text("recordDigest")==r.digest && proof.getValue("predecessorTombstoneDigest")==JsonNull)
+        val damaged=if(mode==Mode.SHELL) null else "{".toByteArray()
+        connect(peer).use { client ->
+            fun rebuild(old:Inventory?=null)=client.discover(old,rebuild=true,inspectDamage=true).inventory
+            val image=dir.resolve("cover")
+            check(image.delete())
+            val cached=rebuild()
+            check(cached.books.getValue(hash)==r && cached.problems.getValue(hash).contains("cover"))
+            image.writeBytes("COVER".toByteArray())
+            check(rebuild().problems.getValue(hash).contains("cover"))
+            if(damaged==null) check(record.delete()) else record.writeBytes(damaged)
+            check(hash !in client.inventory().books)
+            val cold=rebuild()
+            check(cold.books.getValue(hash).name==hash.take(12) && cold.views.getValue(hash).hidden)
+            val old=rebuild(cached).books.getValue(hash)
+            check(old.damage?.proved==true && old.name==r.name)
+            check(client.publishCatalog(cold)==Publication.LOCAL_ONLY)
+            val author=id()
+            val event=EventWriter(k,author,true).draft(EventClock(1800000000000,0),1,"metadata",generation(),null,
+                buildJsonObject {
+                    put("origin","reextracted")
+                    putJsonObject("fields") { put("title","Never override"); put("description","Restored") }
+                })!!
+            client.push(client.pull(k),author,listOf(event)) { _,_ -> }
+        }
+        connect(mode).use { client ->
+            fun rebuild()=client.discover(rebuild=true,inspectDamage=true).inventory
+            val view=rebuild().views.getValue(hash)
+            check(view.hidden && view.metadata.text("title")=="Edited" && view.metadata.text("description")=="Restored")
+            check(client.pull(k).history().project().notes.values.single().conflict)
+            check(client.positions(k).size==2)
+            if(damaged==null) check(!record.exists()) else check(record.readBytes().contentEquals(damaged))
+            check(dir.resolve("cover").readText()=="COVER")
+            receipt.writeBytes(JsonObject(proof+("predecessorTombstoneDigest" to JsonPrimitive(hash))).canonical())
+            check(rebuild().let { it.incomplete && hash !in it.books && it.recoverable.isEmpty() })
+            receipt.writeBytes(proof.canonical())
+            val content=dir.resolve("content")
+            content.writeBytes(bytes.reversedArray())
+            check(rebuild().let { it.incomplete && hash !in it.books && it.recoverable.isEmpty() })
+            content.writeBytes(bytes)
+            check(receipt.delete())
+            val unresolved=rebuild()
+            check(hash !in unresolved.books && unresolved.incomplete)
+            val plan=client.prepareRecovery(unresolved.recoverable.getValue(hash),r,id(),1800000001000)
+            Assert.assertThrows(IllegalStateException::class.java) {
+                client.recoverAsNew(plan,"wrong",bytes::inputStream)
+            }
+            val fresh=client.recoverAsNew(plan,plan.fence.digest,bytes::inputStream)
+            check(fresh.scope!=k && content.readBytes().contentEquals(bytes))
+            record.writeBytes(r.encoded()) // A late repair cannot resurrect the old generation.
+        }
+        connect(peer).use { client ->
+            val scan=client.discover(rebuild=true,inspectDamage=true).inventory
+            val fresh=scan.books.getValue(hash)
+            check(fresh.scope!=k && hash in scan.retired && "Leftover files" in scan.problems.values)
+            check(scan.views[hash]?.hidden!=true && client.pull(fresh.scope).segments.isEmpty())
+            check(client.positions(fresh.scope).isEmpty() && fresh.metadata.isEmpty())
+            client.verify(fresh)
+        }
+    }
+
     private fun race(sameHash: Boolean) {
         connect(Mode.SHELL).use { first ->
             connect(Mode.SHELL).use { second ->
@@ -283,13 +362,17 @@ class OpenSshIntegration {
         damage(records)
         race(true)
         race(false)
+        damagedGeneration(Mode.SHELL)
+        damagedGeneration(Mode.SFTP)
+        val expected=connect(Mode.SHELL).use { it.inventory().books }
+        check(expected.size==8)
         val old = requireNotNull(prior).installed.single()
         val tree = snapshot()
         setup().use { it.removal(old) }
         check(base.resolve(old.path).isFile)
         setup().use { prior = it.uninstall(it.removal(old)) }
         check(!base.resolve(old.path).exists() && snapshot()==tree)
-        connect(Mode.SFTP).use { check(it.inventory().books.size == 6) }
+        connect(Mode.SFTP).use { check(it.inventory().books == expected) }
     }
 
     @Test fun roundTrips() {

@@ -7,7 +7,7 @@ import java.security.MessageDigest
 import kotlin.uuid.Uuid
 
 @Serializable
-data class EntryRecord(val scope: BookGeneration, val data: JsonObject) {
+data class EntryRecord(val scope: BookGeneration, val data: JsonObject, val damage:DamagedGeneration?=null) {
     fun encoded() = data.canonical()
     val digest get() = encoded().sha()
     val length get() = data.long("length")
@@ -49,7 +49,10 @@ data class EntryRecord(val scope: BookGeneration, val data: JsonObject) {
 data class Inventory(val library:String, val revision:Long, val books:Map<String,EntryRecord>,
                      val problems:Map<String,String>,val retired:Set<String>,val checked:Long,
                      val withoutSidecars:Set<String> = emptySet(),
-                     val views:Map<String,CatalogView> = emptyMap(), val projected:Boolean=false)
+                     val views:Map<String,CatalogView> = emptyMap(), val projected:Boolean=false,
+                     val recoverable:Map<String,DamagedGeneration> = emptyMap()) {
+    val incomplete get()=problems.keys.any { !it.startsWith("leftover-") && it !in books }
+}
 
 class IntegrityFailure(val reason:String):IOException(reason)
 
@@ -92,14 +95,15 @@ fun RemoteProvider.cleanRevision():Long {
     return stat.long("revision").also { if(it<0 || it%2!=0L) throw SetupFailure("Unfinished operation. Reconcile before refreshing.") }
 }
 
-fun RemoteProvider.inventory(previous:Inventory?=null):Inventory {
+fun RemoteProvider.inventory(previous:Inventory?=null, inspectDamage:Boolean=false, hints:Inventory?=null):Inventory {
     val id=state.binding.libraryId
     val rev=cleanRevision()
-    if(previous?.library==id && previous.revision==rev) return previous
+    if(!inspectDamage && previous?.library==id && previous.revision==rev) return previous
     val books=linkedMapOf<String,EntryRecord>()
     val problems=mutableMapOf<String,String>()
     val retired=mutableSetOf<String>()
     val withoutSidecars=mutableSetOf<String>()
+    val recoverable=mutableMapOf<String,DamagedGeneration>()
     val conflicts=mutableSetOf<String>()
     pages(Command.SCAN,rev,buildJsonObject { put("records",true) }) { row ->
         val kind=row.text("kind")
@@ -112,17 +116,34 @@ fun RemoteProvider.inventory(previous:Inventory?=null):Inventory {
         when(kind) {
             "lifecycle" -> retired.add(h)
             "missingRecord","missingContent","malformedRecord","conflict" -> {
-                conflicts.add(h)
                 problems[h]=when(kind) {
                     "conflict" -> "Library conflict"
                     "missingContent" -> "Missing content"
                     else -> "Unavailable metadata · "+kind
                 }
+                if (inspectDamage && kind in setOf("missingRecord","malformedRecord")) {
+                    val key=BookGeneration(id,h,row.text("generationId"))
+                    val damaged=try { evidence(key) }
+                    catch (cancel:java.util.concurrent.CancellationException) { throw cancel }
+                    catch (_:Exception) { null }
+                    if (damaged?.proved==true && h !in books && h !in conflicts) {
+                        books[h]=damaged.projection((hints ?: previous)?.books?.get(h))
+                        return@pages
+                    }
+                    if (damaged!=null && !damaged.proved) recoverable[h]=damaged
+                }
+                conflicts.add(h)
             }
             "object" -> {
                 val key=BookGeneration(id,h,row.text("generationId"))
                 val data=row["record"]?.jsonObject ?: decode(readSmall(key.address("record"),65536))
                 val record=EntryRecord(key,data)
+                if (inspectDamage && "cover" in data) {
+                    val good=try { cover(record)!=null }
+                    catch (cancel:java.util.concurrent.CancellationException) { throw cancel }
+                    catch (_:Exception) { false }
+                    if (!good) problems[h]="Unavailable metadata · missing or damaged cover"
+                }
                 if(row["sidecars"]==JsonPrimitive(false)) withoutSidecars.add(h)
                 if(books.put(h,record)!=null) { conflicts.add(h); problems[h]="Library conflict" }
             }
@@ -131,7 +152,7 @@ fun RemoteProvider.inventory(previous:Inventory?=null):Inventory {
     }
     conflicts.forEach(books::remove)
     check(cleanRevision()==rev)
-    return Inventory(id,rev,books,problems,retired,System.currentTimeMillis(),withoutSidecars)
+    return Inventory(id,rev,books,problems,retired,System.currentTimeMillis(),withoutSidecars,recoverable=recoverable)
 }
 
 internal fun RemoteProvider.stage(op:String,kind:String,bytes:ByteArray) {
@@ -140,10 +161,19 @@ internal fun RemoteProvider.stage(op:String,kind:String,bytes:ByteArray) {
     },op,bytes.inputStream())
 }
 
+internal fun EntryRecord.publication(revision:Long)=buildJsonObject {
+    putJsonObject("scope") {
+        put("action","publish"); put("expectedRevision",revision)
+        put("sha256",scope.bookHash);put("generationId",scope.generationId)
+        put("recordDigest",digest);put("length",length)
+        put("predecessorTombstoneDigest",data.getValue("predecessorTombstoneDigest"))
+    }
+}
+
 fun RemoteProvider.publish(record:EntryRecord, op:String, cover:ByteArray?, input:()->InputStream,
                            previous:Inventory?=null, beforeCommit:(JsonObject)->Unit):Inventory {
     val key=record.scope
-    require(!readOnly && key.libraryId==state.binding.libraryId)
+    require(record.damage==null && !readOnly && key.libraryId==state.binding.libraryId)
     val current=discover(previous).inventory
     current.books[key.bookHash]?.let {
         confirmRecord(it)
@@ -159,14 +189,7 @@ fun RemoteProvider.publish(record:EntryRecord, op:String, cover:ByteArray?, inpu
     }
     cover?.let { stage(op,"cover",it) }
     stage(op,"record",record.data.canonical())
-    val args=buildJsonObject {
-        putJsonObject("scope") {
-            put("action","publish"); put("expectedRevision",current.revision)
-            put("sha256",key.bookHash);put("generationId",key.generationId)
-            put("recordDigest",record.digest);put("length",record.length)
-            put("predecessorTombstoneDigest",record.data.getValue("predecessorTombstoneDigest"))
-        }
-    }
+    val args=record.publication(current.revision)
     beforeCommit(args)
     request(Command.COMMIT,args,op)
     val rev=cleanRevision()
@@ -182,6 +205,10 @@ fun RemoteProvider.publish(record:EntryRecord, op:String, cover:ByteArray?, inpu
 /** A projection cannot certify a generation or authorize a transfer by itself. */
 fun RemoteProvider.confirmRecord(record:EntryRecord) {
     require(state.binding.libraryId==record.scope.libraryId)
+    if (record.damage!=null) {
+        check(record.damage.proved && evidence(record.scope)==record.damage)
+        return
+    }
     val live=decode(readSmall(record.scope.address("record"),65536))
     if(live!=record.data) throw IntegrityFailure("Live record differs from catalog")
 }
@@ -232,7 +259,7 @@ data class Removal internal constructor(val scope:JsonObject) {
 
 fun RemoteProvider.prepareRemoval(record:EntryRecord,device:String,localId:String?,now:Long):Removal {
     val key=record.scope
-    check(!readOnly && state.binding.libraryId==key.libraryId)
+    check(record.damage==null && !readOnly && state.binding.libraryId==key.libraryId)
     val rev=cleanRevision()
     confirmRecord(record)
     val stat=request(Command.STAT)

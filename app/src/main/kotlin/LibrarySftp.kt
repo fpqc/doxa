@@ -52,7 +52,7 @@ internal data class SftpCatalog(
 }
 
 internal fun RemoteBook.row(key: String): RecentFileItem? {
-    val type = ANDROID_READABLE_FILE_TYPES.find { it.name == format } ?: return null
+    val type = if (format=="UNKNOWN") FileType.UNKNOWN else ANDROID_READABLE_FILE_TYPES.find { it.name == format } ?: return null
     return RecentFileItem(key, null, type, name, 0L, title = title, author = author,
         fileSize = size, isRecent = false, isAvailable = false)
 }

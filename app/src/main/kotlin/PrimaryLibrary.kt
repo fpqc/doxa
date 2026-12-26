@@ -17,6 +17,7 @@ import io.github.fpqc.doxa.data.BookMetadataEdit
 import io.github.fpqc.doxa.data.getUri
 import io.github.fpqc.doxa.shared.AnnotationIds
 import kotlinx.coroutines.*
+import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.sync.withLock
 import kotlinx.serialization.encodeToString
@@ -82,6 +83,7 @@ internal class PrimaryLibrary(
     var status by mutableStateOf<TransferStatus?>(null)
     var removal by mutableStateOf<RemovalPrompt?>(null)
     var batch by mutableStateOf<List<String>>(emptyList())
+    var extractionPrompt by mutableStateOf<RecentFileItem?>(null)
     var verifyPrompt by mutableStateOf<RecentFileItem?>(null)
     var details by mutableStateOf(false)
     var hidden by mutableStateOf<Set<String>>(emptySet())
@@ -153,7 +155,7 @@ internal class PrimaryLibrary(
             if(reading.hidden(r)) invisible.add(id)
             rows[id]=RemoteBook(hash,r.name,metadata.title,metadata.author,r.format,r.length)
             prefs.getString(pref("cover/"+key(r)),null)?.takeIf { File(it).isFile }?.let { covers[id]=it }
-            if(verifiedKey(r) in validLocal && prefs.contains(verifiedKey(r))) verified[id]=hash
+            if(r.damage==null && diagnostics?.problems?.containsKey(hash)!=true && verifiedKey(r) in validLocal && prefs.contains(verifiedKey(r))) verified[id]=hash
         }
         hidden=invisible
         ui.catalog.value=SftpCatalog(destination=SftpDestination(binding.host,binding.port,binding.account,binding.root,binding.fingerprint),
@@ -177,12 +179,90 @@ internal class PrimaryLibrary(
         catalogMessage = null
     }
 
-    private suspend fun refreshNow(force: Boolean = false) {
+    var diagnostics by mutableStateOf<Inventory?>(null)
+        private set
+    var recovery by mutableStateOf<Pair<RecoveryPlan,RecentFileItem>?>(null)
+    var checkDamage by mutableStateOf(false)
+
+    private suspend fun matchingLocal(d:DamagedGeneration):RecentFileItem? {
+        val k=d.key
+        val path=k.bookHash+"/"+k.generationId
+        val known=prefs.getString(pref("id/"+path),null) ?: if(d.evidence["predecessorTombstoneDigest"]!=JsonNull)
+            path.replace('/','-') else k.bookHash
+        val rows=listOfNotNull(store.getFileByBookId(known)) + store.getRecentFilesFlow().first().filter { it.fileSize==d.length }
+        for (row in rows.distinctBy { it.bookId }) {
+            if(!row.isAvailable || row.isOpdsStream()) continue
+            try {
+                if(hash(row)==(k.bookHash to d.length)) return row
+            } catch (_:IOException) { continue }
+              catch (_:SecurityException) { continue }
+        }
+        return null
+    }
+
+    fun reviewRecovery(d:DamagedGeneration)=launch("Check local copy") {
+        check(d.key.libraryId==library && !remote.readOnly)
+        val row=matchingLocal(d) ?: throw SetupFailure("Keep a matching local copy on this device before recovery.")
+        val source=EntryRecord.create(d.key,d.length,row.displayName,row.type.name,buildJsonObject {},0)
+        recovery=remote.prepareRecovery(d,source,AnnotationIds.device,System.currentTimeMillis()) to row
+    }
+
+    fun startFresh() {
+        val (plan,row)=recovery ?: return
+        recovery=null
+        launch("Recover as a new book") {
+            val d=plan.damaged
+            check(d.key.libraryId==library && !remote.readOnly)
+            if(enabled("wifi") && !wifi()) throw SetupFailure("Waiting for Wi-Fi")
+            if(hash(row)!=(d.key.bookHash to d.length)) throw IntegrityFailure("Local copy changed")
+            remote.recoverAsNew(plan,plan.fence.digest) { input(row) }
+            diagnostics=null
+            refreshNow(true,true)
+            ui.message="Recovered as a new book with empty history. Previous files remain under Leftover files."
+        }
+    }
+
+    private suspend fun restoreLocalCover(row:RecentFileItem,r:EntryRecord):String? {
+        return try {
+            val bytes=if(row.type==FileType.PDF) {
+                val bmp=io.github.fpqc.doxa.pdf.PdfCoverGenerator(context).generateCover(requireNotNull(row.getUri()),640) ?: return null
+                try {
+                    ByteArrayOutputStream().also { check(bmp.compress(Bitmap.CompressFormat.JPEG,85,it)) }.toByteArray()
+                } finally { bmp.recycle() }
+            } else EmbeddedEbookMetadataExtractor.extract(row.type,row.displayName,{ input(row) },true).cover?.bytes ?: return null
+            val image=cloudThumbnail(bytes)
+            val file=File(context.cacheDir,"cloud-"+r.scope.generationId+".jpg")
+            file.writeBytes(image)
+            prefs.edit().putString(pref("cover/"+key(r)),file.path).apply()
+            file.path
+        } catch (e:CancellationException) { throw e }
+          catch (_:Exception) { null }
+    }
+
+    private suspend fun refreshNow(force:Boolean=false, inspectDamage:Boolean=false) {
         val job = currentCoroutineContext().job
-        val result = remote.discover(index,force) { job.ensureActive() }
-        if (force && result.inventory.problems.keys.any { !it.startsWith("leftover-") })
-            throw SetupFailure("Catalog rebuild incomplete. Review unresolved books with Verify library.")
-        if (result.source != Discovery.LOCAL) accept(result.inventory,result.source == Discovery.SCAN)
+        val inspect=inspectDamage || (force && remote.state.mode!=Mode.SFTP)
+        val result=remote.discover(index,force,inspect) { job.ensureActive() }
+        if (result.source==Discovery.LOCAL) return
+        val data=result.inventory
+        diagnostics=data.takeIf { it.incomplete }
+        if (data.incomplete) {
+            index?.let(::display)
+            if(force && !inspect && data.problems.values.any { it.startsWith("Unavailable metadata") }) checkDamage=true
+            throw SetupFailure("Catalog rebuild incomplete. Previous catalog kept. Review Library details.")
+        }
+        val books=data.books.toMutableMap()
+        for((h,r) in data.books) {
+            val damage=r.damage ?: continue
+            val row=matchingLocal(damage) ?: continue
+            if(row.coverImagePath==null) restoreLocalCover(row,r)
+            if(r.format=="UNKNOWN") {
+                val verified=r.copy(data=JsonObject(r.data+mapOf("format" to JsonPrimitive(row.type.name),
+                    "originalFilename" to JsonPrimitive(row.displayName))))
+                books[h]=verified
+            }
+        }
+        accept(data.copy(books=books),result.source==Discovery.SCAN)
     }
 
     // Coalesce a batch into one publication. A failed write cannot revoke local acceptance.
@@ -202,7 +282,7 @@ internal class PrimaryLibrary(
     // Keep discovery independent of the number of covers. Cancel off-screen work.
     suspend fun loadCover(id: String) = withContext(Dispatchers.IO) {
         val r = record(id) ?: return@withContext
-        if ("cover" !in r.data || manager.provider == null) return@withContext
+        if (r.damage!=null || "cover" !in r.data || manager.provider == null) return@withContext
         lock.withLock {
             ensureActive()
             if (record(id) != r || library != r.scope.libraryId) return@withLock
@@ -305,6 +385,8 @@ internal class PrimaryLibrary(
     fun recoverMetadata(row:RecentFileItem)=launch("Re-extract metadata") {
         val r=requireNotNull(record(row.bookId))
         require(!remote.readOnly && hash(row)==(r.scope.bookHash to r.length))
+        remote.confirmRecord(r)
+        restoreLocalCover(row,r)
         val extracted=JsonObject(extract(row).fields().filterValues { it!=JsonNull })
         if(extracted.isEmpty()) throw SetupFailure("No metadata found. Original kept.")
         check(hash(row)==(r.scope.bookHash to r.length))
@@ -339,12 +421,12 @@ internal class PrimaryLibrary(
     }
 
     fun cancel() { task?.cancel() }
-    fun forget() { toPublish=null;catalogMessage=null;validLocal.clear();reading.offer=null;reading.reviewing=null;reading.conflicts=emptyList();index=null;hidden=emptySet();ui.catalog.value=SftpCatalog();status=null;batch=emptyList() }
-    fun refresh(force:Boolean=false) {
+    fun forget() { extractionPrompt=null;diagnostics=null;recovery=null;checkDamage=false;toPublish=null;catalogMessage=null;validLocal.clear();reading.offer=null;reading.reviewing=null;reading.conflicts=emptyList();index=null;hidden=emptySet();ui.catalog.value=SftpCatalog();status=null;batch=emptyList() }
+    fun refresh(force:Boolean=false,inspectDamage:Boolean=false) {
         if(manager.provider==null) { ui.setup=true;return }
         launch("Cloud Library") {
             if(force) {
-                refreshNow(true)
+                refreshNow(true,inspectDamage)
                 publishPending()
                 val data=requireNotNull(index)
                 ui.message="Catalog rebuilt on this device · "+data.books.size+" books · "+data.problems.size+
@@ -362,13 +444,24 @@ internal class PrimaryLibrary(
     fun pullInventory()=launch("Refresh library") { refreshNow() }
 
     fun audit()=launch("Verify library") {
-        val data=remote.inventory()
+        val data=remote.inventory(inspectDamage=true,hints=index)
+        diagnostics=data.takeIf { it.problems.isNotEmpty() }
+        index?.let(::display)
         val problems=data.problems.values.toMutableList()
+        var completed=0
         for((i,r) in data.books.values.withIndex()) {
             val job=currentCoroutineContext().job
             status=TransferStatus(r.name,"Verifying "+(i+1)+" of "+data.books.size,0,r.length)
-            try { remote.verify(r) { job.ensureActive();progress(r.name,"Verifying",it,r.length) } }
-            catch(e:IntegrityFailure) { problems.add(r.name+" · "+e.reason) }
+            try {
+                job.ensureActive()
+                // Membership inspection already hashed the complete object on this revision.
+                if(r.damage==null) remote.verify(r) { job.ensureActive();progress(r.name,"Verifying",it,r.length) }
+            } catch (cancel:CancellationException) {
+                ui.message="Verification cancelled. Checked $completed of "+data.books.size+" books. "+problems.size+
+                    " issues so far.\n"+problems.take(12).joinToString("\n")
+                throw cancel
+            } catch(e:IntegrityFailure) { problems.add(r.name+" · "+e.reason) }
+            completed++
         }
         check(remote.cleanRevision()==data.revision)
         ui.message="Verified "+data.books.size+(if(data.books.size==1) " book. " else " books. ")+problems.size+" issues.\n"+problems.take(12).joinToString("\n")
@@ -415,6 +508,7 @@ internal class PrimaryLibrary(
             require(library==id)
             for(row in items) {
                 require(!row.isOpdsStream() && row.sourceFolderUri==null)
+                if(record(row.bookId)?.format=="UNKNOWN") throw SetupFailure("Unavailable metadata. Add a matching local copy and rebuild the catalog to identify its format.")
                 val k=record(row.bookId)?.scope
                 if(!row.isAvailable) require(k!=null)
                 if(!manager.queue.snapshot().any { it.libraryId==id && it.localId==row.bookId }) {
@@ -566,7 +660,9 @@ internal class PrimaryLibrary(
                         refreshNow()
                         check(index!!.books[record.scope.bookHash]==record)
                         check(store.getFileByBookId(id)?.isAvailable!=true)
-                        val newRow=row.copy(uriString=file.toUri().toString(),isAvailable=true,coverImagePath=ui.catalog.value.covers[id],
+                        val saved=row.copy(uriString=file.toUri().toString(),isAvailable=true)
+                        val image=ui.catalog.value.covers[id] ?: restoreLocalCover(saved,record)
+                        val newRow=saved.copy(coverImagePath=image,
                             dateAddedTimestamp=System.currentTimeMillis(),fileContentModifiedTimestamp=file.lastModified())
                         withContext(NonCancellable) {
                             installed=id in store.insertDownloads(listOf(newRow)) || store.restoreDownload(id,requireNotNull(newRow.uriString))
@@ -632,6 +728,8 @@ internal class PrimaryLibrary(
             refreshNow()
             for(row in rows) {
                 val record=requireNotNull(record(row.bookId))
+                if(record.damage!=null || diagnostics?.problems?.containsKey(record.scope.bookHash)==true)
+                    throw SetupFailure("Original kept. Review the damaged book in Library details.")
                 if(permanent) {
                     if(remote.readOnly) throw SecurityException()
                     removal=RemovalPrompt(row,remote.prepareRemoval(record,AnnotationIds.device,row.bookId,System.currentTimeMillis()))

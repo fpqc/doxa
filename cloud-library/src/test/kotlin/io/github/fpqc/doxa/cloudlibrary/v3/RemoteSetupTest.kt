@@ -539,6 +539,62 @@ class RemoteSetupTest {
     }
 
 
+    @Test fun abortedScansCannotReplaceAcceptedCatalogOrPublish() {
+        for (fault in listOf("offline","changed","odd","cancel")) {
+            val disk=Fixture()
+            val provider=sftp(disk)
+            val book=record()
+            val accepted=provider.publish(book,id(),null,testBytes::inputStream) {}
+            assertEquals(Publication.PUBLISHED,provider.publishCatalog(accepted))
+            val path="/books/catalog/current"
+            val before=disk.get(path).use { it.readBytes() }
+            val interrupted=object:RemoteProvider by provider {
+                override fun request(command:Command,args:JsonObject,operation:String?,input:InputStream?,output:OutputStream?):JsonObject {
+                    check(!command.writes)
+                    val reply=provider.request(command,args,operation,input,output)
+                    if(command==Command.SCAN) when(fault) {
+                        "offline" -> throw IOException("lost listing")
+                        "cancel" -> throw java.util.concurrent.CancellationException()
+                        else -> disk.put("/books/revision",ByteArray(if(fault=="odd") 3 else 4).inputStream())
+                    }
+                    return reply
+                }
+            }
+            assertTrue(runCatching { interrupted.discover(accepted,true,true) }.isFailure)
+            assertEquals(book,accepted.books.getValue(book.scope.bookHash))
+            assertArrayEquals(before,disk.get(path).use { it.readBytes() })
+        }
+    }
+
+    @Test fun damagedEvidenceNeverAuthorizesPublishingOrPurgingTheProjection() {
+        val disk=Fixture()
+        val provider=sftp(disk)
+        val book=record()
+        val op=id()
+        val cached=provider.publish(book,op,null,testBytes::inputStream) {}
+        val h=book.scope.bookHash
+        val dir="/books/objects/$h/"+book.scope.generationId
+        disk.remove("$dir/record.json",false)
+        val readOnly=object:RemoteProvider by provider { override val readOnly=true }
+        val restored=readOnly.discover(cached,true,true).inventory
+        val recovered=restored.books.getValue(h)
+        assertTrue(recovered.damage!!.proved)
+        assertEquals(book.name,recovered.name)
+        assertEquals(Publication.LOCAL_ONLY,provider.publishCatalog(restored))
+        assertTrue(runCatching { provider.prepareRemoval(recovered,id(),null,2) }.isFailure)
+        disk.remove("/books/operations/$op/receipt.json",false)
+        assertTrue(runCatching { provider.confirmRecord(recovered) }.isFailure)
+        val broken=provider.discover(cached,true,true).inventory
+        assertTrue(broken.incomplete)
+        val candidate=broken.recoverable.getValue(h)
+        assertTrue(runCatching { readOnly.prepareRecovery(candidate,book,id(),3) }.isFailure)
+        val plan=provider.prepareRecovery(candidate,book,id(),3)
+        assertTrue(runCatching { provider.recoverAsNew(plan,plan.fence.digest) { testBytes.reversedArray().inputStream() } }.isFailure)
+        assertEquals(2L,provider.cleanRevision())
+        assertArrayEquals(testBytes,disk.get("$dir/content").use { it.readBytes() })
+        assertTrue(h !in provider.inventory().retired)
+    }
+
     private inner class Fixture(val restricted: Boolean = false) : Host {
         private val root = temp.newFolder()
         private val permissions = mutableMapOf<String, Int>()

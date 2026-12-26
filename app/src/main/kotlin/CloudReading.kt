@@ -116,7 +116,7 @@ internal class CloudReading(private val desk:PrimaryLibrary) {
             if(current==row.bookId) offer=PositionOffer(row.bookId,local,newest)
             return
         }
-        if(opening || server.readOnly || local.isEmpty() || own?.get("locator")==local ||
+        if(opening || r.damage!=null || server.readOnly || local.isEmpty() || own?.get("locator")==local ||
             row.readingPositionModifiedTimestamp<=0L) return
         val old=own?.get("sequence")?.jsonPrimitive?.long ?: 0L
         val time=EventClock(row.readingPositionModifiedTimestamp,0).accepted() ?: return

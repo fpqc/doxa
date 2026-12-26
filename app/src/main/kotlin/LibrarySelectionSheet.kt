@@ -175,7 +175,7 @@ internal fun LibrarySelectionSheet(
                 add(LibraryShortcut("Refresh reading data", Icons.Default.Check) { primary.refreshBook(row) })
                 if (row.isAvailable && primary.manager.provider?.readOnly == false &&
                     (EmbeddedEbookMetadataExtractor.canExtractEmbeddedCover(row.type) || row.type == FileType.PDF))
-                    add(LibraryShortcut("Re-extract metadata", Icons.Default.Info) { primary.recoverMetadata(row) })
+                    add(LibraryShortcut("Re-extract metadata", Icons.Default.Info) { primary.extractionPrompt=row })
                 add(LibraryShortcut("Hide", Icons.Default.Close) { primary.hide(row.bookId, true); onTransferred() })
                 if (row.isAvailable && row.bookId !in downloadedBookIds && !readOnly)
                     add(LibraryShortcut("Verify upload", Icons.Default.Check) { primary.verifyPrompt = row })

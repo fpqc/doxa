@@ -19,7 +19,7 @@ enum class Publication { PUBLISHED, LOCAL_ONLY, UNCONFIRMED }
 data class DiscoveryResult(val inventory: Inventory, val source: Discovery)
 
 /** Only remote facts enter the manifest. Never serialize local overrides or pending events. */
-fun RemoteProvider.discover(previous: Inventory? = null, rebuild: Boolean = false,
+fun RemoteProvider.discover(previous: Inventory? = null, rebuild: Boolean = false, inspectDamage:Boolean=false,
                             checkpoint: () -> Unit = {}): DiscoveryResult {
     val rev = cleanRevision()
     val id = state.binding.libraryId
@@ -42,7 +42,7 @@ fun RemoteProvider.discover(previous: Inventory? = null, rebuild: Boolean = fals
         return DiscoveryResult(snapshot, Discovery.SHARED)
     }
     checkpoint()
-    val scan = inventory()
+    val scan = inventory(inspectDamage=inspectDamage,hints=previous)
     check(scan.revision == rev)
     val views = linkedMapOf<String,CatalogView>()
     for ((hash, record) in scan.books) {
@@ -63,7 +63,7 @@ private fun catalogRead(slot: String, rev: Long) = buildJsonObject {
 /** A failed cache write can never roll back a successful local rebuild. */
 fun RemoteProvider.publishCatalog(snapshot: Inventory, checkpoint: () -> Unit = {}): Publication {
     if (readOnly || !snapshot.projected || snapshot.library != state.binding.libraryId ||
-        snapshot.problems.isNotEmpty()) return Publication.LOCAL_ONLY
+        snapshot.problems.isNotEmpty() || snapshot.books.values.any { it.damage!=null }) return Publication.LOCAL_ONLY
     var committing = false
     try {
         checkpoint()
