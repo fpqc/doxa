@@ -424,6 +424,18 @@ References are to `4719f566`. In 3c switch callers to overrides. In 3d remove ob
 
 Schedule this work **after the [Cloud Library interaction model](../library-compact-rows.md#cloud-library)**. Until then retain session-only credentials and manual restricted-key installation. Track each step separately.
 
+- [ ] **Separate library roles from reading profiles.** A profile selects personal reading data. The server determines authority from the authenticated grant. Sharing a profile never upgrades a restricted key.
+
+  | Role | Library access | Administration |
+  | --- | --- | --- |
+  | Owner | All library operations | Holds shell authority. Only an owner can terminate the library, administer the helper or change SSH grants. |
+  | Manager | All helper operations for the assigned library, including upload, metadata edits, book deletion, verification, repair and catalog rebuild | A writable forced command bound to the library root. No unrestricted SSH key, interactive shell, arbitrary commands, forwarding or direct SFTP. |
+  | Friend or guest | Browse and download through the guest policy below | No administration. Personal reading data stays local. |
+
+  Offer **Manager** as a separate owner-issued grant. Issue a fresh restricted key without copying the owner credential or inheriting the owner profile. Apply profile isolation to manager requests, including low-level file and event operations. The shell owner can read any unencrypted sidecars on the server regardless of profile. Explain this trust boundary before syncing personal data.
+
+  Treat **Terminate library** as a distinct, explicitly confirmed owner action outside the library helper commands. Deleting individual books, even the last book, leaves the library intact. Disconnecting a device or uninstalling the helper also leaves it intact. Test manager parity with owner library operations, including removal of the last book. Verify the server rejects attempts to terminate or replace the library, change grants, obtain a shell or bypass the assigned root with a manager key.
+
 - [ ] **Protect personal reading data before issuing invitations.** Initially guests browse the shared catalog and download books. Keep their progress, bookmarks and annotations on their device. Explain this in **Join library**. Never queue these changes for cloud upload. Keep guest caches and pending work separate from owner sessions even for the same library UUID and SSH account.
 
   Existing read-only access still permits reads. Require a guest capability enforced by the helper that exposes only shared book content and public catalog data. Exclude personal sidecars and derived reading data from every response, including raw reads, directory listings, scans, hashes, events, status and catalog projections. Refuse sharing on older helpers. Test with an owner and two guests, including direct requests for known private paths and switching roles offline.
@@ -436,12 +448,12 @@ Schedule this work **after the [Cloud Library interaction model](../library-comp
 
 - [ ] **Share owner profile by QR.** A full owner can enroll a trusted shared device into the same profile. Keep this separate from a read-only invitation. Bind the profile to a stable identity within the library. Multiple authorized keys can represent one profile. Enforce that binding on the server. A profile ID supplied by a client or QR alone never grants access. Define the binding and map existing owner sidecars before enabling this flow.
 
-  1. Choose **Share owner profile** and confirm the profile, library and permissions after fresh authentication. Explain that anyone using this profile on the receiving device can see and change its synced data. Full owners can enroll further devices. Keep shell administration a separate, explicit grant.
+  1. Choose **Share owner profile** and confirm the profile, library and permissions after fresh authentication. Explain that anyone using this profile on the receiving device can see and change its synced data. Only a device with owner authority can enroll further devices. A restricted key sharing the profile cannot terminate the library or administer SSH.
   2. Offer a new device key bound to the existing profile for independent revocation, or **Copy my existing SSH key**. Use the authorized setup connection for new grants. Copy only exportable SSH credentials. Warn that an administrative key can confer shell access and that revoking a copied key affects every copy. Never export a device Keystore key.
   3. Scan inside Doxa and confirm **Join shared profile** with the profile name, pinned server, library and effective permissions prefilled. Apply the QR safeguards below. Verify the authorized profile before syncing. Protect the credential locally with the receiving device-specific Keystore key. Keep device settings and caches local.
   4. Both devices see and update the same progress, bookmarks and annotations through the existing merge rules. Test both key choices, offline edits and reconnect, key replacement without losing history, and independent revocation for distinct keys. Reject guest attempts to claim the profile. Cancelling must clean up unused new grants without revoking a pre-existing key.
 
-- [ ] **Share library with the full helper.** Only the owner or an authorized administrator can issue or revoke invitations. Use the original setup SSH connection after explicit confirmation and verification of permission to manage the active authorized keys file. Never change SSH configuration through SFTP-only mode or a restricted helper key. Preserve unrelated entries and stop on conflicting edits.
+- [ ] **Share library with the full helper.** Only an owner with SSH administration rights can issue or revoke SSH grants. The following flow covers read-only friends. Use the original setup SSH connection after explicit confirmation and verification of permission to manage the active authorized keys file. Never change SSH configuration through SFTP-only mode or a restricted helper key. Preserve unrelated entries and stop on conflicting edits.
 
   1. The owner chooses **Share library**, names the guest and confirms **Read-only**. Generate a fresh keypair on the owner device. Install the public key with a restricted forced command bound to the verified library root and guest policy. Verify the restrictions before displaying the QR code.
   2. The friend scans once. Open **Join library** with the library name, server, read-only access and credential already filled in. Include the account, port, host fingerprint, library UUID and root in the invitation. Verify the pinned server and binding before accepting the library. The friend taps **Join library** without handling keys or passwords.
