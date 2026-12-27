@@ -26,7 +26,6 @@ import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.ExperimentalLayoutApi
 import androidx.compose.foundation.layout.FlowRow
-import androidx.compose.foundation.layout.IntrinsicSize
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxHeight
@@ -86,6 +85,7 @@ import androidx.compose.ui.hapticfeedback.HapticFeedbackType
 import androidx.compose.ui.input.pointer.PointerEventPass
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.layout.ContentScale
+import androidx.compose.ui.layout.Layout
 import androidx.compose.ui.layout.LayoutCoordinates
 import androidx.compose.ui.layout.layout
 import androidx.compose.ui.layout.onGloballyPositioned
@@ -1685,14 +1685,6 @@ internal fun PaginatedReaderContent(
                                                     block.rows
                                                 }
                                                 rowsForLayout.forEachIndexed { rowIndex, tableRow ->
-                                                    val rowModifier = if (stackRows) {
-                                                        Modifier.fillMaxWidth()
-                                                    } else {
-                                                        Modifier.fillMaxWidth()
-                                                            .height(
-                                                                IntrinsicSize.Min
-                                                            )
-                                                    }
                                                     val rowTextChars = tableRow.sumOf { rowCell ->
                                                         rowCell.content.sumOf { it.androidEpubTextCharCount() }
                                                     }
@@ -1726,36 +1718,9 @@ internal fun PaginatedReaderContent(
                                                         } else {
                                                             Modifier
                                                         }
-                                                    Row(
-                                                        rowModifier.then(rowDiagnosticModifier)
-                                                    ) {
-                                                        val hasFixedWidths =
-                                                            !stackRows && tableRow.any {
-                                                                it.style.blockStyle.width != Dp.Unspecified
-                                                            }
-
+                                                    ReaderTableRow(tableRow, stackRows, rowDiagnosticModifier) {
                                                         tableRow.forEachIndexed { cellIndex, cell ->
-                                                            val cellStyle =
-                                                                cell.style.blockStyle
-
-                                                            val cellContainerModifier =
-                                                                if (stackRows) {
-                                                                    Modifier.fillMaxWidth()
-                                                                } else if (hasFixedWidths) {
-                                                                    if (cellStyle.width != Dp.Unspecified) Modifier.width(
-                                                                        cellStyle.width
-                                                                    )
-                                                                    else Modifier.weight(
-                                                                        nativeTableCellWeight(cell.colspan),
-                                                                        fill = true
-                                                                    )
-                                                                } else {
-                                                                    Modifier.weight(
-                                                                        nativeTableCellWeight(cell.colspan),
-                                                                        fill = true
-                                                                    )
-                                                                }
-
+                                                            val cellStyle = cell.style.blockStyle
                                                             val alignment =
                                                                 if (stackRows) {
                                                                     Alignment.Start
@@ -1802,7 +1767,7 @@ internal fun PaginatedReaderContent(
                                                                     Modifier
                                                                 }
                                                             val cellModifier =
-                                                                cellContainerModifier
+                                                                Modifier
                                                                     .then(
                                                                         if (cellStyle.backgroundColor.isSpecified) {
                                                                             Modifier.background(
@@ -2985,28 +2950,11 @@ internal fun RenderFlexChildBlock(
                     childBlock.rows
                 }
                 rowsForLayout.forEachIndexed { rowIndex, tableRow ->
-                    val rowModifier = if (stackRows) {
-                        Modifier.fillMaxWidth()
-                    } else {
-                        Modifier
-                            .fillMaxWidth()
-                            .height(IntrinsicSize.Min)
-                    }
-                    Row(rowModifier) {
-                        val hasFixedWidths =
-                            !stackRows && tableRow.any { it.style.blockStyle.width != Dp.Unspecified }
-
+                    ReaderTableRow(tableRow, stackRows) {
                         tableRow.forEachIndexed { cellIndex, cell ->
                             val cellStyle = cell.style.blockStyle
                             val stackedCellTopPadding = cellStyle.padding.top.coerceAtLeast(0.dp)
-                            val cellContainerModifier = if (stackRows) {
-                                Modifier.fillMaxWidth()
-                            } else if (hasFixedWidths && cellStyle.width != Dp.Unspecified) {
-                                Modifier.width(cellStyle.width)
-                            } else {
-                                Modifier.weight(nativeTableCellWeight(cell.colspan), fill = true)
-                            }
-                            val cellModifier = cellContainerModifier
+                            val cellModifier = Modifier
                                 .then(
                                     if (cellStyle.backgroundColor.isSpecified) Modifier.background(
                                         cellStyle.backgroundColor
@@ -3132,6 +3080,35 @@ internal fun RenderFlexChildBlock(
             Timber.w(
                 "FlexContainerBlock child type still not supported: ${childBlock::class.simpleName}"
             )
+        }
+    }
+}
+
+/** Measure each cell once at the width the paginator used. Intrinsic height
+ * queries cannot measure subcomposed children such as asynchronously loaded images. */
+@Composable
+private fun ReaderTableRow(
+    row: List<TableCell>,
+    stacked: Boolean,
+    modifier: Modifier = Modifier,
+    content: @Composable () -> Unit
+) {
+    Layout(content = content, modifier = modifier.fillMaxWidth()) { cells, constraints ->
+        val widths = if (constraints.hasBoundedWidth) {
+            tableCellWidthsPx(row, constraints.maxWidth, this, stacked)
+        } else null
+        val cellsOnPage = cells.mapIndexed { index, cell ->
+            val width = widths?.get(index)
+            cell.measure(constraints.copy(minWidth = width ?: 0, maxWidth = width ?: constraints.maxWidth, minHeight = 0))
+        }
+        val height = (cellsOnPage.maxOfOrNull { it.height } ?: 0).coerceIn(constraints.minHeight, constraints.maxHeight)
+        val width = if (widths == null) cellsOnPage.sumOf { it.width } else constraints.maxWidth
+        layout(width.coerceAtLeast(constraints.minWidth), height) {
+            var x = 0
+            cellsOnPage.forEach { cell ->
+                cell.placeRelative(x, 0)
+                x += cell.width
+            }
         }
     }
 }

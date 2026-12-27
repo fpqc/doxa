@@ -396,6 +396,37 @@ class PaginatorMeasurementContractTest {
         assertFalse(table.shouldStackRowsForNarrowPagination())
     }
 
+    @Test
+    fun fixedCellsLeaveOnlyTheirRemainderForPaddedDialogue() {
+        val density = Density(1f)
+        val name = tableCell("Jo", CssStyle(blockStyle = BlockStyle(width = 240.dp)))
+        val reply = tableCell("Hello", CssStyle(blockStyle = BlockStyle(
+            padding = BoxBorders(left = 7.5.dp, right = 7.5.dp)
+        )))
+        val widths = tableCellWidthsPx(listOf(name, reply), 320, density, stacked = false)
+        assertEquals(listOf(240, 80), widths.toList())
+        assertEquals(64, reply.tableContentWidthPx(widths[1], density))
+        assertEquals(320, tableCellWidthsPx(listOf(name), 320, density, stacked = true).single())
+    }
+
+    @Test
+    fun oversizedFixedCellsCannotPushOtherColumnsOffThePage() {
+        val density = Density(1f)
+        val name = tableCell("Jo", CssStyle(blockStyle = BlockStyle(width = 320.dp)))
+        val reply = tableCell("Hello").copy(colspan = 2)
+        val widths = tableCellWidthsPx(listOf(name, reply), 320, density, stacked = false)
+        assertEquals(listOf(107, 213), widths.toList())
+        assertEquals(listOf(160, 160), tableCellWidthsPx(listOf(name, name), 320, density, stacked = false).toList())
+    }
+
+    @Test
+    fun remainingColumnsRespectColspansAndAccountForEveryPixel() {
+        val fixed = tableCell("Jo", CssStyle(blockStyle = BlockStyle(width = 100.dp)))
+        val normal = tableCell("Line")
+        val row = listOf(normal, fixed, normal.copy(colspan = 2))
+        assertEquals(listOf(57, 150, 114), tableCellWidthsPx(row, 321, Density(1.5f), stacked = false).toList())
+    }
+
     private fun dialogueRow(speaker: String, dialogue: String): List<TableCell> {
         return listOf(speakerCell(speaker), tableCell(dialogue))
     }

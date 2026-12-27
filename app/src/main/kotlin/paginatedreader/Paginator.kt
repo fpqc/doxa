@@ -167,7 +167,8 @@ class SuspendingAndroidBlockMeasurementProvider(
      * Whole children are placed while they fit; the first overflowing child is fragmented in
      * place when possible (text mid-split, or recursion into nested flex/table/chant blocks).
      * Returns null when nothing fits and the first child cannot be fragmented, or when the
-     * list fits entirely (no fragmentation needed).
+     * list fits entirely (no fragmentation needed). A table cell may fit while a sibling
+     * fragments, so [keepWholeCell] retains that cell and an empty continuation column.
      *
      * [contentConstraints] must be the measuring constraints of the container's CONTENT area
      * (container width minus its own horizontal padding/borders/margins) so children are
@@ -178,9 +179,11 @@ class SuspendingAndroidBlockMeasurementProvider(
         availableContentHeight: Int,
         contentConstraints: Constraints,
         itemSpacingPx: Int = 0,
-        marginsArePreCollapsed: Boolean = false
+        marginsArePreCollapsed: Boolean = false,
+        keepWholeCell: Boolean = false
     ): Pair<List<ContentBlock>, List<ContentBlock>>? {
         coroutineContext.ensureActive()
+        if (keepWholeCell && children.isEmpty()) return children to emptyList()
         if (children.isEmpty() || availableContentHeight <= 0) return null
 
         val contentHeights = ArrayList<Int>(children.size)
@@ -226,7 +229,7 @@ class SuspendingAndroidBlockMeasurementProvider(
         )
 
         return when (plan) {
-            PaginationStackFragmentationPlan.FitsEntirely,
+            PaginationStackFragmentationPlan.FitsEntirely -> if (keepWholeCell) children to emptyList() else null
             PaginationStackFragmentationPlan.NothingFits -> null
             is PaginationStackFragmentationPlan.Fragmented -> {
                 val headCount = plan.headCount
@@ -548,7 +551,7 @@ class SuspendingAndroidBlockMeasurementProvider(
     }
 
     override suspend fun split(block: TableBlock, availableHeight: Int): Pair<TableBlock, TableBlock>? {
-        return splitTableAt(contentConstraints = tableSplitMeasureConstraints(block, constraints), block = block, availableHeight = availableHeight)
+        return splitTableAt(contentConstraints = constraints, block = block, availableHeight = availableHeight)
     }
 
     /**
@@ -704,28 +707,26 @@ class SuspendingAndroidBlockMeasurementProvider(
     ): Pair<List<TableCell>, List<TableCell>>? {
         coroutineContext.ensureActive()
         if (row.isEmpty() || availableHeight <= 0) return null
-        val totalColspan = row.sumOf { it.colspan }.toFloat().coerceAtLeast(1f)
+        val widths = tableCellWidthsPx(row, contentConstraints.maxWidth, density, stacked = false)
         var anyHeadContent = false
         var anyTailContent = false
         val heads = mutableListOf<TableCell>()
         val tails = mutableListOf<TableCell>()
-        for (cell in row) {
+        for ((index, cell) in row.withIndex()) {
             coroutineContext.ensureActive()
-            val cellBlockStyle = cell.style.blockStyle
-            val cellMaxWidth = when {
-                cellBlockStyle.width.isSpecified -> with(density) { cellBlockStyle.width.toPx().roundToInt() }
-                else -> (contentConstraints.maxWidth * (cell.colspan.toFloat() / totalColspan)).roundToInt()
-            }
-            val cellConstraints = contentConstraints.copy(maxWidth = cellMaxWidth.coerceAtLeast(0))
+            val cellConstraints = contentConstraints.copy(
+                maxWidth = cell.tableContentWidthPx(widths[index], density)
+            )
             val cellDecorationHeight = tableCellVerticalDecorationHeightPx(
                 cell = cell,
                 density = density,
                 stackCellsVertically = false
             )
             val outcome = splitVerticalContentList(
-                children = cell.content,
+                children = cell.tableContentForMeasurement(),
                 availableContentHeight = (availableHeight - cellDecorationHeight).coerceAtLeast(0),
-                contentConstraints = cellConstraints
+                contentConstraints = cellConstraints,
+                keepWholeCell = true
             ) ?: return null
             anyHeadContent = anyHeadContent || outcome.first.isNotEmpty()
             anyTailContent = anyTailContent || outcome.second.isNotEmpty()
@@ -1354,6 +1355,57 @@ private suspend fun measureChantRows(
     rows
 }
 
+/** Android's two table render paths and pagination use the same pixel allocation.
+ * A publisher's fixed widths can exhaust the viewport. Fall back to colspan weights
+ * for that row instead of assigning zero width to the remaining cells. */
+internal fun tableCellWidthsPx(
+    row: List<TableCell>, available: Int, density: Density, stacked: Boolean
+): IntArray {
+    if (stacked) return IntArray(row.size) { available }
+    val widths = IntArray(row.size)
+    var fixed = 0L
+    var weight = 0L
+    for ((i, cell) in row.withIndex()) {
+        val width = cell.style.blockStyle.width
+        if (width.isSpecified && width > 0.dp) {
+            widths[i] = with(density) { width.roundToPx() }
+            fixed += widths[i]
+        }
+        if (widths[i] == 0) weight += cell.colspan.coerceAtLeast(1)
+    }
+    if (fixed > available || (weight > 0 && fixed == available.toLong())) {
+        widths.fill(0)
+        weight = row.sumOf { it.colspan.coerceAtLeast(1).toLong() }
+        fixed = 0
+    }
+    var remaining = available - fixed.toInt()
+    for ((i, cell) in row.withIndex()) {
+        if (widths[i] != 0) continue
+        val span = cell.colspan.coerceAtLeast(1)
+        widths[i] = ((remaining.toLong() * span + weight / 2) / weight).toInt()
+        remaining -= widths[i]
+        weight -= span
+    }
+    return widths
+}
+
+internal fun TableCell.tableContentWidthPx(outer: Int, density: Density): Int = with(density) {
+    val padding = style.blockStyle.padding
+    val left = padding.left.coerceAtLeast(0.dp).roundToPx()
+    val right = padding.right.coerceAtLeast(0.dp).roundToPx()
+    ((outer - left).coerceAtLeast(0) - right).coerceAtLeast(0)
+}
+
+// The parser gives anonymous paragraphs their cell's style. The Column already paints
+// that box, and LinkAwareText fills the inside. Don't charge its insets twice.
+private fun TableCell.tableContentForMeasurement(): List<ContentBlock> {
+    val box = style.blockStyle
+    if (box == BlockStyle()) return content
+    return content.map { child ->
+        if (child is ParagraphBlock && child.style == box) child.copy(style = BlockStyle()) else child
+    }
+}
+
 private suspend fun measureTableRowHeight(
     row: List<TableCell>,
     textMeasurer: TextMeasurer,
@@ -1367,23 +1419,18 @@ private suspend fun measureTableRowHeight(
 ): Int {
     coroutineContext.ensureActive()
     var rowHeight = 0
-    val totalColspan = row.sumOf { it.colspan }.toFloat().coerceAtLeast(1f)
-
-    for (cell in row) {
+    val widths = tableCellWidthsPx(row, constraints.maxWidth, density, stackCellsVertically)
+    for ((index, cell) in row.withIndex()) {
         coroutineContext.ensureActive()
-        val cellBlockStyle = cell.style.blockStyle
-        val cellMaxWidth = when {
-            stackCellsVertically -> constraints.maxWidth
-            cellBlockStyle.width.isSpecified -> with(density) { cellBlockStyle.width.toPx().roundToInt() }
-            else -> (constraints.maxWidth * (cell.colspan.toFloat() / totalColspan)).roundToInt()
-        }
-        val cellConstraints = constraints.copy(maxWidth = cellMaxWidth.coerceAtLeast(0))
+        val width = if (stackCellsVertically) widths[index] else cell.tableContentWidthPx(widths[index], density)
+        val cellConstraints = constraints.copy(maxWidth = width)
         val cellContent = if (stackCellsVertically) {
             cell.contentForStackedPaginationMeasurement()
         } else {
-            cell.content
+            cell.tableContentForMeasurement()
         }
-        val cellDefaultStyle = if (stackCellsVertically) defaultStyle.copy(textAlign = TextAlign.Left) else defaultStyle
+        val base = if (cell.isHeader) headerStyle else defaultStyle
+        val cellDefaultStyle = if (stackCellsVertically) base.copy(textAlign = TextAlign.Left) else base
         val cellHeaderStyle = if (stackCellsVertically) headerStyle.copy(textAlign = TextAlign.Left) else headerStyle
         val cellContentHeight = if (stackCellsVertically) {
             measureStackedTableCellContentHeight(
