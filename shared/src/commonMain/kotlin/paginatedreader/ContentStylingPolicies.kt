@@ -483,12 +483,31 @@ fun applyReaderThemeDuringContentStyling(
     )
 }
 
+internal const val PARAGRAPH_INITIAL = "reader-paragraph-initial"
+
 fun groupReaderFloatingBlocks(blocks: List<ContentBlock>): List<ContentBlock> {
     if (blocks.isEmpty()) return emptyList()
     val result = mutableListOf<ContentBlock>()
     val processingQueue = blocks.toMutableList()
     while (processingQueue.isNotEmpty()) {
         val currentBlock = processingQueue.removeAt(0)
+        // A paragraph initial belongs only to its own text. Unlike a CSS float
+        // it must never absorb the next paragraph or become a separate page.
+        if (currentBlock is ImageBlock && currentBlock.style.display == PARAGRAPH_INITIAL) {
+            val paragraph = processingQueue.firstOrNull() as? ParagraphBlock
+            if (paragraph != null && paragraph.blockIndex == currentBlock.blockIndex + 1) {
+                processingQueue.removeAt(0)
+                result += WrappingContentBlock(
+                    floatedImage = currentBlock.copy(style = currentBlock.style.copy(display = "inline", float = "left")),
+                    paragraphsToWrap = listOf(paragraph),
+                    style = paragraph.style,
+                    elementId = currentBlock.elementId,
+                    cfi = currentBlock.cfi,
+                    blockIndex = currentBlock.blockIndex
+                )
+                continue
+            }
+        }
         val floatDirection = (currentBlock as? ImageBlock)?.style?.float
         if (currentBlock is ImageBlock && floatDirection in listOf("left", "right")) {
             val paragraphsToWrap = mutableListOf<ParagraphBlock>()

@@ -731,7 +731,8 @@ internal class SemanticHtmlParser(
             "img" -> parseImageElementToSemantic(element, elementStyle)?.let { listOf(it) } ?: emptyList()
             "p" -> {
                 if (element.hasSemanticBlockDescendant()) {
-                    parseContainer(element, elementStyle, inheritedLinkHref)
+                    val parts = parseContainer(element, elementStyle, inheritedLinkHref)
+                    markParagraphInitial(element, parts) ?: parts
                 } else {
                     textElementToSemanticParagraphs(element, elementStyle, inheritedLinkHref)
                 }
@@ -1644,6 +1645,47 @@ internal class SemanticHtmlParser(
             isFromMathJax = false,
             blockIndex = nextBlockIndex++
         )
+    }
+
+    /**
+     * A small inline raster at the start of a paragraph can be its first letter.
+     * Keep both source blocks intact. Only the native top-level layout groups
+     * them, so images in table cells and flex children retain their own layout.
+     */
+    private fun markParagraphInitial(element: Element, parts: List<SemanticBlock>): List<SemanticBlock>? {
+        if (parts.size != 2) return null
+        val image = parts[0] as? SemanticImage ?: return null
+        val paragraph = parts[1] as? SemanticParagraph ?: return null
+        val img = element.childNodes().firstOrNull { it !is TextNode || !it.isBlank } as? Element ?: return null
+        if (img.normalName() != "img" || img.nextSibling() !is TextNode) return null
+        val first = paragraph.text.firstOrNull { !it.isWhitespace() } ?: return null
+        if (!first.isLetter() || first.directionality != CharDirectionality.LEFT_TO_RIGHT ||
+            element.closest("[dir]")?.attr("dir").equals("rtl", ignoreCase = true) ||
+            paragraph.style.isVerticalWriting() || paragraph.rubies.isNotEmpty()
+        ) return null
+        val align = paragraph.style.paragraphStyle.textAlign
+        if (align == TextAlign.Center || align == TextAlign.Right || align == TextAlign.End) return null
+
+        val box = image.style.blockStyle
+        if (box.display != null && box.display != "inline" || box.float != null && box.float != "none" ||
+            box.position != null && box.position != "static" || box.isVisuallyHidden() || hasOwnBoxStyles(image.style)
+        ) return null
+        val width = image.intrinsicWidth?.takeIf { it.isFinite() && it > 0 } ?: return null
+        val height = image.intrinsicHeight?.takeIf { it.isFinite() && it > 0 } ?: return null
+        // Both native measurement and drawing size a float by width, even
+        // when the publication gives only a cap height (typically 1em).
+        val initialWidth = when {
+            box.width.isSpecified -> box.width
+            box.height.isSpecified -> box.height * (width / height)
+            else -> width.dp
+        }
+        val em = paragraph.style.fontSize.value
+        if (!em.isFinite() || em <= 0f || !initialWidth.isSpecified || initialWidth <= 0.dp ||
+            initialWidth.value > 3 * em || initialWidth.value * height / width > 3 * em ||
+            initialWidth.value * density.density > constraints.maxWidth / 4f
+        ) return null
+        val marked = box.copy(display = PARAGRAPH_INITIAL, width = initialWidth)
+        return listOf(image.copy(style = image.style.copy(blockStyle = marked)), paragraph)
     }
 
     private fun parseImageElementToSemantic(element: Element, style: CssStyle): SemanticBlock? {
