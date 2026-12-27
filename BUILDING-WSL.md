@@ -35,7 +35,7 @@ Copy only requested artifacts and test evidence to Windows. Compare SHA-256, var
 
 ## Dependency canary
 
-The [canary workflow](.github/workflows/dependency-canary.yml) checks the dependency groups listed in [the resolver](scripts/dependency_canary.py) on Tuesdays. It tests newer stable pins in a disposable checkout. Select a single group or enable alpha, beta and release candidates with **Run workflow**. With no newer pins, it skips the Android build. The run summary shows the exact diff. The job cannot push changes or publish builds.
+The [canary workflow](.github/workflows/dependency-canary.yml) checks the dependency groups listed in [the resolver](scripts/dependency_canary.py) on Tuesdays. Stable and preview candidates run independently in disposable checkouts. Preview includes alpha, beta and release candidates. Failures remain visible in Actions without cancelling the other run or blocking commits and pushes. The canary only runs on a schedule or by request. Use **Run workflow** to select one group and channel. With no newer pins, it skips the Android build. The run summary shows the exact diff. The job cannot push changes or publish builds.
 
 From the repository root, run `python3 scripts/dependency_canary.py --group compose --preview` with Python 3.11 or newer to print a candidate patch without editing files. Review the changes and rerun the WSL tests and affected device checks before adopting any pins. Gradle wrapper, SDK, NDK, Rust and other toolchain installations remain manual.
 

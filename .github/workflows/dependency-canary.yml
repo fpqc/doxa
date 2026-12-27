@@ -20,6 +20,11 @@ permissions:
 
 jobs:
   canary:
+    name: Dependency canary (${{ matrix.channel }})
+    strategy:
+      fail-fast: false
+      matrix:
+        channel: ${{ fromJSON(github.event_name == 'schedule' && '["stable","preview"]' || inputs.preview && '["preview"]' || '["stable"]') }}
     runs-on: ubuntu-24.04
     timeout-minutes: 55
     steps:
@@ -30,7 +35,7 @@ jobs:
         id: plan
         env:
           GROUP: ${{ inputs.group || 'all' }}
-          PREVIEW: ${{ inputs.preview || false }}
+          PREVIEW: ${{ matrix.channel == 'preview' }}
         run: |
           python3 -m unittest discover -s scripts -p test_dependency_canary.py
           args=(--group "$GROUP")
