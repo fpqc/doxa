@@ -923,6 +923,15 @@ open class MainViewModel(application: Application) : AndroidViewModel(applicatio
                     pendingRemoval.copy(uriString = pendingRemoval.uriString ?: existingItem.uriString)
                 )
             } else {
+                val restored = bookImporter.restoreOriginal(existingItem, externalUri, type, bookStore)
+                if (restored != null) {
+                    val uri = requireNotNull(restored.uriString)
+                    return@withContext AndroidPreparedImport(
+                        internalUri = uri.toUri(),
+                        result = io.github.fpqc.doxa.shared.ImportResult(uri, hash, restored.type),
+                        restoredBook = restored
+                    )
+                }
                 Timber.i("Book with ID: $hash already exists. Skipping import.")
                 return@withContext null
             }
@@ -7377,7 +7386,16 @@ open class MainViewModel(application: Application) : AndroidViewModel(applicatio
 
             withContext(Dispatchers.IO) {
                 for (externalUri in uris) {
-                    val importResult = prepareBookForImport(externalUri)
+                    val importResult = try {
+                        prepareBookForImport(externalUri)
+                    } catch (_: OriginalImportFailed) {
+                        outcomeCounts = outcomeCounts.record(MobileImportOutcome.FAILED)
+                        continue
+                    }
+                    if (importResult?.restoredBook != null) {
+                        outcomeCounts = outcomeCounts.record(MobileImportOutcome.ADDED)
+                        continue
+                    }
                     if (importResult != null) {
                         val internalUri = importResult.internalUri
                         val bookId = importResult.bookId
@@ -7560,6 +7578,11 @@ open class MainViewModel(application: Application) : AndroidViewModel(applicatio
             try {
                 val importResult = prepareBookForImport(externalUri)
 
+                importResult?.restoredBook?.let { restored ->
+                    onRecentFileClicked(restored)
+                    _internalState.update { it.copy(isLoading = false) }
+                    return@launch
+                }
                 if (importResult != null) {
                     val internalUri = importResult.internalUri
                     val bookId = importResult.bookId
@@ -7604,6 +7627,10 @@ open class MainViewModel(application: Application) : AndroidViewModel(applicatio
                     _internalState.update {
                         it.copy(isLoading = false, errorMessage = appContext.getString(messageRes))
                     }
+                }
+            } catch (_: OriginalImportFailed) {
+                _internalState.update {
+                    it.copy(isLoading = false, errorMessage = appContext.getString(R.string.error_restore_missing_original))
                 }
             } catch (e: SecurityException) {
                 Timber.e(e, "Permission denied while importing URI: $externalUri")

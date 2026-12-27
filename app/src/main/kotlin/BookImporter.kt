@@ -28,10 +28,16 @@ import java.io.File
 import java.util.UUID
 import kotlin.coroutines.cancellation.CancellationException
 import androidx.core.net.toUri
+import io.github.fpqc.doxa.data.AndroidBackupRestoreCoordinator
+import io.github.fpqc.doxa.data.AndroidBookStore
+import io.github.fpqc.doxa.data.RecentFileItem
 import io.github.fpqc.doxa.shared.SharedFileCapabilities
+import kotlinx.coroutines.NonCancellable
 import io.github.fpqc.doxa.shared.SharedTransferPlan
 
 private const val BOOKS_DIR = "books"
+
+internal class OriginalImportFailed : IllegalStateException()
 
 class BookImporter(private val context: Context) {
 
@@ -75,6 +81,40 @@ class BookImporter(private val context: Context) {
         } catch (e: Exception) {
             Timber.e(e, "Failed to import book from URI: $sourceUri")
             return@withContext null
+        }
+    }
+
+    /**
+     * A matching book ID may be a database-only restore. Reconnect the bytes to
+     * the existing row instead of reimporting its metadata or resetting position.
+     * A provider can change between the initial hash and the copy, so verify the
+     * private copy itself before making it visible.
+     */
+    internal suspend fun restoreOriginal(
+        existing: RecentFileItem,
+        source: Uri,
+        sourceType: FileType?,
+        store: AndroidBookStore
+    ): RecentFileItem? = withContext(Dispatchers.IO) {
+        if (existing.isDeleted || existing.sourceFolderUri != null) return@withContext null
+        val previous = AndroidBackupRestoreCoordinator.privateOriginal(context.filesDir, existing.uriString)
+            ?: return@withContext null
+        if (previous.exists()) return@withContext null
+        // A Calibre ZIP can be identified by its container hash while the
+        // installed book is an extracted EPUB. Never install the ZIP as an EPUB.
+        if (sourceType != existing.type) throw OriginalImportFailed()
+        val copy = importBook(source) ?: throw OriginalImportFailed()
+        var installed = false
+        try {
+            if (FileHasher.calculateSha256 { copy.inputStream() } != existing.bookId) throw OriginalImportFailed()
+            val uri = copy.toUri()
+            withContext(NonCancellable) {
+                installed = store.restoreMissingOriginal(existing, uri)
+            }
+            if (!installed) throw OriginalImportFailed()
+            existing.copy(uriString = uri.toString(), isAvailable = true)
+        } finally {
+            if (!installed) copy.delete()
         }
     }
 

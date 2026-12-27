@@ -705,6 +705,7 @@
     <string name="error_sync_library_failed">Failed to sync library.</string>
     <string name="error_recent_item_not_found">Could not find recent item.</string>
     <string name="error_import_file_failed">Failed to import file.</string>
+    <string name="error_restore_missing_original">Could not restore this book. Select the original file in the same format and try again. Your reading data is still saved.</string>
     <string name="error_file_location_not_found">Could not find file location.</string>
     <string name="error_unsupported_file_type">This file type is not supported.</string>
     <!-- "Text view" is the name of the PDF reflow feature in this app. -->

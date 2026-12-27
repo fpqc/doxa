@@ -207,6 +207,50 @@ class ReadingProgressDaoTest {
     }
 
     @Test
+    fun `reimport verifies copied bytes before restoring a private original and never resets the row`() = runTest {
+        val context = RuntimeEnvironment.getApplication()
+        val repository = RecentFilesRepository(context, db)
+        val importer = io.github.fpqc.doxa.BookImporter(context)
+        val source = kotlin.io.path.createTempFile("backup-source", ".epub").toFile()
+        val dir = context.filesDir.resolve("books")
+        val before = dir.listFiles().orEmpty().toSet()
+        var recoveredCopy: java.io.File? = null
+        try {
+            source.writeText("original")
+            val id = checkNotNull(io.github.fpqc.doxa.FileHasher.calculateSha256 { source.inputStream() })
+            val saved = book().copy(bookId = id, uriString = Uri.fromFile(dir.resolve("missing.epub")).toString(),
+                progressPercentage = 79f, bookmarks = "[{}]", customName = "Saved title", isAvailable = false)
+            books.insertOrUpdateFile(saved)
+            suspend fun recover(item: RecentFileEntity, type: FileType = FileType.EPUB) =
+                importer.restoreOriginal(item.toRecentFileItem(), Uri.fromFile(source), type, repository)
+
+            assertNull(recover(saved.copy(isDeleted = true)))
+            assertNull(recover(saved.copy(sourceFolderUri = "content://provider/folder")))
+            assertNull(recover(saved.copy(uriString = "content://provider/document")))
+            assertNull(recover(saved.copy(uriString = null)))
+            check(runCatching { recover(saved, FileType.CBZ) }.exceptionOrNull() is io.github.fpqc.doxa.OriginalImportFailed)
+            source.writeText("provider changed")
+            check(runCatching { recover(saved) }.exceptionOrNull() is io.github.fpqc.doxa.OriginalImportFailed)
+            assertEquals(before, dir.listFiles().orEmpty().toSet())
+            assertEquals(saved, books.getFileByBookId(id))
+
+            source.writeText("original")
+            val restored = checkNotNull(recover(saved))
+            val expected = saved.copy(uriString = restored.uriString, isAvailable = true)
+            assertEquals(expected, books.getFileByBookId(id))
+            val copy = java.io.File(checkNotNull(Uri.parse(restored.uriString!!).path))
+            check(copy.parentFile == dir && copy !in before)
+            recoveredCopy = copy
+            assertEquals("original", copy.readText())
+            assertNull(recover(expected))
+            assertEquals(1, dir.listFiles().orEmpty().size - before.size)
+        } finally {
+            source.delete()
+            recoveredCopy?.delete()
+        }
+    }
+
+    @Test
     fun `upsert replaces only the progress row`() = runTest {
         books.insertOrUpdateFile(book())
         val first = progressEntity(chapter = 1, cfi = "/1/0:0", percent = 10f, timestamp = 1_000L)

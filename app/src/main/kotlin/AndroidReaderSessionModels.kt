@@ -13,7 +13,8 @@ import io.github.fpqc.doxa.shared.mobileReaderSessionRestoreAction
 data class AndroidPreparedImport(
     val internalUri: Uri,
     val result: ImportResult,
-    val bundleResult: CalibreBundleResult? = null
+    val bundleResult: CalibreBundleResult? = null,
+    val restoredBook: RecentFileItem? = null
 ) {
     val bookId: String get() = result.bookId
     val type: FileType get() = result.type
