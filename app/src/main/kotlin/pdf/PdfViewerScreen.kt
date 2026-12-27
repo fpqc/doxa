@@ -99,7 +99,6 @@ import androidx.compose.foundation.layout.windowInsetsPadding
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.pager.HorizontalPager
-import androidx.compose.foundation.pager.rememberPagerState
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
@@ -6550,7 +6549,10 @@ private fun PdfViewerDocumentSetup(
             }
         }
     }
-    val pagerState = rememberPagerState(initialPage = 0, pageCount = { paginationPagerPageCount })
+    val pagerState = rememberPdfSpreadPager(
+        activeDocumentRenderKey, pdfSpreadSettings, paginationSpreadStarts,
+        paginationPagerPageCount, displayMode == DisplayMode.PAGINATION && initialScrollDone,
+    )
 
     fun paginationDisplayPageForPagerPage(pagerPage: Int): Int {
         if (!PdfSpreadLayout.isTwoPageSpreadEnabled(pdfSpreadSettings)) {
