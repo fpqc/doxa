@@ -1,6 +1,9 @@
 package io.github.fpqc.doxa
 
 import android.content.Context
+import android.graphics.Color
+import io.github.fpqc.doxa.pdf.ArchiveDocumentWrapper
+import kotlinx.coroutines.runBlocking
 import android.os.ParcelFileDescriptor
 import androidx.test.core.app.ApplicationProvider
 import androidx.test.ext.junit.runners.AndroidJUnit4
@@ -50,6 +53,33 @@ class ComicInfoArchiveReaderLibarchiveTest {
         assertThat(metadata?.seriesName).isEqualTo("Batman")
         assertThat(metadata?.seriesIndex).isEqualTo(5.0)
         assertThat(metadata?.description).isEqualTo("Owls everywhere.")
+    }
+
+    @Test
+    fun compressedTarPagesRenderInNaturalOrderAndCloseCleansUp() {
+        // gzip-compressed ustar containing blue chapter/10.png, ComicInfo.xml and red chapter/2.png.
+        val fixture = "H4sIAAAAAAACA0vOSCwoSS3SNzTQK8hLZ6AJMAACMxMTMA0E6LSBoaEZnA0WNzQwNjRnUDBgoAMoLS5JLAJazzAyQWeAnzsvlxQXkMnr6eESBKQFQJiDCUhOmJhhBqREPV0cQyrmJCck/PBXkrpqsCrxRhYDw6Tb/xkTn84TBJni6ernss4poYlhFAwx4Jyfm5nsmZeWr1eRm8MwMPnfwNAEI/8bG4zmf3oAG3gC0LcbzQ0jDyRD638j2lX/hOt/IwP0/G9kbDya/wdL/S8Orf9/nD/gIKTk+3VFWyCvsxczw4Sf/xl/PvxVMdoCGAWjYBSMglEwCkbBKBgFo2AUjIJRMApGwSgYBaNgFIyCUTAKRsEoGAWjYBSMgoEHADCFY7IAKAAA"
+        val scratch = java.nio.file.Files.createTempDirectory(context.cacheDir.toPath(), "comic-pages").toFile()
+        try {
+            // ArchiveDocumentWrapper owns its input copy.
+            val copy = File(scratch, "pages.cbt").apply { writeBytes(Base64.getDecoder().decode(fixture)) }
+            ArchiveDocumentWrapper(copy).use { comic ->
+                runBlocking {
+                    assertThat(comic.getPageCount()).isEqualTo(2)
+                    for ((index, expected) in listOf(Color.RED, Color.BLUE).withIndex()) {
+                        val image = checkNotNull(comic.renderPageThumbnail(index, 16))
+                        try {
+                            assertThat(image.getPixel(8, 8)).isEqualTo(expected)
+                        } finally {
+                            image.recycle()
+                        }
+                    }
+                }
+            }
+            assertThat(scratch.listFiles()!!.toList()).isEmpty()
+        } finally {
+            scratch.deleteRecursively()
+        }
     }
 
     private fun readFixture(type: FileType, base64: String): io.github.fpqc.doxa.shared.SharedComicInfoMetadata? {

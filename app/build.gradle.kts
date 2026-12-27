@@ -637,7 +637,7 @@ dependencies {
 
     implementation("com.jakewharton.timber:timber:5.0.1")
 
-    implementation("me.zhanghai.android.libarchive:library:1.1.6")
+    implementation(libs.libarchive)
 
     implementation(libs.androidx.paging.runtime)
     implementation(libs.androidx.paging.compose)

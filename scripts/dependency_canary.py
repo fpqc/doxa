@@ -15,7 +15,7 @@ GROUPS = {
                 "activityCompose", "lifecycleRuntimeKtx", "navigation"),
     "android": ("coreKtx", "credentials", "work", "media3", "room", "paging", "jsoup",
                 "profileInstaller", "appcompat", "documentFile", "browser",
-                "commonmark", "mammoth", "chardet", "pdfium"),
+                "commonmark", "mammoth", "chardet", "pdfium", "libarchive"),
     "kotlin": ("kotlinxCoroutines", "kotlinxSerialization"),
     "ssh": ("jsch", "bouncycastle", "sshd"),
     "tests": ("robolectric", "junitVersion", "espressoCore", "mockk", "googleTruth"),

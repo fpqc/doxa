@@ -42,8 +42,10 @@ commonmark = "0.33.0"
 mammoth = "1.13.0"
 chardet = "2.5.2"
 pdfium = "2.0.3"
+libarchive = "1.1.7"
 
 [libraries]
+libarchive = { module = "me.zhanghai.android.libarchive:library", version.ref = "libarchive" }
 pdfium = { module = "io.legere:pdfiumandroid", version.ref = "pdfium" }
 chardet = { module = "com.github.albfernandez:juniversalchardet", version.ref = "chardet" }
 mammoth = { module = "org.zwobble.mammoth:mammoth", version.ref = "mammoth" }
