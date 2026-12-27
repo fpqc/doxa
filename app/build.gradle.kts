@@ -608,7 +608,7 @@ dependencies {
 
     ksp(libs.androidx.room.compiler)
 
-    implementation("androidx.appcompat:appcompat:1.7.1")
+    implementation(libs.androidx.appcompat)
 
     implementation(libs.androidx.navigation.compose)
     implementation(libs.androidx.lifecycle.viewmodel.compose)
@@ -643,8 +643,8 @@ dependencies {
     implementation(libs.androidx.paging.compose)
     implementation(libs.androidx.room.paging)
 
-    implementation("androidx.documentfile:documentfile:1.0.1")
-    implementation("androidx.browser:browser:1.8.0")
+    implementation(libs.androidx.documentfile)
+    implementation(libs.androidx.browser)
 
     implementation("io.legere:pdfiumandroid:2.0.0")
     implementation("org.zwobble.mammoth:mammoth:1.4.2")

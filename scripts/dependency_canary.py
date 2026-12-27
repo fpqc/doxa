@@ -13,7 +13,8 @@ import xml.etree.ElementTree as ET
 GROUPS = {
     "compose": ("bom", "composeMultiplatform", "material3", "materialKolor",
                 "activityCompose", "lifecycleRuntimeKtx", "navigation"),
-    "android": ("coreKtx", "credentials", "work", "media3", "room", "paging", "jsoup"),
+    "android": ("coreKtx", "credentials", "work", "media3", "room", "paging", "jsoup",
+                "profileInstaller", "appcompat", "documentFile", "browser"),
     "kotlin": ("kotlinxCoroutines", "kotlinxSerialization"),
     "ssh": ("jsch", "bouncycastle", "sshd"),
     "tests": ("robolectric", "junitVersion", "espressoCore", "mockk", "googleTruth"),
