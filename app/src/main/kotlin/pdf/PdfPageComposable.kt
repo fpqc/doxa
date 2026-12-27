@@ -3119,6 +3119,12 @@ internal fun PdfPageComposable(
                             }
                             val zoomChange = event.calculateZoom()
 
+                            // A finger may have already crossed pan slop when
+                            // the second finger lands. Let the pinch take over.
+                            if (mode == 1 && pointerCount > 1) {
+                                accumulatedZoom *= zoomChange
+                                if (pdfPanBecomesPinch(pointerCount, accumulatedZoom, 0.05f)) mode = 2
+                            }
                             if (scale > 1f) {
                                 if (mode == 0) {
                                     if (pointerCount == 1) {

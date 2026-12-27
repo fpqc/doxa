@@ -6,6 +6,15 @@ import org.junit.Assert.assertEquals
 import org.junit.Test
 
 class PdfOneHandZoomTest {
+    @Test fun secondFingerCanTurnAnEstablishedPanIntoAPinch() {
+        for (threshold in listOf(.025f, .05f)) {
+            assertEquals(false, pdfPanBecomesPinch(1, 1.2f, threshold))
+            assertEquals(false, pdfPanBecomesPinch(2, 1.01f, threshold))
+            assertEquals(true, pdfPanBecomesPinch(2, 1.06f, threshold))
+            assertEquals(true, pdfPanBecomesPinch(2, .94f, threshold))
+        }
+    }
+
 
     @Test
     fun `downward one hand drag zooms in`() {

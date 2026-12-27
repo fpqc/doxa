@@ -309,3 +309,6 @@ private suspend fun androidx.compose.ui.input.pointer.AwaitPointerEventScope.awa
         null
     }
 }
+
+internal fun pdfPanBecomesPinch(pointers: Int, accumulatedZoom: Float, threshold: Float): Boolean =
+    pointers > 1 && kotlin.math.abs(accumulatedZoom - 1f) > threshold

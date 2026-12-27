@@ -12005,6 +12005,9 @@ private fun PdfViewerPaginationPage(
                                         accumulatedZoom *= zoomChange
                                         accumulatedPan += panChange
 
+                                        if (mode == 1 && pdfPanBecomesPinch(pointerCount, accumulatedZoom, 0.025f)) {
+                                            mode = 2
+                                        }
                                         if (gestureScale > 1f) {
                                             if (mode == 0) {
                                                 mode = if (pointerCount > 1 && abs(accumulatedZoom - 1f) > 0.025f) {
