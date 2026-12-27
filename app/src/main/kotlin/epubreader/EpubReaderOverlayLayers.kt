@@ -125,10 +125,7 @@ internal fun EpubHighlightNoteEditorSheet(
     onSearchLookup: (String) -> Unit
 ) {
     val context = LocalContext.current
-    val highlightToNoteCfi = navigation.highlightToNoteCfi ?: return
-    val targetHighlight = userHighlights.find { it.id == highlightToNoteCfi } ?: userHighlights.find {
-        it.cfi == highlightToNoteCfi || it.cfi.contains(highlightToNoteCfi)
-    } ?: return
+    val targetHighlight = navigation.noteTarget(userHighlights) ?: return
     AnnotationBottomSheet(
         highlight = targetHighlight,
         effectiveBg = effectiveBg,
@@ -137,7 +134,7 @@ internal fun EpubHighlightNoteEditorSheet(
         onColorChange = { newColor -> onColorChange(targetHighlight, newColor) },
         onStyleChange = { newStyle -> onStyleChange(targetHighlight, newStyle) },
         onOpenPaletteManager = onOpenPaletteManager,
-        onDismiss = { navigation.highlightToNoteCfi = null },
+        onDismiss = { navigation.dismissHighlightNote() },
         onSave = { noteText ->
             // Keyed on id, which never changes. Keyed on cfi this silently dropped the note whenever
             // the highlight had been re-anchored — repairing a locator rewrites its position, and
@@ -145,7 +142,7 @@ internal fun EpubHighlightNoteEditorSheet(
             // highlight now occupies the old position, or on none.
             //
             // Persist only: the sheet reports the draft here while the user types and closes itself
-            // afterwards, so this must not clear `highlightToNoteCfi` (that would dismiss the editor
+            // afterwards, so this must not clear the note target (that would dismiss the editor
             // on the first autosave).
             val index = userHighlights.indexOfFirst { it.id == targetHighlight.id }
             if (index != -1) {
@@ -155,8 +152,8 @@ internal fun EpubHighlightNoteEditorSheet(
             }
         },
         onDelete = {
-            userHighlights.remove(targetHighlight)
-            navigation.highlightToNoteCfi = null
+            userHighlights.removeAll { it.id == targetHighlight.id }
+            navigation.dismissHighlightNote()
         },
         onCopy = {
             val copied = copyPlainTextToClipboard(
@@ -167,19 +164,19 @@ internal fun EpubHighlightNoteEditorSheet(
             if (!copied) {
                 Toast.makeText(context, context.getString(R.string.error_copy_to_clipboard), Toast.LENGTH_SHORT).show()
             }
-            navigation.highlightToNoteCfi = null
+            navigation.dismissHighlightNote()
         },
         onDictionary = {
             onDictionaryLookup(targetHighlight.text)
-            navigation.highlightToNoteCfi = null
+            navigation.dismissHighlightNote()
         },
         onTranslate = {
             onTranslateLookup(targetHighlight.text)
-            navigation.highlightToNoteCfi = null
+            navigation.dismissHighlightNote()
         },
         onSearch = {
             onSearchLookup(targetHighlight.text)
-            navigation.highlightToNoteCfi = null
+            navigation.dismissHighlightNote()
         }
     )
 }

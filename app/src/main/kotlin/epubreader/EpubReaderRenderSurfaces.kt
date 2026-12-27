@@ -412,18 +412,11 @@ internal fun EpubRenderState.EpubReaderRenderSurfaces(
                                             newStyle = style
                                         )
                                         if (navigation.pendingNoteForNewHighlight) {
-                                            navigation.pendingNoteForNewHighlight = false
-                                            navigation.highlightToNoteCfi = userHighlights.last().id
+                                            navigation.requestHighlightNote(userHighlights.last())
                                         }
                                     },
                                     onHighlightRecolored = onHighlightRecolored,
-                                    onNoteRequested = { cfi ->
-                                        if (cfi != null) {
-                                            navigation.highlightToNoteCfi = cfi
-                                        } else {
-                                            navigation.pendingNoteForNewHighlight = true
-                                        }
-                                    },
+                                    onNoteRequested = navigation::requestHighlightNote,
                                     onFootnoteRequested = { html ->
                                         navigation.activeFootnoteHtml = html
                                     },
@@ -629,18 +622,11 @@ internal fun EpubRenderState.EpubReaderRenderSurfaces(
                                             "locatorCfi=${savedHighlight?.locator?.cfi}"
                                     )
                                     if (navigation.pendingNoteForNewHighlight) {
-                                        navigation.pendingNoteForNewHighlight = false
-                                        navigation.highlightToNoteCfi = userHighlights.last().id
+                                        navigation.requestHighlightNote(userHighlights.last())
                                     }
                                 },
                                 onHighlightRecolored = onHighlightRecolored,
-                                onNoteRequested = { cfi ->
-                                    if (cfi != null) {
-                                        navigation.highlightToNoteCfi = cfi
-                                    } else {
-                                        navigation.pendingNoteForNewHighlight = true
-                                    }
-                                },
+                                onNoteRequested = navigation::requestHighlightNote,
                                 onFootnoteRequested = { html ->
                                     navigation.activeFootnoteHtml = html
                                 },

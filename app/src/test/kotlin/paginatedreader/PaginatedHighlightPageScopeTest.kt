@@ -266,6 +266,28 @@ class PaginatedHighlightPageScopeTest {
     }
 
     @Test
+    fun `note targets survive duplicate chapter CFIs and reanchoring without falling back to a sibling`() {
+        val first = quoteOnlyHighlight("alpha", "first")
+        val tapped = first.copy(id = "second", chapterIndex = 1)
+        val navigation = io.github.fpqc.doxa.epubreader.EpubReaderNavigationState()
+        navigation.requestHighlightNote(tapped)
+        assertEquals(tapped, navigation.noteTarget(listOf(first, tapped)))
+        val moved = tapped.copy(cfi = "/6/4:2")
+        assertEquals(moved, navigation.noteTarget(listOf(first, moved)))
+        assertNull(navigation.noteTarget(listOf(first)))
+        navigation.dismissHighlightNote()
+        assertNull(navigation.noteTarget(listOf(first, moved)))
+    }
+
+    @Test
+    fun `selection and tap target the last painted highlight on a shared range`() {
+        val bottom = quoteOnlyHighlight("alpha", "bottom")
+        val top = bottom.copy(id = "top")
+        val page = resolve(chapterBlocks(), listOf(bottom, top))
+        assertEquals(top, page.highlightCovering(0, 0, 5))
+    }
+
+    @Test
     fun `overlapping highlights both keep their own ranges`() {
         val blocks = chapterBlocks()
         val start = blocks[0].startCharOffsetInSource + 6

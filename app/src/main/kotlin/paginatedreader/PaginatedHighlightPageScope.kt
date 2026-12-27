@@ -73,10 +73,13 @@ internal data class PaginatedPageHighlights(
      */
     fun highlightCovering(blockIndex: Int, start: Int, end: Int): UserHighlight? {
         if (end <= start) return null
-        val coveringId = rangesForBlock(blockIndex).entries.firstOrNull { (_, ranges) ->
-            ranges.any { start >= it.first && end - 1 <= it.last }
-        }?.key ?: return null
-        return highlights.firstOrNull { it.id == coveringId }
+        // Use the same topmost item as a tap, even for coincident ranges.
+        return highlights.lastOrNull { highlight ->
+            !highlight.isTransientPlaybackBand &&
+                rangesByHighlight[highlight.id]?.get(blockIndex).orEmpty().any {
+                    start >= it.first && end - 1 <= it.last
+                }
+        }
     }
 
     /**

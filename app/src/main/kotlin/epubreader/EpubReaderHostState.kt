@@ -247,7 +247,23 @@ internal class EpubReaderNavigationState {
     var volumeScrollFocusDebounceJob by mutableStateOf<Job?>(null)
 
     var pendingNoteForNewHighlight by mutableStateOf(false)
-    var highlightToNoteCfi by mutableStateOf<String?>(null)
+    private var noteHighlightId by mutableStateOf<String?>(null)
+
+    // CFIs are chapter-relative and multiple notes can share a range.
+    fun requestHighlightNote(highlight: UserHighlight?) {
+        pendingNoteForNewHighlight = highlight == null
+        noteHighlightId = highlight?.id
+    }
+
+    fun noteTarget(highlights: List<UserHighlight>): UserHighlight? {
+        val id = noteHighlightId ?: return null
+        return highlights.firstOrNull { it.id == id }
+    }
+
+    fun dismissHighlightNote() {
+        noteHighlightId = null
+    }
+
     var activeFootnoteHtml by mutableStateOf<String?>(null)
     var showJustifyWarningDialog by mutableStateOf(false)
     var isNavigatingByToc by mutableStateOf(false)

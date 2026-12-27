@@ -245,7 +245,7 @@ internal fun PaginatedReaderContent(
     onSearch: (String) -> Unit,
     onSyncToChunk: ((String, Int, Int) -> Unit)? = null,
     onStartTtsFromSelection: (String, Int) -> Unit,
-    onNoteRequested: (String?) -> Unit,
+    onNoteRequested: (UserHighlight?) -> Unit,
     onGetChapterInfo: (Int) -> Pair<String, Int?>?,
     /**
      * The whole chapter's text blocks, for placing highlights that carry no absolute offsets.
@@ -798,7 +798,7 @@ internal fun PaginatedReaderContent(
                                     onLinkClick = onLinkClickCallback,
                                     onGeneralTap = onGeneralTapCallback,
                                     onHighlightClick = { highlight ->
-                                        onNoteRequested(highlight.cfi)
+                                        onNoteRequested(highlight)
                                         activeSelection = null
                                     }
                                 )
@@ -1117,7 +1117,7 @@ internal fun PaginatedReaderContent(
                                                 activeSelection = activeSelection,
                                                 onSelectionChange = handleWordPress,
                                                 onHighlightClick = { highlight, _ ->
-                                                    onNoteRequested(highlight.cfi)
+                                                    onNoteRequested(highlight)
                                                     activeSelection = null
                                                 },
                                                 isDarkTheme = isDarkTheme,
@@ -1167,9 +1167,7 @@ internal fun PaginatedReaderContent(
                                                 activeSelection = activeSelection,
                                                 onSelectionChange = handleWordPress,
                                                 onHighlightClick = { highlight, _ ->
-                                                    onNoteRequested(
-                                                        highlight.cfi
-                                                    )
+                                                    onNoteRequested(highlight)
                                                     activeSelection = null
                                                 },
                                                 isDarkTheme = isDarkTheme,
@@ -1220,7 +1218,7 @@ internal fun PaginatedReaderContent(
                                                 activeSelection = activeSelection,
                                                 onSelectionChange = handleWordPress,
                                                 onHighlightClick = { highlight, _ ->
-                                                    onNoteRequested(highlight.cfi)
+                                                    onNoteRequested(highlight)
                                                     activeSelection = null
                                                 },
                                                 isDarkTheme = isDarkTheme,
@@ -1304,7 +1302,7 @@ internal fun PaginatedReaderContent(
                                                     activeSelection = activeSelection,
                                                     onSelectionChange = handleWordPress,
                                                     onHighlightClick = { highlight, _ ->
-                                                        onNoteRequested(highlight.cfi)
+                                                        onNoteRequested(highlight)
                                                         activeSelection = null
                                                     },
                                                     isDarkTheme = isDarkTheme,
@@ -1381,9 +1379,7 @@ internal fun PaginatedReaderContent(
                                                             activeSelection = activeSelection,
                                                             onSelectionChange = handleWordPress,
                                                             onHighlightClick = { highlight, _ ->
-                                                                onNoteRequested(
-                                                                    highlight.cfi
-                                                                )
+                                                                onNoteRequested(highlight)
                                                                 activeSelection =
                                                                     null
                                                             },

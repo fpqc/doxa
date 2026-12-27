@@ -3186,7 +3186,7 @@ internal fun EpubReaderHost(
                     userHighlights.remove(highlightToDelete)
                 },
                 onEditNote = { highlight ->
-                    navigation.highlightToNoteCfi = highlight.cfi
+                    navigation.requestHighlightNote(highlight)
                 },
             )
         }

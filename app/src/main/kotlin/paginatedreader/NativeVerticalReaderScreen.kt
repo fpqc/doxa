@@ -257,7 +257,7 @@ internal fun NativeVerticalReaderScreen(
     onStartTtsFromSelection: (String, Int, Int?) -> Unit,
     onSyncToChunk: ((String, Int, Int) -> Unit)? = null,
     syncScrollWhilePlaying: Boolean = false,
-    onNoteRequested: (String?) -> Unit,
+    onNoteRequested: (UserHighlight?) -> Unit,
     onFootnoteRequested: (String) -> Unit = {},
     onInternalLinkNavigated: (Int, Locator?) -> Unit = { _, _ -> },
     userHighlights: List<UserHighlight>,
@@ -1366,7 +1366,7 @@ internal fun NativeVerticalReaderScreen(
                                         } else activeSelection = selection
                                     },
                                     onHighlightClick = { highlight, _ ->
-                                        onNoteRequested(highlight.cfi)
+                                        onNoteRequested(highlight)
                                         activeSelection = null
                                     },
                                     isDarkTheme = isDarkTheme,
@@ -3311,7 +3311,7 @@ internal fun TextWithEmphasis(
                 )
             }
         })
-        .pointerInput(userHighlights, displayText, seekOnTap) {
+        .pointerInput(userHighlights, highlightRanges, displayText, seekOnTap) {
             val pressWord: (Offset) -> Unit = { offset ->
                 latestTextLayoutResult.value?.let { layout ->
                     val charOffset = layout.getOffsetForPosition(offset)

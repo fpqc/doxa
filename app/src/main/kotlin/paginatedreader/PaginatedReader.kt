@@ -206,7 +206,7 @@ internal fun PaginatedReaderScreen(
     onSearch: (String) -> Unit,
     onSyncToChunk: ((String, Int, Int) -> Unit)? = null,
     onStartTtsFromSelection: (String, Int) -> Unit,
-    onNoteRequested: (String?) -> Unit,
+    onNoteRequested: (UserHighlight?) -> Unit,
     onFootnoteRequested: (String) -> Unit,
     onInternalLinkNavigated: (Int, Locator?) -> Unit = { _, _ -> },
     userHighlights: List<UserHighlight>,
