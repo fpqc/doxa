@@ -215,7 +215,14 @@ class RemoteSetup internal constructor(
     private fun reconnect(p: Proposal) = prior != null && prior.binding == p.binding && when (prior.mode) {
         Mode.SFTP -> p.action == Approval.SFTP_ONLY
         Mode.RESTRICTED -> p.action == Approval.FORCED
-        Mode.SHELL -> p.action == Approval.EXECUTE && p.artifact?.digest == prior.activeDigest
+        // A new app bundle can replace the helper without changing transports.
+        // Let the same pinned root reconnect to query status after an interrupted
+        // write. accept() still verifies the new binary, protocol and remote root.
+        Mode.SHELL -> when (p.action) {
+            Approval.EXECUTE -> p.artifact?.digest == prior.activeDigest || prior.rootId != null
+            Approval.UPDATE -> prior.rootId != null
+            else -> false
+        }
     }
     fun accept(approved:Proposal,acknowledged:Boolean=false):RemoteProvider=queue.handoff(reconnect(approved)) {
         check(!active && pending===approved && approved.action!=Approval.UNINSTALL)

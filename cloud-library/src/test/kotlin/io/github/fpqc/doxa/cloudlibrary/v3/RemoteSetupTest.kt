@@ -753,6 +753,7 @@ class RemoteSetupTest {
         override val home get() = "/home/reader"
         var blocked = false
         var denied = false
+        var shellRevision = 0
         val commands = mutableListOf<String>()
         init {
             if (!restricted) {
@@ -800,7 +801,7 @@ class RemoteSetupTest {
                     }
                     put("libraryId", binding.libraryId)
                     put("rootId", "1-2")
-                    put("revision", 0)
+                    put("revision", shellRevision)
                 }
             }.canonical()
             val buffer = ByteArrayOutputStream()
@@ -945,6 +946,46 @@ class RemoteSetupTest {
         host.denied = true
         assertThrows(SetupFailure::class.java) { denied.accept(denied.propose(Mode.SHELL)) }
     }
+    @Test fun upgradedAppCanReconnectToReconcileAnInterruptedShellUpload() {
+        val host = Fixture()
+        val setup = RemoteSetup(host, bundle(), binding, null, TransferQueue())
+        val prior = setup.accept(setup.propose(Mode.SHELL)).use { it.state }
+        val upload = Pending(binding.libraryId, "a".repeat(64), id(), "book", Work.UPLOAD)
+        var disk = ""
+        val queue = TransferQueue { disk = Json.encodeToString(it) }
+        queue.enqueue(upload)
+        queue.start(binding.libraryId)
+        val restarted = TransferQueue(Json.decodeFromString<List<Pending>>(disk))
+        val pending = listOf(upload.copy(uncertain = true))
+        host.shellRevision = 1
+        fun upgrade(state: ConnectionState) = RemoteSetup(host, bundle("new"), binding, state, restarted)
+
+        val next = upgrade(prior)
+        val update = next.propose(Mode.SHELL)
+        assertEquals(Approval.UPDATE, update.action)
+        assertTrue(update.needsConfirmation)
+        next.accept(update).use {
+            assertEquals(prior.rootId, it.state.rootId)
+            assertNotEquals(prior.activeDigest, it.state.activeDigest)
+            assertEquals(1L, it.request(Command.STAT).long("revision"))
+        }
+        assertEquals(pending, restarted.snapshot())
+
+        // Death after install but before the phone persists the new digest.
+        val retry = upgrade(prior)
+        val execute = retry.propose(Mode.SHELL)
+        assertEquals(Approval.EXECUTE, execute.action)
+        retry.accept(execute).close()
+        assertEquals(pending, restarted.snapshot())
+
+        val moved = upgrade(prior.copy(rootId = "3-4"))
+        val mismatch = assertThrows(SetupFailure::class.java) { moved.accept(moved.propose(Mode.SHELL)) }
+        assertTrue(mismatch.reason.contains("directory changed"))
+        val switching = upgrade(prior.copy(mode = Mode.SFTP))
+        assertThrows(SetupFailure::class.java) { switching.accept(switching.propose(Mode.SFTP)) }
+        assertEquals(pending, restarted.snapshot())
+    }
+
     @Test fun uncertainWritesSurviveRestartAndBlockSwitch() {
         var disk = ""
         val queue = TransferQueue { disk = Json.encodeToString(it) }
