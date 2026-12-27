@@ -9,6 +9,12 @@ import java.util.UUID
 import kotlinx.coroutines.*
 import kotlinx.serialization.encodeToString
 import kotlinx.serialization.json.Json
+import kotlinx.serialization.json.JsonArray
+import kotlinx.serialization.json.JsonElement
+import kotlinx.serialization.json.JsonObject
+import kotlinx.serialization.json.JsonPrimitive
+import kotlinx.serialization.json.jsonArray
+import kotlinx.serialization.json.jsonObject
 import org.junit.Assert.*
 import org.junit.Test
 import org.junit.runner.RunWith
@@ -21,7 +27,7 @@ class RemoteLibraryRecoveryTest {
     private val prefs get() = context.getSharedPreferences("cloud_library_v3", Context.MODE_PRIVATE)
     private fun id() = UUID.randomUUID().toString()
     private val profile = ConnectionState(Binding("host", 22, "test", "SHA256:pin", "/books", id()), Mode.SFTP)
-    private val upload = Pending(profile.binding.libraryId, "a".repeat(64), id(), "local", Work.UPLOAD, uncertain = true)
+    private val upload = Pending(profile.binding.libraryId, "a".repeat(64), kotlin.uuid.Uuid.generateV7().toString(), "local", Work.UPLOAD, uncertain = true)
 
     @Test fun freshSetupAndValidInterruptedUploadsStillLoad() = runBlocking {
         assertNull(RemoteLibrarySetup(context, this).restoreError)
@@ -37,7 +43,15 @@ class RemoteLibraryRecoveryTest {
     @Test fun unreadableOrMismatchedStateCannotBeOverwritten() = runBlocking {
         val valid = Json.encodeToString(profile)
         val queue = Json.encodeToString(listOf(upload))
+        val row = Json.parseToJsonElement(queue).jsonArray.single().jsonObject
+        assertEquals(JsonPrimitive(upload.operationId), row["operationId"])
+        fun savedRow(fields: Map<String, JsonElement>) =
+            JsonArray(listOf(JsonObject(fields))).toString()
         for ((binding, pending) in listOf(
+            valid to savedRow(row - "operationId"),
+            valid to savedRow(row + ("generationId" to JsonPrimitive(id()))),
+            valid to savedRow(row + ("work" to JsonPrimitive("DOWNLOAD"))), // uncertain downloads cannot exist
+            valid to savedRow(row + ("work" to JsonPrimitive("DELETE"))),
             "private-corrupt-profile" to queue,
             valid to "[private-corrupt-queue",
             null to queue,

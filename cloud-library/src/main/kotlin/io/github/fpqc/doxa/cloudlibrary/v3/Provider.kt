@@ -1,5 +1,6 @@
 package io.github.fpqc.doxa.cloudlibrary.v3
 
+import kotlinx.serialization.Required
 import kotlinx.serialization.Serializable
 import kotlinx.serialization.json.*
 import java.io.*
@@ -94,11 +95,15 @@ internal class ShellProvider(host:Host,state:ConnectionState,private val shell:S
 @Serializable enum class Work { DOWNLOAD, UPLOAD, POSITION, EVENTS, DELETE, CLEANUP }
 @Serializable data class Pending(
     val libraryId:String,val bookHash:String,val generationId:String,val localId:String,
-    val work:Work,val operationId:String=UUID.randomUUID().toString(),val uncertain:Boolean=false
+    val work:Work,
+    // Generate an ID for new work only. A restored upload needs its original receipt key.
+    @Required val operationId:String=UUID.randomUUID().toString(),
+    val uncertain:Boolean=false
 ) {
     init {
-        require(hashName.matches(bookHash)&&localId.isNotBlank())
-        listOf(libraryId,generationId,operationId).forEach { require(uuidName.matches(it)) }
+        BookGeneration(libraryId, bookHash, generationId)
+        require(localId.isNotBlank() && uuidName.matches(operationId))
+        require(work != Work.DOWNLOAD || !uncertain)
     }
     fun sameBook(other:Pending)=libraryId==other.libraryId&&bookHash==other.bookHash&&generationId==other.generationId
 }

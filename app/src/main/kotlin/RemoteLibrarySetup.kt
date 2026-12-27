@@ -28,7 +28,11 @@ internal class RemoteLibrarySetup(context: Context, scope: CoroutineScope, conne
         }
         val pending = Json.decodeFromString<List<Pending>>(prefs.getString("queue", null) ?: "[]")
         require(profile != null || !prefs.contains("sshAlias"))
-        require(pending.all { it.libraryId == profile?.binding?.libraryId })
+        // PrimaryLibrary.drain handles only file transfers. Never replay another
+        // work kind through its download branch after an upgrade or partial restore.
+        require(pending.all {
+            it.libraryId == profile?.binding?.libraryId && (it.work == Work.UPLOAD || it.work == Work.DOWNLOAD)
+        })
         require(pending.map { it.operationId }.toSet().size == pending.size)
         return SavedSetup(profile, pending, prefs.getBoolean("usedKey", false))
     }

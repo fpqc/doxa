@@ -822,6 +822,43 @@ class RemoteSetupTest {
         assertEquals(2, host.commands.size)
     }
 
+    @Test fun interruptedV3UploadRestoresExactReceiptKey() {
+        // Frozen JSON from the v3 field contract, independent of the current writer.
+        val fixture = """{"libraryId":"00000000-0000-4000-8000-000000000001","bookHash":"aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa","generationId":"018c0000-0000-7000-8000-000000000002","localId":"book","work":"UPLOAD","operationId":"00000000-0000-4000-8000-000000000003","uncertain":true}"""
+        val row = Json.decodeFromString<Pending>(fixture)
+        assertEquals("00000000-0000-4000-8000-000000000003", row.operationId)
+        assertEquals(Json.parseToJsonElement(fixture), Json.parseToJsonElement(Json.encodeToString(row)))
+        val missing = JsonObject(Json.parseToJsonElement(fixture).jsonObject - "operationId")
+        assertThrows(kotlinx.serialization.SerializationException::class.java) {
+            Json.decodeFromString<Pending>(missing.toString())
+        }
+    }
+
+    @Test fun existingBundleRequiresExactLayoutAndPinnedLibraryIdInEitherMode() {
+        val disk = Fixture()
+        val path = "/books/library.json"
+        val before = disk.get(path).use { decode(it.readBytes()) }
+        assertEquals("bundle1", before.text("layout"))
+        val prior = ConnectionState(binding, Mode.SFTP, sftpWarningAccepted = true)
+        val setup = RemoteSetup(disk, bundle(), binding, prior, TransferQueue())
+        assertEquals(binding, setup.propose(Mode.SFTP).binding)
+        for (bad in listOf(
+            JsonObject(before - "layout"),
+            JsonObject(before + ("layout" to JsonPrimitive("bundle2"))),
+            JsonObject(before + ("encoding" to JsonPrimitive(2))),
+            JsonObject(before + ("libraryId" to JsonPrimitive(id()))),
+        )) {
+            val bytes = bad.canonical()
+            disk.put(path, bytes.inputStream())
+            for (mode in listOf(Mode.SFTP, Mode.SHELL)) {
+                assertThrows(SetupFailure::class.java) { setup.propose(mode) }
+                assertArrayEquals(bytes, disk.get(path).use { it.readBytes() })
+                assertEquals(0L, disk.stat("/books/revision")!!.size)
+                assertTrue(disk.commands.isEmpty())
+            }
+        }
+    }
+
     @Test fun legacyFoldersAndCorruptInstallAreNeverAdopted() {
         for (legacy in listOf("doxa-v1", "doxa-v2")) {
             val host = Fixture()
@@ -950,7 +987,7 @@ class RemoteSetupTest {
         val host = Fixture()
         val setup = RemoteSetup(host, bundle(), binding, null, TransferQueue())
         val prior = setup.accept(setup.propose(Mode.SHELL)).use { it.state }
-        val upload = Pending(binding.libraryId, "a".repeat(64), id(), "book", Work.UPLOAD)
+        val upload = Pending(binding.libraryId, "a".repeat(64), kotlin.uuid.Uuid.generateV7().toString(), "book", Work.UPLOAD)
         var disk = ""
         val queue = TransferQueue { disk = Json.encodeToString(it) }
         queue.enqueue(upload)
@@ -989,7 +1026,7 @@ class RemoteSetupTest {
     @Test fun uncertainWritesSurviveRestartAndBlockSwitch() {
         var disk = ""
         val queue = TransferQueue { disk = Json.encodeToString(it) }
-        val item = Pending(binding.libraryId, "a".repeat(64), id(), "local", Work.DOWNLOAD)
+        val item = Pending(binding.libraryId, "a".repeat(64), kotlin.uuid.Uuid.generateV7().toString(), "local", Work.DOWNLOAD)
         queue.enqueue(item)
         assertEquals(item, queue.enqueue(item.copy(operationId = id())))
         assertEquals(item, queue.start(binding.libraryId))
