@@ -108,6 +108,9 @@ interface HtmlResourceResolver {
 }
 
 interface HtmlFontFamilyLoader {
+    /** Space below the baseline of a heading line, in CSS pixels. Null if its font can't be measured. */
+    fun headingDescent(family: String, size: Float, lineHeight: Float, density: Float): Float? = null
+
     fun load(fontFaces: List<FontFaceInfo>, extractionBasePath: String): Map<String, FontFamily>
 }
 
@@ -771,7 +774,9 @@ internal class SemanticHtmlParser(
                                 bottom = headerStyle.marginBottomEm?.let { (it * em).dp } ?: box.margin.bottom
                             )))
                         } else headerStyle
-                        listOf(SemanticFlexContainer(children, boxStyle, elementId, cfi, blockIndex = nextBlockIndex++))
+                        val image = children.singleOrNull() as? SemanticImage
+                        val finalStyle = if (image == null) boxStyle else imageHeadingLine(boxStyle, image.style)
+                        listOf(SemanticFlexContainer(children, finalStyle, elementId, cfi, blockIndex = nextBlockIndex++))
                     } else {
                         parseContainer(element, headerStyle, inheritedLinkHref)
                     }
@@ -1663,6 +1668,27 @@ internal class SemanticHtmlParser(
             isFromMathJax = false,
             blockIndex = nextBlockIndex++
         )
+    }
+
+    // An inline image sits on the baseline. The line's descent is inside the heading,
+    // so it must not collapse into the margin of the following paragraph.
+    private fun imageHeadingLine(heading: CssStyle, image: CssStyle): CssStyle {
+        val box = image.blockStyle
+        if (box.display != "inline" || (image.verticalAlign != null && image.verticalAlign != "baseline") ||
+            box.float == "left" || box.float == "right" || box.position == "absolute" || box.position == "fixed"
+        ) return heading
+        val family = heading.fontFamilies.firstOrNull() ?: return heading
+        val size = heading.fontSize
+        val height = heading.paragraphStyle.lineHeight
+        if (size.type != TextUnitType.Sp || height.type != TextUnitType.Em) return heading
+        val line = size.value * height.value
+        if (!line.isFinite() || line <= 0f || size.value <= 0f) return heading
+        val descent = fontFamilyLoader.headingDescent(family, size.value, line, density.density)
+            ?.takeIf { it.isFinite() && it > 0f } ?: return heading
+        val padding = heading.blockStyle.padding
+        return heading.copy(blockStyle = heading.blockStyle.copy(
+            padding = padding.copy(bottom = padding.bottom + descent.dp)
+        ))
     }
 
     // A lone image replaces its paragraph in the flat stream. Retain the book's vertical

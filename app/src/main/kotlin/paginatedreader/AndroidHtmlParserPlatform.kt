@@ -1,6 +1,8 @@
 package io.github.fpqc.doxa.paginatedreader
 
 import android.graphics.BitmapFactory
+import android.graphics.Paint
+import android.graphics.Typeface
 import androidx.compose.ui.text.font.FontFamily
 import io.github.fpqc.doxa.epub.safeFileInRoot
 import java.io.File
@@ -50,6 +52,22 @@ object AndroidHtmlResourceResolver : HtmlResourceResolver {
 }
 
 object AndroidHtmlFontFamilyLoader : HtmlFontFamilyLoader {
+    override fun headingDescent(family: String, size: Float, lineHeight: Float, density: Float): Float? {
+        // Don't substitute a system font for an unmeasured embedded face.
+        val face = when (family.lowercase()) {
+            "sans-serif" -> Typeface.SANS_SERIF
+            "serif" -> Typeface.SERIF
+            "monospace" -> Typeface.MONOSPACE
+            else -> return null
+        }
+        val metrics = Paint().apply {
+            typeface = Typeface.create(face, Typeface.BOLD)
+            textSize = size * density
+        }.fontMetrics
+        val halfLeading = (lineHeight * density - (metrics.descent - metrics.ascent)) / 2f
+        return (metrics.descent + halfLeading).coerceAtLeast(0f) / density
+    }
+
     override fun load(fontFaces: List<FontFaceInfo>, extractionBasePath: String): Map<String, FontFamily> {
         return loadFontFamilies(fontFaces, extractionBasePath)
     }

@@ -25,7 +25,8 @@ class ParagraphInitialTest {
     )
 
     private fun parse(
-        body: String, map: HtmlSourceMap = HtmlSourceMap(), css: String = "img.cap { height: 1em }"
+        body: String, map: HtmlSourceMap = HtmlSourceMap(), css: String = "img.cap { height: 1em }",
+        fonts: HtmlFontFamilyLoader = NoOpHtmlFontFamilyLoader
     ): List<SemanticBlock> {
         val defaults = CssParser.parse(
             cssContent = UserAgentStylesheet.default, cssPath = null, baseFontSizeSp = 20f,
@@ -39,7 +40,7 @@ class ParagraphInitialTest {
             html = "<body>$body</body>", cssRules = defaults.merge(rules), textStyle = base, chapterAbsPath = "chapter.xhtml",
             extractionBasePath = "", density = density, fontFamilyMap = emptyMap(), constraints = bounds,
             imageDimensionsCache = mapOf("cap.png" to (180f to 120f), "i.png" to (26f to 18f)),
-            resourceResolver = resources, sourceMap = map
+            resourceResolver = resources, sourceMap = map, fontFamilyLoader = fonts
         )
     }
 
@@ -98,6 +99,29 @@ class ParagraphInitialTest {
         val padded = image("""<p style="margin-bottom:2em; padding-bottom:1em"><img src="cap.png" style="display:block; margin-bottom:1em"></p>""")
         assertEquals(60.dp, padded.margin.bottom)
         assertEquals(20.dp, padded.padding.bottom)
+    }
+
+    @Test
+    fun onlyBaselineAlignedHeadingImagesReserveMeasuredDescentInsideTheMargin() {
+        val fonts = object : HtmlFontFamilyLoader by NoOpHtmlFontFamilyLoader {
+            override fun headingDescent(family: String, size: Float, lineHeight: Float, density: Float): Float {
+                assertEquals("sans-serif", family)
+                assertEquals(35f, size)
+                assertEquals(42f, lineHeight)
+                return 9f
+            }
+        }
+        fun heading(image: String) = parse(
+            """<h1><a href="#toc"><img src="cap.png"/></a></h1>""",
+            css = "h1 { font-family: sans-serif; font-size: 1.75em; line-height: 1.2em; margin-bottom: .5em; padding-bottom: 2px } img { $image }",
+            fonts = fonts
+        ).single().style.blockStyle
+        val inline = heading("display: inline")
+        assertEquals(17.5.dp, inline.margin.bottom)
+        assertEquals(11.dp, inline.padding.bottom)
+        assertEquals(2.dp, heading("display: block").padding.bottom)
+        assertEquals(2.dp, heading("display: inline; vertical-align: bottom").padding.bottom)
+        assertEquals(2.dp, heading("display: inline; vertical-align: middle").padding.bottom)
     }
 
     @Test
