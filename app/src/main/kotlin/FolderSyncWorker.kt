@@ -47,7 +47,7 @@ import io.github.fpqc.doxa.shared.keepNonEmptyJson
 import io.github.fpqc.doxa.shared.BookItem as SharedBookItem
 import io.github.fpqc.doxa.shared.EpubAnnotationSerializer
 import io.github.fpqc.doxa.shared.EpubBookmark
-import io.github.fpqc.doxa.shared.LOCAL_FOLDER_SYNC_DATA_DIR
+import io.github.fpqc.doxa.shared.LocalFolderSidecars
 import io.github.fpqc.doxa.shared.LocalFolderSyncEngine
 import io.github.fpqc.doxa.shared.LocalFolderScanStatus
 import io.github.fpqc.doxa.shared.ReaderLocator
@@ -969,7 +969,7 @@ class FolderSyncWorker(
                 val relativePath = if (parentPath.isBlank()) name else "$parentPath/$name"
                 when {
                     child.isDirectory -> {
-                        if (!name.startsWith(".") && name != LOCAL_FOLDER_SYNC_DATA_DIR) {
+                        if (!name.startsWith(".") && !LocalFolderSidecars.isSyncDirName(name)) {
                             directories.add(child to relativePath)
                         }
                     }
@@ -1098,7 +1098,7 @@ class FolderSyncWorker(
                         }
 
                         if (mimeType == DocumentsContract.Document.MIME_TYPE_DIR) {
-                            if (!name.startsWith(".") && name != LOCAL_FOLDER_SYNC_DATA_DIR) {
+                            if (!name.startsWith(".") && !LocalFolderSidecars.isSyncDirName(name)) {
                                 dirQueue.add(docId)
                             }
                             continue

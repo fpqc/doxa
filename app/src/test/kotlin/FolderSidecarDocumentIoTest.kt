@@ -12,6 +12,7 @@ import android.os.ParcelFileDescriptor
 import android.provider.DocumentsContract
 import io.github.fpqc.doxa.data.FolderBookMetadata
 import io.github.fpqc.doxa.data.LocalSyncUtils
+import io.github.fpqc.doxa.shared.LEGACY_LOCAL_FOLDER_SYNC_DATA_DIR
 import io.github.fpqc.doxa.shared.LOCAL_FOLDER_SYNC_DATA_DIR
 import io.github.fpqc.doxa.shared.localFolderSyncAnnotationFileName
 import io.github.fpqc.doxa.shared.localFolderSyncMetadataFileName
@@ -66,6 +67,99 @@ class FolderSidecarDocumentIoTest {
         provider.listingUnavailable = true
         assertEquals(false, LocalSyncUtils.saveMetadataToFolder(context, treeUri, metadata("offline", 100L)))
         assertEquals(0, provider.childCount(ROOT_ID))
+    }
+
+    @Test
+    fun newFolderUsesDoxaOnlyWhenWriting() = runBlocking {
+        assertTrue(LocalSyncUtils.getAllFolderMetadata(context, treeUri).isEmpty())
+        assertEquals(0, provider.childCount(ROOT_ID))
+        assertTrue(LocalSyncUtils.saveMetadataToFolder(context, treeUri, metadata("new", 100L)))
+        assertEquals(1, provider.childCount(ROOT_ID))
+        assertEquals(1, provider.childCount("$ROOT_ID/DoxaSyncData"))
+    }
+
+    @Test
+    fun legacyFolderWithOpaqueIdIsReusedInPlaceForBothSidecars() = runBlocking {
+        val old = provider.addDirectory(ROOT_ID, "opaque-id-1")
+        old.name = LEGACY_LOCAL_FOLDER_SYNC_DATA_DIR.lowercase()
+        val id = "existing"
+        provider.addFile(old.id, localFolderSyncMetadataFileName(id), JSON_MIME,
+            metadata(id, 200L).toJsonString().toByteArray())
+        assertTrue(LocalSyncUtils.saveMetadataToFolder(context, treeUri, metadata(id, 100L)))
+        assertEquals(200L, LocalSyncUtils.getAllFolderMetadata(context, treeUri).getValue(id).lastModifiedTimestamp)
+        assertTrue(LocalSyncUtils.saveAnnotationSidecar(context, treeUri, id, """{"page":3}""", 300L))
+        assertEquals(300L, LocalSyncUtils.getAnnotationSidecar(context, treeUri, id)?.first)
+        val migration = LocalSyncUtils.readMigrationSidecars(context, treeUri, null, setOf(id))
+        assertEquals(200L, migration.metadata.getValue(id).lastModifiedTimestamp)
+        assertEquals(300L, migration.annotations.getValue(id).first)
+        assertEquals(LEGACY_LOCAL_FOLDER_SYNC_DATA_DIR.lowercase(), old.name)
+        assertEquals(1, provider.childCount(ROOT_ID))
+        assertEquals(2, provider.childCount(old.id))
+    }
+
+    @Test
+    fun twoDirectoriesBlockWritesRemovalAndMigrationWithoutOpeningEither() = runBlocking {
+        val old = provider.addDirectory(ROOT_ID, LEGACY_LOCAL_FOLDER_SYNC_DATA_DIR)
+        val current = provider.addDirectory(ROOT_ID, LOCAL_FOLDER_SYNC_DATA_DIR)
+        for (dir in listOf(old, current)) {
+            provider.addFile(dir.id, localFolderSyncMetadataFileName("id"), JSON_MIME,
+                metadata("id", 100L).toJsonString().toByteArray())
+        }
+        assertFalse(LocalSyncUtils.saveMetadataToFolder(context, treeUri, metadata("id", 500L)))
+        assertFalse(LocalSyncUtils.saveAnnotationSidecar(context, treeUri, "id", """{"page":3}""", 500L))
+        assertTrue(runCatching { LocalSyncUtils.readMigrationSidecars(context, treeUri, null, setOf("id")) }.isFailure)
+        LocalSyncUtils.deleteBookSidecars(context, treeUri, "id")
+        assertFalse(LocalSyncUtils.deleteSyncDataFolder(context, treeUri))
+        assertEquals(0, provider.openCount)
+        assertEquals(2, provider.childCount(ROOT_ID))
+        assertEquals(1, provider.childCount(old.id))
+        assertEquals(1, provider.childCount(current.id))
+    }
+
+    @Test
+    fun unresolvedRootCannotBeBypassedUsingKnownDocumentId() = runBlocking {
+        provider.addDirectory(ROOT_ID, LOCAL_FOLDER_SYNC_DATA_DIR)
+        provider.listingUnavailable = true
+        assertFalse(LocalSyncUtils.deleteSyncDataFolder(context, treeUri))
+        assertTrue(runCatching { LocalSyncUtils.readMigrationSidecars(context, treeUri, null, setOf("id")) }.isFailure)
+        assertEquals(1, provider.childCount(ROOT_ID))
+    }
+
+    @Test
+    fun providerRenamingNewDirectoryDoesNotRedirectOrDeleteSidecars() = runBlocking {
+        provider.changeDirectoryNameOnCreate = true
+        assertFalse(LocalSyncUtils.saveMetadataToFolder(context, treeUri, metadata("id", 500L)))
+        assertEquals(1, provider.childCount(ROOT_ID))
+        assertEquals(0, provider.childCount("$ROOT_ID/$LOCAL_FOLDER_SYNC_DATA_DIR (1)"))
+        assertEquals(0, provider.openCount)
+    }
+
+    @Test
+    fun regularFileUsingLegacyNameBlocksCreation() = runBlocking {
+        provider.addFile(ROOT_ID, LEGACY_LOCAL_FOLDER_SYNC_DATA_DIR, JSON_MIME, byteArrayOf(1))
+        assertFalse(LocalSyncUtils.saveMetadataToFolder(context, treeUri, metadata("id", 500L)))
+        assertEquals(0, provider.openCount)
+        assertEquals(1, provider.childCount(ROOT_ID))
+    }
+
+    @Test
+    fun appStorageReusesLegacyDirectoryAndStopsWhenBothAppear() = runBlocking {
+        val root = File(context.cacheDir, "two-sidecar-folders")
+        val old = File(root, LEGACY_LOCAL_FOLDER_SYNC_DATA_DIR).apply { mkdirs() }
+        val current = File(root, LOCAL_FOLDER_SYNC_DATA_DIR)
+        assertTrue(LocalSyncUtils.saveMetadataToAppStorage(root, metadata("id", 100L)))
+        assertTrue(LocalSyncUtils.saveAnnotationSidecarToAppStorage(root, "id", """{"page":3}""", 200L))
+        assertFalse(current.exists())
+        assertEquals(100L, LocalSyncUtils.getAllFolderMetadataFromAppStorage(root).getValue("id").lastModifiedTimestamp)
+        assertEquals(200L, LocalSyncUtils.getAnnotationSidecarFromAppStorage(root, "id")?.first)
+        val before = old.listFiles()!!.associate { it.name to it.readText() }
+        assertTrue(current.mkdir())
+        assertFalse(LocalSyncUtils.saveMetadataToAppStorage(root, metadata("id", 500L)))
+        assertFalse(LocalSyncUtils.saveAnnotationSidecarToAppStorage(root, "id", """{"page":4}""", 500L))
+        assertTrue(runCatching { LocalSyncUtils.readMigrationSidecars(context, treeUri, root, setOf("id")) }.isFailure)
+        LocalSyncUtils.deleteBookSidecarsFromAppStorage(root, "id")
+        assertEquals(before, old.listFiles()!!.associate { it.name to it.readText() })
+        assertTrue(current.listFiles()!!.isEmpty())
     }
 
     @Test
@@ -451,6 +545,7 @@ class FolderSidecarDocumentIoTest {
         private val nodesById = mutableMapOf<String, Node>()
 
         var listingUnavailable = false
+        var changeDirectoryNameOnCreate = false
         var queryCount = 0
             private set
         var openCount = 0
@@ -545,7 +640,7 @@ class FolderSidecarDocumentIoTest {
                     val mimeType = bundle.getString(FakeDocumentsProvider.EXTRA_MIME_TYPES)
                         ?: "application/octet-stream"
                     val node = if (mimeType == DocumentsContract.Document.MIME_TYPE_DIR) {
-                        addDirectory(parentId, name)
+                        addDirectory(parentId, if (changeDirectoryNameOnCreate) "$name (1)" else name)
                     } else {
                         addFile(parentId, name, mimeType, ByteArray(0))
                     }

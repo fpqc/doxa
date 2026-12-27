@@ -6,10 +6,9 @@ import android.content.Context
 import android.net.Uri
 import android.os.Environment
 import android.provider.DocumentsContract
-import androidx.documentfile.provider.DocumentFile
 import io.github.fpqc.doxa.ReaderPerfLog
 import io.github.fpqc.doxa.shared.LOCAL_FOLDER_SIDECAR_HASH_PREFIX
-import io.github.fpqc.doxa.shared.LOCAL_FOLDER_SYNC_DATA_DIR
+import io.github.fpqc.doxa.shared.LocalFolderSidecars
 import io.github.fpqc.doxa.shared.localFolderSyncAnnotationFileName
 import io.github.fpqc.doxa.shared.localFolderSyncAnnotationTempFileName
 import io.github.fpqc.doxa.shared.localFolderSyncMetadataFileName
@@ -30,7 +29,6 @@ import timber.log.Timber
 object LocalSyncUtils {
     private const val TAG = "FolderSync"
     private const val ANNOTATION_SUFFIX = "_annotations"
-    private const val SYNC_SUBFOLDER_NAME = LOCAL_FOLDER_SYNC_DATA_DIR
     private val annotationSidecarWriteMutex = Mutex()
 
     private data class SyncFileEntry(
@@ -85,16 +83,6 @@ object LocalSyncUtils {
             lastModified == entry.lastModified && size == entry.size
     }
 
-    private fun syncSubfolderDocId(rootDocId: String): String {
-        return if (rootDocId.endsWith("/$SYNC_SUBFOLDER_NAME")) {
-            rootDocId
-        } else if (rootDocId.endsWith(":")) {
-            rootDocId + SYNC_SUBFOLDER_NAME
-        } else {
-            "$rootDocId/$SYNC_SUBFOLDER_NAME"
-        }
-    }
-
     /**
      * Lists one SAF directory with a single [ContentResolver.query].  Every DocumentFile
      * accessor (name, lastModified, size) is a separate provider round trip, so directory
@@ -104,7 +92,8 @@ object LocalSyncUtils {
         context: Context,
         sourceFolderUri: Uri,
         parentDocumentId: String,
-        includeStats: Boolean
+        includeStats: Boolean,
+        syncNamesOnly: Boolean = false,
     ): List<SyncFileEntry> {
         val resolver = context.contentResolver
         val projection = if (includeStats) {
@@ -137,8 +126,10 @@ object LocalSyncUtils {
             val modifiedCol = if (includeStats) cursor.getColumnIndex(DocumentsContract.Document.COLUMN_LAST_MODIFIED) else -1
             val sizeCol = if (includeStats) cursor.getColumnIndex(DocumentsContract.Document.COLUMN_SIZE) else -1
             while (cursor.moveToNext()) {
-                val name = cursor.getString(nameCol) ?: continue
-                val documentId = cursor.getString(idCol) ?: continue
+                val name = checkNotNull(cursor.getString(nameCol)?.takeIf { it.isNotEmpty() }) { "Missing folder entry name" }
+                if (syncNamesOnly && !LocalFolderSidecars.isSyncDirName(name)) continue
+                val documentId = checkNotNull(cursor.getString(idCol)) { "Missing folder entry ID" }
+                check(documentId.isNotEmpty() && documentId != parentDocumentId) { "Invalid folder entry ID" }
                 entries.add(
                     SyncFileEntry(
                         name = name,
@@ -158,79 +149,6 @@ object LocalSyncUtils {
         return entries
     }
 
-    private fun querySyncSubfolderFiles(context: Context, sourceFolderUri: Uri): List<SyncFileEntry> {
-        val start = ReaderPerfLog.nowNanos()
-        val resolver = context.contentResolver
-        val rootDocId = try {
-            DocumentsContract.getTreeDocumentId(sourceFolderUri)
-        } catch (_: Exception) {
-            ReaderPerfLog.w("LocalSync direct query skipped: invalid tree uri=$sourceFolderUri")
-            return emptyList()
-        }
-        val syncDocId = syncSubfolderDocId(rootDocId)
-        val syncDirUri = DocumentsContract.buildDocumentUriUsingTree(sourceFolderUri, syncDocId)
-        val documentProjection = arrayOf(DocumentsContract.Document.COLUMN_MIME_TYPE)
-        val isSyncDir = try {
-            resolver.query(syncDirUri, documentProjection, null, null, null)?.use { cursor ->
-                cursor.moveToFirst() &&
-                    cursor.getString(0) == DocumentsContract.Document.MIME_TYPE_DIR
-            } == true
-        } catch (_: Exception) {
-            false
-        }
-
-        if (!isSyncDir) {
-            ReaderPerfLog.d(
-                "LocalSync direct query sync dir missing rootDocId=$rootDocId syncDocId=$syncDocId"
-            )
-            return querySyncSubfolderFilesFallback(context, sourceFolderUri, "missing-direct-sync-dir")
-        }
-
-        val entries = try {
-            queryChildEntries(context, sourceFolderUri, syncDocId, includeStats = true)
-                .filterNot { it.isDirectory }
-        } catch (e: Exception) {
-            Timber.tag(TAG).e(e, "Failed to query sync subfolder directly")
-            return querySyncSubfolderFilesFallback(context, sourceFolderUri, "direct-query-error")
-        }
-        ReaderPerfLog.d(
-            "LocalSync direct query files=${entries.size} elapsed=${ReaderPerfLog.elapsedMs(start)}ms syncDocId=$syncDocId"
-        )
-        return entries
-    }
-
-    private fun querySyncSubfolderFilesFallback(
-        context: Context,
-        sourceFolderUri: Uri,
-        reason: String
-    ): List<SyncFileEntry> {
-        val start = ReaderPerfLog.nowNanos()
-        return try {
-            val rootTree = DocumentFile.fromTreeUri(context, sourceFolderUri)
-            val syncDir = rootTree?.findFile(SYNC_SUBFOLDER_NAME)
-            if (syncDir == null || !syncDir.isDirectory) {
-                ReaderPerfLog.w("LocalSync fallback query found no sync dir reason=$reason uri=$sourceFolderUri")
-                emptyList()
-            } else {
-                val entries = syncDir.listFiles()
-                    .asSequence()
-                    .filter { it.isFile }
-                    .mapNotNull { file ->
-                        val name = file.name ?: return@mapNotNull null
-                        SyncFileEntry(name = name, uri = file.uri)
-                    }
-                    .toList()
-                ReaderPerfLog.d(
-                    "LocalSync fallback query files=${entries.size} elapsed=${ReaderPerfLog.elapsedMs(start)}ms reason=$reason"
-                )
-                entries
-            }
-        } catch (e: Exception) {
-            Timber.tag(TAG).e(e, "Failed to query sync subfolder fallback")
-            emptyList()
-        }
-    }
-
     private fun probeDocumentMimeType(context: Context, uri: Uri): String? {
         val resolver = context.contentResolver
         return resolver.query(
@@ -242,65 +160,72 @@ object LocalSyncUtils {
         )?.use { cursor -> if (cursor.moveToFirst()) cursor.getString(0) else null }
     }
 
-    /**
-     * Resolves the sync-data directory without touching [DocumentFile]: one probe of the known
-     * document id, one root listing only when the probe cannot resolve it, then one child listing.
-     */
+    // SAF document IDs are opaque. Probing one guessed path cannot detect a second
+    // directory. Only a complete listing can prove absence for creation, explicit
+    // removal or ID migration. Serialize concurrent metadata and annotation creates.
+    @Synchronized
+    // A targeted inventory must address the exact same directory as a writer.
+    internal fun sidecarDirectoryName(context: Context, tree: Uri): String? =
+        findSyncDir(context, tree)?.name
+
+    internal fun sidecarDirectoryName(root: File): String? = appSyncDir(root)?.name
+
+    private fun findSyncDir(context: Context, tree: Uri, create: Boolean = false): SyncFileEntry? {
+        val root = DocumentsContract.getTreeDocumentId(tree)
+        fun lookup(): SyncFileEntry? {
+            val matches = queryChildEntries(context, tree, root, includeStats = false, syncNamesOnly = true)
+            checkNotNull(LocalFolderSidecars.selectSyncDirName(matches.map { it.name })) {
+                "Multiple sidecar folders found"
+            }
+            return matches.singleOrNull()?.also { check(it.isDirectory) { "Sidecar path is not a directory" } }
+        }
+        lookup()?.let { return it }
+        if (!create) return null
+        val created = checkNotNull(DocumentsContract.createDocument(
+            context.contentResolver,
+            DocumentsContract.buildDocumentUriUsingTree(tree, root),
+            DocumentsContract.Document.MIME_TYPE_DIR,
+            LocalFolderSidecars.syncDirName(),
+        )) { "Cannot create sidecar folder" }
+        // Providers may change the name or another writer may race us.
+        val confirmed = checkNotNull(lookup()) { "Cannot confirm sidecar folder" }
+        check(confirmed.documentId == DocumentsContract.getDocumentId(created)) { "Sidecar folder changed" }
+        return confirmed
+    }
+
     private fun ensureSyncDir(
         context: Context,
         sourceFolderUri: Uri,
         createIfMissing: Boolean = true
     ): SyncDirHandle? {
-        val rootDocId = runCatching { DocumentsContract.getTreeDocumentId(sourceFolderUri) }.getOrNull()
-            ?: return null
-        val resolver = context.contentResolver
-        val rootDocumentUri = DocumentsContract.buildDocumentUriUsingTree(sourceFolderUri, rootDocId)
-        val syncDocId = syncSubfolderDocId(rootDocId)
-        val syncDirUri = DocumentsContract.buildDocumentUriUsingTree(sourceFolderUri, syncDocId)
-        val probedMime = runCatching { probeDocumentMimeType(context, syncDirUri) }.getOrNull()
-        val finalDocId = when (probedMime) {
-            DocumentsContract.Document.MIME_TYPE_DIR -> syncDocId
-            null -> {
-                // Not every provider answers a document-id probe (and it can fail transiently), so
-                // fall back to one listing of the root before creating anything.
-                val children = runCatching {
-                    queryChildEntries(context, sourceFolderUri, rootDocId, includeStats = false)
-                }.getOrNull() ?: return null
-                val existingEntry = children.firstOrNull { it.name == SYNC_SUBFOLDER_NAME }
-                when {
-                    existingEntry == null -> {
-                        if (!createIfMissing) return null
-                        val created = runCatching {
-                            DocumentsContract.createDocument(
-                                resolver,
-                                rootDocumentUri,
-                                DocumentsContract.Document.MIME_TYPE_DIR,
-                                SYNC_SUBFOLDER_NAME
-                            )
-                        }.getOrNull() ?: return null
-                        runCatching { DocumentsContract.getDocumentId(created) }.getOrNull() ?: return null
-                    }
-                    existingEntry.isDirectory -> existingEntry.documentId
-                    else -> {
-                        Timber.tag(TAG).e("Cannot sync: $SYNC_SUBFOLDER_NAME exists and is not a directory")
-                        return null
-                    }
+        val dir = findSyncDir(context, sourceFolderUri, createIfMissing) ?: return null
+        val entries = queryChildEntries(context, sourceFolderUri, dir.documentId, includeStats = true)
+        return SyncDirHandle(documentUri = dir.uri, entries = entries)
+    }
+
+    private fun appSyncDir(root: File, create: Boolean = false): File? {
+        fun lookup(): File? {
+            val names = checkNotNull(root.list { _, name -> LocalFolderSidecars.isSyncDirName(name) }) { "Cannot list app folder" }
+            val name = checkNotNull(LocalFolderSidecars.selectSyncDirName(names.asList())) {
+                "Multiple sidecar folders found"
+            }
+            if (name !in names) return null
+            return File(root, name).also {
+                check(it.isDirectory && it.canonicalFile == File(root.canonicalFile, name)) {
+                    "Sidecar path is not a direct child directory"
                 }
             }
-            else -> {
-                Timber.tag(TAG).e("Cannot sync: $SYNC_SUBFOLDER_NAME exists and is not a directory")
-                return null
-            }
         }
-        val documentUri = DocumentsContract.buildDocumentUriUsingTree(sourceFolderUri, finalDocId)
-        val entries = runCatching {
-            queryChildEntries(context, sourceFolderUri, finalDocId, includeStats = true)
-        }.getOrElse {
-            Timber.tag(TAG).e(it, "Failed to list $SYNC_SUBFOLDER_NAME children")
-            return null
-        }
-        return SyncDirHandle(documentUri = documentUri, entries = entries)
+        lookup()?.let { return it }
+        if (!create) return null
+        val dir = File(root, LocalFolderSidecars.syncDirName())
+        check(dir.mkdir() || dir.isDirectory) { "Cannot create sidecar folder" }
+        return lookup()?.takeIf { it == dir }
     }
+
+    private fun existingAppSyncDir(root: File): File? = runCatching { appSyncDir(root) }
+        .onFailure { Timber.tag(TAG).w(it, "Cannot choose app sidecar directory") }
+        .getOrNull()
 
     /** True when the document is still listed by the provider (a failed rename may just mean it
      * disappeared between the directory listing and the write). */
@@ -339,52 +264,6 @@ object LocalSyncUtils {
         runCatching { DocumentsContract.deleteDocument(context.contentResolver, uri) }
             .onFailure { Timber.tag(TAG).w(it, "deleteDocument failed for $uri") }
             .getOrDefault(false)
-
-    private fun getOrCreateSyncDir(rootTree: DocumentFile): DocumentFile? {
-        val existing = rootTree.findFile(SYNC_SUBFOLDER_NAME)
-        if (existing != null && existing.isDirectory) return existing
-        if (existing != null && existing.isFile) return null
-        return rootTree.createDirectory(SYNC_SUBFOLDER_NAME)
-    }
-
-    suspend fun migrateLegacySidecarsToSubfolder(context: Context, rootTree: DocumentFile) = withContext(Dispatchers.IO) {
-        try {
-            val allRootFiles = rootTree.listFiles()
-            val legacyFiles = allRootFiles.filter { file ->
-                val name = file.name ?: ""
-                file.isFile && (
-                        (name.startsWith(".local_") && name.endsWith(".json")) ||
-                                (name.startsWith("local_") && name.endsWith(".json")) ||
-                                (name.contains(ANNOTATION_SUFFIX))
-                        )
-            }
-
-            if (legacyFiles.isEmpty()) return@withContext
-
-            Timber.tag(TAG).i("Found ${legacyFiles.size} legacy sidecar files at root. Migrating to $SYNC_SUBFOLDER_NAME...")
-            val syncDir = getOrCreateSyncDir(rootTree) ?: return@withContext
-
-            for (legacyFile in legacyFiles) {
-                val name = legacyFile.name ?: continue
-                try {
-                    val targetFile = syncDir.findFile(name) ?: syncDir.createFile("application/json", name)
-                    if (targetFile != null) {
-                        context.contentResolver.openInputStream(legacyFile.uri)?.use { input ->
-                            context.contentResolver.openOutputStream(targetFile.uri, "w")?.use { output ->
-                                input.copyTo(output)
-                            }
-                        }
-                        legacyFile.delete() // Cleanup root file after success
-                        Timber.tag(TAG).d("Migrated: $name")
-                    }
-                } catch (e: Exception) {
-                    Timber.tag(TAG).e(e, "Failed to migrate legacy file: $name")
-                }
-            }
-        } catch (e: Exception) {
-            Timber.tag(TAG).e(e, "Error migrating legacy sidecars")
-        }
-    }
 
     suspend fun saveMetadataToFolder(
         context: Context,
@@ -615,7 +494,7 @@ object LocalSyncUtils {
                 ?: return@withContext emptyMap()
             preloadAnnotationSidecarIndex(
                 context = context,
-                indexKey = sourceFolderUri,
+                indexKey = syncDir.documentUri,
                 candidates = syncDir.entries.filter { isAnnotationSidecarCandidateName(it.name) },
             )
         } catch (e: Exception) {
@@ -629,8 +508,7 @@ object LocalSyncUtils {
         context: Context,
         root: File,
     ): Map<String, AnnotationSidecarHandle> = withContext(Dispatchers.IO) {
-        val syncDir = File(root, SYNC_SUBFOLDER_NAME)
-        if (!syncDir.isDirectory) return@withContext emptyMap()
+        val syncDir = existingAppSyncDir(root) ?: return@withContext emptyMap()
         val candidates = syncDir.listFiles().orEmpty()
             .filter { it.isFile && isAnnotationSidecarCandidateName(it.name) }
             .map { file ->
@@ -760,17 +638,12 @@ object LocalSyncUtils {
             }
         }
         if (appStorageRoot != null) {
-            val dir = File(appStorageRoot, SYNC_SUBFOLDER_NAME)
-            if (!dir.exists()) return result
+            val dir = appSyncDir(appStorageRoot) ?: return result
             checkNotNull(dir.listFiles()) { "Cannot list folder sidecars" }.forEach { file ->
                 read(file.name) { file.readText() }
             }
         } else {
-            val root = DocumentsContract.getTreeDocumentId(tree)
-            val dirs = queryChildEntries(context, tree, root, false).filter { it.name == SYNC_SUBFOLDER_NAME }
-            if (dirs.isEmpty()) return result
-            val dir = dirs.single()
-            check(dir.isDirectory)
+            val dir = findSyncDir(context, tree) ?: return result
             queryChildEntries(context, tree, dir.documentId, false).forEach { file ->
                 read(file.name) { readDocumentText(context.contentResolver, file.uri) }
             }
@@ -1110,8 +983,7 @@ object LocalSyncUtils {
     /** Local-file variant of [reconcileSidecarConflicts] for app-managed folders. */
     suspend fun reconcileSidecarConflictsFromAppStorage(root: File): Int = withContext(Dispatchers.IO) {
         try {
-            val syncDir = File(root, SYNC_SUBFOLDER_NAME)
-            if (!syncDir.isDirectory) return@withContext 0
+            val syncDir = existingAppSyncDir(root) ?: return@withContext 0
             val files = syncDir.listFiles().orEmpty().filter { it.isFile }
             var resolved = 0
 
@@ -1242,23 +1114,8 @@ object LocalSyncUtils {
         sourceFolderUri: Uri
     ): Boolean = withContext(Dispatchers.IO) {
         try {
-            val rootDocId = runCatching { DocumentsContract.getTreeDocumentId(sourceFolderUri) }
-                .getOrNull() ?: return@withContext false
-            val resolver = context.contentResolver
-            val syncDirUri = DocumentsContract.buildDocumentUriUsingTree(
-                sourceFolderUri,
-                syncSubfolderDocId(rootDocId)
-            )
-            val mimeType = runCatching { probeDocumentMimeType(context, syncDirUri) }
-                .getOrElse {
-                    Timber.tag(TAG).e(it, "Failed to probe sync data folder")
-                    return@withContext false
-                }
-            when (mimeType) {
-                null -> true
-                DocumentsContract.Document.MIME_TYPE_DIR -> deleteDocument(context, syncDirUri)
-                else -> false
-            }
+            val dir = findSyncDir(context, sourceFolderUri) ?: return@withContext true
+            deleteDocument(context, dir.uri)
         } catch (e: Exception) {
             Timber.tag(TAG).e(e, "Failed to delete sync data folder")
             false
@@ -1349,9 +1206,10 @@ object LocalSyncUtils {
         val finalResults = mutableMapOf<String, FolderBookMetadata>()
 
         try {
-            val allFiles = querySyncSubfolderFiles(context, sourceFolderUri)
-            val candidates = allFiles.filter { isMetadataSidecarCandidateName(it.name) }
-            val cachedStamps = sidecarIndexMutex.withLock { readSidecarIndex(context, sourceFolderUri) }
+            val syncDir = ensureSyncDir(context, sourceFolderUri, createIfMissing = false)
+                ?: return@withContext emptyMap()
+            val candidates = syncDir.entries.filter { isMetadataSidecarCandidateName(it.name) }
+            val cachedStamps = sidecarIndexMutex.withLock { readSidecarIndex(context, syncDir.documentUri) }
             val nextStamps = HashMap<String, SidecarStamp>(candidates.size)
             val changed = ArrayList<SyncFileEntry>()
             candidates.forEach { entry ->
@@ -1398,7 +1256,7 @@ object LocalSyncUtils {
                 }
             }
 
-            sidecarIndexMutex.withLock { writeSidecarIndex(context, sourceFolderUri, nextStamps) }
+            sidecarIndexMutex.withLock { writeSidecarIndex(context, syncDir.documentUri, nextStamps) }
 
             Timber.tag(TAG).d(
                 "getAllFolderMetadata: read " + changed.size + "/" + candidates.size +
@@ -1419,8 +1277,7 @@ object LocalSyncUtils {
     suspend fun getAllFolderMetadataFromAppStorage(
         root: File,
     ): Map<String, FolderBookMetadata> = withContext(Dispatchers.IO) {
-        val syncDir = File(root, SYNC_SUBFOLDER_NAME)
-        if (!syncDir.isDirectory) return@withContext emptyMap()
+        val syncDir = existingAppSyncDir(root) ?: return@withContext emptyMap()
         val grouped = mutableMapOf<String, MutableList<FolderBookMetadata>>()
         val files = syncDir.listFiles().orEmpty()
         files
@@ -1448,9 +1305,8 @@ object LocalSyncUtils {
         metadata: FolderBookMetadata,
     ): Boolean = withContext(Dispatchers.IO) {
         try {
-            val syncDir = File(root, SYNC_SUBFOLDER_NAME)
-            if (!syncDir.isDirectory && !syncDir.mkdirs()) return@withContext false
-            val candidates = syncDir.listFiles().orEmpty().filter { file ->
+            val syncDir = appSyncDir(root, create = true) ?: return@withContext false
+            val candidates = (syncDir.listFiles() ?: return@withContext false).filter { file ->
                 file.isFile && isMetadataCandidateForBook(file.name, metadata.bookId)
             }
             val current = candidates.mapNotNull { file ->
@@ -1504,8 +1360,7 @@ object LocalSyncUtils {
     suspend fun preloadAnnotationSidecarsFromAppStorage(
         root: File,
     ): Map<String, Pair<Long, String>> = withContext(Dispatchers.IO) {
-        val syncDir = File(root, SYNC_SUBFOLDER_NAME)
-        if (!syncDir.isDirectory) return@withContext emptyMap()
+        val syncDir = existingAppSyncDir(root) ?: return@withContext emptyMap()
         val parsedSidecars = syncDir.listFiles().orEmpty()
             .asSequence()
             .filter { it.isFile && it.name?.let(::isAnnotationSidecarCandidateName) == true }
@@ -1536,9 +1391,8 @@ object LocalSyncUtils {
         timestamp: Long,
     ): Boolean = annotationSidecarWriteMutex.withLock { withContext(Dispatchers.IO) {
         try {
-            val syncDir = File(root, SYNC_SUBFOLDER_NAME)
-            if (!syncDir.isDirectory && !syncDir.mkdirs()) return@withContext false
-            val candidates = syncDir.listFiles().orEmpty().filter { file ->
+            val syncDir = appSyncDir(root, create = true) ?: return@withContext false
+            val candidates = (syncDir.listFiles() ?: return@withContext false).filter { file ->
                 file.isFile && isAnnotationCandidateForBook(file.name, bookId)
             }
             var hasUnreadableCandidate = false
@@ -1603,8 +1457,7 @@ object LocalSyncUtils {
         root: File,
         bookId: String,
     ) = withContext(Dispatchers.IO) {
-        val syncDir = File(root, SYNC_SUBFOLDER_NAME)
-        if (!syncDir.isDirectory) return@withContext
+        val syncDir = existingAppSyncDir(root) ?: return@withContext
         syncDir.listFiles().orEmpty()
             .filter { file ->
                 file.isFile && (

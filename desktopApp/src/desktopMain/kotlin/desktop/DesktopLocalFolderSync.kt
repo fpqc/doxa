@@ -5,7 +5,7 @@ import io.github.fpqc.doxa.shared.BookShelfRef
 import io.github.fpqc.doxa.shared.FileType
 import io.github.fpqc.doxa.shared.LOCAL_FOLDER_ANNOTATION_SUFFIX
 import io.github.fpqc.doxa.shared.LOCAL_FOLDER_SIDECAR_HASH_PREFIX
-import io.github.fpqc.doxa.shared.LOCAL_FOLDER_SYNC_DATA_DIR
+import io.github.fpqc.doxa.shared.LocalFolderSidecars
 import io.github.fpqc.doxa.shared.LocalFolderSyncEngine
 import io.github.fpqc.doxa.shared.LocalFolderSyncStats
 import io.github.fpqc.doxa.shared.ReaderPlatform
@@ -223,7 +223,7 @@ object DesktopLocalFolderSync {
     }
 
     fun deleteSyncDataFolder(root: File): Boolean {
-        val syncDir = File(root, LOCAL_FOLDER_SYNC_DATA_DIR)
+        val syncDir = sidecarDirectory(root) ?: return false
         return !syncDir.exists() || syncDir.isDirectory && syncDir.deleteRecursively()
     }
 
@@ -397,7 +397,7 @@ object DesktopLocalFolderSync {
     }
 
     private fun readAllMetadata(root: File): Map<String, SharedFolderBookMetadata> {
-        val syncDir = File(root, LOCAL_FOLDER_SYNC_DATA_DIR)
+        val syncDir = requireSidecarDirectory(root)
         if (!syncDir.isDirectory) {
             logDesktopFolderSync("metadata.read.noSyncDir root=\"${root.absolutePath.folderSyncPreview()}\"")
             return emptyMap()
@@ -432,7 +432,7 @@ object DesktopLocalFolderSync {
     }
 
     private fun saveMetadataToFolder(root: File, metadata: SharedFolderBookMetadata) {
-        val syncDir = File(root, LOCAL_FOLDER_SYNC_DATA_DIR).apply { mkdirs() }
+        val syncDir = requireSidecarDirectory(root).apply { mkdirs() }
         val existing = resolveMetadataConflicts(syncDir, metadata.bookId, cleanup = true)
         if (existing != null && existing.lastModifiedTimestamp > metadata.lastModifiedTimestamp) {
             logDesktopFolderSync(
@@ -521,7 +521,7 @@ object DesktopLocalFolderSync {
     }
 
     private fun preloadAnnotationSidecars(root: File): Map<String, AnnotationSidecar> {
-        val syncDir = File(root, LOCAL_FOLDER_SYNC_DATA_DIR)
+        val syncDir = requireSidecarDirectory(root)
         if (!syncDir.isDirectory) {
             logDesktopFolderSync("annotation.read.noSyncDir root=\"${root.absolutePath.folderSyncPreview()}\"")
             return emptyMap()
@@ -654,7 +654,7 @@ object DesktopLocalFolderSync {
         jsonPayload: String,
         timestamp: Long
     ) {
-        val syncDir = File(root, LOCAL_FOLDER_SYNC_DATA_DIR).apply { mkdirs() }
+        val syncDir = requireSidecarDirectory(root).apply { mkdirs() }
         val data = desktopFolderSyncJson.parseElementOrNull(jsonPayload)?.jsonObjectOrNull()
         if (data == null) {
             logDesktopFolderSync(
@@ -774,9 +774,22 @@ private val desktopFolderSyncJson = Json {
     encodeDefaults = true
 }
 
+private fun sidecarDirectory(root: File): File? {
+    val entries = root.list()?.toList() ?: return null
+    val name = LocalFolderSidecars.selectSyncDirName(entries) ?: return null
+    val dir = File(root, name)
+    if (java.nio.file.Files.isSymbolicLink(dir.toPath())) return null
+    return dir.takeIf { name !in entries || it.isDirectory }
+}
+
+private fun requireSidecarDirectory(root: File): File =
+    sidecarDirectory(root) ?: throw java.io.IOException(
+        "Cannot access reading data. Check folder permissions and keep only one reading data folder."
+    )
+
 private fun File.shouldEnterSyncedFolder(): Boolean {
     if (!isDirectory) return false
-    if (name == LOCAL_FOLDER_SYNC_DATA_DIR) return false
+    if (LocalFolderSidecars.isSyncDirName(name)) return false
     if (name.startsWith(".")) return false
     return runCatching { !isHidden }.getOrDefault(true)
 }
@@ -784,7 +797,7 @@ private fun File.shouldEnterSyncedFolder(): Boolean {
 private fun File.shouldSyncBookFile(): Boolean {
     if (name.startsWith(".")) return false
     if (extension.equals("json", ignoreCase = true)) return false
-    return parentFile?.name != LOCAL_FOLDER_SYNC_DATA_DIR
+    return parentFile?.name?.let(LocalFolderSidecars::isSyncDirName) != true
 }
 
 private fun File.isMetadataSidecarCandidate(): Boolean {

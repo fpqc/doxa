@@ -4,14 +4,14 @@ package io.github.fpqc.doxa.shared
  * Reads and writes the in-folder sidecars that carry a folder book's reading
  * state, so it survives a rescan, a device change, and a reinstall.
  *
- * The layout is a single `EpistemeSyncData/` directory beside the books, with
+ * The layout is a single `DoxaSyncData/` directory beside the books, with
  * dot-prefixed, hash-keyed filenames. The prefix is what keeps the sidecars out
  * of the folder scan, so this is load-bearing rather than cosmetic:
  *
  * ```
  * <linked folder>/
  *   Book.epub
- *   EpistemeSyncData/
+ *   DoxaSyncData/
  *     .book_<sha256[0..12]>.json              metadata
  *     .book_<sha256[0..12]>_annotations.json  annotations
  * ```
@@ -33,6 +33,20 @@ object LocalFolderSidecars {
     fun syncDirPath(folderRoot: String): String =
         folderRoot.trimEnd('/') + "/" + LOCAL_FOLDER_SYNC_DATA_DIR
 
+    fun isSyncDirName(name: String): Boolean =
+        name.equals(LOCAL_FOLDER_SYNC_DATA_DIR, ignoreCase = true) ||
+            name.equals(LEGACY_LOCAL_FOLDER_SYNC_DATA_DIR, ignoreCase = true)
+
+    /**
+     * Supply a complete parent listing including files. Reuse the original spelling.
+     * Never treat an unavailable listing as empty. Null means there are competing
+     * candidates. Callers must also check the entry is a directory before use.
+     */
+    fun selectSyncDirName(names: List<String>): String? {
+        val matches = names.filter(::isSyncDirName)
+        return if (matches.isEmpty()) LOCAL_FOLDER_SYNC_DATA_DIR else matches.singleOrNull()
+    }
+
     fun metadataFileName(bookId: String): String = localFolderSyncMetadataFileName(bookId)
 
     fun annotationFileName(bookId: String): String = localFolderSyncAnnotationFileName(bookId)
@@ -44,7 +58,7 @@ object LocalFolderSidecars {
      * and never triggers a delete for the book it describes.
      *
      * [folderRelativePath] is the path relative to the linked folder, so a
-     * sidecar is identified by the `EpistemeSyncData` path component or by the
+     * sidecar is identified by either reserved directory name or by the
      * dot-prefixed hash name.
      */
     fun isSidecarName(folderRelativePath: String): Boolean {
@@ -61,5 +75,5 @@ object LocalFolderSidecars {
      * sync directory at any depth.
      */
     fun isInsideSyncDir(folderRelativePath: String): Boolean =
-        folderRelativePath.split('/').any { it == LOCAL_FOLDER_SYNC_DATA_DIR }
+        folderRelativePath.split('/').any(::isSyncDirName)
 }

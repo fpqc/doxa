@@ -43,7 +43,7 @@ internal object IosFolderSidecarStore {
      */
     fun readAllMetadata(folderRoot: String): Map<String, SharedFolderBookMetadata> {
         val result = mutableMapOf<String, SharedFolderBookMetadata>()
-        val dirPath = LocalFolderSidecars.syncDirPath(folderRoot)
+        val dirPath = sidecarPath(folderRoot) ?: return result
         val names = listSidecarNames(dirPath) ?: return result
         names.forEach { name ->
             if (!name.endsWith(".json")) return@forEach
@@ -73,7 +73,7 @@ internal object IosFolderSidecarStore {
      */
     fun writeMetadata(folderRoot: String, metadata: SharedFolderBookMetadata): Boolean {
         val payload = metadata.toJsonString() ?: return false
-        val dirPath = LocalFolderSidecars.syncDirPath(folderRoot)
+        val dirPath = sidecarPath(folderRoot) ?: return false
         if (!ensureSyncDir(dirPath)) return false
         val targetName = LocalFolderSidecars.metadataFileName(metadata.bookId)
         return writeSidecarAtomically(
@@ -85,7 +85,7 @@ internal object IosFolderSidecarStore {
 
     /** Removes both sidecars for a book. Best effort; used on book removal. */
     fun deleteBookSidecars(folderRoot: String, bookId: String): Boolean {
-        val dirPath = LocalFolderSidecars.syncDirPath(folderRoot)
+        val dirPath = sidecarPath(folderRoot) ?: return false
         var allDeleted = true
         listOf(
             LocalFolderSidecars.metadataFileName(bookId),
@@ -98,9 +98,9 @@ internal object IosFolderSidecarStore {
         return allDeleted
     }
 
-    /** Removes the whole `EpistemeSyncData` directory. Used when local sync is disabled. */
+    /** Removes the single reading data directory. Used when local sync is disabled. */
     fun deleteSyncDir(folderRoot: String): Boolean {
-        val dirPath = LocalFolderSidecars.syncDirPath(folderRoot)
+        val dirPath = sidecarPath(folderRoot) ?: return false
         // A missing directory is a successful no-op, so the UI can report
         // "removed" rather than an error the user cannot act on.
         if (!fileManager.fileExistsAtPath(dirPath)) return true
@@ -108,6 +108,14 @@ internal object IosFolderSidecarStore {
     }
 
     // --- internals -------------------------------------------------------
+
+    private fun sidecarPath(folderRoot: String): String? {
+        val entries = listSidecarNames(folderRoot) ?: return null
+        val name = LocalFolderSidecars.selectSyncDirName(entries) ?: return null
+        val path = folderRoot.trimEnd('/') + "/" + name
+        if (name in entries && listSidecarNames(path) == null) return null
+        return path
+    }
 
     private fun listSidecarNames(dirPath: String): List<String>? {
         if (!fileManager.fileExistsAtPath(dirPath)) return null

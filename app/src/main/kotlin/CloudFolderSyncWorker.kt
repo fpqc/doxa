@@ -50,6 +50,7 @@ import io.github.fpqc.doxa.shared.cloudFolderPathKey
 import io.github.fpqc.doxa.shared.localFolderSyncMetadataFileName
 import io.github.fpqc.doxa.shared.localFolderSyncAnnotationFileName
 import io.github.fpqc.doxa.shared.LOCAL_FOLDER_SYNC_DATA_DIR
+import io.github.fpqc.doxa.data.LocalSyncUtils
 import io.github.fpqc.doxa.shared.LOCAL_FOLDER_SIDECAR_HASH_PREFIX
 import io.github.fpqc.doxa.shared.isCloudFolderMetadataSidecarPath
 import io.github.fpqc.doxa.shared.planCloudFolderSync
@@ -2829,7 +2830,9 @@ class CloudFolderSyncWorker(
             // Preserve every known node so a targeted sidecar wake cannot
             // infer unrelated deletions or force a whole-root rehash. Only
             // the sidecars matching each book's dirty kinds are re-hashed.
-            val targetPaths = metadataWakeTargetPaths(requiredKindsByBook)
+            val sidecars = LocalSyncUtils.sidecarDirectoryName(root)
+                ?: throw IOException("Reading data folder is missing. Refresh the linked folder.")
+            val targetPaths = metadataWakeTargetPaths(requiredKindsByBook, sidecars)
             base.activeNodes().forEach { node ->
                 val file = safeAppPath(root, node.relativePath)
                 if (node.isDirectory) {
@@ -2848,8 +2851,8 @@ class CloudFolderSyncWorker(
                 kinds.forEach { kind ->
                     val path = when (kind) {
                         CloudFolderMetadataOutboxEntity.KIND_ANNOTATIONS ->
-                            "$LOCAL_FOLDER_SYNC_DATA_DIR/${localFolderSyncAnnotationFileName(bookId)}"
-                        else -> "$LOCAL_FOLDER_SYNC_DATA_DIR/${localFolderSyncMetadataFileName(bookId)}"
+                            "$sidecars/${localFolderSyncAnnotationFileName(bookId)}"
+                        else -> "$sidecars/${localFolderSyncMetadataFileName(bookId)}"
                     }
                     val file = safeAppPath(root, path)
                     if (file.isFile) addFile(file, path)
@@ -2941,6 +2944,7 @@ class CloudFolderSyncWorker(
         requiredKindsByBook: Map<String, Set<String>>,
     ): Boolean {
         if (requiredKindsByBook.isEmpty()) return false
+        val sidecars = LocalSyncUtils.sidecarDirectoryName(root) ?: return false
         return requiredKindsByBook.all { (bookId, kinds) ->
             kinds.all { kind ->
                 val name = when (kind) {
@@ -2948,7 +2952,7 @@ class CloudFolderSyncWorker(
                         localFolderSyncAnnotationFileName(bookId)
                     else -> localFolderSyncMetadataFileName(bookId)
                 }
-                File(root, "$LOCAL_FOLDER_SYNC_DATA_DIR/$name").isFile
+                File(root, "$sidecars/$name").isFile
             }
         }
     }
@@ -2999,13 +3003,15 @@ class CloudFolderSyncWorker(
                 "Cannot target sidecar sync without a committed folder inventory",
             )
         }
-        val targetPaths = metadataWakeTargetPaths(requiredKindsByBook)
+        val sidecars = LocalSyncUtils.sidecarDirectoryName(applicationContext, rootUri)
+            ?: throw IOException("Reading data folder is missing. Refresh the linked folder.")
+        val targetPaths = metadataWakeTargetPaths(requiredKindsByBook, sidecars)
         val requiredPathsByBook = requiredKindsByBook.mapValues { (bookId, kinds) ->
             kinds.mapNotNull { kind ->
                 when (kind) {
                     CloudFolderMetadataOutboxEntity.KIND_ANNOTATIONS ->
-                        "$LOCAL_FOLDER_SYNC_DATA_DIR/${localFolderSyncAnnotationFileName(bookId)}"
-                    else -> "$LOCAL_FOLDER_SYNC_DATA_DIR/${localFolderSyncMetadataFileName(bookId)}"
+                        "$sidecars/${localFolderSyncAnnotationFileName(bookId)}"
+                    else -> "$sidecars/${localFolderSyncMetadataFileName(bookId)}"
                 }
             }
         }
@@ -3152,7 +3158,8 @@ class CloudFolderSyncWorker(
             return false
         }
         val dataDir = try {
-            root.findFile(LOCAL_FOLDER_SYNC_DATA_DIR)?.takeIf { it.isDirectory }
+            val name = LocalSyncUtils.sidecarDirectoryName(applicationContext, rootUri) ?: return false
+            root.findFile(name)?.takeIf { it.isDirectory }
         } catch (error: Exception) {
             logMetadataStageFailure(
                 rootId = rootId,
@@ -4377,14 +4384,17 @@ internal fun requiredMetadataKindsByBook(
 }
 
 /** The sidecar relative paths a metadata-only wake must hash. */
-internal fun metadataWakeTargetPaths(requiredKindsByBook: Map<String, Set<String>>): Set<String> =
+internal fun metadataWakeTargetPaths(
+    requiredKindsByBook: Map<String, Set<String>>,
+    sidecars: String = LOCAL_FOLDER_SYNC_DATA_DIR,
+): Set<String> =
     requiredKindsByBook.entries.flatMap { (bookId, kinds) ->
         kinds.mapNotNull { kind ->
             when (kind) {
                 CloudFolderMetadataOutboxEntity.KIND_METADATA ->
-                    "$LOCAL_FOLDER_SYNC_DATA_DIR/${localFolderSyncMetadataFileName(bookId)}"
+                    "$sidecars/${localFolderSyncMetadataFileName(bookId)}"
                 CloudFolderMetadataOutboxEntity.KIND_ANNOTATIONS ->
-                    "$LOCAL_FOLDER_SYNC_DATA_DIR/${localFolderSyncAnnotationFileName(bookId)}"
+                    "$sidecars/${localFolderSyncAnnotationFileName(bookId)}"
                 else -> null
             }
         }

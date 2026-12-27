@@ -68,6 +68,7 @@ import io.github.fpqc.doxa.opds.OpdsEntry
 import io.github.fpqc.doxa.opds.OpdsRepository
 import io.github.fpqc.doxa.opds.OpdsViewModel
 import io.github.fpqc.doxa.shared.CloudFolderSyncSelection
+import io.github.fpqc.doxa.shared.LEGACY_LOCAL_FOLDER_SYNC_DATA_DIR
 import io.github.fpqc.doxa.shared.LOCAL_FOLDER_SYNC_DATA_DIR
 import io.github.fpqc.doxa.shared.Tag
 import io.github.fpqc.doxa.shared.ui.SharedAndroidFolderStats
@@ -236,7 +237,10 @@ internal fun FolderSyncScreen(
             save = stringResource(R.string.action_save),
             cancel = stringResource(R.string.action_cancel),
             disableDialogTitle = stringResource(R.string.dialog_disable_folder_local_sync_title),
-            disableDialogDescription = stringResource(R.string.dialog_disable_folder_local_sync_desc, LOCAL_FOLDER_SYNC_DATA_DIR),
+            disableDialogDescription = stringResource(
+                R.string.dialog_disable_folder_local_sync_desc,
+                "$LOCAL_FOLDER_SYNC_DATA_DIR / $LEGACY_LOCAL_FOLDER_SYNC_DATA_DIR"
+            ),
             disableRemoveData = stringResource(R.string.action_disable_remove_sync_data),
             disableKeepData = stringResource(R.string.action_disable_keep_sync_data),
             cloudSettings = stringResource(R.string.folder_sync_settings_title),

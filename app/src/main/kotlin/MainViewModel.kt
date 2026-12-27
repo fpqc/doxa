@@ -288,7 +288,7 @@ internal const val CLOUD_READING_POSITION_FLUSH_INTERVAL_MILLIS = 2L * 60L * 1_0
 /**
  * Whether one book's local record should be flushed after its position changed.
  *
- * A folder book keeps its record in the `EpistemeSyncData` sidecar beside the
+ * A folder book keeps its record in the linked folder sidecar beside the
  * file, which is the only copy a reader without an account has. That makes the
  * write local bookkeeping, so it must never wait on the cloud sync switch: the
  * OSS builds cannot even turn that switch on, and gating it there silently

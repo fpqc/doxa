@@ -489,21 +489,25 @@ class CloudFolderSyncWorkerTest {
         )
 
         val epubMetadata = io.github.fpqc.doxa.shared.cloudFolderPathKey(
-            "EpistemeSyncData/${io.github.fpqc.doxa.shared.localFolderSyncMetadataFileName("epub-book")}",
+            "DoxaSyncData/${io.github.fpqc.doxa.shared.localFolderSyncMetadataFileName("epub-book")}",
         )
         val pdfMetadata = io.github.fpqc.doxa.shared.cloudFolderPathKey(
-            "EpistemeSyncData/${io.github.fpqc.doxa.shared.localFolderSyncMetadataFileName("pdf-book")}",
+            "DoxaSyncData/${io.github.fpqc.doxa.shared.localFolderSyncMetadataFileName("pdf-book")}",
         )
         val pdfAnnotations = io.github.fpqc.doxa.shared.cloudFolderPathKey(
-            "EpistemeSyncData/${io.github.fpqc.doxa.shared.localFolderSyncAnnotationFileName("pdf-book")}",
+            "DoxaSyncData/${io.github.fpqc.doxa.shared.localFolderSyncAnnotationFileName("pdf-book")}",
         )
         val epubAnnotations = io.github.fpqc.doxa.shared.cloudFolderPathKey(
-            "EpistemeSyncData/${io.github.fpqc.doxa.shared.localFolderSyncAnnotationFileName("epub-book")}",
+            "DoxaSyncData/${io.github.fpqc.doxa.shared.localFolderSyncAnnotationFileName("epub-book")}",
         )
         assertTrue(epubMetadata in targetPaths)
         assertTrue(pdfMetadata in targetPaths)
         assertTrue(pdfAnnotations in targetPaths)
         assertFalse(epubAnnotations in targetPaths)
+        val old = metadataWakeTargetPaths(mapOf("pdf-book" to setOf("ANNOTATIONS")), "EpistemeSyncData")
+        assertEquals(setOf(io.github.fpqc.doxa.shared.cloudFolderPathKey(
+            "EpistemeSyncData/${io.github.fpqc.doxa.shared.localFolderSyncAnnotationFileName("pdf-book")}"
+        )), old)
         assertEquals(3, targetPaths.size)
     }
 

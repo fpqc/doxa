@@ -329,8 +329,8 @@
     <string name="menu_enable_folder_local_sync">Enable local sync</string>
     <string name="folder_local_sync_disabled">Local sync disabled</string>
     <string name="dialog_disable_folder_local_sync_title">Disable local folder sync?</string>
-    <!-- Confirmation body for disabling local folder sync. %1$s = sync metadata folder name. Example: "Doxa will stop scanning this folder and stop writing JSON sync files. Remove the EpistemeSyncData folder from this folder too?" -->
-    <string name="dialog_disable_folder_local_sync_desc">Doxa will stop scanning this folder and stop writing JSON sync files. Remove the %1$s folder from this folder too?</string>
+    <!-- %1$s lists the current and original folder names. Only one may be present. -->
+    <string name="dialog_disable_folder_local_sync_desc">Doxa will stop scanning this folder and saving reading data to it. Also remove the reading data folder (%1$s)? If both names are present, Doxa keeps both.</string>
     <string name="action_disable_keep_sync_data">Keep sync data</string>
     <string name="action_disable_remove_sync_data">Remove sync data</string>
     <string name="filter_file_types">Filter File Types</string>

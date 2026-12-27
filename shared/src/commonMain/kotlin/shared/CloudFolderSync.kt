@@ -1247,7 +1247,7 @@ private fun conflictType(
 fun isCloudFolderMetadataSidecarPath(path: String): Boolean {
     val normalized = normalizeCloudFolderRelativePath(path) ?: return false
     val leaf = normalized.substringAfterLast('/')
-    return normalized.substringBeforeLast('/', missingDelimiterValue = "") == LOCAL_FOLDER_SYNC_DATA_DIR &&
+    return LocalFolderSidecars.isSyncDirName(normalized.substringBeforeLast('/', missingDelimiterValue = "")) &&
         leaf.startsWith(".$LOCAL_FOLDER_SIDECAR_HASH_PREFIX") &&
         leaf.endsWith(".json")
 }
