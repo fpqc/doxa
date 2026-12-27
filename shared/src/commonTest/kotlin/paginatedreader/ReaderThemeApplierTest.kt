@@ -4,11 +4,57 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.text.SpanStyle
 import androidx.compose.ui.text.buildAnnotatedString
 import androidx.compose.ui.text.withStyle
+import androidx.compose.ui.unit.Constraints
 import androidx.compose.ui.unit.dp
+import io.github.fpqc.doxa.shared.readerThemeById
 import kotlin.test.Test
 import kotlin.test.assertEquals
 
 class ReaderThemeApplierTest {
+
+    @Test
+    fun slateRemapsBlackButKeepsReadableGrayAndPublisherAccents() {
+        val slate = requireNotNull(readerThemeById("slate"))
+        fun parse(adapt: Boolean) = CssParser.parse(
+            cssContent = "p { color: black } em { color: #ccc } b { color: #e00000 }",
+            cssPath = null,
+            baseFontSizeSp = 16f,
+            density = 1f,
+            constraints = Constraints(maxWidth = 400, maxHeight = 800),
+            isDarkTheme = slate.isDark,
+            themeBackgroundColor = slate.backgroundColor,
+            themeTextColor = slate.textColor,
+            adaptThemeColors = adapt,
+        ).rules.byTag
+
+        val tags = listOf("p", "em", "b")
+        val raw = parse(false)
+        val content = buildAnnotatedString {
+            for (tag in tags) withStyle(raw.getValue(tag).single().style.spanStyle) { append(tag) }
+        }
+        val page = Page(listOf(ParagraphBlock(content = content, blockIndex = 0)))
+        val themed = page.applyReaderThemeForDisplayPolicy(slate.isDark, slate.backgroundColor, slate.textColor)
+        val paragraph = themed.content.single() as ParagraphBlock
+        val expected = listOf(slate.textColor, Color(0xFFCCCCCC), Color(0xFFE00000))
+        assertEquals(expected, paragraph.content.spanStyles.map { it.item.color })
+        assertEquals(Color.Black, content.spanStyles.first().item.color)
+
+        val direct = parse(true)
+        assertEquals(expected, tags.map { direct.getValue(it).single().style.spanStyle.color })
+    }
+
+    @Test
+    fun customDarkThemeUsesChosenInkWithoutChangingBackgroundThresholdsOrTransparency() {
+        val ink = Color(0xFFDFD0B8)
+        fun adapt(color: Color, background: Boolean = false) =
+            CssParser.adaptColorForTheme(color, true, background, Color(0xFF333333), ink)
+        assertEquals(ink, adapt(Color.Black))
+        assertEquals(ink, adapt(ink))
+        assertEquals(Color.Transparent, adapt(Color.Transparent))
+        assertEquals(Color(0x80000000), adapt(Color(0x80000000)))
+        assertEquals(Color(0xFF555555), adapt(Color(0xFF555555), background = true))
+        assertEquals(Color.Transparent, adapt(Color(0xFF999999), background = true))
+    }
 
     @Test
     fun recolorsPageWithoutMutatingSource() {

@@ -21,6 +21,7 @@ package io.github.fpqc.doxa.paginatedreader
 
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.isSpecified
+import androidx.compose.ui.graphics.luminance
 import androidx.compose.ui.text.ParagraphStyle
 import androidx.compose.ui.text.SpanStyle
 import androidx.compose.ui.text.font.FontStyle
@@ -54,7 +55,8 @@ private fun Char.isAsciiLetterOrDigit(): Boolean =
 private fun Char.isCssIdentifierChar(): Boolean =
     isAsciiLetterOrDigit() || this == '_' || this == '-'
 
-private fun Color.luminance(): Float {
+// Keep the original thresholds for background removal and the no-palette fallback.
+private fun Color.encodedLuma(): Float {
     if (!this.isSpecified) return 0f
     return (0.299f * red + 0.587f * green + 0.114f * blue)
 }
@@ -215,7 +217,7 @@ object CssParser {
         if (color == Color.Transparent) return color
 
         if (!themeBackground.isSpecified || !themeText.isSpecified) {
-            val luminance = color.luminance()
+            val luminance = color.encodedLuma()
             return if (isDarkTheme) {
                 if (isBackground) {
                     if (luminance > 0.9) Color.Transparent else color
@@ -231,34 +233,25 @@ object CssParser {
             }
         }
 
-        val bgLuminance = themeBackground.luminance()
-        val colorLuminance = color.luminance()
-
-        val l1 = maxOf(bgLuminance, colorLuminance)
-        val l2 = minOf(bgLuminance, colorLuminance)
-        val contrast = (l1 + 0.05f) / (l2 + 0.05f)
-
         if (isBackground) {
-            return if (isDarkTheme && colorLuminance > 0.5f) {
-                Color.Transparent
-            } else if (!isDarkTheme && colorLuminance < 0.2f) {
+            val luma = color.encodedLuma()
+            return if ((isDarkTheme && luma > 0.5f) || (!isDarkTheme && luma < 0.2f)) {
                 Color.Transparent
             } else {
                 color
             }
-        } else {
-            val chroma = maxOf(color.red, color.green, color.blue) - minOf(color.red, color.green, color.blue)
-            // Preserve deliberate author colors (rubrics, syntax colors, musical
-            // notation, etc.). Replacing saturated colors with the reader text
-            // color destroys meaning; neutral near-black/white text is the part
-            // that should follow the selected reader theme.
-            if (chroma >= 0.2f) return color
-            if (contrast >= 4.5f) {
-                return color
-            }
-
-            return themeText.takeIf { it.isSpecified } ?: color
         }
+
+        // Preserve deliberate accents (rubrics, syntax colors, musical notation).
+        val chroma = maxOf(color.red, color.green, color.blue) - minOf(color.red, color.green, color.blue)
+        if (chroma >= 0.2f) return color
+
+        // Contrast needs linear-light relative luminance, as in the HTML reader.
+        // Encoded luma gives black on Slate a false pass at 5:1 instead of 1.68:1.
+        val background = themeBackground.luminance()
+        val foreground = color.luminance()
+        val contrast = (maxOf(background, foreground) + 0.05f) / (minOf(background, foreground) + 0.05f)
+        return if (contrast >= 4.5f) color else themeText
     }
 
     private data class CssBlock(val header: String, val body: String, val sourceOrder: Int)
