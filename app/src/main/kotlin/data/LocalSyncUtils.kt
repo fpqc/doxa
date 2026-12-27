@@ -41,6 +41,10 @@ object LocalSyncUtils {
     ) {
         val isDirectory: Boolean
             get() = mimeType == DocumentsContract.Document.MIME_TYPE_DIR
+
+        // A replacement can have exactly the same length. Providers without a modification
+        // time must not turn this into a permanent cache hit.
+        val hasCacheStamp: Boolean get() = lastModified > 0L && size > 0L
     }
 
     private data class SyncDirHandle(
@@ -160,16 +164,16 @@ object LocalSyncUtils {
         )?.use { cursor -> if (cursor.moveToFirst()) cursor.getString(0) else null }
     }
 
-    // SAF document IDs are opaque. Probing one guessed path cannot detect a second
-    // directory. Only a complete listing can prove absence for creation, explicit
-    // removal or ID migration. Serialize concurrent metadata and annotation creates.
-    @Synchronized
     // A targeted inventory must address the exact same directory as a writer.
     internal fun sidecarDirectoryName(context: Context, tree: Uri): String? =
         findSyncDir(context, tree)?.name
 
     internal fun sidecarDirectoryName(root: File): String? = appSyncDir(root)?.name
 
+    // SAF document IDs are opaque. Probing one guessed path cannot detect a second
+    // directory. Only a complete listing can prove absence for creation, explicit
+    // removal or ID migration. Serialize concurrent metadata and annotation creates.
+    @Synchronized
     private fun findSyncDir(context: Context, tree: Uri, create: Boolean = false): SyncFileEntry? {
         val root = DocumentsContract.getTreeDocumentId(tree)
         fun lookup(): SyncFileEntry? {
@@ -466,8 +470,11 @@ object LocalSyncUtils {
     class AnnotationSidecarHandle internal constructor(
         val bookId: String,
         val timestamp: Long,
-        internal val files: List<Pair<String, Uri>>,
+        internal val files: List<IndexedAnnotationFile>,
+        internal val indexKey: Uri,
     )
+
+    internal data class IndexedAnnotationFile(val name: String, val uri: Uri, val timestamp: Long)
 
     private data class AnnotationIndexEntry(
         val lastModified: Long,
@@ -531,7 +538,6 @@ object LocalSyncUtils {
         indexKey: Uri,
         candidates: List<SyncFileEntry>,
     ): Map<String, AnnotationSidecarHandle> {
-        val entriesByName = candidates.associateBy { it.name }
         if (candidates.isEmpty()) {
             sidecarIndexMutex.withLock { writeAnnotationIndex(context, indexKey, emptyMap()) }
             return emptyMap()
@@ -539,12 +545,10 @@ object LocalSyncUtils {
 
         val cached = sidecarIndexMutex.withLock { readAnnotationIndex(context, indexKey) }
         val next = HashMap<String, AnnotationIndexEntry>(candidates.size)
-        val parsedByBook = HashMap<String, MutableList<ParsedAnnotationSidecar>>()
+        val parsedByBook = HashMap<String, MutableList<IndexedAnnotationFile>>()
         candidates.forEach { entry ->
             val cachedEntry = cached[entry.name]
-            // A provider that reports neither size nor last-modified cannot prove a sidecar is
-            // unchanged; read it every time instead of trusting the index.
-            val stampUsable = entry.lastModified > 0L || entry.size > 0L
+            val stampUsable = entry.hasCacheStamp
             val resolved = if (
                 stampUsable &&
                 cachedEntry != null &&
@@ -574,7 +578,8 @@ object LocalSyncUtils {
                     bookId = resolved.bookId,
                 )
             }
-            parsedByBook.getOrPut(resolved.bookId) { mutableListOf() } += resolved
+            parsedByBook.getOrPut(resolved.bookId) { mutableListOf() } +=
+                IndexedAnnotationFile(entry.name, entry.uri, resolved.timestamp)
         }
 
         sidecarIndexMutex.withLock { writeAnnotationIndex(context, indexKey, next) }
@@ -583,7 +588,8 @@ object LocalSyncUtils {
             AnnotationSidecarHandle(
                 bookId = bookId,
                 timestamp = sidecars.maxOf { it.timestamp },
-                files = sidecars.mapNotNull { entriesByName[it.name]?.let { entry -> entry.name to entry.uri } },
+                files = sidecars,
+                indexKey = indexKey,
             )
         }
     }
@@ -593,9 +599,17 @@ object LocalSyncUtils {
         context: Context,
         handle: AnnotationSidecarHandle
     ): String? = withContext(Dispatchers.IO) {
-        val parsed = handle.files.mapNotNull { (name, uri) ->
-            readDocumentText(context.contentResolver, uri)
+        // A provider may replace a document between inventory and import. The worker uses
+        // the indexed book and time, so never apply a foreign payload or a partial merge.
+        val parsed = handle.files.map { (name, uri, timestamp) ->
+            val current = readDocumentText(context.contentResolver, uri)
                 ?.let { parseAnnotationSidecarText(it, name, extractLegacyAnnotationBookId(name)) }
+            if (current == null || current.bookId != handle.bookId || current.timestamp != timestamp) {
+                // A replacement can also preserve both provider stamps. Re-index on the next scan.
+                sidecarIndexMutex.withLock { writeAnnotationIndex(context, handle.indexKey, emptyMap()) }
+                return@withContext null
+            }
+            current
         }
         mergeParsedAnnotationSidecars(parsed)?.data
     }
@@ -754,7 +768,7 @@ object LocalSyncUtils {
                 file = entry,
                 fallbackBookId = extractLegacyAnnotationBookId(entry.name)
             )
-            if (parsed == null) hasUnreadableCandidate = true
+            if (parsed?.bookId != bookId) hasUnreadableCandidate = true
             parsed?.takeIf { it.bookId == bookId }
         }
         val merged = mergeParsedAnnotationSidecars(candidates)
@@ -822,7 +836,7 @@ object LocalSyncUtils {
             val meta = runCatching { FolderBookMetadata.fromJsonString(jsonString) }
                 .onFailure { Timber.tag(TAG).w(it, "Failed to parse conflict file: ${entry.name}") }
                 .getOrNull() ?: return@forEach
-            if (meta.bookId != bookId) return@forEach
+            check(meta.bookId == bookId) { "Metadata sidecar belongs to a different book" }
             readableUris.add(entry.uri)
             if (bestMeta == null || meta.lastModifiedTimestamp > bestMeta.lastModifiedTimestamp) {
                 bestMeta = meta
@@ -1213,9 +1227,7 @@ object LocalSyncUtils {
             val nextStamps = HashMap<String, SidecarStamp>(candidates.size)
             val changed = ArrayList<SyncFileEntry>()
             candidates.forEach { entry ->
-                // Providers that report neither size nor last-modified cannot prove a file is
-                // unchanged, so such files are always re-read and never cached.
-                val stampUsable = entry.lastModified > 0L || entry.size > 0L
+                val stampUsable = entry.hasCacheStamp
                 val cached = cachedStamps[entry.name]
                 val cacheHit = stampUsable && cached != null &&
                     cached.bookId.isNotBlank() && cached.matches(entry)
@@ -1238,7 +1250,7 @@ object LocalSyncUtils {
                         .onFailure { Timber.tag(TAG).w(it, "Failed to parse metadata sidecar: " + file.name) }
                         .getOrNull()
                         ?.also { metadata ->
-                            if (file.lastModified > 0L || file.size > 0L) {
+                            if (file.hasCacheStamp) {
                                 nextStamps[file.name] = SidecarStamp(
                                     lastModified = file.lastModified,
                                     size = file.size,
@@ -1309,22 +1321,24 @@ object LocalSyncUtils {
             val candidates = (syncDir.listFiles() ?: return@withContext false).filter { file ->
                 file.isFile && isMetadataCandidateForBook(file.name, metadata.bookId)
             }
-            val current = candidates.mapNotNull { file ->
-                runCatching { FolderBookMetadata.fromJsonString(file.readText()) }.getOrNull()
-            }.maxByOrNull { it.lastModifiedTimestamp }
-            if (current != null && current.lastModifiedTimestamp > metadata.lastModifiedTimestamp) {
-                // The canonical/newer sidecar wins, but stale conflict copies still need to go.
-                val target = File(syncDir, localFolderSyncMetadataFileName(metadata.bookId))
-                candidates
-                    .filterNot { it.absolutePath == target.absolutePath }
-                    .forEach { it.delete() }
+            val target = File(syncDir, localFolderSyncMetadataFileName(metadata.bookId))
+            val current = candidates.map { file ->
+                val parsed = FolderBookMetadata.fromJsonString(file.readText())
+                if (parsed.bookId != metadata.bookId) return@withContext false
+                file to parsed
+            }.maxByOrNull { it.second.lastModifiedTimestamp }
+            val newer = current?.takeIf { it.second.lastModifiedTimestamp > metadata.lastModifiedTimestamp }
+            if (newer?.first == target) {
+                candidates.filterNot { it == target }.forEach { it.delete() }
                 return@withContext true
             }
 
-            val target = File(syncDir, localFolderSyncMetadataFileName(metadata.bookId))
+            // The newest copy may be a conflict or a legacy file. Preserve its exact bytes
+            // until the canonical document is installed and verified.
+            val bytes = newer?.first?.readBytes() ?: metadata.toJsonString().toByteArray(Charsets.UTF_8)
             val temp = File(syncDir, uniqueFolderSyncTempName(localFolderSyncMetadataTempFileName(metadata.bookId)))
             FileOutputStream(temp).use { output ->
-                output.write(metadata.toJsonString().toByteArray(Charsets.UTF_8))
+                output.write(bytes)
                 output.flush()
                 runCatching { output.fd.sync() }
             }
@@ -1340,7 +1354,9 @@ object LocalSyncUtils {
                 return@withContext false
             }
             val installed = runCatching { FolderBookMetadata.fromJsonString(target.readText()) }.getOrNull()
-            if (installed?.bookId != metadata.bookId) {
+            if (installed == null || installed.bookId != metadata.bookId ||
+                installed.lastModifiedTimestamp != (newer?.second ?: metadata).lastModifiedTimestamp
+            ) {
                 target.delete()
                 backup?.renameTo(target)
                 return@withContext false
@@ -1403,7 +1419,7 @@ object LocalSyncUtils {
                         null
                     }
             }
-            if (hasUnreadableCandidate) return@withContext false
+            if (hasUnreadableCandidate || parsed.any { it.bookId != bookId }) return@withContext false
             val current = mergeParsedAnnotationSidecars(parsed)
             val mergedPayload = current?.let { remote ->
                 SharedPdfAnnotationSidecarCodec.mergeAnnotationDataJson(

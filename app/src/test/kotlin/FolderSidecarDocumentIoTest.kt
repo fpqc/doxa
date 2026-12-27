@@ -474,6 +474,91 @@ class FolderSidecarDocumentIoTest {
         assertTrue(provider.queryCount <= 3)
     }
 
+    @Test
+    fun olderAppSavePromotesNewerConflictBeforeCleanup() = runBlocking {
+        val id = "latest"
+        for (directory in listOf(LEGACY_LOCAL_FOLDER_SYNC_DATA_DIR, LOCAL_FOLDER_SYNC_DATA_DIR)) {
+            val root = File(context.cacheDir, "metadata-$directory").apply { deleteRecursively() }
+            val dir = File(root, directory).apply { mkdirs() }
+            val canonical = File(dir, localFolderSyncMetadataFileName(id))
+            if (directory == LOCAL_FOLDER_SYNC_DATA_DIR) canonical.writeText(metadata(id, 100L).toJsonString())
+            val winner = metadata(id, 300L).copy(locatorCharOffset = 42).toJsonString()
+            val conflict = File(dir, canonical.name + ".sync-conflict-device.json")
+            conflict.writeText(winner)
+            assertTrue(LocalSyncUtils.saveMetadataToAppStorage(root, metadata(id, 200L)))
+            assertEquals(winner, canonical.readText())
+            assertFalse(conflict.exists())
+            assertEquals(listOf(directory), root.list()?.toList())
+        }
+    }
+
+    @Test
+    fun sameLengthEditsWithoutProviderTimeRefreshBothIndexes() = runBlocking {
+        val dir = provider.addDirectory(ROOT_ID, LEGACY_LOCAL_FOLDER_SYNC_DATA_DIR).id
+        val id = "no-mtime"
+        val metaName = localFolderSyncMetadataFileName(id)
+        val annotationName = localFolderSyncAnnotationFileName(id)
+        val meta = provider.addFile(dir, metaName, JSON_MIME, metadata(id, 100L).toJsonString().toByteArray())
+        val notes = provider.addFile(dir, annotationName, JSON_MIME, annotationJson(id, 100L))
+        meta.lastModified = 0L
+        notes.lastModified = 0L
+        val previous = LocalSyncUtils.getAllFolderMetadata(context, treeUri)
+        assertEquals(100L, previous.getValue(id).lastModifiedTimestamp)
+        assertEquals(100L, LocalSyncUtils.preloadAnnotationSidecarIndex(context, treeUri).getValue(id).timestamp)
+
+        provider.replaceContent(dir, metaName, metadata(id, 200L).toJsonString().toByteArray())
+        provider.replaceContent(dir, annotationName, annotationJson(id, 200L))
+        meta.lastModified = 0L
+        notes.lastModified = 0L
+        val refreshed = LocalSyncUtils.getAllFolderMetadata(context, treeUri, knownTimestamps(previous))
+        assertEquals(200L, refreshed.getValue(id).lastModifiedTimestamp)
+        assertEquals(200L, LocalSyncUtils.preloadAnnotationSidecarIndex(context, treeUri).getValue(id).timestamp)
+    }
+
+    @Test
+    fun deferredReadRejectsDifferentBookOrTimeEvenWithIdenticalProviderStamps() = runBlocking {
+        val dir = provider.addDirectory(ROOT_ID, LOCAL_FOLDER_SYNC_DATA_DIR).id
+        val name = localFolderSyncAnnotationFileName("one")
+        val file = provider.addFile(dir, name, JSON_MIME, annotationJson("one", 100L))
+        val stamp = file.lastModified
+        val original = LocalSyncUtils.preloadAnnotationSidecarIndex(context, treeUri).getValue("one")
+        provider.replaceContent(dir, name, annotationJson("two", 100L))
+        file.lastModified = stamp
+        assertEquals(null, LocalSyncUtils.readAnnotationSidecarPayload(context, original))
+        val replacement = LocalSyncUtils.preloadAnnotationSidecarIndex(context, treeUri).getValue("two")
+        provider.replaceContent(dir, name, annotationJson("two", 200L))
+        file.lastModified = stamp
+        assertEquals(null, LocalSyncUtils.readAnnotationSidecarPayload(context, replacement))
+        val latest = LocalSyncUtils.preloadAnnotationSidecarIndex(context, treeUri).getValue("two")
+        assertEquals(200L, latest.timestamp)
+        assertNotNull(LocalSyncUtils.readAnnotationSidecarPayload(context, latest))
+    }
+
+    @Test
+    fun conflictingOwnershipPreventsAnnotationAndMetadataReplacement() = runBlocking {
+        val id = "original"
+        val name = localFolderSyncAnnotationFileName(id)
+        val other = annotationJson("different", 100L)
+        val metaName = localFolderSyncMetadataFileName(id)
+        val otherMeta = metadata("different", 100L).toJsonString()
+        val dir = provider.addDirectory(ROOT_ID, LOCAL_FOLDER_SYNC_DATA_DIR).id
+        provider.addFile(dir, name, JSON_MIME, annotationJson(id, 100L))
+        provider.addFile(dir, "$name.sync-conflict-device.json", JSON_MIME, other)
+        provider.addFile(dir, metaName, JSON_MIME, otherMeta.toByteArray())
+        assertFalse(LocalSyncUtils.saveAnnotationSidecar(context, treeUri, id, """{"page":3}""", 300L))
+        assertFalse(LocalSyncUtils.saveMetadataToFolder(context, treeUri, metadata(id, 300L)))
+        assertEquals(3, provider.childCount(dir))
+
+        val root = File(context.cacheDir, "wrong-owner").apply { deleteRecursively() }
+        val folder = File(root, LEGACY_LOCAL_FOLDER_SYNC_DATA_DIR).apply { mkdirs() }
+        val annotations = File(folder, name).apply { writeBytes(other) }
+        val metadataFile = File(folder, metaName).apply { writeText(otherMeta) }
+        assertFalse(LocalSyncUtils.saveAnnotationSidecarToAppStorage(root, id, """{"page":3}""", 300L))
+        assertFalse(LocalSyncUtils.saveMetadataToAppStorage(root, metadata(id, 300L)))
+        assertTrue(other.contentEquals(annotations.readBytes()))
+        assertEquals(otherMeta, metadataFile.readText())
+    }
+
     private fun knownTimestamps(
         metadataByBook: Map<String, FolderBookMetadata>
     ): Map<String, Long> = metadataByBook.mapValues { it.value.lastModifiedTimestamp }
