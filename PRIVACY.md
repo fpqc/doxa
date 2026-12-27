@@ -1,0 +1,39 @@
+# Doxa privacy policy
+
+Updated December 27, 2026
+
+[Doxa](https://github.com/fpqc/doxa) is a reader you can use without a Doxa account. You can open and read local books offline. The project does not operate a central library, sell reading data, serve ads, or receive automatic usage analytics or crash reports from the reader.
+
+This policy covers the Doxa builds from this repository. Features vary by platform and edition. The Android details below apply to Libre and OSS.
+
+## What stays on your device
+
+Doxa keeps the files you import or download, library records, covers, shelves, tags, reading and listening positions, bookmarks, highlights, notes, and preferences. It can also store search indexes, page layouts, extracted text, generated speech, and AI results. These records can reveal what you read and include text from your books.
+
+When you link a folder, Doxa can scan it again in the background. With folder metadata saving enabled, it writes reading data alongside the books in `DoxaSyncData` or an existing `EpistemeSyncData` folder. Anyone who can read that folder may see those records. A folder provider may copy them to another device or service.
+
+## When information leaves your device
+
+- **Cloud Library.** When you connect your own SSH/SFTP server, it receives connection and authentication requests. Uploading sends the original file, its name and metadata, and any cover. If you remember an upload choice, later imports can upload automatically. Opening, leaving, or refreshing a cloud book can exchange reading positions, bookmarks, annotations, metadata edits, and identifiers for the book, events, and app installation. Pending changes can retry later. If you approve the optional helper, Doxa also installs a program on that account. People with access to the remote files can read the books and records.
+- **Catalogs and downloads.** Browsing or searching an OPDS catalog can send queries, login details, and requests for listings, covers, and books to the catalog and its download hosts. Examples include Project Gutenberg and Standard Ebooks. Downloading fonts or the speech bubble detection model contacts Google Fonts or Hugging Face.
+- **Read Aloud.** Your selected speech engine receives text to speak. It may use a network service. Online voices can send passages, voice settings, and authentication details to providers such as Google Gemini or Fish Audio. Preparing audio ahead of playback can send text you have not heard yet.
+- **AI features.** Dictionary, summary, and recap requests can send selected text, surrounding passages, chapter content, or page images with the prompt and your API credentials to the selected provider, such as Google Gemini or Groq.
+- **Other apps and websites.** Looking up, translating, copying, sharing, or exporting can make selected text, images, or files available to the clipboard, another app, a website, or a location you choose. Opening a link, including this policy, contacts its host.
+
+Network services can see your IP address and request details. Their operators control their own logs, retention, and use of the information they receive. For offline reading, use local files and an offline speech engine, and leave online services disconnected.
+
+## Credentials and backups on Android
+
+Doxa can save a Cloud Library connection and import a supported SSH private key into Android Keystore for later sign-in. Doxa uses the key's passphrase during import. It does not delete the key file you selected. You can delete Doxa's saved key while keeping the connection profile. Removing that key does not revoke other copies or remove access on the server.
+
+Doxa encrypts saved AI provider keys using Android Keystore. OPDS usernames and passwords are saved as plain text in the app’s private catalog preferences. They do not have the same Keystore protection. Use a trusted catalog and an HTTPS address. Avoid putting passwords or access tokens in URLs. For streamed books, the library database can retain the page URL, including its query parameters.
+
+If Android backup is enabled, your backup provider may receive the library database, reading history, annotations, selected preferences, custom fonts, and textures. Doxa excludes its private book and audiobook directories, Cloud Library credentials, AI key preferences, and OPDS catalog preferences from Android cloud backup. Android device-to-device transfer can also copy private books, audiobooks, and metadata backups.
+
+## Removing data and getting help
+
+**Remove download** keeps the remote book. Hiding a book keeps its data. To delete a cloud book, review the scope shown under **Permanently delete** and confirm it. Remote transaction records and deletion markers can remain. Disconnecting a server does not erase it.
+
+Clearing app storage or uninstalling removes app-private data on that device. Separately manage linked folders, exports, remote copies, and backups. Keep copies of important books, reading data, and original keys before clearing storage.
+
+For questions, contact the Doxa maintainers through [fpqc/doxa on GitHub](https://github.com/fpqc/doxa/issues). **Issues are public.** Review logs, screenshots, and diagnostics before sharing them. Remove credentials, private paths, server details, book content, and identifying information. Describe sensitive problems without posting the data itself.

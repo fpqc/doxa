@@ -7,6 +7,8 @@
 ## Doxa? What's that?
 A configurable Android ebook reader for people who like to keep reading on the treadmill or the can. That's what text-to-speech is for.
 
+[Privacy policy](PRIVACY.md)
+
 ## A Fork? How bold.
 [Aryan Raj](https://github.com/Aryan-Raj3112) created [Episteme Reader](https://github.com/Aryan-Raj3112/episteme), the app Doxa is built on. The reading engine, library, and most of the features below are his and the upstream contributors’ work.
 

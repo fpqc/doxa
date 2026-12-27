@@ -5,13 +5,13 @@ import kotlin.test.assertEquals
 
 class SharedLegalLinksTest {
     @Test
-    fun `standard and oss legal profiles use separate policy pages`() {
+    fun `all profiles link to Doxa privacy and retain their other legal pages`() {
         val standard = sharedLegalLinksForProfile(SharedLegalProfile.STANDARD)
         val oss = sharedLegalLinksForProfile(SharedLegalProfile.OSS)
 
-        assertEquals("$EPISTEME_POLICY_BASE_URL/privacy-policy.html", standard.privacyPolicyUrl)
+        assertEquals("https://github.com/fpqc/doxa/blob/Doxa/PRIVACY.md", standard.privacyPolicyUrl)
         assertEquals("$EPISTEME_POLICY_BASE_URL/terms-and-conditions.html", standard.termsUrl)
-        assertEquals("$EPISTEME_POLICY_BASE_URL/oss-privacy-policy.html", oss.privacyPolicyUrl)
+        assertEquals("https://github.com/fpqc/doxa/blob/Doxa/PRIVACY.md", oss.privacyPolicyUrl)
         assertEquals("$EPISTEME_POLICY_BASE_URL/oss-terms-of-service.html", oss.termsUrl)
         assertEquals(standard.licensesUrl, oss.licensesUrl)
     }
