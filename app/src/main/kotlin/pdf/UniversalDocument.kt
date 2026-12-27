@@ -141,13 +141,24 @@ object DocumentFactory {
             }
             PptxDocumentWrapper(cacheFile, deleteOnClose = true)
         } else if (type in COMIC_ARCHIVE_FILE_TYPES) {
-            val cacheFile = File(context.cacheDir, "temp_comic_${System.currentTimeMillis()}.${type.name.lowercase()}")
-            withContext(Dispatchers.IO) {
-                context.contentResolver.openInputStream(uri)?.use { input ->
-                    cacheFile.outputStream().use { output -> input.copyTo(output) }
+            var comic: ArchiveDocumentWrapper? = null
+            try {
+                withContext(Dispatchers.IO) {
+                    val cacheFile = File.createTempFile("temp_comic_", ".${type.name.lowercase()}", context.cacheDir)
+                    try {
+                        context.contentResolver.openInputStream(uri)?.use { input ->
+                            cacheFile.outputStream().use { output -> input.copyTo(output) }
+                        } ?: throw java.io.IOException("Could not open the comic archive")
+                        ArchiveDocumentWrapper(cacheFile).also { comic = it }
+                    } finally {
+                        if (comic == null) cacheFile.delete()
+                    }
                 }
+            } catch (e: Throwable) {
+                // withContext may be cancelled while handing the opened archive back.
+                comic?.close()
+                throw e
             }
-            ArchiveDocumentWrapper(cacheFile)
         } else {
             val pfd = context.contentResolver.openFileDescriptor(uri, "r") ?: throw Exception("Failed to open PDF")
             try {
@@ -620,6 +631,16 @@ class DummyTextPage : ReaderTextPage {
     override fun close() {}
 }
 
+private val comicImageSuffix = Regex("""\.(jpg|jpeg|png|webp|bmp)$""", RegexOption.IGNORE_CASE)
+
+private fun isComicPageEntry(path: String): Boolean {
+    if (!comicImageSuffix.containsMatchIn(path)) return false
+    // Finder's AppleDouble resource forks have image extensions but contain no pixels.
+    val normalized = path.replace('\\', '/')
+    return !normalized.substringAfterLast('/').startsWith("._") &&
+        "__MACOSX" !in normalized.split('/')
+}
+
 class ArchiveDocumentWrapper(private val file: File) : ReaderDocument {
     private val imageEntries = mutableListOf<String>()
     private var zipFile: ZipFile? = null
@@ -632,7 +653,7 @@ class ArchiveDocumentWrapper(private val file: File) : ReaderDocument {
             val entries = zf.entries()
             while (entries.hasMoreElements()) {
                 val entry = entries.nextElement()
-                if (!entry.isDirectory && entry.name.matches(Regex(".*\\.(jpg|jpeg|png|webp|bmp)$", RegexOption.IGNORE_CASE))) {
+                if (!entry.isDirectory && isComicPageEntry(entry.name)) {
                     imageEntries.add(entry.name)
                 }
             }
@@ -670,7 +691,7 @@ class ArchiveDocumentWrapper(private val file: File) : ReaderDocument {
                     if (entry == 0L) break
 
                     val path = ArchiveEntry.pathnameUtf8(entry)
-                    if (path != null && path.matches(Regex(".*\\.(jpg|jpeg|png|webp|bmp)$", RegexOption.IGNORE_CASE))) {
+                    if (path != null && isComicPageEntry(path)) {
                         val extractedFile = File(extractedDir, UUID.randomUUID().toString() + ".img")
                         tempEntries.add(Pair(path, extractedFile))
 
@@ -797,6 +818,7 @@ class ArchivePageWrapper(imageBytes: ByteArray) : ReaderPage {
         null
     }
 
+    internal val isDecodable get() = decoder != null
     private val originalWidth = decoder?.width ?: 1
     private val originalHeight = decoder?.height ?: 1
 
@@ -933,53 +955,44 @@ class OpdsStreamDocumentWrapper(
     override suspend fun openPage(pageIndex: Int): ReaderPage? = withContext(Dispatchers.IO) {
         if (pageIndex !in 0 until pageCount) return@withContext null
 
-        val cachedFile = File(cacheDir, "page_$pageIndex.jpg")
-        if (cachedFile.exists() && cachedFile.length() > 0) {
-            try {
-                return@withContext ArchivePageWrapper(cachedFile.readBytes())
-            } catch (e: Exception) {
-                Timber.e(e, "Failed to read cached stream page")
-            }
-        }
-
-        val streamCatalog = currentCatalog()
-        val username = streamCatalog?.username
-        val password = streamCatalog?.password
-        val url = SharedOpdsStreamRequest.buildPageUrl(
-            reference = OpdsStreamReference(
-                id = bookId,
-                count = pageCount,
-                urlTemplate = urlTemplate,
-                catalogId = catalogId,
-            ),
-            pageIndex = pageIndex,
+        val reference = OpdsStreamReference(
+            id = bookId,
+            count = pageCount,
+            urlTemplate = urlTemplate,
+            catalogId = catalogId,
         )
-
-        // Stream pages must carry credentials on the first request: unlike
-        // feeds/downloads, a missing preemptive Authorization shows up as a
-        // server-side auth failure with no successful retry. The reactive
-        // authenticator below stays as a fallback (e.g. Digest).
-        val client = repository.getAuthenticatedClient(username, password)
-        val request = Request.Builder().url(url).apply {
-            io.github.fpqc.doxa.opds.OpdsRepository.preemptiveBasicAuthHeader(username, password)?.let {
-                header("Authorization", it)
-            }
-        }.build()
-        try {
-            val response = client.newCall(request).execute()
-            if (response.isSuccessful) {
-                val bytes = response.body?.bytes()
-                if (bytes != null && bytes.isNotEmpty()) {
-                    cachedFile.writeBytes(bytes)
-                    return@withContext ArchivePageWrapper(bytes)
+        val page = loadComicStreamPage(
+            file = comicStreamPageFile(cacheDir, reference, pageIndex),
+            decode = { bytes -> ArchivePageWrapper(bytes).takeIf { it.isDecodable } },
+        ) {
+            val catalog = currentCatalog()
+            val username = catalog?.username
+            val password = catalog?.password
+            val url = SharedOpdsStreamRequest.buildPageUrl(reference, pageIndex)
+            try {
+                // Codex needs credentials on the first request. Keep reactive auth as a fallback.
+                val client = repository.getAuthenticatedClient(username, password)
+                val request = Request.Builder().url(url).apply {
+                    io.github.fpqc.doxa.opds.OpdsRepository.preemptiveBasicAuthHeader(username, password)?.let {
+                        header("Authorization", it)
+                    }
+                }.build()
+                client.newCall(request).execute().use { response ->
+                    if (response.isSuccessful) {
+                        response.body?.bytes()
+                    } else {
+                        Timber.e("Stream page failed with HTTP ${response.code}")
+                        null
+                    }
                 }
-            } else {
-                Timber.e("Stream page failed with HTTP ${response.code}")
+            } catch (e: CancellationException) {
+                throw e
+            } catch (_: Exception) {
+                Timber.e("Failed to fetch stream page $pageIndex")
+                null
             }
-        } catch (e: Exception) {
-            Timber.e(e, "Failed to fetch stream page $pageIndex")
         }
-
+        if (page != null) return@withContext page
         return@withContext ArchivePageWrapper(createErrorPageBytes())
     }
 
