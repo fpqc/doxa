@@ -371,7 +371,7 @@ private fun detailPage(destination: SharedSettingsDestination): SharedSettingsPa
             t("character_summary", "Font, size, weight and letter spacing")
         SharedSettingsDestination.PARAGRAPH -> t("paragraph", "Paragraph") to
             t("paragraph_summary", "Alignment, spacing, margins, spread gap and image size")
-        SharedSettingsDestination.READING_THEMES -> t("reading_themes", "Reading themes") to
+        SharedSettingsDestination.READING_THEMES -> SharedText(name = "reading_themes", fallback = "Reading themes") to
             t("reading_themes_summary", "Paper, colors and texture strength")
         SharedSettingsDestination.EPUB_FORMAT -> t("detail_format_title", "Format Defaults") to
             t("detail_format_summary", "Font, size, spacing, margins, alignment, and reading mode")
@@ -758,7 +758,7 @@ private fun SharedSettingsHubInput.appLibraryCategory(): SharedSettingsCategoryS
             add(
                 item(
                     action = SharedSettingsAction.STARTUP_BEHAVIOR,
-                    title = t("startup_behavior_title", "On startup"),
+                    title = SharedText(name = "startup_behavior_title", fallback = "On startup"),
                     summary = t(
                         "startup_behavior_summary",
                         "Whether the app reopens the book you were reading or starts at your library"

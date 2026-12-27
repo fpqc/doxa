@@ -1,5 +1,6 @@
 package io.github.fpqc.doxa.shared
 
+import io.github.fpqc.doxa.shared.ui.SharedStringResolver
 import io.github.fpqc.doxa.shared.ui.iconForSettingsDestination
 import kotlin.test.Test
 import kotlin.test.assertEquals
@@ -64,6 +65,28 @@ class SettingsHubModelsTest {
         }
         val fontPages = hub.rootCategories.filter { hub.page(it.destination).item(SharedSettingsAction.CUSTOM_FONTS) != null }
         assertEquals(listOf(SharedSettingsDestination.FORMATTING_OPTIONS), fontPages.map { it.destination })
+    }
+
+    @Test
+    fun androidSettingsReuseTranslatedTitlesForRowsPagesAndSearch() {
+        val hub = model(SharedSettingsPlatform.ANDROID) { copy(unifiedReaderSettings = true) }
+        val french = mapOf("startup_behavior_title" to "Au démarrage", "reading_themes" to "Thèmes de lecture")
+        val resolver = SharedStringResolver(resolve = french::get)
+        val library = SharedSettingsDestination.APP_LIBRARY
+        val startup = assertNotNull(hub.page(library).item(SharedSettingsAction.STARTUP_BEHAVIOR))
+        assertEquals("Au démarrage", resolver.sharedText(startup.title))
+        assertTrue(hub.searchResults("démarrage", resolver::sharedText).any {
+            it.destination == library && it.rowAction == startup.action && it.title == startup.title
+        })
+
+        val themes = SharedSettingsDestination.READING_THEMES
+        val row = hub.page(SharedSettingsDestination.FORMATTING_OPTIONS).items.single { it.destination == themes }
+        assertEquals("Thèmes de lecture", resolver.sharedText(row.title))
+        assertEquals(row.title, hub.page(themes).title)
+        assertTrue(hub.searchResults("Thèmes de lecture", resolver::sharedText).any {
+            it.destination == themes && it.title == row.title
+        })
+        assertTrue(hub.searchResults("Reading themes", resolver::sharedText).any { it.destination == themes })
     }
 
     @Test
