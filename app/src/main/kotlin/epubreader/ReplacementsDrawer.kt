@@ -39,7 +39,7 @@ internal fun ReplacementsDrawer(
     var global by remember(bookId) { mutableStateOf<RulesTab?>(null) }
     ReaderToolDrawer(
         place, R.string.reader_replacements, "Replacements", "epub_replacement_tab",
-        RulesTab.entries, { it.label }, R.string.replacement_local, R.string.replacement_global,
+        RulesTab.entries, { it.label }, R.string.replacement_local, { R.string.replacement_global },
         local = { global != it },
         changeLocal = { tab, local -> global = if (local) null else tab },
         dismiss = close,

@@ -36,9 +36,9 @@ internal fun FormatSettingsPage(
     val local = !styles.global
     Column(Modifier.fillMaxWidth(), verticalArrangement = Arrangement.spacedBy(8.dp)) {
         Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
-            if (bookId == null) Text(stringResource(R.string.style_global_overrides), Modifier.weight(1f))
+            if (bookId == null) Text(stringResource(tab.globalLabel), Modifier.weight(1f))
             else {
-                ScopePicker(local, R.string.style_this_book, R.string.style_global_overrides) {
+                ScopePicker(local, R.string.style_this_book, tab.globalLabel) {
                     styles.editGlobal(!it)
                 }
                 Text(if (local) title.orEmpty() else "", Modifier.weight(1f), maxLines = 1, overflow = TextOverflow.Ellipsis)
@@ -47,12 +47,10 @@ internal fun FormatSettingsPage(
                 TextButton({ styles.format.reset(tab) }) { Text(stringResource(R.string.action_reset)) }
             }
         }
-        if (!local) OverrideOptions(styles, tab)
+        if (!local && tab != FormatTab.Themes) OverrideOptions(styles, tab)
         CompositionLocalProvider(LocalStyleEditor provides styles) {
             if (tab == FormatTab.Themes) {
-                OverrideMarker(StyleField.Theme)
-                OverrideMarker(StyleField.Transparency)
-                Box(Modifier.fillMaxWidth().heightIn(max = 580.dp)) { styles.theme.Panel() }
+                Box(Modifier.fillMaxWidth().heightIn(max = 580.dp)) { styles.theme.ThemeChoices(styles) }
             } else {
                 FormatSection(tab, styles.theme, styles.format, fonts, true, { pickingFont = true }, {})
             }

@@ -64,7 +64,7 @@ class BookStylesTest {
     @Test fun overridesAreSparseAndClearingRevealsTheCopiedStyle() {
         val original = styles.base(null)
         val source = original.copy(text = original.text.copy(fontSize = 1.3f, fontWeight = 500, lineHeight = 2f))
-        styles.setOverrides(mapOf(StyleField.Size to 1.6f, StyleField.Theme to "paper"))
+        styles.setOverrides(mapOf(StyleField.Size to 1.6f))
         val undo = requireNotNull(styles.preview("a", source, shelf.directBooks, setOf(FormatTab.Character)).applyToBooks(false))
         val target = styles.effective("b")
         assertEquals(1.6f, target.text.fontSize)
@@ -73,7 +73,7 @@ class BookStylesTest {
         assertEquals(1.6f, styles.effective("outside").text.fontSize)
         styles.setOverrides(mapOf(StyleField.Size to null))
         assertEquals(1.3f, styles.effective("b").text.fontSize)
-        assertEquals("paper", styles.effective("b").themeId)
+        assertEquals(original.themeId, styles.effective("b").themeId)
         undo.restore()
         assertEquals(original, styles.base(null))
     }
@@ -87,32 +87,79 @@ class BookStylesTest {
         a.format.currentFontSizeEm = 1.9f
         a.theme.select("night")
         a.editGlobal(false)
-        assertEquals(setOf(StyleField.Size, StyleField.Theme), a.overrides.keys)
+        assertEquals(setOf(StyleField.Size), a.overrides.keys)
         assertEquals(1.9f, StyleEditor(context, "b").displayed.text.fontSize)
         a.format.currentFontSizeEm = 1.6f
         a.theme.select("paper")
         a.flush()
         assertEquals(1, a.notice)
         assertEquals(1.9f, a.displayed.text.fontSize)
-        assertEquals("night", a.displayed.themeId)
+        assertEquals("paper", a.displayed.themeId)
         a.clear(listOf(StyleField.Size))
         assertEquals(1.6f, a.displayed.text.fontSize)
-        assertEquals("night", a.displayed.themeId)
+        assertEquals("paper", a.displayed.themeId)
         val library = StyleEditor(context, null)
-        library.clear(listOf(StyleField.Theme))
+        assertEquals("night", library.theme.id)
         assertEquals("paper", StyleEditor(context, "a").displayed.themeId)
-        assertEquals(defaults, styles.effective("b"))
+        assertEquals(defaults.copy(themeId = "night"), styles.effective("b"))
     }
 
-    @Test fun everyFieldRoundTripsIncludingFontPair() {
+    @Test fun onlyTypographyAcceptsGlobalOverrides() {
         val base = styles.base(null)
         val other = BookStyle(base.text.copy(font = ReaderFont.LORA, fontWeight = 600, fontSize = 2f,
             letterSpacing = .2f, lineHeight = 1.5f, imageSize = .8f, spreadGapDp = 18f,
             horizontalMargin = .7f, verticalMargin = .4f, paragraphGap = 2f, textAlign = ReaderTextAlign.LEFT), "ink", .2f)
         styles.setOverrides(StyleField.entries.associateWith(other::value))
-        assertEquals(other, styles.effective("a"))
+        assertEquals(base.copy(text = other.text), styles.effective("a"))
         assertEquals(base, styles.base("a"))
         styles.setOverrides(StyleField.entries.associateWith { null })
         assertEquals(base, styles.effective("a"))
+    }
+
+    @Test fun oldPinsBecomeDefaultsWithoutMaskingBookOrShelfCopies() {
+        val prefs = context.getSharedPreferences(SETTINGS_PREFS_NAME, Context.MODE_PRIVATE)
+        saveLocalThemeId(context, "a", "paper")
+        prefs.edit().putString(StyleField.Theme.overrideKey, "night")
+            .putFloat(StyleField.Transparency.overrideKey, .4f).apply()
+        val library = StyleEditor(context, null)
+        assertEquals("night", library.theme.id)
+        assertFalse(prefs.contains(StyleField.Theme.overrideKey))
+        assertFalse(prefs.contains(StyleField.Transparency.overrideKey))
+        assertEquals("paper", styles.effective("a").themeId)
+        assertEquals(.4f, styles.effective("a").transparency)
+        val copy = styles.preview("a", styles.base("a"), shelf.directBooks, setOf(FormatTab.Themes))
+        val undo = requireNotNull(copy.applyToBooks(false))
+        library.theme.select("sepia")
+        library.theme.changeTransparency(.7f)
+        library.flush()
+        assertEquals("paper", styles.effective("b").themeId)
+        assertEquals(.4f, styles.effective("b").transparency)
+        assertEquals(.7f, styles.effective("a").transparency)
+        assertEquals(2, undo.restore())
+        assertEquals("sepia", styles.effective("b").themeId)
+        assertEquals(.7f, styles.effective("b").transparency)
+    }
+
+    @Test fun globalEditorTargetsDefaultsAndDoesNotMaskOrCopyLocalFields() {
+        saveLocalThemeId(context, "a", "night")
+        val editor = StyleEditor(context, "a")
+        val default = styles.base(null)
+        editor.editGlobal(true)
+        assertEquals(default.themeId, editor.theme.id)
+        editor.theme.select("paper")
+        editor.theme.changeTransparency(.6f)
+        assertEquals("night", editor.displayed.themeId)
+        assertEquals(.6f, editor.displayed.transparency)
+        editor.editGlobal(false)
+        assertEquals("night", editor.theme.id)
+        editor.format.currentFontSizeEm = 1.4f
+        editor.inheritTheme()
+        assertFalse(editor.hasLocalTheme)
+        assertEquals("paper", editor.displayed.themeId)
+        assertEquals(1.4f, editor.displayed.text.fontSize)
+        assertNull(loadLocalThemeId(context, "a"))
+        assertNull(loadLocalThemeTransparency(context, "a"))
+        assertEquals("paper", StyleEditor(context, "a").displayed.themeId)
+        assertEquals(0, editor.notice)
     }
 }

@@ -34,7 +34,9 @@ import io.github.fpqc.doxa.shared.ui.rememberReaderMotionPolicy
 import kotlinx.coroutines.launch
 
 internal enum class FormatTab(val label: Int) {
-    Character(R.string.format_character), Paragraph(R.string.format_paragraph), Themes(R.string.reading_themes)
+    Character(R.string.format_character), Paragraph(R.string.format_paragraph), Themes(R.string.reading_themes);
+
+    val globalLabel get() = if (this == Themes) R.string.style_global_defaults else R.string.style_global_overrides
 }
 
 @Composable
@@ -50,7 +52,7 @@ internal fun FormatDrawer(
 ) {
     ReaderToolDrawer(
         place, R.string.content_desc_text_formatting, "Format", "epub_format_tab",
-        FormatTab.entries, { it.label }, R.string.style_this_book, R.string.style_global_overrides,
+        FormatTab.entries, { it.label }, R.string.style_this_book, { it.globalLabel },
         local, changeLocal, dismiss, actions = actions, reset = { if (it == FormatTab.Themes || styleEditor?.global == true) null else reset }
     ) { tab ->
         if (tab == FormatTab.Themes) content(tab)
@@ -71,7 +73,7 @@ internal fun <T : Enum<T>> ReaderToolDrawer(
     tabs: List<T>,
     label: (T) -> Int,
     localLabel: Int,
-    globalLabel: Int,
+    globalLabel: (T) -> Int,
     local: (T) -> Boolean,
     changeLocal: (T, Boolean) -> Unit,
     dismiss: () -> Unit,
@@ -88,8 +90,8 @@ internal fun <T : Enum<T>> ReaderToolDrawer(
     } ?: tabs.first()) }
     if (initialTab != null) {
         Column(Modifier.fillMaxWidth()) {
-            if (globalOnly) Text(stringResource(globalLabel))
-            else ScopePicker(local(tab), localLabel, globalLabel) { changeLocal(tab, it) }
+            if (globalOnly) Text(stringResource(globalLabel(tab)))
+            else ScopePicker(local(tab), localLabel, globalLabel(tab)) { changeLocal(tab, it) }
             PrimaryTabRow(selectedTabIndex = tabs.indexOf(tab)) {
                 for (item in tabs) Tab(selected = tab == item, onClick = { tab = item },
                     text = { Text(stringResource(label(item))) })
@@ -156,8 +158,8 @@ internal fun <T : Enum<T>> ReaderToolDrawer(
                     Column(if (side) Modifier.absolutePadding(left = 36.dp)
                         else if (top) Modifier.padding(bottom = 40.dp) else Modifier.padding(top = 40.dp)) {
                         Row(Modifier.fillMaxWidth().padding(horizontal = 8.dp), verticalAlignment = Alignment.CenterVertically) {
-                            if (globalOnly) Text(stringResource(globalLabel), Modifier.weight(1f))
-                            else ScopePicker(local(tab), localLabel, globalLabel, Modifier.weight(1f)) {
+                            if (globalOnly) Text(stringResource(globalLabel(tab)), Modifier.weight(1f))
+                            else ScopePicker(local(tab), localLabel, globalLabel(tab), Modifier.weight(1f)) {
                                 changeLocal(tab, it)
                             }
                             reset(tab)?.let { action ->

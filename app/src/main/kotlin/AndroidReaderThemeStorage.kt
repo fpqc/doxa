@@ -42,6 +42,20 @@ fun loadGlobalTextureTransparency(context: Context): Float {
     return prefs.getFloat(PREF_GLOBAL_TEXTURE_TRANSPARENCY, 0f)
 }
 
+// Older readers shared a texture setting with PDFs. Keep it as a fallback,
+// but changing the ebook default must not change a PDF.
+private const val PREF_EPUB_TEXTURE = "epub_texture_transparency"
+
+internal fun loadEpubTextureTransparency(context: Context): Float =
+    context.getSharedPreferences("reader_prefs", Context.MODE_PRIVATE)
+        .getFloat(PREF_EPUB_TEXTURE, loadGlobalTextureTransparency(context))
+
+internal fun saveEpubTextureTransparency(context: Context, value: Float) {
+    context.getSharedPreferences("reader_prefs", Context.MODE_PRIVATE).edit {
+        putFloat(PREF_EPUB_TEXTURE, value)
+    }
+}
+
 fun getImportedTextures(context: Context): List<String> {
     return try {
         val dir = File(context.filesDir, READER_TEXTURE_DIR)

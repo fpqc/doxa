@@ -589,7 +589,7 @@ private fun loadAndroidEpubReaderDefaultSettings(
         horizontalMargin = horizontalMargin,
         verticalMargin = verticalMargin,
         themeId = loadReaderThemeId(context),
-        textureAlpha = (1f - loadGlobalTextureTransparency(context)).coerceIn(0f, 1f),
+        textureAlpha = (1f - loadEpubTextureTransparency(context)).coerceIn(0f, 1f),
         customFontPath = format.customPath?.takeIf { it.isNotBlank() },
         systemUiMode = loadSystemUiMode(context),
         pageInfoMode = loadPageInfoMode(context),

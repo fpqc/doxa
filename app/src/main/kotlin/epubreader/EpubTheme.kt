@@ -8,10 +8,10 @@ import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
 import io.github.fpqc.doxa.ReaderThemePanel
 import io.github.fpqc.doxa.loadCustomThemes
-import io.github.fpqc.doxa.loadGlobalTextureTransparency
+import io.github.fpqc.doxa.loadEpubTextureTransparency
 import io.github.fpqc.doxa.loadReaderThemeId
 import io.github.fpqc.doxa.saveCustomThemes
-import io.github.fpqc.doxa.saveGlobalTextureTransparency
+import io.github.fpqc.doxa.saveEpubTextureTransparency
 import io.github.fpqc.doxa.saveReaderThemeId
 
 internal class EpubTheme(private val context: Context, private val bookId: String, private val globalOnly: Boolean = false, private val draft: BookStyle? = null) {
@@ -21,8 +21,8 @@ internal class EpubTheme(private val context: Context, private val bookId: Strin
         else loadReaderThemeId(context))
         private set
     var textureTransparency by mutableFloatStateOf(
-        draft?.transparency ?: if (local) loadLocalThemeTransparency(context, bookId) ?: loadGlobalTextureTransparency(context)
-        else loadGlobalTextureTransparency(context)
+        draft?.transparency ?: if (local) loadLocalThemeTransparency(context, bookId) ?: loadEpubTextureTransparency(context)
+        else loadEpubTextureTransparency(context)
     )
         private set
     var custom by mutableStateOf(loadCustomThemes(context))
@@ -38,7 +38,7 @@ internal class EpubTheme(private val context: Context, private val bookId: Strin
         textureTransparency = value
         if (draft != null) return
         if (local) saveLocalThemeTransparency(context, bookId, value)
-        else saveGlobalTextureTransparency(context, value)
+        else saveEpubTextureTransparency(context, value)
     }
 
     fun useLocal(enabled: Boolean) {
@@ -49,7 +49,7 @@ internal class EpubTheme(private val context: Context, private val bookId: Strin
                 ?: textureTransparency.also { saveLocalThemeTransparency(context, bookId, it) }
         } else {
             id = loadReaderThemeId(context)
-            textureTransparency = loadGlobalTextureTransparency(context)
+            textureTransparency = loadEpubTextureTransparency(context)
         }
         local = enabled
         saveThemeIsLocal(context, bookId, enabled)

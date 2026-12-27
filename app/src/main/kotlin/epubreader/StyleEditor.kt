@@ -30,7 +30,9 @@ internal class StyleEditor(private val context: Context, private val id: String?
         private set
     var notice by mutableIntStateOf(0)
         private set
-    private var saved = if (global) book.overlay(overrides) else book
+    private var localTheme by mutableStateOf(store.localThemeFields(id))
+    val hasLocalTheme get() = localTheme.isNotEmpty()
+    private var saved = draft()
     var format by mutableStateOf(textDraft())
         private set
     var theme by mutableStateOf(themeDraft())
@@ -39,10 +41,32 @@ internal class StyleEditor(private val context: Context, private val id: String?
     private fun textDraft() = EpubReaderFormatState(context, id.orEmpty(), !global, saved.text)
     private fun themeDraft() = EpubTheme(context, id.orEmpty(), global, saved)
     fun snapshot() = BookStyle(format.snapshot(), theme.id, theme.textureTransparency)
-    val displayed by derivedStateOf { if (global) snapshot() else snapshot().overlay(overrides) }
+    private fun draft(): BookStyle {
+        if (!global) return book
+        val defaults = store.base(null)
+        return book.overlay(overrides).copy(themeId = defaults.themeId, transparency = defaults.transparency)
+    }
+
+    val displayed by derivedStateOf {
+        val current = snapshot()
+        if (!global) current.overlay(overrides)
+        else current.copy(
+            themeId = if (StyleField.Theme in localTheme) book.themeId else current.themeId,
+            transparency = if (StyleField.Transparency in localTheme) book.transparency else current.transparency,
+        )
+    }
+
+    fun inheritTheme() {
+        if (global || id == null) return
+        flush()
+        store.inheritTheme(id)
+        localTheme = emptySet()
+        book = store.base(id)
+        refresh()
+    }
 
     private fun refresh() {
-        saved = if (global) book.overlay(overrides) else book
+        saved = draft()
         format = textDraft()
         theme = themeDraft()
     }
@@ -52,12 +76,17 @@ internal class StyleEditor(private val context: Context, private val id: String?
         if (next == saved) return
         val fields = StyleField.entries.filter { next.value(it) != saved.value(it) }
         if (global) {
-            val updates = fields.associateWith(next::value)
+            if (fields.any { it.tab == FormatTab.Themes }) {
+                store.saveThemeDefaults(next, fields)
+                book = store.base(id)
+            }
+            val updates = fields.filterNot { it.tab == FormatTab.Themes }.associateWith(next::value)
             store.setOverrides(updates)
             overrides = overrides + updates
         } else {
             store.saveLocal(requireNotNull(id), next, fields)
             book = next
+            if (fields.any { it.tab == FormatTab.Themes }) localTheme = store.localThemeFields(id)
             if (fields.any { it in overrides }) notice++
         }
         saved = next
@@ -71,6 +100,7 @@ internal class StyleEditor(private val context: Context, private val id: String?
     }
 
     fun pin(field: StyleField) {
+        require(field.tab != FormatTab.Themes)
         flush()
         val value = saved.value(field)
         store.setOverrides(mapOf(field to value))

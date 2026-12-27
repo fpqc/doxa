@@ -5,8 +5,10 @@ import android.content.SharedPreferences
 import io.github.fpqc.doxa.EPUB_READER_FILE_TYPES
 import io.github.fpqc.doxa.R
 import io.github.fpqc.doxa.data.RecentFileItem
-import io.github.fpqc.doxa.loadGlobalTextureTransparency
+import io.github.fpqc.doxa.loadEpubTextureTransparency
 import io.github.fpqc.doxa.loadReaderThemeId
+import io.github.fpqc.doxa.saveReaderThemeId
+import io.github.fpqc.doxa.saveEpubTextureTransparency
 
 internal enum class StyleField(val tab: FormatTab, val prefix: String, val label: Int) {
     Typeface(FormatTab.Character, LOCAL_FONT_FAMILY_PREFIX, R.string.content_desc_select_font_family),
@@ -61,8 +63,8 @@ internal data class BookStyle(val text: FormatSettings, val themeId: String, val
                 spreadGapDp = fields[StyleField.Gutter] as? Float ?: text.spreadGapDp,
                 textAlign = ReaderTextAlign.entries.find { it.id == fields[StyleField.Alignment] } ?: text.textAlign,
             ),
-            fields[StyleField.Theme] as? String ?: themeId,
-            fields[StyleField.Transparency] as? Float ?: transparency,
+            themeId,
+            transparency,
         )
     }
 }
@@ -92,24 +94,52 @@ private fun SharedPreferences.writeStyle(changes: Map<String, Any?>) {
 internal class BookStyles(private val context: Context) {
     private val prefs = context.getSharedPreferences(SETTINGS_PREFS_NAME, Context.MODE_PRIVATE)
 
+    init {
+        // Retain the previous library choices as defaults without masking local fields.
+        val theme = StyleField.Theme.overrideKey
+        val texture = StyleField.Transparency.overrideKey
+        if (prefs.contains(theme) || prefs.contains(texture)) {
+            prefs.getString(theme, null)?.let { saveReaderThemeId(context, it) }
+            if (prefs.contains(texture)) saveEpubTextureTransparency(context, prefs.getFloat(texture, 0f))
+            prefs.edit().remove(theme).remove(texture).apply()
+        }
+    }
+
+    fun localThemeFields(id: String?): Set<StyleField> {
+        if (id == null || !loadThemeIsLocal(context, id)) return emptySet()
+        return StyleField.entries.filterTo(mutableSetOf()) {
+            it.tab == FormatTab.Themes && prefs.contains(it.prefix + id)
+        }
+    }
+
+    fun inheritTheme(id: String) {
+        prefs.edit().remove(LOCAL_THEME_ID_PREFIX + id).remove(LOCAL_THEME_TRANSPARENCY_PREFIX + id)
+            .remove(THEME_IS_LOCAL_PREFIX + id).apply()
+    }
+
+    fun saveThemeDefaults(value: BookStyle, fields: Collection<StyleField>) {
+        if (StyleField.Theme in fields) saveReaderThemeId(context, value.themeId)
+        if (StyleField.Transparency in fields) saveEpubTextureTransparency(context, value.transparency)
+    }
+
     fun base(id: String?): BookStyle {
         val localTheme = id?.takeIf { loadThemeIsLocal(context, it) }
         return BookStyle(
             loadFormatSettings(context, id.orEmpty(), id != null && loadFormatIsLocal(context, id)),
             localTheme?.let { loadLocalThemeId(context, it) } ?: loadReaderThemeId(context),
-            localTheme?.let { loadLocalThemeTransparency(context, it) } ?: loadGlobalTextureTransparency(context),
+            localTheme?.let { loadLocalThemeTransparency(context, it) } ?: loadEpubTextureTransparency(context),
         )
     }
 
     fun saveLocal(id: String, value: BookStyle, fields: List<StyleField>) {
-        val changes = fields.associate { it.prefix + id to value.value(it) }.toMutableMap()
+        val changes = fields.associateTo(mutableMapOf<String, Any?>()) { it.prefix + id to value.value(it) }
         // Old Global profiles may contain dormant values. Preserve their visible defaults on first edit.
         for (theme in listOf(false, true)) {
             val scope = if (theme) THEME_IS_LOCAL_PREFIX else FORMAT_IS_LOCAL_PREFIX
             if (fields.any { (it.tab == FormatTab.Themes) == theme } && !prefs.getBoolean(scope + id, true)) {
                 changes[scope + id] = true
                 StyleField.entries.filter { (it.tab == FormatTab.Themes) == theme }.forEach {
-                    changes[it.prefix + id] = value.value(it)
+                    changes[it.prefix + id] = if (theme && it !in fields) null else value.value(it)
                 }
             }
         }
@@ -118,11 +148,11 @@ internal class BookStyles(private val context: Context) {
 
     fun overrides(): Map<StyleField, Any> {
         val values = prefs.all
-        return StyleField.entries.mapNotNull { field -> values[field.overrideKey]?.let { field to it } }.toMap()
+        return StyleField.entries.filterNot { it.tab == FormatTab.Themes }.mapNotNull { field -> values[field.overrideKey]?.let { field to it } }.toMap()
     }
 
     fun setOverrides(values: Map<StyleField, Any?>) =
-        prefs.writeStyle(values.mapKeys { it.key.overrideKey })
+        prefs.writeStyle(values.filterKeys { it.tab != FormatTab.Themes }.mapKeys { it.key.overrideKey })
 
     fun effective(id: String?) = base(id).overlay(overrides())
 

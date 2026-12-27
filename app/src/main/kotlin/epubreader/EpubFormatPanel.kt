@@ -7,6 +7,8 @@ import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.navigationBars
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.Text
+import androidx.compose.material3.TextButton
 import androidx.compose.material3.ModalBottomSheet
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Modifier
@@ -57,14 +59,7 @@ internal fun FormatSection(
     warnJustify: () -> Unit,
 ) {
     if (tab == FormatTab.Themes) {
-        val editor = LocalStyleEditor.current
-        if (editor != null && (editor.global || editor.overrides.keys.any { it.tab == tab })) {
-            theme.Panel {
-                if (editor.global) OverrideOptions(editor, tab)
-                OverrideMarker(StyleField.Theme)
-                OverrideMarker(StyleField.Transparency)
-            }
-        } else theme.Panel()
+        theme.ThemeChoices(LocalStyleEditor.current)
     } else ReaderTextFormatPanel(
         tab = tab,
         currentFontSize = format.currentFontSizeEm,
@@ -124,5 +119,19 @@ internal fun EpubFontPicker(
             onDismiss = dismiss,
         )
         Spacer(Modifier.height(16.dp))
+    }
+}
+
+@Composable
+internal fun EpubTheme.ThemeChoices(editor: StyleEditor?) {
+    when {
+        editor == null -> Panel()
+        editor.global -> Panel {
+            Text(stringResource(R.string.style_theme_help), style = MaterialTheme.typography.bodyMedium)
+        }
+        editor.hasLocalTheme -> Panel {
+            TextButton(onClick = editor::inheritTheme) { Text(stringResource(R.string.style_inherit_theme)) }
+        }
+        else -> Panel()
     }
 }

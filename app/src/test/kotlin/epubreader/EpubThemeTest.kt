@@ -2,6 +2,7 @@ package io.github.fpqc.doxa.epubreader
 
 import android.content.Context
 import io.github.fpqc.doxa.loadGlobalTextureTransparency
+import io.github.fpqc.doxa.loadEpubTextureTransparency
 import io.github.fpqc.doxa.loadReaderThemeId
 import io.github.fpqc.doxa.saveGlobalTextureTransparency
 import io.github.fpqc.doxa.saveReaderThemeId
@@ -71,7 +72,8 @@ class EpubThemeTest {
         state.select("system")
         state.changeTransparency(0.8f)
         assertEquals("system", loadReaderThemeId(context))
-        assertEquals(0.8f, loadGlobalTextureTransparency(context))
+        assertEquals(0.8f, loadEpubTextureTransparency(context))
+        assertEquals(0.25f, loadGlobalTextureTransparency(context))
         state.useLocal(true)
         assertEquals("night", state.id)
         assertEquals(0.4f, state.textureTransparency)

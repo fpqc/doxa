@@ -80,7 +80,7 @@ Main Settings                         Quick menu over the book
 ```
 
 - Start on **Character** on first use. Remember the last deliberately selected quick tab across closing, rotating, restarting and opening another book on this device. A direct visit from Settings or search should not overwrite the quick button's memory.
-- Open on the book’s local values. The scope selector chooses the editing target. A Global override stays in force for its field until cleared, regardless of scope. Preserve local edits underneath it.
+- Open on the book’s local values. The scope selector chooses the editing target. Reading themes use global defaults for each missing local field. Use global defaults clears the book’s theme and texture choices. Character and Paragraph overrides stay in force for their fields until cleared. Preserve local edits underneath it.
 - Copy selections once, without incorporating overrides. Local custom theme edits create a separate swatch. Shared fonts, textures and library theme management remain device resources.
 - Character controls the glyphs. Paragraph controls the arrangement of lines, blocks and margins. Reading themes controls the reading surface. Keep app colors and the app font elsewhere. Use the reference image for grouping. Kerning, glyph scaling, baseline shift, hyphenation and other new typesetting features are outside this inventory.
 - Fixed-layout PDF pages keep a direct Reading themes shortcut. In a generated text view, use the three-tab Aa panel. Opening a fixed-layout PDF must not erase the last text tab.

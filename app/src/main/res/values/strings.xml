@@ -1192,6 +1192,9 @@
     <string name="style_changed">Settings changed. Review the updated counts before applying again.</string>
     <!-- "Global Format" = text formatting settings that apply to all books. -->
     <string name="format_global">Global Format</string>
+    <string name="style_global_defaults">Global defaults</string>
+    <string name="style_inherit_theme">Use global defaults</string>
+    <string name="style_theme_help">Books with their own theme or texture strength keep those choices.</string>
     <string name="style_global_overrides">Global overrides</string>
     <string name="style_masked_edit">Saved for this book. Clear the global override to see the change.</string>
     <string name="style_overridden">%1$s · Global override</string>

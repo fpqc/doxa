@@ -193,7 +193,9 @@ class ReaderControlTest {
         for (destination in listOf(SharedSettingsDestination.CHARACTER, SharedSettingsDestination.PARAGRAPH,
                 SharedSettingsDestination.READING_THEMES)) {
             ui.runOnIdle { page = destination }
-            ui.onNodeWithText("Global overrides").assertIsDisplayed()
+            val themes = destination == SharedSettingsDestination.READING_THEMES
+            ui.onNodeWithText(if (themes) "Global defaults" else "Global overrides").assertIsDisplayed()
+            if (themes) ui.onNodeWithText("Global overrides").assertDoesNotExist()
             ui.onNodeWithText("Test title").assertDoesNotExist()
             ui.runOnIdle { book = "test-format-scope" }
             ui.onNodeWithText("This book’s style", substring = true).assertIsDisplayed()
