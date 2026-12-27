@@ -646,7 +646,7 @@ dependencies {
     implementation(libs.androidx.documentfile)
     implementation(libs.androidx.browser)
 
-    implementation("io.legere:pdfiumandroid:2.0.0")
+    implementation(libs.pdfium)
     implementation(libs.mammoth)
 
     implementation(libs.material.kolor)

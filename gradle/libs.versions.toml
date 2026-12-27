@@ -41,8 +41,10 @@ browser = "1.10.0"
 commonmark = "0.33.0"
 mammoth = "1.13.0"
 chardet = "2.5.2"
+pdfium = "2.0.3"
 
 [libraries]
+pdfium = { module = "io.legere:pdfiumandroid", version.ref = "pdfium" }
 chardet = { module = "com.github.albfernandez:juniversalchardet", version.ref = "chardet" }
 mammoth = { module = "org.zwobble.mammoth:mammoth", version.ref = "mammoth" }
 commonmark = { module = "org.commonmark:commonmark", version.ref = "commonmark" }

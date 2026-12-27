@@ -309,7 +309,7 @@ kotlin {
                     implementation(libs.androidx.core.ktx)
                     implementation("io.coil-kt:coil:2.7.0")
                     implementation("io.coil-kt:coil-svg:2.7.0")
-                    implementation("io.legere:pdfiumandroid:2.0.0")
+                    implementation(libs.pdfium)
                 }
             }
             androidMain.dependsOn(mobileMain)
