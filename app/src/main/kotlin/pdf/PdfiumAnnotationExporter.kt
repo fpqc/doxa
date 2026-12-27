@@ -87,6 +87,20 @@ internal object PdfiumAnnotationExporter {
     private const val RICH_TEXT_MARGIN_X = 0.1f
     private const val RICH_TEXT_MARGIN_Y = 0.08f
 
+    // CreateDocument must supply a new file. A different URI can still
+    // alias the original, so inspect the opened descriptor without truncating.
+    internal fun openNewCopy(context: Context, source: Uri, destination: Uri): OutputStream {
+        val message = "Choose a new, empty PDF file. Doxa keeps the original unchanged."
+        if (source == destination) throw IOException(message)
+        val descriptor = context.contentResolver.openFileDescriptor(destination, "rw")
+            ?: throw IOException("Cannot open the new PDF. Choose a writable folder.")
+        if (descriptor.statSize != 0L) {
+            descriptor.close()
+            throw IOException(message)
+        }
+        return ParcelFileDescriptor.AutoCloseOutputStream(descriptor)
+    }
+
     suspend fun exportAnnotatedPdf(
         context: Context,
         sourceUri: Uri,
@@ -99,13 +113,6 @@ internal object PdfiumAnnotationExporter {
         customHighlightColors: Map<PdfHighlightColor, Color> = emptyMap()
     ) {
         withContext(Dispatchers.IO) {
-            if (!supportsOriginalPageOrder(virtualPages)) {
-                destStream.close()
-                throw UnsupportedOperationException(
-                    "PDFium annotation export currently supports only the original PDF page order."
-                )
-            }
-
             val exportDir = File(context.cacheDir, "pdfium_annotation_export")
             if (!exportDir.exists() && !exportDir.mkdirs()) {
                 destStream.close()
@@ -126,9 +133,36 @@ internal object PdfiumAnnotationExporter {
                     FileOutputStream(sourceFile).use { output -> input.copyTo(output) }
                 } ?: throw IOException("Unable to open source PDF for PDFium export.")
 
-                val pageSizes = runCatching { readPdfPageSizes(sourceFile) }
+                val originalSizes = runCatching { readPdfPageSizes(sourceFile) }
                     .onFailure { Timber.tag(EXPORT_GEOM_TAG).w(it, "Unable to read page sizes for text raster export.") }
                     .getOrDefault(emptyList())
+                // All overlays already use display indices. Insert virtual blanks
+                // in the private export document before applying any annotations.
+                val blanks = mutableListOf<Int>()
+                var nextOriginal = 0
+                val pageSizes = virtualPages?.takeIf { it.isNotEmpty() }?.mapIndexed { index, page ->
+                    when (page) {
+                        is VirtualPage.PdfPage -> {
+                            if (page.pdfIndex != nextOriginal++ || page.pdfIndex !in originalSizes.indices) {
+                                throw IOException("PDF page order changed. Restore the original page order before exporting.")
+                            }
+                            originalSizes[page.pdfIndex]
+                        }
+                        is VirtualPage.BlankPage -> {
+                            if (page.width <= 0 || page.height <= 0) {
+                                throw IOException("Blank page ${index + 1} has no valid size. Remove it and insert it again.")
+                            }
+                            blanks.add(index)
+                            blanks.add(page.width)
+                            blanks.add(page.height)
+                            PdfiumPageSize(page.width, page.height)
+                        }
+                    }
+                }?.also {
+                    if (nextOriginal != originalSizes.size || nextOriginal == 0) {
+                        throw IOException("The layout no longer matches the PDF. Reopen the book before exporting.")
+                    }
+                } ?: originalSizes
                 Timber.tag(EXPORT_GEOM_TAG).d(
                     "export.start pages=${pageSizes.size} sizes=${
                         pageSizes.take(8).joinToString { "${it.width}x${it.height}" }
@@ -157,7 +191,7 @@ internal object PdfiumAnnotationExporter {
                     pageSizes = pageSizes
                 )
 
-                if (!payload.hasAnnotations()) {
+                if (blanks.isEmpty() && !payload.hasAnnotations()) {
                     FileInputStream(sourceFile).use { input -> input.copyTo(destStream) }
                     return@withContext
                 }
@@ -169,6 +203,7 @@ internal object PdfiumAnnotationExporter {
                         NativePdfiumBridge.exportAnnotatedPdf(
                             sourcePath = sourceFile.absolutePath,
                             destPath = destFile.absolutePath,
+                            insertedPages = blanks.toIntArray(),
                             inkPageIndices = payload.inkPageIndices,
                             inkTypes = payload.inkTypes,
                             inkColors = payload.inkColors,

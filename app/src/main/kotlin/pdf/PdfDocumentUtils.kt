@@ -275,9 +275,11 @@ internal fun shouldShowPdfAnnotationExportChoice(
     sidecarsReady: Boolean,
     annotations: Map<Int, List<PdfAnnotation>>,
     textBoxes: List<PdfTextBox>,
-    highlights: List<PdfUserHighlight>
+    highlights: List<PdfUserHighlight>,
+    hasInsertedPages: Boolean = false,
+    hasRichText: Boolean = false,
 ): Boolean {
-    return shouldShowPdfAnnotationExportChoice(
+    return hasInsertedPages || hasRichText || shouldShowPdfAnnotationExportChoice(
         sidecarsReady = sidecarsReady,
         inkAnnotationCounts = annotations.values.map { it.size },
         textBoxCount = textBoxes.size,

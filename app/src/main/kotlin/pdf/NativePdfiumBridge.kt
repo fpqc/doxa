@@ -62,6 +62,7 @@ object NativePdfiumBridge {
     @JvmStatic external fun exportAnnotatedPdf(
         sourcePath: String,
         destPath: String,
+        insertedPages: IntArray,
         inkPageIndices: IntArray,
         inkTypes: IntArray,
         inkColors: IntArray,

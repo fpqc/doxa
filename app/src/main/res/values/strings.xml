@@ -1816,6 +1816,9 @@
     <string name="desc_external_link_warning">You are about to navigate to:\n%1$s</string>
     <string name="action_visit">Visit</string>
     <string name="title_save_to_device">Save to Device</string>
+    <string name="pdf_copy_description">Doxa keeps your edits separately. Choose the edited copy to include annotations and inserted pages. The original stays unchanged.</string>
+    <string name="pdf_edited_copy">Edited copy</string>
+    <string name="pdf_wait_for_annotations">Annotations are still loading. Try again in a moment.</string>
     <string name="desc_choose_format_save">Choose format to save:</string>
     <string name="action_with_annotations">With Annotations</string>
     <string name="action_original">Original</string>

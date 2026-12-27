@@ -2689,7 +2689,7 @@ private fun PdfViewerScreenContent(
                                 textBoxes = visibleTextBoxes,
                                 highlights = visibleUserHighlights,
                                 customHighlightColors = customHighlightColors,
-                                bookId = currentBookId!!
+                                virtualPages = virtualPages.toList()
                             )
                         }
                     }
@@ -2710,7 +2710,9 @@ private fun PdfViewerScreenContent(
         sidecarsReady = sidecarsReadyForCurrentBook,
         annotations = visibleAllAnnotations,
         textBoxes = visibleTextBoxes,
-        highlights = visibleUserHighlights
+        highlights = visibleUserHighlights,
+        hasInsertedPages = virtualPages.any { it is VirtualPage.BlankPage },
+        hasRichText = richTextController?.pageLayouts?.any { it.visibleText.text.isNotBlank() } == true
     )
 
     val launchOriginalSaveCopy: () -> Unit = {
@@ -2726,7 +2728,11 @@ private fun PdfViewerScreenContent(
         }
     }
 
-    val launchAnnotatedSaveCopy: () -> Unit = {
+    val launchAnnotatedSaveCopy: () -> Unit = runCopy@{
+        if (!sidecarsReadyForCurrentBook) {
+            Toast.makeText(context, R.string.pdf_wait_for_annotations, Toast.LENGTH_SHORT).show()
+            return@runCopy
+        }
         pendingSaveMode = SaveMode.ANNOTATED
         val suggestedName = getSuggestedFilename(
             originalFileName, isAnnotated = true
@@ -2759,7 +2765,11 @@ private fun PdfViewerScreenContent(
         }
     }
 
-    val shareAnnotatedPdf: () -> Unit = {
+    val shareAnnotatedPdf: () -> Unit = runCopy@{
+        if (!sidecarsReadyForCurrentBook) {
+            Toast.makeText(context, R.string.pdf_wait_for_annotations, Toast.LENGTH_SHORT).show()
+            return@runCopy
+        }
         isShareLoading = true
         Timber.tag("PdfExportDebug").i("SHARE TRIGGERED: userHighlights count: ${visibleUserHighlights.size}")
         val filename = getSuggestedFilename(
@@ -2779,7 +2789,7 @@ private fun PdfViewerScreenContent(
                     customHighlightColors = customHighlightColors,
                     includeAnnotations = true,
                     filename = filename,
-                    bookId = currentBookId
+                    virtualPages = virtualPages.toList()
                 )
             } finally {
                 isShareLoading = false
@@ -5623,8 +5633,8 @@ private fun PdfViewerScreenOverlays(surfaceState: PdfViewerSurfaceState) {
     if (showSaveDialog) {
         SharedMobileDocumentFormatDialog(
             title = stringResource(R.string.title_save_to_device),
-            description = stringResource(R.string.desc_choose_format_save),
-            annotatedLabel = stringResource(R.string.action_with_annotations),
+            description = stringResource(R.string.pdf_copy_description),
+            annotatedLabel = stringResource(R.string.pdf_edited_copy),
             originalLabel = stringResource(R.string.action_original),
             cancelLabel = stringResource(R.string.action_cancel),
             onAnnotated = {
@@ -5645,8 +5655,8 @@ private fun PdfViewerScreenOverlays(surfaceState: PdfViewerSurfaceState) {
     if (showShareDialog) {
         SharedMobileDocumentFormatDialog(
             title = stringResource(R.string.share_chooser_title),
-            description = stringResource(R.string.desc_choose_format_share),
-            annotatedLabel = stringResource(R.string.action_with_annotations),
+            description = stringResource(R.string.pdf_copy_description),
+            annotatedLabel = stringResource(R.string.pdf_edited_copy),
             originalLabel = stringResource(R.string.action_original),
             cancelLabel = stringResource(R.string.action_cancel),
             onAnnotated = {

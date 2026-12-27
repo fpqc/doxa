@@ -303,6 +303,12 @@ class PdfReaderCoreLogicTest {
     }
 
     @Test
+    fun `a blank insertion or rich text alone offers an edited copy`() {
+        assertTrue(shouldShowPdfAnnotationExportChoice(true, emptyMap(), emptyList(), emptyList(), hasInsertedPages = true))
+        assertTrue(shouldShowPdfAnnotationExportChoice(true, emptyMap(), emptyList(), emptyList(), hasRichText = true))
+    }
+
+    @Test
     fun `pdfRenderPageId separates same page across documents`() {
         val firstDocumentPage = pdfRenderPageId("book-a", 0, VirtualPage.PdfPage(0))
         val secondDocumentPage = pdfRenderPageId("book-b", 0, VirtualPage.PdfPage(0))

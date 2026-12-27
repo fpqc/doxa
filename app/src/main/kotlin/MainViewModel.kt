@@ -3106,31 +3106,29 @@ open class MainViewModel(application: Application) : AndroidViewModel(applicatio
         textBoxes: List<PdfTextBox>? = null,
         highlights: List<PdfUserHighlight>? = null,
         customHighlightColors: Map<PdfHighlightColor, Color> = emptyMap(),
-        bookId: String
+        virtualPages: List<VirtualPage>
     ) {
         viewModelScope.launch {
             _internalState.update {
                 it.copy(isLoading = true, bannerMessage = BannerMessage(appContext.getString(R.string.banner_saving_pdf)))
             }
             try {
-                val virtualPages = pageLayoutRepository.getLayoutOrNull(bookId)
-                val outputStream = appContext.contentResolver.openOutputStream(destUri)
-                if (outputStream != null) {
-                    PdfiumAnnotationExporter.exportAnnotatedPdf(
-                        context = appContext,
-                        sourceUri = sourceUri,
-                        destStream = outputStream,
-                        virtualPages = virtualPages,
-                        inkAnnotations = annotations,
-                        richTextPageLayouts = richTextPageLayouts,
-                        textBoxes = textBoxes,
-                        highlights = highlights,
-                        customHighlightColors = customHighlightColors
-                    )
-                    showBanner(appContext.getString(R.string.banner_pdf_saved))
-                } else {
-                    showBanner(appContext.getString(R.string.error_open_file_saving), isError = true)
+                withContext(Dispatchers.IO) {
+                    PdfiumAnnotationExporter.openNewCopy(appContext, sourceUri, destUri).use { outputStream ->
+                        PdfiumAnnotationExporter.exportAnnotatedPdf(
+                            context = appContext,
+                            sourceUri = sourceUri,
+                            destStream = outputStream,
+                            virtualPages = virtualPages,
+                            inkAnnotations = annotations,
+                            richTextPageLayouts = richTextPageLayouts,
+                            textBoxes = textBoxes,
+                            highlights = highlights,
+                            customHighlightColors = customHighlightColors
+                        )
+                    }
                 }
+                showBanner(appContext.getString(R.string.banner_pdf_saved))
             } catch (e: Exception) {
                 Timber.e(e, "Failed to save annotated PDF")
                 showBanner(appContext.getString(R.string.error_saving_pdf, e.localizedMessage), isError = true)
@@ -3147,8 +3145,9 @@ open class MainViewModel(application: Application) : AndroidViewModel(applicatio
             }
             try {
                 withContext(Dispatchers.IO) {
-                    require(sourceUri != destUri)
-                    copyUriBytes(sourceUri, destUri)
+                    PdfiumAnnotationExporter.openNewCopy(appContext, sourceUri, destUri).use { out ->
+                        requireNotNull(appContext.contentResolver.openInputStream(sourceUri)).use { it.copyTo(out) }
+                    }
                 }
                 showBanner(appContext.getString(R.string.banner_original_pdf_saved))
             } catch (e: Exception) {
@@ -3332,18 +3331,12 @@ open class MainViewModel(application: Application) : AndroidViewModel(applicatio
         customHighlightColors: Map<PdfHighlightColor, Color> = emptyMap(),
         includeAnnotations: Boolean,
         filename: String,
-        bookId: String? = null
+        virtualPages: List<VirtualPage>? = null
     ) {
         withContext(Dispatchers.IO) {
-            val resolvedBookId =
-                bookId ?: bookStore.getFileByUri(sourceUri.toString())?.bookId
-                ?: getFastFileId(appContext, sourceUri)
-
             try {
                 val artifact = AndroidShareArtifactManager.createSuspending(appContext, filename, write = { outputStream ->
                     if (includeAnnotations) {
-                        val virtualPages = pageLayoutRepository.getLayoutOrNull(resolvedBookId)
-
                         PdfiumAnnotationExporter.exportAnnotatedPdf(
                             context = appContext,
                             sourceUri = sourceUri,

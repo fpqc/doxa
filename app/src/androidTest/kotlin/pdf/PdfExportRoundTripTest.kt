@@ -10,6 +10,7 @@ import androidx.compose.ui.geometry.Rect
 import androidx.compose.ui.graphics.Color
 import androidx.test.platform.app.InstrumentationRegistry
 import io.github.fpqc.doxa.pdf.data.PdfTextBox
+import io.github.fpqc.doxa.pdf.data.VirtualPage
 import java.io.File
 import kotlinx.coroutines.runBlocking
 import org.junit.Test
@@ -131,6 +132,62 @@ class PdfExportRoundTripTest {
                     bitmap.recycle()
                 }
             }
+        } finally {
+            source.delete()
+            output.delete()
+        }
+    }
+
+    @Test fun insertedPagesBelongOnlyToTheExportedCopy() {
+        val context = InstrumentationRegistry.getInstrumentation().targetContext
+        val source = File.createTempFile("original", ".pdf", context.cacheDir)
+        val output = File.createTempFile("new-copy", ".pdf", context.cacheDir)
+        try {
+            val original = rotatedPage()
+            source.writeBytes(original)
+            val uri = Uri.fromFile(source)
+            for (alias in listOf(uri, uri.buildUpon().fragment("alias").build())) {
+                val failure = runCatching { PdfiumAnnotationExporter.openNewCopy(context, uri, alias).close() }
+                check(failure.exceptionOrNull() is java.io.IOException)
+                check(source.readBytes().contentEquals(original))
+            }
+            val layout = listOf(VirtualPage.BlankPage("first", 320, 480, true),
+                VirtualPage.PdfPage(0), VirtualPage.BlankPage("last", 500, 700, true))
+            val box = PdfTextBox("inserted", 0, Rect(.1f, .1f, .9f, .45f),
+                "Harbor", Color.Black, Color.Transparent, .06f)
+            runBlocking {
+                PdfiumAnnotationExporter.exportAnnotatedPdf(context, uri,
+                    PdfiumAnnotationExporter.openNewCopy(context, uri, Uri.fromFile(output)),
+                    layout, emptyMap(), textBoxes = listOf(box))
+            }
+            check(original.contentEquals(source.readBytes()))
+            if (InstrumentationRegistry.getArguments().getString("keepFixture") == "true") {
+                output.copyTo(File(context.cacheDir, "inserted-export.pdf"), overwrite = true)
+            }
+            PdfRenderer(ParcelFileDescriptor.open(output, ParcelFileDescriptor.MODE_READ_ONLY)).use { renderer ->
+                check(renderer.pageCount == 3)
+                renderer.openPage(0).use { page ->
+                    check(page.width == 320 && page.height == 480)
+                    val bitmap = Bitmap.createBitmap(320, 480, Bitmap.Config.ARGB_8888)
+                    bitmap.eraseColor(android.graphics.Color.WHITE)
+                    page.render(bitmap, null, null, PdfRenderer.Page.RENDER_MODE_FOR_DISPLAY)
+                    check((48..180).any { y -> (30..240).any { x ->
+                        android.graphics.Color.red(bitmap.getPixel(x, y)) < 100
+                    } })
+                    bitmap.recycle()
+                }
+                renderer.openPage(1).use { check(it.width == 400 && it.height == 600) }
+                renderer.openPage(2).use { check(it.width == 500 && it.height == 700) }
+            }
+            val plain = java.io.ByteArrayOutputStream()
+            runBlocking {
+                PdfiumAnnotationExporter.exportAnnotatedPdf(context, uri, plain, layout, emptyMap())
+            }
+            output.writeBytes(plain.toByteArray())
+            PdfRenderer(ParcelFileDescriptor.open(output, ParcelFileDescriptor.MODE_READ_ONLY)).use {
+                check(it.pageCount == 3)
+            }
+            check(source.readBytes().contentEquals(original))
         } finally {
             source.delete()
             output.delete()

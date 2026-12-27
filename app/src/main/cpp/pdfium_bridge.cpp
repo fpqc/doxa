@@ -1339,6 +1339,7 @@ Java_io_github_fpqc_doxa_pdf_NativePdfiumBridge_exportAnnotatedPdf(
         jclass clazz,
         jstring sourcePath,
         jstring destPath,
+        jintArray insertedPagesArray,
         jintArray inkPageIndicesArray,
         jintArray inkTypesArray,
         jintArray inkColorsArray,
@@ -1452,6 +1453,37 @@ Java_io_github_fpqc_doxa_pdf_NativePdfiumBridge_exportAnnotatedPdf(
     }
 
     int pageCount = get_page_count_func(document);
+    // Insert into PDFium's in-memory copy only. The source is never opened
+    // for writing. Each triple uses the final display index, width and height.
+    const auto blanks = read_int_array(env, insertedPagesArray);
+    if (env->ExceptionCheck() || blanks.size() % 3 != 0) {
+        close_document_func(document);
+        return JNI_FALSE;
+    }
+    if (!blanks.empty()) {
+        using NewPage = void* (*)(void*, int, double, double);
+        auto newPage = reinterpret_cast<NewPage>(dlsym(pdfium_handle, "FPDFPage_New"));
+        int previous = -1;
+        for (size_t i = 0; i < blanks.size(); i += 3) {
+            const int index = blanks[i], width = blanks[i + 1], height = blanks[i + 2];
+            if (!newPage || index <= previous || index > pageCount || width <= 0 || height <= 0) {
+                close_document_func(document);
+                return JNI_FALSE;
+            }
+            void* blank = newPage(document, index, width, height);
+            if (!blank) {
+                close_document_func(document);
+                return JNI_FALSE;
+            }
+            close_page_func(blank);
+            previous = index;
+            ++pageCount;
+        }
+        if (get_page_count_func(document) != pageCount) {
+            close_document_func(document);
+            return JNI_FALSE;
+        }
+    }
     bool hadFailure = false;
     jint* rasterPixels = nullptr;
     std::vector<void*> rasterBitmapsToDestroy;
@@ -2203,7 +2235,7 @@ Java_io_github_fpqc_doxa_pdf_NativePdfiumBridge_exportAnnotatedPdf(
 
     PdfiumFileWriter writer{{1, write_pdf_block}, output};
     int saved = save_as_copy_func(document, &writer.base, kPdfNoIncremental);
-    fclose(output);
+    if (fclose(output) != 0) saved = 0;
     close_document_func(document);
     releaseRasterResources();
 

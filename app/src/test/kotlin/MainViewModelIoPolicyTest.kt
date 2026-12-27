@@ -13,7 +13,10 @@ class MainViewModelIoPolicyTest {
             .substringBefore("internal fun trackExternalOpenForClose")
 
         assertTrue(functionBody.contains("withContext(Dispatchers.IO)"))
-        assertTrue(functionBody.contains("copyUriBytes(sourceUri, destUri)"))
+        val io = functionBody.substringAfter("withContext(Dispatchers.IO)")
+        assertTrue(io.contains("openNewCopy(appContext, sourceUri, destUri)"))
+        assertTrue(io.contains("openInputStream(sourceUri)"))
+        assertTrue(io.contains("it.copyTo(out)"))
     }
 
 
