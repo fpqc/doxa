@@ -132,6 +132,8 @@ android {
         }
         resources {
             excludes += "/META-INF/{AL2.0,LGPL2.1}"
+            // Bouncy Castle ships the same license in bcprov, bcpkix and bcutil.
+            merges += "META-INF/LICENSE.md"
             excludes += "META-INF/DEPENDENCIES"
             excludes += "META-INF/INDEX.LIST"
             excludes += "META-INF/services/io.grpc.LoadBalancerProvider"
@@ -585,7 +587,7 @@ dependencies {
     implementation(libs.androidx.material3.window.size)
     implementation(libs.androidx.credentials)
 
-    androidTestImplementation("com.github.mwiede:jsch:2.28.9")
+    androidTestImplementation("com.github.mwiede:jsch:2.28.10")
     androidTestImplementation(libs.androidx.junit)
     androidTestImplementation(libs.androidx.espresso.core)
     androidTestImplementation(platform(composeBom))
