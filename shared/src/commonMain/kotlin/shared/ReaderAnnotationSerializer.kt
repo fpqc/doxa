@@ -151,8 +151,12 @@ object EpubAnnotationSerializer {
                 put("snippet", JsonPrimitive(snippet))
                 pageInChapter?.let { put("pageInChapter", JsonPrimitive(it)) }
                 totalPagesInChapter?.let { put("totalPagesInChapter", JsonPrimitive(it)) }
-                put("chapterIndex", JsonPrimitive(chapterIndex))
-                put("locator", locator.toJsonObject())
+                if (unresolvedChapter && chapterIndex == 0) {
+                    put("locator", locator.copy(chapterIndex = null).toJsonObject())
+                } else {
+                    put("chapterIndex", JsonPrimitive(chapterIndex))
+                    put("locator", locator.toJsonObject())
+                }
             }
         )
     }
@@ -160,8 +164,12 @@ object EpubAnnotationSerializer {
     private fun JsonObject.asBookmarkOrNull(chapterTitles: List<String>): EpubBookmark? {
         val cfi = string("cfi") ?: return null
         val chapterTitle = string("chapterTitle") ?: return null
-        val chapterIndex = int("chapterIndex")
-            ?: chapterTitles.indexOfFirst { it == chapterTitle }.coerceAtLeast(0)
+        // A cloud snapshot can backfill identity before a reader supplies chapter titles.
+        val storedLocator = this["locator"]?.takeUnless { it is JsonNull }?.asReaderLocatorOrNull()
+        val resolved = int("chapterIndex")
+            ?: storedLocator?.chapterIndex
+            ?: chapterTitles.indexOfFirst { it == chapterTitle }.takeIf { it >= 0 }
+        val chapterIndex = resolved ?: 0
         return EpubBookmark(
             identity = AnnotationIds.decode(this["identity"]),
             createdAtMillis = this["createdAtMillis"]?.contentOrNull()?.toLongOrNull() ?: 0L,
@@ -172,10 +180,8 @@ object EpubAnnotationSerializer {
             pageInChapter = int("pageInChapter"),
             totalPagesInChapter = int("totalPagesInChapter"),
             chapterIndex = chapterIndex,
-            locator = this["locator"]
-                ?.takeUnless { it is JsonNull }
-                ?.asReaderLocatorOrNull()
-                ?.withFallbacks(
+            unresolvedChapter = resolved == null,
+            locator = storedLocator?.withFallbacks(
                     chapterIndex = chapterIndex,
                     cfi = cfi,
                     pageIndex = int("pageInChapter")?.minus(1),

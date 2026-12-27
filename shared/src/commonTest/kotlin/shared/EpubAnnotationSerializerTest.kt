@@ -1,12 +1,64 @@
 package io.github.fpqc.doxa.shared
 
 import androidx.compose.ui.graphics.toArgb
+import kotlinx.serialization.json.buildJsonObject
+import kotlinx.serialization.json.put
+import kotlinx.serialization.json.jsonObject
 import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertNotEquals
 import kotlin.test.assertTrue
 
 class EpubAnnotationSerializerTest {
+
+    @Test
+    fun titleOnlyBookmarkSurvivesSnapshotIdentityBackfillAndCloudRestoreBeforeOpeningBook() {
+        // Android string entries. The first bookmark has a real zero, the second only a title.
+        val saved = """[
+            "{\"cfi\":\"/4\",\"chapterTitle\":\"Chapter 1\",\"snippet\":\"Snippet\",\"chapterIndex\":0}",
+            "{\"cfi\":\"/6\",\"chapterTitle\":\"Chapter 2\",\"snippet\":\"Legacy\"}"
+        ]"""
+        val titles = listOf("Chapter 1", "Chapter 2")
+        val identified = EpubAnnotationSerializer.parseBookmarksJson(saved).map {
+            it.copy(identity = AnnotationIds.create(it.createdAtMillis))
+        }
+        val local = EpubAnnotationSerializer.bookmarksToJson(identified)
+        val reopened = EpubAnnotationSerializer.parseBookmarksJson(local, titles)
+        assertEquals(1, reopened.single { it.cfi == "/6" }.chapterIndex)
+
+        // ReaderSnapshot groups the locator for publication and flattens it on restore,
+        // both before a reader can supply chapter titles.
+        val entries = identified.map { bookmark ->
+            val row = bookmark.readerFields()
+            val anchor = row.fields.getValue("locator").jsonObject
+            assertEquals(bookmark.cfi == "/4", "chapterIndex" in anchor)
+            assertEquals(bookmark.cfi == "/4", "chapterIndex" in anchor.getValue("locator").jsonObject)
+            buildJsonObject {
+                for ((key, value) in row.fields - "locator" + anchor) put(key, value)
+                put("identity", row.identity.json())
+                put("createdAtMillis", row.identity.createdAtMillis)
+            }.toString()
+        }
+        val restored = EpubAnnotationSerializer.parseBookmarkEntries(entries)
+        val remote = EpubAnnotationSerializer.bookmarksToJson(restored)
+        val opened = EpubAnnotationSerializer.parseBookmarksJson(remote, titles)
+        assertEquals(reopened.map { it.identity }.toSet(), opened.map { it.identity }.toSet())
+        assertEquals(1, opened.single { it.cfi == "/6" }.chapterIndex)
+        assertEquals(1, opened.single { it.cfi == "/6" }.locator.chapterIndex)
+        assertEquals("Legacy", opened.single { it.cfi == "/6" }.snippet)
+    }
+
+    @Test
+    fun nestedBookmarkChapterSurvivesAnIndexlessOuterRow() {
+        val rows = """[{"cfi":"/6","chapterTitle":"Repeated","snippet":"Nested","locator":{"chapterIndex":2,"startOffset":17}}]"""
+        val rewritten = EpubAnnotationSerializer.bookmarksToJson(EpubAnnotationSerializer.parseBookmarksJson(rows))
+        val restored = EpubAnnotationSerializer.parseBookmarksJson(
+            rewritten, chapterTitles = listOf("Other", "Repeated", "Repeated")
+        ).single()
+        assertEquals(2, restored.chapterIndex)
+        assertEquals(2, restored.locator.chapterIndex)
+        assertEquals(17, restored.locator.startOffset)
+    }
 
     /**
      * A stored row without an `id` gets `stableHighlightId(cfi, chapterIndex)` derived for it, so a

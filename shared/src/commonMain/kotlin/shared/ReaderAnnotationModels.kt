@@ -21,6 +21,8 @@ data class EpubBookmark(
     ),
     val createdAtMillis: Long = 0L,
     val identity: AnnotationIdentity? = null,
+    // Title-only rows can be loaded before the spine. Never persist the provisional first chapter.
+    internal val unresolvedChapter: Boolean = false,
 )
 
 enum class HighlightColor(val id: String, val color: Color, val cssClass: String) {
