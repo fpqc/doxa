@@ -10,3 +10,8 @@ internal fun pdfTapStep(localX: Float, pageLeft: Float, width: Float, rtl: Boole
     }
     return if (rtl) -physical else physical
 }
+
+/** A short stroke can look like a tap, and a long one like a pager drag.
+ * Both must stay on this page while the ink dock owns the gesture. */
+internal fun pdfInkOwnsPageGesture(drawingActive: Boolean, tool: InkType): Boolean =
+    drawingActive && tool != InkType.TEXT && tool != InkType.SELECT

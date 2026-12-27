@@ -3391,10 +3391,7 @@ internal fun PdfPageComposable(
                 // latestBitmapWidthPx / latestIsScrolling), because a restart
                 // here would drop the tail of the stroke that was in flight.
 
-                val ownsDrawingTool = isEditMode &&
-                    selectedTool != InkType.TEXT &&
-                    selectedTool != InkType.SELECT &&
-                    !isVerticalScroll
+                val ownsDrawingTool = pdfInkOwnsPageGesture(isEditMode, selectedTool) && !isVerticalScroll
 
                 // Tracked outside awaitEachGesture so the teardown handler below
                 // can cancel a stroke that never reached its up event.

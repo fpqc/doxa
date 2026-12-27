@@ -21,4 +21,13 @@ class PdfTapStepTest {
         assertEquals(0, pdfTapStep(750f, 0f, 1000f, false))
         assertEquals(1, pdfTapStep(751f, 0f, 1000f, false))
     }
+
+    @Test fun inkOwnsBothEdgeTapsAndPagerDragsUntilTheDockIsMinimized() {
+        val ink = setOf(InkType.PEN, InkType.PENCIL, InkType.FOUNTAIN_PEN, InkType.ERASER,
+            InkType.HIGHLIGHTER, InkType.HIGHLIGHTER_ROUND)
+        for (tool in InkType.entries) {
+            assertEquals(tool.name, tool in ink, pdfInkOwnsPageGesture(true, tool))
+            assertEquals(tool.name, false, pdfInkOwnsPageGesture(false, tool))
+        }
+    }
 }

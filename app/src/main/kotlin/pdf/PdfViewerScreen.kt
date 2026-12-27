@@ -7792,6 +7792,7 @@ private fun androidx.compose.foundation.layout.BoxWithConstraintsScope.PdfViewer
                             // the realistic page turn is enabled.
                             val pageTurnTouchYState = remember { mutableStateOf<Float?>(null) }
                             val paginationUserScrollEnabled =
+                                !pdfInkOwnsPageGesture(isDrawingActive, selectedTool) &&
                                 (currentPageScale == 1f || (isScrollLocked && displayMode == DisplayMode.PAGINATION)) &&
                                     !isTtsPlayingOrLoading &&
                                     !searchState.isSearchActive &&
@@ -11667,6 +11668,7 @@ private fun PdfViewerPaginationPage(
     val isAnnotationHit = surfaceState.isAnnotationHit
     val onPaginationPreSingleTap: (Offset, Float) -> Boolean = { tapOffset, pageLeft ->
         val canTurnPagesByTap = tapToNavigateEnabled &&
+            !pdfInkOwnsPageGesture(isDrawingActive, selectedTool) &&
             (currentPageScale <= 1.02f || isScrollLocked)
 
         if (surfaceState.selectionDismissal.dismiss()) {
