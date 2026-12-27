@@ -106,6 +106,8 @@ import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import io.github.fpqc.doxa.shared.BookItem
 import io.github.fpqc.doxa.shared.MAX_CUSTOM_SLEEP_TIMERS
+import io.github.fpqc.doxa.shared.AudiobookSeekWindow
+import io.github.fpqc.doxa.shared.seekWindow
 import io.github.fpqc.doxa.shared.SharedAudiobook
 import io.github.fpqc.doxa.shared.SharedAudiobookChapter
 import io.github.fpqc.doxa.shared.SharedAudiobookPlaybackState
@@ -1248,31 +1250,28 @@ fun SharedMobileAudiobookPlayerSheet(
     var showSpeedDialog by remember { mutableStateOf(false) }
     var showSleepDialog by remember { mutableStateOf(false) }
     var panel by remember(audiobook.bookId) { mutableStateOf(AudiobookPlayerPanel.COVER) }
-    var draggedPosition by remember { mutableStateOf<Float?>(null) }
-
     val isActive = playback.connected && playback.bookId == audiobook.bookId
-    val duration = (playback.durationMs.takeIf { isActive } ?: 0L)
-        .takeIf { it > 0L }
-        ?: audiobook.durationMs
-    val displayedPosition = draggedPosition?.toLong()
-        ?: playback.positionMs.takeIf { isActive && it >= 0L }
-        ?: audiobook.positionMs
+    val duration = playback.durationMs.takeIf { isActive && it > 0L } ?: audiobook.durationMs
+    val position = playback.positionMs.takeIf { isActive && it >= 0L } ?: audiobook.positionMs
+    val chapters = audiobook.effectiveChapters
+    // Hold the range until release even if playback crosses a chapter boundary mid-gesture.
+    var drag by remember(audiobook.bookId, isActive) { mutableStateOf<Pair<AudiobookSeekWindow, Long>?>(null) }
+    val window = drag?.first ?: chapters.seekWindow(position, duration)
+    val displayedPosition = drag?.second ?: position
+    val elapsed = window.elapsedMs(displayedPosition)
     val sleepTimerActive = isActive && playback.sleepTimerRemainingMs > 0L
     val playbackSpeed = (if (isActive) playback.speed else 0f)
         .takeIf { it > 0f }
         ?: audiobook.playbackSpeed.takeIf { it > 0f }
         ?: 1f
-    val chapters = audiobook.effectiveChapters
     LaunchedEffect(isActive) {
         if (!isActive) {
             showSpeedDialog = false
             showSleepDialog = false
         }
     }
-    val currentChapterIndex = chapters
-        .indexOfLast { it.startMs <= displayedPosition }
-        .coerceAtLeast(0)
-    val currentChapter = chapters.getOrNull(currentChapterIndex)
+    val currentChapterIndex = window.chapterIndex ?: chapters.indexOfLast { it.startMs <= displayedPosition }
+    val currentChapter = window.chapterIndex?.let { chapters.getOrNull(it) }
     val authorLine = audiobook.authors.joinToString(", ").ifBlank {
         audiobook.author?.takeIf(String::isNotBlank)
             ?: readerString("audiobooks_unknown_author", "Unknown author")
@@ -1384,7 +1383,7 @@ fun SharedMobileAudiobookPlayerSheet(
                                     AudiobookBookmarksPanel(
                                         bookmarks = bookmarks,
                                         positionMs = displayedPosition,
-                                        enabled = isActive && bookmarks.ready && draggedPosition == null,
+                                        enabled = isActive && bookmarks.ready && drag == null,
                                         onSeek = {
                                             onSeek(it)
                                             panel = AudiobookPlayerPanel.COVER
@@ -1441,20 +1440,20 @@ fun SharedMobileAudiobookPlayerSheet(
                 )
 
                 Slider(
-                    value = displayedPosition.toFloat().coerceIn(0f, duration.coerceAtLeast(1L).toFloat()),
-                    onValueChange = { draggedPosition = it },
+                    value = elapsed.toFloat(),
+                    onValueChange = { drag = window to window.positionMs(it) },
                     onValueChangeFinished = {
-                        draggedPosition?.toLong()?.let(onSeek)
-                        draggedPosition = null
+                        drag?.second?.let(onSeek)
+                        drag = null
                     },
-                    valueRange = 0f..duration.coerceAtLeast(1L).toFloat(),
-                    enabled = isActive && duration > 0L,
-                    modifier = Modifier.fillMaxWidth().padding(top = 14.dp),
+                    valueRange = 0f..window.durationMs.coerceAtLeast(1L).toFloat(),
+                    enabled = isActive && window.durationMs > 0L,
+                    modifier = Modifier.fillMaxWidth().padding(top = 14.dp).testTag("AudiobookSeekSlider"),
                 )
                 Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
-                    Text(formatSharedPlaybackTime(displayedPosition), style = MaterialTheme.typography.labelSmall)
+                    Text(formatSharedPlaybackTime(elapsed), style = MaterialTheme.typography.labelSmall)
                     Text(
-                        "−${formatSharedPlaybackTime((duration - displayedPosition).coerceAtLeast(0L))}",
+                        "−${formatSharedPlaybackTime(window.durationMs - elapsed)}",
                         style = MaterialTheme.typography.labelSmall,
                     )
                 }
@@ -1466,7 +1465,7 @@ fun SharedMobileAudiobookPlayerSheet(
                         "${(displayedPosition.toFloat() / duration.coerceAtLeast(1L).toFloat() * 100).toInt()}%",
                         style = MaterialTheme.typography.labelSmall,
                     )
-                    if (chapters.size > 1) {
+                    if (chapters.size > 1 && currentChapterIndex >= 0) {
                         Text(
                             readerString(
                                 "chapter_of_chapters",
@@ -1567,7 +1566,7 @@ fun SharedMobileAudiobookPlayerSheet(
                     )
                     PlayerDockAction(
                         icon = SharedReaderIcons.Chapters,
-                        label = if (chapters.size > 1) {
+                        label = if (chapters.size > 1 && currentChapterIndex >= 0) {
                             readerString("listen_chapter_number", "Chapter %1\$d", currentChapterIndex + 1)
                         } else {
                             readerString("audiobooks_chapters", "Chapters")

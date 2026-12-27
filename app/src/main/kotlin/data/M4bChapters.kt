@@ -1,9 +1,28 @@
 package io.github.fpqc.doxa.data
 
+import io.github.fpqc.doxa.shared.SharedAudiobook
 import io.github.fpqc.doxa.shared.SharedAudiobookChapter
+import java.io.File
 import io.github.fpqc.doxa.shared.SharedAudiobookChapterSource
 import java.nio.ByteBuffer
 import java.nio.channels.FileChannel
+
+/** Older imports have no embedded chapter rows. Inspect only the local copy on player open. */
+internal fun SharedAudiobook.localChapterFallback(): List<SharedAudiobookChapter> {
+    if (parts.size > 1 || chapters.size > 1 || chapters.any { it.source != SharedAudiobookChapterSource.PART }) {
+        return emptyList()
+    }
+    val part = parts.singleOrNull()
+    val file = File(part?.filePath ?: filePath)
+    if (!file.extension.equals("m4b", true) && !file.extension.equals("m4a", true)) return emptyList()
+    return try {
+        file.inputStream().channel.use { readM4bChapters(it, durationMs) }.mapIndexed { index, chapter ->
+            chapter.copy(chapterId = "$bookId-embedded-$index", partId = part?.partId)
+        }
+    } catch (_: java.io.IOException) {
+        emptyList()
+    }
+}
 
 /** Optional metadata. Never scan audio bytes, spool a pipe, or reject a playable file for a bad table. */
 internal fun readM4bChapters(channel: FileChannel, durationMs: Long): List<SharedAudiobookChapter> =

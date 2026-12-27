@@ -1,6 +1,7 @@
 package io.github.fpqc.doxa.data
 
 import io.github.fpqc.doxa.shared.SharedAudiobookChapter
+import io.github.fpqc.doxa.shared.SharedAudiobook
 import io.github.fpqc.doxa.shared.SharedAudiobookChapterSource
 import java.io.ByteArrayOutputStream
 import java.io.DataOutputStream
@@ -44,6 +45,25 @@ class M4bChaptersTest {
         assertTrue(read(box("moov", nero(1, second = 0L))).isEmpty())
         assertTrue(read(box("moov", nero(1, second = 60_000_000L))).isEmpty())
         assertTrue(read(box("moov", ints(-1))).isEmpty())
+    }
+
+    @Test
+    fun legacyFileGetsChaptersWithoutReplacingUserChaptersOrWritingToDisk() {
+        val file = File.createTempFile("existing", ".m4b")
+        try {
+            val original = quickTime()
+            file.writeBytes(original)
+            val book = SharedAudiobook(
+                bookId = "legacy", filePath = file.path, title = "Old", format = "M4B",
+                durationMs = 5000, addedAt = 1,
+            )
+            assertEquals(listOf("A", "Bé", "C"), book.localChapterFallback().map { it.title })
+            val manual = SharedAudiobookChapter("x", "Personal", 0, source = SharedAudiobookChapterSource.MANUAL)
+            assertTrue(book.copy(chapters = listOf(manual)).localChapterFallback().isEmpty())
+            assertTrue(original.contentEquals(file.readBytes()))
+        } finally {
+            file.delete()
+        }
     }
 
     private fun read(data: ByteArray): List<SharedAudiobookChapter> {

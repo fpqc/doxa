@@ -114,6 +114,7 @@ import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.media3.common.util.UnstableApi
 import coil3.compose.AsyncImage
+import io.github.fpqc.doxa.data.localChapterFallback
 import io.github.fpqc.doxa.audiobook.AudiobookController
 import io.github.fpqc.doxa.audiobook.rememberAudiobookBookmarks
 import io.github.fpqc.doxa.shared.ui.SharedAudiobookBookmarkControls
@@ -605,7 +606,7 @@ internal fun AudiobookAddSheet(
     }
     DisposableEffect(controller) { onDispose(controller::release) }
     val request = item.playbackRequest
-    val sharedAudiobook = remember(item) {
+    val storedBook = remember(item) {
         item.sharedAudiobook ?: io.github.fpqc.doxa.shared.SharedAudiobook(
             bookId = item.id,
             filePath = request?.filePath.orEmpty(),
@@ -625,6 +626,13 @@ internal fun AudiobookAddSheet(
         )
     }
     val bookmarks = rememberAudiobookBookmarks(item.id)
+    var sharedAudiobook by remember(storedBook) { mutableStateOf(storedBook) }
+    LaunchedEffect(storedBook) {
+        val chapters = kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.IO) {
+            storedBook.localChapterFallback()
+        }
+        if (chapters.isNotEmpty()) sharedAudiobook = storedBook.copy(chapters = chapters)
+    }
     io.github.fpqc.doxa.shared.ui.SharedMobileAudiobookPlayerSheet(
         bookmarks = SharedAudiobookBookmarkControls(
             positions = bookmarks.positions,
