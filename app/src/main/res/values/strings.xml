@@ -3142,4 +3142,7 @@
     <string name="cloud_library_disconnected">Cloud Library, disconnected</string>
     <string name="cloud_library_title">Cloud Library</string>
     <string name="cloud_library_pending">Cloud Library is under construction</string>
+    <string name="loading_comic">Loading comic…</string>
+    <string name="error_loading_comic">Could not load comic</string>
+    <string name="comic_viewer">Comic reader</string>
 </resources>

@@ -44,6 +44,7 @@ import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.unit.sp
 import io.github.fpqc.doxa.BuildConfig
+import io.github.fpqc.doxa.COMIC_ARCHIVE_FILE_TYPES
 import io.github.fpqc.doxa.FileType
 import io.github.fpqc.doxa.R
 import io.github.fpqc.doxa.shared.ReaderSearchState as SearchState
@@ -190,13 +191,14 @@ internal fun PdfTopBar(
                         ) {
                             Icon(Icons.AutoMirrored.Filled.ArrowBack, contentDescription = stringResource(R.string.action_back))
                         }
+                        val isComic = effectiveFileType in COMIC_ARCHIVE_FILE_TYPES
                         val titleText = when {
-                            isLoadingDocument -> stringResource(R.string.loading_pdf)
-                            errorMessage != null -> stringResource(R.string.error_loading_pdf)
+                            isLoadingDocument -> stringResource(if (isComic) R.string.loading_comic else R.string.loading_pdf)
+                            errorMessage != null -> stringResource(if (isComic) R.string.error_loading_comic else R.string.error_loading_pdf)
                             totalPages > 0 && pagerStatePageCount > 0 -> currentPageLabel
                                 ?: stringResource(R.string.pdf_page_compact_label, (currentPageForDisplay + 1).toString(), totalPages)
                             totalPages > 0 && pagerStatePageCount == 0 -> stringResource(R.string.loading_page)
-                            else -> stringResource(R.string.pdf_viewer)
+                            else -> stringResource(if (isComic) R.string.comic_viewer else R.string.pdf_viewer)
                         }
                         val topToolbarTools = io.github.fpqc.doxa.shared.ui.sharedPdfToolbarTools(
                             toolOrder = toolOrder,
