@@ -38,6 +38,7 @@ import androidx.compose.ui.unit.sp
 import kotlin.math.roundToInt
 
 private const val IMPORTANT_SPECIFICITY_BOOST = 10_000
+private val decorationLines = setOf("underline", "line-through", "overline", "blink")
 
 private object ReaderCssLog {
     fun d(@Suppress("UNUSED_PARAMETER") message: String) = Unit
@@ -982,7 +983,20 @@ object CssParser {
 
                 // Resolve CSS-wide keywords against the parent during the element walk.
                 val wideKeyword = CssWideKeywords.keywordOrNull(valueLower)
-                val propertyKey = if (key == "-webkit-text-fill-color") "color" else key
+                // Both declarations write the same line. A later concrete value must
+                // cancel an earlier keyword even when it used the other spelling.
+                val propertyKey = when (key) {
+                    "-webkit-text-fill-color" -> "color"
+                    "text-decoration-line" -> "text-decoration"
+                    else -> key
+                }
+                val lineOnly = if (key == "text-decoration-line" && wideKeyword == null) {
+                    val tokens = splitCssTokens(valueLower)
+                    if (valueLower != "none" && (tokens.isEmpty() ||
+                            tokens.any { it !in decorationLines } || tokens.distinct().size != tokens.size)
+                    ) return@forEach
+                    tokens
+                } else null
                 if (propertyKey in CssWideKeywords.properties) {
                     (cascadeDeclarations ?: linkedMapOf<String, String?>().also {
                         cascadeDeclarations = it
@@ -1127,23 +1141,25 @@ object CssParser {
                             )
                         }
                     }
-                    "text-decoration" -> {
-                        val parts = splitCssTokens(valueLower)
+                    "text-decoration", "text-decoration-line" -> {
+                        val parts = lineOnly ?: splitCssTokens(valueLower)
                         val decos = mutableListOf<TextDecoration>()
 
                         if (parts.contains("underline")) decos.add(TextDecoration.Underline)
                         if (parts.contains("line-through")) decos.add(TextDecoration.LineThrough)
 
-                        if (parts.contains("none")) {
+                        if (parts.contains("none") || (lineOnly != null && decos.isEmpty())) {
                             spanStyle = spanStyle.copy(textDecoration = TextDecoration.None)
                         } else if (decos.isNotEmpty()) {
                             spanStyle = spanStyle.copy(textDecoration = TextDecoration.combine(decos))
                         }
 
-                        val styles = listOf("solid", "double", "dotted", "dashed", "wavy")
-                        parts.firstOrNull { it in styles }?.let { textDecorationStyle = it }
-                        parts.firstNotNullOfOrNull { parseColor(it, spanStyle.color) }?.let { color ->
-                            textDecorationColor = maybeAdaptColor(color, isBackground = false)
+                        if (key == "text-decoration") {
+                            val styles = listOf("solid", "double", "dotted", "dashed", "wavy")
+                            parts.firstOrNull { it in styles }?.let { textDecorationStyle = it }
+                            parts.firstNotNullOfOrNull { parseColor(it, spanStyle.color) }?.let { color ->
+                                textDecorationColor = maybeAdaptColor(color, isBackground = false)
+                            }
                         }
                     }
                     "word-spacing" -> {
