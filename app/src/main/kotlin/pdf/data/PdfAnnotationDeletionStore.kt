@@ -49,19 +49,28 @@ internal object PdfAnnotationDeletionStore {
     ) {
         val ids = annotationIds.mapNotNull { it.takeIf(String::isNotBlank) }.toSet()
         if (ids.isEmpty()) return
+        merge(context, bookId, ids.associateWith { deletedAt })
+    }
+
+    /** A peer may not know about deletions made offline on this device. */
+    fun merge(
+        context: Context,
+        bookId: String,
+        incoming: Map<String, Long>,
+        timestamp: Long? = null,
+    ): Map<String, Long> {
         val file = file(context, bookId)
-        file.withSidecarIoLock {
-            val existing = if (file.isFile) {
-                SharedPdfAnnotationSidecarCodec.annotationDeletionsFromJson(file.readText())
-            } else {
-                emptyMap()
-            }
+        return file.withSidecarIoLock {
+            val existing = read(context, bookId)
+            if (incoming.isEmpty()) return@withSidecarIoLock existing
             val next = existing.toMutableMap()
-            ids.forEach { id -> next[id] = maxOf(next[id] ?: 0L, deletedAt) }
-            val json = SharedPdfAnnotationSidecarCodec.annotationDeletionsJson(next)
-            if (!file.isFile || file.readText() != json) {
-                file.writeJsonAtomically(json)
+            incoming.forEach { (id, time) -> next[id] = maxOf(next[id] ?: 0L, time) }
+            if (existing != next) {
+                val previousTime = file.lastModified()
+                file.writeJsonAtomically(SharedPdfAnnotationSidecarCodec.annotationDeletionsJson(next))
+                if (timestamp != null && timestamp > 0) file.setLastModified(maxOf(previousTime, timestamp))
             }
+            next
         }
     }
 

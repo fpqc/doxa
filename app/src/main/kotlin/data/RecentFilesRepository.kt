@@ -66,6 +66,7 @@ import io.github.fpqc.doxa.shared.decideSharedAnnotationSidecarExport
 import io.github.fpqc.doxa.shared.pdf.SharedPdfAnnotationSidecarCodec
 import org.json.JSONObject
 import org.json.JSONArray
+import io.github.fpqc.doxa.pdf.data.PdfAnnotationDeletionStore
 import androidx.room.withTransaction
 import io.github.fpqc.doxa.shared.isDerivedReflowBookId
 
@@ -719,24 +720,32 @@ class RecentFilesRepository(
                 }
             }
 
-            // 1. Ink
-            writeSafe("ink", pdfAnnotationRepository.getAnnotationFilePath(bookId))
-            writeSafe(
-                SharedPdfAnnotationSidecarCodec.KEY_PDF_ANNOTATION_DELETIONS,
-                pdfAnnotationRepository.getDeletedAnnotationsFilePath(bookId),
-            )
+            // Persist deletes first. All three readers consult this store even
+            // if a later artifact write fails or the process is interrupted.
+            val deletionKey = SharedPdfAnnotationSidecarCodec.KEY_PDF_ANNOTATION_DELETIONS
+            val deleted = PdfAnnotationDeletionStore.merge(
+                context, bookId,
+                bundle.opt(deletionKey)?.let { SharedPdfAnnotationSidecarCodec.annotationDeletionsFromJson(it.toString()) }.orEmpty(),
+                lastModifiedTimestamp,
+            ).keys
 
-            // 2. Text
+            fun importItems(key: String, file: File) {
+                val incoming = bundle.optJSONArray(key) ?: return
+                file.withSidecarIoLock {
+                    val previousTime = file.lastModified()
+                    val existing = if (file.isFile) JSONArray(file.readText()) else JSONArray()
+                    val preferRemote = lastModifiedTimestamp == null || lastModifiedTimestamp >= previousTime
+                    val merged = mergeFolderAnnotationItems(existing, incoming, deleted, preferRemote)
+                    file.writeJsonAtomically(merged.toString())
+                    lastModifiedTimestamp?.takeIf { it > 0L }?.let { file.setLastModified(maxOf(previousTime, it)) }
+                }
+            }
+
+            importItems("ink", pdfAnnotationRepository.getAnnotationFilePath(bookId))
             writeSafe("text", pdfRichTextRepository.getFileForSync(bookId))
-
-            // 3. Layout
             writeSafe("layout", pageLayoutRepository.getLayoutFile(bookId))
-
-            // 4. Text Boxes
-            writeSafe("textBoxes", pdfTextBoxRepository.getFileForSync(bookId))
-
-            // 5. Highlights
-            writeSafe("highlights", pdfHighlightRepository.getFileForSync(bookId))
+            importItems("textBoxes", pdfTextBoxRepository.getFileForSync(bookId))
+            importItems("highlights", pdfHighlightRepository.getFileForSync(bookId))
 
             Timber.tag("FolderAnnotationSync").i("Successfully imported annotation bundle for $bookId from folder.")
         } catch (e: Exception) {
@@ -1417,4 +1426,23 @@ class RecentFilesRepository(
         Timber.d("Batch inserted/updated ${items.size} recent files in DB.")
     }
 
+}
+
+// Missing IDs in a peer snapshot are not deletions. Keep the original fields
+// of local-only items and exclude explicit deletes even from stale replays.
+internal fun mergeFolderAnnotationItems(
+    local: JSONArray, incoming: JSONArray, deleted: Set<String>, preferRemote: Boolean,
+): JSONArray {
+    val items = linkedMapOf<String, JSONObject>()
+    fun add(array: JSONArray, replace: Boolean) {
+        for (index in 0 until array.length()) {
+            val item = array.getJSONObject(index)
+            val id = item.getString("id")
+            require(id.isNotBlank()) { "Cannot merge an annotation without its ID" }
+            if (id !in deleted && (replace || id !in items)) items[id] = item
+        }
+    }
+    add(local, true)
+    add(incoming, preferRemote)
+    return JSONArray(items.values.toList())
 }

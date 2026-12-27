@@ -843,6 +843,7 @@ class FolderSyncWorker(
             // every remote sidecar looks "newer" than local forever.
             val safeSlashBookId = book.bookId.replace("/", "_")
             val localFiles = listOf(
+                io.github.fpqc.doxa.pdf.data.PdfAnnotationDeletionStore.file(appContext, book.bookId),
                 File(
                     appContext.filesDir,
                     "annotations/" + AndroidBookArtifactPaths.sidecarName(
@@ -872,7 +873,7 @@ class FolderSyncWorker(
             )
             val localTs = localFiles.maxOfOrNull { if (it.exists()) it.lastModified() else 0L } ?: 0L
 
-            if (remoteTs > (localTs + 1000)) {
+            if (remoteTs > localTs) {
                 val jsonPayload = LocalSyncUtils.readAnnotationSidecarPayload(appContext, sidecarData)
                     ?: continue
                 cloudFolderLogD(
