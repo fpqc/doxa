@@ -12232,7 +12232,9 @@ private fun PdfViewerPaginationPage(
                 }
                 // Fold the drawn page, not the slot: each display page uses its own
                 // aspect ratio, so mixed page sizes turn with their own fitted rect.
-                val turnSheetSize = if (realisticPageTurnActive) {
+                // A resting single page needs the full viewport for pan, zoom and hit testing.
+                // Only fit its sheet while curling. Spreads have a separate row camera.
+                val turnSheetSize = if (realisticPageTurnActive && (spreadPageCount > 1 || turnPageOffset != 0f)) {
                     pdfPaginationTurnSheetSize(
                         availableWidth = spreadPageWidth,
                         availableHeight = with(density) { boxMaxHeightFloat.toDp() },
@@ -12900,6 +12902,7 @@ private fun PdfViewerReaderSurface(
             BoxWithConstraints(
                 modifier = Modifier
                     .fillMaxSize()
+                    .then(if (surfaceState.activeTheme.value.id == "oled") Modifier.background(Color.Black) else Modifier)
                     .pointerInput(Unit) {
                         awaitPointerEventScope {
                             while (true) {
