@@ -37,6 +37,7 @@ import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.style.TextAlign
 import io.github.fpqc.doxa.AiDefinitionPopup
 import io.github.fpqc.doxa.shared.ReaderAiFeature as AiFeature
+import io.github.fpqc.doxa.shared.SUMMARY_LANGUAGE_INSTRUCTION
 import io.github.fpqc.doxa.shared.AiDefinitionResult
 import io.github.fpqc.doxa.AiHubBottomSheet
 import io.github.fpqc.doxa.BuildConfig
@@ -62,7 +63,7 @@ import java.net.URL
 /**
  * Handles the raw network streaming for book content summarization.
  */
-private const val SUMMARIZE_SYSTEM_INSTRUCTION = "You are an expert in analyzing written content. Provide a concise, easy-to-read summary of the provided chapter. Identify the main ideas, plot points, and themes. Do not add a preamble like 'Here is the summary:'"
+private const val SUMMARIZE_SYSTEM_INSTRUCTION = "You are an expert in analyzing written content. Provide a concise, easy-to-read summary of the provided chapter. Identify the main ideas, plot points, and themes. Do not add a preamble. $SUMMARY_LANGUAGE_INSTRUCTION"
 
 suspend fun summarizeBookContent(
     content: String,

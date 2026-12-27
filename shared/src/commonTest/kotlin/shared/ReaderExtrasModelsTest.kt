@@ -197,6 +197,30 @@ class ReaderExtrasModelsTest {
     }
 
     @Test
+    fun `summary and recap requests follow the original language without editing the book text`() {
+        val passage = "Au bord de la mer, le phare guidait les navires."
+        val settings = ReaderAiByokSettings(
+            geminiKey = "gemini_test",
+            groqKey = "gsk_test",
+            useOneModel = false,
+            summarizeModel = "groq:qwen/qwen3-32b",
+            recapModel = "gemini:gemini-flash-lite-latest",
+            defineModel = "groq:qwen/qwen3-32b",
+        )
+        fun request(feature: ReaderAiFeature) = assertIs<ReaderByokTextRequestResult.Ready>(
+            ReaderByokTextRequests.build(settings, feature, passage)
+        ).request
+
+        for (feature in listOf(ReaderAiFeature.SUMMARIZE, ReaderAiFeature.RECAP)) {
+            val request = request(feature)
+            assertEquals(passage, request.userPrompt)
+            assertTrue(request.systemInstruction.contains("primary language of the original book text"))
+            assertTrue(request.systemInstruction.contains("explicitly selected by the reader"))
+        }
+        assertFalse(request(ReaderAiFeature.DEFINE).systemInstruction.contains(SUMMARY_LANGUAGE_INSTRUCTION))
+    }
+
+    @Test
     fun `reader ai one model setting matches Android model selection logic`() {
         val oneModel = ReaderByokTextRequests.build(
             settings = ReaderAiByokSettings(

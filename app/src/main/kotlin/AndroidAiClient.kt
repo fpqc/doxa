@@ -3,6 +3,7 @@
 package io.github.fpqc.doxa
 
 import io.github.fpqc.doxa.shared.ReaderAiFeature as AiFeature
+import io.github.fpqc.doxa.shared.SUMMARY_LANGUAGE_INSTRUCTION
 
 import android.content.Context
 import androidx.compose.foundation.background
@@ -606,7 +607,10 @@ object MarkdownParser {
 }
 
 private fun recapByokPrompts(pastSummaries: List<String>, currentText: String): Pair<String, String> {
-    val systemInstruction = "You are a sophisticated reading assistant. You have to create a recap. Synthesize the provided past context and current chapter text into a cohesive summary of the reading session so far. Conclude exactly where the user is positioned currently. Do not add a preamble. Also Avoid including or mentioning text from administrative or boilerplate sections such as the introduction, copyright pages, preface, or table of contents; focus strictly on the core story or informative content. If the the book has multiple different short stories that came before then summarize them too, its a recap of the whole book up to this point."
+    val systemInstruction = "Write a cohesive recap of the previous chapters and the current passage. " +
+        "Stop exactly at the reader's current position. Include any earlier short stories. " +
+        "Focus on the story or informative content. Omit the introduction, copyright pages, preface, " +
+        "table of contents and other boilerplate. Do not add a preamble. $SUMMARY_LANGUAGE_INSTRUCTION"
     val promptContext = buildString {
         append("--- PREVIOUS CONTEXT (Summaries of read chapters) ---\n")
         if (pastSummaries.isEmpty()) {

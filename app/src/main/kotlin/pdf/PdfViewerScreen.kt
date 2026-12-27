@@ -226,6 +226,7 @@ import androidx.work.WorkInfo
 import io.github.fpqc.doxa.AiDefinitionPopup
 import io.github.fpqc.doxa.shared.AiDefinitionResult
 import io.github.fpqc.doxa.shared.ReaderAiFeature as AiFeature
+import io.github.fpqc.doxa.shared.SUMMARY_LANGUAGE_INSTRUCTION
 import io.github.fpqc.doxa.AiHubBottomSheet
 import io.github.fpqc.doxa.BuildConfig
 import io.github.fpqc.doxa.COMIC_ARCHIVE_FILE_TYPES
@@ -3093,7 +3094,7 @@ private fun PdfViewerScreenContent(
                 feature = AiFeature.SUMMARIZE,
                 mimeType = "image/jpeg",
                 base64Data = base64,
-                systemInstruction = "You are an expert in analyzing visual content. You will be given an image of a page. Describe what is happening, identify key information, and summarize the text. Do not add a preamble.",
+                systemInstruction = "You are an expert in analyzing visual content. You will be given an image of a page. Describe what is happening, identify key information, and summarize the text. Do not add a preamble. $SUMMARY_LANGUAGE_INSTRUCTION",
                 temperature = 0.2,
                 maxTokens = 8192,
                 onUpdate = {
