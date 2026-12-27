@@ -46,8 +46,6 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
-import androidx.compose.runtime.rememberCoroutineScope
-import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -101,25 +99,18 @@ internal fun SharedMobilePdfAnnotationBottomSheet(
     val copiedTextLabel = readerString("clip_label_copied_text", "Copied Text")
     val clipboardErrorMessage = readerString("error_copy_to_clipboard", "Could not copy to clipboard")
 
-    fun updateComments(next: List<SharedPdfAnnotationComment>) {
-        comments = next
-        onUpdate(annotation.copy(note = noteText.trim().ifBlank { null }, comments = next))
-    }
-
-    // Draft autosave, same contract as the EPUB sheet: `onUpdate` is "persist", the sheet reports
-    // the note through it long before Done and flushes on every dismissal path, so a swipe-down or
-    // a back press no longer takes the note with it.
-    val scope = rememberCoroutineScope()
-    val commitNote by rememberUpdatedState<(String) -> Unit> { text ->
+    val autosave = rememberReaderNoteAutosave(annotation.id, annotation.note.orEmpty()) { text ->
         onUpdate(annotation.copy(note = text.trim().ifBlank { null }, comments = comments))
     }
-    val autosave = remember(annotation.id) {
-        SharedReaderNoteAutosave(
-            scope = scope,
-            initialText = annotation.note.orEmpty(),
-            commit = { commitNote(it) }
-        )
+    fun updateWithNote(updated: SharedPdfAnnotation) {
+        onUpdate(updated.copy(note = noteText.trim().ifBlank { null }, comments = comments))
+        autosave.acknowledgeSaved(noteText)
     }
+    fun updateComments(next: List<SharedPdfAnnotationComment>) {
+        comments = next
+        updateWithNote(annotation)
+    }
+
     val dismissWithFlush: () -> Unit = {
         autosave.flush(noteText)
         onDismiss()
@@ -146,10 +137,10 @@ internal fun SharedMobilePdfAnnotationBottomSheet(
                     .padding(horizontal = 24.dp).padding(bottom = 16.dp)
             ) {
                 SharedMobilePdfHighlightStyleRow(annotation.highlightStyle) { style ->
-                    onUpdate(annotation.copy(highlightStyle = style, note = noteText.ifBlank { null }, comments = comments))
+                    updateWithNote(annotation.copy(highlightStyle = style))
                 }
                 SharedMobilePdfHighlightColorRow(annotation.colorArgb) { color ->
-                    onUpdate(annotation.copy(colorArgb = color, note = noteText.ifBlank { null }, comments = comments))
+                    updateWithNote(annotation.copy(colorArgb = color))
                 }
                 val displayColor = Color(annotation.colorArgb)
                 Surface(

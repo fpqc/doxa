@@ -43,8 +43,6 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
-import androidx.compose.runtime.rememberCoroutineScope
-import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -300,25 +298,13 @@ fun SharedMobileEpubAnnotationSheet(
     onSpeak: (() -> Unit)? = null,
     onDismiss: () -> Unit,
     onSave: (String) -> Unit,
+    confirmBeforeDelete: Boolean = false,
     onDelete: () -> Unit,
 ) {
     val sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true)
     var noteText by remember(highlight.id) { mutableStateOf(highlight.note.orEmpty()) }
 
-    // The draft is committed by the sheet, not only by the Save button. Before this, every
-    // dismissal path took the note with it: a scrim tap, a back press, and — because a body with
-    // nothing to scroll hands the drag to the sheet — the swipe-down gesture the reporter hit by
-    // accident. `rememberUpdatedState` keeps the autosave pointed at the host's current callback
-    // even though the instance itself is keyed on the highlight id.
-    val scope = rememberCoroutineScope()
-    val commitNote by rememberUpdatedState(onSave)
-    val autosave = remember(highlight.id) {
-        SharedReaderNoteAutosave(
-            scope = scope,
-            initialText = highlight.note.orEmpty(),
-            commit = { commitNote(it) }
-        )
-    }
+    val autosave = rememberReaderNoteAutosave(highlight.id, highlight.note.orEmpty(), onSave)
     val dismissWithFlush: () -> Unit = {
         autosave.flush(noteText)
         onDismiss()
@@ -491,9 +477,8 @@ fun SharedMobileEpubAnnotationSheet(
                 ) {
                     Button(
                         onClick = {
-                            // Drop the draft first: a pending commit would write the note back onto
-                            // an id this button just deleted.
-                            autosave.discard()
+                            // A cancelled confirmation leaves this editor and draft active.
+                            if (!confirmBeforeDelete) autosave.discard()
                             onDelete()
                         },
                         colors = ButtonDefaults.buttonColors(

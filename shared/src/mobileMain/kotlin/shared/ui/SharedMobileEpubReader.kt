@@ -4794,12 +4794,12 @@ fun SharedMobileEpubReaderScreen(
         )
     }
     editingHighlight?.let { highlight ->
-        fun update(change: UserHighlight) {
-            val updated = change.copy(identity = highlight.identity.afterEdit())
-            highlights = highlights.map { current ->
-                if (current.id == updated.id) updated else current
-            }
-            editingHighlight = updated
+        fun update(change: (UserHighlight) -> UserHighlight) {
+            val current = highlights.firstOrNull { it.id == highlight.id } ?: return
+            val updated = change(current).copy(identity = current.identity.afterEdit())
+            highlights = highlights.map { if (it.id == updated.id) updated else it }
+            // Disposal may flush the old draft after dismissal or a target switch.
+            if (editingHighlight?.id == updated.id) editingHighlight = updated
         }
         val onLookup: (ReaderExternalLookupAction) -> Unit = { action ->
             openSharedMobileEpubLookup(action, highlight.text)
@@ -4812,8 +4812,8 @@ fun SharedMobileEpubReaderScreen(
             palette = readerHighlightPalette,
             effectiveBg = settings.readerBackgroundColor(),
             effectiveText = settings.readerTextColor(),
-            onColorChange = { argb -> update(highlight.recoloredTo(argb)) },
-            onStyleChange = { style -> update(highlight.copy(style = style)) },
+            onColorChange = { argb -> update { it.recoloredTo(argb) } },
+            onStyleChange = { style -> update { it.copy(style = style) } },
             onCopy = { copyToClipboard(highlight.text) },
             onSpeak = { speakSelectedText(highlight.text, highlight.locator) },
             onDictionary = { onLookup(ReaderExternalLookupAction.DICTIONARY) },
@@ -4824,8 +4824,9 @@ fun SharedMobileEpubReaderScreen(
             onSave = { note ->
                 // Persist only: the sheet autosaves the draft through this callback and closes
                 // itself, so clearing `editingHighlight` here would dismiss the editor mid-typing.
-                update(highlight.copy(note = note.trim().takeIf { it.isNotBlank() }))
+                update { it.copy(note = note.trim().ifBlank { null }) }
             },
+            confirmBeforeDelete = true,
             onDelete = { confirmDeleteHighlight = highlight }
         )
     }

@@ -74,8 +74,6 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
-import androidx.compose.runtime.rememberCoroutineScope
-import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -114,7 +112,7 @@ import io.github.fpqc.doxa.shared.pdf.visiblePdfAnnotationComments
 import io.github.fpqc.doxa.shared.pdf.withoutPdfCommentThread
 import io.github.fpqc.doxa.shared.readerPaletteSwatchColor
 import io.github.fpqc.doxa.shared.ui.readerColorWheelBackground
-import io.github.fpqc.doxa.shared.ui.SharedReaderNoteAutosave
+import io.github.fpqc.doxa.shared.ui.rememberReaderNoteAutosave
 import io.github.fpqc.doxa.shared.ui.debugMarketingHighlightColorOrNull
 import io.github.fpqc.doxa.shared.ui.currentAnnotationSheetLayout
 import io.github.fpqc.doxa.shared.ui.sharedMobileAnnotationSheetInsets
@@ -698,7 +696,7 @@ fun PdfAnnotationBottomSheet(
     onStyleChange: (HighlightStyle) -> Unit,
     onDismiss: () -> Unit,
     onSave: (String, List<SharedPdfAnnotationComment>) -> Unit,
-    onUpdate: (String, List<SharedPdfAnnotationComment>) -> Unit = { _, _ -> },
+    onUpdate: (String, List<SharedPdfAnnotationComment>) -> Unit = onSave,
     onDelete: () -> Unit,
     onCopy: () -> Unit,
     onDictionary: () -> Unit,
@@ -724,23 +722,15 @@ fun PdfAnnotationBottomSheet(
         )
     }
 
+    val autosave = rememberReaderNoteAutosave(highlight.id, highlight.note.orEmpty()) { text ->
+        onSave(text, comments)
+    }
     fun persistComments(nextComments: List<SharedPdfAnnotationComment>) {
         comments = nextComments
         onUpdate(noteText, nextComments)
+        autosave.acknowledgeSaved(noteText)
     }
 
-    // Draft autosave (#609): the sheet commits the note while the user types and on every dismissal
-    // path, so a swipe-down or a back press can no longer take the note with it. `onSave` is treated
-    // as "persist" for that purpose, which is why the host no longer closes on it.
-    val scope = rememberCoroutineScope()
-    val commitNote by rememberUpdatedState<(String) -> Unit> { text -> onSave(text, comments) }
-    val autosave = remember(highlight.id) {
-        SharedReaderNoteAutosave(
-            scope = scope,
-            initialText = highlight.note.orEmpty(),
-            commit = { commitNote(it) }
-        )
-    }
     val dismissWithFlush: () -> Unit = {
         autosave.flush(noteText)
         onDismiss()

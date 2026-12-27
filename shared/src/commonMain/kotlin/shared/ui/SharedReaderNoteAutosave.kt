@@ -30,14 +30,17 @@ class SharedReaderNoteAutosave(
 ) {
     private var committedText: String = initialText
     private var pendingCommit: Job? = null
+    private var pendingText: String? = null
 
     /** Records the editor's current text, committing it once typing pauses. */
     fun onTextChanged(text: String) {
-        pendingCommit?.cancel()
-        pendingCommit = null
+        discard()
         if (text == committedText) return
+        pendingText = text
         pendingCommit = scope.launch {
             delay(NOTE_AUTOSAVE_DEBOUNCE_MILLIS)
+            pendingCommit = null
+            pendingText = null
             commitText(text)
         }
     }
@@ -49,10 +52,20 @@ class SharedReaderNoteAutosave(
      * then dismisses) calls it without knowing whether the debounce already fired.
      */
     fun flush(text: String) {
-        pendingCommit?.cancel()
-        pendingCommit = null
+        discard()
         if (text == committedText) return
         commitText(text)
+    }
+
+    /** Synchronous even when the editor's coroutine scope has already been cancelled. */
+    fun flushPending() {
+        pendingText?.let { flush(it) }
+    }
+
+    /** A PDF comment or style edit persisted the draft as part of the same update. */
+    fun acknowledgeSaved(text: String) {
+        discard()
+        committedText = text
     }
 
     /**
@@ -62,6 +75,7 @@ class SharedReaderNoteAutosave(
     fun discard() {
         pendingCommit?.cancel()
         pendingCommit = null
+        pendingText = null
     }
 
     private fun commitText(text: String) {
