@@ -106,9 +106,10 @@ internal object EmbeddedEbookMetadataExtractor {
         }
 
         val series = resolveMobileEpubSeries(parseMobileOpfMetaElements(opf))
+        val (title, author) = opf.epubTitleAndAuthor()
         return EmbeddedEbookMetadata(
-            title = opf.tagText("title"),
-            author = opf.tagText("creator"),
+            title = title,
+            author = author,
             description = opf.tagInnerContent("description"),
             seriesName = series?.name,
             seriesIndex = series?.index,
@@ -572,6 +573,32 @@ internal object EmbeddedEbookMetadataExtractor {
             ?.groupValues
             ?.get(2)
             .orEmpty()
+    }
+
+    // A creator can be CDATA or follow an empty creator. Read the first nonblank
+    // value of each field, stopping at the end of the package metadata.
+    private fun String.epubTitleAndAuthor(): Pair<String?, String?> {
+        var title: String? = null
+        var author: String? = null
+        try {
+            val xml = Xml.newPullParser()
+            xml.setFeature(XmlPullParser.FEATURE_PROCESS_NAMESPACES, false)
+            xml.setInput(reader())
+            val spaces = Regex("\\s+")
+            while (xml.next() != XmlPullParser.END_DOCUMENT) {
+                if (xml.eventType == XmlPullParser.END_TAG && xml.name.localXmlName() == "metadata") break
+                if (xml.eventType != XmlPullParser.START_TAG) continue
+                when (xml.name.localXmlName()) {
+                    "title" -> if (title == null) title = xml.nextText().trim().replace(spaces, " ").ifBlank { null }
+                    "creator" -> if (author == null) author = xml.nextText().trim().replace(spaces, " ").ifBlank { null }
+                }
+                if (title != null && author != null) break
+            }
+            return title to author
+        } catch (_: org.xmlpull.v1.XmlPullParserException) {
+            // Retain the tolerant fallback for malformed OPFs and undeclared entities.
+            return (title ?: tagText("title")) to (author ?: tagText("creator"))
+        }
     }
 
     private fun String.tagText(tag: String): String? {

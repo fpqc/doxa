@@ -16,6 +16,27 @@ import java.util.zip.ZipOutputStream
 class EmbeddedEbookMetadataExtractorTest {
 
     @Test
+    fun `folder scan reads CDATA and skips blank EPUB creators before opening the book`() {
+        val epub = zipBytes(
+            "book.opf" to """
+                <package xmlns:dc="http://purl.org/dc/elements/1.1/">
+                    <metadata>
+                        <dc:title><![CDATA[A & B]]></dc:title>
+                        <dc:creator> </dc:creator>
+                        <dc:creator><![CDATA[Renée & Co.]]></dc:creator>
+                        <dc:creator>Second author</dc:creator>
+                    </metadata>
+                </package>
+            """.trimIndent().toByteArray()
+        )
+        val metadata = EmbeddedEbookMetadataExtractor.extract(
+            FileType.EPUB, "test.epub", { epub.inputStream() }, extractCover = false
+        )
+        assertEquals("A & B", metadata.title)
+        assertEquals("Renée & Co.", metadata.author)
+    }
+
+    @Test
     fun `epub extracts text metadata and explicitly referenced cover image`() {
         val coverBytes = onePixelPngBytes()
         val epubBytes = zipBytes(
