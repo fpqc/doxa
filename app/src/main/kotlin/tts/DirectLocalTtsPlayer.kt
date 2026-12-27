@@ -100,6 +100,7 @@ internal class DirectLocalTtsPlayer(
     // Engine state is confined to [engineExecutor].
     private var tts: TextToSpeech? = null
     private var initialized = false
+    private var initializing: Any? = null
     private var listen = false
     private val pending = ArrayDeque<PendingSpeak>()
 
@@ -151,13 +152,27 @@ internal class DirectLocalTtsPlayer(
     }
 
     private fun initialize() {
-        if (tts != null) return
+        if (tts != null || initializing != null) return
         Timber.tag(TTS_LOCAL_SPEAK_DIAG_TAG).i("engine-init-start")
-        // The framework reports init on the main thread; everything it triggers is engine IPC, so it
-        // is handed straight back to the engine thread.
-        tts = engineFactory(appContext) { status ->
-            runOnEngineThread { onEngineInitialized(status) }
+        // A stopped session can still receive the old binder's initialization
+        // callback after a new engine has been requested. Only accept it once,
+        // and only after the factory has returned (including synchronous fakes).
+        val request = Any()
+        initializing = request
+        var constructing = true
+        var immediate: Int? = null
+        fun finish(status: Int) {
+            if (initializing !== request) return
+            initializing = null
+            onEngineInitialized(if (tts == null) TextToSpeech.ERROR else status)
         }
+        tts = engineFactory(appContext) { status ->
+            runOnEngineThread {
+                if (constructing) immediate = status else finish(status)
+            }
+        }
+        constructing = false
+        immediate?.let(::finish)
     }
 
     private fun onEngineInitialized(status: Int) {
@@ -179,8 +194,9 @@ internal class DirectLocalTtsPlayer(
             Timber.tag(TTS_LOCAL_SPEAK_DIAG_TAG).e("engine-init-failed status=$status")
             val utterance = parseLocalTtsUtteranceId(pending.firstOrNull()?.utteranceId)
             pending.clear()
-            notifyError(utterance, status)
+            tts?.shutdown()
             tts = null
+            if (utterance != null) notifyError(utterance, status)
         }
     }
 
@@ -248,6 +264,7 @@ internal class DirectLocalTtsPlayer(
     }
 
     private fun shutdownEngine() {
+        initializing = null
         pending.clear()
         initialized = false
         tts?.stop()

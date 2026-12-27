@@ -72,6 +72,30 @@ class DirectLocalTtsPlayerEngineThreadTest {
     }
 
     @Test
+    fun lateInitializationCannotDrainOrDiscardTheReplacementQueue() {
+        val calls = mutableListOf<String>()
+        val callbacks = mutableListOf<(Int) -> Unit>()
+        val player = DirectLocalTtsPlayer(
+            context = RuntimeEnvironment.getApplication(),
+            listener = RecordingListener(),
+            engineExecutor = InlineExecutorService(),
+            engineFactory = { context, callback ->
+                callbacks.add(callback)
+                RecordingEngine(context) { calls.add(it) }
+            },
+        )
+        player.speak("old", localTtsUtteranceId(1, 0, 0), 1f, 1f, TextToSpeech.QUEUE_FLUSH)
+        player.shutdown()
+        player.speak("new", localTtsUtteranceId(2, 0, 0), 1f, 1f, TextToSpeech.QUEUE_FLUSH)
+        callbacks.first()(TextToSpeech.SUCCESS)
+        assertEquals(0, calls.count { it == "speak" })
+        callbacks.first()(TextToSpeech.ERROR)
+        callbacks.last()(TextToSpeech.SUCCESS)
+        assertEquals(1, calls.count { it == "speak" })
+        player.release()
+    }
+
+    @Test
     fun `engine calls run on the engine thread instead of the calling thread`() {
         val callerThread = Thread.currentThread().name
         val engineThreads = Collections.synchronizedList(mutableListOf<String>())
@@ -98,7 +122,8 @@ class DirectLocalTtsPlayerEngineThreadTest {
     @Test
     fun `readiness is delivered on the main thread even when the engine reports elsewhere`() {
         val readyThreads = Collections.synchronizedList(mutableListOf<String>())
-        val engine = RecordingEngine(RuntimeEnvironment.getApplication()) { }
+        val calls = mutableListOf<String>()
+        val engine = RecordingEngine(RuntimeEnvironment.getApplication()) { calls.add(it) }
         val player = DirectLocalTtsPlayer(
             context = RuntimeEnvironment.getApplication(),
             listener = RecordingListener { readyThreads += Thread.currentThread().name },
@@ -114,6 +139,7 @@ class DirectLocalTtsPlayerEngineThreadTest {
             player.speak("chapter text", "episteme-local:1:0:0", 1f, 1f, TextToSpeech.QUEUE_FLUSH)
         }.apply { start() }
         engineWorker.join(5_000)
+        assertEquals(listOf("speak"), calls)
         shadowOf(Looper.getMainLooper()).idle()
 
         assertEquals(
