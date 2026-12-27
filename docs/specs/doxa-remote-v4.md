@@ -4,6 +4,8 @@
 
 ## Upgrade from v3
 
+[Installing the helper on an existing SFTP library](doxa-remote.md#moving-an-existing-sftp-library-to-shell) switches transport in place and leaves the store version unchanged. A populated v3 library can use Shell without approving or performing the v4 migration below.
+
 - [ ] **Preflight and exclude writers.** Support upgrading a healthy v3 library without reimporting books. Require explicit owner approval, a verified backup, sufficient staging space and a consistent inventory. Drain pending writes on enrolled devices. Reconcile incomplete operations and verify the library UUID, schema and clean revision. Fence all writers, including older helpers and direct SFTP sessions, throughout conversion and cutover. A helper lock alone cannot do this. If exclusive access cannot be established, stop before changing the store. Never upgrade on open, rebuild or fallback.
 
 - [ ] **Stage and verify v4 separately.** Keep the v3 source intact. Bind resumable checkpoints to its verified inventory and library UUID. Preserve original bytes and hashes, live generations, deletion fences, metadata overrides, covers and reading history. Establish the initial owner profile and confirm which v3 device histories belong to it. Stop for review on ambiguous ownership. Split positions and event streams by [profile and kind](#personal-files), preserving edit identities, conflicts and deletions. Never revive a deleted generation. Rebuild the catalog from authoritative shared records. Compare membership, hashes, metadata and reading state with v3 before activation.
