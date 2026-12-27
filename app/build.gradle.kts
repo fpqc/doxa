@@ -372,20 +372,9 @@ fun registerOfficeOxideLibrary(abi: String, cargoTriple: String): TaskProvider<S
     // On Windows the target wrappers are cmd scripts. Invoke clang directly so
     // rustc can pass long argument lists without going through cmd.exe.
     val windows = hostNdkPrebuilt() == "windows-x86_64"
-    val linkerName = if (windows) "clang.exe" else abiToNdkClang(abi)
-    val ndkLinker: String? = runCatching {
-        File(
-            resolveNdkDir(),
-            "toolchains/llvm/prebuilt/${hostNdkPrebuilt()}/bin/$linkerName",
-        ).absolutePath
-    }.getOrNull()
-    if (cargo != null && ndkLinker == null) {
-        logger.warn(
-            "office_oxide: no Android NDK found for $abi; cargo will fall back to the host " +
-                "'cc' linker and fail. Install the NDK (sdkmanager \"ndk;$androidNdkVersion\") or set " +
-                "ANDROID_NDK_HOME."
-        )
-    }
+    val ndk = resolveOfficeNdk(abi)
+    val missingLinker = "Missing Android NDK $androidNdkVersion linker for $abi. " +
+        "Install it before running Gradle with sdkmanager \"ndk;$androidNdkVersion\"."
 
     val cargoBuild = tasks.register<Exec>("buildOfficeOxide$label") {
         group = "build"
@@ -408,7 +397,8 @@ fun registerOfficeOxideLibrary(abi: String, cargoTriple: String): TaskProvider<S
             add("--remap-path-prefix=${resolveCargoHome()}/registry=/cargo/registry")
             if (windows) add("-Clink-arg=--target=${abiToNdkClang(abi).removeSuffix("-clang")}")
         }.joinToString("\u001f")
-        inputs.property("cargoTargetLinker", ndkLinker ?: "")
+        inputs.property("androidNdkVersion", androidNdkVersion)
+        inputs.property("cargoTargetLinker", ndk?.second?.absolutePath.orEmpty())
         inputs.property("cargoEncodedRustflags", cargoRustflags)
 
         commandLine(
@@ -422,10 +412,15 @@ fun registerOfficeOxideLibrary(abi: String, cargoTriple: String): TaskProvider<S
             // copies only what gets packaged.
             "--target-dir", "${officeOxideCrateDir.asFile}/target",
         )
-        if (ndkLinker != null) {
+        if (ndk == null) {
+            // Keep IDE sync and non-native tasks usable, but never link with host cc.
+            doFirst { throw GradleException(missingLinker) }
+        } else {
+            val (sourceProperties, linker) = ndk
+            inputs.file(sourceProperties).withPathSensitivity(PathSensitivity.NONE)
             environment(
                 "CARGO_TARGET_${cargoTriple.uppercase().replace('-', '_')}_LINKER",
-                ndkLinker,
+                linker.absolutePath,
             )
         }
         // Cargo compiles every dependency's panic locations into the cdylib as
@@ -465,44 +460,35 @@ fun hostNdkPrebuilt(): String = if (System.getProperty("os.name").startsWith("Ma
     "linux-x86_64"
 }
 
-/**
- * Locates the NDK directory from the standard environment variables, an
- * explicit `ndk.dir`, or the highest side-by-side NDK under the SDK. Called at
- * configuration time, so it must not touch the `android` extension (which AGP
- * finalizes later); the side-by-side heuristic matches AGP's own default NDK
- * selection.
+/** Return the revision file and linker for the NDK pinned by the Android plugin.
+ * Prefer its side-by-side installation. Standalone paths must prove the same revision.
  */
-fun resolveNdkDir(): File {
-    // Deliberately no `android.ndkPath` here: this runs at configuration time,
-    // when AGP has not finalized it, and capturing the extension would break
-    // the configuration cache.
-    listOf("ANDROID_NDK_HOME", "ANDROID_NDK_ROOT", "NDK_HOME", "NDK_ROOT").forEach { key ->
-        System.getenv(key)
-            ?.takeIf { it.isNotBlank() }
-            ?.let { File(it) }
-            ?.takeIf { it.isDirectory }
-            ?.let { return it }
-    }
-    // Explicit ndk.dir wins over side-by-side discovery.
-    localProperties.getProperty("ndk.dir")
-        ?.takeIf { it.isNotBlank() }
-        ?.let { File(it) }
-        ?.takeIf { it.isDirectory }
-        ?.let { return it }
+fun resolveOfficeNdk(abi: String): Pair<File, File>? {
     val sdkDir = localProperties.getProperty("sdk.dir")
-        ?: System.getenv("ANDROID_SDK_ROOT")
         ?: System.getenv("ANDROID_HOME")
+        ?: System.getenv("ANDROID_SDK_ROOT")
         ?: File(System.getProperty("user.home"), "Library/Android/sdk").absolutePath
-    val sideBySide = File(File(sdkDir), "ndk")
-        .listFiles { file -> file.isDirectory }
-        ?.sortedByDescending { it.name }
-        ?.firstOrNull()
-        ?: throw GradleException(
-            "Could not locate the Android NDK (tried " +
-                "ANDROID_NDK_HOME/ANDROID_NDK_ROOT/NDK_HOME/NDK_ROOT, ndk.dir, " +
-                "and $sdkDir/ndk/*)."
-        )
-    return sideBySide
+    val roots = buildList {
+        add(File(sdkDir, "ndk/$androidNdkVersion"))
+        localProperties.getProperty("ndk.dir")?.takeIf(String::isNotBlank)?.let { add(File(it)) }
+        for (key in listOf("ANDROID_NDK_HOME", "ANDROID_NDK_ROOT", "NDK_HOME", "NDK_ROOT")) {
+            System.getenv(key)?.takeIf(String::isNotBlank)?.let { add(File(it)) }
+        }
+    }
+    val host = hostNdkPrebuilt()
+    val name = if (host == "windows-x86_64") "clang.exe" else abiToNdkClang(abi)
+    for (root in roots.distinct()) {
+        val source = File(root, "source.properties")
+        val linker = File(root, "toolchains/llvm/prebuilt/$host/bin/$name")
+        if (!source.isFile || !linker.isFile || !linker.canExecute()) continue
+        val revision = runCatching {
+            val metadata = Properties()
+            source.inputStream().use { metadata.load(it) }
+            metadata.getProperty("Pkg.Revision")?.trim()
+        }.getOrNull()
+        if (revision == androidNdkVersion) return source to linker
+    }
+    return null
 }
 
 android {
