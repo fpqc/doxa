@@ -11,15 +11,16 @@ import androidx.compose.ui.test.isDisplayed
 import androidx.compose.ui.test.junit4.ComposeTestRule
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performTextInput
+import androidx.compose.ui.test.performTextReplacement
 import androidx.compose.ui.test.performTouchInput
 import androidx.compose.ui.unit.dp
 import androidx.test.platform.app.InstrumentationRegistry
 
 /** Exercise the sheet's own window. A focused field can still be hidden behind the IME. */
-internal fun ComposeTestRule.editAnnotation(draft: String, action: String) {
+internal fun ComposeTestRule.editAnnotation(draft: String, action: String, replace: Boolean = false) {
     val field = onNode(hasSetTextAction())
     field.performTouchInput { click() }
-    field.performTextInput(draft)
+    if (replace) field.performTextReplacement(draft) else field.performTextInput(draft)
     if (Build.VERSION.SDK_INT < 30) return
 
     val config = InstrumentationRegistry.getInstrumentation().targetContext.resources.configuration

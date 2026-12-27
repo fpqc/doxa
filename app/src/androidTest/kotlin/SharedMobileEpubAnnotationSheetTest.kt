@@ -1,6 +1,7 @@
 package io.github.fpqc.doxa
 
 import androidx.compose.material3.MaterialTheme
+import androidx.compose.runtime.mutableStateOf
 import androidx.compose.ui.graphics.toArgb
 import androidx.compose.ui.test.assertIsDisplayed
 import androidx.compose.ui.test.hasScrollAction
@@ -94,6 +95,46 @@ class SharedMobileEpubAnnotationSheetTest {
             assertThat(savedNote).isEqualTo("A note")
             assertThat(deleted).isTrue()
         }
+    }
+
+    @Test
+    fun reopenedNoteKeepsItsEditorAboveTheKeyboard() {
+        val visible = mutableStateOf(true)
+        val saved = AtomicReference<String?>(null)
+        composeTestRule.setContent {
+            MaterialTheme {
+                if (visible.value) {
+                    SharedMobileEpubAnnotationSheet(
+                        highlight = highlight.copy(note = saved.get()),
+                        palette = ReaderHighlightPalette(),
+                        effectiveBg = MaterialTheme.colorScheme.surface,
+                        effectiveText = MaterialTheme.colorScheme.onSurface,
+                        labels = labels(),
+                        onColorChange = {},
+                        onStyleChange = {},
+                        onCopy = {},
+                        onDictionary = {},
+                        onTranslate = {},
+                        onSearch = {},
+                        onDismiss = { visible.value = false },
+                        onSave = { saved.set(it) },
+                        onDelete = {},
+                    )
+                }
+            }
+        }
+
+        composeTestRule.editAnnotation("Saved", "Save Note")
+        composeTestRule.onNodeWithText("Save Note").performClick()
+        composeTestRule.onNodeWithText("Saved").assertDoesNotExist()
+        composeTestRule.runOnIdle {
+            assertThat(saved.get()).isEqualTo("Saved")
+            visible.value = true
+        }
+        composeTestRule.onNodeWithText("Saved").assertIsDisplayed()
+        composeTestRule.editAnnotation("Edited", "Save Note", replace = true)
+        composeTestRule.onNodeWithText("Save Note").performClick()
+        composeTestRule.runOnIdle { assertThat(saved.get()).isEqualTo("Edited") }
     }
 
     @Test
