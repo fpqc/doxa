@@ -1,6 +1,7 @@
 package io.github.fpqc.doxa.tts
 
 import android.content.Context
+import java.util.Locale
 import android.os.Bundle
 import io.github.fpqc.doxa.shared.tts.createTextToSpeechOrNull
 import android.speech.tts.TextToSpeech
@@ -294,15 +295,31 @@ internal fun deviceVoiceVariant(id: String, features: Set<String>): String {
 internal fun deviceVoiceLabel(locale: String, variant: String, connection: String): String =
     listOf(variant, locale, connection).filter { it.isNotBlank() }.distinct().joinToString(" · ")
 
+// Some engines supply a bare country identifier in the language slot.
+// Correct only the display labels. Voice IDs and synthesis locales stay untouched.
+internal fun deviceVoiceDisplayLocale(locale: Locale?, ui: Locale): Locale? {
+    if (locale == null || locale.language.isBlank() || locale.language == "und") return null
+    if (locale.country.isEmpty() && locale.script.isEmpty() && locale.variant.isEmpty()) {
+        when (locale.language) {
+            "usa" -> return Locale.US
+            "chn" -> return Locale.CHINA
+        }
+    }
+    val language = locale.getDisplayLanguage(ui)
+    return locale.takeUnless { language.isBlank() || language.equals(locale.language, ignoreCase = true) }
+}
+
 private fun TextToSpeech.selectableVoices(appContext: Context): List<SharedMobileEpubVoice> {
     val offered = voices.orEmpty().filter {
         (!BuildConfig.IS_OFFLINE || !it.isNetworkConnectionRequired) && it.name != SERVER_DEFAULT_ALIAS
     }
     val variants = offered.associateWith { deviceVoiceVariant(it.name, it.features.orEmpty()) }
     val counts = variants.values.groupingBy { it }.eachCount()
+    val ui = appContext.resources.configuration.locales[0]
+    val unknown = appContext.getString(R.string.unknown)
     return offered.map { voice ->
-        val locale = voice.locale
-        val displayName = locale?.displayName?.takeIf { it.isNotBlank() } ?: voice.name
+        val locale = deviceVoiceDisplayLocale(voice.locale, ui)
+        val displayName = locale?.getDisplayName(ui) ?: unknown
         val features = voice.features.orEmpty()
         val variant = variants.getValue(voice)
         val title = when {
@@ -319,8 +336,8 @@ private fun TextToSpeech.selectableVoices(appContext: Context): List<SharedMobil
         SharedMobileEpubVoice(
             identifier = voice.name,
             name = deviceVoiceLabel(displayName, title, connection),
-            language = locale?.displayLanguage?.takeIf { it.isNotBlank() } ?: displayName,
-            languageTag = locale?.toLanguageTag().orEmpty(),
+            language = locale?.getDisplayLanguage(ui) ?: unknown,
+            languageTag = voice.locale?.toLanguageTag().orEmpty(),
             quality = sharedMobileEpubVoiceQualityForAndroidQuality(voice.quality),
         )
     }.sortedForTtsDisplay()

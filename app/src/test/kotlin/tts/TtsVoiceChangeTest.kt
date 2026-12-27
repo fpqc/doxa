@@ -2,8 +2,20 @@ package io.github.fpqc.doxa.tts
 
 import org.junit.Assert.*
 import org.junit.Test
+import java.util.Locale
 
 class TtsVoiceChangeTest {
+    @Test fun voiceLanguageLabelsHandleVendorCodesAndPreserveRealLocales() {
+        fun label(tag: String) = deviceVoiceDisplayLocale(Locale.forLanguageTag(tag), Locale.ENGLISH)
+        assertEquals(Locale.US, label("usa"))
+        assertEquals(Locale.CHINA, label("chn"))
+        assertEquals(Locale.forLanguageTag("zh-Hant-TW"), label("zh-Hant-TW"))
+        assertEquals(Locale.CANADA_FRENCH, label("fr-CA"))
+        assertNull(label("qzz"))
+        assertNull(label("und"))
+        assertNull(deviceVoiceDisplayLocale(null, Locale.ENGLISH))
+    }
+
     @Test fun sameLocaleCanOfferDifferentNarratorsAndConnections() {
         val voices = listOf("alice-local", "bob-local", "alice-network").map {
             deviceVoiceLabel("English", deviceVoiceVariant(it, emptySet()), if (it.endsWith("local")) "On device" else "Requires internet")
