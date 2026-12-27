@@ -2305,4 +2305,6 @@
     <string name="tts_engine_output_error">De spraakengine kon geen geluid afspelen. Controleer de audio-uitvoer en probeer het opnieuw.</string>
     <string name="tts_engine_invalid_request">De spraakengine heeft dit fragment geweigerd. Probeer een andere stem of kortere fragmenten.</string>
     <string name="tts_engine_failed">Fout in de spraakengine (code %1$d). Probeer het opnieuw of kies een andere stem.</string>
+
+    <string name="language_hebrew">עברית (Hebreeuws)</string>
 </resources>

@@ -2303,4 +2303,6 @@
     <string name="tts_engine_output_error">स्पीच इंजन ऑडियो नहीं चला सका। ऑडियो आउटपुट जाँचकर फिर कोशिश करें।</string>
     <string name="tts_engine_invalid_request">स्पीच इंजन ने यह अंश अस्वीकार कर दिया। दूसरी आवाज़ चुनें या छोटे अंश आज़माएँ।</string>
     <string name="tts_engine_failed">स्पीच इंजन में गड़बड़ी हुई (कोड %1$d)। फिर कोशिश करें या दूसरी आवाज़ चुनें।</string>
+
+    <string name="language_hebrew">עברית (हिब्रू)</string>
 </resources>

@@ -2304,4 +2304,6 @@
     <string name="tts_engine_output_error">Il motore vocale non ha potuto riprodurre l’audio. Controlla l’uscita audio e riprova.</string>
     <string name="tts_engine_invalid_request">Il motore vocale ha rifiutato questo brano. Prova un’altra voce o brani più brevi.</string>
     <string name="tts_engine_failed">Errore del motore vocale (codice %1$d). Riprova o scegli un’altra voce.</string>
+
+    <string name="language_hebrew">עברית (Ebraico)</string>
 </resources>

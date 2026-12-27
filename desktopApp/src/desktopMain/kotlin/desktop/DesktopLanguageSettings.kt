@@ -42,6 +42,7 @@ internal val DesktopLanguageOptions = listOf(
     DesktopLanguageOption(null, "language_system_default", "System default"),
     DesktopLanguageOption("en", "language_english_default", "English (Default)"),
     DesktopLanguageOption("ar", "language_arabic", "Arabic"),
+    DesktopLanguageOption("he", "language_hebrew", "Hebrew"),
     DesktopLanguageOption("de", "language_german", "German"),
     DesktopLanguageOption("tr", "language_turkish", "Turkish"),
     DesktopLanguageOption("fr", "language_french", "French"),

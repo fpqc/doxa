@@ -2307,4 +2307,6 @@
     <string name="tts_engine_output_error">Die Sprachausgabe konnte keinen Ton wiedergeben. Prüfe die Audioausgabe und versuche es erneut.</string>
     <string name="tts_engine_invalid_request">Die Sprachausgabe hat diese Passage abgelehnt. Versuche es mit einer anderen Stimme oder kürzeren Abschnitten.</string>
     <string name="tts_engine_failed">Fehler der Sprachausgabe (Code %1$d). Versuche es erneut oder wähle eine andere Stimme.</string>
+
+    <string name="language_hebrew">עברית (Hebräisch)</string>
 </resources>

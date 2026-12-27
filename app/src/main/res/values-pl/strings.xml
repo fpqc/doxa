@@ -2305,4 +2305,6 @@
     <string name="tts_engine_output_error">Syntezator mowy nie mógł odtworzyć dźwięku. Sprawdź wyjście audio i spróbuj ponownie.</string>
     <string name="tts_engine_invalid_request">Syntezator mowy odrzucił ten fragment. Wypróbuj inny głos lub krótsze fragmenty.</string>
     <string name="tts_engine_failed">Błąd syntezatora mowy (kod %1$d). Spróbuj ponownie lub wybierz inny głos.</string>
+
+    <string name="language_hebrew">עברית (Hebrajski)</string>
 </resources>

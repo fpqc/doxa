@@ -294,4 +294,6 @@
     <string name="tts_engine_output_error">സംഭാഷണ എൻജിന് ഓഡിയോ പ്ലേ ചെയ്യാനായില്ല. ഓഡിയോ ഔട്ട്‌പുട്ട് പരിശോധിച്ച് വീണ്ടും ശ്രമിക്കുക.</string>
     <string name="tts_engine_invalid_request">സംഭാഷണ എൻജിൻ ഈ ഭാഗം സ്വീകരിച്ചില്ല. മറ്റൊരു ശബ്ദമോ ചെറിയ ഭാഗങ്ങളോ പരീക്ഷിക്കുക.</string>
     <string name="tts_engine_failed">സംഭാഷണ എൻജിനിൽ പിശകുണ്ടായി (കോഡ് %1$d). വീണ്ടും ശ്രമിക്കുക അല്ലെങ്കിൽ മറ്റൊരു ശബ്ദം തിരഞ്ഞെടുക്കുക.</string>
+
+    <string name="language_hebrew">עברית (ഹീബ്രു)</string>
 </resources>

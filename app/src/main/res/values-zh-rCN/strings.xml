@@ -2303,4 +2303,6 @@
     <string name="tts_engine_output_error">语音引擎无法播放音频。请检查音频输出后重试。</string>
     <string name="tts_engine_invalid_request">语音引擎拒绝了这段文本。请更换语音或缩短文本。</string>
     <string name="tts_engine_failed">语音引擎出错（代码 %1$d）。请重试或选择其他语音。</string>
+
+    <string name="language_hebrew">עברית (希伯来语)</string>
 </resources>

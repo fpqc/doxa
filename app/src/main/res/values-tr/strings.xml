@@ -2306,4 +2306,6 @@
     <string name="tts_engine_output_error">Konuşma motoru sesi çalamadı. Ses çıkışını kontrol edip tekrar deneyin.</string>
     <string name="tts_engine_invalid_request">Konuşma motoru bu metni reddetti. Başka bir ses veya daha kısa metinler deneyin.</string>
     <string name="tts_engine_failed">Konuşma motoru hata verdi (kod %1$d). Tekrar deneyin veya başka bir ses seçin.</string>
+
+    <string name="language_hebrew">עברית (İbranice)</string>
 </resources>

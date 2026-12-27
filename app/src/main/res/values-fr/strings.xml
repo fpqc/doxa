@@ -2299,4 +2299,6 @@
     <string name="tts_engine_output_error">Le moteur vocal n’a pas pu lire le son. Vérifiez la sortie audio et réessayez.</string>
     <string name="tts_engine_invalid_request">Le moteur vocal a refusé ce passage. Essayez une autre voix ou des passages plus courts.</string>
     <string name="tts_engine_failed">Échec du moteur vocal (code %1$d). Réessayez ou choisissez une autre voix.</string>
+
+    <string name="language_hebrew">עברית (Hébreu)</string>
 </resources>

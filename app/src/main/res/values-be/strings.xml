@@ -2306,4 +2306,6 @@
     <string name="tts_engine_output_error">Сінтэзатар маўлення не змог прайграць гук. Праверце прыладу вываду гуку і паўтарыце спробу.</string>
     <string name="tts_engine_invalid_request">Сінтэзатар маўлення адхіліў гэты ўрывак. Паспрабуйце іншы голас або карацейшыя ўрыўкі.</string>
     <string name="tts_engine_failed">Збой сінтэзатара маўлення (код %1$d). Паўтарыце спробу або выберыце іншы голас.</string>
+
+    <string name="language_hebrew">עברית (Іўрыт)</string>
 </resources>

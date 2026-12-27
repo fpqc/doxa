@@ -9,6 +9,16 @@ import java.util.Locale
 
 class DesktopStringResourcesTest {
     @Test
+    fun hebrewUsesTheAndroidResourceFolderForBothLanguageCodes() {
+        for (tag in listOf("he", "iw")) {
+            assertEquals("he", selectedDesktopLanguageOption(tag).languageTag)
+            val locale = desktopLocaleForLanguageTag(tag)
+            assertEquals(listOf("desktop-android-res/values-iw/strings.xml"), desktopAndroidStringResourcePaths(locale))
+            assertEquals(listOf("desktop-android-res/values-iw/plurals.xml"), desktopAndroidPluralResourcePaths(locale))
+        }
+    }
+
+    @Test
     fun buildsAndroidResourcePathsForRegionalLocale() {
         val paths = desktopAndroidStringResourcePaths(Locale("pt", "BR"))
 

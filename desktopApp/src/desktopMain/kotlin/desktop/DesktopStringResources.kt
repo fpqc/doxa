@@ -207,7 +207,11 @@ private fun secureAndroidXmlDocumentBuilderFactory(): DocumentBuilderFactory {
 
 private fun androidValuesFolderFor(language: String, country: String?): String {
     val normalizedLanguage = language.lowercase(Locale.ROOT)
-    val resourceLanguage = if (normalizedLanguage == "id") "in" else normalizedLanguage
+    val resourceLanguage = when (normalizedLanguage) {
+        "id" -> "in"
+        "he" -> "iw"
+        else -> normalizedLanguage
+    }
     return if (country.isNullOrBlank()) {
         if (resourceLanguage == "en") "values" else "values-$resourceLanguage"
     } else {
@@ -229,6 +233,7 @@ internal fun normalizeDesktopLanguageTag(languageTag: String?): String? {
     val locale = Locale.forLanguageTag(canonicalInput).takeUnless { it.language.isBlank() } ?: return null
     val language = when (locale.language) {
         "in" -> "id"
+        "iw" -> "he"
         else -> locale.language
     }
     val country = locale.country.takeIf { it.isNotBlank() }

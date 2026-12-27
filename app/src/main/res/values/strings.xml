@@ -3164,4 +3164,6 @@
     <string name="tts_engine_output_error">The speech engine could not play audio. Check the audio output and try again.</string>
     <string name="tts_engine_invalid_request">The speech engine rejected this passage. Try another voice or shorter passages.</string>
     <string name="tts_engine_failed">The speech engine failed (code %1$d). Try again or select another voice.</string>
+
+    <string name="language_hebrew">עברית (Hebrew)</string>
 </resources>

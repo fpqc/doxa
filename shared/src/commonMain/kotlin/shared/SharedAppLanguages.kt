@@ -27,6 +27,7 @@ val sharedAppLanguageOptions: List<SharedAppLanguageOption> = listOf(
     ),
     SharedAppLanguageOption("en", "language_english", "English", listOf("english")),
     SharedAppLanguageOption("ar", "language_arabic", "Arabic", listOf("arabic", "arabi")),
+    SharedAppLanguageOption("he", "language_hebrew", "Hebrew", listOf("עברית", "ivrit", "hebrew", "iw")),
     SharedAppLanguageOption("de", "language_german", "German", listOf("german", "deutsch")),
     SharedAppLanguageOption("nl", "language_dutch", "Dutch", listOf("dutch", "nederlands", "holland", "netherlands")),
     SharedAppLanguageOption("tr", "language_turkish", "Turkish", listOf("turkish", "turkce", "turkçe")),
@@ -78,7 +79,7 @@ val sharedAppLanguageOptions: List<SharedAppLanguageOption> = listOf(
 )
 
 fun sharedAppLanguageOption(tag: String?): SharedAppLanguageOption =
-    sharedAppLanguageOptions.firstOrNull { it.tag == tag } ?: sharedAppLanguageOptions.first()
+    sharedAppLanguageOptions.firstOrNull { it.tag == (if (tag == "iw") "he" else tag) } ?: sharedAppLanguageOptions.first()
 
 fun sharedAppLanguageSearchAliases(tag: String?): List<String> = sharedAppLanguageOption(tag).searchAliases
 data class SharedAppLanguage(

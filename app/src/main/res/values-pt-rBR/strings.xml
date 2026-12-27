@@ -2303,4 +2303,6 @@
     <string name="tts_engine_output_error">O mecanismo de voz não conseguiu reproduzir o áudio. Confira a saída de áudio e tente de novo.</string>
     <string name="tts_engine_invalid_request">O mecanismo de voz recusou este trecho. Tente outra voz ou trechos mais curtos.</string>
     <string name="tts_engine_failed">Falha no mecanismo de voz (código %1$d). Tente de novo ou escolha outra voz.</string>
+
+    <string name="language_hebrew">עברית (Hebraico)</string>
 </resources>

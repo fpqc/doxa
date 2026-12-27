@@ -2304,4 +2304,6 @@
     <string name="tts_engine_output_error">Công cụ đọc không thể phát âm thanh. Kiểm tra đầu ra âm thanh rồi thử lại.</string>
     <string name="tts_engine_invalid_request">Công cụ đọc từ chối đoạn này. Hãy thử giọng khác hoặc đoạn ngắn hơn.</string>
     <string name="tts_engine_failed">Công cụ đọc gặp lỗi (mã %1$d). Hãy thử lại hoặc chọn giọng khác.</string>
+
+    <string name="language_hebrew">עברית (Tiếng Do Thái)</string>
 </resources>

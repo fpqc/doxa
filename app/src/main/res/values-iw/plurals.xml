@@ -1,0 +1,167 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <plurals name="book_count">
+        <item quantity="one">ספר %1$d</item>
+        <item quantity="other">%1$d ספרים</item>
+    </plurals>
+    <plurals name="book_word">
+        <item quantity="one">ספר</item>
+        <item quantity="other">ספרים</item>
+    </plurals>
+    <plurals name="shelf_count">
+        <item quantity="one">מדף %1$d</item>
+        <item quantity="other">%1$d מדפים</item>
+    </plurals>
+    <plurals name="search_results_count">
+        <item quantity="one">נמצאה תוצאה %1$d</item>
+        <item quantity="other">נמצאו %1$d תוצאות</item>
+    </plurals>
+    <plurals name="search_matches_count">
+        <item quantity="one">נמצאה התאמה %1$d</item>
+        <item quantity="other">נמצאו %1$d התאמות</item>
+    </plurals>
+    <plurals name="dialog_delete_permanently">
+        <item quantity="one">מחיקת קובץ לצמיתות</item>
+        <item quantity="other">מחיקת קבצים לצמיתות</item>
+    </plurals>
+    <plurals name="dialog_permanently_delete_desc">
+        <item quantity="one">למחוק מהמכשיר לצמיתות את הקובץ שנבחר (%1$d)? לא ניתן לבטל פעולה זו.</item>
+        <item quantity="other">למחוק מהמכשיר לצמיתות את %1$d הקבצים שנבחרו? לא ניתן לבטל פעולה זו.</item>
+    </plurals>
+    <plurals name="dialog_remove_recents_desc">
+        <item quantity="one">להסיר את הקובץ שנבחר (%1$d) מרשימת הקבצים האחרונים? הוא יופיע שוב לאחר פתיחתו מהספרייה.</item>
+        <item quantity="other">להסיר את %1$d הקבצים שנבחרו מרשימת הקבצים האחרונים? הם יופיעו שוב לאחר פתיחתם מהספרייה.</item>
+    </plurals>
+    <plurals name="dialog_remove_from_shelf_desc">
+        <item quantity="one">להסיר ספר %1$d מהמדף ״%2$s״? הספר יישאר בספרייה ויופיע תחת ״ללא מדף״.</item>
+        <item quantity="other">להסיר %1$d ספרים מהמדף ״%2$s״? הספרים יישארו בספרייה ויופיעו תחת ״ללא מדף״.</item>
+    </plurals>
+    <plurals name="banner_books_removed_library">
+        <item quantity="one">ספר %1$d הוסר מהספרייה.</item>
+        <item quantity="other">%1$d ספרים הוסרו מהספרייה.</item>
+    </plurals>
+    <plurals name="banner_importing_books_count">
+        <item quantity="one">ייבוא ספר %1$d… הוא יופיע בקרוב בספרייה.</item>
+        <item quantity="other">ייבוא %1$d ספרים… הם יופיעו בקרוב בספרייה.</item>
+    </plurals>
+    <plurals name="banner_books_imported_library_tab">
+        <item quantity="one">יובא ספר %1$d. אפשר למצוא אותו בלשונית הספרייה.</item>
+        <item quantity="other">יובאו %1$d ספרים. אפשר למצוא אותם בלשונית הספרייה.</item>
+    </plurals>
+    <plurals name="banner_books_added_to_shelf">
+        <item quantity="one">ספר %1$d נוסף למדף.</item>
+        <item quantity="other">%1$d ספרים נוספו למדף.</item>
+    </plurals>
+    <plurals name="banner_books_tagged_with_tag">
+        <item quantity="one">ספר %1$d תויג בתגית ״%2$s״.</item>
+        <item quantity="other">%1$d ספרים תויגו בתגית ״%2$s״.</item>
+    </plurals>
+    <plurals name="banner_folder_removed_with_book_count">
+        <item quantity="one">התיקייה ״%1$s״ וספר %2$d הוסרו מהיישום.</item>
+        <item quantity="other">התיקייה ״%1$s״ ו־%2$d ספרים הוסרו מהיישום.</item>
+    </plurals>
+    <plurals name="folder_count">
+        <item quantity="one">תיקייה %1$d</item>
+        <item quantity="other">%1$d תיקיות</item>
+    </plurals>
+    <plurals name="file_count">
+        <item quantity="one">קובץ %1$d</item>
+        <item quantity="other">%1$d קבצים</item>
+    </plurals>
+    <plurals name="desktop_drop_import_file_count">
+        <item quantity="one">שחרור לייבוא קובץ %1$d</item>
+        <item quantity="other">שחרור לייבוא %1$d קבצים</item>
+    </plurals>
+    <plurals name="desktop_unsupported_import_file_count">
+        <item quantity="one">המערכת תדלג על קובץ %1$d שאינו נתמך.</item>
+        <item quantity="other">המערכת תדלג על %1$d קבצים שאינם נתמכים.</item>
+    </plurals>
+    <plurals name="desktop_importing_file_count">
+        <item quantity="one">ייבוא קובץ %1$d…</item>
+        <item quantity="other">ייבוא %1$d קבצים…</item>
+    </plurals>
+    <plurals name="desktop_imported_file_count">
+        <item quantity="one">יובא קובץ %1$d.</item>
+        <item quantity="other">יובאו %1$d קבצים.</item>
+    </plurals>
+    <plurals name="desktop_imported_file_count_reader_support_later">
+        <item quantity="one">יובא קובץ %1$d. תמיכה בקריאה תתווסף בהמשך.</item>
+        <item quantity="other">יובאו %1$d קבצים. תמיכה בקריאה תתווסף בהמשך.</item>
+    </plurals>
+    <plurals name="desktop_import_failed_file_count">
+        <item quantity="one">לא ניתן לייבא קובץ %1$d.</item>
+        <item quantity="other">לא ניתן לייבא %1$d קבצים.</item>
+    </plurals>
+    <plurals name="desktop_skipped_file_count">
+        <item quantity="one">המערכת דילגה על קובץ %1$d.</item>
+        <item quantity="other">המערכת דילגה על %1$d קבצים.</item>
+    </plurals>
+    <plurals name="desktop_remove_folder_desc_with_book_count">
+        <item quantity="one">להסיר מהיישום את ״%1$s״ ואת הספר שבה (%2$d)? הקבצים בכונן לא יימחקו.</item>
+        <item quantity="other">להסיר מהיישום את ״%1$s״ ואת %2$d הספרים שבה? הקבצים בכונן לא יימחקו.</item>
+    </plurals>
+    <plurals name="desktop_folder_sync_failed_folder_count">
+        <item quantity="one">הסנכרון נכשל עבור תיקייה %1$d.</item>
+        <item quantity="other">הסנכרון נכשל עבור %1$d תיקיות.</item>
+    </plurals>
+    <plurals name="desktop_folder_sync_skipped_folder_count">
+        <item quantity="one">סנכרון התיקיות הסתיים בדילוג על תיקייה %1$d.</item>
+        <item quantity="other">סנכרון התיקיות הסתיים בדילוג על %1$d תיקיות.</item>
+    </plurals>
+    <plurals name="desktop_opds_removed_stream_book_count">
+        <item quantity="one">ספר %1$d בהזרמה דרך OPDS הוסר מהקטלוג הזה.</item>
+        <item quantity="other">%1$d ספרים בהזרמה דרך OPDS הוסרו מהקטלוג הזה.</item>
+    </plurals>
+    <plurals name="tag_count">
+        <item quantity="one">תגית %1$d</item>
+        <item quantity="other">%1$d תגיות</item>
+    </plurals>
+    <plurals name="desktop_library_tab_books_count">
+        <item quantity="one">כל הספרים %1$d</item>
+        <item quantity="other">כל הספרים %1$d</item>
+    </plurals>
+    <plurals name="desktop_library_tab_shelves_count">
+        <item quantity="one">מדפים %1$d</item>
+        <item quantity="other">מדפים %1$d</item>
+    </plurals>
+    <plurals name="desktop_library_tab_tags_count">
+        <item quantity="one">תגיות %1$d</item>
+        <item quantity="other">תגיות %1$d</item>
+    </plurals>
+    <plurals name="desktop_library_tab_folders_count">
+        <item quantity="one">תיקיות %1$d</item>
+        <item quantity="other">תיקיות %1$d</item>
+    </plurals>
+    <plurals name="tts_cache_chunk_count_parenthetical">
+        <item quantity="one">(מקטע %1$d)</item>
+        <item quantity="other">(%1$d מקטעים)</item>
+    </plurals>
+    <plurals name="listen_item_count">
+        <item quantity="one">פריט %1$d</item>
+        <item quantity="other">%1$d פריטים</item>
+    </plurals>
+    <plurals name="unified_library_search_results">
+        <item quantity="one">תוצאה %1$d</item>
+        <item quantity="other">%1$d תוצאות</item>
+    </plurals>
+    <plurals name="library_delete_selected_books">
+        <item quantity="one">למחוק לצמיתות את הספר שנבחר (%1$d)?</item>
+        <item quantity="other">למחוק לצמיתות את %1$d הספרים שנבחרו?</item>
+    </plurals>
+    <plurals name="library_content_search_match_count">
+        <item quantity="one">%1$d התאמה</item>
+        <item quantity="other">%1$d התאמות</item>
+    </plurals>
+    <plurals name="listen_audiobooks_imported">
+        <item quantity="one">ספר שמע %1$d נוסף להאזנה</item>
+        <item quantity="other">%1$d ספרי שמע נוספו להאזנה</item>
+    </plurals>
+    <plurals name="listen_audiobooks_imported_partial">
+        <item quantity="one">ספר שמע %1$d נוסף להאזנה, מספר הכישלונות %2$d</item>
+        <item quantity="other">%1$d ספרי שמע נוספו להאזנה, מספר הכישלונות %2$d</item>
+    </plurals>
+    <plurals name="epub_query_ordinal">
+        <item quantity="one">התאמה %1$d מתוך %2$d</item>
+        <item quantity="other">התאמה %1$d מתוך %2$d</item>
+    </plurals>
+</resources>

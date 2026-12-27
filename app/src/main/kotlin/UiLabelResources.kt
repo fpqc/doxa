@@ -21,6 +21,7 @@ private val sharedLanguageLabelResources: Map<String, Int> = mapOf(
     "language_system_default" to R.string.language_system_default,
     "language_english" to R.string.language_english,
     "language_arabic" to R.string.language_arabic,
+    "language_hebrew" to R.string.language_hebrew,
     "language_german" to R.string.language_german,
     "language_dutch" to R.string.language_dutch,
     "language_turkish" to R.string.language_turkish,

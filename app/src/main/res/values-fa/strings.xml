@@ -408,4 +408,6 @@
     <string name="tts_engine_output_error">موتور گفتار نتوانست صدا را پخش کند. خروجی صدا را بررسی کنید و دوباره تلاش کنید.</string>
     <string name="tts_engine_invalid_request">موتور گفتار این بخش را نپذیرفت. صدای دیگری یا بخش‌های کوتاه‌تر را امتحان کنید.</string>
     <string name="tts_engine_failed">موتور گفتار با خطا مواجه شد (کد %1$d). دوباره تلاش کنید یا صدای دیگری انتخاب کنید.</string>
+
+    <string name="language_hebrew">עברית (عبری)</string>
 </resources>

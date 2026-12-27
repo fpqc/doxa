@@ -63,6 +63,7 @@ private fun normalizeIosLanguageTag(tag: String): String? {
     val supported = sharedAppLanguages.mapNotNullTo(mutableSetOf()) { it.tag }
     return when {
         normalized.equals("pt-BR", ignoreCase = true) -> "pt-BR"
+        normalized.substringBefore('-').equals("iw", ignoreCase = true) -> "he"
         normalized.startsWith("zh", ignoreCase = true) -> "zh-CN"
         else -> normalized.substringBefore('-').let { language ->
             supported.firstOrNull { it.equals(language, ignoreCase = true) }

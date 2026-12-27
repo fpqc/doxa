@@ -2306,4 +2306,6 @@
     <string name="tts_engine_output_error">Синтезатор мовлення не зміг відтворити звук. Перевірте пристрій виведення звуку та повторіть спробу.</string>
     <string name="tts_engine_invalid_request">Синтезатор мовлення відхилив цей уривок. Спробуйте інший голос або коротші уривки.</string>
     <string name="tts_engine_failed">Збій синтезатора мовлення (код %1$d). Повторіть спробу або виберіть інший голос.</string>
+
+    <string name="language_hebrew">עברית (Іврит)</string>
 </resources>

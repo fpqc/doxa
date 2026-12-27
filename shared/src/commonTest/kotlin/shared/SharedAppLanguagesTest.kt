@@ -16,7 +16,7 @@ class SharedAppLanguagesTest {
     fun `language order matches the Android locale configuration`() {
         assertEquals(
             listOf(
-                "en", "ar", "de", "nl", "tr", "fr", "ru", "uk", "be", "es", "pt-BR", "it", "pl",
+                "en", "ar", "he", "de", "nl", "tr", "fr", "ru", "uk", "be", "es", "pt-BR", "it", "pl",
                 "id", "vi", "ja", "ko", "hi", "zh-CN", "et"
             ),
             sharedAppLanguages.mapNotNull { it.tag }
@@ -35,6 +35,11 @@ class SharedAppLanguagesTest {
 
     @Test
     fun `search matches labels tags and aliases`() {
+        val hebrew = sharedAppLanguageOption("he")
+        assertEquals("language_hebrew", hebrew.labelKey)
+        assertEquals(hebrew, sharedAppLanguageOption("iw"))
+        assertTrue(match(hebrew, label = "Hebrew", query = "עברית"))
+        assertTrue(match(hebrew, label = "עברית", query = "ivrit"))
         val chinese = sharedAppLanguageOption("zh-CN")
 
         assertTrue(match(chinese, label = "简体中文（简体中文）", query = "zh cn"))

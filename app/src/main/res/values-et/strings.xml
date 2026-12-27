@@ -2308,4 +2308,6 @@
     <string name="tts_engine_output_error">Kõnesüntesaator ei saanud heli esitada. Kontrolli heliväljundit ja proovi uuesti.</string>
     <string name="tts_engine_invalid_request">Kõnesüntesaator lükkas selle lõigu tagasi. Proovi teist häält või lühemaid lõike.</string>
     <string name="tts_engine_failed">Kõnesüntesaatori tõrge (kood %1$d). Proovi uuesti või vali teine hääl.</string>
+
+    <string name="language_hebrew">עברית (Heebrea)</string>
 </resources>

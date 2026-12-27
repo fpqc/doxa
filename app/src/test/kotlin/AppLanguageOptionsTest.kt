@@ -15,7 +15,7 @@ class AppLanguageOptionsTest {
     fun `supported app languages expose configured locale order`() {
         assertEquals(
             listOf(
-                "en", "ar", "de", "nl", "tr", "fr", "ru", "uk", "be", "es", "pt-BR", "it", "pl",
+                "en", "ar", "he", "de", "nl", "tr", "fr", "ru", "uk", "be", "es", "pt-BR", "it", "pl",
                 "id", "vi", "ja", "ko", "hi", "zh-CN", "et"
             ),
             supportedAppLanguageOptions.mapNotNull { it.tag }
@@ -84,7 +84,7 @@ class AppLanguageOptionsTest {
         assertEquals(
             sharedAppLanguageOptions.map { it.labelKey },
             listOf(
-                "language_system_default", "language_english", "language_arabic", "language_german",
+                "language_system_default", "language_english", "language_arabic", "language_hebrew", "language_german",
                 "language_dutch", "language_turkish", "language_french", "language_russian",
                 "language_ukrainian", "language_belarusian", "language_spanish",
                 "language_portuguese_brazilian", "language_italian", "language_polish",

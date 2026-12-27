@@ -2305,4 +2305,6 @@ Pengguna Pro mendapat 10 ringkasan gratis per hari.</string>
     <string name="tts_engine_output_error">Mesin suara tidak dapat memutar audio. Periksa keluaran audio lalu coba lagi.</string>
     <string name="tts_engine_invalid_request">Mesin suara menolak bagian ini. Coba suara lain atau bagian yang lebih pendek.</string>
     <string name="tts_engine_failed">Mesin suara gagal (kode %1$d). Coba lagi atau pilih suara lain.</string>
+
+    <string name="language_hebrew">עברית (Ibrani)</string>
 </resources>

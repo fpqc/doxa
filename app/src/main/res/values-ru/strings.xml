@@ -2686,4 +2686,6 @@
     <string name="tts_engine_output_error">Синтезатор речи не смог воспроизвести звук. Проверьте устройство вывода звука и повторите попытку.</string>
     <string name="tts_engine_invalid_request">Синтезатор речи отклонил этот фрагмент. Попробуйте другой голос или более короткие фрагменты.</string>
     <string name="tts_engine_failed">Сбой синтезатора речи (код %1$d). Повторите попытку или выберите другой голос.</string>
+
+    <string name="language_hebrew">עברית (Иврит)</string>
 </resources>

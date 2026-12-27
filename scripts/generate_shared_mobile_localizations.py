@@ -40,6 +40,7 @@ FOLDER_TO_TAG = {
     "values-et": "et",
     "values-fr": "fr",
     "values-hi": "hi",
+    "values-iw": "he",
     "values-in": "id",
     "values-it": "it",
     "values-ja": "ja",

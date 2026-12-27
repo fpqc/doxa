@@ -2373,4 +2373,6 @@
     <string name="tts_engine_output_error">تعذّر على محرّك النطق تشغيل الصوت. تحقّق من مخرج الصوت وأعِد المحاولة.</string>
     <string name="tts_engine_invalid_request">رفض محرّك النطق هذا المقطع. جرّب صوتًا آخر أو مقاطع أقصر.</string>
     <string name="tts_engine_failed">حدث خلل في محرّك تحويل النص إلى كلام (الرمز %1$d). أعِد المحاولة أو اختر صوتًا آخر.</string>
+
+    <string name="language_hebrew">עברית (العبرية)</string>
 </resources>
