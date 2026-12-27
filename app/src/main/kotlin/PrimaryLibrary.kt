@@ -74,7 +74,7 @@ internal data class TransferStatus(val title:String,val phase:String,val done:Lo
 internal fun libraryFailure(operation: String, error: Exception): String = when (error) {
     is CloudConnectionLost -> if (operation == "Remove download")
         "SSH disconnected before the cloud copy could be verified. Download kept. Reconnect and try Remove download again."
-        else "SSH disconnected during $operation. Pull down to reconnect and check the library."
+        else "SSH disconnected during $operation. Check the network and reconnect in Cloud Library."
     is SetupFailure -> when (error.reason) {
         "Library conflict" -> "Conflicting versions of this book were found. Open Cloud Library and choose Verify library."
         "BUSY" -> "Another device is writing to this library. Wait for it to finish and refresh."
@@ -374,11 +374,15 @@ internal class PrimaryLibrary(
         }
     }
 
-    private fun launch(title:String, retryRefresh:Boolean = false, action:suspend ()->Unit) {
+    private fun launch(title:String, trigger: LibraryAction = LibraryAction.OTHER, action:suspend ()->Unit) {
+        val requestedSession = manager.provider
         scope.launch(Dispatchers.IO) {
             loaded.await()
             lock.withLock {
                 val session = manager.provider
+                // Old queued open/leave requests are covered by the new connection's current
+                // book and pending flags. Never carry a book request to another library.
+                if (!trigger.acceptsSession(requestedSession, session)) return@withLock
                 task=currentCoroutineContext().job
                 working=true
                 status=TransferStatus(title,"Checking library")
@@ -392,7 +396,7 @@ internal class PrimaryLibrary(
                     throw e
                 } catch(e:Exception) {
                     if (e is IOException && e !is SetupFailure && e !is IntegrityFailure) confirmedProvider = null
-                    if (e is CloudConnectionLost && ui.lostConnection(session, retryRefresh)) {
+                    if (e is CloudConnectionLost && ui.lostConnection(session, trigger)) {
                         status = null
                         return@withLock
                     }
@@ -549,9 +553,14 @@ internal class PrimaryLibrary(
             batch = emptyList()
         }
     }
-    fun refresh(force:Boolean=false,inspectDamage:Boolean=false) {
+    fun refresh(force:Boolean=false,inspectDamage:Boolean=false,afterLogin:Boolean=false) {
         if(manager.provider==null) { ui.requireSignIn();return }
-        launch("Cloud Library") {
+        val trigger = when {
+            force -> LibraryAction.OTHER
+            afterLogin -> LibraryAction.AFTER_LOGIN
+            else -> LibraryAction.REFRESH
+        }
+        launch("Cloud Library", trigger) {
             if(force) {
                 refreshNow(true,inspectDamage)
                 publishPending()
@@ -568,7 +577,7 @@ internal class PrimaryLibrary(
         }
     }
 
-    fun pullInventory()=launch("Refresh library", retryRefresh = true) { refreshNow() }
+    fun pullInventory()=launch("Refresh library", LibraryAction.REFRESH) { refreshNow() }
 
     fun audit()=launch("Verify library") {
         val data=remote.inventory(inspectDamage=true,hints=index)
@@ -862,7 +871,7 @@ internal class PrimaryLibrary(
         if(library==null) return
         if(reading.current!=id) leave()
         reading.current=id
-        if(manager.provider!=null) launch("Reading data") {
+        if(manager.provider!=null) launch("Reading data", LibraryAction.READING) {
             refreshNow()
             reading.sync(id,true)
             display(index!!)
@@ -875,7 +884,7 @@ internal class PrimaryLibrary(
         if(id==null || library==null) return
         if(reading.current==id) { reading.current=null;reading.offer=null }
         dirty(id)
-        if(manager.provider!=null) launch("Saving reading data") {
+        if(manager.provider!=null) launch("Saving reading data", LibraryAction.READING) {
             refreshNow()
             reading.sync(id,false)
             display(index!!)

@@ -62,6 +62,18 @@ internal fun AndroidBookStore.libraryBooks(sftp: LibrarySftp?) =
         withContext(Dispatchers.Default) { catalog.merge(local) }
     }
 
+// Every successful login refreshes the newly attached catalog. That refresh is also
+// the single retry for an interrupted reading session. Never replay the failed lambda.
+internal enum class LibraryAction {
+    READING, REFRESH, AFTER_LOGIN, OTHER;
+
+    fun canReconnect(savedKey: Boolean, busy: Boolean): Boolean =
+        savedKey && !busy && (this == READING || this == REFRESH)
+
+    fun acceptsSession(requested: RemoteProvider?, current: RemoteProvider?): Boolean =
+        this == OTHER || (requested != null && current === requested)
+}
+
 internal class LibrarySftp(
     context: Context,
     store: AndroidBookStore,
@@ -165,7 +177,7 @@ internal class LibrarySftp(
                         notice = "Connected for this session. For automatic sign-in use RSA or ECDSA P-256."
                     }
                 }
-                client.refresh()
+                client.refresh(afterLogin = true)
             }
             if (!silent || notice != null) message = notice ?: when {
                 proposal.action == Approval.UNINSTALL -> "Helper removed. Library kept."
@@ -177,12 +189,14 @@ internal class LibrarySftp(
         }
     }
 
-    internal suspend fun lostConnection(failed: RemoteProvider?, retryRefresh: Boolean): Boolean {
-        if (failed == null || remote.provider !== failed) return false
+    internal suspend fun lostConnection(failed: RemoteProvider?, action: LibraryAction): Boolean {
+        if (failed == null || remote.provider !== failed) return action != LibraryAction.OTHER
         remote.disconnect()
         return withContext(Dispatchers.Main) {
+            // A connection established while the old channel closed owns its own refresh.
+            if (remote.provider != null) return@withContext true
             connected = false
-            if (retryRefresh && vault.saved && !busy) {
+            if (action.canReconnect(vault.saved, busy)) {
                 reconnect()
                 true
             } else false

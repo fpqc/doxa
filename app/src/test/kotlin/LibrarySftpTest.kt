@@ -1,10 +1,35 @@
 package io.github.fpqc.doxa
 
 import io.github.fpqc.doxa.data.RecentFileItem
+import io.github.fpqc.doxa.cloudlibrary.v3.RemoteProvider
 import org.junit.Assert.*
 import org.junit.Test
 
 class LibrarySftpTest {
+    @Test fun interruptedReadingGetsOneRefreshWithoutReplayingWrites() {
+        for (trigger in listOf(LibraryAction.READING, LibraryAction.REFRESH)) {
+            assertTrue(trigger.canReconnect(savedKey = true, busy = false))
+            assertFalse(trigger.canReconnect(savedKey = false, busy = false))
+            assertFalse(trigger.canReconnect(savedKey = true, busy = true))
+        }
+        assertFalse(LibraryAction.AFTER_LOGIN.canReconnect(savedKey = true, busy = false))
+        assertFalse(LibraryAction.OTHER.canReconnect(savedKey = true, busy = false))
+    }
+
+    @Test fun connectionChangeDiscardsQueuedReadingAndRefreshRequests() {
+        fun session() = java.lang.reflect.Proxy.newProxyInstance(
+            RemoteProvider::class.java.classLoader, arrayOf(RemoteProvider::class.java)
+        ) { _, _, _ -> error("No I/O during an identity check") } as RemoteProvider
+        val first = session()
+        val second = session()
+        for (trigger in listOf(LibraryAction.READING, LibraryAction.REFRESH, LibraryAction.AFTER_LOGIN)) {
+            assertFalse(trigger.acceptsSession(first, second))
+            assertFalse(trigger.acceptsSession(first, null))
+            assertFalse(trigger.acceptsSession(null, null))
+            assertTrue(trigger.acceptsSession(second, second))
+        }
+    }
+
     private val remote = RemoteBook("a".repeat(64), "book.epub", "Title", "Author", "EPUB", 27)
     private val local = RecentFileItem("original", "file:///books/read.epub", FileType.EPUB, "Mine", 100L,
         progressPercentage = 0.7f)
