@@ -29,6 +29,8 @@ import androidx.room.Upsert
 import io.github.fpqc.doxa.FileType
 import kotlinx.coroutines.flow.Flow
 
+data class LegacyStreamRow(val bookId: String, val uriString: String)
+
 data class SearchIndexBookRow(
     val bookId: String,
     val uriString: String?,
@@ -147,6 +149,13 @@ interface RecentFileDao {
 
     @Query("SELECT * FROM recent_files WHERE bookId = :bookId")
     suspend fun getFileByBookId(bookId: String): RecentFileEntity?
+
+    // Soft-deleted rows are also in the backup-eligible database.
+    @Query("SELECT bookId, uriString FROM recent_files WHERE uriString GLOB 'opds-pse://stream[?]*' AND uriString LIKE '%&url=%'")
+    suspend fun legacyStreams(): List<LegacyStreamRow>
+
+    @Query("UPDATE recent_files SET uriString = :replacement WHERE bookId = :bookId AND uriString = :expected")
+    suspend fun replaceStreamUri(bookId: String, expected: String, replacement: String): Int
 
     /** Minimal projection for batched search indexing; descriptions can be megabytes. */
     @Query(

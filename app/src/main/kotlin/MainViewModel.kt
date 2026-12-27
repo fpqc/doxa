@@ -56,6 +56,9 @@ import io.github.fpqc.doxa.data.BookMetadataEdit
 import io.github.fpqc.doxa.data.CloudBookDeletePersistence
 import io.github.fpqc.doxa.data.CloudflareRepository
 import io.github.fpqc.doxa.data.AppDatabase
+import io.github.fpqc.doxa.data.RecentFileDao
+import io.github.fpqc.doxa.opds.OpdsStreamVault
+import io.github.fpqc.doxa.shared.opds.OpdsStreamReference
 import io.github.fpqc.doxa.data.CloudFolderSyncRepository
 import io.github.fpqc.doxa.data.CloudFolderSafScanner
 import io.github.fpqc.doxa.data.CloudFolderLocalInventory
@@ -1825,18 +1828,34 @@ open class MainViewModel(application: Application) : AndroidViewModel(applicatio
         pageCount: Int,
         catalogId: String?
     ) {
-        val encodedUrl = Uri.encode(urlTemplate)
-        val safeId = Uri.encode(bookId)
-        val catId = catalogId?.let { "&catalogId=${Uri.encode(it)}" } ?: ""
+        prepareStream({ vault, dao ->
+            vault.fromCatalog(dao, OpdsStreamReference(bookId, pageCount, urlTemplate, catalogId))
+        }) { uri -> openBook(uri, bookId, FileType.CBZ, title) }
+    }
 
-        val uriString = "opds-pse://stream?id=$safeId&count=$pageCount&url=$encodedUrl$catId"
-        openBook(uriString.toUri(), bookId, FileType.CBZ, title)
+    private fun prepareStream(
+        prepare: suspend (OpdsStreamVault, RecentFileDao) -> Uri,
+        open: (Uri) -> Unit
+    ) {
+        viewModelScope.launch {
+            val secured = try {
+                withContext(Dispatchers.IO) {
+                    prepare(OpdsStreamVault(appContext), AppDatabase.getDatabase(appContext).recentFileDao())
+                }
+            } catch (cancel: CancellationException) {
+                throw cancel
+            } catch (_: Exception) {
+                showBanner("Couldn’t save this stream securely. Check device storage and the original OPDS catalog.", true)
+                return@launch
+            }
+            open(secured)
+        }
     }
 
     fun deleteStreamedBooksForCatalog(catalogId: String) {
         viewModelScope.launch(Dispatchers.IO) {
             val filesToDelete = bookStore.getAllFilesForSync().filter {
-                it.uriString?.contains("catalogId=$catalogId") == true
+                it.isOpdsStream() && it.getUri()?.getQueryParameter("catalogId") == catalogId
             }
             if (filesToDelete.isNotEmpty()) {
                 val ids = filesToDelete.map { it.bookId }
@@ -1999,6 +2018,19 @@ open class MainViewModel(application: Application) : AndroidViewModel(applicatio
 
     init {
         Timber.d("ViewModel instance created.")
+
+        viewModelScope.launch(Dispatchers.IO) {
+            val complete = try {
+                OpdsStreamVault(appContext).migrate(AppDatabase.getDatabase(appContext).recentFileDao())
+            } catch (cancel: CancellationException) {
+                throw cancel
+            } catch (_: Exception) {
+                false
+            }
+            if (!complete) withContext(Dispatchers.Main) {
+                showBanner("Some legacy OPDS links remain in the library database. Check storage and restart Doxa to retry.", true)
+            }
+        }
 
         // Library readiness drives the splash gate and defers heavy startup
         // work. Timeout guarantees the gate passes even on a slow DB.
@@ -7466,7 +7498,7 @@ open class MainViewModel(application: Application) : AndroidViewModel(applicatio
         isTemporaryExternalIntent: Boolean = false
     ) {
         if (isFromRecent) {
-            Timber.i("Opening recent file: $uri")
+            if (uri.scheme != "opds-pse") Timber.i("Opening recent file: $uri")
             viewModelScope.launch {
                 val item = bookStore.getFileByUri(uri.toString())
                 if (item != null) {
@@ -7986,6 +8018,16 @@ open class MainViewModel(application: Application) : AndroidViewModel(applicatio
         persistToLibrary: Boolean = true,
         librarySearchDeepLink: SharedLibrarySearchDeepLink? = null
     ) {
+        // A startup snapshot can still contain the pre-upgrade URL. Resolve it
+        // before passing the URI to reader state, diagnostics or recent-file writes.
+        if (uri.scheme == "opds-pse" && uri.isHierarchical && uri.getQueryParameter("url") != null) {
+            prepareStream({ vault, dao -> vault.upgrade(dao, bookId, uri) }) { secured ->
+                openBook(secured, bookId, type, originalDisplayName, suppressNavigation, bundleResult,
+                    initialPageOverride, isInitialPageExplicit, initialLocatorOverride, initialCfiOverride,
+                    preserveTtsOnOpen, persistToLibrary, librarySearchDeepLink)
+            }
+            return
+        }
         val openBookStartTime = System.currentTimeMillis()
         ReaderPerfLog.d("FileOpen start bookId=$bookId type=$type")
         Timber.tag("FileOpenPerf")
@@ -8856,7 +8898,7 @@ open class MainViewModel(application: Application) : AndroidViewModel(applicatio
 
     fun onRecentFileClicked(item: RecentFileItem) {
         ReaderPerfLog.d("FileOpen click bookId=${item.bookId} name=${item.displayName}")
-        if (item.type in PDF_VIEWER_FILE_TYPES) {
+        if (item.type in PDF_VIEWER_FILE_TYPES && !item.isOpdsStream()) {
             Timber.tag(PDF_RENAME_TRACE_TAG).i(
                 "viewModel.recentClick bookId=${item.bookId} type=${item.type} uri=${item.uriString} " +
                     "displayName=${item.displayName} title=${item.title} customName=${item.customName} " +

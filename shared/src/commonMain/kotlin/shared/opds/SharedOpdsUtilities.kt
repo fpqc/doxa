@@ -290,10 +290,10 @@ object SharedOpdsStreamUri {
             reference.catalogId?.let { "&catalogId=${it.percentEncode()}" }.orEmpty()
     }
 
-    fun parse(uriString: String?): OpdsStreamReference? {
-        if (uriString.isNullOrBlank() || !uriString.startsWith(SCHEME_PREFIX)) return null
+    private fun parameters(uriString: String?): Map<String, String> {
+        if (uriString.isNullOrBlank() || !uriString.startsWith("$SCHEME_PREFIX?")) return emptyMap()
         val query = uriString.substringAfter('?', missingDelimiterValue = "")
-        val params = query.split('&')
+        return query.split('&')
             .mapNotNull { pair ->
                 if (pair.isBlank()) return@mapNotNull null
                 val key = pair.substringBefore('=').percentDecode()
@@ -301,6 +301,17 @@ object SharedOpdsStreamUri {
                 key to value
             }
             .toMap()
+    }
+
+    internal fun catalogId(uriString: String?): String? {
+        val params = parameters(uriString)
+        if (params["id"].isNullOrBlank() || (params["count"]?.toIntOrNull() ?: 0) <= 0) return null
+        if (params["url"].isNullOrBlank() && params["ref"].isNullOrBlank()) return null
+        return params["catalogId"]?.takeIf { it.isNotBlank() }
+    }
+
+    fun parse(uriString: String?): OpdsStreamReference? {
+        val params = parameters(uriString)
         val id = params["id"]?.takeIf { it.isNotBlank() } ?: return null
         val count = params["count"]?.toIntOrNull()?.takeIf { it > 0 } ?: return null
         val url = params["url"]?.takeIf { it.isNotBlank() } ?: return null
@@ -385,7 +396,7 @@ object SharedOpdsStreamRequest {
 
 /** Streamed books owned by a catalog, used when that catalog is deleted. */
 fun List<BookItem>.opdsStreamBooksForCatalog(catalogId: String): List<BookItem> = filter { book ->
-    SharedOpdsStreamUri.parse(book.path)?.catalogId == catalogId
+    SharedOpdsStreamUri.catalogId(book.path) == catalogId
 }
 
 fun String.percentEncode(): String {

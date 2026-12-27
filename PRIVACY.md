@@ -26,7 +26,9 @@ Network services can see your IP address and request details. Their operators co
 
 Doxa can save a Cloud Library connection and import a supported SSH private key into Android Keystore for later sign-in. Doxa uses the key's passphrase during import. It does not delete the key file you selected. You can delete Doxa's saved key while keeping the connection profile. Removing that key does not revoke other copies or remove access on the server.
 
-Doxa encrypts saved AI provider keys using Android Keystore. OPDS usernames and passwords are saved as plain text in the app’s private catalog preferences. They do not have the same Keystore protection. Use a trusted catalog and an HTTPS address. Avoid putting passwords or access tokens in URLs. For streamed books, the library database can retain the page URL, including its query parameters.
+On Android, Doxa encrypts saved AI provider keys, OPDS catalogs (including login details and addresses), and OPDS stream page templates with keys in Android Keystore. Doxa decrypts those details in memory when needed. Use trusted catalogs over HTTPS and avoid secrets in URLs. Stream page templates stay in device-local storage excluded from backup. The library still stores book identifiers supplied by catalogs, which can themselves be URLs. You may need to reconnect after restoring a backup.
+
+Earlier Android versions of Doxa saved catalogs in plain text and stream page templates in the library database. Doxa migrates them on startup and retries on access. If migration fails, the old values can remain on the device. Updating Doxa cannot remove earlier copies from existing backups.
 
 If Android backup is enabled, your backup provider may receive the library database, reading history, annotations, selected preferences, custom fonts, and textures. Doxa excludes its private book and audiobook directories, Cloud Library credentials, AI key preferences, and OPDS catalog preferences from Android cloud backup. Android device-to-device transfer can also copy private books, audiobooks, and metadata backups.
 

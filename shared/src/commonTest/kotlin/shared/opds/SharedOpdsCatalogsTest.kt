@@ -130,12 +130,14 @@ class SharedOpdsCatalogsTest {
             timestamp = 0L,
         )
         val wanted = stream("wanted", "catalog 1")
+        val secure = wanted.copy(id = "secure", path = "opds-pse://stream?id=secure&count=2&ref=opaque&catalogId=catalog%201")
+        assertEquals(null, SharedOpdsStreamUri.parse(secure.path))
         val similar = stream("similar", "catalog 10")
         val local = BookItem("local", "/books/local.cbz", FileType.CBZ, "Local", 0L)
 
         assertEquals(
-            listOf("wanted"),
-            listOf(wanted, similar, local).opdsStreamBooksForCatalog("catalog 1").map { it.id },
+            listOf("wanted", "secure"),
+            listOf(wanted, secure, similar, local).opdsStreamBooksForCatalog("catalog 1").map { it.id },
         )
     }
 

@@ -121,11 +121,10 @@ interface ReaderWebLinks : AutoCloseable {
 object DocumentFactory {
     suspend fun loadDocument(context: Context, uri: Uri, type: FileType, password: String?, pdfiumCore: PdfiumCoreKt): ReaderDocument {
         if (uri.scheme == "opds-pse") {
-            val bookId = uri.getQueryParameter("id") ?: UUID.randomUUID().toString()
-            val urlTemplate = uri.getQueryParameter("url") ?: ""
-            val count = uri.getQueryParameter("count")?.toIntOrNull() ?: 0
-            val catalogId = uri.getQueryParameter("catalogId")
-            return OpdsStreamDocumentWrapper(context, bookId, urlTemplate, count, catalogId)
+            val stream = withContext(Dispatchers.IO) {
+                io.github.fpqc.doxa.opds.OpdsStreamVault(context).resolve(uri)
+            }
+            return OpdsStreamDocumentWrapper(context, stream.id, stream.urlTemplate, stream.count, stream.catalogId)
         }
         return if (type == FileType.PPTX) {
             val cacheFile = File(context.cacheDir, "temp_pptx_${System.currentTimeMillis()}.pptx")
