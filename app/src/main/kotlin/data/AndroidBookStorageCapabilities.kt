@@ -52,6 +52,8 @@ interface AndroidBookStore {
     suspend fun updatePdfReadingPosition(bookId: String, page: Int, progress: Float): Boolean
     suspend fun detachDownload(id: String, uri: String): Boolean
     suspend fun restoreDownload(id: String, uri: String): Boolean
+    /** Attach already verified bytes only if the observed private original is still missing. */
+    suspend fun restoreMissingOriginal(observed: RecentFileItem, replacement: Uri): Boolean
     suspend fun makeBookAvailable(bookId: String, internalUri: Uri)
     suspend fun markAsNotRecent(bookIds: List<String>)
     suspend fun markAsDeleted(bookIds: List<String>)

@@ -121,6 +121,47 @@ class ReadingProgressDaoTest {
     }
 
     @Test
+    fun `verified redownload reattaches a missing backup original only to the observed row`() = runTest {
+        val context = RuntimeEnvironment.getApplication()
+        val repository = RecentFilesRepository(context, db)
+        val dir = context.filesDir.resolve("books").apply { mkdirs() }
+        val replacement = kotlin.io.path.createTempFile(dir.toPath(), "new-", ".epub").toFile()
+        val missing = replacement.resolveSibling("lost-" + replacement.name)
+        try {
+            replacement.writeText("original")
+            val replacementUri = Uri.fromFile(replacement)
+            val row = book().copy(uriString = Uri.fromFile(missing).toString(), lastPositionCfi = "/2/4:9",
+                progressPercentage = 78f, bookmarks = "[{}]", customName = "Keep this", highlights = "[{}]")
+            books.insertOrUpdateFile(row)
+            AndroidBackupRestoreCoordinator.reconcileDatabase(db, context.filesDir)
+            val backup = row.copy(isAvailable = false)
+            val observed = backup.toRecentFileItem()
+            assertEquals(backup, books.getFileByBookId(row.bookId))
+            assertEquals(0, books.restoreDownload(row.bookId, replacementUri.toString()))
+            missing.writeText("came back")
+            check(!repository.restoreMissingOriginal(observed, replacementUri))
+            check(missing.delete())
+            for (changed in listOf(
+                backup.copy(uriString = "content://provider/other"), backup.copy(isDeleted = true),
+                backup.copy(sourceFolderUri = "content://provider/folder"), backup.copy(type = FileType.PDF),
+                backup.copy(lastModifiedTimestamp = 2_000L), backup.copy(isAvailable = true)
+            )) {
+                books.insertOrUpdateFile(changed)
+                check(!repository.restoreMissingOriginal(observed, replacementUri))
+                check(!repository.restoreMissingOriginal(changed.toRecentFileItem(), Uri.parse("content://provider/new")))
+                assertEquals(changed, books.getFileByBookId(row.bookId))
+            }
+            books.insertOrUpdateFile(backup)
+            check(repository.restoreMissingOriginal(observed, replacementUri))
+            check(!repository.restoreMissingOriginal(observed, replacementUri))
+            assertEquals(row.copy(uriString = replacementUri.toString()), books.getFileByBookId(row.bookId))
+        } finally {
+            missing.delete()
+            replacement.delete()
+        }
+    }
+
+    @Test
     fun `populated v42 upgrades and unknown schemas never reset bookmarks`() = runTest {
         val context = RuntimeEnvironment.getApplication()
         val name = "bookmark-upgrade-test.db"

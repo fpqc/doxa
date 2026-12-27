@@ -820,11 +820,21 @@ internal class PrimaryLibrary(
                         val newRow=saved.copy(coverImagePath=image,
                             dateAddedTimestamp=System.currentTimeMillis(),fileContentModifiedTimestamp=file.lastModified())
                         withContext(NonCancellable) {
-                            installed=id in store.insertDownloads(listOf(newRow)) || store.restoreDownload(id,requireNotNull(newRow.uriString))
-                            check(installed)
+                            // Backup keeps a missing original's URI. Only an explicit removal
+                            // leaves a null URI, which has its own rollback and restore path.
+                            installed = when {
+                                local == null -> id in store.insertDownloads(listOf(newRow))
+                                local.type != row.type -> false
+                                local.uriString == null -> store.restoreDownload(id, requireNotNull(newRow.uriString))
+                                else -> store.restoreMissingOriginal(local, file.toUri())
+                            }
+                            if (!installed) throw SetupFailure("The local entry changed or belongs to a linked folder. Refresh the library and check the local copy.")
                             stamp(record)
                         }
-                        if(requestedOpen.remove(id)) withContext(Dispatchers.Main) { open(newRow) }
+                        if (requestedOpen.remove(id)) {
+                            val restored = if (local == null) newRow else local.copy(uriString = newRow.uriString, isAvailable = true)
+                            withContext(Dispatchers.Main) { open(restored) }
+                        }
                     } finally {
                         if(!installed && store.getFileByBookId(id)?.uriString!=file.toUri().toString()) file.delete()
                     }

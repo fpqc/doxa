@@ -973,6 +973,20 @@ class RecentFilesRepository(
     override suspend fun detachDownload(id: String, uri: String) = recentFileDao.detachDownload(id, uri) == 1
     override suspend fun restoreDownload(id: String, uri: String) = recentFileDao.restoreDownload(id, uri) == 1
 
+    override suspend fun restoreMissingOriginal(observed: RecentFileItem, replacement: Uri): Boolean = withContext(Dispatchers.IO) {
+        val previous = observed.uriString ?: return@withContext false
+        if (observed.isDeleted || observed.sourceFolderUri != null ||
+            AndroidBackupRestoreCoordinator.privateOriginal(context.filesDir, previous)?.exists() != false
+        ) return@withContext false
+        val file = AndroidBackupRestoreCoordinator.privateOriginal(context.filesDir, replacement.toString())
+            ?: return@withContext false
+        if (!file.isFile || file.toUri() != replacement) return@withContext false
+        recentFileDao.restoreMissingOriginal(
+            observed.bookId, previous, observed.type, observed.lastModifiedTimestamp, observed.isAvailable,
+            replacement.toString()
+        ) == 1
+    }
+
     override suspend fun markAsNotRecent(bookIds: List<String>) = withContext(Dispatchers.IO) {
         bookIds.chunked(900).forEach { chunk ->
             if (chunk.isNotEmpty()) {
