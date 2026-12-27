@@ -17,6 +17,12 @@ internal suspend fun awaitRestoreLayout(isLoading: () -> Boolean): Boolean =
         true
     } ?: false
 
+// The native flow can be ready before the compatibility paginator has
+// indexed the page. Still land on an actual flow item so Destination.complete
+// can enable saves. The caller gives an authored destination priority.
+internal fun BookPaginator.verticalRestoreTarget(page: Int): Locator =
+    getLocatorForPage(page) ?: Locator(findChapterIndexForPage(page) ?: 0, 0, 0)
+
 internal data class RestoreDestination(val bookPage: Int, val spread: Int)
 
 /** Resolve within one paginator lifetime. The caller owns scrolling and when saves resume. */
@@ -35,8 +41,12 @@ internal suspend fun BookPaginator?.resolveRestoreDestination(
     // A renderer switch can supply a more precise location during startup.
     val locator = currentLocator()
     val page = locator?.let { this?.findStablePageForLocator(it) } ?: run {
-        val chapter = switchChapter() ?: initialChapter ?: 0
-        val start = this?.findStableSpineStartPage(chapter) ?: 0
+        // After a resize, the current locator may be hundreds of chapters
+        // beyond the book's opening position even when its block disappeared.
+        val chapter = switchChapter() ?: locator?.chapterIndex ?: initialChapter ?: 0
+        val start = this?.findStableSpineStartPage(chapter)
+            ?: initialChapter?.takeIf { it != chapter }?.let { this?.findStableSpineStartPage(it) }
+            ?: 0
         Timber.tag(TAG_EPUB_PAGINATED_OPEN_DIAG).d("restore_resolve_stable_fallback chapter=$chapter page=$start")
         start
     }

@@ -134,4 +134,38 @@ class NativeVerticalChapterPolicyTest {
             nativeVerticalNavigationTargetForItem(items.single()),
         )
     }
+
+    @Test
+    fun `missing and repeated CFIs never move the reader to the first paragraph`() {
+        for (cfi in listOf(null, "/4/2")) {
+            val first = ParagraphBlock(AnnotatedString("First"), cfi = cfi, blockIndex = 1)
+            val second = first.copy(content = AnnotatedString("Second"), blockIndex = 9)
+            val chapters = listOf(NativeVerticalFlowChapter(3, "Chapter", listOf(first, second)))
+            val items = buildNativeVerticalFlowItems(chapters)
+            assertEquals(1, findNativeVerticalFlowItemIndexForTarget(items, chapters, ReaderNavigationTarget(3, 9, 2)))
+        }
+    }
+
+    @Test
+    fun `shared CFI split keeps the owning fragment including at a boundary and final offset`() {
+        val first = ParagraphBlock(AnnotatedString("abc"), cfi = "/4/2", blockIndex = 7)
+        val second = first.copy(content = AnnotatedString("def"), startCharOffsetInSource = 3)
+        val chapters = listOf(NativeVerticalFlowChapter(3, "Chapter", listOf(first, second)))
+        val items = buildNativeVerticalFlowItems(chapters)
+        for (offset in 2..6) {
+            val target = ReaderNavigationTarget(3, 7, offset)
+            assertEquals(if (offset < 3) 0 else 1, findNativeVerticalFlowItemIndexForTarget(items, chapters, target))
+        }
+    }
+
+    @Test
+    fun `an unavailable block falls forward to a real item instead of the chapter gap`() {
+        val first = ParagraphBlock(AnnotatedString("First"), blockIndex = 1)
+        val chapters = listOf(
+            NativeVerticalFlowChapter(0, "Intro", listOf(first)),
+            NativeVerticalFlowChapter(1, "Chapter", listOf(first, first.copy(blockIndex = 9))),
+        )
+        val items = buildNativeVerticalFlowItems(chapters)
+        assertEquals(3, findNativeVerticalFlowItemIndexForTarget(items, chapters, ReaderNavigationTarget(1, 8, 0)))
+    }
 }

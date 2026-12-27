@@ -961,7 +961,7 @@ internal fun locatorForNativeVerticalFlowItem(item: NativeVerticalFlowItem): Loc
 internal fun resolveNativeVerticalScrollDeltaForLocator(
     rootWindowBounds: Rect,
     chapterLayoutMap: Map<Int, LayoutCoordinates>,
-    flowItems: List<NativeVerticalFlowItem>,
+    targetItemKey: String,
     flowItemLayoutMap: Map<String, LayoutCoordinates>,
     blockLayoutMap: Map<String, Triple<TextLayoutResult, LayoutCoordinates, TextContentBlock>>,
     chapters: List<NativeVerticalFlowChapter>,
@@ -978,7 +978,7 @@ internal fun resolveNativeVerticalScrollDeltaForLocator(
             pageIndex = locator.chapterIndex,
             blockCharOffset = getTextBlockCharOffset(targetTextBlock)
         )
-        if (layoutInfo != null) {
+        if (layoutInfo != null && layoutInfo.third.blockIndex == locator.blockIndex) {
             val (layout, coords, block) = layoutInfo
             if (coords.isAttached && layout.lineCount > 0) {
                 val relativeOffset = (locator.charOffset - getTextBlockCharOffset(block))
@@ -994,14 +994,10 @@ internal fun resolveNativeVerticalScrollDeltaForLocator(
         }
     }
 
-    flowItems.firstOrNull { item ->
-        item.chapterIndex == locator.chapterIndex &&
-            item.block?.let { nativeVerticalFlowBlockMatchesLocator(it, locator) } == true
-    }?.let { item ->
-        val coords = flowItemLayoutMap[item.key]
-        if (coords?.isAttached == true) {
-            return coords.positionInWindow().y - rootWindowBounds.top
-        }
+    // Refine the same fragment selected for the initial list jump.
+    val itemCoords = flowItemLayoutMap[targetItemKey]
+    if (itemCoords?.isAttached == true) {
+        return itemCoords.positionInWindow().y - rootWindowBounds.top
     }
 
     if (!allowChapterFallback) return null

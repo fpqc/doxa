@@ -146,4 +146,29 @@ class EpubRestoreTest {
         coVerify(exactly = 1) { book.findStablePageForLocator(saved) }
         coVerify(exactly = 0) { book.findStableSpineStartPage(any()) }
     }
+
+    @Test
+    fun missingBlockAfterResizeStaysInCurrentChapterBeforeRetryingOpeningChapter() = runTest {
+        publishLayout()
+        val book = paginator()
+        val current = Locator(325, 7, 9)
+        coEvery { book.findStablePageForLocator(current) } returns null
+        coEvery { book.findStableSpineStartPage(325) } returns 1500
+        assertEquals(RestoreDestination(1500, 1500),
+            book.resolveRestoreDestination({ current }, { null }, 1, false) { 2098 })
+        coVerify(exactly = 0) { book.findStableSpineStartPage(1) }
+    }
+
+    @Test
+    fun verticalRestoreWithoutPageContentStillHasAFlowTarget() {
+        val book = paginator()
+        every { book.getLocatorForPage(any()) } returns null
+        every { book.findChapterIndexForPage(0) } returns null
+        every { book.findChapterIndexForPage(138) } returns 42
+        assertEquals(Locator(0, 0, 0), book.verticalRestoreTarget(0))
+        assertEquals(Locator(42, 0, 0), book.verticalRestoreTarget(138))
+        val exact = Locator(42, 8, 5)
+        every { book.getLocatorForPage(138) } returns exact
+        assertEquals(exact, book.verticalRestoreTarget(138))
+    }
 }

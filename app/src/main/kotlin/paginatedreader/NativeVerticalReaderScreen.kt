@@ -4,6 +4,7 @@
 package io.github.fpqc.doxa.paginatedreader
 
 import io.github.fpqc.doxa.epubreader.SourceLanding
+import io.github.fpqc.doxa.epubreader.verticalRestoreTarget
 import android.annotation.SuppressLint
 import io.github.fpqc.doxa.shared.reader.readerParagraphTypographyLayer
 import io.github.fpqc.doxa.shared.toSharedReaderTextAlign
@@ -682,7 +683,7 @@ internal fun NativeVerticalReaderScreen(
             val exactDelta = if (!visible) null else resolveNativeVerticalScrollDeltaForLocator(
                 rootWindowBounds = rootWindowBounds,
                 chapterLayoutMap = chapterLayoutMap,
-                flowItems = currentFlowItems,
+                targetItemKey = targetKey,
                 flowItemLayoutMap = flowItemLayoutMap,
                 blockLayoutMap = blockLayoutMap,
                 chapters = chapters,
@@ -718,7 +719,7 @@ internal fun NativeVerticalReaderScreen(
                 val refinedDelta = resolveNativeVerticalScrollDeltaForLocator(
                     rootWindowBounds = rootWindowBounds,
                     chapterLayoutMap = chapterLayoutMap,
-                    flowItems = currentFlowItems,
+                    targetItemKey = targetKey,
                     flowItemLayoutMap = flowItemLayoutMap,
                     blockLayoutMap = blockLayoutMap,
                     chapters = chapters,
@@ -894,11 +895,7 @@ internal fun NativeVerticalReaderScreen(
         LaunchedEffect(paginator, flowChapters, totalPageCount, rootWindowBounds) {
             if (didInitialScroll || flowChapters == null || rootWindowBounds == Rect.Zero) return@LaunchedEffect
             val destination = landing.destination(paginator.layoutSources, initialNativeLocator) ?: return@LaunchedEffect
-            val targetLocator = destination.locator ?: paginator.getLocatorForPage(initialNativePageIndex)
-            if (targetLocator == null) {
-                didInitialScroll = true
-                return@LaunchedEffect
-            }
+            val targetLocator = destination.locator ?: paginator.verticalRestoreTarget(initialNativePageIndex)
             val didLocatorScroll = scrollToFlowLocator(targetLocator, animate = false)
             val didScroll = didLocatorScroll ||
                 if (shouldFallbackNativeVerticalInitialScrollToCompatPage(
@@ -975,7 +972,7 @@ internal fun NativeVerticalReaderScreen(
                 hasBlock = { latestFlowItems.getOrNull(it)?.block != null },
                 lineOffset = {
                     resolveNativeVerticalScrollDeltaForLocator(
-                        rootWindowBounds, chapterLayoutMap, items, flowItemLayoutMap,
+                        rootWindowBounds, chapterLayoutMap, key, flowItemLayoutMap,
                         blockLayoutMap, chapters, target, allowChapterFallback = false
                     )
                 }

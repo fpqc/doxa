@@ -128,7 +128,11 @@ fun findNativeVerticalFlowTextBlockForTarget(
     val textBlocks = blocks.nativeVerticalTextBlocks()
     return textBlocks.firstOrNull { block ->
         val start = nativeVerticalTextBlockCharOffset(block)
-        block.blockIndex == target.blockIndex && target.charOffset in start..(start + block.content.text.length)
+        block.blockIndex == target.blockIndex && target.charOffset in start until (start + block.content.text.length)
+    } ?: textBlocks.lastOrNull {
+        // A saved end offset can sit just past the last character. At a
+        // shared boundary, prefer the fragment that starts at the offset.
+        it.blockIndex == target.blockIndex && nativeVerticalTextBlockCharOffset(it) <= target.charOffset
     } ?: textBlocks.firstOrNull { it.blockIndex >= target.blockIndex } ?: textBlocks.firstOrNull()
 }
 
@@ -153,18 +157,22 @@ fun findNativeVerticalFlowItemIndexForTarget(
         items.indexOfFirst { item ->
             item.chapterIndex == target.chapterIndex && item.block?.let { block ->
                 listOf(block).nativeVerticalTextBlocks().any { textBlock ->
-                    textBlock.cfi == targetTextBlock.cfi ||
-                        (textBlock.blockIndex == targetTextBlock.blockIndex &&
-                            nativeVerticalTextBlockCharOffset(textBlock) == nativeVerticalTextBlockCharOffset(targetTextBlock))
+                    // A paragraph can have multiple fragments with the same CFI.
+                    // Two blocks without CFIs must not alias each other either.
+                    textBlock.blockIndex == targetTextBlock.blockIndex &&
+                        nativeVerticalTextBlockCharOffset(textBlock) == nativeVerticalTextBlockCharOffset(targetTextBlock)
                 }
             } == true
         }.takeIf { it >= 0 }
     } else null
     val containerIndex = items.indexOfFirst { it.chapterIndex == target.chapterIndex && it.block?.let { block -> nativeVerticalFlowBlockMatchesTarget(block, target) } == true }
         .takeIf { it >= 0 }
-    val blockIndex = items.indexOfFirst { it.chapterIndex == target.chapterIndex && (it.block?.blockIndex ?: Int.MAX_VALUE) >= target.blockIndex }
-        .takeIf { it >= 0 }
-    val chapterIndex = items.indexOfFirst { it.chapterIndex == target.chapterIndex }.takeIf { it >= 0 }
+    val blockIndex = items.indexOfFirst {
+        it.chapterIndex == target.chapterIndex && it.block?.let { block -> block.blockIndex >= target.blockIndex } == true
+    }.takeIf { it >= 0 }
+    val chapterIndex = items.indexOfFirst {
+        it.chapterIndex == target.chapterIndex && it.kind != NativeVerticalFlowItemKind.CHAPTER_GAP
+    }.takeIf { it >= 0 }
     // Four-level cascade lives in the shared core so both stacks resolve in the same order.
     return resolveNativeVerticalFlowIndexInOrder(exactIndex, containerIndex, blockIndex, chapterIndex)
 }
