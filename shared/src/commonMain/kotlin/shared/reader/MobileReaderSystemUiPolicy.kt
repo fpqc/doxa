@@ -14,7 +14,7 @@ fun mobileEpubSystemBarsVisibility(
 ): MobileReaderSystemBarsVisibility = when (mode) {
     SystemUiMode.DEFAULT -> MobileReaderSystemBarsVisibility(
         statusBarsVisible = true,
-        navigationBarsVisible = readerChromeVisible,
+        navigationBarsVisible = true,
     )
     SystemUiMode.SYNC -> MobileReaderSystemBarsVisibility(readerChromeVisible, readerChromeVisible)
     SystemUiMode.HIDDEN -> MobileReaderSystemBarsVisibility(false, false)

@@ -7,8 +7,8 @@ import kotlin.test.assertEquals
 
 class MobileReaderSystemUiPolicyTest {
     @Test
-    fun epubDefaultKeepsStatusVisibleButSynchronizesNavigationToChrome() {
-        assertEquals(MobileReaderSystemBarsVisibility(true, false), mobileEpubSystemBarsVisibility(SystemUiMode.DEFAULT, false))
+    fun epubAlwaysShowKeepsBothBarsWhenChromeCloses() {
+        assertEquals(MobileReaderSystemBarsVisibility(true, true), mobileEpubSystemBarsVisibility(SystemUiMode.DEFAULT, false))
         assertEquals(MobileReaderSystemBarsVisibility(true, true), mobileEpubSystemBarsVisibility(SystemUiMode.DEFAULT, true))
     }
 
