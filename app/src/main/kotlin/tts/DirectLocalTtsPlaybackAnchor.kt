@@ -12,6 +12,11 @@ import io.github.fpqc.doxa.R
 import io.github.fpqc.doxa.logMediaTransport
 import io.github.fpqc.doxa.playerTransportSnapshot
 
+// Buffering says nothing about play intent. A new or quickly paused anchor can
+// be buffering with playWhenReady=false, with no later start for a long utterance.
+internal fun shouldStartLocalTtsAnchor(playbackState: Int, playWhenReady: Boolean): Boolean =
+    !playWhenReady || playbackState == Player.STATE_IDLE || playbackState == Player.STATE_ENDED
+
 /**
  * Keeps a silent, looping audio stream active in this app's own process while direct-local TTS
  * is speaking.
@@ -34,7 +39,7 @@ internal class DirectLocalTtsPlaybackAnchor(context: Context) {
 
     fun start() {
         val player = player ?: buildPlayer().also { player = it }
-        if (player.isPlaying || player.playbackState == Player.STATE_BUFFERING) return
+        if (!shouldStartLocalTtsAnchor(player.playbackState, player.playWhenReady)) return
         player.seekTo(0)
         if (player.playbackState == Player.STATE_IDLE) player.prepare()
         player.play()
@@ -43,7 +48,7 @@ internal class DirectLocalTtsPlaybackAnchor(context: Context) {
 
     fun pause() {
         val player = player ?: return
-        if (!player.isPlaying && player.playbackState != Player.STATE_BUFFERING) return
+        if (!player.playWhenReady) return
         player.pause()
         logMediaTransport("tts-anchor-pause", playerTransportSnapshot(player))
     }
@@ -71,7 +76,6 @@ internal class DirectLocalTtsPlaybackAnchor(context: Context) {
         player.setMediaItem(
             MediaItem.fromUri(RawResourceDataSource.buildRawResourceUri(R.raw.tts_silence_anchor))
         )
-        player.prepare()
         return player
     }
 }
