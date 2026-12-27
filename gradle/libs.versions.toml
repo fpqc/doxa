@@ -15,7 +15,8 @@ detektPlugin = "1.23.5"
 koverPlugin = "0.9.11"
 ktlintPlugin = "12.1.0"
 jreleaserPlugin = "1.15.0"
-kotlinxCoroutines = "1.8.1"
+kotlinxCoroutines = "1.11.0"
+kotlinxSerialization = "1.13.0"
 androidxCoreTesting = "2.2.0"
 googleTruth = "1.4.2"
 arrow = "1.2.1"
@@ -56,7 +57,11 @@ androidx-room-compiler = { group = "androidx.room", name = "room-compiler", vers
 # Add libraries required by pdfiumandroid and its submodules
 androidx-core-testing = { module = "androidx.arch.core:core-testing", version.ref = "androidxCoreTesting" }
 kotlinx-coroutines-android = { module = "org.jetbrains.kotlinx:kotlinx-coroutines-android", version.ref = "kotlinxCoroutines" }
+kotlinx-coroutines-core = { module = "org.jetbrains.kotlinx:kotlinx-coroutines-core", version.ref = "kotlinxCoroutines" }
+kotlinx-coroutines-swing = { module = "org.jetbrains.kotlinx:kotlinx-coroutines-swing", version.ref = "kotlinxCoroutines" }
 kotlinx-coroutines-test = { module = "org.jetbrains.kotlinx:kotlinx-coroutines-test", version.ref = "kotlinxCoroutines" }
+kotlinx-serialization-json = { module = "org.jetbrains.kotlinx:kotlinx-serialization-json", version.ref = "kotlinxSerialization" }
+kotlinx-serialization-protobuf = { module = "org.jetbrains.kotlinx:kotlinx-serialization-protobuf", version.ref = "kotlinxSerialization" }
 truth = { module = "com.google.truth:truth", version.ref = "googleTruth" }
 arrow-core = { module = "io.arrow-kt:arrow-core", version.ref = "arrow" }
 arrow-fx-coroutines = { module = "io.arrow-kt:arrow-fx-coroutines", version.ref = "arrow" }

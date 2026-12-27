@@ -1679,8 +1679,8 @@ kotlin {
                     compileOnly(dependency)
                     runtimeOnly(dependency)
                 }
-                implementation("org.jetbrains.kotlinx:kotlinx-coroutines-swing:1.8.1")
-                implementation("org.jetbrains.kotlinx:kotlinx-serialization-json:1.7.3")
+                implementation(libs.kotlinx.coroutines.swing)
+                implementation(libs.kotlinx.serialization.json)
                 implementation("net.java.dev.jna:jna:5.17.0")
                 implementation("org.apache.commons:commons-compress:1.28.0")
                 implementation("org.tukaani:xz:1.10")

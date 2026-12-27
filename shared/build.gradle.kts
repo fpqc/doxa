@@ -373,9 +373,9 @@ kotlin {
             implementation(libs.compose.material3.multiplatform)
             implementation(compose.ui)
             implementation(compose.components.resources)
-            implementation("org.jetbrains.kotlinx:kotlinx-coroutines-core:1.8.1")
-            implementation("org.jetbrains.kotlinx:kotlinx-serialization-json:1.7.3")
-            implementation("org.jetbrains.kotlinx:kotlinx-serialization-protobuf:1.7.3")
+            implementation(libs.kotlinx.coroutines.core)
+            implementation(libs.kotlinx.serialization.json)
+            implementation(libs.kotlinx.serialization.protobuf)
             implementation("com.materialkolor:material-kolor:5.0.0-alpha07")
         }
         commonTest.dependencies {
