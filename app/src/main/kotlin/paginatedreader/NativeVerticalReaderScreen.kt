@@ -1032,6 +1032,7 @@ internal fun NativeVerticalReaderScreen(
 
         var lastReportedVisiblePage by remember { mutableIntStateOf(-1) }
         var lastReportedTotalPageCount by remember { mutableIntStateOf(0) }
+        var lastReportedAtEnd by remember { mutableStateOf(false) }
         var lastReportedProgressPercent by remember { mutableFloatStateOf(-1f) }
         var lastReportedLocator by remember { mutableStateOf<Locator?>(null) }
         var lastReportedChapterPageInfo by remember { mutableStateOf<NativeVerticalChapterPageInfo?>(null) }
@@ -1046,9 +1047,12 @@ internal fun NativeVerticalReaderScreen(
                     ?.size
                     ?: 0
                 val lastVisibleItem = visibleItems.lastOrNull()
-                val isAtEnd = layoutInfo.totalItemsCount > 0 &&
-                    lastVisibleItem?.index == layoutInfo.totalItemsCount - 1 &&
-                    lastVisibleItem.offset + lastVisibleItem.size <= layoutInfo.viewportEndOffset
+                // The last screen can still grow as short chapter placeholders load.
+                // Don't stop auto-scroll or report 100% until that viewport has settled.
+                val isAtEnd = flowItems.isNotEmpty() && layoutInfo.totalItemsCount == flowItems.size &&
+                    lastVisibleItem?.index == flowItems.lastIndex &&
+                    lastVisibleItem.offset + lastVisibleItem.size <= layoutInfo.viewportEndOffset &&
+                    visibleItems.all { isSettledVerticalItem(flowItems.getOrNull(it.index), it.key) }
                 NativeVerticalViewportSample(
                     firstVisiblePageIndex = listState.firstVisibleItemIndex,
                     firstVisiblePageScrollOffset = listState.firstVisibleItemScrollOffset,
@@ -1105,6 +1109,7 @@ internal fun NativeVerticalReaderScreen(
                     if (
                         compatPage != lastReportedVisiblePage ||
                         total != lastReportedTotalPageCount ||
+                        sample.isAtEnd != lastReportedAtEnd ||
                         abs(progressPercent - lastReportedProgressPercent) >= 0.05f ||
                         locator != lastReportedLocator ||
                         chapterPageInfo != lastReportedChapterPageInfo ||
@@ -1112,6 +1117,7 @@ internal fun NativeVerticalReaderScreen(
                     ) {
                         lastReportedVisiblePage = compatPage
                         lastReportedTotalPageCount = total
+                        lastReportedAtEnd = sample.isAtEnd
                         lastReportedProgressPercent = progressPercent
                         lastReportedLocator = locator
                         lastReportedChapterPageInfo = chapterPageInfo
@@ -3469,6 +3475,10 @@ internal fun checkLayoutMismatch(
         )
     }
 }
+
+/** A placeholder can become a single block without changing the list size or index. */
+internal fun isSettledVerticalItem(item: NativeVerticalFlowItem?, measuredKey: Any): Boolean =
+    item != null && item.key == measuredKey && item.kind != NativeVerticalFlowItemKind.UNLOADED_CHAPTER
 
 /** Only consider placeholders actually in the restored viewport, nearest first. */
 internal fun precedingPlaceholder(visible: List<NativeVerticalFlowItem>, target: Int): Int? =

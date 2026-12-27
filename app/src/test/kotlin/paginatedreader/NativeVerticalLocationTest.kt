@@ -1,11 +1,37 @@
 package io.github.fpqc.doxa.paginatedreader
 
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
 import org.junit.Assert.assertNotNull
 import org.junit.Assert.assertTrue
 import org.junit.Test
 
 class NativeVerticalLocationTest {
+
+    @Test
+    fun autoScrollWaitsForTheFinalFileToLoadAndBeMeasured() {
+        val chapters = listOf(
+            NativeVerticalFlowChapter(0, null, emptyList()),
+            NativeVerticalFlowChapter(1, null, emptyList(), isLoaded = false)
+        )
+        val loading = buildNativeVerticalFlowItems(chapters)
+        val placeholderKey = loading.last().key
+        assertFalse(isSettledVerticalItem(loading.last(), placeholderKey))
+
+        val loaded = buildNativeVerticalFlowItems(chapters.map { it.copy(isLoaded = true) })
+        assertEquals(loading.size, loaded.size)
+        assertFalse(isSettledVerticalItem(loaded.last(), placeholderKey))
+        assertTrue(isSettledVerticalItem(loaded.last(), loaded.last().key))
+    }
+
+    @Test
+    fun aShortLastFileCanStillHaveAPendingFileAboveIt() {
+        val chapters = List(3) { NativeVerticalFlowChapter(it, null, emptyList(), isLoaded = it != 1) }
+        val items = buildNativeVerticalFlowItems(chapters)
+        assertTrue(isSettledVerticalItem(items.last(), items.last().key))
+        assertFalse(items.all { isSettledVerticalItem(it, it.key) })
+        assertTrue(items.filter { it.chapterIndex == 2 }.all { isSettledVerticalItem(it, it.key) })
+    }
 
     @Test
     fun largePrecedingLoadKeepsTheSameBlockAndDoesNotShiftForGaps() {
