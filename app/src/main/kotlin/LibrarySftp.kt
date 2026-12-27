@@ -86,8 +86,7 @@ internal class LibrarySftp(
     private var pending: ImportedIdentity? = null
     private val prefs = context.getSharedPreferences("cloud_library_v3", Context.MODE_PRIVATE)
     private var keyLogin = false
-    var lastKey by mutableStateOf(remote.state?.mode == Mode.RESTRICTED ||
-        context.getSharedPreferences("cloud_library_v3", Context.MODE_PRIVATE).getBoolean("usedKey", false))
+    var lastKey by mutableStateOf(remote.state?.mode == Mode.RESTRICTED || remote.usedKey)
         private set
 
     private var attemptedResume = false
@@ -101,12 +100,20 @@ internal class LibrarySftp(
         reconnect(quiet = true)
     }
 
+    private fun recoveryRequired(): Boolean {
+        val error = remote.restoreError ?: return false
+        message = error
+        return true
+    }
+
     fun requireSignIn() {
+        if (recoveryRequired()) return
         if (vault.saved && remote.state != null) reconnect() else setup = true
     }
 
     private fun runTask(quiet: Boolean = false, block: suspend () -> Unit) {
-        if (busy) return
+        // Also guard forget and clearSignIn before either can touch the vault.
+        if (busy || recoveryRequired()) return
         busy = true
         scope.launch(start = CoroutineStart.UNDISPATCHED) {
             try {
@@ -210,6 +217,7 @@ internal class LibrarySftp(
     }
 
     fun upgrade() {
+        if (recoveryRequired()) return
         if (vault.saved) configureWithSavedKey(Mode.SHELL, null)
         else {
             upgradeRequested = true

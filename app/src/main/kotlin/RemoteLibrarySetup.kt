@@ -18,21 +18,55 @@ import java.util.UUID
 internal class RemoteLibrarySetup(context: Context, scope: CoroutineScope, connected: RemoteProvider? = null) {
     private val prefs = context.getSharedPreferences("cloud_library_v3", Context.MODE_PRIVATE)
     private val bundle = HelperBundle { context.assets.open("doxa-remote/$it") }
+    private data class SavedSetup(val state: ConnectionState?, val queue: List<Pending>, val usedKey: Boolean)
+
+    // The profile and transfer log are one recovery unit. Never attach a
+    // partially decoded queue to another library or write an empty replacement.
+    private fun restore(connected: RemoteProvider?): SavedSetup {
+        val profile = connected?.state ?: prefs.getString("binding", null)?.let {
+            Json.decodeFromString<ConnectionState>(it)
+        }
+        val pending = Json.decodeFromString<List<Pending>>(prefs.getString("queue", null) ?: "[]")
+        require(profile != null || !prefs.contains("sshAlias"))
+        require(pending.all { it.libraryId == profile?.binding?.libraryId })
+        require(pending.map { it.operationId }.toSet().size == pending.size)
+        return SavedSetup(profile, pending, prefs.getBoolean("usedKey", false))
+    }
+
+    val restoreError: String?
+    val usedKey: Boolean
+    val queue: TransferQueue
+    private fun requireReady() {
+        restoreError?.let { throw SetupFailure(it) }
+    }
     private fun save(key: String, value: String?) {
+        requireReady()
         check(prefs.edit().putString(key, value).commit())
     }
-    val queue = TransferQueue(Json.decodeFromString<List<Pending>>(prefs.getString("queue", null) ?: "[]")) {
-        save("queue", Json.encodeToString(it))
-    }
-    var state by mutableStateOf(connected?.state ?: prefs.getString("binding", null)?.let { Json.decodeFromString<ConnectionState>(it) })
+    var state by mutableStateOf<ConnectionState?>(null)
         private set
     var proposal by mutableStateOf<Proposal?>(null)
         private set
     private var session: RemoteSetup? = null
-    var provider by mutableStateOf<RemoteProvider?>(connected)
+    var provider by mutableStateOf<RemoteProvider?>(null)
         private set
 
     init {
+        val saved = try {
+            restore(connected)
+        } catch (_: Exception) {
+            // Decoder messages may contain private profile or book details.
+            null
+        }
+        restoreError = if (saved == null)
+            "Cloud Library paused. Doxa couldn’t read the saved connection or transfer queue. " +
+                "Your local books are available and the saved data is unchanged. " +
+                "Update Doxa and restart. If this continues, report the issue without clearing app data."
+        else null
+        state = saved?.state
+        usedKey = saved?.usedKey ?: false
+        queue = TransferQueue(saved?.queue.orEmpty()) { save("queue", Json.encodeToString(it)) }
+        if (saved != null) provider = connected
         scope.coroutineContext[Job]?.invokeOnCompletion {
             session?.close()
             provider?.close()
@@ -46,6 +80,7 @@ internal class RemoteLibrarySetup(context: Context, scope: CoroutineScope, conne
     }
 
     suspend fun prepare(client: SftpLibrary, mode: Mode, id: String, removal: ArtifactRecord?) {
+        requireReady()
         cancelProposal()
         withContext(Dispatchers.IO) {
             val setup = client.prepareRemote(bundle, queue, state, state?.binding?.libraryId ?:
@@ -67,6 +102,7 @@ internal class RemoteLibrarySetup(context: Context, scope: CoroutineScope, conne
     }
 
     suspend fun approve(expected: Proposal, acknowledged: Boolean) = withContext(Dispatchers.IO) {
+        requireReady()
         check(expected === proposal)
         val setup = checkNotNull(session)
         var next: RemoteProvider? = null
@@ -91,6 +127,7 @@ internal class RemoteLibrarySetup(context: Context, scope: CoroutineScope, conne
     }
 
     suspend fun forget() = withContext(Dispatchers.IO) {
+        requireReady()
         check(queue.snapshot().isEmpty())
         cancelProposal()
         provider?.close()

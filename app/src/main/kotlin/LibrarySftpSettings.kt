@@ -30,6 +30,10 @@ internal fun CloudProviderOptions(onSftp: () -> Unit) {
 internal fun SftpSettings(sftp: LibrarySftp) {
     val remote = sftp.remote
     Column(Modifier.padding(horizontal = 20.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
+        remote.restoreError?.let {
+            Text(it, color = MaterialTheme.colorScheme.error)
+            return@Column
+        }
         remote.state?.let { state ->
             with(state.binding) { Text("$account@$host:$port$root") }
             Text(when (remote.provider?.readOnly) {
