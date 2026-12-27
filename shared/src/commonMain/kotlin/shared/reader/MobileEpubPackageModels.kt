@@ -713,6 +713,20 @@ fun resolveMobileEpubReference(ownerPath: String, reference: String): String {
     return if (absolute) "/$normalized" else normalized
 }
 
+/** URI path and fragment components preserve literal plus signs. */
+fun decodeMobileEpubHrefComponent(value: String): String =
+    decodeMobileEpubUrl(value.replace("+", "%2B"))
+
+/** Resolve the URI path against already decoded ZIP names. Some producers used
+ * form encoding, so accept a plus as a space only if that is the existing file. */
+fun resolveMobileEpubPackagePath(ownerPath: String, href: String, entryPaths: Set<String>): String {
+    val path = href.substringBefore('#').substringBefore('?')
+    val literal = resolveMobileEpubReference(ownerPath, decodeMobileEpubHrefComponent(path))
+    if ('+' !in path || literal in entryPaths) return literal
+    val legacy = resolveMobileEpubReference(ownerPath, decodeMobileEpubUrl(path))
+    return if (legacy in entryPaths) legacy else literal
+}
+
 data class MobileEpubManifestItem(
     val id: String,
     val absPath: String,
@@ -738,7 +752,8 @@ data class MobileEpubManifestItem(
 // and the first section now keeps the document opening. Books extracted by 6 keep the orphaned
 // rows and the dropped opening until they are re-extracted, so re-extract them once.
 // 7 -> 8: refresh cached chapter labels and nesting from EPUB 3 navigation documents.
-const val MOBILE_EPUB_EXTRACTION_CACHE_VERSION = 11
+// 11 -> 12: rebuild spines and TOCs that omitted or misidentified plus-named chapters.
+const val MOBILE_EPUB_EXTRACTION_CACHE_VERSION = 12
 
 @Serializable
 data class MobileEpubExtractionCacheManifest(

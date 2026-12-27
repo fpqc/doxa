@@ -546,6 +546,28 @@ class SharedEpubPackageLoaderTest {
     }
 
     @Test
+    fun `literal plus path wins over an existing form-decoded sibling`() {
+        val archive = MapEpubArchive(
+            mapOf(
+                "META-INF/container.xml" to "<container><rootfiles><rootfile full-path='A+B/book.opf'/></rootfiles></container>".encodeToByteArray(),
+                "A+B/book.opf" to """
+                    <package><metadata/><manifest>
+                      <item id="ncx" href="toc.ncx" media-type="application/x-dtbncx+xml"/>
+                      <item id="c" href="A+B.xhtml?edition=2" media-type="application/xhtml+xml"/>
+                    </manifest><spine toc="ncx"><itemref idref="c"/></spine></package>
+                """.trimIndent().encodeToByteArray(),
+                "A+B/toc.ncx" to "<ncx><navMap><navPoint><navLabel><text>Title</text></navLabel><content src='A+B.xhtml#n+1'/></navPoint></navMap></ncx>".encodeToByteArray(),
+                "A+B/A+B.xhtml" to "<html><body><p id='n+1'>Right</p></body></html>".encodeToByteArray(),
+                "A+B/A B.xhtml" to "<html><body><p>Wrong</p></body></html>".encodeToByteArray(),
+            )
+        )
+        val book = SharedEpubPackageLoader.load(archive, "plus", "plus.epub")
+        assertEquals("A+B/A+B.xhtml", book.chapters.single().baseHref)
+        assertEquals("A+B/A+B.xhtml", book.tableOfContents.single().href)
+        assertEquals("n+1", book.tableOfContents.single().fragmentId)
+    }
+
+    @Test
     fun `container manifest and ncx paths use Android form style URL decoding`() {
         val archive = MapEpubArchive(
             mapOf(

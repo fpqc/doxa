@@ -60,12 +60,12 @@ import io.github.fpqc.doxa.shared.reader.mobileEpubSpineResourceKind
 import io.github.fpqc.doxa.shared.reader.resolveMobileEpubChapterNavigation
 import io.github.fpqc.doxa.shared.reader.MobileEpubNcxPageNode
 import io.github.fpqc.doxa.shared.reader.mobileEpubPageTargets
-import io.github.fpqc.doxa.shared.reader.decodeMobileEpubUrl
+import io.github.fpqc.doxa.shared.reader.decodeMobileEpubHrefComponent
 import io.github.fpqc.doxa.shared.reader.mobileEpubImages
 import io.github.fpqc.doxa.shared.reader.mobileEpubCoverCandidates
 import io.github.fpqc.doxa.shared.reader.mobileEpubCoverBitmapSampleSize
 import io.github.fpqc.doxa.shared.reader.mobileEpubCssPaths
-import io.github.fpqc.doxa.shared.reader.resolveMobileEpubReference
+import io.github.fpqc.doxa.shared.reader.resolveMobileEpubPackagePath
 import io.github.fpqc.doxa.shared.reader.resolveMobileEpubSpineChapterTitle
 import io.github.fpqc.doxa.shared.reader.MobileEpubExtractionAction
 import io.github.fpqc.doxa.shared.reader.mobileEpubExtractionAction
@@ -120,18 +120,19 @@ class EpubParser(private val context: Context) {
         private const val CACHE_MANIFEST_FILE = "epub_cache_manifest.json"
     }
 
-    internal val String.decodedURL: String
-        get() = decodeMobileEpubUrl(this)
-
-    private fun parsePageList(pageListElement: Element?, ncxFileParentDir: File): List<EpubPageTarget> {
+    private fun parsePageList(
+        pageListElement: Element?,
+        ncxPath: String,
+        entryPaths: Set<String>,
+    ): List<EpubPageTarget> {
         if (pageListElement == null) {
             Timber.d("No <pageList> element found in NCX.")
             return emptyList()
         }
         val nodes = pageListElement.selectChildTag("pageTarget").map { ptElement ->
-            val contentSrcRaw = ptElement.selectFirstChildTag("content")?.getAttributeValue("src")?.decodedURL
-            val resolvedContentSrc = contentSrcRaw?.let {
-                resolveMobileEpubReference("${ncxFileParentDir.path}/_", contentSrcRaw)
+            val resolvedContentSrc = ptElement.selectFirstChildTag("content")?.getAttributeValue("src")?.let {
+                val suffix = it.drop(it.indexOfAny(charArrayOf('#', '?')).takeIf { index -> index >= 0 } ?: it.length)
+                resolveMobileEpubPackagePath(ncxPath, it, entryPaths) + decodeMobileEpubHrefComponent(suffix)
             }
             if (resolvedContentSrc == null) {
                 Timber.w("PageTarget found with no content src: ${ptElement.getAttributeValue("id")}")
@@ -509,9 +510,7 @@ class EpubParser(private val context: Context) {
 
         Timber.d("EpubParser: Extracted OPF metadata: title='${metadata.title}', author='${metadata.author}'")
 
-        val opfRelativePath = document.opfFilePath
-        val opfParentDir = File(opfRelativePath).parentFile ?: File("")
-        val manifestItems = getManifestItems(document.manifest, opfParentDir)
+        val manifestItems = getManifestItems(document.manifest, document.opfFilePath, filesContentMap.keys)
         // Package-level overlay facts: which spine items narrate, total runtime, narrator. Read
         // from the OPF alone, so a book with narration costs nothing here beyond what parsing the
         // manifest already cost. Shared with the iOS loader so both platforms answer identically.
@@ -532,13 +531,13 @@ class EpubParser(private val context: Context) {
         }
         val ncxItem = if (shouldUseToc) resolveTocFileItem(document.spine, manifestItems) else null
         val ncx = ncxItem?.let { entryBytes(it.absPath) }?.let { parseXMLFile(it) }
-        val ncxParent = ncxItem?.let { File(it.absPath).parentFile } ?: File("")
-        val pageTargets = parsePageList(ncx?.selectFirstTag("pageList") as Element?, ncxParent)
+        val ncxPath = ncxItem?.absPath.orEmpty()
+        val pageTargets = parsePageList(ncx?.selectFirstTag("pageList") as Element?, ncxPath, filesContentMap.keys)
         val navigation = if (shouldUseToc) {
             epub3TocNodes(manifestItems.values) { path ->
                 entryBytes(path, MOBILE_EPUB_MAX_METADATA_ENTRY_BYTES.toLong())?.toString(Charsets.UTF_8)
             }.ifEmpty {
-                (ncx?.selectFirstTag("navMap") as Element?)?.let { parseNavigationNodes(it, ncxParent) }.orEmpty()
+                (ncx?.selectFirstTag("navMap") as Element?)?.let { parseNavigationNodes(it, ncxPath, filesContentMap.keys) }.orEmpty()
             }
         } else emptyList()
         val tableOfContents = flattenMobileEpubNcxNavigation(navigation)
@@ -597,23 +596,19 @@ class EpubParser(private val context: Context) {
 
     private fun parseNavigationNodes(
         element: Element,
-        ncxParentDir: File
+        ncxPath: String,
+        entryPaths: Set<String>,
     ): List<MobileEpubNcxNavigationNode> =
             element.childElements.filter { it.tagName == "navPoint" }.map { navPoint ->
                 val label = navPoint.selectFirstChildTag("navLabel")
                     ?.selectFirstChildTag("text")?.textContent?.trim()
-                val contentSrc = navPoint.selectFirstChildTag("content")
-                    ?.getAttributeValue("src")?.decodedURL
-                val pathAndFragment = contentSrc?.let {
-                    val fullPathRaw = resolveMobileEpubReference("${ncxParentDir.path}/_", contentSrc)
-                    val parts = fullPathRaw.split("#", limit = 2)
-                    parts[0] to parts.getOrNull(1)
-                }
+                val contentSrc = navPoint.selectFirstChildTag("content")?.getAttributeValue("src")
                 MobileEpubNcxNavigationNode(
                     label = label,
-                    absolutePath = pathAndFragment?.first,
-                    fragmentId = pathAndFragment?.second,
-                    children = parseNavigationNodes(navPoint, ncxParentDir)
+                    absolutePath = contentSrc?.let { resolveMobileEpubPackagePath(ncxPath, it, entryPaths) },
+                    fragmentId = contentSrc?.substringAfter('#', "")?.takeIf(String::isNotEmpty)
+                        ?.let(::decodeMobileEpubHrefComponent),
+                    children = parseNavigationNodes(navPoint, ncxPath, entryPaths)
                 )
             }.toList()
 
@@ -635,7 +630,7 @@ class EpubParser(private val context: Context) {
 
         val rawOpfPath = listOf(
             parseXMLFile(containerFile.data)?.selectFirstTag("rootfile")
-                ?.getAttributeValue("full-path")?.decodedURL
+                ?.getAttributeValue("full-path")?.let { resolveMobileEpubPackagePath("", it.trimStart('/'), files.keys) }
         )
         val opfFilePath = resolveMobileEpubOpfPath(rawOpfPath)
             ?: throw EpubParserException("Invalid container.xml: Could not find rootfile full-path.")
@@ -666,12 +661,13 @@ class EpubParser(private val context: Context) {
 
     private fun getManifestItems(
         manifest: Node,
-        opfParentDir: File
+        opfPath: String,
+        entryPaths: Set<String>,
     ): Map<String, EpubManifestItem> {
         return manifest.selectChildTagsByLocalName("item")
             .mapNotNull { itemElement ->
-                val href = itemElement.getAttribute("href")?.decodedURL ?: return@mapNotNull null
-                val pathRelativeToEpubRoot = resolveMobileEpubReference("${opfParentDir.path}/_", href)
+                val href = itemElement.getAttribute("href") ?: return@mapNotNull null
+                val pathRelativeToEpubRoot = resolveMobileEpubPackagePath(opfPath, href, entryPaths)
 
                 EpubManifestItem(
                     id = itemElement.getAttribute("id"),

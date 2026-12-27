@@ -25,6 +25,54 @@ class EpubParserUnitTest {
     val temp = TemporaryFolder()
 
     @Test
+    fun `epub3 preserves literal plus in paths and fragments and strips query before ZIP lookup`() = runTest {
+        val epub = zipBytes(
+            "META-INF/container.xml" to """<container><rootfile full-path="A+B/book.opf"/></container>""",
+            "A+B/book.opf" to """
+                <package version="3.0"><metadata/><manifest>
+                  <item id="nav" href="toc+index.xhtml" properties="nav" media-type="application/xhtml+xml"/>
+                  <item id="c" href="Text/C++%20one.xhtml?edition=2" media-type="application/xhtml+xml"/>
+                </manifest><spine><itemref idref="c"/></spine></package>
+            """.trimIndent(),
+            "A+B/toc+index.xhtml" to """
+                <html xmlns:epub="http://www.idpf.org/2007/ops"><body><nav epub:type="toc">
+                <ol><li><a href="Text/C%2B+%20one.xhtml?edition=2#n+1">Plus</a></li></ol>
+                </nav></body></html>
+            """.trimIndent(),
+            "A+B/Text/C++ one.xhtml" to """<html><body><p id="n+1">Right</p></body></html>""",
+            "A+B/Text/C   one.xhtml" to """<html><body><p>Wrong</p></body></html>""",
+        )
+        val book = EpubParser(contextWithCache(temp.newFolder())).createEpubBook(
+            epub.inputStream(), "plus-nav", extractionDirOverride = temp.newFolder()
+        )
+        assertEquals("A+B/Text/C++ one.xhtml", book.chapters.single().absPath)
+        assertEquals(EpubTocEntry("Plus", "A+B/Text/C++ one.xhtml", "n+1", 0), book.tableOfContents.single())
+    }
+
+    @Test
+    fun `ncx and spine agree when a legacy producer encoded spaces with plus`() = runTest {
+        val epub = zipBytes(
+            "META-INF/container.xml" to """<container><rootfile full-path="My+Book/book.opf"/></container>""",
+            "My Book/book.opf" to """
+                <package><metadata/><manifest>
+                  <item id="toc" href="toc.ncx" media-type="application/x-dtbncx+xml"/>
+                  <item id="c" href="One+Two.xhtml" media-type="application/xhtml+xml"/>
+                </manifest><spine toc="toc"><itemref idref="c"/></spine></package>
+            """.trimIndent(),
+            "My Book/toc.ncx" to """
+                <ncx><navMap><navPoint><navLabel><text>Start</text></navLabel>
+                  <content src="One+Two.xhtml#n+1"/></navPoint></navMap></ncx>
+            """.trimIndent(),
+            "My Book/One Two.xhtml" to """<html><body><p id="n+1">Text</p></body></html>""",
+        )
+        val book = EpubParser(contextWithCache(temp.newFolder())).createEpubBook(
+            epub.inputStream(), "old-nav", extractionDirOverride = temp.newFolder()
+        )
+        assertEquals("My Book/One Two.xhtml", book.chapters.single().absPath)
+        assertEquals(EpubTocEntry("Start", "My Book/One Two.xhtml", "n+1", 0), book.tableOfContents.single())
+    }
+
+    @Test
     fun `epub3 contents name image pages and group chapters without an NCX`() = runTest {
         val epub = zipBytes(
             "META-INF/container.xml" to """<container><rootfile full-path="OPS/book.opf"/></container>""",

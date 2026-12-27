@@ -46,7 +46,7 @@ private fun parseMobileEpubPackage(archive: SharedEpubArchive): ParsedMobileEpub
     val containerRoot = parseSharedXmlDocument(container)
     val rootfiles = containerRoot?.descendantsNamed("rootfile")?.toList().orEmpty()
     val opfPath = resolveMobileEpubOpfPath(
-        rootfiles.map { it.attribute("full-path")?.let(::decodeMobileEpubUrl) }
+        rootfiles.map { it.attribute("full-path")?.let { path -> resolveMobileEpubPackagePath("", path.trimStart('/'), entryPathSet) } }
     )?.let(::safeEpubPathOrNull)
         ?: error("Invalid container.xml: Could not find rootfile full-path")
     val opf = text(opfPath) ?: error("EPUB package document is missing: $opfPath")
@@ -64,7 +64,7 @@ private fun parseMobileEpubPackage(archive: SharedEpubArchive): ParsedMobileEpub
             val id = item.attribute("id").orEmpty()
             id to MobileEpubManifestItem(
                 id = id,
-                absPath = resolveMobileEpubPackagePath(opfPath, href),
+                absPath = resolveMobileEpubPackagePath(opfPath, href, entryPathSet),
                 mediaType = item.attribute("media-type").orEmpty(),
                 properties = item.attribute("properties").orEmpty(),
                 mediaOverlay = item.attributeByLocalName("media-overlay")
@@ -304,6 +304,7 @@ object SharedEpubPackageLoader {
         val navigationMark = sharedEpubOpenTraceMark()
         val navigation = if (shouldUseToc) {
             parseEpubNavigation(
+                entryPaths = normalizedEntrySet,
                 archiveText = ::text,
                 spineNode = spineNode,
                 manifest = manifest
@@ -695,6 +696,7 @@ fun epub3TocNodes(
     val whitespace = Regex("""\s+""")
     val navPath = manifest.firstOrNull { "nav" in it.properties.split(whitespace) }?.absPath
         ?: return emptyList()
+    val manifestPaths = manifest.map { it.absPath }.toSet()
     val document = archiveText(navPath)?.removePrefix("\uFEFF")?.let(::parseSharedXmlDocument)
         ?: return emptyList()
     val toc = document.descendants("nav").firstOrNull {
@@ -712,13 +714,13 @@ fun epub3TocNodes(
             val target = when {
                 href.isEmpty() -> children.firstOrNull()?.absolutePath
                 path.isEmpty() -> navPath
-                else -> safeEpubPathOrNull(resolveMobileEpubReference(navPath, decodeMobileEpubUrl(path)))
+                else -> safeEpubPathOrNull(resolveMobileEpubPackagePath(navPath, path, manifestPaths))
             } ?: return@mapNotNull null
             MobileEpubNcxNavigationNode(
                 label = heading?.textContent()?.decodeEpubEntities()?.trim()?.replace(whitespace, " "),
                 absolutePath = target,
                 fragmentId = if (href.isEmpty()) children.firstOrNull()?.fragmentId else
-                    href.substringAfter('#', "").takeIf(String::isNotEmpty)?.let(::decodeMobileEpubUrl),
+                    href.substringAfter('#', "").takeIf(String::isNotEmpty)?.let(::decodeMobileEpubHrefComponent),
                 children = children
             )
         }
@@ -727,6 +729,7 @@ fun epub3TocNodes(
 }
 
 private fun parseEpubNavigation(
+    entryPaths: Set<String>,
     archiveText: (String) -> String?,
     spineNode: SharedXmlDocumentNode,
     manifest: Map<String, MobileEpubManifestItem>
@@ -747,9 +750,9 @@ private fun parseEpubNavigation(
             MobileEpubNcxNavigationNode(
                 label = point.firstChildNamed("navLabel")?.firstChildNamed("text")
                     ?.textContent()?.decodeEpubEntities()?.trim(),
-                absolutePath = href?.let { resolveMobileEpubPackagePath(ncxPath, it) },
+                absolutePath = href?.let { resolveMobileEpubPackagePath(ncxPath, it, entryPaths) },
                 fragmentId = href?.substringAfter('#', missingDelimiterValue = "")
-                    ?.substringBefore('?')?.let(::decodeMobileEpubUrl)?.takeIf(String::isNotBlank),
+                    ?.substringBefore('?')?.let(::decodeMobileEpubHrefComponent)?.takeIf(String::isNotBlank),
                 children = nodes(point)
             )
         }
@@ -770,7 +773,7 @@ private fun parseEpubNavigation(
                     ?.textContent()?.decodeEpubEntities(),
                 resolvedContentSrc = rawSrc?.takeIf(String::isNotBlank)?.let {
                     val suffix = it.drop(it.indexOfAny(charArrayOf('#', '?')).takeIf { index -> index >= 0 } ?: it.length)
-                    resolveMobileEpubPackagePath(ncxPath, it) + decodeMobileEpubUrl(suffix)
+                    resolveMobileEpubPackagePath(ncxPath, it, entryPaths) + decodeMobileEpubHrefComponent(suffix)
                 }
             )
         }
@@ -982,9 +985,6 @@ private fun resolveEpubPath(ownerPath: String, reference: String): String {
     return safeEpubPathOrNull(if (decoded.startsWith('/')) decoded.removePrefix("/") else if (base.isBlank()) decoded else "$base/$decoded")
         ?: error("Unsafe EPUB resource path: $reference")
 }
-
-private fun resolveMobileEpubPackagePath(ownerPath: String, reference: String): String =
-    resolveMobileEpubReference(ownerPath, decodeMobileEpubUrl(reference).substringBefore('#').substringBefore('?'))
 
 /**
  * Normalizes an archive-relative path, rejecting traversal and absolute paths.
@@ -1198,6 +1198,7 @@ fun loadSharedEpubTtsChapters(
     val spineIds = parsedPackage.spineIds
 
     val tocByPath = parseEpubNavigation(
+        entryPaths = parsedPackage.entryPathSet,
         archiveText = ::text,
         spineNode = spineNode,
         manifest = manifest
