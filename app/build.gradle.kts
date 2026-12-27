@@ -639,9 +639,9 @@ dependencies {
 
     implementation("me.zhanghai.android.libarchive:library:1.1.6")
 
-    implementation("androidx.paging:paging-runtime-ktx:3.3.6")
-    implementation("androidx.paging:paging-compose:3.3.6")
-    implementation("androidx.room:room-paging:2.7.1")
+    implementation(libs.androidx.paging.runtime)
+    implementation(libs.androidx.paging.compose)
+    implementation(libs.androidx.room.paging)
 
     implementation("androidx.documentfile:documentfile:1.0.1")
     implementation("androidx.browser:browser:1.8.0")
