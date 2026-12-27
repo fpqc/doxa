@@ -287,9 +287,10 @@ Java_io_github_fpqc_doxa_epub_MobiParser_parseMobiFile(JNIEnv *env, jobject thiz
         MOBIFiletype cover_type = mobi_determine_resource_type(cover_image_rec);
         MOBIFileMeta meta = mobi_get_filemeta_by_type(cover_type);
         char filename[64];
-        snprintf(filename, sizeof(filename), "res_%05zu.%s", cover_image_rec->uid, meta.extension);
+        const size_t cover_resource_id = cover_image_rec->uid;
+        snprintf(filename, sizeof(filename), "res_%05zu.%s", cover_resource_id, meta.extension);
 
-        LOG_AZW3("Manually adding cover resource -> UID: %zu, Type: %s, Mime: %s", cover_image_rec->uid, meta.extension, meta.mime_type);
+        LOG_AZW3("Manually adding cover resource -> UID: %zu, Type: %s, Mime: %s", cover_resource_id, meta.extension, meta.mime_type);
 
         jstring path = new_string_utf(env, filename);
         jstring mimetype = new_string_utf(env, meta.mime_type);
