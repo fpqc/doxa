@@ -2887,6 +2887,8 @@
     <string name="listen_badge_audiobook">AUDIOBOOK</string>
     <string name="listen_badge_tts">TTS</string>
 
+    <string name="audiobooks_add_bookmark">Add bookmark</string>
+    <string name="audiobooks_bookmark_name">Name (optional)</string>
     <string name="listen_timer">Timer</string>
     <!-- Chapter row label in the audiobook player. %1$d = chapter number. Example: "Chapter 2". -->
     <string name="listen_chapter_number">Chapter %1$d</string>

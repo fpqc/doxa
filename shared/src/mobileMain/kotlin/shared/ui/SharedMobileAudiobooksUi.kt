@@ -47,7 +47,9 @@ import androidx.compose.material.icons.automirrored.filled.VolumeUp
 import androidx.compose.material.icons.automirrored.filled.ArrowForward
 import androidx.compose.material.icons.filled.Add
 import androidx.compose.material.icons.filled.Book
+import androidx.compose.material.icons.filled.Bookmark
 import androidx.compose.material.icons.filled.Close
+import androidx.compose.material.icons.filled.Delete
 import androidx.compose.material.icons.filled.Folder
 import androidx.compose.material.icons.filled.KeyboardArrowDown
 import androidx.compose.material.icons.filled.MoreVert
@@ -1240,11 +1242,12 @@ fun SharedMobileAudiobookPlayerSheet(
     onCustomSleepTimerMinutesChange: (List<Int>) -> Unit = {},
     onStopPlayback: () -> Unit,
     onDismiss: () -> Unit,
+    bookmarks: SharedAudiobookBookmarkControls? = null,
 ) {
     var showMenu by remember { mutableStateOf(false) }
     var showSpeedDialog by remember { mutableStateOf(false) }
     var showSleepDialog by remember { mutableStateOf(false) }
-    var panel by remember { mutableStateOf(AudiobookPlayerPanel.COVER) }
+    var panel by remember(audiobook.bookId) { mutableStateOf(AudiobookPlayerPanel.COVER) }
     var draggedPosition by remember { mutableStateOf<Float?>(null) }
 
     val isActive = playback.connected && playback.bookId == audiobook.bookId
@@ -1376,6 +1379,19 @@ fun SharedMobileAudiobookPlayerSheet(
                                 },
                                 modifier = Modifier.padding(vertical = 6.dp).aspectRatio(0.72f),
                             )
+                            AudiobookPlayerPanel.BOOKMARKS -> if (bookmarks != null) {
+                                androidx.compose.runtime.key(audiobook.bookId) {
+                                    AudiobookBookmarksPanel(
+                                        bookmarks = bookmarks,
+                                        positionMs = displayedPosition,
+                                        enabled = isActive && bookmarks.ready && draggedPosition == null,
+                                        onSeek = {
+                                            onSeek(it)
+                                            panel = AudiobookPlayerPanel.COVER
+                                        },
+                                    )
+                                }
+                            }
                             AudiobookPlayerPanel.CHAPTERS -> AudiobookChaptersPanel(
                                 chapters = chapters,
                                 currentChapterIndex = currentChapterIndex,
@@ -1565,6 +1581,20 @@ fun SharedMobileAudiobookPlayerSheet(
                             }
                         },
                     )
+                    if (bookmarks != null) {
+                        PlayerDockAction(
+                            icon = Icons.Default.Bookmark,
+                            label = readerString("tab_bookmarks", "Bookmarks"),
+                            selected = panel == AudiobookPlayerPanel.BOOKMARKS,
+                            onClick = {
+                                panel = if (panel == AudiobookPlayerPanel.BOOKMARKS) {
+                                    AudiobookPlayerPanel.COVER
+                                } else {
+                                    AudiobookPlayerPanel.BOOKMARKS
+                                }
+                            },
+                        )
+                    }
                     PlayerDockAction(
                         icon = TimerIcon,
                         label = if (sleepTimerActive) {
@@ -2168,7 +2198,15 @@ private val TimerIcon: ImageVector by lazy {
     }.build()
 }
 
-private enum class AudiobookPlayerPanel { COVER, CHAPTERS }
+private enum class AudiobookPlayerPanel { COVER, CHAPTERS, BOOKMARKS }
+
+class SharedAudiobookBookmarkControls(
+    /** Absolute positions in ascending order across all parts of this book. */
+    val positions: Map<Long, String>,
+    val ready: Boolean,
+    val add: (Long, String) -> Unit,
+    val remove: (Long) -> Unit,
+)
 
 private enum class TtsPlayerPanel { COVER, CHAPTERS, TRANSCRIPT }
 
@@ -2510,6 +2548,105 @@ fun SharedMobileTtsPlayerSheet(
                 showSleepDialog = false
             },
             onDismiss = { showSleepDialog = false },
+        )
+    }
+}
+
+@Composable
+private fun AudiobookBookmarksPanel(
+    bookmarks: SharedAudiobookBookmarkControls,
+    positionMs: Long,
+    enabled: Boolean,
+    onSeek: (Long) -> Unit,
+) {
+    var addingAt by remember { mutableStateOf<Long?>(null) }
+    var removingAt by remember { mutableStateOf<Long?>(null) }
+    val addLabel = readerString("audiobooks_add_bookmark", "Add bookmark")
+    Column(Modifier.fillMaxSize(), horizontalAlignment = Alignment.CenterHorizontally) {
+        Button(onClick = { addingAt = positionMs }, enabled = enabled) {
+            Icon(Icons.Default.Add, contentDescription = null)
+            Spacer(Modifier.width(8.dp))
+            Text(addLabel)
+        }
+        LazyColumn(
+            Modifier.fillMaxWidth().weight(1f).testTag("AudiobookBookmarks"),
+            contentPadding = PaddingValues(vertical = 8.dp),
+            verticalArrangement = Arrangement.spacedBy(6.dp),
+        ) {
+            if (bookmarks.ready && bookmarks.positions.isEmpty()) {
+                item {
+                    Text(
+                        readerString("desktop_no_bookmarks_yet", "No bookmarks yet"),
+                        modifier = Modifier.fillMaxWidth(),
+                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                        textAlign = TextAlign.Center,
+                    )
+                }
+            }
+            items(bookmarks.positions.keys.toList(), key = { it }) { at ->
+                val time = formatSharedPlaybackTime(at)
+                val name = bookmarks.positions[at].orEmpty()
+                Row(
+                    Modifier.fillMaxWidth()
+                        .clip(RoundedCornerShape(16.dp))
+                        .background(MaterialTheme.colorScheme.surfaceContainerLow)
+                        .clickable(enabled = enabled) { onSeek(at) }
+                        .padding(start = 16.dp, end = 4.dp),
+                    verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.spacedBy(12.dp),
+                ) {
+                    Text(time, color = MaterialTheme.colorScheme.primary, style = MaterialTheme.typography.labelLarge)
+                    Text(name, modifier = Modifier.weight(1f), maxLines = 2, overflow = TextOverflow.Ellipsis)
+                    IconButton(onClick = { removingAt = at }, enabled = enabled) {
+                        Icon(Icons.Default.Delete, readerString("menu_remove_bookmark", "Remove bookmark") + " " + time)
+                    }
+                }
+            }
+        }
+    }
+
+    // Capture the instant tapped, even while playback advances during naming.
+    addingAt?.let { at ->
+        var name by remember(at) { mutableStateOf(bookmarks.positions[at].orEmpty()) }
+        AlertDialog(
+            onDismissRequest = { addingAt = null },
+            title = { Text(addLabel) },
+            text = {
+                Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
+                    Text(formatSharedPlaybackTime(at))
+                    OutlinedTextField(
+                        value = name,
+                        onValueChange = { if (it.length <= 100) name = it },
+                        label = { Text(readerString("audiobooks_bookmark_name", "Name (optional)")) },
+                        singleLine = true,
+                    )
+                }
+            },
+            confirmButton = {
+                TextButton(enabled = enabled, onClick = {
+                    bookmarks.add(at, name.trim())
+                    addingAt = null
+                }) { Text(readerString("action_save", "Save")) }
+            },
+            dismissButton = {
+                TextButton(onClick = { addingAt = null }) { Text(readerString("action_cancel", "Cancel")) }
+            },
+        )
+    }
+    removingAt?.let { at ->
+        AlertDialog(
+            onDismissRequest = { removingAt = null },
+            title = { Text(readerString("dialog_delete_bookmark", "Delete Bookmark?")) },
+            text = { Text((formatSharedPlaybackTime(at) + " " + bookmarks.positions[at].orEmpty()).trim()) },
+            confirmButton = {
+                TextButton(enabled = enabled, onClick = {
+                    bookmarks.remove(at)
+                    removingAt = null
+                }) { Text(readerString("action_delete", "Delete")) }
+            },
+            dismissButton = {
+                TextButton(onClick = { removingAt = null }) { Text(readerString("action_cancel", "Cancel")) }
+            },
         )
     }
 }

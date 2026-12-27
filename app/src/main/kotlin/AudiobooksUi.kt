@@ -115,6 +115,8 @@ import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.media3.common.util.UnstableApi
 import coil3.compose.AsyncImage
 import io.github.fpqc.doxa.audiobook.AudiobookController
+import io.github.fpqc.doxa.audiobook.rememberAudiobookBookmarks
+import io.github.fpqc.doxa.shared.ui.SharedAudiobookBookmarkControls
 import io.github.fpqc.doxa.audiobook.AudiobookPlaybackRequest
 import io.github.fpqc.doxa.audiobook.BookTtsAudiobookController
 import io.github.fpqc.doxa.audiobook.BookTtsListeningProgressEntity
@@ -622,7 +624,14 @@ internal fun AudiobookAddSheet(
             chapters = request?.chapters.orEmpty(),
         )
     }
+    val bookmarks = rememberAudiobookBookmarks(item.id)
     io.github.fpqc.doxa.shared.ui.SharedMobileAudiobookPlayerSheet(
+        bookmarks = SharedAudiobookBookmarkControls(
+            positions = bookmarks.positions,
+            ready = bookmarks.ready,
+            add = bookmarks::add,
+            remove = bookmarks::remove,
+        ),
         audiobook = sharedAudiobook,
         playback = playback,
         onTogglePlayback = { controller.togglePlay(onBeforePlay) },

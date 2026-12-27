@@ -1,0 +1,4 @@
+<resources>
+    <string name="audiobook_bookmarks_read_error">Doxa could not read the bookmarks for this audiobook. The saved file was left unchanged.</string>
+    <string name="audiobook_bookmarks_write_error">Doxa could not save the bookmark change. Check device storage and try again.</string>
+</resources>
