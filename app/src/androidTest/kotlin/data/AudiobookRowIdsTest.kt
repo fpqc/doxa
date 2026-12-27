@@ -124,4 +124,41 @@ class AudiobookRowIdsTest {
         assertEquals(before, dao.findById(first.audio.bookId))
         assertEquals(files, contents())
     }
+
+    @Test
+    fun mergeUsesLatestRewindAndOldPlayerSavesUseCurrentPartOffset() = runBlocking {
+        val first = importer.commit(plan("Charlie", 2, 3))
+        val id = first.audio.bookId
+        val secondId = first.parts.first().partId
+        val thirdId = first.parts.last().partId
+        assertEquals(1, dao.updatePartPlayback(id, thirdId, 500L, 1.25f, 42L))
+        val snapshot = requireNotNull(dao.findById(id))
+        val after = importer.commit(plan("Charlie", 1))
+        assertEquals(20_500L, after.audio.positionMs)
+        val merged = requireNotNull(dao.findById(id)).toSharedAudiobook()
+        // Simulate a rewind written after planning but before the final transaction.
+        val rewind = snapshot.copy(audiobook = snapshot.audiobook.copy(positionMs = 23, playbackSpeed = 1.5f))
+        val rebased = after.audio.withLatestPlayback(rewind, merged)
+        assertEquals(10_023L, rebased.positionMs)
+        assertEquals(1.5f, rebased.playbackSpeed, 0f)
+        assertEquals(42L, rebased.lastListenedAt)
+
+        // The player can still be on the original queue after the import commits.
+        assertEquals(1, dao.updatePartPlayback(id, secondId, 123L, 1.75f, 43L))
+        assertEquals(0, dao.updatePartPlayback(id, "unknown", 0L, 1f, 44L))
+        val saved = requireNotNull(dao.findById(id)).audiobook
+        assertEquals(10_123L, saved.positionMs)
+        assertEquals(1.75f, saved.playbackSpeed, 0f)
+        assertEquals(43L, saved.lastListenedAt)
+    }
+
+    @Test
+    fun addingFirstPartKeepsUnplayedBookAtBeginningAndHonorsDeliberateRewind() = runBlocking {
+        importer.commit(plan("Delta", 2))
+        assertEquals(0L, importer.commit(plan("Delta", 1)).audio.positionMs)
+        val first = importer.commit(plan("Echo", 2))
+        val id = first.audio.bookId
+        assertEquals(1, dao.updatePartPlayback(id, first.parts.single().partId, 0L, 1f, 1L))
+        assertEquals(10_000L, importer.commit(plan("Echo", 1)).audio.positionMs)
+    }
 }

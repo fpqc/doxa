@@ -22,7 +22,6 @@ import androidx.media3.session.DefaultMediaNotificationProvider
 import androidx.media3.session.MediaSession
 import androidx.media3.session.MediaSessionService
 import androidx.media3.session.SessionToken
-import androidx.room.withTransaction
 import io.github.fpqc.doxa.PlaybackForegroundStartGuard
 import io.github.fpqc.doxa.data.AppDatabase
 import io.github.fpqc.doxa.logMediaTransport
@@ -283,11 +282,10 @@ class AudiobookPlaybackService : MediaSessionService(), Player.Listener {
         val partDuration = player.duration.takeIf { it > 0 && it != C.TIME_UNSET }
             ?: (bookDuration - partStart).coerceAtLeast(0L)
         val partPosition = if (completed) partDuration else player.currentPosition.coerceIn(0L, partDuration)
-        val position = (partStart + partPosition).coerceAtLeast(0L)
-        val speed = player.playbackParameters.speed
-        database.withTransaction {
-            database.audiobookDao().updatePlayback(bookId, position, speed, System.currentTimeMillis())
-        }
+        val partId = extras?.getString(EXTRA_AUDIOBOOK_PART_ID) ?: return
+        database.audiobookDao().updatePartPlayback(
+            bookId, partId, partPosition, player.playbackParameters.speed, System.currentTimeMillis(),
+        )
     }
 
     override fun onTaskRemoved(rootIntent: android.content.Intent?) {
@@ -318,6 +316,7 @@ internal const val ACTION_AUDIOBOOK_STOP = "com.aryan.reader.audiobook.STOP"
 internal const val ACTION_AUDIOBOOK_SLEEP_TIMER = "com.aryan.reader.audiobook.SLEEP_TIMER"
 internal const val ACTION_AUDIOBOOK_CANCEL_SLEEP_TIMER = "com.aryan.reader.audiobook.CANCEL_SLEEP_TIMER"
 internal const val EXTRA_AUDIOBOOK_SLEEP_MINUTES = "sleep_minutes"
+internal const val EXTRA_AUDIOBOOK_PART_ID = "audiobook_part_id"
 internal const val EXTRA_AUDIOBOOK_PART_START_MS = "audiobook_part_start_ms"
 internal const val EXTRA_AUDIOBOOK_DURATION_MS = "audiobook_duration_ms"
 
@@ -378,16 +377,31 @@ class AudiobookController(context: Context) : Player.Listener {
 
     private fun loadIfNeeded(controller: MediaController, book: AudiobookPlaybackRequest) {
         currentBook = book
-        if (controller.currentMediaItem?.mediaId == book.bookId) { updateState(); return }
+        val parts = book.parts.ifEmpty { listOf(book.fallbackPart()) }
+        val active = controller.currentMediaItem?.takeIf { it.mediaId == book.bookId }
+        if (active != null && controller.mediaItemCount == parts.size && parts.indices.all { index ->
+                val extras = controller.getMediaItemAt(index).mediaMetadata.extras ?: return@all false
+                extras.getString(EXTRA_AUDIOBOOK_PART_ID) == parts[index].partId &&
+                    extras.getLong(EXTRA_AUDIOBOOK_PART_START_MS) == parts[index].startOffsetMs &&
+                    extras.getLong(EXTRA_AUDIOBOOK_DURATION_MS) == book.durationMs
+            }
+        ) {
+            updateState()
+            return
+        }
         _state.value = _state.value.copy(isLoading = true, error = null)
         val artworkUri = book.coverPath?.let { Uri.fromFile(File(it)) }
         // Decode the cover on IO now: the notification loader serves
         // synchronously on Main, so a prewarmed cache entry avoids a
         // content-resolver read + double decode on the touch path.
         io.github.fpqc.doxa.MediaNotificationBitmapLoader.prewarm(context, artworkUri)
-        val parts = book.parts.ifEmpty { listOf(book.fallbackPart()) }
-        val startIndex = audiobookPartIndexAt(parts, book.positionMs)
-        val startPosition = (book.positionMs - parts[startIndex].startOffsetMs).coerceAtLeast(0L)
+        // A foreground import may have inserted tracks before the live player cursor.
+        val activeId = active?.mediaMetadata?.extras?.getString(EXTRA_AUDIOBOOK_PART_ID)
+        val liveIndex = parts.indexOfFirst { it.partId == activeId }
+        val startIndex = liveIndex.takeIf { it >= 0 } ?: audiobookPartIndexAt(parts, book.positionMs)
+        val startPosition = if (liveIndex >= 0) controller.currentPosition.coerceAtLeast(0L)
+            else (book.positionMs - parts[startIndex].startOffsetMs).coerceAtLeast(0L)
+        val speed = if (liveIndex >= 0) controller.playbackParameters.speed else book.speed
         val items = parts.map { part ->
             val metadata = MediaMetadata.Builder()
                 .setTitle(if (parts.size > 1) "${book.title} · ${part.title}" else book.title)
@@ -395,6 +409,7 @@ class AudiobookController(context: Context) : Player.Listener {
                 .setAlbumTitle(book.album)
                 .setArtworkUri(artworkUri)
                 .setExtras(android.os.Bundle().apply {
+                    putString(EXTRA_AUDIOBOOK_PART_ID, part.partId)
                     putLong(EXTRA_AUDIOBOOK_PART_START_MS, part.startOffsetMs.coerceAtLeast(0L))
                     putLong(EXTRA_AUDIOBOOK_DURATION_MS, book.durationMs.coerceAtLeast(0L))
                 })
@@ -406,14 +421,14 @@ class AudiobookController(context: Context) : Player.Listener {
                 .build()
         }
         controller.setMediaItems(items, startIndex, startPosition)
-        controller.setPlaybackSpeed(book.speed)
+        controller.setPlaybackSpeed(speed)
         controller.prepare()
         updateState()
     }
 
     private fun AudiobookPlaybackRequest.fallbackPart(): io.github.fpqc.doxa.shared.SharedAudiobookPart =
         io.github.fpqc.doxa.shared.SharedAudiobookPart(
-            partId = "$bookId-part-1",
+            partId = bookId,
             filePath = filePath,
             fileName = File(filePath).name,
             title = title,

@@ -26,7 +26,11 @@ import io.github.fpqc.doxa.shared.SharedAudiobookPart
 import io.github.fpqc.doxa.shared.SharedAudiobookPlannedBook
 import io.github.fpqc.doxa.shared.SharedAudiobookProbe
 import io.github.fpqc.doxa.shared.SharedAudiobookTagRoleConvention
+import io.github.fpqc.doxa.shared.bookPositionForPart
+import io.github.fpqc.doxa.shared.effectiveParts
 import io.github.fpqc.doxa.shared.mergeSharedAudiobook
+import io.github.fpqc.doxa.shared.partIndexAt
+import io.github.fpqc.doxa.shared.partLocalPosition
 import io.github.fpqc.doxa.shared.planSharedAudiobookImport
 import io.github.fpqc.doxa.shared.sharedAudiobookBaseTitleKey
 import io.github.fpqc.doxa.shared.sharedAudiobookSeriesKey
@@ -157,8 +161,22 @@ interface AudiobookDao {
     @Insert
     suspend fun insertChapters(chapters: List<AudiobookChapterEntity>)
 
-    @Query("UPDATE audiobooks SET positionMs = :positionMs, playbackSpeed = :speed, lastListenedAt = :lastListenedAt WHERE bookId = :bookId")
-    suspend fun updatePlayback(bookId: String, positionMs: Long, speed: Float, lastListenedAt: Long)
+    // A playing queue can predate a multipart import. Resolve the current offset and
+    // save in one statement. Legacy single-file rows use bookId as their synthetic part ID.
+    @Query("""
+        UPDATE audiobooks SET
+            positionMs = :localMs + COALESCE((
+                SELECT startOffsetMs FROM audiobook_parts WHERE bookId = :bookId AND partId = :partId
+            ), 0),
+            playbackSpeed = :speed, lastListenedAt = :lastListenedAt
+        WHERE bookId = :bookId AND (
+            EXISTS (SELECT 1 FROM audiobook_parts WHERE bookId = :bookId AND partId = :partId)
+            OR (:partId = :bookId AND NOT EXISTS (SELECT 1 FROM audiobook_parts WHERE bookId = :bookId))
+        )
+    """)
+    suspend fun updatePartPlayback(
+        bookId: String, partId: String, localMs: Long, speed: Float, lastListenedAt: Long,
+    ): Int
 
     @Query("DELETE FROM audiobooks WHERE bookId = :bookId")
     suspend fun deleteById(bookId: String)
@@ -237,6 +255,26 @@ internal fun AudiobookWithParts.toSharedAudiobook(): SharedAudiobook {
         sourceRelativePath = audiobook.sourceRelativePath,
         parts = orderedParts,
         chapters = orderedChapters,
+    )
+}
+
+/** Copying large parts can outlive several playback saves, including an intentional rewind. */
+internal fun AudiobookEntity.withLatestPlayback(
+    current: AudiobookWithParts,
+    merged: SharedAudiobook,
+): AudiobookEntity {
+    val prior = current.toSharedAudiobook()
+    val part = prior.effectiveParts[prior.partIndexAt(prior.positionMs)]
+    val index = merged.parts.indexOfFirst { it.partId == part.partId }
+    check(index >= 0) { "The playing part is missing. Please import the audiobook parts again." }
+    return copy(
+        positionMs = if (prior.positionMs == 0L && prior.lastListenedAt == 0L) {
+            0L
+        } else {
+            merged.bookPositionForPart(index, prior.partLocalPosition(prior.positionMs))
+        },
+        playbackSpeed = prior.playbackSpeed,
+        lastListenedAt = prior.lastListenedAt,
     )
 }
 
@@ -527,22 +565,26 @@ class AudiobookImporter internal constructor(private val context: Context, priva
             )
             val chapterEntities = chapterEntitiesFor(merged, existing)
 
-            database.withTransaction {
-                if (existingWithParts == null) {
+            val committed = database.withTransaction {
+                val latest = if (existingWithParts == null) {
                     dao.insert(audio)
+                    audio
                 } else {
                     val current = dao.findById(bookId)
                     check(current != null && current.audiobook.importKey == existingWithParts.audiobook.importKey &&
                         current.parts == existingWithParts.parts && current.chapters == existingWithParts.chapters
                     ) { "This audiobook changed during import. Please import the parts again." }
-                    check(dao.update(audio) == 1)
+                    val updated = audio.withLatestPlayback(current, merged)
+                    check(dao.update(updated) == 1)
                     dao.deleteChaptersForBook(bookId)
                     dao.deletePartsForBook(bookId)
+                    updated
                 }
                 dao.insertParts(partEntities)
                 dao.insertChapters(chapterEntities)
+                latest
             }
-            return ImportedAudiobook(audio, partEntities, chapterEntities)
+            return ImportedAudiobook(committed, partEntities, chapterEntities)
         } catch (error: Throwable) {
             newFiles.forEach { runCatching { it.delete() } }
             if (existingEntity == null) bookDir.delete() // Only if empty.
