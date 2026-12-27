@@ -51,7 +51,9 @@ if (localPropertiesFile.exists()) {
 // Pinned so every machine (dev, CI, release pipeline) links the office_oxide crate
 // with the same NDK clang. CI greps this line and installs that NDK before Gradle
 // runs, because the cargo target linker is resolved at configuration time.
-val androidNdkVersion = "28.2.13676358"
+val androidNdkVersion = "30.0.16248370"
+val androidCmakeVersion = "4.4.5"
+val androidBuildToolsVersion = "37.0.0"
 
 fun configuredAppLocaleTags(): Set<String> {
     val localesConfigXml = providers
@@ -89,6 +91,7 @@ android {
     compileSdk = 37
     compileSdkMinor = providers.gradleProperty("composeSdkMinor").get().toInt()
     ndkVersion = androidNdkVersion
+    buildToolsVersion = androidBuildToolsVersion
 
     defaultConfig {
         applicationId = "io.github.fpqc.doxa"
@@ -216,7 +219,7 @@ android {
     externalNativeBuild {
         cmake {
             path = file("src/main/cpp/CMakeLists.txt")
-            version = "3.22.1"
+            version = androidCmakeVersion
         }
     }
     testOptions {
