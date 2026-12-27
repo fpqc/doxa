@@ -812,7 +812,9 @@ internal fun PaginatedReaderContent(
                         Column(
                             modifier = Modifier
                                 .fillMaxWidth()
-                                .wrapContentHeight(Alignment.Top, unbounded = true)
+                                // A forced single image can be taller than the page once its
+                                // opening margin is added. Pass the real viewport down for contain-fit.
+                                .wrapContentHeight(Alignment.Top, unbounded = displayPage.content.singleOrNull() !is ImageBlock)
                         ) {
                             displayPage.content.forEach { block ->
                                 val marginModifier = Modifier.padding(
@@ -1047,8 +1049,9 @@ internal fun PaginatedReaderContent(
                                         }
                                     }
 
-                                val blockModifier = remember(block.style, density) {
-                                    marginModifier.then(styleModifier).androidEpubNaturalHeight()
+                                val blockModifier = remember(block.style, density, block is ImageBlock) {
+                                    val outer = marginModifier.then(styleModifier)
+                                    (if (block is ImageBlock) outer else outer.androidEpubNaturalHeight())
                                         .readerRelativeOffset(block.style)
                                 }
                                 Box(modifier = diagnosticModifier.then(blockModifier)) {
@@ -1613,16 +1616,13 @@ internal fun PaginatedReaderContent(
                                                 modifier = paddingModifier,
                                                 contentAlignment = imageBlockContentAlignment(style)
                                             ) {
+                                                val imageHeight = block.paginatedImageHeightLimit(maxHeight, density)
                                                 val scaledSize = computeImageRenderSizeDp(
                                                     block = block,
                                                     density = density,
                                                     maxWidthDp = maxWidth,
                                                     imageSizeMultiplier = imageSizeMultiplier,
-                                                    maxHeightDp = boundedImageMaxHeightDp(
-                                                        boxMaxHeight = maxHeight,
-                                                        density = density,
-                                                        expectedHeightPx = block.expectedHeight
-                                                    )
+                                                    maxHeightDp = imageHeight
                                                 )
                                                 val finalImageModifier = Modifier
                                                     .then(
@@ -1643,11 +1643,7 @@ internal fun PaginatedReaderContent(
                                                     )
                                                     .then(
                                                         if (scaledSize == null) {
-                                                            if (block.expectedHeight > 0) {
-                                                                Modifier.height(with(density) { (block.expectedHeight * imageSizeMultiplier).toDp() })
-                                                            } else {
-                                                                Modifier.height(250.dp)
-                                                            }
+                                                            Modifier.height(if (imageHeight.isSpecified) imageHeight else 250.dp)
                                                         } else {
                                                             Modifier
                                                         }
@@ -3150,4 +3146,20 @@ internal fun SpreadGutter(widthDp: Float, reading: Boolean, onControls: () -> Un
     Spacer(if (reading) gap.pointerInput(Unit) {
         detectTapGestures(onTap = { latest.value() })
     } else gap)
+}
+
+/** Page placement includes the collapsed top margin and both padded borders.
+ * The image box is inside those insets. Match Compose's per-side pixel rounding. */
+internal fun ImageBlock.paginatedImageHeightLimit(boxMaxHeight: Dp, density: Density): Dp = with(density) {
+    val measured = if (expectedHeight > 0) {
+        val margin = style.margin.top.coerceAtLeast(0.dp).roundToPx()
+        val top = (style.padding.top.coerceAtLeast(0.dp) + (style.borderTop?.width ?: 0.dp)).roundToPx()
+        val bottom = (style.padding.bottom.coerceAtLeast(0.dp) + (style.borderBottom?.width ?: 0.dp)).roundToPx()
+        (expectedHeight - margin - top - bottom).coerceAtLeast(0).toDp()
+    } else Dp.Unspecified
+    when {
+        !boxMaxHeight.isSpecified || boxMaxHeight == Dp.Infinity -> measured
+        !measured.isSpecified -> boxMaxHeight
+        else -> minOf(boxMaxHeight, measured)
+    }
 }

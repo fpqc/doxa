@@ -1,10 +1,42 @@
 package io.github.fpqc.doxa.paginatedreader
 
 import androidx.compose.ui.unit.Density
+import androidx.compose.ui.unit.Dp
+import androidx.compose.ui.unit.dp
 import org.junit.Assert.assertEquals
 import org.junit.Test
 
 class PaginatorImageSizingTest {
+    @Test
+    fun `portrait plate fits inside its measured block without charging margin and padding twice`() {
+        val density = Density(2f)
+        val plate = ImageBlock(
+            path = "plate.jpg", altText = null, intrinsicWidth = 200f, intrinsicHeight = 800f,
+            blockIndex = 1, expectedHeight = 500,
+            style = BlockStyle(
+                margin = BoxBorders(top = 10.dp),
+                padding = BoxBorders(top = 4.dp, bottom = 8.dp),
+                borderTop = BorderStyle(width = 1.dp), borderBottom = BorderStyle(width = 2.dp),
+            ),
+        )
+        val limit = plate.paginatedImageHeightLimit(Dp.Infinity, density)
+        assertEquals(225.dp, limit)
+        val size = requireNotNull(computeImageRenderSizeDp(plate, density, 400.dp, 1.5f, limit))
+        assertEquals(225.dp, size.second)
+        assertEquals(56.25.dp, size.first)
+        assertEquals(190.dp, plate.paginatedImageHeightLimit(190.dp, density))
+    }
+
+    @Test
+    fun `unknown image dimensions still respect measured height and per side rounding`() {
+        val image = ImageBlock(
+            path = "unknown.png", altText = null, blockIndex = 1, expectedHeight = 300,
+            style = BlockStyle(padding = BoxBorders(top = 0.6.dp, bottom = 0.6.dp)),
+        )
+        assertEquals(298.dp, image.paginatedImageHeightLimit(Dp.Infinity, Density(1f)))
+        assertEquals(0.dp, image.copy(expectedHeight = 1).paginatedImageHeightLimit(Dp.Infinity, Density(1f)))
+    }
+
     @Test
     fun `unsized images use intrinsic CSS width and remain within the column`() {
         val density = Density(2f)
