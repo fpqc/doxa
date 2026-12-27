@@ -68,6 +68,18 @@ Legacy SCP is excluded. On supported servers with a general shell and the requir
 
 Never use any first-install transport for a library with other grants or prior sharing. Never update using either first-install method. Use [authenticated SSH-exec](#authenticated-ssh-exec-update) for updates to an installed helper. If neither path is eligible, stop and explain the failed condition. Do not change grants or sharing history to pass the check.
 
+#### Evidence for exec-stdin
+
+The fixed installer receives a digest and framed input. It cannot discover grants or read the library revision. Separate what this device remembers from what the server currently confirms. Check the same library UUID, account, root and host pin at every checkpoint. The server owner confirms writer inactivity separately.
+
+| Starting state | Evidence and decision |
+| --- | --- |
+| New library | Use the successful initialization result for this binding, including the initial owner-only grant inventory, never-shared state and clean revision zero. Require fresh reads of those records from the authenticated creation channel at the checkpoints above. A locally generated UUID, empty local queue or proposed initial revision proves nothing about the server. Without a live source, refuse. |
+| Existing SFTP-only library | The device’s last verified SFTP inventory and even revision are a baseline only. If SFTP still works, reread the records and use SFTP installation. If SFTP is unavailable, the baseline cannot certify current grants, intervening sharing, or an unchanged revision. Refuse exec-stdin when only cached evidence and confirmation remain. |
+| Existing helper library | Obtain live binding, feature and grant state through the verified administrative endpoint and the revision through the installed helper. Never run a first install. Use the authenticated update path. If the helper is unavailable or its state cannot be verified, stop for recovery. Never infer a fresh library from a missing binary. |
+
+When limited to cached knowledge, disable **Install** and show “We have only this device’s last check and your confirmation. We couldn’t verify current access or the library revision. Restore server access and check again.” If no prior check exists, say “We couldn’t verify access or the library revision. Connect to the server and check again.” A bare exec-only connection has no independent inventory reader in protocol 1.0. It cannot by itself satisfy these prerequisites. Do not send extra shell probes or turn the confirmation into a waiver.
+
 #### Guarantees by method
 
 | Check | SFTP | Exec-stdin |
@@ -99,7 +111,7 @@ elif command -v shasum >/dev/null 2>&1; then
 elif command -v openssl >/dev/null 2>&1; then
     hash() { openssl dgst -sha256 -r; }
 else
-    exit 1
+    exit 20
 fi
 for d in .local lib doxa-remote; do
     [ ! -L "$d" ] || exit 1
@@ -128,11 +140,16 @@ IFS= read -r decision && [ "$decision" = PUBLISH ] || exit 1
 { wc -c && echo OK; } | check_count 0 || exit 1
 [ ! -e doxa-remote ] && [ ! -L doxa-remote ] || exit 1
 chmod 0700 .stage || exit 1
-ln .stage doxa-remote || exit 1
+ln .stage doxa-remote || exit 21
 '
 ```
 
 Only the three listed hash commands may be probed. Use the first present and fail on errors or unexpected output. The fixed invocation otherwise requires POSIX sh built-ins and utilities for tests, mkdir, dd, wc, chmod, ln and rm. On BusyBox require working equivalents including noclobber, byte-counted dd, hard links and a listed hash tool. Applet availability varies by build. Missing support blocks setup. Never try alternative commands or weaker publication.
+
+Map a completed installer’s SSH exit status to the following setup errors. Never parse localized stderr to decide the cause. Missing status or a dropped channel requires reconciliation.
+
+- **20 — SHA-256 unavailable.** Show “Can’t install the helper. Enable sha256sum, shasum or OpenSSL on the server and retry.” Fail before staging. A present verifier that fails or produces a mismatched digest also blocks installation. Never skip verification.
+- **21 — Hard-link publication failed.** Show “Can’t publish the helper. Check for an existing destination and use a location that permits hard links.” Stop without activation. FAT/exFAT, some NAS shares and server policies may prevent linking. Linux [hard-link restrictions](https://man7.org/linux/man-pages/man2/link.2.html) such as `fs.protected_hardlinks` normally allow a caller-owned stage. Do not diagnose a specific filesystem or policy from the exit status or recommend disabling protection. Never retry with `mv`, copying, overwriting or deleting the destination.
 
 The cleanup trap is armed only after exclusive creation succeeds. It removes only this attempt’s staging name, including after successful linking. Installation consent covers this narrow exception to confirmed cleanup. A failed attempt can leave an empty reserved directory. A kill or cleanup failure can leave private residue. Report it for confirmed recovery. Never delete an existing destination, adopt a prior stage or retry into an existing digest directory.
 
@@ -512,6 +529,7 @@ This historical inventory uses paths and line numbers at `4719f566`, including w
 
 ### Stage 4 — end-to-end integration
 
+* **I1 exec-stdin fixtures** Run [install_test.py](../../tools/doxa-remote/install_test.py) with the documented template. Check missing hash tools, denied hard-link creation, unrelated file preservation and byte identity. Ubuntu BusyBox 1.36.1 (`1:1.36.1-6ubuntu3.1`, amd64) supplies `sha256sum`. The static build resolves it internally even with an empty PATH. Use the PATH-dependent build to exercise absence. Test setup separately with fresh initialization evidence, cached-only SFTP state, an existing helper and a stale or missing checkpoint. Assert the refusal text and no publication authorization on insufficient evidence.
 * **I1 first install** Verify mandatory SFTP when available and exec-stdin only when unavailable. Check the recorded method and setup summary. No downgrade on failed SFTP operations. Compare captured exec request bytes against the literal template across runs, targets and lengths. Only the 64 digest bytes may differ. Refuse non-hex, uppercase, short or long digests before exec. Exercise POSIX sh and BusyBox with and without required applets. Reject an existing digest directory, staging collision, existing destination, wrong length or SHA-256, missing approval, extra input, failed chmod and unsupported hard links. Verify no executable remains after failed verification and cleanup touches only this attempt’s stage. Compare unrelated entries byte for byte. Repeat exclusivity checks for both methods. Refuse other grants, a second profile, prior sharing with an empty roster, missing evidence, dirty revision, failed probes and missing owner confirmation. Change the revision during transfer and verify no digest publication or activation. Inject a change just after publication and verify activation is blocked. Trace every install write and compare the library before and after, excluding only injected changes. Confirm the successful path preserves the exact clean revision.
 * **I1 update** Exercise `admin install` over pinned SSH exec. Test a wrong digest, short and surplus input, interrupted transfer, lost acknowledgement after publication and an existing digest directory with identical or conflicting contents. Verify no replacement, no SFTP writes and no activation before independent checks. Confirm a restricted Owner key cannot update. Verify a successful switch leaves the old binary intact.
 * **I1** Reuse the loopback Apache SSHD SFTP harness and a disposable real OpenSSH fixture. Verify fresh install, refusal, bad binary digest, update rollback, noexec, wrong architecture, changed pin, password/key isolation, restricted and read-only attempts, forced commands, signals, uninstall with untouched library and successful SFTP reconnect. Verify login in SFTP-only mode never requires exec. Exercise unsafe ancestors, unexpected UID and indistinguishable execution denials. Check actionable setup messages before the helper starts.
