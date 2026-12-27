@@ -136,6 +136,7 @@ class MainViewModelTest {
         every { mockApplication.resources } returns mockResources
         every { mockApplication.packageName } returns "io.github.fpqc.doxa"
         every { mockApplication.filesDir } returns filesDir
+        every { mockApplication.noBackupFilesDir } returns File(testRoot, "no-backup").apply { mkdirs() }
         every { mockApplication.cacheDir } returns cacheDir
         every { mockApplication.getExternalFilesDir(any()) } returns externalFilesDir
         every { mockApplication.getString(any()) } answers { "res-${firstArg<Int>()}" }
