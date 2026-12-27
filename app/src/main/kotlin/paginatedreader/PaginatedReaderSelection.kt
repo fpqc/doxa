@@ -32,6 +32,8 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.drawWithContent
+import androidx.compose.ui.graphics.drawscope.translate
+import androidx.compose.ui.layout.onGloballyPositioned
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.Rect
 import androidx.compose.ui.geometry.isSpecified
@@ -1745,6 +1747,8 @@ internal fun tableCellImageModifier(
 }
 
 private data class WrappingTextLayout(
+    val blockIndex: Int,
+    val startInParagraph: Int,
     val layout: TextLayoutResult,
     val overlayLayout: TextLayoutResult?,
     val offset: Offset,
@@ -1754,6 +1758,8 @@ private data class WrappingTextLayout(
 @Composable
 internal fun WrappingContentLayout(
     block: WrappingContentBlock,
+    pageHighlights: PaginatedPageHighlights,
+    onHighlightClick: (UserHighlight, Rect) -> Unit,
     textStyle: TextStyle,
     imageSizeMultiplier: Float,
     hideImages: Boolean = false,
@@ -1769,7 +1775,7 @@ internal fun WrappingContentLayout(
     onGeneralTap: (Offset) -> Unit
 ) {
     val textMeasurer = rememberTextMeasurer()
-    val fullText = remember(block.paragraphsToWrap, searchMark, ttsHighlightInfo) {
+    val fullText = remember(block.paragraphsToWrap, searchMark, ttsHighlightInfo, searchHighlightColor, ttsHighlightColor) {
         buildAnnotatedString {
             block.paragraphsToWrap.forEachIndexed { index, p ->
                 val searchHighlighted =
@@ -1822,6 +1828,19 @@ internal fun WrappingContentLayout(
     }
     var totalHeight by remember { mutableIntStateOf(0) }
     val latestTextLayouts = rememberUpdatedState(textLayouts)
+    val latestHighlightClick = rememberUpdatedState(onHighlightClick)
+    var coordinates by remember { mutableStateOf<LayoutCoordinates?>(null) }
+    val marks = remember(textLayouts, pageHighlights) {
+        buildMap<Int, WrappedLineHighlights> {
+            if (pageHighlights.highlights.isEmpty()) return@buildMap
+            for (line in textLayouts) {
+                WrappedLineHighlights.resolve(
+                    pageHighlights, line.blockIndex, line.startInParagraph, line.layout.layoutInput.text.length
+                )?.let { put(line.textStartOffset, it) }
+            }
+        }
+    }
+    val latestMarks = rememberUpdatedState(marks)
     val latestOnLinkClick = rememberUpdatedState(onLinkClick)
     val latestOnGeneralTap = rememberUpdatedState(onGeneralTap)
 
@@ -1834,13 +1853,17 @@ internal fun WrappingContentLayout(
             contentScale = imageContentScale(block.floatedImage.style)
         )
     }, modifier = modifier
+        .onGloballyPositioned { coordinates = it }
         .drawWithContent {
             drawContent()
             textLayouts.forEach { line ->
+                val mark = marks[line.textStartOffset]
+                if (mark != null) translate(line.offset.x, line.offset.y) { mark.draw(this, line.layout) }
                 drawText(line.layout, topLeft = line.offset)
                 line.overlayLayout?.let { overlayLayout ->
                     drawText(overlayLayout, topLeft = line.offset)
                 }
+                if (mark != null) translate(line.offset.x, line.offset.y) { mark.drawNotes(this, line.layout) }
             }
         }
         .pointerInput(displayFullText, viewConfiguration.touchSlop) {
@@ -1888,6 +1911,12 @@ internal fun WrappingContentLayout(
                             localOffset.x <= layout.size.width.toFloat() &&
                             localOffset.y <= layout.size.height.toFloat()
                         ) {
+                            val hit = latestMarks.value[textStartOffset]?.hit(layout, localOffset)
+                            if (hit != null) {
+                                val origin = coordinates?.takeIf { it.isAttached }?.positionInWindow() ?: Offset.Zero
+                                latestHighlightClick.value(hit.first, hit.second.translate(origin + topLeft))
+                                return@detectTapGestures
+                            }
                             val url = displayFullText.readerUrlAnnotationAtPosition(
                                 layout = layout,
                                 position = localOffset,
@@ -1933,6 +1962,8 @@ internal fun WrappingContentLayout(
         var currentY = 0f
         var textOffset = 0
         val layouts = mutableListOf<WrappingTextLayout>()
+        val starts = paragraphStartOffsets.toList()
+        var paragraphIndex = 0
 
         while (textOffset < shapingDisplayFullText.length) {
             val isBesideImage = currentY < effectiveImageHeight
@@ -2023,8 +2054,11 @@ internal fun WrappingContentLayout(
             }
             val xOffset = if (isBesideImage && floatLeft) effectiveImageWidth.toFloat() else 0f
 
+            while (paragraphIndex < starts.lastIndex && textOffset >= starts[paragraphIndex + 1]) paragraphIndex++
             layouts.add(
                 WrappingTextLayout(
+                    blockIndex = block.paragraphsToWrap[paragraphIndex].blockIndex,
+                    startInParagraph = textOffset - starts[paragraphIndex],
                     layout = lineLayout,
                     overlayLayout = lineOverlayLayout,
                     offset = Offset(xOffset, currentY),

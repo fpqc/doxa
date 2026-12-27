@@ -1328,6 +1328,11 @@ internal fun PaginatedReaderContent(
 
                                         is WrappingContentBlock -> {
                                             WrappingContentLayout(
+                                                pageHighlights = pageUserHighlights,
+                                                onHighlightClick = { highlight, _ ->
+                                                    onNoteRequested(highlight)
+                                                    activeSelection = null
+                                                },
                                                 block = block,
                                                 textStyle = textStyle,
                                                 imageSizeMultiplier = imageSizeMultiplier,

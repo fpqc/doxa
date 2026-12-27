@@ -1855,6 +1855,8 @@ internal fun NativeVerticalContentBlock(
     when (block) {
         is WrappingContentBlock -> {
             WrappingContentLayout(
+                pageHighlights = pageHighlights,
+                onHighlightClick = onHighlightClick,
                 block = block,
                 textStyle = textStyle,
                 imageSizeMultiplier = imageSizeMultiplier,
