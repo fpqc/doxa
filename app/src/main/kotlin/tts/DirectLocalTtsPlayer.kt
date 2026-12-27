@@ -50,6 +50,13 @@ internal fun resolveLocalTtsSourceOffset(
     return sourceStartOffset + spokenStartOffset.coerceAtLeast(0) + rangeStart.coerceAtLeast(0)
 }
 
+/** Ignore invalid engine offsets, including an end sentinel that would resume at EOF. */
+internal fun localSpeechRangeStart(utterance: LocalTtsUtterance, start: Int, length: Int): Int? {
+    val base = utterance.spokenStartOffset
+    if (base !in 0 until length || start !in 0 until (length - base)) return null
+    return base + start
+}
+
 // Only a verbatim utterance has an exact UTF-16 mapping into the displayed text.
 internal fun localWordEnd(
     source: Int, resume: Int, start: Int, end: Int, text: String, spoken: String

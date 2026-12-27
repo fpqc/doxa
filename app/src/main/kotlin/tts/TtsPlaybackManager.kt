@@ -1264,6 +1264,9 @@ class TtsPlaybackManager(
     override fun onStart(utterance: LocalTtsUtterance) {
         scope.launch(Dispatchers.Main) {
             if (!isPlaybackGenerationActive(utterance.generation) || currentTtsMode != TtsMode.BASE) return@launch
+            // QUEUE_ADD starts without passing through startLocalChunk. A pause before
+            // the first word callback must never inherit the previous chunk's offset.
+            localLatestRangeOffset = utterance.spokenStartOffset
             publishLocalChunkState(utterance.chunkIndex, false, true, utterance.spokenStartOffset)
             notifyReaderReady()
             updateLocalMediaItem(utterance.chunkIndex)
@@ -1275,8 +1278,9 @@ class TtsPlaybackManager(
             if (!isPlaybackGenerationActive(utterance.generation) || currentTtsMode != TtsMode.BASE) return@launch
             if (utterance.chunkIndex != _ttsState.value.currentChunkIndex) return@launch
             val chunk = textChunks.getOrNull(utterance.chunkIndex) ?: return@launch
-            localLatestRangeOffset = (utterance.spokenStartOffset + start)
-                .coerceIn(0, chunk.spokenText.ifBlank { chunk.text }.length)
+            localLatestRangeOffset = localSpeechRangeStart(
+                utterance, start, chunk.spokenText.ifBlank { chunk.text }.length
+            ) ?: return@launch
             val sourceOffset = resolveLocalTtsSourceOffset(
                 sourceStartOffset = chunk.startOffsetInSource,
                 spokenStartOffset = utterance.spokenStartOffset,
@@ -1324,7 +1328,7 @@ class TtsPlaybackManager(
 
     private fun handleLocalChunkDone(utterance: LocalTtsUtterance) {
         scope.launch(Dispatchers.Main.immediate) {
-            val queued = dispatch == null
+            val queued = dispatch == null && localQueuedThrough > utterance.chunkIndex
             val next = projectedDestination(utterance.chunkIndex, 1, utterance.generation) ?: return@launch
             if (next !in textChunks.indices) completeLocalSpeech()
             else if (queued) enqueueLocalLookahead(utterance.generation)

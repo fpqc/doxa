@@ -5,6 +5,16 @@ import org.junit.Assert.assertNull
 import org.junit.Test
 
 class DirectLocalTtsPlayerTest {
+    @Test fun resumedRangeCannotPointPastTheLastSpeakableCharacter() {
+        val resumed = LocalTtsUtterance(2, 4, 50)
+        assertEquals(55, localSpeechRangeStart(resumed, 5, 56))
+        assertNull(localSpeechRangeStart(resumed, 6, 56))
+        assertNull(localSpeechRangeStart(resumed, Int.MAX_VALUE, 56))
+        assertNull(localSpeechRangeStart(resumed, -1, 56))
+        assertEquals(0, localSpeechRangeStart(LocalTtsUtterance(2, 5, 0), 0, 4))
+    }
+
+
     @Test
     fun wordEndRequiresExactResumedRange() {
         assertEquals(109, localWordEnd(100, 4, 1, 5, "zero word", ""))
