@@ -20,12 +20,18 @@
 package io.github.fpqc.doxa
 
 import android.app.Application
+import android.content.Context
 import android.content.ComponentCallbacks2
 import android.util.Log
 import androidx.work.Configuration
-import coil.ImageLoader
-import coil.ImageLoaderFactory
-import coil.decode.SvgDecoder
+import coil3.ImageLoader
+import coil3.SingletonImageLoader
+import coil3.annotation.ExperimentalCoilApi
+import coil3.network.cachecontrol.CacheControlCacheStrategy
+import coil3.network.okhttp.OkHttpNetworkFetcherFactory
+import coil3.request.addLastModifiedToFileCacheKey
+import coil3.serviceLoaderEnabled
+import coil3.svg.SvgDecoder
 import io.github.fpqc.doxa.paginatedreader.SvgStringFetcher
 import io.github.fpqc.doxa.pdf.PdfBitmapPool
 import io.github.fpqc.doxa.pdf.PdfThumbnailCache
@@ -39,7 +45,18 @@ import io.github.fpqc.doxa.data.AndroidBackupRestoreCoordinator
 import kotlinx.coroutines.launch
 import timber.log.Timber // Add this
 
-class MyApplication : Application(), ImageLoaderFactory, Configuration.Provider {
+// Install exactly one network fetcher. Coil 3 otherwise auto-registers a default client
+// that ignores HTTP freshness and no-store directives.
+@OptIn(ExperimentalCoilApi::class)
+internal fun ImageLoader.Builder.doxaImages(
+    client: () -> okhttp3.OkHttpClient = { okhttp3.OkHttpClient() }
+): ImageLoader.Builder = serviceLoaderEnabled(false).components {
+    add(SvgStringFetcher.Factory())
+    add(SvgDecoder.Factory())
+    add(OkHttpNetworkFetcherFactory(callFactory = client, cacheStrategy = { CacheControlCacheStrategy() }))
+}
+
+class MyApplication : Application(), SingletonImageLoader.Factory, Configuration.Provider {
     /**
      * The loader Coil built from [newImageLoader], kept so [onTrimMemory] can drop decoded
      * covers without constructing a second, unused loader just to clear its cache.
@@ -91,13 +108,11 @@ class MyApplication : Application(), ImageLoaderFactory, Configuration.Provider 
         }
     }
 
-    override fun newImageLoader(): ImageLoader {
+    override fun newImageLoader(context: Context): ImageLoader {
         Timber.d("MyApplication: Creating custom ImageLoader with SvgStringFetcher.")
-        return ImageLoader.Builder(this)
-            .components {
-                add(SvgStringFetcher.Factory())
-                add(SvgDecoder.Factory())
-            }
+        return ImageLoader.Builder(context)
+            .addLastModifiedToFileCacheKey(true)
+            .doxaImages()
             .build()
             .also { imageLoader = it }
     }

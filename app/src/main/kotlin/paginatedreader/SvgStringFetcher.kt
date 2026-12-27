@@ -20,12 +20,12 @@
 package io.github.fpqc.doxa.paginatedreader
 
 import timber.log.Timber
-import coil.decode.DataSource
-import coil.decode.ImageSource
-import coil.fetch.FetchResult
-import coil.fetch.Fetcher
-import coil.fetch.SourceResult
-import coil.request.Options
+import coil3.decode.DataSource
+import coil3.decode.ImageSource
+import coil3.fetch.FetchResult
+import coil3.fetch.Fetcher
+import coil3.fetch.SourceFetchResult
+import coil3.request.Options
 import okio.Buffer
 
 /**
@@ -45,15 +45,15 @@ class SvgStringFetcher(
     override suspend fun fetch(): FetchResult {
         Timber.d("SvgStringFetcher: fetching SVG data from SvgData object.")
         val buffer = Buffer().writeUtf8(data.content)
-        return SourceResult(
-            source = ImageSource(buffer, options.context),
+        return SourceFetchResult(
+            source = ImageSource(buffer, options.fileSystem),
             mimeType = "image/svg+xml",
             dataSource = DataSource.MEMORY
         )
     }
 
     class Factory : Fetcher.Factory<SvgData> {
-        override fun create(data: SvgData, options: Options, imageLoader: coil.ImageLoader): Fetcher {
+        override fun create(data: SvgData, options: Options, imageLoader: coil3.ImageLoader): Fetcher {
             Timber.d("SvgStringFetcher.Factory: create called for SvgData.")
             return SvgStringFetcher(options, data)
         }

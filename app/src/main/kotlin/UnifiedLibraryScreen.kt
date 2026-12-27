@@ -122,7 +122,6 @@ import androidx.core.net.toUri
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.media3.common.util.UnstableApi
 import androidx.navigation.NavHostController
-import coil.request.ImageRequest
 import io.github.fpqc.doxa.data.RecentFileItem
 import io.github.fpqc.doxa.data.AppDatabase
 import io.github.fpqc.doxa.data.AudiobookImporter

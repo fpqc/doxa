@@ -74,8 +74,8 @@ import androidx.compose.ui.unit.sp
 import androidx.compose.ui.unit.toSize
 import androidx.compose.ui.window.PopupPositionProvider
 import androidx.core.net.toUri
-import coil.compose.AsyncImage
-import coil.request.ImageRequest.Builder
+import coil3.compose.AsyncImage
+import coil3.request.ImageRequest.Builder
 import io.github.fpqc.doxa.epub.EpubBook
 import io.github.fpqc.doxa.epub.EpubChapter
 import io.github.fpqc.doxa.epub.EpubFragmentLookup

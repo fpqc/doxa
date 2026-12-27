@@ -307,8 +307,8 @@ kotlin {
             val androidMain = getByName("androidMain") {
                 dependencies {
                     implementation(libs.androidx.core.ktx)
-                    implementation("io.coil-kt:coil:2.7.0")
-                    implementation("io.coil-kt:coil-svg:2.7.0")
+                    implementation(libs.coil.core)
+                    implementation(libs.coil.svg)
                     implementation(libs.pdfium)
                 }
             }

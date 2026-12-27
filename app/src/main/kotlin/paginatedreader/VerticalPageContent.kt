@@ -30,8 +30,9 @@ import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.unit.Density
 import androidx.compose.ui.unit.LayoutDirection
 import androidx.compose.ui.unit.dp
-import coil.compose.AsyncImage
-import coil.request.ImageRequest.Builder
+import coil3.compose.AsyncImage
+import coil3.request.ImageRequest.Builder
+import coil3.request.crossfade
 import io.github.fpqc.doxa.epubreader.UserHighlight
 import java.io.File
 import timber.log.Timber

@@ -113,7 +113,7 @@ import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.media3.common.util.UnstableApi
-import coil.compose.AsyncImage
+import coil3.compose.AsyncImage
 import io.github.fpqc.doxa.audiobook.AudiobookController
 import io.github.fpqc.doxa.audiobook.AudiobookPlaybackRequest
 import io.github.fpqc.doxa.audiobook.BookTtsAudiobookController

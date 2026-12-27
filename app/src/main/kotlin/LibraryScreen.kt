@@ -58,9 +58,8 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.lifecycle.viewmodel.compose.viewModel
-import coil.ImageLoader
-import coil.compose.AsyncImage
-import coil.decode.SvgDecoder
+import coil3.ImageLoader
+import coil3.compose.AsyncImage
 import io.github.fpqc.doxa.data.RecentFileItem
 import io.github.fpqc.doxa.data.TagEntity
 import io.github.fpqc.doxa.opds.OpdsCatalog
@@ -376,22 +375,27 @@ fun OpdsTab(
     )
 }
 
+internal fun opdsCoverImageLoader(
+    context: android.content.Context,
+    username: String?,
+    password: String?
+): ImageLoader = ImageLoader.Builder(context)
+    // A shared disk entry keyed by URL cannot distinguish authenticated readers.
+    .apply { if (!username.isNullOrBlank()) diskCache(null) }
+    .doxaImages {
+        OpdsRepository.sharedHttpClient.newBuilder()
+            .authenticator(OpdsRepository.OpdsAuthenticator(username, password))
+            .build()
+    }
+    .build()
+
 @Composable
 private fun rememberOpdsCoverImageLoader(catalog: OpdsCatalog?): ImageLoader {
     val context = LocalContext.current.applicationContext
     val username = catalog?.username
     val password = catalog?.password
-    val imageLoader = remember(context, username, password) {
-        ImageLoader.Builder(context)
-            .okHttpClient {
-                OpdsRepository.sharedHttpClient.newBuilder()
-                    .authenticator(OpdsRepository.OpdsAuthenticator(username, password))
-                    .build()
-            }
-            .components {
-                add(SvgDecoder.Factory())
-            }
-            .build()
+    val imageLoader = remember(context, catalog?.id, username, password) {
+        opdsCoverImageLoader(context, username, password)
     }
     DisposableEffect(imageLoader) {
         onDispose { imageLoader.shutdown() }

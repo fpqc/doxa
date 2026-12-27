@@ -17,7 +17,7 @@ import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.rememberTextMeasurer
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
-import coil.imageLoader
+import coil3.imageLoader
 import io.github.fpqc.doxa.shared.HighlightColor
 import io.github.fpqc.doxa.shared.UserHighlight
 import org.junit.Assert.assertTrue

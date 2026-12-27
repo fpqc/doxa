@@ -11,6 +11,7 @@ navigation = "2.10.2"
 room = "2.8.5"
 paging = "3.5.3"
 jsoup = "1.24.1"
+coil = "3.7.0"
 detektPlugin = "1.23.5"
 koverPlugin = "0.9.11"
 ktlintPlugin = "12.1.0"
@@ -81,6 +82,11 @@ compose-foundation = { module = "org.jetbrains.compose.foundation:foundation", v
 compose-resources = { module = "org.jetbrains.compose.components:components-resources", version.ref = "composeMultiplatform" }
 material-kolor = { module = "com.materialkolor:material-kolor", version.ref = "materialKolor" }
 
+coil-core = { module = "io.coil-kt.coil3:coil-core", version.ref = "coil" }
+coil-compose = { module = "io.coil-kt.coil3:coil-compose", version.ref = "coil" }
+coil-svg = { module = "io.coil-kt.coil3:coil-svg", version.ref = "coil" }
+coil-network-okhttp = { module = "io.coil-kt.coil3:coil-network-okhttp", version.ref = "coil" }
+coil-network-cache-control = { module = "io.coil-kt.coil3:coil-network-cache-control", version.ref = "coil" }
 jsoup = { module = "org.jsoup:jsoup", version.ref = "jsoup" }
 androidx-paging-runtime = { module = "androidx.paging:paging-runtime-ktx", version.ref = "paging" }
 androidx-paging-compose = { module = "androidx.paging:paging-compose", version.ref = "paging" }

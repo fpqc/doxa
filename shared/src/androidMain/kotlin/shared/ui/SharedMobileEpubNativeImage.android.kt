@@ -4,12 +4,14 @@ import android.graphics.Bitmap
 import android.graphics.BitmapFactory
 import androidx.compose.ui.graphics.ImageBitmap
 import androidx.compose.ui.graphics.asImageBitmap
-import androidx.core.graphics.drawable.toBitmap
-import coil.ImageLoader
-import coil.decode.SvgDecoder
-import coil.request.CachePolicy
-import coil.request.ImageRequest
-import coil.request.SuccessResult
+import coil3.ImageLoader
+import coil3.request.CachePolicy
+import coil3.request.ImageRequest
+import coil3.request.SuccessResult
+import coil3.request.allowHardware
+import coil3.serviceLoaderEnabled
+import coil3.svg.SvgDecoder
+import coil3.toBitmap
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
 
@@ -32,7 +34,7 @@ internal actual suspend fun decodeSharedMobileEpubImage(
                     .diskCachePolicy(CachePolicy.DISABLED)
                     .build(),
             ) as? SuccessResult
-            result?.drawable?.toBitmap()?.asImageBitmap()
+            result?.image?.toBitmap()?.asImageBitmap()
         }
     }
     return runCatching {
@@ -57,6 +59,7 @@ private val sharedAndroidSvgImageLoader: ImageLoader by lazy(LazyThreadSafetyMod
         "Shared Android application context is not registered"
     }
     ImageLoader.Builder(context)
+        .serviceLoaderEnabled(false)
         .components { add(SvgDecoder.Factory()) }
         .build()
 }

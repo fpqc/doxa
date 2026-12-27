@@ -116,10 +116,11 @@ import androidx.compose.ui.window.Popup
 import androidx.compose.ui.window.PopupProperties
 import androidx.compose.ui.zIndex
 import androidx.core.net.toUri
-import coil.ImageLoader
-import coil.compose.AsyncImage
-import coil.imageLoader
-import coil.request.ImageRequest.Builder
+import coil3.ImageLoader
+import coil3.compose.AsyncImage
+import coil3.imageLoader
+import coil3.request.ImageRequest.Builder
+import coil3.request.crossfade
 import io.github.fpqc.doxa.BuildConfig
 import io.github.fpqc.doxa.R
 import io.github.fpqc.doxa.countWords
