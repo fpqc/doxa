@@ -208,11 +208,9 @@ internal fun EpubFootnoteNavigationSheet(
                 val bookPaginator = paginator as? BookPaginator
                 val currentChapterPath = chapters.getOrNull(currentChapterIndex)?.absPath.orEmpty()
                 val extractionBaseUrl = "file://${epubBook.extractionBasePath.trimEnd('/')}/"
-                val decodedHref = runCatching {
-                    java.net.URLDecoder.decode(href, "UTF-8")
-                }.getOrDefault(href)
-                val bookRelativeHref = decodedHref.removePrefix(extractionBaseUrl).trimStart('/')
-                val hrefPath = bookRelativeHref.substringBefore('#')
+                // Preserve escapes through navigation. Decode only the comparison key.
+                val bookRelativeHref = href.removePrefix(extractionBaseUrl).trimStart('/')
+                val hrefPath = io.github.fpqc.doxa.epub.EpubFragmentLookup.resolveHref("", bookRelativeHref).first
                 val hasBookRootPath = chapters.any { chapter ->
                     chapter.absPath.trimStart('/') == hrefPath
                 }

@@ -75,6 +75,8 @@ import androidx.core.net.toUri
 import coil.compose.AsyncImage
 import coil.request.ImageRequest.Builder
 import io.github.fpqc.doxa.epub.EpubBook
+import io.github.fpqc.doxa.epub.EpubChapter
+import io.github.fpqc.doxa.epub.EpubFragmentLookup
 import io.github.fpqc.doxa.epub.plainTextCharacterCount
 import io.github.fpqc.doxa.epubreader.UserHighlight
 import io.github.fpqc.doxa.shared.AndroidEpubFormatBenchmark
@@ -95,7 +97,6 @@ import org.jsoup.Jsoup
 import timber.log.Timber
 import java.io.File
 import java.net.URI
-import java.net.URLDecoder
 import kotlin.math.abs
 import kotlin.math.roundToInt
 import kotlin.math.sqrt
@@ -1121,66 +1122,22 @@ internal fun resolveReaderFootnoteHtml(
     currentChapterPath: String,
     href: String
 ): String? {
-    val decodedHref = try {
-        URLDecoder.decode(href, "UTF-8")
-    } catch (_: Exception) {
-        href
+    val (targetPath, anchor) = EpubFragmentLookup.resolveHref(currentChapterPath, href)
+    if (anchor == null) return null
+    val chapters = book.chaptersForPagination
+    val target = chapters.firstOrNull { it.absPath.trimStart('/') == targetPath } ?: return null
+    val source = chapters.firstOrNull { it.absPath == currentChapterPath }
+    fun EpubChapter.html(): String = htmlContent.ifEmpty {
+        runCatching { File(book.extractionBasePath, htmlFilePath).readText() }.getOrDefault("")
     }
-    val parts = decodedHref.split('#', limit = 2)
-    val pathPart = parts[0]
-    val anchor = if (parts.size > 1) parts[1] else null
-
-    if (anchor != null) {
-        val targetPath = if (pathPart.isBlank()) currentChapterPath else {
-            try {
-                URI(currentChapterPath).resolve(pathPart).normalize().path
-            } catch (_: Exception) {
-                null
-            }
-        }
-
-        if (targetPath != null) {
-            val targetChapter = book.chaptersForPagination.find {
-                try {
-                    URI(it.absPath).normalize().path == targetPath
-                } catch (_: Exception) {
-                    false
-                }
-            }
-
-            if (targetChapter != null) {
-                val sourceChapter = book.chaptersForPagination.find {
-                    runCatching { URI(it.absPath).normalize().path == URI(currentChapterPath).normalize().path }
-                        .getOrDefault(false)
-                }
-                val sourceHtml = sourceChapter?.htmlContent?.ifEmpty {
-                    try {
-                        File(book.extractionBasePath, sourceChapter.htmlFilePath).readText()
-                    } catch (_: Exception) {
-                        ""
-                    }
-                }.orEmpty()
-                val targetHtml = targetChapter.htmlContent.ifEmpty {
-                    try {
-                        File(book.extractionBasePath, targetChapter.htmlFilePath).readText()
-                    } catch (_: Exception) {
-                        ""
-                    }
-                }
-                if (targetHtml.isNotEmpty()) {
-                    return resolveEpubNoteHtml(
-                        sourceHtml = sourceHtml,
-                        targetHtml = targetHtml,
-                        href = href,
-                        anchor = anchor,
-                        targetBaseUri = targetChapter.absPath
-                    )
-                }
-            }
-        }
-    }
-
-    return null
+    val targetHtml = target.html().takeIf { it.isNotEmpty() } ?: return null
+    return resolveEpubNoteHtml(
+        sourceHtml = if (source === target) targetHtml else source?.html().orEmpty(),
+        targetHtml = targetHtml,
+        href = href,
+        anchor = anchor,
+        targetBaseUri = target.absPath,
+    )
 }
 
 internal fun resolveEpubNoteHtml(
@@ -1188,10 +1145,9 @@ internal fun resolveEpubNoteHtml(
     targetHtml: String,
     href: String,
     anchor: String,
-    sourceIsNoteref: Boolean = false,
     targetBaseUri: String? = null
 ): String? {
-    val sourceNoteref = sourceIsNoteref || Jsoup.parse(sourceHtml)
+    val sourceNoteref = Jsoup.parse(sourceHtml)
         .select("a[href]")
         .firstOrNull { link -> link.attr("href") == href }
         ?.let { link ->
@@ -1203,13 +1159,15 @@ internal fun resolveEpubNoteHtml(
         .firstOrNull { element -> element.isSemanticNoteContainer() }
     if (!sourceNoteref && semanticContainer == null) return null
 
-    val contentContainer = semanticContainer ?: generateSequence(target.parent()) { element -> element.parent() }
+    val contentContainer = semanticContainer ?: generateSequence(target) { element -> element.parent() }
         .firstOrNull { element -> element.tagName() in EPUB_NOTE_FALLBACK_CONTAINER_TAGS }
         ?: target
     if (!targetBaseUri.isNullOrBlank()) {
         contentContainer.select("a[href]").forEach { link ->
             val rawHref = link.attr("href")
-            val resolvedHref = runCatching { URI(targetBaseUri).resolve(rawHref).toString() }.getOrNull()
+            val resolvedHref = runCatching {
+                URI(null, null, targetBaseUri, null).resolve(rawHref.replace(" ", "%20")).toString()
+            }.getOrNull()
             if (!resolvedHref.isNullOrBlank()) link.attr("href", resolvedHref)
         }
     }

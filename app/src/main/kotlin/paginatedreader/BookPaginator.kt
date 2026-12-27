@@ -84,8 +84,6 @@ import kotlinx.serialization.protobuf.ProtoBuf
 import io.github.fpqc.doxa.paginatedreader.serialization.withBookFonts
 import org.jsoup.Jsoup
 import org.jsoup.nodes.Element
-import java.net.URI
-import java.net.URLDecoder
 import java.util.concurrent.ConcurrentHashMap
 import java.util.concurrent.PriorityBlockingQueue
 import java.util.concurrent.atomic.AtomicBoolean
@@ -1807,10 +1805,9 @@ class BookPaginator(
         currentChapterAbsPath: String,
         href: String,
     ): Pair<Int, String?>? {
-        val (targetChapterPath, anchor) = resolveHref(currentChapterAbsPath, href)
-        val pathChapterIndex = targetChapterPath
-            ?.let { path -> chapters.indexOfFirst { it.absPath == path } }
-            ?.takeIf { it >= 0 }
+        val (targetChapterPath, anchor) = EpubFragmentLookup.resolveHref(currentChapterAbsPath, href)
+        val pathChapterIndex = chapters.indexOfFirst { it.absPath.trimStart('/') == targetChapterPath }
+            .takeIf { it >= 0 }
         val anchorChapterIndex = anchor?.let { value ->
             EpubFragmentLookup.findChapterIndexContainingAnchor(
                 chapters = chapters,
@@ -2126,40 +2123,6 @@ class BookPaginator(
             val finalPageIndex = chapterStartPage + targetPageInChapter
             Timber.i("findPageForCfi: Search complete. finalPageIndex: $finalPageIndex (start: $chapterStartPage + pageInChapter: $targetPageInChapter)")
             withContext(Dispatchers.Main) { onResult(finalPageIndex) }
-        }
-    }
-
-    private fun resolveHref(currentChapterPath: String, href: String): Pair<String?, String?> {
-        try {
-            val decodedHref = URLDecoder.decode(href, "UTF-8")
-            val (pathPart, anchorPart) = decodedHref.split('#', limit = 2).let {
-                if (it.size > 1) it[0] to it[1] else it[0] to null
-            }
-
-            if (pathPart.isBlank()) {
-                Timber.d("Href path is blank, resolving to current chapter: $currentChapterPath")
-                return currentChapterPath to anchorPart
-            }
-
-            val targetPath = URI(currentChapterPath).resolve(pathPart).normalize().path
-            Timber.d("Resolved href '$href' to target path '$targetPath'")
-
-            val targetChapter = chapters.find {
-                try {
-                    URI(it.absPath).normalize().path == targetPath
-                } catch (_: Exception) {
-                    false
-                }
-            }
-
-            if (targetChapter == null) {
-                Timber.w("Could not find a matching chapter for path: $targetPath")
-            }
-
-            return targetChapter?.absPath to anchorPart
-        } catch (e: Exception) {
-            Timber.e(e, "Failed to resolve href: $href")
-            return null to null
         }
     }
 }

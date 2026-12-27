@@ -119,11 +119,7 @@ import kotlinx.coroutines.withContext
 import kotlinx.coroutines.withTimeoutOrNull
 import kotlinx.serialization.ExperimentalSerializationApi
 import kotlinx.serialization.protobuf.ProtoBuf
-import org.jsoup.Jsoup
 import timber.log.Timber
-import java.io.File
-import java.net.URI
-import java.net.URLDecoder
 import kotlin.math.abs
 import kotlin.math.roundToInt
 import kotlin.math.sqrt
@@ -858,106 +854,10 @@ internal fun PaginatedReaderScreen(
                     )
                     withContext(Dispatchers.Main) { isNavigatingByLink = true }
                     try {
-                        var isFootnote = false
-                        var footnoteHtml: String? = null
-                        var sourceHtmlForLink = ""
-
-                        val sourceChapter =
-                            book.chaptersForPagination.find { it.absPath == currentChapterPath }
-                        if (sourceChapter == null) {
-                            Timber.tag(TAG_PAGINATED_LINK_DIAG).w(
-                                "nav_source_chapter_miss currentChapterPath=${currentChapterPath.readerLinkDiagPreview()} " +
-                                    "href=${href.readerLinkDiagPreview()}"
-                            )
-                        }
-                        if (sourceChapter != null) {
-                            val sourceHtml = sourceChapter.htmlContent.ifEmpty {
-                                try {
-                                    File(book.extractionBasePath, sourceChapter.htmlFilePath)
-                                        .readText()
-                                } catch (_: Exception) {
-                                    ""
-                                }
-                            }
-                            if (sourceHtml.isNotEmpty()) {
-                                sourceHtmlForLink = sourceHtml
-                                val doc = Jsoup.parse(sourceHtml)
-                                val safeHref = href.replace("\"", "\\\"")
-                                val aTag = doc.select("a[href=\"$safeHref\"]").first()
-
-                                val linkType = aTag?.attr("epub:type").orEmpty()
-                                val linkRole = aTag?.attr("role").orEmpty()
-                                if (
-                                    linkType.contains("noteref", ignoreCase = true) ||
-                                    linkRole.contains("doc-noteref", ignoreCase = true)
-                                ) {
-                                    isFootnote = true
-                                }
-                            }
-                        }
-
-                        run {
-                            val decodedHref = try {
-                                URLDecoder.decode(href, "UTF-8")
-                            } catch (_: Exception) {
-                                href
-                            }
-                            val parts = decodedHref.split('#', limit = 2)
-                            val pathPart = parts[0]
-                            val anchor = if (parts.size > 1) parts[1] else null
-
-                            if (anchor != null) {
-                                val targetPath = if (pathPart.isBlank()) currentChapterPath else {
-                                    try {
-                                        URI(currentChapterPath).resolve(pathPart)
-                                            .normalize().path
-                                    } catch (_: Exception) {
-                                        null
-                                    }
-                                }
-
-                                if (targetPath != null) {
-                                    val targetChapter = book.chaptersForPagination.find {
-                                        try {
-                                            URI(it.absPath).normalize().path == targetPath
-                                        } catch (_: Exception) {
-                                            false
-                                        }
-                                    }
-
-                                    if (targetChapter != null) {
-                                        val targetHtml = targetChapter.htmlContent.ifEmpty {
-                                            try {
-                                                File(
-                                                    book.extractionBasePath,
-                                                    targetChapter.htmlFilePath
-                                                ).readText()
-                                            } catch (_: Exception) {
-                                                ""
-                                            }
-                                        }
-                                        if (targetHtml.isNotEmpty()) {
-                                            val doc = Jsoup.parse(targetHtml)
-                                            val noteEl = doc.getElementById(anchor)
-                                            if (noteEl != null) {
-                                                footnoteHtml = resolveEpubNoteHtml(
-                                                    sourceHtml = sourceHtmlForLink,
-                                                    targetHtml = targetHtml,
-                                                    href = href,
-                                                    anchor = anchor,
-                                                    sourceIsNoteref = isFootnote,
-                                                    targetBaseUri = targetChapter.absPath
-                                                )
-                                            }
-                                        }
-                                    }
-                                }
-                            }
-                        }
-
+                        val footnoteHtml = resolveReaderFootnoteHtml(book, currentChapterPath, href)
                         if (!footnoteHtml.isNullOrBlank()) {
                             Timber.tag(TAG_PAGINATED_LINK_DIAG).d(
-                                "nav_footnote_open href=${href.readerLinkDiagPreview()} htmlChars=${footnoteHtml?.length ?: 0}"
+                                "nav_footnote_open href=${href.readerLinkDiagPreview()} htmlChars=${footnoteHtml.length}"
                             )
                             withContext(Dispatchers.Main) { onFootnoteRequested(footnoteHtml) }
                         } else {

@@ -1,6 +1,9 @@
 package io.github.fpqc.doxa.epub
 
+import io.github.fpqc.doxa.shared.reader.decodeMobileEpubUrl
+import io.github.fpqc.doxa.shared.reader.resolveMobileEpubReference
 import java.io.File
+import org.jsoup.Jsoup
 
 /**
  * Locates a fragment anchor inside one of the book's chapter documents.
@@ -11,6 +14,16 @@ import java.io.File
  * contain the anchor, the anchor itself is the only identity left to follow.
  */
 internal object EpubFragmentLookup {
+
+    /** Chapter paths are already decoded archive names. Split href delimiters before
+     * decoding, and keep literal plus signs (EPUB hrefs aren't HTML form values). */
+    fun resolveHref(owner: String, href: String): Pair<String, String?> {
+        fun decode(value: String) = decodeMobileEpubUrl(value.replace("+", "%2B"))
+        val reference = decode(href.substringBefore('#').substringBefore('?'))
+        val fragment = href.substringAfter('#', "").takeIf { it.isNotEmpty() }?.let(::decode)
+        val path = if (reference.isEmpty()) owner else resolveMobileEpubReference(owner, reference)
+        return path.trimStart('/') to fragment
+    }
 
     /**
      * Index of the chapter that defines [anchor]: [preferredIndex] when it does, otherwise
@@ -43,8 +56,10 @@ internal object EpubFragmentLookup {
     }
 
     fun containsAnchor(html: String, anchor: String): Boolean {
-        val escaped = Regex.escape(anchor)
-        return Regex("""\bid\s*=\s*([\"'])$escaped\1""", RegexOption.IGNORE_CASE).containsMatchIn(html) ||
-            Regex("""<a\b[^>]*\bname\s*=\s*([\"'])$escaped\1""", RegexOption.IGNORE_CASE).containsMatchIn(html)
+        // A text prefilter keeps the book-wide fallback cheap. Use real attributes
+        // for candidates so data-id and a differently cased id can't steal the jump.
+        if (!html.contains(anchor) && !html.contains("&#") && anchor.none { it in "&<>\"'" }) return false
+        val doc = Jsoup.parse(html)
+        return doc.getElementById(anchor) != null || doc.select("a[name]").any { it.attr("name") == anchor }
     }
 }

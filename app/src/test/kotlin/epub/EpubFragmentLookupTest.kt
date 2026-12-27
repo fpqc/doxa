@@ -60,6 +60,28 @@ class EpubFragmentLookupTest {
         )
     }
 
+    @Test
+    fun `archive href components are decoded once and plus is literal`() {
+        val result = EpubFragmentLookup.resolveHref(
+            "Text/Part A/chapter+1.xhtml",
+            "../Notes%20%231+2.xhtml?view=note#fn+%2520",
+        )
+        assertEquals("Text/Notes #1+2.xhtml" to "fn+%20", result)
+        assertEquals("Text/Part A/chapter+1.xhtml" to "fn+2",
+            EpubFragmentLookup.resolveHref("Text/Part A/chapter+1.xhtml", "#fn+2"))
+    }
+
+    @Test
+    fun `a data attribute and wrong case cannot steal an anchor from another chapter`() {
+        val chapters = listOf(
+            chapter("one.html", """<p data-id="n1" id="N1">Not a match</p>"""),
+            chapter("two.html", """<p id="n1">Correct note</p>""")
+        )
+        assertEquals(1, EpubFragmentLookup.findChapterIndexContainingAnchor(
+            chapters, temp.root.path, "n1", preferredIndex = 0,
+        ))
+    }
+
     private fun chapter(fileName: String, html: String): EpubChapter = MobileEpubChapter(
         chapterId = fileName,
         absPath = fileName,

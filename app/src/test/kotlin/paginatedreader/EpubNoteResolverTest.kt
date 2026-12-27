@@ -1,5 +1,7 @@
 package io.github.fpqc.doxa.paginatedreader
 
+import io.github.fpqc.doxa.epub.EpubBook
+import io.github.fpqc.doxa.shared.reader.MobileEpubChapter
 import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
 import org.junit.Assert.assertEquals
@@ -50,5 +52,36 @@ class EpubNoteResolverTest {
 
         val href = org.jsoup.Jsoup.parseBodyFragment(result.orEmpty()).selectFirst("a")?.attr("href")
         assertEquals("OEBPS/chapter.xhtml#source", href)
+    }
+    @Test
+    fun `noteref to a list item shows just that note instead of its enclosing section`() {
+        val result = resolveEpubNoteHtml(
+            sourceHtml = """<a epub:type="noteref" href="#n2">2</a>""",
+            targetHtml = """<section><ol><li id="n1">First</li><li id="n2">Second</li></ol></section>""",
+            href = "#n2", anchor = "n2",
+        )
+        assertEquals("Second", result)
+    }
+
+    @Test
+    fun `numbered note selects the named chapter even when earlier files reuse the id`() {
+        fun chapter(path: String, html: String) = MobileEpubChapter(
+            chapterId = path, absPath = path, title = path, htmlFilePath = path,
+            plainTextContent = "", htmlContent = html,
+        )
+        val source = "Text/Part A/chapter+1.xhtml"
+        val href = "../Notes%20%231+2.xhtml#fn+1"
+        val book = EpubBook(
+            fileName = "test.epub", title = "Test", author = "", language = "en", coverImage = null,
+            chapters = listOf(
+                chapter("Text/notes.xhtml", """<aside id="fn+1" role="doc-footnote">Wrong note</aside>"""),
+                chapter(source, """<a role="doc-noteref" href="$href">1</a>"""),
+                chapter("Text/Notes #1+2.xhtml", """<p id="fn+1">Right note <a href="Part%20A/chapter+1.xhtml#src">back</a></p>"""),
+            )
+        )
+        val note = resolveReaderFootnoteHtml(book, source, href).orEmpty()
+        val doc = org.jsoup.Jsoup.parseBodyFragment(note)
+        assertEquals("Right note back", doc.body().text())
+        assertEquals("Text/Part%20A/chapter+1.xhtml#src", doc.selectFirst("a")?.attr("href"))
     }
 }
