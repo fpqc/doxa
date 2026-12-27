@@ -310,32 +310,35 @@ interface RecentFileDao {
     """)
     suspend fun countFolderBooksNeedingTextMetadata(sourceFolderUri: String): Int
 
+    // SQLite IS compares nullable values. After a manual edit (which marks text parsed),
+    // a NULL on just one side can be an added or deliberately cleared value. Check the
+    // current row atomically, since an extraction batch may predate the edit.
     @Query("""
         UPDATE recent_files
         SET
             coverImagePath = COALESCE(:coverImagePath, coverImagePath),
             title = CASE
-                WHEN :title IS NOT NULL AND (originalTitle IS NULL OR title IS NULL OR title = originalTitle OR title = displayName)
+                WHEN :title IS NOT NULL AND (title IS originalTitle OR (folderTextMetadataParsed = 0 AND originalTitle IS NULL))
                 THEN :title
                 ELSE title
             END,
             author = CASE
-                WHEN :author IS NOT NULL AND (originalAuthor IS NULL OR author IS NULL OR author = originalAuthor)
+                WHEN :author IS NOT NULL AND (author IS originalAuthor OR (folderTextMetadataParsed = 0 AND originalAuthor IS NULL))
                 THEN :author
                 ELSE author
             END,
             seriesName = CASE
-                WHEN :seriesName IS NOT NULL AND (originalSeriesName IS NULL OR seriesName IS NULL OR seriesName = originalSeriesName)
+                WHEN :seriesName IS NOT NULL AND (seriesName IS originalSeriesName OR (folderTextMetadataParsed = 0 AND originalSeriesName IS NULL))
                 THEN :seriesName
                 ELSE seriesName
             END,
             seriesIndex = CASE
-                WHEN :seriesIndex IS NOT NULL AND (originalSeriesIndex IS NULL OR seriesIndex IS NULL OR seriesIndex = originalSeriesIndex)
+                WHEN :seriesIndex IS NOT NULL AND (seriesIndex IS originalSeriesIndex OR (folderTextMetadataParsed = 0 AND originalSeriesIndex IS NULL))
                 THEN :seriesIndex
                 ELSE seriesIndex
             END,
             description = CASE
-                WHEN :description IS NOT NULL AND (originalDescription IS NULL OR description IS NULL OR description = originalDescription)
+                WHEN :description IS NOT NULL AND (description IS originalDescription OR (folderTextMetadataParsed = 0 AND originalDescription IS NULL))
                 THEN :description
                 ELSE description
             END,

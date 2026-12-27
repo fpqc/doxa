@@ -187,6 +187,36 @@ class RecentFileDaoMetadataExtractionTest {
     }
 
     @Test
+    fun `in-flight extraction respects additions and explicit removals after manual save`() = runTest {
+        dao.insertOrUpdateFile(
+            recentFileEntity().copy(
+                title = "One", author = null, seriesName = "Series", seriesIndex = 2.0,
+                description = null
+            )
+        )
+        dao.updateUserEditableMetadata(
+            bookId = "book-1", title = null, author = "My author", seriesName = null,
+            seriesIndex = null, description = "My description", coverImagePath = null,
+            fileSize = 0L, fileContentModifiedTimestamp = 0L, timestamp = 2_000L
+        )
+        dao.updateExtractedMetadata(
+            bookId = "book-1", title = "One", author = "Embedded author", seriesName = "Series",
+            seriesIndex = 2.0, description = "Original text", coverImagePath = "cover.png",
+            fileSize = 0L, fileContentModifiedTimestamp = 0L, textMetadataParsed = true,
+            coverMetadataParsed = true
+        )
+        val saved = dao.getFileByBookId("book-1")!!
+        assertNull(saved.title)
+        assertEquals("My author", saved.author)
+        assertNull(saved.seriesName)
+        assertNull(saved.seriesIndex)
+        assertEquals("My description", saved.description)
+        assertEquals("Embedded author", saved.originalAuthor)
+        assertEquals("Original text", saved.originalDescription)
+        assertEquals("cover.png", saved.coverImagePath)
+    }
+
+    @Test
     fun `metadata extraction promotes extracted values before user edits`() = runTest {
         dao.insertOrUpdateFile(
             recentFileEntity().copy(
