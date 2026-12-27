@@ -47,6 +47,7 @@ import androidx.media3.session.MediaNotification
 import androidx.media3.session.MediaSession
 import androidx.media3.session.MediaSessionService
 import io.github.fpqc.doxa.R
+import io.github.fpqc.doxa.providerHttpError
 import io.github.fpqc.doxa.isPlaybackNotificationPinned
 import io.github.fpqc.doxa.shouldIgnoreDismissedTransportStop
 import io.github.fpqc.doxa.isServiceNotificationChannelBlocked
@@ -1070,7 +1071,9 @@ class TtsService : MediaSessionService() {
             .build()
     }
     private val fishRestClient by lazy { FishRestTtsClient(restHttpClient) }
-    private val geminiRestClient by lazy { GeminiRestTtsClient(restHttpClient) }
+    private val geminiRestClient by lazy {
+        GeminiRestTtsClient(restHttpClient) { code -> providerHttpError(code) }
+    }
 
     /**
      * Fish Audio synthesis over plain HTTP. Two modes share the wire format:
@@ -1181,7 +1184,7 @@ class TtsService : MediaSessionService() {
      * responseModalities AUDIO). BYOK only: called with the user's Gemini key.
      * Returns wav bytes (PCM wrapped via the shared header helper).
      */
-    class GeminiRestTtsClient(private val client: OkHttpClient) {
+    class GeminiRestTtsClient(private val client: OkHttpClient, private val httpError: (Int) -> String) {
         data class Synthesis(val wavBytes: ByteArray?, val error: String?)
 
         fun synthesize(apiKey: String, model: String, voiceName: String, text: String): Synthesis {
@@ -1206,9 +1209,8 @@ class TtsService : MediaSessionService() {
             val body = json.toRequestBody("application/json".toMediaType())
             client.newCall(Request.Builder().url(url).post(body).build()).execute().use { response ->
                 if (!response.isSuccessful) {
-                    val detail = runCatching { response.body?.string().orEmpty().take(300) }.getOrDefault("")
-                    Timber.tag("TTS_CLOUD_DIAG").e("Gemini TTS failed HTTP ${response.code}: $detail")
-                    return Synthesis(null, "Gemini TTS error ${response.code}")
+                    Timber.tag("TTS_CLOUD_DIAG").e("Gemini TTS failed HTTP ${response.code}")
+                    return Synthesis(null, httpError(response.code))
                 }
                 val responseJson = runCatching {
                     JSONObject(response.body?.string().orEmpty())
@@ -1612,10 +1614,12 @@ class TtsService : MediaSessionService() {
                                     TtsAudioData(audioFile = cachedFile, serverText = text, wordTimings = emptyList(), error = null, streamUri = null, costMicros = chunkCostMicros)
                                 }
                             }
+                        } catch (e: kotlinx.coroutines.CancellationException) {
+                            throw e
                         } catch (e: Exception) {
-                            Timber.tag("TTS_CLOUD_DIAG").e(e, "Cloud TTS generation failed")
+                            Timber.tag("TTS_CLOUD_DIAG").e("Cloud TTS generation failed")
                             val message = (e as? TtsCloudException)?.ttsError
-                                ?: e.message ?: "Failed to connect to TTS service"
+                                ?: getString(R.string.error_network_check_connection)
                             TtsAudioData(audioFile = null, serverText = null, wordTimings = null, error = message)
                         }
                     }

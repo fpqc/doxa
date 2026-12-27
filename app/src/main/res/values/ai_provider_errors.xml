@@ -1,0 +1,5 @@
+<resources>
+    <string name="ai_error_provider_limit">The provider rate limit or quota was reached. Check your quota or try again later.</string>
+    <string name="ai_error_provider_stream">The provider stopped sending the response. Try again or choose another model.</string>
+    <string name="ai_error_provider_check">Check your API key and selected model in AI settings.</string>
+</resources>

@@ -197,71 +197,90 @@ fun countWords(text: String): Int {
     return count
 }
 
+internal enum class AiStreamResult { SUCCESS, EMPTY, SAFETY, LIMITED, INTERRUPTED }
+
+private fun AiStreamResult.report(context: Context, onError: (String) -> Unit): Boolean {
+    val message = when (this) {
+        AiStreamResult.SUCCESS -> return true
+        AiStreamResult.EMPTY -> R.string.ai_error_provider_empty_response
+        AiStreamResult.SAFETY -> R.string.ai_error_blocked_safety
+        AiStreamResult.LIMITED -> R.string.ai_error_provider_limit
+        AiStreamResult.INTERRUPTED -> R.string.ai_error_provider_stream
+    }
+    onError(context.getString(message))
+    return false
+}
+
+internal fun Context.providerHttpError(code: Int): String = when (code) {
+    429 -> getString(R.string.ai_error_provider_limit)
+    in 400..499 -> getString(R.string.ai_error_provider_error, code, getString(R.string.ai_error_provider_check))
+    else -> getString(R.string.ai_error_provider_error, code, getString(R.string.ai_error_network_server))
+}
+
+private fun JSONObject.providerFailure(): AiStreamResult? {
+    if (isNull("error")) return null
+    val error = optJSONObject("error")
+    return if (error?.optInt("code") == 429 || error?.optString("code") == "rate_limit_exceeded" ||
+        error?.optString("status") == "RESOURCE_EXHAUSTED"
+    ) AiStreamResult.LIMITED else AiStreamResult.INTERRUPTED
+}
+
 internal fun streamGeminiAiResponse(
     connection: HttpURLConnection,
     onUpdate: (String) -> Unit,
-    onError: (String) -> Unit,
-    safetyError: String
-): Boolean {
-    var hasReceivedData = false
+): AiStreamResult {
+    var result = AiStreamResult.EMPTY
+    // The endpoint streams an array of JSON objects. Braces inside quoted
+    // text, including escaped quotes split across reads, are ordinary content.
     connection.inputStream.bufferedReader(Charsets.UTF_8).use { reader ->
-        var buffer = ""
-        var line: String?
-        while (reader.readLine().also { line = it } != null) {
-            buffer += line
-            while (true) {
-                val start = buffer.indexOf('{')
-                if (start == -1) {
-                    buffer = ""
-                    break
-                }
-                var braceCount = 0
-                var end = -1
-                charLoop@ for (i in start until buffer.length) {
-                    when (buffer[i]) {
-                        '{' -> braceCount++
-                        '}' -> {
-                            braceCount--
-                            if (braceCount == 0) {
-                                end = i
-                                break@charLoop
-                            }
-                        }
-                    }
-                }
-                if (end == -1) break
-                val jsonString = buffer.substring(start, end + 1)
-                buffer = buffer.substring(end + 1)
-                try {
-                    val jsonResponse = JSONObject(jsonString)
-                    jsonResponse.optJSONArray("candidates")
-                        ?.optJSONObject(0)
-                        ?.optJSONObject("content")
-                        ?.optJSONArray("parts")
-                        ?.optJSONObject(0)
-                        ?.optString("text")
-                        ?.takeIf { it.isNotEmpty() }
-                        ?.let {
-                            onUpdate(it)
-                            hasReceivedData = true
-                        }
-                    if (jsonResponse.optJSONArray("candidates")?.optJSONObject(0)?.optString("finishReason") == "SAFETY") {
-                        onError(safetyError)
-                    }
-                } catch (e: Exception) {
-                    Timber.w(e, "Could not parse Gemini BYOK stream object")
+        val buffer = StringBuilder()
+        var depth = 0
+        var quoted = false
+        var escaped = false
+        while (true) {
+            val next = reader.read()
+            if (next == -1) break
+            val ch = next.toChar()
+            if (depth == 0 && ch != '{') continue
+            buffer.append(ch)
+            when {
+                escaped -> escaped = false
+                quoted && ch == '\\' -> escaped = true
+                ch == '"' -> quoted = !quoted
+                quoted -> Unit
+                ch == '{' -> depth++
+                ch == '}' -> depth--
+            }
+            if (depth != 0) continue
+            val response = try {
+                JSONObject(buffer.toString())
+            } catch (_: org.json.JSONException) {
+                return AiStreamResult.INTERRUPTED
+            }
+            buffer.clear()
+            response.providerFailure()?.let { return it }
+            val candidate = response.optJSONArray("candidates")?.optJSONObject(0) ?: continue
+            if (candidate.optString("finishReason") == "SAFETY") return AiStreamResult.SAFETY
+            val parts = candidate.optJSONObject("content")?.optJSONArray("parts") ?: continue
+            for (index in 0 until parts.length()) {
+                val part = parts.optJSONObject(index) ?: continue
+                if (part.optBoolean("thought") || part.isNull("text")) continue
+                val text = part.optString("text")
+                if (text.isNotEmpty()) {
+                    onUpdate(text)
+                    result = AiStreamResult.SUCCESS
                 }
             }
         }
+        if (depth != 0) return AiStreamResult.INTERRUPTED
     }
-    return hasReceivedData
+    return result
 }
 
 internal fun streamGroqAiResponse(
     connection: HttpURLConnection,
     onUpdate: (String) -> Unit,
-    onError: (String) -> Unit
-): Boolean {
+): AiStreamResult {
     var hasReceivedData = false
     var inThink = false
     var thinkBuffer = ""
@@ -299,23 +318,22 @@ internal fun streamGroqAiResponse(
         var line: String?
         while (reader.readLine().also { line = it } != null) {
             val trimmed = line!!.trim()
-            if (!trimmed.startsWith("data: ")) continue
-            val data = trimmed.removePrefix("data: ").trim()
-            if (data == "[DONE]") continue
-            try {
-                val chunk = JSONObject(data)
-                    .optJSONArray("choices")
-                    ?.optJSONObject(0)
-                    ?.optJSONObject("delta")
-                    ?.optString("content")
-                    .orEmpty()
-                val cleaned = cleanChunk(chunk)
-                if (cleaned.isNotEmpty()) {
-                    onUpdate(cleaned)
-                    hasReceivedData = true
-                }
-            } catch (e: Exception) {
-                Timber.w(e, "Could not parse Groq BYOK stream line")
+            if (!trimmed.startsWith("data:")) continue
+            val data = trimmed.removePrefix("data:").trim()
+            if (data == "[DONE]") break
+            if (data.isEmpty()) continue
+            val response = try {
+                JSONObject(data)
+            } catch (_: org.json.JSONException) {
+                return AiStreamResult.INTERRUPTED
+            }
+            response.providerFailure()?.let { return it }
+            val delta = response.optJSONArray("choices")?.optJSONObject(0)?.optJSONObject("delta") ?: continue
+            if (delta.isNull("content")) continue
+            val cleaned = cleanChunk(delta.optString("content"))
+            if (cleaned.isNotEmpty()) {
+                onUpdate(cleaned)
+                hasReceivedData = true
             }
         }
     }
@@ -323,7 +341,7 @@ internal fun streamGroqAiResponse(
         onUpdate(thinkBuffer)
         hasReceivedData = true
     }
-    return hasReceivedData
+    return if (hasReceivedData) AiStreamResult.SUCCESS else AiStreamResult.EMPTY
 }
 
 internal fun buildGroqPayload(
@@ -385,7 +403,7 @@ suspend fun callByokTextAi(
         connection = url.openConnection() as HttpURLConnection
         connection.requestMethod = "POST"
         connection.setRequestProperty("Content-Type", "application/json; charset=UTF-8")
-        connection.setRequestProperty("Accept", "application/json")
+        connection.setRequestProperty("Accept", if (model.provider == "groq") "text/event-stream" else "application/json")
         if (model.provider == "groq") {
             connection.setRequestProperty("Authorization", "Bearer $apiKey")
         }
@@ -422,20 +440,20 @@ suspend fun callByokTextAi(
 
         val responseCode = connection.responseCode
         if (responseCode == HttpURLConnection.HTTP_OK) {
-            val hasData = if (model.provider == "groq") {
-                streamGroqAiResponse(connection, onUpdate, onError)
+            val result = if (model.provider == "groq") {
+                streamGroqAiResponse(connection, onUpdate)
             } else {
-                streamGeminiAiResponse(connection, onUpdate, onError, context.getString(R.string.ai_error_blocked_safety))
+                streamGeminiAiResponse(connection, onUpdate)
             }
-            if (!hasData) onError(context.getString(R.string.ai_error_provider_empty_response))
-            hasData
+            result.report(context, onError)
         } else {
-            val errorBody = try { connection.errorStream?.bufferedReader()?.use { it.readText() } } catch (_: Exception) { null }
-            onError(context.getString(R.string.ai_error_provider_error, responseCode, errorBody.orEmpty().take(300)))
+            onError(context.providerHttpError(responseCode))
             false
         }
-    } catch (e: Exception) {
-        Timber.e(e, "BYOK AI request failed")
+    } catch (e: kotlinx.coroutines.CancellationException) {
+        throw e
+    } catch (_: Exception) {
+        Timber.e("BYOK AI request failed")
         onError(context.getString(R.string.error_network_check_connection))
         false
     } finally {
@@ -505,16 +523,15 @@ suspend fun callByokGeminiInlineAi(
         connection.outputStream.use { it.write(payload.toString().toByteArray(Charsets.UTF_8)) }
         val responseCode = connection.responseCode
         if (responseCode == HttpURLConnection.HTTP_OK) {
-            val hasData = streamGeminiAiResponse(connection, onUpdate, onError, context.getString(R.string.ai_error_blocked_safety))
-            if (!hasData) onError(context.getString(R.string.ai_error_provider_empty_response))
-            hasData
+            streamGeminiAiResponse(connection, onUpdate).report(context, onError)
         } else {
-            val errorBody = try { connection.errorStream?.bufferedReader()?.use { it.readText() } } catch (_: Exception) { null }
-            onError(context.getString(R.string.ai_error_provider_error, responseCode, errorBody.orEmpty().take(300)))
+            onError(context.providerHttpError(responseCode))
             false
         }
-    } catch (e: Exception) {
-        Timber.e(e, "BYOK inline AI request failed")
+    } catch (e: kotlinx.coroutines.CancellationException) {
+        throw e
+    } catch (_: Exception) {
+        Timber.e("BYOK inline AI request failed")
         onError(context.getString(R.string.error_network_check_connection))
         false
     } finally {
