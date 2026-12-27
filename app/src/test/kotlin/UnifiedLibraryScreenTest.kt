@@ -19,6 +19,20 @@ import org.junit.Assert.assertSame
 import org.junit.Test
 
 class UnifiedLibraryScreenTest {
+    @Test
+    fun listenAndHomeRespectStrictFilteringAndStillValidateAudioNames() {
+        for (listen in listOf(true, false)) {
+            assertEquals(listOf("*/*"), libraryImportMimeTypes(false, listen).toList())
+            val strict = libraryImportMimeTypes(true, listen)
+            assertTrue(strict.toList().containsAll(listOf("audio/*", "video/mp4", "application/mp4", "application/octet-stream")))
+            assertFalse("*/*" in strict)
+            assertEquals(!listen, "application/pdf" in strict)
+        }
+        assertTrue(AudiobookImporter.isSupportedAudiobookFileName("A book with artwork.M4B"))
+        assertFalse(AudiobookImporter.isSupportedAudiobookFileName("Movie.mp4"))
+        assertFalse(AudiobookImporter.isSupportedAudiobookFileName("Book.m4b.pdf"))
+    }
+
     private fun book(name: String, progress: Float?, timestamp: Long = 1L) = RecentFileItem(
         bookId = name,
         uriString = null,

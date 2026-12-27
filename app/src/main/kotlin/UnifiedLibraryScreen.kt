@@ -150,9 +150,13 @@ import timber.log.Timber
 internal typealias UnifiedLibrarySection = io.github.fpqc.doxa.shared.ui.MobileUnifiedLibrarySection
 internal typealias UnifiedLibraryFilter = io.github.fpqc.doxa.shared.ui.MobileUnifiedLibraryFilter
 
-/** Home imports accept both reader books and audiobook files; audio lands in Listen. */
-private val UNIFIED_IMPORT_MIME_TYPES: Array<String> =
-    MainViewModel.SUPPORTED_MIME_TYPES + arrayOf("audio/*")
+// Document providers disagree about MP4 containers with artwork or chapter tracks.
+// Keep the filename gate in the importer even when the picker allows any MIME type.
+internal fun libraryImportMimeTypes(strict: Boolean, audiobooksOnly: Boolean): Array<String> {
+    if (!strict) return arrayOf("*/*")
+    val audio = arrayOf("audio/*", "video/mp4", "application/mp4", "application/x-m4b", "application/octet-stream")
+    return if (audiobooksOnly) audio else (MainViewModel.SUPPORTED_MIME_TYPES + audio).distinct().toTypedArray()
+}
 
 @androidx.annotation.OptIn(UnstableApi::class)
 internal fun shouldAutoStartTtsAudiobook(
@@ -612,7 +616,7 @@ fun UnifiedLibraryScreen(
                 val importBooks: () -> Unit = {
                     launchDocumentPicker {
                         homeImportPicker.launch(
-                            if (uiState.useStrictFileFilter) UNIFIED_IMPORT_MIME_TYPES else arrayOf("*/*")
+                            libraryImportMimeTypes(uiState.useStrictFileFilter, audiobooksOnly = false)
                         )
                     }
                 }
@@ -1080,10 +1084,7 @@ fun UnifiedLibraryScreen(
                 showAudiobookAddSheet = false
                 launchDocumentPicker {
                     audiobookMultiplePicker.launch(
-                        arrayOf(
-                            "audio/*",
-                            "application/octet-stream"
-                        )
+                        libraryImportMimeTypes(uiState.useStrictFileFilter, audiobooksOnly = true)
                     )
                 }
             },
