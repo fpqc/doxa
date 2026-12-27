@@ -75,6 +75,8 @@ fun configuredAppLocaleTags(): Set<String> {
                 ?.nodeValue
                 ?.takeIf { it.isNotBlank() }
             if (name != null) add(name)
+            // Keep the public BCP 47 tag and the Android resource qualifier for Hebrew.
+            if (name == "he") add("iw")
         }
     }
 }
