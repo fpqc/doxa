@@ -3,8 +3,8 @@ agp = "9.5.3"
 kotlin = "2.5.0"
 coreKtx = "1.20.0"
 junit = "4.13.2"
-junitVersion = "1.2.1"
-espressoCore = "3.6.1"
+junitVersion = "1.3.0"
+espressoCore = "3.7.0"
 lifecycleRuntimeKtx = "2.11.1"
 activityCompose = "1.13.1"
 navigation = "2.10.2"
@@ -18,10 +18,11 @@ jreleaserPlugin = "1.15.0"
 kotlinxCoroutines = "1.11.0"
 kotlinxSerialization = "1.13.0"
 androidxCoreTesting = "2.2.0"
-googleTruth = "1.4.2"
+googleTruth = "1.4.5"
+mockk = "1.14.13"
 arrow = "1.2.1"
 androidxAnnotationJvm = "1.9.1"
-androidxTestRunner = "1.6.2"
+androidxTestRunner = "1.7.0"
 materialKolor = "5.0.1"
 credentials = "1.6.0"
 media3 = "1.11.2"
@@ -75,6 +76,8 @@ kotlinx-coroutines-test = { module = "org.jetbrains.kotlinx:kotlinx-coroutines-t
 kotlinx-serialization-json = { module = "org.jetbrains.kotlinx:kotlinx-serialization-json", version.ref = "kotlinxSerialization" }
 kotlinx-serialization-protobuf = { module = "org.jetbrains.kotlinx:kotlinx-serialization-protobuf", version.ref = "kotlinxSerialization" }
 truth = { module = "com.google.truth:truth", version.ref = "googleTruth" }
+mockk-android = { module = "io.mockk:mockk-android", version.ref = "mockk" }
+androidx-espresso-web = { module = "androidx.test.espresso:espresso-web", version.ref = "espressoCore" }
 arrow-core = { module = "io.arrow-kt:arrow-core", version.ref = "arrow" }
 arrow-fx-coroutines = { module = "io.arrow-kt:arrow-fx-coroutines", version.ref = "arrow" }
 androidx-annotation-jvm = { group = "androidx.annotation", name = "annotation-jvm", version.ref = "androidxAnnotationJvm" }

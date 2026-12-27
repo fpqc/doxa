@@ -593,10 +593,10 @@ dependencies {
     androidTestImplementation(platform(composeBom))
     androidTestImplementation(libs.androidx.ui.test.junit4)
     androidTestImplementation("androidx.test:rules:1.7.0")
-    androidTestImplementation("androidx.test.espresso:espresso-web:3.7.0")
-    androidTestImplementation("com.google.truth:truth:1.4.2")
+    androidTestImplementation(libs.androidx.espresso.web)
+    androidTestImplementation(libs.truth)
     androidTestImplementation(libs.androidx.navigation.testing)
-    androidTestImplementation("io.mockk:mockk-android:1.13.11") {
+    androidTestImplementation(libs.mockk.android) {
         exclude(group = "org.junit.jupiter")
     }
     androidTestImplementation(libs.kotlinx.coroutines.test)
@@ -659,12 +659,12 @@ dependencies {
     implementation("androidx.core:core-splashscreen:1.2.0")
 
     testImplementation("junit:junit:4.13.2")
-    testImplementation("com.google.truth:truth:1.4.2")
-    testImplementation("io.mockk:mockk-android:1.14.9")
+    testImplementation(libs.truth)
+    testImplementation(libs.mockk.android)
     testImplementation(libs.kotlinx.coroutines.test)
-    testImplementation("org.json:json:20251224")
-    testImplementation("org.robolectric:robolectric:4.16.1")
-    testImplementation("org.slf4j:slf4j-nop:2.0.17")
+    testImplementation("org.json:json:20261213")
+    testImplementation("org.robolectric:robolectric:4.18.1")
+    testImplementation("org.slf4j:slf4j-nop:2.0.20")
 }
 
 spotless {
