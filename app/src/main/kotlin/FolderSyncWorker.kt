@@ -71,6 +71,18 @@ internal fun canMigrateFolderSidecars(
     return newAnnotations == null || oldAnnotations == newAnnotations
 }
 
+// A provider can report a successful save when it kept a newer file. Require
+// both IDs to round-trip the data we actually copied before retiring the old ID.
+internal fun LocalSyncUtils.MigrationSidecars.confirmsCopy(
+    oldId: String,
+    newId: String,
+    expected: FolderBookMetadata?,
+    expectedAnnotations: Pair<Long, String>?,
+): Boolean =
+    metadata[oldId]?.toJsonString() == expected?.toJsonString() &&
+        metadata[newId]?.toJsonString() == expected?.copy(bookId = newId)?.toJsonString() &&
+        annotations[oldId] == expectedAnnotations && annotations[newId] == expectedAnnotations
+
 /**
  * Picks the bookmarks/highlights JSON to persist while merging a folder sidecar.
  *
@@ -1490,13 +1502,26 @@ class FolderSyncWorker(
             preloadedSidecars[newId] = oldSidecar
         }
 
+        val copiedSidecars = oldMetadata != null || oldSidecar != null
+        if (copiedSidecars) {
+            val readBack = LocalSyncUtils.readMigrationSidecars(
+                appContext, folderUriString.toUri(), appStorageRoot, setOf(oldId, newId),
+            )
+            if (!readBack.confirmsCopy(oldId, newId, oldMetadata, oldSidecar)) {
+                Timber.tag("FolderSync").w("Folder data changed or the new copy is incomplete. Keeping the original.")
+                return false
+            }
+        }
+
         recentFilesRepository.migrateBookIdLocally(oldId, newId)
         folderMetadataMap.remove(oldId)
         preloadedSidecars.remove(oldId)
-        if (appStorageRoot != null) {
-            LocalSyncUtils.deleteBookSidecarsFromAppStorage(appStorageRoot, oldId)
-        } else {
-            LocalSyncUtils.deleteBookSidecars(appContext, folderUriString.toUri(), oldId)
+        if (copiedSidecars) {
+            if (appStorageRoot != null) {
+                LocalSyncUtils.deleteBookSidecarsFromAppStorage(appStorageRoot, oldId)
+            } else {
+                LocalSyncUtils.deleteBookSidecars(appContext, folderUriString.toUri(), oldId)
+            }
         }
 
         existingItemsMap.remove(oldId)

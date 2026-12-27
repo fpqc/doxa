@@ -3,6 +3,7 @@ package io.github.fpqc.doxa.data
 import androidx.room.Room
 import android.net.Uri
 import io.github.fpqc.doxa.canMigrateFolderSidecars
+import io.github.fpqc.doxa.confirmsCopy
 import io.github.fpqc.doxa.shared.LOCAL_FOLDER_SYNC_DATA_DIR
 import io.github.fpqc.doxa.shared.localFolderSyncAnnotationFileName
 import io.github.fpqc.doxa.audiobook.BookTtsListeningProgressEntity
@@ -103,6 +104,24 @@ class FolderBookIdMigrationTest {
         repository.migrateBookIdLocally("old", "new")
         assertEquals("[1]", annotation("new").readText())
         assertEquals(progress.copy(bookId = "new"), db.readingProgressDao().getByBookId("new"))
+    }
+
+    @Test
+    fun aSuccessfulSaveStillRequiresMatchingSourceAndDestinationBeforeRetirement() {
+        val root = context.cacheDir.resolve("migration-read-back")
+        val dir = root.resolve(LOCAL_FOLDER_SYNC_DATA_DIR).also { it.mkdirs() }
+        fun read() = LocalSyncUtils.readMigrationSidecars(context, Uri.EMPTY, root, setOf("old", "new"))
+        fun write(id: String, text: String) = dir.resolve(localFolderSyncAnnotationFileName(id))
+            .writeText("""{"bookId":"$id","timestamp":5,"data":{"note":"$text"}}""")
+        write("old", "first")
+        val original = read().annotations.getValue("old")
+        assertFalse(read().confirmsCopy("old", "new", null, original))
+        write("new", "first")
+        assertTrue(read().confirmsCopy("old", "new", null, original))
+        write("new", "other")
+        assertFalse(read().confirmsCopy("old", "new", null, original))
+        write("old", "other")
+        assertFalse(read().confirmsCopy("old", "new", null, original))
     }
 
     @Test
