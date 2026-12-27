@@ -8,7 +8,7 @@ import io.github.fpqc.doxa.shared.ReaderTtsReplacementPreferences
 import io.github.fpqc.doxa.shared.ReaderTtsReplacementPreferencesJson
 
 private const val READER_PREFS_NAME = "reader_prefs"
-private const val TTS_REPLACEMENTS_KEY = "tts_word_replacements_json"
+internal const val TTS_REPLACEMENTS_KEY = "tts_word_replacements_json"
 
 fun loadTtsReplacementPreferences(context: Context): ReaderTtsReplacementPreferences {
     val prefs = context.getSharedPreferences(READER_PREFS_NAME, Context.MODE_PRIVATE)
@@ -20,8 +20,10 @@ fun saveTtsReplacementPreferences(
     preferences: ReaderTtsReplacementPreferences,
 ) {
     val prefs = context.getSharedPreferences(READER_PREFS_NAME, Context.MODE_PRIVATE)
-    prefs.edit {
-        putString(TTS_REPLACEMENTS_KEY, ReaderTtsReplacementPreferencesJson.encode(preferences))
+    synchronized(replacementPreferencesLock) {
+        prefs.edit {
+            putString(TTS_REPLACEMENTS_KEY, ReaderTtsReplacementPreferencesJson.encode(preferences))
+        }
     }
 }
 

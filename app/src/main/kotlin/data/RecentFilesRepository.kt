@@ -1387,9 +1387,11 @@ class RecentFilesRepository(
                     }
                 }
             }
+            copyFolderBookPreferences(context, oldId, newId, retireSource = false)
             true
         }
         if (!moved) return@withContext
+        copyFolderBookPreferences(context, oldId, newId, retireSource = true)
         sidecars.forEach { (source, target) ->
             source.withSidecarIoLock {
                 target.withSidecarIoLock {

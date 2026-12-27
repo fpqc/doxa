@@ -10,7 +10,11 @@ import org.jsoup.nodes.Node
 import org.jsoup.nodes.TextNode
 
 private const val READER_PREFS_NAME = "reader_prefs"
-private const val BOOK_REPLACEMENTS_KEY = "book_word_replacements_json"
+internal const val BOOK_REPLACEMENTS_KEY = "book_word_replacements_json"
+
+// SharedPreferences can take its own monitor on the disk writer thread. Holding it
+// across commit() can deadlock when an earlier apply() is still pending.
+internal val replacementPreferencesLock = Any()
 
 fun loadBookReplacementPreferences(context: Context): ReaderBookReplacementPreferences {
     val prefs = context.getSharedPreferences(READER_PREFS_NAME, Context.MODE_PRIVATE)
@@ -22,8 +26,10 @@ fun saveBookReplacementPreferences(
     preferences: ReaderBookReplacementPreferences,
 ) {
     val prefs = context.getSharedPreferences(READER_PREFS_NAME, Context.MODE_PRIVATE)
-    prefs.edit {
-        putString(BOOK_REPLACEMENTS_KEY, ReaderBookReplacementPreferencesJson.encode(preferences))
+    synchronized(replacementPreferencesLock) {
+        prefs.edit {
+            putString(BOOK_REPLACEMENTS_KEY, ReaderBookReplacementPreferencesJson.encode(preferences))
+        }
     }
 }
 

@@ -1,7 +1,16 @@
 package io.github.fpqc.doxa.data
 
 import androidx.room.Room
+import android.content.Context
 import android.net.Uri
+import io.github.fpqc.doxa.BOOK_REPLACEMENTS_KEY
+import io.github.fpqc.doxa.TTS_REPLACEMENTS_KEY
+import io.github.fpqc.doxa.epubreader.FORMAT_IS_LOCAL_PREFIX
+import io.github.fpqc.doxa.epubreader.SETTINGS_PREFS_NAME
+import io.github.fpqc.doxa.epubreader.StyleField
+import io.github.fpqc.doxa.epubreader.THEME_IS_LOCAL_PREFIX
+import io.github.fpqc.doxa.loadBookReplacementPreferences
+import io.github.fpqc.doxa.loadTtsReplacementPreferences
 import io.github.fpqc.doxa.canMigrateFolderSidecars
 import io.github.fpqc.doxa.confirmsCopy
 import io.github.fpqc.doxa.shared.LOCAL_FOLDER_SYNC_DATA_DIR
@@ -75,6 +84,71 @@ class FolderBookIdMigrationTest {
         assertEquals(pending.copy(bookId = "new"), db.pendingFolderAnnotationExportDao().getAll().single())
         assertEquals("[]", annotation("new").readText())
         assertFalse(annotation("old").exists())
+    }
+
+    @Test
+    fun restoredStylesAndReplacementRulesFollowARekeyWithoutLeakingToTheNextBook() = runTest {
+        files.insertOrUpdateFile(entity("old", 0))
+        val styles = context.getSharedPreferences(SETTINGS_PREFS_NAME, Context.MODE_PRIVATE)
+        val rules = context.getSharedPreferences("reader_prefs", Context.MODE_PRIVATE)
+        val size = StyleField.Size.prefix
+        val weight = StyleField.Weight.prefix
+        val theme = StyleField.Theme.prefix
+        styles.edit().putFloat(size + "old", 23f).putInt(weight + "old", 500)
+            .putString(theme + "old", "dark").putBoolean(THEME_IS_LOCAL_PREFIX + "old", true)
+            .putBoolean(FORMAT_IS_LOCAL_PREFIX + "old", false)
+            .putFloat(size + "sibling-old", 17f).putFloat(StyleField.Size.overrideKey, 19f).apply()
+        val rule = """[{"id":"r1","from":"a","to":"b","future":42}]"""
+        rules.edit()
+            .putString(BOOK_REPLACEMENTS_KEY,
+                """{"fileRules":{"old":$rule,"other":$rule},"disabledLocalBooks":["old"],"globalRules":[]}""")
+            .putString(TTS_REPLACEMENTS_KEY,
+                """{"bookRules":{"old":$rule},"bookSettings":{"old":{"localRulesEnabled":false}}}""")
+            .apply()
+        // Simulate process death after copying the preferences but before the Room commit.
+        copyFolderBookPreferences(context, "old", "new", retireSource = false)
+        assertTrue(styles.contains(size + "old"))
+        repository.migrateBookIdLocally("old", "new")
+        files.insertOrUpdateFile(entity("old", 1))
+        assertFalse(styles.contains(size + "old"))
+        assertFalse(styles.contains(FORMAT_IS_LOCAL_PREFIX + "old"))
+        assertEquals(23f, styles.all[size + "new"])
+        assertEquals(500, styles.all[weight + "new"])
+        assertEquals("dark", styles.all[theme + "new"])
+        assertEquals(true, styles.all[THEME_IS_LOCAL_PREFIX + "new"])
+        assertEquals(false, styles.all[FORMAT_IS_LOCAL_PREFIX + "new"])
+        assertEquals(17f, styles.all[size + "sibling-old"])
+        assertEquals(19f, styles.all[StyleField.Size.overrideKey])
+        val words = loadBookReplacementPreferences(context)
+        assertEquals(setOf("new", "other"), words.fileRules.keys)
+        assertEquals(setOf("new"), words.disabledLocalBooks)
+        assertEquals("r1", words.rulesForFile("new").single().id)
+        val speech = loadTtsReplacementPreferences(context)
+        assertEquals(setOf("new"), speech.bookRules.keys)
+        assertEquals(setOf("new"), speech.bookSettings.keys)
+        assertFalse(speech.settingsForBook("new").localRulesEnabled)
+        assertTrue(rules.getString(TTS_REPLACEMENTS_KEY, null)!!.contains("future"))
+    }
+
+    @Test
+    fun conflictingRestoredPreferencesLeaveBothIdentitiesAndRoomIntact() = runTest {
+        files.insertOrUpdateFile(entity("old", 0))
+        val styles = context.getSharedPreferences(SETTINGS_PREFS_NAME, Context.MODE_PRIVATE)
+        val rules = context.getSharedPreferences("reader_prefs", Context.MODE_PRIVATE)
+        val size = StyleField.Size.prefix
+        styles.edit().putFloat(size + "old", 21f).apply()
+        val original = """{"bookRules":{"old":[{"id":"a"}],"new":[{"id":"b"}]}}"""
+        rules.edit().putString(TTS_REPLACEMENTS_KEY, original).apply()
+        assertTrue(runCatching { repository.migrateBookIdLocally("old", "new") }.exceptionOrNull() is IllegalStateException)
+        assertEquals(original, rules.getString(TTS_REPLACEMENTS_KEY, null))
+        assertFalse(styles.contains(size + "new"))
+        rules.edit().remove(TTS_REPLACEMENTS_KEY).apply()
+        styles.edit().putFloat(size + "new", 24f).apply()
+        assertTrue(runCatching { repository.migrateBookIdLocally("old", "new") }.exceptionOrNull() is IllegalStateException)
+        assertEquals(21f, styles.all[size + "old"])
+        assertEquals(24f, styles.all[size + "new"])
+        assertEquals(entity("old", 0), files.getFileByBookId("old"))
+        assertNull(files.getFileByBookId("new"))
     }
 
     @Test

@@ -75,7 +75,7 @@ internal fun RecentFileItem.canUseStyles() =
 internal fun List<RecentFileItem>.styleTargets(sourceId: String) = asSequence()
     .filter { it.bookId != sourceId && it.canUseStyles() }.distinctBy { it.bookId }.toList()
 
-private fun SharedPreferences.writeStyle(changes: Map<String, Any?>) {
+internal fun SharedPreferences.writeStyle(changes: Map<String, Any?>, persistBeforeMigration: Boolean = false) {
     if (changes.isEmpty()) return
     val editor = edit()
     changes.forEach { (key, value) ->
@@ -88,7 +88,11 @@ private fun SharedPreferences.writeStyle(changes: Map<String, Any?>) {
             else -> error("Unsupported style value for $key")
         }
     }
-    editor.apply()
+    if (persistBeforeMigration) {
+        check(editor.commit()) { "Could not save the book’s reading styles. Retry the folder scan." }
+    } else {
+        editor.apply()
+    }
 }
 
 internal class BookStyles(private val context: Context) {
