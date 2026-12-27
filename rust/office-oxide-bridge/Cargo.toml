@@ -17,13 +17,13 @@ path = "src/lib.rs"
 [dependencies]
 # Exact pin: this is a pre-1.0 dependency with a fast release cadence, so an
 # accidental minor bump must not change the app's behaviour. Bump deliberately.
-office_oxide = "=0.1.13"
+office_oxide = "=0.1.17"
 # Already in the graph via office_oxide, so this adds no new crate — only the
 # ZipWriter code the align-anchor shim needs. Mirror office_oxide's own feature
 # selection (deflate only): the default features pull C dependencies (zstd-sys)
 # whose build scripts need an unversioned target clang the NDK does not ship,
 # and would bloat the .so for no reason — the shim stores entries uncompressed.
-zip = { version = "=8.6.0", default-features = false, features = ["deflate"] }
+zip = { version = "=9.10.1", default-features = false, features = ["deflate"] }
 # Minimal CFB read/write for the legacy-DOC image shim below (append the main
 # stream's picture bytes to the Data stream office_oxide scans). Pure Rust,
 # no build scripts — NDK-safe. Pinned exactly like everything else here.

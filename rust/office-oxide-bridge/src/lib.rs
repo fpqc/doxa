@@ -275,7 +275,10 @@ fn shim_align_positioned_anchors(bytes: &[u8]) -> Vec<u8> {
             Ok(file) => file,
             Err(_) => return bytes.to_vec(),
         };
-        let name = file.name().to_string();
+        let name = match file.name() {
+            Ok(name) => name.into_owned(),
+            Err(_) => return bytes.to_vec(),
+        };
         let mut contents = Vec::new();
         if file.read_to_end(&mut contents).is_err() {
             return bytes.to_vec();
@@ -732,7 +735,7 @@ pub extern "C" fn office_bridge_version() -> *const c_char {
     concat!(
         "office-oxide-bridge/",
         env!("CARGO_PKG_VERSION"),
-        " office_oxide=0.1.13"
+        " office_oxide=0.1.17"
     )
     .as_ptr()
     .cast::<c_char>()

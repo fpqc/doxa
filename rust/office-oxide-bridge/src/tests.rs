@@ -195,7 +195,7 @@ fn reports_a_version_string_for_diagnostics() {
     let version = unsafe { CStr::from_ptr(office_bridge_version()) };
     let version = version.to_string_lossy();
     assert!(version.contains("office-oxide-bridge/"), "got: {version}");
-    assert!(version.contains("office_oxide=0.1.13"), "got: {version}");
+    assert!(version.contains("office_oxide=0.1.17"), "got: {version}");
 }
 
 /// NUL bytes are legal in legacy containers' text tables and must be sanitised
@@ -236,9 +236,10 @@ fn align_positioned_floating_image_is_embedded_not_dropped() {
     let docx = docx_with_align_positioned_image();
     let (html, _) = unsafe { render(&docx, "docx", OFFICE_BRIDGE_HTML_EMBEDDED_IMAGES) }
         .expect("align-positioned image must render");
-    assert!(
-        html.contains("<img src=\"data:image/png;base64,"),
-        "image bytes missing from HTML, got: {html}"
+    assert_eq!(
+        html.matches("<img src=\"data:image/png;base64,").count(),
+        1,
+        "expected a single embedded floating image, got: {html}"
     );
     assert!(html.contains("Before"), "body text missing, got: {html}");
 }
