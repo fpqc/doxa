@@ -31,7 +31,8 @@ import androidx.room.PrimaryKey
 // 50 adds text-decoration-line. 51 refreshes image initials, table widths and leading.
 // 52 restores the authored vertical spacing of single-image paragraphs.
 // 53 retains measured descent below baseline-aligned inline chapter art.
-const val LATEST_PROCESSING_VERSION = 53
+// 54 rebuilds logical sentence IDs and dependent page bindings for English cross-references.
+const val LATEST_PROCESSING_VERSION = 54
 // 21 retains book-local font family names on measured pages.
 const val LATEST_PAGE_CACHE_VERSION = 21
 

@@ -18,11 +18,13 @@ class SentenceProbeTest {
             assertEquals(marked, keep, Heurisplit("en").keep(marked.replace("|", ""), offset))
         }
         for (marked in listOf(
+            "Cf. |Brown", "See pl. |IV.", "Act II, sc. |4.", "See col. |III.",
             "Wade v. |Jacobs", "See vol. |XIV for more.", "Try e.g. |Alice in Wonderland.",
             "“Halt!” |she called.", "“Who?” |asked Dr. Lee.",
             "I met Lieut. |Dan.", "St. |John arrived.", "Messrs. |Smith and Co.",
         )) check(marked, false)
         for (marked in listOf(
+            "The date was Oct. |I stayed home.", "It ends with pl. |She went home.",
             "He called Dan. |She answered.", "It was May. |June was warmer.",
             "“Stop!” |She waved.", "It was over. |Then I left.", "“Yes!” |“Good.”",
             "We read vol. |The abbreviation is unusual.", "She met Dr. Fox. |He waved.",

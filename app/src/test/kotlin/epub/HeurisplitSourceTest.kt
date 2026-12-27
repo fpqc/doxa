@@ -6,6 +6,19 @@ import org.junit.Assert.assertEquals
 import org.junit.Test
 
 class HeurisplitSourceTest {
+    @Test fun referencesStayAttachedAcrossPartitionsAndWarmRestore() = runBlocking {
+        val blocks = listOf("  😊 Cf. Brown on this point. Next.", "", "See pl. IV and col. III. Continue.")
+        val expected = listOf("😊 Cf. Brown on this point.", "Next.", "See pl. IV and col. III.", "Continue.")
+        val serial = SourceText.build(4, "en", blocks.asSequence())
+        val parallel = indexSource(4, "en", blocks.joinToString("\n"), 5, 3)
+        assertEquals(expected, parallel.sentences.map { parallel.read(it.range) })
+        assertEquals(serial.sentences, parallel.sentences)
+        val restored = SourceText.restore(4, parallel.text, parallel.blocks.map { it.endExclusive }.toIntArray(),
+            parallel.sentences.flatMap { listOf(it.block, it.range.start.offset, it.range.endExclusive) }.toIntArray())
+        assertEquals(parallel.sentences, restored.sentences)
+        assertEquals(expected.map { parallel.text.indexOf(it) }, restored.sentences.map { it.range.start.offset })
+    }
+
     @Test fun punctuationCompactionPreservesBlockAndSourceOffsets() = runBlocking {
         val blocks = listOf("  ...Hello. Next.", "Stop! ――! Why?", "", "Wait. ↩", "??? & ???: “――”", "😊 Done.")
         val expected = listOf("...Hello.", "Next.", "Stop! ――!", "Why?", "Wait. ↩", "??? & ???: “――”", "😊 Done.")
