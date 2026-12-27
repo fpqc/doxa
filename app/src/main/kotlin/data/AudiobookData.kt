@@ -11,11 +11,11 @@ import androidx.room.Entity
 import androidx.room.ForeignKey
 import androidx.room.Index
 import androidx.room.Insert
-import androidx.room.OnConflictStrategy
 import androidx.room.PrimaryKey
 import androidx.room.Query
 import androidx.room.Relation
 import androidx.room.Transaction
+import androidx.room.Update
 import androidx.room.withTransaction
 import io.github.fpqc.doxa.shared.SharedAudiobook
 import io.github.fpqc.doxa.shared.SharedAudiobookChapter
@@ -142,14 +142,19 @@ interface AudiobookDao {
     @Query("SELECT * FROM audiobooks ORDER BY addedAt DESC")
     suspend fun findAllOnce(): List<AudiobookEntity>
 
-    @Insert(onConflict = OnConflictStrategy.REPLACE)
-    suspend fun upsert(item: AudiobookEntity)
+    // Child keys are global. A conflict must roll back the import, never replace
+    // another book's part and cascade-delete its chapters.
+    @Insert
+    suspend fun insert(item: AudiobookEntity)
 
-    @Insert(onConflict = OnConflictStrategy.REPLACE)
-    suspend fun upsertParts(parts: List<AudiobookPartEntity>)
+    @Update
+    suspend fun update(item: AudiobookEntity): Int
 
-    @Insert(onConflict = OnConflictStrategy.REPLACE)
-    suspend fun upsertChapters(chapters: List<AudiobookChapterEntity>)
+    @Insert
+    suspend fun insertParts(parts: List<AudiobookPartEntity>)
+
+    @Insert
+    suspend fun insertChapters(chapters: List<AudiobookChapterEntity>)
 
     @Query("UPDATE audiobooks SET positionMs = :positionMs, playbackSpeed = :speed, lastListenedAt = :lastListenedAt WHERE bookId = :bookId")
     suspend fun updatePlayback(bookId: String, positionMs: Long, speed: Float, lastListenedAt: Long)
@@ -241,8 +246,8 @@ internal data class FolderAudioFile(
     val rootFolderUri: String? = null,
 )
 
-class AudiobookImporter(private val context: Context) {
-    private val database = AppDatabase.getDatabase(context)
+class AudiobookImporter internal constructor(private val context: Context, private val database: AppDatabase) {
+    constructor(context: Context) : this(context, AppDatabase.getDatabase(context))
 
     suspend fun import(
         uri: Uri,
@@ -343,8 +348,9 @@ class AudiobookImporter(private val context: Context) {
             mode = mode,
             roleConvention = roleConvention,
         )
+        val covers = probed.associate { it.probe.sourceUri to it.coverBytes }
         val results = plan.books.map { book ->
-            runCatching { commit(book, probed) }
+            runCatching { commit(book, covers) }
         }
         return (results + failures).toList()
     }
@@ -392,7 +398,10 @@ class AudiobookImporter(private val context: Context) {
         }
     }
 
-    private suspend fun commit(book: SharedAudiobookPlannedBook, probed: List<Probed>): ImportedAudiobook {
+    internal suspend fun commit(
+        book: SharedAudiobookPlannedBook,
+        covers: Map<String, ByteArray?> = emptyMap(),
+    ): ImportedAudiobook {
         val dao = database.audiobookDao()
         val incomingSeriesKey = sequenceOf(book.title)
             .plus(book.parts.map { it.displayName })
@@ -405,9 +414,15 @@ class AudiobookImporter(private val context: Context) {
                     sharedAudiobookBaseTitleKey(existing.title) == key
                 }
             }
-        val existingWithParts = existingEntity?.let { dao.findById(it.bookId) }
+        val existingWithParts = existingEntity?.let { checkNotNull(dao.findById(it.bookId)) }
         val existing = existingWithParts?.toSharedAudiobook()
+        // The planner hashes the import key. An unrelated row or leftover directory
+        // can already occupy that ID. Future imports find the chosen ID by import key.
+        val bookId = existing?.bookId ?: book.bookId.takeUnless {
+            dao.findById(it) != null || File(context.filesDir, "audiobooks/$it").exists()
+        } ?: "ab_" + UUID.randomUUID()
         val incoming = book.toSharedAudiobookModel(addedAt = existing?.addedAt ?: System.currentTimeMillis())
+            .withRoomIds(bookId)
         val merge = if (existing != null) {
             mergeSharedAudiobook(existing, incoming)
         } else {
@@ -418,12 +433,10 @@ class AudiobookImporter(private val context: Context) {
         }
 
         val merged = merge?.audiobook ?: incoming
-        val bookId = existingEntity?.bookId ?: merged.bookId
         val bookDir = File(context.filesDir, "audiobooks/$bookId")
-        if (!bookDir.isDirectory && !bookDir.mkdirs()) {
+        if ((existing == null || !bookDir.isDirectory) && !bookDir.mkdirs()) {
             throw IllegalStateException("Could not create audiobook storage")
         }
-        val bySource = probed.associateBy { it.probe.sourceUri }
         val existingRows = existingWithParts?.parts.orEmpty().associateBy { it.partId }
         val newFiles = mutableListOf<File>()
         try {
@@ -438,8 +451,7 @@ class AudiobookImporter(private val context: Context) {
                         discNumber = part.discNumber ?: existingRow.discNumber,
                     )
                 } else {
-                    val destination = copyNewPart(bookDir, part)
-                    newFiles += destination
+                    val destination = copyNewPart(bookDir, part, newFiles)
                     AudiobookPartEntity(
                         partId = part.partId,
                         bookId = bookId,
@@ -461,11 +473,11 @@ class AudiobookImporter(private val context: Context) {
             val existingCover = existingEntity?.coverPath?.takeIf { File(it).isFile }
             val newCover = if (existingCover == null) {
                 merged.parts.firstNotNullOfOrNull { part ->
-                    part.sourceUri?.let { source -> bySource[source]?.coverBytes }
+                    part.sourceUri?.let(covers::get)
                 }?.let { bytes ->
-                    File(bookDir, "cover.jpg").also {
-                        it.writeBytes(bytes)
+                    File.createTempFile("cover-", ".jpg", bookDir).also {
                         newFiles += it
+                        it.writeBytes(bytes)
                     }
                 }
             } else {
@@ -495,24 +507,48 @@ class AudiobookImporter(private val context: Context) {
                 sourceFolderUri = merged.sourceFolderUri,
                 sourceRelativePath = merged.sourceRelativePath,
             )
-            val chapterEntities = chapterEntitiesFor(bookId, merged, partEntities)
+            val chapterEntities = chapterEntitiesFor(merged, existing)
 
             database.withTransaction {
-                dao.deleteChaptersForBook(bookId)
-                dao.deletePartsForBook(bookId)
-                dao.upsert(audio)
-                dao.upsertParts(partEntities)
-                dao.upsertChapters(chapterEntities)
+                if (existingWithParts == null) {
+                    dao.insert(audio)
+                } else {
+                    val current = dao.findById(bookId)
+                    check(current != null && current.audiobook.importKey == existingWithParts.audiobook.importKey &&
+                        current.parts == existingWithParts.parts && current.chapters == existingWithParts.chapters
+                    ) { "This audiobook changed during import. Please import the parts again." }
+                    check(dao.update(audio) == 1)
+                    dao.deleteChaptersForBook(bookId)
+                    dao.deletePartsForBook(bookId)
+                }
+                dao.insertParts(partEntities)
+                dao.insertChapters(chapterEntities)
             }
             return ImportedAudiobook(audio, partEntities, chapterEntities)
         } catch (error: Throwable) {
             newFiles.forEach { runCatching { it.delete() } }
-            if (existingEntity == null) bookDir.deleteRecursively()
+            if (existingEntity == null) bookDir.delete() // Only if empty.
             throw error
         }
     }
 
-    private fun copyNewPart(bookDir: File, part: SharedAudiobookPart): File {
+    // Planner IDs such as part-0 are local to a single plan. Scope the references
+    // together before merging, which also uses part IDs to retain embedded chapters.
+    private fun SharedAudiobook.withRoomIds(targetId: String): SharedAudiobook {
+        val ids = parts.associate { it.partId to "$targetId-p-" + UUID.randomUUID() }
+        return copy(
+            bookId = targetId,
+            parts = parts.map { it.copy(partId = ids.getValue(it.partId)) },
+            chapters = chapters.map {
+                it.copy(
+                    chapterId = "$targetId-c-" + UUID.randomUUID(),
+                    partId = it.partId?.let { id -> ids.getValue(id) },
+                )
+            },
+        )
+    }
+
+    private fun copyNewPart(bookDir: File, part: SharedAudiobookPart, newFiles: MutableList<File>): File {
         val source = part.sourceUri ?: part.filePath
         require(source.isNotBlank()) { "Audiobook part has no source: ${part.fileName}" }
         val extension = part.fileName.substringAfterLast('.', "").ifBlank { "audio" }
@@ -521,10 +557,11 @@ class AudiobookImporter(private val context: Context) {
             .ifBlank { "part" }
         var destination = File(bookDir, "$safeTitle.$extension")
         var suffix = 2
-        while (destination.exists()) {
+        while (!destination.createNewFile()) {
             destination = File(bookDir, "$safeTitle ($suffix).$extension")
             suffix++
         }
+        newFiles += destination
         context.contentResolver.openInputStream(Uri.parse(source)).use { input ->
             requireNotNull(input) { "Unable to open ${part.fileName}" }
             destination.outputStream().use(input::copyTo)
@@ -533,24 +570,24 @@ class AudiobookImporter(private val context: Context) {
     }
 
     private fun chapterEntitiesFor(
-        bookId: String,
         merged: SharedAudiobook,
-        parts: List<AudiobookPartEntity>,
+        existing: SharedAudiobook?,
     ): List<AudiobookChapterEntity> {
-        val validPartIds = parts.mapTo(mutableSetOf()) { it.partId }
-        val usedIds = mutableSetOf<String>()
-        return merged.chapters.mapIndexedNotNull { index, chapter ->
-            val partId = chapter.partId?.takeIf { it in validPartIds }
-            if (chapter.partId != null && partId == null) return@mapIndexedNotNull null
-            var chapterId = chapter.chapterId.ifBlank { "$bookId-c${index + 1}" }
-            if (!usedIds.add(chapterId)) {
-                chapterId = "$bookId-c${index + 1}-${usedIds.size}"
-                usedIds += chapterId
+        // The merger regenerates PART chapters. Keep their original Room IDs even
+        // when insertion earlier in the timeline shifts every subsequent offset.
+        val oldByPart = existing?.chapters.orEmpty()
+            .filter { it.source == SharedAudiobookChapterSource.PART && it.partId != null }
+            .associateBy { it.partId }
+        return merged.chapters.map { chapter ->
+            val id = if (existing != null && chapter.source == SharedAudiobookChapterSource.PART) {
+                oldByPart[chapter.partId]?.chapterId ?: merged.bookId + "-c-" + UUID.randomUUID()
+            } else {
+                chapter.chapterId
             }
             AudiobookChapterEntity(
-                chapterId = chapterId,
-                bookId = bookId,
-                partId = partId,
+                chapterId = id,
+                bookId = merged.bookId,
+                partId = chapter.partId,
                 title = chapter.title,
                 startMs = chapter.startMs,
                 endMs = chapter.endMs,
