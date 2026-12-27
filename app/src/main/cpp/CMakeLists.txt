@@ -58,25 +58,26 @@ endfunction()
 # --- CONFIGURE SUBPROJECTS ---
 # Force subprojects to build as static libraries. This is critical for Android.
 set(BUILD_SHARED_LIBS OFF CACHE BOOL "Build shared libraries" FORCE)
-set(BROTLI_DISABLE_TESTS ON CACHE BOOL "Disable Brotli tests" FORCE)
+set(BROTLI_BUILD_TOOLS OFF CACHE BOOL "Omit the Brotli CLI and its tests" FORCE)
+set(BROTLI_BUILD_FOR_PACKAGE OFF CACHE BOOL "Only build the selected library type" FORCE)
 
 
 # ===================================================================
 # WOFF2 DEPENDENCY SETUP
 # ===================================================================
-# 1. Add the brotli project. This defines the `brotlidec-static` target.
-add_subdirectory(woff2/brotli)
+# Brotli 1.2 uses unsuffixed targets for static-only builds.
+add_subdirectory(woff2/brotli EXCLUDE_FROM_ALL)
 
 # 2. Manually define the variables that the woff2/CMakeLists.txt script expects.
 set(BROTLIDEC_FOUND TRUE)
 set(BROTLIENC_FOUND TRUE)
 set(BROTLIDEC_INCLUDE_DIRS ${CMAKE_CURRENT_SOURCE_DIR}/woff2/brotli/c/include)
 set(BROTLIENC_INCLUDE_DIRS ${CMAKE_CURRENT_SOURCE_DIR}/woff2/brotli/c/include)
-set(BROTLIDEC_LIBRARIES brotlidec-static)
-set(BROTLIENC_LIBRARIES brotlienc-static)
+set(BROTLIDEC_LIBRARIES brotlidec)
+set(BROTLIENC_LIBRARIES brotlienc)
 
 # 3. Add the woff2 project. This defines the `woff2dec` target.
-add_subdirectory(woff2)
+add_subdirectory(woff2 EXCLUDE_FROM_ALL)
 
 
 # ===================================================================
