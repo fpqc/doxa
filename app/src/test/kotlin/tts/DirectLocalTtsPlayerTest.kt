@@ -3,8 +3,17 @@ package io.github.fpqc.doxa.tts
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertNull
 import org.junit.Test
+import android.speech.tts.TextToSpeech
+import io.github.fpqc.doxa.R
 
 class DirectLocalTtsPlayerTest {
+    @Test fun localVoiceErrorsExplainTheRecoveryAction() {
+        assertEquals(R.string.tts_engine_network_error, localSpeechErrorMessage(TextToSpeech.ERROR_NETWORK_TIMEOUT))
+        assertEquals(R.string.tts_engine_missing_voice, localSpeechErrorMessage(TextToSpeech.ERROR_NOT_INSTALLED_YET))
+        assertEquals(R.string.tts_engine_invalid_request, localSpeechErrorMessage(TextToSpeech.ERROR_INVALID_REQUEST))
+        assertEquals(R.string.tts_engine_failed, localSpeechErrorMessage(-500))
+    }
+
     @Test fun resumedRangeCannotPointPastTheLastSpeakableCharacter() {
         val resumed = LocalTtsUtterance(2, 4, 50)
         assertEquals(55, localSpeechRangeStart(resumed, 5, 56))

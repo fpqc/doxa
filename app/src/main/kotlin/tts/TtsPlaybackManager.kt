@@ -21,6 +21,7 @@ package io.github.fpqc.doxa.tts
 
 import android.app.PendingIntent
 import android.content.Context
+import android.speech.tts.TextToSpeech
 import android.content.Intent
 import android.net.Uri
 import android.os.Bundle
@@ -67,6 +68,14 @@ import io.github.fpqc.doxa.shared.parseSpendGuardSentinel
 import io.github.fpqc.doxa.shared.reduce
 import kotlinx.coroutines.delay
 import kotlin.math.roundToInt
+
+internal fun localSpeechErrorMessage(code: Int): Int = when (code) {
+    TextToSpeech.ERROR_NETWORK, TextToSpeech.ERROR_NETWORK_TIMEOUT -> R.string.tts_engine_network_error
+    TextToSpeech.ERROR_NOT_INSTALLED_YET -> R.string.tts_engine_missing_voice
+    TextToSpeech.ERROR_OUTPUT -> R.string.tts_engine_output_error
+    TextToSpeech.ERROR_INVALID_REQUEST -> R.string.tts_engine_invalid_request
+    else -> R.string.tts_engine_failed
+}
 
 internal fun stableSortedIntSnapshot(values: Collection<Int>): List<Int> {
     return try {
@@ -1356,11 +1365,14 @@ class TtsPlaybackManager(
 
     override fun onError(utterance: LocalTtsUtterance?, errorCode: Int) {
         scope.launch(Dispatchers.Main) {
-            if (utterance != null && !isPlaybackGenerationActive(utterance.generation)) return@launch
+            if (!isDirectLocalPlayback() || utterance == null ||
+                !isPlaybackGenerationActive(utterance.generation)) return@launch
+            // Invalidate the queued lookahead too. Otherwise onStart can silently
+            // skip the failed sentence and clear the error again.
+            pauseFromTransport()
+            directLocalAudioFocusManager.abandonFocus()
             _ttsState.update { it.copy(
-                isLoading = false,
-                isPlaying = false,
-                errorMessage = appContext.getString(R.string.tts_error_playback, errorCode.toString())
+                errorMessage = appContext.getString(localSpeechErrorMessage(errorCode), errorCode)
             ) }
         }
     }

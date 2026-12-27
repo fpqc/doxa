@@ -3145,4 +3145,9 @@
     <string name="loading_comic">Loading comic…</string>
     <string name="error_loading_comic">Could not load comic</string>
     <string name="comic_viewer">Comic reader</string>
+    <string name="tts_engine_network_error">The voice could not connect. Check your network or choose an offline voice.</string>
+    <string name="tts_engine_missing_voice">This voice is not installed. Download it in Android text-to-speech settings or choose another voice.</string>
+    <string name="tts_engine_output_error">The speech engine could not play audio. Check the audio output and try again.</string>
+    <string name="tts_engine_invalid_request">The speech engine rejected this passage. Try another voice or shorter passages.</string>
+    <string name="tts_engine_failed">The speech engine failed (code %1$d). Try again or select another voice.</string>
 </resources>
