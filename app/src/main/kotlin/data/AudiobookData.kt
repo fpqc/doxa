@@ -3,6 +3,7 @@ package io.github.fpqc.doxa.data
 import android.content.Context
 import android.media.MediaMetadataRetriever
 import android.net.Uri
+import android.os.ParcelFileDescriptor
 import android.provider.OpenableColumns
 import androidx.documentfile.provider.DocumentFile
 import androidx.room.Dao
@@ -355,6 +356,22 @@ class AudiobookImporter internal constructor(private val context: Context, priva
         return (results + failures).toList()
     }
 
+    private fun embeddedChapters(item: Discovered, durationMs: Long): List<SharedAudiobookChapter> {
+        when (item.displayName.substringAfterLast('.', "").lowercase()) {
+            "m4b", "m4a" -> Unit
+            else -> return emptyList()
+        }
+        return try {
+            val descriptor = context.contentResolver.openFileDescriptor(item.uri, "r") ?: return emptyList()
+            ParcelFileDescriptor.AutoCloseInputStream(descriptor).use {
+                readM4bChapters(it.channel, durationMs)
+            }
+        } catch (_: Exception) {
+            // Some providers allow sequential reads only. Import without chapter metadata.
+            emptyList()
+        }
+    }
+
     private fun probe(item: Discovered): Probed {
         val retriever = MediaMetadataRetriever()
         try {
@@ -389,6 +406,7 @@ class AudiobookImporter internal constructor(private val context: Context, priva
                     trackNumber = titleNumber,
                     discNumber = folderNumber,
                     durationMs = duration,
+                    chapters = embeddedChapters(item, duration),
                     publishedYear = year,
                     genres = genre?.split('/')?.map(String::trim)?.filter(String::isNotBlank).orEmpty(),
                 ),
