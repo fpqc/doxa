@@ -5,6 +5,7 @@ import android.net.Uri
 import androidx.room.Room
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import androidx.test.platform.app.InstrumentationRegistry
+import io.github.fpqc.doxa.audiobook.AudiobookBookmarkStore
 import io.github.fpqc.doxa.shared.SharedAudiobookChapter
 import io.github.fpqc.doxa.shared.SharedAudiobookChapterSource
 import io.github.fpqc.doxa.shared.SharedAudiobookGroupingMode
@@ -160,5 +161,30 @@ class AudiobookRowIdsTest {
         val id = first.audio.bookId
         assertEquals(1, dao.updatePartPlayback(id, first.parts.single().partId, 0L, 1f, 1L))
         assertEquals(10_000L, importer.commit(plan("Echo", 1)).audio.positionMs)
+    }
+
+    @Test
+    fun legacyBookmarksSurviveFailedPrependAndMoveExactlyOnceOnRetry() = runBlocking {
+        val first = importer.commit(plan("Foxtrot", 2, 3))
+        val id = first.audio.bookId
+        val original = requireNotNull(dao.findById(id)).toSharedAudiobook()
+        val legacy = AudiobookBookmarkStore(root, id)
+        legacy.edit(200, "Two")
+        legacy.edit(10_000, "Three")
+        val old = AudiobookBookmarkStore(root, id, original.parts)
+        db.openHelper.writableDatabase.execSQL(
+            "CREATE TRIGGER fail_chapter BEFORE INSERT ON audiobook_chapters " +
+                "BEGIN SELECT RAISE(ABORT, 'injected failure'); END",
+        )
+        val prepend = plan("Foxtrot", 1)
+        assertTrue(runCatching { importer.commit(prepend) }.isFailure)
+        assertEquals(original, dao.findById(id)?.toSharedAudiobook())
+        assertEquals(mapOf(200L to "Two", 10_000L to "Three"), old.read())
+
+        db.openHelper.writableDatabase.execSQL("DROP TRIGGER fail_chapter")
+        importer.commit(prepend)
+        val merged = requireNotNull(dao.findById(id)).toSharedAudiobook()
+        val latest = AudiobookBookmarkStore(root, id, merged.parts)
+        assertEquals(mapOf(10_200L to "Two", 20_000L to "Three"), latest.read())
     }
 }

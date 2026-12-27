@@ -625,7 +625,7 @@ internal fun AudiobookAddSheet(
             chapters = request?.chapters.orEmpty(),
         )
     }
-    val bookmarks = rememberAudiobookBookmarks(item.id)
+    val bookmarks = rememberAudiobookBookmarks(item.id, storedBook.effectiveParts)
     var sharedAudiobook by remember(storedBook) { mutableStateOf(storedBook) }
     LaunchedEffect(storedBook) {
         val chapters = kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.IO) {

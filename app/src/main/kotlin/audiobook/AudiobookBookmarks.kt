@@ -10,6 +10,7 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.platform.LocalContext
 import io.github.fpqc.doxa.R
+import io.github.fpqc.doxa.shared.SharedAudiobookPart
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
@@ -23,15 +24,19 @@ private val bookmarkIo = Dispatchers.IO.limitedParallelism(1)
 private val bookmarkWrites = CoroutineScope(SupervisorJob() + Dispatchers.Main.immediate)
 
 @Composable
-internal fun rememberAudiobookBookmarks(bookId: String): AudiobookBookmarks {
+internal fun rememberAudiobookBookmarks(bookId: String, parts: List<SharedAudiobookPart>): AudiobookBookmarks {
     val context = LocalContext.current.applicationContext
-    val bookmarks = remember(context, bookId) { AudiobookBookmarks(context, bookId) }
+    val bookmarks = remember(context, bookId, parts) { AudiobookBookmarks(context, bookId, parts) }
     LaunchedEffect(bookmarks) { bookmarks.load() }
     return bookmarks
 }
 
-internal class AudiobookBookmarks(private val context: Context, bookId: String) {
-    private val store = AudiobookBookmarkStore(context.filesDir, bookId)
+internal class AudiobookBookmarks(
+    private val context: Context,
+    bookId: String,
+    parts: List<SharedAudiobookPart>,
+) {
+    private val store = AudiobookBookmarkStore(context.filesDir, bookId, parts)
     var positions by mutableStateOf<Map<Long, String>>(emptyMap())
         private set
     var ready by mutableStateOf(false)

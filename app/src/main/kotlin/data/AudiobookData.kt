@@ -18,6 +18,7 @@ import androidx.room.Relation
 import androidx.room.Transaction
 import androidx.room.Update
 import androidx.room.withTransaction
+import io.github.fpqc.doxa.audiobook.AudiobookBookmarkStore
 import io.github.fpqc.doxa.shared.SharedAudiobook
 import io.github.fpqc.doxa.shared.SharedAudiobookChapter
 import io.github.fpqc.doxa.shared.SharedAudiobookChapterSource
@@ -575,6 +576,18 @@ class AudiobookImporter internal constructor(private val context: Context, priva
                         current.parts == existingWithParts.parts && current.chapters == existingWithParts.chapters
                     ) { "This audiobook changed during import. Please import the parts again." }
                     val updated = audio.withLatestPlayback(current, merged)
+                    val oldParts = current.toSharedAudiobook().effectiveParts
+                    val offsets = merged.parts.associate { it.partId to it.startOffsetMs }
+                    if (oldParts.any { offsets[it.partId] != it.startOffsetMs }) {
+                        try {
+                            AudiobookBookmarkStore(context.filesDir, bookId, oldParts).anchorLegacyMarks()
+                        } catch (error: Exception) {
+                            throw IllegalStateException(
+                                "Could not keep bookmarks in place. Check the audiobook bookmarks before adding parts.",
+                                error,
+                            )
+                        }
+                    }
                     check(dao.update(updated) == 1)
                     dao.deleteChaptersForBook(bookId)
                     dao.deletePartsForBook(bookId)

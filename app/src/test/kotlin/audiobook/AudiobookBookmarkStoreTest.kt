@@ -70,4 +70,34 @@ class AudiobookBookmarkStoreTest {
         assertThrows(IllegalArgumentException::class.java) { store.edit(0L, "new") }
         assertEquals("{", file.readText())
     }
+
+    @Test fun partRelativeMarksFollowReorderingAndStaleSheetKeepsNewMarks() {
+        files.newFolder("audiobooks", "book")
+        val b = SharedAudiobookPart("b", "b.mp3", "b.mp3", "B", 1_000L, 0L)
+        val c = SharedAudiobookPart("c", "c.mp3", "c.mp3", "C", 2_000L, 1_000L)
+        val stale = AudiobookBookmarkStore(files.root, "book", listOf(b, c))
+        stale.edit(120L, "B")
+        stale.edit(1_000L, "C boundary")
+
+        val a = SharedAudiobookPart("a", "a.mp3", "a.mp3", "A", 3_000L, 0L)
+        val fresh = AudiobookBookmarkStore(
+            files.root, "book",
+            listOf(a, c.copy(startOffsetMs = 3_000L), b.copy(startOffsetMs = 5_000L)),
+        )
+        assertEquals(mapOf(3_000L to "C boundary", 5_120L to "B"), fresh.read())
+        fresh.edit(120L, "A")
+        stale.edit(120L, "B renamed")
+        stale.edit(1_000L, null)
+        assertEquals(mapOf(120L to "A", 5_120L to "B renamed"), fresh.read())
+    }
+
+    @Test fun damagedLegacyBookmarkFileBlocksConversionWithoutOverwritingIt() {
+        val dir = files.newFolder("audiobooks", "book")
+        val file = File(dir, "bookmarks.json")
+        file.writeText("""{"-1":"bad"}""")
+        val part = SharedAudiobookPart("p", "a.mp3", "a.mp3", "A", 1_000L, 0L)
+        val store = AudiobookBookmarkStore(files.root, "book", listOf(part))
+        assertThrows(IllegalArgumentException::class.java) { store.anchorLegacyMarks() }
+        assertEquals("""{"-1":"bad"}""", file.readText())
+    }
 }
