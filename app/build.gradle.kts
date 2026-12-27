@@ -587,7 +587,7 @@ dependencies {
     implementation(libs.androidx.material3.window.size)
     implementation(libs.androidx.credentials)
 
-    androidTestImplementation("com.github.mwiede:jsch:2.28.10")
+    androidTestImplementation(libs.jsch)
     androidTestImplementation(libs.androidx.junit)
     androidTestImplementation(libs.androidx.espresso.core)
     androidTestImplementation(platform(composeBom))
@@ -663,7 +663,7 @@ dependencies {
     testImplementation(libs.mockk.android)
     testImplementation(libs.kotlinx.coroutines.test)
     testImplementation("org.json:json:20261213")
-    testImplementation("org.robolectric:robolectric:4.18.1")
+    testImplementation(libs.robolectric)
     testImplementation("org.slf4j:slf4j-nop:2.0.20")
 }
 

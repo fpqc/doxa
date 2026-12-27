@@ -1,0 +1,76 @@
+name: Dependency canary
+
+on:
+  schedule:
+    - cron: '23 9 * * 2'
+  workflow_dispatch:
+    inputs:
+      group:
+        type: choice
+        description: Dependency group
+        options: [all, compose, android, kotlin, ssh, tests, build]
+        default: all
+      preview:
+        type: boolean
+        description: Include alpha, beta and release candidates
+        default: false
+
+permissions:
+  contents: read
+
+jobs:
+  canary:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 55
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+        with:
+          persist-credentials: false
+      - name: Find newer exact pins
+        id: plan
+        env:
+          GROUP: ${{ inputs.group || 'all' }}
+          PREVIEW: ${{ inputs.preview || false }}
+        run: |
+          python3 -m unittest discover -s scripts -p test_dependency_canary.py
+          args=(--group "$GROUP")
+          if [[ "$PREVIEW" == true ]]; then args+=(--preview); fi
+          patch="$RUNNER_TEMP/candidate.diff"
+          python3 scripts/dependency_canary.py "${args[@]}" > "$patch"
+          if [[ ! -s "$patch" ]]; then
+            echo "No newer pins found for $GROUP." >> "$GITHUB_STEP_SUMMARY"
+            exit 0
+          fi
+          git apply --check "$patch"
+          git apply "$patch"
+          {
+            echo '### Candidate pins for this run'
+            echo '```diff'
+            cat "$patch"
+            echo '```'
+          } >> "$GITHUB_STEP_SUMMARY"
+          echo "changed=true" >> "$GITHUB_OUTPUT"
+      - name: Check out the production renderer
+        if: steps.plan.outputs.changed == 'true'
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+        with:
+          repository: fpqc/compose-content
+          ref: da18fdbf245d9909d0fbb3673a2c3e65174e4164
+          path: third_party/compose-content
+          persist-credentials: false
+      - if: steps.plan.outputs.changed == 'true'
+        uses: actions/setup-java@d1374f8ac74474200d16ef8ecee22c7ae7a51880
+        with:
+          distribution: temurin
+          java-version: '21'
+      - name: Prepare Android SDK
+        if: steps.plan.outputs.changed == 'true'
+        run: bash scripts/ci_android.sh
+      - name: Compile and test the candidate in this disposable checkout
+        if: steps.plan.outputs.changed == 'true'
+        env:
+          JAVA_TOOL_OPTIONS: -Drobolectric.dependency.repo.url=https://maven-central.storage-download.googleapis.com/maven2
+        run: |
+          ./gradlew -I scripts/ci_repositories.gradle --continue --max-workers=2 \
+            :cloud-library:test :compose-content:testDebugUnitTest :shared:testAndroidHostTest \
+            :app:testOssDebugUnitTest :app:assembleOssDebug :app:assembleOssDebugAndroidTest

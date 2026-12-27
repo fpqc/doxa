@@ -6,12 +6,12 @@ plugins {
 kotlin { jvmToolchain(21) }
 
 dependencies {
-    implementation("org.bouncycastle:bcpkix-jdk18on:1.87")
-    implementation("com.github.mwiede:jsch:2.28.10")
+    implementation(libs.bouncycastle)
+    implementation(libs.jsch)
     implementation(libs.kotlinx.coroutines.core)
     implementation(libs.kotlinx.serialization.json)
     testImplementation("junit:junit:4.13.2")
-    testImplementation("org.apache.sshd:sshd-sftp:2.21.0")
+    testImplementation(libs.sshd)
 }
 
 tasks.test {

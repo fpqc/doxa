@@ -33,6 +33,12 @@ The local runner uses Linux JDK 21, `~/Android/sdk`, `~/.gradle`, `~/.cargo` and
 
 Copy only requested artifacts and test evidence to Windows. Compare SHA-256, variant, package and signing certificate before installation. Linux may generate a different debug key. Preserve device data if identities differ. Keep approved release artifacts outside Gradle outputs. All device work stays on the shared Windows ADB queue. Never start ADB inside WSL.
 
+## Dependency canary
+
+The [canary workflow](.github/workflows/dependency-canary.yml) checks the dependency groups listed in [the resolver](scripts/dependency_canary.py) on Tuesdays. It tests newer stable pins in a disposable checkout. Select a single group or enable alpha, beta and release candidates with **Run workflow**. With no newer pins, it skips the Android build. The run summary shows the exact diff. The job cannot push changes or publish builds.
+
+From the repository root, run `python3 scripts/dependency_canary.py --group compose --preview` with Python 3.11 or newer to print a candidate patch without editing files. Review the changes and rerun the WSL tests and affected device checks before adopting any pins. Gradle wrapper, SDK, NDK, Rust and other toolchain installations remain manual.
+
 ## Finish a session
 
 After committing in WSL, run the following from the Windows Doxa checkout. Use the second command only if you also committed renderer changes.

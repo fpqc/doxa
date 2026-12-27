@@ -28,9 +28,18 @@ credentials = "1.6.0"
 media3 = "1.11.2"
 work = "2.12.0"
 composeMultiplatform = "1.13.0"
+material3 = "1.13.0"
 ksp = "2.3.16"
+jsch = "2.28.10"
+bouncycastle = "1.87"
+sshd = "2.21.0"
+robolectric = "4.18.1"
 
 [libraries]
+robolectric = { module = "org.robolectric:robolectric", version.ref = "robolectric" }
+sshd = { module = "org.apache.sshd:sshd-sftp", version.ref = "sshd" }
+bouncycastle = { module = "org.bouncycastle:bcpkix-jdk18on", version.ref = "bouncycastle" }
+jsch = { module = "com.github.mwiede:jsch", version.ref = "jsch" }
 androidx-core-ktx = { group = "androidx.core", name = "core-ktx", version.ref = "coreKtx" }
 androidx-profileinstaller = { module = "androidx.profileinstaller:profileinstaller", version = "1.4.0" }
 junit = { group = "junit", name = "junit", version.ref = "junit" }
@@ -49,7 +58,7 @@ androidx-ui-tooling-preview = { group = "androidx.compose.ui", name = "ui-toolin
 androidx-ui-test-manifest = { group = "androidx.compose.ui", name = "ui-test-manifest" }
 androidx-ui-test-junit4 = { group = "androidx.compose.ui", name = "ui-test-junit4" }
 androidx-material3 = { group = "androidx.compose.material3", name = "material3" }
-compose-material3-multiplatform = { module = "org.jetbrains.compose.material3:material3", version = "1.13.0" }
+compose-material3-multiplatform = { module = "org.jetbrains.compose.material3:material3", version.ref = "material3" }
 compose-ui = { module = "org.jetbrains.compose.ui:ui", version.ref = "composeMultiplatform" }
 compose-foundation = { module = "org.jetbrains.compose.foundation:foundation", version.ref = "composeMultiplatform" }
 compose-resources = { module = "org.jetbrains.compose.components:components-resources", version.ref = "composeMultiplatform" }
