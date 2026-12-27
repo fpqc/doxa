@@ -300,7 +300,7 @@ kotlin {
                 implementation(libs.jsoup)
                 // Charset detection for legacy "ANSI" text files (GBK, Big5,
                 // Shift-JIS, EUC-KR, windows-125x) shared by Android + desktop.
-                implementation("com.github.albfernandez:juniversalchardet:2.5.0")
+                implementation(libs.chardet)
             }
         }
         if (!desktopOnlyBuild) {

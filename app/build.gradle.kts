@@ -633,7 +633,7 @@ dependencies {
 
     implementation("org.slf4j:slf4j-android:1.7.36")
 
-    implementation("org.commonmark:commonmark:0.22.0")
+    implementation(libs.commonmark)
 
     implementation("com.jakewharton.timber:timber:5.0.1")
 
@@ -647,7 +647,7 @@ dependencies {
     implementation(libs.androidx.browser)
 
     implementation("io.legere:pdfiumandroid:2.0.0")
-    implementation("org.zwobble.mammoth:mammoth:1.4.2")
+    implementation(libs.mammoth)
 
     implementation(libs.material.kolor)
 

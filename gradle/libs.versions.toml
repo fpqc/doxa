@@ -38,8 +38,14 @@ profileInstaller = "1.4.1"
 appcompat = "1.8.0"
 documentFile = "1.1.0"
 browser = "1.10.0"
+commonmark = "0.33.0"
+mammoth = "1.13.0"
+chardet = "2.5.2"
 
 [libraries]
+chardet = { module = "com.github.albfernandez:juniversalchardet", version.ref = "chardet" }
+mammoth = { module = "org.zwobble.mammoth:mammoth", version.ref = "mammoth" }
+commonmark = { module = "org.commonmark:commonmark", version.ref = "commonmark" }
 androidx-browser = { module = "androidx.browser:browser", version.ref = "browser" }
 androidx-documentfile = { module = "androidx.documentfile:documentfile", version.ref = "documentFile" }
 androidx-appcompat = { module = "androidx.appcompat:appcompat", version.ref = "appcompat" }
