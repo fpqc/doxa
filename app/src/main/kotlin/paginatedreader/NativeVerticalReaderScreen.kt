@@ -30,7 +30,6 @@ import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.ExperimentalLayoutApi
 import androidx.compose.foundation.layout.FlowRow
-import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
@@ -196,6 +195,13 @@ import kotlin.math.roundToInt
 import kotlin.math.sqrt
 
 
+// List content padding scrolls away on the first locator refinement. Keep the
+// margin outside the scrollable area and measure all reading coordinates inside it.
+internal fun Modifier.nativeVerticalViewport(
+    margin: Dp,
+    onPositioned: (LayoutCoordinates) -> Unit,
+): Modifier = fillMaxSize().padding(vertical = margin).onGloballyPositioned(onPositioned)
+
 @RequiresApi(Build.VERSION_CODES.VANILLA_ICE_CREAM)
 @OptIn(ExperimentalSerializationApi::class)
 @Composable
@@ -309,9 +315,6 @@ internal fun NativeVerticalReaderScreen(
             .fillMaxSize()
             .background(effectiveBg)
             .then(textureModifier)
-            .onGloballyPositioned { coords ->
-                rootWindowBounds = Rect(coords.positionInWindow(), coords.size.toSize())
-            }
             .testTag("NativeVerticalReader")
     ) {
         val textMeasurer = rememberTextMeasurer()
@@ -1208,8 +1211,10 @@ internal fun NativeVerticalReaderScreen(
 
         Box(
             modifier = Modifier
-                .fillMaxSize()
-                .onGloballyPositioned { rootCoords = it }
+                .nativeVerticalViewport(verticalPadding) { coords ->
+                    rootCoords = coords
+                    rootWindowBounds = Rect(coords.positionInWindow(), coords.size.toSize())
+                }
                 .then(magnifierModifier)
         ) {
             if (isFlowLoading || renderedFlowChapters == null) {
@@ -1223,8 +1228,7 @@ internal fun NativeVerticalReaderScreen(
                     state = listState,
                     modifier = Modifier.fillMaxSize().verticalEbookZoom(listState, taps)
                         .nestedScroll(speechScrollConnection)
-                        .sharedAcceleratedLazyWheelScroll(listState),
-                    contentPadding = PaddingValues(top = verticalPadding, bottom = verticalPadding)
+                        .sharedAcceleratedLazyWheelScroll(listState)
                 ) {
                     itemsIndexed(
                         items = flowItems,
