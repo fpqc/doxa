@@ -22,6 +22,8 @@ import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.launch
+import kotlinx.coroutines.sync.Mutex
+import kotlinx.coroutines.sync.withLock
 import kotlinx.coroutines.withContext
 import okhttp3.Response
 import timber.log.Timber
@@ -30,7 +32,9 @@ import java.util.UUID
 
 class OpdsViewModel(application: Application) : AndroidViewModel(application) {
     private val repository = OpdsRepository(application)
-    private val controller = SharedOpdsController(
+    private lateinit var controller: SharedOpdsController
+    private val edits = Mutex()
+    private fun createController(application: Application) = SharedOpdsController(
         repository = repository,
         feedLoadErrorMessage = { error ->
             application.getString(R.string.opds_error_load_feed, error.message.orEmpty())
@@ -38,8 +42,42 @@ class OpdsViewModel(application: Application) : AndroidViewModel(application) {
         idFactory = { UUID.randomUUID().toString() }
     )
 
-    private val _uiState = MutableStateFlow(controller.state)
+    private val _uiState = MutableStateFlow(OpdsScreenState(isLoading = true))
     val uiState: StateFlow<OpdsScreenState> = _uiState.asStateFlow()
+
+    val ready get() = ::controller.isInitialized
+
+    init { loadCatalogs() }
+
+    fun loadCatalogs() {
+        viewModelScope.launch {
+            _uiState.value = OpdsScreenState(isLoading = true)
+            try {
+                controller = withContext(Dispatchers.IO) { createController(getApplication()) }
+                emitState(controller.state)
+            } catch (_: CatalogStorageFailure) {
+                emitState(OpdsScreenState(errorMessage = getApplication<Application>().getString(R.string.opds_catalog_locked)))
+            }
+        }
+    }
+
+    private fun editCatalog(
+        afterSave: (List<OpdsCatalog>) -> Unit = {},
+        change: () -> List<OpdsCatalog>,
+    ) {
+        viewModelScope.launch {
+            edits.withLock {
+                val saved = try {
+                    withContext(Dispatchers.IO) { change() }
+                } catch (_: CatalogStorageFailure) {
+                    emitState(controller.setErrorMessage(getApplication<Application>().getString(R.string.opds_catalog_save_failed)))
+                    return@withLock
+                }
+                emitState(controller.acceptSavedCatalogs(saved))
+                afterSave(saved)
+            }
+        }
+    }
 
     fun loadNextPage() {
         viewModelScope.launch {
@@ -125,13 +163,13 @@ class OpdsViewModel(application: Application) : AndroidViewModel(application) {
                     onDownloadedToFolder(savedToFolderName)
                 }
             } catch (e: Exception) {
-                Timber.e(e, "Download error")
+                Timber.w("OPDS download failed")
                 val message = if (e is OpdsDownloadFailedException) {
                     e.message.orEmpty()
                 } else if (OpdsRepository.isCertificateError(e)) {
                     context.getString(R.string.opds_error_certificate)
                 } else {
-                    context.getString(R.string.opds_error_download_error, e.message.orEmpty())
+                    context.getString(R.string.opds_network_retry)
                 }
                 emitState(controller.setErrorMessage(message))
             } finally {
@@ -216,11 +254,13 @@ class OpdsViewModel(application: Application) : AndroidViewModel(application) {
     }
 
     fun addCatalog(title: String, url: String, username: String?, password: String?) {
-        emitState(controller.addCatalog(title, url, username, password))
+        editCatalog { repository.addCatalog(title, url, username, password) }
     }
 
-    fun removeCatalog(id: String) {
-        emitState(controller.removeCatalog(id))
+    fun removeCatalog(id: String, deleteStreams: (String) -> Unit = {}) {
+        editCatalog(afterSave = { saved ->
+            if (saved.none { it.id == id }) deleteStreams(id)
+        }) { repository.removeCatalog(id) }
     }
 
     fun openCatalog(catalog: OpdsCatalog) {
@@ -244,7 +284,7 @@ class OpdsViewModel(application: Application) : AndroidViewModel(application) {
     }
 
     fun updateCatalog(id: String, title: String, url: String, username: String?, password: String?) {
-        emitState(controller.updateCatalog(id, title, url, username, password))
+        editCatalog { repository.updateCatalog(id, title, url, username, password) }
     }
 
     fun search(query: String) {

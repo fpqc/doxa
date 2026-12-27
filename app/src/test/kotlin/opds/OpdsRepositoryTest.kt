@@ -300,7 +300,7 @@ class OpdsRepositoryTest {
             .edit()
             .clear()
             .commit()
-        return OpdsRepository(context)
+        return OpdsRepository(context, TestCatalogCryptor())
     }
 
     private fun responseFor(request: Request, challenge: String): Response {

@@ -114,6 +114,10 @@ fun SharedOpdsScreen(
         SharedOpdsCoverPlaceholder(entry, coverModifier)
     },
     mobileLayout: Boolean = false,
+    onRemoveCatalogWithStreams: (OpdsCatalog) -> Unit = { catalog ->
+        onRemoveCatalog(catalog)
+        onDeleteCatalogStreams(catalog.id)
+    },
     modifier: Modifier = Modifier
 ) {
     var selectedEntry by remember { mutableStateOf<OpdsEntry?>(null) }
@@ -248,8 +252,8 @@ fun SharedOpdsScreen(
             confirmButton = {
                 TextButton(
                     onClick = {
-                        onRemoveCatalog(catalog)
-                        if (streamedBooksCount > 0) onDeleteCatalogStreams(catalog.id)
+                        if (streamedBooksCount > 0) onRemoveCatalogWithStreams(catalog)
+                        else onRemoveCatalog(catalog)
                         catalogToDelete = null
                     },
                     colors = androidx.compose.material3.ButtonDefaults.textButtonColors(

@@ -311,6 +311,16 @@ fun OpdsTab(
 ) {
     val uiState by opdsViewModel.uiState.collectAsStateWithLifecycle()
     val context = LocalContext.current
+    if (!opdsViewModel.ready) {
+        Column(Modifier.padding(16.dp)) {
+            if (uiState.isLoading) CircularProgressIndicator()
+            uiState.errorMessage?.let { message ->
+                Text(message)
+                androidx.compose.material3.TextButton(onClick = opdsViewModel::loadCatalogs) { Text("Retry") }
+            }
+        }
+        return
+    }
     val coverImageLoader = rememberOpdsCoverImageLoader(uiState.currentCatalog)
     val sharedLibraryBooks = remember(localLibraryFiles) {
         localLibraryFiles.map(RecentFileItem::toSharedBookItem)
@@ -331,6 +341,7 @@ fun OpdsTab(
         onAddCatalog = opdsViewModel::addCatalog,
         onUpdateCatalog = opdsViewModel::updateCatalog,
         onRemoveCatalog = { opdsViewModel.removeCatalog(it.id) },
+        onRemoveCatalogWithStreams = { opdsViewModel.removeCatalog(it.id, onDeleteCatalogStreams) },
         onDeleteCatalogStreams = onDeleteCatalogStreams,
         onDownloadBook = { entry, acquisition ->
             opdsViewModel.downloadBook(

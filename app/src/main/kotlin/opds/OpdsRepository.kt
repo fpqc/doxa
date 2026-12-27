@@ -25,13 +25,15 @@ import javax.net.ssl.SSLException
 
 internal class OpdsDownloadFailedException(message: String) : Exception(message)
 
-class OpdsRepository(context: Context) : SharedOpdsRepository {
+class OpdsRepository internal constructor(context: Context, cryptor: OpdsCryptor) : SharedOpdsRepository {
+    constructor(context: Context) : this(context, OpdsCipher("doxa.opds.catalog.v1"))
+
     private val appContext: Context = context.applicationContext
     private val prefs: SharedPreferences = context.getSharedPreferences("reader_opds_prefs", Context.MODE_PRIVATE)
+    internal val catalogStore = OpdsCatalogStore(prefs, cryptor)
     private val parser = OpdsParser()
 
     companion object {
-        private const val KEY_CATALOGS_JSON = "opds_catalogs_json"
         private const val KEY_DOWNLOAD_LOCATION_JSON = "opds_download_location_json"
         private const val MaxAcquisitionHtmlBytes = 256L * 1024L
         private const val HtmlSniffBytes = 8L * 1024L
@@ -125,17 +127,7 @@ class OpdsRepository(context: Context) : SharedOpdsRepository {
 
     private val httpClient = sharedHttpClient
 
-    override fun loadCatalogs(): List<OpdsCatalog> {
-        val jsonString = prefs.getString(KEY_CATALOGS_JSON, null)
-        val decodedCatalogs = SharedOpdsCatalogs.decode(jsonString)
-        val catalogs = decodedCatalogs.ifEmpty {
-            SharedOpdsCatalogs.defaultCatalogs { UUID.randomUUID().toString() }
-        }
-        if (decodedCatalogs.isEmpty()) {
-            saveCatalogs(catalogs)
-        }
-        return catalogs
-    }
+    override fun loadCatalogs(): List<OpdsCatalog> = catalogStore.load()
 
     fun getCatalogs(): List<OpdsCatalog> = loadCatalogs()
 
@@ -152,34 +144,23 @@ class OpdsRepository(context: Context) : SharedOpdsRepository {
                 parser.extractOpenSearchTemplate(body, response.request.url.toString())
             }
         } catch (e: Exception) {
-            Timber.e(e, "Failed to fetch OpenSearch template")
+            Timber.w("Failed to fetch OpenSearch template")
             null
         }
     }
 
-    fun addCatalog(title: String, url: String, username: String? = null, password: String? = null) {
-        saveCatalogs(
-            SharedOpdsCatalogs.addCatalog(
-                catalogs = loadCatalogs(),
-                title = title,
-                url = url,
-                username = username,
-                password = password,
-                idFactory = { UUID.randomUUID().toString() }
-            )
-        )
-    }
+    fun addCatalog(title: String, url: String, username: String? = null, password: String? = null) =
+        catalogStore.update {
+            SharedOpdsCatalogs.addCatalog(it, title, url, username, password) { UUID.randomUUID().toString() }
+        }
 
-    fun updateCatalog(id: String, title: String, url: String, username: String?, password: String?) {
-        saveCatalogs(SharedOpdsCatalogs.updateCatalog(loadCatalogs(), id, title, url, username, password))
-    }
+    fun updateCatalog(id: String, title: String, url: String, username: String?, password: String?) =
+        catalogStore.update { SharedOpdsCatalogs.updateCatalog(it, id, title, url, username, password) }
 
-    fun removeCatalog(id: String) {
-        saveCatalogs(SharedOpdsCatalogs.removeCatalog(loadCatalogs(), id))
-    }
+    fun removeCatalog(id: String) = catalogStore.update { SharedOpdsCatalogs.removeCatalog(it, id) }
 
     override fun saveCatalogs(catalogs: List<OpdsCatalog>) {
-        prefs.edit { putString(KEY_CATALOGS_JSON, SharedOpdsCatalogs.encode(catalogs)) }
+        catalogStore.update { catalogs }
     }
 
     override fun loadOpdsDownloadLocation(): SharedOpdsDownloadLocation? {
@@ -381,7 +362,7 @@ class OpdsRepository(context: Context) : SharedOpdsRepository {
             val failure = if (isCertificateError(e)) {
                 Exception(appContext.getString(R.string.opds_error_certificate), e)
             } else {
-                e
+                Exception(appContext.getString(R.string.opds_network_retry))
             }
             Result.failure(failure)
         }

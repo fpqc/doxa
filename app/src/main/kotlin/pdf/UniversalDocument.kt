@@ -933,9 +933,10 @@ class OpdsStreamDocumentWrapper(
      */
     private fun currentCatalog() = catalogId?.let { id ->
         repository.getCatalogs().find { c -> c.id == id }
+            ?: throw io.github.fpqc.doxa.opds.CatalogStorageFailure()
     }
 
-    private fun createErrorPageBytes(): ByteArray {
+    private fun createErrorPageBytes(message: Int): ByteArray {
         val bitmap = createBitmap(800, 1200)
         val canvas = Canvas(bitmap)
         canvas.drawColor(android.graphics.Color.DKGRAY)
@@ -944,7 +945,7 @@ class OpdsStreamDocumentWrapper(
             textSize = 40f
             textAlign = Paint.Align.CENTER
         }
-        canvas.drawText(context.getString(R.string.msg_page_unavailable), 400f, 600f, paint)
+        canvas.drawText(context.getString(message), 400f, 600f, paint)
         val stream = java.io.ByteArrayOutputStream()
         bitmap.compress(Bitmap.CompressFormat.JPEG, 80, stream)
         return stream.toByteArray()
@@ -961,11 +962,17 @@ class OpdsStreamDocumentWrapper(
             urlTemplate = urlTemplate,
             catalogId = catalogId,
         )
+        var error = R.string.msg_page_unavailable
         val page = loadComicStreamPage(
             file = comicStreamPageFile(cacheDir, reference, pageIndex),
             decode = { bytes -> ArchivePageWrapper(bytes).takeIf { it.isDecodable } },
         ) {
-            val catalog = currentCatalog()
+            val catalog = try {
+                currentCatalog()
+            } catch (_: io.github.fpqc.doxa.opds.CatalogStorageFailure) {
+                error = R.string.opds_stream_access
+                return@loadComicStreamPage null
+            }
             val username = catalog?.username
             val password = catalog?.password
             val url = SharedOpdsStreamRequest.buildPageUrl(reference, pageIndex)
@@ -993,7 +1000,7 @@ class OpdsStreamDocumentWrapper(
             }
         }
         if (page != null) return@withContext page
-        return@withContext ArchivePageWrapper(createErrorPageBytes())
+        return@withContext ArchivePageWrapper(createErrorPageBytes(error))
     }
 
     override suspend fun getTableOfContents() = emptyList<Bookmark>()

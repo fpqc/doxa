@@ -55,6 +55,11 @@ class SharedOpdsController(
             password = password
         )
         repository.saveCatalogs(nextCatalogs)
+        return acceptSavedCatalogs(nextCatalogs)
+    }
+
+    /** Android persists on an IO dispatcher, then applies the result on the UI thread. */
+    fun acceptSavedCatalogs(nextCatalogs: List<OpdsCatalog>): SharedOpdsScreenState {
         state = state.copy(
             catalogs = nextCatalogs,
             currentCatalog = state.currentCatalog?.let { current ->

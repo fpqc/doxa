@@ -107,8 +107,21 @@ internal suspend fun PrimaryLibrary.acquire(source:AdditionalSource,book:OpdsEnt
 @Composable
 internal fun AdditionalSearch(client:PrimaryLibrary,query:String) {
     var sources by remember(query) { mutableStateOf<List<OpdsCatalog>?>(null) }
+    var request by remember(query) { mutableIntStateOf(0) }
+    var error by remember(query) { mutableStateOf(false) }
+    LaunchedEffect(query, request) {
+        if (request == 0) return@LaunchedEffect
+        sources = null
+        error = false
+        try {
+            sources = withContext(Dispatchers.IO) { OpdsRepository(client.context).getCatalogs() }
+        } catch (_: io.github.fpqc.doxa.opds.CatalogStorageFailure) {
+            error = true
+        }
+    }
     Column {
-        TextButton({ sources=OpdsRepository(client.context).getCatalogs() }) { Text("Search additional libraries") }
+        TextButton({ request++ }) { Text("Search additional libraries") }
+        if (error) Text(client.context.getString(R.string.opds_catalog_locked))
         if(sources?.isEmpty()==true) Text("No OPDS libraries configured.")
         for(catalog in sources.orEmpty()) key(catalog.id,query) {
             var status by remember { mutableStateOf("Searching…") }

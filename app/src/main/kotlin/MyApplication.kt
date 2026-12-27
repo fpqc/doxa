@@ -36,6 +36,7 @@ import io.github.fpqc.doxa.shared.ui.registerSharedAndroidMobileApplicationConte
 import io.github.fpqc.doxa.tts.SharedMobileEpubTtsAdapter
 import io.github.fpqc.doxa.pdf.SharedMobilePdfOcrAdapter
 import io.github.fpqc.doxa.data.AndroidBackupRestoreCoordinator
+import kotlinx.coroutines.launch
 import timber.log.Timber // Add this
 
 class MyApplication : Application(), ImageLoaderFactory, Configuration.Provider {
@@ -57,6 +58,14 @@ class MyApplication : Application(), ImageLoaderFactory, Configuration.Provider 
 
     override fun onCreate() {
         super.onCreate()
+        kotlinx.coroutines.CoroutineScope(kotlinx.coroutines.Dispatchers.IO).launch {
+            try {
+                io.github.fpqc.doxa.opds.OpdsRepository(this@MyApplication).catalogStore.migrateIfPresent()
+            } catch (_: io.github.fpqc.doxa.opds.CatalogStorageFailure) {
+                // Retry and show the failure in OPDS without blocking startup.
+                Timber.w("Saved OPDS catalogs could not be protected. Will retry on access.")
+            }
+        }
         // Keep installation identity out of Android backup and account migration.
         val installation = java.io.File(noBackupFilesDir, "annotation-device-id")
         if (!installation.exists()) {
