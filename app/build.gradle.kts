@@ -87,7 +87,7 @@ kotlin {
 android {
     namespace = "io.github.fpqc.doxa"
     compileSdk = 37
-    compileSdkMinor = 0
+    compileSdkMinor = providers.gradleProperty("composeSdkMinor").get().toInt()
     ndkVersion = androidNdkVersion
 
     defaultConfig {
@@ -576,23 +576,24 @@ dependencies {
     implementation(libs.androidx.profileinstaller)
     implementation(libs.androidx.lifecycle.runtime.ktx)
     implementation(libs.androidx.activity.compose)
-    implementation(platform(libs.androidx.compose.bom))
+    val composeBom = "androidx.compose:compose-bom:" + providers.gradleProperty("bom").get()
+    implementation(platform(composeBom))
     implementation(libs.androidx.ui)
     implementation(libs.androidx.ui.graphics)
     implementation(libs.androidx.ui.tooling.preview)
     implementation(libs.androidx.material3)
-    implementation(libs.androidx.material3.window.size.class1.android)
+    implementation(libs.androidx.material3.window.size)
     implementation(libs.androidx.credentials)
 
     androidTestImplementation("com.github.mwiede:jsch:2.28.9")
     androidTestImplementation(libs.androidx.junit)
     androidTestImplementation(libs.androidx.espresso.core)
-    androidTestImplementation(platform(libs.androidx.compose.bom))
+    androidTestImplementation(platform(composeBom))
     androidTestImplementation(libs.androidx.ui.test.junit4)
     androidTestImplementation("androidx.test:rules:1.7.0")
     androidTestImplementation("androidx.test.espresso:espresso-web:3.7.0")
     androidTestImplementation("com.google.truth:truth:1.4.2")
-    androidTestImplementation("androidx.navigation:navigation-testing:2.10.0")
+    androidTestImplementation(libs.androidx.navigation.testing)
     androidTestImplementation("io.mockk:mockk-android:1.13.11") {
         exclude(group = "org.junit.jupiter")
     }
@@ -607,14 +608,10 @@ dependencies {
 
     implementation("androidx.appcompat:appcompat:1.7.1")
 
-    //noinspection GradleDependency (Updating these might cause the custom toolbox in pagination to break)
-    implementation("androidx.navigation:navigation-compose:2.10.0")
-    //noinspection GradleDependency
-    implementation("androidx.lifecycle:lifecycle-viewmodel-compose:2.9.2")
-    //noinspection GradleDependency
-    implementation("androidx.lifecycle:lifecycle-runtime-compose:2.9.2")
-    //noinspection GradleDependency
-    implementation("androidx.compose.material3.adaptive:adaptive:1.2.0-alpha11")
+    implementation(libs.androidx.navigation.compose)
+    implementation(libs.androidx.lifecycle.viewmodel.compose)
+    implementation(libs.androidx.lifecycle.runtime.compose)
+    implementation("androidx.compose.material3.adaptive:adaptive")
 
     implementation(libs.jsoup)
 
@@ -630,7 +627,7 @@ dependencies {
     implementation("androidx.media3:media3-ui:1.10.1")
 
     implementation("androidx.work:work-runtime-ktx:2.10.5")
-    implementation("androidx.compose.runtime:runtime-livedata:1.9.3")
+    implementation("androidx.compose.runtime:runtime-livedata")
 
     implementation("org.slf4j:slf4j-android:1.7.36")
 
@@ -650,7 +647,7 @@ dependencies {
     implementation("io.legere:pdfiumandroid:2.0.0")
     implementation("org.zwobble.mammoth:mammoth:1.4.2")
 
-    implementation("com.materialkolor:material-kolor:5.0.0-alpha07")
+    implementation(libs.material.kolor)
 
     debugImplementation("org.tensorflow:tensorflow-lite:2.17.0")
     debugImplementation("org.tensorflow:tensorflow-lite-support:0.5.0")

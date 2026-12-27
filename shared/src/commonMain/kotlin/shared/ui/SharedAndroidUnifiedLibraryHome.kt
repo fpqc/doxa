@@ -330,7 +330,7 @@ private fun SharedHomeSectionHeader(
                 modifier = Modifier
                     .testTag("UnifiedLibraryHomeViewToggle")
                     .size(40.dp),
-                colors = ToggleButtonDefaults.toggleButtonColors(
+                colors = ToggleButtonDefaults.colors(
                     containerColor = Color.Transparent,
                     contentColor = MaterialTheme.colorScheme.onSurfaceVariant,
                 ),

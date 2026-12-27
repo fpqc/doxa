@@ -72,7 +72,7 @@ On Android 15 and later, tap the library logo ten times and enable **Compose Con
 
 ### Android release
 
-For a clean build on Linux, use a JDK 21 toolchain, the Android SDK with platform 37, NDK `28.2.13676358` and CMake `3.22.1`. Set `ANDROID_HOME` to the SDK directory. Install a host C compiler and Rust through `rustup`, with `cargo` on your path. Gradle builds the native Office bridge using the [pinned Rust toolchain and targets](rust/office-oxide-bridge/rust-toolchain.toml).
+For a clean build on Linux, use a JDK 21 toolchain, the Android SDK with platform 37.2, NDK `28.2.13676358` and CMake `3.22.1`. Set `ANDROID_HOME` to the SDK directory. Install a host C compiler and Rust through `rustup`, with `cargo` on your path. Gradle builds the native Office bridge using the [pinned Rust toolchain and targets](rust/office-oxide-bridge/rust-toolchain.toml).
 
 Build either optimized release from the repository root. Both use R8 and resource shrinking and package the ARM64 and ARMv7 native libraries.
 

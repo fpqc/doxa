@@ -39,7 +39,7 @@ git status -sb
 git -C "$renderer" status -sb
 java -version
 (cd rust/office-oxide-bridge && cargo --version)
-for f in platforms/android-37.0/android.jar build-tools/36.0.0/aapt2 cmake/3.22.1/bin/cmake ndk/28.2.13676358/toolchains/llvm/prebuilt/linux-x86_64/bin/clang; do
+for f in platforms/android-37.2/android.jar build-tools/36.0.0/aapt2 cmake/3.22.1/bin/cmake ndk/28.2.13676358/toolchains/llvm/prebuilt/linux-x86_64/bin/clang; do
     test -f "$ANDROID_HOME/$f" || { echo "Missing $f"; exit 1; }
 done
 if (($#)); then

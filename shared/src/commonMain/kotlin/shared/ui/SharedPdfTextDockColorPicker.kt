@@ -257,7 +257,7 @@ private fun SharedPdfTextDockGradientSlider(value: Float, onValueChange: (Float)
         SharedPdfTextDockStepButton("—", value > .0001f, 18) { onValueChange((value - .01f).coerceAtLeast(0f)) }
         Spacer(Modifier.width(4.dp))
         Box(Modifier.weight(1f)) {
-            Slider(value, onValueChange, valueRange = 0f..1f,
+            Slider(state = rememberControlledSliderState(value), onValueChange = onValueChange,
                 colors = SliderDefaults.colors(thumbColor = Color.Transparent, activeTrackColor = Color.Transparent, inactiveTrackColor = Color.Transparent),
                 modifier = Modifier.height(32.dp),
                 thumb = { Surface(shape = androidx.compose.foundation.shape.CircleShape, color = color, modifier = Modifier.size(26.dp).padding(2.dp),

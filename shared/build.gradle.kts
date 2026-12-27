@@ -44,7 +44,7 @@ kotlin {
         (this as ExtensionAware).extensions.configure<KotlinMultiplatformAndroidLibraryTarget>("android") {
             namespace = "io.github.fpqc.doxa.shared"
             compileSdk {
-                version = release(37) { minorApiLevel = 0 }
+                version = release(37) { minorApiLevel = providers.gradleProperty("composeSdkMinor").get().toInt() }
             }
             minSdk {
                 version = release(26)
@@ -293,11 +293,6 @@ kotlin {
         // reference while ownership moves here incrementally.
         val mobileMain = create("mobileMain") {
             dependsOn(commonMain)
-            dependencies {
-                implementation(compose.ui)
-                implementation(compose.foundation)
-                implementation(compose.material3)
-            }
         }
         val readerJvmMain = create("readerJvmMain") {
             dependsOn(commonMain)
@@ -363,20 +358,14 @@ kotlin {
         }
 
         commonMain.dependencies {
-            implementation(compose.foundation)
-            implementation(compose.material3)
-            // `compose.material3` still resolves the stable 1.9.0 line, which predates Material 3
-            // Expressive; the iOS klib happens to arrive at 1.11.0-alpha03 through materialkolor
-            // while Android and desktop stayed behind, so the same commonMain file compiled on one
-            // target and not the others. One explicit version aligns all of them, and 1.11.0-alpha03
-            // is what iOS was already building against.
+            implementation(libs.compose.foundation)
             implementation(libs.compose.material3.multiplatform)
-            implementation(compose.ui)
-            implementation(compose.components.resources)
+            implementation(libs.compose.ui)
+            implementation(libs.compose.resources)
             implementation(libs.kotlinx.coroutines.core)
             implementation(libs.kotlinx.serialization.json)
             implementation(libs.kotlinx.serialization.protobuf)
-            implementation("com.materialkolor:material-kolor:5.0.0-alpha07")
+            implementation(libs.material.kolor)
         }
         commonTest.dependencies {
             implementation(kotlin("test"))

@@ -13,7 +13,6 @@ import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
 import androidx.compose.animation.togetherWith
 import androidx.compose.foundation.BorderStroke
-import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -29,7 +28,6 @@ import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.selection.toggleable
-import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Add
@@ -529,43 +527,9 @@ fun SharedMobileAutoScrollControls(
                                         )
                                         val steps = ((safeMax - minSpeed) / 0.1f).roundToInt() - 1
                                         Slider(
-                                            value = safeSpeed,
+                                            state = rememberControlledSliderState(safeSpeed, minSpeed..safeMax, steps.coerceAtLeast(0)),
                                             onValueChange = { onSpeedChange(snapSharedMobileAutoScrollSpeed(it)) },
-                                            valueRange = minSpeed..safeMax,
-                                            steps = if (steps > 0) steps else 0,
                                             modifier = Modifier.weight(1f),
-                                            thumb = {
-                                                Box(
-                                                    modifier = Modifier
-                                                        .size(20.dp)
-                                                        .background(MaterialTheme.colorScheme.primary, CircleShape)
-                                                )
-                                            },
-                                            track = { sliderState ->
-                                                val fraction =
-                                                    (sliderState.value - sliderState.valueRange.start) /
-                                                        (sliderState.valueRange.endInclusive - sliderState.valueRange.start)
-                                                Box(
-                                                    modifier = Modifier
-                                                        .fillMaxWidth()
-                                                        .height(4.dp)
-                                                        .background(
-                                                            MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.2f),
-                                                            RoundedCornerShape(2.dp)
-                                                        ),
-                                                    contentAlignment = Alignment.CenterStart
-                                                ) {
-                                                    Box(
-                                                        modifier = Modifier
-                                                            .fillMaxWidth(fraction)
-                                                            .height(4.dp)
-                                                            .background(
-                                                                MaterialTheme.colorScheme.primary,
-                                                                RoundedCornerShape(2.dp)
-                                                            )
-                                                    )
-                                                }
-                                            }
                                         )
                                     }
                                 } else {

@@ -1,5 +1,6 @@
 package io.github.fpqc.doxa.epubreader
 
+import io.github.fpqc.doxa.shared.ui.rememberControlledSliderState
 import androidx.compose.foundation.background
 import androidx.compose.foundation.systemGestureExclusion
 import androidx.compose.foundation.layout.*
@@ -75,7 +76,7 @@ internal fun ShadeBrightness(
                         style = MaterialTheme.typography.labelMedium, color = colors.onSurface)
                 }
                 Slider(
-                    value = percent.toFloat(), valueRange = 0f..100f, steps = 99,
+                    state = rememberControlledSliderState(percent.toFloat(), 0f..100f, steps = 99),
                     modifier = Modifier.fillMaxWidth().semantics {
                         contentDescription = label
                         stateDescription = value

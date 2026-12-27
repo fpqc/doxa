@@ -1185,9 +1185,8 @@ fun SharedPdfStyledPropertySlider(
 
         Box(modifier = Modifier.weight(1f)) {
             Slider(
-                value = value,
+                state = rememberControlledSliderState(value, valueRange),
                 onValueChange = onValueChange,
-                valueRange = valueRange,
                 colors = SliderDefaults.colors(
                     thumbColor = Color.Transparent,
                     activeTrackColor = Color.Transparent,

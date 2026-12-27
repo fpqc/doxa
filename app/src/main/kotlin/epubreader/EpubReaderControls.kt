@@ -1,5 +1,6 @@
 package io.github.fpqc.doxa.epubreader
 
+import io.github.fpqc.doxa.shared.ui.rememberControlledSliderState
 import io.github.fpqc.doxa.isModBuild
 import androidx.compose.material.icons.filled.*
 import androidx.compose.ui.graphics.vector.ImageVector
@@ -1341,44 +1342,10 @@ fun TtsOverlayControls(
                                     Icon(Icons.Default.Remove, contentDescription = null, modifier = Modifier.size(18.dp))
                                 }
                                 Slider(
-                                    value = rate,
+                                    state = rememberControlledSliderState(rate, 0.5f..3.0f),
                                     onValueChange = { rate = it },
                                     onValueChangeFinished = saveAndApply,
-                                    valueRange = 0.5f..3.0f,
-                                    modifier = Modifier.weight(1f).height(20.dp),
-                                    thumb = {
-                                        Box(
-                                            modifier = Modifier
-                                                .size(14.dp)
-                                                .background(MaterialTheme.colorScheme.primary, CircleShape)
-                                        )
-                                    },
-                                    track = { sliderState ->
-                                        val range = sliderState.valueRange.endInclusive - sliderState.valueRange.start
-                                        val fraction = if (range == 0f) 0f else {
-                                            ((sliderState.value - sliderState.valueRange.start) / range).coerceIn(0f, 1f)
-                                        }
-                                        Box(
-                                            modifier = Modifier
-                                                .fillMaxWidth()
-                                                .height(2.dp)
-                                                .background(
-                                                    MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.22f),
-                                                    RoundedCornerShape(1.dp)
-                                                ),
-                                            contentAlignment = Alignment.CenterStart
-                                        ) {
-                                            Box(
-                                                modifier = Modifier
-                                                    .fillMaxWidth(fraction)
-                                                    .height(2.dp)
-                                                    .background(
-                                                        MaterialTheme.colorScheme.primary,
-                                                        RoundedCornerShape(1.dp)
-                                                    )
-                                            )
-                                        }
-                                    }
+                                    modifier = Modifier.weight(1f),
                                 )
                                 IconButton(
                                     onClick = { rate = ((rate * 10f).roundToInt() / 10f + 0.1f).coerceAtMost(3.0f); saveAndApply() },
@@ -1433,44 +1400,10 @@ fun TtsOverlayControls(
                                 Icon(Icons.Default.Remove, contentDescription = null, modifier = Modifier.size(18.dp))
                             }
                             Slider(
-                                value = pitch,
+                                state = rememberControlledSliderState(pitch, 0.5f..2.0f),
                                 onValueChange = { pitch = it },
                                 onValueChangeFinished = saveAndApply,
-                                valueRange = 0.5f..2.0f,
-                                modifier = Modifier.weight(1f).height(20.dp),
-                                thumb = {
-                                    Box(
-                                        modifier = Modifier
-                                            .size(14.dp)
-                                            .background(MaterialTheme.colorScheme.primary, CircleShape)
-                                    )
-                                },
-                                track = { sliderState ->
-                                    val range = sliderState.valueRange.endInclusive - sliderState.valueRange.start
-                                    val fraction = if (range == 0f) 0f else {
-                                        ((sliderState.value - sliderState.valueRange.start) / range).coerceIn(0f, 1f)
-                                    }
-                                    Box(
-                                        modifier = Modifier
-                                            .fillMaxWidth()
-                                            .height(2.dp)
-                                            .background(
-                                                MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.22f),
-                                                RoundedCornerShape(1.dp)
-                                            ),
-                                        contentAlignment = Alignment.CenterStart
-                                    ) {
-                                        Box(
-                                            modifier = Modifier
-                                                .fillMaxWidth(fraction)
-                                                .height(2.dp)
-                                                .background(
-                                                    MaterialTheme.colorScheme.primary,
-                                                    RoundedCornerShape(1.dp)
-                                                )
-                                        )
-                                    }
-                                }
+                                modifier = Modifier.weight(1f),
                             )
                             IconButton(
                                 onClick = { pitch = ((pitch * 10f).roundToInt() / 10f + 0.1f).coerceAtMost(2.0f); saveAndApply() },

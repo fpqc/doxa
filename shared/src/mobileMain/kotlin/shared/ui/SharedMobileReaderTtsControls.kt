@@ -6,7 +6,6 @@ import androidx.compose.animation.core.tween
 import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
 import androidx.compose.animation.togetherWith
-import androidx.compose.foundation.background
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.border
@@ -22,7 +21,6 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.layout.widthIn
-import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Close
@@ -887,7 +885,7 @@ private fun SharedEpubTtsPlayButton(
 
 /**
  * Android benchmark (TtsOverlayControls speed/pitch blocks): value + reset
- * header with -/slider/+ stepper rows and the 2dp custom track.
+ * header with -/slider/+ stepper rows.
  */
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
@@ -922,43 +920,9 @@ private fun SharedEpubTtsSliderBlock(
                 Icon(Icons.Default.Remove, contentDescription = null, modifier = Modifier.size(18.dp))
             }
             Slider(
-                value = value,
+                state = rememberControlledSliderState(value, range),
                 onValueChange = onChange,
-                valueRange = range,
-                modifier = Modifier.weight(1f).height(20.dp),
-                thumb = {
-                    Box(
-                        modifier = Modifier
-                            .size(14.dp)
-                            .background(MaterialTheme.colorScheme.primary, CircleShape)
-                    )
-                },
-                track = { sliderState ->
-                    val span = sliderState.valueRange.endInclusive - sliderState.valueRange.start
-                    val fraction = if (span == 0f) 0f else {
-                        ((sliderState.value - sliderState.valueRange.start) / span).coerceIn(0f, 1f)
-                    }
-                    Box(
-                        modifier = Modifier
-                            .fillMaxWidth()
-                            .height(2.dp)
-                            .background(
-                                MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.22f),
-                                RoundedCornerShape(1.dp)
-                            ),
-                        contentAlignment = Alignment.CenterStart
-                    ) {
-                        Box(
-                            modifier = Modifier
-                                .fillMaxWidth(fraction)
-                                .height(2.dp)
-                                .background(
-                                    MaterialTheme.colorScheme.primary,
-                                    RoundedCornerShape(1.dp)
-                                )
-                        )
-                    }
-                }
+                modifier = Modifier.weight(1f),
             )
             IconButton(onClick = { step(0.1f) }, modifier = Modifier.size(40.dp)) {
                 Icon(Icons.Default.Add, contentDescription = null, modifier = Modifier.size(18.dp))
