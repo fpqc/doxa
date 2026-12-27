@@ -8,6 +8,20 @@ import kotlin.test.assertFalse
 import kotlin.test.assertTrue
 
 class PdfSpreadLayoutTest {
+    @Test
+    fun largeDocumentSpreadsCoverEveryPageExactlyOnce() {
+        for (cover in listOf(false, true)) {
+            val settings = ReaderSettings(pageSpreadMode = ReaderPageSpreadMode.TWO_PAGE,
+                pdfFirstPageStandaloneInSpread = cover)
+            for (count in listOf(0, 1, 2, 9999, 10000)) {
+                val starts = PdfSpreadLayout.spreadStartPageIndices(count, settings)
+                assertEquals((0 until count).toList(), starts.flatMap {
+                    PdfSpreadLayout.visiblePageIndices(it, count, settings)
+                })
+            }
+        }
+    }
+
 
     @Test
     fun `single page mode keeps direct page indexes`() {

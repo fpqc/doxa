@@ -69,7 +69,8 @@ object PdfSpreadLayout {
         if (!isTwoPageSpreadEnabled(settings)) return (0 until pageCount).toList()
         val starts = mutableListOf<Int>()
         var current = 0
-        while (current in 0 until pageCount && current !in starts) {
+        // The strictly increasing step below already prevents cycles.
+        while (current in 0 until pageCount) {
             starts += current
             val next = nextPageIndex(current, pageCount, settings)
             if (next <= current) break
