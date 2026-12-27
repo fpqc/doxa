@@ -51,6 +51,12 @@ foundation = { group = "org.jetbrains.compose.foundation", name = "foundation", 
         with self.assertRaisesRegex(ValueError, "no common versions"):
             canary.candidates(files, ["composeMultiplatform"], fetch=published.__getitem__)
 
+    def test_litert_requires_the_gpu_api_to_move_with_the_runtime(self):
+        files = {p: Path(p).read_text() for p in (canary.CATALOG, canary.PROPERTIES)}
+        def versions(module):
+            return {"1.4.2"} if module.endswith(":litert-gpu-api") else {"1.4.2", "2.5.0"}
+        self.assertEqual(canary.candidates(files, ["litert"], fetch=versions), files)
+
     def test_no_downgrade_and_no_partial_update_on_bad_metadata(self):
         self.assertEqual(canary.candidates(self.files, ["bom"], fetch=lambda _: {"2026.05.00"}), self.files)
         with self.assertRaises(ValueError):

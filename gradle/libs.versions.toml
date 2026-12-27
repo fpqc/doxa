@@ -28,6 +28,7 @@ materialKolor = "5.0.1"
 credentials = "1.6.0"
 media3 = "1.11.2"
 work = "2.12.0"
+litert = "1.4.2"
 composeMultiplatform = "1.13.0"
 material3 = "1.13.0"
 ksp = "2.3.16"
@@ -46,6 +47,10 @@ pdfium = "2.0.3"
 libarchive = "1.1.7"
 
 [libraries]
+litert-runtime = { module = "com.google.ai.edge.litert:litert", version.ref = "litert" }
+litert-support = { module = "com.google.ai.edge.litert:litert-support", version.ref = "litert" }
+litert-gpu-runtime = { module = "com.google.ai.edge.litert:litert-gpu", version.ref = "litert" }
+litert-gpu-api = { module = "com.google.ai.edge.litert:litert-gpu-api", version.ref = "litert" }
 libarchive = { module = "me.zhanghai.android.libarchive:library", version.ref = "libarchive" }
 pdfium = { module = "io.legere:pdfiumandroid", version.ref = "pdfium" }
 chardet = { module = "com.github.albfernandez:juniversalchardet", version.ref = "chardet" }

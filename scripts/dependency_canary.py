@@ -13,7 +13,7 @@ import xml.etree.ElementTree as ET
 GROUPS = {
     "compose": ("bom", "composeMultiplatform", "material3", "materialKolor",
                 "activityCompose", "lifecycleRuntimeKtx", "navigation"),
-    "android": ("coreKtx", "credentials", "work", "media3", "room", "paging", "jsoup",
+    "android": ("coreKtx", "credentials", "work", "media3", "litert", "room", "paging", "jsoup",
                 "profileInstaller", "appcompat", "documentFile", "browser",
                 "commonmark", "mammoth", "chardet", "pdfium", "libarchive", "coil"),
     "kotlin": ("kotlinxCoroutines", "kotlinxSerialization"),
@@ -43,7 +43,7 @@ def version_key(value, preview):
 
 def versions(module):
     group, artifact = module.split(":")
-    base = ("https://dl.google.com/dl/android/maven2" if group.startswith(("androidx.", "com.android."))
+    base = ("https://dl.google.com/dl/android/maven2" if group == "com.google.ai.edge.litert" or group.startswith(("androidx.", "com.android."))
             else "https://repo.maven.apache.org/maven2")
     url = f"{base}/{group.replace('.', '/')}/{artifact}/maven-metadata.xml"
     with urlopen(url, timeout=30) as response:

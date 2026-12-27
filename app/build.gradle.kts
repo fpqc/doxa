@@ -654,10 +654,10 @@ dependencies {
 
     implementation(libs.material.kolor)
 
-    debugImplementation("org.tensorflow:tensorflow-lite:2.17.0")
-    debugImplementation("org.tensorflow:tensorflow-lite-support:0.5.0")
-    debugImplementation("org.tensorflow:tensorflow-lite-gpu:2.17.0")
-    debugImplementation("org.tensorflow:tensorflow-lite-gpu-api:2.17.0")
+    debugImplementation(libs.litert.runtime)
+    debugImplementation(libs.litert.support)
+    debugImplementation(libs.litert.gpu.runtime)
+    debugImplementation(libs.litert.gpu.api)
 
     implementation("androidx.core:core-splashscreen:1.2.0")
 
