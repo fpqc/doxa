@@ -302,7 +302,7 @@ kotlin {
         val readerJvmMain = create("readerJvmMain") {
             dependsOn(commonMain)
             dependencies {
-                implementation("org.jsoup:jsoup:1.17.2")
+                implementation(libs.jsoup)
                 // Charset detection for legacy "ANSI" text files (GBK, Big5,
                 // Shift-JIS, EUC-KR, windows-125x) shared by Android + desktop.
                 implementation("com.github.albfernandez:juniversalchardet:2.5.0")

@@ -616,7 +616,7 @@ dependencies {
     //noinspection GradleDependency
     implementation("androidx.compose.material3.adaptive:adaptive:1.2.0-alpha11")
 
-    implementation("org.jsoup:jsoup:1.17.2")
+    implementation(libs.jsoup)
 
     implementation("org.jetbrains.kotlinx:kotlinx-serialization-json:1.7.3")
     implementation("org.jetbrains.kotlinx:kotlinx-serialization-protobuf:1.7.3")

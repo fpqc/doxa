@@ -10,6 +10,7 @@ activityCompose = "1.10.1"
 composeBom = "2026.06.01"
 room = "2.8.5"
 paging = "3.5.3"
+jsoup = "1.24.1"
 detektPlugin = "1.23.5"
 koverPlugin = "0.9.11"
 ktlintPlugin = "12.1.0"
@@ -44,6 +45,7 @@ androidx-material3 = { group = "androidx.compose.material3", name = "material3" 
 # Material 3 Expressive reached Compose Multiplatform in this line; the stable alias lags.
 compose-material3-multiplatform = { group = "org.jetbrains.compose.material3", name = "material3", version = "1.11.0-alpha03" }
 
+jsoup = { module = "org.jsoup:jsoup", version.ref = "jsoup" }
 androidx-paging-runtime = { module = "androidx.paging:paging-runtime-ktx", version.ref = "paging" }
 androidx-paging-compose = { module = "androidx.paging:paging-compose", version.ref = "paging" }
 androidx-room-paging = { module = "androidx.room:room-paging", version.ref = "room" }
