@@ -377,30 +377,33 @@ object LocalFolderSyncEngine {
         }
 
         if (!metadataOnly) {
-            val foundBookIds = linkedSetOf<String>()
+            val scannedBooks = files.asSequence()
+                .filter { it.type in allowedTypes }
+                .map { it to it.stableBookId }
+                .toList()
+            val foundBookIds = scannedBooks.mapTo(hashSetOf()) { it.second }
             val folderBooksByPath = booksById.values
                 .filter { it.sourceFolder == folderRoot && !it.path.isNullOrBlank() }
                 .associateBy { it.path.orEmpty() }
                 .toMutableMap()
-            val scannedFilesByPath = files
-                .asSequence()
-                .filter { it.type in allowedTypes && it.path.isNotBlank() }
+            val scannedFilesByPath = scannedBooks.asSequence()
+                .map { it.first }
+                .filter { it.path.isNotBlank() }
                 .associateBy { it.path }
             val legacyItemsByName = booksById.values
                 .asSequence()
                 .filter { it.sourceFolder == folderRoot }
+                // Stable subfolder IDs also match the legacy prefix. Reserve every
+                // exact ID and path before a same-named sibling can claim its history.
+                .filterNot { it.id in foundBookIds || it.path.orEmpty() in scannedFilesByPath }
                 .filter { it.id.startsWith("local_${it.displayName}_") || it.id == it.path }
                 .groupBy { it.displayName }
                 .mapValues { (_, books) -> ArrayDeque<BookItem>().apply { addAll(books) } }
                 .toMutableMap()
 
-            files
-                .asSequence()
-                .filter { it.type in allowedTypes }
-                .sortedBy { it.relativePath.lowercase() }
-                .forEach { file ->
-                    val stableId = file.stableBookId
-                    foundBookIds += stableId
+            scannedBooks
+                .sortedBy { it.first.relativePath.lowercase() }
+                .forEach { (file, stableId) ->
                     var existing = booksById[stableId]?.takeIf { it.sourceFolder == folderRoot }
 
                     if (existing != null && existing.path != file.path) {
@@ -426,8 +429,11 @@ object LocalFolderSyncEngine {
                     }
 
                     if (existing == null) {
-                        val migrated = folderBooksByPath[file.path]?.takeIf { it.id != stableId }
-                            ?: legacyItemsByName[file.name]?.firstOrNull { it.id != stableId }
+                        val byPath = folderBooksByPath[file.path]?.takeIf { it.id != stableId }
+                        val migrated = byPath ?: legacyItemsByName[file.name]?.firstOrNull()
+                        // An incomplete inventory cannot exclude an exact match elsewhere.
+                        // Wait for a complete scan before creating or renaming this row.
+                        if (byPath == null && migrated != null && !scanStatus.canReconcileMissingBooks) return@forEach
                         if (migrated != null) {
                             val oldId = migrated.id
                             val migratedBook = migrated.copy(id = stableId).withScannedFile(file)

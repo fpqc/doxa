@@ -223,6 +223,65 @@ class LocalFolderSyncEngineTest {
     }
 
     @Test
+    fun `adding a same-named sibling never moves an existing nested book or its references`() {
+        val original = scannedFile("Book.pdf", "Series/Book.pdf")
+        val id = original.stableBookId
+        val shelf = BookShelfRef(id, "saved", 42L)
+        for (path in listOf(original.path, "content://old-provider/book")) {
+            val state = SharedReaderScreenState(
+                rawLibraryBooks = listOf(book(id, path = path, progress = 78f)),
+                pinnedLibraryBookIds = setOf(id), openTabIds = listOf(id), activeTabBookId = id
+            )
+            for (other in listOf("A/Book.pdf", "Z/Book.pdf")) {
+                val sibling = scannedFile("Book.pdf", other)
+                val result = LocalFolderSyncEngine.syncFolder(
+                    state, syncedFolder(), listOf(sibling, original), emptyMap(), nowMillis = 1000L
+                )
+                val books = result.state.rawLibraryBooks.associateBy { it.id }
+                assertEquals(setOf(id, sibling.stableBookId), books.keys)
+                assertEquals(78f, books.getValue(id).progressPercentage)
+                assertEquals(original.path, books.getValue(id).path)
+                assertNull(books.getValue(sibling.stableBookId).progressPercentage)
+                assertTrue(result.idMigrations.isEmpty())
+                assertEquals(setOf(id), result.state.pinnedLibraryBookIds)
+                assertEquals(id, result.state.activeTabBookId)
+                assertEquals(listOf(shelf), LocalFolderSyncEngine.applyIdMigrationsToShelfRefs(listOf(shelf), result.idMigrations))
+            }
+        }
+    }
+
+    @Test
+    fun `a partial scan cannot steal a legacy path before the exact file is seen`() {
+        val original = scannedFile("Book.pdf", "Series/Book.pdf")
+        val other = scannedFile("Book.pdf", "A/Book.pdf")
+        val legacy = book(original.path, path = original.path, progress = 78f)
+        val partial = LocalFolderSyncEngine.syncFolder(
+            SharedReaderScreenState(rawLibraryBooks = listOf(legacy)), syncedFolder(),
+            listOf(other), emptyMap(), nowMillis = 1000L, scanStatus = LocalFolderScanStatus.PARTIAL
+        )
+        assertTrue(partial.idMigrations.isEmpty())
+        assertEquals(listOf(legacy), partial.state.rawLibraryBooks)
+        val complete = LocalFolderSyncEngine.syncFolder(
+            partial.state, syncedFolder(), listOf(other, original), emptyMap(), nowMillis = 2000L
+        )
+        assertEquals(mapOf(legacy.id to original.stableBookId), complete.idMigrations)
+        assertEquals(78f, complete.state.rawLibraryBooks.single { it.id == original.stableBookId }.progressPercentage)
+        assertNull(complete.state.rawLibraryBooks.single { it.id == other.stableBookId }.progressPercentage)
+    }
+
+    @Test
+    fun `unclaimed legacy name still migrates after the provider changes its URI`() {
+        val legacy = book("local_Book.pdf_legacy", path = "content://old-provider/book", progress = 78f)
+        val original = scannedFile("Book.pdf", "Series/Book.pdf")
+        val result = LocalFolderSyncEngine.syncFolder(
+            SharedReaderScreenState(rawLibraryBooks = listOf(legacy)), syncedFolder(),
+            listOf(original), emptyMap(), nowMillis = 1000L
+        )
+        assertEquals(mapOf(legacy.id to original.stableBookId), result.idMigrations)
+        assertEquals(78f, result.state.rawLibraryBooks.single().progressPercentage)
+    }
+
+    @Test
     fun `sync resolves legacy root id collision before migrating subfolder book`() {
         val oldId = "local_Book.pdf"
         val state = SharedReaderScreenState(
