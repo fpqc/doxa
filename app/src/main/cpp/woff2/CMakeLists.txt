@@ -3,11 +3,7 @@
 # Distributed under MIT license.
 # See file LICENSE for detail or copy at https://opensource.org/licenses/MIT
 
-# Ubuntu 12.04 LTS has CMake 2.8.7, and is an important target since
-# several CI services, such as Travis and Drone, use it.  Solaris 11
-# has 2.8.6, and it's not difficult to support if you already have to
-# support 2.8.7.
-cmake_minimum_required(VERSION 2.8.6)
+cmake_minimum_required(VERSION 3.5.0)
 
 project(woff2)
 
@@ -19,7 +15,7 @@ option(CANONICAL_PREFIXES "Canonical prefixes" OFF)
 option(NOISY_LOGGING "Noisy logging" ON)
 
 # Version information
-set(WOFF2_VERSION 1.0.2)
+set(WOFF2_VERSION 1.0.3)
 
 # When building shared libraries it is important to set the correct rpath
 # See https://cmake.org/Wiki/CMake_RPATH_handling#Always_full_RPATH
@@ -32,15 +28,15 @@ if ("${isSystemDir}" STREQUAL "-1")
 endif()
 
 # Find Brotli dependencies
-#set(CMAKE_MODULE_PATH "${CMAKE_CURRENT_SOURCE_DIR}/cmake")
-#find_package(BrotliDec)
-#if (NOT BROTLIDEC_FOUND)
-#    message(FATAL_ERROR "librotlidec is needed to build woff2.")
-#endif ()
-#find_package(BrotliEnc)
-#if (NOT BROTLIENC_FOUND)
-#    message(FATAL_ERROR "librotlienc is needed to build woff2.")
-#endif ()
+set(CMAKE_MODULE_PATH "${CMAKE_CURRENT_SOURCE_DIR}/cmake")
+find_package(BrotliDec)
+if (NOT BROTLIDEC_FOUND)
+    message(FATAL_ERROR "librotlidec is needed to build woff2.")
+endif ()
+find_package(BrotliEnc)
+if (NOT BROTLIENC_FOUND)
+    message(FATAL_ERROR "librotlienc is needed to build woff2.")
+endif ()
 
 # Set compiler flags
 if (NOT CANONICAL_PREFIXES)

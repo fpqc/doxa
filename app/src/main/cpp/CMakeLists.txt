@@ -68,17 +68,19 @@ set(BROTLI_BUILD_FOR_PACKAGE OFF CACHE BOOL "Only build the selected library typ
 # Brotli 1.2 uses unsuffixed targets for static-only builds.
 add_subdirectory(woff2/brotli EXCLUDE_FROM_ALL)
 
-# 2. Manually define the variables that the woff2/CMakeLists.txt script expects.
-set(BROTLIDEC_FOUND TRUE)
-set(BROTLIENC_FOUND TRUE)
-set(BROTLIDEC_INCLUDE_DIRS ${CMAKE_CURRENT_SOURCE_DIR}/woff2/brotli/c/include)
-set(BROTLIENC_INCLUDE_DIRS ${CMAKE_CURRENT_SOURCE_DIR}/woff2/brotli/c/include)
-set(BROTLIDEC_LIBRARIES brotlidec)
-set(BROTLIENC_LIBRARIES brotlienc)
-
-# 3. Add the woff2 project. This defines the `woff2dec` target.
-add_subdirectory(woff2 EXCLUDE_FROM_ALL)
-
+# Select only upstream's common and decoder sources. Its standalone CMake
+# project also searches the host for Brotli and configures encoder tools.
+add_library(woff2dec STATIC
+        woff2/src/table_tags.cc
+        woff2/src/variable_length.cc
+        woff2/src/woff2_common.cc
+        woff2/src/woff2_dec.cc
+        woff2/src/woff2_out.cc
+)
+target_include_directories(woff2dec PUBLIC woff2/include PRIVATE woff2/src)
+target_compile_features(woff2dec PRIVATE cxx_std_11)
+target_compile_definitions(woff2dec PRIVATE __STDC_FORMAT_MACROS)
+target_link_libraries(woff2dec PRIVATE brotlidec)
 
 # ===================================================================
 # LIBMOBI DEPENDENCY SETUP
@@ -183,7 +185,6 @@ add_library(
 # 7. Tell our library where to find all necessary header files.
 target_include_directories(native-lib
         PRIVATE
-        ${CMAKE_CURRENT_SOURCE_DIR}/woff2/include
         ${CMAKE_CURRENT_SOURCE_DIR}/libmobi/src
         ${OFFICE_OXIDE_BRIDGE_ROOT}/include
 )

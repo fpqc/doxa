@@ -19,57 +19,36 @@
  */
 #include <jni.h>
 #include <string>
-#include <vector>
-
-// This is the correct header for the public API
 #include <woff2/decode.h>
 
 extern "C" JNIEXPORT jbyteArray JNICALL
 Java_io_github_fpqc_doxa_paginatedreader_Woff2Converter_convertWoff2ToTtf(
-        JNIEnv *env,
-        jobject /* this */,
-        jbyteArray woff2_data) {
+        JNIEnv *env, jobject, jbyteArray data) {
+    if (!data) return nullptr;
+    const jsize length = env->GetArrayLength(data);
+    if (length == 0) return nullptr;
+    jbyte *input = env->GetByteArrayElements(data, nullptr);
+    if (!input) return nullptr;
 
-    // Get the input WOFF2 data from the jbyteArray
-    jbyte* woff2_bytes = env->GetByteArrayElements(woff2_data, nullptr);
-    jsize woff2_size = env->GetArrayLength(woff2_data);
-    const uint8_t* woff2_input = reinterpret_cast<const uint8_t*>(woff2_bytes);
-
-    // Calculate the required size using the correct function name from your header
-    size_t ttf_size = woff2::ComputeWOFF2FinalSize(woff2_input, woff2_size);
-    if (ttf_size == 0) {
-        // This indicates an error in the input font data
-        env->ReleaseByteArrayElements(woff2_data, woff2_bytes, JNI_ABORT);
-        return nullptr;
+    // totalSfntSize comes from the book. Grow only as the decoder writes,
+    // up to the upstream output limit, and return the bytes actually written.
+    std::string font;
+    bool decoded = false;
+    try {
+        woff2::WOFF2StringOut out(&font);
+        decoded = woff2::ConvertWOFF2ToTTF(
+                reinterpret_cast<const uint8_t *>(input), length, &out);
+    } catch (...) {
+        // C++ exceptions must never cross JNI. FontLoader skips a failed face.
     }
+    env->ReleaseByteArrayElements(data, input, JNI_ABORT);
+    if (!decoded || font.empty()) return nullptr;
 
-    // Create the output buffer
-    std::vector<uint8_t> ttf_output(ttf_size);
-
-    // Perform the conversion using the deprecated function signature that matches your header
-    bool success = woff2::ConvertWOFF2ToTTF(
-            ttf_output.data(), ttf_size,
-            woff2_input, woff2_size
-    );
-
-    // Release the input byte array
-    env->ReleaseByteArrayElements(woff2_data, woff2_bytes, JNI_ABORT);
-
-    // If conversion failed, return null
-    if (!success) {
-        return nullptr;
+    static_assert(woff2::kDefaultMaxSize <= INT32_MAX, "WOFF2 output must fit in a Java array");
+    const auto size = static_cast<jsize>(font.size());
+    jbyteArray result = env->NewByteArray(size);
+    if (result) {
+        env->SetByteArrayRegion(result, 0, size, reinterpret_cast<const jbyte *>(font.data()));
     }
-
-    // Create a new Java byte array for the result
-    jbyteArray ttf_data = env->NewByteArray(ttf_size);
-    if (ttf_data == nullptr) {
-        // Out of memory error
-        return nullptr;
-    }
-
-    // Copy the converted data to the Java byte array
-    env->SetByteArrayRegion(ttf_data, 0, ttf_size,
-                            reinterpret_cast<const jbyte*>(ttf_output.data()));
-
-    return ttf_data;
+    return result;
 }
