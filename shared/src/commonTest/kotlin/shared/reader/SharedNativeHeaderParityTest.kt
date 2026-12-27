@@ -151,8 +151,8 @@ class SharedNativeHeaderParityTest {
     fun `header default leading is level scaled like android draws`() {
         val settings = ReaderSettings(fontSize = 18, readingMode = ReaderReadingMode.PAGINATED)
         val base = measurementBaseStyle(settings, FontFamily.Default)
-        // Native base leading at the default spacing: 16 x 1.2.
-        val baseLeading = 16f * 1.2f
+        // Native base leading at the default spacing: 16 x 1.45.
+        val baseLeading = 16f * 1.45f
         fun leadingFor(level: Int): Float {
             val header = SemanticHeader(
                 level = level,

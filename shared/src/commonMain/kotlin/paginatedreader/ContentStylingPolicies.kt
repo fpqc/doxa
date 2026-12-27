@@ -102,7 +102,15 @@ fun resolveReaderParagraphStyle(
             ),
             readerLineHeight = if (isParagraph && honorUserLineHeight) typography.lineHeight else null,
             fallbackLineHeight = baseTextStyle.lineHeight.takeIf { it.isSpecified }
-                ?.let { (it.value * typography.headingScale).sp }
+                ?.let { leading ->
+                    // Give larger paragraphs proportional leading and retain the body grid for small type.
+                    val scale = if (isParagraph && cssStyle.fontSize.isSp &&
+                        baseTextStyle.fontSize.isSp && baseTextStyle.fontSize.value > 0f
+                    ) {
+                        (cssStyle.fontSize.value / baseTextStyle.fontSize.value).coerceAtLeast(1f)
+                    } else typography.headingScale
+                    (leading.value * scale).sp
+                }
                 ?: TextUnit.Unspecified
         ),
         // The reader's paragraph indent is expressed as first-line indent, so a

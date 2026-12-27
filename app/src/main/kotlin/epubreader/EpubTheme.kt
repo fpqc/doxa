@@ -1,6 +1,7 @@
 package io.github.fpqc.doxa.epubreader
 
 import android.content.Context
+import androidx.compose.ui.graphics.Color
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableFloatStateOf
@@ -74,4 +75,11 @@ internal class EpubTheme(private val context: Context, private val bookId: Strin
             },
         )
     }
+}
+
+// Preserve full contrast on electronic paper. Explicit themes supply their own ink.
+internal fun systemEpubInk(dark: Boolean, eInk: Boolean): Color = when {
+    !dark -> Color.Black
+    eInk -> Color.White
+    else -> Color(0xFFCCCCCC)
 }

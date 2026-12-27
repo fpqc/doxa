@@ -180,7 +180,8 @@ const val DEFAULT_FONT_SIZE_VAL = 1.0f
 const val DEFAULT_LINE_HEIGHT_VAL = 1.0f
 const val DEFAULT_PARAGRAPH_GAP_VAL = 1.0f
 const val DEFAULT_IMAGE_SIZE_VAL = 1.0f
-const val DEFAULT_HORIZONTAL_MARGIN_VAL = 1.0f
+// Native pages use a 16 dp unit. A new reader starts with 32 dp on either side.
+const val DEFAULT_HORIZONTAL_MARGIN_VAL = 2.0f
 const val DEFAULT_VERTICAL_MARGIN_VAL = 1.0f
 const val DEFAULT_SPREAD_GAP_DP_VAL = 20f
 const val MIN_SPREAD_GAP_DP_VAL = 0f

@@ -76,9 +76,7 @@ class MeasurementBaseStyleParityTest {
 
     @Test
     fun `measurement base style uses android normal pagination leading at the default spacing`() {
-        // Stored 1.45 (the reader's normal CSS line height) must measure as the 1.2x
-        // Compose multiplier Android's native pagination draws with, or shared
-        // pagination fits about a fifth fewer lines per page than Android.
+        // Normal leading must match between measurement and display.
         // The size base is Android's 16sp bodyLarge: stored 20 -> 16 * (20/18).
         val native20 = SharedNativePaginationBaseFontSizeSp * (20f / AndroidEpubFormatBenchmark.baseFontSizeSp)
         val base = measurementBaseStyle(
@@ -92,7 +90,7 @@ class MeasurementBaseStyleParityTest {
         // when a block's own style carries no line height.
         val scaled = ReaderSettings(fontSize = 36, readingMode = ReaderReadingMode.PAGINATED)
         val native36 = SharedNativePaginationBaseFontSizeSp * (36f / AndroidEpubFormatBenchmark.baseFontSizeSp)
-        assertEquals(native36 * 1.2f, scaled.sharedPaginationBaseLineHeightSp(), 0.0001f)
+        assertEquals(native36 * 1.45f, scaled.sharedPaginationBaseLineHeightSp(), 0.0001f)
     }
 
     @Test

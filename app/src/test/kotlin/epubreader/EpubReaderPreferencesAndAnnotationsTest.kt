@@ -18,6 +18,17 @@ import org.junit.Assert.assertTrue
 import org.junit.Test
 
 class EpubReaderPreferencesAndAnnotationsTest {
+    @Test fun systemReaderInkAndNewMarginsPreserveExplicitChoices() {
+        assertEquals(Color(0xFFCCCCCC), systemEpubInk(dark = true, eInk = false))
+        assertEquals(Color.White, systemEpubInk(dark = true, eInk = true))
+        assertEquals(Color.Black, systemEpubInk(dark = false, eInk = false))
+        val prefs = TestSharedPreferences()
+        val context = contextWithPrefs(SETTINGS_PREFS_NAME to prefs)
+        assertEquals(2f, loadHorizontalMargin(context), 0f)
+        prefs.edit().putFloat("reader_horizontal_margin", 1f).apply()
+        assertEquals(1f, loadHorizontalMargin(context), 0f)
+    }
+
     @Test fun autoUsesWindowShapeAndPreservesFixedChoices() {
         val context = contextWithPrefs(SETTINGS_PREFS_NAME to TestSharedPreferences())
         val auto = ReaderPageSpreadMode.AUTO

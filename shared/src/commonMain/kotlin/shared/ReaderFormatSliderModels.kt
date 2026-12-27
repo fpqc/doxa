@@ -31,9 +31,9 @@ object AndroidEpubFormatBenchmark {
  * The multiplier a native (Compose) pagination surface applies to the font size when the reader's
  * line-height setting sits at its 1.0x position.
  *
- * Mirrors `WEB_VIEW_NORMAL_LINE_HEIGHT_MULTIPLIER` in Android's `PaginatedReaderSelection`.
+ * Use normal CSS leading when the publication and reader leave it unspecified.
  */
-const val SharedNativePaginationNormalLineHeightMultiplier: Float = 1.2f
+const val SharedNativePaginationNormalLineHeightMultiplier: Float = AndroidEpubFormatBenchmark.baseLineSpacing
 
 /**
  * Base font size in sp for native (Compose) pagination surfaces.
@@ -55,16 +55,8 @@ const val SharedNativePaginationBaseFontSizeSp: Float = 16f
  * The line-height multiplier a native (Compose) pagination surface must use for a stored line
  * spacing, in shared settings units.
  *
- * [ReaderSettings.lineSpacing] is a CSS `line-height`: a 1.0x slider position is
- * [AndroidEpubFormatBenchmark.baseLineSpacing] (1.45), the value Android renders directly in its
- * WebView surfaces. Compose adds no browser leading, so Android's native pagination renders that
- * same setting at [SharedNativePaginationNormalLineHeightMultiplier] (1.2) — see
- * `paginationLineHeightMultiplierForWebViewSetting` — and every other slider position as the slider
- * value itself. Shared pagination surfaces are Compose too, so they have to apply the same rule:
- * using the CSS value directly draws 1.45x lines where Android draws 1.2x, which spends a fifth of
- * every page on leading and paginates the same book into a different number of pages.
- *
- * HTML/WebView surfaces keep using the CSS value as-is; only native pagination converts.
+ * The 1.0 setting selects normal spacing. Other positions are explicit ratios.
+ * Keep the same conversion for page measurement and drawing on every native host.
  */
 fun sharedPaginationLineHeightMultiplier(cssLineSpacing: Float): Float {
     val webViewMultiplier = cssLineSpacing / AndroidEpubFormatBenchmark.baseLineSpacing

@@ -78,7 +78,7 @@ class ReaderFormatSliderModelsTest {
     @Test
     fun nativePaginationLeadingConvertsTheStoredCssLineSpacing() {
         // Android benchmark (`paginationLineHeightMultiplierForWebViewSetting`): the
-        // untouched slider position (stored as the 1.45 CSS line height) renders at 1.2x,
+        // untouched slider position (stored as the 1.45 CSS line height) renders at 1.45x,
         // and every other position renders as its own value.
         assertEquals(
             SharedNativePaginationNormalLineHeightMultiplier,
@@ -104,10 +104,10 @@ class ReaderFormatSliderModelsTest {
     @Test
     fun sharedPaginationBaseLeadingIsTheConvertedNativeReaderBase() {
         // Native base is Android's 16sp bodyLarge at the default slider, not the stored
-        // 18 WebView size: 20 stored -> 16 * (20/18) native, then the 1.2x Compose leading.
+        // 18 WebView size: 20 stored -> 16 * (20/18) native, then the 1.45x Compose leading.
         val native20 = SharedNativePaginationBaseFontSizeSp * (20f / AndroidEpubFormatBenchmark.baseFontSizeSp)
         assertEquals(
-            native20 * 1.2f,
+            native20 * 1.45f,
             ReaderSettings(fontSize = 20).sharedPaginationBaseLineHeightSp(),
             0.0001f
         )

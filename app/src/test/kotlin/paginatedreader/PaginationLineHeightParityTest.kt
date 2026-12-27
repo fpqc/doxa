@@ -18,8 +18,8 @@ class PaginationLineHeightParityTest {
 
     @Test
     fun `android pagination keeps the web view normal multiplier rule`() {
-        assertEquals(1.2f, SharedNativePaginationNormalLineHeightMultiplier)
-        assertEquals(1.2f, nativeLineHeightMultiplier(1f), 0f)
+        assertEquals(1.45f, SharedNativePaginationNormalLineHeightMultiplier)
+        assertEquals(1.45f, nativeLineHeightMultiplier(1f), 0f)
         // Every other slider position is its own value, not a scaled one.
         assertEquals(1.1f, nativeLineHeightMultiplier(1.1f), 0.0001f)
         assertEquals(1.5f, nativeLineHeightMultiplier(1.5f), 0.0001f)

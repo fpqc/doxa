@@ -97,6 +97,17 @@ class ContentStylingPoliciesTest {
     }
 
     @Test
+    fun largerUnstyledParagraphsKeepTheReadersNormalLeading() {
+        val paragraph = resolveReaderParagraphStyle(
+            baseTextStyle = TextStyle(fontSize = 16.sp, lineHeight = 23.2.sp),
+            cssStyle = CssStyle(fontSize = 24.sp),
+            isParagraph = true,
+            typography = ReaderParagraphTypography()
+        )
+        assertEquals(34.8f, paragraph.lineHeight.value, 0.001f)
+    }
+
+    @Test
     fun thePublicationLeadingSurvivesAFontSizeChange() {
         // The parser runs at the reader's live size, so a block's own size is the size it is
         // read at; the reader base leading is Episteme's fallback, not the book's.

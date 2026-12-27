@@ -1157,7 +1157,7 @@ internal fun EpubReaderHost(
     }
     val effectiveText = remember(activeTheme, activeTheme.id, systemIsDark, eInkProfile) {
         val saved = if (activeTheme.id == "system") {
-            if (isDarkTheme) Color(0xFFFFFFFF) else Color(0xFF000000)
+            systemEpubInk(isDarkTheme, eInkProfile.enabled)
         } else activeTheme.textColor
         if (eInkProfile.monochromeContent) saved.toEInkGrey() else saved
     }
