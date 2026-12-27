@@ -218,10 +218,11 @@ internal class AndroidLibraryMutationStore(
         // One transaction for the whole migration: the shelf insert and the cross-ref
         // existence check must be atomic, and an interrupted migration is retried from
         // scratch on the next launch because the `is_shelves_migrated_to_room` flag is
-        // only written after this commits (the inserts are idempotent: REPLACE / IGNORE).
+        // only written after this commits. A replay must not undo later edits or deletions.
         database.withTransaction {
             shelfNames.forEach { name ->
                 val shelfId = UUID.nameUUIDFromBytes(name.toByteArray()).toString()
+                if (shelfDao.getShelfById(shelfId) != null) return@forEach
                 val timestamp = prefs.getLong("shelf_timestamp_$name", System.currentTimeMillis())
                 shelfDao.insertShelf(
                     ShelfEntity(

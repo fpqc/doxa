@@ -4,11 +4,13 @@ import androidx.room.Dao
 import androidx.room.Insert
 import androidx.room.OnConflictStrategy
 import androidx.room.Query
+import androidx.room.Upsert
 import kotlinx.coroutines.flow.Flow
 
 @Dao
 interface ShelfDao {
-    @Insert(onConflict = OnConflictStrategy.REPLACE)
+    // SQLite REPLACE deletes the parent and cascades through its memberships.
+    @Upsert
     suspend fun insertShelf(shelf: ShelfEntity)
 
     @Insert(onConflict = OnConflictStrategy.IGNORE)

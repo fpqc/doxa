@@ -59,6 +59,41 @@ class AndroidLibraryMutationStoreShelfTest {
     }
 
     @Test
+    fun `updating an existing shelf preserves its members and add times`() = runTest {
+        val shelf = ShelfEntity(id = "s", name = "Before", createdAt = 1, updatedAt = 1)
+        db.recentFileDao().insertOrUpdateFile(entity("present", 0))
+        shelfDao.insertShelf(shelf)
+        store.addBooksToShelf("s", setOf("present"))
+        val member = shelfDao.getCrossRefsForShelf("s").single()
+        shelfDao.insertShelf(shelf.copy(name = "After", updatedAt = 2))
+        assertEquals("After", shelfDao.getShelfById("s")!!.name)
+        assertEquals(listOf(member), shelfDao.getCrossRefsForShelf("s"))
+    }
+
+    @Test
+    fun `replaying legacy migration preserves newer names memberships and deletions`() = runTest {
+        val prefs = RuntimeEnvironment.getApplication().getSharedPreferences("reader_user_prefs", 0)
+        val marker = "is_shelves_migrated_to_room"
+        fun legacyId(name: String) = java.util.UUID.nameUUIDFromBytes(name.toByteArray()).toString()
+        val shelf = legacyId("Old")
+        val deleted = legacyId("Gone")
+        db.recentFileDao().insertOrUpdateFiles(listOf(entity("a", 0), entity("b", 1)))
+        prefs.edit().putBoolean(marker, false).putStringSet("shelf_names", setOf("Old", "Gone"))
+            .putStringSet("shelf_content_Old", setOf("a")).commit()
+        store.migrateLegacyShelves()
+        assertEquals("a", shelfDao.getCrossRefsForShelf(shelf).single().bookId)
+        store.renameShelf(shelf, "New")
+        store.removeBooksFromShelf(shelf, setOf("a"))
+        store.addBooksToShelf(shelf, setOf("b"))
+        store.deleteShelf(deleted)
+        prefs.edit().putBoolean(marker, false).commit()
+        store.migrateLegacyShelves()
+        assertEquals("New", shelfDao.getShelfById(shelf)!!.name)
+        assertEquals("b", shelfDao.getCrossRefsForShelf(shelf).single().bookId)
+        assertTrue(shelfDao.getShelfById(deleted)!!.isDeleted)
+    }
+
+    @Test
     fun `remote shelf skips books with no local row instead of violating the foreign key`() = runTest {
         db.recentFileDao().insertOrUpdateFile(entity("present", 0))
         shelfDao.insertShelf(ShelfEntity(id = "s", name = "S", createdAt = 1L, updatedAt = 1L))
