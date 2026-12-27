@@ -56,10 +56,9 @@ internal class CloudReading(private val desk:PrimaryLibrary) {
         prefs.all.keys.filter { it.startsWith(prefix(r)) }.forEach { edit.remove(it) }
         edit.commit()
     }
-    fun metadata(r:EntryRecord):JsonObject {
+    fun metadata(r:EntryRecord,catalog:Inventory):JsonObject {
         val k=prefix(r)
-        val catalog=desk.index
-        if(catalog?.projected==true && !prefs.contains(k+"override") && !prefs.getBoolean(k+"privateMetadata",false))
+        if(catalog.projected && !prefs.contains(k+"override") && !prefs.getBoolean(k+"privateMetadata",false))
             return catalog.views[r.scope.bookHash]?.metadata ?: r.metadata
         val raw=prefs.getString(k+"metadata",null) ?: return r.metadata
         return Json.parseToJsonElement(raw).jsonObject
@@ -68,10 +67,9 @@ internal class CloudReading(private val desk:PrimaryLibrary) {
         check(prefs.edit().putString(prefix(r)+"recover",fields.toString()).commit())
         desk.dirty(desk.localId(r))
     }
-    fun hidden(r:EntryRecord):Boolean {
+    fun hidden(r:EntryRecord,catalog:Inventory):Boolean {
         val k=prefix(r)
-        val catalog=desk.index
-        if(catalog?.projected==true && !prefs.contains(k+"visibility") && !prefs.getBoolean(k+"private",false))
+        if(catalog.projected && !prefs.contains(k+"visibility") && !prefs.getBoolean(k+"private",false))
             return catalog.views[r.scope.bookHash]?.hidden==true
         return prefs.getBoolean(k+"hidden",false)
     }
@@ -214,7 +212,14 @@ internal class CloudReading(private val desk:PrimaryLibrary) {
         store.mirrorReadingProgressToRecentFiles(id)
         val row=store.getFileByBookId(id)?.takeIf { it.isAvailable }
         val snapshot=row?.let { ReaderSnapshot.capture(desk,it) }
-        val previous=saved.journal.history().project()
+        // pull() already refetched suspect segments. Only a changed local annotation
+        // needs the old baseline to determine which fields and notes it supersedes.
+        val previous by lazy(LazyThreadSafetyMode.NONE) {
+            try { saved.journal.history().project() }
+            catch (_: Exception) {
+                throw SetupFailure("Saved annotation history is damaged. Local edits were kept. Restore the reading data before retrying.")
+            }
+        }
         if(!server.readOnly) {
             if(clock.accepted()==null) throw SetupFailure("Device time looks wrong. Changes are saved here.")
             prefs.edit().putLong("clock",clock.deviceTime).apply()
@@ -247,9 +252,9 @@ internal class CloudReading(private val desk:PrimaryLibrary) {
             for(mark in snapshot?.entries.orEmpty()) {
                 val stamp=mark.data.identity
                 val item=stamp.itemId
-                val base=previous.items[item]
                 val known=prior.items[item]
                 if(saved.fingerprints[item]==stamp.eventId || key+"delete/"+item in consumed) continue
+                val base=previous.items[item]
                 val changed=JsonObject(mark.data.fields.filter { base?.fields?.get(it.key)!=it.value })
                 val time=EventClock(minOf(stamp.updatedAtMillis,clock.deviceTime),0)
                 val created=known?.origin?.created ?: minOf(stamp.createdAtMillis,time.deviceTime)

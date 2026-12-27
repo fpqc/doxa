@@ -148,29 +148,56 @@ internal class PrimaryLibrary(
     }
 
     private val validLocal=java.util.concurrent.ConcurrentHashMap.newKeySet<String>()
+    private var rejectedRevision: Pair<String, Long>? = null
+    private suspend fun restoreVerified(data: Inventory) {
+        for (r in data.books.values) {
+            if (!prefs.contains(verifiedKey(r))) continue
+            val local = store.getFileByBookId(localId(r)) ?: continue
+            if (!local.isAvailable) continue
+            try {
+                if (hash(local) == (r.scope.bookHash to r.length)) validLocal.add(verifiedKey(r))
+            } catch (cancel: CancellationException) {
+                throw cancel
+            } catch (_: Exception) {
+                // A missing or inaccessible local copy cannot earn the verified badge.
+            }
+        }
+    }
     private val loaded=scope.async(Dispatchers.IO) {
         for (pending in manager.queue.snapshot().filter { it.libraryId == library }) {
             val row = store.getFileByBookId(pending.localId)
             transfers.rows.putIfAbsent(pending.localId, TransferView(pending.localId,
                 row?.cardTitle() ?: "Book", pending.work == Work.UPLOAD, TransferStep.WAITING, "Sign in to resume"))
         }
-        val saved=library?.let { prefs.getString(pref("index"),null) }
-        if(saved!=null) runCatching {
-            val cached=Json.decodeFromString<Inventory>(saved)
-            display(cached)
-            for(r in cached.books.values) {
-                if(!prefs.contains(verifiedKey(r))) continue
-                val local=store.getFileByBookId(localId(r)) ?: continue
-                if(local.isAvailable && runCatching { hash(local)==(r.scope.bookHash to r.length) }.getOrDefault(false))
-                    validLocal.add(verifiedKey(r))
+        if (library == null) return@async
+        try {
+            val saved = prefs.getString(pref("index"), null) ?: return@async
+            val cached = Json.decodeFromString<Inventory>(saved)
+            require(cached.library == library && cached.revision >= 0 && cached.revision % 2 == 0L)
+            // A bad projection must not qualify for same-revision reuse or incremental
+            // repair, but a known revision still fences a rollback of this library.
+            rejectedRevision = cached.library to cached.revision
+            require(!cached.incomplete && cached.books.keys.containsAll(cached.views.keys) &&
+                cached.books.keys.containsAll(cached.withoutSidecars))
+            for ((hash, record) in cached.books) {
+                require(record.scope.libraryId == cached.library && record.scope.bookHash == hash)
+                require((record.data["predecessorTombstoneDigest"] != JsonNull) == (hash in cached.retired))
+                record.damage?.let { require(it.key == record.scope && it.proved) }
+                if (cached.projected) require((hash in cached.views) != (hash in cached.withoutSidecars))
             }
-            status=null
             display(cached)
-        }.onFailure { ui.message="Cached library unavailable. Reconnect and rebuild the catalog." }
+            restoreVerified(cached)
+            display(cached)
+        } catch (cancel: CancellationException) {
+            throw cancel
+        } catch (_: Exception) {
+            ui.message="Cached library unavailable. Reconnect and refresh to reload it."
+        } finally {
+            status=null
+        }
     }
     internal fun display(data:Inventory) {
         check(library==data.library)
-        index=data
         val binding=requireNotNull(manager.state).binding
         val rows=mutableMapOf<String,RemoteBook>()
         val verified=mutableMapOf<String,String>()
@@ -178,13 +205,16 @@ internal class PrimaryLibrary(
         val invisible=mutableSetOf<String>()
         for((hash,r) in data.books) {
             val id=localId(r)
-            val fields=reading.metadata(r)
+            val fields=reading.metadata(r,data)
             val metadata=fields.editable()
-            if(reading.hidden(r)) invisible.add(id)
+            if(reading.hidden(r,data)) invisible.add(id)
             rows[id]=RemoteBook(hash,r.name,metadata.title,metadata.author,r.format,r.length)
             prefs.getString(pref("cover/"+key(r)),null)?.takeIf { File(it).isFile }?.let { covers[id]=it }
             if(r.damage==null && diagnostics?.problems?.containsKey(hash)!=true && verifiedKey(r) in validLocal && prefs.contains(verifiedKey(r))) verified[id]=hash
         }
+        // Commit only after every title, hidden flag and local binding resolved.
+        index=data
+        rejectedRevision=null
         hidden=invisible
         ui.catalog.value=SftpCatalog(destination=SftpDestination(binding.host,binding.port,binding.account,binding.root,binding.fingerprint),
             libraryId=data.library,books=rows,verified=verified,covers=covers,hidden=invisible)
@@ -280,6 +310,10 @@ internal class PrimaryLibrary(
         }
         confirmedProvider = null
         val data=result.inventory
+        rejectedRevision?.let { (id, revision) ->
+            if (id == data.library && data.revision < revision)
+                throw SetupFailure("Library revision decreased. Review the remote store.")
+        }
         diagnostics=data.takeIf { it.incomplete }
         if (data.incomplete) {
             index?.let(::display)
@@ -297,7 +331,9 @@ internal class PrimaryLibrary(
                 books[h]=verified
             }
         }
-        accept(data.copy(books=books),result.source==Discovery.SCAN || result.source==Discovery.REPAIRED)
+        val restored = data.copy(books=books)
+        if (index == null) restoreVerified(restored)
+        accept(restored,result.source==Discovery.SCAN || result.source==Discovery.REPAIRED)
     }
 
     // Coalesce a batch into one publication. A failed write cannot revoke local acceptance.
@@ -506,6 +542,7 @@ internal class PrimaryLibrary(
             reading.reviewing = null
             reading.conflicts = emptyList()
             index = null
+            rejectedRevision = null
             hidden = emptySet()
             ui.catalog.value = SftpCatalog()
             status = null

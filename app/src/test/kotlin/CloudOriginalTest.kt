@@ -6,6 +6,7 @@ import io.github.fpqc.doxa.cloudlibrary.v3.*
 import io.github.fpqc.doxa.data.*
 import io.github.fpqc.doxa.shared.AnnotationIds
 import kotlinx.coroutines.*
+import kotlinx.serialization.encodeToString
 import kotlinx.serialization.json.*
 import org.junit.Assert.*
 import org.junit.Test
@@ -25,6 +26,8 @@ class CloudOriginalTest {
         val records=mutableMapOf<String,ByteArray>()
         private val staged=mutableMapOf<String,ByteArray>()
         private val rows=mutableListOf<JsonObject>()
+        var failAppend=false
+        var scans=0
         var loseReceipt=false
         var writes=0
         var contentReads=0
@@ -36,7 +39,21 @@ class CloudOriginalTest {
             val hash=args["sha256"]?.jsonPrimitive?.content
             when(command) {
                 Command.STAT -> Unit
+                Command.SCAN -> {
+                    scans++
+                    putJsonArray("entries") {
+                        records.forEach { (digest, bytes) ->
+                            val record = Json.parseToJsonElement(bytes.decodeToString()).jsonObject
+                            addJsonObject {
+                                put("kind","object");put("sha256",digest)
+                                put("generationId",record.getValue("generationId"));put("record",record)
+                            }
+                        }
+                    }
+                    put("final",true);put("cursor",JsonNull)
+                }
                 Command.HASH,Command.READ -> {
+                    if (args["kind"]==JsonPrimitive("catalog")) throw FileNotFoundException()
                     if (args["kind"]==JsonPrimitive("content")) contentReads++
                     if (args["kind"]==JsonPrimitive("record")) recordReads++
                     val bytes=if("segmentDigest" in args) staged.getValue(args.getValue("segmentDigest").jsonPrimitive.content)
@@ -47,6 +64,7 @@ class CloudOriginalTest {
                 }
                 Command.STAGE -> staged[hash!!]=input!!.readBytes().also { check(sha(it)==hash) }
                 Command.APPEND -> {
+                    if (failAppend) throw IOException("Disconnected before publication")
                     val digest=args.getValue("scope").jsonObject.getValue("segmentDigest").jsonPrimitive.content
                     val bytes=staged.getValue(digest)
                     val env=Json.parseToJsonElement(bytes.decodeToString()).jsonObject
@@ -69,6 +87,107 @@ class CloudOriginalTest {
             }
         }
     }
+    @Test fun onlyCompleteLocalProjectionsQualifyForSameRevisionReuse() = runBlocking {
+        val context = RuntimeEnvironment.getApplication()
+        val db = Room.inMemoryDatabaseBuilder(context,AppDatabase::class.java).allowMainThreadQueries().build()
+        val store = RecentFilesRepository(context,db)
+        val scope = CoroutineScope(SupervisorJob()+Dispatchers.Default)
+        val file = BookImporter(context).createBookFile(UUID.randomUUID().toString()+".epub")
+        try {
+            val peer = Peer(Mode.SFTP,true)
+            file.writeText("book")
+            val hash = sha(file.readBytes())
+            val key = BookGeneration(peer.state.binding.libraryId,hash,AnnotationIds.next())
+            val row = RecentFileItem(hash,file.toUri().toString(),FileType.EPUB,file.name,1,title="Title",fileSize=file.length())
+            check(hash in store.insertDownloads(listOf(row)))
+            val record = EntryRecord.create(key,file.length(),file.name,"EPUB",row.editable().fields(),1800000000000L)
+            peer.records[hash] = record.encoded()
+            val cached = Inventory(key.libraryId,0,mapOf(hash to record),emptyMap(),emptySet(),0,
+                views=mapOf(hash to CatalogView(record.metadata,false)),projected=true)
+            val prefs = context.getSharedPreferences("primary_v3",android.content.Context.MODE_PRIVATE)
+            val index = key.libraryId+"/index"
+            check(prefs.edit().putLong(key.libraryId+"/verified/"+hash+"/"+key.generationId,1L).commit())
+            val noView = cached.copy(views=emptyMap())
+            val badTitle = CatalogView(buildJsonObject { putJsonObject("title") {} },false)
+            val wrongKey = cached.copy(books=mapOf("b".repeat(64) to record),withoutSidecars=setOf("b".repeat(64)),views=emptyMap())
+            for (value in listOf(null, 42, "{", noView, wrongKey, cached.copy(views=mapOf(hash to badTitle)),
+                                 cached, noView.copy(revision=2))) {
+                val edit = prefs.edit()
+                when (value) {
+                    null -> edit.remove(index)
+                    is Int -> edit.putInt(index,value)
+                    is String -> edit.putString(index,value)
+                    is Inventory -> edit.putString(index,Json.encodeToString(value))
+                }
+                check(edit.commit())
+                val ui = LibrarySftp(context,store,scope) {}
+                val library = PrimaryLibrary(context,store,scope,ui,RemoteLibrarySetup(context,scope,peer)) {}
+                withTimeout(10000) { scope.coroutineContext.job.children.toList().joinAll() }
+                assertEquals(value == cached, library.index != null)
+                val before = peer.scans
+                library.refresh()
+                withTimeout(10000) { scope.coroutineContext.job.children.toList().joinAll() }
+                if (value is Inventory && value.revision > 0L) {
+                    assertNull(library.index)
+                    assertEquals(Json.encodeToString(value),prefs.getString(index,null))
+                    assertTrue(library.status?.phase.orEmpty().contains("revision decreased"))
+                    continue
+                }
+                assertTrue(library.liveCatalog)
+                assertEquals(if (value == cached) 0 else 1, peer.scans-before)
+                assertEquals("Title",ui.catalog.value.books.getValue(hash).title)
+                assertEquals(setOf(hash),ui.catalog.value.downloadedIds())
+            }
+            assertEquals(0,peer.contentReads)
+            assertEquals(0,peer.writes)
+        } finally { scope.cancel();db.close();file.delete() }
+    }
+
+    @Test fun refetchDamagedSegmentsWithoutDroppingOrDuplicatingPendingChanges() = runBlocking {
+        val context = RuntimeEnvironment.getApplication()
+        val db = Room.inMemoryDatabaseBuilder(context,AppDatabase::class.java).allowMainThreadQueries().build()
+        val store = RecentFilesRepository(context,db)
+        val scope = CoroutineScope(SupervisorJob()+Dispatchers.Default)
+        try {
+            val peer = Peer(Mode.SHELL,false)
+            val key = BookGeneration(peer.state.binding.libraryId,"a".repeat(64),AnnotationIds.next())
+            val hash = key.bookHash
+            val record = EntryRecord.create(key,4L,"a.epub","EPUB",JsonObject(emptyMap()),1800000000000L)
+            fun restart(): PrimaryLibrary {
+                val ui = LibrarySftp(context,store,scope) {}
+                val library = PrimaryLibrary(context,store,scope,ui,RemoteLibrarySetup(context,scope,peer)) {}
+                library.display(Inventory(key.libraryId,0,mapOf(hash to record),emptyMap(),emptySet(),0))
+                return library
+            }
+            val first = restart()
+            first.reading.recover(record,buildJsonObject { put("title","Recovered") })
+            first.reading.sync(hash,false)
+            first.reading.hide(hash,true)
+            peer.failAppend=true
+            assertTrue(runCatching { first.reading.sync(hash,false) }.exceptionOrNull() is IOException)
+            val saved = File(context.noBackupFilesDir,"reading/"+key.libraryId+"/"+hash+"/"+key.generationId+"/events")
+            val stream = Json.parseToJsonElement(saved.readText()).jsonObject
+            val pending = stream.getValue("pending").jsonArray.single().jsonPrimitive.content
+            val journal = stream.getValue("journal").jsonObject
+            val bad = JsonObject(journal+("segments" to JsonArray(listOf(JsonObject(emptyMap())))))
+            saved.writeText(JsonObject(stream+("journal" to bad)).toString())
+            peer.failAppend=false
+            restart().reading.sync(hash,false)
+            restart().reading.sync(hash,false)
+            val history = peer.pull(key).history()
+            assertEquals(2,history.facts.size)
+            assertTrue(LibraryEvent.read(pending.encodeToByteArray()) in history.facts)
+            assertEquals(true,history.project().hidden)
+            assertEquals(JsonPrimitive("Recovered"),history.project().metadata["title"])
+            // A broken outer checkpoint might contain unsent bytes. Keep it untouched.
+            val writes = peer.writes
+            saved.writeText("{")
+            assertTrue(runCatching { restart().reading.sync(hash,false) }.isFailure)
+            assertEquals("{",saved.readText())
+            assertEquals(writes,peer.writes)
+        } finally { scope.cancel();db.close() }
+    }
+
     @Test fun restartAfterRoomInstallFinishesOnlyTheVerifiedDownload() =
         interruptedDownload()
     @Test fun sameLengthLocalCorruptionKeepsDownloadPending() =
