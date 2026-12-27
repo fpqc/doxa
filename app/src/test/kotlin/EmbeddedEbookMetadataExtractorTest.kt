@@ -16,6 +16,49 @@ import java.util.zip.ZipOutputStream
 class EmbeddedEbookMetadataExtractorTest {
 
     @Test
+    fun `folder scan follows the declared package and preserves literal plus signs in cover paths`() {
+        val cover = onePixelPngBytes()
+        val epub = zipBytes(
+            "META-INF/container.xml" to """
+                <c:container xmlns:c="urn:oasis:names:tc:opendocument:xmlns:container">
+                    <c:rootfiles>
+                        <!-- <rootfile full-path="alternate.opf"/> -->
+                        <c:rootfile full-path = "A+B/main%20edition.opf"/>
+                    </c:rootfiles>
+                </c:container>
+            """.trimIndent().toByteArray(),
+            "alternate.opf" to "<package><metadata><title>Alternate</title></metadata></package>".toByteArray(),
+            "A+B/main edition.opf" to """
+                <package xmlns:dc="http://purl.org/dc/elements/1.1/">
+                    <metadata><dc:title>Primary</dc:title><dc:creator>A. Writer</dc:creator></metadata>
+                    <manifest>
+                        <item id="cover" href="Art+A%20B.png#page" properties="cover-image" media-type="image/png"/>
+                    </manifest>
+                </package>
+            """.trimIndent().toByteArray(),
+            "A+B/Art A B.png" to byteArrayOf(0),
+            "A+B/Art+A B.png" to cover
+        )
+
+        val metadata = EmbeddedEbookMetadataExtractor.extract(FileType.EPUB, "book.epub", { epub.inputStream() })
+        assertEquals("Primary", metadata.title)
+        assertEquals("A. Writer", metadata.author)
+        assertArrayEquals(cover, metadata.cover?.bytes)
+    }
+
+    @Test
+    fun `folder scan still accepts form encoded spaces when no literal plus exists`() {
+        val epub = zipBytes(
+            "META-INF/container.xml" to """<container><rootfile full-path="main+edition.opf"/></container>""".toByteArray(),
+            "alternate.opf" to "<package/>".toByteArray(),
+            "main edition.opf" to "<package><metadata><creator>A. Writer</creator></metadata></package>".toByteArray()
+        )
+
+        val metadata = EmbeddedEbookMetadataExtractor.extract(FileType.EPUB, "book.epub", { epub.inputStream() })
+        assertEquals("A. Writer", metadata.author)
+    }
+
+    @Test
     fun `folder scan reads CDATA and skips blank EPUB creators before opening the book`() {
         val epub = zipBytes(
             "book.opf" to """

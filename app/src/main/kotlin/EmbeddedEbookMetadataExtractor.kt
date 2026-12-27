@@ -1,11 +1,12 @@
 package io.github.fpqc.doxa
 
 import android.util.Xml
+import io.github.fpqc.doxa.shared.reader.decodeMobileEpubHrefComponent
+import io.github.fpqc.doxa.shared.reader.decodeMobileEpubUrl
 import io.github.fpqc.doxa.shared.reader.parseMobileOpfMetaElements
 import io.github.fpqc.doxa.shared.reader.resolveMobileEpubSeries
 import org.xmlpull.v1.XmlPullParser
 import java.io.InputStream
-import java.net.URLDecoder
 import java.nio.charset.Charset
 import java.util.Base64
 import java.util.zip.ZipInputStream
@@ -63,13 +64,10 @@ internal object EmbeddedEbookMetadataExtractor {
                 name.equals("META-INF/container.xml", ignoreCase = true)
             }?.text
         }
-        val declaredOpfPath = containerXml
+        val opfEntry = containerXml
             ?.let(::parseEpubRootfilePath)
-            ?.let(::normalizeZipPath)
-            ?.takeIf { it.isNotBlank() }
-
-        val opfEntry = declaredOpfPath
-            ?.let { path ->
+            ?.let { epubZipCandidates("", it) }
+            ?.firstNotNullOfOrNull { path ->
                 openStream()?.use { input ->
                     readFirstZipTextEntry(input, MAX_XML_ENTRY_BYTES) { name ->
                         name.equals(path, ignoreCase = true)
@@ -93,9 +91,7 @@ internal object EmbeddedEbookMetadataExtractor {
             coverItem
                 ?.takeIf { it.rasterExtension != null }
                 ?.let { item ->
-                    val rawPath = resolveEpubZipPath(basePath, item.href)
-                    val decodedPath = resolveEpubZipPath(basePath, item.href.percentDecodedOrSelf())
-                    listOf(decodedPath, rawPath).distinct().firstNotNullOfOrNull { path ->
+                    epubZipCandidates(basePath, item.href).firstNotNullOfOrNull { path ->
                         readZipEntryBytes(openStream, path, MAX_COVER_BYTES)?.let { bytes ->
                             EmbeddedEbookCover(bytes = bytes, extension = item.rasterExtension ?: "png")
                         }
@@ -168,12 +164,21 @@ internal object EmbeddedEbookMetadataExtractor {
     }
 
     private fun parseEpubRootfilePath(containerXml: String): String? {
-        return Regex("""<rootfile\b[^>]*\bfull-path=(['"])(.*?)\1[^>]*>""", RegexOption.IGNORE_CASE)
-            .find(containerXml)
-            ?.groupValues
-            ?.get(2)
-            ?.decodeEntities()
-            ?.takeIf { it.isNotBlank() }
+        try {
+            val xml = Xml.newPullParser()
+            xml.setFeature(XmlPullParser.FEATURE_PROCESS_NAMESPACES, false)
+            xml.setInput(containerXml.reader())
+            while (xml.next() != XmlPullParser.END_DOCUMENT) {
+                if (xml.eventType == XmlPullParser.START_TAG && xml.name.localXmlName() == "rootfile") {
+                    xml.getAttributeValue(null, "full-path")?.takeIf { it.isNotBlank() }?.let { return it }
+                }
+            }
+            return null
+        } catch (_: org.xmlpull.v1.XmlPullParserException) {
+            // Tolerate malformed containers before falling back to the first OPF in ZIP order.
+            return Regex("""<(?:[\w.-]+:)?rootfile\b[^>]*>""", RegexOption.IGNORE_CASE)
+                .find(containerXml)?.value?.attr("full-path")?.decodeEntities()?.takeIf { it.isNotBlank() }
+        }
     }
 
     private fun parseEpubManifest(opf: String): List<EpubManifestItem> {
@@ -656,12 +661,16 @@ internal object EmbeddedEbookMetadataExtractor {
         return parts.joinToString("/")
     }
 
-    private fun resolveEpubZipPath(basePath: String, href: String): String {
-        return normalizeZipPath(if (href.startsWith('/')) href else basePath + href)
-    }
-
-    private fun String.percentDecodedOrSelf(): String {
-        return runCatching { URLDecoder.decode(this, Charsets.UTF_8.name()) }.getOrDefault(this)
+    // Match the reader's URI interpretation without indexing the entire ZIP for a folder scan.
+    // A literal plus wins over the legacy form-encoded space. Keep raw ZIP names as a fallback.
+    private fun epubZipCandidates(basePath: String, href: String): List<String> {
+        val path = href.substringBefore('#').substringBefore('?')
+        return buildList {
+            add(decodeMobileEpubHrefComponent(path))
+            if ('+' in path) add(decodeMobileEpubUrl(path))
+            add(path)
+            if (path != href) add(href)
+        }.map { normalizeZipPath(if (it.startsWith('/')) it else basePath + it) }.distinct()
     }
 
     private fun String.localXmlName(): String = substringAfter(':').lowercase()
