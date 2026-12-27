@@ -4216,8 +4216,8 @@ open class MainViewModel(application: Application) : AndroidViewModel(applicatio
         }
 
         val closingBookId = _internalState.value.selectedBookId
-        val uriString = _internalState.value.selectedPdfUri?.toString()
-            ?: _internalState.value.selectedEpubUri?.toString()
+        val closingUri = _internalState.value.run { selectedPdfUri ?: selectedEpubUri }
+        val uriString = closingUri?.toString()
         val isTemporaryExternalSession = closingBookId != null && closingBookId == temporaryExternalSessionBookId
         logCloudSyncTrace {
             "android.reader.close_request book=$closingBookId uri=${uriString.cloudSyncPreview()} sync=${uiState.value.isSyncEnabled}"
@@ -4225,7 +4225,7 @@ open class MainViewModel(application: Application) : AndroidViewModel(applicatio
         cloudFolderLogD(
             "event=reader_close_start operation=${cloudFolderOperationId("reader-close", closingBookId.orEmpty(), uriString.orEmpty())} " +
                 "correlation=${cloudFolderSyncCorrelationId("reader-close", closingBookId.orEmpty(), uriString.orEmpty())} " +
-                "book=${cloudFolderSafeId(closingBookId)} source=${cloudFolderSafeUri(uriString?.toUri())} " +
+                "book=${cloudFolderSafeId(closingBookId)} source=${cloudFolderSafeUri(closingUri)} " +
                 "syncEnabled=${uiState.value.isSyncEnabled}",
         )
 
@@ -4293,7 +4293,7 @@ open class MainViewModel(application: Application) : AndroidViewModel(applicatio
                 val closeCorrelation = cloudFolderSyncCorrelationId("reader-close", closingBookId.orEmpty(), uriString)
                 cloudFolderLogD(
                     "event=reader_state_wait_start operation=$closeOperation correlation=$closeCorrelation " +
-                        "book=${cloudFolderSafeId(closingBookId)} source=${cloudFolderSafeUri(uriString.toUri())}",
+                        "book=${cloudFolderSafeId(closingBookId)} source=${cloudFolderSafeUri(closingUri)}",
                 )
                 // The close flush drains this book's pending entry, so a
                 // position saved moments before closing cannot be re-pushed
@@ -4307,7 +4307,7 @@ open class MainViewModel(application: Application) : AndroidViewModel(applicatio
                         "book=${cloudFolderSafeId(closingBookId)} result=complete",
                 )
                 val freshBook = bookStore.getFileByUri(uriString)
-                    ?: selectedBookRowForManagedFile(uriString.toUri())
+                    ?: selectedBookRowForManagedFile(closingUri)
                 freshBook?.let {
                     cloudFolderLogD(
                         "event=reader_close_snapshot operation=$closeOperation correlation=$closeCorrelation " +
