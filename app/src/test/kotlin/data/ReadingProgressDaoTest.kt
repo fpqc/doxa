@@ -70,6 +70,43 @@ class ReadingProgressDaoTest {
     }
 
     @Test
+    fun `private originals follow profile transfers and late files without replacing reading data`() = runTest {
+        val root = kotlin.io.path.createTempDirectory("profile-restore").toFile()
+        try {
+            val files = root.resolve("io.example.reader/files")
+            val original = files.resolve("books/restored book.epub")
+            original.parentFile!!.mkdirs()
+            original.writeText("copied")
+            val moved = book().copy(
+                uriString = "file:///data/user/11/io.example.reader/files/books/restored%20book.epub",
+                lastPositionCfi = "/2/4:9", progressPercentage = 78f, bookmarks = "[{}]", highlights = "[{}]"
+            )
+            val late = moved.copy(bookId = "late", uriString = "file:///data/data/io.example.reader/files/books/late.epub")
+            val untouched = listOf(
+                moved.copy(bookId = "removed", isAvailable = false, uriString = null),
+                late.copy(bookId = "deleted", isDeleted = true),
+                book().copy(bookId = "provider"),
+                book().copy(bookId = "external", uriString = "file:///sdcard/books/restored%20book.epub"),
+                book().copy(bookId = "foreign", uriString = "file:///data/user/0/io.other/files/books/restored%20book.epub"),
+                book().copy(bookId = "invalid", uriString = "file:///data/user/11/io.example.reader/files/books/../other.epub"),
+                book().copy(bookId = "host", uriString = "file://host/data/user/11/io.example.reader/files/books/late.epub")
+            )
+            books.insertOrUpdateFiles(untouched + listOf(moved, late))
+            AndroidBackupRestoreCoordinator.reconcileDatabase(db, files)
+            assertEquals(late.copy(isAvailable = false), books.getFileByBookId("late"))
+            val arrived = original.resolveSibling("late.epub").apply { writeText("later") }
+            repeat(2) {
+                AndroidBackupRestoreCoordinator.reconcileDatabase(db, files)
+                assertEquals(moved.copy(uriString = Uri.fromFile(original).toString()), books.getFileByBookId(moved.bookId))
+                assertEquals(late.copy(uriString = Uri.fromFile(arrived).toString()), books.getFileByBookId("late"))
+                untouched.forEach { assertEquals(it, books.getFileByBookId(it.bookId)) }
+            }
+        } finally {
+            root.deleteRecursively()
+        }
+    }
+
+    @Test
     fun `a stale backup scan cannot disable or relink a replaced book`() = runTest {
         books.insertOrUpdateFile(book())
         val row = books.getBooksForRepair().single()

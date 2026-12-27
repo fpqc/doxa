@@ -43,7 +43,10 @@ class AndroidBackupRulesContractTest {
     private fun assertPolicy(root: Element, includeOriginals: Boolean) {
         val includes = root.elements("include").map { it.getAttribute("domain") to it.getAttribute("path") }.toSet()
 
-        REQUIRED_INCLUDES.forEach { assertTrue("missing include $it", it in includes) }
+        val expected = if (includeOriginals) REQUIRED_INCLUDES + ORIGINALS.map { "file" to it } else REQUIRED_INCLUDES
+        // A whole-domain or nested include could restore connection bindings without
+        // their device-bound keys, even when the exact credential filenames are absent.
+        assertEquals(expected, includes)
         // The policy is an allowlist: only included paths are backed up, so
         // <exclude> entries would be dead config that lint-vital rejects.
         assertTrue(
@@ -107,6 +110,9 @@ class AndroidBackupRulesContractTest {
         /** Paths that must stay out of every backup section. */
         val NEVER_BACKED_UP = setOf(
             "ai_byok_prefs.xml",
+            "cloud_library_v3.xml",
+            "primary_v3.xml",
+            "cloud_folder_sync.xml",
             "reader_opds_prefs.xml",
             "reader_user_prefs.xml",
             "book_cache_database",

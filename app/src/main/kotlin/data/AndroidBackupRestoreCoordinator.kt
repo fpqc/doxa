@@ -202,9 +202,18 @@ internal object AndroidBackupRestoreCoordinator {
                     // An already current file needs no write, not an unavailable marker.
                     if (row.isAvailable && row.uriString == uri) null else Repair(row, uri)
                 } else if (row.isAvailable) Repair(row, null) else null
-            } else if (row.isAvailable && isMissingExcludedPrivateFile(filesDir, row.uriString)) {
-                Repair(row, null)
-            } else null
+            } else {
+                val original = privateOriginal(filesDir, row.uriString)
+                when {
+                    original != null && original.isFile -> {
+                        val uri = Uri.fromFile(original).toString()
+                        if (row.isAvailable && row.uriString == uri) null else Repair(row, uri)
+                    }
+                    row.isAvailable && (original != null || isMissingExcludedPrivateFile(filesDir, row.uriString)) ->
+                        Repair(row, null)
+                    else -> null
+                }
+            }
         }
         if (repairs.isEmpty()) return
 
@@ -217,12 +226,39 @@ internal object AndroidBackupRestoreCoordinator {
                     scannedAvailable = row.isAvailable,
                     scannedModified = row.lastModifiedTimestamp,
                     restoredUri = restoredUri,
-                    timestamp = now,
+                    // Restoring an original is a local path change, not an edit to sync.
+                    timestamp = if (row.bookId.endsWith("_reflow")) now else row.lastModifiedTimestamp,
                 )
             }
         }
         Timber.tag(TAG).i("Reconciled $repaired restored library row(s)")
     }
+
+    /**
+     * Database URIs are absolute. A device transfer restores books relative to the
+     * destination profile, which can have a different Android user number.
+     * Accept only direct files in this package's books directory. Never probe
+     * the source user's storage or match arbitrary external paths by basename.
+     */
+    internal fun privateOriginal(filesDir: File, uriString: String?): File? {
+        val uri = uriString?.let { Uri.parse(it) } ?: return null
+        if (uri.scheme != "file" || !uri.authority.isNullOrEmpty() || uri.query != null || uri.fragment != null) return null
+        val source = File(uri.path ?: return null)
+        if (source.name in setOf("", ".", "..")) return null
+        val books = File(filesDir, "books")
+        if (source.parentFile != books) {
+            val oldPackage = source.parentFile?.parentFile?.parentFile ?: return null
+            if (filesDir.name != "files" || oldPackage.name != filesDir.parentFile?.name ||
+                File(oldPackage, "files/books") != source.parentFile ||
+                oldPackage.parent?.matches(androidUserRoot) != true) return null
+        }
+        val target = File(books, source.name)
+        return runCatching {
+            target.takeIf { it.canonicalFile == File(File(filesDir.canonicalFile, "books"), source.name) }
+        }.getOrNull()
+    }
+
+    private val androidUserRoot = Regex("/data/(?:user/[0-9]+|data)")
 
     /**
      * Only absence of an app-private original/derived file is definitive.
@@ -232,7 +268,7 @@ internal object AndroidBackupRestoreCoordinator {
     internal fun isMissingExcludedPrivateFile(filesDir: File, uriString: String?): Boolean {
         if (uriString.isNullOrBlank()) return false
         val uri = runCatching { Uri.parse(uriString) }.getOrNull() ?: return false
-        if (uri.scheme?.lowercase() != "file") return false
+        if (uri.scheme?.lowercase() != "file" || !uri.authority.isNullOrEmpty()) return false
         return isMissingExcludedPrivatePath(filesDir, uri.path)
     }
 
