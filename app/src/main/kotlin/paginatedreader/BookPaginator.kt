@@ -477,11 +477,16 @@ class BookPaginator(
             processingVersion = LATEST_PROCESSING_VERSION,
             pageCacheVersion = LATEST_PAGE_CACHE_VERSION
         )
-        pageMetadata.forEach { metadata ->
-            val chapter = chapters.getOrNull(metadata.chapterIndex) ?: return@forEach
-            if (metadata.contentVersion == chapterContentVersion(chapter, extractionBasePath) && metadata.pageCount > 0) {
-                measuredCounts[metadata.chapterIndex] = metadata.pageCount
-                measuredChapters += metadata.chapterIndex
+        // The startup coroutine inherits the UI dispatcher. The content version
+        // reads the entire backing file, once for each cached chapter.
+        withContext(Dispatchers.IO) {
+            pageMetadata.forEach { metadata ->
+                coroutineContext.ensureActive()
+                val chapter = chapters.getOrNull(metadata.chapterIndex) ?: return@forEach
+                if (metadata.pageCount > 0 && metadata.contentVersion == chapterContentVersion(chapter, extractionBasePath)) {
+                    measuredCounts[metadata.chapterIndex] = metadata.pageCount
+                    measuredChapters += metadata.chapterIndex
+                }
             }
         }
 
@@ -570,8 +575,7 @@ class BookPaginator(
                     null
                 } else {
                     applyPageRuntimeIndexes(spineIndex, pages)
-                    updatePageCountsOnMain(spineIndex, pages.size)
-                    pageCache.put(spineIndex, pages)
+                    publishSpinePagesOnMain(spineIndex, pages)
                     Timber.tag(TAG_PAGINATED_LINK_DIAG).d(
                         "page_cache_lookup result=hit chapter=$spineIndex configHash=$currentConfigHash " +
                             pages.readerPagesLinkDiagSummary()
@@ -579,6 +583,8 @@ class BookPaginator(
                     Timber.i("Page cache HIT for chapter $spineIndex. Loaded ${pages.size} measured pages.")
                     pages
                 }
+            } catch (e: CancellationException) {
+                throw e
             } catch (e: Exception) {
                 Timber.e(e, "Failed to deserialize page cache for chapter $spineIndex")
                 null
@@ -712,9 +718,13 @@ class BookPaginator(
         }
     }
 
-    private suspend fun updatePageCountsOnMain(spineIndex: Int, actualPageCount: Int) {
+    private suspend fun publishSpinePagesOnMain(spineIndex: Int, pages: List<Page>) {
         withContext(Dispatchers.Main) {
             if (isDisposed()) return@withContext
+            // A generation change wakes a one-shot page lookup. Publish before
+            // notifying it, with no dispatcher hop back to the worker in between.
+            pageCache.put(spineIndex, pages)
+            val actualPageCount = pages.size
             if (chapterPageCounts[spineIndex] != actualPageCount) {
                 updatePageCounts(spineIndex, actualPageCount)
             } else if (finalizedChapterCounts.add(spineIndex)) {
@@ -1462,8 +1472,7 @@ class BookPaginator(
         applyPageRuntimeIndexes(spineIndex, pages)
         savePageCache(chapter, spineIndex, pages)
 
-        updatePageCountsOnMain(spineIndex, pages.size)
-        pageCache.put(spineIndex, pages)
+        publishSpinePagesOnMain(spineIndex, pages)
         opening?.takeIf { it.target.chapterIndex == spineIndex }?.clear()
         if (enqueueDeferredBookProcessing.compareAndSet(true, false)) {
             enqueueBookProcessingWork()

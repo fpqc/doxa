@@ -84,6 +84,33 @@ class BookPaginatorThreadingTest {
     }
 
     @Test
+    fun `opening validates cached chapter files off Main and observes cancellation between them`() {
+        val body = sourceFile("paginatedreader/BookPaginator.kt").readText()
+            .substringAfter("private suspend fun applyCachedMeasuredPageCounts()")
+            .substringBefore("if (measuredCounts.isEmpty())")
+        val io = body.indexOf("withContext(Dispatchers.IO)")
+        val loop = body.indexOf("pageMetadata.forEach")
+        val check = body.indexOf("coroutineContext.ensureActive()")
+        val read = body.indexOf("chapterContentVersion(chapter, extractionBasePath)")
+        assertTrue(io >= 0 && io < loop && loop < check && check < read)
+    }
+
+    @Test
+    fun `fresh and restored pages enter the cache before the reader sees a new generation`() {
+        val source = sourceFile("paginatedreader/BookPaginator.kt").readText()
+        for (name in listOf("loadCachedSpinePages", "paginateSpineItem")) {
+            val path = source.substringAfter("private suspend fun $name(").substringBefore("\n    private ")
+            assertTrue("$name must publish on Main", path.contains("publishSpinePagesOnMain(spineIndex, pages)"))
+        }
+        val body = source.substringAfter("private suspend fun publishSpinePagesOnMain(")
+            .substringBefore("\n    }")
+        val main = body.indexOf("withContext(Dispatchers.Main)")
+        val publish = body.indexOf("pageCache.put(spineIndex, pages)")
+        val notify = body.indexOf("generation++")
+        assertTrue(main >= 0 && main < publish && publish < notify)
+    }
+
+    @Test
     fun `binding uses live pages on IO without a shadow measurement`() {
         val source = sourceFile("paginatedreader/BookPaginator.kt").readText()
         val body = source.substringAfter("internal suspend fun prepareSourceBook()")
