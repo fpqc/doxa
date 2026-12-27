@@ -47,7 +47,7 @@
     <string name="source_opds">منبع: جریان OPDS</string>
     <string name="source_in_app">ذخیره‌سازی درون‌برنامه‌ای</string>
     <string name="internal_storage">حافظه داخلی</string>
-    <string name="about_title">دربارهٔ اپیستمه</string>
+    <string name="about_title">دربارهٔ Doxa</string>
     <string name="about_version">نسخه: %1$s (شمارهٔ ساخت: %2$d)</string>
     <string name="empty_select_file">انتخاب یک پرونده</string>
     <string name="clear_cloud_data_title">همهٔ داده‌های همگام‌شده پاک شوند؟</string>

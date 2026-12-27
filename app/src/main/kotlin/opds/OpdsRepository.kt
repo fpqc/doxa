@@ -49,7 +49,7 @@ class OpdsRepository(context: Context) : SharedOpdsRepository {
                 .addInterceptor { chain ->
                     val originalRequest = chain.request()
                     val requestWithUserAgent = originalRequest.newBuilder()
-                        .header("User-Agent", "EpistemeReader/1.0 (Android)")
+                        .header("User-Agent", "Doxa/1.0 (Android)")
                         .build()
                     chain.proceed(requestWithUserAgent)
                 }

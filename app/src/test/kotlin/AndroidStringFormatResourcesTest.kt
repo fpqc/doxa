@@ -19,6 +19,18 @@ class AndroidStringFormatResourcesTest {
     }
 
     @Test
+    fun localizedAboutTitlesKeepTheProductName() {
+        val res = findResDirectory()
+        val brand = readStringResources(File(res, "values/strings.xml")).getValue("about_app_name")
+        for (folder in res.listFiles().orEmpty().filter { it.name.startsWith("values-") }) {
+            val file = File(folder, "strings.xml")
+            if (!file.isFile) continue
+            val title = readStringResources(file)["about_title"] ?: continue
+            assertTrue("${folder.name}: $title", brand in title)
+        }
+    }
+
+    @Test
     fun `localized formatted strings use valid formatter syntax`() {
         val resDirectory = findResDirectory()
         val baseStrings = readStringResources(File(resDirectory, "values/strings.xml"))

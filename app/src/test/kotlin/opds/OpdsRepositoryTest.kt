@@ -155,6 +155,7 @@ class OpdsRepositoryTest {
         val failure = AtomicReference<Throwable?>(null)
         val seenCookie = AtomicReference<String?>(null)
         val seenReferer = AtomicReference<String?>(null)
+        val seenUserAgent = AtomicReference<String?>(null)
         val base = "http://127.0.0.1:${server.address.port}"
 
         server.createContext("/book.epub") { exchange ->
@@ -176,6 +177,7 @@ class OpdsRepositoryTest {
             try {
                 seenCookie.set(exchange.requestHeaders.getFirst("Cookie"))
                 seenReferer.set(exchange.requestHeaders.getFirst("Referer"))
+                seenUserAgent.set(exchange.requestHeaders.getFirst("User-Agent"))
                 val epub = byteArrayOf(0x50, 0x4b, 0x03, 0x04)
                 exchange.responseHeaders.add("Content-Type", "application/epub+zip")
                 exchange.sendResponseHeaders(200, epub.size.toLong())
@@ -194,6 +196,7 @@ class OpdsRepositoryTest {
             assertNull(failure.get()?.message, failure.get())
             assertEquals("download-session=abc", seenCookie.get())
             assertEquals("$base/book.epub", seenReferer.get())
+            assertEquals("Doxa/1.0 (Android)", seenUserAgent.get())
         } finally {
             server.stop(0)
         }
