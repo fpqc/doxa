@@ -104,6 +104,7 @@ import io.github.fpqc.doxa.paginatedreader.data.BookCacheDatabase
 import io.github.fpqc.doxa.shared.search.SharedGlobalSearchHit
 import io.github.fpqc.doxa.paginatedreader.data.BookProcessingWorker
 import io.github.fpqc.doxa.pdf.PdfCoverGenerator
+import io.github.fpqc.doxa.pdf.pdfPositionRow
 import io.github.fpqc.doxa.pdf.PDF_BLANK_PAGE_PERSISTENCE_TAG
 import io.github.fpqc.doxa.pdf.PdfHighlightColor
 import io.github.fpqc.doxa.pdf.PdfUserHighlight
@@ -8689,18 +8690,13 @@ open class MainViewModel(application: Application) : AndroidViewModel(applicatio
         job.start()
     }
 
-    suspend fun savePdfReadingPosition(uri: Uri, page: Int, totalPages: Int, progressPercentage: Float) {
+    suspend fun savePdfReadingPosition(bookId: String, uri: Uri, page: Int, totalPages: Int, progressPercentage: Float) {
         val progress = progressPercentage.coerceIn(0f, 100f)
         Timber.tag("PdfPositionDebug").i(
             "ViewModel: Save request triggered | Page: $page | Total: $totalPages | Progress: $progress | URI: ${uri.lastPathSegment}"
         )
         val job = enqueueReaderStateSave(uri.toString()) {
-            // App-managed cloud books resolve through the canonical Room URI;
-            // legacy rows may carry a differently-encoded file URI for the same
-            // path, so fall back to the selected book when both decode to the
-            // same canonical file before giving up.
-            val existing = bookStore.getFileByUri(uri.toString())
-                ?: selectedBookRowForManagedFile(uri)
+            val existing = bookStore.pdfPositionRow(bookId, uri)
             existing?.let { book ->
                 logCloudSyncTrace {
                     "android.reader.pdf_position_save_start book=${book.bookId} beforeTs=${book.lastModifiedTimestamp} " +
@@ -8728,13 +8724,13 @@ open class MainViewModel(application: Application) : AndroidViewModel(applicatio
                 )
                 // Room is the durable record; the cloud copy follows on the
                 // slow cadence. See scheduleReaderMetadataFlush.
-                scheduleReaderMetadataFlush(book.bookId, reason = "pdf_position")
+                if (positionWritten) scheduleReaderMetadataFlush(book.bookId, reason = "pdf_position")
             } ?: run {
                 cloudFolderLogW(
                     "event=reader_position_save_skip kind=pdf reason=book_not_found " +
                         "book=${cloudFolderSafeId(uri.lastPathSegment.orEmpty())} page=$page",
                 )
-                Timber.tag("PdfPositionDebug").e("ViewModel: Save aborted. Could not resolve file item from URI in DB.")
+                Timber.tag("PdfPositionDebug").e("ViewModel: Skipped PDF position save. The open book no longer matches its library entry.")
             }
         }
         // Preserve the method's existing suspend contract: callers that await

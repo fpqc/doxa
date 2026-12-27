@@ -1,6 +1,8 @@
 package io.github.fpqc.doxa.data
 
+import android.net.Uri
 import androidx.room.Room
+import io.github.fpqc.doxa.pdf.pdfPositionRow
 import io.github.fpqc.doxa.FileType
 import io.github.fpqc.doxa.paginatedreader.Locator
 import kotlinx.coroutines.test.runTest
@@ -169,6 +171,32 @@ class RecentFilesRepositoryReadingPositionWriteTest {
         assertEquals(9_000L, mirrored.readingPositionModifiedTimestamp)
         assertEquals(1_000L, mirrored.timestamp)
         assertEquals(1_000L, mirrored.lastModifiedTimestamp)
+    }
+
+    @Test
+    fun pdfPositionUsesSnapshotIdWhenAnotherRowHasTheSameUri() = runTest {
+        val external = book().copy(type = FileType.PDF, lastPage = 7)
+        val folder = external.copy(bookId = "folder-pdf", sourceFolderUri = "content://books", lastPage = 9)
+        books.insertOrUpdateFiles(listOf(external, folder))
+        val uri = Uri.parse(folder.uriString!!)
+        val target = requireNotNull(repository.pdfPositionRow(folder.bookId, uri))
+        assertTrue(repository.updatePdfReadingPosition(target.bookId, 24, 51f))
+        assertEquals(24, books.getFileByBookId(folder.bookId)!!.lastPage)
+        assertEquals(7, books.getFileByBookId(external.bookId)!!.lastPage)
+        assertNull(repository.pdfPositionRow("retired", uri))
+        assertNull(repository.pdfPositionRow(folder.bookId, Uri.parse("content://other/one")))
+        books.insertOrUpdateFile(folder.copy(isDeleted = true))
+        assertNull(repository.pdfPositionRow(folder.bookId, uri))
+    }
+
+    @Test
+    fun pdfPositionAcceptsEquivalentFileEncodingOnlyForTheCapturedBook() = runTest {
+        val file = book().copy(type = FileType.PDF, uriString = "file:///library/some%20book.pdf")
+        books.insertOrUpdateFile(file)
+        val uri = Uri.parse("file:/library/some%20book.pdf")
+        assertEquals(file.bookId, repository.pdfPositionRow(file.bookId, uri)?.bookId)
+        assertNull(repository.pdfPositionRow("other", uri))
+        assertNull(repository.pdfPositionRow(file.bookId, Uri.parse("file:///different/some%20book.pdf")))
     }
 
     private fun book() = RecentFileEntity(

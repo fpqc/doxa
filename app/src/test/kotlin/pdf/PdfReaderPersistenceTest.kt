@@ -53,7 +53,7 @@ class PdfReaderPersistenceTest {
             textBoxRepository = textBoxRepository,
             highlightRepository = highlightRepository,
             onBookmarksChanged = {},
-            onSavePosition = { _, _, _, _ -> },
+            onSavePosition = { _, _, _, _, _ -> },
             onSidecarsCommitted = { _, _, _ -> },
         )
         val annotation = PdfAnnotation(
@@ -138,7 +138,8 @@ class PdfReaderPersistenceTest {
             textBoxRepository = mockk(relaxed = true),
             highlightRepository = mockk(relaxed = true),
             onBookmarksChanged = {},
-            onSavePosition = { _, page, total, progress ->
+            onSavePosition = { id, _, page, total, progress ->
+                assertEquals(bookId, id)
                 saved += Triple(page, total, progress)
             },
             onSidecarsCommitted = { _, _, _ -> },

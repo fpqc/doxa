@@ -443,7 +443,7 @@ fun PdfViewerScreen(
     initialBookmarksJson: String?,
     isProUser: Boolean,
     onNavigateBack: () -> Unit,
-    onSavePosition: suspend (uri: Uri, page: Int, totalPages: Int, progressPercentage: Float) -> Unit,
+    onSavePosition: suspend (bookId: String, uri: Uri, page: Int, totalPages: Int, progressPercentage: Float) -> Unit,
     onBookmarksChanged: (bookmarksJson: String) -> Unit,
     viewModel: MainViewModel,
     pane: PdfViewerPane? = null,
@@ -803,7 +803,7 @@ private class PdfViewerScreenContentInputs(
     val onBookmarksChanged: (bookmarksJson: String) -> Unit,
     val onNavigateBack: () -> Unit,
     val onOpenSplit: (() -> Unit)?,
-    val onSavePosition: suspend (uri: Uri, page: Int, totalPages: Int, progressPercentage: Float) -> Unit,
+    val onSavePosition: suspend (bookId: String, uri: Uri, page: Int, totalPages: Int, progressPercentage: Float) -> Unit,
     val onUpdateBottomTools: (Set<String>) -> Unit,
     val onUpdateHiddenTools: (Set<String>) -> Unit,
     val onUpdateToolOrder: (List<PdfReaderTool>) -> Unit,
@@ -1292,7 +1292,7 @@ private fun PdfViewerScreenContent(
             textBoxRepository = textBoxRepository,
             highlightRepository = highlightRepository,
             onBookmarksChanged = { json -> currentOnBookmarksChanged(json) },
-            onSavePosition = { uri, page, total, progress -> currentOnSavePosition(uri, page, total, progress) },
+            onSavePosition = { id, uri, page, total, progress -> currentOnSavePosition(id, uri, page, total, progress) },
             onSidecarsCommitted = viewModel::onPdfSidecarsCommitted
         )
     }

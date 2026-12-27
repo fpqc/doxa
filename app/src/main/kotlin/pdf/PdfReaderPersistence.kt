@@ -1,6 +1,9 @@
 package io.github.fpqc.doxa.pdf
 
 import android.net.Uri
+import io.github.fpqc.doxa.data.AndroidBookStore
+import io.github.fpqc.doxa.data.RecentFileItem
+import java.io.File
 import io.github.fpqc.doxa.logCloudAnnotationSyncTrace
 import io.github.fpqc.doxa.pdf.data.PdfAnnotation
 import io.github.fpqc.doxa.pdf.data.PdfAnnotationRepository
@@ -35,12 +38,32 @@ internal data class PdfReaderSaveSnapshot(
     val spreadSettings: ReaderSettings = ReaderSettings(),
 )
 
+/**
+ * Folder imports and external opens may have distinct IDs for one URI. Never
+ * redirect a delayed save to a different row, even if it reuses that URI.
+ */
+internal suspend fun AndroidBookStore.pdfPositionRow(bookId: String, uri: Uri): RecentFileItem? {
+    val book = getFileByBookId(bookId) ?: return null
+    if (book.isDeleted || !book.isAvailable) return null
+    val stored = book.uriString ?: return null
+    if (stored == uri.toString()) return book
+    // Older managed files may have differently escaped file URIs for the same path.
+    if (uri.scheme != "file" || !uri.authority.isNullOrEmpty()) return null
+    val other = Uri.parse(stored)
+    if (other.scheme != "file" || !other.authority.isNullOrEmpty()) return null
+    val path = uri.path?.takeIf { it.startsWith('/') } ?: return null
+    val storedPath = other.path?.takeIf { it.startsWith('/') } ?: return null
+    return withContext(Dispatchers.IO) {
+        book.takeIf { runCatching { File(path).canonicalFile == File(storedPath).canonicalFile }.getOrDefault(false) }
+    }
+}
+
 internal class PdfReaderPersistence(
     private val annotationRepository: PdfAnnotationRepository,
     private val textBoxRepository: PdfTextBoxRepository,
     private val highlightRepository: PdfHighlightRepository,
     private val onBookmarksChanged: (String) -> Unit,
-    private val onSavePosition: suspend (Uri, Int, Int, Float) -> Unit,
+    private val onSavePosition: suspend (String, Uri, Int, Int, Float) -> Unit,
     private val onSidecarsCommitted: suspend (bookId: String, reason: String, immediate: Boolean) -> Unit
 ) {
     private val saveMutex = Mutex()
@@ -193,7 +216,7 @@ internal class PdfReaderPersistence(
                         )
                         if (snapshot.totalPages > 0) {
                             withContext(Dispatchers.Main) {
-                                onSavePosition(snapshot.pdfUri, page, snapshot.totalPages, progressPercentage)
+                                onSavePosition(bookId, snapshot.pdfUri, page, snapshot.totalPages, progressPercentage)
                             }
                         }
                         lastSavedHashes[4] = page
