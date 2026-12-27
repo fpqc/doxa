@@ -1901,7 +1901,9 @@ internal fun PdfVerticalReader(
                         }
 
                         val change = event.changes.firstOrNull { it.id == down.id }
-                        if (change == null || !change.pressed) break
+                        if (change == null || (!change.pressed && change.isConsumed)) break
+                        // Lift can carry the last coalesced samples, even for a
+                        // stroke with no separate move event.
 
                         // Shared parity (SharedMobilePdfRendering): the barrel
                         // button is re-read every event, so pressing it
@@ -1922,7 +1924,7 @@ internal fun PdfVerticalReader(
                             lastEmittedPosition = lastEmittedPosition,
                             minDistancePx = SHARED_PDF_INK_MIN_SAMPLE_DISTANCE_PX
                         )
-                        if (samples.isEmpty()) continue
+                        if (samples.isEmpty() && change.pressed) continue
 
                         for (sample in samples) {
                             if (selectedTool == InkType.ERASER || isEraserOverride) {
@@ -1947,6 +1949,7 @@ internal fun PdfVerticalReader(
                             lastEmittedPosition = sample.position
                         }
                         change.consume()
+                        if (!change.pressed) break
                     } while (true)
                 } finally {
                     if (!isCanceled) {

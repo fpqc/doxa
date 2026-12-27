@@ -374,6 +374,7 @@ internal fun PdfPageComposable(
     // for the duration: zoomed pages render up to PDF_MAX_VISIBLE_TILE_COUNT
     // tiles per page through one serialized pdfium mutex, and that churn made
     // strokes lag (worst in 2-page spread mode where both pages tile).
+    var resumeStrokeTiles by remember(targetPageId) { mutableStateOf<kotlinx.coroutines.Job?>(null) }
     var isDrawingStroke by remember(targetPageId) { mutableStateOf(false) }
     val initialCamera = initialPdfPageCamera(
         isZoomEnabled = isZoomEnabled,
@@ -3448,6 +3449,7 @@ internal fun PdfPageComposable(
                         // tile rendering until the gesture resolves (see
                         // shouldPauseHighResTileRendering). Clearing in finally
                         // covers every exit path: up, cancel, multi-touch bail.
+                        resumeStrokeTiles?.cancel()
                         isDrawingStroke = true
 
                         val buttons = currentEvent.buttons
@@ -3466,13 +3468,9 @@ internal fun PdfPageComposable(
                         val dragPointerId = down.id
                         val startPos = down.position
                         var dragStarted = false
-                        val touchSlop = viewConfiguration.touchSlop
-
-                        // Samples seen while the gesture is still inside the
-                        // touch slop. They belong to the stroke, so they are held
-                        // here and flushed the moment the slop trips instead of
-                        // being thrown away.
-                        val slopPendingSamples = mutableListOf<SharedPdfInkSample>()
+                        val slopPendingSamples = PdfStrokeStart(
+                            startPos, viewConfiguration.touchSlop, down.type
+                        )
                         var lastEmittedPosition: Offset? = down.position
                         val eventTimeOrigin = sharedPdfInkEventTimeOrigin(
                             epochMillis = System.currentTimeMillis(),
@@ -3532,32 +3530,13 @@ internal fun PdfPageComposable(
                                 return@awaitEachGesture
                             }
 
-                            if (change.changedToUp()) {
-                                change.consume()
-                                if (!dragStarted) {
-                                    toPagePoint(startPos, eventTimeOrigin + down.uptimeMillis)?.let {
-                                        onDrawStart(it, isEraserOverride)
-                                        onDrawEnd()
-                                    }
-                                } else {
-                                    onDrawEnd()
-                                }
+                            val finished = change.changedToUp()
+                            if (!change.pressed && !finished) {
+                                if (strokeInFlight) drawingState?.onDrawCancel()
                                 strokeInFlight = false
+                                isDrawingStroke = false
                                 eraserPosition = null
                                 isStylusEraserOverride = false
-                                // Resume tile rendering only after the post-stroke
-                                // commit (persist/undo push in onDrawEnd callers)
-                                // has been composed through. Resuming immediately
-                                // lets the queued zoomed-tile catch-up burst — 12
-                                // tiles per page through one pdfium mutex, doubled
-                                // in spread mode — steal the next stroke's frames,
-                                // which read as first-stroke lag or dropped quick
-                                // strokes between fast separate strokes.
-                                isDrawingStroke = true
-                                coroutineScope.launch {
-                                    delay(PDF_TILE_STROKE_RESUME_DELAY_MS)
-                                    isDrawingStroke = false
-                                }
                                 return@awaitEachGesture
                             }
 
@@ -3571,8 +3550,6 @@ internal fun PdfPageComposable(
                                 isEraserOverride = true
                                 isStylusEraserOverride = true
                             }
-
-                            if (!change.pressed) continue
 
                             // A single change can carry a whole batch of
                             // coalesced samples; only the last one is in
@@ -3589,16 +3566,11 @@ internal fun PdfPageComposable(
                                 lastEmittedPosition = lastEmittedPosition,
                                 minDistancePx = SHARED_PDF_INK_MIN_SAMPLE_DISTANCE_PX
                             )
-                            if (samples.isEmpty()) continue
-
+                            // Up may carry the only movement in a short mark.
+                            // Advance even below slop to avoid replaying duplicates.
+                            if (samples.isNotEmpty()) lastEmittedPosition = samples.last().position
                             if (!dragStarted) {
-                                slopPendingSamples.addAll(samples)
-                                val travelled = (samples.last().position - startPos).getDistance()
-                                if (travelled <= touchSlop) continue
-
-                                // The gesture became a stroke: anchor it at the
-                                // down, then replay everything it travelled
-                                // through so the entry curve is not a chord.
+                                if (!slopPendingSamples.ready(samples, finished)) continue
                                 dragStarted = true
                                 val startPoint = toPagePoint(
                                     startPos,
@@ -3611,13 +3583,32 @@ internal fun PdfPageComposable(
                                 }
                                 onDrawStart(startPoint, isEraserOverride)
                                 strokeInFlight = true
-                                slopPendingSamples.forEach { feedSample(it) }
-                                slopPendingSamples.clear()
+                                slopPendingSamples.drain(::feedSample)
                             } else {
                                 samples.forEach { feedSample(it) }
                             }
-                            lastEmittedPosition = samples.last().position
                             change.consume()
+                            if (finished) {
+                                onDrawEnd()
+                                strokeInFlight = false
+                                eraserPosition = null
+                                isStylusEraserOverride = false
+                                // Resume tile rendering only after the post-stroke
+                                // commit (persist/undo push in onDrawEnd callers)
+                                // has been composed through. Resuming immediately
+                                // lets the queued zoomed-tile catch-up burst — 12
+                                // tiles per page through one pdfium mutex, doubled
+                                // in spread mode — steal the next stroke's frames,
+                                // which read as first-stroke lag or dropped quick
+                                // strokes between fast separate strokes.
+                                isDrawingStroke = true
+                                resumeStrokeTiles = coroutineScope.launch {
+                                    delay(PDF_TILE_STROKE_RESUME_DELAY_MS)
+                                    isDrawingStroke = false
+                                }
+                                return@awaitEachGesture
+                            }
+
                         }
                     }
                 } finally {
