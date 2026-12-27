@@ -722,6 +722,62 @@ object LocalSyncUtils {
         mergeParsedAnnotationSidecars(parsed)?.data
     }
 
+    internal data class MigrationSidecars(
+        val metadata: MutableMap<String, FolderBookMetadata> = mutableMapOf(),
+        val annotations: MutableMap<String, Pair<Long, String>> = mutableMapOf(),
+    )
+
+    // An incremental read can omit unchanged or unreadable files. Before retiring a
+    // legacy ID require a complete listing and one readable payload per kind and ID.
+    internal fun readMigrationSidecars(
+        context: Context,
+        tree: Uri,
+        appStorageRoot: File?,
+        ids: Set<String>,
+    ): MigrationSidecars {
+        val result = MigrationSidecars()
+        val owners = mutableMapOf<String, Pair<String, Boolean>>()
+        for (id in ids) {
+            for (stem in setOf(id, localFolderSyncSidecarStem(id))) {
+                check(owners.put(stem, id to false) == null) { "Ambiguous folder metadata ID" }
+                check(owners.put(stem + ANNOTATION_SUFFIX, id to true) == null) { "Ambiguous folder annotation ID" }
+            }
+        }
+        fun read(name: String, text: () -> String?) {
+            val normalized = name.normalizedSidecarName()
+            val stem = normalized.substringBefore(".sync-conflict").substringBefore(".sync-backup").removeSuffix(".json")
+            val (id, annotation) = owners[stem] ?: return
+            if (!normalized.matchesJsonSidecarStem(stem)) return
+            val json = checkNotNull(text()) { "Unreadable folder sidecar" }
+            if (annotation) {
+                val entry = checkNotNull(parseAnnotationSidecarText(json, name, extractLegacyAnnotationBookId(name)))
+                check(entry.bookId == id && id !in result.annotations) { "Conflicting folder annotations" }
+                result.annotations[id] = entry.timestamp to entry.data
+            } else {
+                val entry = FolderBookMetadata.fromJsonString(json)
+                check(entry.bookId == id && id !in result.metadata) { "Conflicting folder metadata" }
+                result.metadata[id] = entry
+            }
+        }
+        if (appStorageRoot != null) {
+            val dir = File(appStorageRoot, SYNC_SUBFOLDER_NAME)
+            if (!dir.exists()) return result
+            checkNotNull(dir.listFiles()) { "Cannot list folder sidecars" }.forEach { file ->
+                read(file.name) { file.readText() }
+            }
+        } else {
+            val root = DocumentsContract.getTreeDocumentId(tree)
+            val dirs = queryChildEntries(context, tree, root, false).filter { it.name == SYNC_SUBFOLDER_NAME }
+            if (dirs.isEmpty()) return result
+            val dir = dirs.single()
+            check(dir.isDirectory)
+            queryChildEntries(context, tree, dir.documentId, false).forEach { file ->
+                read(file.name) { readDocumentText(context.contentResolver, file.uri) }
+            }
+        }
+        return result
+    }
+
     /** Payload-carrying variant used by the sidecar migration, which rewrites every sidecar. */
     suspend fun preloadAnnotationSidecars(
         context: Context,

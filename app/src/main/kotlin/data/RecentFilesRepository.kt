@@ -1323,39 +1323,71 @@ class RecentFilesRepository(
     }
 
     override suspend fun migrateBookIdLocally(oldId: String, newId: String) = withContext(Dispatchers.IO) {
-        val oldEntity = recentFileDao.getFileByBookId(oldId) ?: return@withContext
-        val newEntity = oldEntity.copy(bookId = newId)
-        recentFileDao.insertOrUpdateFile(newEntity)
-        recentFileDao.deleteFilePermanently(listOf(oldId))
+        if (oldId == newId) return@withContext
+        val sidecars = listOf(
+            pdfAnnotationRepository.getAnnotationFilePath(oldId) to pdfAnnotationRepository.getAnnotationFilePath(newId),
+            pdfAnnotationRepository.getDeletedAnnotationsFilePath(oldId) to pdfAnnotationRepository.getDeletedAnnotationsFilePath(newId),
+            pdfRichTextRepository.getFileForSync(oldId) to pdfRichTextRepository.getFileForSync(newId),
+            pageLayoutRepository.getLayoutFile(oldId) to pageLayoutRepository.getLayoutFile(newId),
+            pdfTextBoxRepository.getFileForSync(oldId) to pdfTextBoxRepository.getFileForSync(newId),
+            pdfHighlightRepository.getFileForSync(oldId) to pdfHighlightRepository.getFileForSync(newId),
+        ).filter { (source, target) -> source != target }
 
-        fun renameSafely(oldFile: File?, newFile: File?) {
-            if (oldFile != null && oldFile.exists() && newFile != null) {
-                if (newFile.exists()) newFile.delete()
-                oldFile.renameTo(newFile)
+        val moved = database.withTransaction {
+            val old = recentFileDao.getFileByBookId(oldId) ?: return@withTransaction false
+            check(recentFileDao.getFileByBookId(newId) == null &&
+                database.pendingFolderAnnotationExportDao().get(newId) == null) {
+                "Cannot migrate this book because the destination already has library data."
+            }
+            recentFileDao.insertOrUpdateFile(old.copy(bookId = newId))
+            recentFileDao.moveShelfMemberships(oldId, newId)
+            recentFileDao.moveTags(oldId, newId)
+            recentFileDao.moveReadingProgress(oldId, newId)
+            recentFileDao.moveListeningProgress(oldId, newId)
+            recentFileDao.moveNarrationProgress(oldId, newId)
+            recentFileDao.movePendingExport(oldId, newId)
+            recentFileDao.deleteFilePermanently(listOf(oldId))
+
+            // Keep the old files until Room commits. An interrupted attempt can resume
+            // with byte-identical copies, never by overwriting unrelated annotations.
+            sidecars.forEach { (source, target) ->
+                check(!target.exists() || source.hasSameUtf8ContentAs(target)) {
+                    "Cannot migrate this book because its destination has different annotations."
+                }
+            }
+            sidecars.forEach { (source, target) ->
+                if (source.exists()) source.withSidecarIoLock {
+                    target.withSidecarIoLock {
+                        if (!target.exists()) {
+                            val stage = File.createTempFile("migrate-", ".tmp", target.parentFile)
+                            try {
+                                source.inputStream().use { input -> stage.outputStream().use { input.copyTo(it) } }
+                                java.nio.file.Files.move(stage.toPath(), target.toPath())
+                            } finally {
+                                stage.delete()
+                            }
+                        }
+                        check(source.hasSameUtf8ContentAs(target)) {
+                            "Book annotations changed during migration. Retry the folder scan."
+                        }
+                    }
+                }
+            }
+            true
+        }
+        if (!moved) return@withContext
+        sidecars.forEach { (source, target) ->
+            source.withSidecarIoLock {
+                target.withSidecarIoLock {
+                    if (source.hasSameUtf8ContentAs(target)) source.delete()
+                }
             }
         }
-
-        renameSafely(
-            pdfAnnotationRepository.getAnnotationFilePath(oldId),
-            pdfAnnotationRepository.getAnnotationFilePath(newId),
-        )
-        renameSafely(
-            pdfAnnotationRepository.getDeletedAnnotationsFilePath(oldId),
-            pdfAnnotationRepository.getDeletedAnnotationsFilePath(newId),
-        )
-        renameSafely(pdfRichTextRepository.getFileForSync(oldId), pdfRichTextRepository.getFileForSync(newId))
-        renameSafely(pageLayoutRepository.getLayoutFile(oldId), pageLayoutRepository.getLayoutFile(newId))
-        renameSafely(pdfTextBoxRepository.getFileForSync(oldId), pdfTextBoxRepository.getFileForSync(newId))
-        renameSafely(pdfHighlightRepository.getFileForSync(oldId), pdfHighlightRepository.getFileForSync(newId))
-
         ImportedFileCache.clearTemporaryBookDirs(context, oldId)
         ImportedFileCache.clearTemporaryBookDirs(context, newId)
         val oldCache = ImportedFileCache.activeBookDir(context, oldId)
         val newCache = ImportedFileCache.activeBookDir(context, newId)
-        if (oldCache.exists()) {
-            if (newCache.exists()) newCache.deleteRecursively()
-            oldCache.renameTo(newCache)
-        }
+        if (oldCache.exists() && !newCache.exists()) oldCache.renameTo(newCache)
         Timber.tag("SyncMigration").d("Migrated local sidecars from $oldId to $newId")
     }
 

@@ -1,0 +1,158 @@
+package io.github.fpqc.doxa.data
+
+import androidx.room.Room
+import android.net.Uri
+import io.github.fpqc.doxa.canMigrateFolderSidecars
+import io.github.fpqc.doxa.shared.LOCAL_FOLDER_SYNC_DATA_DIR
+import io.github.fpqc.doxa.shared.localFolderSyncAnnotationFileName
+import io.github.fpqc.doxa.audiobook.BookTtsListeningProgressEntity
+import io.github.fpqc.doxa.mediaoverlay.MediaOverlayNarrationProgressEntity
+import io.github.fpqc.doxa.pdf.data.PdfAnnotationRepository
+import kotlinx.coroutines.flow.first
+import kotlinx.coroutines.test.runTest
+import org.junit.After
+import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
+import org.junit.Assert.assertNull
+import org.junit.Assert.assertTrue
+import org.junit.Before
+import org.junit.Test
+import org.junit.runner.RunWith
+import org.robolectric.RobolectricTestRunner
+import org.robolectric.RuntimeEnvironment
+
+@RunWith(RobolectricTestRunner::class)
+class FolderBookIdMigrationTest {
+    private val context get() = RuntimeEnvironment.getApplication()
+    private lateinit var db: AppDatabase
+    private lateinit var repository: RecentFilesRepository
+    private val files get() = db.recentFileDao()
+    private fun annotation(id: String) = PdfAnnotationRepository(context).getAnnotationFilePath(id)
+
+    @Before
+    fun setUp() {
+        db = Room.inMemoryDatabaseBuilder(context, AppDatabase::class.java).allowMainThreadQueries().build()
+        repository = RecentFilesRepository(context, db)
+    }
+
+    @After
+    fun tearDown() {
+        db.close()
+    }
+
+    @Test
+    fun migratesMembershipsReadingStateAndPendingExportsWithoutOpeningTheBook() = runTest {
+        val row = entity("old", 0)
+        files.insertOrUpdateFile(row)
+        val shelf = BookShelfCrossRef("old", "s", 19)
+        val tag = BookTagCrossRef("old", "t")
+        val progress = ReadingProgressEntity("old", locatorCharOffset = 98)
+        val speech = BookTtsListeningProgressEntity("old", sourceOffset = 151)
+        val narration = MediaOverlayNarrationProgressEntity("old", 1, 2, 3, 4)
+        val pending = PendingFolderAnnotationExportEntity("old", 2, 3, 4, reason = "test")
+        db.shelfDao().insertShelf(ShelfEntity("s", "Books", createdAt = 1, updatedAt = 1))
+        db.shelfDao().insertBookShelfCrossRefs(listOf(shelf))
+        db.tagDao().insertTag(TagEntity("t", "Best", null, 1))
+        db.tagDao().insertBookTagCrossRefs(listOf(tag))
+        db.readingProgressDao().upsert(progress)
+        db.bookTtsListeningProgressDao().upsert(speech)
+        db.mediaOverlayNarrationProgressDao().upsert(narration)
+        db.pendingFolderAnnotationExportDao().put(pending)
+        annotation("old").writeText("[]")
+        repository.migrateBookIdLocally("old", "new")
+        repository.migrateBookIdLocally("old", "new")
+        repository.migrateBookIdLocally("new", "new")
+        assertNull(files.getFileByBookId("old"))
+        assertEquals(row.copy(bookId = "new"), files.getFileByBookId("new"))
+        assertEquals(1, files.detachDownload("new", row.uriString!!))
+        assertEquals(1, files.restoreDownload("new", row.uriString!!))
+        assertEquals(shelf.copy(bookId = "new"), db.shelfDao().getCrossRefsForShelf("s").single())
+        assertEquals(tag.copy(bookId = "new"), db.tagDao().getAllBookTagCrossRefs().first().single())
+        assertEquals(progress.copy(bookId = "new"), db.readingProgressDao().getByBookId("new"))
+        assertEquals(speech.copy(bookId = "new"), db.bookTtsListeningProgressDao().get("new"))
+        assertEquals(narration.copy(bookId = "new"), db.mediaOverlayNarrationProgressDao().get("new"))
+        assertEquals(pending.copy(bookId = "new"), db.pendingFolderAnnotationExportDao().getAll().single())
+        assertEquals("[]", annotation("new").readText())
+        assertFalse(annotation("old").exists())
+    }
+
+    @Test
+    fun existingDestinationBookPreventsMovingFilesOrReplacingEitherRow() = runTest {
+        files.insertOrUpdateFiles(listOf(entity("old", 0), entity("new", 1)))
+        annotation("old").writeText("[]")
+        assertTrue(runCatching { repository.migrateBookIdLocally("old", "new") }.exceptionOrNull() is IllegalStateException)
+        assertEquals(entity("old", 0), files.getFileByBookId("old"))
+        assertEquals(entity("new", 1), files.getFileByBookId("new"))
+        assertEquals("[]", annotation("old").readText())
+        assertFalse(annotation("new").exists())
+    }
+
+    @Test
+    fun conflictingAnnotationsRollBackRowsAndAllowRetryOnlyWithAnIdenticalCopy() = runTest {
+        files.insertOrUpdateFile(entity("old", 0))
+        val progress = ReadingProgressEntity("old", locatorCharOffset = 12)
+        db.readingProgressDao().upsert(progress)
+        annotation("old").writeText("[1]")
+        annotation("new").writeText("[2]")
+        assertTrue(runCatching { repository.migrateBookIdLocally("old", "new") }.exceptionOrNull() is IllegalStateException)
+        assertNull(files.getFileByBookId("new"))
+        assertEquals(progress, db.readingProgressDao().getByBookId("old"))
+        assertEquals("[1]", annotation("old").readText())
+        assertEquals("[2]", annotation("new").readText())
+        annotation("new").writeText("[1]")
+        repository.migrateBookIdLocally("old", "new")
+        assertEquals("[1]", annotation("new").readText())
+        assertEquals(progress.copy(bookId = "new"), db.readingProgressDao().getByBookId("new"))
+    }
+
+    @Test
+    fun linkedFolderMigrationRejectsUnreadableDuplicateOrConflictingBackups() {
+        val root = context.cacheDir.resolve("migration-fixture")
+        val dir = root.resolve(LOCAL_FOLDER_SYNC_DATA_DIR).also { it.mkdirs() }
+        fun read() = LocalSyncUtils.readMigrationSidecars(context, Uri.EMPTY, root, setOf("old", "new"))
+        val source = dir.resolve(localFolderSyncAnnotationFileName("old"))
+        source.writeText("invalid")
+        assertTrue(runCatching { read() }.isFailure)
+        source.writeText("""{"bookId":"old","timestamp":3,"data":{"note":"old"}}""")
+        val old = read().annotations.getValue("old")
+        val target = dir.resolve(localFolderSyncAnnotationFileName("new"))
+        target.writeText("""{"bookId":"new","timestamp":3,"data":{"note":"different"}}""")
+        assertFalse(canMigrateFolderSidecars(null, null, old, read().annotations["new"]))
+        assertTrue(canMigrateFolderSidecars(null, null, old, old))
+        source.copyTo(dir.resolve(".old_annotations.json"))
+        assertTrue(runCatching { read() }.isFailure)
+        assertTrue(source.exists() && target.exists())
+    }
+
+    private fun entity(bookId: String, index: Int): RecentFileEntity =
+        RecentFileEntity(
+            bookId = bookId,
+            uriString = "content://books/$index",
+            type = io.github.fpqc.doxa.FileType.EPUB,
+            displayName = "Book $index.epub",
+            timestamp = 1_000L + index,
+            coverImagePath = null,
+            title = "Book $index",
+            author = "Author",
+            lastChapterIndex = null,
+            lastPage = null,
+            lastPositionCfi = null,
+            progressPercentage = null,
+            isRecent = true,
+            isAvailable = true,
+            lastModifiedTimestamp = 1_000L,
+            isDeleted = false,
+            locatorBlockIndex = null,
+            locatorCharOffset = null,
+            bookmarks = null,
+            sourceFolderUri = null,
+            isReflowPreferred = false,
+            customName = null,
+            highlights = null,
+            fileSize = 123L,
+            seriesName = null,
+            seriesIndex = null,
+            description = null,
+            folderTextMetadataParsed = false,
+        )
+}

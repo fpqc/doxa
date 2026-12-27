@@ -58,6 +58,19 @@ import java.io.File
 import java.util.concurrent.TimeUnit
 import android.provider.DocumentsContract
 
+/** Allow retries of a completed copy, never replace another book's backup. */
+internal fun canMigrateFolderSidecars(
+    oldMetadata: FolderBookMetadata?,
+    newMetadata: FolderBookMetadata?,
+    oldAnnotations: Pair<Long, String>?,
+    newAnnotations: Pair<Long, String>?,
+): Boolean {
+    if (newMetadata != null && oldMetadata?.copy(bookId = newMetadata.bookId)?.toJsonString() != newMetadata.toJsonString()) {
+        return false
+    }
+    return newAnnotations == null || oldAnnotations == newAnnotations
+}
+
 /**
  * Picks the bookmarks/highlights JSON to persist while merging a folder sidecar.
  *
@@ -558,16 +571,17 @@ class FolderSyncWorker(
             )
 
             if (syncResult.idMigrations.isNotEmpty()) {
-                val preloadedSidecars = ReaderPerfLog.measureSuspend(
+                val migration = ReaderPerfLog.measureSuspend(
                     name = "FolderSync phase migration-sidecars",
                     minLogMs = 25L
                 ) {
-                    if (appStorageRoot != null) {
-                        LocalSyncUtils.preloadAnnotationSidecarsFromAppStorage(appStorageRoot).toMutableMap()
-                    } else {
-                        LocalSyncUtils.preloadAnnotationSidecars(appContext, folderUri).toMutableMap()
-                    }
+                    LocalSyncUtils.readMigrationSidecars(
+                        appContext, folderUri, appStorageRoot,
+                        syncResult.idMigrations.keys + syncResult.idMigrations.values,
+                    )
                 }
+                folderMetadataMap.putAll(migration.metadata)
+                val preloadedSidecars = migration.annotations
                 val migrationsSucceeded = syncResult.idMigrations.all { (oldId, newId) ->
                     Timber.tag("FolderSync").i("Migrating folder book ID via shared engine $oldId -> $newId")
                     migrateFolderBookId(
@@ -1429,9 +1443,15 @@ class FolderSyncWorker(
     ): Boolean {
         if (oldId == newId) return true
 
-        recentFilesRepository.migrateBookIdLocally(oldId, newId)
+        val oldMetadata = folderMetadataMap[oldId]
+        val oldSidecar = preloadedSidecars[oldId]
+        if (recentFilesRepository.getFileByBookId(newId) != null ||
+            !canMigrateFolderSidecars(oldMetadata, folderMetadataMap[newId], oldSidecar, preloadedSidecars[newId])
+        ) {
+            Timber.tag("FolderSync").w("Book ID migration stopped because the destination already contains different data")
+            return false
+        }
 
-        val oldMetadata = folderMetadataMap.remove(oldId)
         if (oldMetadata != null && newId !in folderMetadataMap) {
             val migratedMetadata = oldMetadata.copy(bookId = newId)
             val saved = if (appStorageRoot != null) {
@@ -1446,7 +1466,6 @@ class FolderSyncWorker(
             folderMetadataMap[newId] = migratedMetadata
         }
 
-        val oldSidecar = preloadedSidecars.remove(oldId)
         if (oldSidecar != null && newId !in preloadedSidecars) {
             val saved = if (appStorageRoot != null) {
                 LocalSyncUtils.saveAnnotationSidecarToAppStorage(
@@ -1471,6 +1490,9 @@ class FolderSyncWorker(
             preloadedSidecars[newId] = oldSidecar
         }
 
+        recentFilesRepository.migrateBookIdLocally(oldId, newId)
+        folderMetadataMap.remove(oldId)
+        preloadedSidecars.remove(oldId)
         if (appStorageRoot != null) {
             LocalSyncUtils.deleteBookSidecarsFromAppStorage(appStorageRoot, oldId)
         } else {

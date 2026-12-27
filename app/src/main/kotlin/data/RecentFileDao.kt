@@ -51,6 +51,26 @@ interface RecentFileDao {
     @Upsert
     suspend fun insertOrUpdateFile(file: RecentFileEntity)
 
+    // Move children while both parents exist. The caller holds a Room write
+    // transaction and rejects an occupied destination before publishing files.
+    @Query("UPDATE book_shelf_cross_ref SET bookId = :newId WHERE bookId = :oldId")
+    suspend fun moveShelfMemberships(oldId: String, newId: String)
+
+    @Query("UPDATE book_tag_cross_ref SET bookId = :newId WHERE bookId = :oldId")
+    suspend fun moveTags(oldId: String, newId: String)
+
+    @Query("UPDATE reading_progress SET bookId = :newId WHERE bookId = :oldId")
+    suspend fun moveReadingProgress(oldId: String, newId: String)
+
+    @Query("UPDATE book_tts_listening_progress SET bookId = :newId WHERE bookId = :oldId")
+    suspend fun moveListeningProgress(oldId: String, newId: String)
+
+    @Query("UPDATE media_overlay_narration_progress SET bookId = :newId WHERE bookId = :oldId")
+    suspend fun moveNarrationProgress(oldId: String, newId: String)
+
+    @Query("UPDATE pending_folder_annotation_exports SET bookId = :newId WHERE bookId = :oldId")
+    suspend fun movePendingExport(oldId: String, newId: String)
+
     @Insert(onConflict = OnConflictStrategy.IGNORE)
     suspend fun insertDownloads(files: List<RecentFileEntity>): List<Long>
 
