@@ -9051,6 +9051,7 @@ private fun androidx.compose.foundation.layout.BoxWithConstraintsScope.PdfViewer
                 }
 
                 ReaderMinimalSlider(
+                    pageSlider = true,
                     value = sliderCurrentPage.coerceIn(0f, pdfSliderMaxPage.toFloat()),
                     onValueChange = ::scrubPdfSliderToPage,
                     valueRange = 0f..pdfSliderMaxPage.toFloat(),
@@ -9061,7 +9062,6 @@ private fun androidx.compose.foundation.layout.BoxWithConstraintsScope.PdfViewer
                     modifier = Modifier
                         .testTag("PdfPageSlider")
                         .weight(1f)
-                        .height(32.dp)
                 )
 
                 IconButton(

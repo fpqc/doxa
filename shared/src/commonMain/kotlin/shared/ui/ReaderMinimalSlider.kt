@@ -1,6 +1,17 @@
 package io.github.fpqc.doxa.shared.ui
 
+import androidx.compose.runtime.CompositionLocalProvider
+import androidx.compose.ui.platform.LocalLayoutDirection
+import androidx.compose.ui.unit.LayoutDirection
 import androidx.compose.foundation.Canvas
+import androidx.compose.foundation.interaction.MutableInteractionSource
+import androidx.compose.foundation.layout.absoluteOffset
+import androidx.compose.material3.SliderDefaults
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.semantics.setProgress
+import androidx.compose.ui.unit.DpSize
+import androidx.compose.ui.unit.IntOffset
+import kotlin.math.roundToInt
 import androidx.compose.foundation.gestures.awaitEachGesture
 import androidx.compose.foundation.gestures.awaitFirstDown
 import androidx.compose.foundation.layout.Box
@@ -48,6 +59,7 @@ fun ReaderMinimalSlider(
     progress: (() -> Float)? = null,
     useTouchSlop: Boolean = false,
     pipOutline: Color? = null,
+    pageSlider: Boolean = false,
 ) {
     var widthPx by remember { mutableFloatStateOf(0f) }
     var dragValue by remember { mutableStateOf<Float?>(null) }
@@ -124,10 +136,68 @@ fun ReaderMinimalSlider(
 
     Box(
         modifier = modifier
-            .height(24.dp)
+            .height(if (pageSlider) 48.dp else 24.dp)
             .onSizeChanged { widthPx = it.width.toFloat() }
             .then(inputModifier)
+            .then(if (pageSlider && progress == null && enabled) Modifier.semantics(mergeDescendants = true) {
+                // Discrete pages for accessibility without drawing a tick for every page.
+                val span = (rangeEnd - rangeStart).roundToInt()
+                val current = value.coerceIn(valueRange)
+                progressBarRangeInfo = ProgressBarRangeInfo(current, valueRange, (span - 1).coerceAtLeast(0))
+                setProgress { target ->
+                    if (!target.isFinite()) return@setProgress false
+                    val clamped = target.coerceIn(valueRange)
+                    // With no interior steps Compose sends a small continuous increment.
+                    val page = when {
+                        span == 1 && clamped > current -> rangeEnd
+                        span == 1 && clamped < current -> rangeStart
+                        else -> clamped.roundToInt().toFloat()
+                    }
+                    if (page == current) return@setProgress false
+                    started?.invoke()
+                    changed(page)
+                    finished?.invoke()
+                    true
+                }
+            } else Modifier)
     ) {
+        if (pageSlider && progress == null) {
+            // Doxa owns physical hit positions and preview timing. Material only paints the control.
+            val fraction = readerMinimalSliderMarkerFraction(dragValue ?: value, valueRange) ?: 0f
+            val position = if (useTouchSlop && widthPx > 0f) pips.centerFor(fraction) / widthPx else fraction
+            val colors = SliderDefaults.colors(
+                activeTrackColor = effectiveActiveColor,
+                inactiveTrackColor = effectiveInactiveColor,
+                thumbColor = effectiveThumbColor,
+            )
+            // The track follows physical page coordinates, just like the thumb, pips and taps.
+            CompositionLocalProvider(LocalLayoutDirection provides LayoutDirection.Ltr) {
+                SliderDefaults.Track(
+                    sliderState = rememberControlledSliderState(position),
+                    colors = colors,
+                    enabled = enabled,
+                    modifier = Modifier.align(Alignment.Center),
+                    drawStopIndicator = null,
+                )
+            }
+            if (pips.centers.isNotEmpty()) Canvas(Modifier.fillMaxSize()) {
+                for (x in pips.centers) {
+                    val dot = Offset(x, center.y)
+                    if (pipOutline != null) drawCircle(pipOutline, 3.dp.toPx(), dot)
+                    drawCircle(effectiveMarkerColor, 2.dp.toPx(), dot)
+                }
+            }
+            SliderDefaults.Thumb(
+                interactionSource = remember { MutableInteractionSource() },
+                colors = colors,
+                enabled = enabled,
+                thumbSize = DpSize(if (pressed) 2.dp else 4.dp, 44.dp),
+                modifier = Modifier.align(Alignment.Center).absoluteOffset {
+                    IntOffset(((position - 0.5f) * widthPx).roundToInt(), 0)
+                },
+            )
+            return@Box
+        }
         Canvas(Modifier.fillMaxSize()) {
             val range = rangeEnd - rangeStart
             val displayValue = dragValue ?: value

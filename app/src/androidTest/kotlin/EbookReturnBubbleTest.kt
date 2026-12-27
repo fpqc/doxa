@@ -5,6 +5,11 @@ import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.clickable
 import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.CompositionLocalProvider
+import androidx.compose.ui.platform.LocalLayoutDirection
+import androidx.compose.ui.unit.LayoutDirection
+import androidx.compose.ui.semantics.SemanticsActions
+import androidx.compose.ui.semantics.SemanticsProperties
 import androidx.compose.ui.Alignment
 import io.github.fpqc.doxa.epubreader.EpubReaderPageSlider
 import androidx.compose.foundation.layout.size
@@ -80,16 +85,17 @@ class EbookReturnBubbleTest {
             }
         }
         // The row with the most red pixels is the track. Look above and below it
-        // to isolate the circular thumb from the track and small bookmark dots.
+        // to isolate the upright Material handle from the 16 dp track and bookmark dots.
         fun thumb(): Pair<Int, Int> {
             val pixels = compose.onNodeWithTag("frame").captureToImage().toPixelMap()
-            val offset = with(compose.density) { 5.dp.roundToPx() }
+            val offset = with(compose.density) { 12.dp.roundToPx() }
             fun red(x: Int, y: Int) = pixels[x, y].let { it.red - it.green > .15f }
             val bottom = pixels.height - with(compose.density) { 32.dp.roundToPx() }
-            val track = (bottom - offset * 10 until bottom).maxBy { y ->
+            val track = (bottom - with(compose.density) { 50.dp.roundToPx() } until bottom).maxBy { y ->
                 (0 until pixels.width step 4).count { x -> red(x, y) }
             }
             val xs = (0 until pixels.width).filter { red(it, track - offset) }
+            assertTrue("Handle is wider than the Material thumb", xs.size <= with(compose.density) { 5.dp.roundToPx() })
             assertTrue("No thumb on page ${page.intValue}", xs.isNotEmpty())
             val x = (xs.first() + xs.last()) / 2
             val height = (track - 2 * offset until minOf(bottom, track + 2 * offset)).count { red(x, it) }
@@ -173,7 +179,51 @@ class EbookReturnBubbleTest {
             assertTrue(redCount(pixels.height * 45 / 48) > redCount(pixels.height * 47 / 48))
             bubble.performTouchInput { click(androidx.compose.ui.geometry.Offset(x.toFloat(), center.y)) }
             compose.runOnIdle { assertEquals(origin, selected) }
+            val adjacent = if (origin == 0) 1 else 9
+            compose.onNodeWithContentDescription("Bookmark ${adjacent + 1}").performTouchInput { click() }
+            compose.runOnIdle { assertEquals(adjacent, selected) }
         }
+    }
+
+    @Test fun rtlTrackAndTapsUseTheSamePhysicalPageCoordinates() {
+        var selected = -1
+        compose.setContent {
+            CompositionLocalProvider(LocalLayoutDirection provides LayoutDirection.Rtl) {
+                ReaderMinimalSlider(
+                    pageSlider = true, value = 1f, valueRange = 0f..4f,
+                    activeColor = Color.Red, inactiveColor = Color.Blue, thumbColor = Color.Green,
+                    onValueChange = { selected = it.toInt() }, modifier = Modifier.size(240.dp, 48.dp).testTag("rtl")
+                )
+            }
+        }
+        val slider = compose.onNodeWithTag("rtl")
+        val pixels = slider.captureToImage().toPixelMap()
+        val fill = pixels[pixels.width / 8, pixels.height / 2]
+        val handle = pixels[pixels.width / 4, pixels.height / 4]
+        val empty = pixels[pixels.width / 2, pixels.height / 2]
+        assertTrue("Expected red fill, saw $fill", fill.red - fill.blue > .8f)
+        assertTrue("Expected green handle, saw $handle", handle.green - handle.red > .8f)
+        assertTrue("Expected blue inactive track, saw $empty", empty.blue - empty.red > .8f)
+        slider.performTouchInput { click(Offset(width * .75f, center.y)) }
+        compose.runOnIdle { assertEquals(3, selected) }
+    }
+
+    @Test fun accessibilityStepsSelectWholePagesEvenInShortBooks() {
+        var selected = -1
+        val pages = mutableIntStateOf(6)
+        compose.setContent {
+            SharedMobileEpubSlider(
+                pageIndex = 0, pageCount = pages.intValue, isTwoPageSpread = false,
+                activeColor = Color.Red, inactiveColor = Color.Gray, contentColor = Color.Black,
+                onPageSelected = { selected = it }
+            )
+        }
+        val slider = compose.onNode(SemanticsMatcher.keyIsDefined(SemanticsActions.SetProgress))
+        assertEquals(4, slider.fetchSemanticsNode().config[SemanticsProperties.ProgressBarRangeInfo].steps)
+        slider.performSemanticsAction(SemanticsActions.SetProgress) { assertTrue(it(2f)) }
+        compose.runOnIdle { assertEquals(2, selected); pages.intValue = 2 }
+        slider.performSemanticsAction(SemanticsActions.SetProgress) { assertTrue(it(.05f)) }
+        compose.runOnIdle { assertEquals(1, selected) }
     }
 
     @Test fun widePageKeepsMarginsAndFitsAShortBottomAlignedBubble() {
@@ -289,7 +339,7 @@ class EbookReturnBubbleTest {
         var releases = 0
         compose.setContent {
             ReaderMinimalSlider(
-                value = 25f, valueRange = 0f..100f, onValueChange = { changes += it },
+                pageSlider = true, value = 25f, valueRange = 0f..100f, onValueChange = { changes += it },
                 onValueChangeFinished = { releases++ }, dotFractions = listOf(.5f, .51f),
                 useTouchSlop = true, modifier = Modifier.testTag("track")
             )

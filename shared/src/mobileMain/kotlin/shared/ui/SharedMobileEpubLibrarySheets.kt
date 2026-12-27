@@ -207,6 +207,7 @@ fun SharedMobileEpubSlider(
                     spacedMarkerCenters(fractions, trackPx, steps.map { if (it == previewStep) previewPx else ribbonPx })
                 }
                 ReaderMinimalSlider(
+                    pageSlider = true,
                     progress = progress,
                     value = sliderValue.coerceIn(0f, lastSliderPosition.coerceAtLeast(1).toFloat()),
                     onValueChange = {
@@ -242,6 +243,18 @@ fun SharedMobileEpubSlider(
                     modifier = Modifier.absoluteOffset(y = headroom / 2).width(trackWidth)
                         .height(48.dp),
                 )
+                // Give the preview its full touch width where possible. Leave room for
+                // the neighboring ribbon without changing either marker's physical position.
+                fun boundary(i: Int): Int {
+                    val a = centers[i].toInt()
+                    val b = centers[i + 1].toInt()
+                    val half = targetPx / 2
+                    return when {
+                        steps[i] == previewStep -> minOf(a + targetPx, b + half - ribbonPx / 2)
+                        steps[i + 1] == previewStep -> maxOf(b, a + half + ribbonPx / 2)
+                        else -> ((a + b + targetPx) / 2f).roundToInt()
+                    }
+                }
                 steps.forEachIndexed { index, step ->
                     val isReturn = step == previewStep
                     val page = (if (isReturn) returnPage else bookmarks[step]) ?: return@forEachIndexed
@@ -262,11 +275,9 @@ fun SharedMobileEpubSlider(
                             QuickBookmarkRibbon(activeColor)
                         }
                     }
-                    // Split overlapping 48dp targets at their midpoint, leaving distant gaps to the page.
                     val x = centers[index]
-                    val left = centers.getOrNull(index - 1)?.let { ((it + x + targetPx) / 2).roundToInt() } ?: 0
-                    val right = centers.getOrNull(index + 1)?.let { ((it + x + targetPx) / 2).roundToInt() }
-                        ?: (trackPx + targetPx)
+                    val left = if (index > 0) boundary(index - 1) else 0
+                    val right = if (index < steps.lastIndex) boundary(index) else trackPx + targetPx
                     val start = maxOf(x.toInt(), left)
                     val end = minOf(x.toInt() + targetPx, right)
                     Box(Modifier.align(AbsoluteAlignment.TopLeft)

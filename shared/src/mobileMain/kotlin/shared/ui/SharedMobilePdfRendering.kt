@@ -2196,6 +2196,7 @@ internal fun SharedMobilePdfPageSlider(
                 )
             }
             ReaderMinimalSlider(
+                pageSlider = true,
                 value = (if (pageCount > 1) sliderValue else 0f).coerceIn(0f, maxPage.toFloat()),
                 onValueChange = { next ->
                     isScrubbing = true
@@ -2220,7 +2221,6 @@ internal fun SharedMobilePdfPageSlider(
                 thumbColor = activeColor,
                 modifier = Modifier
                     .weight(1f)
-                    .height(32.dp)
             )
             IconButton(
                 onClick = {

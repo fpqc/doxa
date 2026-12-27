@@ -297,6 +297,7 @@ internal fun SharedReaderFullscreenNavigation(
                     )
                 }
                 ReaderMinimalSlider(
+                    pageSlider = true,
                     value = currentSliderPosition.toFloat(),
                     onValueChange = { value ->
                         onPageNumberChange(
@@ -359,6 +360,7 @@ internal fun SharedReaderPageSlider(
             color = contentColor.copy(alpha = 0.72f)
         )
         ReaderMinimalSlider(
+            pageSlider = true,
             value = currentSliderPosition.toFloat(),
             onValueChange = { value ->
                 onPageNumberChange(
