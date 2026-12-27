@@ -358,8 +358,8 @@ class SharedContentStyler(
     }
 
     private fun styleTable(table: SemanticTable, tableStyle: CssStyle): TableBlock {
-        val rows = table.rows.map { row ->
-            row.map { cell ->
+        val rows = table.rows.flatMap { row ->
+            val cells = row.map { cell ->
                 val cellCssStyle = applyThemeToStyle(cell.style)
                 TableCell(
                     content = cell.content.mapNotNull { styleBlock(it) },
@@ -367,6 +367,13 @@ class SharedContentStyler(
                     style = cellCssStyle,
                     colspan = cell.colspan
                 )
+            }
+            // Stack only rows whose visible cells all request block layout. Keep the
+            // semantic row and each cell's content, locators and spans intact.
+            if (cells.size > 1 && cells.all { it.style.display == "block" }) {
+                cells.map { listOf(it) }
+            } else {
+                listOf(cells)
             }
         }
         return TableBlock(

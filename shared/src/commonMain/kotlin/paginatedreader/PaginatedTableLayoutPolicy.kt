@@ -20,8 +20,12 @@ private const val StackedTocTableMinLongEntryChars = 64
 private const val StackedTocTableMaxPageCellChars = 16
 private val StackedDramaCellTopGap = 24.dp
 
-fun TableBlock.shouldStackRowsForNarrowPagination(): Boolean =
-    shouldStackDramaRowsForNarrowPagination() || shouldStackTocRowsForNarrowPagination()
+fun TableBlock.shouldStackRowsForNarrowPagination(): Boolean {
+    // Authored block cells already occupy their own rows. The narrow-table fallback
+    // would also change alignment, margins and spacing on those rows and their fragments.
+    if (rows.any { it.size == 1 && it.first().style.display == "block" }) return false
+    return shouldStackDramaRowsForNarrowPagination() || shouldStackTocRowsForNarrowPagination()
+}
 
 private fun TableBlock.shouldStackDramaRowsForNarrowPagination(): Boolean {
     if (rows.isEmpty() || rows.any { it.isEmpty() || it.size > 2 }) return false

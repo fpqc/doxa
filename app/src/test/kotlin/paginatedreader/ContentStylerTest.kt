@@ -9,6 +9,7 @@ import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextDecoration
 import androidx.compose.ui.text.style.TextDirection
 import androidx.compose.ui.text.style.LineBreak
+import androidx.compose.ui.unit.Constraints
 import androidx.compose.ui.unit.Density
 import androidx.compose.ui.unit.sp
 import androidx.compose.ui.unit.em
@@ -25,6 +26,54 @@ import org.robolectric.annotation.Config
 @RunWith(RobolectricTestRunner::class)
 @Config(sdk = [35])
 class ContentStylerTest {
+
+    private fun parseTable(rows: String): SemanticTable {
+        val bounds = Constraints(maxWidth = 360, maxHeight = 720)
+        val rules = CssParser.parse(
+            cssContent = ".stack { display: block }", cssPath = "book.css",
+            baseFontSizeSp = 16f, density = 1f, constraints = bounds, isDarkTheme = false
+        ).rules
+        return htmlToSemanticBlocks(
+            html = "<body><table>$rows</table></body>", cssRules = rules,
+            textStyle = TextStyle(fontSize = 16.sp), chapterAbsPath = "chapter.xhtml",
+            extractionBasePath = "", density = Density(1f), fontFamilyMap = emptyMap(), constraints = bounds
+        ).single() as SemanticTable
+    }
+
+    @Test
+    fun `authored block cells stack without changing source anchors or link ranges`() {
+        val table = parseTable(
+            """<tr><th class="stack" colspan="2"><p id="name">Jo</p></th>
+               <td style="display:block"><p id="line"><a href="#name">Hello</a></p></td></tr>"""
+        )
+        val rendered = styler().style(listOf(table)).single() as TableBlock
+        assertEquals(listOf(1, 1), rendered.rows.map { it.size })
+        assertFalse(rendered.shouldStackRowsForNarrowPagination())
+        assertTrue(rendered.rows.first().single().isHeader)
+        assertEquals(2, rendered.rows.first().single().colspan)
+        val source = table.rows.single().map { it.content.single() as SemanticParagraph }
+        val text = rendered.rows.map { it.single().content.single() as ParagraphBlock }
+        assertEquals(listOf("Jo", "Hello"), text.map { it.content.text })
+        assertEquals(listOf("name", "line"), text.map { it.elementId })
+        assertEquals(source.map { it.cfi }, text.map { it.cfi })
+        assertEquals(source.map { it.blockIndex }, text.map { it.blockIndex })
+        val link = text.last().content.getStringAnnotations("URL", 0, 5).single()
+        assertEquals("#name", link.item)
+        assertEquals(0, link.start)
+        assertEquals(5, link.end)
+    }
+
+    @Test
+    fun `normal and mixed rows retain their cells alongside explicitly stacked rows`() {
+        val table = parseTable(
+            """<tr><td colspan="2">A</td><td>B</td></tr>
+               <tr><td class="stack">C</td><td style="display:table-cell">D</td></tr>
+               <tr><td class="stack">E</td><td class="stack">F</td></tr>"""
+        )
+        val rendered = styler().style(listOf(table)).single() as TableBlock
+        assertEquals(listOf(2, 2, 1, 1), rendered.rowsForNarrowPaginationLayout().map { it.size })
+        assertEquals(2, rendered.rows.first().first().colspan)
+    }
 
     @Test
     fun `reader paragraph direction follows content instead of app locale by default`() {
