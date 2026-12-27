@@ -9,6 +9,36 @@ import kotlin.test.assertTrue
 
 class SharedOpdsControllerTest {
     @Test
+    fun `Gutenberg uses its working feed when its advertised description is missing`() = runBlocking {
+        val descriptor = "https://www.gutenberg.org/catalog/osd-books.xml"
+        val expected = "https://www.gutenberg.org/ebooks/search.opds/?query=A%26B%20%C3%A9"
+        val catalog = SharedOpdsCatalogs.defaultCatalogs { "id" }.first { it.title == "Project Gutenberg" }
+        val repo = FakeOpdsRepository(
+            catalogs = listOf(catalog),
+            feeds = mapOf(
+                catalog.url to feed("Root", entry("one"), searchUrl = descriptor),
+                expected to feed("Search", entry("found"))
+            )
+        )
+        val controller = SharedOpdsController(repository = repo, idFactory = { "generated" })
+        controller.openCatalog(catalog) {}
+        controller.search("A&B é") {}
+        assertEquals(listOf(catalog.url, expected), repo.requestedUrls)
+        assertEquals("found", controller.state.currentFeed?.entries?.single()?.id)
+        assertEquals(expected, SharedOpdsSearch.buildSearchUrl(
+            descriptor, "A&B é", "https://www.gutenberg.org/ebooks.opds/"
+        ) { error("Do not request the known broken descriptor") })
+        for ((link, root) in listOf(
+            descriptor to "https://www.gutenberg.org.example/ebooks.opds/",
+            "https://www.gutenberg.org/catalog/new.xml" to catalog.url
+        )) {
+            assertEquals("https://example.org/q?term=test", SharedOpdsSearch.buildSearchUrl(link, "test", root) {
+                "https://example.org/q?term={searchTerms}"
+            })
+        }
+    }
+
+    @Test
     fun `controller opens paginates and navigates shared feed state`() = runBlocking {
         val catalog = OpdsCatalog(id = "catalog", title = "Catalog", url = "root")
         val repository = FakeOpdsRepository(

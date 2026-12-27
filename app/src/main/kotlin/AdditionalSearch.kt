@@ -13,6 +13,8 @@ import okhttp3.HttpUrl.Companion.toHttpUrl
 import java.security.MessageDigest
 import java.util.UUID
 
+private class OpdsAccessDenied(val code: Int, val url: HttpUrl) : SecurityException()
+
 /** Each request starts from scratch. Redirects never inherit an Authorization header. */
 internal class AdditionalSource(val catalog:OpdsCatalog,private val http:OkHttpClient=transport) {
     companion object {
@@ -34,7 +36,7 @@ internal class AdditionalSource(val catalog:OpdsCatalog,private val http:OkHttpC
             http.newCall(request(url)).execute().use { response ->
                 if(response.isRedirect) url=requireNotNull(url.resolve(requireNotNull(response.header("Location"))))
                 else {
-                    if(response.code in setOf(401,403)) throw SecurityException()
+                    if (response.code in setOf(401, 403)) throw OpdsAccessDenied(response.code, url)
                     require(response.code==200)
                     return consume(response)
                 }
@@ -54,7 +56,7 @@ internal class AdditionalSource(val catalog:OpdsCatalog,private val http:OkHttpC
         val search=rootFeed.searchUrl ?: return rootFeed.entries.filter { entry->
             entry.title.contains(query,true) || entry.authors.any { it.name.contains(query,true) }
         }
-        val link=SharedOpdsSearch.buildSearchUrl(search,query) {
+        val link=SharedOpdsSearch.buildSearchUrl(search, query, catalog.url) {
             document(it).let { (text,url)->parser.extractOpenSearchTemplate(text,url) }
         }
         return feed(link).entries
@@ -111,18 +113,25 @@ internal fun AdditionalSearch(client:PrimaryLibrary,query:String) {
         for(catalog in sources.orEmpty()) key(catalog.id,query) {
             var status by remember { mutableStateOf("Searching…") }
             var matches by remember { mutableStateOf<List<OpdsEntry>>(emptyList()) }
+            var failed by remember { mutableStateOf(false) }
             var attempt by remember { mutableIntStateOf(0) }
             LaunchedEffect(attempt) {
                 status="Searching…"
+                failed = false
                 try {
                     matches=withContext(Dispatchers.IO) { AdditionalSource(catalog).search(query).take(50) }
                     status=if(matches.isEmpty()) "No matches" else ""
                 } catch(e:CancellationException) { throw e }
-                catch(_:SecurityException) { status="Sign in required" }
-                catch(_:Exception) { status="Unavailable" }
+                catch (e: OpdsAccessDenied) {
+                    failed = true
+                    status = client.context.getString(OpdsRepository.accessError(e.code, e.url))
+                } catch (_: Exception) {
+                    failed = true
+                    status = "Unavailable"
+                }
             }
             Text(catalog.title+" · "+status)
-            if(status=="Unavailable" || status=="Sign in required") TextButton({ attempt++ }) { Text("Retry") }
+            if (failed) TextButton({ attempt++ }) { Text("Retry") }
             for(entry in matches) for(link in entry.acquisitions.filter { a->ANDROID_READABLE_FILE_TYPES.any { it.name==a.formatName } })
                 TextButton({ client.downloadSource(catalog,entry,link) }) { Text(catalog.title+" · "+entry.title+" · "+link.formatName) }
         }

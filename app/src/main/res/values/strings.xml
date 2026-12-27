@@ -2215,6 +2215,10 @@
     <!-- Feedback submit error. %1$s = error detail from the feedback backend. Example: "Failed to send: Message is empty". -->
     <string name="feedback_error_send">Failed to send: %1$s</string>
     <!-- OPDS = Open Publication Distribution System; keep the acronym as-is. %1$s = error detail. Example: "Failed to load feed: Unauthorized". -->
+    <string name="opds_error_standard_ebooks">Standard Ebooks requires Patrons Circle access. Add https://standardebooks.org/feeds/opds as a custom catalog with your member email as the username and a blank password.</string>
+    <string name="opds_error_credentials">Sign-in required. Check the username and password in your catalog settings.</string>
+    <string name="opds_error_forbidden">Access denied. Check that your account has permission to read this catalog.</string>
+    <string name="opds_error_http">The catalog returned HTTP %1$d. Check the catalog address or try again later.</string>
     <string name="opds_error_load_feed">Failed to load feed: %1$s</string>
     <string name="opds_error_empty_response">Empty body</string>
     <!-- OPDS = Open Publication Distribution System; keep the acronym as-is. Shown when the server certificate is not trusted (self-signed or private CA). -->

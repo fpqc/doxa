@@ -113,7 +113,7 @@ class SharedOpdsController(
         state = state.copy(isLoading = true, errorMessage = null)
         emit(state)
         val finalUrl = runCatching {
-            SharedOpdsSearch.buildSearchUrl(searchLink, query) { openSearchUrl ->
+            SharedOpdsSearch.buildSearchUrl(searchLink, query, catalog?.url) { openSearchUrl ->
                 repository.getSearchTemplate(openSearchUrl, catalog?.username, catalog?.password)
             }
         }.getOrElse { error ->

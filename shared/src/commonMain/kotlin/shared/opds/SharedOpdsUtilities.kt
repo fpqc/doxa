@@ -7,8 +7,17 @@ object SharedOpdsSearch {
     suspend fun buildSearchUrl(
         searchLink: String,
         query: String,
+        catalogUrl: String? = null,
         openSearchTemplateResolver: suspend (String) -> String?
     ): String {
+        // Gutenberg advertises a missing OpenSearch descriptor. Match only that link
+        // on its OPDS root, leaving other providers and future descriptors alone.
+        if (searchLink == "https://www.gutenberg.org/catalog/osd-books.xml" &&
+            (catalogUrl?.trimEnd('/') == "https://m.gutenberg.org/ebooks.opds" ||
+                catalogUrl?.trimEnd('/') == "https://www.gutenberg.org/ebooks.opds")
+        ) {
+            return expandSearchTemplate("https://www.gutenberg.org/ebooks/search.opds/?query={searchTerms}", query)
+        }
         val template = if (searchLink.hasSearchTemplateToken()) {
             searchLink
         } else {

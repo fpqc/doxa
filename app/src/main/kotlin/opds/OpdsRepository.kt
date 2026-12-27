@@ -36,6 +36,13 @@ class OpdsRepository(context: Context) : SharedOpdsRepository {
         private const val MaxAcquisitionHtmlBytes = 256L * 1024L
         private const val HtmlSniffBytes = 8L * 1024L
 
+        internal fun accessError(code: Int, url: HttpUrl): Int = when {
+            code == 403 -> R.string.opds_error_forbidden
+            url.isHttps && url.host == "standardebooks.org" && url.port == 443 &&
+                url.encodedPath.trimEnd('/') == "/feeds/opds" -> R.string.opds_error_standard_ebooks
+            else -> R.string.opds_error_credentials
+        }
+
         val sharedHttpClient: OkHttpClient by lazy {
             OkHttpClient.Builder()
                 .cookieJar(InMemoryCookieJar)
@@ -139,9 +146,11 @@ class OpdsRepository(context: Context) : SharedOpdsRepository {
     ): String? = withContext(Dispatchers.IO) {
         try {
             val request = Request.Builder().url(openSearchUrl).build()
-            val response = getAuthenticatedClient(username, password).newCall(request).execute()
-            val body = response.body?.string() ?: return@withContext null
-            parser.extractOpenSearchTemplate(body, openSearchUrl)
+            getAuthenticatedClient(username, password).newCall(request).execute().use { response ->
+                if (!response.isSuccessful) return@withContext null
+                val body = response.body?.string() ?: return@withContext null
+                parser.extractOpenSearchTemplate(body, response.request.url.toString())
+            }
         } catch (e: Exception) {
             Timber.e(e, "Failed to fetch OpenSearch template")
             null
@@ -351,37 +360,24 @@ class OpdsRepository(context: Context) : SharedOpdsRepository {
 
 
     override suspend fun fetchFeed(url: String, username: String?, password: String?): Result<OpdsFeed> = withContext(Dispatchers.IO) {
-        Timber.tag("OpdsDebug").d("Starting fetch for URL: $url")
         try {
-            val client = getAuthenticatedClient(username, password)
-
-            val request = Request.Builder()
-                .url(url.trim())
-                .header("User-Agent", "EpistemeReader/1.0 (Android)")
-                .build()
-
-            Timber.tag("OpdsDebug").d("Executing network call...")
-            val response = client.newCall(request).execute()
-
-            Timber.tag("OpdsDebug").d("Response Code: ${response.code}")
-
-            if (!response.isSuccessful) {
-                val errorMsg = "HTTP ${response.code}: ${response.message}"
-                Timber.tag("OpdsDebug").e("Fetch failed: $errorMsg")
-                return@withContext Result.failure(Exception(errorMsg))
+            val request = Request.Builder().url(url.trim()).build()
+            getAuthenticatedClient(username, password).newCall(request).execute().use { response ->
+                val finalUrl = response.request.url
+                if (!response.isSuccessful) {
+                    val message = when (response.code) {
+                        401, 403 -> appContext.getString(accessError(response.code, finalUrl))
+                        else -> appContext.getString(R.string.opds_error_http, response.code)
+                    }
+                    return@withContext Result.failure(Exception(message))
+                }
+                val body = response.body?.string()
+                if (body.isNullOrBlank()) {
+                    return@withContext Result.failure(Exception(appContext.getString(R.string.opds_error_empty_response)))
+                }
+                Result.success(parser.parse(body, finalUrl.toString()))
             }
-
-            val bodyString = response.body?.string()
-            if (bodyString.isNullOrBlank()) {
-                return@withContext Result.failure(Exception("Empty response body"))
-            }
-
-            val feed = parser.parse(bodyString, url)
-
-            Timber.tag("OpdsDebug").d("Parsing complete. Found ${feed.entries.size} entries.")
-            Result.success(feed)
         } catch (e: Exception) {
-            Timber.tag("OpdsDebug").e(e, "Exception during fetch/parse at URL: $url")
             val failure = if (isCertificateError(e)) {
                 Exception(appContext.getString(R.string.opds_error_certificate), e)
             } else {

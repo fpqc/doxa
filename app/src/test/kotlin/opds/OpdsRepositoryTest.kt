@@ -1,5 +1,6 @@
 package io.github.fpqc.doxa.opds
 
+import io.github.fpqc.doxa.R
 import io.github.fpqc.doxa.shared.opds.SharedOpdsDownloadLocation
 import com.sun.net.httpserver.HttpServer
 import okhttp3.Protocol
@@ -20,6 +21,18 @@ import java.util.concurrent.atomic.AtomicReference
 
 @RunWith(RobolectricTestRunner::class)
 class OpdsRepositoryTest {
+
+    @Test
+    fun `catalog access guidance identifies only the Standard Ebooks HTTPS feed`() {
+        fun message(url: String, code: Int = 401) =
+            OpdsRepository.accessError(code, Request.Builder().url(url).build().url)
+        val feed = "https://standardebooks.org/feeds/opds"
+        assertEquals(R.string.opds_error_standard_ebooks, message(feed))
+        assertEquals(R.string.opds_error_credentials, message("https://example.org/feeds/opds"))
+        assertEquals(R.string.opds_error_credentials, message("https://standardebooks.org.example/feeds/opds"))
+        assertEquals(R.string.opds_error_credentials, message("http://standardebooks.org/feeds/opds"))
+        assertEquals(R.string.opds_error_forbidden, message(feed, 403))
+    }
 
     @Test
     fun `getCatalogs seeds default catalogs only once`() {
