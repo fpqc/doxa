@@ -4,12 +4,13 @@ import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.ui.platform.LocalLayoutDirection
 import androidx.compose.ui.unit.LayoutDirection
 import androidx.compose.foundation.Canvas
-import androidx.compose.foundation.interaction.MutableInteractionSource
+import androidx.compose.foundation.background
+import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.layout.absoluteOffset
 import androidx.compose.material3.SliderDefaults
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.semantics.setProgress
-import androidx.compose.ui.unit.DpSize
 import androidx.compose.ui.unit.IntOffset
 import kotlin.math.roundToInt
 import androidx.compose.foundation.gestures.awaitEachGesture
@@ -176,7 +177,8 @@ fun ReaderMinimalSlider(
                     sliderState = rememberControlledSliderState(position),
                     colors = colors,
                     enabled = enabled,
-                    modifier = Modifier.align(Alignment.Center),
+                    modifier = Modifier.align(Alignment.Center).height(2.dp),
+                    thumbTrackGapSize = 0.dp,
                     drawStopIndicator = null,
                 )
             }
@@ -187,14 +189,13 @@ fun ReaderMinimalSlider(
                     drawCircle(effectiveMarkerColor, 2.dp.toPx(), dot)
                 }
             }
-            SliderDefaults.Thumb(
-                interactionSource = remember { MutableInteractionSource() },
-                colors = colors,
-                enabled = enabled,
-                thumbSize = DpSize(if (pressed) 2.dp else 4.dp, 44.dp),
-                modifier = Modifier.align(Alignment.Center).absoluteOffset {
+            // The visible circle follows the same physical coordinate as the bookmark pip.
+            // Keep the entire 48 dp row available for seeking, including both track ends.
+            Box(
+                Modifier.align(Alignment.Center).absoluteOffset {
                     IntOffset(((position - 0.5f) * widthPx).roundToInt(), 0)
-                },
+                }.size(if (pressed) 24.dp else 16.dp)
+                    .background(effectiveThumbColor.copy(alpha = effectiveThumbColor.alpha * disabledAlpha), CircleShape)
             )
             return@Box
         }

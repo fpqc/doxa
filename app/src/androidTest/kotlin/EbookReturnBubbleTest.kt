@@ -85,17 +85,16 @@ class EbookReturnBubbleTest {
             }
         }
         // The row with the most red pixels is the track. Look above and below it
-        // to isolate the upright Material handle from the 16 dp track and bookmark dots.
+        // to isolate the circular thumb from the track and bookmark dots.
         fun thumb(): Pair<Int, Int> {
             val pixels = compose.onNodeWithTag("frame").captureToImage().toPixelMap()
-            val offset = with(compose.density) { 12.dp.roundToPx() }
+            val offset = with(compose.density) { 5.dp.roundToPx() }
             fun red(x: Int, y: Int) = pixels[x, y].let { it.red - it.green > .15f }
             val bottom = pixels.height - with(compose.density) { 32.dp.roundToPx() }
             val track = (bottom - with(compose.density) { 50.dp.roundToPx() } until bottom).maxBy { y ->
                 (0 until pixels.width step 4).count { x -> red(x, y) }
             }
             val xs = (0 until pixels.width).filter { red(it, track - offset) }
-            assertTrue("Handle is wider than the Material thumb", xs.size <= with(compose.density) { 5.dp.roundToPx() })
             assertTrue("No thumb on page ${page.intValue}", xs.isNotEmpty())
             val x = (xs.first() + xs.last()) / 2
             val height = (track - 2 * offset until minOf(bottom, track + 2 * offset)).count { red(x, it) }
@@ -169,7 +168,13 @@ class EbookReturnBubbleTest {
         for (origin in listOf(0, 10)) {
             compose.runOnIdle { page.intValue = origin }
             val bubble = compose.onNodeWithContentDescription("Return to page ${origin + 1}")
-            bubble.assertWidthIsAtLeast(48.dp).assertHeightIsAtLeast(48.dp)
+            // The 48 dp hit boxes share their overlap. The preview and ribbon each keep
+            // the same fraction of that overlap even when the preview sits at an endpoint.
+            val adjacent = if (origin == 0) 1 else 9
+            val bookmark = compose.onNodeWithContentDescription("Bookmark ${adjacent + 1}")
+            bubble.assertHeightIsAtLeast(48.dp)
+            assertEquals(bubble.fetchSemanticsNode().boundsInRoot.width,
+                bookmark.fetchSemanticsNode().boundsInRoot.width, 2f)
             val pixels = bubble.captureToImage().toPixelMap()
             val x = pixels.width / 2
             fun redCount(y: Int) = (0 until pixels.width).count {
@@ -179,8 +184,7 @@ class EbookReturnBubbleTest {
             assertTrue(redCount(pixels.height * 45 / 48) > redCount(pixels.height * 47 / 48))
             bubble.performTouchInput { click(androidx.compose.ui.geometry.Offset(x.toFloat(), center.y)) }
             compose.runOnIdle { assertEquals(origin, selected) }
-            val adjacent = if (origin == 0) 1 else 9
-            compose.onNodeWithContentDescription("Bookmark ${adjacent + 1}").performTouchInput { click() }
+            bookmark.performTouchInput { click() }
             compose.runOnIdle { assertEquals(adjacent, selected) }
         }
     }
@@ -192,14 +196,18 @@ class EbookReturnBubbleTest {
                 ReaderMinimalSlider(
                     pageSlider = true, value = 1f, valueRange = 0f..4f,
                     activeColor = Color.Red, inactiveColor = Color.Blue, thumbColor = Color.Green,
-                    onValueChange = { selected = it.toInt() }, modifier = Modifier.size(240.dp, 48.dp).testTag("rtl")
+                    onValueChange = { selected = it.toInt() }, modifier = Modifier.size(240.dp, 48.dp).background(Color.White).testTag("rtl")
                 )
             }
         }
         val slider = compose.onNodeWithTag("rtl")
         val pixels = slider.captureToImage().toPixelMap()
         val fill = pixels[pixels.width / 8, pixels.height / 2]
-        val handle = pixels[pixels.width / 4, pixels.height / 4]
+        val handle = pixels[pixels.width / 4, pixels.height / 2]
+        val trackHeight = (0 until pixels.height).count { pixels[pixels.width / 8, it].green < .5f }
+        val diameter = (0 until pixels.height).count { pixels[pixels.width / 4, it].red < .5f }
+        assertEquals(with(compose.density) { 2.dp.toPx() }, trackHeight.toFloat(), 1.5f)
+        assertEquals(with(compose.density) { 16.dp.toPx() }, diameter.toFloat(), 1.5f)
         val empty = pixels[pixels.width / 2, pixels.height / 2]
         assertTrue("Expected red fill, saw $fill", fill.red - fill.blue > .8f)
         assertTrue("Expected green handle, saw $handle", handle.green - handle.red > .8f)

@@ -243,18 +243,9 @@ fun SharedMobileEpubSlider(
                     modifier = Modifier.absoluteOffset(y = headroom / 2).width(trackWidth)
                         .height(48.dp),
                 )
-                // Give the preview its full touch width where possible. Leave room for
-                // the neighboring ribbon without changing either marker's physical position.
-                fun boundary(i: Int): Int {
-                    val a = centers[i].toInt()
-                    val b = centers[i + 1].toInt()
-                    val half = targetPx / 2
-                    return when {
-                        steps[i] == previewStep -> minOf(a + targetPx, b + half - ribbonPx / 2)
-                        steps[i + 1] == previewStep -> maxOf(b, a + half + ribbonPx / 2)
-                        else -> ((a + b + targetPx) / 2f).roundToInt()
-                    }
-                }
+                // A preview and a bookmark split overlapping targets equally, just like two
+                // ribbons. Keep their original floating-point centers until the final rounding.
+                fun boundary(i: Int) = ((centers[i] + centers[i + 1] + targetPx) / 2f).roundToInt()
                 steps.forEachIndexed { index, step ->
                     val isReturn = step == previewStep
                     val page = (if (isReturn) returnPage else bookmarks[step]) ?: return@forEachIndexed
