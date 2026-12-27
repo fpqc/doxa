@@ -12,7 +12,7 @@ the module docs in `src/lib.rs` for why, and for the memory contract.
 | File | Purpose |
 |---|---|
 | `Cargo.toml` | Deps (exact pin) + the size-critical release profile |
-| `rust-toolchain.toml` | Pins rustc 1.99.0 and the target list, so every machine and CI builds identical code |
+| `rust-toolchain.toml` | Pins rustc 1.101.0 and the seven cross-compilation targets |
 | `src/lib.rs` | The ABI |
 | `src/tests.rs` | Builds a minimal DOCX in memory and asserts every mode and failure path |
 | `.cargo/config.toml.example` | Copy to `.cargo/config.toml` for local cross-builds (see below) |
@@ -51,17 +51,17 @@ Error codes (never renumber — this is an interface): `0` OK, `1` argument, `2`
 
 ```sh
 # Tests, lint, format
-cargo test
-cargo clippy --all-targets -- -D warnings
+cargo test --locked
+cargo clippy --locked --all-targets -- -D warnings
 cargo fmt -- --check
 
 # One target per shipped ABI. Add the linker config first, or Gradle does it for you.
 cp .cargo/config.toml.example .cargo/config.toml    # then edit NDK path
-cargo build --release --target aarch64-linux-android      # Android arm64-v8a
-cargo build --release --target armv7-linux-androideabi    # Android armeabi-v7a
-cargo build --release --target aarch64-apple-ios          # iOS device
-cargo build --release --target aarch64-apple-ios-sim      # iOS simulator
-cargo build --release --target aarch64-apple-darwin       # desktop
+cargo build --locked --release --target aarch64-linux-android      # Android arm64-v8a
+cargo build --locked --release --target armv7-linux-androideabi    # Android armeabi-v7a
+cargo build --locked --release --target aarch64-apple-ios          # iOS device
+cargo build --locked --release --target aarch64-apple-ios-sim      # iOS simulator
+cargo build --locked --release --target aarch64-apple-darwin       # desktop
 ```
 
 Outputs: `target/<triple>/release/liboffice_oxide_bridge.{so,dylib}` (cdylib) and

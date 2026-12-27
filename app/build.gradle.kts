@@ -414,6 +414,7 @@ fun registerOfficeOxideLibrary(abi: String, cargoTriple: String): TaskProvider<S
         commandLine(
             cargo ?: "cargo",
             "build",
+            "--locked",
             "--release",
             "--lib",
             "--target", cargoTriple,

@@ -127,6 +127,7 @@ kotlin {
                 commandLine(
                     cargo ?: "cargo",
                     "build",
+                    "--locked",
                     "--release",
                     "--lib",
                     "--target",

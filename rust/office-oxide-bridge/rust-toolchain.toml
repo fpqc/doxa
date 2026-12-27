@@ -1,7 +1,6 @@
-# Pins the toolchain so every platform (dev machine, CI, F-Droid's buildserver)
-# compiles byte-identical code. office_oxide 0.1.13 requires rustc >= 1.88.
+# Use the same Office Rust compiler on development machines, CI and F-Droid.
 [toolchain]
-channel = "1.99.0"
+channel = "1.101.0"
 
 # Targets this app ships. `rustup` fetches these automatically from this file.
 targets = [
