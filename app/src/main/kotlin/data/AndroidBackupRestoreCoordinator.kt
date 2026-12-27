@@ -125,7 +125,7 @@ internal object AndroidBackupRestoreCoordinator {
                     }
                 }
                 .onFailure { Timber.tag(TAG).e(it, "Legacy artifact migration failed") }
-            runCatching { reconcileDatabase(appContext) }
+            runCatching { reconcileDatabase(AppDatabase.getDatabase(appContext), appContext.filesDir) }
                 .onFailure { Timber.tag(TAG).e(it, "Backup restore reconciliation failed") }
         }
     }
@@ -183,8 +183,7 @@ internal object AndroidBackupRestoreCoordinator {
         }
     }
 
-    private suspend fun reconcileDatabase(context: Context) {
-        val database = AppDatabase.getDatabase(context)
+    internal suspend fun reconcileDatabase(database: AppDatabase, filesDir: File) {
         // Positions live in their own table now. If the process died before the close-time mirror,
         // bring the legacy library rows forward once at startup so every old read path agrees.
         // This is one statement and normally updates zero rows: a clean close mirrored both sides.
@@ -194,48 +193,35 @@ internal object AndroidBackupRestoreCoordinator {
         if (mirrored > 0) {
             Timber.tag(TAG).i("Mirrored $mirrored newer reading-progress row(s) into the library")
         }
-        val entities = database.recentFileDao().getBooksForRepair()
-        val repairs = buildList {
-            entities.forEach { entity ->
-                if (entity.bookId.endsWith("_reflow")) {
-                    val reflowRepair = reflowRepair(context.filesDir, entity)
-                    add(reflowRepair ?: Repair.MarkUnavailable(entity.bookId))
-                    return@forEach
-                }
-                if (isMissingExcludedPrivateFile(context.filesDir, entity.uriString)) {
-                    add(Repair.MarkUnavailable(entity.bookId))
-                }
-            }
+        val books = database.recentFileDao()
+        val repairs = books.getBooksForRepair().mapNotNull { row ->
+            if (row.bookId.endsWith("_reflow")) {
+                val file = AndroidBookArtifactPaths.reflowFile(filesDir, row.bookId.removeSuffix("_reflow"))
+                if (file.isFile) {
+                    val uri = Uri.fromFile(file).toString()
+                    // An already current file needs no write, not an unavailable marker.
+                    if (row.isAvailable && row.uriString == uri) null else Repair(row, uri)
+                } else if (row.isAvailable) Repair(row, null) else null
+            } else if (row.isAvailable && isMissingExcludedPrivateFile(filesDir, row.uriString)) {
+                Repair(row, null)
+            } else null
         }
         if (repairs.isEmpty()) return
 
         val now = System.currentTimeMillis()
-        database.withTransaction {
-            repairs.forEach { repair ->
-                when (repair) {
-                    is Repair.UpdateUri -> database.recentFileDao().updateBookUri(
-                        bookId = repair.bookId,
-                        uriString = repair.uriString,
-                        timestamp = now,
-                    )
-
-                    is Repair.MarkUnavailable -> database.recentFileDao().markUnavailable(repair.bookId)
-                }
+        val repaired = database.withTransaction {
+            repairs.sumOf { (row, restoredUri) ->
+                books.repairAvailability(
+                    bookId = row.bookId,
+                    scannedUri = row.uriString,
+                    scannedAvailable = row.isAvailable,
+                    scannedModified = row.lastModifiedTimestamp,
+                    restoredUri = restoredUri,
+                    timestamp = now,
+                )
             }
         }
-        Timber.tag(TAG).i(
-            "Reconciled ${repairs.size} restored library row(s): " +
-                "available=${repairs.count { it is Repair.UpdateUri }} " +
-                "missing=${repairs.count { it is Repair.MarkUnavailable }}",
-        )
-    }
-
-    private fun reflowRepair(filesDir: File, entity: LibraryRepairRow): Repair.UpdateUri? {
-        val expected = AndroidBookArtifactPaths.reflowFile(filesDir, entity.bookId.removeSuffix("_reflow"))
-        if (!expected.isFile) return null
-        val expectedUri = Uri.fromFile(expected).toString()
-        if (entity.uriString == expectedUri && entity.isAvailable) return null
-        return Repair.UpdateUri(entity.bookId, expectedUri)
+        Timber.tag(TAG).i("Reconciled $repaired restored library row(s)")
     }
 
     /**
@@ -267,8 +253,6 @@ internal object AndroidBackupRestoreCoordinator {
         return path == root.path || path.startsWith(rootPath)
     }
 
-    private sealed interface Repair {
-        data class UpdateUri(val bookId: String, val uriString: String) : Repair
-        data class MarkUnavailable(val bookId: String) : Repair
-    }
+    /** A missing file retains its URI for later recovery. */
+    private data class Repair(val row: LibraryRepairRow, val restoredUri: String?)
 }

@@ -44,6 +44,7 @@ data class LibraryRepairRow(
     val uriString: String?,
     val isDeleted: Boolean,
     val isAvailable: Boolean,
+    val lastModifiedTimestamp: Long,
 )
 
 @Dao
@@ -93,7 +94,7 @@ interface RecentFileDao {
     @Query("SELECT * FROM recent_files")
     suspend fun getAllFiles(): List<RecentFileEntity>
 
-    @Query("SELECT bookId, uriString, isDeleted, isAvailable FROM recent_files WHERE isDeleted = 0")
+    @Query("SELECT bookId, uriString, isDeleted, isAvailable, lastModifiedTimestamp FROM recent_files WHERE isDeleted = 0")
     suspend fun getBooksForRepair(): List<LibraryRepairRow>
 
     /**
@@ -267,17 +268,30 @@ interface RecentFileDao {
     @Query("UPDATE recent_files SET isAvailable = 1, uriString = :uriString, timestamp = :timestamp, lastModifiedTimestamp = :timestamp WHERE bookId = :bookId")
     suspend fun updateBookAvailability(bookId: String, uriString: String, timestamp: Long)
 
-    @Query("UPDATE recent_files SET uriString = :uriString, isAvailable = 1, lastModifiedTimestamp = :timestamp WHERE bookId = :bookId")
-    suspend fun updateBookUri(bookId: String, uriString: String, timestamp: Long)
+    // Filesystem inspection runs outside the write transaction. Never apply an old
+    // observation to a row replaced, relinked or deleted during the scan.
+    @Query("""
+        UPDATE recent_files
+        SET isAvailable = CASE WHEN :restoredUri IS NULL THEN 0 ELSE 1 END,
+            uriString = COALESCE(:restoredUri, uriString),
+            lastModifiedTimestamp = CASE WHEN :restoredUri IS NULL THEN lastModifiedTimestamp ELSE :timestamp END
+        WHERE bookId = :bookId AND isDeleted = 0 AND uriString IS :scannedUri
+          AND isAvailable = :scannedAvailable AND lastModifiedTimestamp = :scannedModified
+    """)
+    suspend fun repairAvailability(
+        bookId: String,
+        scannedUri: String?,
+        scannedAvailable: Boolean,
+        scannedModified: Long,
+        restoredUri: String?,
+        timestamp: Long,
+    ): Int
 
     @Query("UPDATE recent_files SET isAvailable = 0, uriString = NULL WHERE bookId = :id AND uriString = :uri AND isAvailable = 1 AND isDeleted = 0 AND sourceFolderUri IS NULL")
     suspend fun detachDownload(id: String, uri: String): Int
 
     @Query("UPDATE recent_files SET isAvailable = 1, uriString = :uri WHERE bookId = :id AND uriString IS NULL AND isAvailable = 0 AND isDeleted = 0 AND sourceFolderUri IS NULL")
     suspend fun restoreDownload(id: String, uri: String): Int
-
-    @Query("UPDATE recent_files SET isAvailable = 0 WHERE bookId = :bookId AND isAvailable = 1")
-    suspend fun markUnavailable(bookId: String): Int
 
     @Query("UPDATE recent_files SET isRecent = 0, lastModifiedTimestamp = :timestamp WHERE bookId IN (:bookIds)")
     suspend fun markAsNotRecent(bookIds: List<String>, timestamp: Long)

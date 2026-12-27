@@ -1,5 +1,6 @@
 package io.github.fpqc.doxa.data
 
+import android.net.Uri
 import androidx.room.Room
 import io.github.fpqc.doxa.shared.EpubAnnotationSerializer
 import io.github.fpqc.doxa.shared.EpubBookmark
@@ -34,6 +35,52 @@ class ReadingProgressDaoTest {
     @After
     fun tearDown() {
         db.close()
+    }
+
+    @Test
+    fun `reflow reconciliation remains stable across launches and restores missing files`() = runTest {
+        val files = kotlin.io.path.createTempDirectory("reflow-repair").toFile()
+        try {
+            val file = AndroidBookArtifactPaths.reflowFile(files, "book-1")
+            file.parentFile!!.mkdirs()
+            file.writeText("<p>Page one</p>")
+            val row = book().copy(
+                bookId = "book-1_reflow", type = FileType.HTML,
+                uriString = Uri.fromFile(file).toString(), lastPositionCfi = "/2/4:9"
+            )
+            books.insertOrUpdateFile(row)
+            repeat(2) {
+                AndroidBackupRestoreCoordinator.reconcileDatabase(db, files)
+                assertEquals(row, books.getFileByBookId(row.bookId))
+            }
+            check(file.delete())
+            AndroidBackupRestoreCoordinator.reconcileDatabase(db, files)
+            assertEquals(row.copy(isAvailable = false), books.getFileByBookId(row.bookId))
+
+            books.insertOrUpdateFile(row.copy(uriString = null, isAvailable = false))
+            file.writeText("<p>Page one</p>")
+            AndroidBackupRestoreCoordinator.reconcileDatabase(db, files)
+            val restored = checkNotNull(books.getFileByBookId(row.bookId))
+            assertEquals(row.copy(lastModifiedTimestamp = restored.lastModifiedTimestamp), restored)
+            AndroidBackupRestoreCoordinator.reconcileDatabase(db, files)
+            assertEquals(restored, books.getFileByBookId(row.bookId))
+        } finally {
+            files.deleteRecursively()
+        }
+    }
+
+    @Test
+    fun `a stale backup scan cannot disable or relink a replaced book`() = runTest {
+        books.insertOrUpdateFile(book())
+        val row = books.getBooksForRepair().single()
+        val replacement = book().copy(uriString = "content://provider/replacement")
+        books.insertOrUpdateFile(replacement)
+        for (uri in listOf(null, "file:///old/reflow.html")) {
+            assertEquals(0, books.repairAvailability(
+                row.bookId, row.uriString, row.isAvailable, row.lastModifiedTimestamp, uri, 4000L
+            ))
+        }
+        assertEquals(replacement, books.getFileByBookId(row.bookId))
     }
 
     @Test
