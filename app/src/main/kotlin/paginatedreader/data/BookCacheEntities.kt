@@ -29,7 +29,8 @@ import androidx.room.PrimaryKey
 // 48 rebuilds semantic lists whose relative sizes were cached as unresolved em values.
 // 49 drops cached leading inherited from siblings or scaled against the wrong font.
 // 50 adds text-decoration-line. 51 refreshes image initials, table widths and leading.
-const val LATEST_PROCESSING_VERSION = 51
+// 52 restores the authored vertical spacing of single-image paragraphs.
+const val LATEST_PROCESSING_VERSION = 52
 // 21 retains book-local font family names on measured pages.
 const val LATEST_PAGE_CACHE_VERSION = 21
 

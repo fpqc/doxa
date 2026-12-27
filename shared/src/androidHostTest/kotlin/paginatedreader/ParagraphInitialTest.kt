@@ -24,13 +24,19 @@ class ParagraphInitialTest {
         applyThemeToSvg = { it }, embedImagesInSvg = { it }
     )
 
-    private fun parse(body: String, map: HtmlSourceMap = HtmlSourceMap()): List<SemanticBlock> {
+    private fun parse(
+        body: String, map: HtmlSourceMap = HtmlSourceMap(), css: String = "img.cap { height: 1em }"
+    ): List<SemanticBlock> {
+        val defaults = CssParser.parse(
+            cssContent = UserAgentStylesheet.default, cssPath = null, baseFontSizeSp = 20f,
+            density = density.density, constraints = bounds, isDarkTheme = false
+        ).rules
         val rules = CssParser.parse(
-            cssContent = "img.cap { height: 1em }", cssPath = "book.css", baseFontSizeSp = 20f,
+            cssContent = css, cssPath = "book.css", baseFontSizeSp = 20f,
             density = density.density, constraints = bounds, isDarkTheme = false
         ).rules
         return htmlToSemanticBlocks(
-            html = "<body>$body</body>", cssRules = rules, textStyle = base, chapterAbsPath = "chapter.xhtml",
+            html = "<body>$body</body>", cssRules = defaults.merge(rules), textStyle = base, chapterAbsPath = "chapter.xhtml",
             extractionBasePath = "", density = density, fontFamilyMap = emptyMap(), constraints = bounds,
             imageDimensionsCache = mapOf("cap.png" to (180f to 120f), "i.png" to (26f to 18f)),
             resourceResolver = resources, sourceMap = map
@@ -62,6 +68,82 @@ class ParagraphInitialTest {
         assertEquals(text.blockIndex, line.blockIndex)
         assertEquals(text.cfi, line.cfi)
         assertEquals("Later.", assertIs<ParagraphBlock>(blocks.last()).content.text)
+    }
+
+    @Test
+    fun imageParagraphKeepsOnlyPublicationSpacingAndTheSameSourceObject() {
+        val map = HtmlSourceMap()
+        val blocks = styler.style(parse(
+            """<p class="chapter"><img id="banner" src="cap.png"></p><p>Opening line.</p>""",
+            map, css = ".chapter { margin-bottom: 2em; padding-bottom: .5em }"
+        ))
+        assertEquals(2, blocks.size)
+        val image = assertIs<ImageBlock>(blocks.first())
+        assertEquals("banner", image.elementId)
+        assertEquals(map.text.indexOf('\uFFFC'), map.objects[image.blockIndex])
+        assertEquals(0.dp, image.style.margin.top)
+        assertEquals(40.dp, image.style.margin.bottom)
+        assertEquals(10.dp, image.style.padding.bottom)
+        assertEquals("Opening line.", assertIs<ParagraphBlock>(blocks.last()).content.text)
+    }
+
+    @Test
+    fun blockImageMarginsCollapseOnceAndUnstyledArtGetsNoParagraphGap() {
+        fun image(html: String) = assertIs<ImageBlock>(styler.style(parse(html)).single()).style
+        val bare = image("""<p><img src="cap.png"></p>""")
+        assertEquals(BoxBorders(), bare.margin)
+        val banner = image("""<p style="margin: 2em 0"><img src="cap.png" style="display:block; margin: 1em 0 3em"></p>""")
+        assertEquals(40.dp, banner.margin.top)
+        assertEquals(60.dp, banner.margin.bottom)
+        val padded = image("""<p style="margin-bottom:2em; padding-bottom:1em"><img src="cap.png" style="display:block; margin-bottom:1em"></p>""")
+        assertEquals(60.dp, padded.margin.bottom)
+        assertEquals(20.dp, padded.padding.bottom)
+    }
+
+    @Test
+    fun linkedChapterImageUsesTheHeadingEmExactlyOnceInPageFill() = kotlinx.coroutines.test.runTest {
+        val css = """
+            body { font-size: 1em; line-height: 1.2em }
+            p { display: block; margin: 0; text-indent: 20pt }
+            .noindent { text-indent: 0 }
+            h1 { font-size: 1.55em; margin-top: 2em; margin-bottom: 1em; line-height: 1.2em }
+            h1.chapter-number { font-size: 1.75em; margin-top: 0%; margin-bottom: .5em; text-align: right }
+            img { display: inline }
+            .width { width: 80%; text-align: right }
+        """
+        val blocks = styler.style(parse(
+            """<h1 class="chapter-number"><a id="page-1"/><a href="toc.xhtml#one"><img class="width" src="cap.png"/></a></h1><p class="noindent">Opening.</p>""",
+            css = css
+        ))
+        val heading = assertIs<FlexContainerBlock>(blocks.first())
+        assertEquals(0.dp, heading.style.margin.top)
+        assertEquals(17.5.dp, heading.style.margin.bottom)
+        val image = assertIs<ImageBlock>(heading.children.single())
+        assertEquals(BoxBorders(), image.style.margin)
+
+        val provider = object : BlockMeasurementProvider {
+            override suspend fun measure(block: ContentBlock) = 100
+            override suspend fun split(block: ParagraphBlock, availableHeight: Int) = null
+            override suspend fun split(block: WrappingContentBlock, availableHeight: Int) = null
+            override suspend fun split(block: TableBlock, availableHeight: Int) = null
+            override suspend fun split(block: FlexContainerBlock, availableHeight: Int) = null
+            override suspend fun split(block: ChantScoreBlock, availableHeight: Int) = null
+        }
+        val page = paginateReaderBlocks(blocks, 235, provider, density).single()
+        assertEquals(0.dp, page.content.first().style.margin.bottom)
+        assertEquals(17.5.dp, page.content.last().style.margin.top)
+        assertEquals(235, page.content.sumOf { it.expectedHeight })
+    }
+
+    @Test
+    fun imageHeadingMarginRespectsTheWinningUnitOnEachEdge() {
+        fun heading(inline: String) = styler.style(parse(
+            """<h1 style="$inline"><img src="cap.png"/></h1>""",
+            css = "h1 { font-size: 2em; margin: .25em 0 .5em }"
+        )).single().style.margin
+        assertEquals(BoxBorders(top = 10.dp, bottom = 20.dp), heading(""))
+        assertEquals(BoxBorders(top = 10.dp, bottom = 10.dp), heading("margin-bottom: .5rem"))
+        assertEquals(BoxBorders(), heading("margin: 0"))
     }
 
     @Test

@@ -521,9 +521,13 @@ internal class SemanticHtmlParser(
         return mergeCssRuleBuckets(candidateBuckets)
     }
 
-    private fun getElementStyle(element: Element, inheritedCustomProperties: Map<String, String> = emptyMap()): CssStyle {
+    private fun getElementStyle(
+        element: Element,
+        inheritedCustomProperties: Map<String, String> = emptyMap(),
+        authoredOnly: Boolean = false
+    ): CssStyle {
         val baseStyle = rulesForElement(element).fold(CssStyle(customProperties = inheritedCustomProperties)) { acc, rule ->
-            acc.merge(rule.style)
+            if (authoredOnly && rule.isUserAgent) acc else acc.merge(rule.style)
         }
         var elementStyle = baseStyle
         val inlineStyleAttribute = element.attr("style")
@@ -732,7 +736,7 @@ internal class SemanticHtmlParser(
             "p" -> {
                 if (element.hasSemanticBlockDescendant()) {
                     val parts = parseContainer(element, elementStyle, inheritedLinkHref)
-                    markParagraphInitial(element, parts) ?: parts
+                    imageParagraphSpacing(element, elementStyle, parts) ?: markParagraphInitial(element, parts) ?: parts
                 } else {
                     textElementToSemanticParagraphs(element, elementStyle, inheritedLinkHref)
                 }
@@ -753,7 +757,21 @@ internal class SemanticHtmlParser(
 
                     if (hasOwnBoxStyles(headerStyle)) {
                         val children = parseContainer(element, headerStyle.withoutOwnBoxModel(), inheritedLinkHref)
-                        listOf(SemanticFlexContainer(children, headerStyle, elementId, cfi, blockIndex = nextBlockIndex++))
+                        // A linked chapter banner still lives in its heading's box. Replace
+                        // the base-font estimate here, before pagination collapses that box's
+                        // margin onto the next paragraph. The image owns no part of that gap.
+                        val boxStyle = if (children.singleOrNull() is SemanticImage &&
+                            headerStyle.fontSize.type == TextUnitType.Sp &&
+                            (headerStyle.marginTopEm != null || headerStyle.marginBottomEm != null)
+                        ) {
+                            val box = headerStyle.blockStyle
+                            val em = headerStyle.fontSize.value
+                            headerStyle.copy(blockStyle = box.copy(margin = box.margin.copy(
+                                top = headerStyle.marginTopEm?.let { (it * em).dp } ?: box.margin.top,
+                                bottom = headerStyle.marginBottomEm?.let { (it * em).dp } ?: box.margin.bottom
+                            )))
+                        } else headerStyle
+                        listOf(SemanticFlexContainer(children, boxStyle, elementId, cfi, blockIndex = nextBlockIndex++))
                     } else {
                         parseContainer(element, headerStyle, inheritedLinkHref)
                     }
@@ -1645,6 +1663,36 @@ internal class SemanticHtmlParser(
             isFromMathJax = false,
             blockIndex = nextBlockIndex++
         )
+    }
+
+    // A lone image replaces its paragraph in the flat stream. Retain the book's vertical
+    // spacing on that same block, without adding the default 1em text margins to full-page art.
+    private fun imageParagraphSpacing(
+        element: Element, style: CssStyle, parts: List<SemanticBlock>
+    ): List<SemanticBlock>? {
+        val image = parts.singleOrNull() as? SemanticImage ?: return null
+        if (element.childrenSize() != 1 || element.child(0).normalName() != "img" ||
+            style.display == "inline" || style.display == "contents"
+        ) return null
+        val box = image.style.blockStyle
+        if (box.float == "left" || box.float == "right" || box.position == "absolute" || box.position == "fixed") return null
+        val parent = getElementStyle(element, style.customProperties, authoredOnly = true).blockStyle
+        val margin = parent.margin
+        val padding = parent.padding
+        if (margin.top == 0.dp && margin.bottom == 0.dp && padding.top == 0.dp && padding.bottom == 0.dp) return null
+
+        // A block image's margins collapse with the wrapper unless separated by padding
+        // or a border. An inline image keeps its own spacing inside the paragraph.
+        fun edge(outer: Dp, inner: Dp, separated: Boolean): Dp =
+            if (box.display == "block" && !separated) maxOf(outer, inner) else outer + inner
+        val spaced = box.copy(
+            margin = box.margin.copy(
+                top = edge(margin.top, box.margin.top, padding.top > 0.dp || parent.borderTop != null),
+                bottom = edge(margin.bottom, box.margin.bottom, padding.bottom > 0.dp || parent.borderBottom != null)
+            ),
+            padding = box.padding.copy(top = box.padding.top + padding.top, bottom = box.padding.bottom + padding.bottom)
+        )
+        return listOf(image.copy(style = image.style.copy(blockStyle = spaced)))
     }
 
     /**

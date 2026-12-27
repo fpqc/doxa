@@ -678,6 +678,7 @@ object CssParser {
             }
             .fold(emptyMap<String, String>()) { acc, block -> acc + extractCustomProperties(block.body, acc) }
 
+        val isUserAgent = cssPath == null && cssContent == UserAgentStylesheet.default
         val allRules = mutableListOf<CssRule>()
         styleBlocks.forEach { block ->
             val selectorGroup = block.header.trim()
@@ -723,9 +724,10 @@ object CssParser {
                     if (style == CssStyle()) return
                     val rule = CssRule(
                         selector = CssSelector(sanitizedSelector, spec),
-                        style = style,
+                        style = if (isUserAgent) style.copy(marginTopEm = null, marginBottomEm = null) else style,
                         pseudoElement = parsedSelector.pseudoElement,
-                        sourceOrder = block.sourceOrder
+                        sourceOrder = block.sourceOrder,
+                        isUserAgent = isUserAgent
                     )
                     allRules += rule
                     when {
@@ -1477,6 +1479,11 @@ object CssParser {
         }
         val finalHorizontalAlign = if (marginLeftStr == "auto" && marginRightStr == "auto") "center" else null
 
+        fun emValue(raw: String?): Float? {
+            val length = raw?.trim()?.lowercase() ?: return null
+            if (!length.endsWith("em") || length.endsWith("rem")) return null
+            return length.dropLast(2).toFloatOrNull()?.takeIf { it.isFinite() }
+        }
         val margin = BoxBorders(
             top = marginTopStr?.let { parseCssSizeToDp(it, baseFontSizeSp, density, containerWidthPx) } ?: 0.dp,
             bottom = marginBottomStr?.let { parseCssSizeToDp(it, baseFontSizeSp, density, containerWidthPx) } ?: 0.dp,
@@ -1590,7 +1597,8 @@ object CssParser {
             spanStyle, clampedReaderParagraphStyle(paragraphStyle, padding, baseFontSizeSp, density), blockStyle, fontFamilies, display, fontSize, textTransform, boxSizing, content, hyphens, fontVariantNumeric, textEmphasis,
             wordSpacing, textDecorationStyle, textDecorationColor, textUnderlineOffset, whiteSpace, verticalAlign, customProperties,
             writingMode, textCombine, wordBreak,
-            cascadeDeclarations = cascadeDeclarations ?: emptyMap(), quotes = quotes
+            cascadeDeclarations = cascadeDeclarations ?: emptyMap(), quotes = quotes,
+            marginTopEm = emValue(marginTopStr), marginBottomEm = emValue(marginBottomStr)
         )
     }
 

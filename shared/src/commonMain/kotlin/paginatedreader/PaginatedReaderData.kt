@@ -479,7 +479,10 @@ data class CssStyle(
      * to cancel an earlier keyword, hence the null entries.
      */
     @Transient val cascadeDeclarations: Map<String, String?> = emptyMap(),
-    @Transient val quotes: CssQuotationPairs? = null
+    @Transient val quotes: CssQuotationPairs? = null,
+    // The element's computed font size isn't known until the DOM walk.
+    @Transient internal val marginTopEm: Float? = null,
+    @Transient internal val marginBottomEm: Float? = null
 ) {
     fun merge(other: CssStyle): CssStyle {
         return CssStyle(
@@ -506,6 +509,10 @@ data class CssStyle(
             textCombine = other.textCombine ?: this.textCombine,
             wordBreak = other.wordBreak ?: this.wordBreak,
             quotes = other.quotes ?: quotes,
+            marginTopEm = if ("margin" in other.cascadeDeclarations || "margin-top" in other.cascadeDeclarations)
+                other.marginTopEm else marginTopEm,
+            marginBottomEm = if ("margin" in other.cascadeDeclarations || "margin-bottom" in other.cascadeDeclarations)
+                other.marginBottomEm else marginBottomEm,
             cascadeDeclarations = when {
                 other.cascadeDeclarations.isEmpty() -> this.cascadeDeclarations
                 this.cascadeDeclarations.isEmpty() -> other.cascadeDeclarations
@@ -624,7 +631,8 @@ data class CssRule(
     @ProtoNumber(1) val selector: CssSelector,
     @ProtoNumber(2) val style: CssStyle,
     @ProtoNumber(3) val pseudoElement: String? = null,
-    @ProtoNumber(4) val sourceOrder: Int = 0
+    @ProtoNumber(4) val sourceOrder: Int = 0,
+    @Transient internal val isUserAgent: Boolean = false
 )
 
 @Serializable
