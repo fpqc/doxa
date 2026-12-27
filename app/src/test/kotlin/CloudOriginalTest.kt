@@ -27,6 +27,8 @@ class CloudOriginalTest {
         private val rows=mutableListOf<JsonObject>()
         var loseReceipt=false
         var writes=0
+        var contentReads=0
+        var recordReads=0
         override fun close() {}
         override fun request(command:Command,args:JsonObject,operation:String?,input:InputStream?,output:OutputStream?)=buildJsonObject {
             put("libraryId",state.binding.libraryId);put("revision",2*rows.size)
@@ -35,6 +37,8 @@ class CloudOriginalTest {
             when(command) {
                 Command.STAT -> Unit
                 Command.HASH,Command.READ -> {
+                    if (args["kind"]==JsonPrimitive("content")) contentReads++
+                    if (args["kind"]==JsonPrimitive("record")) recordReads++
                     val bytes=if("segmentDigest" in args) staged.getValue(args.getValue("segmentDigest").jsonPrimitive.content)
                         else if(args["kind"]==JsonPrimitive("record")) records.getValue(hash!!)
                         else objects.getValue(hash!!)
@@ -65,6 +69,66 @@ class CloudOriginalTest {
             }
         }
     }
+    @Test fun restartAfterRoomInstallFinishesOnlyTheVerifiedDownload() =
+        interruptedDownload()
+    @Test fun sameLengthLocalCorruptionKeepsDownloadPending() =
+        interruptedDownload(corrupt = true)
+    @Test fun anotherGenerationCannotConsumeThePendingDownload() =
+        interruptedDownload(stale = true)
+    @Test fun aChangedLiveRecordCannotConfirmACachedDownload() =
+        interruptedDownload(changedRecord = true)
+    @Test fun evenIdenticalExternalBytesAreNotAnInstalledDownload() =
+        interruptedDownload(external = true)
+
+    private fun interruptedDownload(corrupt:Boolean=false, stale:Boolean=false,
+                                    changedRecord:Boolean=false, external:Boolean=false) = runBlocking {
+        val context = RuntimeEnvironment.getApplication()
+        val db = Room.inMemoryDatabaseBuilder(context,AppDatabase::class.java).allowMainThreadQueries().build()
+        val store = RecentFilesRepository(context,db)
+        val scope = CoroutineScope(SupervisorJob()+Dispatchers.Default)
+        val name = UUID.randomUUID().toString()+".epub"
+        val file = if (external) File(context.cacheDir,name) else BookImporter(context).createBookFile(name)
+        try {
+            val peer = Peer(Mode.SFTP,true)
+            val bytes = "original".encodeToByteArray()
+            val hash = sha(bytes)
+            val key = BookGeneration(peer.state.binding.libraryId,hash,AnnotationIds.next())
+            val record = EntryRecord.create(key,bytes.size.toLong(),name,"EPUB",JsonObject(emptyMap()),1800000000000L)
+            peer.records[hash] = if (changedRecord) EntryRecord.create(key,record.length,name,"EPUB",
+                buildJsonObject { put("title","Changed") },1800000000000L).encoded() else record.encoded()
+            peer.objects[hash] = bytes
+            val ui = LibrarySftp(context,store,scope) {}
+            val pending = Pending(key.libraryId,hash,if (stale) AnnotationIds.next() else key.generationId,hash,Work.DOWNLOAD)
+            RemoteLibrarySetup(context,scope,peer).queue.enqueue(pending)
+            val installed = if (corrupt) "tampered".encodeToByteArray() else bytes
+            file.writeBytes(installed)
+            val row = RecentFileItem(hash,file.toUri().toString(),FileType.EPUB,name,1,fileSize=file.length())
+            check(hash in store.insertDownloads(listOf(row)))
+
+            // Simulate process death between the Room write and queue.finish.
+            val resumed = RemoteLibrarySetup(context,scope,peer)
+            assertEquals(listOf(pending), resumed.queue.snapshot())
+            val library = PrimaryLibrary(context,store,scope,ui,resumed) {}
+            library.display(Inventory(key.libraryId,0,mapOf(hash to record),emptyMap(),emptySet(),0,projected=true))
+            library.refresh()
+            withTimeout(10000) { scope.coroutineContext.job.children.toList().joinAll() }
+
+            val accepted = !corrupt && !stale && !changedRecord && !external
+            assertEquals(if (accepted) emptyList() else listOf(pending),
+                RemoteLibrarySetup(context,scope,peer).queue.snapshot())
+            assertEquals(accepted, hash in ui.catalog.value.downloadedIds())
+            if (accepted || changedRecord) assertEquals(1,peer.recordReads)
+            assertEquals(0,peer.contentReads)
+            assertEquals(0,peer.writes)
+            assertEquals(row.uriString,store.getFileByBookId(hash)?.uriString)
+            assertArrayEquals(installed,file.readBytes())
+        } finally {
+            scope.cancel()
+            db.close()
+            file.delete()
+        }
+    }
+
     @Test fun originalsAreOpaqueAcrossLocalAndProviderEdits()=runBlocking {
         val context=RuntimeEnvironment.getApplication()
         val db=Room.inMemoryDatabaseBuilder(context,AppDatabase::class.java).allowMainThreadQueries().build()

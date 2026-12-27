@@ -744,9 +744,29 @@ internal class PrimaryLibrary(
                     dirty(row.bookId)
                 } else {
                     val record=requireNotNull(book)
-                    check(record.scope.generationId==work.generationId)
                     val id=work.localId
+                    if (record.scope != BookGeneration(work.libraryId, work.bookHash, work.generationId) ||
+                        localId(record) != id || this.record(id) != record)
+                        throw SetupFailure("This download no longer matches the selected cloud book. Refresh the library and check the local copy.")
                     val row=requireNotNull(ui.catalog.value.books[id]?.row(id))
+                    // Room can commit the file before the queue acknowledgement survives a restart.
+                    // Check live generation evidence and hash the private copy before completing it.
+                    if (local?.isAvailable == true) {
+                        if (local.type != row.type || local.isOpdsStream() || local.getUri()?.scheme != "file" ||
+                            localCopy(local, record)?.managed == null)
+                            throw SetupFailure("A different local file occupies this download. File kept. Check the local copy before retrying.")
+                        provider.confirmRecord(record)
+                        refreshNow()
+                        val current = store.getFileByBookId(id)
+                        if (this.record(id) != record || localId(record) != id || current?.isAvailable != true ||
+                            current.uriString != local.uriString || current.sourceFolderUri != null || current.type != row.type)
+                            throw SetupFailure("The book changed during verification. Download kept. Refresh and select it again.")
+                        job.ensureActive()
+                        stamp(record)
+                        done=true
+                        if (requestedOpen.remove(id)) withContext(Dispatchers.Main) { open(current) }
+                        continue
+                    }
                     val file=BookImporter(context).createBookFile(UUID.randomUUID().toString()+"."+row.type.name.lowercase())
                     var installed=false
                     try {
