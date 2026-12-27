@@ -1,23 +1,31 @@
 package io.github.fpqc.doxa
 
+import android.content.res.Configuration
+import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxSize
-import androidx.compose.ui.Modifier
 import androidx.compose.material3.MaterialTheme
+import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.mutableStateListOf
+import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.toArgb
 import androidx.compose.ui.test.assertIsDisplayed
 import androidx.compose.ui.test.junit4.createComposeRule
+import androidx.compose.ui.test.onNodeWithContentDescription
 import androidx.compose.ui.test.onNodeWithTag
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
 import androidx.test.ext.junit.runners.AndroidJUnit4
+import androidx.test.platform.app.InstrumentationRegistry
 import io.github.fpqc.doxa.shared.HighlightColor
 import io.github.fpqc.doxa.shared.ReaderHighlightPalette
 import io.github.fpqc.doxa.shared.UserHighlight
+import io.github.fpqc.doxa.shared.ui.LocalSharedStringResolver
 import io.github.fpqc.doxa.shared.ui.SharedAndroidPdfHighlightStrings
 import io.github.fpqc.doxa.shared.ui.SharedAndroidPdfHighlightsList
+import io.github.fpqc.doxa.shared.ui.SharedAnnotationColorFilterSwatch
 import io.github.fpqc.doxa.shared.ui.SharedMobileEpubHighlights
+import java.util.Locale
 import org.junit.Rule
 import org.junit.Test
 import org.junit.runner.RunWith
@@ -32,6 +40,25 @@ import org.junit.runner.RunWith
 @RunWith(AndroidJUnit4::class)
 class SharedAnnotationFilterBarTest {
     @get:Rule val composeTestRule = createComposeRule()
+
+    @Test
+    fun swatchesUseHebrewLabelsAndKeepCustomArgbCodes() {
+        val app = InstrumentationRegistry.getInstrumentation().targetContext
+        val config = Configuration(app.resources.configuration).apply {
+            setLocale(Locale.forLanguageTag("he-IL"))
+        }
+        val resolver = androidSharedStringResolver(app.createConfigurationContext(config))
+        composeTestRule.setContent {
+            CompositionLocalProvider(LocalSharedStringResolver provides resolver) {
+                Row {
+                    SharedAnnotationColorFilterSwatch(HighlightColor.YELLOW.color.toArgb(), false, {})
+                    SharedAnnotationColorFilterSwatch(0x001A2B, false, {})
+                }
+            }
+        }
+        composeTestRule.onNodeWithContentDescription("צהוב").assertIsDisplayed()
+        composeTestRule.onNodeWithContentDescription("#FF001A2B").assertIsDisplayed()
+    }
 
     private fun epubHighlight(
         id: String,

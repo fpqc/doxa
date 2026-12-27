@@ -37,8 +37,9 @@ import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
-import io.github.fpqc.doxa.shared.CUSTOM_HIGHLIGHT_COLOR_ID_PREFIX
+import io.github.fpqc.doxa.shared.HighlightColor
 import io.github.fpqc.doxa.shared.epubHighlightColorTag
+import io.github.fpqc.doxa.shared.legacyEpubHighlightColorOrNull
 
 /**
  * Filter selection for a reader's annotation list (EPUB highlights and PDF annotations alike).
@@ -109,16 +110,26 @@ fun sharedAnnotationColorFilterOptions(annotationColorArgbs: List<Int>): List<In
         .map { it.key }
 }
 
-/** Human/TalkBack label for a colour key: the named colour, or `#RRGGBB` for a custom one. */
+/** Human/TalkBack label for a colour key: the named colour, or `#AARRGGBB` for a custom one. */
 @Composable
-private fun sharedAnnotationColorFilterLabel(colorKey: Int): String {
-    val colorId = epubHighlightColorTag(sharedAnnotationColorKeyArgb(colorKey))
-    val fallback = if (colorId.startsWith(CUSTOM_HIGHLIGHT_COLOR_ID_PREFIX)) {
-        "#${colorId.removePrefix(CUSTOM_HIGHLIGHT_COLOR_ID_PREFIX).uppercase()}"
-    } else {
-        colorId.replaceFirstChar { it.uppercase() }
+internal fun sharedHighlightColorLabel(argb: Int): String {
+    return when (legacyEpubHighlightColorOrNull(argb)) {
+        HighlightColor.YELLOW -> readerString("color_yellow", "Yellow")
+        HighlightColor.GREEN -> readerString("color_green", "Green")
+        HighlightColor.BLUE -> readerString("color_blue", "Blue")
+        HighlightColor.RED -> readerString("color_red", "Red")
+        HighlightColor.PURPLE -> readerString("color_purple", "Purple")
+        HighlightColor.ORANGE -> readerString("color_orange", "Orange")
+        HighlightColor.CYAN -> readerString("color_cyan", "Cyan")
+        HighlightColor.MAGENTA -> readerString("color_magenta", "Magenta")
+        HighlightColor.LIME -> readerString("color_lime", "Lime")
+        HighlightColor.PINK -> readerString("color_pink", "Pink")
+        HighlightColor.TEAL -> readerString("color_teal", "Teal")
+        HighlightColor.INDIGO -> readerString("color_indigo", "Indigo")
+        HighlightColor.BLACK -> readerString("color_black", "Black")
+        HighlightColor.WHITE -> readerString("color_white", "White")
+        null -> "#${argb.toUInt().toString(16).uppercase()}"
     }
-    return readerString("color_$colorId", fallback)
 }
 
 /**
@@ -214,7 +225,7 @@ fun SharedAnnotationColorFilterSwatch(
     modifier: Modifier = Modifier,
 ) {
     val swatch = Color(sharedAnnotationColorKeyArgb(colorKey))
-    val label = sharedAnnotationColorFilterLabel(colorKey)
+    val label = sharedHighlightColorLabel(sharedAnnotationColorKeyArgb(colorKey))
     Box(
         contentAlignment = Alignment.Center,
         modifier = modifier

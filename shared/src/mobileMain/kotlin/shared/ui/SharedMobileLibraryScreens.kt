@@ -1458,7 +1458,7 @@ fun SharedMobileHomeScreen(
                         } else {
                             readerString("recent_empty_desc", "Open books from the library and they will appear here.")
                         },
-                        actionLabel = readerString("select_file", "Select file"),
+                        actionLabel = readerString("empty_select_file", "Select a File"),
                         onAction = actions::importBooks,
                         secondaryActionLabel = if (model.isLibraryEmpty) readerString("sync_folder", "Sync folder") else null,
                         onSecondaryAction = actions::navigateToFolderSync,
@@ -1502,7 +1502,7 @@ fun SharedMobileHomeScreen(
                         horizontalArrangement = Arrangement.spacedBy(16.dp, Alignment.CenterHorizontally),
                         verticalAlignment = Alignment.CenterVertically
                     ) {
-                        Button(onClick = actions::importBooks) { Text(readerString("select_file", "Select file")) }
+                        Button(onClick = actions::importBooks) { Text(readerString("empty_select_file", "Select a File")) }
                         Button(onClick = actions::navigateToFolderSync) { Text(readerString("sync_folder", "Sync folder")) }
                     }
                 }
@@ -1833,7 +1833,7 @@ fun SharedMobileLibraryScreen(
             searchPlaceholder = readerString("search_placeholder", "Search books"),
             closeSearchDescription = readerString("content_desc_close_search", "Close search"),
             clearQueryDescription = readerString("content_desc_clear_query", "Clear search"),
-            addFile = readerString("select_file", "Add file"),
+            addFile = readerString("fab_add_file", "Add file"),
             newShelf = readerString("fab_new_shelf", "New shelf"),
         ),
         onSearchQueryChange = onSearchQueryChange,
@@ -1995,7 +1995,7 @@ fun SharedMobileLibraryScreen(
                     SharedMobileLibraryBooksState.EMPTY_LIBRARY -> SharedMobileEmptyLibrary(
                         title = readerString("library_empty_title", "Your library is empty"),
                         message = readerString("library_empty_desc", "Select a PDF, EPUB, comic, or document to start reading."),
-                        actionLabel = readerString("select_file", "Select file"),
+                        actionLabel = readerString("empty_select_file", "Select a File"),
                         onAction = onImportBooks,
                         modifier = Modifier.fillMaxSize(),
                     )

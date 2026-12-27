@@ -54,7 +54,6 @@ import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.text.font.FontStyle
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
-import io.github.fpqc.doxa.shared.CUSTOM_HIGHLIGHT_COLOR_ID_PREFIX
 import io.github.fpqc.doxa.shared.HighlightStyle
 import io.github.fpqc.doxa.shared.ReaderHighlightPalette
 import io.github.fpqc.doxa.shared.readerPaletteSwatchColor
@@ -208,14 +207,7 @@ fun SharedMobileEpubHighlightColorRow(
             // Swatches are pure colour, so they were unlabelled: TalkBack announced an unlabelled
             // button and tests had no stable handle to select one by.
             val colorId = sanitizedPalette.colorIdAt(slot)
-            val colorLabel = readerString(
-                "color_$colorId",
-                if (colorId.startsWith(CUSTOM_HIGHLIGHT_COLOR_ID_PREFIX)) {
-                    "#${colorId.removePrefix(CUSTOM_HIGHLIGHT_COLOR_ID_PREFIX).uppercase()}"
-                } else {
-                    colorId.replaceFirstChar { it.uppercase() }
-                }
-            )
+            val colorLabel = sharedHighlightColorLabel(slotArgb)
             Box(
                 contentAlignment = Alignment.Center,
                 modifier = Modifier

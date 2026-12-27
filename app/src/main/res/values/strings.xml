@@ -705,6 +705,7 @@
     <string name="error_sync_library_failed">Failed to sync library.</string>
     <string name="error_recent_item_not_found">Could not find recent item.</string>
     <string name="error_import_file_failed">Failed to import file.</string>
+    <!-- Re-selecting the original file preserves existing reading data. -->
     <string name="error_restore_missing_original">Could not restore this book. Select the original file in the same format and try again. Your reading data is still saved.</string>
     <string name="error_file_location_not_found">Could not find file location.</string>
     <string name="error_unsupported_file_type">This file type is not supported.</string>
@@ -758,6 +759,7 @@
     <string name="tts_toggle_page_sync">Toggle speech and page sync</string>
     <string name="tts_locate_chunk">Back to Read Aloud</string>
     <string name="tts_advanced">Advanced</string>
+    <!-- Experimental speech engine limit in characters per request. -->
     <string name="tts_paragraph_limit">Experimental. Sends up to 4,000 characters at a time to the speech engine.</string>
     <string name="voice_requires_network">Requires internet</string>
     <string name="voice_language_default">Language default</string>
@@ -766,6 +768,7 @@
     <string name="tts_controller_size">Read Aloud controller size</string>
     <string name="tts_size_small">Small</string>
     <string name="tts_size_large">Large</string>
+    <!-- The star marks a favorite. The language filter only changes the list. -->
     <string name="tts_voice_help">Tap a voice to read aloud with it. Play a sample to compare voices, or star a favorite. Filtering by language only changes this list.</string>
     <string name="tts_read_by_paragraph">Read and highlight by paragraph</string>
     <string name="tts_settings">Text-to-Speech Settings</string>
@@ -929,6 +932,7 @@
     <string name="epub_overview_timeout">Overview timeout</string>
     <string name="epub_timeout_ms">%1$d ms</string>
     <string name="epub_immediate">Immediate</string>
+    <!-- Delay before a center tap opens overview. It gives a second tap time to arrive. -->
     <string name="epub_timeout_help">After a center tap, wait this long for a second tap before opening overview. A longer delay makes double tapping easier.</string>
     <string name="epub_double_tap_off">Center taps open overview immediately. You can still pinch to zoom.</string>
     <string name="menu_tap_to_turn_pages">Tap to Turn Pages</string>
@@ -1053,14 +1057,19 @@
     <string name="auto_scroll_help_input_mode_title">Slider / Step buttons</string>
     <string name="auto_scroll_help_musician_title">Musician mode</string>
     <string name="auto_scroll_help_expand_desc">Folds the panel into a compact pill, or opens the full controls.</string>
+    <!-- Explains the play button and the spinner between chapters. -->
     <string name="auto_scroll_help_play_desc">Starts or pauses automatic scrolling. The spinner means a short automatic pause after a chapter change.</string>
+    <!-- Speed can apply to one book or the whole library. -->
     <string name="auto_scroll_help_speed_scope_desc">Global applies to every book. Local is saved for this book only. The check mark shows the active choice.</string>
+    <!-- Minimum and maximum speeds bound both the slider and the step buttons. -->
     <string name="auto_scroll_help_min_max_desc">Sets the slowest and fastest speeds available to the slider and step buttons.</string>
     <string name="auto_scroll_help_input_mode_desc">Switches between dragging a speed slider and tapping − and +.</string>
     <string name="auto_scroll_help_speed_step_desc">Changes the speed by 0.1× per tap.</string>
     <string name="auto_scroll_help_scroll_top_desc">Jumps to the top of the current chapter.</string>
+    <!-- Hold gestures target the beginning or end of a chapter. -->
     <string name="auto_scroll_help_musician_desc">Turns the page into large tap zones. Hold the left side for chapter start, the right side for chapter end.</string>
     <string name="auto_scroll_help_close_desc">Stops auto-scroll and hides these controls.</string>
+    <!-- Explains whether automatic scrolling crosses chapter boundaries. -->
     <string name="auto_scroll_help_auto_advance_desc">When on, auto-scroll continues into the next chapter at the chapter end. When off, it stops at the end of the current chapter.</string>
     <!-- Musician Mode locks the reading position to allow hands-free page-reading while playing an instrument. -->
     <string name="content_desc_disable_musician_mode">Disable Musician Mode</string>
@@ -1166,6 +1175,7 @@
     <string name="replacement_text">Text</string>
     <string name="replacement_local">Local rules</string>
     <string name="replacement_global">Global rules</string>
+    <!-- Global text rules apply to all titles. Local rules apply to one title. -->
     <string name="replacement_global_warning">Changes here affect every book. Use local rules for names or wording specific to one title.</string>
     <string name="replacement_warn">Warn before saving global rules</string>
     <string name="replacement_dont_warn">Don\'t warn me again</string>
@@ -1187,6 +1197,7 @@
     <string name="style_theme_copy">Copy</string>
     <string name="style_once">Copy once. Changes to the original will not affect the copies.</string>
     <string name="style_sample">The last light of the day fell across the water.</string>
+    <!-- %1$s lists style fields, for example "font size". A global setting can hide the copied value. -->
     <string name="style_masked">Global overrides still take priority for %1$s. Only the book’s own style is copied.</string>
     <string name="style_summary">Eligible: %1$d · With local changes: %2$d · Will update: %3$d</string>
     <string name="style_skip">Skip books with local changes</string>
@@ -1202,6 +1213,7 @@
     <string name="style_clear">Clear</string>
     <string name="style_clear_tab">Clear this tab</string>
     <string name="style_manage">Manage overrides (%1$d)</string>
+    <!-- Describes activating or clearing an override for each style field. -->
     <string name="style_scope_help">Changes here override individual settings in every book. Select a field to use its current value everywhere. Clear it to reveal each book’s own setting.</string>
     <string name="theme_local">Local Theme</string>
     <string name="theme_global">Global Theme</string>
@@ -1412,6 +1424,7 @@
     <string name="settings_hub_detail_tts_summary">Words and phrases replaced only during speech playback</string>
     <!-- Stated on the EPUB &amp; Text page: changes made inside the reader stay per book. -->
     <string name="settings_hub_epub_reader_note_title">Per-book overrides</string>
+    <!-- Indicates which book receives changes made inside the reader. -->
     <string name="settings_hub_epub_reader_note_summary">Font, theme, and layout changes made inside the reader apply to that book only.</string>
     <string name="settings_hub_cloud_sync_pro_required">A Pro account is required for cloud sync.</string>
     <string name="settings_hub_cloud_sync_ready">Sync library metadata across signed-in devices.</string>
@@ -1443,6 +1456,7 @@
     <string name="settings_hub_cloud_sync_title">Cloud library sync</string>
     <string name="settings_hub_custom_fonts_summary">Import, manage, and reuse reading fonts</string>
     <string name="settings_hub_custom_fonts_title">Custom fonts</string>
+    <!-- Destructive action. Include both the loss of credits and the lack of refunds. -->
     <string name="settings_hub_delete_account_summary">Permanently delete your account and cloud data. Purchases are not refunded and credits are lost.</string>
     <string name="settings_hub_delete_account_title">Delete account</string>
     <string name="settings_hub_devices_summary">Inspect registered devices for this account</string>
@@ -1454,6 +1468,7 @@
     <string name="settings_hub_reading_themes">Reading themes</string>
     <string name="settings_hub_reading_themes_summary">Paper, colors and texture strength</string>
     <string name="settings_hub_reader_screen">Brightness and Keep Screen On</string>
+    <!-- Brightness and sleep settings while reading. -->
     <string name="settings_hub_reader_screen_summary">Use system brightness or adjust it for reading, and keep the screen on</string>
     <string name="settings_hub_reader_mode">Reading mode</string>
     <string name="settings_hub_reader_mode_summary">Paginated left to right, right to left or vertical scrolling</string>
@@ -1507,6 +1522,7 @@
     <string name="settings_hub_pdf_filenames_title">Use PDF filenames</string>
     <string name="settings_hub_pdf_tools_summary">Auto-scroll, OCR, annotations, and PDF-only tools stay inside the PDF reader.</string>
     <string name="settings_hub_pdf_tools_title">PDF reader tools</string>
+    <!-- Defaults for new books can be changed inside each book. -->
     <string name="settings_hub_per_book_summary">Defaults apply to new books. Changes made inside the reader still win for that book.</string>
     <string name="settings_hub_per_book_title">Per-book overrides</string>
     <string name="settings_hub_reader_toolbar_summary">Arrange the top bar, bottom bar and quick settings shade</string>
@@ -1820,6 +1836,7 @@
     <string name="desc_external_link_warning">You are about to navigate to:\n%1$s</string>
     <string name="action_visit">Visit</string>
     <string name="title_save_to_device">Save to Device</string>
+    <!-- The exported edited copy can include notes and inserted pages. The original file stays unchanged. -->
     <string name="pdf_copy_description">Doxa keeps your edits separately. Choose the edited copy to include annotations and inserted pages. The original stays unchanged.</string>
     <string name="pdf_edited_copy">Edited copy</string>
     <string name="pdf_wait_for_annotations">Annotations are still loading. Try again in a moment.</string>
@@ -2051,6 +2068,7 @@
     <string name="dialog_out_of_credits_desc">You don\'t have enough balance. Get Doxa Pro for 10 free Summaries per day, or top up your wallet to use Summaries, Cloud TTS and Story Recap.</string>
     <string name="snackbar_rate_limited_retry">Slowing down to protect the service — retrying in %1$s…</string>
     <string name="dialog_daily_spend_limit_title">Daily spending cap reached</string>
+    <!-- %1$s is a formatted balance and %2$s the remaining time. Example: Balance: $2.50. Resets in 4 hours. -->
     <string name="dialog_daily_spend_limit_desc">This safety cap protects your wallet from runaway or fraudulent spend. Balance: %1$s. Resets in %2$s.</string>
     <string name="tts_notice_rate_limited">Slowing down — retrying in %1$s…</string>
     <string name="tts_notice_spend_limit">Daily cap reached — resets in %1$s</string>
@@ -2217,12 +2235,15 @@
     <string name="feedback_error_send">Failed to send: %1$s</string>
     <!-- OPDS = Open Publication Distribution System; keep the acronym as-is. %1$s = error detail. Example: "Failed to load feed: Unauthorized". -->
     <string name="opds_error_standard_ebooks">Standard Ebooks requires Patrons Circle access. Add https://standardebooks.org/feeds/opds as a custom catalog with your member email as the username and a blank password.</string>
+    <!-- Failure to read saved catalogs locally. Unlocking may help if the encryption key is present. -->
     <string name="opds_catalog_locked">Doxa could not read your saved OPDS catalogs. Unlock this device and retry. Damaged data or a missing device key can prevent access.</string>
+    <!-- Failure to store a catalog locally. Suggest checking free space and unlocking the device. -->
     <string name="opds_catalog_save_failed">Could not save the OPDS catalog. Check device storage and unlock the device, then retry.</string>
     <string name="opds_stream_access">Check your saved OPDS catalog.</string>
     <string name="opds_network_retry">Check the catalog address and connection, then retry.</string>
     <string name="opds_error_credentials">Sign-in required. Check the username and password in your catalog settings.</string>
     <string name="opds_error_forbidden">Access denied. Check that your account has permission to read this catalog.</string>
+    <!-- %1$d is an HTTP status code. Example: The catalog returned HTTP 404. -->
     <string name="opds_error_http">The catalog returned HTTP %1$d. Check the catalog address or try again later.</string>
     <string name="opds_error_load_feed">Failed to load feed: %1$s</string>
     <string name="opds_error_empty_response">Empty body</string>
@@ -2285,6 +2306,7 @@
     <string name="content_desc_delete_provider_key">Delete %1$s key</string>
     <string name="label_model">Model</string>
     <string name="ai_settings_no_model_selected">No model selected</string>
+    <!-- Fish is the service name. Keep the host fish.audio unchanged. -->
     <string name="ai_settings_no_fish_voices">No Fish voices found. Save a Fish API key and create voices at fish.audio.</string>
     <string name="options_show_ai_in_reader">Show AI in reader</string>
     <string name="options_hide_ai_in_reader">Hide AI in reader</string>
@@ -3056,6 +3078,7 @@
     <string name="startup_behavior_open_last">Reopen the last book</string>
     <string name="startup_behavior_open_last_desc">The book you were reading opens automatically when the app starts</string>
     <string name="startup_behavior_home">Start at your library</string>
+    <!-- Setting for the first screen shown at startup. -->
     <string name="startup_behavior_home_desc">The app always opens on your library so you can pick what to read</string>
 
     <!-- Listen while reading: the in-reader transport and its read-aloud conflict. Titles are
@@ -3159,11 +3182,166 @@
     <string name="loading_comic">Loading comic…</string>
     <string name="error_loading_comic">Could not load comic</string>
     <string name="comic_viewer">Comic reader</string>
+    <!-- A network voice failed to connect. Suggest a voice that works offline. -->
     <string name="tts_engine_network_error">The voice could not connect. Check your network or choose an offline voice.</string>
+    <!-- Direct the user to Android speech settings to install the missing voice. -->
     <string name="tts_engine_missing_voice">This voice is not installed. Download it in Android text-to-speech settings or choose another voice.</string>
+    <!-- Check audio playback and routing when the speech engine cannot produce sound. -->
     <string name="tts_engine_output_error">The speech engine could not play audio. Check the audio output and try again.</string>
     <string name="tts_engine_invalid_request">The speech engine rejected this passage. Try another voice or shorter passages.</string>
     <string name="tts_engine_failed">The speech engine failed (code %1$d). Try again or select another voice.</string>
 
     <string name="language_hebrew">עברית (Hebrew)</string>
+
+    <!-- Begins the iOS sign-in consent sentence before the policy links. -->
+    <string name="account_drawer_by_signing_in">By signing in with Apple,</string>
+    <string name="account_sign_in">Sign in with Apple</string>
+    <string name="action_delete_account">Delete account</string>
+    <!-- Button that places an editable text box on a PDF page. -->
+    <string name="action_insert_text_box">Insert</string>
+    <string name="action_share_original_file">Share original file</string>
+    <!-- Short status after saving the provider API key. -->
+    <string name="ai_settings_key_saved">key saved.</string>
+    <string name="ai_settings_title_no_cloud_tts">AI settings</string>
+    <!-- Voice picker below the model selector. A model chooses the engine. -->
+    <string name="ai_settings_voices_desc">Pick the voice used for read aloud. The model above decides which engine speaks.</string>
+    <string name="ai_settings_voices_title">Read aloud voice</string>
+    <!-- Applies to interface controls, including reader controls. Book text keeps its own font. -->
+    <string name="app_font_desc">Applies to app navigation, settings, lists, dialogs, and reader chrome.</string>
+    <string name="app_font_imported_fonts">Imported fonts</string>
+    <string name="app_font_monospace">Monospace</string>
+    <string name="app_font_monospace_desc">Fixed-width text</string>
+    <string name="app_font_no_imported_fonts">Import a font to use it for app text.</string>
+    <string name="app_font_sans">Sans</string>
+    <string name="app_font_sans_desc">Clean interface-style letterforms</string>
+    <string name="app_font_serif">Serif</string>
+    <string name="app_font_serif_desc">Classic reading-style letterforms</string>
+    <string name="app_font_system">System</string>
+    <string name="app_font_system_desc">Use the platform default</string>
+    <string name="app_font_title">App text font</string>
+    <string name="banner_book_cache_cleared">Book cache cleared</string>
+    <string name="content_desc_select">Select</string>
+    <string name="desktop_create_shelf_for_books">Create a shelf and the chosen books will be added to it.</string>
+    <!-- %1$s is the tag name. Example: Delete tag "Essays"? Only the tag is removed. -->
+    <string name="desktop_delete_tag_desc">Delete tag \"%1$s\"? It will be removed from every book.</string>
+    <string name="desktop_hide_reader_navigation">Hide reader navigation</string>
+    <!-- Scroll to the passage currently being read aloud. -->
+    <string name="desktop_locate_current_tts">Locate current reading</string>
+    <string name="desktop_manage_books">Manage books</string>
+    <!-- %1$s is a shelf name. Example: Manage History. -->
+    <string name="desktop_manage_shelf_books_title">Manage %1$s</string>
+    <!-- %1$s is the backend, %2$s the error. Example: WebView2 could not start: Runtime unavailable. -->
+    <string name="desktop_native_webview_start_error">%1$s could not start: %2$s</string>
+    <string name="desktop_no_books_match">No books match.</string>
+    <string name="desktop_opds_selected">Selected</string>
+    <string name="desktop_pdf_theme">PDF theme</string>
+    <string name="desktop_select_shelves_to_add">Choose one or more shelves.</string>
+    <!-- %1$d counts selected books. Example: 3 selected. -->
+    <string name="desktop_shelf_selected_book_count">%1$d selected</string>
+    <string name="desktop_show_all_search_matches">Show all search matches</string>
+    <string name="desktop_show_current_match_only">Show current match only</string>
+    <string name="desktop_show_reader_navigation">Show reader navigation</string>
+    <!-- %1$d is the current chunk and %2$d the total. Example: Part 2/5. -->
+    <string name="desktop_tts_chunk_count">Part %1$d/%2$d</string>
+    <string name="desktop_webview_unsupported">Embedded webview is unavailable on this desktop platform.</string>
+    <string name="dialog_delete_account">Delete account?</string>
+    <!-- First iOS confirmation. Preserve the purchase restoration instructions and the warning about lost credits. -->
+    <string name="dialog_delete_account_desc">This permanently deletes your Doxa account, cloud books, shelves, fonts, and devices. Remaining credits are lost. App Store purchases are not refunded (refunds are handled by Apple). If you sign in again with the same Apple ID you can restore Pro with Restore Purchases. This cannot be undone.</string>
+    <string name="dialog_delete_account_final">Delete your account?</string>
+    <!-- Final confirmation before signing in again with Apple. -->
+    <string name="dialog_delete_account_final_desc">You will be asked to sign in with Apple again to confirm. Are you sure you want to delete your account?</string>
+    <string name="dialog_delete_shelves_title">Delete shelves?</string>
+    <!-- %1$s is a folder name, e.g. "Essays". Copies already managed by the reader remain. -->
+    <string name="dialog_disable_folder_local_sync_ios_desc">Reader will stop refreshing \"%1$s\". Existing managed copies remain available for reading.</string>
+    <string name="drawer_standard_version">Standard version</string>
+    <string name="feedback_title">Feedback</string>
+    <!-- %1$d is the file count. Example: 1 file. -->
+    <string name="file_count_one">%1$d file</string>
+    <!-- %1$d is the file count. Example: 3 files. -->
+    <string name="file_count_other">%1$d files</string>
+    <string name="font_variable_weight">Variable weight</string>
+    <string name="highlight_style">Style</string>
+    <string name="ios_reader_subtitle">iOS reader</string>
+    <!-- %1$s is the delete prompt and %2$s the warning. Example: Delete 3 books? This action cannot be undone. -->
+    <string name="library_delete_body_with_count">%1$s %2$s</string>
+    <string name="library_delete_not_undoable">This action cannot be undone.</string>
+    <string name="library_empty_title">Your library is empty</string>
+    <string name="listen_chapters_loading">Loading chapters...</string>
+    <string name="listen_no_readable_text">This book contains no readable text</string>
+    <string name="msg_book_not_paginated">Book is not paginated yet.</string>
+    <string name="opds_download_location">Download location</string>
+    <string name="opds_download_location_app_storage">App storage</string>
+    <string name="opds_download_location_app_storage_desc">Saved inside the app\'s library storage</string>
+    <string name="opds_download_location_local_folder">Local folder</string>
+    <string name="opds_download_location_local_folder_desc">Local folder</string>
+    <!-- The folder must be added in the Library screen before choosing it here. -->
+    <string name="opds_download_location_no_folder_hint">Add a local folder in Library to save downloads there.</string>
+    <string name="pdf_clear_page_annotations">Clear page annotations</string>
+    <string name="pdf_clear_page_annotations_confirm">Delete all annotations on this page?</string>
+    <!-- %1$d is the page number. Example: Page 7. -->
+    <string name="pdf_page_label">Page %1$d</string>
+    <string name="pdf_pan_mode">Pan</string>
+    <string name="pdf_show_top_tab_strip">Show top tab strip</string>
+    <string name="pdf_stylus_only_mode">Stylus-only mode</string>
+    <string name="pdf_text_select_mode">Select text</string>
+    <string name="reader_chapter">Chapter</string>
+    <string name="reader_fonts">Reader fonts</string>
+    <string name="recent_empty_desc">Open books from the library and they will appear here.</string>
+    <string name="recent_empty_title">No recent files</string>
+    <string name="search_results_count_one">1 result</string>
+    <!-- %1$d is the number of search results. Example: 5 results. -->
+    <string name="search_results_count_other">%1$d results</string>
+    <!-- %1$d counts selected items. Example: 2 selected. -->
+    <string name="selected_count">%1$d selected</string>
+    <string name="settings_folder_sync_bind_folder">Choose local folder</string>
+    <string name="settings_folder_sync_cloud_only">Keep in cloud</string>
+    <string name="settings_folder_sync_conflicts">Needs your decision</string>
+    <string name="settings_folder_sync_device_only">Device only</string>
+    <string name="settings_folder_sync_download_all">Download all</string>
+    <!-- Empty list of cloud folders. The user must add a local folder first. -->
+    <string name="settings_folder_sync_empty">No cloud folders yet. Add a local folder, then choose it here to sync.</string>
+    <!-- %1$d counts files. Example: 3 files. -->
+    <string name="settings_folder_sync_files">%1$d files</string>
+    <!-- %1$d is the file count sent from another device. Example: Another device shared 3 files. -->
+    <string name="settings_folder_sync_incoming_desc">Another device shared %1$d file(s). Choose how this device keeps it.</string>
+    <!-- %1$s is the folder name. Example: Sync "History" to this device? -->
+    <string name="settings_folder_sync_incoming_title">Sync \"%1$s\" to this device?</string>
+    <string name="settings_folder_sync_keep_local">Keep mine</string>
+    <string name="settings_folder_sync_keep_remote">Keep cloud</string>
+    <string name="settings_folder_sync_manage">Manage</string>
+    <!-- Distinguish removal on this device from deletion on every device using iCloud. -->
+    <string name="settings_folder_sync_manage_desc">Remove this folder from this device, or delete it from iCloud for all devices.</string>
+    <!-- iOS folder sync requires Pro. Local files stay on this device. -->
+    <string name="settings_folder_sync_pro_required">Folder sync requires Pro. Local folders stay on this device until Pro is active.</string>
+    <string name="settings_folder_sync_remove_device">Remove from this device</string>
+    <string name="settings_folder_sync_scanning">Scanning…</string>
+    <!-- %1$d is the selected count and %2$d the total. Example: 3 of 7 folders selected. -->
+    <string name="settings_folder_sync_selected_count">%1$d of %2$d folders selected</string>
+    <!-- Appears when cloud sync is off. The next step enables folder selection. -->
+    <string name="settings_folder_sync_sync_off">Turn on cloud sync to choose which folders sync across devices.</string>
+    <string name="settings_folder_sync_syncing">Syncing…</string>
+    <string name="settings_folder_sync_title">Folder sync</string>
+    <string name="source_local_folder">· Local folder</string>
+    <string name="text_annotation_dock_title">Text box</string>
+    <string name="tts_cloud_pause_reading">Pause cloud reading</string>
+    <string name="tts_cloud_resume_reading">Resume cloud reading</string>
+    <string name="tts_device_voice">Device voice</string>
+    <string name="tts_voice_quality_enhanced">Enhanced</string>
+    <string name="tts_voice_quality_premium">Premium</string>
+    <string name="tts_voice_quality_standard">Standard</string>
+    <string name="unknown_author">Unknown author</string>
+    <string name="visual_options_pdf_right_to_left">Use right-to-left page order and edge navigation.</string>
+    <!-- Controls PDF page order in paginated mode only. -->
+    <string name="visual_options_right_to_left_pagination_desc">Uses right-to-left page order when PDF pagination mode is active.</string>
+    <string name="color_yellow">Yellow</string>
+    <string name="color_purple">Purple</string>
+    <string name="color_orange">Orange</string>
+    <string name="color_cyan">Cyan</string>
+    <string name="color_magenta">Magenta</string>
+    <string name="color_lime">Lime</string>
+    <string name="color_pink">Pink</string>
+    <string name="color_teal">Teal</string>
+    <string name="color_indigo">Indigo</string>
+    <string name="color_black">Black</string>
+    <string name="color_white">White</string>
 </resources>
