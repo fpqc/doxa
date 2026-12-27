@@ -1472,6 +1472,16 @@ internal fun AnnotatedString.withReaderLinkDisplayStyle(
 internal fun AnnotatedString.withParagraphTextAlignStart(): AnnotatedString {
     return withStackedPaginationTextStartAlignment()
 }
+// Put paragraph-wide colour in the first glyph pass. Painting it over
+// the reader colour a second time makes antialiased edges brighter and thicker.
+// Keep the character overlay for accents inside the run (including combining marks).
+internal fun AnnotatedString.readerInkStyle(base: TextStyle): TextStyle {
+    val ink = spanStyles.lastOrNull {
+        it.start == 0 && it.end == length && it.item.color.isSpecified
+    }?.item?.color ?: return base
+    return if (ink == base.color) base else base.copy(color = ink)
+}
+
 @Composable
 internal fun LinkAwareText(
     text: AnnotatedString,
@@ -1512,16 +1522,15 @@ internal fun LinkAwareText(
     val shapingDisplayText = remember(displayText) {
         displayText.withoutForegroundColorSpans()
     }
-    val paintOnlyColorOverlayText = remember(displayText, style.color) {
-        displayText.paintOnlyColorOverlayText(
-            baseColor = style.color.takeIf { it.isSpecified } ?: Color.Unspecified
-        )
+    val inkStyle = remember(displayText, style) { displayText.readerInkStyle(style) }
+    val paintOnlyColorOverlayText = remember(displayText, inkStyle.color) {
+        displayText.paintOnlyColorOverlayText(baseColor = inkStyle.color)
     }
 
     Box(modifier = modifier) {
         Text(
             text = shapingDisplayText,
-            style = style,
+            style = inkStyle,
             modifier = Modifier.fillMaxWidth()
             .pointerInput(displayText, viewConfiguration.touchSlop) {
                 awaitEachGesture {
@@ -1802,10 +1811,9 @@ internal fun WrappingContentLayout(
     val shapingDisplayFullText = remember(displayFullText) {
         displayFullText.withoutForegroundColorSpans()
     }
-    val paintOnlyColorOverlayText = remember(displayFullText, textStyle.color) {
-        displayFullText.paintOnlyColorOverlayText(
-            baseColor = textStyle.color.takeIf { it.isSpecified } ?: Color.Unspecified
-        )
+    val inkStyle = remember(displayFullText, textStyle) { displayFullText.readerInkStyle(textStyle) }
+    val paintOnlyColorOverlayText = remember(displayFullText, inkStyle.color) {
+        displayFullText.paintOnlyColorOverlayText(baseColor = inkStyle.color)
     }
     val (paragraphStartOffsets, paragraphEndOffsetMap) = remember(block.paragraphsToWrap) {
         val starts = mutableSetOf<Int>()
@@ -1982,8 +1990,8 @@ internal fun WrappingContentLayout(
 
             val styleForMeasure =
                 remainingText.spanStyles.firstOrNull { it.item.fontFamily != null }?.item?.fontFamily?.let {
-                    textStyle.copy(fontFamily = it)
-                } ?: textStyle
+                    inkStyle.copy(fontFamily = it)
+                } ?: inkStyle
 
             val layoutResult = textMeasurer.measure(
                 remainingText, style = styleForMeasure, constraints = lineConstraints

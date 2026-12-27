@@ -2820,13 +2820,14 @@ internal fun TextWithEmphasis(
     // spans, which can color an attached mark without recoloring its base.
     val shapingDisplayText = remember(displayText) { displayText.withoutForegroundColorSpans() }
     val hasLinks = remember(displayText) { displayText.hasReaderLinks() }
-    val paintOnlyColorOverlayText = remember(displayText, style.color) {
-        displayText.paintOnlyColorOverlayText(baseColor = style.color.takeIf { it.isSpecified } ?: Color.Unspecified)
+    val inkStyle = remember(displayText, style) { displayText.readerInkStyle(style) }
+    val paintOnlyColorOverlayText = remember(displayText, inkStyle.color) {
+        displayText.paintOnlyColorOverlayText(baseColor = inkStyle.color)
     }
 
     // The overview owns taps. Plain previews need no selection, drawing or pointer modifiers.
     if (plainPreview && !cutoffDiagnosticsEnabled && paintOnlyColorOverlayText.isEmpty()) {
-        Box(modifier) { Text(shapingDisplayText, Modifier.fillMaxWidth(), style = style) }
+        Box(modifier) { Text(shapingDisplayText, Modifier.fillMaxWidth(), style = inkStyle) }
         return
     }
 
@@ -3295,7 +3296,7 @@ internal fun TextWithEmphasis(
         if (layout != null && block.cfi != null) onRegisterLayout?.invoke(layout, it)
     }
     Box(modifier = modifier) {
-        Text(text = shapingDisplayText, style = style, modifier = Modifier
+        Text(text = shapingDisplayText, style = inkStyle, modifier = Modifier
         .fillMaxWidth()
         .then(registration)
         .then(customDrawer)
