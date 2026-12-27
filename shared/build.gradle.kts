@@ -44,7 +44,7 @@ kotlin {
         (this as ExtensionAware).extensions.configure<KotlinMultiplatformAndroidLibraryTarget>("android") {
             namespace = "io.github.fpqc.doxa.shared"
             compileSdk {
-                version = release(36)
+                version = release(37) { minorApiLevel = 0 }
             }
             minSdk {
                 version = release(26)
