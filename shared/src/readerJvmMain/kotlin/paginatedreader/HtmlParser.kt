@@ -27,7 +27,7 @@ import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.Constraints
-import androidx.compose.ui.unit.TextUnit
+import androidx.compose.ui.unit.em
 import androidx.compose.ui.unit.Density
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
@@ -287,10 +287,6 @@ internal class SemanticHtmlParser(
 
     internal fun emit(document: org.jsoup.nodes.Document): List<SemanticBlock> {
         val body = document.body()
-        // Every block records the `line-height` it ultimately inherits, so the reader
-        // can keep it after the font size moves — the base style's own leading is only
-        // Episteme's fallback for a book that declares none, not the book's.
-        inheritedLineHeight = textStyle.lineHeight
         return parseContainer(
             body,
             getElementStyle(body).withRootQuotes { getElementStyle(document.child(0)) }
@@ -299,22 +295,10 @@ internal class SemanticHtmlParser(
         )
     }
 
-    /**
-     * The `line-height` a block inherits when its own rules declare none: the style the
-     * chapter is parsed with, overlaid by what an ancestor declared, which is plain CSS
-     * inheritance.
-     */
-    private var inheritedLineHeight: TextUnit = TextUnit.Unspecified
-
-    /** [style] stamped with the publication's leading; see [CssStyle.withPublicationLineHeight]. */
-    private fun lineHeightAnnotated(style: CssStyle): CssStyle {
-        val annotated = style.withPublicationLineHeight(
-            inheritedLineHeight = inheritedLineHeight,
-            fontSize = textStyle.fontSize
-        )
-        style.paragraphStyle.lineHeight.takeIf { it.isSpecified }?.let { inheritedLineHeight = it }
-        return annotated
-    }
+    // The cascade already carries ancestor declarations. An unstyled block
+    // uses the reader's leading, never the leading of the previous sibling.
+    private fun lineHeightAnnotated(style: CssStyle): CssStyle =
+        style.withPublicationLineHeight(textStyle.lineHeight, textStyle.fontSize)
 
     /**
      * Computes a structural CFI-style path from this element up to (excluding) the body element.
@@ -665,11 +649,23 @@ internal class SemanticHtmlParser(
     }
 
     private fun CssStyle.resolveFontSizeAgainst(parent: CssStyle): CssStyle {
-        if (!fontSize.isSpecified) return copy(fontSize = parent.fontSize)
-        if (fontSize.type != TextUnitType.Em) return this
-        val parentSize = parent.fontSize.takeIf { it.isSpecified && it.type != TextUnitType.Em }
-            ?: textStyle.fontSize
-        return copy(fontSize = (parentSize.value * fontSize.value).sp)
+        val size = when {
+            !fontSize.isSpecified -> parent.fontSize
+            fontSize.type != TextUnitType.Em -> fontSize
+            else -> {
+                val parentSize = parent.fontSize.takeIf { it.isSpecified && it.type != TextUnitType.Em }
+                    ?: textStyle.fontSize
+                (parentSize.value * fontSize.value).sp
+            }
+        }
+        // Preserve the publication's ratio before descendants resize their text.
+        // A 12px caption on 15px lines needs 1.25em even on a 24sp reader base.
+        val leading = paragraphStyle.lineHeight
+        val paragraph = if (leading.type == TextUnitType.Sp && size.type == TextUnitType.Sp && size.value > 0f) {
+            paragraphStyle.copy(lineHeight = (leading.value / size.value).em)
+        } else paragraphStyle
+        return if (size == fontSize && paragraph === paragraphStyle) this
+            else copy(fontSize = size, paragraphStyle = paragraph)
     }
 
     private fun firstCssUrl(value: String): String? {
