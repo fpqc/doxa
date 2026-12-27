@@ -47,6 +47,16 @@ data class LibraryRepairRow(
     val lastModifiedTimestamp: Long,
 )
 
+private const val MIRROR_READING_POSITION = """
+    UPDATE recent_files SET
+        lastChapterIndex = (SELECT lastChapterIndex FROM reading_progress WHERE bookId = recent_files.bookId),
+        lastPositionCfi = (SELECT lastPositionCfi FROM reading_progress WHERE bookId = recent_files.bookId),
+        locatorBlockIndex = (SELECT locatorBlockIndex FROM reading_progress WHERE bookId = recent_files.bookId),
+        locatorCharOffset = (SELECT locatorCharOffset FROM reading_progress WHERE bookId = recent_files.bookId),
+        progressPercentage = (SELECT progressPercentage FROM reading_progress WHERE bookId = recent_files.bookId),
+        readingPositionModifiedTimestamp = (SELECT readingPositionModifiedTimestamp FROM reading_progress WHERE bookId = recent_files.bookId)
+"""
+
 @Dao
 interface RecentFileDao {
     @Upsert
@@ -215,11 +225,19 @@ interface RecentFileDao {
     suspend fun updateEpubReadingPosition(bookId: String, cfi: String?, chapterIndex: Int, blockIndex: Int, charOffset: Int, progress: Float, timestamp: Long): Int
 
     /**
-     * Mirrors [ReadingProgressEntity] into the legacy row. Called on reader close and at process
-     * start, never on a page turn: this update invalidates every recent_files observer.
+     * Mirror one position atomically on close. A restored book or a PDF updated
+     * directly after migration 42 to 43 can already have a newer library position.
+     * Two turns in one millisecond still need the latest local offset on close.
      */
-    @Query("UPDATE recent_files SET lastPositionCfi = :cfi, lastChapterIndex = :chapterIndex, locatorBlockIndex = :blockIndex, locatorCharOffset = :charOffset, progressPercentage = :progress, readingPositionModifiedTimestamp = :timestamp WHERE bookId = :bookId")
-    suspend fun applyEpubReadingProgress(bookId: String, cfi: String?, chapterIndex: Int?, blockIndex: Int?, charOffset: Int?, progress: Float?, timestamp: Long): Int
+    @Query(MIRROR_READING_POSITION + """
+        WHERE bookId = :bookId AND isDeleted = 0 AND EXISTS (
+            SELECT 1 FROM reading_progress
+            WHERE reading_progress.bookId = recent_files.bookId
+              AND reading_progress.readingPositionModifiedTimestamp >=
+                  recent_files.readingPositionModifiedTimestamp
+        )
+    """)
+    suspend fun applyEpubReadingProgress(bookId: String): Int
 
     /**
      * Brings library rows forward only when the dedicated progress row is newer, which is the
@@ -227,14 +245,7 @@ interface RecentFileDao {
      * most launches instead of rewriting every read book.
      */
     @Query(
-        """
-        UPDATE recent_files SET
-            lastChapterIndex = (SELECT lastChapterIndex FROM reading_progress WHERE bookId = recent_files.bookId),
-            lastPositionCfi = (SELECT lastPositionCfi FROM reading_progress WHERE bookId = recent_files.bookId),
-            locatorBlockIndex = (SELECT locatorBlockIndex FROM reading_progress WHERE bookId = recent_files.bookId),
-            locatorCharOffset = (SELECT locatorCharOffset FROM reading_progress WHERE bookId = recent_files.bookId),
-            progressPercentage = (SELECT progressPercentage FROM reading_progress WHERE bookId = recent_files.bookId),
-            readingPositionModifiedTimestamp = (SELECT readingPositionModifiedTimestamp FROM reading_progress WHERE bookId = recent_files.bookId)
+        MIRROR_READING_POSITION + """
         WHERE EXISTS (
             SELECT 1 FROM reading_progress
             WHERE reading_progress.bookId = recent_files.bookId

@@ -829,16 +829,7 @@ class RecentFilesRepository(
 
     override suspend fun mirrorReadingProgressToRecentFiles(bookId: String): Boolean =
         withContext(Dispatchers.IO) {
-            val progress = readingProgressDao.getByBookId(bookId) ?: return@withContext false
-            recentFileDao.applyEpubReadingProgress(
-                bookId = bookId,
-                cfi = progress.lastPositionCfi,
-                chapterIndex = progress.lastChapterIndex,
-                blockIndex = progress.locatorBlockIndex,
-                charOffset = progress.locatorCharOffset,
-                progress = progress.progressPercentage,
-                timestamp = progress.readingPositionModifiedTimestamp,
-            ) > 0
+            recentFileDao.applyEpubReadingProgress(bookId) > 0
         }
 
     override suspend fun getFolderBooksNeedingTextMetadata(

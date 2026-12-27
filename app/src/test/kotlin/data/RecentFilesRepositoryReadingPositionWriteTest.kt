@@ -46,6 +46,88 @@ class RecentFilesRepositoryReadingPositionWriteTest {
     }
 
     @Test
+    fun populatedV41UpgradeKeepsNewPdfAndRestoredEpubPositionsOnClose() = runTest {
+        val context = RuntimeEnvironment.getApplication()
+        val name = "position-upgrade-${System.nanoTime()}.db"
+        fun open() = AppDatabase.libraryBuilder(context, name).allowMainThreadQueries().build()
+        val epub = book().copy(
+            lastChapterIndex = 4, lastPositionCfi = "/4/8:5", locatorBlockIndex = 3,
+            locatorCharOffset = 5, bookmarks = """[{"id":"B"}]""", highlights = """[{"id":"H"}]""",
+            progressPercentage = 20f, readingPositionModifiedTimestamp = 900L
+        )
+        val pdf = book().copy(
+            bookId = "pdf", type = FileType.PDF, uriString = "content://books/pdf",
+            lastPage = 7, progressPercentage = 20f, readingPositionModifiedTimestamp = 900L
+        )
+        try {
+            val old = open()
+            try {
+                old.recentFileDao().insertOrUpdateFiles(listOf(epub, pdf))
+                // Reconstruct v41 by removing the v42 library indexes and v43 progress table.
+                old.openHelper.writableDatabase.apply {
+                    execSQL("INSERT INTO shelves VALUES ('s','Shelf',0,NULL,100,101,0)")
+                    execSQL("INSERT INTO book_shelf_cross_ref VALUES ('book-1','s',100)")
+                    execSQL("INSERT INTO tags VALUES ('t','Tag',NULL,100)")
+                    execSQL("INSERT INTO book_tag_cross_ref VALUES ('book-1','t')")
+                    execSQL("DROP INDEX index_recent_files_isDeleted_timestamp")
+                    execSQL("DROP INDEX index_recent_files_uriString")
+                    execSQL("DROP INDEX index_recent_files_sourceFolderUri")
+                    execSQL("DROP TABLE reading_progress")
+                    version = 41
+                }
+            } finally {
+                old.close()
+            }
+            val upgraded = open()
+            try {
+                val files = upgraded.recentFileDao()
+                val store = RecentFilesRepository(context, upgraded)
+                assertEquals(epub, files.getFileByBookId(epub.bookId))
+                assertEquals(pdf, files.getFileByBookId(pdf.bookId))
+                assertEquals(20f, upgraded.readingProgressDao().getByBookId(pdf.bookId)?.progressPercentage)
+                val restored = epub.copy(
+                    lastChapterIndex = 9, lastPositionCfi = "/9/4:17", locatorBlockIndex = 1,
+                    locatorCharOffset = 17, progressPercentage = 74f, readingPositionModifiedTimestamp = 5000L
+                )
+                files.insertOrUpdateFile(restored)
+                files.updatePdfReadingPosition(pdf.bookId, 50, 74f, 5000L)
+                assertFalse(store.mirrorReadingProgressToRecentFiles(epub.bookId))
+                assertFalse(store.mirrorReadingProgressToRecentFiles(pdf.bookId))
+                assertEquals(restored, files.getFileByBookId(epub.bookId))
+                assertEquals(pdf.copy(lastPage = 50, progressPercentage = 74f, readingPositionModifiedTimestamp = 5000L),
+                    files.getFileByBookId(pdf.bookId))
+                val sql = upgraded.openHelper.readableDatabase
+                for (table in listOf("book_shelf_cross_ref", "book_tag_cross_ref")) {
+                    sql.query("SELECT bookId FROM $table").use { rows ->
+                        assertTrue(rows.moveToFirst())
+                        assertEquals(epub.bookId, rows.getString(0))
+                    }
+                }
+                sql.query("PRAGMA foreign_key_check").use { assertFalse(it.moveToFirst()) }
+            } finally {
+                upgraded.close()
+            }
+        } finally {
+            context.deleteDatabase(name)
+        }
+    }
+
+    @Test
+    fun sameMillisecondRewindSurvivesAnUnrelatedMetadataUpdate() = runTest {
+        books.insertOrUpdateFile(book().copy(locatorCharOffset = 117, progressPercentage = 75f,
+            readingPositionModifiedTimestamp = 900L))
+        progress.upsert(ReadingProgressEntity("book-1", locatorCharOffset = 5, progressPercentage = 20f,
+            readingPositionModifiedTimestamp = 900L))
+        books.updateCustomName("book-1", "New name", 25_000L)
+        assertTrue(repository.mirrorReadingProgressToRecentFiles("book-1"))
+        val saved = checkNotNull(books.getFileByBookId("book-1"))
+        assertEquals(5, saved.locatorCharOffset)
+        assertEquals(20f, saved.progressPercentage)
+        assertEquals("New name", saved.customName)
+        assertEquals(25_000L, saved.lastModifiedTimestamp)
+    }
+
+    @Test
     fun tabReopenReadsLatestAuthoredPointAfterOutgoingMirror() = runTest {
         books.insertOrUpdateFile(book())
         suspend fun save(offset: Int) {
