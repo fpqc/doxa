@@ -131,6 +131,7 @@ def interrupt(f, command, at=None):
     assert state["access"] in ("gated", "fallback")
     call(f.gate, f.root, f.owner, "stat", deny=state["access"] == "fallback")
     assert f.admin(command, **args)["access"] == expected
+    assert not list(f.root.glob(".pending-*")), "unexpected root file blocks strict SFTP open"
     call(f.gate, f.root, f.owner, "stat", deny=expected == "fallback")
 
 

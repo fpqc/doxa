@@ -110,6 +110,8 @@ pub(super) fn change(root: &Dir, path: &str, id: &str, h: &mut V, cmd: &str, a: 
                 && page(root, path, id, h, &json!({}))?["rosterDigest"] == a["rosterDigest"],
             "STALE",
         )?;
+        root.sync()?;
+        root.sub("handoffs")?.sync()?;
         return summary(root, h, None);
     }
     if paused {
@@ -142,6 +144,8 @@ pub(super) fn change(root: &Dir, path: &str, id: &str, h: &mut V, cmd: &str, a: 
         )?;
         if withdraw {
             ensure(start == rev, "STALE")?;
+            root.sync()?;
+            root.sub("handoffs")?.sync()?;
             return summary(root, h, None);
         }
         h["authorityId"] = authority(h).clone();
@@ -154,7 +158,7 @@ pub(super) fn change(root: &Dir, path: &str, id: &str, h: &mut V, cmd: &str, a: 
     }
     ensure(root.revision()? == rev, "STALE")?;
     point("handoff-switch")?;
-    root.replace_header(&canonical(h))?;
+    root.switch_access(&canonical(h))?;
     point("handoff-switched")?;
     summary(root, h, None)
 }

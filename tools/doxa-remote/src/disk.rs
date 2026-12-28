@@ -227,23 +227,35 @@ impl Dir {
     pub fn replace_position(&self, b: &[u8]) -> Result<()> {
         self.atomic("position.json", b, true)
     }
+    // Keep interrupted handoff temporaries out of the strict SFTP root.
+    // The rename still commits one header on the same filesystem.
+    pub fn switch_access(&self, b: &[u8]) -> Result<()> {
+        self.atomic_from(&self.sub("handoffs")?, "library.json", b, true)
+    }
     fn atomic(&self, s: &str, b: &[u8], replace: bool) -> Result<()> {
+        self.atomic_from(self, s, b, replace)
+    }
+    fn atomic_from(&self, source: &Dir, s: &str, b: &[u8], replace: bool) -> Result<()> {
         ensure(b.len() <= MAX, "LIMIT")?;
         let mut random = [0; 16];
         File::open("/dev/urandom")?.read_exact(&mut random)?;
         let tmp = format!(".pending-{:032x}", u128::from_le_bytes(random));
-        let mut f = self.create(&tmp)?;
+        let mut f = source.create(&tmp)?;
         write(&mut f, b)?;
         sync(&f)?;
         if !replace {
-            return self.publish(&tmp, self, s);
+            return source.publish(&tmp, self, s);
         }
         let from = name(&tmp)?;
         let to = name(s)?;
         point("position-replace")?;
-        checked(unsafe { libc::renameat(self.fd(), from.as_ptr(), self.fd(), to.as_ptr()) })?;
+        checked(unsafe { libc::renameat(source.fd(), from.as_ptr(), self.fd(), to.as_ptr()) })?;
         point("position-replaced")?;
-        self.sync()
+        self.sync()?;
+        if source.fd() != self.fd() {
+            source.sync()?;
+        }
+        Ok(())
     }
     pub fn unlink_confirmed(&self, s: &str) -> Result<()> {
         let n = name(s)?;
