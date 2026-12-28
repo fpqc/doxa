@@ -205,6 +205,16 @@ impl Dir {
     pub fn replace_grant(&self, id: &str, b: &[u8]) -> Result<()> {
         self.atomic(&format!("{id}.json"), b, true)
     }
+    // The gate generates the destination after validating its current contents
+    // and the per-file compare-and-swap under the publication lock.
+    pub fn replace_profile(&self, tmp: &str, target: &str) -> Result<()> {
+        let from = name(tmp)?;
+        let to = name(target)?;
+        point("profile-replace")?;
+        checked(unsafe { libc::renameat(self.fd(), from.as_ptr(), self.fd(), to.as_ptr()) })?;
+        point("profile-replaced")?;
+        self.sync()
+    }
     pub fn replace_position(&self, b: &[u8]) -> Result<()> {
         self.atomic("position.json", b, true)
     }

@@ -1,12 +1,12 @@
 use super::*;
 use std::collections::BTreeMap;
 const CAP: usize = 4 * 1024 * 1024;
-fn v7(v: &V) -> Result<&str> {
+pub(super) fn v7(v: &V) -> Result<&str> {
     let s = uuid(v)?;
     ensure(s.as_bytes()[14] == b'7', "BAD_JSON")?;
     Ok(s)
 }
-fn device(v: &V) -> Result<&str> {
+pub(super) fn device(v: &V) -> Result<&str> {
     let s = uuid(v)?;
     ensure(s.as_bytes()[14] == b'4', "BAD_JSON")?;
     Ok(s)
@@ -14,7 +14,7 @@ fn device(v: &V) -> Result<&str> {
 fn locator(v: &V) -> Result<()> {
     ensure(v.as_object().is_some_and(|o| !o.is_empty()), "BAD_JSON")
 }
-fn position_valid(v: &V, id: &str, h: &str, g: &str, dev: &str) -> Result<u64> {
+pub(super) fn position_valid(v: &V, id: &str, h: &str, g: &str, dev: &str) -> Result<u64> {
     fields(
         v,
         &[
@@ -88,7 +88,7 @@ pub(super) fn position(root: &Dir, id: &str, a: &V) -> Result<V> {
 }
 
 #[derive(Default)]
-struct Index {
+pub(super) struct Index {
     // Book-wide structural evidence only. No clocks or merge winners.
     ids: BTreeMap<String, (String, String, String)>,
     refs: Vec<(String, String, String)>,
@@ -102,6 +102,10 @@ impl Index {
         let b = canonical(e);
         ensure(b.len() <= 256 * 1024, "LIMIT")?;
         ensure(row["digest"] == digest(&b), "HASH_MISMATCH")?;
+        self.event_body(e, env, n, sha(&row["digest"])?)
+    }
+
+    pub(super) fn event_body(&mut self, e: &V, env: &V, n: u64, hash: &str) -> Result<()> {
         fields(
             e,
             &[
@@ -142,10 +146,7 @@ impl Index {
         let kind = string(&e["kind"])?;
         ensure(
             self.ids
-                .insert(
-                    key.into(),
-                    (item.into(), kind.into(), sha(&row["digest"])?.into()),
-                )
+                .insert(key.into(), (item.into(), kind.into(), hash.into()))
                 .is_none(),
             "CONFLICT",
         )?;
@@ -241,7 +242,7 @@ impl Index {
         }
         Ok(())
     }
-    fn references(&self) -> Result<()> {
+    pub(super) fn references(&self) -> Result<()> {
         // Reject self-sustaining supersession cycles without recursive traversal.
         let mut inbound = BTreeMap::<&str, usize>::new();
         let mut edges = BTreeMap::<&str, Vec<&str>>::new();

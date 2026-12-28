@@ -1,6 +1,7 @@
 mod events;
 pub mod gate;
 mod lifecycle;
+mod profile;
 use crate::{disk::*, wire::*};
 use serde_json::{Value as V, json};
 use std::{
@@ -522,7 +523,7 @@ fn has_files(d: &Dir, depth: u8) -> Result<bool> {
     }
     Ok(false)
 }
-fn inventory(root: &Dir, id: &str, a: &V, request: &V) -> Result<V> {
+fn inventory(root: &Dir, id: &str, a: &V, request: &V, gated: bool) -> Result<V> {
     fields(a, &["cursor", "revision", "records", "stream"])?;
     let stream = a["stream"] == true;
     ensure(
@@ -568,6 +569,7 @@ fn inventory(root: &Dir, id: &str, a: &V, request: &V) -> Result<V> {
         sha(&json!(h))?;
         groups.entry(h).or_default();
     }
+    let sidecars = root.sub("sidecars")?;
     let stages = root.sub("staging")?;
     for e in stages.entries()? {
         let op = e?;
@@ -605,6 +607,16 @@ fn inventory(root: &Dir, id: &str, a: &V, request: &V) -> Result<V> {
                 format!("lifecycle/{h}/{hash}.json"),
                 json!({"kind":"lifecycle","sha256":h,"digest":hash}),
             )?;
+            if gated {
+                let name = format!("{h}.{g}.json");
+                if sidecars.exists(&name)? {
+                    add(
+                        format!("sidecars/{name}"),
+                        json!({"kind":"leftover","sha256":h,"generationId":g}),
+                    )?;
+                }
+                continue;
+            }
             match root.descend(&["sidecars", &h, g], false) {
                 Ok(side) if has_files(&side, 0)? => add(
                     format!("sidecars/{h}/{g}"),
@@ -659,17 +671,21 @@ fn inventory(root: &Dir, id: &str, a: &V, request: &V) -> Result<V> {
             add(key, json!({"kind":kind,"sha256":h,"generationId":g}))?;
         }
     }
-    let sidecars = root.sub("sidecars")?;
     let mut page = Vec::new();
     let mut last = String::new();
     let mut bytes = 0;
     let mut sent = 0usize;
     for (key, mut row) in keys {
+        if gated && row["kind"] == "object" {
+            let h = sha(&row["sha256"])?;
+            let g = uuid(&row["generationId"])?;
+            row["hasMetadata"] = json!(sidecars.exists(&format!("{h}.{g}.json"))?);
+        }
         if records && row["kind"] == "object" {
             let h = sha(&row["sha256"])?;
             let g = uuid(&row["generationId"])?;
             let rec = objects.sub(&format!("{h}.{g}"))?.json("record.json")?;
-            let present = sidecars.exists(h)?;
+            let present = !gated && sidecars.exists(h)?;
             row["sidecars"] = json!(present);
             row["record"] = rec;
         }
@@ -713,7 +729,22 @@ pub fn run(
     let cmd = string(&q["command"])?;
     let a = &q["args"];
     ensure(a.is_object(), "BAD_JSON")?;
-    if grant.is_some() {
+    if let Some(g) = grant {
+        if cmd == "replace" || (cmd == "read" && profile::known(&a["kind"])) {
+            fields(
+                q,
+                &[
+                    "protocol",
+                    "requestId",
+                    "command",
+                    "root",
+                    "libraryId",
+                    "args",
+                ],
+            )?;
+            let root = Dir::root(g.path())?;
+            return profile::run(&root, uuid(&q["libraryId"])?, g, a, r, cmd == "replace");
+        }
         let allowed = match cmd {
             "stat" | "capabilities" | "list" | "scan" => true,
             "read" | "hash" | "stage" => part(&a["kind"]).is_ok(),
@@ -858,7 +889,7 @@ pub fn run(
             };
             transaction(&root, id, op, &a["scope"], finalize, cmd == "status", grant)?
         }
-        "list" | "scan" => inventory(&root, id, a, &q["requestId"])?,
+        "list" | "scan" => inventory(&root, id, a, &q["requestId"], grant.is_some())?,
         "hash" if a["kind"] == "membership" => {
             fields(a, &["kind", "sha256", "generationId"])?;
             lifecycle::membership(&root, id, sha(&a["sha256"])?, uuid(&a["generationId"])?)?

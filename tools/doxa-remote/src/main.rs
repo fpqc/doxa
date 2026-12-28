@@ -38,7 +38,7 @@ fn serve() -> Result<bool> {
         uuid(&q["requestId"])?;
         rid = q["requestId"].clone();
         ensure(q["protocol"] == "1.0", "UNSUPPORTED_VERSION")?;
-        if q["command"] != "stage" {
+        if q["command"] != "stage" && !(grant.is_some() && q["command"] == "replace") {
             ensure(input.read(&mut [0])? == 0, "BAD_FRAME")?;
             unsafe {
                 libc::alarm(0);
