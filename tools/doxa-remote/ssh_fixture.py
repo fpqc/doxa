@@ -12,7 +12,7 @@ import tempfile
 import time
 
 @contextlib.contextmanager
-def server(base, forced=None):
+def server(base, forced=None, *, linking=False):
     ssh = Path.home()/".doxa-2a/ssh-test"
     env = dict(os.environ, LD_LIBRARY_PATH=f"{ssh}/usr/lib/x86_64-linux-gnu:{ssh}/lib/x86_64-linux-gnu")
     for name in ["host", "client"]:
@@ -25,18 +25,27 @@ def server(base, forced=None):
     if forced:
         line = f'command="{forced}",' + line
     (base/"authorized").write_text(line)
+    authorized = f"{base}/authorized"
+    subsystem = f"Subsystem sftp internal-sftp -d {base}"
+    if linking:
+        # Simulate the separate admin-installed key source in the disposable account.
+        managed = base / ".ssh/doxa_authorized_keys"
+        managed.parent.mkdir(mode=0o700)
+        managed.touch(mode=0o600, exist_ok=False)
+        authorized += f" {managed}"
+        subsystem = ""
     user = getpass.getuser()
     (base/"config").write_text(f"""Port {port}
 ListenAddress 127.0.0.1
 HostKey {base}/host
-AuthorizedKeysFile {base}/authorized
+AuthorizedKeysFile {authorized}
 PidFile {base}/pid
 AllowUsers {user}
 PasswordAuthentication no
 KbdInteractiveAuthentication no
 AuthenticationMethods publickey
 LogLevel ERROR
-Subsystem sftp internal-sftp -d {base}
+{subsystem}
 """)
     with sp.Popen([ssh/"usr/sbin/sshd","-D","-e","-f",base/"config"],env=env) as proc:
         try:

@@ -50,12 +50,16 @@ def audit(directory):
     for p in info["packages"]:
         if not p["source"]:
             continue
-        assert p["license"] in {"MIT OR Apache-2.0","Apache-2.0 OR MIT","MIT","Unlicense OR MIT",
-                                "(MIT OR Apache-2.0) AND Unicode-3.0"}
+        license_file = "LICENSE-MIT"
+        if p["name"] == "subtle" and p["license"] == "BSD-3-Clause":
+            license_file = "LICENSE"
+        else:
+            assert p["license"] in {"MIT OR Apache-2.0","Apache-2.0 OR MIT","MIT","Unlicense OR MIT",
+                                    "MIT/Apache-2.0","(MIT OR Apache-2.0) AND Unicode-3.0"}
         assert not p["links"]
         parent = Path(p["manifest_path"]).parent
         notices.append(f"{p['name']} {p['version']}\n")
-        notices.append((parent/"LICENSE-MIT").read_text())
+        notices.append((parent/license_file).read_text())
         if "Unicode-3.0" in p["license"]:
             notices.append((parent/"LICENSE-UNICODE").read_text())
     (directory/"NOTICES").write_text("\n".join(notices))

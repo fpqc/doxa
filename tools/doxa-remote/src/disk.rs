@@ -202,6 +202,15 @@ impl Dir {
     pub fn replace_header(&self, b: &[u8]) -> Result<()> {
         self.atomic("library.json", b, true)
     }
+    pub fn metadata(&self) -> Result<std::fs::Metadata> {
+        Ok(self.0.metadata()?)
+    }
+    pub fn replace_managed_keys(&self, b: &[u8]) -> Result<()> {
+        self.atomic("doxa_authorized_keys", b, true)
+    }
+    pub fn replace_link(&self, id: &str, b: &[u8]) -> Result<()> {
+        self.atomic(&format!("{id}.json"), b, true)
+    }
     pub fn replace_grant(&self, id: &str, b: &[u8]) -> Result<()> {
         self.atomic(&format!("{id}.json"), b, true)
     }

@@ -1,0 +1,184 @@
+"""Cloud 3.4 regression checks. Only disposable libraries and generated test identities."""
+import json
+import os
+from pathlib import Path
+import shutil
+import signal
+import struct
+import subprocess as sp
+import sys
+import tempfile
+import time
+
+from gate_test import call, device, grant
+from test import uid, library
+
+
+def public(base, name):
+    path = base / name
+    sp.run(["ssh-keygen", "-q", "-t", "ecdsa", "-b", "256", "-N", "", "-f", path], check=True)
+    return Path(str(path) + ".pub").read_text().split()[1]
+
+
+def packet(command, args):
+    data = json.dumps(dict(protocol="1.0", libraryId=library, requestId=uid(), command=command, args=args),
+                      ensure_ascii=False, sort_keys=True, separators=(",", ":")).encode()
+    return struct.pack(">I", len(data)) + data
+
+
+class Fixture:
+    def __init__(self, base, binary, keys):
+        self.base = base
+        self.gate = base / ".local/lib/doxa-remote/gate"
+        self.gate.parent.mkdir(parents=True)
+        shutil.copy2(binary, self.gate)
+        self.root = base / "library"
+        self.root.mkdir()
+        self.managed = base / ".ssh/doxa_authorized_keys"
+        self.managed.parent.mkdir(mode=0o700)
+        self.managed.touch(mode=0o600)
+        self.profile = uid()
+        self.owner = grant(self.profile)
+        self.keys = keys
+        self.admin("init", profileId=self.profile)
+        self.admin("grant", **self.owner)
+        self.admin("activate", profileId=self.profile, exclusive=True, expectedRevision=0,
+                   grantId=self.owner["grantId"], fingerprint=self.owner["fingerprint"])
+        self.admin("enable links", profileId=self.profile, exclusive=True)
+        self.token = uid()
+        self.candidate = uid()
+        self.approve = dict(invitationId=self.token, approved=True, publicKey=keys[0])
+        self.claim = dict(invitationId=self.token, grantId=self.candidate, publicKey=keys[1],
+                          label="Reader's tablet · $5 & (blue) ; <X> | * `Q`")
+        self.issuer = device(self.root, self.owner)
+
+    def admin(self, command, **args):
+        stat = self.root.stat()
+        extra = {} if command == "init" else {"expectedRootId": f"{stat.st_dev}-{stat.st_ino}"}
+        return call(self.gate, self.root, None, command, args, **extra)
+
+    def invoke(self, flags, data, *, deny=False, stop=None):
+        env = dict(os.environ, SSH_ORIGINAL_COMMAND="false", DOXA_TRACE="1")
+        if stop is not None:
+            env["DOXA_STOP"] = str(stop)
+            with sp.Popen([self.gate, *flags], env=env, stdin=sp.PIPE, stdout=sp.PIPE, stderr=sp.PIPE) as child:
+                try:
+                    child.stdin.write(data)
+                    child.stdin.close()
+                    deadline = time.monotonic() + 5
+                    while True:
+                        pid, status = os.waitpid(child.pid, os.WNOHANG | os.WUNTRACED)
+                        if pid:
+                            assert os.WIFSTOPPED(status) and os.WSTOPSIG(status) == signal.SIGSTOP
+                            break
+                        assert time.monotonic() < deadline
+                        time.sleep(.005)
+                finally:
+                    child.kill()
+                    child.wait(timeout=5)
+                assert child.returncode == -signal.SIGKILL
+            return
+        p = sp.run([self.gate, *flags], input=data, env=env, capture_output=True, timeout=5)
+        assert len(p.stdout) >= 4 and len(p.stdout) == 4 + int.from_bytes(p.stdout[:4], "big")
+        reply = json.loads(p.stdout[4:])
+        assert reply["ok"] == (p.returncode == 0) == (not deny), reply.get("code")
+        assert self.claim["label"].encode() not in p.stderr
+        if deny:
+            assert p.returncode == 1 and "result" not in reply
+            return
+        self.trace = {name: int(i) for i, name in (line.split() for line in p.stderr.decode().splitlines())
+                      if name.startswith("link-")}
+        return reply["result"]
+
+    def status(self):
+        return call(self.gate, self.root, self.owner, "invitation", dict(invitationId=self.token))
+
+    def run(self, stop_phase=None, stop=None):
+        points = {}
+        for command, args in (("invite", self.approve), ("enroll", self.claim), ("confirm", None)):
+            if command == "confirm":
+                status = self.status()
+                assert status["state"] == "pending" and status["label"] == self.claim["label"]
+                args = dict(invitationId=self.token, grantId=self.candidate,
+                            fingerprint=status["fingerprint"], confirmed=True)
+            flags = self.issuer if command != "enroll" else self.temp
+            frame = packet(command, args)
+            if command == stop_phase:
+                self.invoke(flags, frame, stop=stop)
+                if command == "enroll":
+                    # The client cannot infer from EOF that a claim is still available.
+                    assert self.status()["state"] == "pending"
+                    assert self.keys[0] not in self.managed.read_text()
+                    assert self.keys[1] not in self.managed.read_text()
+                    continue
+                if command == "confirm":
+                    assert self.status()["state"] == "confirmed"
+            out = self.invoke(flags, frame)
+            points.update({name: (command, i) for name, i in self.trace.items()})
+            if command == "invite":
+                temporary = dict(self.owner, grantId=self.token, fingerprint=out["temporaryFingerprint"])
+                self.temp = ["--invite" if f == "--grant" else f for f in device(self.root, temporary)]
+        assert out["state"] == "confirmed"
+        self.invoke(self.temp, packet("enroll", self.claim), deny=True)
+        lines = self.managed.read_text()
+        assert self.keys[0] not in lines and lines.count(self.keys[1]) == 1
+        assert "Reader" not in lines
+        assert len(self.admin("roster")["entries"]) == 2
+        return points
+
+    def framing(self):
+        before = self.managed.read_bytes()
+        valid = packet("invite", self.approve)
+        duplicate = valid[4:].replace(b'"approved":true', b'"approved":true,"approved":true')
+        for bad in (valid[:3], valid[:-1], valid + b"extra", struct.pack(">I", 65537),
+                    struct.pack(">I", len(duplicate)) + duplicate,
+                    packet("invite", dict(self.approve, label="extra")),
+                    packet("invite", dict(self.approve, approved="true"))):
+            self.invoke(self.issuer, bad, deny=True)
+            assert self.managed.read_bytes() == before
+            assert list((self.root / "links").glob("*.json")) == []
+
+    def quotas(self):
+        for i in range(5):
+            token = uid()
+            args = dict(self.approve, invitationId=token, publicKey=self.keys[i])
+            self.invoke(self.issuer, packet("invite", args))
+            self.invoke(self.issuer, packet("invite", dict(self.approve, invitationId=uid(),
+                                                           publicKey=self.keys[5])), deny=True)
+            self.invoke(self.issuer, packet("cancel", dict(invitationId=token)))
+        self.invoke(self.issuer, packet("invite", dict(self.approve, publicKey=self.keys[5])), deny=True)
+        assert len(list((self.root / "links").glob("*.json"))) == 5
+
+    def capacity(self):
+        for _ in range(4):
+            self.admin("grant", **grant(self.profile))
+        self.invoke(self.issuer, packet("invite", self.approve), deny=True)
+        # Full-access replacement remains possible even at the delegated-device cap.
+        fingerprint = sp.check_output(["ssh-keygen", "-lf", self.base.parent/"0.pub"], text=True).split()[1]
+        request = dict(profileId=self.profile, label="Recovery", publicKey=self.keys[0],
+                       grantId=uid(), fingerprint=fingerprint, confirmed=True)
+        assert self.admin("recover", **request)["active"]
+        assert self.admin("recover", **request)["active"]
+        assert len(self.admin("roster")["entries"]) == 6
+        assert self.managed.read_text().count(self.keys[0]) == 1
+
+
+if __name__ == "__main__":
+    assert len(sys.argv) == 2 and __debug__
+    with tempfile.TemporaryDirectory() as tmp:
+        base = Path(tmp)
+        keys = [public(base, str(n)) for n in range(6)]
+
+        def fresh():
+            return Fixture(Path(tempfile.mkdtemp(dir=base)), sys.argv[1], keys)
+
+        trial = fresh()
+        trial.framing()
+        boundaries = trial.run()
+        assert set(boundaries) == {"link-intent", "link-temporary", "link-consumed", "link-cleaned",
+                                   "link-approved", "link-key", "link-grant", "link-final"}
+        for phase, index in boundaries.values():
+            fresh().run(phase, index)
+        fresh().quotas()
+        fresh().capacity()
+        print("Cloud 3.4 framing, labels, quotas, recovery and 8 interrupted link boundaries OK")

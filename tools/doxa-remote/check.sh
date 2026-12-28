@@ -36,6 +36,7 @@ export TEST_SSHD="$H/ssh-test/usr/sbin/sshd"
 python3 -u forced.py "$binary"
 echo "Schema 4 owner grants and OpenSSH revocation"
 python3 -u gate_test.py "$binary"
+python3 -u link_test.py "$binary"
 python3 -u gate_ssh.py "$binary"
 if [[ $total == 6 ]]; then
     echo "[6/6] Reproducing three static targets in two clean environments"

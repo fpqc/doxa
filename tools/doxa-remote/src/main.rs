@@ -62,6 +62,9 @@ fn serve() -> Result<bool> {
         if let Some(g) = &grant {
             ensure(q.get("root").is_none(), "DENIED")?;
             q["root"] = json!(g.path());
+            if let Some(reply) = g.enrollment(&q)? {
+                return Ok((reply, None));
+            }
         }
         store::run(&q, &mut input, readonly, grant.as_ref())
     })();

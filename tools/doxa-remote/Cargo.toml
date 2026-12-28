@@ -9,6 +9,8 @@ publish = false
 fault-tests = []
 
 [dependencies]
+base64ct = { version = "=1.8.3", features = ["alloc"] }
+p256 = { version = "=0.14.0", default-features = false, features = ["arithmetic"] }
 libc = "=0.2.192"
 serde = "=1.0.230"
 serde_json = "=1.0.157"

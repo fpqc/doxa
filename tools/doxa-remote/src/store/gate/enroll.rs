@@ -1,0 +1,502 @@
+//! Owner links. Always lock the library before the dedicated account key file.
+use super::*;
+const TTL: u64 = 600_000;
+const HOUR: u64 = 3_600_000;
+const LIMIT: usize = 5;
+
+fn key(profile: &V, grant: &V, blob: &V) -> Result<V> {
+    let fp = managed::fingerprint(string(blob)?)?;
+    let k = json!({"profileId":profile,"grantId":grant,"role":"owner","fingerprint":fp});
+    validate_key(&k)?;
+    Ok(k)
+}
+
+fn label(v: &V) -> Result<&str> {
+    let s = string(v)?;
+    ensure(
+        s.len() <= 64 && !s.trim().is_empty() && !s.chars().any(char::is_control),
+        "BAD_JSON",
+    )?;
+    Ok(s)
+}
+
+fn candidate(h: &V, args: &V) -> Result<V> {
+    Ok(
+        json!({"key":key(&h["ownerProfileId"],&args["grantId"],&args["publicKey"])?,
+ "publicKey":args["publicKey"],"label":label(&args["label"])?}),
+    )
+}
+
+fn collision(a: &V, b: &V) -> bool {
+    a["grantId"] == b["grantId"] || a["fingerprint"] == b["fingerprint"]
+}
+
+fn active(rows: &[V], key: &V) -> bool {
+    rows.iter()
+        .any(|r| r["key"] == *key && r["revoked"] == false)
+}
+
+fn active_count(rows: &[V]) -> usize {
+    rows.iter().filter(|r| r["revoked"] == false).count()
+}
+
+fn in_progress(r: &V) -> bool {
+    matches!(r["state"].as_str(), Some("issued" | "pending" | "approved"))
+}
+
+fn check_binding(r: &V, h: &V, path: &str, name: &str) -> Result<()> {
+    ensure(
+        r["schema"] == 4
+            && r["libraryId"] == h["libraryId"]
+            && r["rootId"] == h["rootId"]
+            && r["root"] == path
+            && r["gateId"] == h["gateId"]
+            && r["profileId"] == h["ownerProfileId"]
+            && name == format!("{}.json", v4(&r["invitationId"])?),
+        "CONFLICT",
+    )?;
+    let state = string(&r["state"])?;
+    ensure(
+        matches!(
+            state,
+            "issued" | "pending" | "approved" | "confirmed" | "disputed" | "cancelled" | "expired"
+        ),
+        "CONFLICT",
+    )?;
+    let created = number(&r["createdAtMillis"])?;
+    if r["issuer"] == "admin" {
+        ensure(
+            matches!(state, "approved" | "confirmed")
+                && r["candidate"]["key"]["grantId"] == r["invitationId"],
+            "CONFLICT",
+        )?;
+    } else {
+        validate_key(&r["issuer"])?;
+        ensure(
+            r["issuer"]["profileId"] == h["ownerProfileId"]
+                && number(&r["expiresAtMillis"])? == created + TTL
+                && r["temporary"] == key(&r["profileId"], &r["invitationId"], &r["temporaryKey"])?,
+            "CONFLICT",
+        )?;
+    }
+    if !r["candidate"].is_null() || matches!(state, "pending" | "approved" | "confirmed") {
+        let c = &r["candidate"];
+        label(&c["label"])?;
+        ensure(
+            c["key"] == key(&r["profileId"], &c["key"]["grantId"], &c["publicKey"])?,
+            "CONFLICT",
+        )?;
+    }
+    Ok(())
+}
+
+fn save(links: &Dir, r: &mut V, state: &str) -> Result<()> {
+    let id = v4(&r["invitationId"])?.to_owned();
+    r["state"] = json!(state);
+    r["updatedAtMillis"] = json!(now()?);
+    links.replace_link(&id, &canonical(r))
+}
+
+fn result(r: &V) -> Result<V> {
+    let mut response = json!({
+        "libraryId":r["libraryId"],"rootId":r["rootId"],"profileId":r["profileId"],
+        "role":"owner","issuerId":r["issuer"]["grantId"],"invitationId":r["invitationId"],
+        "expiresAtMillis":r["expiresAtMillis"],"temporaryFingerprint":r["temporary"]["fingerprint"],
+        "state":r["state"]
+    });
+    if let Some(candidate) = r.get("candidate") {
+        response["grantId"] = candidate["key"]["grantId"].clone();
+        response["fingerprint"] = candidate["key"]["fingerprint"].clone();
+        response["label"] = candidate["label"].clone();
+    }
+    Ok(response)
+}
+
+struct Links<'a> {
+    root: &'a Dir,
+    path: &'a str,
+    id: &'a str,
+    h: &'a V,
+    dir: Dir,
+    keys: managed::Managed,
+    grants: Vec<V>,
+    receipts: Vec<V>,
+}
+
+impl<'a> Links<'a> {
+    fn open(root: &'a Dir, path: &'a str, id: &'a str, h: &'a V, provision: bool) -> Result<Self> {
+        ensure(h["access"] == "gated", "DENIED")?;
+        let keys = managed::open(root, path, id, provision)?;
+        let dir = if provision {
+            root.dir("links")?
+        } else {
+            root.sub("links")?
+        };
+        let grants = roster(root, path, id, h)?;
+        let mut receipts = Vec::new();
+        for name in dir.entries()? {
+            let name = name?;
+            if name.starts_with(".pending-") {
+                continue;
+            }
+            let r = dir.json(&name)?;
+            check_binding(&r, h, path, &name)?;
+            receipts.push(r);
+        }
+        let mut links = Self {
+            root,
+            path,
+            id,
+            h,
+            keys,
+            dir,
+            grants,
+            receipts,
+        };
+        links.maintain()?;
+        Ok(links)
+    }
+
+    // A durable non-issued state always denies redemption, even if sshd retained the old line.
+    fn maintain(&mut self) -> Result<()> {
+        let time = now()?;
+        for r in &mut self.receipts {
+            if r["issuer"] == "admin" {
+                continue;
+            }
+            if in_progress(r) {
+                if r["state"] == "approved" && active(&self.grants, &r["candidate"]["key"]) {
+                    save(&self.dir, r, "confirmed")?;
+                } else if !active(&self.grants, &r["issuer"]) {
+                    save(&self.dir, r, "cancelled")?;
+                } else if time >= number(&r["expiresAtMillis"])?
+                    || time < number(&r["createdAtMillis"])?
+                {
+                    save(&self.dir, r, "expired")?;
+                }
+            }
+            if r["state"] != "issued" {
+                self.keys
+                    .remove(&r["temporary"], string(&r["temporaryKey"])?, true)?;
+            }
+        }
+        Ok(())
+    }
+
+    fn available(&self, key: &V, except: Option<&V>) -> Result<()> {
+        ensure(
+            !self.grants.iter().any(|r| collision(&r["key"], key)),
+            "CONFLICT",
+        )?;
+        for r in &self.receipts {
+            if r["issuer"] != "admin" {
+                ensure(!collision(&r["temporary"], key), "CONFLICT")?;
+            }
+            if Some(&r["invitationId"]) != except && in_progress(r) && !r["candidate"].is_null() {
+                ensure(!collision(&r["candidate"]["key"], key), "CONFLICT")?;
+            }
+        }
+        Ok(())
+    }
+
+    fn find(&self, id: &V) -> Option<V> {
+        self.receipts
+            .iter()
+            .find(|r| r["invitationId"] == *id)
+            .cloned()
+    }
+
+    fn create(&self, mut r: V) -> Result<V> {
+        r["libraryId"] = json!(self.id);
+        r["root"] = json!(self.path);
+        r["gateId"] = self.h["gateId"].clone();
+        r["rootId"] = self.h["rootId"].clone();
+        r["profileId"] = self.h["ownerProfileId"].clone();
+        r["schema"] = json!(4);
+        r["updatedAtMillis"] = r["createdAtMillis"].clone();
+        let name = format!("{}.json", v4(&r["invitationId"])?);
+        check_binding(&r, self.h, self.path, &name)?;
+        self.dir.put(&name, &canonical(&r))?;
+        Ok(r)
+    }
+
+    fn invite(&self, actor: &V, a: &V) -> Result<V> {
+        fields(a, &["invitationId", "approved", "publicKey"])?;
+        ensure(a["approved"] == true, "DENIED")?;
+        let id = &a["invitationId"];
+        let temp = key(&actor["profileId"], id, &a["publicKey"])?;
+        let blob = string(&a["publicKey"])?;
+        let r = if let Some(old) = self.find(id) {
+            ensure(
+                old["issuer"] == *actor && old["temporary"] == temp && old["state"] == "issued",
+                "CONFLICT",
+            )?;
+            old
+        } else {
+            let time = now()?;
+            let mut starts = 0;
+            for prior in &self.receipts {
+                if prior["issuer"] == "admin" {
+                    continue;
+                }
+                ensure(!in_progress(prior) || prior["issuer"] != *actor, "BUSY")?;
+                if number(&prior["createdAtMillis"])? + HOUR > time {
+                    starts += 1;
+                }
+            }
+            ensure(
+                starts < LIMIT && active_count(&self.grants) < LIMIT,
+                "LIMIT",
+            )?;
+            self.available(&temp, None)?;
+            ensure(!self.keys.contains(&temp, blob, true)?, "CONFLICT")?;
+            self.create(json!({"invitationId":id,"issuer":actor,"state":"issued",
+                "temporary":temp,"temporaryKey":blob,"createdAtMillis":time,"expiresAtMillis":time+TTL}))?
+        };
+        point("link-intent")?;
+        self.keys.add(&temp, blob, true)?;
+        point("link-temporary")?;
+        result(&r)
+    }
+
+    fn enroll(&self, actor: &V, a: &V, mut r: V) -> Result<V> {
+        ensure(r["temporary"] == *actor && r["issuer"] != "admin", "DENIED")?;
+        let blob = string(&r["temporaryKey"])?.to_owned();
+        if r["state"] != "issued" {
+            // Even an already-authenticated second channel cannot submit twice.
+            if r["state"] == "pending" {
+                save(&self.dir, &mut r, "disputed")?;
+            }
+            return Err(Fault("DENIED"));
+        }
+        ensure(
+            active(&self.grants, &r["issuer"]) && self.keys.contains(actor, &blob, true)?,
+            "DENIED",
+        )?;
+        let claim = (|| {
+            fields(a, &["invitationId", "grantId", "publicKey", "label"])?;
+            let c = candidate(self.h, a)?;
+            self.available(&c["key"], None)?;
+            ensure(active_count(&self.grants) < LIMIT, "LIMIT")?;
+            ensure(
+                !self
+                    .keys
+                    .contains(&c["key"], string(&c["publicKey"])?, false)?,
+                "CONFLICT",
+            )?;
+            Ok(c)
+        })();
+        match claim {
+            Ok(c) => {
+                r["candidate"] = c;
+                save(&self.dir, &mut r, "pending")?;
+            }
+            Err(e) => {
+                save(&self.dir, &mut r, "disputed")?;
+                self.keys.remove(actor, &blob, true)?;
+                return Err(e);
+            }
+        }
+        point("link-consumed")?;
+        self.keys.remove(actor, &blob, true)?;
+        point("link-cleaned")?;
+        result(&r)
+    }
+
+    // The receipt records explicit approval before the permanent SSH line.
+    // Only the final roster publication gives that line any library access.
+    fn publish(&self, r: &mut V) -> Result<V> {
+        let k = r["candidate"]["key"].clone();
+        let row = entry(self.root, self.path, self.id, &k)?;
+        let blob = string(&r["candidate"]["publicKey"])?.to_owned();
+        if active(&self.grants, &k) {
+            ensure(
+                matches!(r["state"].as_str(), Some("confirmed" | "approved"))
+                    && self.keys.contains(&k, &blob, false)?,
+                "CONFLICT",
+            )?;
+        } else {
+            ensure(
+                matches!(r["state"].as_str(), Some("pending" | "approved")),
+                "DENIED",
+            )?;
+            self.available(&k, Some(&r["invitationId"]))?;
+            if r["issuer"] != "admin" {
+                ensure(active_count(&self.grants) < LIMIT, "LIMIT")?;
+                ensure(
+                    active(&self.grants, &r["issuer"]) && now()? < number(&r["expiresAtMillis"])?,
+                    "DENIED",
+                )?;
+            }
+            if r["state"] == "pending" {
+                ensure(!self.keys.contains(&k, &blob, false)?, "CONFLICT")?;
+                save(&self.dir, r, "approved")?;
+            }
+            point("link-approved")?;
+            self.keys.add(&k, &blob, false)?;
+            point("link-key")?;
+            if r["issuer"] != "admin" {
+                ensure(now()? < number(&r["expiresAtMillis"])?, "DENIED")?;
+            }
+            self.root
+                .sub("grants")?
+                .put(&filename(&k)?, &canonical(&row))?;
+            point("link-grant")?;
+        }
+        if r["state"] != "confirmed" {
+            save(&self.dir, r, "confirmed")?;
+        }
+        point("link-final")?;
+        Ok(row)
+    }
+
+    fn recover(&self, a: &V) -> Result<V> {
+        fields(
+            a,
+            &[
+                "grantId",
+                "publicKey",
+                "profileId",
+                "label",
+                "fingerprint",
+                "confirmed",
+            ],
+        )?;
+        let c = candidate(self.h, a)?;
+        ensure(
+            a["confirmed"] == true && c["key"]["fingerprint"] == a["fingerprint"],
+            "DENIED",
+        )?;
+        let mut receipt = if let Some(old) = self.find(&a["grantId"]) {
+            ensure(
+                old["issuer"] == "admin" && old["candidate"] == c,
+                "CONFLICT",
+            )?;
+            old
+        } else {
+            self.available(&c["key"], None)?;
+            ensure(
+                !self
+                    .keys
+                    .contains(&c["key"], string(&c["publicKey"])?, false)?,
+                "CONFLICT",
+            )?;
+            self.create(json!({"invitationId":a["grantId"],"state":"approved",
+                "issuer":"admin","candidate":c,"createdAtMillis":now()?}))?
+        };
+        let grant = self.publish(&mut receipt)?;
+        summary(self.root, self.h, Some(&grant))
+    }
+}
+
+pub(super) fn run(g: &Grant, q: &V) -> Result<V> {
+    fields(
+        q,
+        &[
+            "command",
+            "protocol",
+            "requestId",
+            "libraryId",
+            "root",
+            "args",
+        ],
+    )?;
+    let root = Dir::root(g.path())?;
+    let id = uuid(&q["libraryId"])?;
+    let _lock = root.lock(true)?;
+    let h = inspect(&root, id)?;
+    let a = &q["args"];
+    let cmd = string(&q["command"])?;
+    ensure(
+        h["access"] == "gated" && h["ownerProfileId"] == g.key["profileId"],
+        "DENIED",
+    )?;
+    if !g.invitation {
+        g.authorize(&root, id)?;
+    }
+    let invitation = &a["invitationId"];
+    v4(invitation)?;
+    ensure(!g.invitation || g.key["grantId"] == *invitation, "DENIED")?;
+    let links = Links::open(&root, g.path(), id, &h, false)?;
+    if g.invitation {
+        let r = links.find(invitation).ok_or(Fault("DENIED"))?;
+        return links.enroll(&g.key, a, r);
+    }
+    if cmd == "invite" {
+        return links.invite(&g.key, a);
+    }
+    let mut r = links.find(invitation).ok_or(Fault("DENIED"))?;
+    ensure(r["issuer"] == g.key, "DENIED")?;
+    match cmd {
+        "invitation" => {
+            fields(a, &["invitationId"])?;
+            // Finish an interrupted, already approved publication under the same grant.
+            if r["state"] == "approved" {
+                links.publish(&mut r)?;
+            }
+        }
+        "confirm" => {
+            fields(a, &["invitationId", "grantId", "fingerprint", "confirmed"])?;
+            ensure(
+                a["confirmed"] == true && !r["candidate"].is_null(),
+                "DENIED",
+            )?;
+            if r["candidate"]["key"]["grantId"] != a["grantId"]
+                || r["candidate"]["key"]["fingerprint"] != a["fingerprint"]
+            {
+                if r["state"] == "pending" {
+                    save(&links.dir, &mut r, "disputed")?;
+                }
+                return Err(Fault("CONFLICT"));
+            }
+            links.publish(&mut r)?;
+        }
+        "cancel" => {
+            fields(a, &["invitationId"])?;
+            ensure(
+                !matches!(r["state"].as_str(), Some("confirmed" | "approved")),
+                "CONFLICT",
+            )?;
+            if in_progress(&r) {
+                save(&links.dir, &mut r, "cancelled")?;
+            }
+            links
+                .keys
+                .remove(&r["temporary"], string(&r["temporaryKey"])?, true)?;
+        }
+        _ => return Err(Fault("DENIED")),
+    }
+    result(&r)
+}
+
+pub(super) fn admin(root: &Dir, path: &str, id: &str, h: &V, cmd: &str, a: &V) -> Result<V> {
+    ensure(
+        h["access"] == "gated" && a["profileId"] == h["ownerProfileId"],
+        "DENIED",
+    )?;
+    if cmd == "enable links" {
+        fields(a, &["profileId", "exclusive"])?;
+        ensure(a["exclusive"] == true, "DENIED")?;
+        Links::open(root, path, id, h, true)?;
+        return summary(root, h, None);
+    }
+    Links::open(root, path, id, h, false)?.recover(a)
+}
+
+pub(super) fn revoked(root: &Dir, path: &str, id: &str, h: &V, k: &V) -> Result<()> {
+    if !root.exists("links")? {
+        return Ok(());
+    }
+    // Roster denial already took effect. Retrying a revoke retries exact-line cleanup.
+    let links = Links::open(root, path, id, h, false)?;
+    for r in &links.receipts {
+        if r["candidate"]["key"] == *k
+            && matches!(r["state"].as_str(), Some("confirmed" | "approved"))
+        {
+            links
+                .keys
+                .remove(k, string(&r["candidate"]["publicKey"])?, false)?;
+        }
+    }
+    Ok(())
+}

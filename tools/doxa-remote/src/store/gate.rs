@@ -1,10 +1,13 @@
 //! Server-side v4 authority. Only the SSH administrator chooses the gate's argv.
 use super::*;
+mod enroll;
+mod managed;
 use std::os::unix::fs::MetadataExt;
 
 pub struct Grant {
     path: String,
     key: V,
+    invitation: bool,
 }
 
 fn v4(id: &V) -> Result<&str> {
@@ -70,7 +73,7 @@ impl Grant {
             r == "--root"
                 && p == "--profile"
                 && role_flag == "--role"
-                && g == "--grant"
+                && matches!(g.as_str(), "--grant" | "--invite")
                 && f == "--fingerprint",
             "DENIED",
         )?;
@@ -85,13 +88,25 @@ impl Grant {
         Ok(Self {
             path: path.clone(),
             key,
+            invitation: g == "--invite",
         })
     }
     pub fn path(&self) -> &str {
         &self.path
     }
 
+    // Enrollment keys must never reach the normal grant dispatcher, even on a reused channel.
+    pub fn enrollment(&self, q: &V) -> Result<Option<V>> {
+        let cmd = string(&q["command"])?;
+        if self.invitation {
+            ensure(cmd == "enroll", "DENIED")?;
+        } else if !matches!(cmd, "invite" | "invitation" | "confirm" | "cancel") {
+            return Ok(None);
+        }
+        enroll::run(self, q).map(Some)
+    }
     pub fn authorize(&self, root: &Dir, id: &str) -> Result<V> {
+        ensure(!self.invitation, "DENIED")?;
         let header = inspect(root, id)?;
         ensure(
             header["access"] == "gated" && header["ownerProfileId"] == self.key["profileId"],
@@ -354,7 +369,10 @@ pub fn admin(q: &V) -> Result<V> {
     }
     let _lock = root.lock(!matches!(cmd, "inspect" | "roster"))?;
     let mut h = inspect(&root, id)?;
-    if matches!(cmd, "activate" | "grant" | "revoke" | "roster") {
+    if matches!(
+        cmd,
+        "activate" | "grant" | "revoke" | "roster" | "enable links" | "recover"
+    ) {
         ensure(q["expectedRootId"] == root.identity()?, "STALE")?;
     } else {
         ensure(q.get("expectedRootId").is_none(), "BAD_JSON")?;
@@ -365,7 +383,13 @@ pub fn admin(q: &V) -> Result<V> {
             DIRS.contains(&name.as_str())
                 || matches!(
                     name.as_str(),
-                    "profiles" | "grants" | "catalog" | "library.json" | "lock" | "revision"
+                    "profiles"
+                        | "grants"
+                        | "links"
+                        | "catalog"
+                        | "library.json"
+                        | "lock"
+                        | "revision"
                 )
                 || name.starts_with(".pending-"),
             "CONFLICT",
@@ -379,6 +403,7 @@ pub fn admin(q: &V) -> Result<V> {
             "CONFLICT",
         )?,
         "inspect" => fields(a, &[])?,
+        "enable links" | "recover" => return enroll::admin(&root, path, id, &h, cmd, a),
         "roster" => return page(&root, path, id, &h, a),
         "activate" => activate(&root, path, id, &mut h, a)?,
         "grant" => {
@@ -421,6 +446,7 @@ pub fn admin(q: &V) -> Result<V> {
                 row["revoked"] = json!(true);
                 grants.replace_grant(v4(&a["grantId"])?, &canonical(&row))?;
             }
+            enroll::revoked(&root, path, id, &h, &row["key"])?;
             return summary(&root, &h, Some(&row));
         }
         _ => return Err(Fault("DENIED")),
