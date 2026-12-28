@@ -724,12 +724,9 @@ fn inventory(root: &Dir, id: &str, a: &V, request: &V, grant: Option<&gate::Gran
     ensure(root.revision()? == rev, "STALE")?;
     Ok(json!({"entries":page,"cursor":null,"final":true,"revision":rev}))
 }
-pub fn run(
-    q: &V,
-    r: &mut impl Read,
-    readonly: bool,
-    grant: Option<&gate::Grant>,
-) -> Result<(V, Option<File>)> {
+// A profile read can reconstruct one bounded envelope from immutable files.
+type Reply = (V, Option<Box<dyn Read>>);
+pub fn run(q: &V, r: &mut impl Read, readonly: bool, grant: Option<&gate::Grant>) -> Result<Reply> {
     let cmd = string(&q["command"])?;
     let a = &q["args"];
     ensure(a.is_object(), "BAD_JSON")?;
@@ -954,7 +951,7 @@ pub fn run(
             if cmd == "read" {
                 use std::io::Seek;
                 f.rewind()?;
-                raw = Some(f);
+                raw = Some(Box::new(f) as Box<dyn Read>);
             }
             json!({"sha256":h,"length":n})
         }

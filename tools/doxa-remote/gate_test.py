@@ -185,14 +185,15 @@ def profile_files(gate, root, a, b):
         result = call(gate, root, who, "read", address(kind), raw=raw)
         assert result == dict(length=len(raw), sha256=sha(raw))
 
-    def write(data, old=None, who=a, deny=False, **overrides):
+    def write(data, old=None, who=a, deny=False, logical=None, **overrides):
         raw = encode(data)
         args = dict(address(data["kind"]), expectedRevision=old["revision"] if old else 0,
                     expectedDigest=old["payloadDigest"] if old else None, length=len(raw), sha256=sha(raw))
         args.update(overrides)
         result = call(gate, root, who, "replace", args, body=raw, deny=deny)
         if not deny:
-            assert result == dict(length=len(raw), sha256=sha(raw))
+            published = encode(logical) if logical else raw
+            assert result == dict(length=len(published), sha256=sha(published))
 
     def event(kind, sequence, **payload):
         return dict(scope, kind=kind, sequence=sequence, itemId=v7(), eventId=v7(),
@@ -266,6 +267,84 @@ def profile_files(gate, root, a, b):
     for rows in ([mark], [deleted], [dict(mark, sequence=11), deleted], [mark, deleted, stroke]):
         write(envelope("notes", rows, 3), updated, deny="CONFLICT")
     read("notes", updated)
+
+    def delta(old, additions, deny=False, **overrides):
+        revision = old["revision"] + 1
+        patch = envelope("notes", additions, revision)
+        rows = sorted(old["payload"] + additions, key=lambda e: e["eventId"])
+        logical = envelope("notes", rows, revision)
+        raw = encode(logical)
+        args = dict(delta=True, resultLength=len(raw), resultSha256=sha(raw))
+        args.update(overrides)
+        write(patch, old, b, deny, logical, **args)
+        return logical
+
+    # Seal precisely at the array limit. A preexisting immutable file must
+    # match byte for byte even if the last attempt never switched the head.
+    parent = event("note", 14, text="", supersedes=[])
+    parent["payload"]["versionId"] = parent["eventId"]
+    first = updated["payload"] + [parent]
+    parent["payload"]["text"] = "x" * (16384 - len(encode(first)))
+    raw = encode(first)
+    assert len(raw) == 16384
+    head = folder / "notes.json"
+    chunk = folder / f"notes-{sha(raw)}.json"
+    delta(updated, [parent], "HASH_MISMATCH", resultSha256="f" * 64)
+    delta(updated, [parent], "HASH_MISMATCH", resultLength=1)
+    delta(updated, [parent], "LIMIT", resultLength=8 * 1024 * 1024 + 1)
+    delta(updated, [parent], "BAD_JSON", expectedRevision=0, expectedDigest=None)
+    delta(updated, [mark], "CONFLICT")
+    delta(updated, [parent], "BAD_JSON", sealed=[])
+    write(moved, moved, deny="BAD_JSON", delta=True, resultLength=1, resultSha256=sha(raw))
+    assert not chunk.exists() and head.read_bytes() == encode(updated)
+    chunk.write_bytes(b"x" * len(raw))
+    delta(updated, [parent], "HASH_MISMATCH")
+    assert head.read_bytes() == encode(updated)
+    chunk.write_bytes(raw)
+    original = snapshot(chunk)
+    sealed = delta(updated, [parent])
+    assert json.loads(head.read_bytes()) == dict(sealed, sealed=[sha(raw)], payload=[])
+    assert snapshot(chunk) == original
+    delta(updated, [parent], "STALE")
+    read("notes", sealed, a)
+
+    # Later delivery can sort before a sealed event. Cross-file version
+    # references are checked against the complete history including the tail.
+    child_id = "018d0000-0000-7000-8000-000000000001"
+    child = dict(parent, sequence=15, eventId=child_id, updatedAtMillis=111,
+                 payload=dict(versionId=child_id, text="late", supersedes=[parent["eventId"]]))
+    bad = dict(child, payload=dict(child["payload"], supersedes=[mark["eventId"]]))
+    delta(sealed, [bad], "CONFLICT")
+    delta(sealed, [dict(child, createdAtMillis=99)], "CONFLICT")
+    latest = delta(sealed, [child])
+    read("notes", latest, a)
+    assert json.loads(head.read_bytes()) == dict(latest, sealed=[sha(raw)], payload=[child])
+    assert snapshot(chunk) == original
+    write(envelope("notes", [child, parent], 5), latest, deny="CONFLICT")
+
+    # A damaged reference is never an absent history. Even a fresh full
+    # proposal cannot overwrite it, and no supplied pathname is accepted.
+    large = event("note", 16, text="y" * 70000, supersedes=[])
+    large["payload"]["versionId"] = large["eventId"]
+    final = envelope("notes", latest["payload"] + [large], 5)
+    good = snapshot(head)
+    chunk.write_bytes(raw[:-1] + b"!")
+    call(gate, root, a, "read", address("notes"), deny="HASH_MISMATCH")
+    delta(latest, [large], "HASH_MISMATCH")
+    write(final, latest, deny="HASH_MISMATCH")
+    assert snapshot(head) == good
+    chunk.write_bytes(raw)
+    for refs in ([], [sha(raw)] * 2, ["../notes.json"], ["f" * 64], [sha(raw)] * 513):
+        damaged = dict(json.loads(good[1]), sealed=refs)
+        head.write_bytes(encode(damaged))
+        call(gate, root, b, "read", address("notes"), deny=True)
+    head.write_bytes(good[1])
+    write(final, latest)
+    second = encode([child, large])
+    assert (folder / f"notes-{sha(second)}.json").read_bytes() == second
+    assert json.loads(head.read_bytes()) == dict(final, sealed=[sha(raw), sha(second)], payload=[])
+    assert snapshot(chunk) == original
+    read("notes", final)
     assert snapshot(folder / "ink.json") == ink_before
     write(envelope("metadata", [title, hide], 2), metadata, deny="CONFLICT")
     write(dict(metadata, revision=2, profileId=profile), metadata, deny="BAD_JSON")

@@ -1,5 +1,6 @@
-//! Gate-only, whole-file conditional writes. Publication shares the revocation
+//! Gate-only, conditional profile writes. Publication shares the revocation
 //! and lifecycle lock, but never advances the shared object inventory token.
+mod notes;
 use super::*;
 use events::{device, v7};
 use std::collections::{BTreeMap, BTreeSet};
@@ -59,8 +60,7 @@ impl Address<'_> {
         }
     }
 
-    fn validate(&self, bytes: &[u8], format: &V) -> Result<Snapshot> {
-        let file = parse_limit(bytes, self.cap)?;
+    fn header(&self, file: &V) -> Result<(u64, String)> {
         let mut keys = vec![
             "schema",
             "libraryId",
@@ -80,7 +80,7 @@ impl Address<'_> {
                 "CONFLICT",
             )?;
         }
-        fields(&file, &keys)?;
+        fields(file, &keys)?;
         ensure(file["schema"] == 4, "UNSUPPORTED_SCHEMA")?;
         ensure(
             file["libraryId"] == self.library && file["kind"] == self.kind,
@@ -92,6 +92,12 @@ impl Address<'_> {
         let payload_digest = digest(&canonical(&file["payload"]));
         ensure(file["payloadDigest"] == payload_digest, "HASH_MISMATCH")?;
 
+        Ok((revision, payload_digest))
+    }
+
+    fn validate(&self, file: &V, format: &V) -> Result<Snapshot> {
+        let (revision, payload_digest) = self.header(file)?;
+        let rows = file["payload"].as_array().ok_or(Fault("BAD_JSON"))?;
         let mut history = BTreeMap::new();
         let mut memberships = BTreeMap::new();
         let mut created = BTreeSet::new();
@@ -139,24 +145,48 @@ impl Address<'_> {
         })
     }
 
-    fn load(&self, dir: &Dir, format: &V) -> Result<Option<(File, V, Snapshot)>> {
+    fn load(&self, dir: &Dir, format: &V) -> Result<Option<Stored>> {
         let name = self.name();
         if !dir.exists(&name)? {
             return Ok(None);
         }
-        let mut file = dir.file(&name)?;
         let mut bytes = Vec::new();
-        (&mut file)
+        dir.file(&name)?
             .take(self.cap as u64 + 1)
             .read_to_end(&mut bytes)?;
-        let snapshot = self.validate(&bytes, format)?;
-        file.rewind()?;
-        Ok(Some((
-            file,
-            json!({"length":bytes.len(),"sha256":digest(&bytes)}),
+        let mut file = parse_limit(&bytes, self.cap)?;
+        let layout = if self.kind == "notes" {
+            notes::Layout::open(dir, &mut file, &mut bytes, self.cap)?
+        } else {
+            notes::Layout::default()
+        };
+        let snapshot = self.validate(&file, format)?;
+        Ok(Some(Stored {
+            bytes,
             snapshot,
-        )))
+            layout,
+            rows: if self.kind == "notes" {
+                file["payload"].take()
+            } else {
+                V::Null
+            },
+        }))
     }
+}
+
+struct Stored {
+    bytes: Vec<u8>,
+    snapshot: Snapshot,
+    layout: notes::Layout,
+    rows: V,
+}
+
+fn temporary(dir: &Dir) -> Result<(String, File)> {
+    let mut random = [0; 16];
+    File::open("/dev/urandom")?.read_exact(&mut random)?;
+    let name = format!(".pending-{:032x}", u128::from_le_bytes(random));
+    let file = dir.create(&name)?;
+    Ok((name, file))
 }
 
 fn validate_kind(kind: &str, row: &V) -> Result<()> {
@@ -266,7 +296,7 @@ pub(super) fn run(
     args: &V,
     input: &mut impl Read,
     replace: bool,
-) -> Result<(V, Option<File>)> {
+) -> Result<Reply> {
     let kind = string(&args["kind"])?;
     // The caller never supplies a profile. Public metadata is the only
     // shared envelope, and only library writers may replace it.
@@ -289,6 +319,17 @@ pub(super) fn run(
     if replace {
         keys.extend(["expectedRevision", "expectedDigest", "length", "sha256"]);
     }
+    // Only immutable notes support a delta. Bind both the transfer and the
+    // exact canonical result chosen by the client, including its revision.
+    let delta = if replace && kind == "notes" && args["delta"] == true {
+        keys.extend(["delta", "resultLength", "resultSha256"]);
+        let length = number(&args["resultLength"])?;
+        ensure(length > 0 && length <= cap as u64, "LIMIT")?;
+        ensure(number(&args["expectedRevision"])? > 0, "BAD_JSON")?;
+        Some((length, sha(&args["resultSha256"])?))
+    } else {
+        None
+    };
     fields(args, &keys)?;
     let lock = root.lock(replace)?;
     let authorization = grant.authorize(root, library)?;
@@ -310,7 +351,10 @@ pub(super) fn run(
             Err(err) => return Err(err),
         };
         return Ok(match existing {
-            Some((file, header, _)) => (header, Some(file)),
+            Some(stored) => (
+                json!({"length":stored.bytes.len(),"sha256":digest(&stored.bytes)}),
+                Some(Box::new(io::Cursor::new(stored.bytes))),
+            ),
             None => (json!({"length":0,"sha256":digest(&[])}), None),
         });
     }
@@ -326,10 +370,7 @@ pub(super) fn run(
     ensure(length > 0 && length <= cap as u64, "LIMIT")?;
     let declared = sha(&args["sha256"])?;
     let dir = address.directory(root, true)?;
-    let mut random = [0; 16];
-    File::open("/dev/urandom")?.read_exact(&mut random)?;
-    let tmp = format!(".pending-{:032x}", u128::from_le_bytes(random));
-    let mut stage = dir.create(&tmp)?;
+    let (tmp, mut stage) = temporary(&dir)?;
     drop(lock);
 
     let result = (|| {
@@ -341,14 +382,26 @@ pub(super) fn run(
         }
         ensure(received == declared, "HASH_MISMATCH")?;
         sync(&stage)?;
-        let next = {
+        let mut proposal = {
             let mut bytes = Vec::with_capacity(length as usize);
             dir.file(&tmp)?.take(length + 1).read_to_end(&mut bytes)?;
             ensure(
                 bytes.len() as u64 == length && digest(&bytes) == declared,
                 "HASH_MISMATCH",
             )?;
-            address.validate(&bytes, &format)?
+            parse_limit(&bytes, cap)?
+        };
+        let candidate = if delta.is_some() {
+            // A new note can refer to an older version in a sealed chunk.
+            // Check those links only after reassembling the full history.
+            address.header(&proposal)?;
+            None
+        } else {
+            let next = address.validate(&proposal, &format)?;
+            if kind != "notes" {
+                proposal = V::Null;
+            }
+            Some(next)
         };
 
         let _publication = root.lock(true)?;
@@ -361,25 +414,57 @@ pub(super) fn run(
             address.directory(root, false)?.identity()? == dir.identity()?,
             "CONFLICT",
         )?;
-        let previous = address
-            .load(&dir, &format)?
-            .map(|(_, _, snapshot)| snapshot);
-        match &previous {
+        let mut previous = address.load(&dir, &format)?;
+        match previous.as_ref().map(|s| &s.snapshot) {
             Some(old) => ensure(
                 old.revision == expected && prior.as_str() == Some(old.payload_digest.as_str()),
                 "STALE",
             )?,
             None => ensure(expected == 0, "STALE")?,
         }
+        let (next, result) = if let Some((size, hash)) = delta {
+            let old = previous.as_mut().ok_or(Fault("STALE"))?;
+            notes::expand(&mut proposal, old, cap)?;
+            let bytes = canonical(&proposal);
+            ensure(bytes.len() <= cap, "LIMIT")?;
+            ensure(
+                bytes.len() as u64 == size && digest(&bytes) == hash,
+                "HASH_MISMATCH",
+            )?;
+            (
+                address.validate(&proposal, &format)?,
+                json!({"length":size,"sha256":hash}),
+            )
+        } else {
+            (
+                candidate.ok_or(Fault("BAD_JSON"))?,
+                json!({"length":length,"sha256":received}),
+            )
+        };
         ensure(next.revision == expected + 1, "STALE")?;
-        next.check_update(previous.as_ref(), &address, root)?;
+        next.check_update(previous.as_ref().map(|s| &s.snapshot), &address, root)?;
+
+        if kind == "notes" {
+            let layout = previous.map(|s| s.layout).unwrap_or_default();
+            let head = layout.seal(&dir, proposal)?;
+            // Only the final rename commits a revision. A failed attempt can
+            // leave immutable chunks, which a retry checks before reusing.
+            let digest = digest(&head);
+            if digest != received {
+                stage.set_len(0)?;
+                stage.rewind()?;
+                write(&mut stage, &head)?;
+                sync(&stage)?;
+                check_file(&dir.file(&tmp)?, &digest, head.len() as u64)?;
+            }
+        }
         let name = address.name();
-        if previous.is_some() {
+        if expected != 0 {
             dir.replace_profile(&tmp, &name)?;
         } else {
             dir.publish(&tmp, &dir, &name)?;
         }
-        Ok((json!({"length":length,"sha256":received}), None))
+        Ok((result, None))
     })();
     // Only the unique unpublished temporary file of this invocation is ours.
     // A failed directory sync after rename must never roll back the target.

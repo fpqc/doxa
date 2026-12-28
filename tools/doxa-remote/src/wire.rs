@@ -153,8 +153,15 @@ pub fn parse(b: &[u8]) -> Result<V> {
     parse_limit(b, MAX)
 }
 pub fn parse_limit(b: &[u8], limit: usize) -> Result<V> {
+    parse_at(b, limit, 0)
+}
+// A detached payload is still nested one level inside its logical envelope.
+pub fn parse_payload(b: &[u8], limit: usize) -> Result<V> {
+    parse_at(b, limit, 1)
+}
+fn parse_at(b: &[u8], limit: usize, depth: u8) -> Result<V> {
     ensure(b.len() <= limit, "LIMIT")?;
-    let v = Level(0)
+    let v = Level(depth)
         .deserialize(&mut serde_json::Deserializer::from_slice(b))
         .map_err(|_| Fault("BAD_JSON"))?;
     ensure(canonical(&v) == b, "BAD_JSON")?;
