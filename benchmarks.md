@@ -1,5 +1,108 @@
 # Doxa reader benchmarks
 
+## Page turn follow-up · Pixel 8 Pro Test · 2026-12-28
+
+### Reverse-order control
+
+Reinstalled the same two Fast APKs from the finger-up trial below. Repeated
+the same warmed Caesar route, ten turns per batch, three batches per condition.
+Both runs returned to identical page crops and reported thermal status zero.
+
+| Queue order | First four frames late | First frame late | Android janky | First presentation median |
+|---|---:|---:|---:|---:|
+| UP #2897 | 10/120 | 3/30 | 18/1524 | 33.34 ms |
+| No hint #2900 | 13/120 | 7/30 | 24/1523 | 33.34 ms |
+
+Pooling both orders, UP had 17/240 early misses versus 28/240, including
+4/60 versus 13/60 first-frame misses. Android reported 36/3045 versus 50/3044
+janky frames. The first presentation interval still starts at intended vsync.
+It can include a frame with no visible movement.
+
+### Held taps and real rolling curls
+
+Fast `4b96b7ed`, renderer `935797d9`, 1008 × 2244 at 120 Hz. Fresh installation
+and process per run. A Fast launcher MAIN intent accepts the string extra
+`doxaTurnTrial` on creation. Use `up` for the ordinary pager with only the
+resolved tap hint, `both` for the ordinary pager with both hints or `retained`
+for Compose Content's RetainedPager with both hints and Rolling curl.
+Normal Fast uses both hints without the logger. The DOWN request anticipates
+an enabled edge with an adjacent page. A drag, link or long press can still
+follow it. API 35 skips hints. No power measurements were taken.
+
+Use the same temporary EPUB grant as the overview benchmark, wait for final
+pagination and an empty queue, enter the book from the same interior slider
+coordinate and close overview. Warm up with five forward and five back taps.
+Repeat three times at x = 928 and 80, y = 1130. Hold still for 60, 90 and
+120 ms in rotation. Reset gfxinfo before each tap and dump after 800 ms.
+Require the same process and pagination session, 40 settled targets including
+warmup, the requested pager and hint mode, no fallback and matching page crops.
+The two books reverse the order of the ordinary and retained comparisons.
+Single runs per condition are directional. The earlier immediate taps use
+a different input protocol and lack these probes.
+
+Sample progress in OnDraw and log after the animation. Match each draw time
+to one zero-flag frame between PerformTraversalsStart and SyncQueued. Require
+DisplayPresentTime after submission and within the tap window for presentation
+metrics. First movement is half a logical pixel or more. The 100 px threshold
+uses page progress × width. Neither measures the physical position of the curl
+tip. Motion spans the first moving frame through the first frame within half
+a pixel of the destination. Count a miss when FrameCompleted exceeds
+FrameDeadline. UI sums HandleInputStart to SyncQueued across the turn's
+recorded frames. It measures elapsed intervals and can include waiting.
+All times below are median milliseconds except the indicated p95.
+
+| Book and configuration | Release to movement / p95 | Command to 100 px | UI | Misses before / during / after motion | Android janky |
+|---|---:|---:|---:|---:|---:|
+| Caesar, ordinary UP #2909 | 48.94 / 64.10 | 111.25 | 152.37 | 11 / 6 / 4 | 21/1524 |
+| Caesar, ordinary both #2906 | 48.51 / 56.91 | 110.71 | 155.65 | 4 / 14 / 4 | 22/1523 |
+| Caesar, retained #2903 | 57.16 / 65.13 | 119.19 | 46.68 | 5 / 0 / 25 | 30/1530 |
+| Leviathan R7, ordinary both #2912 | 48.80 / 57.40 | 110.87 | 162.64 | 6 / 11 / 5 | 22/1528 |
+| Leviathan R7, retained #2915 | 56.96 / 65.23 | 119.13 | 50.70 | 3 / 0 / 31 | 34/1556 |
+| Caesar, retained predicted #2921 | 48.50 / 56.88 | 85.74 | 41.31 | 0 / 5 / 26 | 31/1410 |
+| Leviathan R7, retained predicted #2918 | 48.70 / 56.57 | 85.66 | 46.73 | 0 / 4 / 26 | 30/1439 |
+
+The standard pager and the original retained pager scheduled the first moving
+Caesar frame at median intended vsync +10.59 and +18.98 ms from the command.
+Submission was +19.27 and +20.05 ms. The lighter retained path lost a refresh
+before doing most of its work. Renderer `5e35304` samples the preferred frame's
+expected presentation time. That moved the retained frame to +10.79 ms with
+submission at +12.45 ms. It also advances the final draw from +404 to +370 ms
+for a 400 ms animation, accounting for the time from drawing to presentation.
+We have no reliable final presentation measurement for the last few frames.
+
+On both books, predicting presentation closed the gap to first movement and
+cut about 25 ms from the time to 100 px versus the ordinary pager. The
+[standalone trial](turnlab/retained.md) showed a 47 ms difference on a slide,
+with a different effect, page workload and hint schedule. It also used four
+slots and a different neighbor preparation strategy.
+
+The original retained path had 25 and 24 misses immediately after full travel
+on Caesar and Leviathan. Prediction alone left 23 and 22. The logical page
+commit and offscreen composition shared that frame.
+
+Two follow-up builds tested the remaining work after motion. Neither change
+was kept. Delaying the new offscreen page one frame raised post-motion misses
+from 26 per book to 43 and 39 (#2924 and #2927). Requesting another CPU
+increase at handoff gave 29 and 28 (#2930 and #2933). These timing experiments
+do not establish which work dominates the update. Trace page adoption,
+position observers and neighbor preparation separately before changing the
+default. A missed deadline on a settled image need not produce a visible hitch.
+
+Across both ordinary-pager Caesar held runs, UP alone recorded 16 early
+misses and DOWN+UP recorded 11. Total janky frames were 21 and 22. Keep
+DOWN+UP in Fast for testing. The predicted renderer remains opt-in. Its
+motion window had 9 misses across 60 turns versus 25 for ordinary DOWN+UP,
+but 52 versus 9 after motion. Before promotion check rapid follow-up input,
+interrupted turns, selection, zoom, RTL, spreads and overview jump animations.
+
+All runs above finished successfully on Test with thermal status zero and
+identical settled reader crops within each book. Fast APK SHA-256 values follow.
+
+- Original renderer · `74ef4150b7a72db59bedd82b84340728db6454644c2b4adb279a74fda2b984b6`
+- Predicted presentation · `f3fce54d474477cd438476d7e30b4e7e5e69fc3bd833131a46591d74485294c6`
+- Delayed neighbor trial · `a9c6858317149abb7a9295779bb0c29fe21845beb52b7bd8b73353f3df45788e`
+- Extra handoff hint trial · `0595087541d3bbe783eb8ed69e2e9130cbd29b9f5b9ecc322a8f752024701716`
+
 ## Finger-up CPU hint · Doxa Fast · 2026-12-28
 
 Pixel 8 Pro Test at 120 Hz, OSS Fast 76, renderer `935797d9`. Use the queued
