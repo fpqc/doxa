@@ -150,6 +150,73 @@ class GateTest {
         }
     }
 
+    /** Compare actual replace bodies, independently of the large history byte model. */
+    @Test fun countNotesBodiesPerSync() = with(GateFixture(temp, binding)) {
+        install()
+        val admin = GateAdmin(hostFor(null), endpoint)
+        val person = OwnerIdentity(endpoint, id())
+        val status = admin.initialize(person)
+        val device = GateGrant(person, status.rootId, data)
+        admin.grant(device)
+        admin.activate(status, device, exclusive = true)
+        val real = hostFor(device)
+        val sizes = mutableListOf<Int>()
+        val host = object : Host by real {
+            override fun <T> execute(command: String, request: InputStream, consume: (InputStream) -> T): T {
+                val bytes = request.readBytes()
+                val input = bytes.inputStream()
+                val header = input.frame()
+                if (header.text("command") == "replace") {
+                    val args = header.getValue("args").jsonObject
+                    assertEquals("notes", args.text("kind"))
+                    assertEquals(args.long("length"), input.available().toLong())
+                    sizes.add(input.available())
+                }
+                return real.execute(command, bytes.inputStream(), consume)
+            }
+        }
+        GateProvider.open(host, device).use { client ->
+            val edits = if (System.getenv("DOXA_K5_37") == "1") 64 else 5
+            for (batch in listOf(1, edits)) {
+                val body = "book-$batch".encodeToByteArray()
+                val book = BookGeneration(endpoint.libraryId, body.sha(), Uuid.generateV7().toString())
+                val record = EntryRecord.create(book, body.size.toLong(), "a.epub", "EPUB", buildJsonObject {}, 1)
+                client.publish(record, id(), null, { body.inputStream() }) {}
+                val sync = ProfileSync(client.access) {}
+                val writer = EventWriter(book, id(), true)
+                val file = ProfileFile(ProfileKind.NOTES, book)
+                val expected = mutableListOf<JsonElement>()
+                sizes.clear()
+                repeat(edits) { i ->
+                    val event = requireNotNull(writer.draft(EventClock(1800000000000L + i, 0), i + 1L,
+                        "highlight", Uuid.generateV7().toString(), null, buildJsonObject {
+                            put("action", "create")
+                            putJsonObject("fields") {
+                                putJsonObject("locator") { put("offset", i) }
+                                put("color", i % 5)
+                            }
+                        }))
+                    val row = decode(event.row()).getValue("event").jsonObject
+                    sync.enqueue(file, row)
+                    expected.add(row)
+                    if ((i + 1) % batch == 0) {
+                        assertNull(sync.sync(client).single().warning)
+                        val actual = sizes.last()
+                        val rev = sizes.size.toLong()
+                        val modeled = file.encode(endpoint.libraryId, person.profileId, rev, emptyPayload).size +
+                            expected.sumOf { it.canonical().size } + expected.size - 1
+                        assertEquals(modeled, actual)
+                    }
+                }
+                assertEquals(edits / batch, sizes.size)
+                assertEquals(edits, client.read(file)!!.payload.jsonArray.size)
+                assertTrue(sync.sync(client).isEmpty())
+                println("K5 replace edits=$edits batch=$batch writes=${sizes.size} " +
+                    "upload=${sizes.sum()} retained=${sizes.last()}")
+            }
+        }
+    }
+
     /** Process fixture uses the same local directory for SFTP bootstrap and helper commands. */
     @Test fun activatePersonalFixtureThenPublishAndRevoke() = with(GateFixture(temp, binding)) {
         val book = "Original bytes".toByteArray()
