@@ -1,31 +1,73 @@
 package io.github.fpqc.doxa.cloudlibrary.v3
 
+import io.github.fpqc.doxa.cloudlibrary.v4.OwnerIdentity
 import kotlinx.serialization.json.*
 import java.io.*
 import java.security.MessageDigest
 import java.util.UUID
 
 /** No exec channel, including on errors. One writing device is a precondition of this transport. */
-internal class SftpProvider(host: Host, state: ConnectionState) : BoundProvider(host, state, false) {
+internal class SftpProvider(
+    host: Host, state: ConnectionState, private val owner: OwnerIdentity? = null
+) : BoundProvider(host, state, false) {
+    init { require(owner == null || owner.binding == binding && state.mode == Mode.SFTP) }
+
+    internal val personal get() = owner != null
+
+    private fun recheckWriter(expectedRevision: Long) {
+        if (owner == null) return
+        owner.checkStore(host)
+        host.requireHelperAbsent()
+        check(revision() == expectedRevision)
+    }
+
+    private fun checkStore() {
+        if (owner != null) owner.checkStore(host)
+        else check(host.inspect(root) == binding.libraryId)
+    }
+
+    internal fun checkLive(book: BookGeneration) {
+        require(owner != null && binding.libraryId == book.libraryId)
+        val life = chain(book.bookHash)
+        if (life.active != book.generationId) throw SetupFailure("Book generation changed. Refresh the library.")
+        val path = "$root/objects/${book.bookHash}.${book.generationId}"
+        host.checkDirectory(path)
+        val data = record(path, book.bookHash, book.generationId, life.head)
+        val content = requireNotNull(host.stat("$path/content"))
+        require(content.regular && content.size == data.long("length"))
+    }
+
     private val root = binding.root
     private fun revision() = requireNotNull(host.stat("$root/revision")).also { require(it.regular) }.size
 
     override fun initialize() {
         host.requireHelperAbsent()
-        check(state.sftpWarningAccepted && host.inspect(root) == null)
+        check(state.sftpWarningAccepted)
+        if (host.storeHeader(root, profiles = personal) != null)
+            throw SetupFailure("This folder already contains a library. Open it or choose an empty folder.")
         for (file in listOf("lock", "revision")) {
             require(host.stat("$root/$file") == null)
             host.put("$root/$file", byteArrayOf().inputStream())
         }
-        for (name in listOf("objects", "operations", "lifecycle", "sidecars", "staging")) host.mkdir("$root/$name")
+        for (name in requiredDirs) host.mkdir("$root/$name")
+        if (owner != null) {
+            host.mkdir("$root/profiles")
+            host.mkdir(owner.directory)
+            host.mkdir("${owner.directory}/books")
+            host.requireHelperAbsent()
+        }
         publish("$root/library.json", buildJsonObject {
-            put("schema", 3)
+            put("schema", if (owner == null) 3 else 4)
             put("encoding", 1)
             put("layout", "bundle1")
             put("libraryId", binding.libraryId)
             put("createdAtMillis", System.currentTimeMillis())
+            if (owner != null) {
+                put("ownerProfileId", owner.profileId)
+                put("access", "personal")
+            }
         })
-        require(host.inspect(root) == binding.libraryId)
+        checkStore()
     }
 
     private fun publish(path: String, value: JsonObject) {
@@ -292,6 +334,8 @@ internal class SftpProvider(host: Host, state: ConnectionState) : BoundProvider(
         }
         if (continuation == null) {
         val sidecars=children("$root/sidecars").toSet()
+        if (owner != null && sidecars.isNotEmpty())
+            throw SetupFailure("Shared metadata needs a newer profile-aware client.")
         val objects=generations()
         val history=children("$root/lifecycle").toSet()
         val hashes=objects.keys + history
@@ -414,7 +458,7 @@ internal class SftpProvider(host: Host, state: ConnectionState) : BoundProvider(
         return buildJsonObject { put("sequence", seq); put("sha256", bytes.sha()) }
     }
     private fun advance(expected: Long) {
-        check(revision() == expected)
+        if (personal) recheckWriter(expected) else check(revision() == expected)
         host.put("$root/revision", byteArrayOf(1).inputStream(), append = true)
         check(revision() == expected + 1)
     }
@@ -546,9 +590,12 @@ internal class SftpProvider(host: Host, state: ConnectionState) : BoundProvider(
                 require(json("$dir/intent.json").getValue("scope").jsonObject["expectedRevision"] != scope["expectedRevision"])
             }
         }
+        // Verification may have taken minutes. Never start a transaction on a stale handoff.
+        recheckWriter(expected)
         publish("$journal/intent.json", intent)
         advance(expected)
         require(host.stat(published) == null)
+        recheckWriter(expected + 1)
         host.publish(staged, published)
         require(record(published, h, g, chain.head) == rec && host.stat("$published/content")?.size == rec.long("length"))
         publish("$journal/receipt.json", proof)
@@ -905,13 +952,27 @@ internal class SftpProvider(host: Host, state: ConnectionState) : BoundProvider(
 
     override fun exchange(command: Command, args: JsonObject, operation: String?,
                           input: InputStream?, output: OutputStream?): JsonObject {
+        if (owner != null) {
+            // Keep mixed v3 event, position, deletion and catalog codecs out of a v4 store.
+            val allowed = when (command) {
+                Command.STAT, Command.LIST, Command.SCAN -> true
+                Command.STAGE, Command.READ, Command.HASH ->
+                    args["kind"]?.jsonPrimitive?.content in setOf("record", "content", "cover", "membership")
+                Command.COMMIT, Command.STATUS -> "kind" !in args && args["scope"]?.jsonObject?.get("action") == JsonPrimitive("publish")
+                else -> false
+            }
+            if (!allowed || args["kind"] == JsonPrimitive("catalog")) throw SetupFailure("This operation needs a profile-aware Cloud Library client.")
+            checkStore()
+        }
         if (command.writes) host.requireHelperAbsent()
         val rev = revision()
         if (command == Command.STAT) return buildJsonObject {
             put("libraryId", binding.libraryId)
             put("revision", rev)
         }
-        check((rev % 2 == 0L || command == Command.STATUS || (command==Command.COMMIT && "scope" in args && args["finalizeOnly"]==JsonPrimitive(true))) && host.inspect(root) == binding.libraryId)
+        val finalize = command == Command.COMMIT && "scope" in args && args["finalizeOnly"] == JsonPrimitive(true)
+        check(rev % 2 == 0L || command == Command.STATUS || finalize)
+        if (owner == null) checkStore()
         if(args["kind"]==JsonPrimitive("catalog")) {
             val result=catalog(command,args,operation,rev,input,output)
             check(revision()==rev)

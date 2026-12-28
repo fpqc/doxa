@@ -1,5 +1,7 @@
 package io.github.fpqc.doxa.cloudlibrary.v3
 
+import io.github.fpqc.doxa.cloudlibrary.v4.OwnerIdentity
+import io.github.fpqc.doxa.cloudlibrary.v4.OwnerLibrary
 import kotlinx.serialization.Serializable
 import kotlinx.serialization.json.*
 import java.io.Closeable
@@ -28,7 +30,7 @@ import java.util.UUID
 }
 
 const val SINGLE_WRITER_WARNING="This server cannot prevent simultaneous writes. Use only one device at a time to make changes, including in Shell mode."
-private val requiredDirs=setOf("objects","staging","sidecars","operations","lifecycle")
+internal val requiredDirs=setOf("objects","staging","sidecars","operations","lifecycle")
 private val requiredFiles=setOf("library.json","lock","revision")
 private const val BASE=".local/lib/doxa-remote"
 
@@ -53,19 +55,23 @@ internal fun Host.requireHelperAbsent() {
     if (helperFiles().isNotEmpty()) throw SetupFailure("Doxa helper detected. Reconnect to use Shell. Pending changes are kept.")
 }
 
-internal fun Host.inspect(root:String):String? {
-    // The selected path is the exact v3 root. Never create a v3 store beside legacy contents.
+internal fun Host.storeHeader(root:String, profiles:Boolean):JsonObject? {
     checkDirectory(root)
     val names=list(root).toSet()
     if(names.isEmpty()) return null
-    val allowed=requiredDirs+requiredFiles+"catalog"
-    if(!names.containsAll(requiredDirs+requiredFiles)||!allowed.containsAll(names))
-        throw SetupFailure("Expected an empty directory or an unmixed Doxa v3 library. No files were changed.")
+    val required=requiredDirs+requiredFiles+(if(profiles) setOf("profiles") else emptySet())
+    val allowed=required+"catalog"
+    if(!names.containsAll(required)||!allowed.containsAll(names))
+        throw SetupFailure("Expected an empty directory or an unmixed Doxa v${if(profiles) 4 else 3} library. No files were changed.")
     for(name in names) {
         val a=stat("$root/$name") ?: throw SetupFailure("Incomplete library")
         require(if(name in requiredFiles) a.regular else a.directory)
     }
-    val meta=decode(get("$root/library.json").use { it.bounded(65536) })
+    return decode(get("$root/library.json").use { it.bounded(65536) })
+}
+
+internal fun Host.inspect(root:String):String? {
+    val meta = storeHeader(root, profiles = false) ?: return null
     if(meta.long("schema")!=3L||meta.long("encoding")!=1L)
         throw SetupFailure("Only Doxa library schema 3 is supported.")
     if(meta["layout"]!=JsonPrimitive("bundle1")) throw SetupFailure("Unsupported pre-release library layout. Select a new empty folder. No files were changed.")
@@ -160,6 +166,14 @@ class RemoteSetup internal constructor(
     private var pending:Proposal?=null
     private var active=false
     init { require(prior==null||prior.binding==endpoint) }
+    // Explicit personal setup only. A failed helper connection never enters this path.
+    internal fun personal(create: Boolean, acknowledged: Boolean, expected: OwnerIdentity? = null): OwnerLibrary =
+        queue.handoff {
+            check(!active && pending == null && prior == null)
+            if (!acknowledged) throw SetupFailure(SINGLE_WRITER_WARNING)
+            OwnerLibrary.connect(host, endpoint, create, expected).also { active = true }
+        }
+
     fun deviceLauncher(proposal: Proposal): String? {
         check(pending === proposal)
         return proposal.artifact?.let { "${safePath(host.home)}/${it.path}" }

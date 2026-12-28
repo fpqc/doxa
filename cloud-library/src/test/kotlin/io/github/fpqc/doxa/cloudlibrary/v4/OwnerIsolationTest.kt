@@ -1,0 +1,174 @@
+package io.github.fpqc.doxa.cloudlibrary.v4
+
+import io.github.fpqc.doxa.cloudlibrary.v3.*
+import kotlinx.serialization.json.*
+import org.junit.Assert.*
+import org.junit.Rule
+import org.junit.Test
+import org.junit.rules.TemporaryFolder
+import java.io.*
+import java.nio.file.Files
+import java.util.UUID
+
+class OwnerIsolationTest {
+    @get:Rule val temp = TemporaryFolder()
+    private fun id() = UUID.randomUUID().toString()
+    private val endpoint = Binding("fixture", 22, "owner", "SHA256:pin", "/lib", id())
+    private val shelves = ProfileFile(ProfileKind.BOOKSHELVES)
+    private val first = JsonArray(listOf(JsonPrimitive("first")))
+    private val second = JsonArray(listOf(JsonPrimitive("second")))
+
+    private inner class Disk : Host {
+        private val base = temp.newFolder()
+        override val home = "/home"
+        override var atomicReplace = true
+        val trace = mutableListOf<String>()
+        var afterStage: () -> Unit = {}
+        var loseReply = false
+        var afterVerification: () -> Unit = {}
+        override fun unresolved(dirs: List<String>): List<String> =
+            super<Host>.unresolved(dirs).also { afterVerification() }
+        fun local(path: String) = base.resolve(path.removePrefix("/"))
+        init { local(home).mkdir(); local("/lib").mkdir() }
+
+        private fun access(path: String): File {
+            trace.add(path)
+            return local(path).also { require(!Files.isSymbolicLink(it.toPath())) }
+        }
+        override fun stat(path: String) = access(path).takeIf { it.exists() }?.let {
+            Entry(1, 448, it.length(), it.isDirectory, it.isFile)
+        }
+        override fun list(path: String): List<String> {
+            check(path != "/lib/profiles")
+            return access(path).list()!!.sorted()
+        }
+        override fun get(path: String) = access(path).inputStream()
+        override fun put(path: String, body: InputStream, append: Boolean) {
+            FileOutputStream(access(path), append).use { body.copyTo(it) }
+            if (path.contains("/.pending-")) afterStage()
+        }
+        override fun mkdir(path: String) { check(access(path).mkdir()) }
+        override fun rename(from: String, to: String) {
+            check(access(from).renameTo(access(to)))
+            if (loseReply) throw IOException("lost reply")
+        }
+        override fun remove(path: String, directory: Boolean) = error("No unlink")
+        override fun chmod(path: String, mode: Int) = error("No permission changes")
+        override fun <T> execute(command: String, request: InputStream, consume: (InputStream) -> T): T =
+            error("No exec")
+        override fun close() = Unit
+        fun open(create: Boolean = true, expected: OwnerIdentity? = null, ack: Boolean = true) =
+            RemoteSetup(this, HelperBundle { error("No helper") }, endpoint, null, TransferQueue())
+                .personal(create, ack, expected)
+        fun header(field: String, value: String) {
+            val file = local("/lib/library.json")
+            file.writeBytes(JsonObject(decode(file.readBytes()) + (field to JsonPrimitive(value))).canonical())
+        }
+    }
+
+    @Test fun scanAndReadingCostIgnoreForeignProfiles() {
+        val disk = Disk()
+        disk.open().use { owner ->
+            val profile = owner.identity.profileId
+            val saved = owner.replace(shelves, null, first)
+            fun trace(): List<String> {
+                disk.trace.clear()
+                assertTrue(owner.inventory().books.isEmpty())
+                assertEquals(saved, owner.read(shelves))
+                return disk.trace.toList()
+            }
+            val baseline = trace()
+            for (count in listOf(1, 100)) {
+                repeat(count) {
+                    disk.local("/lib/profiles/${id()}").apply { mkdir() }.resolve("bookshelves.json").writeText("broken")
+                }
+                assertEquals(baseline, trace())
+            }
+            val other = id()
+            disk.header("ownerProfileId", other)
+            disk.trace.clear()
+            assertThrows(SetupFailure::class.java) { owner.read(shelves) }
+            assertThrows(SetupFailure::class.java) { disk.open(false, owner.identity) }
+            assertFalse(disk.trace.any { it.contains(other) })
+            disk.header("ownerProfileId", profile)
+            disk.header("access", "shared")
+            assertThrows(SetupFailure::class.java) { owner.replace(shelves, saved, second) }
+        }
+    }
+
+    @Test fun replaceFencesDamageStaleWritersAndLostReplies() {
+        val disk = Disk()
+        disk.open().use { owner ->
+            val original = owner.replace(shelves, null, first)
+            disk.atomicReplace = false
+            assertThrows(SetupFailure::class.java) { owner.replace(shelves, original, second) }
+            disk.atomicReplace = true
+            assertThrows(SetupFailure::class.java) { owner.replace(shelves, null, second) }
+            assertThrows(SetupFailure::class.java) { owner.replace(shelves, original.copy(digest = "0".repeat(64)), second) }
+            assertEquals(original, owner.read(shelves))
+            disk.loseReply = true
+            assertThrows(IOException::class.java) { owner.replace(shelves, original, second) }
+            disk.loseReply = false
+            val saved = requireNotNull(owner.read(shelves))
+            assertEquals(2L, saved.revision)
+            assertEquals(second, saved.payload)
+            assertThrows(SetupFailure::class.java) { owner.replace(shelves, original, first) }
+            val file = disk.local(owner.identity.directory + "/bookshelves.json")
+            file.writeText("{")
+            assertThrows(IllegalArgumentException::class.java) { owner.replace(shelves, saved, first) }
+            assertEquals("{", file.readText())
+        }
+    }
+
+    @Test fun interruptedStageCannotOverwriteCommittedData() {
+        val disk = Disk()
+        disk.open().use { owner ->
+            val saved = owner.replace(shelves, null, first)
+            disk.afterStage = { disk.header("access", "shared") }
+            assertThrows(SetupFailure::class.java) { owner.replace(shelves, saved, second) }
+            val dir = disk.local(owner.identity.directory)
+            assertTrue(dir.list()!!.any { it.startsWith(".pending-") })
+            assertEquals(saved, shelves.decode(endpoint.libraryId, owner.identity.profileId,
+                dir.resolve("bookshelves.json").readBytes()))
+        }
+    }
+
+    @Test fun handoffDuringUploadStopsBeforeIntent() {
+        val disk = Disk()
+        disk.open().use { owner ->
+            val content = "book".encodeToByteArray()
+            val book = BookGeneration(endpoint.libraryId, content.sha(), kotlin.uuid.Uuid.generateV7().toString())
+            val entry = EntryRecord.create(book, content.size.toLong(), "book.epub", "EPUB", buildJsonObject {}, 1)
+            val operation = id()
+            disk.afterVerification = { disk.header("access", "shared") }
+            assertThrows(SetupFailure::class.java) {
+                owner.publish(entry, operation, null, { content.inputStream() }) {}
+            }
+            assertFalse(disk.local("/lib/operations/$operation/intent.json").exists())
+            assertTrue(disk.local("/lib/objects").list()!!.isEmpty())
+            assertEquals(0L, disk.local("/lib/revision").length())
+            assertArrayEquals(content, disk.local("/lib/staging/$operation/content").readBytes())
+        }
+    }
+
+    @Test fun initializationAndStaleConnectionsFailClosed() {
+        val disk = Disk()
+        assertThrows(SetupFailure::class.java) { disk.open(ack = false) }
+        assertThrows(SetupFailure::class.java) { disk.open(false) }
+        assertTrue(disk.local("/lib").list()!!.isEmpty())
+        disk.open().use { owner ->
+            val header = disk.local("/lib/library.json").readBytes()
+            assertThrows(SetupFailure::class.java) { disk.open() }
+            assertArrayEquals(header, disk.local("/lib/library.json").readBytes())
+            disk.local("/lib/revision").writeText("x")
+            assertThrows(SetupFailure::class.java) { owner.replace(shelves, null, first) }
+            disk.local("/lib/revision").writeText("")
+            val dir = disk.local(owner.identity.directory)
+            val target = disk.local("/home/foreign")
+            check(dir.renameTo(target))
+            Files.createSymbolicLink(dir.toPath(), target.toPath())
+            assertThrows(IllegalArgumentException::class.java) { owner.replace(shelves, null, first) }
+            assertFalse(target.resolve("bookshelves.json").exists())
+        }
+    }
+}

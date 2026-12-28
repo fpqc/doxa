@@ -309,7 +309,7 @@ Before confirming, check access to every affected copy. If a remote is offline o
 
 [Cloud Library v3](cloud-library.md) supports one primary library, including verified download removal and confirmed remote deletion. Multiple writable destinations and the Calibre actions in these proposals are outside the current implementation.
 
-[Cloud Library v4](specs/doxa-remote-v4.md) is planned for 1.1. Profiles let readers share one catalog while keeping personal reading data separate.
+[Cloud Library v4](specs/doxa-remote-v4.md) is planned for 1.0. Profiles let readers share one catalog while keeping personal reading data separate.
 
 ## Preferences and implementation
 
