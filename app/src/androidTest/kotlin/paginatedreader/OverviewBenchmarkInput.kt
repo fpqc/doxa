@@ -20,20 +20,26 @@ class OverviewBenchmarkInput {
         val name = InstrumentationRegistry.getArguments().getString("overviewFixture")
         assumeTrue(name != null)
         require(name != null && Regex("overview-[a-f0-9]{32}\\.epub").matches(name))
+        // Only the two reader packages may receive this temporary file grant.
+        val reader = when (InstrumentationRegistry.getArguments().getString("overviewTarget")) {
+            null, "libre" -> "io.github.fpqc.doxa.libre"
+            "fast" -> "io.github.fpqc.doxa.fast"
+            else -> error("Expected overviewTarget to be libre or fast")
+        }
         val context = InstrumentationRegistry.getInstrumentation().targetContext
         check(context.packageName == "io.github.fpqc.doxa.debug")
         val input = File(context.cacheDir, "shared_files/$name")
         check(input.isFile)
         val uri = FileProvider.getUriForFile(context, "${context.packageName}.provider", input)
         // ActivityScenario closes by foregrounding a test activity. Use a plain activity
-        // so the signed reader stays in front after the sender has finished.
+        // so the selected reader stays in front after the sender has finished.
         val test = InstrumentationRegistry.getInstrumentation()
         val sender = test.startActivitySync(
             Intent(context, ComponentActivity::class.java).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
         )
         try {
             sender.startActivity(Intent(Intent.ACTION_VIEW).apply {
-                setClassName("io.github.fpqc.doxa.libre", "io.github.fpqc.doxa.MainActivity")
+                setClassName(reader, "io.github.fpqc.doxa.MainActivity")
                 setDataAndType(uri, "application/epub+zip")
                 putExtra(io.github.fpqc.doxa.EXTRA_TEMPORARY_EXTERNAL_OPEN, true)
                 flags = Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_GRANT_READ_URI_PERMISSION
