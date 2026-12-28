@@ -44,13 +44,16 @@ fun List<TtsChunk>.withTtsReplacements(
     bookId: String?,
 ): List<TtsChunk> {
     if (isEmpty()) return this
-    val results = ReaderTtsReplacementEngine.applyAll(
-        texts = map { it.text },
-        preferences = preferences,
-        bookId = bookId,
-    )
-    return mapIndexed { index, chunk ->
-        val spoken = results[index].text
-        chunk.copy(spokenText = spoken.ifBlank { chunk.text })
+    val replace = ReaderTtsReplacementEngine.compileSpokenText(preferences, bookId)
+    // A whole book can arrive here. Keep the original stream until a chunk really
+    // changes. Even with rules off, clear stale speech from a previous preparation.
+    var changed: MutableList<TtsChunk>? = null
+    forEachIndexed { index, chunk ->
+        val spoken = replace?.invoke(chunk.text)?.ifBlank { chunk.text } ?: chunk.text
+        if (spoken != chunk.spokenText) {
+            val output = changed ?: toMutableList().also { changed = it }
+            output[index] = chunk.copy(spokenText = spoken)
+        }
     }
+    return changed ?: this
 }

@@ -2,9 +2,25 @@ package io.github.fpqc.doxa.shared
 
 import kotlin.test.Test
 import kotlin.test.assertEquals
+import kotlin.test.assertNull
 import kotlin.test.assertTrue
 
 class ReaderTtsReplacementEngineTest {
+    @Test
+    fun playbackPreparationOnlyCompilesEnabledRulesForTheRequestedBook() {
+        val defaults = ReaderTtsReplacementPreferencesJson.loadSavedRules(null)
+        val settings = defaults.withBookRules("a", listOf(
+            rule(from = """(item) (\d+)""", to = "\$2 \$1", isRegex = true, wholeWord = false)
+        ))
+        assertNull(ReaderTtsReplacementEngine.compileSpokenText(settings, "b"))
+        assertNull(ReaderTtsReplacementEngine.compileSpokenText(settings.copy(isEnabled = false), "a"))
+        val replace = requireNotNull(ReaderTtsReplacementEngine.compileSpokenText(settings, "a"))
+        val texts = listOf("", "item 10", "Unchanged", "item 2 and item 3")
+        val expected = ReaderTtsReplacementEngine.applyAll(texts, settings, "a").map { it.text }
+        assertEquals(expected, texts.map(replace))
+        assertEquals("10 item", replace("item 10"))
+    }
+
     @Test
     fun footnoteExampleIsOptInAndStaysDeleted() {
         val store = ReaderTtsReplacementPreferencesJson

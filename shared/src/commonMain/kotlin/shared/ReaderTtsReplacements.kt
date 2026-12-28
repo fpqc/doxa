@@ -90,6 +90,21 @@ object ReaderTtsReplacementEngine {
         )
     }
 
+    /**
+     * Prepare once per playback batch. Diagnostics belong to [applyAll], not the live
+     * book stream. Null means use the original text, including when the only saved
+     * rule is the disabled footnote example.
+     */
+    fun compileSpokenText(
+        preferences: ReaderTtsReplacementPreferences,
+        bookId: String?,
+    ): ((String) -> String)? {
+        val rules = preferences.activeRulesForBook(bookId).map { it.toWordReplacementRule() }
+        val compiled = ReaderWordReplacementEngine.compileRules(rules)
+        if (compiled.isEmpty()) return null
+        return { text -> ReaderWordReplacementEngine.applyCompiled(text, compiled).text }
+    }
+
     fun apply(
         text: String,
         preferences: ReaderTtsReplacementPreferences,
