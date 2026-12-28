@@ -7,6 +7,13 @@ import org.junit.Assert.assertNull
 import org.junit.Test
 
 class EpubOverviewGeometryTest {
+    @Test fun cardRoundingFollowsZoomAndPreservesSquareReadingCorners() {
+        assertEquals(0.dp, overviewCornerRadius(0f))
+        assertEquals(4.5.dp, overviewCornerRadius(.5f))
+        val screenPixels = overviewCornerRadius(1f).value * 2.25f * (706f / 1008)
+        assertEquals(14f, screenPixels, .5f)
+    }
+
     @Test fun gapMatchesPhoneReferenceAndStopsGrowingOnWideScreens() {
         assertEquals(24.dp, overviewPreviewGap(448.dp))
         assertEquals(24.dp, overviewPreviewGap(960.dp))

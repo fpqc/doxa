@@ -15,6 +15,42 @@ See [the real-book Fast comparison](../benchmarks.md) for the rolling curl and f
 - The empty HorizontalPager supplies first layout and the existing PagerState contract for direct restore, search and speech calls. It cannot accept gestures or draw book pages. Animated Compose Content turns hold the pager mutation and commit once. In full-size reading, nonresident jumps change the logical cursor immediately.
 - When overview opens, the preview HorizontalPager takes over the same PagerState and handles both placement and scrolling through the exit zoom. Doxa measures spreads at reading size, then scales the previews. Doxa supplies the trajectory and the animated route for discrete jumps. After zooming back in, the retained viewport resumes on the selected spread. The standalone renderer still supports its own overview. See the [Pixel 8 Pro comparisons](../benchmarks.md).
 
+## Overview geometry · Pixel 8 Pro Test · 2026-12-28
+
+The portrait reference is 1008 × 2244 at 360 dpi. Play Books #2976 used
+the numbered fixture at rest and under a held drag. The signed Libre
+comparison used Caesar. Fit the antialiased circle at the top left of a
+settled card against the page and surrounding colors. For the thumb,
+fit the outline outside the track. Measurements are in screen pixels.
+
+| Element | Play Books | Libre before #2978 | Libre after #2980 |
+|---|---:|---:|---:|
+| Preview corner radius | 14 ± 0.5 | 0 | 14.2 |
+| Thumb radius at rest | 21 | 18 | 21 |
+| Thumb radius during drag | 27 | 27 (design) | 27 |
+| Track height | 5 | 5 | 5 |
+| Gap between previews | 54 | 54 | 54 |
+
+The layer shape uses a 9 dp radius at reading size multiplied by the
+zoom fraction. Scaling the layer to 706/1008 yields 14.18 px. Reading
+corners remain square. The slider uses the existing round-ended track,
+pagination progress, marker packing, drag thresholds and 48 dp touch row.
+The chapter button center is now x=108. The page count is centered in a
+fixed slot with spaces around the slash. The count stays unboxed during
+drag. Ink centers in the Libre captures were x=874–875, versus x=877–880
+in the references with different counts. Doxa retains a separate footer,
+so its track center is y=2029 versus y=2136 in Play Books. The card stays
+706 px wide versus 702 px in the reference to preserve the reading layout.
+
+With settled pagination and warm-up, the signed build in #2980 missed
+6/5313 frames during 80 swipes and 7/878 during 42 slider jumps. The
+preceding signed build (#2978) missed 8/5193 and 5/933 respectively.
+Median PSS during jumps was 302.5 MiB versus 247.7 MiB. The second run
+also exercised a held drag before warm-up. These single runs do not
+isolate an effect on memory or speed. All three jump batches matched
+the warmed destination. The rapid forward burst reached the fourth
+reference, and reversing restored the original reading crop.
+
 ## Retained checkpoint
 
 The standalone renderer passed 16 JVM tests and assembled the sample from a clean snapshot. Doxa assembled OSS Debug and the instrumentation APK. Pixel 8 Pro Test profile 11, queue #2354, passed all four targeted checks. RetainedViewportTest covers forward and backward movement, reversal of physical direction, taps, stable composition during a slide, overview geometry, fade blending, timed settlement and direct jumps. CurlAdapterParityTest.compareRetainedLayersAtTheSamePose compares 30 fixed poses against the ordinary Compose modifier with the existing pixel tolerance. These are synthetic functional checks. Live EPUB performance and extended reader interaction remain unverified.

@@ -40,6 +40,7 @@ import androidx.compose.ui.layout.onSizeChanged
 import androidx.compose.ui.semantics.ProgressBarRangeInfo
 import androidx.compose.ui.semantics.progressBarRangeInfo
 import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 
 @Composable
@@ -61,6 +62,7 @@ fun ReaderMinimalSlider(
     useTouchSlop: Boolean = false,
     pipOutline: Color? = null,
     pageSlider: Boolean = false,
+    pageThumbDiameter: Dp = 16.dp,
 ) {
     var widthPx by remember { mutableFloatStateOf(0f) }
     var dragValue by remember { mutableStateOf<Float?>(null) }
@@ -194,7 +196,7 @@ fun ReaderMinimalSlider(
             Box(
                 Modifier.align(Alignment.Center).absoluteOffset {
                     IntOffset(((position - 0.5f) * widthPx).roundToInt(), 0)
-                }.size(if (pressed) 24.dp else 16.dp)
+                }.size(if (pressed) 24.dp else pageThumbDiameter)
                     .background(effectiveThumbColor.copy(alpha = effectiveThumbColor.alpha * disabledAlpha), CircleShape)
             )
             return@Box

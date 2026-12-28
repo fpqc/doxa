@@ -149,6 +149,7 @@ fun SharedMobileEpubSlider(
     leadingContent: @Composable () -> Unit = {},
     onScrubPositionChange: (Int?) -> Unit = {},
     useTouchSlop: Boolean = false,
+    overview: Boolean = false,
 ) {
     val sliderStepCount = ReaderSpreadMath.sliderStepCount(pageCount, isTwoPageSpread)
     val lastSliderPosition = (sliderStepCount - 1).coerceAtLeast(0)
@@ -178,9 +179,9 @@ fun SharedMobileEpubSlider(
                 .windowInsetsPadding(
                     WindowInsets.safeDrawing.only(WindowInsetsSides.Horizontal)
                 )
-                .padding(horizontal = 12.dp, vertical = 6.dp),
+                .padding(horizontal = if (overview) 24.dp else 12.dp, vertical = 6.dp),
             verticalAlignment = Alignment.CenterVertically,
-            horizontalArrangement = Arrangement.spacedBy(8.dp)
+            horizontalArrangement = Arrangement.spacedBy(if (overview) 0.dp else 8.dp)
         ) {
             Box(Modifier.absoluteOffset(y = headroom / 2)) { leadingContent() }
             BoxWithConstraints(
@@ -208,6 +209,8 @@ fun SharedMobileEpubSlider(
                 }
                 ReaderMinimalSlider(
                     pageSlider = true,
+                    // 42 px at 360 dpi. The pressed thumb and touch row remain 24 and 48 dp.
+                    pageThumbDiameter = if (overview) 18.67.dp else 16.dp,
                     progress = progress,
                     value = sliderValue.coerceIn(0f, lastSliderPosition.coerceAtLeast(1).toFloat()),
                     onValueChange = {
@@ -286,12 +289,14 @@ fun SharedMobileEpubSlider(
                 )
                 // Measure a stable count slot even when the provisional total crosses a digit boundary.
                 val countStyle = MaterialTheme.typography.labelMedium.copy(fontFeatureSettings = "tnum")
-                Box(Modifier.absoluteOffset(y = headroom / 2), contentAlignment = Alignment.CenterEnd) {
-                    Text("0000/0000", Modifier.alpha(0f).clearAndSetSemantics {},
+                val countAlignment = if (overview) Alignment.Center else Alignment.CenterEnd
+                val separator = if (overview) " / " else "/"
+                Box(Modifier.absoluteOffset(y = headroom / 2), contentAlignment = countAlignment) {
+                    Text("0000${separator}0000", Modifier.alpha(0f).clearAndSetSemantics {},
                         style = countStyle, maxLines = 1)
-                    if (progress == null) Box(Modifier.matchParentSize(), contentAlignment = Alignment.CenterEnd) {
+                    if (progress == null) Box(Modifier.matchParentSize(), contentAlignment = countAlignment) {
                         androidx.compose.foundation.text.BasicText(
-                            "$bookPage/$pageCount", style = countStyle.copy(color = contentColor), maxLines = 1,
+                            "$bookPage$separator$pageCount", style = countStyle.copy(color = contentColor), maxLines = 1,
                             autoSize = androidx.compose.foundation.text.TextAutoSize.StepBased(
                                 minFontSize = countStyle.fontSize / 2, maxFontSize = countStyle.fontSize
                             )

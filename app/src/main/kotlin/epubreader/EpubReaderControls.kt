@@ -686,13 +686,14 @@ fun EpubReaderPageSlider(
         SharedMobileEpubSlider(
             progress = progress,
             useTouchSlop = frame.overview,
+            overview = frame.overview,
             returnPage = frame.returnPage,
             returnImage = frame.returnImage,
             onBookmarkSelected = onOverviewBookmark ?: { page -> onJumpToPage(stepForBookPage(page)) },
             bookmarkPages = frame.bookmarks,
             showBookPageCount = showBookPageCount,
             leadingContent = {
-                IconButton(onClick = onOpenChapters, modifier = Modifier.size(40.dp)) {
+                IconButton(onClick = onOpenChapters, modifier = Modifier.size(if (frame.overview) 48.dp else 40.dp)) {
                     Icon(
                         SharedReaderIcons.Chapters,
                         contentDescription = stringResource(R.string.content_desc_chapters_menu),

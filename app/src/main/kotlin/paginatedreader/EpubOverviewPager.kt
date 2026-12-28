@@ -15,6 +15,7 @@ import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.animation.core.tween
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
+import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.PaddingValues
@@ -46,6 +47,10 @@ import androidx.compose.ui.unit.dp
 // Play Books leaves 24 dp between previews at 448 dp. On narrow screens shrink the
 // gap with the page so a similar fraction of each neighbour stays visible and tappable.
 internal fun overviewPreviewGap(width: Dp): Dp = minOf(24.dp, width * (24f / 448f))
+
+// The Play Books card measures 14 px at 360 dpi. Layer outlines are scaled
+// with the page, so 9 dp at reading size becomes 6.3 dp in the overview.
+internal fun overviewCornerRadius(progress: Float): Dp = 9.dp * progress.coerceIn(0f, 1f)
 
 @Composable
 internal fun EpubOverviewPager(
@@ -79,6 +84,7 @@ internal fun EpubOverviewPager(
         val pageWidth = constraints.maxWidth
         val pageHeight = constraints.maxHeight
         val inset = maxWidth * (0.15f * progress)
+        val previewShape = remember(progress) { RoundedCornerShape(overviewCornerRadius(progress)) }
         val density = LocalDensity.current.density
         val overviewFling = if (onSelect != null && animationMillis != 0) {
             val maxVelocity = LocalViewConfiguration.current.maximumFlingVelocity
@@ -123,6 +129,7 @@ internal fun EpubOverviewPager(
                             transformOrigin = TransformOrigin(0f, 0f)
                             scaleX = scale
                             scaleY = scale
+                            shape = previewShape
                             clip = true
                         }
                     }
