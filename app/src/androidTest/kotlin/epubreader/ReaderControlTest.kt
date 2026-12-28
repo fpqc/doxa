@@ -744,6 +744,47 @@ class ReaderControlTest {
         ui.runOnIdle { assertEquals(10, edits); assertEquals(10, settings) }
     }
 
+    @Test fun portraitEditorSeparatesTheLabelSwitchFromTheSelectedPanelAndBottomSlots() {
+        val draft = ControlDraft(longLayout).apply { selected = controls.last() }
+        var rtl by mutableStateOf(false)
+        ui.setContent {
+            CompositionLocalProvider(LocalDensity provides Density(1f, if (rtl) 2f else 1f),
+                LocalLayoutDirection provides if (rtl) LayoutDirection.Rtl else LayoutDirection.Ltr) {
+                MaterialTheme {
+                    Box(Modifier.requiredSize(321.dp, 680.dp).consumeWindowInsets(WindowInsets.safeDrawing)) {
+                        EditorContent("Reader", longPanel.copy(layout = draft.layout), BarSpace(1, 6), draft, {}, {})
+                    }
+                }
+            }
+        }
+        val bottom = context.getString(R.string.qs_bottom)
+        val toggle = ui.onNodeWithText(context.getString(R.string.qs_compact_labels))
+        for (reverse in listOf(false, true)) {
+            ui.runOnIdle { rtl = reverse }
+            ui.onNodeWithContentDescription(controls.last().id).assertIsSelected()
+                .assert(SemanticsMatcher.expectValue(SemanticsProperties.StateDescription, "1 × 2"))
+            ui.onNodeWithText(bottom).assertDoesNotExist()
+            val slots = ui.onNodeWithContentDescription(bottom).assertIsDisplayed()
+                .assert(SemanticsMatcher.expectValue(SemanticsProperties.IsTraversalGroup, true))
+            ui.onAllNodes(hasContentDescription(context.getString(R.string.qs_add)) and
+                hasAnyAncestor(hasContentDescription(bottom))).assertCountEquals(6)
+            repeat(2) { state ->
+                if (state == 0) toggle.assertIsOff() else toggle.assertIsOn()
+                val row = toggle.fetchSemanticsNode().boundsInRoot
+                val track = ui.onNodeWithTag("ShadeLabelsSwitch", useUnmergedTree = true)
+                    .fetchSemanticsNode().boundsInRoot
+                val panelBottom = ui.runOnIdle { draft.bounds.getValue(ControlSlot(Place.SHADE)).bottom }
+                val above = track.top - panelBottom
+                val below = slots.fetchSemanticsNode().boundsInRoot.top - track.bottom
+                assertTrue(row.height >= 48f)
+                assertTrue(above >= 8f)
+                assertEquals(above, below, 1f)
+                assertEquals(reverse, track.center.x < row.center.x)
+                toggle.performClick()
+            }
+        }
+    }
+
     @Test fun shortEditorKeepsBothBarsAndNonDragActionsAccessible() {
         val draft = ControlDraft(longLayout)
         draft.selected = controls.first()

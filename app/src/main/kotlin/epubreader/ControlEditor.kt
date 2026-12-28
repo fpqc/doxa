@@ -204,10 +204,14 @@ private fun ResizeHandle(modifier: Modifier, label: String, towardStart: Boolean
 private fun ControlBar(
     p: Place, panel: ControlPanel, d: ControlDraft, space: BarSpace, title: String, compact: Boolean,
 ) {
-    if (!compact) Text(p.title(), Modifier.padding(start = 6.dp, top = 6.dp, bottom = 4.dp),
+    val barName = p.title()
+    if (!compact && p == Place.TOP) Text(barName, Modifier.padding(start = 6.dp, top = 6.dp, bottom = 4.dp),
         style = MaterialTheme.typography.labelMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
     val dragging = d.grabbed != null
-    Box {
+    Box(if (p == Place.BOTTOM) Modifier.semantics {
+        isTraversalGroup = true
+        contentDescription = barName
+    } else Modifier) {
         BarRow(p, panel, d, space, title, compact, preview = false, hidden = dragging)
         if (dragging) {
             val view = d.preview(p, space) ?: panel.layout
@@ -457,10 +461,11 @@ internal fun EditorContent(
                 }
                 if (!compact) Row(Modifier.fillMaxWidth()
                     .toggleable(d.layout.compactLabels, role = Role.Switch, onValueChange = d::showCompactLabels)
-                    .padding(horizontal = 16.dp), verticalAlignment = Alignment.CenterVertically) {
-                    Text(stringResource(R.string.qs_compact_labels), Modifier.weight(1f),
+                    .heightIn(min = 48.dp).padding(horizontal = 16.dp, vertical = 12.dp),
+                    verticalAlignment = Alignment.CenterVertically) {
+                    Text(stringResource(R.string.qs_compact_labels), Modifier.weight(1f).padding(end = 12.dp),
                         style = MaterialTheme.typography.bodyMedium)
-                    Switch(d.layout.compactLabels, onCheckedChange = null)
+                    Switch(d.layout.compactLabels, onCheckedChange = null, modifier = Modifier.testTag("ShadeLabelsSwitch"))
                 }
                 ControlBar(Place.BOTTOM, current, d, space, title, compact)
                 Row(Modifier.fillMaxWidth().heightIn(min = if (compact) 48.dp else 64.dp).background(colors.surfaceContainer)
