@@ -1,5 +1,53 @@
 # Doxa reader benchmarks
 
+## Android 15 minimum · rapid overview jumps
+
+Signed Libre 0.9.9-rc0 (76) on Pixel 8 Pro, Android Test profile, 1008 × 2244. Compare
+`7116d66c` with `22d7893a` using renderer `935797d9` throughout. The candidate includes
+the typography and overview spacing changes as well as the cache change. This comparison
+cannot isolate the effect of any single change.
+
+| Workload | Build | Android janky frames | Rate | Batch p99 | Median post-batch PSS |
+| --- | --- | ---: | ---: | ---: | ---: |
+| Rapid overview jumps | Reference | 17 / 1,643 | 1.03% | 16–25 ms | 184.6 MiB |
+| Rapid overview jumps | Candidate | 20 / 1,731 | 1.16% | 18–24 ms | 205.5 MiB |
+| Overview swipes | Reference | 19 / 10,280 | 0.18% | 12–15 ms | 197.8 MiB |
+| Overview swipes | Candidate | 16 / 10,485 | 0.15% | 12–15 ms | 255.1 MiB |
+| Page turns | Reference | 35 / 3,053 | 1.15% | 14–17 ms | 214.8 MiB |
+| Page turns | Candidate | 41 / 3,073 | 1.33% | 17–18 ms | 229.7 MiB |
+
+**Interpretation.** No clear improvement in rapid-jump frame times. Both signed builds
+showed content in the sampled frames. On Debug the same burst exposed two consecutive
+loading cards on the old cache. Both sampled cards displayed text with the new cache.
+Screenshots can miss short stalls. A larger working set helps only for pages already
+laid out during this session. Reopening with saved counts does not load all the pages.
+
+Memory needs another look before release. The two swipe sessions had median PSS of
+194.6 and 204.8 MiB on the reference and 274.8 and 218.3 MiB on the candidate.
+Individual post-batch samples reached 271.3 and 299.4 MiB respectively. These are
+samples, not peak or retained heap measurements. Verify the tradeoff on a second
+device and measure cold pagination and warm reopen separately.
+
+**Repeat for changes to pagination, caching or overview rendering.** Use the same
+EPUB of *Julius Caesar and the Roman People* (82 spine files, 1,586 pages here,
+SHA-256 `a8911a11462d7345c0e01c4ca627f8e0d4fd48d2fe53107322c0f67eef09d460`).
+Supply a temporary read grant from the Debug test fixture `OverviewBenchmarkInput`.
+Verify the signed reader, cover, orientation and page count. Wait for a stable
+`DoxaPagination` ready token. Reject interrupted sessions, changed layouts and
+thermal throttling. Thermal status was zero for all batches.
+
+Run two sessions per APK. Inspect previews separately with screenshots. Warm each
+workload, reset Android gfxinfo before each batch, omit captures during frame sampling
+and use only the first application summary. Record meminfo afterwards. In each session
+run three batches of 14 slider taps, four batches of 20 alternating-direction overview
+swipes (48 ms per gesture with 320 ms between swipes) and three batches of five forward
+and five backward edge taps (750 ms apart). Check the settled page after each jump
+batch and the return to the starting text after each turn batch. Different swipe
+distances can produce different pages. Compare equivalent workloads, not identical
+swipe endpoints. Report startup, continuous scrolling and Read Aloud separately.
+
+## Historical 0.9.5 reference
+
 Signed Android 0.9.5 production builds on one Pixel 8 Pro in its Test profile. The reference is `a344d120` and the updated build is `b5fc065a`. Each row reports the measured runs. Small differences on this phone may be noise.
 
 ## Opening books
