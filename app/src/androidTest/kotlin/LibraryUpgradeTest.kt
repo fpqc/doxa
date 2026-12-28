@@ -4,16 +4,12 @@ import android.content.Context
 import android.content.ContextWrapper
 import android.content.SharedPreferences
 import androidx.test.platform.app.InstrumentationRegistry
-import com.jcraft.jsch.JSch
-import com.jcraft.jsch.KeyPair
-import io.github.fpqc.doxa.cloudlibrary.importSshIdentity
 import io.github.fpqc.doxa.cloudlibrary.v3.*
 import io.github.fpqc.doxa.data.AppDatabase
 import io.github.fpqc.doxa.data.RecentFileEntity
 import io.github.fpqc.doxa.data.RecentFilesRepository
 import io.github.fpqc.doxa.shared.AnnotationIds
 import io.github.fpqc.doxa.shared.EpubAnnotationSerializer
-import java.io.ByteArrayOutputStream
 import java.util.UUID
 import kotlinx.coroutines.runBlocking
 import kotlinx.serialization.encodeToString
@@ -109,17 +105,7 @@ class LibraryUpgradeTest {
     }
 
     private suspend fun saveKey() {
-        val pair = KeyPair.genKeyPair(JSch(), KeyPair.RSA, 2048)
-        try {
-            val passphrase = UUID.randomUUID().toString()
-            val pem = ByteArrayOutputStream().also {
-                pair.writePrivateKey(it, passphrase.encodeToByteArray())
-            }.toByteArray()
-            val identity = try { requireNotNull(importSshIdentity(pem, passphrase)) } finally { pem.fill(0) }
-            CloudVault(isolated).save(profile.binding, identity)
-        } finally {
-            pair.dispose()
-        }
+        CloudVault(isolated).generate(profile.binding, Mode.SFTP)
     }
 
     @Test fun librarySurvivesUpdate() = runBlocking {
@@ -148,7 +134,11 @@ class LibraryUpgradeTest {
                 val upload = setup.queue.snapshot().single()
                 assertEquals(id, upload.operationId)
                 assertTrue(upload.uncertain)
-                CloudVault(isolated).read(profile.binding)
+                val vault = CloudVault(isolated)
+                if (vault.legacy) {
+                    assertFalse(vault.verified)
+                    assertTrue(runCatching { vault.read(profile.binding) }.isFailure)
+                } else vault.read(profile.binding)
                 for (v in versions) verify(v)
             }
         } finally {

@@ -57,7 +57,11 @@ fun importSshIdentity(source: ByteArray, passphrase: String): ImportedIdentity? 
     finally { bytes.fill(0); pass.fill(0) }
 }
 
-class SshSigner(private val handle: PrivateKey, private val blob: ByteArray) {
+class SshSigner(
+    private val handle: PrivateKey,
+    private val blob: ByteArray,
+    private val authorize: () -> Unit = {},
+) {
     internal fun identity() = object : Identity {
         override fun getName() = "Cloud Library"
         override fun getAlgName() = if (handle.algorithm == "RSA") "ssh-rsa" else "ecdsa-sha2-nistp256"
@@ -74,6 +78,7 @@ class SshSigner(private val handle: PrivateKey, private val blob: ByteArray) {
                 else -> return null
             }
             val signature = Signature.getInstance(jca).run {
+                authorize()
                 initSign(handle)
                 update(data)
                 sign()

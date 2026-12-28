@@ -12,7 +12,7 @@ import org.apache.sshd.sftp.server.SftpSubsystemFactory
 fun main() {
     val base = File(".").canonicalFile
     check(base.parentFile == File(System.getProperty("user.home")) && base.name.startsWith("doxa-test-"))
-    val pub = base.resolve("client.pub").readText()
+    val pub = base.resolve("client.pub")
     val keys = SimpleGeneratorHostKeyProvider(base.resolve("host").toPath()).apply { algorithm = "RSA" }
     val server = SshServer.setUpDefaultServer()
     server.host = "127.0.0.1"
@@ -21,7 +21,7 @@ fun main() {
     server.fileSystemFactory = VirtualFileSystemFactory(base.resolve("volume").toPath())
     server.subsystemFactories = listOf(SftpSubsystemFactory.Builder().build())
     server.setPublickeyAuthenticator { user,key,_ ->
-        user == "reader" && pub.startsWith(PublicKeyEntry.toString(key) + " ")
+        user == "reader" && pub.readText().startsWith(PublicKeyEntry.toString(key) + " ")
     }
     try {
         server.start()

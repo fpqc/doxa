@@ -161,53 +161,12 @@ class CloudStageFourTest {
                 check(proposal.warning == sftp)
                 ui.remote.approve(proposal, sftp)
                 val binding = proposal.binding
+                // The fixture key is setup-only. Real generated-device reconnect is tested
+                // separately with an explicit server grant in CloudVaultStorageTest.
                 val vault = CloudVault(context)
-                try {
-                    val keyPair = com.jcraft.jsch.KeyPair.load(com.jcraft.jsch.JSch(), credentials, null)
-                    val locked = java.io.ByteArrayOutputStream().also {
-                        keyPair.writePrivateKey(it, "test-import".encodeToByteArray())
-                    }.toByteArray()
-                    keyPair.dispose()
-                    credentials.fill(0)
-                    val imported = requireNotNull(io.github.fpqc.doxa.cloudlibrary.importSshIdentity(locked, "test-import"))
-                    vault.save(binding, imported)
-                    check(runCatching { CloudVault(context).save(binding, imported) }.isFailure)
-                    locked.fill(0)
-                    ui.remote.disconnect()
-                    val fresh = CloudVault(context)
-                    check(fresh.saved)
-                    check(runCatching { fresh.read(binding.copy(port = 1234)) }.isFailure)
-                    if (writable && !sftp && args.getString("damage") != "true" && args.getString("cancel") != "true") {
-                        val restarted = LibrarySftp(context, store, scope) {}
-                        restarted.onLibraryShown()
-                        withTimeout(30_000) { while (restarted.busy) delay(20) }
-                        check(restarted.connected && restarted.message == null) { restarted.reconnectError.orEmpty() }
-                        withTimeout(30_000) { while (restarted.client.working) delay(20) }
-                        // Simulate a cached provider whose underlying connection died during idle.
-                        val stale = restarted.client.remote
-                        stale.close()
-                        restarted.client.pullInventory()
-                        withTimeout(30_000) {
-                            while (restarted.remote.provider == null || restarted.remote.provider === stale ||
-                                restarted.busy || restarted.client.working || !restarted.client.liveCatalog) delay(20)
-                        }
-                        check(restarted.message == null && restarted.connected)
-                        restarted.disconnect()
-                        withTimeout(30_000) { while (restarted.busy) delay(20) }
-                        check(!restarted.connected && restarted.remote.state?.binding == binding && CloudVault(context).saved)
-                        restarted.configureWithSavedKey(mode, null)
-                        withTimeout(30_000) { while (restarted.busy) delay(20) }
-                        check(restarted.remote.proposal == null && restarted.remote.state?.binding == binding)
-                        withTimeout(30_000) { while (restarted.busy || restarted.client.working) delay(20) }
-                        check(restarted.connected && CloudVault(context).saved)
-                        restarted.remote.disconnect()
-                    }
-                    ui.remote.prepare(fresh.read(binding), mode, binding.libraryId, null)
-                    ui.remote.approve(requireNotNull(ui.remote.proposal), false)
-                } finally {
-                    vault.clear()
-                }
-                check(!CloudVault(context).saved)
+                val imported = requireNotNull(io.github.fpqc.doxa.cloudlibrary.importSshIdentity(credentials, ""))
+                check(runCatching { vault.generate(binding, mode, imported = imported) }.isFailure)
+                check(!vault.saved)
                 check(runCatching { vault.read(binding) }.isFailure)
             }
             check(client.remote.readOnly != writable && ui.remote.proposal == null)

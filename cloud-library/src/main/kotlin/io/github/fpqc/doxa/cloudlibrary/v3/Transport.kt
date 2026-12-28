@@ -174,7 +174,8 @@ internal fun InputStream.checked(out:OutputStream,length:Long,expected:String){
 }
 
 internal class Shell(private val host:Host,private val artifact:Artifact,private val forced:Boolean) {
-    private val launcher="./"+artifact.path
+    // An unrestricted login must fail the device handshake instead of launching an unbound helper.
+    private val launcher = if (forced) "false" else "./" + artifact.path
     fun bootstrap()=host.execute("$launcher --version",byteArrayOf().inputStream()){
         val reply=it.frame()
         require(it.read()==-1&&reply["ok"]==JsonPrimitive(true))

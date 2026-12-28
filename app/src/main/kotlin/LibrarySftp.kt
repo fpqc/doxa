@@ -16,6 +16,9 @@ internal data class SftpDestination(
     val host: String = "", val port: Int = 22, val user: String = "", val folder: String = "/",
     val fingerprint: String? = null,
 ) {
+    // Administration is scoped to the pinned account and root before a new library has a UUID.
+    fun adminBinding() = Binding(host, port, user, requireNotNull(fingerprint), folder,
+        "00000000-0000-4000-8000-000000000000")
     fun client(password: String, key: ByteArray?) = SftpLibrary(host, port, user, folder, fingerprint, password, key)
 }
 
@@ -95,19 +98,29 @@ internal class LibrarySftp(
     val client = PrimaryLibrary(context, store, scope, this, remote, open)
 
     val vault = CloudVault(context)
-    private var pending: ImportedIdentity? = null
+    val authorization = CloudAuthorization()
+    private var guard: (() -> Unit)? = null
+    var deviceLogin by mutableStateOf(false)
+        private set
+    var accessPanel by mutableStateOf(false)
+    private var generation by mutableStateOf(0)
+    val formId get() = generation
     private val prefs = context.getSharedPreferences("cloud_library_v3", Context.MODE_PRIVATE)
     private var keyLogin = false
     var lastKey by mutableStateOf(remote.state?.mode == Mode.RESTRICTED || remote.usedKey)
         private set
 
     private var attemptedResume = false
-    private var usingSavedKey = false
+    private fun canResume(): Boolean {
+        val key = vault.device ?: return false
+        val profile = remote.state ?: return false
+        return vault.verified && key.binding == profile.binding && key.purpose == profile.mode
+    }
     var reconnectError by mutableStateOf<String?>(null)
         private set
 
     fun onLibraryShown() {
-        if (attemptedResume || connected || !vault.saved || remote.state == null || busy || setup) return
+        if (attemptedResume || connected || !canResume() || busy || setup) return
         attemptedResume = true
         reconnect(quiet = true)
     }
@@ -120,7 +133,9 @@ internal class LibrarySftp(
 
     fun requireSignIn() {
         if (recoveryRequired()) return
-        if (vault.saved && remote.state != null) reconnect() else setup = true
+        if (canResume()) reconnect()
+        else if (vault.saved || vault.hasAdmin || remote.state != null) accessPanel = true
+        else setup = true
     }
 
     private fun runTask(quiet: Boolean = false, block: suspend () -> Unit) {
@@ -133,7 +148,12 @@ internal class LibrarySftp(
             } catch (e: CancellationException) {
                 throw e
             } catch (e: Exception) {
-                val reason = cloudLoginFailure(e, keyLogin)
+                val reason = cloudLoginFailure(e, keyLogin, deviceLogin)
+                if (guard != null) {
+                    guard = null
+                    remote.cancelProposal()
+                    authorization.lock()
+                }
                 if (quiet) reconnectError = reason else message = reason
             } finally {
                 busy = false
@@ -142,47 +162,38 @@ internal class LibrarySftp(
     }
 
     fun cancelRequest() {
-        pending = null
-        usingSavedKey = false
+        guard = null
+        deviceLogin = false
         remote.cancelProposal()
         upgradeRequested = false
         setup = false
+        authorization.lock()
+    }
+
+    fun lockAdmin() {
+        authorization.lock()
+        if (!busy && setup) cancelRequest()
     }
 
     fun approveRemote(proposal: Proposal, acknowledged: Boolean) = runTask {
         finishLogin(proposal, acknowledged)
     }
 
-    private suspend fun finishLogin(proposal: Proposal, acknowledged: Boolean, silent: Boolean = false) {
+    private suspend fun finishLogin(proposal: Proposal, acknowledged: Boolean) {
         try {
-            remote.approve(proposal, acknowledged)
+            if (!deviceLogin) requireNotNull(guard).invoke()
+            remote.approve(proposal, acknowledged, setupOnly = !deviceLogin)
             connected = remote.provider != null
-            var notice: String? = null
-            if (connected) {
-                reconnectError = null
-                if (!usingSavedKey && vault.saved) {
-                    notice = "Connected for this session. Your saved SSH key is unchanged."
-                } else if (!usingSavedKey) {
-                    lastKey = keyLogin
-                    prefs.edit().putBoolean("usedKey", keyLogin).apply()
-                    val identity = pending
-                    if (identity != null) {
-                        try {
-                            vault.save(proposal.binding, identity)
-                        } catch (e: CancellationException) { throw e }
-                          catch (_: Exception) {
-                            notice = "Connected for this session. Android couldn't save this key. Choose the key again next time."
-                        }
-                    } else if (keyLogin) {
-                        notice = "Connected for this session. For automatic sign-in use RSA or ECDSA P-256."
-                    }
-                }
+            reconnectError = null
+            if (deviceLogin) {
+                if (!vault.verified) vault.markVerified(requireNotNull(vault.device))
+                accessPanel = false
                 client.refresh(afterLogin = true)
-            }
-            if (!silent || notice != null) message = notice ?: when {
-                proposal.action == Approval.UNINSTALL -> "Helper removed. Library kept."
-                remote.provider?.readOnly == true -> "Connected read-only"
-                else -> "Cloud Library connected"
+            } else {
+                lastKey = keyLogin
+                prefs.edit().putBoolean("usedKey", keyLogin).apply()
+                if (proposal.action == Approval.UNINSTALL) message = "Cloud Librarian version removed. Library kept."
+                else accessPanel = true
             }
         } finally {
             cancelRequest()
@@ -196,7 +207,7 @@ internal class LibrarySftp(
             // A connection established while the old channel closed owns its own refresh.
             if (remote.provider != null) return@withContext true
             connected = false
-            if (action.canReconnect(vault.saved, busy)) {
+            if (action.canReconnect(canResume(), busy)) {
                 reconnect()
                 true
             } else false
@@ -219,81 +230,119 @@ internal class LibrarySftp(
         withContext(Dispatchers.IO) { remote.disconnect() }
         connected = false
         vault.clear()
-        message = "SSH key deleted. Connection profile and downloads kept."
+        message = "Device key forgotten. Profile and downloads kept. Revoke the old public key on the server."
     }
 
     fun forgetRemote() = runTask {
         if (remote.queue.snapshot().isNotEmpty()) throw SetupFailure("Finish or cancel pending transfers before forgetting this library.")
         reconnectError = null
+        cancelRequest()
         vault.clear()
+        vault.clear(full = true)
         client.forget()
         connected = false
     }
 
     fun upgrade() {
         if (recoveryRequired()) return
-        if (vault.saved) configureWithSavedKey(Mode.SHELL, null)
-        else {
-            upgradeRequested = true
-            setup = true
-        }
+        upgradeRequested = true
+        setup = true
     }
 
     fun declineInstall(request: Proposal) = runTask {
-        try {
-            remote.declineInstall(request)
-            continueSignIn()
-        } catch (e: Exception) {
-            cancelRequest()
-            throw e
-        }
-    }
-
-    fun configureWithSavedKey(mode: Mode, removal: ArtifactRecord?) = runTask {
-        val binding = requireNotNull(remote.state).binding
-        keyLogin = true
-        remote.prepare(vault.read(binding), mode, binding.libraryId, removal)
-        usingSavedKey = true
+        requireNotNull(guard).invoke()
+        remote.declineInstall(request)
         continueSignIn()
     }
 
     fun reconnect(quiet: Boolean = false) = runTask(quiet) {
-        val prior = remote.state ?: return@runTask
-        val binding = prior.binding
+        val device = vault.device ?: throw SetupFailure("Link a device key to reconnect.")
+        if (quiet && !canResume()) return@runTask
+        val binding = device.binding
+        if (remote.state?.binding?.let { it != binding } == true)
+            throw SetupFailure("This key belongs to a different library. Forget the device key and link this library.")
+        // A stale provider is cleared before the refresh task releases the work lock.
+        if (client.working && remote.provider != null) throw SetupFailure("Wait for the current transfer to finish.")
         keyLogin = true
-        remote.prepare(vault.read(binding), prior.mode, binding.libraryId, null)
-        usingSavedKey = true
+        deviceLogin = true
+        remote.prepare(vault.read(binding), device.purpose, binding.libraryId, null, deviceOnly = true)
         continueSignIn()
     }
 
     private suspend fun continueSignIn() {
         val next = requireNotNull(remote.proposal)
-        if (!next.needsConfirmation) finishLogin(next, false, silent = true)
+        if (!deviceLogin) requireNotNull(guard).invoke()
+        if (!next.needsConfirmation) finishLogin(next, false)
+    }
+
+    fun createDevice(binding: Binding, mode: Mode, launcher: String?) = runTask {
+        require(mode != Mode.SHELL)
+        if (mode == Mode.RESTRICTED) {
+            val path = launcher.orEmpty()
+            if (Architecture.entries.none { arch ->
+                    val entry = remote.artifact(arch)
+                    path.endsWith("/" + entry.path) && (remote.state?.activeDigest?.let { it == entry.digest } != false)
+                }) throw SetupFailure("Use the absolute path to the current Cloud Librarian executable, including its version directory.")
+        }
+        vault.generate(binding, mode, launcher)
+        cancelRequest()
+        accessPanel = true
+    }
+
+    fun clearAdmin() = runTask {
+        cancelRequest()
+        vault.clear(full = true)
+        message = "Full-access key forgotten on this device. Remove its authorized_keys line on the server to revoke access."
+    }
+
+    fun generateAdmin(target: SftpDestination) = runTask {
+        authorization.guard(target).invoke()
+        vault.generate(target.adminBinding(), Mode.SHELL)
+        generation++
     }
 
     fun connect(target: SftpDestination, secret: String, key: ByteArray? = null,
-                mode: Mode = Mode.SFTP, id: String = "", removal: ArtifactRecord? = null,
-                challenge: (String) -> Unit) = runTask {
-        usingSavedKey = false
-        keyLogin = key != null
+                mode: Mode = Mode.SFTP, removal: ArtifactRecord? = null,
+                reuse: Boolean = false, save: Boolean = false, challenge: (String) -> Unit) {
+        // Copy before returning to the UI so it can erase the picker buffer immediately.
+        if (busy || recoveryRequired()) return
         val bytes = key?.copyOf()
-        try {
-            val identity = if (bytes != null && target.fingerprint != null)
-                withContext(Dispatchers.IO) { importSshIdentity(bytes, secret) } else null
-            val login = when {
-                target.fingerprint == null -> target.client("", null)
-                identity == null -> target.client(secret, bytes)
-                else -> with(target) { SftpLibrary(host, port, user, folder, fingerprint, "",
-                    signer = SshSigner(identity.key, identity.blob)) }
+        deviceLogin = false
+        keyLogin = reuse || bytes != null
+        runTask {
+            try {
+                if (target.fingerprint == null) {
+                    remote.prepare(target.client("", null), mode, "", null)
+                    throw SetupFailure("Check the server fingerprint before signing in.")
+                }
+                val checkAccess = authorization.guard(target)
+                guard = checkAccess
+                checkAccess()
+                val login = when {
+                    reuse -> vault.fullLogin(target.adminBinding(), checkAccess)
+                    bytes == null -> target.client(secret, null)
+                    else -> {
+                        val identity = withContext(Dispatchers.IO) { importSshIdentity(bytes, secret) }
+                            ?: throw SetupFailure("Use an RSA or P-256 Full-access key.")
+                        checkAccess()
+                        if (save) {
+                            vault.generate(target.adminBinding(), Mode.SHELL, imported = identity)
+                            vault.fullLogin(target.adminBinding(), checkAccess)
+                        } else with(target) {
+                            SftpLibrary(host, port, user, folder, fingerprint, "",
+                                signer = SshSigner(identity.key, identity.blob, checkAccess))
+                        }
+                    }
+                }
+                checkAccess()
+                remote.prepare(login, mode, "", removal)
+                continueSignIn()
+            } catch (e: UntrustedServer) {
+                if (target.fingerprint != null) throw e
+                challenge(e.fingerprint)
+            } finally {
+                bytes?.fill(0)
             }
-            remote.prepare(login, mode, id, removal)
-            if (removal == null) pending = identity
-            continueSignIn()
-        } catch (e: UntrustedServer) {
-            if (target.fingerprint != null) throw e
-            challenge(e.fingerprint)
-        } finally {
-            bytes?.fill(0)
         }
     }
 

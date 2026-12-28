@@ -160,16 +160,25 @@ class RemoteSetup internal constructor(
     private var pending:Proposal?=null
     private var active=false
     init { require(prior==null||prior.binding==endpoint) }
-    fun propose(mode:Mode, allowLimitedAccount:Boolean = false):Proposal {
+    fun deviceLauncher(proposal: Proposal): String? {
+        check(pending === proposal)
+        return proposal.artifact?.let { "${safePath(host.home)}/${it.path}" }
+    }
+
+    fun propose(mode:Mode, allowLimitedAccount:Boolean = false, deviceOnly:Boolean = false):Proposal {
         check(!active)
         pending=null
         // A saved SFTP choice must not override an installation on another device.
         // Forced keys never attempt file access or architecture detection.
         val files = if (mode == Mode.RESTRICTED) emptyList() else host.helperFiles()
         val discovered = files.isNotEmpty()
+        if (deviceOnly && (mode == Mode.SHELL || discovered))
+            throw SetupFailure("Cloud Librarian is installed. Set up a restricted Cloud Librarian device key for this library.")
         val selected = if (discovered) Mode.SHELL else mode
         val existing=if(mode==Mode.RESTRICTED) endpoint.libraryId else host.inspect(endpoint.root)
         if(prior!=null && existing!=prior.binding.libraryId) throw SetupFailure("Library identity changed")
+        if (deviceOnly && existing != endpoint.libraryId)
+            throw SetupFailure("Device access needs the original library. Check the folder and library ID.")
         val bound=endpoint.copy(libraryId=existing?:endpoint.libraryId)
         val entry=if(selected==Mode.SHELL){
             val arch = try {
@@ -198,7 +207,7 @@ class RemoteSetup internal constructor(
             .also { pending=it }
     }
     fun removal(record:ArtifactRecord):Proposal {
-        check(!active && prior!=null && prior.mode!=Mode.RESTRICTED && record in prior.installed)
+        check(!active && prior!=null && record in prior.installed)
         require(host.inspect(endpoint.root)==endpoint.libraryId && installer.verify(record))
         return Proposal(Approval.UNINSTALL,endpoint,null,false,false,record).also { pending=it }
     }
@@ -260,6 +269,8 @@ class RemoteSetup internal constructor(
             val caps=client.call("capabilities")
             val arch=Architecture.entries.single { it.helperName==caps.text("arch") }
             val actual=bundle.artifact(arch)
+            if (forced && prior?.activeDigest != null && prior.activeDigest != actual.digest)
+                throw SetupFailure("Cloud Librarian changed. Verify the installed version and update the device key line.")
             require((forced||actual==entry)&&caps.text("buildId")==actual.buildId&&caps.text("version")==actual.version)
             require(caps.long("schema")==3L&&caps.text("protocol")=="1.0"&&caps.long("maxHeader")==65536L)
             val ro=caps.getValue("readOnly").jsonPrimitive.also { require(!it.isString) }.boolean

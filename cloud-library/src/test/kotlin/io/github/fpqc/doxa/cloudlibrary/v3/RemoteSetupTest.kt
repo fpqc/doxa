@@ -819,7 +819,14 @@ class RemoteSetupTest {
             assertTrue(it.readOnly)
             assertThrows(IllegalStateException::class.java) { it.request(Command.COMMIT, operation = id()) }
         }
-        assertEquals(2, host.commands.size)
+        assertEquals(listOf("false", "false"), host.commands)
+    }
+
+    @Test fun deviceGrantCannotInstallOrProbeShell() {
+        val host = Fixture(false)
+        val setup = RemoteSetup(host, bundle(), binding, null, TransferQueue())
+        assertThrows(SetupFailure::class.java) { setup.propose(Mode.SHELL, deviceOnly = true) }
+        assertTrue(host.commands.isEmpty())
     }
 
     @Test fun interruptedV3UploadRestoresExactReceiptKey() {

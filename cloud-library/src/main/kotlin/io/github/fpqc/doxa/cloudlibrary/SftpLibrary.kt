@@ -88,7 +88,7 @@ class SftpLibrary(
     }
 }
 
-fun cloudLoginFailure(error: Exception, usingKey: Boolean): String {
+fun cloudLoginFailure(error: Exception, usingKey: Boolean, device: Boolean = false): String {
     val causes = generateSequence<Throwable>(error) { it.cause }.take(8).toList()
     return when {
         error is UntrustedServer -> "Server fingerprint changed. Verify the host key before reconnecting."
@@ -102,9 +102,11 @@ fun cloudLoginFailure(error: Exception, usingKey: Boolean): String {
         error is SftpException && error.id == ChannelSftp.SSH_FX_NO_SUCH_FILE ->
             "SSH connected. Check that the absolute library folder exists."
         causes.any { it is java.security.InvalidKeyException } ->
-            "Android couldn't sign with this key. Clear saved sign-in and choose the private key again."
+            if (device) "Android couldn’t sign with this device key. Forget it and link the device again."
+            else "Android couldn't sign with this key. Clear saved sign-in and choose the private key again."
         error is JSchException && error.message.orEmpty().contains("Auth fail", ignoreCase = true) ->
-            if (usingKey) "SSH key sign-in failed. Check the username and authorized public key, or choose another private key."
+            if (device) "Server rejected this device. Check the device line in authorized_keys or enroll a new key."
+            else if (usingKey) "SSH key sign-in failed. Check the username and authorized public key, or choose another private key."
             else "Password sign-in failed. Check the username and password, or choose SSH key."
         error is JSchException -> "SSH negotiation failed. Check the server, port and supported authentication methods."
         error is IllegalArgumentException -> "Check the host, port, username and absolute folder path."

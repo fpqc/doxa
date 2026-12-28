@@ -18,6 +18,7 @@ import java.util.UUID
 internal class RemoteLibrarySetup(context: Context, scope: CoroutineScope, connected: RemoteProvider? = null) {
     private val prefs = context.getSharedPreferences("cloud_library_v3", Context.MODE_PRIVATE)
     private val bundle = HelperBundle { context.assets.open("doxa-remote/$it") }
+    fun artifact(arch: Architecture) = bundle.artifact(arch)
     private data class SavedSetup(val state: ConnectionState?, val queue: List<Pending>, val usedKey: Boolean)
 
     // The profile and transfer log are one recovery unit. Never attach a
@@ -83,14 +84,14 @@ internal class RemoteLibrarySetup(context: Context, scope: CoroutineScope, conne
         session = null
     }
 
-    suspend fun prepare(client: SftpLibrary, mode: Mode, id: String, removal: ArtifactRecord?) {
+    suspend fun prepare(client: SftpLibrary, mode: Mode, id: String, removal: ArtifactRecord?, deviceOnly: Boolean = false) {
         requireReady()
         cancelProposal()
         withContext(Dispatchers.IO) {
             val setup = client.prepareRemote(bundle, queue, state, state?.binding?.libraryId ?:
-                if (mode == Mode.RESTRICTED) id else UUID.randomUUID().toString())
+                if (mode == Mode.RESTRICTED || deviceOnly) id else UUID.randomUUID().toString())
             try {
-                val next = if (removal == null) setup.propose(mode, allowLimitedAccount = true) else setup.removal(removal)
+                val next = if (removal == null) setup.propose(mode, allowLimitedAccount = true, deviceOnly = deviceOnly) else setup.removal(removal)
                 session = setup
                 proposal = next
             } catch (e: Throwable) {
@@ -105,19 +106,26 @@ internal class RemoteLibrarySetup(context: Context, scope: CoroutineScope, conne
         proposal = checkNotNull(session).propose(Mode.SFTP)
     }
 
-    suspend fun approve(expected: Proposal, acknowledged: Boolean) = withContext(Dispatchers.IO) {
+    var deviceLauncher by mutableStateOf(prefs.getString("librarianPath", null))
+        private set
+
+    suspend fun approve(expected: Proposal, acknowledged: Boolean, setupOnly: Boolean = false) = withContext(Dispatchers.IO) {
         requireReady()
         check(expected === proposal)
         val setup = checkNotNull(session)
         var next: RemoteProvider? = null
         try {
+            val path = if (setupOnly) setup.deviceLauncher(expected) else deviceLauncher
             val updated = if (expected.action == Approval.UNINSTALL) setup.uninstall(expected)
                 else setup.accept(expected, acknowledged).also { next = it }.state
-            save("binding", Json.encodeToString(updated))
+            check(prefs.edit().putString("binding", Json.encodeToString(updated))
+                .putString("librarianPath", path).commit())
+            deviceLauncher = path
             provider?.close()
             state = updated
-            provider = next
-            next = null
+            // Setup can inspect, install or initialize. Only a separate device login can start the queue.
+            provider = if (setupOnly) null else next
+            if (!setupOnly) next = null
         } finally {
             next?.close()
             cancelProposal()
@@ -137,6 +145,8 @@ internal class RemoteLibrarySetup(context: Context, scope: CoroutineScope, conne
         provider?.close()
         provider = null
         save("binding", null)
+        save("librarianPath", null)
+        deviceLauncher = null
         state = null
     }
 }
@@ -145,12 +155,12 @@ internal class RemoteLibrarySetup(context: Context, scope: CoroutineScope, conne
 internal fun RemoteApproval(sftp: LibrarySftp, request: Proposal) {
     var acknowledged by remember(request) { mutableStateOf(false) }
     val label = when (request.action) {
-        Approval.INSTALL -> "Install helper"
-        Approval.UPDATE -> "Update helper"
-        Approval.EXECUTE -> "Run verified helper"
+        Approval.INSTALL -> "Install Cloud Librarian"
+        Approval.UPDATE -> "Update Cloud Librarian"
+        Approval.EXECUTE -> "Run Cloud Librarian"
         Approval.SFTP_ONLY -> "Continue with SFTP"
         Approval.FORCED -> "Connect with restricted key"
-        Approval.UNINSTALL -> "Uninstall helper"
+        Approval.UNINSTALL -> "Uninstall Cloud Librarian"
     }
     val cancel = { if (!sftp.busy) sftp.cancelRequest() }
     AlertDialog(onDismissRequest = cancel, title = { Text(label) }, text = {
@@ -161,18 +171,18 @@ internal fun RemoteApproval(sftp: LibrarySftp, request: Proposal) {
             }
             if (request.createsLibrary) Text("Create a new Doxa library in this empty directory.")
             request.artifact?.let {
-                Text("Run doxa-remote over SSH to verify books and publish library changes. Older versions stay installed.")
+                Text("Cloud Librarian checks your books and keeps the catalog up to date. Doxa runs it over SSH as needed. Older versions stay installed.")
                 Text(it.architecture.target)
                 Text("SHA-256 " + it.digest)
                 Text("~/" + it.path)
             }
             request.removal?.let {
-                Text("Remove only this verified helper and its empty version directory. Keep the library and SSH configuration.")
+                Text("Remove only this Cloud Librarian version and its empty version directory. Keep the library and SSH configuration.")
                 Text("~/" + it.path)
             }
             request.fallbackReason?.let { Text(it) }
             if (request.mayDeclineInstall) {
-                Text("You can use SFTP without installing the helper and upgrade later.")
+                Text("You can use SFTP without installing Cloud Librarian and upgrade later.")
                 TextButton({ sftp.declineInstall(request) }, enabled = !sftp.busy) { Text("Continue with SFTP") }
             }
             if (request.warning) {
