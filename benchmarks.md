@@ -1,5 +1,43 @@
 # Doxa reader benchmarks
 
+## Finger-up CPU hint · Doxa Fast · 2026-12-28
+
+Pixel 8 Pro Test at 120 Hz, OSS Fast 76, renderer `935797d9`. Use the queued
+`caesar-taps.py` check on a fresh Fast library per build. Open *Julius Caesar
+and the Roman People*, verify the final pagination session and idle queue,
+jump to the same interior location, then warm up with five forward and five
+back taps. Repeat that route three times. Reset frame stats immediately before
+each tap, then dump after 800 ms so the rolling history covers the start of
+each turn. Both successful runs reported thermal status zero and identical
+reader crops after warmup and every return. The temporary Fast installs were
+removed. The [retained-pager experiment](turnlab/retained.md#reader-pins-and-proactive-hints--2026-12-28)
+uses a separate app and tests a different hint schedule.
+
+| Measurement | Control #2890 | UP only #2893 |
+|---|---:|---:|
+| Android janky frames, first summary | 26/1,521 | 18/1,521 |
+| Deadline misses among first four frames per tap | 15/120 | 7/120 |
+| First-frame misses | 6/30 | 1/30 |
+| Second-frame misses | 9/30 | 6/30 |
+| First frame completion median / p95 (ms) | 12.78 / 19.84 | 10.40 / 15.21 |
+| First frame presentation median / p95 (ms) | 33.33 / 41.67 | 33.33 / 34.04 |
+
+For per-frame metrics take rows with Flags zero, test FrameCompleted against
+FrameDeadline and subtract IntendedVsync from FrameCompleted and DisplayPresentTime.
+Use nearest-rank p95. These intervals start at vsync. Measuring finger-up to
+visible movement requires separate input and display correlation.
+
+Control APK SHA-256 `43489c440678501b006f96cde7f25c056c4ff2652caa54ffdc1ca49e398ede9f`.
+Trial `2a073749` APK SHA-256 `01f670aa5ca82fe460017e052d0f6a264a0275eb5897494d38cf07ffece15428`.
+The Fast trial requests increased CPU work after a valid paginated tap resolves
+and reports UI thread CPU time through the next draw. Android accepted the
+request and report on device. API 35 skips the session (unit tested). The
+combined Fast package and app unit test build took 10m 23s in WSL.
+
+Keep this experimental. One control followed by one candidate cannot separate
+ordering or scheduling noise from the hint effect. Repeat in reverse order and
+confirm with an optimized variant before considering production use.
+
 ## Reader performance pass · Pixel 8 Pro · 2026-12-27
 
 Use OSS Fast for the next round of comparative reader experiments. Warm the same
