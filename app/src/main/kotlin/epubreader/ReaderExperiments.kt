@@ -6,8 +6,8 @@ import androidx.compose.runtime.setValue
 import io.github.fpqc.doxa.BuildConfig
 import io.github.fpqc.doxa.shared.ui.PageTurnStyle
 
-internal class PagerExperiment(buildType: String) {
-    var enabled by mutableStateOf(buildType == "fastRelease")
+internal class PagerExperiment(buildType: String, flavor: String) {
+    var enabled by mutableStateOf(buildType == "fastRelease" || (flavor == "libre" && buildType == "release"))
     private var followReader by mutableStateOf(enabled)
     private var overrideStyle by mutableStateOf<PageTurnStyle?>(null)
 
@@ -23,7 +23,7 @@ internal class PagerExperiment(buildType: String) {
 
 /** Process lifetime only. The library and reader have separate compositions. */
 internal object ReaderExperiments {
-    val pager = PagerExperiment(BuildConfig.BUILD_TYPE)
+    val pager = PagerExperiment(BuildConfig.BUILD_TYPE, BuildConfig.FLAVOR)
     var composeContent: Boolean
         get() = pager.enabled
         set(value) { pager.enabled = value }

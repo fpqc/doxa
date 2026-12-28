@@ -2,7 +2,7 @@
 
 ## Experimental scope
 
-Fast starts with Compose Content on and follows the saved curl style. Other builds start with it off and offer Slide by default when enabled. In Agent δ the checkbox and explicit Slide, Classic curl or Rolling curl selections last for the process. Turn animations respect the reader preference. Overview uses the standard lazy pager in both modes. The retained setting keeps velocity carry between quick swipes in the same direction. Turn the checkbox off to use the standard pager for full-size reading too.
+Fast and Libre Release start with Compose Content on and follow the saved curl style. Other builds start with it off and offer Slide by default when enabled. In Agent δ the checkbox and explicit Slide, Classic curl or Rolling curl selections last for the process. Turn animations respect the reader preference. Overview uses the standard lazy pager in both modes. The retained setting keeps velocity carry between quick swipes in the same direction. Turn the checkbox off to use the standard pager for full-size reading too.
 
 The Apache-2.0 renderer lives in the sibling Compose Content checkout. Develop it alongside Doxa and keep buffer management, composition hosting, input routing and surface motion there. Android validation, release and dependency canary workflows check out the tested renderer revision `8bf64a3` for reproducibility. Publish the renderer commit before pushing a Doxa workflow that references it.
 
