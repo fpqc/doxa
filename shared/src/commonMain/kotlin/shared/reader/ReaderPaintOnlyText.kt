@@ -151,18 +151,24 @@ fun AnnotatedString.paintOnlyColorRanges(): List<ReaderPaintOnlyColorRange> {
  *
  * [baseColor] is the colour already supplied to the base text. Ranges that
  * resolve to that colour are omitted so the same glyph is not painted twice.
+ * Pass [normalizedText] only when the base layer has already computed
+ * [withoutForegroundColorSpans] from this exact input.
  */
-fun AnnotatedString.paintOnlyColorOverlayText(baseColor: Color = Color.Unspecified): AnnotatedString {
+fun AnnotatedString.paintOnlyColorOverlayText(
+    baseColor: Color = Color.Unspecified,
+    normalizedText: AnnotatedString? = null,
+): AnnotatedString {
+    if (spanStyles.none { it.item.color.isSpecified && it.item.color != baseColor }) return emptyOverlay
     val colorRanges = paintOnlyColorRanges().filter { range ->
         !baseColor.isSpecified || range.color != baseColor
     }
-    if (colorRanges.isEmpty() || text.isEmpty()) return AnnotatedString("")
+    if (colorRanges.isEmpty() || text.isEmpty()) return emptyOverlay
 
     // The normalized text has no colour boundaries, so its typography remains
     // identical to the text used by the base layout. Clear other paint-only
     // fields in this copy: backgrounds, decorations, shadows, and strokes are
     // already drawn by the base text and must not be doubled by the overlay.
-    val shapingText = withoutForegroundColorSpans().flatMapAnnotations { annotation ->
+    val shapingText = (normalizedText ?: withoutForegroundColorSpans()).flatMapAnnotations { annotation ->
         val style = annotation.item as? SpanStyle ?: return@flatMapAnnotations listOf(annotation)
         val overlayStyle = SpanStyle(
             brush = null,
@@ -194,3 +200,5 @@ fun AnnotatedString.paintOnlyColorOverlayText(baseColor: Color = Color.Unspecifi
         }
     }
 }
+
+private val emptyOverlay = AnnotatedString("")

@@ -1437,6 +1437,15 @@ internal fun AnnotatedString.withReaderLinkDisplayStyle(
         themeTextColor = themeTextColor
     )
 
+    // Paginated text normally ends in these exact display spans from the page theme.
+    // A later search/selection style or a different ink colour still needs the final pass.
+    val first = spanStyles.size - urls.size
+    if (first >= 0 && urls.indices.all { index ->
+            val span = spanStyles[first + index]
+            val url = urls[index]
+            span.start == url.start && span.end == url.end && span.item == linkStyle
+        }) return this
+
     return buildAnnotatedString {
         append(this@withReaderLinkDisplayStyle)
         urls.forEach { range ->
@@ -1500,7 +1509,7 @@ internal fun LinkAwareText(
     }
     val inkStyle = remember(displayText, style) { displayText.readerInkStyle(style) }
     val paintOnlyColorOverlayText = remember(displayText, inkStyle.color) {
-        displayText.paintOnlyColorOverlayText(baseColor = inkStyle.color)
+        displayText.paintOnlyColorOverlayText(baseColor = inkStyle.color, normalizedText = shapingDisplayText)
     }
 
     Box(modifier = modifier) {
@@ -1789,7 +1798,7 @@ internal fun WrappingContentLayout(
     }
     val inkStyle = remember(displayFullText, textStyle) { displayFullText.readerInkStyle(textStyle) }
     val paintOnlyColorOverlayText = remember(displayFullText, inkStyle.color) {
-        displayFullText.paintOnlyColorOverlayText(baseColor = inkStyle.color)
+        displayFullText.paintOnlyColorOverlayText(baseColor = inkStyle.color, normalizedText = shapingDisplayFullText)
     }
     val (paragraphStartOffsets, paragraphEndOffsetMap) = remember(block.paragraphsToWrap) {
         val starts = mutableSetOf<Int>()

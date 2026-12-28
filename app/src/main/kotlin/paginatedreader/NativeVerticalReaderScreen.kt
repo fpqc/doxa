@@ -2650,7 +2650,7 @@ internal fun TextWithEmphasis(
     val hasLinks = remember(displayText) { displayText.hasReaderLinks() }
     val inkStyle = remember(displayText, style) { displayText.readerInkStyle(style) }
     val paintOnlyColorOverlayText = remember(displayText, inkStyle.color) {
-        displayText.paintOnlyColorOverlayText(baseColor = inkStyle.color)
+        displayText.paintOnlyColorOverlayText(baseColor = inkStyle.color, normalizedText = shapingDisplayText)
     }
 
     // The overview owns taps. Plain previews need no selection, drawing or pointer modifiers.
