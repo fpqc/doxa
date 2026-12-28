@@ -1,6 +1,6 @@
 # Doxa privacy policy
 
-Updated December 27, 2026
+Updated December 28, 2026
 
 [Doxa](https://github.com/fpqc/doxa) is a reader you can use without a Doxa account. You can open and read local books offline. The project does not operate a central library, sell reading data, serve ads, or receive automatic usage analytics or crash reports from the reader.
 
@@ -14,7 +14,7 @@ When you link a folder, Doxa can scan it again in the background. With folder me
 
 ## When information leaves your device
 
-- **Cloud Library.** When you connect your own SSH/SFTP server, it receives connection and authentication requests. Uploading sends the original file, its name and metadata, and any cover. If you remember an upload choice, later imports can upload automatically. Opening, leaving, or refreshing a cloud book can exchange reading positions, bookmarks, annotations, metadata edits, and identifiers for the book, events, and app installation. Pending changes can retry later. If you approve the optional helper, Doxa also installs a program on that account. People with access to the remote files can read the books and records.
+- **Cloud Library.** When you connect your own SSH/SFTP server, it receives connection and authentication requests. Uploading sends the original file, its name and metadata, and any cover. If you remember an upload choice, later imports can upload automatically. Opening, leaving, or refreshing a cloud book can exchange reading positions, bookmarks, annotations, metadata edits, and identifiers for the book, events, and app installation. Pending changes can retry later. If you approve Cloud Librarian, Doxa installs a program called `doxa-remote` on that account. People with access to the remote files can read the books and records.
 - **Catalogs and downloads.** Browsing or searching an OPDS catalog can send queries, login details, and requests for listings, covers, and books to the catalog and its download hosts. Examples include Project Gutenberg and Standard Ebooks. Downloading fonts or the speech bubble detection model contacts Google Fonts or Hugging Face.
 - **Read Aloud.** Your selected speech engine receives text to speak. It may use a network service. Online voices can send passages, voice settings, and authentication details to providers such as Google Gemini or Fish Audio. Preparing audio ahead of playback can send text you have not heard yet.
 - **AI features.** Dictionary, summary, and recap requests can send selected text, surrounding passages, chapter content, or page images with the prompt and your API credentials to the selected provider, such as Google Gemini or Groq.
@@ -24,7 +24,9 @@ Network services can see your IP address and request details. Their operators co
 
 ## Credentials and backups on Android
 
-Doxa can save a Cloud Library connection and import a supported SSH private key into Android Keystore for later sign-in. Doxa uses the key's passphrase during import. It does not delete the key file you selected. You can delete Doxa's saved key while keeping the connection profile. Removing that key does not revoke other copies or remove access on the server.
+Doxa stores a Cloud Library connection profile and generates a device key in Android Keystore for routine SSH sign-in. The server receives the public key, which identifies an installation. For setup, you can generate a separate Full-access key or provide an existing one. Doxa saves an imported Full-access key in Keystore only when you choose to save it. Doxa uses the passphrase during import and leaves the original file in place. Copying a public key line places that line on the system clipboard.
+
+Forgetting a saved key on the device keeps the connection profile. To revoke server access, remove the matching public line on the server and close existing sessions. Earlier imported sign-in keys remain disabled until you remove the local copy.
 
 On Android, Doxa encrypts saved AI provider keys, OPDS catalogs (including login details and addresses), and OPDS stream page templates with keys in Android Keystore. Doxa decrypts those details in memory when needed. Use trusted catalogs over HTTPS and avoid secrets in URLs. Stream page templates stay in device-local storage excluded from backup. The library still stores book identifiers supplied by catalogs, which can themselves be URLs. You may need to reconnect after restoring a backup.
 
