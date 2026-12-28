@@ -9,6 +9,7 @@ import java.util.Base64
 import java.util.UUID
 
 private val rootIdentity = Regex("[0-9]+-[0-9]+")
+internal val sshFingerprint = Regex("SHA256:[A-Za-z0-9+/]{42}[AEIMQUYcgkosw048]")
 private const val P256 = "ecdsa-sha2-nistp256"
 
 private fun commandPath(path: String): String {
@@ -20,7 +21,7 @@ private fun commandPath(path: String): String {
 internal class GateGrant(
     val owner: OwnerIdentity,
     val rootId: String,
-    private val publicData: String,
+    val publicData: String,
     val grantId: String = UUID.randomUUID().toString()
 ) {
     val fingerprint: String
@@ -82,7 +83,7 @@ internal data class RosterEntry(val owner: OwnerIdentity, val rootId: String, va
                                val fingerprint: String, val revoked: Boolean) {
     init {
         require(uuidName.matches(grantId) && grantId[14] == '4' && rootIdentity.matches(rootId))
-        require(fingerprint.matches(Regex("SHA256:[A-Za-z0-9+/]{42}[AEIMQUYcgkosw048]")))
+        require(sshFingerprint.matches(fingerprint))
     }
 }
 
@@ -158,6 +159,36 @@ internal class GateAdmin(private val host: Host, private val binding: Binding) :
         return confirmed
     }
 
+    /** The server owner confirms a dedicated account and an exclusively managed SSH file. */
+    fun enableLinks(expected: GateStatus, exclusive: Boolean): GateStatus {
+        require(exclusive && expected.gated && expected.owner.binding == binding)
+        require(expected.revision % 2L == 0L && inspect() == expected)
+        val result = shell.call("enable links", buildJsonObject {
+            put("profileId", expected.owner.profileId)
+            put("exclusive", true)
+        }, binding, expectedRootId = expected.rootId)
+        return GateStatus.parse(binding, result).also { require(it == expected) }
+    }
+
+    /** Recovery reuses the existing owner profile. Verify a new connection before revoking old keys. */
+    fun recover(grant: GateGrant, label: String, confirmed: Boolean): GateStatus {
+        require(confirmed && grant.owner.binding == binding)
+        checkDeviceLabel(label)
+        val current = inspect()
+        require(current.gated && current.owner == grant.owner && current.rootId == grant.rootId)
+        require(current.revision % 2L == 0L)
+        val result = shell.call("recover", buildJsonObject {
+            put("profileId", grant.owner.profileId)
+            put("grantId", grant.grantId)
+            put("publicKey", grant.publicData)
+            put("fingerprint", grant.fingerprint)
+            put("label", label)
+            put("confirmed", true)
+        }, binding, expectedRootId = grant.rootId)
+        grant.verify(result, active = true)
+        return GateStatus.parse(binding, result).also { require(it == current) }
+    }
+
     fun activate(expected: GateStatus, grant: GateGrant, exclusive: Boolean): GateStatus {
         require(expected.owner == grant.owner && expected.rootId == grant.rootId)
         require(exclusive && expected.owner.binding == binding && !expected.gated && expected.revision % 2L == 0L)
@@ -180,6 +211,13 @@ internal class GateProvider private constructor(
     host: Host, state: ConnectionState, private val shell: Shell, grant: GateGrant
 ) : BoundProvider(host, state, readOnly = false), ProfileStore {
     override val access = ProfileAccess(grant.owner, "owner", grant.grantId, grant.rootId)
+    val links = OwnerLinks(access) { command, args ->
+        synchronized(this) {
+            if (closed || !host.connected) throw CloudConnectionLost()
+            shell.call(command, args, binding)
+        }
+    }
+
     override fun scanShared() = inventory()
     override fun sharedRevision() = cleanRevision()
 

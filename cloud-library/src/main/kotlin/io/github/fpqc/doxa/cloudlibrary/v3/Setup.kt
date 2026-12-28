@@ -5,6 +5,8 @@ import io.github.fpqc.doxa.cloudlibrary.v4.GateGrant
 import io.github.fpqc.doxa.cloudlibrary.v4.GateProvider
 import io.github.fpqc.doxa.cloudlibrary.v4.OwnerIdentity
 import io.github.fpqc.doxa.cloudlibrary.v4.OwnerLibrary
+import io.github.fpqc.doxa.cloudlibrary.v4.LinkIdentity
+import io.github.fpqc.doxa.cloudlibrary.v4.claimDevice
 import kotlinx.serialization.Serializable
 import kotlinx.serialization.json.*
 import java.io.Closeable
@@ -173,6 +175,11 @@ class RemoteSetup internal constructor(
     internal fun openGate(grant: GateGrant): GateProvider = queue.handoff(reconnect = true) {
         check(!active && pending == null && prior == null && grant.owner.binding == endpoint)
         GateProvider.open(host, grant).also { active = true }
+    }
+
+    internal fun enroll(link: LinkIdentity, grant: GateGrant, label: String) = queue.handoff {
+        check(!active && pending == null && prior == null && link.owner.binding == endpoint)
+        claimDevice(host, link, grant, label)
     }
 
     internal fun gateAdmin(): GateAdmin = queue.handoff {

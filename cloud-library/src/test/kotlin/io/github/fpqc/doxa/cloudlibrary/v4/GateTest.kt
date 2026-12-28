@@ -120,7 +120,13 @@ class GateTest {
         assumeTrue(!binary.isNullOrEmpty())
         val account = temp.newFolder("user").canonicalFile
         val folder = account.resolve("books").also { check(it.mkdir()) }
-        val endpoint = binding.copy(root = folder.path)
+        val endpoint = binding.copy(root = folder.path, fingerprint = "SHA256:" + "A".repeat(43))
+        val ssh = account.resolve(".ssh").also { check(it.mkdir()) }
+        val managed = ssh.resolve("doxa_authorized_keys").also { check(it.createNewFile()) }
+        for (directory in listOf(account, ssh, managed)) {
+            java.nio.file.Files.setPosixFilePermissions(directory.toPath(),
+                java.nio.file.attribute.PosixFilePermissions.fromString(if (directory.isDirectory) "rwx------" else "rw-------"))
+        }
         val disk = object : Host {
             override val home = account.path
             override fun stat(path: String) = File(path).takeIf { it.exists() }?.let {
@@ -163,9 +169,13 @@ class GateTest {
         File(requireNotNull(binary)).copyTo(gate)
         java.nio.file.Files.setPosixFilePermissions(gate.toPath(),
             java.nio.file.attribute.PosixFilePermissions.fromString("rwx------"))
-        fun hostFor(device: GateGrant?) = object : ExecOnly() {
+        fun hostFor(device: GateGrant?, temporary: String? = null) = object : ExecOnly() {
             override fun <T> execute(command: String, request: InputStream, consume: (InputStream) -> T): T {
-                val args = if (device == null) {
+                val args = if (temporary != null) {
+                    assertEquals("false", command)
+                    val line = managed.readLines().single { " --invite $temporary " in it }
+                    line.substringAfter("command=\"").substringBefore('"').split(' ')
+                } else if (device == null) {
                     assertEquals("./.local/lib/doxa-remote/gate --admin", command)
                     listOf(gate.path, "--admin")
                 } else {
@@ -173,7 +183,7 @@ class GateTest {
                     device.line(account.path).substringAfter("command=\"").substringBefore('"').split(' ')
                 }
                 val child = ProcessBuilder(args).redirectError(ProcessBuilder.Redirect.INHERIT).apply {
-                    if (device == null) environment().remove("SSH_ORIGINAL_COMMAND")
+                    if (device == null && temporary == null) environment().remove("SSH_ORIGINAL_COMMAND")
                     else environment()["SSH_ORIGINAL_COMMAND"] = "false"
                 }.start()
                 try {
@@ -237,14 +247,56 @@ class GateTest {
             assertEquals(device.grantId, enrolled.grantId)
             assertEquals(device.fingerprint, enrolled.fingerprint)
             assertFalse(enrolled.revoked)
+            val active = admin.inspect()
+            assertThrows(IllegalArgumentException::class.java) { admin.enableLinks(active, exclusive = false) }
+            admin.enableLinks(active, exclusive = true)
+            val invitationId = id()
+            val sent = client.links.invite(invitationId, approved = true)
+            assertEquals(LinkState.ISSUED, client.links.status(invitationId).state)
+            lateinit var frame: ByteArray
+            sent.render { frame = it.copyOf() }
+            val scanned = OwnerTicket.scan(frame)
+            assertEquals(sent.link, scanned.link)
+            val tablet = GateGrant(person, status.rootId, newDevicePublicKey())
+            val pending = scanned.use {
+                claimDevice(hostFor(null, invitationId), it.link, tablet, "Tablet")
+            }
+            val candidate = client.links.status(invitationId)
+            assertEquals(pending.receipt, candidate)
+            assertThrows(SetupFailure::class.java) { GateProvider.open(hostFor(tablet), tablet) }
+            assertThrows(IllegalArgumentException::class.java) {
+                client.links.confirm(candidate, device.fingerprint, confirmed = true)
+            }
+            assertEquals(LinkState.CONFIRMED, client.links.confirm(candidate, tablet.fingerprint, true).state)
+            assertTrue(managed.readLines().contains(tablet.line(account.path)))
+            GateProvider.open(hostFor(tablet), tablet).use { linked ->
+                assertEquals(client.read(progress), linked.read(progress))
+                assertEquals(client.read(shelf), linked.read(shelf))
+                assertEquals(client.read(notes), linked.read(notes))
+            }
+            val cancelled = client.links.invite(id(), true)
+            cancelled.use { assertEquals(LinkState.CANCELLED, client.links.cancel(it.link.invitationId).state) }
+            admin.revoke(admin.roster().single { it.grantId == tablet.grantId })
             admin.revoke(enrolled)
-            assertTrue(admin.roster().single().revoked)
+            assertTrue(admin.roster().all { it.revoked })
             assertThrows(SetupFailure::class.java) { client.inventory() }
             assertThrows(SetupFailure::class.java) { client.read(progress) }
             q.enqueue(shelf, shelfRow(endpoint.libraryId, "Offline"))
             assertNotNull(q.sync(client).single().warning)
             assertEquals(listOf(shelf), q.pending())
             assertThrows(SetupFailure::class.java) { GateProvider.open(hostFor(device), device) }
+
+            // Simulate total loss, retaining only administrative access and the on-server library.
+            val replacement = GateGrant(person, status.rootId, newDevicePublicKey())
+            assertThrows(IllegalArgumentException::class.java) { admin.recover(replacement, "Phone", false) }
+            assertEquals(active, admin.recover(replacement, "Phone", true))
+            assertTrue(managed.readLines().contains(replacement.line(account.path)))
+            GateProvider.open(hostFor(replacement), replacement).use { recovered ->
+                assertEquals(person, recovered.access.owner)
+                assertEquals(q.local(progress), recovered.read(progress)!!.payload)
+                assertEquals(2, recovered.read(shelf)!!.payload.jsonArray.size)
+                assertEquals(2, recovered.inventory().books.size)
+            }
         }
         admin.close()
     }

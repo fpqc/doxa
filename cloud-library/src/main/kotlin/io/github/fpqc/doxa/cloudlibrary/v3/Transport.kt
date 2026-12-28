@@ -200,7 +200,7 @@ internal class Shell private constructor(private val host:Host,private val launc
                 if(!forced) put("root",binding.root)
             }
             if (expectedRootId != null) {
-                require(!forced && command in setOf("activate", "grant", "revoke", "roster"))
+                require(!forced && command in setOf("activate", "grant", "revoke", "roster", "enable links", "recover"))
                 put("expectedRootId", expectedRootId)
             }
             if(operation!=null) put("operationId",operation)

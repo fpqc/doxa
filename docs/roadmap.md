@@ -35,7 +35,7 @@ Use [these milestones](specs/doxa-remote-v4.md#from-v3-to-v4) for development on
 1. **3.1 · Personal library.** Create and reopen a schema 4 store over SFTP. Verify stable library and owner IDs, immutable transfers and a shared scan independent of other readers.
 2. **3.2 · Cloud Librarian.** Bind the stable gate to a revocable roster. Verify the same store through the helper and reject stale credentials.
 3. **3.3 · Reading data and shelves.** The [internal cloud module](specs/doxa-remote-v4.md#checkpoint-33--reading-data-shelves-and-shared-metadata) separates personal files and queues from shared metadata. Check offline edits, deleted generations and activation across transports.
-4. **3.4 · More owner devices.** Link a second phone without copying a private key. Rehearse lost phones, expired invitations, reinstall and recovery.
+4. **3.4 · More owner devices.** [Link a second device](specs/doxa-remote-v4.md#checkpoint-34--owner-linking-and-recovery) without copying a permanent private key. Rehearse expired invitations, reinstall and recovery after losing every device.
 5. **3.5 · Sharing.** Open Guest, Friend and Manager access in steps. Demonstrate the privileges and limitations of each role.
 6. **3.6 · Isolation and recovery.** Run the release test above. Interrupt handoff, revoke keys during use and test concurrent operations, stale clients and unauthorized paths.
 7. **3.7 · Performance.** Compare against v3 over SFTP and Shell with realistic collections and the large K5 fixtures. Measure owner work as unrelated profiles grow.
