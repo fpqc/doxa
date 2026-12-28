@@ -20,7 +20,7 @@ Release a dependable single-reader app on Android 15 and later. Local reading mu
 ### F-Droid preparation
 
 - Use **Libre**, package `io.github.fpqc.doxa.libre`. Check the package, minimum SDK, version and changelog against the built manifest. Replace inherited listing images with current Libre screens using books cleared for redistribution.
-- Rehearse an unsigned Libre build from a clean source checkout. Pin the matching Compose Content revision and build the Office bridge and all three helper binaries from source. Check native licenses, scanner findings, bundled digests and the actual ARM payload.
+- Rehearse an unsigned Libre build from a clean source checkout using the [manual build check](../.github/workflows/android-libre-fdroid-check.yml). This check has no publishing step. Pin the matching Compose Content revision and build the Office bridge and all three helper binaries from source. Check native licenses, scanner findings, bundled digests and the actual ARM payload.
 - Validate the build recipe in the F-Droid environment. Resolve signing and update compatibility before choosing a distribution path. If reproducible signing is required, compare independent builds of the whole APK. Matching helper binaries alone only establish helper reproducibility.
 - Review the [submission guide](https://f-droid.org/en/docs/Submitting_to_F-Droid_Quick_Start_Guide/), [inclusion policy](https://f-droid.org/en/docs/Inclusion_Policy/) and [reproducible build requirements](https://f-droid.org/en/docs/Reproducible_Builds/). Finish the Pi check above and obtain explicit approval before submission.
 

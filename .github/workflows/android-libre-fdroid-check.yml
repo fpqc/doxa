@@ -1,0 +1,63 @@
+name: Android Libre F-Droid build check
+
+on: workflow_dispatch
+
+permissions:
+  contents: read
+
+jobs:
+  build:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 100
+    steps:
+      - name: Check out selected Doxa revision
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+        with:
+          persist-credentials: false
+
+      - name: Check out Compose Content
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+        with:
+          repository: fpqc/compose-content
+          ref: 8bf64a360edc7c15d32decf36fda8875d4d589e8
+          path: third_party/compose-content
+          persist-credentials: false
+
+      # Rehearsal only. The fdroiddata recipe, scanner and reproducibility check are separate.
+      - name: Assemble and inspect unsigned Libre in the F-Droid build environment
+        shell: bash
+        run: |
+          set -euo pipefail
+          image=registry.gitlab.com/fdroid/fdroidserver:buildserver-trixie
+          docker pull "$image"
+          digest=$(docker image inspect --format '{{index .RepoDigests 0}}' "$image")
+          echo "Buildserver $digest"
+          root=/home/vagrant/build/io.github.fpqc.doxa.libre
+          docker run --rm -i --user 0:0 --env HOME=/root \
+            --volume "$GITHUB_WORKSPACE:$root" --workdir "$root" "$digest" bash -se <<'BUILD'
+          source /etc/profile.d/bsenv.sh
+          set -euo pipefail
+          df -h . /tmp
+          free -h
+          export DEBIAN_FRONTEND=noninteractive
+          apt-get update
+          apt-get install -y --no-install-recommends gcc libc6-dev binutils python3 rustup openjdk-21-jdk-headless
+          export JAVA_HOME=/usr/lib/jvm/java-21-openjdk-amd64
+          export PATH="$JAVA_HOME/bin:$PATH"
+          export RUSTUP_HOME=/root/.rustup CARGO_HOME=/root/.cargo
+          RUSTUP_TOOLCHAIN=$(python3 -c 'import tomllib; print(tomllib.load(open("rust/office-oxide-bridge/rust-toolchain.toml","rb"))["toolchain"]["channel"])')
+          export RUSTUP_TOOLCHAIN
+          rustup toolchain install "$RUSTUP_TOOLCHAIN" --profile minimal \
+            --target x86_64-unknown-linux-musl,aarch64-unknown-linux-musl,armv7-unknown-linux-musleabihf \
+            --target aarch64-linux-android,armv7-linux-androideabi,i686-linux-android,x86_64-linux-android
+          cargo fetch --locked --manifest-path tools/doxa-remote/Cargo.toml
+          cargo fetch --locked --manifest-path rust/office-oxide-bridge/Cargo.toml
+          source scripts/android_tool_versions.sh
+          sdkmanager --install 'platforms;android-36' 'platforms;android-37.2' "${native_packages[@]}"
+          export ANDROID_NDK_HOME="$ANDROID_HOME/ndk/$ndk_version"
+          # Restrict dependency repositories in this disposable checkout.
+          sed -i -e '/jitpack\.io/d' -e '/jogamp\.org/d' settings.gradle.kts
+          ./gradlew :app:assembleLibreRelease --no-build-cache --no-daemon --max-workers=1 \
+            -Pkotlin.compiler.execution.strategy=in-process
+          python3 -B scripts/check_libre_apk.py "$ANDROID_HOME/build-tools/$build_tools_version"
+          BUILD

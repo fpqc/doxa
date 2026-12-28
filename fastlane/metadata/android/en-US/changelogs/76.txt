@@ -1,0 +1,1 @@
+Doxa now requires Android 15 or later. This build includes a compact library, customizable reader controls, smoother page previews, audiobook bookmarks and chapter controls. Libre adds an optional SSH helper for a personal Cloud Library.

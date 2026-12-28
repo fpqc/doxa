@@ -1,13 +1,12 @@
-<p>Doxa is an offline-first, privacy-focused document and e-book reader that supports PDF, EPUB, MOBI, AZW3, Markdown, HTML, and plain text.</p>
+Read offline without an account. Open an EPUB, PDF, comic archive or text document from your device. Organize your library with shelves and search inside books.
 
-<p><b>Features:</b></p>
-<ul>
-  <li><b>Documents:</b> View PDF, Markdown (MD), TXT, and HTML files.</li>
-  <li><b>E-books:</b> Read EPUB, MOBI, and AZW3 files using native parsing.</li>
-  <li><b>PDF Modes:</b> Vertical Scroll and Paginated views.</li>
-  <li><b>Annotations:</b> Draw directly on pages (ink, highlighter, eraser) or add text notes.</li>
-  <li><b>Customization:</b> Adjust font size, margins, and import custom fonts (.ttf, .otf).</li>
-  <li><b>Organization:</b> Built-in library management and Text-to-Speech (TTS) support.</li>
-</ul>
+• Swipe through page previews while Doxa finishes laying out a book.
+• Read in one or two pages, or scroll continuously. Choose fonts, spacing, margins and reading themes.
+• Highlight passages, write notes and draw on PDFs.
+• Use Android text-to-speech. Browse while listening or have the narrator follow your page turns.
+• Play audiobooks with chapter controls, bookmarks and a sleep timer.
+• Find more books through OPDS catalogs.
 
-<p>This is a completely free and open-source (OSS) app built natively using Jetpack Compose.</p>
+Cloud Library is optional. Connect to your own SSH server to upload original files, download books on demand and share reading progress between your devices. Doxa can install a helper on that account with your approval. You can also use SFTP with one writing device at a time.
+
+Network features contact the services you choose. For offline speech, use an offline voice.

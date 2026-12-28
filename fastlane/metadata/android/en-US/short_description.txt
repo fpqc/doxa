@@ -1,1 +1,1 @@
-A document reader for PDF and E-Books
+Read EPUBs and PDFs, listen aloud and keep books on your own server
