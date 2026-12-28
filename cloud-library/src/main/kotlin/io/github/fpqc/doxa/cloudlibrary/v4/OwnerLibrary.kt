@@ -99,10 +99,10 @@ internal class OwnerLibrary private constructor(
     @Synchronized fun inventory() = shared.inventory()
 
     @Synchronized fun publish(record: EntryRecord, operation: String, cover: ByteArray?,
-                              input: () -> InputStream, beforeCommit: (JsonObject) -> Unit) =
+                              input: () -> InputStream, allowLargeSftp: Boolean = false, beforeCommit: (JsonObject) -> Unit) =
         if (host is FallbackHost) host.publication(operation, resume = false) {
-            shared.publish(record, operation, cover, input, beforeCommit = beforeCommit)
-        } else shared.publish(record, operation, cover, input, beforeCommit = beforeCommit)
+            shared.publish(record, operation, cover, input, allowLargeSftp = allowLargeSftp, beforeCommit = beforeCommit)
+        } else shared.publish(record, operation, cover, input, allowLargeSftp = allowLargeSftp, beforeCommit = beforeCommit)
 
     @Synchronized fun verify(record: EntryRecord, destination: OutputStream) =
         shared.verify(record, destination)

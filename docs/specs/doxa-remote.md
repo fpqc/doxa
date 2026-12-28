@@ -169,7 +169,7 @@ Fail closed at setup and runtime with `UNSUPPORTED_FS` for missing or blocked ca
 
 ### SFTP-only operating range
 
-Proposed single-writer support target is up to **1,000 live books**. Recommend Shell above that without locking out existing libraries. [K5 cold enumeration](doxa-remote-flat-k5.md#enumeration-results) modeled 15.68 s for bundle at 1,000 versus 70.00 s at 5,000 with 100 ms per dependent wave. These synthetic samples exclude full recovery and personal history. They give no repair deadline or guarantee for a particular server.
+The recommended single-writer range is up to **1,000 live books**. [Warn before exceeding this count](../cloud-library.md#one-thousand-and-one-books) in SFTP-only mode. Count distinct live hashes plus new additions. Prompt for the batch and recheck before staging. Approval binds to the current library connection and reviewed operations. Never exempt a later operation or discard an unresolved receipt. Recommend Shell above that without locking out existing libraries. [K5 cold enumeration](doxa-remote-flat-k5.md#enumeration-results) modeled 15.68 s for bundle at 1,000 versus 70.00 s at 5,000 with 100 ms per dependent wave. These synthetic samples exclude full recovery and personal history. They give no repair deadline or guarantee for a particular server.
 
 ### Optional restricted key
 

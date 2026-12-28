@@ -103,6 +103,8 @@ internal class PrimaryLibrary(
     private var task:Job?=null
     var status by mutableStateOf<TransferStatus?>(null)
     var removal by mutableStateOf<RemovalPrompt?>(null)
+    var uploadWarning by mutableStateOf<SftpUploadWarning?>(null)
+        private set
     var batch by mutableStateOf<List<String>>(emptyList())
     var extractionPrompt by mutableStateOf<RecentFileItem?>(null)
     var verifyPrompt by mutableStateOf<RecentFileItem?>(null)
@@ -535,6 +537,7 @@ internal class PrimaryLibrary(
             verifyPrompt = null
             hidePrompt = emptyList()
             removal = null
+            uploadWarning = null
             diagnostics = null
             recovery = null
             checkDamage = false
@@ -683,38 +686,88 @@ internal class PrimaryLibrary(
         return md.digest().joinToString("") { "%02x".format(it) } to total
     }
 
-    private suspend fun drain(manual:String?=null) {
-        val q=manager.queue
-        val id=requireNotNull(library)
-        val provider=remote
-        for(work in q.snapshot().filter { it.libraryId==id }) {
-            currentCoroutineContext().ensureActive()
-            var op=work.operationId
-            var receipt=pref("receipt/$op")
-            val local=store.getFileByBookId(work.localId)
-            transfers.start(work.localId, local?.cardTitle() ?: ui.catalog.value.books[work.localId]?.name ?: "Book", work.work)
-            if(work.uncertain) {
-                var restage=true
-                prefs.getString(receipt,null)?.let {
-                    val args=Json.parseToJsonElement(it).jsonObject
-                    val proof=provider.request(Command.STATUS,args,op)
-                    when(proof["state"]?.jsonPrimitive?.content) {
-                        "complete" -> restage=false
-                        "absent","staging","aborted" -> Unit
-                        "published" -> {
-                            provider.request(Command.COMMIT,JsonObject(args+("finalizeOnly" to JsonPrimitive(true))),op)
-                            restage=false
-                        }
-                        else -> throw SetupFailure("Publication needs review.")
-                    }
-                    prefs.edit().remove(receipt).apply()
-                }
-                if(restage) {
-                    op=q.restage(op).operationId
-                    receipt=pref("receipt/$op")
-                } else q.reconcile(op,false)
+    fun answerSizeWarning(prompt: SftpUploadWarning, proceed: Boolean) {
+        launch("Cloud uploads") {
+            if (uploadWarning !== prompt || manager.state?.binding != prompt.binding) return@launch
+            if (!proceed) {
+                manager.queue.cancelUploads(prompt.binding.libraryId, prompt.uploads.mapTo(hashSetOf()) { it.operationId })
+                prompt.uploads.forEach { transfers.rows.remove(it.localId) }
+                uploadWarning = null
+                return@launch
             }
+            uploadWarning = null
+            if (manager.provider == null) { ui.requireSignIn(); return@launch }
+            drain(approved = prompt)
+        }
+    }
+
+    // Establish whether an interrupted upload already published before counting additions.
+    // Restaging creates a new operation ID, which needs its own approval.
+    private fun reconcileUpload(provider: RemoteProvider, work: Pending): Pending {
+        if (!work.uncertain) return work
+        val op = work.operationId
+        val receipt = pref("receipt/$op")
+        var restage = true
+        prefs.getString(receipt, null)?.let {
+            val args = Json.parseToJsonElement(it).jsonObject
+            val proof = provider.request(Command.STATUS, args, op)
+            when (proof["state"]?.jsonPrimitive?.content) {
+                "complete" -> restage = false
+                "absent", "staging", "aborted" -> Unit
+                "published" -> {
+                    provider.request(Command.COMMIT, JsonObject(args + ("finalizeOnly" to JsonPrimitive(true))), op)
+                    restage = false
+                }
+                else -> throw SetupFailure("Publication needs review.")
+            }
+            prefs.edit().remove(receipt).apply()
+        }
+        if (restage) return manager.queue.restage(op)
+        manager.queue.reconcile(op, false)
+        return work.copy(uncertain = false)
+    }
+
+    private suspend fun drain(manual: String? = null, approved: SftpUploadWarning? = null) {
+        val q = manager.queue
+        val id = requireNotNull(library)
+        val provider = remote
+        val pending = q.snapshot().filter { it.libraryId == id }
+        val checkSize = provider.state.mode == Mode.SFTP && pending.any { it.work == Work.UPLOAD }
+        val batch = if (checkSize) pending.map {
+            currentCoroutineContext().ensureActive()
+            reconcileUpload(provider, it)
+        } else pending
+
+        // Hand the decision back to the UI without holding a queue item or the library mutex.
+        // Downloads and verification of existing books can proceed in the meantime.
+        fun review(rejectedByPublisher: Boolean = false): Set<Pending> {
+            val data = requireNotNull(index)
+            val prompt = sftpUploadWarning(provider.state, data.books.keys, data.retired,
+                q.snapshot(), approved, rejectedByPublisher)
+            uploadWarning = prompt
+            val waiting = prompt?.uploads.orEmpty()
+            for (item in waiting) {
+                val row = transfers.rows[item.localId] ?: continue
+                transfers.rows[item.localId] = row.copy(step = TransferStep.WAITING, phase = "Confirm SFTP upload")
+            }
+            return waiting
+        }
+        var waiting = if (checkSize) {
             refreshNow()
+            review()
+        } else {
+            uploadWarning = null
+            emptySet()
+        }
+        for ((i, item) in batch.withIndex()) {
+            currentCoroutineContext().ensureActive()
+            if (item in waiting) continue
+            val work = if (checkSize) item else reconcileUpload(provider, item)
+            val op = work.operationId
+            val receipt = pref("receipt/$op")
+            val local = store.getFileByBookId(work.localId)
+            transfers.start(work.localId, local?.cardTitle() ?: ui.catalog.value.books[work.localId]?.name ?: "Book", work.work)
+            if (!checkSize || i > 0) refreshNow()
             val book=index!!.books[work.bookHash]
             if(work.bookHash in index!!.retired && book?.scope?.generationId!=work.generationId) {
                 // Do not silently attach an old retry to another generation.
@@ -736,6 +789,7 @@ internal class PrimaryLibrary(
             check(active.operationId==op)
             last=0L
             var done=false
+            var needsApproval = false
             try {
                 val job=currentCoroutineContext().job
                 if(uploading) {
@@ -762,9 +816,9 @@ internal class PrimaryLibrary(
                                     return n
                                 }
                             }
-                        },previous=index) { args->check(prefs.edit().putString(receipt,args.toString()).commit()) }
+                        }, previous = index, allowLargeSftp = approved?.covers(provider.state, work) == true) { args->check(prefs.edit().putString(receipt,args.toString()).commit()) }
                         accept(updated,true)
-                    } else if(!work.uncertain) ui.message="Already in your cloud library."
+                    } else if(!pending[i].uncertain) ui.message="Already in your cloud library."
                     val actual=index!!.books.getValue(digest)
                     if(actual.length!=len) throw IntegrityFailure("Length mismatch")
                     check(prefs.edit().putString(pref("id/"+key(actual)),row.bookId).remove(receipt).commit())
@@ -783,7 +837,7 @@ internal class PrimaryLibrary(
                     refreshNow()
                     check(index!!.books[digest]==actual)
                     stamp(actual)
-                    if(book==null && !work.uncertain && row.editable()!=original(row)) {
+                    if(book==null && !pending[i].uncertain && row.editable()!=original(row)) {
                         val first=original(row).fields()
                         reading.saveMetadata(row,JsonObject(row.editable().fields().filter { it.value!=first[it.key] }),null)
                     }
@@ -849,6 +903,10 @@ internal class PrimaryLibrary(
                     }
                 }
                 done=true
+            } catch (_: SftpSizeWarning) {
+                // The publisher saw a larger library at its last check, before staging any bytes.
+                needsApproval = true
+                transfers.stop("Confirm SFTP upload")
             } catch(e:Exception) {
                 if(e is IntegrityFailure && book!=null) {
                     prefs.edit().remove(verifiedKey(book)).apply()
@@ -858,6 +916,10 @@ internal class PrimaryLibrary(
             } finally {
                 q.finish(op,done)
                 if (done) transfers.complete(work.localId)
+            }
+            if (needsApproval) {
+                q.reconcile(op, false)
+                waiting = review(rejectedByPublisher = true)
             }
         }
     }

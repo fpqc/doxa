@@ -41,6 +41,12 @@ Doxa saves reading data locally first. Opening pulls updates, leaving sends pend
 
 Cloud Librarian checks size and SHA-256 on the server. Plain SFTP may need to read the whole book back to verify an upload. For a large file that can cost about as much data as downloading it again.
 
+### One Thousand and One Books
+
+For SFTP alone, we recommend at most **1,000 live books** and one writing device at a time. Beyond that, a full catalog scan can take minutes. Use Cloud Librarian for a larger collection. The size recommendation comes from scan costs. The single-writer rule applies at every size.
+
+Doxa pauses before uploading a batch that would take you over the limit. Duplicate files already in the library do not count. **Heed the librarian** cancels the proposed additions and keeps the local books. **Press on like the King of Thieves** allows those uploads only. A later batch or a restarted upload can ask again. You can still browse, verify and download existing books.
+
 ## Keep the right copy
 
 - **Remove download** frees the managed copy on this device. The library keeps its copy. If the book is open, review **Close and remove**. If verification fails, reconnect and try again. Keep the local original until verification succeeds.

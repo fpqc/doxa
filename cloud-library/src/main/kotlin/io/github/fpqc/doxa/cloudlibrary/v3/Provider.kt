@@ -135,6 +135,15 @@ class TransferQueue(initial:List<Pending> = emptyList(),private val save:(List<P
         persist(items+item)
         return item
     }
+    /** Do not discard evidence for a started operation, even if its response was lost. */
+    @Synchronized fun cancelUploads(libraryId:String, operations:Set<String>) {
+        check(!changing)
+        val next = items.filterNot {
+            it.libraryId == libraryId && it.work == Work.UPLOAD && it.operationId in operations &&
+                !it.uncertain && it.operationId != active?.operationId
+        }
+        if (next.size != items.size) persist(next)
+    }
     @Synchronized fun start(libraryId:String,operationId:String?=null):Pending? {
         if(changing||active!=null) return null
         val item=items.firstOrNull { it.libraryId==libraryId && (operationId==null || it.operationId==operationId) }?:return null

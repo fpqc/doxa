@@ -1,13 +1,29 @@
 package io.github.fpqc.doxa
 
+import androidx.compose.foundation.BorderStroke
+import androidx.compose.foundation.Canvas
+import androidx.compose.foundation.Image
 import androidx.compose.foundation.layout.*
+import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.Path
+import androidx.compose.ui.graphics.StrokeCap
+import androidx.compose.ui.graphics.StrokeJoin
+import androidx.compose.ui.graphics.drawscope.Stroke
+import androidx.compose.ui.graphics.luminance
+import androidx.compose.ui.res.painterResource
+import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.window.Dialog
+import androidx.compose.ui.window.DialogProperties
 import io.github.fpqc.doxa.cloudlibrary.v3.Mode
 import kotlinx.serialization.json.*
 import java.text.DateFormat
@@ -93,7 +109,71 @@ internal fun TransferLine(client:PrimaryLibrary) {
 }
 
 @Composable
+private fun SftpSizeDialog(atLimit: Boolean, heed: () -> Unit, proceed: () -> Unit) {
+    val colors = MaterialTheme.colorScheme
+    val orange = if (colors.surface.luminance() < .2f) Color(0xFFEF710C) else Color(0xFFA83E00)
+    val border = BorderStroke(1.dp, colors.outlineVariant)
+    Dialog(onDismissRequest = heed, properties = DialogProperties(usePlatformDefaultWidth = false)) {
+        Surface(
+            modifier = Modifier.padding(16.dp).widthIn(max = 460.dp).fillMaxWidth(),
+            shape = RoundedCornerShape(16.dp),
+            border = border
+        ) {
+            Column(Modifier.verticalScroll(rememberScrollState()).padding(16.dp),
+                verticalArrangement = Arrangement.spacedBy(12.dp)) {
+                Row(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalAlignment = Alignment.CenterVertically) {
+                    Canvas(Modifier.size(24.dp)) {
+                        val u = size.width / 24
+                        val outline = Path().apply {
+                            moveTo(12 * u, 3 * u)
+                            lineTo(22 * u, 20 * u)
+                            lineTo(2 * u, 20 * u)
+                            close()
+                        }
+                        drawPath(outline, orange, style = Stroke(2 * u, join = StrokeJoin.Round))
+                        drawLine(orange, Offset(12 * u, 10 * u), Offset(12 * u, 13 * u), 2 * u, StrokeCap.Round)
+                        drawCircle(orange, u, Offset(12 * u, 16.5f * u))
+                    }
+                    Text("One Thousand and One Books", style = MaterialTheme.typography.titleLarge,
+                        fontWeight = FontWeight.Bold)
+                }
+                Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                    Text("Unlike Scheherazade, Doxa-tan has her limits.", Modifier.weight(1f))
+                    Image(painterResource(R.drawable.doxa_tan_nights), contentDescription = null, modifier = Modifier.size(120.dp))
+                }
+                Text(if (atLimit) "Your SFTP-only library has reached the recommended maximum of 1,000 books."
+                    else "These uploads would take your SFTP-only library past the recommended maximum of 1,000 books.")
+                Text("Beyond this limit, performance and data consistency are not guaranteed. " +
+                    "Doxa-tan strongly recommends installing the Cloud Librarian helper.")
+                HorizontalDivider(Modifier.padding(vertical = 4.dp))
+                val padding = PaddingValues(horizontal = 12.dp, vertical = 12.dp)
+                OutlinedButton(heed, Modifier.fillMaxWidth(), shape = RoundedCornerShape(12.dp),
+                    border = border, contentPadding = padding) {
+                    Text("Heed the librarian", color = colors.onSurface, style = MaterialTheme.typography.titleMedium,
+                        fontWeight = FontWeight.Bold, textAlign = TextAlign.Center)
+                }
+                OutlinedButton(proceed, Modifier.fillMaxWidth(), shape = RoundedCornerShape(12.dp),
+                    border = border, contentPadding = padding) {
+                    Column(horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.spacedBy(4.dp)) {
+                        Text("Press on like the King of Thieves", color = orange,
+                            style = MaterialTheme.typography.titleMedium, textAlign = TextAlign.Center)
+                        Text("Continue at your own risk", color = colors.onSurfaceVariant,
+                            style = MaterialTheme.typography.bodyMedium, textAlign = TextAlign.Center)
+                    }
+                }
+            }
+        }
+    }
+}
+
+@Composable
 internal fun CloudDialogs(client:PrimaryLibrary) {
+    val state = client.manager.state
+    client.uploadWarning?.takeIf { state?.mode == Mode.SFTP && it.binding == state.binding }?.let { prompt ->
+        SftpSizeDialog(prompt.atLimit, heed = { client.answerSizeWarning(prompt, false) },
+            proceed = { client.answerSizeWarning(prompt, true) })
+        return
+    }
     val batch=client.batch
     if(batch.isNotEmpty()) {
         var save by remember(batch) { mutableStateOf(false) }

@@ -176,7 +176,7 @@ internal fun EntryRecord.publication(revision:Long)=buildJsonObject {
 }
 
 fun RemoteProvider.publish(record:EntryRecord, op:String, cover:ByteArray?, input:()->InputStream,
-                           previous:Inventory?=null, beforeCommit:(JsonObject)->Unit):Inventory {
+                           previous:Inventory?=null, allowLargeSftp:Boolean=false, beforeCommit:(JsonObject)->Unit):Inventory {
     val key=record.scope
     require(record.damage==null && !readOnly && key.libraryId==state.binding.libraryId)
     val current=discover(previous).inventory
@@ -187,6 +187,8 @@ fun RemoteProvider.publish(record:EntryRecord, op:String, cover:ByteArray?, inpu
     check(key.bookHash !in current.problems)
     if(key.bookHash in current.retired && record.data["predecessorTombstoneDigest"]==JsonNull)
         throw SetupFailure("Deleted on another device. Local original kept. Add again requires confirmation.")
+    if (!allowLargeSftp && needsSftpSizeWarning(state.mode, current.books.keys, listOf(key.bookHash)))
+        throw SftpSizeWarning()
     input().use { stream ->
         request(Command.STAGE,buildJsonObject {
             put("kind","content");put("length",record.length);put("sha256",key.bookHash)
