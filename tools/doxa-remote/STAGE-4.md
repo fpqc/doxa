@@ -52,4 +52,18 @@ The Android credential changes at `184c2987` replace the old saved-import reconn
 2. Map the reported loopback port with the queue. For each phase start a separate instrumentation process for `CloudVaultStorageTest#deviceEnrollment`, passing the JSON configuration fields as arguments, renaming `port` to `fixturePort` and setting `devicePhase`. Use only the synthetic UUID and library created by this fixture.
 3. Run `generate`, then `deny`. Send the single public line from the debug app’s `cache/grant-test-<library UUID>.pub` to fixture stdin. Wait for `linked`. Run `link` then `restart`. The second process checks silent reconnect, drops the live session and requests a refresh. SFTP requires explicit single-writer acknowledgment at initial link.
 4. Send `revoke` on its own line and wait for `revoked`. Run `revoke` to confirm a new login fails. Always run `cleanup` to remove the test alias, public line and fixture preferences. Removing a public line cannot end an already authenticated SSH session.
-5. Pixel 8 Pro Test runs #2985 and #2986 passed the OpenSSH and isolated Apache SSHD sequences respectively. #2989 opened the SSH form through the cloud icon and cancelled. The SFTP fixture checks the public key through its own virtual filesystem. It does not validate OpenSSH account confinement. Interactive administration still needs a secure-lock device for successful authorization, cancellation, timeout, saved import and lock reset tests. Do not reset a personal device’s lock to test invalidation.
+5. To exercise recovery, after the first revocation and before cleanup, run `replace-lost`. The test removes only its own disposable alias, checks the recovery message and keeps the profile. Send the replacement public line from the same cache path, wait for `linked`, run `relink` and `restart`, then revoke again. The fixture rejects reuse of the first public key.
+
+### Interactive Full-access test
+
+Use a Test profile with a secure lock already configured by the operator. Never set or reset the device lock in the test. Use the same supervisor with `--sftp --admin`, which accepts a single temporary RSA key only in the virtual SFTP root. Never pass it a real credential.
+
+1. Run `admin-import` instead of `generate`. The test creates an encrypted RSA key in memory, rejects an incorrect passphrase, imports it into Android Keystore and writes the public line. Send that line to the fixture and wait for `linked`.
+2. In a new instrumentation process run `admin-login` with a supervisor timeout of at least 200 seconds. Cancel the first system prompt, tap the retry button and authenticate at the second system prompt. The test verifies the saved key cannot start a device login, a different endpoint cannot reuse the grant and successful setup leaves no provider or authorization for transfers.
+3. Revoke the public line and run `cleanup` even if a check fails. Confirm the test alias was removed and the virtual server exited. The ordinary storage test separately exercises the generated P-256 key policy and missing-alias recovery.
+
+### Pixel 8 Pro Test evidence
+
+- #2994 passed the encrypted import, cancellation and PIN retry, saved-key sign-in after process restart and cleanup. This used the Android credential path. No fingerprint or face enrollment was exercised.
+- #2995 (OpenSSH with Cloud Librarian) and #2996 (virtual SFTP) passed enrollment, silent reconnect, forced session loss, revocation, local alias loss, replacement, restart and cleanup. Both checked Android's 900-second authentication policy on generated admin keys. The SFTP fixture does not establish OpenSSH account confinement.
+- `CloudAuthorizationTest` advances a test clock through the 15-minute and background expiry boundaries. Key loss uses disposable alias removal. Neither a physical lock reset nor a real-time 15-minute wait is required by this drill.

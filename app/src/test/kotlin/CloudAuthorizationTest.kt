@@ -40,6 +40,27 @@ class CloudAuthorizationTest {
         assertFalse(window.active())
     }
 
+    @Test fun reauthenticationCannotReopenAnExpiredSetupOrAnOldPrompt() {
+        var time = 1_000L
+        val window = CloudAuthorization { time }
+        val cancelled = window.begin()
+        val current = window.begin()
+        assertFalse(window.grant(cancelled, endpoint))
+        assertTrue(window.grant(current, endpoint))
+        val first = window.guard(endpoint)
+        first()
+        time += 900_000
+        assertThrows(SetupFailure::class.java) { first() }
+        assertTrue(window.grant(window.begin(), endpoint))
+        assertThrows(SetupFailure::class.java) { first() }
+        val second = window.guard(endpoint)
+        window.background()
+        time += 90_001
+        window.foreground()
+        assertThrows(SetupFailure::class.java) { second() }
+        assertFalse(window.grant(window.begin(), endpoint.copy(fingerprint = null)))
+    }
+
     @Test fun forcedCommandAcceptsOnlyValidatedPathsAndGeneratedPublicMaterial() {
         val gen = KeyPairGenerator.getInstance("EC").apply { initialize(256) }
         val blob = publicBlob(gen.generateKeyPair().public)

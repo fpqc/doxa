@@ -1,6 +1,17 @@
 package io.github.fpqc.doxa
 
 import android.content.Context
+import android.security.keystore.KeyInfo
+import android.security.keystore.KeyProperties
+import android.widget.Button
+import java.security.KeyFactory
+import java.security.PrivateKey
+import androidx.activity.ComponentActivity
+import androidx.test.core.app.ActivityScenario
+import com.jcraft.jsch.JSch
+import com.jcraft.jsch.KeyPair
+import io.github.fpqc.doxa.cloudlibrary.importSshIdentity
+import java.io.ByteArrayOutputStream
 import android.content.ContextWrapper
 import android.content.SharedPreferences
 import androidx.test.platform.app.InstrumentationRegistry
@@ -53,20 +64,36 @@ class CloudVaultStorageTest {
             assertTrue(runCatching { legacy.read(binding) }.isFailure)
             legacy.clear()
             assertTrue(prefs.all.isEmpty())
+            // The original vault predates moved.clear() and still holds the old device state.
+            val reopened = CloudVault(directory("after"))
+            check(!reopened.saved && !reopened.hasAdmin)
             val secure = app.getSystemService(android.app.KeyguardManager::class.java).isDeviceSecure
-            val result = runCatching { before.generate(binding, Mode.SHELL) }
+            val result = runCatching { reopened.generate(binding, Mode.SHELL) }
             if (secure) {
                 val admin = result.getOrThrow()
-                check(before.hasAdmin && !before.saved)
-                check(runCatching { before.read(binding) }.isFailure)
-                check(runCatching { before.fullLogin(binding) { error("locked") } }.isFailure)
-                check(keys.getKey(admin.alias, null).encoded == null)
+                check(reopened.hasAdmin && !reopened.saved)
+                check(runCatching { reopened.read(binding) }.isFailure)
+                check(runCatching { reopened.fullLogin(binding) { error("locked") } }.isFailure)
+                val handle = keys.getKey(admin.alias, null) as PrivateKey
+                check(handle.encoded == null)
+                val info = KeyFactory.getInstance(handle.algorithm, "AndroidKeyStore")
+                    .getKeySpec(handle, KeyInfo::class.java)
+                check(info.isUserAuthenticationRequired)
+                check(info.userAuthenticationValidityDurationSeconds == 900)
+                check(info.userAuthenticationType ==
+                    (KeyProperties.AUTH_BIOMETRIC_STRONG or KeyProperties.AUTH_DEVICE_CREDENTIAL))
+                // Simulate a missing alias without touching the device lock or any real account.
+                keys.deleteEntry(admin.alias)
+                val unavailable = runCatching { reopened.fullLogin(binding) {} }.exceptionOrNull()
+                check(unavailable is SetupFailure && unavailable.message.orEmpty().contains("Forget"))
+                reopened.clear(full = true)
+                check(!reopened.hasAdmin && prefs.all.isEmpty())
             } else {
-                check(result.isFailure && !before.hasAdmin)
+                check(result.isFailure && !reopened.hasAdmin)
             }
             println("Full-access lock requirement checked. Secure lock present: $secure")
         } finally {
-            before.clear(full = true)
+            CloudVault(directory("after")).clear(full = true)
             before.clear()
             app.deleteSharedPreferences(fixture)
         }
@@ -95,6 +122,26 @@ class CloudVaultStorageTest {
         val launcher = args.getString("launcher")!!
         val mode = if (launcher == "sftp") Mode.SFTP else Mode.RESTRICTED
         val phase = args.getString("devicePhase")
+        val target = SftpDestination(binding.host, binding.port, binding.account, binding.root, binding.fingerprint)
+        if (phase == "admin-import") {
+            check(mode == Mode.SFTP && prefs.all.isEmpty())
+            val pass = UUID.randomUUID().toString()
+            val pair = KeyPair.genKeyPair(JSch(), KeyPair.RSA, 2048)
+            val bytes = try {
+                ByteArrayOutputStream().also { pair.writePrivateKey(it, pass.encodeToByteArray()) }.toByteArray()
+            } finally { pair.dispose() }
+            try {
+                check(runCatching { importSshIdentity(bytes, "wrong") }.exceptionOrNull() is SetupFailure)
+                val identity = checkNotNull(importSshIdentity(bytes, pass))
+                val key = vault.generate(target.adminBinding(), Mode.SHELL, imported = identity)
+                val store = KeyStore.getInstance("AndroidKeyStore").apply { load(null) }
+                check(store.getKey(key.alias, null).encoded == null)
+                check(prefs.all.keys == setOf("sshAdminV1"))
+                check(!vault.saved && !vault.verified)
+                line.writeText(key.line())
+            } finally { bytes.fill(0) }
+            return@runBlocking
+        }
         if (phase == "generate") {
             check(prefs.all.isEmpty())
             val key = vault.generate(binding, mode, launcher.takeUnless { mode == Mode.SFTP })
@@ -103,6 +150,9 @@ class CloudVaultStorageTest {
             return@runBlocking
         }
         if (phase == "cleanup") {
+            val alias = vault.admin?.alias
+            vault.clear(full = true)
+            if (alias != null) check(!KeyStore.getInstance("AndroidKeyStore").apply { load(null) }.containsAlias(alias))
             vault.clear()
             line.delete()
             app.deleteSharedPreferences(name)
@@ -119,15 +169,76 @@ class CloudVaultStorageTest {
             suspend fun settled() {
                 withTimeout(45_000) { while (ui.busy || ui.client.working) delay(30) }
             }
+            if (phase == "replace-lost") {
+                val old = requireNotNull(ui.vault.device)
+                check(ui.vault.verified && old.binding == binding && ui.remote.state?.binding == binding)
+                KeyStore.getInstance("AndroidKeyStore").apply { load(null) }.deleteEntry(old.alias)
+                withContext(Dispatchers.Main) { ui.onLibraryShown() }
+                settled()
+                check(!ui.connected && ui.remote.provider == null)
+                check(ui.reconnectError.orEmpty().contains("Forget"))
+                withContext(Dispatchers.Main) { ui.clearSignIn() }
+                settled()
+                check(!ui.vault.saved && !ui.vault.verified && ui.remote.state?.binding == binding)
+                withContext(Dispatchers.Main) { ui.createDevice(binding, mode, old.launcher) }
+                settled()
+                val replacement = requireNotNull(ui.vault.device) { ui.message ?: "Missing replacement" }
+                check(!ui.vault.verified && replacement.publicData != old.publicData)
+                line.writeText(replacement.line())
+                return@runBlocking
+            }
+            if (phase == "admin-login") {
+                check(mode == Mode.SFTP && vault.hasAdmin && !vault.saved)
+                check(vault.admin?.binding == target.adminBinding())
+                check(runCatching { vault.read(binding) }.exceptionOrNull() is SetupFailure)
+                check(runCatching {
+                    vault.fullLogin(target.adminBinding(), ui.authorization.guard(target))
+                }.exceptionOrNull() is SetupFailure)
+                val accepted = CompletableDeferred<Unit>()
+                ActivityScenario.launch(ComponentActivity::class.java).use { screen ->
+                    screen.onActivity { activity ->
+                        ui.setup = true
+                        activity.window.addFlags(android.view.WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON)
+                        activity.setContentView(Button(activity).apply {
+                            text = "After cancelling the first prompt, tap here to authenticate"
+                            setOnClickListener {
+                                isEnabled = false
+                                if (ui.authorization.active()) {
+                                    accepted.completeExceptionally(AssertionError("Cancel the first prompt"))
+                                } else ui.authenticate(activity, target) { accepted.complete(Unit) }
+                            }
+                        })
+                        ui.authenticate(activity, target) {
+                            accepted.completeExceptionally(AssertionError("Cancel the first prompt"))
+                        }
+                    }
+                    withTimeout(150_000) { accepted.await() }
+                    val access = ui.authorization.guard(target)
+                    access()
+                    check(!ui.authorization.authorized(target.copy(folder = "/elsewhere")))
+                    withContext(Dispatchers.Main) {
+                        ui.connect(target, "", mode = Mode.SFTP, reuse = true) { error("Unexpected key challenge") }
+                    }
+                    settled()
+                    val proposal = requireNotNull(ui.remote.proposal) { ui.message ?: "No setup proposal" }
+                    check(proposal.warning && !proposal.createsLibrary)
+                    withContext(Dispatchers.Main) { ui.approveRemote(proposal, true) }
+                    settled()
+                    check(ui.remote.state?.binding == binding) { ui.message ?: "Wrong library" }
+                    check(!ui.connected && ui.remote.provider == null && !ui.vault.saved)
+                    check(runCatching { access() }.exceptionOrNull() is SetupFailure)
+                }
+                return@runBlocking
+            }
             withContext(Dispatchers.Main) {
                 if (phase == "deny") {
                     ui.onLibraryShown()
                     check(!ui.busy && !ui.connected && ui.message == null)
                 }
-                if (phase == "link" || phase == "deny") ui.reconnect() else ui.onLibraryShown()
+                if (phase == "link" || phase == "deny" || phase == "relink") ui.reconnect() else ui.onLibraryShown()
             }
             settled()
-            if (phase == "link" && mode == Mode.SFTP) {
+            if (phase == "link" && mode == Mode.SFTP && ui.remote.state == null) {
                 val prompt = requireNotNull(ui.remote.proposal) { ui.message ?: "Expected single-writer consent" }
                 check(prompt.warning && !prompt.createsLibrary && !ui.connected)
                 withContext(Dispatchers.Main) { ui.approveRemote(prompt, true) }

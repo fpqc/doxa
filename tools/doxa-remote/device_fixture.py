@@ -1,7 +1,9 @@
 """Disposable loopback OpenSSH server for CloudVaultStorageTest.deviceEnrollment.
 
 Supply the packaged x86_64 helper path. Read one JSON config from stdout.
-Send the single generated device line on stdin, then "revoke", then EOF.
+Send the single generated device line on stdin, then "revoke". Optionally repeat
+with a replacement device line after key loss, then close stdin. With --sftp
+--admin use a single temporary RSA public line for interactive PIN validation.
 Only the public key and UUID are taken from the line. Construct the forced
 command independently and refuse any differing prefix before authorizing it.
 """
@@ -29,6 +31,9 @@ def exercise(base):
     t.record = t.encode(dict(json.loads(t.record), format="EPUB", originalFilename="test.epub"))
     t.scope["recordDigest"] = t.sha(t.record)
     plain = "--sftp" in sys.argv
+    admin = "--admin" in sys.argv
+    if admin and not plain:
+        raise ValueError("Use --admin only with the virtual --sftp fixture")
     (base / "volume").mkdir()
     t.setup(base / "volume" / "books")
     t.call("commit", dict(scope=t.scope))
@@ -36,25 +41,37 @@ def exercise(base):
         auth = base / ("client.pub" if plain else "authorized")
         auth.write_text("")
         print(json.dumps(dict(config, root="/books" if plain else str(t.root), launcher="sftp" if plain else str(path), library=t.library)), flush=True)
-        line = sys.stdin.readline(8193).strip()
-        if not line:
-            return
-        prefix = f'restrict,command="{path} --root {t.root}" ecdsa-sha2-nistp256 '
-        if plain:
-            prefix = 'restrict,command="internal-sftp" ecdsa-sha2-nistp256 '
-        assert line.startswith(prefix)
-        public, tag = line[len(prefix):].split(" ")
-        assert re.fullmatch(r"doxa-device-[a-f0-9-]{36}", tag)
-        assert uuid.UUID(tag[12:]).version == 4
-        assert len(base64.b64decode(public, validate=True)) == 104
-        if plain:
-            prefix = "ecdsa-sha2-nistp256 "
-        auth.write_text(prefix + public + " " + tag + "\n")
-        print("linked", flush=True)
-        if sys.stdin.readline().strip() == "revoke":
+        previous = None
+        for _ in range(1 if admin else 2):
+            line = sys.stdin.readline(8193).strip()
+            if not line:
+                break
+            prefix = f'restrict,command="{path} --root {t.root}" ecdsa-sha2-nistp256 '
+            if plain:
+                prefix = 'restrict,command="internal-sftp" ecdsa-sha2-nistp256 '
+            if admin:
+                prefix = "restrict ssh-rsa "
+            assert line.startswith(prefix)
+            public, tag = line[len(prefix):].split(" ")
+            label = "doxa-full-" if admin else "doxa-device-"
+            assert re.fullmatch(label + r"[a-f0-9-]{36}", tag)
+            assert uuid.UUID(tag[len(label):]).version == 4
+            blob = base64.b64decode(public, validate=True)
+            if admin:
+                assert blob.startswith(b"\x00\x00\x00\x07ssh-rsa") and 270 <= len(blob) <= 300
+                prefix = "ssh-rsa "
+            else:
+                assert len(blob) == 104
+                if plain:
+                    prefix = "ecdsa-sha2-nistp256 "
+            assert public != previous
+            previous = public
+            auth.write_text(prefix + public + " " + tag + "\n")
+            print("linked", flush=True)
+            if sys.stdin.readline().strip() != "revoke":
+                break
             auth.write_text("")
             print("revoked", flush=True)
-            sys.stdin.readline()
         assert t.live().read_bytes() == t.data
 
 
