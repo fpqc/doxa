@@ -199,6 +199,12 @@ impl Dir {
         point("catalog-replaced")?;
         self.sync()
     }
+    pub fn replace_header(&self, b: &[u8]) -> Result<()> {
+        self.atomic("library.json", b, true)
+    }
+    pub fn replace_grant(&self, id: &str, b: &[u8]) -> Result<()> {
+        self.atomic(&format!("{id}.json"), b, true)
+    }
     pub fn replace_position(&self, b: &[u8]) -> Result<()> {
         self.atomic("position.json", b, true)
     }

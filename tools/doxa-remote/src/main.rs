@@ -17,7 +17,14 @@ fn serve() -> Result<bool> {
                 None,
             ));
         }
+        let admin = cli == ["--admin"];
+        let mut grant = None;
         let (fixed, readonly) = match cli.as_slice() {
+            _ if admin => (None, false),
+            [_, _, _, _, _, _, _, _, _, _] => {
+                grant = Some(store::gate::Grant::parse(&cli)?);
+                (None, false)
+            }
             [] => (None, false),
             [ro] if ro == "--read-only" => (None, true),
             [flag, path] if flag == "--root" => (Some(path), false),
@@ -49,7 +56,14 @@ fn serve() -> Result<bool> {
                 q["root"] = json!(root);
             }
         }
-        store::run(&q, &mut input, readonly)
+        if admin {
+            return store::gate::admin(&q).map(|v| (v, None));
+        }
+        if let Some(g) = &grant {
+            ensure(q.get("root").is_none(), "DENIED")?;
+            q["root"] = json!(g.path());
+        }
+        store::run(&q, &mut input, readonly, grant.as_ref())
     })();
     let ok = result.is_ok();
     let (mut v, body) = match result {

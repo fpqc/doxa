@@ -1,4 +1,5 @@
 mod events;
+pub mod gate;
 mod lifecycle;
 use crate::{disk::*, wire::*};
 use serde_json::{Value as V, json};
@@ -285,7 +286,15 @@ fn unique_intent(ops: &Dir, op: &str, n: u64) -> Result<()> {
     Ok(())
 }
 
-fn transaction(root: &Dir, id: &str, op: &str, a: &V, finalize: bool, status: bool) -> Result<V> {
+fn transaction(
+    root: &Dir,
+    id: &str,
+    op: &str,
+    a: &V,
+    finalize: bool,
+    status: bool,
+    grant: Option<&gate::Grant>,
+) -> Result<V> {
     validate_scope(a)?;
     let h = sha(&a["sha256"])?;
     let g = uuid(&a["generationId"])?;
@@ -459,6 +468,11 @@ fn transaction(root: &Dir, id: &str, op: &str, a: &V, finalize: bool, status: bo
         stages.sync()?;
         objects.sync()?;
         unique_intent(&ops, op, n)?;
+        // The command holds the publication lock. Check gate withdrawal after
+        // the potentially long verification, before making an intent durable.
+        if let Some(g) = grant {
+            g.authorize(root, id)?;
+        }
         if !begun {
             j.put("intent.json", &canonical(&intent))?;
         }
@@ -690,11 +704,30 @@ fn inventory(root: &Dir, id: &str, a: &V, request: &V) -> Result<V> {
     ensure(root.revision()? == rev, "STALE")?;
     Ok(json!({"entries":page,"cursor":null,"final":true,"revision":rev}))
 }
-pub fn run(q: &V, r: &mut impl Read, readonly: bool) -> Result<(V, Option<File>)> {
+pub fn run(
+    q: &V,
+    r: &mut impl Read,
+    readonly: bool,
+    grant: Option<&gate::Grant>,
+) -> Result<(V, Option<File>)> {
     let cmd = string(&q["command"])?;
     let a = &q["args"];
     ensure(a.is_object(), "BAD_JSON")?;
-    if matches!(cmd, "version" | "capabilities") {
+    if grant.is_some() {
+        let allowed = match cmd {
+            "stat" | "capabilities" | "list" | "scan" => true,
+            "read" | "hash" | "stage" => part(&a["kind"]).is_ok(),
+            "commit" | "status" => {
+                a["scope"]["action"] == "publish"
+                    && a.get("kind").is_none()
+                    && a.get("position").is_none()
+                    && a.get("manifestDigest").is_none()
+                    && a["scope"].get("files").is_none()
+            }
+            _ => false,
+        };
+        ensure(allowed, "DENIED")?;
+    } else if matches!(cmd, "version" | "capabilities") {
         fields(q, &["command", "protocol", "requestId", "args"])?;
         fields(a, &[])?;
         let mut operations = vec![
@@ -753,17 +786,39 @@ pub fn run(q: &V, r: &mut impl Read, readonly: bool) -> Result<(V, Option<File>)
     fields(q, &allowed)?;
     let id = uuid(&q["libraryId"])?;
     let root = Dir::root(string(&q["root"])?)?;
-    if cmd == "init" {
-        fields(a, &[])?;
-        init(&root, id)?;
-    }
-    bind(&root, id)?;
-    // The private stage uses its own lock and can stream during other commits.
-    let _lock = if cmd == "stage" {
-        None
+    // Grant changes serialize with publication. Do not hold the library lock
+    // across incoming stage bytes. A revoked stage can never be committed.
+    let _lock;
+    if let Some(g) = grant {
+        let lock = root.lock(mutation)?;
+        let caps = g.authorize(&root, id)?;
+        if cmd == "capabilities" {
+            fields(a, &[])?;
+            return Ok((caps, None));
+        }
+        if cmd == "stage" {
+            ensure(root.revision()? % 2 == 0, "BUSY")?;
+        }
+        if !op.is_empty() {
+            g.operation(&root, op, cmd)?;
+        }
+        if let Some(stage) = a.get("stageId") {
+            ensure(cmd == "hash", "DENIED")?;
+            g.operation(&root, uuid(stage)?, cmd)?;
+        }
+        _lock = if cmd == "stage" { None } else { Some(lock) };
     } else {
-        Some(root.lock(mutation)?)
-    };
+        if cmd == "init" {
+            fields(a, &[])?;
+            init(&root, id)?;
+        }
+        bind(&root, id)?;
+        _lock = if cmd == "stage" {
+            None
+        } else {
+            Some(root.lock(mutation)?)
+        };
+    }
     let rev = root.revision()?;
     let mut raw = None;
     let value = match cmd {
@@ -801,7 +856,7 @@ pub fn run(q: &V, r: &mut impl Read, readonly: bool) -> Result<(V, Option<File>)
                 None => false,
                 _ => return Err(Fault("BAD_JSON")),
             };
-            transaction(&root, id, op, &a["scope"], finalize, cmd == "status")?
+            transaction(&root, id, op, &a["scope"], finalize, cmd == "status", grant)?
         }
         "list" | "scan" => inventory(&root, id, a, &q["requestId"])?,
         "hash" if a["kind"] == "membership" => {

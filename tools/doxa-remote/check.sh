@@ -34,6 +34,9 @@ echo "[5/$total] Loopback OpenSSH with a disposable forced key"
 export LD_LIBRARY_PATH="$H/ssh-test/usr/lib/x86_64-linux-gnu:$H/ssh-test/lib/x86_64-linux-gnu:${LD_LIBRARY_PATH:-}"
 export TEST_SSHD="$H/ssh-test/usr/sbin/sshd"
 python3 -u forced.py "$binary"
+echo "Schema 4 owner grants and OpenSSH revocation"
+python3 -u gate_test.py "$binary"
+python3 -u gate_ssh.py "$binary"
 if [[ $total == 6 ]]; then
     echo "[6/6] Reproducing three static targets in two clean environments"
     python3 -u reproduce.py
