@@ -76,3 +76,36 @@ python retained_visual.py 2233
 ~~~
 
 The analyzer prints count, median, nearest-rank p95, maximum and mean for each time series. Use the retained.csv files to inspect tails and the full frame gap lists. Earlier Kotlin files and both measured APKs live under build/retained in the archive. The final source is under src.
+
+## Reader pins and proactive hints · 2026-12-28
+
+Standalone R8 Turn Lab on Pixel 8 Pro Test, 1008 × 2244 at 120 Hz, minSdk 35,
+Compose BOM 2026.12.00, Foundation 1.13.1, revision `3eb7d1dd`. The APK SHA-256
+was `35a0855321a01c71feae8746de87be91fccc5e322d5319ba487ec92da7bac20d`.
+The Test profile's previous lab APK and refresh setting were restored (#2888).
+All ten measurement tickets completed successfully with thermal status zero.
+Run the same `run.py` conditions as below with `--release --reader-pins --frames
+--probe bare --lean --perfetto --inject --held --count 12`, plus `--ms` and
+`--hints` per row. Use `--install` only for the first run. Discard two warmups per
+ticket. Repeat the retained comparisons in reverse order. Analyze each row
+separately with `retained.py` because the grouping key omits hint mode.
+
+| Pager | Duration | Hints | Tickets | UP to movement median / p95 | First UI CPU | 100 px | First late |
+|---|---:|---|---|---:|---:|---:|---:|
+| pager | 400 | baseline | 2878 | 59.80 / 71.99 | 17.08 | 121.90 | 9/12 |
+| retained | 400 | baseline | 2879, 2887 | 43.27 / 48.24 | 5.15 | 74.87 | 2/24 |
+| retained | 400 | both | 2880, 2886 | 43.05 / 47.53 | 3.36 | 75.62 | 1/24 |
+| pager | 0 | baseline | 2883 | 44.81 / 49.00 | 16.24 | 41.32 | 3/12 |
+| retained | 0 | baseline | 2882, 2884 | 45.06 / 47.51 | 3.69 | 41.35 | 0/24 |
+| retained | 0 | both | 2881, 2885 | 42.65 / 46.47 | 3.34 | 38.99 | 0/24 |
+
+Times are milliseconds, medians unless marked. UP uses the injected event time.
+CPU counts UI execution from the command through submission of the first moving
+frame. The 100 px clock starts at the command. All hinted requests and work
+reports returned zero. No measured frames lacked a display match.
+
+Retaining neighbors helped the animated path in this fixture. Its movement
+schedule also differs from the stock pager. Adding DOWN and UP cut early UI
+work with little change to visible animated timing. The instant-turn difference
+is below one refresh interval. These samples cannot establish a shipping gain
+for the reader, isolate the impact of minSdk, or replace reader interaction tests.
