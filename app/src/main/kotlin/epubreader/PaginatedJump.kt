@@ -46,10 +46,15 @@ internal class OverviewRoute(val start: Int, val target: Int) {
 }
 
 /** Publish a new target before waiting for the pager to cancel its previous scroll. */
-internal class SliderJumpTarget {
+internal class PendingSpread {
     private class Request(val spread: Int)
     private var latest by mutableStateOf<Request?>(null)
     val spread get() = latest?.spread
+
+    suspend fun step(action: EpubPageTap, current: Int, count: Int, turn: suspend (Int) -> Unit) {
+        val target = action.destination(spread ?: current, count) ?: return
+        during(target) { turn(target) }
+    }
 
     suspend fun during(target: Int, scroll: suspend () -> Unit) {
         val request = Request(target)
@@ -84,8 +89,23 @@ class PaginatedJump internal constructor(
         true
     }
 
+    // Reader taps are relative. A second tap can arrive before the retained curl
+    // commits its cursor. Keep this independent of the absolute overview thumb.
+    private val pendingTurn = PendingSpread()
+
+    internal suspend fun tap(action: EpubPageTap, turn: suspend (Int) -> Unit) {
+        if (motion == null || overviewDrive != null) {
+            action.destination(pager.currentPage, pager.pageCount)?.let { turn(it) }
+            return
+        }
+        pendingTurn.step(action, pager.currentPage, pager.pageCount) { target ->
+            // A reversal to the still-current page must cancel the outstanding animation.
+            if (target == pager.currentPage) present(target, 0) else turn(target)
+        }
+    }
+
     // The route skips the middle of a long jump. Those frames are previews, not slider input.
-    private val targetState = SliderJumpTarget()
+    private val targetState = PendingSpread()
     internal val sliderTarget get() = targetState.spread
 
     internal var pageForSlot by mutableStateOf<((Int) -> Int)?>(null)

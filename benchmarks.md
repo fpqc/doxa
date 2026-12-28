@@ -1,5 +1,35 @@
 # Doxa reader benchmarks
 
+## Rapid input follow-up · Pixel 8 Pro Test · 2026-12-28
+
+Fast APK `a8d370bcfd4268df6fdd872bd5ff06eda35adbd437426aac6f2e337d5095d3a2`,
+Compose Content `5e35304`. Same 1,586-page Caesar EPUB and input script as
+below, fresh process per run, retained first, standard second via the Fast
+`both` flag. No renderer fallback. Wait for final pagination, warm 14 slider
+taps and run one measured sequence. Warm 20 forward and 20 reverse flings
+then measure 20 in each direction. Thermal status zero throughout sampling.
+
+| Pager | Slider janky frames | Swipe janky frames | Swipe p99 (ms) | Median swipe PSS (MiB) |
+|---|---:|---:|---:|---:|
+| Fast default #2946 | 11/209 | 205/2205 (9.30%) | 26, 27 | 291.5 |
+| Standard #2947 | 11/309 | 4/2573 (0.16%) | 14, 14 | 267.7 |
+
+The two runs had identical starting reader crops at the same interior
+destination. After four forward taps (85 ms sleep between shell commands),
+retained matched the fourth individually turned reference exactly. Four
+back, a forward/reverse pair and three alternating pairs all returned to
+the initial crop. Standard matched the first forward reference after the
+burst and drifted during reversals. The relative tap fix applies to retained
+reading only. A single pair of runs does not establish general performance.
+
+The retained swipe batches also counted 106 and 99 slow UI-thread frames.
+Both paths consult the same measured chapter cache and rememberPaginatedPage.
+The standard lazy pager keeps one extra spread beyond the visible previews
+and can precompose. RetainedViewport composes the center and adjacent spreads.
+Trace composition, layout and attachment during center changes before testing
+directional preparation of the next offscreen spread. A wider fixed window
+still admits a new spread at each crossing. Keep the default Fast-only.
+
 ## Retained overview · Pixel 8 Pro Test · 2026-12-28
 
 Fast now defaults to retained pages. No trial flag. Renderer `5e35304`.

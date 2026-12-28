@@ -108,7 +108,7 @@ class EpubSliderStateTest {
 
     @Test
     fun earlierAnimationCleanupCannotReleaseTheLatestThumbEvenOnRepeatTaps() = runTest {
-        val target = SliderJumpTarget()
+        val target = PendingSpread()
         fun jump(page: Int) = launch(start = CoroutineStart.UNDISPATCHED) {
             target.during(page) { awaitCancellation() }
         }
@@ -121,5 +121,24 @@ class EpubSliderStateTest {
         assertEquals(1755, target.spread)
         third.cancelAndJoin()
         assertEquals(null, target.spread)
+    }
+
+    @Test fun rapidRelativeTurnsAccumulateAndReverseBeforeTheCursorCommits() = runTest {
+        val pending = PendingSpread()
+        val requested = mutableListOf<Int>()
+        fun edge(action: EpubPageTap) = launch(start = CoroutineStart.UNDISPATCHED) {
+            pending.step(action, current = 2, count = 7) {
+                requested += it
+                awaitCancellation()
+            }
+        }
+        val jobs = List(5) { edge(EpubPageTap.Next) } + List(4) { edge(EpubPageTap.Previous) }
+        assertEquals(listOf(3, 4, 5, 6, 5, 4, 3, 2), requested)
+        for (job in jobs.dropLast(1)) job.cancelAndJoin()
+        assertEquals(2, pending.spread)
+        jobs.last().cancelAndJoin()
+        assertEquals(null, pending.spread)
+        pending.step(EpubPageTap.Previous, current = 1, count = 7) { assertEquals(0, it) }
+        assertEquals(null, pending.spread)
     }
 }
