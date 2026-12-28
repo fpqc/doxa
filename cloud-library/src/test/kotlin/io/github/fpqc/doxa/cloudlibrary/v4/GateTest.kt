@@ -31,6 +31,14 @@ class GateTest {
     private val grant = GateGrant(owner, "1-2", data)
 
     @Test fun renderOnlyValidatedForcedLines() {
+        for (role in listOf("guest", "friend", "manager")) {
+            val reader = GateGrant(owner, "1-2", data, role = role)
+            assertTrue(" --role $role --grant " in reader.line("/home/reader"))
+            assertThrows(IllegalArgumentException::class.java) {
+                OwnerLinks(reader.access) { _, _ -> error("Unexpected network call") }
+            }
+        }
+        assertThrows(IllegalArgumentException::class.java) { GateGrant(owner, "1-2", data, role = "unknown") }
         val line = grant.line("/home/reader")
         assertEquals("restrict,command=\"/home/reader/.local/lib/doxa-remote/gate --root /books " +
             "--profile ${owner.profileId} --role owner --grant ${grant.grantId} --fingerprint ${grant.fingerprint}\" " +
@@ -296,8 +304,108 @@ class GateTest {
                 assertEquals(q.local(progress), recovered.read(progress)!!.payload)
                 assertEquals(2, recovered.read(shelf)!!.payload.jsonArray.size)
                 assertEquals(2, recovered.inventory().books.size)
+                exerciseRoles(admin, recovered, record, book, managed, account) { hostFor(it) }
             }
         }
         admin.close()
+    }
+
+    /** Keep the populated owner fixture, including private data, throughout the role checks. */
+    private fun exerciseRoles(
+        admin: GateAdmin, owner: GateProvider, record: EntryRecord, book: ByteArray,
+        managed: File, account: File, connect: (GateGrant) -> Host
+    ) {
+        val status = admin.inspect()
+        val key = record.scope
+        val shelves = ProfileFile(ProfileKind.BOOKSHELVES)
+        val metadata = ProfileFile(ProfileKind.METADATA, key)
+        fun assign(role: String, existing: OwnerIdentity? = null): GateGrant {
+            val profile = existing ?: OwnerIdentity(status.owner.binding, id())
+            val grant = GateGrant(profile, status.rootId, newDevicePublicKey(), role = role)
+            assertThrows(IllegalArgumentException::class.java) { admin.grant(grant) }
+            assertThrows(IllegalArgumentException::class.java) { admin.recover(grant, role, true) }
+            assertThrows(IllegalArgumentException::class.java) { admin.assign(grant, role, existing == null, false) }
+            admin.assign(grant, role, createProfile = existing == null, confirmed = true)
+            assertTrue(grant.line(account.path) in managed.readLines())
+            val row = admin.roster().single { it.grantId == grant.grantId }
+            assertEquals(role, row.role)
+            assertEquals(profile, row.owner)
+            return grant
+        }
+        fun open(grant: GateGrant) = GateProvider.open(connect(grant), grant)
+        fun browse(reader: GateProvider) {
+            assertTrue(reader.readOnly)
+            val catalog = ProfileSync(reader.access) {}.catalog(reader)
+            val previous = catalog.copy(views = mapOf(key.bookHash to CatalogView(record.metadata, hidden = true)))
+            assertTrue(reader.inventory(previous).views.isEmpty())
+            assertEquals("On both transports", catalog.views.getValue(key.bookHash).metadata.text("title"))
+            assertFalse(catalog.views.getValue(key.bookHash).hidden)
+            val destination = ByteArrayOutputStream()
+            reader.verify(record, destination)
+            assertArrayEquals(book, destination.toByteArray())
+            assertThrows(SetupFailure::class.java) { reader.replace(metadata, null, emptyPayload) }
+            assertThrows(SetupFailure::class.java) { reader.request(Command.STATUS, record.publication(0), id()) }
+            assertThrows(IllegalStateException::class.java) { reader.prepareRemoval(record, id(), null, 1L) }
+            assertThrows(IllegalArgumentException::class.java) { reader.links }
+        }
+        val guests = List(2) { assign("guest") }
+        for (grant in guests) open(grant).use { guest ->
+            browse(guest)
+            assertThrows(SetupFailure::class.java) { guest.read(shelves) }
+            val q = ProfileSync(guest.access) {}
+            q.enqueue(shelves, shelfRow(key.libraryId, "Device only"))
+            assertTrue(q.pending().isEmpty())
+            assertTrue(q.sync(guest, listOf(shelves)).isEmpty())
+        }
+        val friend = assign("friend")
+        open(friend).use { reader ->
+            browse(reader)
+            assertNull(reader.read(shelves))
+            val q = ProfileSync(reader.access) {}
+            q.enqueue(shelves, shelfRow(key.libraryId, "Friend's shelf"))
+            assertNull(q.sync(reader).single().warning)
+            val tablet = assign("friend", friend.owner)
+            open(tablet).use { linked ->
+                assertEquals(q.local(shelves), linked.read(shelves)!!.payload)
+                assertNotEquals(owner.read(shelves), linked.read(shelves))
+            }
+            val entry = admin.roster().single { it.grantId == friend.grantId }
+            admin.revoke(entry)
+            admin.revoke(entry)
+            assertThrows(SetupFailure::class.java) { reader.read(shelves) }
+        }
+
+        open(assign("manager")).use { manager ->
+            assertFalse(manager.readOnly)
+            assertThrows(IllegalArgumentException::class.java) { manager.links }
+            assertNull(manager.read(shelves))
+            val q = ProfileSync(manager.access) {}
+            q.enqueue(shelves, shelfRow(key.libraryId, "Manager's shelf"))
+            val bytes = "Manager's original".encodeToByteArray()
+            val newer = BookGeneration(key.libraryId, bytes.sha(), Uuid.generateV7().toString())
+            val added = EntryRecord.create(newer, bytes.size.toLong(), "added.epub", "EPUB", buildJsonObject {}, 1)
+            manager.publish(added, id(), null, { bytes.inputStream() }) {}
+            manager.verify(added)
+            q.enqueue(ProfileFile(ProfileKind.METADATA, newer), titleRow(newer, "Public"))
+            assertTrue(q.sync(manager).all { it.warning == null })
+            assertEquals(q.local(shelves), manager.read(shelves)!!.payload)
+            val ownerCatalog = ProfileSync(owner.access) {}.catalog(owner)
+            assertEquals("Public", ownerCatalog.views.getValue(newer.bookHash).metadata.text("title"))
+            for (entry in ownerCatalog.books.values) {
+                val plan = manager.prepareRemoval(entry, id(), null, System.currentTimeMillis())
+                val files = plan.scope.getValue("files").jsonObject.keys
+                assertTrue(files.all { it in setOf("objects/content", "objects/record.json", "sidecars/metadata.json") })
+                if (entry == record || entry == added) assertTrue("sidecars/metadata.json" in files)
+                assertThrows(IllegalArgumentException::class.java) { manager.removeConfirmed(plan, "wrong") }
+                assertEquals("complete", manager.removeConfirmed(plan, plan.digest))
+                val receipt = manager.request(Command.STATUS, buildJsonObject { put("scope", plan.scope) }, plan.op)
+                assertEquals("tombstoned", receipt.text("state"))
+            }
+            assertTrue(manager.inventory().books.isEmpty())
+            assertTrue(owner.inventory().books.isEmpty())
+            assertEquals(2, owner.read(shelves)!!.payload.jsonArray.size)
+            open(guests.first()).use { assertTrue(it.inventory().books.isEmpty()) }
+            assertTrue(admin.inspect().gated)
+        }
     }
 }

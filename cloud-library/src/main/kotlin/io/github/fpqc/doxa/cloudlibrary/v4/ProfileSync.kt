@@ -9,7 +9,8 @@ import java.util.concurrent.CancellationException
 /** Persist one row atomically per (access, file). A failed save must leave the previous row intact. */
 @Serializable
 internal data class ProfileCheckpoint(
-    val access: ProfileAccess, val file: ProfileFile, val lastGood: ProfileValue?, val pending: JsonArray
+    val access: ProfileAccess, val file: ProfileFile, val lastGood: ProfileValue?, val pending: JsonArray,
+    val localOnly: JsonArray = emptyPayload
 )
 
 internal data class FileSyncResult(val file: ProfileFile, val warning: String? = null)
@@ -27,6 +28,10 @@ internal class ProfileSync(
         for (row in restored) {
             require(row.access == access && row.file !in cache)
             checkFile(row.file)
+            require(row.lastGood == null || access.canRead(row.file.kind))
+            require(row.pending.isEmpty() || access.canWrite(row.file.kind))
+            require(row.localOnly.isEmpty() || !access.canRead(row.file.kind))
+            require(row.file.merge(library, emptyPayload, row.localOnly) == row.localOnly)
             row.lastGood?.let {
                 val bytes = row.file.encode(library, access.owner.profileId, it.revision, it.payload)
                 require(row.file.decode(library, access.owner.profileId, bytes) == it)
@@ -58,17 +63,22 @@ internal class ProfileSync(
 
     @Synchronized fun local(file: ProfileFile): JsonArray {
         val state = row(file)
+        if (!access.canRead(file.kind)) return state.localOnly
         return file.merge(library, state.lastGood?.payload?.jsonArray ?: emptyPayload, state.pending)
     }
 
     @Synchronized fun enqueue(file: ProfileFile, change: JsonObject) {
         val state = row(file)
+        if (file.kind == ProfileKind.METADATA && !access.managesLibrary) throw SetupFailure("DENIED")
         val current = local(file)
         val delta = JsonArray(listOf(change))
         val combined = if (file.kind == ProfileKind.PROGRESS)
             ReadingData.movement(file.book!!, current, change)
         else file.merge(library, current, delta)
-        if (combined != current) save(state.copy(pending = file.merge(library, state.pending, delta)))
+        if (combined == current) return
+        // Guest data never enters the outbox, even while offline or after a restart.
+        if (!access.canRead(file.kind)) save(state.copy(localOnly = combined))
+        else save(state.copy(pending = file.merge(library, state.pending, delta)))
     }
 
     @Synchronized fun reading(book: BookGeneration): BookProjection = ReadingData.project(
@@ -144,7 +154,8 @@ internal class ProfileSync(
     @Synchronized fun sync(store: ProfileStore, files: Collection<ProfileFile> = pending()): List<FileSyncResult> {
         require(store.access == access)
         files.forEach(::checkFile)
-        return files.distinct().map { one(store, it, upload = true) }
+        return files.distinct().filter { access.canRead(it.kind) }
+            .map { one(store, it, upload = access.canWrite(it.kind)) }
     }
 
     /** Never serve a previous projection just because the bundle revision matches. */

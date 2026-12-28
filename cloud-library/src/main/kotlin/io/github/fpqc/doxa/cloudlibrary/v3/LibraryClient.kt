@@ -1,5 +1,6 @@
 package io.github.fpqc.doxa.cloudlibrary.v3
 
+import io.github.fpqc.doxa.cloudlibrary.v4.GateProvider
 import kotlinx.serialization.Serializable
 import kotlinx.serialization.json.*
 import java.io.*
@@ -100,7 +101,8 @@ fun RemoteProvider.cleanRevision():Long {
 fun RemoteProvider.inventory(previous:Inventory?=null, inspectDamage:Boolean=false, hints:Inventory?=null):Inventory {
     val id=state.binding.libraryId
     val rev=cleanRevision()
-    if(!inspectDamage && previous?.library==id && previous.revision==rev) return previous
+    // A v3 inventory carries no authenticated profile, role or grant binding.
+    if(this !is GateProvider && !inspectDamage && previous?.library==id && previous.revision==rev) return previous
     val books=linkedMapOf<String,EntryRecord>()
     val problems=mutableMapOf<String,String>()
     val retired=mutableSetOf<String>()
@@ -129,7 +131,8 @@ fun RemoteProvider.inventory(previous:Inventory?=null, inspectDamage:Boolean=fal
                     catch (cancel:java.util.concurrent.CancellationException) { throw cancel }
                     catch (_:Exception) { null }
                     if (damaged?.proved==true && h !in books && h !in conflicts) {
-                        books[h]=damaged.projection((hints ?: previous)?.books?.get(h))
+                        val cached=if (this is GateProvider) null else (hints ?: previous)?.books?.get(h)
+                        books[h]=damaged.projection(cached)
                         return@pages
                     }
                     if (damaged!=null && !damaged.proved) recoverable[h]=damaged
@@ -274,13 +277,17 @@ fun RemoteProvider.prepareRemoval(record:EntryRecord,device:String,localId:Strin
     file("objects/content",key.bookHash,record.length)
     file("objects/record.json",record.digest,record.data.canonical().size.toLong())
     record.data["cover"]?.jsonObject?.let { file("objects/cover",it.text("sha256"),it.long("length")) }
-    for((dev,stream) in pull(key).streams()) for(d in stream.descriptors) {
-        val area=if(d.text("kind")=="sealed") "sealed" else "tails/"+d.long("ordinal")
-        file("sidecars/$dev/$area/"+d.text("name"),d.text("sha256"),d.long("length"))
-    }
-    for(p in positions(key)) {
-        val bytes=p.canonical()
-        file("sidecars/"+p.text("deviceId")+"/position.json",bytes.sha(),bytes.size.toLong())
+    if (this is GateProvider) {
+        removalMetadata(key)?.let { file("sidecars/metadata.json", it.sha(), it.size.toLong()) }
+    } else {
+        for((dev,stream) in pull(key).streams()) for(d in stream.descriptors) {
+            val area=if(d.text("kind")=="sealed") "sealed" else "tails/"+d.long("ordinal")
+            file("sidecars/$dev/$area/"+d.text("name"),d.text("sha256"),d.long("length"))
+        }
+        for(p in positions(key)) {
+            val bytes=p.canonical()
+            file("sidecars/"+p.text("deviceId")+"/position.json",bytes.sha(),bytes.size.toLong())
+        }
     }
     check(cleanRevision()==rev)
     val tomb=buildJsonObject {

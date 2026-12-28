@@ -32,7 +32,7 @@ internal data class LinkIdentity(
     }
 
     fun checkIssuer(access: ProfileAccess) {
-        require(access.owner == owner && access.rootId == rootId && access.grantId == issuerId)
+        require(access.role == "owner" && access.owner == owner && access.rootId == rootId && access.grantId == issuerId)
     }
 }
 
@@ -68,6 +68,10 @@ internal data class LinkReceipt(val link: LinkIdentity, val state: LinkState, va
 internal class OwnerLinks(
     private val access: ProfileAccess, private val call: (String, JsonObject) -> JsonObject
 ) {
+    init {
+        require(access.role == "owner" && access.grantId != null)
+    }
+
     private fun request(command: String, id: String, extra: JsonObjectBuilder.() -> Unit = {}): LinkReceipt {
         requireV4(id)
         val args = buildJsonObject {
@@ -240,7 +244,7 @@ internal class OwnerTicket private constructor(val link: LinkIdentity, private v
 
 /** Submission never invokes administration, the regular data connection or SFTP. */
 internal fun claimDevice(host: Host, link: LinkIdentity, grant: GateGrant, label: String): PendingDevice {
-    require(grant.owner == link.owner && grant.rootId == link.rootId)
+    require(grant.role == "owner" && grant.owner == link.owner && grant.rootId == link.rootId)
     require(grant.fingerprint != link.temporaryFingerprint)
     val expected = LinkCandidate(grant.grantId, grant.fingerprint, label)
     val result = Shell.gateDevice(host).call("enroll", buildJsonObject {

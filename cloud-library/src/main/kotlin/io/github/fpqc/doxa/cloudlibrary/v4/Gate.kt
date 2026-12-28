@@ -22,13 +22,13 @@ internal class GateGrant(
     val owner: OwnerIdentity,
     val rootId: String,
     val publicData: String,
-    val grantId: String = UUID.randomUUID().toString()
+    val grantId: String = UUID.randomUUID().toString(),
+    val role: String = "owner"
 ) {
+    val access = ProfileAccess(owner, role, grantId, rootId)
     val fingerprint: String
 
     init {
-        require(uuidName.matches(grantId) && grantId[14] == '4' && grantId != owner.profileId)
-        require(rootIdentity.matches(rootId))
         commandPath(owner.binding.root)
         require(publicData.length == 140)
         val blob = Base64.getDecoder().decode(publicData)
@@ -49,14 +49,15 @@ internal class GateGrant(
 
     fun line(home: String): String {
         val gate = commandPath(home + "/.local/lib/doxa-remote/gate")
-        val forced = "$gate --root ${owner.binding.root} --profile ${owner.profileId} --role owner " +
+        val forced = "$gate --root ${owner.binding.root} --profile ${owner.profileId} --role $role " +
             "--grant $grantId --fingerprint $fingerprint"
         return "restrict,command=\"$forced\" $P256 $publicData doxa-device-$grantId"
             .also { require(it.length < 8192) }
     }
 
     fun verify(reply: JsonObject, active: Boolean) {
-        require(reply.text("grantId") == grantId && reply.text("role") == "owner" &&
+        require(reply.text("profileId") == owner.profileId && reply.text("grantId") == grantId &&
+            reply.text("role") == role &&
             reply.text("fingerprint") == fingerprint && reply["active"] == JsonPrimitive(active))
     }
 }
@@ -80,9 +81,9 @@ internal data class GateStatus(
 }
 
 internal data class RosterEntry(val owner: OwnerIdentity, val rootId: String, val grantId: String,
-                               val fingerprint: String, val revoked: Boolean) {
+                               val fingerprint: String, val revoked: Boolean, val role: String = "owner") {
     init {
-        require(uuidName.matches(grantId) && grantId[14] == '4' && rootIdentity.matches(rootId))
+        ProfileAccess(owner, role, grantId, rootId)
         require(sshFingerprint.matches(fingerprint))
     }
 }
@@ -122,11 +123,13 @@ internal class GateAdmin(private val host: Host, private val binding: Binding) :
             require(rows.size <= 64)
             for (row in rows) {
                 val key = row.jsonObject
-                require(key.text("profileId") == status.owner.profileId && key.text("role") == "owner")
+                val profile = OwnerIdentity(binding, key.text("profileId"))
+                val role = key.text("role")
+                require((profile == status.owner) == (role == "owner"))
                 val revoked = key.getValue("revoked").jsonPrimitive
                 require(!revoked.isString)
-                val entry = RosterEntry(status.owner, status.rootId, key.text("grantId"),
-                    key.text("fingerprint"), revoked.boolean)
+                val entry = RosterEntry(profile, status.rootId, key.text("grantId"),
+                    key.text("fingerprint"), revoked.boolean, role)
                 require(entry.grantId > (entries.lastOrNull()?.grantId ?: ""))
                 entries.add(entry)
             }
@@ -136,14 +139,43 @@ internal class GateAdmin(private val host: Host, private val binding: Binding) :
         return entries
     }
 
-    fun grant(grant: GateGrant) = change(RosterEntry(grant.owner, grant.rootId, grant.grantId, grant.fingerprint, false), false)
+    fun grant(grant: GateGrant): GateStatus {
+        require(grant.role == "owner")
+        return change(RosterEntry(grant.owner, grant.rootId, grant.grantId, grant.fingerprint, false), false)
+    }
 
-    fun revoke(entry: RosterEntry) = change(entry, true)
+    /** The full-access handler selects either a fresh reader or a known non-owner profile. */
+    fun assign(grant: GateGrant, label: String, createProfile: Boolean, confirmed: Boolean): GateStatus {
+        require(confirmed && grant.role != "owner" && grant.owner.binding == binding)
+        checkDeviceLabel(label)
+        val current = inspect()
+        require(current.gated && current.owner != grant.owner && current.rootId == grant.rootId)
+        require(current.revision % 2L == 0L)
+        val result = shell.call("assign", buildJsonObject {
+            put("profileId", grant.owner.profileId)
+            put("role", grant.role)
+            put("grantId", grant.grantId)
+            put("publicKey", grant.publicData)
+            put("fingerprint", grant.fingerprint)
+            put("label", label)
+            put("confirmed", true)
+            put("createProfile", createProfile)
+        }, binding, expectedRootId = grant.rootId)
+        grant.verify(result, active = true)
+        require(GateStatus.parse(binding, result) == current.copy(owner = grant.owner))
+        return current
+    }
+
+    fun revoke(entry: RosterEntry): GateStatus {
+        // A lost reply may leave an already revoked grant with a managed line still to remove.
+        require(roster().any { it == entry.copy(revoked = it.revoked) })
+        return change(entry, true)
+    }
 
     private fun change(entry: RosterEntry, revoke: Boolean): GateStatus {
         require(entry.owner.binding == binding)
         val current = inspect()
-        require(current.owner == entry.owner && current.rootId == entry.rootId)
+        require((current.owner == entry.owner) == (entry.role == "owner") && current.rootId == entry.rootId)
         val result = shell.call(if (revoke) "revoke" else "grant", buildJsonObject {
             put("grantId", entry.grantId)
             put("fingerprint", entry.fingerprint)
@@ -153,10 +185,10 @@ internal class GateAdmin(private val host: Host, private val binding: Binding) :
             }
         }, binding, expectedRootId = entry.rootId)
         val confirmed = GateStatus.parse(binding, result)
-        require(confirmed.owner == current.owner && confirmed.rootId == current.rootId)
-        require(result.text("grantId") == entry.grantId && result.text("role") == "owner" &&
+        require(confirmed.owner == entry.owner && confirmed.rootId == current.rootId && confirmed.gated == current.gated)
+        require(result.text("grantId") == entry.grantId && result.text("role") == entry.role &&
             result.text("fingerprint") == entry.fingerprint && result["active"] == JsonPrimitive(!revoke && confirmed.gated))
-        return confirmed
+        return confirmed.copy(owner = current.owner)
     }
 
     /** The server owner confirms a dedicated account and an exclusively managed SSH file. */
@@ -172,7 +204,7 @@ internal class GateAdmin(private val host: Host, private val binding: Binding) :
 
     /** Recovery reuses the existing owner profile. Verify a new connection before revoking old keys. */
     fun recover(grant: GateGrant, label: String, confirmed: Boolean): GateStatus {
-        require(confirmed && grant.owner.binding == binding)
+        require(confirmed && grant.role == "owner" && grant.owner.binding == binding)
         checkDeviceLabel(label)
         val current = inspect()
         require(current.gated && current.owner == grant.owner && current.rootId == grant.rootId)
@@ -190,7 +222,7 @@ internal class GateAdmin(private val host: Host, private val binding: Binding) :
     }
 
     fun activate(expected: GateStatus, grant: GateGrant, exclusive: Boolean): GateStatus {
-        require(expected.owner == grant.owner && expected.rootId == grant.rootId)
+        require(grant.role == "owner" && expected.owner == grant.owner && expected.rootId == grant.rootId)
         require(exclusive && expected.owner.binding == binding && !expected.gated && expected.revision % 2L == 0L)
         require(inspect() == expected)
         val reply = shell.call("activate", buildJsonObject {
@@ -206,12 +238,12 @@ internal class GateAdmin(private val host: Host, private val binding: Binding) :
     override fun close() = host.close()
 }
 
-/** Restricted owner access. Profile files use a separate typed path from the v3 command interface. */
+/** Shared writes and private profile writes are separate capabilities on the same restricted key. */
 internal class GateProvider private constructor(
     host: Host, state: ConnectionState, private val shell: Shell, grant: GateGrant
-) : BoundProvider(host, state, readOnly = false), ProfileStore {
-    override val access = ProfileAccess(grant.owner, "owner", grant.grantId, grant.rootId)
-    val links = OwnerLinks(access) { command, args ->
+) : BoundProvider(host, state, readOnly = !grant.access.managesLibrary), ProfileStore {
+    override val access = grant.access
+    val links get() = OwnerLinks(access) { command, args ->
         synchronized(this) {
             if (closed || !host.connected) throw CloudConnectionLost()
             shell.call(command, args, binding)
@@ -232,6 +264,7 @@ internal class GateProvider private constructor(
     }
 
     @Synchronized override fun read(file: ProfileFile): ProfileValue? {
+        if (!access.canRead(file.kind)) throw SetupFailure("DENIED")
         val output = ByteArrayOutputStream()
         shell.call("read", address(file), binding, output = output, maxOutput = file.kind.limit.toLong())
         if (output.size() == 0) return null
@@ -241,6 +274,7 @@ internal class GateProvider private constructor(
     }
 
     @Synchronized override fun replace(file: ProfileFile, expected: ProfileValue?, payload: JsonElement): ProfileValue {
+        if (!access.canWrite(file.kind)) throw SetupFailure("DENIED")
         val revision = expected?.revision ?: 0L
         val bytes = file.encode(binding.libraryId, access.owner.profileId, revision + 1, payload)
         val next = file.decode(binding.libraryId, access.owner.profileId, bytes)
@@ -255,6 +289,14 @@ internal class GateProvider private constructor(
         val reply = shell.call("replace", args, binding, input = bytes.inputStream())
         require(reply["sha256"] == args["sha256"] && reply["length"] == args["length"])
         return next
+    }
+
+    /** Delete only shared metadata. Never enumerate profile files for this operation. */
+    fun removalMetadata(book: BookGeneration): ByteArray? {
+        if (!access.managesLibrary) throw SetupFailure("DENIED")
+        val file = ProfileFile(ProfileKind.METADATA, book)
+        val value = read(file) ?: return null
+        return file.encode(binding.libraryId, access.owner.profileId, value.revision, value.payload)
     }
 
     companion object {
@@ -274,12 +316,26 @@ internal class GateProvider private constructor(
 
     override fun exchange(command: Command, args: JsonObject, operation: String?,
                           input: InputStream?, output: OutputStream?): JsonObject {
+        val kind = args["kind"]?.jsonPrimitive?.content
+        val objectFile = kind in setOf("record", "content", "cover")
         val allowed = when (command) {
-            Command.STAT, Command.LIST, Command.SCAN -> "kind" !in args
-            Command.READ, Command.HASH, Command.STAGE ->
-                args["kind"]?.jsonPrimitive?.content in setOf("record", "content", "cover")
-            Command.COMMIT, Command.STATUS ->
-                "kind" !in args && args["scope"]?.jsonObject?.get("action") == JsonPrimitive("publish")
+            Command.STAT -> args.isEmpty()
+            Command.LIST, Command.SCAN -> args.keys.all { it in setOf("records", "cursor", "revision") }
+            Command.READ, Command.HASH -> args.keys == setOf("kind", "sha256", "generationId") &&
+                (objectFile || (command == Command.HASH && access.managesLibrary && kind == "membership"))
+            Command.STAGE -> objectFile
+            Command.COMMIT, Command.STATUS, Command.DELETE -> {
+                val action = args["scope"]?.jsonObject?.get("action")
+                access.managesLibrary && "kind" !in args && when (action) {
+                    JsonPrimitive("publish") -> command != Command.DELETE
+                    JsonPrimitive("delete") -> when (command) {
+                        Command.DELETE -> args["confirmation"] == JsonPrimitive(args.getValue("scope").canonical().sha())
+                        Command.COMMIT -> args["finalizeOnly"] == JsonPrimitive(true)
+                        else -> true
+                    }
+                    else -> false
+                }
+            }
             else -> false
         }
         if (!allowed) throw SetupFailure("This operation is unavailable on the current Cloud Librarian.")

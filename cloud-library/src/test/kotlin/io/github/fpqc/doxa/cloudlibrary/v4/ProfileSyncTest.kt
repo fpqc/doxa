@@ -28,8 +28,8 @@ internal fun progressRow(key: BookGeneration, installation: String = device(), s
         putJsonObject("locator") { put("page", page) }
     }
 
-internal fun fact(key: BookGeneration, kind: String, payload: JsonObject): JsonObject {
-    val event = requireNotNull(EventWriter(key, device(), true).draft(now, 1, kind, uuid7(), null, payload))
+internal fun fact(key: BookGeneration, kind: String, payload: JsonObject, id: String = uuid7()): JsonObject {
+    val event = requireNotNull(EventWriter(key, device(), true).draft(now, 1, kind, uuid7(), null, payload, id))
     return decode(event.row()).getValue("event").jsonObject
 }
 
@@ -113,17 +113,85 @@ class ProfileSyncTest {
         assertEquals(saved.getValue(shelves), restored)
         for (wrong in listOf(scope.copy(grantId = device()), scope.copy(owner = owner.copy(profileId = device())),
             scope.copy(owner = owner.copy(binding = binding.copy(libraryId = device()))),
+            scope.copy(role = "guest"), scope.copy(role = "manager"), scope.copy(role = "friend"),
             scope.copy(grantId = null, rootId = null), scope.copy(rootId = "2-3"))) {
             val cloud = Store(wrong)
             assertThrows(IllegalArgumentException::class.java) { restart().sync(cloud) }
             assertEquals(0, cloud.reads)
             assertThrows(IllegalArgumentException::class.java) { ProfileSync(wrong, listOf(restored)) {} }
         }
-        assertThrows(IllegalArgumentException::class.java) { scope.copy(role = "guest") }
+        assertThrows(IllegalArgumentException::class.java) { scope.copy(role = "admin") }
+        assertThrows(IllegalArgumentException::class.java) {
+            scope.copy(role = "guest", grantId = null, rootId = null)
+        }
         val failed = ProfileSync(scope) { throw IOException() }
         assertThrows(IOException::class.java) { failed.enqueue(shelves, shelfRow(binding.libraryId, "Unsaved")) }
         assertTrue(failed.pending().isEmpty())
         assertEquals(listOf(shelves), restart().pending())
+    }
+
+    @Test fun guestCachesRemainLocalAcrossRestartAndRoleChanges() {
+        val guest = scope.copy(role = "guest")
+        val q = ProfileSync(guest) { saved[it.file] = it }
+        val cloud = Store(guest)
+        val notes = ProfileFile(ProfileKind.NOTES, book)
+        q.enqueue(progress, progressRow(book))
+        q.enqueue(shelves, shelfRow(binding.libraryId, "Local shelf"))
+        q.enqueue(visibility, fact(book, "visibility", buildJsonObject { put("hidden", true) }))
+        val version = uuid7()
+        q.enqueue(notes, fact(book, "note", buildJsonObject {
+            put("versionId", version)
+            put("text", "Private")
+            putJsonArray("supersedes") {}
+        }, version))
+        assertTrue(q.pending().isEmpty())
+        val restored = saved.keys.map { Json.decodeFromString<ProfileCheckpoint>(q.export(it).decodeToString()) }
+        assertTrue(restored.all { it.lastGood == null && it.pending.isEmpty() && it.localOnly.isNotEmpty() })
+        val restart = ProfileSync(guest, restored) {}
+        assertEquals("Local shelf", restart.shelves(emptySet()).single().name)
+        assertEquals(true, restart.reading(book).hidden)
+        assertEquals("Private", restart.reading(book).notes.values.single().combined())
+        assertEquals(q.local(progress), restart.local(progress))
+        assertTrue(restart.sync(cloud, saved.keys).isEmpty())
+        assertEquals(0, cloud.reads)
+        assertEquals(0, cloud.writes)
+        val row = restored.first()
+        assertThrows(IllegalArgumentException::class.java) {
+            ProfileSync(guest, listOf(row.copy(pending = row.localOnly))) {}
+        }
+        assertThrows(IllegalArgumentException::class.java) { ProfileSync(scope, restored) {} }
+        assertThrows(IllegalArgumentException::class.java) { ProfileSync(guest.copy(grantId = device()), restored) {} }
+    }
+
+    @Test fun permissionsApplyBeforeDeliveryOrOutboxRestore() {
+        val ownerQueue = restart()
+        val cloud = Store()
+        ownerQueue.enqueue(metadata, titleRow(book, "Edited"))
+        val intent = saved.getValue(metadata)
+        assertNull(ownerQueue.sync(cloud).single().warning)
+        for (role in listOf("owner", "manager", "friend", "guest")) {
+            val access = scope.copy(role = role)
+            val store = Store(access)
+            store.data[metadata] = cloud.data.getValue(metadata)
+            val q = ProfileSync(access) {}
+            assertEquals("Edited", q.catalog(store).views.getValue(book.bookHash).metadata.text("title"))
+            assertEquals(1, store.reads)
+            assertEquals(0, store.writes)
+            if (role == "guest" || role == "friend") {
+                assertThrows(SetupFailure::class.java) { q.enqueue(metadata, titleRow(book, "No")) }
+                assertThrows(IllegalArgumentException::class.java) {
+                    ProfileSync(access, listOf(intent.copy(access = access))) {}
+                }
+            } else {
+                q.enqueue(metadata, titleRow(book, "Updated"))
+                assertNull(q.sync(store).single().warning)
+                assertEquals(1, store.writes)
+            }
+            q.enqueue(progress, progressRow(book))
+            q.sync(store, listOf(progress))
+            assertEquals(role != "guest", progress in store.data)
+            assertTrue(q.pending().isEmpty())
+        }
     }
 
     @Test fun damageRollbackAndContentionKeepLastGoodAndPendingIndependent() {

@@ -9,11 +9,17 @@ import kotlinx.serialization.json.*
 internal data class ProfileAccess(
     val owner: OwnerIdentity, val role: String, val grantId: String?, val rootId: String?
 ) {
+    // 'owner' names the profile holder. Only the authenticated role conveys library authority.
+    val managesLibrary get() = role == "owner" || role == "manager"
+    fun canRead(kind: ProfileKind) = kind == ProfileKind.METADATA || role != "guest"
+    fun canWrite(kind: ProfileKind) = if (kind == ProfileKind.METADATA) managesLibrary else role != "guest"
+
     init {
-        require(role == "owner")
+        require(role in setOf("owner", "manager", "friend", "guest"))
+        require(grantId != null || role == "owner")
         require((grantId == null) == (rootId == null))
         if (grantId != null) {
-            require(uuidName.matches(grantId) && grantId[14] == '4')
+            require(uuidName.matches(grantId) && grantId[14] == '4' && grantId != owner.profileId)
             require(requireNotNull(rootId).matches(Regex("[0-9]+-[0-9]+")))
         }
     }
