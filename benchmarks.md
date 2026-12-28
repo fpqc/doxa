@@ -1,5 +1,80 @@
 # Doxa reader benchmarks
 
+## One page ahead in retained overview · Pixel 8 Pro Test · 2026-12-28
+
+Doxa `e2bab7b8` with Compose Content `8bf64a3`, OSS Fast. The aim is to
+keep a visible crossing and first composition of the next spread off the
+same frame. Only overview may prepare an extra spread. A one-step change
+schedules the next offscreen neighbor in that direction after a frame.
+Another change cancels pending work. The spare is measured, stays out of
+drawing and becomes a visible neighbor under its existing index key.
+
+### Why this window
+
+The APK carries AndroidX Foundation 1.13.1. In the
+[release sources](https://dl.google.com/dl/android/maven2/androidx/compose/foundation/foundation-android/1.13.1/foundation-android-1.13.1-sources.jar),
+`PagerMeasure.kt` covers the viewport plus the specified extra pages.
+`PagerState.notifyPrefetch` separately schedules an item farther along, cancels
+stale requests and can prioritize a close one. `LazyLayout` can recycle
+compatible slots. Android's `PrefetchScheduler` budgets UI-thread work across
+frames. We tested these facilities with retained motion before choosing the
+simpler directional window. It has no estimate of remaining frame time.
+
+Warm the same settled Caesar EPUB with 10 forward and 10 backward swipes.
+Before each variant, re-enter the middle via x=260 then 475 on the slider.
+Reset counters and gfxinfo, then repeat that swipe sequence in one process.
+Use 48 ms swipes separated by 320 ms sleeps, and check the pagination session
+before and after. Exclude #2951 because the final readiness check failed.
+
+| Ticket | Configuration in run order | Janky frames | p99 (ms) |
+|---|---|---:|---:|
+| #2952 | Three resident spreads | 101/1116 | 28 |
+| | Skip the second fetch on a hit | 99/1132 | 27 |
+| | Prepare one ahead after a frame | 22/1303 | 20 |
+| | Three resident spreads again | 95/1139 | 26 |
+| #2955 | Prepare one ahead after a frame | 19/1321 | 21 |
+| | LazyLayout, no prefetch | 101/1148 | 29 |
+| | LazyLayout, prefetch one | 31/1145 | 22 |
+| | LazyLayout, two neighbors per side and prefetch one | 39/1134 | 20 |
+
+In #2952 all 181 and 180 baseline lookups hit memory. Each subsequent fetch
+returned the same object, averaging 28 and 22 microseconds respectively.
+Keep that second fetch for revalidation and chapter prefetch. Advancing the
+pager cursor averaged 2.93 and 2.16 ms per crossing during flings, including
+synchronous work triggered by the update. This does not isolate mirror cost.
+In #2955 the four settled overview crops at x=475 were identical. Each row is
+a single short sample, with different travel possible under fling physics.
+These instrumented builds and test switches are excluded from the release tree.
+
+### Without instrumentation
+
+Queue #2958 used Fast APK
+`c352b1246b08ad260768f0e124d011c1366c3bb37eb4dc6df5449ba11f17ca34`.
+Wait for the 1,586-page pagination session to finish and confirm the same
+session before and after each measurement. Warm up before each series.
+All thermal checks returned zero.
+
+| Series | Janky frames | p99 by batch (ms) | Median PSS (MiB) |
+|---|---:|---:|---:|
+| 3 × 14 rapid slider taps | 29/877 (3.31%) | 27, 30, 32 | 239.4 |
+| 4 × 20 overview flings | 93/5194 (1.79%) | 22, 21, 22, 20 | 265.9 |
+
+The earlier four-batch retained test #2942 measured 8.63% swipe jank.
+The smaller matched standard-pager control #2947 reached 0.16%. The gap
+remains. Each slider batch finished within 0.006 mean absolute RGB units
+of its warmed crop on a 0–255 scale. The settled middle card and both
+neighbors matched #2946. Four rapid forward taps matched the fourth
+individually turned reference and rapid backwards taps, reversals and
+alternating taps all restored the initial reading crop.
+
+A seek after a swipe interrupted a jump and settled at 779 instead of 784.
+Queue #2959 repeated the sequence from x=475 with the first jump to x=264.
+Both retargets to x=655 and all three to x=475 matched their reference crops
+exactly. A tap at x=295 left the thumb around x=268. A tap within 16 dp of
+the moving thumb intentionally waits for a drag. These captures do not show
+the exact thumb position on touch-down. Leave near-thumb targeting open
+for an input trace. No touch thresholds changed.
+
 ## Rapid input follow-up · Pixel 8 Pro Test · 2026-12-28
 
 Fast APK `a8d370bcfd4268df6fdd872bd5ff06eda35adbd437426aac6f2e337d5095d3a2`,
