@@ -57,4 +57,4 @@ Start with a pull to refresh. If a book still looks wrong, open **Library detail
 | **Verify library** | Check the actual bytes without changing the library. This reads every book. Over SFTP the entire collection crosses the network. |
 | **Recover as a new book** | Only when offered after inspection. Read the warning first. This starts a new history for verified bytes. It cannot restore the old notes or progress to that new history. |
 
-If evidence conflicts, keep your local copies and the server files intact. See the [recovery evidence](../tools/doxa-remote/STAGE-4.md) and [v3 contract](specs/doxa-remote.md). Old v1 and v2 upgrade instructions do not apply. Sharing and separate reader profiles are planned for [1.1](roadmap.md).
+If evidence conflicts, keep your local copies and the server files intact. See the [recovery evidence](../tools/doxa-remote/STAGE-4.md) and [v3 contract](specs/doxa-remote.md). Old v1 and v2 upgrade instructions do not apply. Sharing and separate reader profiles are planned for [1.0](roadmap.md#cloud-library-checkpoints).

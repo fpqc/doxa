@@ -1,18 +1,43 @@
 # Doxa Cloud Library v4
 
-**Confirmed direction for [Doxa 1.1](../roadmap.md).** This proposal covers store schema 4 and its client and helper capabilities. Individual options such as audiobook storage remain candidates. See the [current Android guide](../cloud-library.md) for v3 behavior. The [v3 contract](doxa-remote.md#store-v3) remains in force until explicit upgrade. Apply the release credential policy independently of store version. Profile-aware commands require negotiated v4 support. Track each item separately.
+**First public store for [Doxa 1.0](../roadmap.md).** Ship schema 4 directly. The [v3 implementation](doxa-remote.md) is the private test and performance baseline. The [Android guide](../cloud-library.md) describes the current app. A protocol requirement here does not imply a released feature.
+
+## From v3 to v4
+
+The numbers below track implementation checkpoints. Only integer schema 4 goes on disk. Keep the app on its tested path until the replacement can safely serve real libraries. Never auto-convert an existing directory, downgrade a connection or treat an unknown layout as empty.
+
+| Checkpoint | Acceptance before moving on |
+| --- | --- |
+| 3.1 | Establish the shared layout, durable owner identity and single-user SFTP storage path. Test fresh creation, reopen, pinned identity, shared book transfer and profile isolation over loopback. |
+| 3.2 | Implement the Cloud Librarian gate, profile-bound grants, roster and revocation. Check the same store through both transports and deny bypass of the gate. |
+| 3.3 | Integrate typed personal data and shelves, shared metadata projection and profile-scoped queues. Prove convergence and independent writes. |
+| 3.4 | Link owner devices and rehearse recovery with separate restricted and administrative keys. |
+| 3.5 | Enable Guest, Friend and Manager in order. Enforce permissions server-side on each operation. |
+| 3.6 | Test multiple devices, adversarial isolation, recovery, exclusive handoff and interrupted operations. |
+| 3.7 | Compare real workloads with the retained v3 baseline, including K5 and owner-only SFTP scaling. |
+| 4.0 | Freeze schema 4 for Doxa 1.0 after the preceding checks. Finish F-Droid rehearsal before the last hardware check. |
+
+## Store v4
+
+Use the selected absolute root. Initialize only an explicitly approved empty directory. Publish canonical `library.json` last after creating the tree. Require exactly `schema` (4), `encoding` (1), `layout` (`bundle1`), `createdAtMillis`, `libraryId`, `ownerProfileId` and `access`. The initializer creates a fresh immutable UUIDv4 for the owner, distinct from the library UUID. Pin both with the SSH endpoint, host fingerprint and root. Reopening reads this identity from the store. Neither a supplied path component nor a device ID selects the owner. Refuse incomplete, mixed, malformed or replaced stores. Preserve interrupted creation for inspection.
+
+- Keep the [K5 bundle layout](doxa-remote-flat-k5.md#adopted-k5-implementation), immutable original bytes, version 3 object record encoding, publication receipts, dirty/clean revision, lifecycle fences and lock. The root contains `objects/`, `operations/`, `staging/`, `lifecycle/`, `sidecars/`, `profiles/`, `lock`, `revision` and the header. Only `catalog/` is optional. Shared sidecars are reserved for metadata. Never apply v3 mixed streams, position slots or a v3 catalog containing visibility to a v4 root.
+- Address [personal files](#personal-files) directly below `profiles/<ownerProfileId>/` for owner SFTP. Create its `books/` directory at initialization. The shared scan never walks profiles. Personal files carry schema 4 and have independent revisions. Validate the bound identity and live generation again before replacing a file.
+- Fresh single-user SFTP requires `access` equal to `personal`, explicit single-writer acknowledgement and verified helper absence. Recheck on writes. Gate activation must retire this permission before enabling shared access. Never restore it by deleting a binary. Any other access state blocks the personal path. A previously shared store requires the separate [owner handoff](#owner-only-sftp-fallback), even if only one reader remains.
 
 ## Upgrade from v3
 
-[Activating Shell for an existing SFTP library](doxa-remote.md#moving-an-existing-sftp-library-to-shell) switches transport in place and leaves the store version unchanged. A populated v3 library can use Shell without approving or performing the v4 migration below.
+**Development fixtures only.** No production v1–v3 migration or compatibility mode ships in 1.0. Use fresh disposable stores by default. Preserve existing test libraries. The following safeguards apply only if a separate conversion is needed and approved.
 
-- [ ] **Preflight and exclude writers.** Support upgrading a healthy v3 library without reimporting books. Require explicit owner approval, a verified backup, sufficient staging space and a consistent inventory. Drain pending writes on enrolled devices. Reconcile incomplete operations and verify the library UUID, schema and clean revision. Fence all writers, including older helpers and direct SFTP sessions, throughout conversion and cutover. A helper lock alone cannot do this. If exclusive access cannot be established, stop before changing the store. Never upgrade on open, rebuild or fallback.
+- **Device grants.** With explicit Full-access approval, retain known device public keys and Keystore aliases. Confirm the exact fingerprints, forced commands, library and ownership. Assign each confirmed device a fresh restricted Owner grant on the same owner profile. Replace only its verified entry with the stable gate command, preserve unrelated lines and leave the Full-access key untouched. Check effective restrictions on reconnect. A comment or an `internal-sftp` line alone proves no library binding. Stop for review on ambiguous, duplicate or externally managed entries. Require re-enrollment only if a key cannot be safely retained.
 
-- [ ] **Stage and verify v4 separately.** Keep the v3 source intact. Bind resumable checkpoints to its verified inventory and library UUID. Preserve original bytes and hashes, live generations, deletion fences, metadata overrides, covers and reading history. Establish the initial owner profile and confirm which v3 device histories belong to it. Stop for review on ambiguous ownership. Split positions and event streams by [profile and kind](#personal-files), preserving edit identities, conflicts and deletions. Never revive a deleted generation. Rebuild the catalog from authoritative shared records. Compare membership, hashes, metadata and reading state with v3 before activation.
+- **Preflight and exclude writers.** Support upgrading a healthy v3 library without reimporting books. Require explicit owner approval, a verified backup, sufficient staging space and a consistent inventory. Drain pending writes on enrolled devices. Reconcile incomplete operations and verify the library UUID, schema and clean revision. Fence all writers, including older helpers and direct SFTP sessions, throughout conversion and cutover. A helper lock alone cannot do this. If exclusive access cannot be established, stop before changing the store. Never upgrade on open, rebuild or fallback.
 
-- [ ] **Activate one writable store.** Require an interruption-safe cutover that retires the old writable endpoint before enabling v4. Keep the rollback copy outside the active root and inaccessible to library clients. Reject mixed layouts, stale grants and incompatible clients. Revalidate existing local bindings by library UUID and generation, preserving local books and unsent edits. Never replay unverified queued work. Keep sharing disabled until the owner verifies the upgrade and the helper advertises the required capabilities.
+- **Stage and verify v4 separately.** Keep the v3 source intact. Bind resumable checkpoints to its verified inventory and library UUID. Preserve original bytes and hashes, live generations, deletion fences, metadata overrides, covers and reading history. Establish the initial owner profile and confirm which v3 device histories belong to it. Stop for review on ambiguous ownership. Split positions and event streams by [profile and kind](#personal-files), preserving edit identities, conflicts and deletions. Never revive a deleted generation. Rebuild the catalog from authoritative shared records. Compare membership, hashes, metadata and reading state with v3 before activation.
 
-- [ ] **Exercise recovery.** Interrupt staging, verification and cutover. Resume only against the same verified source or restore the original before accepting writes. After v4 writes, require reconciliation before restoring an older copy. Test both transports, old-client reconnects, a re-added book, divergent offline edits and multiple devices. Verify no split writers, history loss or duplicate imports. Future schema changes must specify source versions, validation, recovery and an upgrade path. No v1 or v2 importer is planned.
+- **Activate one writable store.** Require an interruption-safe cutover that retires the old writable endpoint before enabling v4. Keep the rollback copy outside the active root and inaccessible to library clients. Reject mixed layouts, stale grants and incompatible clients. Revalidate existing local bindings by library UUID and generation, preserving local books and unsent edits. Never replay unverified queued work. Keep sharing disabled until the owner verifies the upgrade and the helper advertises the required capabilities.
+
+- **Exercise recovery.** Interrupt staging, verification and cutover. Resume only against the same verified source or restore the original before accepting writes. After v4 writes, require reconciliation before restoring an older copy. Test both transports, old-client reconnects, a re-added book, divergent offline edits and multiple devices. Verify no split writers, history loss or duplicate imports. Future schema changes must specify source versions, validation, recovery and an upgrade path. No v1 or v2 importer is planned.
 
 ## Roles and storage
 
@@ -89,7 +114,7 @@ Store an event array. Each event carries immutable event ID, device ID, sequence
 
 ### Migration and acceptance
 
-During staged upgrade validate v3 slot bindings, batch and sealed digests, contiguous sequences and predecessors before splitting. Use the confirmed installation-to-profile mapping. Fold the latest valid position per installation into progress. Deduplicate sealed and unsealed copies by event ID and digest. Route shared metadata overrides to shared history, personal visibility to visibility, drawn payloads to ink and other annotations to notes. Preserve item IDs, references, accepted times, conflicts and deletions. Keep cross-kind references by ID without copying stroke bytes. Start shelves empty where no source exists. Compare each projection with v3 before activation. Stop on missing evidence, unresolved ownership or unrepresentable state.
+For an approved development conversion, validate v3 slot bindings, batch and sealed digests, contiguous sequences and predecessors before splitting. Use the confirmed installation-to-profile mapping. Fold the latest valid position per installation into progress. Deduplicate sealed and unsealed copies by event ID and digest. Route shared metadata overrides to shared history, personal visibility to visibility, drawn payloads to ink and other annotations to notes. Preserve item IDs, references, accepted times, conflicts and deletions. Keep cross-kind references by ID without copying stroke bytes. Start shelves empty where no source exists. Compare each projection with v3 before activation. Stop on missing evidence, unresolved ownership or unrepresentable state.
 
 Test three owner devices with distinct keys editing offline, retries after lost replies and convergence in every delivery order. Check shelf rename, reorder, concurrent add/remove, delete and re-add restoration. Compare bytes and revisions of untouched files after page turns and note edits. Corrupt each kind separately, exceed each limit during merge and interrupt migration. Test two friends and a guest on the same book, forged profile IDs, foreign paths, downgrade with queued work and stale generations. Verify no private catalog leakage or foreign listing.
 
@@ -99,7 +124,7 @@ Outside 1.x defaults, consider authenticated client-side encryption with a rando
 
 ## Key provisioning
 
-The private-alpha import-and-remember flow was a 3.1 oversight. Label that setup UI “Private alpha testing” and retire it for routine use. Verify the host key out of band or against an independently trusted invitation and pin it before sending any credential on every path, including setup, retry and recovery. Never accept a changed pin silently. Never persist passwords or passphrases.
+Keep the retired private-alpha import-and-remember flow disabled for routine access. Verify the host key out of band or against an independently trusted invitation and pin it before sending any credential on every path, including setup, retry and recovery. Never accept a changed pin silently. Never persist passwords or passphrases.
 
 **Device key.** Generate one non-exportable Android Keystore signing key per device for its library binding. Never import, copy or share it. Use this restricted identity for routine helper sync, reading data and eligible same-profile device linking through `enroll`. Never request the Full-access key for those actions. In **Manage access** show label, SHA-256 fingerprint and Android-reported security level for each key (hardware-backed, software or unknown). Identify remote reports as self-reported. Exclude alias and binding-to-key metadata from cloud backup and device transfer. On a restored alias without its key retain the clear-and-reenroll prompt, preserve pending data and refuse silent replacement.
 
@@ -130,7 +155,7 @@ On expiry refuse new privileged work and signatures immediately, including recon
 
 ### First device and recovery
 
-For either path install or verify the account executable first. [Inspect and activate the library](doxa-remote.md#library-activation) through that helper over SSH even when no SFTP subsystem exists. For a new library create the owner profile with separately confirmed initialization and verify revision zero. For an existing library verify its live identity, grants and unchanged clean revision without initialization. Retain existing profiles. A v3 library keeps its implicit reader until an explicit upgrade. Never infer activation from an installed file or cached inventory.
+For either helper provisioning path install or verify the account executable first. [Inspect and activate the library](doxa-remote.md#library-activation) through that helper over SSH even when no SFTP subsystem exists. For a new library create the owner profile with separately confirmed initialization and verify revision zero. For an existing library verify its live identity, grants and unchanged clean revision without initialization. Retain existing profiles. Reject v3 roots in the release path and preserve the source intact. Never infer activation from an installed file or cached inventory.
 
 Use a stable absolute gate path for all versions. Render the complete [OpenSSH line](https://man.openbsd.org/sshd.8) from trusted values, for example
 
@@ -147,7 +172,7 @@ For another device reuse manual installation, use [one-time enrollment](#one-tim
 
 ### Unresolved — systemd-backed SSH grants
 
-Prefer systemd-backed enrollment where the server already supports it for the library account. The goal is to add and revoke Doxa grants without touching the account’s ordinary `authorized_keys`. This is a v4 design question. The dedicated Doxa file requirement for delegated enrollment below still applies until an alternative passes review.
+After 1.0, prefer systemd-backed enrollment where the server already supports it for the library account. The goal is to add and revoke Doxa grants without touching the account’s ordinary `authorized_keys`. This is a v4 design question. The dedicated Doxa file requirement for delegated enrollment below still applies until an alternative passes review.
 
 - **Lookup.** [OpenSSH](https://man.openbsd.org/sshd_config.5#AuthorizedKeysCommand) can use [`userdbctl ssh-authorized-keys`](https://man7.org/linux/man-pages/man1/userdbctl.1.html) through `AuthorizedKeysCommand`. How can the helper confirm that this account actually uses that source? The presence of systemd or the executable alone is insufficient. OpenSSH can accept a matching file entry before consulting the command.
 - **Writes.** Which providers can safely add or revoke one exact grant without replacing unrelated keys or losing a concurrent administrator edit? [`homectl --ssh-authorized-keys`](https://man7.org/linux/man-pages/man1/homectl.1.html) is a candidate for accounts managed by systemd-homed. A lookup command alone provides no write authority. Do not reconfigure sshd, request general account-management privileges or silently switch to editing the account’s key file.

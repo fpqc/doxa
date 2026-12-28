@@ -4,7 +4,7 @@
 
 **Android Libre · protocol 1.0 · store v3**
 
-See the [current reader guide](../cloud-library.md), [adopted K5 layout](doxa-remote-flat-k5.md#adopted-k5-implementation) and [Stage 4 verification record](../../tools/doxa-remote/STAGE-4.md). This document sets requirements. The original code audit below describes the pre-v3 baseline. Release credential provisioning remains a separate check even on v3. [Profiles and sharing](doxa-remote-v4.md) are planned for 1.1.
+See the [current reader guide](../cloud-library.md), [adopted K5 layout](doxa-remote-flat-k5.md#adopted-k5-implementation) and [Stage 4 verification record](../../tools/doxa-remote/STAGE-4.md). This document sets requirements. The original code audit below describes the pre-v3 baseline. Release credential provisioning remains a separate check even on v3. [Profiles and sharing](doxa-remote-v4.md) are targeted for 1.0. This v3 contract remains the private baseline. Schema 4 supersedes it for public release.
 
 Original baseline [Doxa 8ded044a](https://github.com/fpqc/doxa/tree/8ded044a89e1aebbe4ecffc0aee7e48152be8aef). Writer and build audit at `4719f566`. A–I are product decisions. The stage plan records the acceptance criteria. Consult the linked test records for evidence of completed checks.
 
