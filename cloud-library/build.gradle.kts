@@ -15,6 +15,10 @@ dependencies {
 }
 
 tasks.test {
+    val k5 = providers.environmentVariable("DOXA_K5_37").orElse("0")
+    inputs.property("cloudK5", k5)
+    environment("DOXA_K5_37", k5.get())
+    if (k5.get() == "1") outputs.upToDateWhen { false }
     // A supplied local Linux helper enables the cross-language gate test.
     providers.environmentVariable("DOXA_GATE_BINARY").orNull?.let { binary ->
         inputs.file(binary).withPropertyName("gateBinary")
