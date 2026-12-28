@@ -19,7 +19,13 @@ fn v4(id: &V) -> Result<&str> {
 fn validate_key(key: &V) -> Result<()> {
     fields(key, &["profileId", "grantId", "role", "fingerprint"])?;
     ensure(v4(&key["profileId"])? != v4(&key["grantId"])?, "DENIED")?;
-    ensure(key["role"] == "owner", "DENIED")?;
+    ensure(
+        matches!(
+            key["role"].as_str(),
+            Some("owner" | "guest" | "friend" | "manager")
+        ),
+        "DENIED",
+    )?;
     let fp = string(&key["fingerprint"])?
         .strip_prefix("SHA256:")
         .ok_or(Fault("BAD_JSON"))?;
@@ -64,7 +70,24 @@ fn safe(path: &str) -> Result<()> {
     )
 }
 
+// Only the owner role can bind the original owner profile.
+fn bound(h: &V, k: &V) -> bool {
+    k["profileId"] != h["libraryId"]
+        && ((k["role"] == "owner") == (h["ownerProfileId"] == k["profileId"]))
+}
+
 impl Grant {
+    pub(super) fn shared_writer(&self) -> bool {
+        matches!(self.key["role"].as_str(), Some("owner" | "manager"))
+    }
+
+    pub(super) fn personal(&self) -> bool {
+        matches!(
+            self.key["role"].as_str(),
+            Some("owner" | "manager" | "friend")
+        )
+    }
+
     pub fn parse(cli: &[String]) -> Result<Self> {
         let [r, path, p, profile, role_flag, role, g, id, f, fp] = cli else {
             return Err(Fault("DENIED"));
@@ -85,6 +108,7 @@ impl Grant {
         safe(path)?;
         let key = json!({"profileId":profile,"role":role,"grantId":id,"fingerprint":fp});
         validate_key(&key)?;
+        ensure(g != "--invite" || role == "owner", "DENIED")?;
         Ok(Self {
             path: path.clone(),
             key,
@@ -103,34 +127,45 @@ impl Grant {
         } else if !matches!(cmd, "invite" | "invitation" | "confirm" | "cancel") {
             return Ok(None);
         }
+        ensure(self.key["role"] == "owner", "DENIED")?;
         enroll::run(self, q).map(Some)
     }
     pub fn authorize(&self, root: &Dir, id: &str) -> Result<V> {
         ensure(!self.invitation, "DENIED")?;
-        let header = inspect(root, id)?;
+        let header = library_header(root, id)?;
         ensure(
-            header["access"] == "gated" && header["ownerProfileId"] == self.key["profileId"],
+            header["access"] == "gated" && bound(&header, &self.key),
             "DENIED",
         )?;
         let expected = entry(root, &self.path, id, &self.key)?;
         let actual = root.sub("grants")?.json(&filename(&self.key)?)?;
         ensure(actual == expected, "DENIED")?;
+        // Validate only this grant's profile. Public readers need no personal directory.
+        if self.personal() {
+            root.descend(&["profiles", v4(&self.key["profileId"])?, "books"], false)?;
+        }
         summary(root, &header, Some(&actual))
+    }
+
+    pub(super) fn bind_operation(&self, root: &Dir, op: &str) -> Result<()> {
+        ensure(self.shared_writer(), "DENIED")?;
+        root.sub("operations")?
+            .mkdir(op)?
+            .put("issuer.json", &canonical(&self.key))
     }
 
     // An operation remains bound to its issuing grant even after a lost reply.
     pub fn operation(&self, root: &Dir, op: &str, cmd: &str) -> Result<()> {
         let ops = root.sub("operations")?;
         if !ops.exists(op)? {
-            if cmd == "status" && !root.sub("staging")?.exists(op)? {
+            if matches!(cmd, "status" | "delete") && !root.sub("staging")?.exists(op)? {
                 return Ok(());
             }
             ensure(
                 cmd == "stage" && !root.sub("staging")?.exists(op)?,
                 "DENIED",
             )?;
-            let dir = ops.mkdir(op)?;
-            dir.put("issuer.json", &canonical(&self.key))?;
+            return self.bind_operation(root, op);
         }
         ensure(ops.sub(op)?.json("issuer.json")? == self.key, "DENIED")
     }
@@ -166,6 +201,12 @@ fn initialize(root: &Dir, id: &str, profile: &V) -> Result<()> {
 }
 
 fn inspect(root: &Dir, id: &str) -> Result<V> {
+    let h = library_header(root, id)?;
+    root.descend(&["profiles", v4(&h["ownerProfileId"])?, "books"], false)?;
+    Ok(h)
+}
+
+fn library_header(root: &Dir, id: &str) -> Result<V> {
     let h = root.json("library.json")?;
     ensure(
         h["schema"] == 4 && h["encoding"] == 1 && h["layout"] == "bundle1",
@@ -197,7 +238,6 @@ fn inspect(root: &Dir, id: &str) -> Result<V> {
     for name in DIRS {
         root.sub(name)?;
     }
-    root.descend(&["profiles", profile, "books"], false)?;
     root.revision()?;
     Ok(h)
 }
@@ -205,7 +245,7 @@ fn summary(root: &Dir, h: &V, grant: Option<&V>) -> Result<V> {
     let mut v = json!({"schema":4,"protocol":"1.0","libraryId":h["libraryId"],
         "profileId":h["ownerProfileId"],"access":h["access"],"revision":root.revision()?,"rootId":root.identity()?});
     if let Some(g) = grant {
-        for k in ["grantId", "role", "fingerprint"] {
+        for k in ["profileId", "grantId", "role", "fingerprint"] {
             v[k] = g["key"][k].clone();
         }
         v["active"] = json!(g["revoked"] == false && h["access"] == "gated");
@@ -224,10 +264,7 @@ fn roster(root: &Dir, path: &str, id: &str, h: &V) -> Result<Vec<V>> {
         }
         let row = grants.json(&name)?;
         let key = &row["key"];
-        ensure(
-            filename(key)? == name && key["profileId"] == h["ownerProfileId"],
-            "DENIED",
-        )?;
+        ensure(filename(key)? == name && bound(h, key), "DENIED")?;
         let mut expected = entry(root, path, id, key)?;
         if row["revoked"] == true {
             expected["revoked"] = json!(true);
@@ -304,6 +341,7 @@ fn activate(root: &Dir, path: &str, id: &str, h: &mut V, a: &V) -> Result<()> {
     ensure(
         grants.iter().any(|g| {
             g["revoked"] == false
+                && g["key"]["role"] == "owner"
                 && g["key"]["grantId"] == a["grantId"]
                 && g["key"]["fingerprint"] == a["fingerprint"]
         }),
@@ -371,7 +409,7 @@ pub fn admin(q: &V) -> Result<V> {
     let mut h = inspect(&root, id)?;
     if matches!(
         cmd,
-        "activate" | "grant" | "revoke" | "roster" | "enable links" | "recover"
+        "activate" | "grant" | "revoke" | "roster" | "enable links" | "recover" | "assign"
     ) {
         ensure(q["expectedRootId"] == root.identity()?, "STALE")?;
     } else {
@@ -403,13 +441,15 @@ pub fn admin(q: &V) -> Result<V> {
             "CONFLICT",
         )?,
         "inspect" => fields(a, &[])?,
-        "enable links" | "recover" => return enroll::admin(&root, path, id, &h, cmd, a),
+        "enable links" | "recover" | "assign" => return enroll::admin(&root, path, id, &h, cmd, a),
         "roster" => return page(&root, path, id, &h, a),
         "activate" => activate(&root, path, id, &mut h, a)?,
         "grant" => {
             let grant = entry(&root, path, id, a)?;
             ensure(
-                a["profileId"] == h["ownerProfileId"] && root.revision()? % 2 == 0,
+                a["role"] == "owner"
+                    && a["profileId"] == h["ownerProfileId"]
+                    && root.revision()? % 2 == 0,
                 "DENIED",
             )?;
             let grants = root.dir("grants")?;
@@ -436,7 +476,7 @@ pub fn admin(q: &V) -> Result<V> {
             let key = &row["key"];
             let expected = entry(&root, path, id, key)?;
             ensure(
-                key["profileId"] == h["ownerProfileId"]
+                bound(&h, key)
                     && key["grantId"] == a["grantId"]
                     && key["fingerprint"] == a["fingerprint"],
                 "DENIED",

@@ -268,6 +268,16 @@ pub(super) fn run(
     replace: bool,
 ) -> Result<(V, Option<File>)> {
     let kind = string(&args["kind"])?;
+    // The caller never supplies a profile. Public metadata is the only
+    // shared envelope, and only library writers may replace it.
+    ensure(
+        if kind == "metadata" {
+            !replace || grant.shared_writer()
+        } else {
+            grant.personal()
+        },
+        "DENIED",
+    )?;
     let cap = limit(kind)?;
     let mut keys = vec!["kind"];
     let (hash, generation) = if kind == "bookshelves" {

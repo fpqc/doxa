@@ -1,6 +1,5 @@
 """Exercise a disposable schema-4 gate through real loopback sshd. No host configuration."""
 import contextlib
-import hashlib
 import json
 from pathlib import Path
 import shutil
@@ -9,13 +8,10 @@ import subprocess as sp
 import sys
 import tempfile
 import time
-import uuid
 
+import test as book
 from ssh_fixture import server
-
-
-def uid():
-    return str(uuid.uuid4())
+from test import encode as canonical, sha, uid
 
 
 def packet(command, library, args=None, **fields):
@@ -25,11 +21,13 @@ def packet(command, library, args=None, **fields):
     return struct.pack(">I", len(data)) + data
 
 
-def reply(process, success=True):
-    assert process.returncode == (0 if success else 1), (process.returncode, process.stderr)
+def reply(process, success=True, *, raw=b""):
+    assert process.returncode == (0 if success else 1), (
+        process.returncode, process.stderr, process.stdout[:256])
     data = process.stdout
-    assert len(data) >= 4 and len(data) == 4 + int.from_bytes(data[:4], "big"), data[:256]
-    message = json.loads(data[4:])
+    boundary = 4 + int.from_bytes(data[:4], "big")
+    assert len(data) >= boundary and data[boundary:] == raw, data[:256]
+    message = json.loads(data[4:boundary])
     assert message["ok"] is success, message
     return message["result"] if success else message["code"]
 
@@ -87,12 +85,6 @@ def exercise_links(base, library, first, second, ssh, run, admin, device):
         return dict(invitationId=invitation, grantId=grant["grantId"],
                     fingerprint=grant["fingerprint"], confirmed=True)
 
-    def canonical(value):
-        return json.dumps(value, sort_keys=True, separators=(",", ":")).encode()
-
-    def sha(data):
-        return hashlib.sha256(data).hexdigest()
-
     # Populate private state before granting the second device access.
     shelf = [dict(shelfId="018f0000-0000-7000-8000-000000000001",
                   eventId="018f0000-0000-7000-8000-000000000002",
@@ -108,10 +100,7 @@ def exercise_links(base, library, first, second, ssh, run, admin, device):
         access = command(client, "capabilities")
         assert grant.items() <= access.items() and access["active"]
         result = run(client, packet("read", library, dict(kind="bookshelves")))
-        assert result.returncode == 0
-        boundary = 4 + int.from_bytes(result.stdout[:4], "big")
-        assert json.loads(result.stdout[4:boundary])["result"] == dict(length=len(data), sha256=sha(data))
-        assert result.stdout[boundary:] == data
+        assert reply(result, raw=data) == dict(length=len(data), sha256=sha(data))
 
     same_profile(issuer, first)
     # Only Full-access may opt this dedicated account into delegated enrollment.
@@ -187,9 +176,135 @@ def exercise_links(base, library, first, second, ssh, run, admin, device):
     assert command(ssh("fresh"), "stat")["revision"] == 0
     rows = admin("roster")["entries"]
     assert [entry["grantId"] for entry in rows if not entry["revoked"]] == [replacement["grantId"]]
+    print("v4 loopback OpenSSH without SFTP: device linking and recovery OK")
 
 
-def exercise(base, binary, *, linking=False):
+def exercise_sharing(base, library, first, second, ssh, run, admin, device):
+    """Exercise supported operations over independently authenticated SSH connections."""
+    managed = base / ".ssh/doxa_authorized_keys"
+    owner_profile, reader = first["profileId"], uid()
+    admin("enable links", profileId=owner_profile, exclusive=True)
+
+    def public(name):
+        return (base / f"{name}.pub").read_text().split()[1]
+
+    def assign(name, role, profile, *, create=True):
+        grant = second if name == "second" else device(name)
+        grant = dict(grant, role=role, profileId=profile)
+        receipt = admin("assign", **grant, publicKey=public(name), label=name,
+                        confirmed=True, createProfile=create)
+        assert receipt["active"] and grant.items() <= receipt.items()
+        assert managed.read_text().count(public(name)) == 1
+        return grant
+
+    grants = {
+        "second": assign("second", "guest", uid()),
+        "guest": assign("guest", "guest", uid()),
+        "friend": assign("friend", "friend", reader),
+        "manager": assign("manager", "manager", reader, create=False),
+    }
+    # Use an unused key so the invitation cannot be refused for key reuse.
+    device("spare")
+    invite = dict(invitationId=uid(), publicKey=public("spare"), approved=True)
+    keys = managed.read_bytes()
+    binding = dict(bookHash=book.h, generationId=book.generation)
+    scope = dict(binding, schema=3, libraryId=library, deviceId=uid(), sequence=1)
+
+    def payload(kind, row, **fields):
+        return canonical(dict(binding, schema=4, libraryId=library, kind=kind, revision=1,
+                              payload=[row], payloadDigest=sha(canonical([row])), **fields))
+
+    def progress(profile, page):
+        position = dict(scope, deviceId=uid(), format="epub", locator=dict(page=page), updatedAtMillis=5)
+        return payload("progress", position, profileId=profile)
+
+    title = payload("metadata", dict(
+        scope, kind="metadata", itemId="018f0000-0000-7000-8000-000000000001",
+        eventId="018f0000-0000-7000-8000-000000000002", createdAtMillis=100, updatedAtMillis=100,
+        payload=dict(origin="user", fields=dict(title="Shared title"))))
+    own, shared = progress(owner_profile, 7), progress(reader, 18)
+
+    with contextlib.ExitStack() as stack:
+        # Reuse one connection per grant to check revocation on an open transport.
+        clients = {name: stack.enter_context(master(ssh(name), base / f"mux-{name}"))
+                   for name in ("first", *grants)}
+
+        def call(name, action, args=None, *, body=b"", raw=b"", deny=False, **fields):
+            request = packet(action, library, args, **fields)
+            result = reply(run(clients[name], request + body), not deny, raw=raw)
+            if deny:
+                assert result == "DENIED", (name, action, result)
+            return result
+
+        def descriptor(data):
+            return dict(length=len(data), sha256=sha(data))
+
+        def replace(name, kind, data, *, deny=False):
+            args = dict(binding, kind=kind, expectedRevision=0, expectedDigest=None, **descriptor(data))
+            result = call(name, "replace", args, body=data, deny=deny)
+            if not deny:
+                assert result == descriptor(data)
+
+        def read(name, address, data):
+            assert call(name, "read", address, raw=data) == descriptor(data)
+
+        for name, key in grants.items():
+            caps = call(name, "capabilities")
+            assert caps["active"] and key.items() <= caps.items()
+            call(name, "invite", invite, deny=True)
+            call(name, "roster", deny=True)
+            call(name, "revoke", dict(grantId=first["grantId"], fingerprint=first["fingerprint"]), deny=True)
+        assert managed.read_bytes() == keys
+
+        op = uid()
+        for kind, data in (("content", book.data), ("record", book.record)):
+            args = dict(kind=kind, **descriptor(data))
+            if kind == "content":
+                for name in ("second", "guest", "friend"):
+                    call(name, "stage", args, operationId=uid(), body=data, deny=True)
+            call("manager", "stage", args, operationId=op, body=data)
+        receipt = call("manager", "commit", dict(scope=book.scope), operationId=op)
+        assert receipt["state"] == "complete" and receipt["recordDigest"] == sha(book.record)
+
+        # Submit valid initial writes before creating any competing revision.
+        for name in ("second", "guest", "friend"):
+            call(name, "status", dict(scope=book.scope), operationId=uid(), deny=True)
+            replace(name, "metadata", title, deny=True)
+        replace("manager", "metadata", title)
+        replace("first", "progress", own)
+        position = dict(binding, kind="progress")
+        read("friend", position, b"")
+        replace("friend", "progress", shared)
+        read("manager", position, shared)
+        read("first", position, own)
+        for name in ("second", "guest"):
+            call(name, "read", position, deny=True)
+            replace(name, "progress", progress(grants[name]["profileId"], 27), deny=True)
+
+        for name in clients:
+            scan = call(name, "scan", dict(records=True))
+            row, = scan["entries"]
+            assert scan["final"] and row["hasMetadata"] and not row["sidecars"]
+            assert row["record"] == json.loads(book.record)
+            assert owner_profile.encode() not in canonical(scan) and reader.encode() not in canonical(scan)
+            assert call(name, "hash", book.ref)["sha256"] == book.h
+            read(name, book.ref, book.data)
+            read(name, dict(binding, kind="metadata"), title)
+
+        key = grants["manager"]
+        revoked = admin("revoke", grantId=key["grantId"], fingerprint=key["fingerprint"])
+        assert not revoked["active"] and key.items() <= revoked.items()
+        call("manager", "stat", deny=True)
+        read("friend", position, shared)
+        read("friend", book.ref, book.data)
+        assert public("manager") not in managed.read_text()
+        assert public("friend") in managed.read_text()
+        assert run(ssh("manager"), packet("stat", library)).returncode == 255
+    print("v4 loopback OpenSSH without SFTP: shared books, restricted roles and profile isolation OK")
+
+
+def exercise(base, binary, *, scenario=None):
+    linking = scenario is not None
     assert str(base).isascii() and all(c.isalnum() or c in "/._-" for c in str(base))
     gate = base / ".local/lib/doxa-remote/gate"
     gate.parent.mkdir(parents=True)
@@ -197,11 +312,11 @@ def exercise(base, binary, *, linking=False):
     gate.chmod(0o700)
     root = base / "books"
     root.mkdir()
-    library, profile = uid(), uid()
+    library, profile = book.library, uid()
 
     def admin(command, *, success=True, **args):
         fields = {"root": str(root)}
-        if command in ("grant", "activate", "revoke", "roster", "enable links", "recover"):
+        if command in ("grant", "activate", "revoke", "roster", "enable links", "recover", "assign"):
             fields["expectedRootId"] = f"{root.stat().st_dev}-{root.stat().st_ino}"
         request = packet(command, library, args, **fields)
         if linking:
@@ -278,9 +393,8 @@ def exercise(base, binary, *, linking=False):
         assert first.items() <= identity.items() and identity["active"] and identity["libraryId"] == library
         if linking:
             original = authorized.read_bytes()
-            exercise_links(base, library, first, second, ssh, run, admin, device)
+            scenario(base, library, first, second, ssh, run, admin, device)
             assert authorized.read_bytes() == original
-            print("v4 loopback OpenSSH without SFTP: device linking and recovery OK")
             return
         assert admin("grant", **second)["active"]
         both = unrelated + entry("first", first) + entry("second", second)
@@ -337,4 +451,6 @@ if __name__ == "__main__":
     with tempfile.TemporaryDirectory(dir=Path.home(), prefix="doxa-gate-") as tmp:
         exercise(Path(tmp), Path(sys.argv[1]).resolve(strict=True))
     with tempfile.TemporaryDirectory(dir=Path.home(), prefix="doxa-link-") as tmp:
-        exercise(Path(tmp), Path(sys.argv[1]).resolve(strict=True), linking=True)
+        exercise(Path(tmp), Path(sys.argv[1]).resolve(strict=True), scenario=exercise_links)
+    with tempfile.TemporaryDirectory(dir=Path.home(), prefix="doxa-share-") as tmp:
+        exercise(Path(tmp), Path(sys.argv[1]).resolve(strict=True), scenario=exercise_sharing)

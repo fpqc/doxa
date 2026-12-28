@@ -523,7 +523,9 @@ fn has_files(d: &Dir, depth: u8) -> Result<bool> {
     }
     Ok(false)
 }
-fn inventory(root: &Dir, id: &str, a: &V, request: &V, gated: bool) -> Result<V> {
+fn inventory(root: &Dir, id: &str, a: &V, request: &V, grant: Option<&gate::Grant>) -> Result<V> {
+    let gated = grant.is_some();
+    let public = grant.is_some_and(|g| !g.shared_writer());
     fields(a, &["cursor", "revision", "records", "stream"])?;
     let stream = a["stream"] == true;
     ensure(
@@ -547,7 +549,7 @@ fn inventory(root: &Dir, id: &str, a: &V, request: &V, gated: bool) -> Result<V>
     // Index names once. Keep rows small until their output page is ready.
     let mut keys = std::collections::BTreeMap::new();
     let mut add = |key: String, v: V| -> Result<()> {
-        if key.as_str() > cursor {
+        if key.as_str() > cursor && (!public || v["kind"] == "object") {
             keys.insert(key, v);
             ensure(keys.len() <= 100_000, "LIMIT")?;
         }
@@ -570,16 +572,18 @@ fn inventory(root: &Dir, id: &str, a: &V, request: &V, gated: bool) -> Result<V>
         groups.entry(h).or_default();
     }
     let sidecars = root.sub("sidecars")?;
-    let stages = root.sub("staging")?;
-    for e in stages.entries()? {
-        let op = e?;
-        if uuid(&json!(op)).is_ok() && stages.sub(&op)?.entries()?.next().is_none() {
-            continue;
+    if !public {
+        let stages = root.sub("staging")?;
+        for e in stages.entries()? {
+            let op = e?;
+            if uuid(&json!(op)).is_ok() && stages.sub(&op)?.entries()?.next().is_none() {
+                continue;
+            }
+            add(
+                format!("staging/{op}"),
+                json!({"kind":"leftover","entryDigest":digest(op.as_bytes())}),
+            )?;
         }
-        add(
-            format!("staging/{op}"),
-            json!({"kind":"leftover","entryDigest":digest(op.as_bytes())}),
-        )?;
     }
     for (h, gens) in groups {
         let chain = match lifecycle::chain(root, id, &h) {
@@ -745,15 +749,27 @@ pub fn run(
             let root = Dir::root(g.path())?;
             return profile::run(&root, uuid(&q["libraryId"])?, g, a, r, cmd == "replace");
         }
+        let writer = g.shared_writer();
         let allowed = match cmd {
             "stat" | "capabilities" | "list" | "scan" => true,
-            "read" | "hash" | "stage" => part(&a["kind"]).is_ok(),
-            "commit" | "status" => {
-                a["scope"]["action"] == "publish"
-                    && a.get("kind").is_none()
+            "read" => part(&a["kind"]).is_ok(),
+            "hash" if a.get("stageId").is_none() => {
+                part(&a["kind"]).is_ok() || (writer && a["kind"] == "membership")
+            }
+            "stage" | "hash" => writer && part(&a["kind"]).is_ok(),
+            "delete" | "commit" | "status" if writer => {
+                let scope = &a["scope"];
+                let destructive = scope["action"] == "delete" && scope["files"].is_object();
+                a.get("kind").is_none()
                     && a.get("position").is_none()
                     && a.get("manifestDigest").is_none()
-                    && a["scope"].get("files").is_none()
+                    && if destructive {
+                        cmd != "commit" || a["finalizeOnly"] == true
+                    } else {
+                        cmd != "delete"
+                            && scope["action"] == "publish"
+                            && scope.get("files").is_none()
+                    }
             }
             _ => false,
         };
@@ -866,7 +882,7 @@ pub fn run(
             events::list(&root, id, a)?
         }
         "event append" => events::append(&root, id, op, a, cmd)?,
-        "delete" | "cleanup" => lifecycle::destructive(&root, id, op, a, cmd)?,
+        "delete" | "cleanup" => lifecycle::destructive(&root, id, op, a, cmd, grant)?,
         "commit" if a["kind"] == "catalog" => commit_catalog(&root, op, a, rev)?,
         "commit" if a.get("position").is_some() => {
             ensure(rev % 2 == 0, "BUSY")?;
@@ -878,7 +894,7 @@ pub fn run(
         "commit" | "status"
             if a["scope"].get("files").is_some() || a.get("manifestDigest").is_some() =>
         {
-            lifecycle::destructive(&root, id, op, a, cmd)?
+            lifecycle::destructive(&root, id, op, a, cmd, grant)?
         }
         "commit" | "status" => {
             fields(a, &["scope", "finalizeOnly"])?;
@@ -889,7 +905,7 @@ pub fn run(
             };
             transaction(&root, id, op, &a["scope"], finalize, cmd == "status", grant)?
         }
-        "list" | "scan" => inventory(&root, id, a, &q["requestId"], grant.is_some())?,
+        "list" | "scan" => inventory(&root, id, a, &q["requestId"], grant)?,
         "hash" if a["kind"] == "membership" => {
             fields(a, &["kind", "sha256", "generationId"])?;
             lifecycle::membership(&root, id, sha(&a["sha256"])?, uuid(&a["generationId"])?)?
@@ -915,12 +931,17 @@ pub fn run(
                     fields(a, &["sha256", "generationId", "kind"])?;
                     let h = sha(&a["sha256"])?;
                     let g = uuid(&a["generationId"])?;
-                    ensure(fence(&root, id, h, g)?.is_none(), "TOMBSTONED")?;
-                    let c = lifecycle::chain(&root, id, h)?;
-                    ensure(
-                        lifecycle::current(&root, h, &c)?.as_deref() == Some(g),
-                        "CONFLICT",
-                    )?;
+                    if grant.is_some_and(|v| !v.shared_writer()) {
+                        let live = lifecycle::live(&root, id, h, g)?;
+                        ensure(k != "cover" || live.get("cover").is_some(), "NOT_FOUND")?;
+                    } else {
+                        ensure(fence(&root, id, h, g)?.is_none(), "TOMBSTONED")?;
+                        let c = lifecycle::chain(&root, id, h)?;
+                        ensure(
+                            lifecycle::current(&root, h, &c)?.as_deref() == Some(g),
+                            "CONFLICT",
+                        )?;
+                    }
                     root.descend(&["objects", &format!("{h}.{g}")], false)?
                 };
                 d.file(k)?

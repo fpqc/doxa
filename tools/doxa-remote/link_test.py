@@ -20,8 +20,8 @@ def public(base, name):
     return Path(str(path) + ".pub").read_text().split()[1]
 
 
-def packet(command, args):
-    data = json.dumps(dict(protocol="1.0", libraryId=library, requestId=uid(), command=command, args=args),
+def packet(command, args, **extra):
+    data = json.dumps(dict(protocol="1.0", libraryId=library, requestId=uid(), command=command, args=args, **extra),
                       ensure_ascii=False, sort_keys=True, separators=(",", ":")).encode()
     return struct.pack(">I", len(data)) + data
 
@@ -58,7 +58,9 @@ class Fixture:
         return call(self.gate, self.root, None, command, args, **extra)
 
     def invoke(self, flags, data, *, deny=False, stop=None):
-        env = dict(os.environ, SSH_ORIGINAL_COMMAND="false", DOXA_TRACE="1")
+        env = dict(os.environ, DOXA_TRACE="1")
+        if flags != ["--admin"]:
+            env["SSH_ORIGINAL_COMMAND"] = "false"
         if stop is not None:
             env["DOXA_STOP"] = str(stop)
             with sp.Popen([self.gate, *flags], env=env, stdin=sp.PIPE, stdout=sp.PIPE, stderr=sp.PIPE) as child:
@@ -87,7 +89,7 @@ class Fixture:
             assert p.returncode == 1 and "result" not in reply
             return
         self.trace = {name: int(i) for i, name in (line.split() for line in p.stderr.decode().splitlines())
-                      if name.startswith("link-")}
+                      if name.startswith(("link-", "assign-"))}
         return reply["result"]
 
     def status(self):

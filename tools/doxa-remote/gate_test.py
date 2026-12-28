@@ -219,7 +219,13 @@ def profile_files(gate, root, a, b):
     assert not call(gate, root, a, "list")["entries"][0]["hasMetadata"]
     for data in (progress, notes, ink, visibility, shelves, metadata):
         read(data["kind"])
-        write(data)
+        # The peer may hold a Friend key sharing this profile with a Manager.
+        if data["kind"] == "metadata":
+            if b["role"] == "friend":
+                write(data, who=b, deny="DENIED")
+            write(data)
+        else:
+            write(data, who=b)
         read(data["kind"], data)
 
     # The shared catalog may signal a metadata override. Private content stays out.

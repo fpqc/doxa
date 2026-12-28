@@ -36,8 +36,10 @@ fn active(rows: &[V], key: &V) -> bool {
         .any(|r| r["key"] == *key && r["revoked"] == false)
 }
 
-fn active_count(rows: &[V]) -> usize {
-    rows.iter().filter(|r| r["revoked"] == false).count()
+fn owner_devices(rows: &[V]) -> usize {
+    rows.iter()
+        .filter(|r| r["revoked"] == false && r["key"]["role"] == "owner")
+        .count()
 }
 
 fn in_progress(r: &V) -> bool {
@@ -51,7 +53,6 @@ fn check_binding(r: &V, h: &V, path: &str, name: &str) -> Result<()> {
             && r["rootId"] == h["rootId"]
             && r["root"] == path
             && r["gateId"] == h["gateId"]
-            && r["profileId"] == h["ownerProfileId"]
             && name == format!("{}.json", v4(&r["invitationId"])?),
         "CONFLICT",
     )?;
@@ -73,7 +74,9 @@ fn check_binding(r: &V, h: &V, path: &str, name: &str) -> Result<()> {
     } else {
         validate_key(&r["issuer"])?;
         ensure(
-            r["issuer"]["profileId"] == h["ownerProfileId"]
+            r["issuer"]["role"] == "owner"
+                && r["profileId"] == h["ownerProfileId"]
+                && r["issuer"]["profileId"] == h["ownerProfileId"]
                 && number(&r["expiresAtMillis"])? == created + TTL
                 && r["temporary"] == key(&r["profileId"], &r["invitationId"], &r["temporaryKey"])?,
             "CONFLICT",
@@ -82,10 +85,16 @@ fn check_binding(r: &V, h: &V, path: &str, name: &str) -> Result<()> {
     if !r["candidate"].is_null() || matches!(state, "pending" | "approved" | "confirmed") {
         let c = &r["candidate"];
         label(&c["label"])?;
-        ensure(
-            c["key"] == key(&r["profileId"], &c["key"]["grantId"], &c["publicKey"])?,
-            "CONFLICT",
-        )?;
+        let mut expected = key(&r["profileId"], &c["key"]["grantId"], &c["publicKey"])?;
+        if r["issuer"] == "admin" && r.get("createProfile").is_some() {
+            ensure(
+                r["createProfile"].is_boolean() && c["key"]["role"] != "owner",
+                "CONFLICT",
+            )?;
+            expected["role"] = c["key"]["role"].clone();
+            validate_key(&expected)?;
+        }
+        ensure(bound(h, &expected) && c["key"] == expected, "CONFLICT")?;
     }
     Ok(())
 }
@@ -211,7 +220,11 @@ impl<'a> Links<'a> {
         r["root"] = json!(self.path);
         r["gateId"] = self.h["gateId"].clone();
         r["rootId"] = self.h["rootId"].clone();
-        r["profileId"] = self.h["ownerProfileId"].clone();
+        r["profileId"] = if r["issuer"] == "admin" {
+            r["candidate"]["key"]["profileId"].clone()
+        } else {
+            self.h["ownerProfileId"].clone()
+        };
         r["schema"] = json!(4);
         r["updatedAtMillis"] = r["createdAtMillis"].clone();
         let name = format!("{}.json", v4(&r["invitationId"])?);
@@ -245,7 +258,7 @@ impl<'a> Links<'a> {
                 }
             }
             ensure(
-                starts < LIMIT && active_count(&self.grants) < LIMIT,
+                starts < LIMIT && owner_devices(&self.grants) < LIMIT,
                 "LIMIT",
             )?;
             self.available(&temp, None)?;
@@ -277,7 +290,7 @@ impl<'a> Links<'a> {
             fields(a, &["invitationId", "grantId", "publicKey", "label"])?;
             let c = candidate(self.h, a)?;
             self.available(&c["key"], None)?;
-            ensure(active_count(&self.grants) < LIMIT, "LIMIT")?;
+            ensure(owner_devices(&self.grants) < LIMIT, "LIMIT")?;
             ensure(
                 !self
                     .keys
@@ -322,7 +335,7 @@ impl<'a> Links<'a> {
             )?;
             self.available(&k, Some(&r["invitationId"]))?;
             if r["issuer"] != "admin" {
-                ensure(active_count(&self.grants) < LIMIT, "LIMIT")?;
+                ensure(owner_devices(&self.grants) < LIMIT, "LIMIT")?;
                 ensure(
                     active(&self.grants, &r["issuer"]) && now()? < number(&r["expiresAtMillis"])?,
                     "DENIED",
@@ -350,26 +363,50 @@ impl<'a> Links<'a> {
         Ok(row)
     }
 
-    fn recover(&self, a: &V) -> Result<V> {
-        fields(
-            a,
-            &[
-                "grantId",
-                "publicKey",
-                "profileId",
-                "label",
-                "fingerprint",
-                "confirmed",
-            ],
-        )?;
-        let c = candidate(self.h, a)?;
+    fn provision(&self, a: &V, assign: bool) -> Result<V> {
+        let mut names = vec![
+            "grantId",
+            "publicKey",
+            "profileId",
+            "label",
+            "fingerprint",
+            "confirmed",
+        ];
+        if assign {
+            names.extend(["role", "createProfile"]);
+        }
+        fields(a, &names)?;
+        let mut c = candidate(self.h, a)?;
+        let profile = v4(&a["profileId"])?;
+        if assign {
+            ensure(
+                a["role"] != "owner" && a["createProfile"].is_boolean(),
+                "DENIED",
+            )?;
+            c["key"]["role"] = a["role"].clone();
+            c["key"]["profileId"] = a["profileId"].clone();
+            validate_key(&c["key"])?;
+        }
+        ensure(bound(self.h, &c["key"]), "DENIED")?;
+        let profiles = self.root.sub("profiles")?;
+        let known = self
+            .grants
+            .iter()
+            .any(|row| row["key"]["profileId"] == profile);
+        let create = a["createProfile"] == true;
+        if !create {
+            ensure(!assign || known, "DENIED")?;
+            profiles.descend(&[profile, "books"], false)?;
+        }
         ensure(
             a["confirmed"] == true && c["key"]["fingerprint"] == a["fingerprint"],
             "DENIED",
         )?;
         let mut receipt = if let Some(old) = self.find(&a["grantId"]) {
             ensure(
-                old["issuer"] == "admin" && old["candidate"] == c,
+                old["issuer"] == "admin"
+                    && old["candidate"] == c
+                    && old.get("createProfile") == a.get("createProfile"),
                 "CONFLICT",
             )?;
             old
@@ -381,9 +418,31 @@ impl<'a> Links<'a> {
                     .contains(&c["key"], string(&c["publicKey"])?, false)?,
                 "CONFLICT",
             )?;
-            self.create(json!({"invitationId":a["grantId"],"state":"approved",
-                "issuer":"admin","candidate":c,"createdAtMillis":now()?}))?
+            if create {
+                ensure(
+                    !known
+                        && !profiles.exists(profile)?
+                        && !self.receipts.iter().any(|r| r["profileId"] == profile),
+                    "CONFLICT",
+                )?;
+            }
+            let mut r = json!({"invitationId":a["grantId"],"state":"approved",
+                "issuer":"admin","candidate":c,"createdAtMillis":now()?});
+            if assign {
+                r["createProfile"] = a["createProfile"].clone();
+            }
+            self.create(r)?
         };
+        // Resume only the exact approved creation. Never reinitialize a
+        // previously visible profile, including one with only revoked keys.
+        if create && !known {
+            ensure(receipt["state"] == "approved", "CONFLICT")?;
+            point("assign-approved")?;
+            profiles.dir(profile)?.dir("books")?;
+            point("assign-profile")?;
+        } else if create {
+            profiles.descend(&[profile, "books"], false)?;
+        }
         let grant = self.publish(&mut receipt)?;
         summary(self.root, self.h, Some(&grant))
     }
@@ -471,16 +530,19 @@ pub(super) fn run(g: &Grant, q: &V) -> Result<V> {
 
 pub(super) fn admin(root: &Dir, path: &str, id: &str, h: &V, cmd: &str, a: &V) -> Result<V> {
     ensure(
-        h["access"] == "gated" && a["profileId"] == h["ownerProfileId"],
+        h["access"] == "gated" && (cmd == "assign" || a["profileId"] == h["ownerProfileId"]),
         "DENIED",
     )?;
+    if cmd == "assign" {
+        ensure(root.revision()? % 2 == 0, "BUSY")?;
+    }
     if cmd == "enable links" {
         fields(a, &["profileId", "exclusive"])?;
         ensure(a["exclusive"] == true, "DENIED")?;
         Links::open(root, path, id, h, true)?;
         return summary(root, h, None);
     }
-    Links::open(root, path, id, h, false)?.recover(a)
+    Links::open(root, path, id, h, false)?.provision(a, cmd == "assign")
 }
 
 pub(super) fn revoked(root: &Dir, path: &str, id: &str, h: &V, k: &V) -> Result<()> {

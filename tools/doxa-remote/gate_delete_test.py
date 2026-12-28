@@ -1,0 +1,193 @@
+"""Cloud 3.5 shared deletion. Use real gate processes and disposable libraries only."""
+import base64
+import hashlib
+import json
+import os
+from pathlib import Path
+import struct
+import subprocess as sp
+import sys
+import tempfile
+
+from gate_test import call, device, stage
+from link_test import Fixture, public
+import test as book
+from test import encode, sha, uid
+
+
+def v7():
+    value = uid()
+    return value[:14] + '7' + value[15:]
+
+
+def descriptor(raw):
+    return dict(sha256=sha(raw), length=len(raw))
+
+
+def snapshot(root):
+    return {p.relative_to(root): (p.stat().st_ino, p.read_bytes() if p.is_file() else None)
+            for p in root.rglob("*")}
+
+
+def publish(f, key, generation, rev, predecessor=None, cover=None):
+    op = uid()
+    data = dict(json.loads(book.record), generationId=generation, predecessorTombstoneDigest=predecessor)
+    if cover is not None:
+        data["cover"] = dict(descriptor(cover), mimeType="image/jpeg")
+        stage(f.gate, f.root, key, op, "cover", cover)
+    record = encode(data)
+    stage(f.gate, f.root, key, op, "content", book.data)
+    stage(f.gate, f.root, key, op, "record", record)
+    scope = dict(book.scope, generationId=generation, recordDigest=sha(record),
+                 expectedRevision=rev, predecessorTombstoneDigest=predecessor)
+    result = call(f.gate, f.root, key, "commit", dict(scope=scope), operation=op)
+    assert result["state"] == "complete"
+    return record
+
+
+def replace(f, key, kind):
+    address = dict(kind=kind, bookHash=book.h, generationId=book.generation)
+    row = dict(schema=3, libraryId=book.library, bookHash=book.h, generationId=book.generation,
+               deviceId=uid(), sequence=1, updatedAtMillis=5)
+    if kind == "progress":
+        row.update(format="epub", locator=dict(page=17))
+    else:
+        row.update(kind="metadata", createdAtMillis=5, eventId=v7(), itemId=v7(),
+                   payload=dict(origin="user", fields=dict(title="Edited title")))
+    envelope = dict(address, schema=4, libraryId=book.library, revision=1, payload=[row],
+                    payloadDigest=sha(encode([row])))
+    if kind == "progress":
+        envelope["profileId"] = key["profileId"]
+    raw = encode(envelope)
+    args = dict(address, **descriptor(raw), expectedRevision=0, expectedDigest=None)
+    assert call(f.gate, f.root, key, "replace", args, body=raw) == descriptor(raw)
+    return raw
+
+
+def setup(base, keys, role, extra=False):
+    f = Fixture(base, sys.argv[1], keys)
+    f.roles = dict(owner=f.owner)
+    for label, blob in zip(("manager", "friend", "guest"), keys):
+        fp = base64.b64encode(hashlib.sha256(base64.b64decode(blob)).digest()).decode().rstrip("=")
+        key = dict(role=label, grantId=uid(), profileId=uid(), fingerprint="SHA256:" + fp)
+        assigned = f.admin("assign", **key, label=label, publicKey=blob, confirmed=True, createProfile=True)
+        assert assigned["active"] and key.items() <= assigned.items()
+        f.roles[label] = key
+    f.writer = f.roles[role]
+    f.other = f.roles["manager" if role == "owner" else "owner"]
+    # The uploader and the device deleting the last book hold different grants.
+    cover = b"synthetic cover" if extra else None
+    rec = publish(f, f.other, book.generation, 0, cover=cover)
+    parts = {"objects/content": descriptor(book.data), "objects/record.json": descriptor(rec)}
+    if extra:
+        for who in ("owner", "manager", "friend"):
+            replace(f, f.roles[who], "progress")
+        parts["objects/cover"] = descriptor(cover)
+        parts["sidecars/metadata.json"] = descriptor(replace(f, f.other, "metadata"))
+    stat = call(f.gate, f.root, f.writer, "stat")
+    f.op = uid()
+    tomb = dict(libraryId=book.library, operationId=f.op, sha256=book.h, generationId=book.generation,
+                recordDigest=sha(rec), acceptedAtMillis=8, deviceId=uid(), eventId=v7(),
+                predecessorTombstoneDigest=None)
+    f.scope = dict(rootId=stat["rootId"], libraryId=book.library, operationId=f.op, action="delete",
+                   expectedRevision=stat["revision"], sha256=book.h, generationId=book.generation,
+                   recordDigest=sha(rec), files=parts, tombstone=tomb, retained=[], localEffects=[])
+    f.args = dict(scope=f.scope, confirmation=sha(encode(f.scope)))
+    f.bundle = f.root / "objects" / f"{book.h}.{book.generation}"
+    f.shared = f.root / "sidecars" / f"{book.h}.{book.generation}.json"
+    return f
+
+
+def delete(f, key, args, **kw):
+    return call(f.gate, f.root, key, "delete", args, operation=f.op, **kw)
+
+
+def parity(f):
+    root = f.root
+    original = snapshot(root)
+    assert call(f.gate, root, f.writer, "status", dict(scope=f.scope), operation=f.op)["state"] == "absent"
+    for role in ("guest", "friend"):
+        delete(f, f.roles[role], f.args, deny=True)
+    denied = [dict(scope=f.scope), dict(f.args, confirmation="0" * 64)]
+    parts = f.scope["files"]
+    for wrong in (dict(f.scope, expectedRevision=0), dict(f.scope, rootId="0-0"),
+                  dict(f.scope, files={k: v for k, v in parts.items() if k != "sidecars/metadata.json"}),
+                  dict(f.scope, files={**parts, "profiles/progress.json": descriptor(b"")}),
+                  dict(f.scope, tombstone=dict(f.scope["tombstone"], generationId=v7()))):
+        denied.append(dict(scope=wrong, confirmation=sha(encode(wrong))))
+    for invalid in denied:
+        delete(f, f.writer, invalid, deny=True)
+    call(f.gate, root, f.writer, "commit", dict(scope=f.scope, finalizeOnly=True), operation=f.op, deny=True)
+    call(f.gate, root, f.writer, "terminate", deny=True)
+    assert snapshot(root) == original
+
+    before = {p: snapshot(root / p) for p in ("profiles", "grants")}
+    header = (root / "library.json").read_bytes()
+    rev = f.scope["expectedRevision"] + 2
+    result = delete(f, f.writer, f.args)
+    assert result == dict(operationId=f.op, scopeDigest=f.args["confirmation"], state="tombstoned")
+    assert delete(f, f.writer, f.args) == result
+    delete(f, f.writer, dict(scope=f.scope), deny=True)
+    assert call(f.gate, root, f.writer, "status", dict(scope=f.scope), operation=f.op) == result
+    for command, args in (("status", dict(scope=f.scope)), ("delete", f.args)):
+        call(f.gate, root, f.other, command, args, operation=f.op, deny=True)
+    assert call(f.gate, root, f.other, "stat")["revision"] == rev
+    assert not list(f.bundle.iterdir()) and not f.shared.exists()
+    assert (root / "library.json").read_bytes() == header
+    fence = sha(encode(f.scope["tombstone"]))
+    assert call(f.gate, root, f.other, "list")["entries"] == [
+        dict(kind="lifecycle", sha256=book.h, digest=fence)]
+    call(f.gate, root, f.writer, "read", book.ref, deny=True)
+    progress = dict(kind="progress", bookHash=book.h, generationId=book.generation)
+    call(f.gate, root, f.writer, "read", progress, deny=True)
+
+    # Re-adding identical bytes binds a fresh generation. Old receipts are inert.
+    new = v7()
+    publish(f, f.writer, new, rev, fence)
+    assert delete(f, f.writer, f.args) == result
+    call(f.gate, root, f.writer, "read", dict(book.ref, generationId=new), raw=book.data)
+    empty = call(f.gate, root, f.writer, "read", dict(progress, generationId=new))
+    assert empty == descriptor(b"")
+    assert all(snapshot(root / p) == saved for p, saved in before.items())
+
+def frame(f):
+    body = encode(dict(protocol="1.0", requestId=uid(), libraryId=book.library,
+                       command="delete", operationId=f.op, args=f.args))
+    return struct.pack(">I", len(body)) + body
+
+
+def interruptions(base, keys):
+    f = setup(base / "reference", keys, "manager")
+    run = sp.run([f.gate, *device(f.root, f.writer)], input=frame(f), capture_output=True,
+                 timeout=10, check=True, env=dict(os.environ, SSH_ORIGINAL_COMMAND="false", DOXA_TRACE="1"))
+    stages = {name: int(i) for i, name in (line.split() for line in run.stderr.decode().splitlines())}
+    for point, state in (("dirty", "aborted"), ("marked-dirty", "aborted"),
+                         ("tombstoned", "removalPending"), ("receipt", "tombstoned"),
+                         ("receipted", "tombstoned"), ("marked-clean", "tombstoned")):
+        f = setup(base / point, keys, "manager")
+        f.invoke(device(f.root, f.writer), frame(f), stop=stages[point])
+        args = dict(scope=f.scope, finalizeOnly=True)
+        saved = snapshot(f.bundle)
+        call(f.gate, f.root, f.other, "commit", args, operation=f.op, deny=True)
+        receipt = call(f.gate, f.root, f.writer, "commit", args, operation=f.op)
+        assert receipt["state"] == state and receipt["scopeDigest"] == f.args["confirmation"], point
+        assert call(f.gate, f.root, f.writer, "status", dict(scope=f.scope), operation=f.op) == receipt
+        assert call(f.gate, f.root, f.writer, "stat")["revision"] == (2 if point == "dirty" else 4)
+        assert snapshot(f.bundle) == saved  # Finalization never unlinks remaining files.
+        if state == "aborted":
+            call(f.gate, f.root, f.other, "read", book.ref, raw=book.data)
+        else:
+            call(f.gate, f.root, f.other, "read", book.ref, deny=True)
+    print("Cloud 3.5 six gated deletion interruption and recovery boundaries OK")
+
+
+if __name__ == "__main__":
+    assert len(sys.argv) == 2 and __debug__
+    with tempfile.TemporaryDirectory() as tmp:
+        base = Path(tmp)
+        keys = [public(base, role) for role in ("manager", "friend", "guest")]
+        for role in ("owner", "manager"):
+            parity(setup(base / ("library-" + role), keys, role, extra=True))
+        print("Cloud 3.5 owner and manager deletion, profile preservation and re-add OK")
+        if os.getenv("DOXA_MATRIX"):
+            interruptions(base, keys)
