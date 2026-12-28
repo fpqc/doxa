@@ -6,25 +6,33 @@ import io.github.fpqc.doxa.cloudlibrary.v3.decode as decodeCanonical
 import io.github.fpqc.doxa.cloudlibrary.v3.long
 import io.github.fpqc.doxa.cloudlibrary.v3.sha
 import io.github.fpqc.doxa.cloudlibrary.v3.uuidName
+import kotlinx.serialization.Serializable
 import kotlinx.serialization.json.*
+
+internal class ProfileOverflow(kind: ProfileKind) :
+    IllegalArgumentException("${kind.wire} exceeds the file size limit")
 
 internal enum class ProfileKind(val wire: String, val limit: Int) {
     PROGRESS("progress", 256 * 1024),
     NOTES("notes", 8 * 1024 * 1024),
     INK("ink", 32 * 1024 * 1024),
     VISIBILITY("visibility", 1024 * 1024),
-    BOOKSHELVES("bookshelves", 8 * 1024 * 1024)
+    BOOKSHELVES("bookshelves", 8 * 1024 * 1024),
+    METADATA("metadata", 8 * 1024 * 1024)
 }
 
+@Serializable
 internal data class ProfileValue(val revision: Long, val digest: String, val payload: JsonElement)
 
-/** An address below the authenticated profile. The caller must also verify the live generation. */
+/** A typed address. Only metadata lives outside the authenticated profile. */
+@Serializable
 internal data class ProfileFile(val kind: ProfileKind, val book: BookGeneration? = null) {
     init {
         require((kind == ProfileKind.BOOKSHELVES) == (book == null))
     }
 
     fun relativePath(): String {
+        if (kind == ProfileKind.METADATA) return "${book!!.bookHash}.${book.generationId}.json"
         val name = "${kind.wire}.json"
         return if (book == null) name else "books/${book.bookHash}/${book.generationId}/$name"
     }
@@ -36,7 +44,7 @@ internal data class ProfileFile(val kind: ProfileKind, val book: BookGeneration?
         return buildJsonObject {
             put("schema", 4)
             put("libraryId", libraryId)
-            put("profileId", profileId)
+            if (kind != ProfileKind.METADATA) put("profileId", profileId)
             put("kind", kind.wire)
             if (book != null) {
                 put("bookHash", book.bookHash)
@@ -63,7 +71,7 @@ internal data class ProfileFile(val kind: ProfileKind, val book: BookGeneration?
         checkDepth(payload)
         val value = ProfileValue(revision, payload.canonical().sha(), payload)
         return envelope(libraryId, profileId, value).canonical().also {
-            require(it.size <= kind.limit) { "${kind.wire} exceeds the file size limit" }
+            if (it.size > kind.limit) throw ProfileOverflow(kind)
         }
     }
 

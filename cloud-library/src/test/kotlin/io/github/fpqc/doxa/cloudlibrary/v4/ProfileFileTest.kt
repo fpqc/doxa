@@ -23,12 +23,14 @@ class ProfileFileTest {
             ProfileKind.NOTES to folder + "notes.json",
             ProfileKind.INK to folder + "ink.json",
             ProfileKind.VISIBILITY to folder + "visibility.json",
-            ProfileKind.BOOKSHELVES to "bookshelves.json"
+            ProfileKind.BOOKSHELVES to "bookshelves.json",
+            ProfileKind.METADATA to "${book.bookHash}.${book.generationId}.json"
         )
         for ((kind, path) in paths) {
             val shelves = kind == ProfileKind.BOOKSHELVES
             val file = ProfileFile(kind, if (shelves) null else book)
             assertEquals(path, file.relativePath())
+            assertEquals(kind != ProfileKind.METADATA, "profileId" in decode(file.encode(library, owner, 7, payload)))
             val bytes = file.encode(library, owner, 7, payload)
             val expected = """{"a":1,"z":"two"}""".encodeToByteArray().sha()
             assertEquals(ProfileValue(7, expected, payload), file.decode(library, owner, bytes))
