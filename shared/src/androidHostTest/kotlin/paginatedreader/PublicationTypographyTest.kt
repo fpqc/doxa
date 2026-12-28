@@ -9,6 +9,63 @@ import kotlin.test.Test
 import kotlin.test.assertEquals
 
 class PublicationTypographyTest {
+    private fun paragraphIndents(css: String, body: String) = run {
+        val bounds = Constraints(maxWidth = 720, maxHeight = 1440)
+        val base = TextStyle(fontSize = 18.sp)
+        val rules = CssParser.parse(
+            cssContent = css, cssPath = "book.css", baseFontSizeSp = 18f,
+            density = 2f, constraints = bounds, isDarkTheme = false
+        ).rules
+        htmlToSemanticBlocks(
+            html = "<body>$body</body>", cssRules = rules, textStyle = base,
+            chapterAbsPath = "chapter.xhtml", extractionBasePath = "", density = Density(2f),
+            fontFamilyMap = emptyMap(), constraints = bounds
+        ).filterIsInstance<SemanticParagraph>().map {
+            requireNotNull(resolveReaderParagraphStyle(base, it.style, true, ReaderParagraphTypography()).textIndent)
+        }
+    }
+
+    @Test
+    fun emIndentUsesTheParagraphSizeRatherThanTheReaderBase() {
+        val indent = paragraphIndents(
+            "p { font-family: serif; font-size: 133%; text-indent: 1em; text-align: left; margin: 0 0 1em }",
+            "<p>At the men’s end of the table the talk grew more and more animated.</p>"
+        ).single()
+        assertEquals(TextUnitType.Sp, indent.firstLine.type)
+        assertEquals(18f * 1.33f, indent.firstLine.value, .001f)
+        assertEquals(0.sp, indent.restLine)
+    }
+
+    @Test
+    fun descendantsInheritTheComputedIndentUntilTheyDeclareTheirOwn() {
+        val indents = paragraphIndents(
+            """
+                div { font-size: 150%; text-indent: 1em }
+                p { font-size: 50% }
+                .own { text-indent: 1em }
+                .hanging { text-indent: 2em hanging }
+                .reset { text-indent: 0 }
+            """,
+            """<div><p>Inherited</p><p class="own">Own</p><p class="hanging">Hanging</p><p class="reset">Reset</p></div>"""
+        )
+        assertEquals(listOf(27.sp, 13.5.sp, 0.sp, 0.sp), indents.map { it.firstLine })
+        assertEquals(listOf(0.sp, 0.sp, 27.sp, 0.sp), indents.map { it.restLine })
+    }
+
+    @Test
+    fun largerTextDoesNotScaleRootAbsoluteOrWidthBasedIndents() {
+        val indents = paragraphIndents(
+            """
+                p { font-size: 2em }
+                .root { text-indent: 1rem }
+                .fixed { text-indent: 12px }
+                .percent { text-indent: 5% }
+            """,
+            """<p class="root">Root</p><p class="fixed">Fixed</p><p class="percent">Width</p>"""
+        )
+        assertEquals(listOf(18.sp, 12.sp, 18.sp), indents.map { it.firstLine })
+    }
+
     @Test
     fun headingCanResetSmallCapsWithoutChangingTheEmbeddedFamily() {
         val bounds = Constraints(maxWidth = 400, maxHeight = 800)

@@ -1122,10 +1122,13 @@ object CssParser {
                         // A percentage indent is a share of the containing block's width,
                         // not of the font size: InDesign exports `text-indent: 5.3%`, and
                         // resolving that against the font gave a sub-pixel indent that
-                        // vanished. `em` stays font-relative either way.
-                        val indentValue = lengthToken
-                            ?.let { parseCssDimensionToTextUnit(it, containerWidthPx, density) }
-                            ?: TextUnit.Unspecified
+                        // vanished. Keep rem relative to the reader base. Only em
+                        // resolves later, once the declaring element's size is known.
+                        val indentValue = lengthToken?.let { token ->
+                            val length = parseCssDimensionToTextUnit(token, containerWidthPx, density)
+                            if (token.endsWith("rem") && length.isEm) (length.value * baseFontSizeSp).sp
+                            else length
+                        } ?: TextUnit.Unspecified
                         if (indentValue != TextUnit.Unspecified) {
                             paragraphStyle = paragraphStyle.copy(
                                 textIndent = if (isHanging) {

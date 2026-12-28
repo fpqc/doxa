@@ -33,6 +33,7 @@ import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.isSpecified
 import androidx.compose.ui.unit.sp
+import androidx.compose.ui.unit.TextUnit
 import androidx.compose.ui.unit.TextUnitType
 import org.jsoup.Jsoup
 import org.jsoup.nodes.Element
@@ -668,9 +669,25 @@ internal class SemanticHtmlParser(
         // Preserve the publication's ratio before descendants resize their text.
         // A 12px caption on 15px lines needs 1.25em even on a 24sp reader base.
         val leading = paragraphStyle.lineHeight
-        val paragraph = if (leading.type == TextUnitType.Sp && size.type == TextUnitType.Sp && size.value > 0f) {
-            paragraphStyle.copy(lineHeight = (leading.value / size.value).em)
-        } else paragraphStyle
+        var paragraph = paragraphStyle
+        if (size.type == TextUnitType.Sp && size.value > 0f) {
+            if (leading.type == TextUnitType.Sp) {
+                paragraph = paragraph.copy(lineHeight = (leading.value / size.value).em)
+            }
+            // Compose measures em indents against the base style, before the paragraph's
+            // font-size span. Resolve here so descendants inherit a length, not a ratio.
+            // Negative indents are already constrained against the base-sized padding.
+            val indent = paragraph.textIndent
+            if (indent != null) {
+                fun TextUnit.resolveIndent() =
+                    if (isEm && value > 0f) (value * size.value).sp else this
+                val first = indent.firstLine.resolveIndent()
+                val rest = indent.restLine.resolveIndent()
+                if (first != indent.firstLine || rest != indent.restLine) {
+                    paragraph = paragraph.copy(textIndent = indent.copy(firstLine = first, restLine = rest))
+                }
+            }
+        }
         return if (size == fontSize && paragraph === paragraphStyle) this
             else copy(fontSize = size, paragraphStyle = paragraph)
     }

@@ -32,7 +32,8 @@ import androidx.room.PrimaryKey
 // 52 restores the authored vertical spacing of single-image paragraphs.
 // 53 retains measured descent below baseline-aligned inline chapter art.
 // 54 rebuilds logical sentence IDs and dependent page bindings for English cross-references.
-const val LATEST_PROCESSING_VERSION = 54
+// 55 resolves em indents at the declaring element's font size before inheritance.
+const val LATEST_PROCESSING_VERSION = 55
 // 21 retains book-local font family names on measured pages.
 const val LATEST_PAGE_CACHE_VERSION = 21
 
