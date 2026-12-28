@@ -2016,6 +2016,7 @@ internal fun PaginatedReaderContent(
                     )
                     val gutterPx = with(LocalDensity.current) { spreadGutterDp.dp.toPx() }
                     val faces = remember(pagerState) { SpreadFaces() }
+                    val retainedStyle = ReaderExperiments.pager.style(io.github.fpqc.doxa.shared.ui.LocalPageTurnStyle.current?.style)
                     fun Modifier.readerFace(index: Int, retained: io.github.fpqc.composecontent.ResidentMotion? = null) =
                         realisticBookPage(
                             pagerState, index, effectiveBg, isDarkTheme, pageTurnTouchY,
@@ -2025,7 +2026,7 @@ internal fun PaginatedReaderContent(
                             spreadGutterPx = gutterPx,
                             pagerRightToLeft = pagerRightToLeft,
                             retained = retained,
-                            retainedStyle = if (retained == null) null else io.github.fpqc.doxa.epubreader.ReaderExperiments.curlStyle,
+                            retainedStyle = if (retained == null) null else retainedStyle,
                         )
                     EpubOverviewPager(
                         jump = paginatedJump,

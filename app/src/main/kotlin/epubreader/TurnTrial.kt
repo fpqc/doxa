@@ -19,7 +19,7 @@ internal object TurnTrial {
         enabled = true
         hintOnDown = mode != "up"
         ReaderExperiments.composeContent = mode == "retained"
-        ReaderExperiments.curlStyle = PageTurnStyle.PLAY_BOOKS
+        ReaderExperiments.pager.select(PageTurnStyle.PLAY_BOOKS)
         Log.i("DoxaTurnTrial", "mode=$mode")
     }
 

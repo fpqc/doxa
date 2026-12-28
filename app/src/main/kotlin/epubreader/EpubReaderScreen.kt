@@ -1778,8 +1778,10 @@ internal fun EpubReaderHost(
         }
     }
 
+    val readerStyle = LocalPageTurnStyle.current?.style
+    val turnStyle = if (ReaderExperiments.composeContent) ReaderExperiments.pager.style(readerStyle) else readerStyle
     val turnDuration = when {
-        LocalPageTurnStyle.current?.style != PageTurnStyle.PLAY_BOOKS -> 700
+        turnStyle != PageTurnStyle.PLAY_BOOKS -> 700
         isTwoPageSpread -> 250
         else -> 400
     }

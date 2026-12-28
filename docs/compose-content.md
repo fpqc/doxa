@@ -2,7 +2,7 @@
 
 ## Experimental scope
 
-Agent δ's process-local switch replaces the prepared single-tap experiment. It defaults off and requires API 35. The ordinary page curl, animation preference, lazy pager and overview remain available with the switch off. With it on, slides are the default. Classic curl and Rolling curl are separate choices in Agent δ. Both respect the animation switch. Overview reuses the retained layers.
+Fast starts with Compose Content on and follows the saved curl style. Other builds start with it off and offer Slide by default when enabled. In Agent δ the checkbox and explicit Slide, Classic curl or Rolling curl selections last for the process. Turn animations respect the reader preference. Overview reuses the retained layers. Turn the checkbox off to use the standard lazy pager and overview.
 
 The Apache-2.0 renderer lives in the sibling Compose Content checkout. Develop it alongside Doxa and keep buffer management, composition hosting, input routing and surface motion there. Android validation, release and dependency canary workflows check out the tested renderer revision `5e35304` for reproducibility. Publish the renderer commit before pushing a Doxa workflow that references it.
 

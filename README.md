@@ -70,7 +70,7 @@ cd doxa
 
 Doxa develops its Android renderer in the Apache-2.0 [Compose Content repository](https://github.com/fpqc/compose-content). Check it out at `../compose-content` (tested revision `5e35304`). Local Android builds use this sibling module directly. CI uses the same tested revision under `third_party/compose-content`, which takes precedence if present. Desktop-only builds do not require it.
 
-On Android 15 and later, tap the Home logo ten times and enable **Compose Content** in Agent δ. The setting lasts for the process. Open a paginated EPUB to compare the same content with the standard reader. The experiment uses retained pages for reading and overview. Choose Slide, Classic curl or Rolling curl. Continuous reading and PDF keep their usual paths. See the [integration record](docs/compose-content.md).
+Fast uses retained pages for paginated EPUB reading and overview by default, with your saved curl style. Other builds start with the standard pager. Tap the Home logo ten times to open Agent δ. Toggle **Compose Content** or choose Slide, Classic curl or Rolling curl for this session. Continuous reading and PDF keep their usual paths. See the [integration record](docs/compose-content.md).
 
 ### Android release
 

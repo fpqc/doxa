@@ -152,10 +152,10 @@ internal fun rememberHomeLogoClick(demo: CloudLibraryDemo, openAccount: () -> Un
                             "Classic curl" to PageTurnStyle.IBOOKS,
                             "Rolling curl" to PageTurnStyle.PLAY_BOOKS,
                         )) {
-                            val selected = ReaderExperiments.curlStyle == style
+                            val selected = ReaderExperiments.pager.style(io.github.fpqc.doxa.shared.ui.LocalPageTurnStyle.current?.style) == style
                             Row(
                                 Modifier.fillMaxWidth().heightIn(min = 48.dp)
-                                    .selectable(selected, role = Role.RadioButton) { ReaderExperiments.curlStyle = style },
+                                    .selectable(selected, role = Role.RadioButton) { ReaderExperiments.pager.select(style) },
                                 verticalAlignment = Alignment.CenterVertically,
                             ) {
                                 RadioButton(selected, null)

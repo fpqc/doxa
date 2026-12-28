@@ -169,7 +169,7 @@ private fun ResidentSpreads(
     overviewMillis: Int,
     page: @Composable (Int, Boolean) -> Unit,
 ) {
-    val useCurl = animationMillis > 0 && ReaderExperiments.curlStyle != null
+    val useCurl = animationMillis > 0 && ReaderExperiments.pager.style(io.github.fpqc.doxa.shared.ui.LocalPageTurnStyle.current?.style) != null
     val motion = remember(jump, useCurl) {
         val effect = if (useCurl) Transition.Stack else Transition.Slide
         ResidentMotion(effect, ReaderExperiments::fallback)
