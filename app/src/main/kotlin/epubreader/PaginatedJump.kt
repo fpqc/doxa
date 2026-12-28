@@ -7,6 +7,7 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
 import io.github.fpqc.doxa.paginatedreader.OverviewSpline
+import io.github.fpqc.doxa.paginatedreader.ResidentOverviewDrive
 import kotlin.math.abs
 import kotlin.math.ln
 import kotlin.math.pow
@@ -23,6 +24,12 @@ internal class OverviewRoute(val start: Int, val target: Int) {
         (590.0 * (steps.toDouble() - initialOffset).coerceAtLeast(0.0).pow(ln(.9) / ln(.78))).roundToInt()
 
     fun page(step: Int): Int = start + direction * step + if (step >= 8) skip else 0
+
+    // Express the fraction relative to the real page, including either side of the skipped middle.
+    inline fun frame(position: Float, show: (Int, Float) -> Unit) {
+        val step = position.roundToInt().coerceIn(0, steps)
+        show(page(step), (position - step) * direction)
+    }
 
     // The pager can show a sliver of the next card before its centre crosses the join.
     fun visiblePage(slot: Int, center: Int): Int {
@@ -63,6 +70,8 @@ class PaginatedJump internal constructor(
     internal val contentDrags = androidx.compose.foundation.interaction.MutableInteractionSource()
     internal var motion: io.github.fpqc.composecontent.ResidentMotion? = null
 
+    internal var overviewDrive: ResidentOverviewDrive? = null
+
     // PagerState remains the persistence and speech cursor. Never scroll it through intermediate frames.
     internal suspend fun present(target: Int, millis: Int): Boolean = with(pager) {
         val controller = motion ?: return false
@@ -87,15 +96,20 @@ class PaginatedJump internal constructor(
         targetState.during(target) { move(target) }
     }
 
-    private suspend fun move(target: Int) = with(pager) {
-        if (present(target, 0)) return@with
+    private suspend fun move(target: Int) {
+        val drive = overviewDrive
+        if (drive != null) drive.runMotion { travel(target, drive) }
+        else if (!present(target, 0)) travel(target, null)
+    }
+
+    private suspend fun travel(target: Int, drive: ResidentOverviewDrive?) = with(pager) {
         if (!animationsEnabled || target == currentPage) {
             scrollToPage(target)
             return@with
         }
         scroll {
             val route = OverviewRoute(currentPage, target)
-            val initial = currentPageOffsetFraction * route.direction
+            val initial = (drive?.offset(currentPage) ?: currentPageOffsetFraction) * route.direction
             val duration = route.durationMillis(initial)
             pageForSlot = { slot -> route.visiblePage(slot, currentPage) }
             try {
@@ -104,8 +118,13 @@ class PaginatedJump internal constructor(
                     initial, route.steps.toFloat(),
                     animationSpec = tween(duration, easing = OverviewSpline.curve)
                 ) { position, _ ->
-                    val step = position.roundToInt().coerceIn(0, route.steps)
-                    updateCurrentPage(route.page(step), (position - step) * route.direction)
+                    route.frame(position) { page, fraction ->
+                        if (drive == null) updateCurrentPage(page, fraction)
+                        else {
+                            if (page != currentPage) updateCurrentPage(page)
+                            drive.show(page + fraction.toDouble())
+                        }
+                    }
                 }
             } finally {
                 pageForSlot = null

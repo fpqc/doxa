@@ -25,4 +25,41 @@ class OverviewRouteTest {
             }
         }
     }
+
+    @Test fun fractionalTravelKeepsTheCorrectNeighbourAcrossTheJoin() {
+        for (route in listOf(OverviewRoute(4, 1580), OverviewRoute(1580, 4))) {
+            val sign = route.direction
+            for (tick in 0..1500) {
+                val progress = tick / 100f
+                route.frame(progress) { page, offset ->
+                    val i = progress.toInt()
+                    val before = route.page(i)
+                    val after = route.page(minOf(i + 1, route.steps))
+                    assertEquals(true, page == before || page == after)
+                    assertEquals(progress, (if (page == before) i else i + 1) + sign * offset, .0001f)
+                    if (before != after) {
+                        val slot = if (page == before) page + sign else page - sign
+                        assertEquals(if (page == before) after else before, route.visiblePage(slot, page))
+                    }
+                }
+            }
+        }
+    }
+
+    @Test fun reversalStartsAtTheSameFractionAndSettlesExactly() {
+        val first = OverviewRoute(24, 1500)
+        for (progress in listOf(.2f, 5.9f, 7.25f, 7.75f, 14.8f)) {
+            first.frame(progress) { page, fraction ->
+                val reverse = OverviewRoute(page, 0)
+                reverse.frame(fraction * reverse.direction) { start, offset ->
+                    assertEquals(page, start)
+                    assertEquals(fraction, offset, 0f)
+                }
+                reverse.frame(reverse.steps.toFloat()) { end, offset ->
+                    assertEquals(0, end)
+                    assertEquals(0f, offset, 0f)
+                }
+            }
+        }
+    }
 }

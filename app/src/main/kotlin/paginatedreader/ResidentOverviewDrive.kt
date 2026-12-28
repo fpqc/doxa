@@ -18,7 +18,8 @@ internal class ResidentOverviewDrive(
     private val reference: Float,
     private val spline: OverviewSpline,
 ) {
-    private var position = state.currentPage.toDouble()
+    private var renderedCenter = state.currentPage
+    private var position = renderedCenter.toDouble()
     private var running: Job? = null
     private var coast = 0.0
     private var carry = 0.0
@@ -33,7 +34,10 @@ internal class ResidentOverviewDrive(
     }
 
     fun synchronize(page: Int) {
+        val crossed = page != renderedCenter
+        renderedCenter = page
         if (running == null && !dragging) position = page.toDouble()
+        if (crossed && abs(position - page) <= .501) motion.position(position)
     }
 
     fun press() {
@@ -42,14 +46,23 @@ internal class ResidentOverviewDrive(
         stop()
     }
 
+    fun offset(page: Int) = (position - page).takeIf { abs(it) <= .501 }?.toFloat() ?: 0f
+
+    fun show(next: Double) {
+        position = next
+        // The two ends of a long route may be thousands of pages apart. Never
+        // translate the old three layers by that distance before the next composition.
+        if (abs(next - renderedCenter) <= 1.0) motion.position(next)
+    }
+
     fun drag(pixels: Float) {
         dragging = true
         val last = state.pageCount - 1
         if (last < 0) return
-        position = (position - direction * pixels / pitch).coerceIn(0.0, last.toDouble())
-        val nearest = position.roundToInt()
+        val next = (position - direction * pixels / pitch).coerceIn(0.0, last.toDouble())
+        val nearest = next.roundToInt()
         if (nearest != state.currentPage) state.requestScrollToPage(nearest)
-        motion.position(position)
+        show(next)
     }
 
     suspend fun release(velocity: Float, animate: Boolean) = with(state) {
@@ -63,9 +76,7 @@ internal class ResidentOverviewDrive(
         val flight = OverviewFlight(position, velocityPages, last,
             settlePage = if (!animate || abs(velocityPages) <= .10) position.roundToInt().toDouble() else null,
             referenceStridesPerPage = (pitch / reference).toDouble(), spline = spline)
-        val owner = currentCoroutineContext()[Job]
-        running = owner
-        try {
+        runMotion {
             scroll {
                 updateTargetPage(flight.target.roundToInt())
                 val clock = Choreographer.getInstance()
@@ -82,20 +93,30 @@ internal class ResidentOverviewDrive(
                     val next = flight.position(seconds)
                     if (time > previous) coast = (next - position) * pitch / reference * 1e9 / (time - previous)
                     previous = time
-                    position = next
                     val index = next.roundToInt()
                     if (index !in 0 until pageCount) break
                     if (index != currentPage) updateCurrentPage(index)
-                    motion.position(next)
+                    show(next)
                     if (seconds >= flight.duration || next == flight.target) break
                 }
             }
+        }
+    }
+
+    // Flings and slider jumps share the scroll mutex. A superseded job must never snap
+    // the strip back under the next gesture or clear its fractional starting position.
+    suspend fun runMotion(block: suspend () -> Unit) {
+        dragging = false
+        coast = 0.0
+        val owner = currentCoroutineContext()[Job]
+        running = owner
+        try {
+            block()
         } finally {
             if (running === owner) {
                 running = null
                 coast = 0.0
-                position = currentPage.toDouble()
-                motion.position(position)
+                show(state.currentPage.toDouble())
             }
         }
     }

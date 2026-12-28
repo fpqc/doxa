@@ -192,7 +192,8 @@ private fun ResidentSpreads(
         ResidentViewport(center, count, motion, Modifier.fillMaxSize(), reverse,
             overview = onSelect != null, gapPixels = gap, durationMillis = overviewMillis,
             background = MaterialTheme.colorScheme.surfaceContainer.toArgb()
-        ) { index ->
+        ) { slot ->
+            val index = if (onSelect == null) slot else jump.pageForSlot?.invoke(slot) ?: slot
             val drag = rememberDraggableState { motion.dragBy(it) }
             val face = if (useCurl) retainedPageModifier(index, motion) else Modifier
             Box(Modifier.fillMaxSize().then(face).draggable(
@@ -213,7 +214,7 @@ private fun ResidentSpreads(
             }
         }
         if (onSelect != null) {
-            ResidentOverviewInput(state, motion, reverse, gap, overviewMillis, onSelect)
+            ResidentOverviewInput(state, jump, motion, reverse, gap, overviewMillis, onSelect)
         }
     }
 }
@@ -222,6 +223,7 @@ private fun ResidentSpreads(
 @Composable
 private fun BoxWithConstraintsScope.ResidentOverviewInput(
     state: PagerState,
+    jump: PaginatedJump,
     motion: ResidentMotion,
     reverse: Boolean,
     gap: Float,
@@ -240,17 +242,29 @@ private fun BoxWithConstraintsScope.ResidentOverviewInput(
         ResidentOverviewDrive(state, motion, if (reverse) -1 else 1, projection.stride,
             density * 986f / 3f, OverviewSpline(maxVelocityDp = maximum.toDouble() / density))
     }
-    DisposableEffect(drive) { onDispose { drive.stop() } }
-    androidx.compose.runtime.SideEffect { drive.synchronize(state.currentPage) }
+    DisposableEffect(jump, drive) {
+        jump.overviewDrive = drive
+        onDispose {
+            jump.overviewDrive = null
+            drive.stop()
+        }
+    }
+    val center = state.currentPage
+    androidx.compose.runtime.SideEffect { drive.synchronize(center) }
     val drag = rememberDraggableState(drive::drag)
     Box(Modifier.fillMaxSize().draggable(
         drag, Orientation.Horizontal,
         onDragStopped = { velocity -> scope.launch { drive.release(velocity, duration > 0) } }
-    ).pointerInput(drive) {
+    ).pointerInput(drive, jump) {
+        var pressedPage: Int? = null
         detectTapGestures(
-            onPress = { drive.press() },
-            onTap = { point ->
-                val page = drive.pageAt(point.x, point.y, projection)
+            onPress = { point ->
+                // Cancelling a jump clears the route. Resolve the visible card first.
+                pressedPage = drive.pageAt(point.x, point.y, projection)?.let { jump.pageForSlot?.invoke(it) ?: it }
+                drive.press()
+            },
+            onTap = {
+                val page = pressedPage
                 if (page != null) select(page) else scope.launch { drive.release(0f, duration > 0) }
             }
         )

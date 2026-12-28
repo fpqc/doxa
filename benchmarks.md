@@ -1,5 +1,32 @@
 # Doxa reader benchmarks
 
+## Retained overview · Pixel 8 Pro Test · 2026-12-28
+
+Fast now defaults to retained pages. No trial flag. Renderer `5e35304`.
+Fast SHA-256 `f49085d59715030dfa80350693cc83fd63680a8620319586a4f3f3a524112a5a`.
+Queue #2942 used the 1,586-page Caesar EPUB, confirmed final pagination,
+warmed each series and checked thermal status zero after every measured batch.
+Allow 2.4 s to settle after each batch. No captures inside timed batches.
+
+| Input | Android janky frames | p99 by batch (ms) | Median PSS (MiB) |
+|---|---:|---:|---:|
+| 3 × 14 rapid slider taps | 40/819 (4.88%) | 36, 28, 29 | 238.3 |
+| 4 × 20 overview flings | 389/4505 (8.63%) | 27, 26, 26, 27 | 272.5 |
+| 3 × 10 spaced edge taps | 28/1422 (1.97%) | 20, 22, 23 | 252.6 |
+
+Repeated slider endpoints matched the warm viewport exactly. Mean absolute
+RGB difference against a direct seek was below 0.006 on a 0–255 scale.
+A swipe interrupt followed by another seek matched its direct reference.
+All spaced turns returned to the same page. Four more edge taps with 85 ms
+between input commands advanced just one page. Track this separately from
+slider targeting. Queue #2943 used a 40-chapter numbered EPUB to exercise
+short hops beyond the thumb hit area. Both directions showed intermediate
+frames and the round trip restored the initial destination.
+
+The earlier Fast swipe sample below recorded 4/5211 janky frames. The runs
+were on different builds. Investigate retained overview page changes with
+a matched control before extending the default to production.
+
 ## Page turn follow-up · Pixel 8 Pro Test · 2026-12-28
 
 ### Reverse-order control
@@ -90,7 +117,7 @@ default. A missed deadline on a settled image need not produce a visible hitch.
 
 Across both ordinary-pager Caesar held runs, UP alone recorded 16 early
 misses and DOWN+UP recorded 11. Total janky frames were 21 and 22. Keep
-DOWN+UP in Fast for testing. The predicted renderer remains opt-in. Its
+DOWN+UP in Fast for testing. The predicted renderer was opt-in for this trial. Its
 motion window had 9 misses across 60 turns versus 25 for ordinary DOWN+UP,
 but 52 versus 9 after motion. Before promotion check rapid follow-up input,
 interrupted turns, selection, zoom, RTL, spreads and overview jump animations.
