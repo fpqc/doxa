@@ -12,7 +12,7 @@ import tempfile
 import time
 
 @contextlib.contextmanager
-def server(base, forced=None, *, linking=False):
+def server(base, forced=None, *, linking=False, with_sftp=False):
     ssh = Path.home()/".doxa-2a/ssh-test"
     env = dict(os.environ, LD_LIBRARY_PATH=f"{ssh}/usr/lib/x86_64-linux-gnu:{ssh}/lib/x86_64-linux-gnu")
     for name in ["host", "client"]:
@@ -33,7 +33,8 @@ def server(base, forced=None, *, linking=False):
         managed.parent.mkdir(mode=0o700)
         managed.touch(mode=0o600, exist_ok=False)
         authorized += f" {managed}"
-        subsystem = ""
+        if not with_sftp:
+            subsystem = ""
     user = getpass.getuser()
     (base/"config").write_text(f"""Port {port}
 ListenAddress 127.0.0.1

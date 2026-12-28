@@ -1,6 +1,7 @@
 //! Server-side v4 authority. Only the SSH administrator chooses the gate's argv.
 use super::*;
 mod enroll;
+mod handoff;
 mod managed;
 use std::os::unix::fs::MetadataExt;
 
@@ -137,7 +138,7 @@ impl Grant {
             header["access"] == "gated" && bound(&header, &self.key),
             "DENIED",
         )?;
-        let expected = entry(root, &self.path, id, &self.key)?;
+        let expected = entry(root, &self.path, id, &header, &self.key)?;
         let actual = root.sub("grants")?.json(&filename(&self.key)?)?;
         ensure(actual == expected, "DENIED")?;
         // Validate only this grant's profile. Public readers need no personal directory.
@@ -175,10 +176,21 @@ fn filename(key: &V) -> Result<String> {
     Ok(format!("{}.json", v4(&key["grantId"])?))
 }
 
-fn entry(root: &Dir, path: &str, id: &str, key: &V) -> Result<V> {
+// The first gate identity remains the immutable origin of grants and
+// receipts. Only the separate current gate identity authorizes execution.
+fn authority(h: &V) -> &V {
+    h.get("authorityId").unwrap_or(&h["gateId"])
+}
+
+fn entry(root: &Dir, path: &str, id: &str, h: &V, key: &V) -> Result<V> {
     validate_key(key)?;
+    let origin = if h["access"] == "personal" {
+        json!(gate_id()?)
+    } else {
+        authority(h).clone()
+    };
     Ok(
-        json!({"libraryId":id,"root":path,"rootId":root.identity()?,"gateId":gate_id()?,
+        json!({"libraryId":id,"root":path,"rootId":root.identity()?,"gateId":origin,
         "key":key,"revoked":false}),
     )
 }
@@ -221,12 +233,22 @@ fn library_header(root: &Dir, id: &str) -> Result<V> {
         "createdAtMillis",
         "access",
     ];
-    if h["access"] == "gated" {
+    if matches!(h["access"].as_str(), Some("gated" | "fallback")) {
         keys.extend(["gateId", "rootId"]);
-        ensure(
-            h["gateId"] == gate_id()? && h["rootId"] == root.identity()?,
-            "DENIED",
-        )?;
+        sha(&h["gateId"])?;
+        ensure(h["rootId"] == root.identity()?, "DENIED")?;
+        if h.get("authorityId").is_some() || h.get("lastHandoffId").is_some() {
+            keys.extend(["authorityId", "lastHandoffId"]);
+            sha(&h["authorityId"])?;
+            v4(&h["lastHandoffId"])?;
+        }
+        if h["access"] == "fallback" {
+            keys.extend(["handoffId", "rosterDigest"]);
+            v4(&h["handoffId"])?;
+            sha(&h["rosterDigest"])?;
+        } else {
+            ensure(h["gateId"] == gate_id()?, "DENIED")?;
+        }
         root.sub("grants")?;
     } else {
         ensure(h["access"] == "personal", "DENIED")?;
@@ -244,6 +266,11 @@ fn library_header(root: &Dir, id: &str) -> Result<V> {
 fn summary(root: &Dir, h: &V, grant: Option<&V>) -> Result<V> {
     let mut v = json!({"schema":4,"protocol":"1.0","libraryId":h["libraryId"],
         "profileId":h["ownerProfileId"],"access":h["access"],"revision":root.revision()?,"rootId":root.identity()?});
+    if h["access"] == "fallback" {
+        for k in ["gateId", "handoffId", "rosterDigest"] {
+            v[k] = h[k].clone();
+        }
+    }
     if let Some(g) = grant {
         for k in ["profileId", "grantId", "role", "fingerprint"] {
             v[k] = g["key"][k].clone();
@@ -265,7 +292,7 @@ fn roster(root: &Dir, path: &str, id: &str, h: &V) -> Result<Vec<V>> {
         let row = grants.json(&name)?;
         let key = &row["key"];
         ensure(filename(key)? == name && bound(h, key), "DENIED")?;
-        let mut expected = entry(root, path, id, key)?;
+        let mut expected = entry(root, path, id, h, key)?;
         if row["revoked"] == true {
             expected["revoked"] = json!(true);
         }
@@ -409,7 +436,15 @@ pub fn admin(q: &V) -> Result<V> {
     let mut h = inspect(&root, id)?;
     if matches!(
         cmd,
-        "activate" | "grant" | "revoke" | "roster" | "enable links" | "recover" | "assign"
+        "activate"
+            | "grant"
+            | "revoke"
+            | "roster"
+            | "enable links"
+            | "recover"
+            | "assign"
+            | "withdraw"
+            | "reactivate"
     ) {
         ensure(q["expectedRootId"] == root.identity()?, "STALE")?;
     } else {
@@ -424,6 +459,7 @@ pub fn admin(q: &V) -> Result<V> {
                     "profiles"
                         | "grants"
                         | "links"
+                        | "handoffs"
                         | "catalog"
                         | "library.json"
                         | "lock"
@@ -433,7 +469,14 @@ pub fn admin(q: &V) -> Result<V> {
             "CONFLICT",
         )?;
     }
+    if h["access"] == "fallback" {
+        ensure(
+            matches!(cmd, "inspect" | "roster" | "reactivate" | "withdraw"),
+            "DENIED",
+        )?;
+    }
     match cmd {
+        "withdraw" | "reactivate" => return handoff::change(&root, path, id, &mut h, cmd, a),
         "init" => ensure(
             h["access"] == "personal"
                 && h["ownerProfileId"] == a["profileId"]
@@ -445,7 +488,7 @@ pub fn admin(q: &V) -> Result<V> {
         "roster" => return page(&root, path, id, &h, a),
         "activate" => activate(&root, path, id, &mut h, a)?,
         "grant" => {
-            let grant = entry(&root, path, id, a)?;
+            let grant = entry(&root, path, id, &h, a)?;
             ensure(
                 a["role"] == "owner"
                     && a["profileId"] == h["ownerProfileId"]
@@ -474,7 +517,7 @@ pub fn admin(q: &V) -> Result<V> {
             let file = filename(a)?;
             let mut row = grants.json(&file)?;
             let key = &row["key"];
-            let expected = entry(&root, path, id, key)?;
+            let expected = entry(&root, path, id, &h, key)?;
             ensure(
                 bound(&h, key)
                     && key["grantId"] == a["grantId"]

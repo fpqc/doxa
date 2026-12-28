@@ -303,8 +303,96 @@ def exercise_sharing(base, library, first, second, ssh, run, admin, device):
     print("v4 loopback OpenSSH without SFTP: shared books, restricted roles and profile isolation OK")
 
 
+def sftp_read(base, client, library, profile, *, denied=False):
+    # Use the OpenSSH client directly. Keep the host pin and the same identity
+    # options as the SSH transport. Use a new destination for each attempt.
+    source = base / "books/library.json"
+    target = base / f"header-{uid()}"
+    flags = client[3:]
+    assert flags[:2] == ["-T", "-p"]
+    result = sp.run(["sftp", "-F", "/dev/null", "-b", "-", "-P", *flags[2:], "127.0.0.1"],
+                    input=f"get {source} {target}\n".encode(), capture_output=True, timeout=10)
+    if denied:
+        assert result.returncode != 0 and not target.exists()
+        return
+    assert result.returncode == 0, result.stderr
+    assert target.read_bytes() == source.read_bytes()
+    data = json.loads(target.read_bytes())
+    assert data["libraryId"] == library and data["ownerProfileId"] == profile
+    return data["access"]
+
+
+def exercise_sftp_access(base, library, first, second, ssh, run, admin, device):
+    """Full-access and restricted keys authenticate against the same SFTP-capable sshd."""
+    root = base / "books"
+    gate = base / ".local/lib/doxa-remote/gate"
+    admin("enable links", profileId=first["profileId"], exclusive=True)
+    grants = {"first": first}
+    for name, role in (("second", "guest"), ("friend", "friend"), ("manager", "manager"),
+                       ("lost", "friend")):
+        grant = dict(second if name == "second" else device(name), role=role, profileId=uid())
+        blob = (base / f"{name}.pub").read_text().split()[1]
+        approved = admin("assign", **grant, publicKey=blob, label=role,
+                         confirmed=True, createProfile=True)
+        assert approved["active"] and grant.items() <= approved.items()
+        grants[name] = grant
+
+    stat = packet("stat", library)
+    caps = packet("capabilities", library)
+    with contextlib.ExitStack() as stack:
+        sessions = {name: stack.enter_context(master(ssh(name), base / f"mux-{name}"))
+                    for name in grants}
+        assert sftp_read(base, ssh("client"), library, first["profileId"]) == "gated"
+        for name, session in sessions.items():
+            identity = reply(run(session, caps))
+            assert identity["active"] and grants[name].items() <= identity.items()
+            sftp_read(base, ssh(name), library, first["profileId"], denied=True)
+
+        lost = grants["lost"]
+        assert not admin("revoke", grantId=lost["grantId"], fingerprint=lost["fingerprint"])["active"]
+        reply(run(sessions["lost"], stat), False)
+        assert run(ssh("lost"), stat).returncode == 255
+        approval = dict(profileId=first["profileId"], expectedRevision=0,
+                        handoffId=uid(), exclusive=True, confirmed=True,
+                        rosterDigest=admin("roster")["rosterDigest"])
+        assert admin("withdraw", **approval)["access"] == "fallback"
+        for session in sessions.values():
+            reply(run(session, stat), False)
+
+        # Keep existing authenticated sessions open through a simulated uninstall.
+        # Retain the old executable outside the installation tree for this test.
+        saved = base / "withdrawn"
+        gate.rename(saved)
+        assert sftp_read(base, ssh("client"), library, first["profileId"]) == "fallback"
+        for session in sessions.values():
+            missing = run(session, stat)
+            assert missing.returncode not in (0, 255) and not missing.stdout
+            denied = run(session, struct.pack(">IBI", 5, 1, 3), "sftp", subsystem=True)
+            assert denied.returncode not in (0, 255) and not denied.stdout
+
+        shutil.copyfile(saved, gate)
+        gate.chmod(0o700)
+        for session in sessions.values():
+            reply(run(session, stat), False)
+        assert sftp_read(base, ssh("client"), library, first["profileId"]) == "fallback"
+
+        # The administrator must explicitly approve resuming the verified roster.
+        assert admin("reactivate", **approval)["access"] == "gated"
+        for name, key in grants.items():
+            if name == "lost":
+                reply(run(sessions[name], stat), False)
+                assert run(ssh(name), stat).returncode == 255
+                continue
+            identity = reply(run(ssh(name), caps))
+            assert identity["active"] and key.items() <= identity.items()
+            sftp_read(base, ssh(name), library, first["profileId"], denied=True)
+        assert sftp_read(base, ssh("client"), library, first["profileId"]) == "gated"
+    print("v4 loopback OpenSSH with SFTP: role restrictions, withdrawal and explicit reactivation OK")
+
+
 def exercise(base, binary, *, scenario=None):
     linking = scenario is not None
+    with_sftp = scenario is exercise_sftp_access
     assert str(base).isascii() and all(c.isalnum() or c in "/._-" for c in str(base))
     gate = base / ".local/lib/doxa-remote/gate"
     gate.parent.mkdir(parents=True)
@@ -316,7 +404,8 @@ def exercise(base, binary, *, scenario=None):
 
     def admin(command, *, success=True, **args):
         fields = {"root": str(root)}
-        if command in ("grant", "activate", "revoke", "roster", "enable links", "recover", "assign"):
+        if command in ("grant", "activate", "revoke", "roster", "enable links", "recover", "assign",
+                       "withdraw", "reactivate"):
             fields["expectedRootId"] = f"{root.stat().st_dev}-{root.stat().st_ino}"
         request = packet(command, library, args, **fields)
         if linking:
@@ -335,7 +424,8 @@ def exercise(base, binary, *, scenario=None):
         return f'restrict,command="{line}" {public} doxa-device-{grant["grantId"]}\n'
 
     first, second = device("first"), device("second")
-    with server(base, forced=None if linking else "internal-sftp", linking=linking) as config:
+    with server(base, forced=None if linking else "internal-sftp",
+                linking=linking, with_sftp=with_sftp) as config:
         authorized = base / "authorized"
         unrelated = authorized.read_text()
         known = base / "known"
@@ -353,20 +443,6 @@ def exercise(base, binary, *, scenario=None):
             return sp.run(client + opts + ["127.0.0.1", command],
                           input=request, capture_output=True, timeout=10)
 
-        def unrestricted_read(name):
-            # The administrative fixture key still has direct access. A grant
-            # revocation cannot fence an unrelated unrestricted SSH identity.
-            target = base / name
-            flags = ssh("client")[3:]
-            assert flags[:2] == ["-T", "-p"]
-            result = sp.run(["sftp", "-F", "/dev/null", "-b", "-", "-P", *flags[2:], "127.0.0.1"],
-                            input=f"get {root}/library.json {target}\n".encode(),
-                            capture_output=True, timeout=10)
-            assert result.returncode == 0, result.stderr
-            data = json.loads(target.read_bytes())
-            assert data["libraryId"] == library and data["ownerProfileId"] == profile
-            return data["access"]
-
         one, two = ssh("first"), ssh("second")
         if linking:
             # Prove that pin mismatch prevents even bootstrap of this server.
@@ -377,10 +453,11 @@ def exercise(base, binary, *, scenario=None):
             request = packet("init", library, dict(profileId=profile), root=str(root))
             assert run(client, request, f"{gate} --admin").returncode == 255
             assert not (root / "library.json").exists()
-            assert run(ssh("client"), b"", "sftp", subsystem=True).returncode != 0
+            if not with_sftp:
+                assert run(ssh("client"), b"", "sftp", subsystem=True).returncode != 0
         assert admin("init", profileId=profile)["revision"] == 0
         if not linking:
-            assert unrestricted_read("before") == "personal"
+            assert sftp_read(base, ssh("client"), library, profile) == "personal"
         stat = packet("stat", library)
         caps = packet("capabilities", library)
         authorized.write_text(unrelated + entry("first", first))
@@ -400,7 +477,7 @@ def exercise(base, binary, *, scenario=None):
         both = unrelated + entry("first", first) + entry("second", second)
         authorized.write_text(both)
         assert reply(run(two, stat))["revision"] == 0
-        assert unrestricted_read("after") == "gated"
+        assert sftp_read(base, ssh("client"), library, profile) == "gated"
 
         # Each new SSH authentication uses a single exact forced command.
         for mismatch in (dict(profileId=uid()), dict(grantId=uid()), dict(role="manager"),
@@ -454,3 +531,5 @@ if __name__ == "__main__":
         exercise(Path(tmp), Path(sys.argv[1]).resolve(strict=True), scenario=exercise_links)
     with tempfile.TemporaryDirectory(dir=Path.home(), prefix="doxa-share-") as tmp:
         exercise(Path(tmp), Path(sys.argv[1]).resolve(strict=True), scenario=exercise_sharing)
+    with tempfile.TemporaryDirectory(dir=Path.home(), prefix="doxa-sftp-") as tmp:
+        exercise(Path(tmp), Path(sys.argv[1]).resolve(strict=True), scenario=exercise_sftp_access)

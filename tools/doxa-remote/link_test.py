@@ -54,10 +54,10 @@ class Fixture:
 
     def admin(self, command, **args):
         stat = self.root.stat()
-        extra = {} if command == "init" else {"expectedRootId": f"{stat.st_dev}-{stat.st_ino}"}
+        extra = {} if command in ("init", "inspect") else {"expectedRootId": f"{stat.st_dev}-{stat.st_ino}"}
         return call(self.gate, self.root, None, command, args, **extra)
 
-    def invoke(self, flags, data, *, deny=False, stop=None):
+    def invoke(self, flags, data, *, deny=False, stop=None, trace=("link-", "assign-")):
         env = dict(os.environ, DOXA_TRACE="1")
         if flags != ["--admin"]:
             env["SSH_ORIGINAL_COMMAND"] = "false"
@@ -89,7 +89,7 @@ class Fixture:
             assert p.returncode == 1 and "result" not in reply
             return
         self.trace = {name: int(i) for i, name in (line.split() for line in p.stderr.decode().splitlines())
-                      if name.startswith(("link-", "assign-"))}
+                      if name.startswith(trace)}
         return reply["result"]
 
     def status(self):

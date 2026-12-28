@@ -262,6 +262,14 @@ impl Dir {
         }
         Ok(d)
     }
+    // Shared on the library directory across incoming streams. Withdrawal
+    // takes the exclusive counterpart while holding the publication lock.
+    pub fn writer_lease(&self) -> Result<()> {
+        if unsafe { libc::flock(self.fd(), libc::LOCK_SH | libc::LOCK_NB) } != 0 {
+            return Err(Fault("BUSY"));
+        }
+        Ok(())
+    }
     pub fn lock_operation(&self) -> Result<()> {
         // The operation directory outlives staging and is never renamed.
         if unsafe { libc::flock(self.fd(), libc::LOCK_EX | libc::LOCK_NB) } != 0 {

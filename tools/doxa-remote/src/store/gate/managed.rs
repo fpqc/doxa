@@ -130,7 +130,7 @@ impl Managed {
         )
     }
 
-    fn body(&self) -> Result<String> {
+    pub(super) fn body(&self) -> Result<String> {
         self.unchanged()?;
         let previous = self.previous.borrow();
         let (header, body) = previous.bytes.split_once('\n').ok_or(Fault("DENIED"))?;

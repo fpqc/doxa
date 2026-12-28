@@ -747,6 +747,9 @@ pub fn run(
                 ],
             )?;
             let root = Dir::root(g.path())?;
+            if cmd == "replace" {
+                root.writer_lease()?;
+            }
             return profile::run(&root, uuid(&q["libraryId"])?, g, a, r, cmd == "replace");
         }
         let writer = g.shared_writer();
@@ -844,6 +847,7 @@ pub fn run(
             return Ok((caps, None));
         }
         if cmd == "stage" {
+            root.writer_lease()?;
             ensure(root.revision()? % 2 == 0, "BUSY")?;
         }
         if !op.is_empty() {

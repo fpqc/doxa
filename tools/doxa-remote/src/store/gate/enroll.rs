@@ -52,7 +52,7 @@ fn check_binding(r: &V, h: &V, path: &str, name: &str) -> Result<()> {
             && r["libraryId"] == h["libraryId"]
             && r["rootId"] == h["rootId"]
             && r["root"] == path
-            && r["gateId"] == h["gateId"]
+            && &r["gateId"] == authority(h)
             && name == format!("{}.json", v4(&r["invitationId"])?),
         "CONFLICT",
     )?;
@@ -218,7 +218,7 @@ impl<'a> Links<'a> {
     fn create(&self, mut r: V) -> Result<V> {
         r["libraryId"] = json!(self.id);
         r["root"] = json!(self.path);
-        r["gateId"] = self.h["gateId"].clone();
+        r["gateId"] = authority(self.h).clone();
         r["rootId"] = self.h["rootId"].clone();
         r["profileId"] = if r["issuer"] == "admin" {
             r["candidate"]["key"]["profileId"].clone()
@@ -320,7 +320,7 @@ impl<'a> Links<'a> {
     // Only the final roster publication gives that line any library access.
     fn publish(&self, r: &mut V) -> Result<V> {
         let k = r["candidate"]["key"].clone();
-        let row = entry(self.root, self.path, self.id, &k)?;
+        let row = entry(self.root, self.path, self.id, self.h, &k)?;
         let blob = string(&r["candidate"]["publicKey"])?.to_owned();
         if active(&self.grants, &k) {
             ensure(
@@ -561,4 +561,37 @@ pub(super) fn revoked(root: &Dir, path: &str, id: &str, h: &V, k: &V) -> Result<
         }
     }
     Ok(())
+}
+
+// Read-only handoff preflight. Do not change an invitation or credential
+// as a side effect of verifying the handoff.
+pub(super) fn history(root: &Dir, path: &str, id: &str, h: &V) -> Result<V> {
+    if !root.exists("links")? {
+        return Ok(json!(digest(b"null")));
+    }
+    let keys = managed::open(root, path, id, false)?;
+    let links = root.sub("links")?;
+    let mut receipts = std::collections::BTreeMap::new();
+    for name in links.entries()? {
+        let name = name?;
+        ensure(!name.starts_with(".pending-"), "INDETERMINATE")?;
+        let r = links.json(&name)?;
+        check_binding(&r, h, path, &name)?;
+        ensure(!in_progress(&r), "BUSY")?;
+        if r["state"] == "confirmed" {
+            let k = &r["candidate"]["key"];
+            let row = root.sub("grants")?.json(&filename(k)?)?;
+            ensure(
+                row["key"] == *k
+                    && keys.contains(k, string(&r["candidate"]["publicKey"])?, false)?
+                        == (row["revoked"] == false),
+                "CONFLICT",
+            )?;
+        }
+        receipts.insert(name, digest(&canonical(&r)));
+    }
+    Ok(json!(digest(&canonical(&json!([
+        receipts,
+        digest(keys.body()?.as_bytes())
+    ])))))
 }

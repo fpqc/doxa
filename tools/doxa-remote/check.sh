@@ -38,6 +38,7 @@ echo "Schema 4 roles, grants and OpenSSH revocation"
 python3 -u gate_test.py "$binary"
 DOXA_MATRIX=1 python3 -u gate_delete_test.py "$binary"
 python3 -u role_test.py "$binary"
+python3 -u handoff_test.py "$binary"
 python3 -u link_test.py "$binary"
 python3 -u gate_ssh.py "$binary"
 if [[ $total == 6 ]]; then
