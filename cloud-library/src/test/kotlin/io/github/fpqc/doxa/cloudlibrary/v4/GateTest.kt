@@ -108,6 +108,48 @@ class GateTest {
         }
     }
 
+    /** More than the 128-entry frame limit, with a single command for the whole inventory. */
+    @Test fun gatedInventoryStreamsAndFencesEveryFrame() = with(GateFixture(temp, binding)) {
+        install()
+        val admin = GateAdmin(hostFor(null), endpoint)
+        val identity = OwnerIdentity(endpoint, id())
+        val status = admin.initialize(identity)
+        val device = GateGrant(identity, status.rootId, data)
+        admin.grant(device)
+        admin.activate(status, device, exclusive = true)
+        val expected = (1..160).associate { i ->
+            val body = "Book $i".encodeToByteArray()
+            val key = BookGeneration(endpoint.libraryId, body.sha(), Uuid.generateV7().toString())
+            val record = EntryRecord.create(key, body.size.toLong(), "$i.epub", "EPUB", buildJsonObject {}, 1)
+            val dir = folder.resolve("objects/${key.bookHash}.${key.generationId}")
+            check(dir.mkdir())
+            dir.resolve("content").writeBytes(body)
+            dir.resolve("record.json").writeBytes(record.encoded())
+            key.bookHash to record
+        }
+        val real = hostFor(device)
+        var commands = 0
+        var truncate = false
+        val host = object : Host by real {
+            override fun <T> execute(command: String, request: InputStream, consume: (InputStream) -> T): T {
+                commands++
+                return real.execute(command, request) { input ->
+                    if (!truncate) consume(input) else consume(input.readBytes().let { it.inputStream(0, it.size - 1) })
+                }
+            }
+        }
+        GateProvider.open(host, device).use { client ->
+            commands = 0
+            assertEquals(expected, client.scanShared().books)
+            assertEquals(3, commands) // stat, stream, stat
+            var rows = 0
+            assertThrows(IllegalArgumentException::class.java) { client.streamScan(2) { rows++ } }
+            truncate = true
+            assertThrows(IOException::class.java) { client.streamScan(0) { rows++ } }
+            assertEquals(0, rows)
+        }
+    }
+
     /** Process fixture uses the same local directory for SFTP bootstrap and helper commands. */
     @Test fun activatePersonalFixtureThenPublishAndRevoke() = with(GateFixture(temp, binding)) {
         val book = "Original bytes".toByteArray()

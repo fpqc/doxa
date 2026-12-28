@@ -43,8 +43,12 @@ internal abstract class BoundProvider(
         if(command.writes||command==Command.STATUS) require(operation!=null&&uuidName.matches(operation))
         else require(operation==null)
         require((command==Command.STAGE)==(input!=null)&&(command==Command.READ)==(output!=null))
+        return withConnection { exchange(command,args,operation,input,output) }
+    }
+    protected fun <T> withConnection(work: () -> T): T {
+        if (closed || !host.connected) throw CloudConnectionLost()
         return try {
-            exchange(command,args,operation,input,output)
+            work()
         } catch (e: java.util.concurrent.CancellationException) {
             throw e
         } catch (e: Exception) {
@@ -57,31 +61,40 @@ internal abstract class BoundProvider(
     }
     @Synchronized override fun close(){closed=true;host.close()}
 }
+
+/** One helper invocation, with the same bounds and token checks on both launchers. */
+internal interface StreamingInventory {
+    fun streamScan(rev: Long, accept: (JsonObject) -> Unit)
+}
+
+internal fun Shell.scanRecords(binding: Binding, rev: Long, accept: (JsonObject) -> Unit) {
+    var last=""
+    var count=0
+    var bytes=0L
+    val rows=ArrayList<JsonObject>()
+    call("scan",buildJsonObject { put("records",true);put("stream",true) },binding,page={ page ->
+        require(page.long("revision")==rev)
+        val entries=page.getValue("entries").jsonArray
+        count+=entries.size
+        bytes+=page.canonical().size
+        require(entries.size<=128 && count<=100000 && bytes<=64L*1024*1024)
+        val end=page["cursor"]==JsonNull
+        require(page["final"]==JsonPrimitive(end))
+        if (!end) {
+            val cursor=page.text("cursor")
+            require(entries.isNotEmpty() && cursor.length<=1024 && cursor>last)
+            last=cursor
+        }
+        entries.forEach { rows.add(it.jsonObject) }
+    })
+    // Only inspect covers and missing records after the shared scan lock is released.
+    rows.forEach(accept)
+}
+
 internal class ShellProvider(host:Host,state:ConnectionState,private val shell:Shell,readOnly:Boolean)
-    :BoundProvider(host,state,readOnly){
-    @Synchronized fun streamScan(rev:Long,accept:(JsonObject)->Unit) {
-        check(!closed)
-        var last=""
-        var count=0
-        var bytes=0L
-        val rows=ArrayList<JsonObject>()
-        shell.call("scan",buildJsonObject { put("records",true);put("stream",true) },binding,page={ page ->
-            require(page.long("revision")==rev)
-            val entries=page.getValue("entries").jsonArray
-            count+=entries.size
-            bytes+=page.canonical().size
-            require(entries.size<=128 && count<=100000 && bytes<=64L*1024*1024)
-            val end=page["cursor"]==JsonNull
-            require(page["final"]==JsonPrimitive(end))
-            if (!end) {
-                val cursor=page.text("cursor")
-                require(entries.isNotEmpty() && cursor.length<=1024 && cursor>last)
-                last=cursor
-            }
-            entries.forEach { rows.add(it.jsonObject) }
-        })
-        // Only inspect covers and missing records after the shared scan lock is released.
-        rows.forEach(accept)
+    :BoundProvider(host,state,readOnly), StreamingInventory {
+    @Synchronized override fun streamScan(rev: Long, accept: (JsonObject) -> Unit) {
+        withConnection { shell.scanRecords(binding, rev, accept) }
     }
     fun bindIdentity(identity: String) { state = state.copy(rootId = identity) }
     override fun initialize(){

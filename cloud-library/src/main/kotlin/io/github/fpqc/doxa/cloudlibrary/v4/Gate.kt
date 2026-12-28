@@ -285,13 +285,18 @@ internal class GateAdmin(private val host: Host, private val binding: Binding) :
 /** Shared writes and private profile writes are separate capabilities on the same restricted key. */
 internal class GateProvider private constructor(
     host: Host, state: ConnectionState, private val shell: Shell, grant: GateGrant
-) : BoundProvider(host, state, readOnly = !grant.access.managesLibrary), ProfileStore {
+) : BoundProvider(host, state, readOnly = !grant.access.managesLibrary), ProfileStore, StreamingInventory {
     override val access = grant.access
     val links get() = OwnerLinks(access) { command, args ->
         synchronized(this) {
             if (closed || !host.connected) throw CloudConnectionLost()
             shell.call(command, args, binding)
         }
+    }
+
+    // Only the fixed record scan can request a stream. Keep arbitrary args out of exchange().
+    @Synchronized override fun streamScan(rev: Long, accept: (JsonObject) -> Unit) {
+        withConnection { shell.scanRecords(binding, rev, accept) }
     }
 
     override fun scanShared() = inventory()
