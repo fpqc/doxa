@@ -225,11 +225,7 @@ class BookPaginator(
     internal val chapterPageCounts = ConcurrentHashMap<Int, Int>()
     val chapterStartPageIndices = ConcurrentHashMap<Int, Int>()
 
-    private val pageCache = object : LruCache<Int, List<Page>>(12) {
-        override fun entryRemoved(evicted: Boolean, key: Int, oldValue: List<Page>, newValue: List<Page>?) {
-            Timber.d("Chapter $key pages removed from cache. Evicted: $evicted")
-        }
-    }
+    private val pageCache = MeasuredChapterCache(Runtime.getRuntime().maxMemory())
 
     private val blockCache = object : LruCache<Int, List<ContentBlock>>(15) {
         override fun entryRemoved(evicted: Boolean, key: Int, oldValue: List<ContentBlock>, newValue: List<ContentBlock>?) {
