@@ -1,5 +1,6 @@
 <?xml version="1.0" encoding="utf-8"?>
-<!-- SharedSettingsHub builds these names at runtime. AndroidSharedStrings resolves
-     them with getIdentifier, which the release resource shrinker cannot trace. -->
+<!-- AndroidSharedStrings and SharedText resolve resource names supplied by shared
+     UI and models at runtime. R8 cannot trace those lookups from getIdentifier.
+     Keep the text catalogs, including plurals, while shrinking other resources. -->
 <resources xmlns:tools="http://schemas.android.com/tools"
-    tools:keep="@string/settings_hub_*" />
+    tools:keep="@string/*,@plurals/*" />
