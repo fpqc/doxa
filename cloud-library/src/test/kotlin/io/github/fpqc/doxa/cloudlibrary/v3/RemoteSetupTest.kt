@@ -279,6 +279,78 @@ class RemoteSetupTest {
         assertEquals(revision,client.cleanRevision())
     }
 
+    @Test fun fullSftpScanChecksOneBindingAtBothEndsRegardlessOfPageCount() {
+        val disk = Fixture()
+        val expected = List(257) { i ->
+            val content = "book-$i".encodeToByteArray()
+            val key = BookGeneration(binding.libraryId, content.sha(), kotlin.uuid.Uuid.generateV7().toString())
+            val dir = "/books/objects/${key.bookHash}.${key.generationId}"
+            val record = EntryRecord.create(key, content.size.toLong(), "$i.epub", "EPUB", buildJsonObject {}, 1)
+            disk.mkdir(dir)
+            disk.put("$dir/content", content.inputStream())
+            disk.put("$dir/record.json", record.encoded().inputStream())
+            record
+        }.associateBy { it.scope.bookHash }.toSortedMap()
+        var headers = 0
+        var listings = 0
+        val host = object : Host by disk {
+            override fun get(path: String): InputStream {
+                if (path == "/books/library.json") headers++
+                return disk.get(path)
+            }
+            override fun list(path: String): List<String> {
+                if (path == "/books/objects") listings++
+                return disk.list(path)
+            }
+        }
+        val client = SftpProvider(host, ConnectionState(binding, Mode.SFTP, sftpWarningAccepted = true))
+        val result = client.inventory()
+        assertEquals(expected, result.books)
+        assertEquals(expected.keys.toList(), result.books.keys.toList())
+        assertEquals(1, listings)
+        assertEquals(2, headers)
+
+        // Explicit page clients still require an unchanged revision for the exact next cursor.
+        val first = client.request(Command.SCAN, buildJsonObject { put("records", true) })
+        assertEquals(128, first.getValue("entries").jsonArray.size)
+        val next = buildJsonObject {
+            put("records", true)
+            put("cursor", first.text("cursor"))
+            put("revision", first.long("revision"))
+        }
+        disk.put("/books/revision", ByteArray(2).inputStream())
+        assertThrows(IllegalArgumentException::class.java) { client.request(Command.SCAN, next) }
+    }
+
+    @Test fun changedStoreOrTokenDiscardsAllSftpRowsBeforeDelivery() {
+        val disk = Fixture()
+        disk.mkdir("/books/staging/unexpected")
+        var change: () -> Unit = {}
+        val host = object : Host by disk {
+            override fun list(path: String) = disk.list(path).also {
+                if (path == "/books/staging") change()
+            }
+        }
+        val client = SftpProvider(host, ConnectionState(binding, Mode.SFTP, sftpWarningAccepted = true))
+        var rows = 0
+        fun revision(n: Int) = disk.put("/books/revision", ByteArray(n).inputStream())
+        for (next in listOf(0, 3, 4)) {
+            revision(2)
+            change = { revision(next) }
+            assertThrows(IllegalStateException::class.java) { client.streamScan(2) { rows++ } }
+        }
+        revision(2)
+        val original = disk.get("/books/library.json").use { it.readBytes() }
+        val replacement = JsonObject(decode(original) + ("libraryId" to JsonPrimitive(id()))).canonical()
+        change = { disk.put("/books/library.json", replacement.inputStream()) }
+        assertThrows(IllegalStateException::class.java) { client.streamScan(2) { rows++ } }
+        assertEquals(0, rows)
+        disk.put("/books/library.json", original.inputStream())
+        change = {}
+        client.streamScan(2) { rows++ }
+        assertEquals(1, rows)
+    }
+
     @Test fun boundedCatalogSurvivesFailedReplacementAndModeSwitch() {
         val fixture=Fixture()
         var replace=false

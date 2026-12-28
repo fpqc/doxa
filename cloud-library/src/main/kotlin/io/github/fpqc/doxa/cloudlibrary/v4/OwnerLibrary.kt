@@ -99,10 +99,21 @@ internal class OwnerLibrary private constructor(
     @Synchronized fun inventory() = shared.inventory()
 
     @Synchronized fun publish(record: EntryRecord, operation: String, cover: ByteArray?,
-                              input: () -> InputStream, allowLargeSftp: Boolean = false, beforeCommit: (JsonObject) -> Unit) =
+                              input: () -> InputStream, allowLargeSftp: Boolean = false,
+                              updateCatalog: Boolean = true, beforeCommit: (JsonObject) -> Unit) =
         if (host is FallbackHost) host.publication(operation, resume = false) {
             shared.publish(record, operation, cover, input, allowLargeSftp = allowLargeSftp, beforeCommit = beforeCommit)
-        } else shared.publish(record, operation, cover, input, allowLargeSftp = allowLargeSftp, beforeCommit = beforeCommit)
+        } else {
+            var staged = false
+            val confirmed = shared.publish(record, operation, cover, input, allowLargeSftp = allowLargeSftp) {
+                staged = true
+                beforeCommit(it)
+            }
+            if (staged && updateCatalog) shared.publishRecords(confirmed)
+            confirmed
+        }
+
+    @Synchronized internal fun publishRecords(snapshot: Inventory) = shared.publishRecords(snapshot)
 
     @Synchronized fun verify(record: EntryRecord, destination: OutputStream) =
         shared.verify(record, destination)

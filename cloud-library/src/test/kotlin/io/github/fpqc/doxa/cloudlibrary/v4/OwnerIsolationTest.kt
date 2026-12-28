@@ -97,6 +97,72 @@ class OwnerIsolationTest {
         }
     }
 
+    @Test fun recordSnapshotExcludesPrivateDataAndNeverAuthorizesPublication() {
+        val disk = Disk()
+        val content = "test".encodeToByteArray()
+        val key = BookGeneration(endpoint.libraryId, content.sha(), kotlin.uuid.Uuid.generateV7().toString())
+        val entry = EntryRecord.create(key, content.size.toLong(), "book.epub", "EPUB", buildJsonObject {}, 1)
+        val slot = disk.local("/lib/catalog/current")
+        val identity = disk.open().use { owner ->
+            owner.publish(entry, id(), null, { content.inputStream() }) {}
+            val current = CatalogCodec.readRecords(slot.readBytes(), endpoint.libraryId, 2L)
+            assertEquals(entry, current.books.getValue(key.bookHash))
+            assertThrows(IllegalArgumentException::class.java) { CatalogCodec.read(slot.readBytes(), endpoint.libraryId) }
+            val privateView = current.copy(projected = true, withoutSidecars = emptySet(),
+                views = mapOf(key.bookHash to CatalogView(buildJsonObject { put("title", "private") }, true)))
+            val stripped = CatalogCodec.encodeRecords(privateView)
+            assertFalse(stripped.decodeToString().contains("private"))
+            assertFalse(stripped.decodeToString().contains("hidden"))
+            assertEquals(Publication.LOCAL_ONLY, owner.publishRecords(current.copy(problems = mapOf("x" to "damage"))))
+            owner.identity
+        }
+        val valid = slot.readBytes()
+        val records = CatalogCodec.readRecords(valid, endpoint.libraryId)
+        fun fresh(expectScan: Boolean, rebuild: Boolean = false) {
+            disk.open(false, identity).use { owner ->
+                disk.trace.clear()
+                val view = ProfileSync(owner.access) {}.catalog(owner, rebuild)
+                assertEquals(entry, view.books.getValue(key.bookHash))
+                assertEquals(expectScan, disk.trace.any { it.endsWith("/record.json") })
+                assertTrue("/lib/sidecars" in disk.trace)
+            }
+        }
+        fresh(false)
+        slot.writeBytes(CatalogCodec.encode(records.copy(projected = true)))
+        fresh(true)
+        slot.writeBytes(CatalogCodec.encodeRecords(records.copy(revision = 0)))
+        fresh(true)
+        slot.writeBytes(valid.copyOf(100))
+        fresh(true)
+        assertEquals(100L, slot.length())
+        fresh(true, rebuild = true)
+        fresh(false)
+        disk.open(false, identity).use { owner ->
+            disk.local("/lib/objects/${key.bookHash}.${key.generationId}/record.json").writeText("{")
+            assertTrue(owner.inventory().problems.isNotEmpty())
+            assertThrows(Exception::class.java) { owner.publish(entry, id(), null, { error("no stage") }) {} }
+        }
+    }
+
+    @Test fun cacheWriteFailureAfterCommitNeverTurnsIntoUploadFailure() {
+        val disk = Disk()
+        val body = "original".encodeToByteArray()
+        val book = BookGeneration(endpoint.libraryId, body.sha(), kotlin.uuid.Uuid.generateV7().toString())
+        val entry = EntryRecord.create(book, body.size.toLong(), "book.epub", "EPUB", buildJsonObject {}, 1)
+        val identity = disk.open().use { owner ->
+            val slot = disk.local("/lib/catalog/current")
+            check(slot.mkdirs()) // A directory where a regular cache file belongs.
+            val confirmed = owner.publish(entry, id(), null, { body.inputStream() }) {}
+            assertEquals(entry, confirmed.books[book.bookHash])
+            assertTrue(slot.isDirectory)
+            owner.identity
+        }
+        disk.open(false, identity).use { owner ->
+            assertEquals(entry, ProfileSync(owner.access) {}.catalog(owner).books[book.bookHash])
+            assertEquals(entry, owner.inventory().books[book.bookHash])
+        }
+    }
+
     @Test fun refreshReusesOnlyCleanSessionRecordsAndStillChecksMetadata() {
         val disk = Disk()
         val identity = disk.open().use { owner ->

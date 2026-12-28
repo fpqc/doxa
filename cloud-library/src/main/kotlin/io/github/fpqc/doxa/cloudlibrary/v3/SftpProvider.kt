@@ -1,6 +1,7 @@
 package io.github.fpqc.doxa.cloudlibrary.v3
 
 import io.github.fpqc.doxa.cloudlibrary.v4.OwnerIdentity
+import io.github.fpqc.doxa.cloudlibrary.v4.profileBytes
 import io.github.fpqc.doxa.cloudlibrary.v4.OwnerFallback
 import io.github.fpqc.doxa.cloudlibrary.v4.FallbackHost
 import io.github.fpqc.doxa.cloudlibrary.v4.FallbackPublication
@@ -13,7 +14,7 @@ import java.util.UUID
 internal class SftpProvider(
     host: Host, state: ConnectionState, private val owner: OwnerIdentity? = null,
     private val fallback: OwnerFallback? = null
-) : BoundProvider(host, state, false) {
+) : BoundProvider(host, state, false), StreamingInventory {
     init {
         require(owner == null || owner.binding == binding && state.mode == Mode.SFTP)
         require(fallback == null || host is FallbackHost && fallback.plan.owner == owner)
@@ -347,11 +348,59 @@ internal class SftpProvider(
     // Private to this open owner session. Never import a v3 or caller-provided projection.
     private var bundlesForRefresh: Inventory? = null
 
+    // A restricted gate or a withdrawn gate must not consume or publish personal-mode slots.
+    private fun savedRecords(rev: Long): Inventory? {
+        if (fallback != null) return null
+        for (slot in catalogSlots) {
+            try {
+                if (host.stat("$root/catalog")?.directory != true) return null
+                val bytes = host.profileBytes("$root/catalog/$slot", CATALOG_LIMIT) ?: continue
+                return CatalogCodec.readRecords(bytes, binding.libraryId, rev)
+            } catch (e: java.util.concurrent.CancellationException) {
+                throw e
+            } catch (_: Exception) {
+                // Optional snapshot. Try the alternate, then authoritative discovery.
+            }
+        }
+        return null
+    }
+
+    /** Invoked only with a freshly confirmed publication or a complete explicit rebuild. */
+    @Synchronized internal fun publishRecords(snapshot: Inventory): Publication {
+        check(personal)
+        if (fallback != null || !state.sftpWarningAccepted || snapshot.library != binding.libraryId ||
+            snapshot.problems.isNotEmpty() || snapshot.recoverable.isNotEmpty())
+            return Publication.LOCAL_ONLY
+        var committing = false
+        return try {
+            val bytes = CatalogCodec.encodeRecords(snapshot)
+            val op = UUID.randomUUID().toString()
+            val rev = snapshot.revision
+            val args = buildJsonObject {
+                put("length", bytes.size); put("sha256", bytes.sha()); put("expectedRevision", rev)
+            }
+            withConnection {
+                recheckWriter(rev)
+                catalog(Command.STAGE, args, op, rev, bytes.inputStream(), null)
+                recheckWriter(rev)
+                committing = true
+                catalog(Command.COMMIT, args, op, rev, null, null)
+                recheckWriter(rev)
+                Publication.PUBLISHED
+            }
+        } catch (e: java.util.concurrent.CancellationException) {
+            throw e
+        } catch (_: Exception) {
+            if (committing) Publication.UNCONFIRMED else Publication.LOCAL_ONLY
+        }
+    }
+
     @Synchronized internal fun ownerRecords(rebuild: Boolean): Inventory {
         check(personal)
-        val prior = bundlesForRefresh
-        if (!rebuild && prior != null) {
+        if (!rebuild) {
             val rev = cleanRevision() // Also validates the current owner and any fallback interval.
+            val prior = bundlesForRefresh ?: withConnection { savedRecords(rev) }
+            if (prior == null) return scanOwnerRecords()
             if (rev < prior.revision) throw SetupFailure("Library revision decreased. Review the remote store.")
             if (rev == prior.revision) {
                 // Metadata replacements do not change the bundle revision. Discover new files
@@ -370,9 +419,28 @@ internal class SftpProvider(
                 }
             }
         }
+        return scanOwnerRecords()
+    }
+
+    private fun scanOwnerRecords(): Inventory {
         bundlesForRefresh = null
         return inventory().also {
             if (it.problems.isEmpty() && it.recoverable.isEmpty()) bundlesForRefresh = it
+        }
+    }
+
+    // A full SFTP discovery has already read the entire bounded, sorted inventory.
+    // Fence the scan once on each side before exposing rows. Explicit cursor requests
+    // still use exchange() and validate the store and token for each remote call.
+    @Synchronized override fun streamScan(rev: Long, accept: (JsonObject) -> Unit) {
+        withConnection {
+            remainder = null
+            checkStore()
+            check(rev >= 0 && rev % 2 == 0L && revision() == rev)
+            val rows = collectInventory(records = true, cursor = "")
+            checkStore()
+            check(revision() == rev)
+            while (rows.isNotEmpty()) accept(rows.pollFirstEntry().value)
         }
     }
 
@@ -380,16 +448,29 @@ internal class SftpProvider(
         val cursor = if ("cursor" in args) args.text("cursor").also { require(args.long("revision") == rev) } else ""
         val continuation = remainder?.takeIf { cursor.isNotEmpty() && it.first == rev && it.second == cursor && args["records"]==JsonPrimitive(true) }
         remainder = null
-        val page = continuation?.third ?: java.util.TreeMap<String, JsonObject>()
+        val page = continuation?.third ?: collectInventory(args["records"] == JsonPrimitive(true), cursor)
+        val entries = List(minOf(128,page.size)) { page.pollFirstEntry() }
+        val more = page.isNotEmpty()
+        if (more && args["records"]==JsonPrimitive(true)) remainder = Triple(rev,entries.last().key,page)
+        return buildJsonObject {
+            put("entries", JsonArray(entries.map { it.value }))
+            put("cursor", if (more) JsonPrimitive(entries.last().key) else JsonNull)
+            put("final", !more)
+            put("revision", rev)
+        }
+    }
+
+    private fun collectInventory(records: Boolean, cursor: String): java.util.TreeMap<String, JsonObject> {
+        val page = java.util.TreeMap<String, JsonObject>()
         var budget = 64L * 1024 * 1024
         fun add(key: String, row: JsonObject) {
             if (key > cursor) {
+                require(key.length <= 1024)
                 page[key] = row
                 budget -= row.canonical().size
                 require(budget >= 0 && page.size <= 100000)
             }
         }
-        if (continuation == null) {
         val sidecars=sidecarNames()
         val objects=generations()
         val history=children("$root/lifecycle").toSet()
@@ -441,7 +522,7 @@ internal class SftpProvider(
                 }
                 add("objects/$hash.$g", buildJsonObject {
                     put("kind", kind); put("sha256", hash); put("generationId", g)
-                    if(args["records"]==JsonPrimitive(true)) inline?.let {
+                    if (records) inline?.let {
                         put("record", it)
                         if (personal) put("hasMetadata", "$hash.$g.json" in sidecars)
                         else put("sidecars", hash in sidecars)
@@ -456,16 +537,7 @@ internal class SftpProvider(
                 put("kind", "leftover"); put("entryDigest", stage.toByteArray().sha())
             })
         }
-        }
-        val entries = List(minOf(128,page.size)) { page.pollFirstEntry() }
-        val more = page.isNotEmpty()
-        if (more && args["records"]==JsonPrimitive(true)) remainder = Triple(rev,entries.last().key,page)
-        return buildJsonObject {
-            put("entries", JsonArray(entries.map { it.value }))
-            put("cursor", if (more) JsonPrimitive(entries.last().key) else JsonNull)
-            put("final", !more)
-            put("revision", rev)
-        }
+        return page
     }
 
     private fun position(args: JsonObject, output: OutputStream?, write: Boolean): JsonObject {
@@ -993,6 +1065,7 @@ internal class SftpProvider(
             require(body.size.toLong() == length && body.sha() == digest)
             host.put(pending, body.inputStream())
             check(transfer(pending,null) == evidence)
+            recheckWriter(rev)
             host.rename(pending,ready)
             return evidence
         }
@@ -1015,7 +1088,10 @@ internal class SftpProvider(
             require(entry.regular && entry.size in 0L..CATALOG_LIMIT.toLong())
             val bytes = host.get(path).use { it.bounded(CATALOG_LIMIT) }
             check(bytes.size.toLong() == entry.size)
-            val data = try { CatalogCodec.read(bytes,binding.libraryId) }
+            val data = try {
+                if (personal) CatalogCodec.readRecords(bytes,binding.libraryId)
+                else CatalogCodec.read(bytes,binding.libraryId)
+            }
                 catch (_: IllegalArgumentException) { return -1 }
                 catch (_: NoSuchElementException) { return -1 }
             check(data.revision <= rev)
@@ -1030,8 +1106,10 @@ internal class SftpProvider(
         val existing = host.stat(path)
         check(existing == null || existing.regular)
         check(revision() == rev)
+        recheckWriter(rev)
         if (existing != null && !host.atomicReplace) host.remove(path,false)
         check(revision() == rev)
+        recheckWriter(rev)
         host.rename(ready,path)
         check(transfer(path,null) == evidence)
         return reply

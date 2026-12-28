@@ -175,6 +175,8 @@ internal class ProfileSync(
             CatalogView(ReadingData.effectiveMetadata(record, events), hidden = false)
         }
         check(store.sharedRevision() == base.revision)
-        return base.copy(views = views, projected = true, problems = problems)
+        val result = base.copy(views = views, projected = true, problems = problems)
+        if (rebuild && store is OwnerLibrary) store.publishRecords(result)
+        return result
     }
 }

@@ -118,7 +118,16 @@ internal object CatalogCodec {
     private const val MAX_ROWS = 100_000
     private const val MAX_ROW = 256 * 1024
 
-    fun encode(data: Inventory): ByteArray {
+    fun encode(data: Inventory): ByteArray = encode(data, 3)
+
+    // The schema 4 cache contains only immutable records and lifecycle flags.
+    // Never serialize effective metadata or visibility, even from a projected source.
+    fun encodeRecords(data: Inventory): ByteArray {
+        require(data.recoverable.isEmpty() && data.books.values.none { it.damage != null })
+        return encode(data.copy(views = emptyMap(), projected = true, withoutSidecars = data.books.keys), 4)
+    }
+
+    private fun encode(data: Inventory, schema: Int): ByteArray {
         require(data.projected && data.problems.isEmpty() && data.revision >= 0 && data.revision % 2 == 0L)
         val keys = (data.books.keys + data.retired).sorted()
         require(keys.size <= MAX_ROWS)
@@ -144,7 +153,7 @@ internal object CatalogCodec {
         }
         val payload = body.toByteArray()
         val header = buildJsonObject {
-            put("schema", 3); put("projection", 1); put("libraryId", data.library)
+            put("schema", schema); put("projection", 1); put("libraryId", data.library)
             put("revision", data.revision); put("generation", Uuid.generateV7().toString())
             put("count", keys.size); put("sourceManifestDigest", payload.sha())
         }.canonical()
@@ -152,7 +161,13 @@ internal object CatalogCodec {
         return result + result.sha().encodeToByteArray()
     }
 
-    fun read(bytes: ByteArray, id: String, revision: Long? = null): Inventory {
+    fun read(bytes: ByteArray, id: String, revision: Long? = null): Inventory =
+        decodeCatalog(bytes, id, revision, 3)
+
+    fun readRecords(bytes: ByteArray, id: String, revision: Long? = null): Inventory =
+        decodeCatalog(bytes, id, revision, 4)
+
+    private fun decodeCatalog(bytes: ByteArray, id: String, revision: Long?, schema: Long): Inventory {
         require(bytes.size in 65..CATALOG_LIMIT)
         val end = bytes.size - 64
         fun digest(start: Int) = MessageDigest.getInstance("SHA-256").apply {
@@ -170,7 +185,7 @@ internal object CatalogCodec {
         require(header.keys == setOf("schema","projection","libraryId","revision","generation","count","sourceManifestDigest"))
         val rev = header.long("revision")
         require(rev >= 0 && rev % 2 == 0L && (revision == null || rev == revision))
-        require(header.long("schema") == 3L && header.long("projection") == 1L && header.text("libraryId") == id)
+        require(header.long("schema") == schema && header.long("projection") == 1L && header.text("libraryId") == id)
         val generation = header.text("generation")
         require(uuidName.matches(generation) && generation[14] == '7')
         require(header.text("sourceManifestDigest") == digest(cursor))
@@ -196,7 +211,7 @@ internal object CatalogCodec {
                 require((data["predecessorTombstoneDigest"] != JsonNull) == (hash in retired))
                 books[hash] = record
                 if ("metadata" in row) {
-                    require(row.size == 5 && row["hidden"] in setOf(JsonPrimitive(true), JsonPrimitive(false)))
+                    require(schema == 3L && row.size == 5 && row["hidden"] in setOf(JsonPrimitive(true), JsonPrimitive(false)))
                     val fields = row.getValue("metadata").jsonObject
                     for ((name,value) in fields) if (value != JsonNull) {
                         if (name == "authors") value.jsonArray.forEach { require(it.jsonPrimitive.isString) }
@@ -211,6 +226,6 @@ internal object CatalogCodec {
             }
         }
         require(cursor == end)
-        return Inventory(id,rev,books,emptyMap(),retired,System.currentTimeMillis(),empty,views,true)
+        return Inventory(id,rev,books,emptyMap(),retired,System.currentTimeMillis(),empty,views,schema == 3L)
     }
 }

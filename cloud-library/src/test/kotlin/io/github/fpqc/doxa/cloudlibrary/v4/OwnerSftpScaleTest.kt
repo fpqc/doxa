@@ -90,8 +90,10 @@ class OwnerSftpScaleTest {
             val personal = history(keys, "Owner", 6)
             val expected = mutableMapOf<ProfileFile, ProfileValue>()
             val identity = login(pin).use { it.personal(create = true, acknowledged = true) }.use { owner ->
+                // Exercise the actual cold rebuild (including the record batch channel).
+                // K5SftpTest measures the separate, populated snapshot case.
                 for ((record, bytes) in books)
-                    owner.publish(record, id(), null, { bytes.inputStream() }) {}
+                    owner.publish(record, id(), null, { bytes.inputStream() }, updateCatalog = false) {}
                 val meta = ProfileFile(ProfileKind.METADATA, first)
                 owner.replace(meta, null, JsonArray(listOf(titleRow(first, "Shared"))))
                 for ((file, rows) in personal) expected[file] = owner.replace(file, null, rows)

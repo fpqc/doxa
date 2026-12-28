@@ -101,7 +101,7 @@ class K5SftpTest {
                 check(metadata == if (hasEdit && book == changed) edited else record.metadata)
             }
             val counters = trace.metrics(size, phase == "cold", hasEdit, before)
-            println("K5-37 books=$size schema=$schema phase=$phase us=$micros $counters")
+            println("K5-perf books=$size schema=$schema phase=$phase us=$micros $counters")
             return view
         }
 
@@ -123,8 +123,13 @@ class K5SftpTest {
             it.personal(create = false, acknowledged = true, expected = identity)
         }.use { client ->
             val sync = ProfileSync(client.access) {}
-            measure(4, "cold") { sync.catalog(client) }
+            val observed = measure(4, "cold") { sync.catalog(client) }
             measure(4, "warm") { sync.catalog(client) }
+            check(client.publishRecords(observed) == Publication.PUBLISHED)
+            open(personal).use { it.personal(false, true, identity) }.use { fresh ->
+                measure(4, "snapshot") { ProfileSync(fresh.access) {}.catalog(fresh) }
+                trace.checkShared(identity)
+            }
             // Publish outside the measured refresh. A catalog reader must see this edit even
             // though the bundle revision remains unchanged and the queue has no pending work.
             client.replace(ProfileFile(ProfileKind.METADATA, changed), null, JsonArray(listOf(row)))
