@@ -45,6 +45,7 @@ internal class OwnerLibrary private constructor(
 ) : Closeable, ProfileStore {
     override val access = ProfileAccess(identity, "owner", null, interval?.plan?.rootId, interval?.plan?.handoffId)
     override fun scanShared() = inventory()
+    @Synchronized override fun recordsForCatalog(rebuild: Boolean) = shared.ownerRecords(rebuild)
     @Synchronized override fun sharedRevision() = shared.cleanRevision()
 
     companion object {

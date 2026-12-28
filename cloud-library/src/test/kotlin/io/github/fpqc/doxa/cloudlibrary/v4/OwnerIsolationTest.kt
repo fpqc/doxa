@@ -97,6 +97,54 @@ class OwnerIsolationTest {
         }
     }
 
+    @Test fun refreshReusesOnlyCleanSessionRecordsAndStillChecksMetadata() {
+        val disk = Disk()
+        val identity = disk.open().use { owner ->
+            val queue = ProfileSync(owner.access) {}
+            fun record(i: Int): EntryRecord {
+                val content = "book$i".encodeToByteArray()
+                val key = BookGeneration(endpoint.libraryId, content.sha(), kotlin.uuid.Uuid.generateV7().toString())
+                val entry = EntryRecord.create(key, content.size.toLong(), "book$i.epub", "EPUB", buildJsonObject {}, 1)
+                owner.publish(entry, id(), null, { content.inputStream() }) {}
+                return entry
+            }
+            val book = record(1).scope
+            val cold = queue.catalog(owner)
+            assertEquals(setOf(book.bookHash), cold.books.keys)
+            disk.trace.clear()
+            assertEquals(cold.books, queue.catalog(owner).books)
+            assertFalse(disk.trace.any { it.endsWith("/record.json") })
+            assertTrue("/lib/sidecars" in disk.trace)
+            disk.trace.clear()
+            assertEquals(cold.books, queue.catalog(owner, rebuild = true).books)
+            assertTrue(disk.trace.any { it.endsWith("/record.json") })
+            val other = record(2)
+            val refreshed = queue.catalog(owner)
+            assertEquals(cold.revision + 2, refreshed.revision)
+            assertEquals(other, refreshed.books[other.scope.bookHash])
+            val file = ProfileFile(ProfileKind.METADATA, book)
+            val row = JsonArray(listOf(titleRow(book, "Peer edit")))
+            owner.replace(file, null, row)
+            val edited = queue.catalog(owner)
+            assertEquals(refreshed.revision, edited.revision)
+            assertEquals("Peer edit", edited.views.getValue(book.bookHash).metadata.text("title"))
+            disk.local("/lib/sidecars/${file.relativePath()}").writeText("{")
+            assertTrue(book.bookHash in queue.catalog(owner).problems)
+            disk.local("/lib/revision").writeBytes(ByteArray(3))
+            assertThrows(SetupFailure::class.java) { queue.catalog(owner) }
+            disk.local("/lib/revision").writeBytes(ByteArray(4))
+            owner.identity
+        }
+        disk.open(false, identity).use { owner ->
+            disk.trace.clear()
+            val queue = ProfileSync(owner.access) {}
+            assertEquals(2, queue.catalog(owner).books.size)
+            assertTrue(disk.trace.any { it.endsWith("/record.json") })
+            disk.local("/lib/revision").writeBytes(ByteArray(2))
+            assertThrows(SetupFailure::class.java) { queue.catalog(owner) }
+        }
+    }
+
     @Test fun replaceFencesDamageStaleWritersAndLostReplies() {
         val disk = Disk()
         disk.open().use { owner ->

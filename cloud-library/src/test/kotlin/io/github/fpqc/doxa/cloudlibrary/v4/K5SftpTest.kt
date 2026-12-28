@@ -100,7 +100,7 @@ class K5SftpTest {
                 val metadata = projection?.metadata ?: record.metadata
                 check(metadata == if (hasEdit && book == changed) edited else record.metadata)
             }
-            val counters = trace.metrics(size, schema == 4 || phase == "cold", hasEdit, before)
+            val counters = trace.metrics(size, phase == "cold", hasEdit, before)
             println("K5-37 books=$size schema=$schema phase=$phase us=$micros $counters")
             return view
         }

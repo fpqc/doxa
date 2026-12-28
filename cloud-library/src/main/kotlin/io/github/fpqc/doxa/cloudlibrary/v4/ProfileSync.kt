@@ -159,9 +159,9 @@ internal class ProfileSync(
     }
 
     /** Never serve a previous projection just because the bundle revision matches. */
-    @Synchronized fun catalog(store: ProfileStore): Inventory {
+    @Synchronized fun catalog(store: ProfileStore, rebuild: Boolean = false): Inventory {
         require(store.access == access)
-        val base = store.scanShared()
+        val base = store.recordsForCatalog(rebuild)
         require(base.library == library)
         val problems = base.problems.toMutableMap()
         val views = base.books.mapValues { (hash, record) ->

@@ -33,6 +33,7 @@ internal interface ProfileStore {
     fun read(file: ProfileFile): ProfileValue?
     fun replace(file: ProfileFile, expected: ProfileValue?, payload: JsonElement): ProfileValue
     fun scanShared(): Inventory
+    fun recordsForCatalog(rebuild: Boolean): Inventory = scanShared()
     fun sharedRevision(): Long
 }
 

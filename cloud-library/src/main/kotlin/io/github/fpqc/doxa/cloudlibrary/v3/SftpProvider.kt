@@ -329,6 +329,53 @@ internal class SftpProvider(
 
     // Reuse the bounded remainder only for the exact next page of this clean scan.
     private var remainder: Triple<Long,String,java.util.TreeMap<String,JsonObject>>? = null
+    private fun sidecarNames(): Set<String> {
+        val sidecars=children("$root/sidecars").toSet()
+        if (owner != null) for (name in sidecars) {
+            if (name.startsWith(".pending-")) {
+                val suffix = name.removePrefix(".pending-")
+                if (uuidName.matches(suffix) || suffix.matches(Regex("[0-9a-f]{32}"))) continue
+            }
+            val parts = name.split('.')
+            if (parts.size != 3 || !hashName.matches(parts[0]) || !uuidName.matches(parts[1]) ||
+                parts[1][14] != '7' || parts[2] != "json")
+                throw SetupFailure("Unexpected shared data. Check the library format before refreshing.")
+        }
+        return sidecars
+    }
+
+    // Private to this open owner session. Never import a v3 or caller-provided projection.
+    private var bundlesForRefresh: Inventory? = null
+
+    @Synchronized internal fun ownerRecords(rebuild: Boolean): Inventory {
+        check(personal)
+        val prior = bundlesForRefresh
+        if (!rebuild && prior != null) {
+            val rev = cleanRevision() // Also validates the current owner and any fallback interval.
+            if (rev < prior.revision) throw SetupFailure("Library revision decreased. Review the remote store.")
+            if (rev == prior.revision) {
+                // Metadata replacements do not change the bundle revision. Discover new files
+                // and let ProfileSync validate their bodies, including edits at existing paths.
+                val names = withConnection { sidecarNames() }
+                val missing = prior.books.keys.toMutableSet()
+                val matches = names.all { name ->
+                    if (name.startsWith(".pending-")) return@all true
+                    val hash = name.substringBefore('.')
+                    val record = prior.books[hash] ?: return@all false
+                    name == "$hash.${record.scope.generationId}.json" && missing.remove(hash)
+                }
+                if (matches) {
+                    return prior.copy(withoutSidecars = missing, checked = System.currentTimeMillis())
+                        .also { bundlesForRefresh = it }
+                }
+            }
+        }
+        bundlesForRefresh = null
+        return inventory().also {
+            if (it.problems.isEmpty() && it.recoverable.isEmpty()) bundlesForRefresh = it
+        }
+    }
+
     private fun inventory(args: JsonObject, rev: Long): JsonObject {
         val cursor = if ("cursor" in args) args.text("cursor").also { require(args.long("revision") == rev) } else ""
         val continuation = remainder?.takeIf { cursor.isNotEmpty() && it.first == rev && it.second == cursor && args["records"]==JsonPrimitive(true) }
@@ -343,17 +390,7 @@ internal class SftpProvider(
             }
         }
         if (continuation == null) {
-        val sidecars=children("$root/sidecars").toSet()
-        if (owner != null) for (name in sidecars) {
-            if (name.startsWith(".pending-")) {
-                val suffix = name.removePrefix(".pending-")
-                if (uuidName.matches(suffix) || suffix.matches(Regex("[0-9a-f]{32}"))) continue
-            }
-            val parts = name.split('.')
-            if (parts.size != 3 || !hashName.matches(parts[0]) || !uuidName.matches(parts[1]) ||
-                parts[1][14] != '7' || parts[2] != "json")
-                throw SetupFailure("Unexpected shared data. Check the library format before refreshing.")
-        }
+        val sidecars=sidecarNames()
         val objects=generations()
         val history=children("$root/lifecycle").toSet()
         val hashes=objects.keys + history
