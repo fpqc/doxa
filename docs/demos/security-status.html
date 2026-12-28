@@ -1,0 +1,71 @@
+<!doctype html>
+<html lang="en">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="color-scheme" content="dark">
+<title>Security status · Cloud Librarian preview</title>
+<style>
+* { box-sizing: border-box }
+body {
+  margin: 0; min-height: 100svh; background: #050506; color: #d7d7da;
+  font: 1rem/1.35 Roboto, "Segoe UI", system-ui, sans-serif;
+  display: grid; place-items: center; padding: 12px;
+}
+main { width: min(100%, 31rem); min-width: 0 }
+section { background: #121315; padding: 21px 10px 14px; border-radius: 26px }
+h1 { font-size: 1.5rem; font-weight: 550; margin: 0 16px 14px; letter-spacing: -.025em; color: #efeff1 }
+summary {
+  list-style: none; cursor: pointer; min-height: 50px; padding: 10px 16px;
+  display: grid; grid-template-columns: 7px minmax(0,1fr) auto; align-items: center;
+  column-gap: 15px; border-radius: 12px; overflow-wrap: anywhere;
+}
+summary::-webkit-details-marker { display: none }
+summary:hover { background: #ffffff06 }
+summary:focus-visible { outline: 2px solid #b0c6ec }
+small { color: #a0a1a7; font-size: .88em; text-align: right }
+details { --light: 46, 255, 130; --core: #dbffea }
+.warning { --light: 255, 65, 62; --core: #ffe5e4 }
+.unknown { --light: 255, 184, 36; --core: #fff5ce }
+summary::before {
+  content: ""; place-self: center; width: 3px; height: 3px; border-radius: 50%;
+  background: var(--core);
+  box-shadow: 0 0 2px .2px rgba(var(--light),1),
+              0 0 4px 1.3px rgba(var(--light),.79),
+              0 0 8px 3px rgba(var(--light),.28),
+              0 0 12px 5px rgba(var(--light),.08);
+}
+details p { margin: -1px 16px 12px 38px; color: #b7b9bf; font-size: .9rem; line-height: 1.45 }
+footer { margin: 15px 18px; font-size: .79rem; line-height: 1.55; color: #999ba1 }
+@media (max-width: 380px) {
+  section { padding-inline: 4px }
+  summary { padding-inline: 12px; column-gap: 12px }
+  details p { margin-left: 31px }
+}
+</style>
+<main>
+  <section aria-labelledby="status">
+    <h1 id="status">Security status</h1>
+    <details>
+      <summary>Cloud Librarian<small>Active</small></summary>
+      <p>The expected helper answered for this library. Device keys can run only the commands allowed by the assigned role.</p>
+    </details>
+    <details>
+      <summary>Systemd key management<small>Active</small></summary>
+      <p>In this example, the server uses systemd to look up device keys. The current Doxa enrollment flow uses a dedicated key file.</p>
+    </details>
+    <details>
+      <summary>Virtual environment<small>Detected</small></summary>
+      <p>WSL on Hyper-V. This identifies the environment. It cannot tell you which files or services the host shares with it.</p>
+    </details>
+    <details class="warning">
+      <summary>Dedicated account<small>Warning</small></summary>
+      <p>This example uses a personal login. Set up a separate account for the library before enrolling other readers.</p>
+    </details>
+    <details class="unknown">
+      <summary>Backups<small>Unverified</small></summary>
+      <p>Doxa has no evidence of a recent independent backup. Check your backup schedule and try restoring a copy in a separate folder.</p>
+    </details>
+  </section>
+  <footer>Illustrative preview · Tap a row for details.<br>These checks cannot guarantee server security.</footer>
+</main>
+</html>
