@@ -14,7 +14,7 @@ The numbers below track implementation checkpoints. Only integer schema 4 goes o
 | 3.4 | Link owner devices and rehearse recovery with separate restricted and administrative keys. |
 | 3.5 | Enable Guest, Friend and Manager in order. Enforce permissions server-side on each operation. |
 | 3.6 | Test multiple devices, adversarial isolation, recovery, exclusive handoff and interrupted operations. |
-| 3.7 | Compare real workloads with the retained v3 baseline, including K5 and owner-only SFTP scaling. |
+| [3.7](#checkpoint-37--performance) | Compare real workloads with the retained v3 baseline, including K5 and owner-only SFTP scaling. |
 | 4.0 | Freeze schema 4 for Doxa 1.0 after the preceding checks. Finish F-Droid rehearsal before the last hardware check. |
 
 ## Store v4
@@ -29,7 +29,7 @@ Use the selected absolute root. Initialize only an explicitly approved empty dir
 
 The [storage API](../../cloud-library/src/main/kotlin/io/github/fpqc/doxa/cloudlibrary/v4/OwnerLibrary.kt) is internal to the cloud module. Android setup still uses v3. The Rust helper serves schema 4 only through the separate gate interface. For this checkpoint an owner can initialize an empty store, reopen with the saved identity, publish and verify original bytes, scan shared bundles and read or conditionally replace personal envelopes. No v3 catalog projection, mixed events or deletions are exposed through this path. The next checkpoints supply helper authorization, typed payloads and the profile-aware projection.
 
-Run `:cloud-library:test` on disposable fixtures. [Loopback SSHD](../../cloud-library/src/test/kotlin/io/github/fpqc/doxa/cloudlibrary/v4/OwnerLoopbackTest.kt) checks pinned SFTP, cross-schema rejection, transfer, reopen and helper detection. [Fault tests](../../cloud-library/src/test/kotlin/io/github/fpqc/doxa/cloudlibrary/v4/OwnerIsolationTest.kt) compare host calls for an empty shared inventory plus a shelf read with 0, 1 and 101 foreign profiles. The traces match. This checks access scope only. K5 timing and wire measurements remain in 3.7. [Envelope tests](../../cloud-library/src/test/kotlin/io/github/fpqc/doxa/cloudlibrary/v4/ProfileFileTest.kt) check canonical data, identity, digests, depth and size.
+Run `:cloud-library:test` on disposable fixtures. [Loopback SSHD](../../cloud-library/src/test/kotlin/io/github/fpqc/doxa/cloudlibrary/v4/OwnerLoopbackTest.kt) checks pinned SFTP, cross-schema rejection, transfer, reopen and helper detection. [Fault tests](../../cloud-library/src/test/kotlin/io/github/fpqc/doxa/cloudlibrary/v4/OwnerIsolationTest.kt) compare host calls for an empty shared inventory plus a shelf read with 0, 1 and 101 foreign profiles. The traces match. This checks access scope only. See [3.7](#checkpoint-37--performance) for timing and framed SFTP traffic. [Envelope tests](../../cloud-library/src/test/kotlin/io/github/fpqc/doxa/cloudlibrary/v4/ProfileFileTest.kt) check canonical data, identity, digests, depth and size.
 
 ### Checkpoint 3.2 · Owner gate
 
@@ -107,6 +107,14 @@ The helper cannot close a separate unrestricted SFTP session or enforce exclusiv
 ### After v4 · Permissions matrix review
 
 Before considering any public demonstration, independently compare the documented permissions with observed results on disposable libraries. Generate combinations of supported Doxa commands, roles, grant states, profiles and book generations. Derive expected decisions from the specification independently of the implementation. Use a distinct synthetic marker per profile and a separate filesystem marker outside the library. Include positive controls for the rightful reader. Check responses and persisted effects, including an unchanged store after denied writes. Record revision, fixture, cases, duration, failures and untested combinations. Report only measured coverage. Do not infer a general security guarantee from passing tests.
+
+### Checkpoint 3.7 · Performance
+
+[The K5 comparison](doxa-remote-k5-37.md) covers the v3 baseline, gated Shell, owner SFTP, reading and annotation traffic, and isolation as other profiles grow. Keep the forced command and bounded record stream together. One stream carries all inventory frames between clean revision checks.
+
+During an open owner SFTP session, reuse only a clean, complete shared record inventory from that session. Check the owner and fallback interval, the clean revision and the current metadata directory. Reread and validate the metadata bodies independently and recheck the revision before returning the projection. A regression in the token requires review. A changed revision, uncertain sidecar mapping, new connection or explicit rebuild needs a full scan. Full inventory and verification remain independent of the refresh shortcut. No private visibility enters shared records.
+
+Keep local saves independent of remote transfers. Coalesce pending edits on sync. Each changed notes file replaces the full history for that profile and book generation. Review the [measured replacement cost](doxa-remote-k5-37.md#reading-and-annotation-workloads) and cold SFTP costs before freezing schema 4.
 
 ## Upgrade from v3
 

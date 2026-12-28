@@ -38,7 +38,7 @@ Use [these milestones](specs/doxa-remote-v4.md#from-v3-to-v4) for development on
 4. **3.4 · More owner devices.** [Link a second device](specs/doxa-remote-v4.md#checkpoint-34--owner-linking-and-recovery) without copying a permanent private key. Rehearse expired invitations, reinstall and recovery after losing every device.
 5. **3.5 · Sharing.** [Check Guest, Friend and Manager grants](specs/doxa-remote-v4.md#checkpoint-35--sharing) on each operation. Keep Guest data local, scope Friend data to a profile and verify Manager deletion through the last book.
 6. **3.6 · Isolation and recovery.** Run the four-client release test above. [Exercise owner handoff](specs/doxa-remote-v4.md#checkpoint-36--isolation-and-recovery), interrupted publication, concurrent edits and revocation on open sessions.
-7. **3.7 · Performance.** Compare against v3 over SFTP and Shell with realistic collections and the large K5 fixtures. Measure owner work as unrelated profiles grow.
+7. **3.7 · Performance.** Review [the measured v3 and v4 comparison](specs/doxa-remote-k5-37.md). Owner traffic stayed constant as unrelated profiles grew. Review cold SFTP costs and the effect of batching notes before freezing the format.
 
 **4.0** marks acceptance of the storage contract. The app release remains Doxa 1.0.
 
