@@ -38,11 +38,12 @@ internal data class OwnerIdentity(val binding: Binding, val profileId: String) {
     }
 }
 
-/** Single-writer, never-shared SFTP. Shared-library fallback requires a separate handoff. */
+/** Single-writer SFTP. Shared-library fallback requires a separate administrative handoff. */
 internal class OwnerLibrary private constructor(
-    private val host: Host, val identity: OwnerIdentity, private val shared: SftpProvider
+    private val host: Host, val identity: OwnerIdentity, private val shared: SftpProvider,
+    private val interval: OwnerFallback? = null
 ) : Closeable, ProfileStore {
-    override val access = ProfileAccess(identity, "owner", null, null)
+    override val access = ProfileAccess(identity, "owner", null, interval?.plan?.rootId, interval?.plan?.handoffId)
     override fun scanShared() = inventory()
     @Synchronized override fun sharedRevision() = shared.cleanRevision()
 
@@ -62,17 +63,45 @@ internal class OwnerLibrary private constructor(
             host.checkDirectory("${identity.directory}/books")
             return OwnerLibrary(host, identity, provider)
         }
+
+        fun fallback(connection: Host, receipt: OwnerFallback, recovery: FallbackPublication?): OwnerLibrary {
+            require(recovery == null || recovery.receipt == receipt)
+            receipt.checkStore(connection)
+            val host = FallbackHost(connection, receipt)
+            val owner = receipt.plan.owner
+            host.checkDirectory("${owner.directory}/books")
+            val state = ConnectionState(owner.binding, Mode.SFTP, sftpWarningAccepted = true,
+                rootId = receipt.plan.rootId)
+            val provider = SftpProvider(host, state, owner, receipt)
+            if (recovery != null) host.publication(recovery.operation, resume = true) {
+                provider.resumeFallback(recovery)
+            }
+            host.checkStaging()
+            provider.cleanRevision()
+            return OwnerLibrary(host, owner, provider, receipt)
+        }
     }
 
     private val library get() = identity.binding.libraryId
 
     @Synchronized override fun close() = shared.close()
 
+    /** Return the revision to approve for reactivation only after closing this writer. */
+    @Synchronized fun finishFallback(): Long {
+        check(interval != null)
+        return try {
+            (host as FallbackHost).checkStaging()
+            shared.cleanRevision()
+        } finally { close() }
+    }
+
     @Synchronized fun inventory() = shared.inventory()
 
     @Synchronized fun publish(record: EntryRecord, operation: String, cover: ByteArray?,
                               input: () -> InputStream, beforeCommit: (JsonObject) -> Unit) =
-        shared.publish(record, operation, cover, input, beforeCommit = beforeCommit)
+        if (host is FallbackHost) host.publication(operation, resume = false) {
+            shared.publish(record, operation, cover, input, beforeCommit = beforeCommit)
+        } else shared.publish(record, operation, cover, input, beforeCommit = beforeCommit)
 
     @Synchronized fun verify(record: EntryRecord, destination: OutputStream) =
         shared.verify(record, destination)

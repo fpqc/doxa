@@ -7,7 +7,8 @@ import kotlinx.serialization.json.*
 /** A persisted outbox cannot silently acquire a different writer, including after a handoff. */
 @Serializable
 internal data class ProfileAccess(
-    val owner: OwnerIdentity, val role: String, val grantId: String?, val rootId: String?
+    val owner: OwnerIdentity, val role: String, val grantId: String?, val rootId: String?,
+    val handoffId: String? = null
 ) {
     // 'owner' names the profile holder. Only the authenticated role conveys library authority.
     val managesLibrary get() = role == "owner" || role == "manager"
@@ -17,9 +18,11 @@ internal data class ProfileAccess(
     init {
         require(role in setOf("owner", "manager", "friend", "guest"))
         require(grantId != null || role == "owner")
-        require((grantId == null) == (rootId == null))
-        if (grantId != null) {
-            require(uuidName.matches(grantId) && grantId[14] == '4' && grantId != owner.profileId)
+        require(grantId == null || handoffId == null)
+        val id = grantId ?: handoffId
+        require((id == null) == (rootId == null))
+        if (id != null) {
+            require(uuidName.matches(id) && id[14] == '4' && id != owner.profileId)
             require(requireNotNull(rootId).matches(Regex("[0-9]+-[0-9]+")))
         }
     }

@@ -63,19 +63,19 @@ internal class GateGrant(
 }
 
 internal data class GateStatus(
-    val owner: OwnerIdentity, val rootId: String, val revision: Long, val gated: Boolean
+    val owner: OwnerIdentity, val rootId: String, val revision: Long, val gated: Boolean, val fallback: Boolean = false
 ) {
     companion object {
         fun parse(binding: Binding, result: JsonObject): GateStatus {
             require(result.long("schema") == 4L && result.text("libraryId") == binding.libraryId)
             val owner = OwnerIdentity(binding, result.text("profileId"))
             val access = result.text("access")
-            require(access == "personal" || access == "gated")
+            require(access == "personal" || access == "gated" || access == "fallback")
             val root = result.text("rootId")
             require(rootIdentity.matches(root))
             val revision = result.long("revision")
             require(revision >= 0)
-            return GateStatus(owner, root, revision, access == "gated")
+            return GateStatus(owner, root, revision, access == "gated", access == "fallback")
         }
     }
 }
@@ -98,7 +98,7 @@ internal class GateAdmin(private val host: Host, private val binding: Binding) :
         require(owner.binding == binding)
         val result = shell.call("init", buildJsonObject { put("profileId", owner.profileId) }, binding)
         return GateStatus.parse(binding, result).also {
-            require(it.owner == owner && !it.gated && it.revision == 0L)
+            require(it.owner == owner && !it.gated && !it.fallback && it.revision == 0L)
         }
     }
 
@@ -136,7 +136,50 @@ internal class GateAdmin(private val host: Host, private val binding: Binding) :
             cursor = if (page["cursor"] == JsonNull) null else page.text("cursor")
             require(cursor == null || (rows.isNotEmpty() && cursor == entries.last().grantId))
         } while (cursor != null)
+        require(token == entries.digest())
         return entries
+    }
+
+    private fun List<RosterEntry>.digest() = JsonArray(map { row ->
+        buildJsonObject {
+            put("profileId", row.owner.profileId)
+            put("role", row.role)
+            put("grantId", row.grantId)
+            put("fingerprint", row.fingerprint)
+            put("revoked", row.revoked)
+        }
+    }).canonical().sha()
+
+    fun planWithdrawal(devices: List<RosterEntry>): Withdrawal {
+        val current = inspect()
+        require(current.gated && current.revision % 2L == 0L && devices == roster())
+        return Withdrawal(current.owner, current.rootId, current.revision, UUID.randomUUID().toString(),
+            devices.digest())
+    }
+
+    /** Retry the same saved plan after a lost reply. Withdraw does not uninstall the helper. */
+    fun withdraw(plan: Withdrawal, confirmed: Boolean, exclusive: Boolean): OwnerFallback {
+        require(plan.owner.binding == binding && confirmed && exclusive)
+        val reply = shell.call("withdraw", plan.args(plan.revision), binding, expectedRootId = plan.rootId)
+        require(GateStatus.parse(binding, reply) == GateStatus(plan.owner, plan.rootId, plan.revision,
+            gated = false, fallback = true))
+        require(reply.text("handoffId") == plan.handoffId && reply.text("rosterDigest") == plan.rosterDigest)
+        return OwnerFallback(plan, reply.text("gateId"))
+    }
+
+    /** Confirm the exact roster after all owner SFTP writers have closed. */
+    fun reactivate(receipt: OwnerFallback, cleanRevision: Long, devices: List<RosterEntry>,
+                   confirmed: Boolean, writersClosed: Boolean): GateStatus {
+        val plan = receipt.plan
+        require(plan.owner.binding == binding && confirmed && writersClosed)
+        val current = inspect()
+        require((current.fallback || current.gated) && current.revision == cleanRevision &&
+            current.owner == plan.owner && current.rootId == plan.rootId)
+        require(devices.digest() == plan.rosterDigest && devices == roster())
+        val reply = shell.call("reactivate", plan.args(cleanRevision), binding, expectedRootId = plan.rootId)
+        return GateStatus.parse(binding, reply).also {
+            require(it == GateStatus(plan.owner, plan.rootId, cleanRevision, gated = true))
+        }
     }
 
     fun grant(grant: GateGrant): GateStatus {
@@ -175,6 +218,7 @@ internal class GateAdmin(private val host: Host, private val binding: Binding) :
     private fun change(entry: RosterEntry, revoke: Boolean): GateStatus {
         require(entry.owner.binding == binding)
         val current = inspect()
+        require(!current.fallback)
         require((current.owner == entry.owner) == (entry.role == "owner") && current.rootId == entry.rootId)
         val result = shell.call(if (revoke) "revoke" else "grant", buildJsonObject {
             put("grantId", entry.grantId)
@@ -223,7 +267,7 @@ internal class GateAdmin(private val host: Host, private val binding: Binding) :
 
     fun activate(expected: GateStatus, grant: GateGrant, exclusive: Boolean): GateStatus {
         require(grant.role == "owner" && expected.owner == grant.owner && expected.rootId == grant.rootId)
-        require(exclusive && expected.owner.binding == binding && !expected.gated && expected.revision % 2L == 0L)
+        require(exclusive && expected.owner.binding == binding && !expected.gated && !expected.fallback && expected.revision % 2L == 0L)
         require(inspect() == expected)
         val reply = shell.call("activate", buildJsonObject {
             put("profileId", expected.owner.profileId)

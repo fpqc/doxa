@@ -5,6 +5,8 @@ import io.github.fpqc.doxa.cloudlibrary.v4.GateGrant
 import io.github.fpqc.doxa.cloudlibrary.v4.GateProvider
 import io.github.fpqc.doxa.cloudlibrary.v4.OwnerIdentity
 import io.github.fpqc.doxa.cloudlibrary.v4.OwnerLibrary
+import io.github.fpqc.doxa.cloudlibrary.v4.OwnerFallback
+import io.github.fpqc.doxa.cloudlibrary.v4.FallbackPublication
 import io.github.fpqc.doxa.cloudlibrary.v4.LinkIdentity
 import io.github.fpqc.doxa.cloudlibrary.v4.claimDevice
 import kotlinx.serialization.Serializable
@@ -60,12 +62,14 @@ internal fun Host.requireHelperAbsent() {
     if (helperFiles().isNotEmpty()) throw SetupFailure("Doxa helper detected. Reconnect to use Shell. Pending changes are kept.")
 }
 
-internal fun Host.storeHeader(root:String, profiles:Boolean):JsonObject? {
+internal fun Host.storeHeader(root:String, profiles:Boolean, fallback:Boolean=false):JsonObject? {
     checkDirectory(root)
     val names=list(root).toSet()
     if(names.isEmpty()) return null
-    val required=requiredDirs+requiredFiles+(if(profiles) setOf("profiles") else emptySet())
-    val allowed=required+"catalog"
+    require(!fallback || profiles)
+    val required=requiredDirs+requiredFiles+(if(profiles) setOf("profiles") else emptySet())+
+        (if(fallback) setOf("grants", "handoffs") else emptySet())
+    val allowed=required+"catalog"+(if(fallback) setOf("links") else emptySet())
     if(!names.containsAll(required)||!allowed.containsAll(names))
         throw SetupFailure("Expected an empty directory or an unmixed Doxa v${if(profiles) 4 else 3} library. No files were changed.")
     for(name in names) {
@@ -185,6 +189,15 @@ class RemoteSetup internal constructor(
     internal fun gateAdmin(): GateAdmin = queue.handoff {
         check(!active && pending == null && prior == null)
         GateAdmin(host, endpoint).also { active = true }
+    }
+
+    // Only a fresh, interactively approved Full-access connection can enter this path.
+    internal fun ownerFallback(receipt: OwnerFallback, fullAccessApproved: Boolean, exclusive: Boolean,
+                               recovery: FallbackPublication? = null): OwnerLibrary = queue.handoff {
+        check(!active && pending == null && prior == null && receipt.plan.owner.binding == endpoint)
+        if (!fullAccessApproved) throw SetupFailure("Approve the Full-access key in Manage access first.")
+        if (!exclusive) throw SetupFailure(SINGLE_WRITER_WARNING)
+        OwnerLibrary.fallback(host, receipt, recovery).also { active = true }
     }
 
     // Explicit personal setup only. A failed helper connection never enters this path.

@@ -1,6 +1,9 @@
 package io.github.fpqc.doxa.cloudlibrary.v3
 
 import io.github.fpqc.doxa.cloudlibrary.v4.OwnerIdentity
+import io.github.fpqc.doxa.cloudlibrary.v4.OwnerFallback
+import io.github.fpqc.doxa.cloudlibrary.v4.FallbackHost
+import io.github.fpqc.doxa.cloudlibrary.v4.FallbackPublication
 import kotlinx.serialization.json.*
 import java.io.*
 import java.security.MessageDigest
@@ -8,21 +11,26 @@ import java.util.UUID
 
 /** No exec channel, including on errors. One writing device is a precondition of this transport. */
 internal class SftpProvider(
-    host: Host, state: ConnectionState, private val owner: OwnerIdentity? = null
+    host: Host, state: ConnectionState, private val owner: OwnerIdentity? = null,
+    private val fallback: OwnerFallback? = null
 ) : BoundProvider(host, state, false) {
-    init { require(owner == null || owner.binding == binding && state.mode == Mode.SFTP) }
+    init {
+        require(owner == null || owner.binding == binding && state.mode == Mode.SFTP)
+        require(fallback == null || host is FallbackHost && fallback.plan.owner == owner)
+    }
 
     internal val personal get() = owner != null
 
     private fun recheckWriter(expectedRevision: Long) {
         if (owner == null) return
-        owner.checkStore(host)
+        checkStore()
         host.requireHelperAbsent()
         check(revision() == expectedRevision)
     }
 
     private fun checkStore() {
-        if (owner != null) owner.checkStore(host)
+        if (fallback != null) fallback.checkStore(host)
+        else if (owner != null) owner.checkStore(host)
         else check(host.inspect(root) == binding.libraryId)
     }
 
@@ -42,6 +50,7 @@ internal class SftpProvider(
     private fun revision() = requireNotNull(host.stat("$root/revision")).also { require(it.regular) }.size
 
     override fun initialize() {
+        check(fallback == null)
         host.requireHelperAbsent()
         check(state.sftpWarningAccepted)
         if (host.storeHeader(root, profiles = personal) != null)
@@ -533,7 +542,24 @@ internal class SftpProvider(
         return evidence
     }
 
-    private fun publication(op: String, args: JsonObject, status: Boolean, rev: Long): JsonObject {
+    /** Resume an exact pre-commit checkpoint after a lost SFTP session. */
+    internal fun resumeFallback(pending: FallbackPublication) {
+        require(fallback == pending.receipt)
+        val op = pending.operation
+        val args = pending.args
+        checkStore()
+        val rev = revision()
+        val status = publication(op, args, true, rev)
+        val result = when (status.text("state")) {
+            "complete" -> status
+            "published" -> publication(op, JsonObject(args + ("finalizeOnly" to JsonPrimitive(true))), false, rev)
+            "staging", "indeterminate" -> publication(op, args, false, rev, resume = true)
+            else -> throw SetupFailure("Could not verify the interrupted upload. Inspect the library before resuming.")
+        }
+        check(result.text("state") == "complete")
+    }
+
+    private fun publication(op: String, args: JsonObject, status: Boolean, rev: Long, resume: Boolean = false): JsonObject {
         val scope = args.getValue("scope").jsonObject
         require(scope.text("action") == "publish")
         val finalize = args["finalizeOnly"] == JsonPrimitive(true)
@@ -555,6 +581,7 @@ internal class SftpProvider(
         fun outcome(value: String) = buildJsonObject { put("state", value) }
         if (host.stat(journal) == null && status) return outcome("absent")
         host.checkDirectory(journal)
+        if (fallback != null) require(host.stat("$journal/issuer.json") == null)
         val begun = host.stat("$journal/intent.json") != null
         if (begun) require(json("$journal/intent.json") == intent)
         val recorded = host.stat("$journal/receipt.json") != null
@@ -584,7 +611,9 @@ internal class SftpProvider(
             host.stat(staged) != null -> "staging"
             else -> "absent"
         })
-        require(rev == expected && chain.active == null && !begun)
+        val interrupted = resume && fallback != null && begun
+        require((rev == expected || (interrupted && rev == expected + 1)) &&
+            chain.active == null && (!begun || interrupted))
         val rec = record(staged, h, g, chain.head)
         require(rec.canonical().sha() == scope.text("recordDigest") && rec["length"] == scope["length"])
         require(listOf("transform", "parentSha256", "parentGenerationId").none { it in rec })
@@ -606,13 +635,15 @@ internal class SftpProvider(
         }
         for (dirs in journals.chunked(32)) {
             for (dir in host.unresolved(dirs)) {
+                if (interrupted && dir == journal) continue
                 require(json("$dir/intent.json").getValue("scope").jsonObject["expectedRevision"] != scope["expectedRevision"])
             }
         }
         // Verification may have taken minutes. Never start a transaction on a stale handoff.
-        recheckWriter(expected)
-        publish("$journal/intent.json", intent)
-        advance(expected)
+        recheckWriter(rev)
+        if (interrupted) require(json("$journal/intent.json") == intent)
+        else publish("$journal/intent.json", intent)
+        if (rev == expected) advance(expected)
         require(host.stat(published) == null)
         recheckWriter(expected + 1)
         host.publish(staged, published)
