@@ -5,6 +5,12 @@ import android.os.Debug
 import android.util.Log
 import android.view.View
 import android.view.ViewTreeObserver
+import androidx.compose.foundation.pager.PagerState
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.input.pointer.PointerEventPass
+import androidx.compose.ui.input.pointer.changedToDownIgnoreConsumed
+import androidx.compose.ui.input.pointer.changedToUpIgnoreConsumed
+import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.remember
@@ -34,9 +40,8 @@ private object TurnHintBridge {
     external fun close(session: Long)
 }
 
-/** Fast-only trial. A resolved tap has a destination. Controls, drags,
- * programmatic turns and taps past the last page never enter this path.
- * Report main-thread work through the next draw, excluding idle time.
+/** Fast only. DOWN anticipates a possible turn. UP requires a resolved destination.
+ * Report main-thread work from the confirmed turn through the next draw.
  */
 internal class PageTurnHint(private val view: View) : ViewTreeObserver.OnDrawListener {
     private var session = 0L
@@ -56,7 +61,30 @@ internal class PageTurnHint(private val view: View) : ViewTreeObserver.OnDrawLis
         } else Log.i("DoxaTurnHint", "Session unavailable")
     }
 
-    fun onTurn() {
+    private var upMillis = 0L
+    private var downAccepted = false
+
+    // Observe without consuming. An edge press can still become a drag or a long press.
+    fun observeEdges(pager: PagerState, rtl: Boolean): Modifier = Modifier.pointerInput(this, pager, rtl) {
+        awaitPointerEventScope {
+            while (true) {
+                val change = awaitPointerEvent(PointerEventPass.Initial).changes.singleOrNull() ?: continue
+                if (change.changedToUpIgnoreConsumed()) upMillis = change.uptimeMillis
+                if (!change.changedToDownIgnoreConsumed()) continue
+                upMillis = 0L
+                downAccepted = false
+                if (session == 0L || pager.isScrollInProgress || !TurnTrial.hintOnDown) continue
+                val action = EpubPageTap.resolve(change.position.x, size.width, true, rtl)
+                if (action.destination(pager.currentPage, pager.pageCount) != null) {
+                    downAccepted = TurnHintBridge.request(session) == 0
+                }
+            }
+        }
+    }
+
+    fun onTurn(pager: PagerState, jump: PaginatedJump, target: Int) {
+        if (TurnTrial.enabled) TurnTrial.measure(view, pager, jump, target, upMillis, downAccepted)
+
         if (session == 0L || startCpu != 0L) return
         val cpu = Debug.threadCpuTimeNanos()
         if (cpu <= 0L || TurnHintBridge.request(session) != 0) close()

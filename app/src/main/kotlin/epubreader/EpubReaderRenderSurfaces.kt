@@ -472,6 +472,9 @@ internal fun EpubRenderState.EpubReaderRenderSurfaces(
                                 .padding(top = contentTopPadding)
                                 .padding(bottom = contentBottomPadding)
                                 .offset { IntOffset(0, overviewOffset.roundToPx()) }
+                                .then(if (tapHint != null && onOverviewPageSelected == null && !showBars &&
+                                    !navigation.showFormatAdjustmentBars && prefs.tapToNavigateEnabled
+                                ) tapHint.observeEdges(paginatedPagerState, prefs.rightToLeftPagination) else Modifier)
                                 .testTag("ReaderContainer")
                         ) {
                             PaginatedReaderScreen(
@@ -567,7 +570,7 @@ internal fun EpubRenderState.EpubReaderRenderSurfaces(
                                                 paginatedPagerState.currentPage, paginatedPagerState.pageCount
                                             )
                                             if (target != null) {
-                                                tapHint?.onTurn()
+                                                tapHint?.onTurn(paginatedPagerState, paginatedJump, target)
                                                 turnReaderPage(target)
                                             }
                                         }

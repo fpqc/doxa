@@ -120,6 +120,9 @@ open class MainActivity : AppCompatActivity() {
         splash.setKeepOnScreenCondition { !viewModel.startupGatePassed.value }
         enableEdgeToEdge()
         super.onCreate(savedInstanceState)
+        if (BuildConfig.BUILD_TYPE == "fastRelease" && intent.action == Intent.ACTION_MAIN) {
+            io.github.fpqc.doxa.epubreader.TurnTrial.configure(intent.getStringExtra("doxaTurnTrial"))
+        }
 
         platformFeaturesRepository = PlatformFeaturesRepository(this)
         DebugFpsStore.init(applicationContext)
