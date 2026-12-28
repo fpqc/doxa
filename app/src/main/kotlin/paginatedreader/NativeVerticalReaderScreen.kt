@@ -2602,6 +2602,7 @@ internal fun TextWithEmphasis(
     themeTextColor: Color,
     pageContentBoundsProvider: (() -> AndroidEpubPageContentBounds?)? = null,
     isPreview: Boolean = false,
+    speechPaint: ParagraphSpeechPaint? = null,
     cutoffDiagnosticsEnabled: Boolean = true,
     cutoffDiagnosticsContext: String = "",
     onRegisterLayout: ((TextLayoutResult, LayoutCoordinates) -> Unit)? = null
@@ -3128,6 +3129,9 @@ internal fun TextWithEmphasis(
         .fillMaxWidth()
         .then(registration)
         .then(customDrawer)
+        .then(if (speechPaint == null) Modifier else Modifier.drawBehind {
+            latestTextLayoutResult.value?.let { drawParagraphSpeech(it, speechPaint) }
+        })
         .then(noteBadgeDrawer)
         .then(if (!hasLinks || seekOnTap) Modifier else Modifier.pointerInput(displayText, viewConfiguration.touchSlop) {
             awaitEachGesture {

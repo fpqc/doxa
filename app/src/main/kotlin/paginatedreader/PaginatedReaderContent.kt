@@ -443,14 +443,12 @@ internal fun PaginatedReaderContent(
         val pageTextBlocks = remember(pageContent) {
             pageContent?.content?.extractTextBlocks().orEmpty()
         }
-        val ttsHighlightInfo = if (rsvp != null) rsvp.highlight(pageChapterIndex, pageTextBlocks)
-            else playbackFragment?.takeIf { speechMatchesChapter(speechChapter, pageChapterIndex) }?.let { band ->
-                // Subscribe to word offsets only on pages intersecting this utterance. A split
-                // paragraph can span two pages. Each still clips the word to its own range.
-                if (wordAtPlayback != null && pageTextBlocks.any { block ->
-                        band.matchesBlock(block.cfi) && block.startCharOffsetInSource < band.endAbs &&
-                            block.startCharOffsetInSource + block.content.length > band.startAbs
-                    }) wordAtPlayback(band) else band
+        val pageSpeech = if (rsvp != null) rsvp.highlight(pageChapterIndex, pageTextBlocks)
+            else playbackFragment?.takeIf { speechMatchesChapter(speechChapter, pageChapterIndex) }
+        val followsWords = rsvp == null && pageSpeech != null && wordAtPlayback != null &&
+            pageTextBlocks.any { block ->
+                pageSpeech.matchesBlock(block.cfi) && block.startCharOffsetInSource < pageSpeech.endAbs &&
+                    block.startCharOffsetInSource + block.content.length > pageSpeech.startAbs
             }
         // Only link-bearing pages need a window-to-block hit test on finger down.
         val hasPageLinks = remember(pageTextBlocks) {
@@ -791,6 +789,13 @@ internal fun PaginatedReaderContent(
                         // with, columns stacking right-to-left. Everything else
                         // keeps the horizontal Compose rendering below.
                         val isVerticalPage = displayPage.content.isVerticalReaderPage()
+                        // Keep the regular span renderer for previews, nested content, publisher
+                        // backgrounds and interactions where the order of paint layers matters.
+                        val drawSpeech = followsWords && !isVerticalPage && onOverviewPageSelected == null &&
+                            searchMark == null && activeSelection == null && pageUserHighlights.highlights.isEmpty() &&
+                            displayPage.content.all { it is ParagraphBlock && it.canPaintSpeechBehindText() }
+                        val ttsHighlightInfo = if (followsWords && !drawSpeech)
+                            wordAtPlayback!!(pageSpeech!!) else pageSpeech
                         if (isVerticalPage) {
                             BoxWithConstraints(modifier = Modifier.fillMaxSize()) {
                                 VerticalPageContent(
@@ -1110,16 +1115,21 @@ internal fun PaginatedReaderContent(
                                             )
                                             val searchHighlighted =
                                                 highlightSearchMatch(block, searchMark, searchHighlightColor)
-                                            val finalContent = searchHighlighted.withPlaybackFragmentBackground(
-                                                fragment = ttsHighlightInfo,
-                                                blockCfi = block.cfi,
-                                                blockStartAbs = block.startCharOffsetInSource,
-                                                blockLength = searchHighlighted.length,
-                                                color = ttsHighlightColor
-                                            )
+                                            val speechPaint = if (drawSpeech) {
+                                                paragraphSpeechPaint(block, pageSpeech!!, ttsHighlightColor, wordAtPlayback!!)
+                                            } else null
+                                            val finalContent = if (drawSpeech) searchHighlighted
+                                                else searchHighlighted.withPlaybackFragmentBackground(
+                                                    fragment = ttsHighlightInfo,
+                                                    blockCfi = block.cfi,
+                                                    blockStartAbs = block.startCharOffsetInSource,
+                                                    blockLength = searchHighlighted.length,
+                                                    color = ttsHighlightColor
+                                                )
 
                                             TextWithEmphasis(
                                                 text = finalContent,
+                                                speechPaint = speechPaint,
                                                 style = paragraphStyle,
                                                 modifier = paddingModifier,
                                                 pageIndex = bookPageIndex,
