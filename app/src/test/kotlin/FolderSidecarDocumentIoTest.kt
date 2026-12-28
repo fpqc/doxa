@@ -45,7 +45,7 @@ import org.robolectric.shadows.ShadowContentResolver
  * bounded-call assertions instead of only showing up as slowness on a huge folder.
  */
 @RunWith(RobolectricTestRunner::class)
-@org.robolectric.annotation.Config(sdk = [34])
+@org.robolectric.annotation.Config(sdk = [35])
 class FolderSidecarDocumentIoTest {
 
     private lateinit var context: Context

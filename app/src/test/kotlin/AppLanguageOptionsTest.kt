@@ -139,6 +139,14 @@ class AppLanguageOptionsTest {
     }
 
     @Test
+    fun `merged app requires Android 15 without overriding library requirements`() {
+        val sdk = readMergedAndroidManifest().getElementsByTagName("uses-sdk").asElements().single()
+        assertEquals("35", sdk.androidAttribute("minSdkVersion"))
+        val declared = readAndroidManifest().getElementsByTagName("uses-sdk").asElements()
+        assertFalse(declared.any { it.hasAttributeNS("http://schemas.android.com/tools", "overrideLibrary") })
+    }
+
+    @Test
     fun `merged app manifest does not declare reserved Play installer check activity`() {
         val activities = readMergedAndroidManifest()
             .getElementsByTagName("activity")

@@ -47,7 +47,7 @@ kotlin {
                 version = release(37) { minorApiLevel = providers.gradleProperty("composeSdkMinor").get().toInt() }
             }
             minSdk {
-                version = release(26)
+                version = release(35)
             }
             androidResources {
                 enable = true

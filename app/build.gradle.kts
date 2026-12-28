@@ -97,7 +97,7 @@ android {
 
     defaultConfig {
         applicationId = "io.github.fpqc.doxa"
-        minSdk = 26
+        minSdk = 35
         targetSdk = 36
         versionCode = 76
         versionName = "0.9.9-rc0"

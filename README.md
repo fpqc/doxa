@@ -7,6 +7,8 @@
 ## Doxa? What's that?
 A configurable Android ebook reader for people who like to keep reading on the treadmill or the can. That's what text-to-speech is for.
 
+Current builds require Android 15 (API 35) or later.
+
 [Privacy policy](PRIVACY.md)
 
 ## A Fork? How bold.
