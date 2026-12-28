@@ -6,6 +6,8 @@ For a folder of existing books, import them or link the folder locally. Add book
 
 ## Connect a library
 
+For step-by-step instructions, see [Set up the first Full-access key](ssh-access.md#first-phone) or [Link another phone](ssh-access.md#another-phone).
+
 **Cloud Librarian** is the optional program that checks books and maintains your catalog over SSH. Libre includes it under the executable name `doxa-remote`. It runs when needed. Ordinary reading uses a device key. Setup uses separate credentials.
 
 1. Tap the cloud icon and choose **SSH**. Enter host, port, SSH username and the **Absolute folder path** as seen by the account, for example `/home/reader/Books`. Use a dedicated account and an existing folder. Keep an independent backup. The root directory itself is excluded.
