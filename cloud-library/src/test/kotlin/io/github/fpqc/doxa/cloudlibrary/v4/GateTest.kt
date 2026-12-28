@@ -150,7 +150,7 @@ class GateTest {
         }
     }
 
-    /** Compare actual replace bodies, independently of the large history byte model. */
+    /** Count real gate request bodies and check the retained head and chunks after each commit. */
     @Test fun countNotesBodiesPerSync() = with(GateFixture(temp, binding)) {
         install()
         val admin = GateAdmin(hostFor(null), endpoint)
@@ -160,7 +160,7 @@ class GateTest {
         admin.grant(device)
         admin.activate(status, device, exclusive = true)
         val real = hostFor(device)
-        val sizes = mutableListOf<Int>()
+        val transfers = mutableListOf<Pair<JsonObject, ByteArray>>()
         val host = object : Host by real {
             override fun <T> execute(command: String, request: InputStream, consume: (InputStream) -> T): T {
                 val bytes = request.readBytes()
@@ -170,7 +170,7 @@ class GateTest {
                     val args = header.getValue("args").jsonObject
                     assertEquals("notes", args.text("kind"))
                     assertEquals(args.long("length"), input.available().toLong())
-                    sizes.add(input.available())
+                    transfers.add(args to input.readBytes())
                 }
                 return real.execute(command, bytes.inputStream(), consume)
             }
@@ -186,7 +186,12 @@ class GateTest {
                 val writer = EventWriter(book, id(), true)
                 val file = ProfileFile(ProfileKind.NOTES, book)
                 val expected = mutableListOf<JsonElement>()
-                sizes.clear()
+                val head = File(person.directory, file.relativePath())
+                val chunks = linkedMapOf<String, ByteArray>()
+                var layout = NotesLayout()
+                var wholeUpload = 0L
+                var headUpload = 0L
+                transfers.clear()
                 repeat(edits) { i ->
                     val event = requireNotNull(writer.draft(EventClock(1800000000000L + i, 0), i + 1L,
                         "highlight", Uuid.generateV7().toString(), null, buildJsonObject {
@@ -201,18 +206,45 @@ class GateTest {
                     expected.add(row)
                     if ((i + 1) % batch == 0) {
                         assertNull(sync.sync(client).single().warning)
-                        val actual = sizes.last()
-                        val rev = sizes.size.toLong()
-                        val modeled = file.encode(endpoint.libraryId, person.profileId, rev, emptyPayload).size +
-                            expected.sumOf { it.canonical().size } + expected.size - 1
-                        assertEquals(modeled, actual)
+                        val (args, bytes) = transfers.last()
+                        val rev = transfers.size.toLong()
+                        val delta = JsonArray(expected.takeLast(batch).sortedBy { it.jsonObject.text("eventId") })
+                        val all = JsonArray(expected.sortedBy { it.jsonObject.text("eventId") })
+                        val full = file.encode(endpoint.libraryId, person.profileId, rev, all)
+                        wholeUpload += full.size
+                        assertArrayEquals(file.encode(endpoint.libraryId, person.profileId, rev, delta), bytes)
+                        assertEquals(bytes.sha(), args.text("sha256"))
+                        assertEquals(rev - 1, args.long("expectedRevision"))
+                        assertEquals(rev > 1, "delta" in args)
+                        if (rev > 1) {
+                            assertEquals(JsonPrimitive(true), args["delta"])
+                            assertEquals(full.size.toLong(), args.long("resultLength"))
+                            assertEquals(full.sha(), args.text("resultSha256"))
+                        }
+
+                        // The gate and SFTP writers must seal exactly the same canonical bytes.
+                        layout = layout.append(delta) { hash, modeled ->
+                            val actual = File(head.parentFile, "notes-$hash.json").readBytes()
+                            assertArrayEquals(modeled, actual)
+                            assertNull(chunks.put(hash, actual))
+                        }
+                        val actual = head.readBytes()
+                        headUpload += actual.size
+                        assertArrayEquals(layout.head(file, person.profileId, rev, all.canonical().sha()), actual)
                     }
                 }
-                assertEquals(edits / batch, sizes.size)
-                assertEquals(edits, client.read(file)!!.payload.jsonArray.size)
+                assertEquals(edits / batch, transfers.size)
+                val saved = requireNotNull(client.read(file))
+                assertEquals(edits, saved.payload.jsonArray.size)
+                val retained = NotesLayout.read(file, person.profileId, head.readBytes()) { chunks.getValue(it) }
+                assertEquals(saved, retained.value)
                 assertTrue(sync.sync(client).isEmpty())
-                println("K5 replace edits=$edits batch=$batch writes=${sizes.size} " +
-                    "upload=${sizes.sum()} retained=${sizes.last()}")
+                val upload = transfers.sumOf { it.second.size.toLong() }
+                val chunkBytes = chunks.values.sumOf { it.size.toLong() }
+                if (batch == 1) assertTrue(upload < wholeUpload) else assertEquals(wholeUpload, upload)
+                println("K5 replace edits=$edits batch=$batch writes=${transfers.size} " +
+                    "wholeUpload=$wholeUpload gateUpload=$upload headUpload=$headUpload " +
+                    "chunks=${chunks.size} chunkBytes=$chunkBytes retained=${head.length() + chunkBytes}")
             }
         }
     }

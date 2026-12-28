@@ -328,15 +328,25 @@ internal class GateProvider private constructor(
         val bytes = file.encode(binding.libraryId, access.owner.profileId, revision + 1, payload)
         val next = file.decode(binding.libraryId, access.owner.profileId, bytes)
         file.validate(binding.libraryId, next, expected)
+        // Compare the acknowledged complete history even when only new events go over SSH.
+        val resultDigest = bytes.sha()
+        val delta = file.kind == ProfileKind.NOTES && expected != null
+        val body = if (delta) file.encode(binding.libraryId, access.owner.profileId, next.revision,
+            next.noteAdditions(expected)) else bytes
         val args = buildJsonObject {
             address(file).forEach { (key, value) -> put(key, value) }
             put("expectedRevision", revision)
             put("expectedDigest", expected?.digest?.let(::JsonPrimitive) ?: JsonNull)
-            put("length", bytes.size)
-            put("sha256", bytes.sha())
+            put("length", body.size)
+            put("sha256", if (delta) body.sha() else resultDigest)
+            if (delta) {
+                put("delta", true)
+                put("resultLength", bytes.size)
+                put("resultSha256", resultDigest)
+            }
         }
-        val reply = shell.call("replace", args, binding, input = bytes.inputStream())
-        require(reply["sha256"] == args["sha256"] && reply["length"] == args["length"])
+        val reply = shell.call("replace", args, binding, input = body.inputStream())
+        require(reply["sha256"] == JsonPrimitive(resultDigest) && reply["length"] == JsonPrimitive(bytes.size))
         return next
     }
 

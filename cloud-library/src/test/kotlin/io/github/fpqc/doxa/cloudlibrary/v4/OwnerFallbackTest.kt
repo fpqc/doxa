@@ -116,6 +116,59 @@ class OwnerFallbackTest {
         assertEquals("broken", hidden.resolve("bookshelves.json").readText())
     }
 
+    @Test fun sealedNotesAndCausalEditsSurviveBothWriterTransitions() = with(Library()) {
+        val body = "Notes handoff".encodeToByteArray()
+        val book = BookGeneration(endpoint.libraryId, body.sha(), Uuid.generateV7().toString())
+        val record = EntryRecord.create(book, body.size.toLong(), "book.epub", "EPUB", buildJsonObject {}, 1)
+        val file = ProfileFile(ProfileKind.NOTES, book)
+        val head = File(owner.directory, file.relativePath())
+        fun append(store: ProfileStore, prior: ProfileValue?, row: JsonObject): ProfileValue {
+            val payload = file.merge(endpoint.libraryId, prior?.payload?.jsonArray ?: emptyPayload, JsonArray(listOf(row)))
+            return store.replace(file, prior, payload)
+        }
+        val original = noteVersion(book, "Initial")
+        val revision = noteVersion(book, "Δ".repeat(9000), original)
+        val fromGate = open().use { gate ->
+            gate.publish(record, id(), null, { body.inputStream() }) {}
+            val first = append(gate, null, original)
+            val second = append(gate, first, revision)
+            assertEquals(second, gate.read(file))
+            assertEquals("STALE", assertThrows(SetupFailure::class.java) {
+                append(gate, first, revision)
+            }.reason)
+            second
+        }
+        val refs = decode(head.readBytes()).getValue("sealed").jsonArray
+        assertEquals(1, refs.size)
+        val receipt = admin.withdraw(admin.planWithdrawal(roster), confirmed = true, exclusive = true)
+        removeGate()
+        val disk = object : Host by server.disk { override val atomicReplace = true }
+        val next = noteVersion(book, "漢".repeat(7000), revision)
+        val (fromSftp, token) = fallback(receipt, disk).use { session ->
+            assertEquals(fromGate, session.read(file))
+            val result = append(session, fromGate, next)
+            assertEquals(result, session.read(file))
+            result to session.finishFallback()
+        }
+        assertEquals(2L, token)
+        val updated = decode(head.readBytes()).getValue("sealed").jsonArray
+        assertEquals(2, updated.size)
+        assertEquals(refs.first(), updated.first())
+        server.install()
+        admin.reactivate(receipt, token, roster, true, true)
+        open().use { gate ->
+            assertEquals(fromSftp, gate.read(file))
+            val final = append(gate, fromSftp, noteVersion(book, "Resolved", next))
+            assertEquals(final, gate.read(file))
+            assertEquals(updated, decode(head.readBytes()).getValue("sealed"))
+            val queue = ProfileSync(gate.access) {}
+            assertNull(queue.sync(gate, listOf(file)).single().warning)
+            assertEquals("Resolved", queue.reading(book).notes.values.single().combined())
+            assertEquals(4L, final.revision)
+            assertEquals(token, gate.sharedRevision())
+        }
+    }
+
     @Test fun unrelatedStagePausesEvenAnAlreadyOpenOwnerWriter() = with(Library()) {
         val receipt = pause()
         removeGate()

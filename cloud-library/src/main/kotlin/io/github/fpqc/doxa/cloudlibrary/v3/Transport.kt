@@ -136,10 +136,12 @@ internal fun JsonElement.canonical():ByteArray {
     }
     return emit(this).encodeToByteArray(throwOnInvalidSequence=true)
 }
-internal fun decode(bytes:ByteArray):JsonObject {
+internal fun decode(bytes:ByteArray):JsonObject = decodeCanonicalElement(bytes).jsonObject
+internal fun decodeCanonicalElement(bytes:ByteArray, enclosingDepth:Int=0):JsonElement {
+    require(enclosingDepth in 0..32)
     var quoted=false
     var escape=false
-    var depth=0
+    var depth=enclosingDepth
     val text=bytes.decodeToString(throwOnInvalidSequence=true)
     for(c in text) when {
         escape->escape=false
@@ -148,7 +150,7 @@ internal fun decode(bytes:ByteArray):JsonObject {
         !quoted&&(c=='{'||c=='[')->require(++depth<=32)
         !quoted&&(c=='}'||c==']')->require(--depth>=0)
     }
-    val value=Json.parseToJsonElement(text).jsonObject
+    val value=Json.parseToJsonElement(text)
     require(value.canonical().contentEquals(bytes))
     return value
 }

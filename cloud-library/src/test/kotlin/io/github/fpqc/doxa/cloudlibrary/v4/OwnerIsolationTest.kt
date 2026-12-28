@@ -172,6 +172,78 @@ class OwnerIsolationTest {
         }
     }
 
+    @Test fun interruptedSealAndLostHeadReplyAreReconciledWithoutOverwritingDamage() {
+        val disk = Disk()
+        disk.open().use { owner ->
+            val body = "Some content".encodeToByteArray()
+            val book = BookGeneration(endpoint.libraryId, body.sha(), kotlin.uuid.Uuid.generateV7().toString())
+            val record = EntryRecord.create(book, body.size.toLong(), "book.epub", "EPUB", buildJsonObject {}, 1)
+            owner.publish(record, id(), null, { body.inputStream() }) {}
+            val file = ProfileFile(ProfileKind.NOTES, book)
+            val head = disk.local(owner.identity.directory + "/" + file.relativePath())
+            val queue = ProfileSync(owner.access) {}
+            val first = noteVersion(book, "First")
+            queue.enqueue(file, first)
+            assertNull(queue.sync(owner).single().warning)
+            val original = head.readBytes()
+            val initial = requireNotNull(owner.read(file))
+            assertFalse("sealed" in decode(original))
+            assertThrows(IllegalArgumentException::class.java) { owner.replace(file, initial, emptyPayload) }
+            assertThrows(IllegalArgumentException::class.java) {
+                owner.replace(file, initial, JsonArray(listOf(first, first)))
+            }
+            assertThrows(IllegalArgumentException::class.java) { owner.replace(file, initial, initial.payload) }
+
+            // The chunk reaches its final name, but the old head is still authoritative.
+            val second = noteVersion(book, "A".repeat(17000), first)
+            queue.enqueue(file, second)
+            disk.loseReply = true
+            assertNotNull(queue.sync(owner).single().warning)
+            disk.loseReply = false
+            assertEquals(initial, owner.read(file))
+            assertArrayEquals(original, head.readBytes())
+            val chunk = head.parentFile.listFiles()!!.single { it.name.startsWith("notes-") }
+            val expected = chunk.readBytes()
+            chunk.writeText("Damaged")
+            assertNotNull(queue.sync(owner).single().warning)
+            assertEquals("Damaged", chunk.readText())
+            assertArrayEquals(original, head.readBytes())
+            chunk.writeBytes(expected)
+            var stages = 0
+            disk.afterStage = { stages++ }
+            assertNull(queue.sync(owner).single().warning)
+            assertEquals(1, stages)
+            val committed = requireNotNull(owner.read(file))
+            assertEquals(2L, committed.revision)
+            assertEquals(queue.local(file), committed.payload)
+            assertEquals("STALE", assertThrows(SetupFailure::class.java) {
+                owner.replace(file, initial, committed.payload)
+            }.reason)
+            val sealedHead = head.readBytes()
+            assertTrue(sealedHead.size < 2048)
+
+            val third = noteVersion(book, "Latest", second)
+            queue.enqueue(file, third)
+            chunk.writeBytes(expected.copyOf().also { it[1] = 0 })
+            assertNotNull(queue.sync(owner).single().warning)
+            assertEquals(listOf(file), queue.pending())
+            assertEquals("Latest", queue.reading(book).notes.values.single().combined())
+            assertArrayEquals(sealedHead, head.readBytes())
+            assertThrows(IllegalArgumentException::class.java) { owner.replace(file, committed, queue.local(file)) }
+            chunk.writeBytes(expected)
+            // The head rename commits, then the reply is lost. The retry only reads.
+            disk.loseReply = true
+            assertNotNull(queue.sync(owner).single().warning)
+            disk.loseReply = false
+            assertEquals(3L, owner.read(file)!!.revision)
+            assertNull(queue.sync(owner).single().warning)
+            assertTrue(queue.pending().isEmpty())
+            assertEquals(2, stages)
+            assertArrayEquals(expected, chunk.readBytes())
+            assertEquals(2L, owner.sharedRevision())
+        }
+    }
+
     @Test fun interruptedStageCannotOverwriteCommittedData() {
         val disk = Disk()
         disk.open().use { owner ->

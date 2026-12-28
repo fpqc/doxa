@@ -135,18 +135,18 @@ internal class OwnerLibrary private constructor(
         return "$base/${file.relativePath()}"
     }
 
-    private fun load(file: ProfileFile, path: String): ProfileValue? {
-        val entry = host.stat(path) ?: return null
-        require(entry.regular && entry.size in 1L..file.kind.limit.toLong())
-        val bytes = host.get(path).use { it.bounded(file.kind.limit) }
-        require(bytes.size.toLong() == entry.size)
-        return file.decode(library, identity.profileId, bytes).also { file.validate(library, it) }
+    private fun load(file: ProfileFile, path: String): StoredProfile? {
+        val bytes = host.profileBytes(path, file.kind.limit) ?: return null
+        return if (file.kind == ProfileKind.NOTES)
+            NotesLayout.read(file, identity.profileId, bytes) { host.noteChunk(path, it) }
+        else StoredProfile(file.decode(library, identity.profileId, bytes))
     }
 
     @Synchronized override fun read(file: ProfileFile): ProfileValue? {
         val revision = shared.cleanRevision()
         val format = file.book?.let(shared::checkLive)
-        val result = path(file, false)?.let { load(file, it) }
+        val result = path(file, false)?.let { load(file, it)?.value }
+        result?.let { file.validate(library, it) }
         checkFormat(file, result, format)
         check(shared.cleanRevision() == revision)
         return result
@@ -163,23 +163,32 @@ internal class OwnerLibrary private constructor(
         if (expected != null && !host.atomicReplace)
             throw SetupFailure("This SFTP server cannot atomically replace reading data. Use Cloud Librarian.")
         val dest = requireNotNull(path(file, true))
-        fun checkPrior() {
-            val actual = load(file, dest)
-            if (actual != expected) throw SetupFailure("STALE")
-        }
-        checkPrior()
+        val prior = load(file, dest)
+        if (prior?.value != expected) throw SetupFailure("STALE")
+        prior?.let { file.validate(library, it.value) }
         file.validate(library, next, expected)
         val memberships = file.newMemberships(library, expected, next)
         memberships.forEach(shared::checkLive)
+        fun checkWriter() {
+            check(shared.cleanRevision() == revision && file.book?.let(shared::checkLive) == format)
+            check(path(file, false) == dest)
+            host.requireHelperAbsent()
+        }
+        val layout = if (file.kind == ProfileKind.NOTES) {
+            (prior?.notes ?: NotesLayout()).append(next.noteAdditions(expected)) { digest, chunk ->
+                host.sealNotes(dest, digest, chunk, ::checkWriter)
+            }
+        } else null
+        val body = layout?.head(file, identity.profileId, next.revision, next.digest) ?: bytes
         val stage = dest.substringBeforeLast('/') + "/.pending-" + UUID.randomUUID()
         require(host.stat(stage) == null)
-        host.put(stage, bytes.inputStream())
-        require(load(file, stage) == next)
-        check(shared.cleanRevision() == revision && file.book?.let(shared::checkLive) == format)
-        check(path(file, false) == dest)
-        checkPrior()
+        host.put(stage, body.inputStream())
+        // Read all referenced bytes, even for previously verified chunks. Only a full match
+        // with both validated histories permits the final atomic change of head.
+        require(load(file, stage) == StoredProfile(next, layout ?: NotesLayout()))
+        if (load(file, dest) != prior) throw SetupFailure("STALE")
         memberships.forEach(shared::checkLive)
-        host.requireHelperAbsent()
+        checkWriter()
         if (expected == null) host.publish(stage, dest) else host.rename(stage, dest)
         check(read(file) == next)
         return next

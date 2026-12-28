@@ -37,7 +37,7 @@ internal data class ProfileFile(val kind: ProfileKind, val book: BookGeneration?
         return if (book == null) name else "books/${book.bookHash}/${book.generationId}/$name"
     }
 
-    private fun envelope(libraryId: String, profileId: String, value: ProfileValue): JsonObject {
+    internal fun envelope(libraryId: String, profileId: String, value: ProfileValue): JsonObject {
         require(uuidName.matches(libraryId) && (book == null || book.libraryId == libraryId))
         require(uuidName.matches(profileId) && profileId[14] == '4' && profileId != libraryId)
         require(value.revision in 1..9007199254740991L)
