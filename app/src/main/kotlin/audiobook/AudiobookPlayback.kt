@@ -105,6 +105,7 @@ private class LoggingAudiobookNotificationProvider(
 @OptIn(UnstableApi::class)
 class AudiobookPlaybackService : MediaSessionService(), Player.Listener {
     private lateinit var player: ExoPlayer
+    private lateinit var sessionPlayer: AudiobookSessionPlayer
     private var session: MediaSession? = null
     private val scope = CoroutineScope(SupervisorJob() + Dispatchers.Main)
     private val database by lazy { AppDatabase.getDatabase(this) }
@@ -134,7 +135,8 @@ class AudiobookPlaybackService : MediaSessionService(), Player.Listener {
             .setHandleAudioBecomingNoisy(true)
             .build()
         player.addListener(this)
-        session = MediaSession.Builder(this, player)
+        sessionPlayer = AudiobookSessionPlayer(player)
+        session = MediaSession.Builder(this, sessionPlayer)
             .setId(AUDIOBOOK_MEDIA_SESSION_ID)
             .setCallback(diagnosticsCallback)
             // Serve artwork synchronously so notification re-posts never bypass the pinning path.
@@ -297,10 +299,8 @@ class AudiobookPlaybackService : MediaSessionService(), Player.Listener {
         foregroundStartGuard.release()
         saveJob?.cancel()
         sleepTimerJob?.cancel()
-        if (::player.isInitialized) {
-            player.release()
-        }
         session?.release()
+        if (::sessionPlayer.isInitialized) sessionPlayer.release()
         session = null
         scope.cancel()
         super.onDestroy()
@@ -378,10 +378,12 @@ class AudiobookController(context: Context) : Player.Listener {
     private fun loadIfNeeded(controller: MediaController, book: AudiobookPlaybackRequest) {
         currentBook = book
         val parts = book.parts.ifEmpty { listOf(book.fallbackPart()) }
+        val chapterStarts = book.chapterStarts()
         val active = controller.currentMediaItem?.takeIf { it.mediaId == book.bookId }
         if (active != null && controller.mediaItemCount == parts.size && parts.indices.all { index ->
                 val extras = controller.getMediaItemAt(index).mediaMetadata.extras ?: return@all false
-                extras.getString(EXTRA_AUDIOBOOK_PART_ID) == parts[index].partId &&
+                (index != 0 || chapterStarts.contentEquals(extras.getLongArray(EXTRA_AUDIOBOOK_CHAPTER_STARTS))) &&
+                    extras.getString(EXTRA_AUDIOBOOK_PART_ID) == parts[index].partId &&
                     extras.getLong(EXTRA_AUDIOBOOK_PART_START_MS) == parts[index].startOffsetMs &&
                     extras.getLong(EXTRA_AUDIOBOOK_DURATION_MS) == book.durationMs
             }
@@ -402,13 +404,15 @@ class AudiobookController(context: Context) : Player.Listener {
         val startPosition = if (liveIndex >= 0) controller.currentPosition.coerceAtLeast(0L)
             else (book.positionMs - parts[startIndex].startOffsetMs).coerceAtLeast(0L)
         val speed = if (liveIndex >= 0) controller.playbackParameters.speed else book.speed
-        val items = parts.map { part ->
+        val items = parts.mapIndexed { index, part ->
             val metadata = MediaMetadata.Builder()
                 .setTitle(if (parts.size > 1) "${book.title} · ${part.title}" else book.title)
                 .setArtist(book.author ?: book.narrator)
                 .setAlbumTitle(book.album)
                 .setArtworkUri(artworkUri)
                 .setExtras(android.os.Bundle().apply {
+                    // One timeline per playlist, never one copy per track.
+                    if (index == 0) putLongArray(EXTRA_AUDIOBOOK_CHAPTER_STARTS, chapterStarts)
                     putString(EXTRA_AUDIOBOOK_PART_ID, part.partId)
                     putLong(EXTRA_AUDIOBOOK_PART_START_MS, part.startOffsetMs.coerceAtLeast(0L))
                     putLong(EXTRA_AUDIOBOOK_DURATION_MS, book.durationMs.coerceAtLeast(0L))

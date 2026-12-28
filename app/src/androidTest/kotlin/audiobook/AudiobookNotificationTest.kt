@@ -1,0 +1,123 @@
+package io.github.fpqc.doxa.audiobook
+
+import android.app.Notification
+import android.app.NotificationManager
+import android.content.Context
+import android.media.session.MediaController
+import android.media.session.MediaSession
+import android.media.session.PlaybackState
+import androidx.compose.ui.test.junit4.createComposeRule
+import androidx.test.platform.app.InstrumentationRegistry
+import io.github.fpqc.doxa.shared.SharedAudiobookChapter
+import io.github.fpqc.doxa.shared.SharedAudiobookPart
+import java.io.File
+import java.nio.ByteBuffer
+import java.nio.ByteOrder
+import java.util.UUID
+import org.junit.Rule
+import org.junit.Test
+
+class AudiobookNotificationTest {
+    @get:Rule val compose = createComposeRule()
+
+    // Keep a foreground activity during playback so Android can grant audio focus.
+    private val context get() = InstrumentationRegistry.getInstrumentation().targetContext
+    private fun main(action: () -> Unit) = InstrumentationRegistry.getInstrumentation().runOnMainSync(action)
+
+    private fun silentTrack(): File {
+        val length = 8_000 * 2 * 12
+        val wav = ByteBuffer.allocate(44 + length).order(ByteOrder.LITTLE_ENDIAN)
+        wav.put("RIFF".toByteArray()).putInt(length + 36).put("WAVEfmt ".toByteArray())
+        wav.putInt(16).putShort(1).putShort(1).putInt(8000).putInt(16000).putShort(2).putShort(16)
+        wav.put("data".toByteArray()).putInt(length)
+        return File.createTempFile("doxa-listen-", ".wav", context.cacheDir).apply { writeBytes(wav.array()) }
+    }
+
+    private fun notificationController(): MediaController? {
+        val notifications = context.getSystemService(NotificationManager::class.java).activeNotifications
+        val token = notifications.firstOrNull { it.notification.channelId == "audiobook_playback" }
+            ?.notification?.extras?.getParcelable(Notification.EXTRA_MEDIA_SESSION, MediaSession.Token::class.java)
+        return token?.let { MediaController(context, it) }
+    }
+
+    @Test fun platformNotificationNavigatesChaptersWithinAndAcrossTracks() {
+        val routing = context.getSharedPreferences("media_button_routing", Context.MODE_PRIVATE)
+        val previous = routing.getString("last_playback_service", null)
+        val tracks = listOf(silentTrack(), silentTrack())
+        val id = UUID.randomUUID().toString()
+        val request = AudiobookPlaybackRequest(
+            bookId = id, filePath = tracks.first().path, title = "Silent notification test",
+            durationMs = 12_000L, chapters = listOf(0L, 4000L, 8000L).map {
+                SharedAudiobookChapter("chapter-$it", "Chapter $it", it)
+            },
+        )
+        val listen = AudiobookController(context)
+        fun waitFor(condition: () -> Boolean) = compose.waitUntil(12_000) {
+            val error = listen.state.value.error
+            check(error == null) { error.orEmpty() }
+            condition()
+        }
+        fun available(previous: Boolean, next: Boolean): Boolean {
+            val actions = notificationController()?.playbackState?.actions ?: return false
+            return (actions and PlaybackState.ACTION_SKIP_TO_PREVIOUS != 0L) == previous &&
+                (actions and PlaybackState.ACTION_SKIP_TO_NEXT != 0L) == next
+        }
+        try {
+            main { listen.connect(request) }
+            waitFor { listen.state.value.bookId == id && !listen.state.value.isLoading }
+            main { listen.togglePlay() }
+            waitFor { listen.state.value.isPlaying && available(false, true) }
+            val controls = checkNotNull(notificationController()).transportControls
+            controls.pause()
+            waitFor { !listen.state.value.isPlaying }
+            controls.skipToNext()
+            waitFor { listen.state.value.positionMs == 4000L && available(true, true) }
+            // Even well past ExoPlayer's restart threshold, Previous means the previous chapter.
+            controls.seekTo(7500L)
+            waitFor { listen.state.value.positionMs == 7500L }
+            controls.skipToPrevious()
+            waitFor { listen.state.value.positionMs == 0L && available(false, true) }
+            controls.skipToNext()
+            waitFor { listen.state.value.positionMs == 4000L && available(true, true) }
+            controls.skipToNext()
+            waitFor { listen.state.value.positionMs == 8000L && available(true, false) }
+            controls.skipToPrevious()
+            waitFor { listen.state.value.positionMs == 4000L && available(true, true) }
+            check(!listen.state.value.isPlaying)
+
+            // Natural progression across a chapter does not change the current file.
+            main { listen.seekTo(7400L) }
+            controls.play()
+            waitFor { listen.state.value.isPlaying && listen.state.value.positionMs >= 8000L && available(true, false) }
+            controls.pause()
+            waitFor { !listen.state.value.isPlaying }
+            val extended = request.copy(
+                durationMs = 24_000L,
+                parts = tracks.mapIndexed { index, file ->
+                    SharedAudiobookPart(if (index == 0) id else "part-$id", file.path, file.name,
+                        "Track $index", 12_000L, index * 12_000L)
+                },
+                chapters = request.chapters + SharedAudiobookChapter("four", "Four", 13500L),
+            )
+            main { listen.connect(extended) }
+            waitFor { listen.state.value.durationMs == 24_000L && available(true, true) }
+            controls.skipToNext()
+            waitFor { listen.state.value.positionMs == 13500L && available(true, false) }
+            controls.skipToPrevious()
+            waitFor { listen.state.value.positionMs == 8000L && available(true, true) }
+            main { listen.connect(request.copy(chapters = emptyList())) }
+            waitFor { listen.state.value.durationMs == 12_000L && available(true, false) }
+            controls.skipToPrevious()
+            waitFor { listen.state.value.positionMs == 0L }
+        } finally {
+            main { listen.stop() }
+            try {
+                compose.waitUntil(8000) { notificationController() == null }
+            } finally {
+                main { listen.release() }
+                tracks.forEach { it.delete() }
+                routing.edit().putString("last_playback_service", previous).commit()
+            }
+        }
+    }
+}
