@@ -138,5 +138,23 @@ class ReactiveBlockMapTest {
         assertTrue("tick must advance on every pass", map.tick >= tickAfterFirstPut + 5)
     }
 
+    @Test
+    fun pruningAfterATurnDropsOnlyDetachedLayoutsAndDoesNotRetickWhenClean() {
+        val map = ReactiveBlockMap()
+        val layout = mockk<TextLayoutResult>(relaxed = true)
+        val block = mockk<TextContentBlock>(relaxed = true)
+        val live = coordinates()
+        val stale = coordinates()
+        io.mockk.every { live.isAttached } returns true
+        io.mockk.every { stale.isAttached } returns false
+        map["old"] = Triple(layout, stale, block)
+        map["visible"] = Triple(layout, live, block)
+        map.pruneDetached()
+        assertEquals(setOf("visible"), map.keys)
+        val tick = map.tick
+        map.pruneDetached()
+        assertEquals(tick, map.tick)
+    }
+
     private fun coordinates(): LayoutCoordinates = mockk(relaxed = true)
 }

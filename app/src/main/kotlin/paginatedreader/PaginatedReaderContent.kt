@@ -388,6 +388,9 @@ internal fun PaginatedReaderContent(
     LaunchedEffect(pagerState) {
         var previousSpread = pagerState.currentPage
         snapshotFlow { pagerState.currentPage }.collect { newSpread ->
+            // Keep attached neighbours for dragging and selection. Drop layouts
+            // left behind by earlier turns before retaining another spread.
+            blockLayoutMap.pruneDetached()
             val turnTotalBook = latestTotalBookPages.value
             val turnTwoPage = latestTwoPageSpread.value
             Timber.tag(EpubSpreadBlinkTag).d(
