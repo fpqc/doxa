@@ -30,6 +30,7 @@ p.add_argument("--tap", action="store_true")
 p.add_argument("--curve", choices=["default","linear","threshold","compose"], default="default")
 p.add_argument("--probe", choices=["full","noObserver","clock","bare"], default="full")
 p.add_argument("--release", action="store_true")
+p.add_argument("--reader-pins", action="store_true", help="use the WSL Release with Doxa SDK and Compose pins")
 p.add_argument("--trace", action="store_true")
 p.add_argument("--direct", action="store_true")
 p.add_argument("--neighbor", choices=["off","stock","ready","paired"], default="off")
@@ -47,7 +48,7 @@ if a.stationary!="normal":
     assert (a.mode=="view") == (a.stationary=="skip")
 assert not a.held or (a.hints and a.count==12)
 if a.hints:
-    assert a.mode in ("pager","view","fixed") and a.ms in (0,400) and a.inject and a.lean and a.perfetto and a.release
+    assert a.mode in ("pager","view","fixed","retained") and a.ms in (0,400) and a.inject and a.lean and a.perfetto and a.release
     if a.mode in ("view","fixed"): assert a.ms==400 and a.hints=="baseline"
     assert not a.ms or (a.held and a.hints in ("baseline","both") and not a.predict)
     assert not a.paired_touch and a.window==1 and a.count in (6,12)
@@ -100,7 +101,10 @@ before = focus()
 assert any(f"u11 {pkg}/" in before for pkg in ("com.google.android.apps.nexuslauncher", "com.android.chrome")), before
 print(before, out, flush=True)
 variant = "release" if a.release else "debug"
-if a.framework:
+if a.reader_pins:
+    assert a.release and not a.framework
+    apk = base/"reader-pins/turnlab-release.apk"
+elif a.framework:
     assert not a.release
     apk = base/"framework"/(a.framework+".apk")
 else:

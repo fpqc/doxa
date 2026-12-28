@@ -10,7 +10,7 @@ android {
     compileSdk = 37
     compileSdkMinor = providers.gradleProperty("labSdkMinor").orNull?.toInt() ?: 0
     defaultConfig {
-        minSdk = 33
+        minSdk = providers.gradleProperty("labMinSdk").orNull?.toInt() ?: 33
         targetSdk = 36
     }
     buildFeatures { compose = true }
