@@ -6,6 +6,19 @@ import org.junit.Test
 import kotlin.math.abs
 
 class OverviewFlightTest {
+    @Test fun onlyQuickSameDirectionSwipesInheritSpeed() {
+        for (sign in listOf(-1.0, 1.0)) {
+            val own = 12.0 * sign
+            val coast = 6.0 * sign
+            assertEquals(own + coast, overviewReleaseSpeed(own, coast, 0.0), 1e-9)
+            assertEquals(own + coast / 2, overviewReleaseSpeed(own, coast, .175), 1e-9)
+            assertEquals(own, overviewReleaseSpeed(own, coast, .35), 1e-9)
+            assertEquals(own, overviewReleaseSpeed(own, coast, 1.0), 1e-9)
+            assertEquals(own, overviewReleaseSpeed(own, -coast, .01), 1e-9)
+            assertEquals(0.0, overviewReleaseSpeed(0.0, coast, .01), 1e-9)
+        }
+    }
+
     @Test fun interruptedSwipeMovesOnFirstCoastAndReleaseFramesInBothDirections() {
         for (hz in listOf(60f, 90f, 120f)) for (direction in listOf(-1, 1)) {
             val original = OverviewFlight(50.0, direction * 18.0, 100)

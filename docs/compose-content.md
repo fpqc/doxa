@@ -2,7 +2,7 @@
 
 ## Experimental scope
 
-Fast starts with Compose Content on and follows the saved curl style. Other builds start with it off and offer Slide by default when enabled. In Agent δ the checkbox and explicit Slide, Classic curl or Rolling curl selections last for the process. Turn animations respect the reader preference. Overview reuses the retained layers. Turn the checkbox off to use the standard lazy pager and overview.
+Fast starts with Compose Content on and follows the saved curl style. Other builds start with it off and offer Slide by default when enabled. In Agent δ the checkbox and explicit Slide, Classic curl or Rolling curl selections last for the process. Turn animations respect the reader preference. Overview uses the standard lazy pager in both modes. The retained setting keeps velocity carry between quick swipes in the same direction. Turn the checkbox off to use the standard pager for full-size reading too.
 
 The Apache-2.0 renderer lives in the sibling Compose Content checkout. Develop it alongside Doxa and keep buffer management, composition hosting, input routing and surface motion there. Android validation, release and dependency canary workflows check out the tested renderer revision `8bf64a3` for reproducibility. Publish the renderer commit before pushing a Doxa workflow that references it.
 
@@ -13,7 +13,7 @@ See [the real-book Fast comparison](../benchmarks.md) for the rolling curl and f
 - Doxa supplies the existing spread composable, including the typography, tables, artwork, highlights and bookmark corner. Doxa resolves gestures, navigation requests, reading direction, spread membership, zoom and speech synchronization.
 - ResidentViewport keeps the current spread and adjacent spreads in the same Compose tree. Slides invalidate drawing on fixed layers. Both curls use Transition.Stack. Doxa reuses realisticBookPage with no pager counter-translation. Classic reads the offset while drawing. Rolling reads it in androidRollingPageCurl’s graphicsLayer. Neither needs a SurfaceControl hand-off, hardware-buffer readback or an explicit GPU fence. The bitmap adapter remains available for experimental compositor comparison.
 - The empty HorizontalPager supplies first layout and the existing PagerState contract for direct restore, search and speech calls. It cannot accept gestures or draw book pages. Animated Compose Content turns hold the pager mutation and commit once. In full-size reading, nonresident jumps change the logical cursor immediately.
-- Overview scales and positions the same layers. Doxa owns gesture handling, fling policy and the animated route for discrete jumps. After a single spread crossing the renderer can prepare one more spread in the direction of motion on a later frame. This fourth spread stays out of drawing until it becomes a neighbor. Reversals supersede pending work. Leaving overview returns to the usual three-spread window. See the [Pixel 8 Pro tests](../benchmarks.md).
+- When overview opens, the preview HorizontalPager takes over the same PagerState and handles both placement and scrolling through the exit zoom. Doxa measures spreads at reading size, then scales the previews. Doxa supplies the trajectory and the animated route for discrete jumps. After zooming back in, the retained viewport resumes on the selected spread. The standalone renderer still supports its own overview. See the [Pixel 8 Pro comparisons](../benchmarks.md).
 
 ## Retained checkpoint
 

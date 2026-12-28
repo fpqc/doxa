@@ -1,5 +1,102 @@
 # Doxa reader benchmarks
 
+## One layout for overview · Pixel 8 Pro Test · 2026-12-28
+
+### What costs a frame
+
+In Compose Foundation 1.13.1, `PagerState`'s scroll path tries
+`PagerMeasureResult.copyWithScrollDeltaWithoutRemeasure`. An unchanged
+visible range **and** center can often use placement alone. A change of
+center requires a measure in AndroidX too. `PagerMeasure` handles variable
+constraints, padding, pinned items, beyond-bounds items, alignment and
+reversal. `LazyLayout` uses `SubcomposeLayout` to manage slots. On Android
+the prefetch scheduler can post work after drawing and use the remaining
+frame budget. See the matching [Foundation](https://dl.google.com/dl/android/maven2/androidx/compose/foundation/foundation-android/1.13.1/foundation-android-1.13.1-sources.jar)
+and [UI](https://dl.google.com/dl/android/maven2/androidx/compose/ui/ui-android/1.13.1/ui-android-1.13.1-sources.jar) sources.
+
+In the retained path, `ResidentOverviewDrive` moved existing display lists
+during fractional travel. At a fling crossing it called `updateCurrentPage`.
+That goes through `snapToItem`, resets the prefetch strategy and requests
+synchronous remeasurement of the empty cursor pager through `LayoutNode`
+and `AndroidComposeView`. The retained window separately responds to the
+cursor change. Its spare waits for the frame clock. The
+[Recomposer](https://dl.google.com/dl/android/maven2/androidx/compose/runtime/runtime-android/1.13.1/runtime-android-1.13.1-sources.jar)
+delivers frame callbacks before recomposition, so a one-frame delay can
+put preparation directly on another animation frame.
+
+### Instrumented Fast comparisons
+
+Same settled Caesar fixture and 10 forward + 10 backward swipe protocol
+as the one-page-ahead experiment below. Recenter before each reset.
+One process per ticket. Count page cache lookups at slot admission.
+All lookups hit memory. The count approximates travel with some extra
+work at reversals and window boundaries. Each row is one sample.
+
+| Ticket | Trial | Admissions | Janky frames | p99 ms |
+|---|---|---:|---:|---:|
+| #2963 | Retained with one spare | 174 | 21/1275 | 20 |
+| | Lighter preview wrappers and Compose frame clock | 185 | 14/1364 | 20 |
+| | Retained without velocity carry | 130 | 17/1278 | 20 |
+| | Standard pager | 136 | 2/1293 | 13 |
+| #2966 | Fixed three slots, post composition and measure | 183 | 31/1289 | 21 |
+| | Fixed range, LazyLayout and AndroidX prefetch | 177 | 26/1105 | 20 |
+| | Posted work and one reusable slot | 181 | 22/1263 | 19 |
+| | Post composition and defer measure to the next callback | 182 | 21/1290 | 21 |
+
+In the first row, the cursor update took 2.40 ms on average, including
+work it triggered. The memory lookup averaged 49 µs. In the first fixed
+layout trial, preparing a spare took 2.10 ms in precomposition and
+2.75 ms in premeasurement on average. Posting both together can overrun
+the remaining time. These are inclusive UI-thread timings. They do not
+isolate a cost for each abstraction. The fixed layouts retained the second
+cursor layout. No trial controls or instrumentation ship.
+
+### One pager per mode
+
+Doxa now gives the preview pager both placement and the cursor through
+entry and exit zoom. It measures each preview at reading size and scales
+the layer. Doxa keeps the long-jump route, the custom fling curve and
+the retained setting's same-direction carry. Full-size reading retains
+the three spreads, curls and pending relative taps. This trades the
+resident composition across mode changes for a single overview layout.
+No AndroidX fork or additional page cache.
+
+Queue #2969, normal Fast start with Compose Content enabled. APK SHA-256
+`29a9d6fb715d118148f46aa747e30914f7e601dcd2e28fbe47f30013dc8665cf`.
+Use the uninstrumented #2958 protocol with a fresh process, settled
+pagination and separate warm-ups. All thermal checks returned zero.
+
+| Series | Janky frames | p99 by batch (ms) | Median PSS (MiB) |
+|---|---:|---|---:|
+| 3 × 14 rapid slider taps | 9/928 (0.97%) | 23, 30, 20 | 288.6 |
+| 4 × 20 overview flings | 8/5318 (0.15%) | 14, 14, 12, 14 | 238.7 |
+
+Over 20 swipes the slider moved 70–71 px here, 66–68 px in #2958 and
+49–50 px with the standard control in #2947. Measure the thumb midpoint
+at y=2018 in each settled 1008 × 2244 capture. The extra velocity carries
+through in this workload. The stock control used two batches and the
+results are too close to claim a lead. The main comparison is the same
+80 gestures in #2958 at 93/5194 (1.79%). These are missed-frame rates
+on one phone and EPUB, not a measure of total throughput. Slider PSS
+was 49.2 MiB higher than #2958, with most of the increase in Java heap.
+Swipe PSS fell by 27.2 MiB. PSS samples include uncollected allocations.
+
+The centered and warmed overview crops matched #2947 pixel for pixel.
+For the reference captures the inter-card gap at y=530 grew from 53 px
+to the standard 54 px. The reading crop matched both earlier builds.
+The interrupted jump returned to the same crop as a direct seek. All
+three slider series matched the warm destination. Four rapid forward
+taps reached the fourth individual reference. Backward taps, a reversal
+and three alternating pairs restored the starting crop.
+
+Queue #2970 on the same APK repeated 17 overview → reading → overview
+cycles at x=475. Sample before exits 1, 5, 9, 13 and 17 and again after
+each sampled exit. All five reading crops matched #2969 exactly. In the
+overview crops the only difference was the previous-position marker near
+the slider on the first visit. Reading PSS was 253.7, 271.1, 274.0, 275.0
+and 276.7 MiB. No forced collection or heap dump. This short check cannot
+establish long-run memory behavior or measure the latency of the handoff.
+
 ## One page ahead in retained overview · Pixel 8 Pro Test · 2026-12-28
 
 Doxa `e2bab7b8` with Compose Content `8bf64a3`, OSS Fast. The aim is to

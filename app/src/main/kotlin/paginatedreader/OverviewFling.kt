@@ -157,10 +157,16 @@ internal class OverviewFrameTime(refreshHz: Float?, resumeAt: Double = 0.0) {
     fun afterRelease(frameNanos: Long): Double = seconds(frameNanos) + interval
 }
 
+// Repeated swipes in retained mode catch a fraction of the previous coast.
+// Speed is in portrait reference strides per second in either orientation.
+internal fun overviewReleaseSpeed(own: Double, caught: Double, heldSeconds: Double): Double =
+    if (own * caught > 0.0) own + caught * (1.0 - heldSeconds / .35).coerceIn(0.0, 1.0) else own
+
 internal class OverviewFlingBehavior(
     private val pager: PagerState,
     density: Float,
     maxVelocityPx: Float,
+    private val carryMomentum: Boolean,
     private val refreshHz: () -> Float?,
 ) : TargetedFlingBehavior {
     // The portrait reference stride was 986 px at 480 dpi. Equal-speed swipes
@@ -173,7 +179,13 @@ internal class OverviewFlingBehavior(
     private var tap: OverviewMotion? = null
     private var pressSeconds = 0.0
 
+    private var coast = 0.0
+    private var caught = 0.0
+    private var caughtAt = 0L
+
     fun onPress(): OverviewMotion? {
+        caught = if (carryMomentum && active is OverviewFlight) coast else 0.0
+        caughtAt = System.nanoTime()
         pressSeconds = 0.0
         tap = active?.let { OverviewTapStop(it, elapsed,
             pager.currentPage.toDouble() + pager.currentPageOffsetFraction, pager.pageCount - 1, spline) }
@@ -213,7 +225,11 @@ internal class OverviewFlingBehavior(
         val release = pager.currentPage.toDouble() + pager.currentPageOffsetFraction
         val lastPage = pager.pageCount - 1
         val stopped = tap?.takeIf { initialVelocity == 0f }
-        val flight = stopped ?: OverviewFlight(release, initialVelocity / referenceStridePx, lastPage,
+        val speed = overviewReleaseSpeed(initialVelocity / referenceStridePx, caught,
+            (System.nanoTime() - caughtAt) / 1e9)
+        caught = 0.0
+        coast = 0.0
+        val flight = stopped ?: OverviewFlight(release, speed, lastPage,
             referenceStridesPerPage = stride / referenceStridePx, spline = spline)
         val resumeAt = if (stopped == null) 0.0 else pressSeconds
         tap = null
@@ -225,10 +241,12 @@ internal class OverviewFlingBehavior(
             val clock = OverviewFrameTime(refreshHz(), resumeAt)
             var seconds = clock.atRelease
             while (true) {
+                val dt = seconds - elapsed
                 elapsed = seconds
                 val next = flight.position(seconds)
                 val delta = ((next - position) * stride).toFloat()
                 val consumed = scrollBy(delta)
+                if (carryMomentum && dt > 0.0) coast = consumed / referenceStridePx / dt
                 position += consumed / stride.toDouble()
                 onRemainingDistanceUpdated(((flight.target - position) * stride).toFloat())
                 val atBoundary = next == flight.target && (next == 0.0 || next == lastPage.toDouble())
