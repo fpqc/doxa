@@ -142,8 +142,21 @@ class GateTest {
         val book = "Original bytes".toByteArray()
         val key = BookGeneration(endpoint.libraryId, book.sha(), Uuid.generateV7().toString())
         val record = EntryRecord.create(key, book.size.toLong(), "test.epub", "EPUB", buildJsonObject {}, 1)
+        val meta = ProfileFile(ProfileKind.METADATA, key)
+        val visibility = ProfileFile(ProfileKind.VISIBILITY, key)
+        val shelf = ProfileFile(ProfileKind.BOOKSHELVES)
+        val progress = ProfileFile(ProfileKind.PROGRESS, key)
+        val saved = mutableMapOf<ProfileFile, ProfileCheckpoint>()
         val person = OwnerLibrary.connect(disk, endpoint, true, null).use { local ->
             local.publish(record, id(), null, { book.inputStream() }) {}
+            val q = ProfileSync(local.access) { saved[it.file] = it }
+            q.enqueue(meta, titleRow(key, "On both transports"))
+            q.enqueue(visibility, fact(key, "visibility", buildJsonObject { put("hidden", true) }))
+            q.enqueue(shelf, shelfRow(endpoint.libraryId, "My shelf"))
+            val results = q.sync(local)
+            assertTrue(results.toString(), results.all { it.warning == null })
+            assertEquals("On both transports", q.catalog(local).views.getValue(key.bookHash).metadata.text("title"))
+            assertTrue(q.reading(key).hidden == true)
             local.identity
         }
         val gate = account.resolve(".local/lib/doxa-remote/gate")
@@ -181,6 +194,37 @@ class GateTest {
         admin.activate(status, device, exclusive = true)
         GateProvider.open(hostFor(device), device).use { client ->
             assertEquals(record, client.inventory().books[key.bookHash])
+            assertThrows(IllegalArgumentException::class.java) {
+                ProfileSync(client.access, saved.values.toList()) {}
+            }
+            val q = ProfileSync(client.access) {}
+            val view = q.catalog(client).views.getValue(key.bookHash)
+            assertEquals("On both transports", view.metadata.text("title"))
+            assertFalse(view.hidden)
+            assertNull(q.reading(key).hidden)
+            assertTrue(q.sync(client, listOf(shelf, visibility)).all { it.warning == null })
+            assertTrue(q.reading(key).hidden == true)
+            assertEquals("My shelf", q.shelves(setOf(key)).single().name)
+            val first = requireNotNull(client.read(shelf))
+            q.enqueue(shelf, shelfRow(endpoint.libraryId, "Another shelf"))
+            q.enqueue(progress, progressRow(key))
+            val result = q.sync(client)
+            assertTrue(result.toString(), result.all { it.warning == null })
+            assertEquals(q.local(progress), client.read(progress)!!.payload)
+            assertEquals(2, client.read(shelf)!!.payload.jsonArray.size)
+            assertEquals("STALE", assertThrows(SetupFailure::class.java) {
+                client.replace(shelf, first, q.local(shelf))
+            }.reason)
+            val notes = ProfileFile(ProfileKind.NOTES, key)
+            val ink = ProfileFile(ProfileKind.INK, key)
+            q.enqueue(notes, fact(key, "bookmark", buildJsonObject {
+                put("action", "create")
+                putJsonObject("fields") { putJsonObject("locator") { put("page", 3) } }
+            }))
+            assertNull(q.sync(client).single().warning)
+            assertEquals(1, client.read(notes)!!.payload.jsonArray.size)
+            assertNull(client.read(ink))
+            assertEquals(2L, client.sharedRevision())
             val destination = ByteArrayOutputStream()
             client.verify(record, destination)
             assertArrayEquals(book, destination.toByteArray())
@@ -196,6 +240,10 @@ class GateTest {
             admin.revoke(enrolled)
             assertTrue(admin.roster().single().revoked)
             assertThrows(SetupFailure::class.java) { client.inventory() }
+            assertThrows(SetupFailure::class.java) { client.read(progress) }
+            q.enqueue(shelf, shelfRow(endpoint.libraryId, "Offline"))
+            assertNotNull(q.sync(client).single().warning)
+            assertEquals(listOf(shelf), q.pending())
             assertThrows(SetupFailure::class.java) { GateProvider.open(hostFor(device), device) }
         }
         admin.close()

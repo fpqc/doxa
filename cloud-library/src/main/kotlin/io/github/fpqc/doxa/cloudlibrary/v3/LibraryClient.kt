@@ -146,7 +146,7 @@ fun RemoteProvider.inventory(previous:Inventory?=null, inspectDamage:Boolean=fal
                     catch (_:Exception) { false }
                     if (!good) problems[h]="Unavailable metadata · missing or damaged cover"
                 }
-                if(row["sidecars"]==JsonPrimitive(false)) withoutSidecars.add(h)
+                if((row["hasMetadata"] ?: row["sidecars"])==JsonPrimitive(false)) withoutSidecars.add(h)
                 if(books.put(h,record)!=null) { conflicts.add(h); problems[h]="Library conflict" }
             }
             else -> error("Unrecognized inventory entry")

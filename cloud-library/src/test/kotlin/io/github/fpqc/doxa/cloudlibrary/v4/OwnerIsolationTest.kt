@@ -15,8 +15,9 @@ class OwnerIsolationTest {
     private fun id() = UUID.randomUUID().toString()
     private val endpoint = Binding("fixture", 22, "owner", "SHA256:pin", "/lib", id())
     private val shelves = ProfileFile(ProfileKind.BOOKSHELVES)
-    private val first = JsonArray(listOf(JsonPrimitive("first")))
-    private val second = JsonArray(listOf(JsonPrimitive("second")))
+    private val first = JsonArray(listOf(shelfRow(endpoint.libraryId, "First")))
+    private val second = Shelves.merge(endpoint.libraryId, first,
+        JsonArray(listOf(shelfRow(endpoint.libraryId, "Second"))))
 
     private inner class Disk : Host {
         private val base = temp.newFolder()
@@ -105,6 +106,9 @@ class OwnerIsolationTest {
             disk.atomicReplace = true
             assertThrows(SetupFailure::class.java) { owner.replace(shelves, null, second) }
             assertThrows(SetupFailure::class.java) { owner.replace(shelves, original.copy(digest = "0".repeat(64)), second) }
+            assertThrows(SetupFailure::class.java) {
+                owner.replace(shelves, original.copy(payload = emptyPayload), second)
+            }
             assertEquals(original, owner.read(shelves))
             disk.loseReply = true
             assertThrows(IOException::class.java) { owner.replace(shelves, original, second) }

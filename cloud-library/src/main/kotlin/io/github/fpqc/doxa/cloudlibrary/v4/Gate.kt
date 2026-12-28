@@ -175,10 +175,50 @@ internal class GateAdmin(private val host: Host, private val binding: Binding) :
     override fun close() = host.close()
 }
 
-/** Restricted owner access to shared, immutable book bundles. No profile or v3 catalog operations. */
+/** Restricted owner access. Profile files use a separate typed path from the v3 command interface. */
 internal class GateProvider private constructor(
-    host: Host, state: ConnectionState, private val shell: Shell
-) : BoundProvider(host, state, readOnly = false) {
+    host: Host, state: ConnectionState, private val shell: Shell, grant: GateGrant
+) : BoundProvider(host, state, readOnly = false), ProfileStore {
+    override val access = ProfileAccess(grant.owner, "owner", grant.grantId, grant.rootId)
+    override fun scanShared() = inventory()
+    override fun sharedRevision() = cleanRevision()
+
+    private fun address(file: ProfileFile) = buildJsonObject {
+        if (closed || !host.connected) throw CloudConnectionLost()
+        put("kind", file.kind.wire)
+        file.book?.let {
+            require(it.libraryId == binding.libraryId)
+            put("bookHash", it.bookHash)
+            put("generationId", it.generationId)
+        }
+    }
+
+    @Synchronized override fun read(file: ProfileFile): ProfileValue? {
+        val output = ByteArrayOutputStream()
+        shell.call("read", address(file), binding, output = output, maxOutput = file.kind.limit.toLong())
+        if (output.size() == 0) return null
+        return file.decode(binding.libraryId, access.owner.profileId, output.toByteArray()).also {
+            file.validate(binding.libraryId, it)
+        }
+    }
+
+    @Synchronized override fun replace(file: ProfileFile, expected: ProfileValue?, payload: JsonElement): ProfileValue {
+        val revision = expected?.revision ?: 0L
+        val bytes = file.encode(binding.libraryId, access.owner.profileId, revision + 1, payload)
+        val next = file.decode(binding.libraryId, access.owner.profileId, bytes)
+        file.validate(binding.libraryId, next, expected)
+        val args = buildJsonObject {
+            address(file).forEach { (key, value) -> put(key, value) }
+            put("expectedRevision", revision)
+            put("expectedDigest", expected?.digest?.let(::JsonPrimitive) ?: JsonNull)
+            put("length", bytes.size)
+            put("sha256", bytes.sha())
+        }
+        val reply = shell.call("replace", args, binding, input = bytes.inputStream())
+        require(reply["sha256"] == args["sha256"] && reply["length"] == args["length"])
+        return next
+    }
+
     companion object {
         fun open(host: Host, grant: GateGrant): GateProvider {
             val binding = grant.owner.binding
@@ -188,7 +228,7 @@ internal class GateProvider private constructor(
             require(caps.text("protocol") == "1.0" && status.owner == grant.owner &&
                 status.rootId == grant.rootId && status.gated)
             grant.verify(caps, active = true)
-            return GateProvider(host, ConnectionState(binding, Mode.RESTRICTED, rootId = status.rootId), shell)
+            return GateProvider(host, ConnectionState(binding, Mode.RESTRICTED, rootId = status.rootId), shell, grant)
         }
     }
 

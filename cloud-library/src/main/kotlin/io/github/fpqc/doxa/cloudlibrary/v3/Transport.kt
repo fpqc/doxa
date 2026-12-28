@@ -190,7 +190,8 @@ internal class Shell private constructor(private val host:Host,private val launc
     }
     fun call(command:String,args:JsonObject=JsonObject(emptyMap()),binding:Binding?=null,
              operation:String?=null,input:InputStream?=null,output:OutputStream?=null,
-             page:((JsonObject)->Unit)?=null, expectedRootId:String?=null):JsonObject {
+             page:((JsonObject)->Unit)?=null, expectedRootId:String?=null,
+             maxOutput:Long=Long.MAX_VALUE):JsonObject {
         val id=UUID.randomUUID().toString()
         val body=buildJsonObject {
             put("protocol","1.0"); put("requestId",id); put("command",command); put("args",args)
@@ -204,7 +205,7 @@ internal class Shell private constructor(private val host:Host,private val launc
             }
             if(operation!=null) put("operationId",operation)
         }.canonical()
-        require(body.size<=65536 && (input!=null)==(command=="stage") && (output!=null)==(command=="read"))
+        require(body.size<=65536 && (input!=null)==(command=="stage" || command=="replace") && (output!=null)==(command=="read"))
         val buf=ByteArrayOutputStream()
         DataOutputStream(buf).apply { writeInt(body.size);write(body) }
         val request=SequenceInputStream(buf.toByteArray().inputStream(),input?:byteArrayOf().inputStream())
@@ -230,6 +231,7 @@ internal class Shell private constructor(private val host:Host,private val launc
             else {
                 if (args["kind"] == JsonPrimitive("content") && result["sha256"] != args["sha256"])
                     throw IntegrityFailure("Digest mismatch")
+                require(result.long("length") <= maxOutput)
                 stream.checked(output,result.long("length"),result.text("sha256"))
             }
             result

@@ -41,7 +41,11 @@ internal data class OwnerIdentity(val binding: Binding, val profileId: String) {
 /** Single-writer, never-shared SFTP. Shared-library fallback requires a separate handoff. */
 internal class OwnerLibrary private constructor(
     private val host: Host, val identity: OwnerIdentity, private val shared: SftpProvider
-) : Closeable {
+) : Closeable, ProfileStore {
+    override val access = ProfileAccess(identity, "owner", null, null)
+    override fun scanShared() = inventory()
+    @Synchronized override fun sharedRevision() = shared.cleanRevision()
+
     companion object {
         fun connect(host: Host, endpoint: Binding, create: Boolean, expected: OwnerIdentity?): OwnerLibrary {
             require(expected == null || (!create && expected.binding == endpoint))
@@ -73,13 +77,17 @@ internal class OwnerLibrary private constructor(
     @Synchronized fun verify(record: EntryRecord, destination: OutputStream) =
         shared.verify(record, destination)
 
-    private fun checkScope(file: ProfileFile): Long {
-        val revision = shared.cleanRevision()
-        file.book?.let(shared::checkLive)
-        return revision
+    private fun checkFormat(file: ProfileFile, value: ProfileValue?, format: String?) {
+        if (file.kind == ProfileKind.PROGRESS && value != null)
+            require(value.payload.jsonArray.all { it.jsonObject.text("format") == format })
     }
 
     private fun path(file: ProfileFile, create: Boolean): String? {
+        if (file.kind == ProfileKind.METADATA) {
+            val base = "${identity.binding.root}/sidecars"
+            host.checkDirectory(base)
+            return "$base/${file.relativePath()}"
+        }
         val base = identity.directory
         host.checkDirectory(base)
         file.book?.let { book ->
@@ -102,37 +110,45 @@ internal class OwnerLibrary private constructor(
         require(entry.regular && entry.size in 1L..file.kind.limit.toLong())
         val bytes = host.get(path).use { it.bounded(file.kind.limit) }
         require(bytes.size.toLong() == entry.size)
-        return file.decode(library, identity.profileId, bytes)
+        return file.decode(library, identity.profileId, bytes).also { file.validate(library, it) }
     }
 
-    @Synchronized fun read(file: ProfileFile): ProfileValue? {
-        val revision = checkScope(file)
+    @Synchronized override fun read(file: ProfileFile): ProfileValue? {
+        val revision = shared.cleanRevision()
+        val format = file.book?.let(shared::checkLive)
         val result = path(file, false)?.let { load(file, it) }
+        checkFormat(file, result, format)
         check(shared.cleanRevision() == revision)
         return result
     }
 
     /** A lost reply is reconciled by reading this file again. Never unlink a prior value. */
-    @Synchronized fun replace(file: ProfileFile, expected: ProfileValue?, payload: JsonElement): ProfileValue {
+    @Synchronized override fun replace(file: ProfileFile, expected: ProfileValue?, payload: JsonElement): ProfileValue {
         host.requireHelperAbsent()
-        val revision = checkScope(file)
+        val revision = shared.cleanRevision()
+        val format = file.book?.let(shared::checkLive)
         val bytes = file.encode(library, identity.profileId, (expected?.revision ?: 0L) + 1, payload)
         val next = file.decode(library, identity.profileId, bytes)
+        checkFormat(file, next, format)
         if (expected != null && !host.atomicReplace)
             throw SetupFailure("This SFTP server cannot atomically replace reading data. Use Cloud Librarian.")
         val dest = requireNotNull(path(file, true))
         fun checkPrior() {
             val actual = load(file, dest)
-            if (actual?.revision != expected?.revision || actual?.digest != expected?.digest)
-                throw SetupFailure("Reading data changed. Refresh before saving.")
+            if (actual != expected) throw SetupFailure("STALE")
         }
         checkPrior()
+        file.validate(library, next, expected)
+        val memberships = file.newMemberships(library, expected, next)
+        memberships.forEach(shared::checkLive)
         val stage = dest.substringBeforeLast('/') + "/.pending-" + UUID.randomUUID()
         require(host.stat(stage) == null)
         host.put(stage, bytes.inputStream())
         require(load(file, stage) == next)
-        check(checkScope(file) == revision && path(file, false) == dest)
+        check(shared.cleanRevision() == revision && file.book?.let(shared::checkLive) == format)
+        check(path(file, false) == dest)
         checkPrior()
+        memberships.forEach(shared::checkLive)
         host.requireHelperAbsent()
         if (expected == null) host.publish(stage, dest) else host.rename(stage, dest)
         check(read(file) == next)

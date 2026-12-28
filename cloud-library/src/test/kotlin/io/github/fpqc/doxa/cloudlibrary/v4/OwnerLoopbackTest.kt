@@ -47,7 +47,7 @@ class OwnerLoopbackTest {
             val record = EntryRecord.create(key, bytes.size.toLong(), "sample.epub", "EPUB",
                 buildJsonObject { put("title", "Sample") }, 1, cover)
             val progress = ProfileFile(ProfileKind.PROGRESS, key)
-            val payload = buildJsonObject { put("offset", 42) }
+            val payload = kotlinx.serialization.json.JsonArray(listOf(progressRow(key)))
             val identity = login(pin).use { it.personal(create = true, acknowledged = true) }.use { owner ->
                 assertEquals(0L, owner.inventory().revision)
                 assertEquals(libraryId, owner.identity.binding.libraryId)
@@ -87,6 +87,23 @@ class OwnerLoopbackTest {
                 val out = ByteArrayOutputStream()
                 owner.verify(refreshed.books.getValue(key.bookHash), out)
                 assertArrayEquals(bytes, out.toByteArray())
+
+                val meta = ProfileFile(ProfileKind.METADATA, key)
+                val q = ProfileSync(owner.access) {}
+                q.enqueue(meta, titleRow(key, "Shared title"))
+                assertNull(q.sync(owner).single().warning)
+                val projection = q.catalog(owner)
+                assertEquals("Shared title", projection.views.getValue(key.bookHash).metadata.text("title"))
+                assertEquals(refreshed.revision, projection.revision)
+                val override = books.resolve("sidecars/" + meta.relativePath())
+                assertFalse(override.readText().contains(identity.profileId))
+                override.writeText("{")
+                val damaged = q.catalog(owner)
+                assertTrue(key.bookHash in damaged.problems)
+                assertEquals(projection.views, damaged.views)
+                q.enqueue(meta, titleRow(key, "Keep offline"))
+                assertNotNull(q.sync(owner).single().warning)
+                assertEquals("{", override.readText())
 
                 // A stale SFTP session loses write permission as soon as a helper appears.
                 check(root.resolve(".local/lib/doxa-remote/installed").mkdirs())

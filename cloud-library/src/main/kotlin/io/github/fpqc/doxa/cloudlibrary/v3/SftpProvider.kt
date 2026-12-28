@@ -26,7 +26,7 @@ internal class SftpProvider(
         else check(host.inspect(root) == binding.libraryId)
     }
 
-    internal fun checkLive(book: BookGeneration) {
+    internal fun checkLive(book: BookGeneration): String {
         require(owner != null && binding.libraryId == book.libraryId)
         val life = chain(book.bookHash)
         if (life.active != book.generationId) throw SetupFailure("Book generation changed. Refresh the library.")
@@ -35,6 +35,7 @@ internal class SftpProvider(
         val data = record(path, book.bookHash, book.generationId, life.head)
         val content = requireNotNull(host.stat("$path/content"))
         require(content.regular && content.size == data.long("length"))
+        return data.text("format")
     }
 
     private val root = binding.root
@@ -334,8 +335,16 @@ internal class SftpProvider(
         }
         if (continuation == null) {
         val sidecars=children("$root/sidecars").toSet()
-        if (owner != null && sidecars.isNotEmpty())
-            throw SetupFailure("Shared metadata needs a newer profile-aware client.")
+        if (owner != null) for (name in sidecars) {
+            if (name.startsWith(".pending-")) {
+                val suffix = name.removePrefix(".pending-")
+                if (uuidName.matches(suffix) || suffix.matches(Regex("[0-9a-f]{32}"))) continue
+            }
+            val parts = name.split('.')
+            if (parts.size != 3 || !hashName.matches(parts[0]) || !uuidName.matches(parts[1]) ||
+                parts[1][14] != '7' || parts[2] != "json")
+                throw SetupFailure("Unexpected shared data. Check the library format before refreshing.")
+        }
         val objects=generations()
         val history=children("$root/lifecycle").toSet()
         val hashes=objects.keys + history
@@ -348,6 +357,12 @@ internal class SftpProvider(
                 if(e.reason!="Library conflict") throw e
                 add("conflict/$hash",buildJsonObject { put("kind","conflict");put("sha256",hash) })
                 continue
+            }
+            if (personal) for (generation in chain.removed) {
+                val file = "$hash.$generation.json"
+                if (file in sidecars) add("sidecars/$file", buildJsonObject {
+                    put("kind", "leftover"); put("sha256", hash); put("generationId", generation)
+                })
             }
             if (hash in sidecars) for (generation in chain.removed) {
                 require(uuidName.matches(generation))
@@ -380,7 +395,11 @@ internal class SftpProvider(
                 }
                 add("objects/$hash.$g", buildJsonObject {
                     put("kind", kind); put("sha256", hash); put("generationId", g)
-                    if(args["records"]==JsonPrimitive(true)) inline?.let { put("record",it);put("sidecars",hash in sidecars) }
+                    if(args["records"]==JsonPrimitive(true)) inline?.let {
+                        put("record", it)
+                        if (personal) put("hasMetadata", "$hash.$g.json" in sidecars)
+                        else put("sidecars", hash in sidecars)
+                    }
                 })
             }
         }
