@@ -15,6 +15,11 @@ dependencies {
 }
 
 tasks.test {
+    // A supplied local Linux helper enables the cross-language gate test.
+    providers.environmentVariable("DOXA_GATE_BINARY").orNull?.let { binary ->
+        inputs.file(binary).withPropertyName("gateBinary")
+        environment("DOXA_GATE_BINARY", binary)
+    }
     systemProperty("java.io.tmpdir", layout.buildDirectory.dir("tmp/test").get().asFile.absolutePath)
 }
 

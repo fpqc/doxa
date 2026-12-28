@@ -1,0 +1,203 @@
+package io.github.fpqc.doxa.cloudlibrary.v4
+
+import io.github.fpqc.doxa.cloudlibrary.v3.*
+import kotlinx.serialization.json.*
+import org.bouncycastle.asn1.sec.SECNamedCurves
+import org.junit.Assert.*
+import org.junit.Assume.assumeTrue
+import org.junit.Rule
+import org.junit.Test
+import org.junit.rules.TemporaryFolder
+import java.io.*
+import java.util.Base64
+import java.util.UUID
+import kotlin.uuid.Uuid
+
+class GateTest {
+    @get:Rule val temp = TemporaryFolder()
+    private fun id() = UUID.randomUUID().toString()
+    private val binding = Binding("test", 22, "reader", "SHA256:pin", "/books", id())
+    private val owner = OwnerIdentity(binding, id())
+    private val blob = ByteArrayOutputStream().also { out ->
+        DataOutputStream(out).use { stream ->
+            val point = SECNamedCurves.getByName("secp256r1").g.getEncoded(false)
+            for (field in listOf("ecdsa-sha2-nistp256".toByteArray(), "nistp256".toByteArray(), point)) {
+                stream.writeInt(field.size)
+                stream.write(field)
+            }
+        }
+    }.toByteArray()
+    private val data = Base64.getEncoder().encodeToString(blob)
+    private val grant = GateGrant(owner, "1-2", data)
+
+    @Test fun renderOnlyValidatedForcedLines() {
+        val line = grant.line("/home/reader")
+        assertEquals("restrict,command=\"/home/reader/.local/lib/doxa-remote/gate --root /books " +
+            "--profile ${owner.profileId} --role owner --grant ${grant.grantId} --fingerprint ${grant.fingerprint}\" " +
+            "ecdsa-sha2-nistp256 $data doxa-device-${grant.grantId}", line)
+        assertTrue(grant.fingerprint.matches(Regex("SHA256:[a-zA-Z0-9+/]{43}")))
+        for (bad in listOf("/home/here --role guest", "/tmp/../home", "/x`id`", "/home/\nroot", "/x\"")) {
+            assertThrows(IllegalArgumentException::class.java) { grant.line(bad) }
+        }
+        assertThrows(IllegalArgumentException::class.java) {
+            GateGrant(owner.copy(binding = binding.copy(root = "/books;true")), "1-2", data)
+        }
+        for (bad in listOf(blob + 0.toByte(), blob.copyOf().also { it.fill(0, 40) },
+            blob.copyOf().also { it[0] = 1 }, blob.copyOf().also { it[27] = 65 })) {
+            assertThrows(IllegalArgumentException::class.java) {
+                GateGrant(owner, "1-2", Base64.getEncoder().encodeToString(bad))
+            }
+        }
+    }
+
+    private abstract class ExecOnly : Host {
+        override val home: String get() = error("Unexpected SFTP")
+        override fun stat(path: String): Entry? = error("Unexpected SFTP")
+        override fun list(path: String): List<String> = error("Unexpected SFTP")
+        override fun mkdir(path: String) = error("Unexpected SFTP")
+        override fun chmod(path: String, mode: Int) = error("Unexpected SFTP")
+        override fun put(path: String, body: InputStream, append: Boolean) = error("Unexpected SFTP")
+        override fun get(path: String): InputStream = error("Unexpected SFTP")
+        override fun rename(from: String, to: String) = error("Unexpected SFTP")
+        override fun remove(path: String, directory: Boolean) = error("Unexpected SFTP")
+        override fun close() = Unit
+    }
+
+    @Test fun grantIdentityAndRoleAreCheckedBeforeUse() {
+        var mismatch = ""
+        var calls = 0
+        val host = object : ExecOnly() {
+            override fun <T> execute(command: String, request: InputStream, consume: (InputStream) -> T): T {
+                assertEquals("false", command)
+                val query = request.frame()
+                assertEquals("capabilities", query.text("command"))
+                assertEquals(binding.libraryId, query.text("libraryId"))
+                assertFalse("root" in query)
+                calls++
+                val bytes = buildJsonObject {
+                    put("protocol", "1.0")
+                    put("requestId", query.getValue("requestId"))
+                    put("ok", true)
+                    putJsonObject("result") {
+                        put("protocol", "1.0")
+                        put("schema", 4)
+                        put("libraryId", binding.libraryId)
+                        put("profileId", owner.profileId)
+                        put("rootId", grant.rootId)
+                        put("grantId", grant.grantId)
+                        put("role", "owner")
+                        put("access", "gated")
+                        put("fingerprint", grant.fingerprint)
+                        put("active", true)
+                        put("revision", 0)
+                        if (mismatch.isNotEmpty()) put(mismatch, "unexpected")
+                    }
+                }.canonical()
+                val out = ByteArrayOutputStream()
+                DataOutputStream(out).use { it.writeInt(bytes.size); it.write(bytes) }
+                return consume(out.toByteArray().inputStream())
+            }
+        }
+        for (key in listOf("libraryId", "profileId", "rootId", "grantId", "role", "access", "fingerprint", "active")) {
+            mismatch = key
+            assertThrows(IllegalArgumentException::class.java) { GateProvider.open(host, grant) }
+        }
+        mismatch = ""
+        GateProvider.open(host, grant).use { client ->
+            val connected = calls
+            assertThrows(SetupFailure::class.java) { client.request(Command.EVENT_LIST) }
+            assertThrows(SetupFailure::class.java) {
+                client.request(Command.STAGE, buildJsonObject { put("kind", "catalog") }, id(), byteArrayOf().inputStream())
+            }
+            assertThrows(SetupFailure::class.java) { client.request(Command.DELETE, operation = id()) }
+            assertEquals(connected, calls)
+        }
+    }
+
+    /** Process fixture uses the same local directory for SFTP bootstrap and helper commands. */
+    @Test fun activatePersonalFixtureThenPublishAndRevoke() {
+        val binary = System.getenv("DOXA_GATE_BINARY")
+        assumeTrue(!binary.isNullOrEmpty())
+        val account = temp.newFolder("user").canonicalFile
+        val folder = account.resolve("books").also { check(it.mkdir()) }
+        val endpoint = binding.copy(root = folder.path)
+        val disk = object : Host {
+            override val home = account.path
+            override fun stat(path: String) = File(path).takeIf { it.exists() }?.let {
+                Entry(1, 448, it.length(), it.isDirectory, it.isFile)
+            }
+            override fun get(path: String) = File(path).inputStream()
+            override fun list(path: String) = File(path).list()!!.toList()
+            override fun mkdir(path: String) { check(File(path).mkdir()) }
+            override fun rename(from: String, to: String) { check(File(from).renameTo(File(to))) }
+            override fun put(path: String, body: InputStream, append: Boolean) {
+                FileOutputStream(path, append).use { body.copyTo(it) }
+            }
+            override fun chmod(path: String, mode: Int) = error("Unexpected chmod")
+            override fun remove(path: String, directory: Boolean) = error("Unexpected delete")
+            override fun <T> execute(command: String, request: InputStream, consume: (InputStream) -> T): T =
+                error("Unexpected exec during SFTP")
+            override fun close() = Unit
+        }
+        val book = "Original bytes".toByteArray()
+        val key = BookGeneration(endpoint.libraryId, book.sha(), Uuid.generateV7().toString())
+        val record = EntryRecord.create(key, book.size.toLong(), "test.epub", "EPUB", buildJsonObject {}, 1)
+        val person = OwnerLibrary.connect(disk, endpoint, true, null).use { local ->
+            local.publish(record, id(), null, { book.inputStream() }) {}
+            local.identity
+        }
+        val gate = account.resolve(".local/lib/doxa-remote/gate")
+        File(requireNotNull(binary)).copyTo(gate)
+        java.nio.file.Files.setPosixFilePermissions(gate.toPath(),
+            java.nio.file.attribute.PosixFilePermissions.fromString("rwx------"))
+        fun hostFor(device: GateGrant?) = object : ExecOnly() {
+            override fun <T> execute(command: String, request: InputStream, consume: (InputStream) -> T): T {
+                val args = if (device == null) {
+                    assertEquals("./.local/lib/doxa-remote/gate --admin", command)
+                    listOf(gate.path, "--admin")
+                } else {
+                    assertEquals("false", command)
+                    device.line(account.path).substringAfter("command=\"").substringBefore('"').split(' ')
+                }
+                val child = ProcessBuilder(args).redirectError(ProcessBuilder.Redirect.INHERIT).apply {
+                    if (device == null) environment().remove("SSH_ORIGINAL_COMMAND")
+                    else environment()["SSH_ORIGINAL_COMMAND"] = "false"
+                }.start()
+                try {
+                    child.outputStream.use { request.copyTo(it) }
+                    return child.inputStream.use(consume).also { assertEquals(0, child.waitFor()) }
+                } finally {
+                    child.destroyForcibly()
+                }
+            }
+        }
+        val admin = GateAdmin(hostFor(null), endpoint)
+        val status = admin.inspect()
+        assertEquals(person, status.owner)
+        val device = GateGrant(person, status.rootId, data)
+        admin.grant(device)
+        assertThrows(SetupFailure::class.java) { GateProvider.open(hostFor(device), device) }
+        assertThrows(IllegalArgumentException::class.java) { admin.activate(status, device, exclusive = false) }
+        admin.activate(status, device, exclusive = true)
+        GateProvider.open(hostFor(device), device).use { client ->
+            assertEquals(record, client.inventory().books[key.bookHash])
+            val destination = ByteArrayOutputStream()
+            client.verify(record, destination)
+            assertArrayEquals(book, destination.toByteArray())
+            val next = "Another original".toByteArray()
+            val newer = BookGeneration(endpoint.libraryId, next.sha(), Uuid.generateV7().toString())
+            val entry = EntryRecord.create(newer, next.size.toLong(), "next.epub", "EPUB", buildJsonObject {}, 1)
+            client.publish(entry, id(), null, { next.inputStream() }) {}
+            assertEquals(2, client.inventory().books.size)
+            val enrolled = admin.roster().single()
+            assertEquals(device.grantId, enrolled.grantId)
+            assertEquals(device.fingerprint, enrolled.fingerprint)
+            assertFalse(enrolled.revoked)
+            admin.revoke(enrolled)
+            assertTrue(admin.roster().single().revoked)
+            assertThrows(SetupFailure::class.java) { client.inventory() }
+            assertThrows(SetupFailure::class.java) { GateProvider.open(hostFor(device), device) }
+        }
+        admin.close()
+    }
+}

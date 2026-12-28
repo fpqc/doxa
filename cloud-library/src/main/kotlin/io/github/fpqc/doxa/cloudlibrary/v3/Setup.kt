@@ -1,5 +1,8 @@
 package io.github.fpqc.doxa.cloudlibrary.v3
 
+import io.github.fpqc.doxa.cloudlibrary.v4.GateAdmin
+import io.github.fpqc.doxa.cloudlibrary.v4.GateGrant
+import io.github.fpqc.doxa.cloudlibrary.v4.GateProvider
 import io.github.fpqc.doxa.cloudlibrary.v4.OwnerIdentity
 import io.github.fpqc.doxa.cloudlibrary.v4.OwnerLibrary
 import kotlinx.serialization.Serializable
@@ -166,6 +169,17 @@ class RemoteSetup internal constructor(
     private var pending:Proposal?=null
     private var active=false
     init { require(prior==null||prior.binding==endpoint) }
+
+    internal fun openGate(grant: GateGrant): GateProvider = queue.handoff(reconnect = true) {
+        check(!active && pending == null && prior == null && grant.owner.binding == endpoint)
+        GateProvider.open(host, grant).also { active = true }
+    }
+
+    internal fun gateAdmin(): GateAdmin = queue.handoff {
+        check(!active && pending == null && prior == null)
+        GateAdmin(host, endpoint).also { active = true }
+    }
+
     // Explicit personal setup only. A failed helper connection never enters this path.
     internal fun personal(create: Boolean, acknowledged: Boolean, expected: OwnerIdentity? = null): OwnerLibrary =
         queue.handoff {

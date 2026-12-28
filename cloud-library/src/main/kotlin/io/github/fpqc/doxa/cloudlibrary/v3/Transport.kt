@@ -173,9 +173,16 @@ internal fun InputStream.checked(out:OutputStream,length:Long,expected:String){
     require(read()==-1&&hash.digest().hex()==expected)
 }
 
-internal class Shell(private val host:Host,private val artifact:Artifact,private val forced:Boolean) {
+internal class Shell private constructor(private val host:Host,private val launcher:String,private val forced:Boolean) {
     // An unrestricted login must fail the device handshake instead of launching an unbound helper.
-    private val launcher = if (forced) "false" else "./" + artifact.path
+    constructor(host:Host,artifact:Artifact,forced:Boolean) :
+        this(host, if (forced) "false" else "./" + artifact.path, forced)
+
+    companion object {
+        fun gateAdmin(host: Host) = Shell(host, "./.local/lib/doxa-remote/gate --admin", false)
+        fun gateDevice(host: Host) = Shell(host, "false", true)
+    }
+
     fun bootstrap()=host.execute("$launcher --version",byteArrayOf().inputStream()){
         val reply=it.frame()
         require(it.read()==-1&&reply["ok"]==JsonPrimitive(true))
@@ -183,13 +190,17 @@ internal class Shell(private val host:Host,private val artifact:Artifact,private
     }
     fun call(command:String,args:JsonObject=JsonObject(emptyMap()),binding:Binding?=null,
              operation:String?=null,input:InputStream?=null,output:OutputStream?=null,
-             page:((JsonObject)->Unit)?=null):JsonObject {
+             page:((JsonObject)->Unit)?=null, expectedRootId:String?=null):JsonObject {
         val id=UUID.randomUUID().toString()
         val body=buildJsonObject {
             put("protocol","1.0"); put("requestId",id); put("command",command); put("args",args)
             if(binding!=null){
                 put("libraryId",binding.libraryId)
                 if(!forced) put("root",binding.root)
+            }
+            if (expectedRootId != null) {
+                require(!forced && command in setOf("activate", "grant", "revoke", "roster"))
+                put("expectedRootId", expectedRootId)
             }
             if(operation!=null) put("operationId",operation)
         }.canonical()
