@@ -352,7 +352,7 @@ class BookPaginator(
                 val startChapter = initialChapterToPaginate.coerceIn(0, chapters.lastIndex)
                 val cachedStartPages = loadCachedSpinePages(chapters[startChapter], startChapter)
                 val hasTargetSemanticCache = if (cachedStartPages == null) {
-                    bookCacheDao.getProcessedChapter(bookId, startChapter, currentConfigHash) != null
+                    bookCacheDao.hasProcessedChapter(bookId, startChapter, currentConfigHash)
                 } else {
                     true
                 }
@@ -637,7 +637,15 @@ class BookPaginator(
         pages.forEachIndexed { pageInChapterIndex, page ->
             val allBlocksOnPage = getAllBlocks(page.content)
             val allTextBlocksOnPage = getAllTextBlocks(page.content)
-            val anchors = allBlocksOnPage.flatMap { findAllIds(it) }.toSet()
+            // getAllBlocks has already visited descendants, including table cells.
+            val anchors = buildSet {
+                for (block in allBlocksOnPage) {
+                    block.elementId?.let { add(it) }
+                    if (block is TextContentBlock) {
+                        block.content.getStringAnnotations("ID", 0, block.content.length).forEach { add(it.item) }
+                    }
+                }
+            }
             anchors.forEach { anchorPageMap.putIfAbsent(it, pageInChapterIndex) }
 
             allTextBlocksOnPage.forEach { block ->
@@ -665,17 +673,15 @@ class BookPaginator(
 
             val firstTextBlock = allTextBlocksOnPage.firstOrNull { it.content.text.isNotBlank() }
                 ?: allTextBlocksOnPage.firstOrNull()
-            val firstBlock = allBlocksOnPage.firstOrNull()
-            val blockIndices = allBlocksOnPage.map { it.blockIndex }
             navigationEntries.add(
                 PageNavigationEntry(
                     pageInChapter = pageInChapterIndex,
-                    firstBlockIndex = blockIndices.minOrNull() ?: firstBlock?.blockIndex ?: -1,
-                    lastBlockIndex = blockIndices.maxOrNull() ?: firstBlock?.blockIndex ?: -1,
+                    firstBlockIndex = allBlocksOnPage.minOfOrNull { it.blockIndex } ?: -1,
+                    lastBlockIndex = allBlocksOnPage.maxOfOrNull { it.blockIndex } ?: -1,
                     firstTextBlockIndex = firstTextBlock?.blockIndex,
                     firstTextCharOffset = firstTextBlock?.startCharOffsetInSource ?: 0,
                     firstTextEndOffset = firstTextBlock?.let { it.startCharOffsetInSource + it.content.text.length } ?: 0,
-                    firstCfi = firstTextBlock?.cfi ?: firstBlock?.cfi,
+                    firstCfi = firstTextBlock?.cfi ?: allBlocksOnPage.firstOrNull()?.cfi,
                     anchors = anchors
                 )
             )

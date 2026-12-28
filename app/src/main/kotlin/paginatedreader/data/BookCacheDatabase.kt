@@ -35,6 +35,22 @@ import androidx.sqlite.db.SupportSQLiteDatabase
 private const val CURRENT_BOOK = "EXISTS (SELECT 1 FROM processed_books WHERE bookId = :bookId AND processingVersion = $LATEST_PROCESSING_VERSION)"
 private const val CURRENT_PAGE = "processing_version = $LATEST_PROCESSING_VERSION AND page_cache_version = $LATEST_PAGE_CACHE_VERSION"
 
+// Room materializes each BLOB in a fresh array. Reuse it for single-chunk hits.
+internal fun List<ByteArray>.joinCacheChunks(): ByteArray {
+    if (size == 1) return first()
+    val bytes = ByteArray(sumOf { it.size })
+    var offset = 0
+    for (chunk in this) {
+        chunk.copyInto(bytes, offset)
+        offset += chunk.size
+    }
+    return bytes
+}
+
+// Room binds these immutable payloads within the insert transaction.
+internal fun ByteArray.cacheSlice(start: Int, end: Int): ByteArray =
+    if (start == 0 && end == size) this else copyOfRange(start, end)
+
 @Dao
 abstract class BookCacheDao {
 
@@ -110,6 +126,9 @@ abstract class BookCacheDao {
     @Query("DELETE FROM anchor_index WHERE bookId = :bookId")
     abstract suspend fun deleteAnchorsForBook(bookId: String)
 
+    suspend fun hasProcessedChapter(bookId: String, chapterIndex: Int, styleConfigHash: Int): Boolean =
+        getChapterMetadata(bookId, chapterIndex, styleConfigHash) != null
+
     @Transaction
     open suspend fun getProcessedChapter(bookId: String, chapterIndex: Int, styleConfigHash: Int? = null): ProcessedChapter? {
         val metadata = if (styleConfigHash == null) {
@@ -123,18 +142,10 @@ abstract class BookCacheDao {
             return ProcessedChapter(bookId, chapterIndex, ByteArray(0), metadata.estimatedPageCount, metadata.styleConfigHash)
         }
 
-        val totalSize = chunks.sumOf { it.size }
-        val mergedData = ByteArray(totalSize)
-        var offset = 0
-        for (chunk in chunks) {
-            System.arraycopy(chunk, 0, mergedData, offset, chunk.size)
-            offset += chunk.size
-        }
-
         return ProcessedChapter(
             bookId = bookId,
             chapterIndex = chapterIndex,
-            contentBlocksProto = mergedData,
+            contentBlocksProto = chunks.joinCacheChunks(),
             estimatedPageCount = metadata.estimatedPageCount,
             styleConfigHash = metadata.styleConfigHash
         )
@@ -163,7 +174,7 @@ abstract class BookCacheDao {
 
             while (offset < fullData.size) {
                 val end = (offset + CHUNK_SIZE).coerceAtMost(fullData.size)
-                val chunkBytes = fullData.copyOfRange(offset, end)
+                val chunkBytes = fullData.cacheSlice(offset, end)
 
                 chunks.add(
                     ProcessedChapterChunk(
@@ -278,14 +289,6 @@ abstract class BookCacheDao {
         val chunks = getPageCacheChunks(bookId, configHash, chapterIndex)
         if (chunks.isEmpty()) return null
 
-        val totalSize = chunks.sumOf { it.size }
-        val mergedData = ByteArray(totalSize)
-        var offset = 0
-        for (chunk in chunks) {
-            System.arraycopy(chunk, 0, mergedData, offset, chunk.size)
-            offset += chunk.size
-        }
-
         return PageCacheEntry(
             bookId = metadata.bookId,
             configHash = metadata.configHash,
@@ -294,7 +297,7 @@ abstract class BookCacheDao {
             pageCacheVersion = metadata.pageCacheVersion,
             contentVersion = metadata.contentVersion,
             pageCount = metadata.pageCount,
-            pagesProto = mergedData
+            pagesProto = chunks.joinCacheChunks()
         )
     }
 
@@ -329,7 +332,7 @@ abstract class BookCacheDao {
                     configHash = entry.configHash,
                     chapterIndex = entry.chapterIndex,
                     chunkIndex = chunkIndex,
-                    chunkData = entry.pagesProto.copyOfRange(offset, end)
+                    chunkData = entry.pagesProto.cacheSlice(offset, end)
                 )
             )
             offset = end

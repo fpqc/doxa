@@ -38,6 +38,17 @@ class BookCacheDaoTest {
     }
 
     @Test
+    fun singleChunkReusesRoomPayloadAndSplitChunksStayOrdered() {
+        val bytes = byteArrayOf(3, 2, 1, 0)
+        org.junit.Assert.assertSame(bytes, bytes.cacheSlice(0, 4))
+        org.junit.Assert.assertSame(bytes, listOf(bytes).joinCacheChunks())
+        val parts = listOf(bytes.cacheSlice(0, 3), bytes.cacheSlice(3, 4))
+        assertArrayEquals(byteArrayOf(0), parts.last())
+        assertArrayEquals(bytes, parts.joinCacheChunks())
+        assertEquals(0, emptyList<ByteArray>().joinCacheChunks().size)
+    }
+
+    @Test
     fun `processed chapters round trip empty and chunked proto payloads`() = runTest {
         val largePayload = ByteArray(950 * 1024) { index -> (index % 251).toByte() }
         val chapters = listOf(
@@ -93,6 +104,9 @@ class BookCacheDaoTest {
             )
         )
 
+        assertEquals(true, dao.hasProcessedChapter("book", 0, 111))
+        assertEquals(false, dao.hasProcessedChapter("book", 0, 999))
+        assertEquals(false, dao.hasProcessedChapter("other", 0, 111))
         val firstCached = dao.getProcessedChapter("book", 0, 111)!!
         val secondCached = dao.getProcessedChapter("book", 0, 222)!!
         assertEquals(111, firstCached.styleConfigHash)

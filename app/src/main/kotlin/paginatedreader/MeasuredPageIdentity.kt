@@ -19,12 +19,16 @@ internal fun chapterContentVersion(chapter: EpubChapter, extractionBasePath: Str
     )
 }
 
+// Warm reopen can check hundreds of files in succession. These reads are
+// synchronous, so a worker can reuse its own scratch array across checks.
+private val versionBuffer = ThreadLocal.withInitial { ByteArray(DEFAULT_BUFFER_SIZE) }
+
 internal fun java.io.File.crc32OrZero(): Long {
     if (!isFile) return 0L
     return runCatching {
         val crc = CRC32()
-        inputStream().buffered().use { input ->
-            val buffer = ByteArray(DEFAULT_BUFFER_SIZE)
+        inputStream().use { input ->
+            val buffer = versionBuffer.get()!!
             while (true) {
                 val read = input.read(buffer)
                 if (read < 0) break
