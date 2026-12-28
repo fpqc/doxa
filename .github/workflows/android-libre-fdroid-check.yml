@@ -32,32 +32,23 @@ jobs:
           docker pull "$image"
           digest=$(docker image inspect --format '{{index .RepoDigests 0}}' "$image")
           echo "Buildserver $digest"
-          root=/home/vagrant/build/io.github.fpqc.doxa.libre
           docker run --rm -i --user 0:0 --env HOME=/root \
-            --volume "$GITHUB_WORKSPACE:$root" --workdir "$root" "$digest" bash -se <<'BUILD'
+            --volume "$GITHUB_WORKSPACE:/checkout:ro" "$digest" bash -se <<'BUILD'
           source /etc/profile.d/bsenv.sh
           set -euo pipefail
-          df -h . /tmp
+          df -h /home/vagrant /tmp
           free -h
           export DEBIAN_FRONTEND=noninteractive
           apt-get update
           apt-get install -y --no-install-recommends gcc libc6-dev binutils python3 rustup openjdk-21-jdk-headless
-          export JAVA_HOME=/usr/lib/jvm/java-21-openjdk-amd64
-          export PATH="$JAVA_HOME/bin:$PATH"
-          export RUSTUP_HOME=/root/.rustup CARGO_HOME=/root/.cargo
-          RUSTUP_TOOLCHAIN=$(python3 -c 'import tomllib; print(tomllib.load(open("rust/office-oxide-bridge/rust-toolchain.toml","rb"))["toolchain"]["channel"])')
-          export RUSTUP_TOOLCHAIN
-          rustup toolchain install "$RUSTUP_TOOLCHAIN" --profile minimal \
-            --target x86_64-unknown-linux-musl,aarch64-unknown-linux-musl,armv7-unknown-linux-musleabihf \
-            --target aarch64-linux-android,armv7-linux-androideabi,i686-linux-android,x86_64-linux-android
-          cargo fetch --locked --manifest-path tools/doxa-remote/Cargo.toml
-          cargo fetch --locked --manifest-path rust/office-oxide-bridge/Cargo.toml
-          source scripts/android_tool_versions.sh
-          sdkmanager --install 'platforms;android-36' 'platforms;android-37.2' "${native_packages[@]}"
-          export ANDROID_NDK_HOME="$ANDROID_HOME/ndk/$ndk_version"
-          # Restrict dependency repositories in this disposable checkout.
-          sed -i -e '/jitpack\.io/d' -e '/jogamp\.org/d' settings.gradle.kts
-          ./gradlew :app:assembleLibreRelease --no-build-cache --no-daemon --max-workers=1 \
-            -Pkotlin.compiler.execution.strategy=in-process
-          python3 -B scripts/check_libre_apk.py "$ANDROID_HOME/build-tools/$build_tools_version"
+          root=/home/vagrant/build/io.github.fpqc.doxa.libre
+          install -d -o vagrant -g vagrant "$root"
+          # Rehearse with a disposable unprivileged tree, including only the renderer srclib inputs.
+          cd "$root"
+          tar -C /checkout --exclude=.git --exclude=./third_party/compose-content \
+            --exclude=./Leviathan/Leviathan-provenance.zip --exclude=gradlew --exclude=gradlew.bat \
+            -cf - . | sudo -Hu vagrant tar -xf -
+          sudo -Hu vagrant mkdir -p third_party/compose-content
+          sudo -Hu vagrant cp -R /checkout/third_party/compose-content/{renderer,LICENSE} third_party/compose-content/
+          sudo -Hu vagrant bash -ec 'source /etc/profile.d/bsenv.sh; bash scripts/build_fdroid.sh'
           BUILD
