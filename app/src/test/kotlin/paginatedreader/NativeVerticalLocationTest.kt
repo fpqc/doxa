@@ -76,6 +76,69 @@ class NativeVerticalLocationTest {
         assertEquals(3, nativeVerticalProgressToItemIndex(weights, 100f))
     }
 
+    private fun sample(index: Int, offset: Int, size: Int) = NativeVerticalViewportSample(
+        firstVisiblePageIndex = index,
+        firstVisiblePageScrollOffset = offset,
+        firstVisibleItemSize = size,
+        isAtStart = false,
+        isAtEnd = false,
+        totalPageCount = 100,
+        layoutTick = 0,
+        initialScrollComplete = true
+    )
+
+    @Test
+    fun indexedScrollMatchesProgressAndChapterMathAcrossGapsAndBackfill() {
+        val paragraph = ParagraphBlock(androidx.compose.ui.text.AnnotatedString("a".repeat(100)), blockIndex = 0)
+        val loading = NativeVerticalFlowChapter(1, null, emptyList(), isLoaded = false, estimatedLocationWeight = 300)
+        val empty = NativeVerticalFlowChapter(0, null, emptyList())
+        val last = NativeVerticalFlowChapter(2, null, listOf(paragraph))
+        val loaded = loading.copy(isLoaded = true, blocks = listOf(paragraph, paragraph.copy(blockIndex = 1)))
+        for (chapters in listOf(emptyList(), listOf(empty), listOf(empty, loading, last, empty.copy(chapterIndex = 3)),
+            listOf(empty, loaded, last, empty.copy(chapterIndex = 3)))) {
+            val items = buildNativeVerticalFlowItems(chapters)
+            val index = NativeVerticalScrollIndex(items)
+            val weights = items.map { it.locationWeight }
+            val ids = items.map { it.chapterIndex }
+            for (i in -1..items.size) for (offset in listOf(-4, 0, 1, 123, 500, 1000, 2000)) {
+                val size = if (offset == 1) 0 else 1000
+                val sample = sample(i, offset, size)
+                assertEquals(estimateNativeVerticalWeightedScrollProgressPercent(weights, i, offset, size),
+                    index.progressPercent(sample))
+                for (pages in listOf(null, 0, 1, 19)) {
+                    assertEquals(nativeVerticalChapterPageInfoForScroll(ids, weights, i, offset, size, pages),
+                        index.chapterPageInfo(sample, pages))
+                }
+            }
+            for (percent in -1..101) {
+                assertEquals(nativeVerticalProgressToItemIndex(weights, percent.toFloat()),
+                    index.itemIndexForProgress(percent.toFloat()))
+            }
+        }
+    }
+
+    @Test
+    fun viewportUpdatesAndSeeksDoNotRescanTheFlow() {
+        var reads = 0
+        val item = NativeVerticalFlowItem("block", 0, 0, null, NativeVerticalFlowItemKind.BLOCK, 100)
+        val items = object : AbstractList<NativeVerticalFlowItem>() {
+            override val size = 20_000
+            override fun get(index: Int): NativeVerticalFlowItem {
+                reads++
+                return item
+            }
+        }
+        val index = NativeVerticalScrollIndex(items)
+        assertEquals(items.size, reads)
+        repeat(100) { step ->
+            val viewport = sample(19_999, step, 100)
+            assertNotNull(index.progressPercent(viewport))
+            assertEquals(20, index.chapterPageInfo(viewport, 20)?.currentPage)
+            assertNotNull(index.itemIndexForProgress(step.toFloat()))
+        }
+        assertEquals(items.size, reads)
+    }
+
     @Test
     fun `scroll progress updates within visible item offset`() {
         val weights = listOf(100, 300, 600)

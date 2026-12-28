@@ -924,30 +924,6 @@ internal fun nativeVerticalFlowBlockMatchesLocator(block: ContentBlock, locator:
     return nativeVerticalFlowBlockMatchesTarget(block, locator)
 }
 
-internal fun findNativeVerticalFlowItemIndexForProgress(
-    items: List<NativeVerticalFlowItem>,
-    progressPercent: Float
-): Int? {
-    return nativeVerticalProgressToItemIndex(
-        itemWeights = items.map { it.locationWeight },
-        progressPercent = progressPercent
-    )
-}
-
-internal fun estimateNativeVerticalScrollProgressPercent(
-    items: List<NativeVerticalFlowItem>,
-    firstVisibleItemIndex: Int,
-    firstVisibleItemScrollOffset: Int,
-    firstVisibleItemSize: Int
-): Float? {
-    return estimateNativeVerticalWeightedScrollProgressPercent(
-        itemWeights = items.map { it.locationWeight },
-        firstVisibleItemIndex = firstVisibleItemIndex,
-        firstVisibleItemScrollOffset = firstVisibleItemScrollOffset,
-        firstVisibleItemSize = firstVisibleItemSize
-    )
-}
-
 internal fun findNativeVerticalFlowItemIndexForLocator(
     items: List<NativeVerticalFlowItem>,
     chapters: List<NativeVerticalFlowChapter>,
