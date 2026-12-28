@@ -145,6 +145,14 @@ For another device reuse manual installation, use [one-time enrollment](#one-tim
 
 **Revocation and rotation.** Bind the server roster to library, root, grant UUID, public fingerprint, role, profile and active status. Check every invocation and request including new channels on open SSH connections, and recheck before commit. Serialize revocation with publication. Disable the roster entry first and remove its exact line. Reject missing, mismatched or revoked grants immediately on subsequent operations. Neither unlinking alone nor revocation terminates an in-flight stream or recalls downloaded books. Never reuse grant IDs. Enroll and verify a replacement before revoking the old key. Neither action alters reading data.
 
+### Unresolved — systemd-backed SSH grants
+
+Prefer systemd-backed enrollment where the server already supports it for the library account. The goal is to add and revoke Doxa grants without touching the account’s ordinary `authorized_keys`. This is a v4 design question. The dedicated Doxa file requirement for delegated enrollment below still applies until an alternative passes review.
+
+- **Lookup.** [OpenSSH](https://man.openbsd.org/sshd_config.5#AuthorizedKeysCommand) can use [`userdbctl ssh-authorized-keys`](https://man7.org/linux/man-pages/man1/userdbctl.1.html) through `AuthorizedKeysCommand`. How can the helper confirm that this account actually uses that source? The presence of systemd or the executable alone is insufficient. OpenSSH can accept a matching file entry before consulting the command.
+- **Writes.** Which providers can safely add or revoke one exact grant without replacing unrelated keys or losing a concurrent administrator edit? [`homectl --ssh-authorized-keys`](https://man7.org/linux/man-pages/man1/homectl.1.html) is a candidate for accounts managed by systemd-homed. A lookup command alone provides no write authority. Do not reconfigure sshd, request general account-management privileges or silently switch to editing the account’s key file.
+- **Acceptance.** Exercise enrollment, rotation and revocation against real sshd. Verify the effective forced command, root, profile, role, grant ID and restrictions. Test a duplicate key in another source, concurrent edits and interrupted updates. Preserve unrelated logins and refuse automated enrollment when isolation or effective restrictions cannot be verified. Keep manual enrollment available.
+
 ## One-time enrollment
 
 **Restricted enrollment.** An enrolled approver uses the restricted device key and `enroll` only to link another device to the same profile at a role no higher than the approver’s (Owner, Manager, Friend, Guest in descending order). Manager grants always require full access, even within the same profile. Guests cannot delegate. Show the profile, permissions and access to synced history before approval.
