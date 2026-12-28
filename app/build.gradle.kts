@@ -179,6 +179,7 @@ android {
             initWith(getByName("release"))
             matchingFallbacks += "release"
             applicationIdSuffix = ".fast"
+            externalNativeBuild.cmake.arguments.add("-DDOXA_TURN_HINT_TRIAL=ON")
             signingConfig = signingConfigs.getByName("debug")
             isDebuggable = false
             isShrinkResources = false

@@ -208,3 +208,10 @@ target_link_libraries(
 
 add_dependencies(native-lib strip_mobi_reproducibility_metadata)
 strip_reproducibility_metadata(native-lib)
+
+# Isolate the Fast pager experiment from production and API 35 devices.
+if(DOXA_TURN_HINT_TRIAL)
+    add_library(turn_hint SHARED turn_hint.c)
+    target_link_libraries(turn_hint PRIVATE android dl)
+    strip_reproducibility_metadata(turn_hint)
+endif()

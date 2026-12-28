@@ -448,6 +448,7 @@ internal fun EpubRenderState.EpubReaderRenderSurfaces(
                     }
 
                     RenderMode.PAGINATED -> {
+                        val tapHint = if (BuildConfig.BUILD_TYPE == "fastRelease") rememberPageTurnHint() else null
                         // Center the preview in the reclaimed space without remeasuring the reading page.
                         val overviewOffset by animateDpAsState(
                             if (bottomToolbarEmpty && onOverviewPageSelected != null)
@@ -565,7 +566,10 @@ internal fun EpubRenderState.EpubReaderRenderSurfaces(
                                             val target = action.destination(
                                                 paginatedPagerState.currentPage, paginatedPagerState.pageCount
                                             )
-                                            if (target != null) turnReaderPage(target)
+                                            if (target != null) {
+                                                tapHint?.onTurn()
+                                                turnReaderPage(target)
+                                            }
                                         }
                                     }
                                 },
