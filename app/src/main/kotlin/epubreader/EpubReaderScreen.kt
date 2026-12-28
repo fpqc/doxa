@@ -812,7 +812,8 @@ internal fun EpubReaderHost(
     var paginatedExplicitNavigationAnchor by paginatedExplicitNavigationAnchorState
 
     val ttsController = viewModel.ttsController
-    val ttsState by ttsController.ttsState.collectAsStateWithLifecycle()
+    val liveSpeech = ttsController.ttsState.collectAsStateWithLifecycle()
+    val ttsState by remember(liveSpeech, isNativeVerticalMode) { readerSpeechState(liveSpeech, isNativeVerticalMode) }
 
     val bookProgress = remember(chapters) { EpubBookProgress(chapters) }
     val totalBookLengthChars = bookProgress.total
@@ -1354,7 +1355,7 @@ internal fun EpubReaderHost(
 
         val chapterIndex = activeSpeechSource() ?: return false
         val sourceCfi = (ttsState.currentWordSourceCfi ?: ttsState.sourceCfi)?.takeIf { it.isNotBlank() } ?: return false
-        val sourceOffset = ttsState.currentWordStartOffset.takeIf { it >= 0 }
+        val sourceOffset = liveSpeech.value.currentWordStartOffset.takeIf { it >= 0 }
             ?: ttsState.startOffsetInSource.takeIf { it >= 0 }
         val locator = locatorConverter.getLocatorFromCfi(epubBook, chapterIndex, sourceCfi)
             ?.let { baseLocator ->
@@ -1382,7 +1383,7 @@ internal fun EpubReaderHost(
             return false
         }
         val sourceOffset =
-            ttsState.currentWordStartOffset.takeIf { it >= 0 }
+            liveSpeech.value.currentWordStartOffset.takeIf { it >= 0 }
                 ?: ttsState.startOffsetInSource.takeIf { it >= 0 }
         val locator = locatorConverter.getLocatorFromCfi(epubBook, chapterIndex, sourceCfi)?.let { baseLocator ->
             sourceOffset?.let { baseLocator.copy(charOffset = it) } ?: baseLocator
@@ -3067,7 +3068,7 @@ internal fun EpubReaderHost(
             isDarkTheme = isDarkTheme,
             isProUser = isProUser,
             currentChapterInPaginatedMode = { currentChapterInPaginatedMode },
-            ttsState = ttsState,
+            ttsState = ttsState, liveSpeech = liveSpeech,
             highlightWords = highlightWords && isActiveReaderTtsForCurrentBook() &&
                 !mediaOverlayPlaybackState.hasBook && !ttsState.sessionFinished && !ttsState.sessionEndedByStop,
             mediaOverlayFragment = mediaOverlayProjection?.fragment,

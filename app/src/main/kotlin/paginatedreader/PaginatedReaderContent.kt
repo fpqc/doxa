@@ -141,6 +141,7 @@ import java.io.File
 import kotlin.math.abs
 import kotlin.math.roundToInt
 import io.github.fpqc.doxa.shared.reader.SharedPlaybackFragment
+import io.github.fpqc.doxa.shared.reader.matchesBlock
 import io.github.fpqc.doxa.shared.reader.withPlaybackFragmentBackground
 
 
@@ -225,6 +226,7 @@ internal fun PaginatedReaderContent(
     effectiveText: Color,
     selectedMark: EpubSearchMark?,
     playbackFragment: SharedPlaybackFragment?,
+    wordAtPlayback: ((SharedPlaybackFragment) -> SharedPlaybackFragment)?,
     speechChapter: Int?,
     textStyle: TextStyle,
     imageSizeMultiplier: Float,
@@ -442,7 +444,14 @@ internal fun PaginatedReaderContent(
             pageContent?.content?.extractTextBlocks().orEmpty()
         }
         val ttsHighlightInfo = if (rsvp != null) rsvp.highlight(pageChapterIndex, pageTextBlocks)
-            else playbackFragment.takeIf { speechMatchesChapter(speechChapter, pageChapterIndex) }
+            else playbackFragment?.takeIf { speechMatchesChapter(speechChapter, pageChapterIndex) }?.let { band ->
+                // Subscribe to word offsets only on pages intersecting this utterance. A split
+                // paragraph can span two pages. Each still clips the word to its own range.
+                if (wordAtPlayback != null && pageTextBlocks.any { block ->
+                        band.matchesBlock(block.cfi) && block.startCharOffsetInSource < band.endAbs &&
+                            block.startCharOffsetInSource + block.content.length > band.startAbs
+                    }) wordAtPlayback(band) else band
+            }
         // Only link-bearing pages need a window-to-block hit test on finger down.
         val hasPageLinks = remember(pageTextBlocks) {
             pageTextBlocks.any { it.content.hasReaderLinks() }

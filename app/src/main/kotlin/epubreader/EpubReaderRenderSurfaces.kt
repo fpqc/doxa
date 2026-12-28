@@ -124,6 +124,7 @@ internal fun EpubRenderState.EpubReaderRenderSurfaces(
     isProUser: Boolean,
     currentChapterInPaginatedMode: () -> Int?,
     ttsState: TtsPlaybackManager.TtsState,
+    liveSpeech: androidx.compose.runtime.State<TtsPlaybackManager.TtsState>,
     /**
      * The fragment media overlay narration is currently speaking, when a narrated book is playing.
      *
@@ -507,6 +508,9 @@ internal fun EpubRenderState.EpubReaderRenderSurfaces(
                                 onOpenPaletteManager = highlightPalette::open,
                                 isPageTurnAnimationEnabled = prefs.isPageTurnAnimationEnabled && !motionPolicy.eInk,
                                 ttsHighlightInfo = activePlaybackFragment,
+                                wordAtPlayback = if (highlightWords && mediaOverlayFragment == null) {
+                                    remember(liveSpeech) { playbackWordReader(liveSpeech) }
+                                } else null,
                                 speechChapter = if (mediaOverlayFragment == null) ttsState.chapterIndex else overlaySource,
                                 activeTextureId = activeTextureId,
                                 activeTextureAlpha = activeTextureAlpha,
