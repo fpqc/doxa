@@ -1,1 +1,1 @@
-Read EPUBs and PDFs, listen aloud and keep books on your own server
+Read EPUBs and PDFs, listen to books and keep them on your own server
