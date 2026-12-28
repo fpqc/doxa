@@ -1,5 +1,119 @@
 # Doxa reader benchmarks
 
+## Reader performance pass · Pixel 8 Pro · 2026-12-27
+
+Use OSS Fast for the next round of comparative reader experiments. Warm the same
+book and configuration in Fast's separate library. Compare stock and candidate
+within that variant, then confirm the candidate on signed optimized Libre before
+reporting a release result. In the prepared-turn study below, the gain to 100 px
+was 24.89 ms in Fast and 23.37 ms with R8 enabled in Fast. Both exposed the late
+handoff. That supports using Fast to choose variants. The ratio can change with
+the workload. The optional instrumented input accepts `overviewTarget=fast`
+or `libre` (default). The temporary read grant remains restricted to these two apps.
+
+Unless labeled Fast, samples used signed Libre 76, renderer `935797d9`, Test user 11,
+1008 × 2244. Each completed with a matching successful queue result and thermal
+status zero. Revisions below identify the actual APK used for each comparison.
+
+### First import and warm reopen
+
+Use EPUBs with the same 1,200 short paragraphs in one or 300 XHTML files.
+Give each cold import a fresh identifier, filename and title. First import starts
+immediately before tapping the file in Android's picker. Warm reopen starts
+immediately before launching a stopped process with a populated cache. Both end
+at the matching final page-count and idle queue log entry. This measures time
+to full pagination, including launch or import. Text can appear earlier.
+Order was baseline A, candidate B and C, baseline D. In each round run the
+single file cold and warm, then the 300 files cold and warm.
+
+| Workload | `22d7893a` A / D | `3b2f45e2` B / C |
+| --- | ---: | ---: |
+| 1 file, 151 pages, cold | 1.262 / 2.225 s | 1.977 / 2.398 s |
+| 1 file, warm | 1.284 / 1.515 s | 1.442 / 1.319 s |
+| 300 files, 300 pages, cold | 6.699 / 6.647 s | 6.192 / 6.679 s |
+| 300 files, warm | 1.132 / 1.126 s | 1.047 / 1.036 s |
+
+Two observations per cell. Single-file cold import needs more samples, especially
+after an upgrade. The second baseline was also slower than the first. The many-file
+warm reopen gained about 88 ms on average. Its pagination-only intervals
+(192 / 212 vs 202 / 209 ms) were similar. Avoid attributing the launch difference
+to pagination. Four meminfo samples per many-file cold import reached 259 / 225
+and 237 / 261 MiB PSS respectively. Sampling was too sparse to estimate peak
+memory on the short launches. Requests 2804–2807, 2827–2830, 2837–2840, 2844–2847.
+
+### Continuous reading
+
+Vertical, first page of the single file (150 pages), stable pagination, six warmup
+swipes, return to top, then three gfxinfo resets and batches of six alternating
+600 px swipes (420 ms, 950 ms pauses). Requests 2813 and 2832.
+The weighted scroll index removes repeated walks through prior items. Baseline
+missed 9 / 1,635 frames (p99 15–16 ms) and `3b2f45e2` missed 12 / 1,601
+(p99 16–17 ms). Median post-batch PSS was 144.7 and 139.4 MiB. No measured
+frame-time improvement on this fixture.
+
+### Caesar and memory
+
+Repeated the rapid overview protocol below with `27d81795` after the allocation,
+index and speech-state changes. Requests 2798–2799 and 2854–2855. Report medians
+of post-batch process PSS and the Dalvik Heap allocated column in MiB. RSS and
+PSS can include pages held by the allocator after objects become unreachable.
+No forced collection or retained-heap census. The candidate had additional
+fixture tabs in its library.
+
+| Workload | Janky frames before / after | p99 ms before / after | PSS before / after | Allocated before / after |
+| --- | ---: | ---: | ---: | ---: |
+| Overview jumps | 20/1,731 → 21/1,809 | 18–24 → 21–25 | 205.5 → 202.2 | 42.8 → 39.6 |
+| Overview swipes | 16/10,485 → 16/10,297 | 12–15 → 12–14 | 255.1 → 262.8 | 49.8 → 41.1 |
+| Page turns | 41/3,073 → 31/3,059 | 17–18 → 16–18 | 229.7 → 218.7 | 49.3 → 39.7 |
+
+Allocated heap decreased. Median swipe PSS increased by 7.7 MiB even though
+the largest sample fell from 299.4 to 279.2 MiB. Rapid-jump jank stayed at
+1.16%. The swipe endpoint can vary with fling velocity. All six jump and
+six edge-turn batches returned to their expected screen crops.
+
+### Paginated Read Aloud
+
+Start on page 1 of the single-file fixture, with word highlighting enabled.
+Use the local Android speech engine at normal pitch and speed. Restore the
+original engine after each session. Confirm active playback and unchanged
+pagination, reset gfxinfo after startup and measure the next 17 seconds.
+Verify the changing word and sentence visually outside the sample.
+Frames arrive intermittently on word boundaries. A high percentage here
+describes those updates, not dropped audio or continuously animated frames.
+
+| Build | Requests | Janky frames | p99 ms |
+| --- | --- | ---: | ---: |
+| `22d7893a` | 2816, 2817, 2850 | 150/336 | 42–48 |
+| `3b2f45e2` replacement and page changes | 2834–2835 | 105/218 | 40–44 |
+| `27d81795` localized word observation | 2852–2853 | 93/226 | 31–36 |
+| `6796dde5` draw paragraph highlights | 2871–2872 | 9/115 | 46–85 |
+
+On the same OneD fixture the reference dropped 54/108 frames and the final
+pair dropped 9/115. The final pair rendered about half as many frames per
+17 seconds of speech. The p90 interval from HandleInputStart to SyncQueued
+fell from 23.7 ms to 5.7 / 8.7 ms. Rare long frames remain and the worst
+batch p99 increased. Each sample has fewer than 120 frames, so the tail is
+especially sensitive to a single stall. The word and sentence fills in the
+four-line test paragraph matched the original line ends (x = 829, 922, 823,
+433 px) on both final captures. These findings cover plain paginated paragraphs.
+Pages with complex layout, author backgrounds or overlapping annotations still
+use the span renderer.
+
+### Fast iteration
+
+WSL shared checkout, one Gradle worker, in-process Kotlin, offline, no persistent
+daemon. First observed `:app:assembleOssFastRelease` plus Android test assembly
+took 16m 44s with existing native build outputs. After a one-file Kotlin change,
+`:app:packageOssFastRelease` took 4m 06s with release lint. The prior Libre R8,
+Debug, instrumentation assembly and app unit test invocation took 16m 12s.
+These invocations have different task lists. The historical Windows timings below
+use a different build environment.
+
+Checked the new Fast input path on the Pixel (request 2865), same Caesar fixture,
+1,586 pages. One Fast run had 23/847 janky frames in jumps, 4/5,211 in swipes,
+18/1,527 in turns. Fast has an independent, initially empty library. This smoke
+test and the Libre samples above do not establish a conversion factor.
+
 ## Android 15 minimum · rapid overview jumps
 
 Signed Libre 0.9.9-rc0 (76) on Pixel 8 Pro, Android Test profile, 1008 × 2244. Compare
