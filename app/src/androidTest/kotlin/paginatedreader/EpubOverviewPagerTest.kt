@@ -2,6 +2,7 @@ package io.github.fpqc.doxa.paginatedreader
 
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.pager.PagerState
 import androidx.compose.foundation.pager.rememberPagerState
 import androidx.compose.runtime.LaunchedEffect
@@ -12,11 +13,15 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.test.click
+import androidx.compose.ui.test.onNodeWithTag
 import androidx.compose.ui.test.onRoot
 import androidx.compose.ui.test.performTouchInput
 import androidx.compose.ui.test.swipeLeft
 import androidx.compose.ui.test.junit4.createComposeRule
+import androidx.compose.ui.unit.dp
 import kotlinx.coroutines.runBlocking
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertTrue
@@ -44,6 +49,41 @@ class EpubOverviewPagerTest {
         }
         compose.onRoot().performTouchInput { click(center) }
         compose.runOnIdle { assertEquals(1, opens) }
+    }
+
+    @Test
+    fun gapDoesNotSelectAPageButVisibleNeighboursStillDo() {
+        val selections = mutableListOf<Int>()
+        compose.setContent {
+            val pager = rememberPagerState(initialPage = 1) { 3 }
+            Box(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
+                Box(Modifier.size(280.dp).testTag("overview")) {
+                    EpubOverviewPager(
+                        state = pager,
+                        modifier = Modifier.fillMaxSize(),
+                        reverseLayout = false,
+                        bookmarkCorner = {},
+                        onSelect = { selections.add(it) },
+                        animationMillis = 0
+                    ) { _, _ -> Box(Modifier.fillMaxSize()) }
+                }
+            }
+        }
+        val strip = compose.onNodeWithTag("overview")
+        strip.performTouchInput {
+            click(Offset(width * .11f, center.y))
+            click(Offset(width * .89f, center.y))
+        }
+        compose.runOnIdle { assertTrue(selections.isEmpty()) }
+        strip.performTouchInput {
+            click(Offset(width * .05f, center.y))
+            click(Offset(width * .95f, center.y))
+            click(center)
+        }
+        compose.runOnIdle {
+            assertEquals(listOf(0, 2), selections.take(2).sorted())
+            assertEquals(listOf(1), selections.drop(2))
+        }
     }
 
     @Test

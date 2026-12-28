@@ -21,6 +21,7 @@ import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.BoxWithConstraints
+import androidx.compose.foundation.layout.BoxWithConstraintsScope
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.pager.HorizontalPager
@@ -44,7 +45,12 @@ import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.LocalView
 import androidx.compose.ui.platform.LocalViewConfiguration
 import androidx.compose.ui.unit.Constraints
+import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
+
+// Play Books leaves 24 dp between previews at 448 dp. On narrow screens shrink the
+// gap with the page so a similar fraction of each neighbour stays visible and tappable.
+internal fun overviewPreviewGap(width: Dp): Dp = minOf(24.dp, width * (24f / 448f))
 
 @Composable
 internal fun EpubOverviewPager(
@@ -93,7 +99,7 @@ internal fun EpubOverviewPager(
                 if (overviewFling != null) Modifier.observeOverviewTouches(overviewFling) else Modifier
             ),
             contentPadding = PaddingValues(horizontal = inset),
-            pageSpacing = 8.dp * progress,
+            pageSpacing = overviewPreviewGap(maxWidth) * progress,
             beyondViewportPageCount = 1,
             reverseLayout = reverseLayout,
             flingBehavior = when {
@@ -175,14 +181,14 @@ private fun ResidentSpreads(
     val scope = rememberCoroutineScope()
     val count = state.pageCount
     val center = state.currentPage.coerceIn(0, count - 1)
-    Box(modifier) {
+    BoxWithConstraints(modifier) {
         // Existing navigation and restore call PagerState.scrollToPage, which awaits first layout.
         // This empty position mirror owns no content, gesture handling or animation.
         HorizontalPager(
             state = state, modifier = Modifier.fillMaxSize().clearAndSetSemantics {},
             userScrollEnabled = false
         ) { Box(Modifier.fillMaxSize()) }
-        val gap = with(LocalDensity.current) { 8.dp.toPx() }
+        val gap = with(LocalDensity.current) { overviewPreviewGap(maxWidth).toPx() }
         ResidentViewport(center, count, motion, Modifier.fillMaxSize(), reverse,
             overview = onSelect != null, gapPixels = gap, durationMillis = overviewMillis,
             background = MaterialTheme.colorScheme.surfaceContainer.toArgb()
@@ -214,7 +220,7 @@ private fun ResidentSpreads(
 
 @androidx.annotation.RequiresApi(35)
 @Composable
-private fun ResidentOverviewInput(
+private fun BoxWithConstraintsScope.ResidentOverviewInput(
     state: PagerState,
     motion: ResidentMotion,
     reverse: Boolean,
@@ -226,29 +232,27 @@ private fun ResidentOverviewInput(
     val scope = rememberCoroutineScope()
     val density = LocalDensity.current.density
     val maximum = LocalViewConfiguration.current.maximumFlingVelocity
-    BoxWithConstraints(Modifier.fillMaxSize()) {
-        val width = constraints.maxWidth
-        val height = constraints.maxHeight
-        if (width == 0 || height == 0) return@BoxWithConstraints
-        val projection = remember(width, height, gap) { StripProjection(width, height, .70f, gap) }
-        val drive = remember(state, motion, reverse, projection, density, maximum) {
-            ResidentOverviewDrive(state, motion, if (reverse) -1 else 1, projection.stride,
-                density * 986f / 3f, OverviewSpline(maxVelocityDp = maximum.toDouble() / density))
-        }
-        DisposableEffect(drive) { onDispose { drive.stop() } }
-        androidx.compose.runtime.SideEffect { drive.synchronize(state.currentPage) }
-        val drag = rememberDraggableState(drive::drag)
-        Box(Modifier.fillMaxSize().draggable(
-            drag, Orientation.Horizontal,
-            onDragStopped = { velocity -> scope.launch { drive.release(velocity, duration > 0) } }
-        ).pointerInput(drive) {
-            detectTapGestures(
-                onPress = { drive.press() },
-                onTap = { point ->
-                    val page = drive.pageAt(point.x, point.y, projection)
-                    if (page != null) select(page) else scope.launch { drive.release(0f, duration > 0) }
-                }
-            )
-        })
+    val width = constraints.maxWidth
+    val height = constraints.maxHeight
+    if (width == 0 || height == 0) return
+    val projection = remember(width, height, gap) { StripProjection(width, height, .70f, gap) }
+    val drive = remember(state, motion, reverse, projection, density, maximum) {
+        ResidentOverviewDrive(state, motion, if (reverse) -1 else 1, projection.stride,
+            density * 986f / 3f, OverviewSpline(maxVelocityDp = maximum.toDouble() / density))
     }
+    DisposableEffect(drive) { onDispose { drive.stop() } }
+    androidx.compose.runtime.SideEffect { drive.synchronize(state.currentPage) }
+    val drag = rememberDraggableState(drive::drag)
+    Box(Modifier.fillMaxSize().draggable(
+        drag, Orientation.Horizontal,
+        onDragStopped = { velocity -> scope.launch { drive.release(velocity, duration > 0) } }
+    ).pointerInput(drive) {
+        detectTapGestures(
+            onPress = { drive.press() },
+            onTap = { point ->
+                val page = drive.pageAt(point.x, point.y, projection)
+                if (page != null) select(page) else scope.launch { drive.release(0f, duration > 0) }
+            }
+        )
+    })
 }
