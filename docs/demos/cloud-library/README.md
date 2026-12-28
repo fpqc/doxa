@@ -1,5 +1,7 @@
 # Cloud Library on Pixel 8 Pro
 
+This recording predates v3. Follow the [current Android guide](../../cloud-library.md) for setup, verification and removal.
+
 [Watch the walkthrough](../cloud-library.mp4) · [English captions](../cloud-library.vtt)
 
 This recording uses Libre Debug, a disposable SFTP account named `doxa-tan` and three Project Gutenberg EPUBs. The server runs on a computer through a temporary USB tunnel. Use your own server address and folder when setting up a real library. Verify the fingerprint independently before signing in.

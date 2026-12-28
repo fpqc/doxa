@@ -1,6 +1,12 @@
 # Home, Library and compact rows
 
-Android design and implementation tracker. Unchecked stages describe planned behavior.
+## Using the library
+
+**Home** resumes your current book and shows recent reading. **Library** shows the collection. Use the filters to narrow the list, or choose **Small rows**, **Large rows** or **Grid**. The floating **+** imports books. The cloud icon opens [Cloud Library](cloud-library.md). Use **More → Library settings → Bottom navigation** to change the first four destinations. **More** stays at the end.
+
+Long-press a book to select it. Tap other books to extend the selection. Scroll the shortcut row sideways for more actions. Select just one source for **Copy properties to…**. Choose a book or shelf and review the styles or replacements before applying. Less common actions are under **More**. Swipe up to reach **Permanently delete** and review the confirmation.
+
+The rest of this page records the original design and test results. Mockups include proposed providers and preview controls. For current transfers, verification and removal, follow the [v3 guide](cloud-library.md).
 
 ## Implementation stages
 
@@ -301,9 +307,9 @@ Before confirming, check access to every affected copy. If a remote is offline o
 
 ## Cloud Library
 
-See the [SFTP checkpoint](library-synchronization.md#android-sftp-checkpoint) for implemented transfers and storage filters. Multiple destinations, remote deletion and conflict resolution remain planned.
+[Cloud Library v3](cloud-library.md) supports one primary library, including verified download removal and confirmed remote deletion. Multiple writable destinations and the Calibre actions in these proposals are outside the current implementation.
 
-After this interaction model is complete, follow the [Cloud Library v4 plan](specs/doxa-remote-v4.md) for the v3 upgrade, profiles, personal sidecars, owner-only SFTP fallback, Android Keystore and QR sharing.
+[Cloud Library v4](specs/doxa-remote-v4.md) is planned for 1.1. Profiles let readers share one catalog while keeping personal reading data separate.
 
 ## Preferences and implementation
 

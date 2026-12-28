@@ -1,9 +1,7 @@
 # Performance Wins — Measured Audit
 
-Investigation and implementation record. This complements
-[`android-performance-plan.md`](./android-performance-plan.md), which tracks startup Main-thread
-work and UI recomposition. This document covers the reader pipeline, persistence, and release-build
-work that is **not** in that plan.
+Investigation and implementation record for the reader pipeline, persistence and release builds.
+See [Pixel benchmarks](../benchmarks.md) for Android startup, rendering and gesture measurements.
 
 Numbers are desktop-JVM measurements unless stated otherwise. The benchmark host had no physical
 Android device; the Android results below come from the arm64 emulator and are labelled as such. See

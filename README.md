@@ -9,7 +9,7 @@ A configurable Android ebook reader for people who like to keep reading on the t
 
 Current builds require Android 15 (API 35) or later.
 
-[Privacy policy](PRIVACY.md)
+[Reader guides](docs/README.md) · [Cloud Library](docs/cloud-library.md) · [Roadmap to 1.0 and 1.1](docs/roadmap.md) · [Privacy policy](PRIVACY.md)
 
 ## A Fork? How bold.
 [Aryan Raj](https://github.com/Aryan-Raj3112) created [Episteme Reader](https://github.com/Aryan-Raj3112/episteme), the app Doxa is built on. The reading engine, library, and most of the features below are his and the upstream contributors’ work.
@@ -46,18 +46,21 @@ In this [16-second demo with sound](docs/demos/read-aloud-sync.mp4?raw=1), a lon
 * **Library tools:** Local folder sync, library organization, bookmarks, progress tracking, and file management.
 * **Accessibility:** System text-to-speech, app language selection, and reader settings that adapt to different reading preferences.
 
-## Building from Source
+## Installing Doxa on Android
 
-### Doxa 0.9.5 for Android
+See [published releases](https://github.com/fpqc/doxa/releases) for downloads. Source builds currently use the 0.9.9-rc0 version line. Choose the same edition and signing identity when updating an existing installation.
 
-[Doxa 0.9.8](https://github.com/fpqc/doxa/releases/tag/v0.9.8) keeps your page readable during repagination, adds an automatic two-page landscape layout and lets you drag reader tools between the shade and toolbars.
+| Edition | Android package | Use |
+| --- | --- | --- |
+| Libre | `io.github.fpqc.doxa.libre` | F-Droid candidate with the optional Cloud Library helper |
+| OSS | `io.github.fpqc.doxa` | Existing Doxa package with SFTP access |
 
-The published APK is the signed build tested on the Pixel 8 Pro. Android displays 0.9.5-oss (version code 74), so updaters may skip it. The next build from source will report 0.9.8-oss (version code 75).
-
-Install this release over an official Doxa 0.9.x release to keep your library and settings. If you installed an earlier debug-signed build of `io.github.fpqc.doxa`, back up your books and metadata before uninstalling it. Uninstalling erases private app data.
+Android keeps the two libraries separate. Back up your book files and reading data before removing an installation. Uninstalling erases private app data.
 
 The official signing certificate's SHA-256 fingerprint is
 `93824c7ae883f7ddbf5ad059da4399fb5888db9de382d237431cfe29bb33857d`.
+
+## Building from Source
 
 The fork now lives at [fpqc/doxa](https://github.com/fpqc/doxa). Cloning it checks out `Doxa`, the default branch.
 
@@ -66,7 +69,7 @@ git clone https://github.com/fpqc/doxa.git
 cd doxa
 ```
 
-### Compose Content experiment
+### Compose Content renderer
 
 Doxa develops its Android renderer in the Apache-2.0 [Compose Content repository](https://github.com/fpqc/compose-content). Check it out at `../compose-content` (tested revision `8bf64a3`). Local Android builds use this sibling module directly. CI uses the same tested revision under `third_party/compose-content`, which takes precedence if present. Desktop-only builds do not require it.
 
@@ -74,7 +77,20 @@ Fast and Libre Release use retained pages for full-size paginated EPUB reading b
 
 ### Android release
 
-For a clean build on Linux, use a JDK 21 toolchain, the Android SDK with platform 37.2, Build Tools `37.0.0`, NDK `30.0.16248370` and CMake `4.4.5`. Set `ANDROID_HOME` to the SDK directory. Install a host C compiler and Rust through `rustup`, with `cargo` on your path. Gradle builds the native Office bridge using the [pinned Rust toolchain and targets](rust/office-oxide-bridge/rust-toolchain.toml).
+For a clean build on Linux, use a JDK 21 toolchain, the Android SDK with platforms 36 and 37.2, Build Tools `37.0.0`, NDK `30.0.16248370` and CMake `4.4.5`. Set `ANDROID_HOME` to the SDK directory. Install a host C compiler and Rust through `rustup`, with `cargo` on your path. Gradle builds the native Office bridge using the [pinned Rust toolchain and targets](rust/office-oxide-bridge/rust-toolchain.toml).
+
+For Libre on x86-64 Linux, also install Python 3.11 or later and binutils (`readelf`). The [bundled SSH helper](tools/doxa-remote/README.md) builds with a frozen Cargo cache. From the repository root, prepare the compiler, targets and locked crates before starting Gradle.
+
+```bash
+export RUSTUP_HOME="${RUSTUP_HOME:-$HOME/.rustup}"
+export CARGO_HOME="${CARGO_HOME:-$HOME/.cargo}"
+export RUSTUP_TOOLCHAIN=1.101.0
+rustup toolchain install "$RUSTUP_TOOLCHAIN" --profile minimal \
+  --target x86_64-unknown-linux-musl,aarch64-unknown-linux-musl,armv7-unknown-linux-musleabihf \
+  --target aarch64-linux-android,armv7-linux-androideabi,i686-linux-android,x86_64-linux-android
+cargo fetch --locked --manifest-path tools/doxa-remote/Cargo.toml
+cargo fetch --locked --manifest-path rust/office-oxide-bridge/Cargo.toml
+```
 
 Build either optimized release from the repository root. Both use R8 and resource shrinking and package the ARM64 and ARMv7 native libraries.
 
@@ -110,15 +126,13 @@ MYAPP_RELEASE_KEY_ALIAS=your-key-alias
 MYAPP_RELEASE_KEY_PASSWORD=your-key-password
 ```
 
-Verify the APK with `apksigner verify --print-certs <signed.apk>` from Android SDK Build Tools. Install it with `adb install -r <signed.apk>`, then open an EPUB to check the optimized reader.
+Verify the APK with `apksigner verify --print-certs <signed.apk>` from Android SDK Build Tools. Install it on your test device and open an EPUB to check the optimized reader. Use the [queued test procedure](AGENTS.md) on the shared Pixel.
 
 ### Moving from the original Doxa Android install
 
-The default **doxa-oss** edition keeps the existing package. **doxa-libre** uses `io.github.fpqc.doxa.libre` for independent installation and F-Droid packaging. Libre excludes the OSS source set and Google Drive integration. Both editions share the free feature policy. Drive for OSS is planned for phase 3.
-
 Android installs `io.github.fpqc.doxa` beside `com.oss.doxa`. Keep the old installation until you have checked the new library.
 
-1. In the old app, run **Sync metadata** for each linked local folder and wait for it to finish. Keep a copy of the book files and their `EpistemeSyncData` directory together. The per-book metadata includes chapter, position, progress and bookmarks.
+1. In the old app, run **Sync metadata** for each linked local folder and wait for it to finish. Keep a copy of the book files and their `DoxaSyncData` or existing `EpistemeSyncData` directory together. The per-book metadata includes chapter, position, progress and bookmarks.
 2. In the new app, grant access to the copied folder using the system folder picker and let Doxa scan it. Check a known bookmark and the last-read passage before editing either library. Using a copy keeps later metadata writes independent.
 3. For books added individually, re-import the original files. Importing a book alone restores its text. Progress and bookmarks require the matching metadata, or manual recreation from the old reader.
 4. Reapply global settings from the old app, including toolbar layout, speech settings and page-turn style. Reimport custom fonts. Folder sync does not export these private preferences.

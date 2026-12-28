@@ -1,5 +1,7 @@
 # Doxa · Quick settings shade
 
+For the current editor, see [Settings and reader controls](../settings-guide.md). The dimensions and mockups below document the original design.
+
 **EPUB reader design review · 17 December 2026 · Revision 3**
 
 Replace the three-dot overflow list with a right-edge shade inspired by Android 16–17 Material 3 Expressive Quick Settings. Readers can keep familiar icons compact and expand less obvious tools to see their names. This Markdown revision supersedes the circular-button PDF.

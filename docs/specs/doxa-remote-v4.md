@@ -1,6 +1,6 @@
 # Doxa Cloud Library v4
 
-**Planned after the [Cloud Library interaction model](../library-compact-rows.md#cloud-library).** This proposal covers store schema 4 and its client and helper capabilities. The [v3 contract](doxa-remote.md#store-v3) remains in force until explicit upgrade. Apply the release credential policy independently of store version. Profile-aware commands require negotiated v4 support. Track each item separately.
+**Confirmed direction for [Doxa 1.1](../roadmap.md).** This proposal covers store schema 4 and its client and helper capabilities. Individual options such as audiobook storage remain candidates. See the [current Android guide](../cloud-library.md) for v3 behavior. The [v3 contract](doxa-remote.md#store-v3) remains in force until explicit upgrade. Apply the release credential policy independently of store version. Profile-aware commands require negotiated v4 support. Track each item separately.
 
 ## Upgrade from v3
 

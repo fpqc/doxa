@@ -1,5 +1,11 @@
 # Voice and speech on Android
 
+## Browsing while listening
+
+**Sync** controls what a page turn does to Read Aloud. In paginated EPUB reading with Sync off, browse the overview while the narrator continues. Use **Back to Read Aloud** to find the spoken passage again. With Sync on, a manual page turn moves speech to the new page. Long-press **Play** to toggle Sync. A tap on Play in overview with Sync on shows the hint and keeps overview open.
+
+[Cloud Library](cloud-library.md) handles reading data between devices. **Listen** plays recorded audiobooks. Neither requires turning on Read Aloud Sync.
+
 ## What am I choosing?
 
 Choose **who reads the book aloud**. To compare narrators, type a short passage into **Voice preview text**, press the play icon beside each candidate, then tap the row you prefer. The check mark shows the selection. A star adds a favorite without selecting it. Choose **System Default Voice** to let Android choose again.

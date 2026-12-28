@@ -1,6 +1,6 @@
 # Doxa settings guide
 
-Open **Library → ☰ → Settings** or use the **gear** in the reader shade. Both open the same menu. The library drawer also links directly to App Theme, Custom Fonts and AI keys when available. Search for the thing you want to change, such as *curl*, *tracking*, *volume* or *pronunciation*. Search results open a page or control. Selecting a result never runs a destructive command.
+Open **More → Settings** from the bottom navigation or use the **gear** in the reader shade. For [Cloud Library](cloud-library.md), tap the cloud icon. Search for the thing you want to change, such as *curl*, *tracking*, *volume* or *pronunciation*. Search results open a page or control. Selecting a result never runs a destructive command.
 
 ## Five things to try
 
@@ -39,7 +39,7 @@ Only current, direct members that use the text reader are eligible. Doxa skips t
 | **Speech & AI** | **[Voice and speech](voice-and-speech.md)** opens speech settings. **Speech replacements** opens the Read Aloud tab. AI keys, model choices and reader AI visibility appear when supported. |
 | **Storage & Privacy** | Clear generated book or PDF text-view caches and change screen capture protection. Some builds include diagnostic exports or cloud cleanup. |
 | **Help & About** | Feedback, project support where available and version details. Debug builds can show the FPS overlay, diagnostic tools and the marketing theme here. |
-| **Sync & Account** | Only in builds with account services. Sign-in, cloud library sync and folder backup depend on the build and account. This group is absent on Doxa OSS. |
+| **Cloud Library** | Use the cloud icon in the library to manage the SSH connection, verification and transfers. Read Aloud Sync is a separate playback control. |
 
 ### Read Aloud by paragraph
 
