@@ -49,6 +49,46 @@ class ReaderLinksTest {
         assertTrue(eligibleReaders(emptyList(), "owner").isEmpty())
     }
 
+    @Test fun invitationLimitsAndCancellationGuidanceDependOnTheRequest() {
+        val delegated = requireNotNull(InvitationAction.LINK_DEVICE.feedback("LIMIT"))
+        val admin = requireNotNull(InvitationAction.INVITE_READER.feedback("LIMIT"))
+        assertTrue(delegated.contains("5 invitations"))
+        assertTrue(delegated.contains("hour"))
+        assertTrue(admin.contains("5 active reading devices"))
+        assertFalse(admin.contains("hour"))
+        assertTrue(requireNotNull(InvitationAction.CANCEL.feedback("CONFLICT")).contains("Refresh status"))
+        assertNull(InvitationAction.INVITE_READER.feedback("CONFLICT"))
+        assertTrue(requireNotNull(InvitationAction.INVITE_READER.feedback("STALE")).contains("permission"))
+        assertTrue(requireNotNull(InvitationAction.REFRESH.feedback("DENIED")).contains("local tracking"))
+        assertNull(InvitationAction.REFRESH.feedback("UNKNOWN"))
+    }
+
+    @Test fun cancellationConflictKeepsTrackingUntilRefreshConfirmsTheDeviceJoined() = runBlocking {
+        val binding = Binding("books.example", 22, "reader", "SHA256:" + "A".repeat(43), "/books", id())
+        val owner = OwnerDevice(binding, id(), "1-2", id(), key())
+        val invite = id()
+        val saved = EnrollmentRecord(owner, verified = true, invitationId = invite)
+        var record = saved
+        val keys = mockk<EnrollmentKeys>()
+        val signer = mockk<OwnerEnrollment>()
+        every { keys.read() } answers { record }
+        every { keys.owner(owner) } returns signer
+        every { keys.save(saved, saved.copy(invitationId = null)) } answers { record = secondArg() }
+        every { signer.cancel(invite) } throws SetupFailure("CONFLICT")
+        val confirmed = mockk<OwnerInvitation>()
+        every { confirmed.invitationId } returns invite
+        every { confirmed.state } returns LinkState.CONFIRMED
+        every { signer.status(invite) } returns confirmed
+        val flow = CloudEnrollment(keys)
+        flow.cancel()
+        assertEquals(invite, flow.invitationId)
+        assertTrue(requireNotNull(flow.message).contains("Refresh status"))
+        flow.refresh()
+        assertNull(flow.invitationId)
+        assertNull(flow.message)
+        assertEquals(LinkState.CONFIRMED, flow.invitation?.state)
+    }
+
     @Test fun newReaderNeedsAValidPersonNameAndDefaultsToGuest() {
         assertEquals(ReaderRole.GUEST, ReaderDraft().role)
         assertFalse(ReaderDraft("   ").ready)

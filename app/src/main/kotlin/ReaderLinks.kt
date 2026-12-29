@@ -272,7 +272,9 @@ internal class ReaderLinks(
         sftp.authorization.lock()
     }
 
-    private suspend fun perform(failure: String, work: suspend () -> Unit) {
+    private suspend fun perform(
+        failure: String, operation: InvitationAction? = null, work: suspend () -> Unit,
+    ) {
         if (busy || !showing) return
         working = true
         message = null
@@ -283,9 +285,12 @@ internal class ReaderLinks(
         } catch (_: UntrustedServer) {
             message = "The SSH server key changed. Ask the library owner to check the server before reconnecting."
         } catch (e: SetupFailure) {
-            message = if (e.reason == "UNSUPPORTED_SCHEMA")
-                "This library or helper uses an incompatible access model. Check the version with the library owner."
-            else if (e.reason.matches(Regex("[A-Z_]+"))) "$failure (${e.reason})" else e.reason
+            message = operation?.feedback(e.reason) ?: when {
+                e.reason == "UNSUPPORTED_SCHEMA" ->
+                    "This library or helper uses an incompatible access model. Check the version with the library owner."
+                e.reason.matches(Regex("[A-Z_]+")) -> failure
+                else -> e.reason
+            }
         } catch (_: Exception) {
             message = failure
         } finally {
@@ -297,7 +302,8 @@ internal class ReaderLinks(
     }
 
     private fun authorize(
-        activity: Activity, expected: ReaderInvitation?, action: suspend (OwnerDevice, SftpDestination) -> Unit,
+        activity: Activity, expected: ReaderInvitation?, operation: InvitationAction,
+        action: suspend (OwnerDevice, SftpDestination) -> Unit,
     ) {
         if (!ownerPanel || !showing || busy || pending != expected) return
         val owner = try { activeOwner() } catch (e: SetupFailure) { message = e.reason; return }
@@ -308,7 +314,9 @@ internal class ReaderLinks(
         }
         sftp.authenticate(activity, target, forReader = true) {
             if (ownerPanel && showing && pending == expected) scope.launch(start = CoroutineStart.UNDISPATCHED) {
-                perform("Couldn’t confirm the invitation. Check your connection and refresh the invitation status.") {
+                perform("Couldn’t confirm the invitation. Check your connection and refresh the invitation status.", operation) {
+                    // An interrupted refresh or cancellation must not leave an old ISSUED receipt on screen.
+                    receipt = null
                     try {
                         check(stored(owner) == expected)
                         action(owner, target)
@@ -324,11 +332,10 @@ internal class ReaderLinks(
     fun issue(activity: Activity, reviewed: ReaderDraft, display: InvitationDisplay) {
         val selected = recovery
         if (!canIssue || reviewed != review) return
-        authorize(activity, null) { owner, target ->
+        authorize(activity, null, InvitationAction.INVITE_READER) { owner, target ->
             if (!canIssue || reviewed != review || selected != recovery) return@authorize
             val invitation = ReaderInvitation(owner, UUID.randomUUID().toString(), reviewed.displayName,
                 reviewed.role.wire, selected)
-            receipt = null
             display.show { draw ->
                 val issued = withOwner(owner, target) { admin, status, guard ->
                     if (!status.gated || status.revision % 2 != 0L ||
@@ -351,7 +358,8 @@ internal class ReaderLinks(
     }
 
     fun checkInvitation(activity: Activity, expected: ReaderInvitation, cancel: Boolean) {
-        authorize(activity, expected) { owner, target ->
+        val operation = if (cancel) InvitationAction.CANCEL else InvitationAction.REFRESH
+        authorize(activity, expected, operation) { owner, target ->
             val result = withOwner(owner, target) { admin, status, guard ->
                 guard()
                 if (cancel) admin.cancelReaderInvitation(status, expected.invitationId)

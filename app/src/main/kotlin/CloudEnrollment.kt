@@ -28,6 +28,31 @@ internal data class EnrollmentOffer(
     val ownerProfile: Boolean,
 )
 
+/** A helper error code has different meanings when linking yourself and inviting someone else. */
+internal enum class InvitationAction {
+    LINK_DEVICE, INVITE_READER, REFRESH, CANCEL;
+
+    fun feedback(reason: String): String? = when (reason) {
+        "LIMIT" -> if (this == CANCEL) null else {
+            val rate = if (this == LINK_DEVICE)
+                " If you started 5 invitations in the last hour across your devices, wait until the oldest is an hour old." else ""
+            "Check the limit of 5 active reading devices per user. An Owner can revoke an unused device.$rate " +
+                "If the limit hasn’t been reached, ask the server owner to check the 64 KiB authorized_keys limit."
+        }
+        "BUSY" -> when (this) {
+            LINK_DEVICE -> "Check for an open invitation from this device. Finish it, cancel it or wait up to 10 minutes for it to expire."
+            INVITE_READER -> "Check for an open invitation for this user on another Owner device or a pending library change. Finish it before inviting again."
+            else -> "The library is busy. Finish any pending change, then refresh the invitation status."
+        }
+        "STALE" -> "Access changed. Refresh the invitation status and check the user’s current permission before inviting again."
+        "CONFLICT" -> if (this == CANCEL)
+            "The device may already have joined. Refresh status and check the device list before trying to cancel again." else null
+        "DENIED", "ACCESS_DENIED" ->
+            "The server couldn’t confirm this invitation. Check your access and refresh status. Only forget local tracking if you have verified there is no open invitation."
+        else -> null
+    }
+}
+
 /** The library owns the durable grant. The dialog owns only transient QR frames and approvals. */
 internal class CloudEnrollment(
     private val keys: EnrollmentKeys,
@@ -73,7 +98,9 @@ internal class CloudEnrollment(
     fun owner() = keys.owner(requireNotNull(device))
     fun clearMessage() { if (!unreadable) message = null }
 
-    private suspend fun perform(failure: String, work: () -> OwnerInvitation?) {
+    private suspend fun perform(
+        failure: String, action: InvitationAction? = null, work: () -> OwnerInvitation?,
+    ) {
         if (busy || closed || unreadable) return
         busy = true
         message = null
@@ -89,9 +116,9 @@ internal class CloudEnrollment(
         } catch (_: io.github.fpqc.doxa.cloudlibrary.v4.UserAccessChanged) {
             message = "Your permission changed. Reconnect in Reader access before linking a device."
         } catch (e: SetupFailure) {
-            message = when (e.reason) {
+            message = action?.feedback(e.reason) ?: when (e.reason) {
                 "UNSUPPORTED_SCHEMA" -> "This helper or library uses an incompatible access model. Ask the owner to verify the installed version."
-                "LIMIT" -> "Check the device and hourly invitation limits. If both are clear, check that ~/.ssh/authorized_keys has room for a new entry within 64 KiB."
+                "LIMIT" -> "Ask the Owner to check the device count and the 64 KiB limit for ~/.ssh/authorized_keys."
                 "UNSAFE_PATH" -> "Check that the SSH account owns ~/.ssh (0700) and its regular authorized_keys file (0600). Use regular paths without symbolic or hard links."
                 "BUSY" -> "There may be an outstanding invitation. Check or cancel it on the issuing device before trying again."
                 "DENIED", "ACCESS_DENIED" -> if (invitationId != null)
@@ -159,7 +186,8 @@ internal class CloudEnrollment(
     suspend fun issue(approved: Boolean, draw: (ByteArray) -> Unit) {
         val before = saved ?: return
         if (!approved || !before.verified || before.invitationId != null) return
-        perform("Could not display an invitation. Check the connection and refresh its status before trying again.") {
+        perform("Could not display an invitation. Check the connection and refresh its status before trying again.",
+            InvitationAction.LINK_DEVICE) {
             val id = UUID.randomUUID().toString()
             val recorded = before.copy(invitationId = id)
             val owner = keys.owner(before.device)
@@ -172,7 +200,8 @@ internal class CloudEnrollment(
     suspend fun refresh() {
         val before = saved ?: return
         val id = before.invitationId ?: return
-        perform("Cannot check this invitation. Check the connection and refresh again.") {
+        perform("Cannot check this invitation. Check the connection and refresh again.",
+            InvitationAction.REFRESH) {
             remember(before, keys.owner(before.device).status(id))
         }
     }
@@ -180,7 +209,8 @@ internal class CloudEnrollment(
     suspend fun cancel() {
         val before = saved ?: return
         val id = before.invitationId ?: return
-        perform("Cancellation was not confirmed. Refresh to check the invitation before retrying.") {
+        perform("Cancellation was not confirmed. Refresh to check the invitation before retrying.",
+            InvitationAction.CANCEL) {
             remember(before, keys.owner(before.device).cancel(id))
         }
     }
