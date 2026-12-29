@@ -41,9 +41,9 @@ In this [16-second demo with sound](docs/demos/read-aloud-sync.mp4?raw=1), a lon
 
 Read locally without a Doxa account. To use your own SSH server, [set up a personal SFTP library](docs/ssh-access.md#sftp-only) or use Libre to [install Cloud Librarian](docs/ssh-access.md#first-phone). Android uses schema 4. Older test libraries need a separate folder.
 
-With Cloud Librarian you can [link your other devices by QR code](docs/ssh-access.md#another-phone). This shares the same owner profile, including reading history and permission to delete books. The first phone needs a manually authorized public key. To enable QR linking, [allow Doxa to manage a marked section](docs/ssh-access.md#enable-qr-invitations-on-the-server) of `~/.ssh/authorized_keys`. If OpenSSH already reads that file, no root access or sshd changes are needed.
+With Cloud Librarian you can [link your other devices by QR code](docs/ssh-access.md#another-phone). Linked devices share one reading history and follow the permissions of that user. The owner, Friends and Managers can each link more devices to the same profile. To enable QR linking, [allow Doxa to manage a marked section](docs/ssh-access.md#enable-qr-invitations-on-the-server) of `~/.ssh/authorized_keys`. If OpenSSH already reads that file, no root access or sshd changes are needed.
 
-To give another linked owner phone its own SSH login for server administration, [add an administrator](docs/ssh-access.md#add-an-administrator). Ordinary reading and syncing use the restricted device key.
+To give another linked owner phone its own SSH login for server administration, [add an Owner key](docs/ssh-access.md#add-an-administrator). Ordinary reading and syncing use the restricted device key.
 
 ## Core Features from upstream
 
