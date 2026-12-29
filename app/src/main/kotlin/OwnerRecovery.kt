@@ -69,7 +69,7 @@ internal fun OwnerRecoveryDialog(sftp: LibrarySftp, request: OwnerPlan) {
                 }
                 Text("Owner profile ${request.profileId}", style = MaterialTheme.typography.bodySmall)
                 if (pending == null) {
-                    Text("Still have a linked phone? Use Link devices to scan its invitation instead.")
+                    Text("Still have a linked phone? Choose Scan invitation in Cloud Library.")
                 }
                 if (!available) {
                     Text("Recovery requires a saved Owner key. Return to SSH setup and sign in with an Owner key installed on this account.")

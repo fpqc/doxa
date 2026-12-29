@@ -55,7 +55,7 @@ internal class AdministratorLinks(
             throw SetupFailure("Finish linking the owner devices before adding an Owner key.")
         if (!sftp.connected) throw SetupFailure("Reconnect to this Cloud Library before adding an Owner key.")
         if (vault.hasAdmin && vault.admin?.binding != owner.destination().adminBinding())
-            throw SetupFailure("The saved Owner key doesn’t match this account and folder. Check the SSH connection in Manage access.")
+            throw SetupFailure("The saved Owner key doesn’t match this account and folder. Check the server under Connection.")
         if (vault.pendingAdministrator?.requestedBy?.let { it != owner.grantId } == true)
             throw SetupFailure("This request belongs to a different owner link. Verify the original link or forget the pending Owner key.")
         return owner

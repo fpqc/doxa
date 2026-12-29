@@ -13,8 +13,6 @@ import androidx.compose.runtime.*
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.unit.dp
-import androidx.compose.ui.window.DialogProperties
-import androidx.compose.ui.window.SecureFlagPolicy
 import io.github.fpqc.doxa.cloudlibrary.v4.ReaderDevice
 import androidx.lifecycle.compose.LifecycleStartEffect
 import kotlinx.coroutines.launch
@@ -40,87 +38,77 @@ internal fun ReaderLinkDialog(link: ReaderLinks, owner: Boolean, onDismiss: () -
     val dismiss = { if (!link.busy) onDismiss() }
     val title = when {
         forget -> "Forget this reader key?"
-        owner -> "Enroll new device"
+        owner -> "Invite"
         else -> "Reader access"
     }
-    AlertDialog(
-        onDismissRequest = { if (forget) forget = false else dismiss() },
-        properties = DialogProperties(securePolicy = SecureFlagPolicy.SecureOn),
-        title = { Text(title) },
-        text = {
-            BoxWithConstraints {
-                val viewport = maxHeight
-                val scroll = rememberScrollState()
-                LaunchedEffect(pending, device, forget, link.message, link.receipt) { scroll.scrollTo(0) }
-                Column(Modifier.fillMaxWidth().verticalScroll(scroll), verticalArrangement = Arrangement.spacedBy(12.dp)) {
-                    if (link.busy) LinearProgressIndicator(Modifier.fillMaxWidth())
-                    link.message?.let { Text(it, color = MaterialTheme.colorScheme.error) }
-                    when {
-                        forget -> {
-                            Text("This permanently deletes the reader key on this phone. You’ll need a new invitation to reconnect. To revoke access on the server, use My devices on another linked phone or ask the library owner.")
+    CloudWindow(title, { if (forget) forget = false else dismiss() }) {
+        BoxWithConstraints(Modifier.fillMaxSize().padding(horizontal = 20.dp)) {
+            val viewport = maxHeight
+            val scroll = rememberScrollState()
+            LaunchedEffect(pending, device, forget, link.message, link.receipt) { scroll.scrollTo(0) }
+            Column(Modifier.fillMaxWidth().verticalScroll(scroll).padding(bottom = 24.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
+                if (link.busy) LinearProgressIndicator(Modifier.fillMaxWidth())
+                link.message?.let { Text(it, color = MaterialTheme.colorScheme.error) }
+                when {
+                    forget -> {
+                        Text("This permanently deletes the reader key on this phone. You’ll need a new invitation to reconnect. To revoke access on the server, use My devices on another linked phone or ask the library owner.")
+                        Button({
+                            scope.launch {
+                                link.clear()
+                                if (!link.saved) onDismiss()
+                            }
+                        }, enabled = !link.busy, colors = ButtonDefaults.buttonColors(containerColor = MaterialTheme.colorScheme.error)) {
+                            Text("Delete local key")
+                        }
+                    }
+                    owner && pending != null -> {
+                        Text(pending.displayName + " · " + ReaderRole.from(pending.role).title, style = MaterialTheme.typography.titleMedium)
+                        SingleScanInvitation(pending.invitationId, link.receipt, display, viewport,
+                            link.busy || activity == null, link.message != null,
+                            refresh = { activity?.let { link.checkInvitation(it, pending, cancel = false) } },
+                            cancel = { activity?.let { link.checkInvitation(it, pending, cancel = true) } },
+                            forget = { scope.launch { link.forgetInvitation(pending) } })
+                    }
+                    owner -> {
+                        InvitationResult(link.receipt?.state)
+                        EnrollmentRecipient(myself = false, enabled = !link.busy, switch = onSelf)
+                        ChooseReader(link)
+                        if (!link.existingMode || link.recovery != null) {
+                            val review = link.review
+                            if (link.existingMode && review.role != ReaderRole.GUEST)
+                                Text("This device shares the user’s reading history, notes and shelves. Other devices keep access until revoked.")
+                            Text("Anyone who scans this code can join as " + review.role.title + ". Show it only to the intended person.")
+                            if (activity == null) Text("Reopen Cloud Library to use your Owner key.")
                             Button({
-                                scope.launch {
-                                    link.clear()
-                                    if (!link.saved) onDismiss()
-                                }
-                            }, enabled = !link.busy, colors = ButtonDefaults.buttonColors(containerColor = MaterialTheme.colorScheme.error)) {
-                                Text("Delete local key")
+                                if (activity != null) link.issue(activity, review, display)
+                            }, Modifier.fillMaxWidth(), enabled = !link.busy && activity != null && link.canIssue) {
+                                Text("Show one-time QR code")
                             }
                         }
-                        owner && pending != null -> {
-                            Text(pending.displayName + " · " + ReaderRole.from(pending.role).title, style = MaterialTheme.typography.titleMedium)
-                            SingleScanInvitation(pending.invitationId, link.receipt, display, viewport,
-                                link.busy || activity == null, link.message != null,
-                                refresh = { activity?.let { link.checkInvitation(it, pending, cancel = false) } },
-                                cancel = { activity?.let { link.checkInvitation(it, pending, cancel = true) } },
-                                forget = { scope.launch { link.forgetInvitation(pending) } })
+                    }
+                    else -> {
+                        if (device != null) {
+                            if (!link.verified) Text("This phone saved its key. Retry the connection to finish linking.")
+                            if (device.role != "guest") Text("Your library owner can access personal reading data on the server.")
+                            request?.let { Text("This device · " + it.label, style = MaterialTheme.typography.titleSmall) }
+                            ReaderDetails(device)
+                            DeviceKeySecurity(device.linkIdentity(), ownerProfile = false)
+                            Button({ scope.launch { link.connect() } }, enabled = !link.busy) {
+                                Text(if (link.verified) "Connect to library" else "Verify access and connect")
+                            }
+                        } else {
+                            Text("This reader key has no invitation. Forget it and choose Scan invitation in Cloud Library.")
                         }
-                        owner -> {
-                            InvitationResult(link.receipt?.state)
-                            EnrollmentRecipient(myself = false, enabled = !link.busy, switch = onSelf)
-                            ChooseReader(link)
-                            if (!link.existingMode || link.recovery != null) {
-                                val review = link.review
-                                if (link.existingMode && review.role != ReaderRole.GUEST)
-                                    Text("This device shares the user’s reading history, notes and shelves. Other devices keep access until revoked.")
-                                Text("Anyone who scans this code can join as " + review.role.title + ". Show it only to the intended person.")
-                                if (activity == null) Text("Reopen Cloud Library to use your Owner key.")
-                                Button({
-                                    if (activity != null) link.issue(activity, review, display)
-                                }, Modifier.fillMaxWidth(), enabled = !link.busy && activity != null && link.canIssue) {
-                                    Text("Show one-time QR code")
-                                }
-                            }
-                        }
-                        else -> {
-                            if (device != null) {
-                                if (!link.verified) Text("This phone saved its key. Retry the connection to finish linking.")
-                                if (device.role != "guest") Text("Your library owner can access personal reading data on the server.")
-                                request?.let { Text("This device · " + it.label, style = MaterialTheme.typography.titleSmall) }
-                                ReaderDetails(device)
-                                DeviceKeySecurity(device.linkIdentity(), ownerProfile = false)
-                                Button({ scope.launch { link.connect() } }, enabled = !link.busy) {
-                                    Text(if (link.verified) "Connect to library" else "Verify access and connect")
-                                }
-                            } else {
-                                Text("This reader key has no invitation. Forget it and scan a new code in Link devices.")
-                            }
-                            if (link.attached) {
-                                Text("To remove this key, use Manage access → Forget connection and keep files.")
-                            } else if (request != null) {
-                                TextButton({ forget = true }, enabled = !link.busy) { Text("Forget reader key") }
-                            }
+                        if (link.attached) {
+                            Text("To remove this key, use Connection → Forget connection.")
+                        } else if (request != null) {
+                            TextButton({ forget = true }, enabled = !link.busy) { Text("Forget reader key") }
                         }
                     }
                 }
             }
-        },
-        confirmButton = {
-            TextButton({ if (forget) forget = false else dismiss() }, enabled = !link.busy) {
-                Text(if (forget) "Cancel" else "Close")
-            }
-        },
-    )
+        }
+    }
 }
 
 internal enum class ReaderRole(val wire: String, val title: String, val detail: String) {

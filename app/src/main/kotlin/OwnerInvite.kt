@@ -157,7 +157,7 @@ internal fun ColumnScope.OwnerEnrollmentForm(sftp: LibrarySftp, viewport: Dp, re
         if (qr == null) Text("Couldn’t display this invitation. Check the server address and folder length.")
         else {
             DisposableEffect(qr) { onDispose { qr.close() } }
-            Text("On the new phone, open Link devices → Scan invitation. Then scan its request here.")
+            Text("On the new phone, open Cloud Library → Scan invitation. Then scan its request here.")
             with(offer.issuer.binding) {
                 Text("$account@$host:$port$root", style = MaterialTheme.typography.bodySmall)
             }

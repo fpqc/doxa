@@ -142,7 +142,7 @@ internal class AndroidEnrollmentKeys(context: Context) : EnrollmentKeys {
         check(read() == record)
         val pair = vault.getString(OWNER_PAIR, null)?.let { Json.decodeFromString<OwnerKeyPair>(it) }
         if (pair?.companion == record.device)
-            throw SetupFailure("This reading key belongs to the Owner key. Use Forget Owner key in Manage access.")
+            throw SetupFailure("This reading key belongs to the Owner key. Use Forget Owner key in Keys on this phone.")
         keys().deleteEntry(record.device.alias)
         check(prefs.edit().remove("owner").commit())
     }

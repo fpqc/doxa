@@ -12,8 +12,6 @@ import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
-import androidx.compose.ui.window.DialogProperties
-import androidx.compose.ui.window.SecureFlagPolicy
 import androidx.lifecycle.compose.LifecycleStartEffect
 import io.github.fpqc.doxa.cloudlibrary.v3.Binding
 import io.github.fpqc.doxa.cloudlibrary.v3.Mode
@@ -56,73 +54,58 @@ internal fun OwnerLinksDialog(sftp: LibrarySftp) {
             sftp.linking = false
         }
     }
-    AlertDialog(
-        onDismissRequest = dismiss,
-        properties = DialogProperties(securePolicy = SecureFlagPolicy.SecureOn),
-        title = { Text(when {
-            joiningOwner -> "Join with full access"
-            forget -> "Forget this key?"
-            enrolling -> "Enroll new device"
-            offer != null -> "Link this device?"
-            link.claimLabel != null -> "Finish linking"
-            link.invitationId != null -> "Link your other device"
-            device != null && !link.verified -> "Set up this device"
-            else -> "Link devices"
-        }) },
-        text = {
-            BoxWithConstraints {
-                val viewport = maxHeight
-                val scroll = rememberScrollState()
-                LaunchedEffect(link.message, device, offer, forget, link.invitation?.state, sftp.ownerInvite.reply, joiningOwner) { scroll.scrollTo(0) }
-                Column(Modifier.fillMaxWidth().verticalScroll(scroll), verticalArrangement = Arrangement.spacedBy(12.dp)) {
-                    if (link.busy) LinearProgressIndicator(Modifier.fillMaxWidth())
-                    link.message?.let { Text(it, color = MaterialTheme.colorScheme.error) }
-                    when {
-                        joiningOwner -> InvitedOwnerPanel(sftp, viewport)
-                        forget && device != null -> {
-                            Text("This permanently deletes this phone’s device key. You’ll need a new invitation or manual setup to reconnect.")
-                            Text("Server access and any outstanding invitation will remain. Cancel invitations and revoke the device on the server first.")
-                            Button({
-                                scope.launch {
-                                    link.forget(confirmed = true)
-                                    if (link.device == null && link.message == null) {
-                                        sftp.readers.forgetApproval(device.grantId)
-                                        forget = false
-                                    }
+    val title = when {
+        joiningOwner -> "Join with full access"
+        forget -> "Forget this key?"
+        enrolling -> "Add my device"
+        offer != null -> "Link this device?"
+        link.claimLabel != null -> "Finish linking"
+        link.invitationId != null -> "Link your other device"
+        device != null && !link.verified -> "Set up this device"
+        else -> "Link devices"
+    }
+    CloudWindow(title, { if (forget) forget = false else dismiss() }) {
+        BoxWithConstraints(Modifier.fillMaxSize().padding(horizontal = 20.dp)) {
+            val viewport = maxHeight
+            val scroll = rememberScrollState()
+            LaunchedEffect(link.message, device, offer, forget, link.invitation?.state, sftp.ownerInvite.reply, joiningOwner) { scroll.scrollTo(0) }
+            Column(Modifier.fillMaxWidth().verticalScroll(scroll).padding(bottom = 24.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
+                if (link.busy) LinearProgressIndicator(Modifier.fillMaxWidth())
+                link.message?.let { Text(it, color = MaterialTheme.colorScheme.error) }
+                when {
+                    joiningOwner -> InvitedOwnerPanel(sftp, viewport)
+                    forget && device != null -> {
+                        Text("This permanently deletes this phone’s device key. You’ll need a new invitation or manual setup to reconnect.")
+                        Text("Server access and any outstanding invitation will remain. Cancel invitations and revoke the device on the server first.")
+                        Button({
+                            scope.launch {
+                                link.forget(confirmed = true)
+                                if (link.device == null && link.message == null) {
+                                    sftp.readers.forgetApproval(device.grantId)
+                                    forget = false
                                 }
-                            }, enabled = !link.busy, colors = ButtonDefaults.buttonColors(containerColor = MaterialTheme.colorScheme.error)) {
-                                Text("Delete local key")
                             }
+                        }, enabled = !link.busy, colors = ButtonDefaults.buttonColors(containerColor = MaterialTheme.colorScheme.error)) {
+                            Text("Delete local key")
                         }
-                        device != null -> {
-                            OwnerPanel(link, device, display, viewport, sftp) { forget = true }
+                    }
+                    device != null -> {
+                        OwnerPanel(link, device, display, viewport, sftp) { forget = true }
+                    }
+                    offer != null -> JoinPanel(sftp, link, offer, scope)
+                    link.busy -> Text("Connecting with this device’s new key…")
+                    else -> {
+                        Text("Scan the one-time invitation shown on a linked phone to join a library or add this device to your profile.")
+                        Button({ scanning = true }, Modifier.fillMaxWidth(), enabled = !sftp.busy) {
+                            Text("Scan invitation")
                         }
-                        offer != null -> JoinPanel(sftp, link, offer, scope)
-                        link.busy -> Text("Connecting with this device’s new key…")
-                        else -> {
-                            Text("Scan the one-time invitation shown on a linked phone to join a library or add this device to your profile.")
-                            Button({ scanning = true }, Modifier.fillMaxWidth(), enabled = !sftp.busy) {
-                                Text("Scan invitation")
-                            }
-                            Text("Starting a new library? Close this dialog and choose SSH.",
-                                style = MaterialTheme.typography.bodySmall)
-                        }
+                        Text("Starting a new library? Go back and choose Set up with SSH.",
+                            style = MaterialTheme.typography.bodySmall)
                     }
                 }
             }
-        },
-        confirmButton = {
-            TextButton({
-                when {
-                    forget -> forget = false
-                    offer != null -> { link.dismissOffer(); link.clearMessage() }
-                    else -> dismiss()
-                }
-            }, enabled = !working) {
-                Text(if (forget || offer != null) "Cancel" else "Close")
-            }
-        },
-    )
+        }
+    }
     if (scanning) CloudJoinScanner(
         onScan = { frame ->
             scanning = false
@@ -244,10 +227,10 @@ private fun ColumnScope.OwnerPanel(
         DeviceKeySecurity(device, ownerProfile = readerRole == null)
         Text("Grant ID\n${device.grantId}", style = MaterialTheme.typography.bodySmall)
         if (sftp.vault.pairedWith(device))
-            Text("This device key is paired with the Owner key. To remove both, choose Manage access → Forget Owner key.",
+            Text("This device key is paired with the Owner key. To remove both, choose Keys on this phone → Forget Owner key.",
                 style = MaterialTheme.typography.bodySmall)
         else if (sftp.remote.state?.mode == Mode.RESTRICTED)
-            Text("To remove this device key, use Manage access → Forget connection and keep files.",
+            Text("To remove this device key, use Connection → Forget connection.",
                 style = MaterialTheme.typography.bodySmall)
         else TextButton(onForget, enabled = ready) { Text("Forget device key") }
     }
@@ -325,7 +308,7 @@ internal fun ColumnScope.SingleScanInvitation(
     if (invitation?.state == LinkState.ISSUED && code != null) {
         Text("Keep this code private. The first person to use it gets access without another approval.")
         CloudInviteQr(code, Modifier.align(Alignment.CenterHorizontally).widthIn(max = viewport))
-        Text("On the new phone, open Link devices → Scan invitation. Once connected, you can close this screen.")
+        Text("On the new phone, open Cloud Library → Scan invitation. Once connected, you can close this screen.")
         Text("Expires at " + DateFormat.getTimeInstance(DateFormat.SHORT).format(Date(invitation.expiresAtMillis)),
             style = MaterialTheme.typography.bodySmall)
     } else if (!busy) {

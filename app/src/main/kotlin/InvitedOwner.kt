@@ -92,12 +92,12 @@ internal class InvitedOwner(context: Context, private val sftp: LibrarySftp, pri
         val here = link.device
         return when {
             pending && saved == null -> "The saved invitation is unreadable. Cancel setup and scan a new invitation."
-            vault.forgettingOwner -> "Finish forgetting the previous Owner key in Manage access."
+            vault.forgettingOwner -> "Finish forgetting the previous Owner key in Keys on this phone."
             vault.hasAdmin && (key == null || saved?.matches(key) != true) || (key == null && saved?.fingerprint != null) ->
-                "The saved Owner key has changed or is missing. Cancel setup and check Manage access before starting again."
+                "The saved Owner key has changed or is missing. Cancel setup and check Keys on this phone before starting again."
             here != null && (saved == null || !canVerify || !saved.sameLibrary(here) ||
                 (link.recoveryLabel != saved.label && !vault.pairedWith(here))) ->
-                "This phone already has a reading key. Check its library in Manage access before enrolling."
+                "This phone already has a reading key. Check its library in Keys on this phone before enrolling."
             sftp.readers.saved || vault.saved || sftp.remote.state != null || sftp.remote.provider != null ||
                 sftp.remote.restoreError != null || sftp.remote.proposal != null || sftp.remote.queue.snapshot().isNotEmpty() ->
                 "Finish the current library connection or pending transfers before enrolling this phone."
@@ -113,7 +113,7 @@ internal class InvitedOwner(context: Context, private val sftp: LibrarySftp, pri
             problem?.let { throw SetupFailure(it) }
             val incoming = OwnerKeyInvitation.parse(frame)
             if (incoming.linkedUpgrade)
-                throw SetupFailure("This code is for a linked phone. Open Manage access → Add an Owner key to scan it.")
+                throw SetupFailure("This code is for a linked phone. Open Keys on this phone → Add an Owner key to scan it.")
             if (checkpoint?.sameLibrary(incoming.issuer) == false)
                 throw SetupFailure("This invitation is for a different account, library or profile. Scan a fresh code for the original library.")
             incoming.checkFresh()
@@ -138,7 +138,7 @@ internal class InvitedOwner(context: Context, private val sftp: LibrarySftp, pri
     fun cancel() {
         if (!active()) return
         try {
-            // Deletion is a separate, explicitly confirmed action in Manage access.
+            // Deletion is a separate, explicitly confirmed action in Keys on this phone.
             if (pending) persist(null)
             dismiss()
             sftp.linking = false
@@ -215,7 +215,7 @@ internal fun InvitedOwnerPanel(sftp: LibrarySftp, maxHeight: Dp) {
     (problem ?: flow.message)?.let { Text(it, color = MaterialTheme.colorScheme.error) }
     if (cancelling) {
         Text("Cancel setup on this phone?", style = MaterialTheme.typography.titleMedium)
-        Text("Canceling leaves any saved keys and server access in place. To remove this phone’s Owner key from the server and phone, choose Forget Owner key in Manage access.")
+        Text("Canceling leaves any saved keys and server access in place. To remove this phone’s Owner key from the server and phone, choose Forget Owner key in Keys on this phone.")
         Button(flow::cancel, enabled = ready) { Text("Cancel setup") }
         TextButton({ cancelling = false }, enabled = ready) { Text("Keep setting up") }
         return

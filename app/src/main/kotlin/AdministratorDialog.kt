@@ -10,8 +10,6 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
-import androidx.compose.ui.window.DialogProperties
-import androidx.compose.ui.window.SecureFlagPolicy
 import io.github.fpqc.doxa.cloudlibrary.v4.AdministratorRequest
 import io.github.fpqc.doxa.cloudlibrary.v4.OwnerKeyInvitation
 import kotlinx.coroutines.delay
@@ -60,74 +58,68 @@ internal fun AdministratorPanel(
         else -> "Add an Owner key"
     }
     val ready = !busy && canAuthenticate
-    AlertDialog(
-        onDismissRequest = { if (!busy) onDismiss() },
-        properties = DialogProperties(securePolicy = SecureFlagPolicy.SecureOn),
-        title = { Text(title) },
-        text = {
-            BoxWithConstraints {
-                val viewport = maxHeight
-                val scroll = rememberScrollState()
-                LaunchedEffect(request, invitation, submitted, verified, message) { scroll.scrollTo(0) }
-                Column(Modifier.fillMaxWidth().verticalScroll(scroll), verticalArrangement = Arrangement.spacedBy(12.dp)) {
-                    if (busy) LinearProgressIndicator(Modifier.fillMaxWidth())
-                    message?.let { Text(it, color = MaterialTheme.colorScheme.error) }
-                    when {
-                        approving && submitted -> {
-                            Text("On the new phone, tap Verify Owner key. Keep this phone’s screen lock and key until the new phone confirms it can sign in.")
-                            request?.let { AdministratorDestination(it) }
+    CloudWindow(title, { if (!busy) onDismiss() }) {
+        BoxWithConstraints(Modifier.fillMaxSize().padding(horizontal = 20.dp)) {
+            val viewport = maxHeight
+            val scroll = rememberScrollState()
+            LaunchedEffect(request, invitation, submitted, verified, message) { scroll.scrollTo(0) }
+            Column(Modifier.fillMaxWidth().verticalScroll(scroll).padding(bottom = 24.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
+                if (busy) LinearProgressIndicator(Modifier.fillMaxWidth())
+                message?.let { Text(it, color = MaterialTheme.colorScheme.error) }
+                when {
+                    approving && submitted -> {
+                        Text("On the new phone, tap Verify Owner key. Keep this phone’s screen lock and key until the new phone confirms it can sign in.")
+                        request?.let { AdministratorDestination(it) }
+                    }
+                    !approving && verified -> {
+                        Text("This phone signed in with its own Owner key. Everyday reading still uses its device key.")
+                        Text("Keep a secure screen lock on this phone. Removing it invalidates the Owner key.")
+                    }
+                    approving && request == null -> {
+                        Text("On the linked phone, open Keys on this phone → Add an Owner key → Scan Owner invitation. Then scan its reply here.")
+                        if (invitation != null) {
+                            AdministratorCode(invitation, viewport)
+                            Button(onScan, enabled = ready) { Text("Scan Owner key request") }
                         }
-                        !approving && verified -> {
-                            Text("This phone signed in with its own Owner key. Everyday reading still uses its device key.")
-                            Text("Keep a secure screen lock on this phone. Removing it invalidates the Owner key.")
+                        if (verified) Text("This phone signed in with its Owner key.")
+                        TextButton(onVerify, enabled = ready) { Text("Test Owner key") }
+                    }
+                    approving -> {
+                        val candidate = requireNotNull(request)
+                        AdministratorDestination(candidate)
+                        Text("Full shell access lets the other phone run commands, read private data and change SSH keys.",
+                            color = MaterialTheme.colorScheme.error)
+                        Text("Removing a device from Doxa won’t revoke SSH access. To revoke it, remove its public key on the server and end existing sessions.")
+                        KeyHelperConsent()
+                        Text("Only proceed if nobody else is editing this account’s SSH keys. Android will ask you to confirm your identity.")
+                        Button({ onApprove(candidate.fingerprint) }, enabled = ready) { Text("Grant full SSH access") }
+                        TextButton(onReset, enabled = !busy) { Text("Scan a different request") }
+                    }
+                    request == null -> {
+                        Text("On the phone with full access, open Keys on this phone → Add an Owner key. Scan its invitation directly from that screen.")
+                        Text("This phone will get its own key for full SSH access. The private key stays in Android Keystore. Removing the screen lock invalidates this phone’s key.")
+                        if (invitation == null) {
+                            Button(onScan, enabled = ready) { Text("Scan Owner invitation") }
+                        } else {
+                            Button(onGenerate, enabled = ready) { Text("Generate request") }
+                            TextButton(onScan, enabled = ready) { Text("Scan a new invitation") }
                         }
-                        approving && request == null -> {
-                            Text("On the linked phone, open Manage access → Add an Owner key → Scan Owner invitation. Then scan its reply here.")
-                            if (invitation != null) {
-                                AdministratorCode(invitation, viewport)
-                                Button(onScan, enabled = ready) { Text("Scan Owner key request") }
-                            }
-                            if (verified) Text("This phone signed in with its Owner key.")
-                            TextButton(onVerify, enabled = ready) { Text("Test Owner key") }
-                        }
-                        approving -> {
-                            val candidate = requireNotNull(request)
-                            AdministratorDestination(candidate)
-                            Text("Full shell access lets the other phone run commands, read private data and change SSH keys.",
-                                color = MaterialTheme.colorScheme.error)
-                            Text("Removing a device from Doxa won’t revoke SSH access. To revoke it, remove its public key on the server and end existing sessions.")
-                            KeyHelperConsent()
-                            Text("Only proceed if nobody else is editing this account’s SSH keys. Android will ask you to confirm your identity.")
-                            Button({ onApprove(candidate.fingerprint) }, enabled = ready) { Text("Grant full SSH access") }
-                            TextButton(onReset, enabled = !busy) { Text("Scan a different request") }
-                        }
-                        request == null -> {
-                            Text("On the phone with full access, open Manage access → Add an Owner key. Scan its invitation directly from that screen.")
-                            Text("This phone will get its own key for full SSH access. The private key stays in Android Keystore. Removing the screen lock invalidates this phone’s key.")
-                            if (invitation == null) {
-                                Button(onScan, enabled = ready) { Text("Scan Owner invitation") }
-                            } else {
-                                Button(onGenerate, enabled = ready) { Text("Generate request") }
-                                TextButton(onScan, enabled = ready) { Text("Scan a new invitation") }
-                            }
-                            if (pending) {
-                                Text("Already approved? Verify the saved key to finish.")
-                                Button(onVerify, enabled = ready) { Text("Verify Owner key") }
-                            }
-                        }
-                        else -> {
-                            Text("On the phone with an Owner key, open Manage access → Add an Owner key → Scan Owner key request.")
-                            AdministratorCode(requireNotNull(invitation), viewport, request)
-                            AdministratorDestination(request)
-                            Text("After approval, sign in here to verify the new key. Keep the other phone’s screen lock until verification succeeds.")
+                        if (pending) {
+                            Text("Already approved? Verify the saved key to finish.")
                             Button(onVerify, enabled = ready) { Text("Verify Owner key") }
                         }
                     }
+                    else -> {
+                        Text("On the phone with an Owner key, open Keys on this phone → Add an Owner key → Scan Owner key request.")
+                        AdministratorCode(requireNotNull(invitation), viewport, request)
+                        AdministratorDestination(request)
+                        Text("After approval, sign in here to verify the new key. Keep the other phone’s screen lock until verification succeeds.")
+                        Button(onVerify, enabled = ready) { Text("Verify Owner key") }
+                    }
                 }
             }
-        },
-        confirmButton = { TextButton(onDismiss, enabled = !busy) { Text("Close") } },
-    )
+        }
+    }
 }
 
 @Composable

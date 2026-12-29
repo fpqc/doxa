@@ -249,7 +249,7 @@ internal class ReaderLinks(
         if (unreadable || (attached && sftp.remote.readerRole == null) || sftp.enrollment.device != null ||
             prefs.contains("owner") || prefs.contains("creating") || sftp.vault.hasAdmin || sftp.vault.saved) {
             sftp.message = if (unreadable) "Cannot read the saved reader key. Check local storage before linking again."
-                else "Finish or forget the existing connection in Manage access before joining as a reader."
+                else "Finish or forget the existing connection in Cloud Library → Connection before joining as a reader."
             return
         }
         pending = null

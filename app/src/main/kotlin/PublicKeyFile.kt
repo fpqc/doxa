@@ -75,7 +75,7 @@ internal fun ExportPublicKeyButton(line: String, modifier: Modifier = Modifier, 
     }
     TextButton({
         if (file == null) {
-            notifyUser("Invalid public key line. Reopen Manage access and check the key.")
+            notifyUser("Invalid public key line. Reopen Keys on this phone and check the key.")
         } else {
             pending = file.tag
             try {

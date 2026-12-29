@@ -164,7 +164,7 @@ internal data class OwnerKeyPair(
             require(owner.requestedBy == null || verified)
             val pair = previous ?: OwnerKeyPair(owner.id, owner.fingerprint, device, false)
             if (!pair.matches(owner, device))
-                throw SetupFailure("The saved Owner key belongs to another device or library. Check Manage access.")
+                throw SetupFailure("The saved Owner key belongs to another device or library. Check Keys on this phone.")
             return pair.copy(verified = verified || pair.verified)
         }
     }
@@ -311,9 +311,9 @@ internal class CloudVault(context: Context) {
     }
 
     suspend fun fullLogin(binding: Binding, authorize: () -> Unit): SftpLibrary {
-        if (forgettingOwner) throw SetupFailure("Finish forgetting this Owner key in Manage access before signing in.")
+        if (forgettingOwner) throw SetupFailure("Finish forgetting this Owner key in Keys on this phone before signing in.")
         if (pendingAdministrator != null)
-            throw SetupFailure("Open Manage access → Add an Owner key and verify this phone’s Owner key first.")
+            throw SetupFailure("Open Keys on this phone → Add an Owner key and verify this phone’s Owner key first.")
         val key = admin?.takeIf { it.full && it.binding == binding }
             ?: throw SetupFailure("This Owner key belongs to a different connection. Check the server and folder.")
         authorize()
