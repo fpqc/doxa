@@ -162,6 +162,28 @@ class OwnerBootstrap internal constructor(
         return device
     }
 
+    /** Adds only the approved public key. The new administrator must still prove a fresh sign-in. */
+    @Synchronized fun addAdministrator(
+        expected: OwnerStatus, request: AdministratorRequest, approver: OwnerDevice,
+        approvedFingerprint: String, confirmed: Boolean, exclusive: Boolean,
+        guard: () -> Unit = {},
+    ) {
+        require(confirmed && exclusive && expected.gated && approvedFingerprint == request.fingerprint)
+        checkDevice(expected, approver)
+        checkDevice(expected, request.device)
+        requireClean(expected)
+        fun validate() {
+            val live = current(expected, allowNewer = true).snapshot()
+            requireClean(live)
+            request.validate(approver, live, roster(live))
+        }
+        validate()
+        admin.installAdministrator(expected, request) {
+            validate()
+            guard()
+        }
+    }
+
     /** Retry even if the roster already says revoked. Managed line cleanup may still be pending. */
     @Synchronized fun revoke(expected: OwnerStatus, grant: OwnerGrant, confirmed: Boolean): OwnerStatus {
         require(confirmed)

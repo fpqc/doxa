@@ -99,6 +99,11 @@ internal class GateAdmin(private val host: Host, private val binding: Binding) :
 
     fun inspect() = GateStatus.parse(binding, shell.call("inspect", binding = binding))
 
+    fun installAdministrator(status: OwnerStatus, request: AdministratorRequest, recheck: () -> Unit) {
+        require(status.binding == binding)
+        host.installAdministrator(status, request, recheck)
+    }
+
     fun initialize(owner: OwnerIdentity): GateStatus {
         require(owner.binding == binding)
         val result = shell.call("init", buildJsonObject { put("profileId", owner.profileId) }, binding)

@@ -1,0 +1,243 @@
+package io.github.fpqc.doxa.cloudlibrary.v4
+
+import io.github.fpqc.doxa.cloudlibrary.SftpLibrary
+import io.github.fpqc.doxa.cloudlibrary.SshSigner
+import io.github.fpqc.doxa.cloudlibrary.UntrustedServer
+import io.github.fpqc.doxa.cloudlibrary.v3.*
+import java.io.IOException
+import java.io.InputStream
+import java.nio.file.Files
+import java.nio.file.attribute.PosixFilePermissions
+import java.security.KeyPairGenerator
+import java.security.spec.ECGenParameterSpec
+import java.util.Base64
+import java.util.UUID
+import org.apache.sshd.common.config.keys.PublicKeyEntry
+import org.apache.sshd.server.SshServer
+import org.apache.sshd.server.keyprovider.SimpleGeneratorHostKeyProvider
+import org.apache.sshd.server.shell.InvertedShellWrapper
+import org.apache.sshd.server.shell.ProcessShell
+import org.junit.Assert.*
+import org.junit.Rule
+import org.junit.Test
+import org.junit.rules.TemporaryFolder
+
+class AdministratorInstallationTest {
+    @get:Rule val temp = TemporaryFolder()
+    private fun id() = UUID.randomUUID().toString()
+    private val endpoint = Binding("127.0.0.1", 22, "owner", "SHA256:" + "A".repeat(43), "/books", id())
+
+    private class Key {
+        private val pair = KeyPairGenerator.getInstance("EC").apply {
+            initialize(ECGenParameterSpec("secp256r1"))
+        }.generateKeyPair()
+        val blob = PublicKeyEntry.toString(pair.public).substringAfter(' ')
+        val signer = SshSigner(pair.private, Base64.getDecoder().decode(blob))
+    }
+
+    private inner class Fixture(val files: GateFixture, val binding: Binding, val adminKey: Key) {
+        val issuer: OwnerDevice
+        val recipient: OwnerEnrollment
+        val candidate = Key()
+        val request: AdministratorRequest
+        val status: OwnerStatus
+        val line get() = "restrict ecdsa-sha2-nistp256 ${candidate.blob} doxa-admin-${recipient.device.grantId}\n"
+        val original: ByteArray
+
+        init {
+            files.install()
+            val admin = admin(files.hostFor(null))
+            val initial = admin.initialize(id(), true)
+            issuer = administratorPhone(binding, initial.profileId, initial.rootId).device
+            recipient = administratorPhone(binding, initial.profileId, initial.rootId)
+            request = recipient.requestAdministrator(candidate.blob)
+            files.managed.writeText("restrict ecdsa-sha2-nistp256 ${adminKey.blob} doxa-full-${id()}\n" +
+                issuer.line(files.account.path) + "\n# independent recovery login without trailing newline")
+            files.managed.appendBytes(byteArrayOf(-1))
+            status = admin.activate(initial, issuer, true, true)
+            admin.enableLinks(status, true, true)
+            admin.recover(status, recipient.device, "Tablet", true)
+            admin.close()
+            original = files.managed.readBytes()
+        }
+
+        fun admin(host: Host): OwnerBootstrap = RemoteSetup(host, HelperBundle { error("Install") },
+            binding, null, TransferQueue()).ownerAdmin(binding, true)
+
+        fun add(admin: OwnerBootstrap, confirmed: Boolean = true, exclusive: Boolean = true,
+                fingerprint: String = request.fingerprint) {
+            admin.addAdministrator(status, request, issuer, fingerprint, confirmed, exclusive)
+        }
+
+        // Mirror an SSH exec duplex channel. Every process runs in the disposable account.
+        fun local(before: () -> Unit = {}, ready: () -> Unit = {}, loseReply: Boolean = false): Host {
+            val gate = files.hostFor(null)
+            return object : Host by gate {
+                override fun <T> execute(command: String, request: InputStream, consume: (InputStream) -> T): T {
+                    if (command != ADMINISTRATOR_COMMAND) return gate.execute(command, request, consume)
+                    before()
+                    val child = ProcessBuilder("/bin/sh", "-c", command).directory(files.account).apply {
+                        environment()["HOME"] = files.account.path
+                    }.start()
+                    val copy = kotlin.concurrent.thread(isDaemon = true) {
+                        try {
+                            child.outputStream.use { out ->
+                                val buffer = ByteArray(8192)
+                                while (true) {
+                                    val count = request.read(buffer)
+                                    if (count < 0) break
+                                    out.write(buffer, 0, count)
+                                    out.flush()
+                                }
+                            }
+                        } catch (_: IOException) {
+                            // The caller closed an unapproved channel.
+                        }
+                    }
+                    return try {
+                        val reply = child.inputStream
+                        val first = reply.read()
+                        if (first == 'R'.code) ready()
+                        val result = consume(java.io.SequenceInputStream(byteArrayOf(first.toByte()).inputStream(), reply))
+                        assertEquals(0, child.waitFor())
+                        if (loseReply) throw IOException("Lost after commit")
+                        result
+                    } finally {
+                        child.destroyForcibly()
+                        request.close()
+                        copy.join(2000)
+                    }
+                }
+            }
+        }
+    }
+
+    private fun fixture(): Fixture {
+        val files = GateFixture(temp, endpoint)
+        return Fixture(files, files.endpoint, Key())
+    }
+
+    @Test(timeout = 60_000) fun preservesTheRecoveryLoginAndProvesNewSignInOnSeparatePinnedSshSession() {
+        val files = GateFixture(temp, endpoint)
+        val first = Key()
+        val server = SshServer.setUpDefaultServer()
+        server.host = "127.0.0.1"
+        server.port = 0
+        server.keyPairProvider = SimpleGeneratorHostKeyProvider(temp.root.resolve("host").toPath())
+        server.setPublickeyAuthenticator { name, key, _ ->
+            val prefix = "restrict " + PublicKeyEntry.toString(key) + " doxa-"
+            name == "owner" && files.managed.readLines().any {
+                it.startsWith(prefix + "full-") || it.startsWith(prefix + "admin-")
+            }
+        }
+        server.setCommandFactory { _, command ->
+            require(command == ADMINISTRATOR_COMMAND || command == "./.local/lib/doxa-remote/gate --admin")
+            InvertedShellWrapper(ProcessShell("/bin/sh", "-c",
+                "cd \"\$1\" && export HOME=\"\$1\" && " + command, "fixture", files.account.path))
+        }
+        server.start()
+        try {
+            fun login(pin: String?, key: Key) = SftpLibrary("127.0.0.1", server.port,
+                "owner", files.folder.path, pin, "", signer = key.signer)
+                .prepareRemote(HelperBundle { error("No installation") }, TransferQueue(), libraryId = endpoint.libraryId)
+            val pin = assertThrows(UntrustedServer::class.java) { login(null, first) }.fingerprint
+            val live = files.endpoint.copy(port = server.port, fingerprint = pin)
+            with(Fixture(files, live, first)) {
+                assertThrows(com.jcraft.jsch.JSchException::class.java) { login(pin, candidate) }
+                login(pin, first).use { it.ownerAdmin(live, true).use { admin -> add(admin) } }
+                assertArrayEquals(line.encodeToByteArray() + original, files.managed.readBytes())
+                listOf(candidate, first).forEach { key ->
+                    login(pin, key).use { setup ->
+                        setup.ownerAdmin(live, true).use { assertEquals(status, it.inspect()) }
+                    }
+                }
+                // Subsequent changes inside the marked section still preserve the independent logins.
+                admin(files.hostFor(null)).use { admin ->
+                    admin.recover(status, administratorPhone(live, status.profileId, status.rootId).device, "Reader", true)
+                }
+                assertTrue(files.managed.readText().startsWith(line))
+                assertTrue(files.managed.readText().contains(first.blob))
+            }
+        } finally {
+            server.stop(true)
+        }
+    }
+
+    @Test fun confirmsExactKeyAndReconcilesLostReplyWithoutRepeatingTheEdit() = with(fixture()) {
+        val refused = local(before = { error("Unexpected command") })
+        admin(refused).use { admin ->
+            assertThrows(IllegalArgumentException::class.java) { add(admin, confirmed = false) }
+            assertThrows(IllegalArgumentException::class.java) { add(admin, exclusive = false) }
+            assertThrows(IllegalArgumentException::class.java) { add(admin, fingerprint = issuer.fingerprint) }
+        }
+        admin(local()).use { admin ->
+            val failure = assertThrows(SetupFailure::class.java) {
+                admin.addAdministrator(status, request, issuer, request.fingerprint, true, true) {
+                    throw SetupFailure("Approval expired")
+                }
+            }
+            assertEquals("Approval expired", failure.reason)
+            assertArrayEquals(original, files.managed.readBytes())
+        }
+        admin(local(loseReply = true)).use { admin ->
+            assertTrue(assertThrows(SetupFailure::class.java) { add(admin) }.reason.contains("same code"))
+        }
+        val inode = Files.getAttribute(files.managed.toPath(), "unix:ino")
+        admin(local()).use { add(it) }
+        assertEquals(inode, Files.getAttribute(files.managed.toPath(), "unix:ino"))
+        assertArrayEquals(line.encodeToByteArray() + original, files.managed.readBytes())
+        assertEquals("rw-------", PosixFilePermissions.toString(Files.getPosixFilePermissions(files.managed.toPath())))
+    }
+
+    @Test fun refusesEditedManagedSectionDuplicatesAndUnsafePaths() = with(fixture()) {
+        fun refuse(prefix: String = "", body: ByteArray = original) {
+            val bytes = prefix.encodeToByteArray() + body
+            files.managed.writeBytes(bytes)
+            admin(local()).use { admin -> assertThrows(SetupFailure::class.java) { add(admin) } }
+            assertArrayEquals(bytes, files.managed.readBytes())
+        }
+        refuse(line + line)
+        refuse(line.replace("restrict ", "restrict,command=\"internal-sftp\" "))
+        refuse(line.replace(candidate.blob, newDevicePublicKey()))
+        refuse(line.replace("doxa-admin-", "another-comment-"))
+        refuse("# BEGIN DOXA MANAGED KEYS v1 invalid\n")
+        refuse(body = original.decodeToString()
+            .replace("doxa-device-", "other-").encodeToByteArray())
+        refuse("#".repeat(65535 - original.size) + "\n")
+        val path = files.managed.toPath()
+        val alias = files.ssh.resolve("alias").toPath()
+        Files.createLink(alias, path)
+        refuse()
+        Files.delete(path)
+        Files.createSymbolicLink(path, alias)
+        refuse()
+        Files.delete(path)
+        Files.move(alias, path)
+        Files.setPosixFilePermissions(path, PosixFilePermissions.fromString("rw-r--r--"))
+        refuse()
+    }
+
+    @Test fun refusesAnInterveningEditAndRechecksRevocationWithBothLocksHeld() = with(fixture()) {
+        val intervening = original + "# edited".encodeToByteArray()
+        admin(local(ready = { files.managed.writeBytes(intervening) })).use { admin ->
+            assertThrows(SetupFailure::class.java) { add(admin) }
+        }
+        assertArrayEquals(intervening, files.managed.readBytes())
+        admin(local(ready = {
+            admin(local()).use { nested ->
+                assertTrue(assertThrows(SetupFailure::class.java) { add(nested) }.reason.contains("progress"))
+            }
+        })).use { add(it) }
+        val target = recipient.device.grantId
+        val revoked = local(before = {
+            admin(files.hostFor(null)).use { other ->
+                other.revoke(status, other.roster(status).single { it.grantId == target }, true)
+            }
+            files.managed.writeBytes(original)
+        })
+        admin(revoked).use { admin ->
+            assertTrue(assertThrows(SetupFailure::class.java) { add(admin) }.reason.contains("active owner"))
+        }
+        assertArrayEquals(original, files.managed.readBytes())
+    }
+}
