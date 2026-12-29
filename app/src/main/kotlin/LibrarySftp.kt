@@ -499,7 +499,7 @@ internal class LibrarySftp(
             generation++
             message = if (bytes == null)
                 "Owner key verified. Use the saved key to connect. Password login is still enabled on the server."
-            else "Owner key verified. Use the saved key to connect. Your original SSH key was left unchanged."
+            else "Owner key verified. Connect with the saved Owner key. Doxa no longer needs the setup keyfile or pasted key."
         } finally {
             bytes?.fill(0)
             authorization.lock()

@@ -418,7 +418,7 @@ internal fun SftpDialogs(sftp: LibrarySftp) {
                             val allowInstall = mode == Mode.SHELL && !sftp.connected && !sftp.invitedOwner.pending &&
                                 (!vault.hasAdmin || vault.admin?.canInstallFromSetup(target) == true)
                             if (useKey) {
-                                Text("Use this key once to connect. Doxa doesn’t save the private key or passphrase.")
+                                Text("This keyfile or pasted key is for setup only. Doxa doesn’t save it or its passphrase.")
                                 val ready = !sftp.busy && !reading && (if (paste) pasted.isNotBlank() else privateKey != null)
                                 if (allowInstall) AddOwnerKey(target, ready, usingKey = true) {
                                     sftp.authorization.lock()

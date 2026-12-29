@@ -121,7 +121,7 @@ internal fun AddOwnerKey(target: SftpDestination, enabled: Boolean, usingKey: Bo
         text = {
             Column(Modifier.verticalScroll(rememberScrollState()), verticalArrangement = Arrangement.spacedBy(8.dp)) {
                 Text("${target.user}@${target.host}:${target.port}")
-                if (usingKey) Text("Use this SSH key once to add a separate hardware-backed Owner key for this phone. Your original key file and its authorized_keys entry stay unchanged.")
+                if (usingKey) Text("Android generates a new hardware-backed Owner key. Doxa uses your setup key once to register the public key on the server. After verification, this phone no longer needs the setup key. Your original login stays unchanged.")
                 else Text("Use this password once to add this phone’s hardware-backed Owner key. Password login stays enabled.")
                 Text("Doxa will add the public key to ~/.ssh/authorized_keys, creating the folder and file if needed, then test a separate login with the new key.")
                 Text("This grants shell access to private data and other keys. Only continue if you control this account, it uses this file and nobody else is editing SSH keys.")
