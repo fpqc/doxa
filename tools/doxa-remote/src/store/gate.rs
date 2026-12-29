@@ -384,26 +384,8 @@ fn activate(root: &Dir, path: &str, id: &str, h: &mut V, a: &V) -> Result<()> {
         }
         return Ok(());
     }
-    ensure(root.sub("staging")?.entries()?.next().is_none(), "BUSY")?;
-    let ops = root.sub("operations")?;
-    for op in ops.entries()? {
-        let op = op?;
-        uuid(&json!(op))?;
-        let journal = ops.sub(&op)?;
-        // 3.1 admits only completed shared publications at handoff. A
-        // filename by itself cannot prove that a write was acknowledged.
-        let intent = journal.json("intent.json")?;
-        let scope = &intent["scope"];
-        validate_scope(scope)?;
-        ensure(
-            scope["action"] == "publish"
-                && intent["libraryId"] == id
-                && intent["operationId"] == op
-                && number(&scope["expectedRevision"])? + 2 <= rev
-                && journal.json("receipt.json")? == proof(scope, id, &op, "complete"),
-            "INDETERMINATE",
-        )?;
-    }
+    root.lock_operation()?;
+    handoff::settled(root, id, rev)?;
     h["access"] = json!("gated");
     h["rootId"] = json!(root.identity()?);
     h["gateId"] = json!(gate_id()?);

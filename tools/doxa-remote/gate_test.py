@@ -498,8 +498,8 @@ def revoke(gate, root, a, b):
     call(gate, root, b, "stat", deny=True)
 
 
-def personal_handoff(gate, root):
-    # Reproduce the on-disk SFTP 3.1 layout with one live bundle.
+def personal_handoff(gate, root, retire=False):
+    # Reproduce the personal SFTP layout, including its committed journal.
     profile = uid()
     key = grant(profile)
     root.mkdir()
@@ -519,7 +519,71 @@ def personal_handoff(gate, root):
     call(gate, root, None, "grant", key)
     approval = dict(profileId=profile, expectedRevision=2, exclusive=True,
                     grantId=key["grantId"], fingerprint=key["fingerprint"])
+    def reject(code="INDETERMINATE"):
+        before = (root / "library.json").read_bytes()
+        call(gate, root, None, "activate", approval, deny=code)
+        assert (root / "library.json").read_bytes() == before
+
+    def journal(op, scope, receipt):
+        path = root / "operations" / op
+        path.mkdir()
+        (path / "intent.json").write_bytes(encode(dict(libraryId=book.library, operationId=op, scope=scope)))
+        (path / "receipt.json").write_bytes(encode(dict(receipt, operationId=op)))
+        return path
+
+    proof = dict(libraryId=book.library, sha256=book.h, generationId=book.generation,
+                 length=len(book.data), recordDigest=sha(book.record), predecessorTombstoneDigest=None,
+                 scopeDigest=sha(encode(book.scope)), state="complete")
     call(gate, root, None, "activate", dict(approval, expectedRevision=0), deny=True)
+    reject()  # A clean, nonzero revision with no journal is not an empty library.
+    publication = journal(book.op, book.scope, proof)
+    if retire:
+        # An aborted intent before dirtying does not cover (or consume) revision 2.
+        (root / "revision").write_bytes(bytes([1]) * 4)
+        approval["expectedRevision"] = 4
+        scope = dict(action="delete", expectedRevision=2, sha256=book.h,
+                     generationId=book.generation, manifestDigest=sha(b"unused"))
+        journal(uid(), scope, dict(state="aborted", scopeDigest=scope["manifestDigest"], beforeDirty=True))
+        reject()
+        op = uid()
+        tomb = dict(libraryId=book.library, operationId=op, sha256=book.h, generationId=book.generation,
+                    recordDigest=sha(book.record), acceptedAtMillis=7, deviceId=uid(), eventId=uid(),
+                    predecessorTombstoneDigest=None)
+        scope["manifestDigest"] = sha(encode(dict(scope, operationId=op, tombstone=tomb)))
+        journal(op, scope, dict(state="complete", scopeDigest=scope["manifestDigest"]))
+        reject()  # SFTP retirement still requires its exact lifecycle fence.
+        life = root / "lifecycle" / book.h
+        life.mkdir()
+        (life / (sha(encode(tomb)) + ".json")).write_bytes(encode(tomb))
+        bundle.rename(root.parent / "retired-bundle")
+        assert call(gate, root, None, "activate", approval)["access"] == "gated"
+        call(gate, root, key, "read", book.ref, deny=True)
+        roster = call(gate, root, None, "roster")
+        plan = dict(profileId=profile, expectedRevision=4, exclusive=True, confirmed=True,
+                    handoffId=uid(), rosterDigest=roster["rosterDigest"])
+        assert call(gate, root, None, "withdraw", plan, expectedRootId=roster["rootId"])["access"] == "fallback"
+        assert call(gate, root, None, "reactivate", plan, expectedRootId=roster["rootId"])["access"] == "gated"
+        return
+
+    receipt = publication / "receipt.json"
+    saved = receipt.read_bytes()
+    receipt.write_bytes(encode(dict(proof, operationId=book.op, scopeDigest="0" * 64)))
+    reject()
+    receipt.write_bytes(saved)
+    duplicate = journal(uid(), book.scope, proof)
+    reject()  # Both receipts are well formed but claim the same revision.
+    duplicate.rename(root.parent / "duplicate")
+    (root / "revision").write_bytes(bytes([1]) * 4)
+    approval["expectedRevision"] = 4
+    reject()  # The first publication cannot account for a second revision.
+    (root / "revision").write_bytes(bytes([1]) * 2)
+    approval["expectedRevision"] = 2
+    lease = os.open(root, os.O_RDONLY | os.O_DIRECTORY)
+    try:
+        fcntl.flock(lease, fcntl.LOCK_SH)
+        reject("BUSY")
+    finally:
+        os.close(lease)
     call(gate, root, None, "activate", approval)
     call(gate, root, key, "read", book.ref, raw=book.data)
     assert (bundle / "record.json").read_bytes() == book.record
@@ -538,5 +602,6 @@ if __name__ == "__main__":
         publication(gate, root, a, b)
         profile_files(gate, root, a, b)
         personal_handoff(gate, base / "personal")
+        personal_handoff(gate, base / "retired", retire=True)
         revoke(gate, root, a, b)
     print("Cloud 3.2/3.3 gate binding, publication, profile CAS, personal handoff and revocation OK")

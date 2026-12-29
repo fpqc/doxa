@@ -5,9 +5,11 @@ use super::*;
 
 // A clean revision alone can't prove a crash didn't strand an intent.
 // Check the shared ledger without ever enumerating private profiles.
-fn settled(root: &Dir, id: &str, rev: u64) -> Result<()> {
+pub(super) fn settled(root: &Dir, id: &str, rev: u64) -> Result<()> {
     ensure(root.sub("staging")?.entries()?.next().is_none(), "BUSY")?;
     let ops = root.sub("operations")?;
+    // An operation consumes one pair of revision bytes. Count each even
+    // predecessor exactly once, independent of directory enumeration order.
     let mut seen = std::collections::BTreeSet::new();
     for name in ops.entries()? {
         let name = name?;
@@ -23,7 +25,9 @@ fn settled(root: &Dir, id: &str, rev: u64) -> Result<()> {
         let scope = &intent["scope"];
         let n = number(&scope["expectedRevision"])?;
         ensure(
-            intent["libraryId"] == id && intent["operationId"] == name && n % 2 == 0 && n <= rev,
+            intent == json!({"libraryId":id,"operationId":name,"scope":scope})
+                && n % 2 == 0
+                && n <= rev,
             "INDETERMINATE",
         )?;
         match scope["action"].as_str() {
@@ -38,19 +42,34 @@ fn settled(root: &Dir, id: &str, rev: u64) -> Result<()> {
                 let h = sha(&scope["sha256"])?;
                 let g = uuid(&scope["generationId"])?;
                 let hash = sha(&scope["manifestDigest"])?;
-                ensure(
-                    receipt["operationId"] == name && receipt["scopeDigest"] == hash,
-                    "INDETERMINATE",
+                fields(
+                    scope,
+                    &[
+                        "action",
+                        "expectedRevision",
+                        "sha256",
+                        "generationId",
+                        "manifestDigest",
+                    ],
                 )?;
-                if receipt["state"] == "aborted" && receipt["beforeDirty"] == true {
+                let state = string(&receipt["state"])?;
+                let expected = json!({"operationId":name,"scopeDigest":hash,"state":state});
+                if state == "aborted" && receipt["beforeDirty"] == true {
+                    // A cancellation before advancing the revision consumed no slot.
+                    let mut unused = expected;
+                    unused["beforeDirty"] = json!(true);
+                    ensure(receipt == unused, "INDETERMINATE")?;
                     continue;
                 }
-                if receipt["state"] == "tombstoned" {
+                ensure(receipt == expected, "INDETERMINATE")?;
+                // Personal SFTP reports "complete" where the gate reports
+                // "tombstoned". Both require the exact operation's fence.
+                if matches!(state, "tombstoned" | "complete") {
                     let chain = lifecycle::chain(root, id, h)?;
                     let retired = chain.retired.get(g).ok_or(Fault("INDETERMINATE"))?;
                     ensure(retired["operationId"] == name, "INDETERMINATE")?;
                 } else {
-                    ensure(receipt["state"] == "aborted", "INDETERMINATE")?;
+                    ensure(state == "aborted", "INDETERMINATE")?;
                 }
             }
             _ => return Err(Fault("INDETERMINATE")),
