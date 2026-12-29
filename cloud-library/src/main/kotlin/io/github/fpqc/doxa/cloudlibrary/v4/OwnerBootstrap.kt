@@ -37,14 +37,14 @@ private fun GateStatus.snapshot(): OwnerStatus {
 
 /**
  * Consume a fresh pinned Full-access connection. The caller controls the interactive authorization
- * window and must close this session on exit. No installation, SSH key edit or SFTP fallback here.
+ * window and must close this session on exit. Key edits can install only the approved standalone utility.
  */
-fun RemoteSetup.ownerAdmin(binding: Binding, fullAccessApproved: Boolean): OwnerBootstrap {
+fun RemoteSetup.ownerAdmin(binding: Binding, fullAccessApproved: Boolean, installApproved: Boolean = false): OwnerBootstrap {
     if (!fullAccessApproved) throw SetupFailure("Approve Full-access setup before managing this library.")
     require(endpoint == binding)
     binding.checkLinkEndpoint()
     commandPath(binding.root)
-    return OwnerBootstrap(gateAdmin(), binding)
+    return OwnerBootstrap(gateAdmin(installApproved), binding)
 }
 
 class OwnerBootstrap internal constructor(

@@ -48,6 +48,7 @@ tasks.register<Test>("checkCatalogInterop") {
         includeTestsMatching("*.RemoteSetupTest.sftpOnlyLoopback")
         includeTestsMatching("*.OwnerBootstrapTest")
         includeTestsMatching("*.AdministratorInstallationTest")
+        includeTestsMatching("*.PasswordProvisioningTest")
         includeTestsMatching("*.OwnerEnrollmentTest")
         includeTestsMatching("*.ReaderEnrollmentTest")
         includeTestsMatching("*.UserAccessTest")

@@ -93,24 +93,27 @@ internal data class GateStatus(
 }
 
 /** Call only in an interactive Full-access session. Never fall back to administrative signing. */
-internal class GateAdmin(private val host: Host, private val binding: Binding) : Closeable {
+internal class GateAdmin(
+    private val host: Host, private val binding: Binding,
+    private val keyTool: () -> String = { throw SetupFailure("Reconnect to set up the SSH key utility.") },
+) : Closeable {
     private val shell = Shell.gateAdmin(host)
 
     fun inspect() = GateStatus.parse(binding, shell.call("inspect", binding = binding))
 
     fun installOwnerKey(status: OwnerStatus, reply: OwnerKeyReply, recheck: () -> Unit) {
         require(status.binding == binding)
-        host.installOwnerKey(status, reply, recheck)
+        host.installOwnerKey(keyTool(), status, reply, recheck)
     }
 
     fun installAdministrator(status: OwnerStatus, request: AdministratorRequest, recheck: () -> Unit) {
         require(status.binding == binding)
-        host.installAdministrator(status, request, recheck)
+        host.installAdministrator(keyTool(), status, request, recheck)
     }
 
     fun installCompanion(status: OwnerStatus, device: OwnerDevice, home: String, recheck: () -> Unit) {
         require(status.binding == binding)
-        host.installCompanion(status, device, home, recheck)
+        host.installCompanion(keyTool(), status, device, home, recheck)
     }
 
     fun initialize(owner: OwnerIdentity): GateStatus {

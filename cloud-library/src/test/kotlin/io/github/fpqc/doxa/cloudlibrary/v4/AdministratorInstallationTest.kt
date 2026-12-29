@@ -66,8 +66,7 @@ class AdministratorInstallationTest {
             original = files.managed.readBytes()
         }
 
-        fun admin(host: Host): OwnerBootstrap = RemoteSetup(host, HelperBundle { error("Install") },
-            binding, null, TransferQueue()).ownerAdmin(binding, true)
+        fun admin(host: Host): OwnerBootstrap = OwnerBootstrap(GateAdmin(host, binding) { FIXTURE_GATE }, binding)
 
         fun add(admin: OwnerBootstrap, confirmed: Boolean = true, exclusive: Boolean = true,
                 fingerprint: String = request.fingerprint) {
@@ -79,7 +78,7 @@ class AdministratorInstallationTest {
             val gate = files.hostFor(null)
             return object : Host by gate {
                 override fun <T> execute(command: String, request: InputStream, consume: (InputStream) -> T): T {
-                    if (command !in setOf(ADMINISTRATOR_COMMAND, OWNER_KEY_COMMAND, COMPANION_COMMAND))
+                    if (command !in setOf("admin", "owner", "companion").map { "$FIXTURE_GATE --key-transaction $it" })
                         return gate.execute(command, request, consume)
                     before()
                     val child = ProcessBuilder("/bin/sh", "-c", command).directory(files.account).apply {
@@ -186,8 +185,10 @@ class AdministratorInstallationTest {
                 it.startsWith(prefix + "full-") || it.startsWith(prefix + "admin-")
             }
         }
+        server.fixtureHomes(files.account.parentFile, files.account.name)
+        val bundle = keyFixtureBundle()
         server.setCommandFactory { _, command ->
-            require(command == ADMINISTRATOR_COMMAND || command == "./.local/lib/doxa-remote/gate --admin")
+            require(command in setOf("uname -m", "$FIXTURE_GATE --key-transaction admin", "$FIXTURE_GATE --admin"))
             InvertedShellWrapper(ProcessShell("/bin/sh", "-c",
                 "cd \"\$1\" && export HOME=\"\$1\" && " + command, "fixture", files.account.path))
         }
@@ -195,7 +196,7 @@ class AdministratorInstallationTest {
         try {
             fun login(pin: String?, key: Key) = SftpLibrary("127.0.0.1", server.port,
                 "owner", files.folder.path, pin, "", signer = key.signer)
-                .prepareRemote(HelperBundle { error("No installation") }, TransferQueue(), libraryId = endpoint.libraryId, requireCredential = pin != null)
+                .prepareRemote(bundle, TransferQueue(), libraryId = endpoint.libraryId, requireCredential = pin != null)
             val pin = assertThrows(UntrustedServer::class.java) { login(null, first) }.fingerprint
             val live = files.endpoint.copy(port = server.port, fingerprint = pin)
             with(Fixture(files, live, first)) {

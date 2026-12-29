@@ -42,6 +42,43 @@ class RemoteSetupTest {
         }
     }
 
+    @Test fun standaloneKeysRequireConsentAndPreservePersonalSftp() {
+        val host = Fixture()
+        val assets = bundle()
+        assertThrows(SetupFailure::class.java) { host.keyTool(assets, false) }
+        assertThrows(SetupFailure::class.java) { host.keyTool(bundle(corrupt = true), true) }
+        assertTrue(host.list(host.home).isEmpty())
+        val tool = host.keyTool(assets, true)
+        assertTrue(tool.startsWith("./$KEY_TOOLS/"))
+        assertEquals(tool, host.keyTool(assets, false))
+        host.requireHelperAbsent()
+        val path = host.home + tool.drop(1)
+        host.chmod(path, 511)
+        assertThrows(SetupFailure::class.java) { host.keyTool(assets, true) }
+        host.chmod(path, 448)
+        val bytes = host.get(path).use { it.readBytes() }
+        bytes[0] = 0
+        host.put(path, bytes.inputStream())
+        assertThrows(SetupFailure::class.java) { host.keyTool(assets, true) }
+        assertArrayEquals(bytes, host.get(path).use { it.readBytes() })
+    }
+
+    @Test fun reuseMatchingGateAndLeaveOlderGateInPlace() {
+        val host = Fixture()
+        val assets = bundle()
+        Installer(host, assets, binding.root).checkTree(true)
+        val path = host.home + "/" + GATE
+        val current = assets.bytes(assets.artifact(Architecture.X64))
+        host.put(path, current.inputStream())
+        assertEquals("./$GATE", host.keyTool(assets, false))
+        assertNull(host.stat(host.home + "/" + KEY_TOOLS))
+        val newer = bundle("new")
+        assertThrows(SetupFailure::class.java) { host.keyTool(newer, false) }
+        assertTrue(host.keyTool(newer, true).startsWith("./$KEY_TOOLS/"))
+        assertArrayEquals(current, host.get(path).use { it.readBytes() })
+        assertThrows(SetupFailure::class.java) { host.requireHelperAbsent() }
+    }
+
     @Test fun canonicalFramesMatchHelperVectors() {
         val file = File("../tools/doxa-remote/canonical-vectors.json")
         val rows = Json.parseToJsonElement(file.readText()).jsonArray

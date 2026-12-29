@@ -5,6 +5,10 @@ import io.github.fpqc.doxa.cloudlibrary.v3.*
 import io.github.fpqc.doxa.cloudlibrary.v4.deviceFingerprint
 import io.github.fpqc.doxa.cloudlibrary.v4.installPasswordKey
 import io.github.fpqc.doxa.cloudlibrary.v4.retireOwnerLogin
+import io.github.fpqc.doxa.cloudlibrary.v4.SetupKeyReview
+import io.github.fpqc.doxa.cloudlibrary.v4.inspectSetupLine
+import io.github.fpqc.doxa.cloudlibrary.v4.removeSetupLine
+import io.github.fpqc.doxa.cloudlibrary.v4.setupBlob
 import java.io.IOException
 import java.security.MessageDigest
 import java.util.Base64
@@ -47,14 +51,15 @@ class SftpLibrary(
      * This session never inspects a library, runs a gate command or returns to a provider.
      */
     fun installFullAccessKey(id: String, publicData: String, approvedFingerprint: String,
-                             confirmed: Boolean, exclusive: Boolean, guard: () -> Unit) {
+                             confirmed: Boolean, exclusive: Boolean, bundle: HelperBundle,
+                             installApproved: Boolean, guard: () -> Unit) {
         require(confirmed && exclusive && pin != null && privateKey == null && ((signer != null) xor password.isNotEmpty()))
         if (signer != null) require(!signer.identity().publicKeyBlob.contentEquals(Base64.getDecoder().decode(publicData)))
         require(uuidName.matches(id) && id[14] == '4' && deviceFingerprint(publicData) == approvedFingerprint)
         guard()
         JschHost(authenticate(requireCredential = true)).use { session ->
             guard()
-            session.installPasswordKey(id, publicData, guard)
+            session.installPasswordKey(session.keyTool(bundle, installApproved), id, publicData, guard)
         }
     }
 
@@ -64,11 +69,44 @@ class SftpLibrary(
      * A promoted reading device uses its grant ID in the tag instead of the Owner key ID.
      */
     fun removeGeneratedOwnerKey(keyId: String, requestedBy: String?, publicData: String,
-                                approvedFingerprint: String, confirmed: Boolean, exclusive: Boolean, guard: () -> Unit) {
+                                approvedFingerprint: String, confirmed: Boolean, exclusive: Boolean,
+                                bundle: HelperBundle, installApproved: Boolean, guard: () -> Unit) {
         require(confirmed && exclusive && pin != null && signer != null && privateKey == null && password.isEmpty())
         require(uuidName.matches(keyId) && keyId[14] == '4')
         require(requestedBy == null || (uuidName.matches(requestedBy) && requestedBy[14] == '4'))
         require(deviceFingerprint(publicData) == approvedFingerprint)
+        withOwnerLogin(publicData, guard) { session ->
+            session.retireOwnerLogin(session.keyTool(bundle, installApproved), keyId, requestedBy, publicData, guard)
+        }
+    }
+
+    /** Only an independent generated Owner login may review the old setup key, never the bootstrap session. */
+    fun inspectSetupKey(keyId: String, publicData: String, setupPublicData: String, bundle: HelperBundle,
+                        installApproved: Boolean, guard: () -> Unit): SetupKeyReview {
+        require(uuidName.matches(keyId) && keyId[14] == '4')
+        deviceFingerprint(publicData)
+        val setup = setupBlob(setupPublicData)
+        require(!setup.contentEquals(Base64.getDecoder().decode(publicData)))
+        return withOwnerLogin(publicData, guard) { session ->
+            val tool = session.keyTool(bundle, installApproved)
+            guard()
+            val (digest, comment) = session.inspectSetupLine(tool, keyId, publicData, setupPublicData)
+            SetupKeyReview(host, port, user, requireNotNull(pin), keyId, publicData, setupPublicData, digest, comment)
+        }
+    }
+
+    /** A pinned fresh sign-in, followed by a locked recheck of the exact line shown to the user. */
+    fun removeSetupKey(review: SetupKeyReview, confirmed: Boolean, exclusive: Boolean,
+                       bundle: HelperBundle, installApproved: Boolean, guard: () -> Unit) {
+        require(confirmed && exclusive && review.host == host && review.port == port &&
+            review.user == user && review.pin == pin)
+        withOwnerLogin(review.publicData, guard) { session ->
+            session.removeSetupLine(session.keyTool(bundle, installApproved), review, guard)
+        }
+    }
+
+    private fun <T> withOwnerLogin(publicData: String, guard: () -> Unit, action: (Host) -> T): T {
+        require(pin != null && signer != null && privateKey == null && password.isEmpty())
         require(signer.identity().publicKeyBlob.contentEquals(Base64.getDecoder().decode(publicData)))
         guard()
         val ssh = try {
@@ -80,9 +118,9 @@ class SftpLibrary(
         } catch (_: Exception) {
             throw SetupFailure("Could not sign in with this Owner key. Check the connection and confirm the key in authorized_keys.")
         }
-        JschHost(ssh).use { session ->
+        return JschHost(ssh).use { session ->
             guard()
-            session.retireOwnerLogin(keyId, requestedBy, publicData, guard)
+            action(session)
         }
     }
 

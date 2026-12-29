@@ -105,11 +105,16 @@ class Proposal internal constructor(
     }
 }
 
-internal class Installer(private val host:Host,private val bundle:HelperBundle,private val root:String) {
+// An account can need a key before a library exists. Keep the standalone utility
+// outside BASE: the presence of library executables fences personal SFTP.
+internal const val KEY_TOOLS = ".local/lib/doxa-key-setup"
+internal class Installer(private val host:Host,private val bundle:HelperBundle,private val root:String?,
+                         private val keySetup:Boolean=false) {
+    private val directory get() = if (keySetup) KEY_TOOLS else BASE
     private val home get()=safePath(host.home)
     internal fun checkTree(create:Boolean):Int {
-        val base="$home/$BASE"
-        require(root!=home && !root.startsWith("$base/") && !base.startsWith("$root/") && base!=root)
+        val base="$home/$directory"
+        if (root != null) require(root!=home && !root.startsWith("$base/") && !base.startsWith("$root/") && base!=root)
         val uid=host.stat(home)?.uid ?: throw SetupFailure("Cannot establish home ownership")
         var path=""
         for(part in base.drop(1).split('/')){
@@ -130,7 +135,7 @@ internal class Installer(private val host:Host,private val bundle:HelperBundle,p
     }
     fun verify(record:ArtifactRecord):Boolean {
         val uid=checkTree(false)
-        val path="$home/${record.path}"
+        val path="$home/$directory/${record.digest}/doxa-remote"
         val parent=path.substringBeforeLast('/')
         val directory=host.stat(parent)?:return false
         val file=host.stat(path)?:throw SetupFailure("Incomplete helper directory")
@@ -147,7 +152,7 @@ internal class Installer(private val host:Host,private val bundle:HelperBundle,p
         val rec=ArtifactRecord(entry.digest,entry.size)
         checkTree(true)
         if(verify(rec)) return
-        val tmp="$home/$BASE/.stage-${UUID.randomUUID()}"
+        val tmp="$home/$directory/.stage-${UUID.randomUUID()}"
         host.mkdir(tmp)
         host.chmod(tmp,448)
         require(host.stat(tmp)?.mode==448)
@@ -155,12 +160,13 @@ internal class Installer(private val host:Host,private val bundle:HelperBundle,p
         host.put(file,bytes.inputStream())
         require(host.get(file).use { it.bounded(entry.size) }.sha()==entry.digest)
         host.chmod(file,448)
-        val destination="$home/$BASE/${entry.digest}"
+        val destination="$home/$directory/${entry.digest}"
         require(host.stat(destination)==null)
         host.rename(tmp,destination)
         require(verify(rec))
     }
     fun uninstall(record:ArtifactRecord) {
+        check(!keySetup)
         require(verify(record))
         val file="$home/${record.path}"
         host.remove(file,false)
@@ -195,9 +201,9 @@ class RemoteSetup internal constructor(
         block()
     }
 
-    internal fun gateAdmin(): GateAdmin = queue.handoff {
+    internal fun gateAdmin(installApproved: Boolean = false): GateAdmin = queue.handoff {
         check(!active && pending == null && prior == null)
-        GateAdmin(host, endpoint).also { active = true }
+        GateAdmin(host, endpoint) { host.keyTool(bundle, installApproved) }.also { active = true }
     }
 
     // Only a fresh, interactively approved Full-access connection can enter this path.
@@ -308,7 +314,7 @@ class RemoteSetup internal constructor(
             if (!approved) throw SetupFailure("Approve Full-access setup first.")
             if (queue.snapshot().isNotEmpty()) throw SetupFailure("Finish pending transfers before changing access.")
             plan.install(host, bundle)
-            io.github.fpqc.doxa.cloudlibrary.v4.OwnerBootstrap(GateAdmin(host, plan.binding), plan.binding)
+            io.github.fpqc.doxa.cloudlibrary.v4.OwnerBootstrap(GateAdmin(host, plan.binding) { "./$GATE" }, plan.binding)
                 .also { active = true }
         }
 
