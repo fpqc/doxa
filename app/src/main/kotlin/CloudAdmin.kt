@@ -93,12 +93,14 @@ internal fun CloudAdmin(sftp: LibrarySftp, requested: CloudPage, navigate: (Clou
         sftp.transfers.focus = null
         sftp.accessPanel = false
     }
+    var openedFrom by remember(sftp) { mutableStateOf<CloudPage?>(null) }
     fun go(next: CloudPage) {
+        openedFrom = page
         if (next != CloudPage.TRANSFER) sftp.transfers.focus = null
         navigate(permissions.visible(next))
     }
     fun back() {
-        if (roster) users.back() else permissions.parent(page)?.let(::go) ?: closed()
+        if (roster) users.back() else permissions.parent(page, openedFrom)?.let(::go) ?: closed()
     }
     // A demotion must not leave a suspended maintenance screen that returns on a later promotion.
     LaunchedEffect(requested, page) { if (requested != page) go(page) }
@@ -199,6 +201,9 @@ private fun CloudLanding(sftp: LibrarySftp, go: (CloudPage) -> Unit) {
             CloudHint("Downloaded books are available. Transfers are paused.")
             sftp.reconnectError?.let { Text(it, color = MaterialTheme.colorScheme.error) }
             when {
+                state.needsUpgradeLink(sftp.enrollment.device != null) ->
+                    CloudRow("Finish linking", "Verify the reading key to complete the Cloud Librarian upgrade",
+                        Icons.Default.PhoneAndroid, ready) { sftp.linking = true }
                 state.isOwnerFallback -> CloudRow("Personal SFTP", "Review the writing device before connecting",
                     Icons.Default.Folder, ready) { go(CloudPage.SHARING) }
                 sftp.canResume() -> Button({ sftp.reconnect() }, Modifier.fillMaxWidth(), enabled = ready) { Text("Reconnect") }

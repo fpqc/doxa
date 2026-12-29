@@ -1,5 +1,8 @@
 package io.github.fpqc.doxa
 
+import io.github.fpqc.doxa.cloudlibrary.v3.Binding
+import io.github.fpqc.doxa.cloudlibrary.v3.ConnectionState
+import io.github.fpqc.doxa.cloudlibrary.v3.Mode
 import org.junit.Assert.*
 import org.junit.Test
 
@@ -27,6 +30,22 @@ class CloudNavigationTest {
         assertEquals(CloudPage.PEOPLE, reader.parent(CloudPage.KEYS))
         assertEquals(CloudPage.SERVER, owner.parent(CloudPage.KEYS))
         assertEquals(CloudPage.ACTIVITY, reader.copy(people = false).parent(CloudPage.KEYS))
+    }
+
+    @Test fun backReturnsToTheSourceOfConnectionDetails() {
+        assertEquals(CloudPage.ACTIVITY, owner.parent(CloudPage.CONNECTION, CloudPage.ACTIVITY))
+        assertEquals(CloudPage.SHARING, owner.parent(CloudPage.CONNECTION, CloudPage.SHARING))
+        assertEquals(CloudPage.ACTIVITY, reader.parent(CloudPage.CONNECTION, CloudPage.SHARING))
+        assertEquals(CloudPage.SERVER, owner.parent(CloudPage.SHARING, CloudPage.CONNECTION))
+    }
+
+    @Test fun interruptedUpgradeResumesTheReadingKeyWithoutTakingOverOwnerFallback() {
+        val endpoint = Binding("books.example", 22, "reader", "SHA256:test", "/books", java.util.UUID.randomUUID().toString())
+        val personal = ConnectionState(endpoint, Mode.SFTP)
+        assertFalse(personal.needsUpgradeLink(false))
+        assertTrue(personal.needsUpgradeLink(true))
+        assertFalse(personal.copy(rootId = "1-2").needsUpgradeLink(true))
+        assertFalse(personal.copy(mode = Mode.RESTRICTED).needsUpgradeLink(true))
     }
 
     @Test fun eachVisibleRouteReturnsToAReachableTabWithoutCycles() {

@@ -230,7 +230,7 @@ internal class ReaderLinks(
             if (recover != null) {
                 require(!recover.isOwner && recover.status == "active" && recover.profileId != owner.profileId)
                 if (previous != null && previous.existing?.profileId != recover.profileId)
-                    throw SetupFailure("Open Enroll new device → For someone else to check or cancel the previous invitation before recovering this device.")
+                    throw SetupFailure("Open People → Review reader invitation to check or cancel the previous invitation before recovering this device.")
             }
             resetRecipient(previous?.existing ?: recover)
             pending = previous
@@ -239,7 +239,7 @@ internal class ReaderLinks(
             message = null
             showing = true
         } catch (e: Exception) {
-            sftp.message = (e as? SetupFailure)?.reason ?: "Cannot read the saved invitation. Check storage and reopen Enroll new device → For someone else."
+            sftp.message = (e as? SetupFailure)?.reason ?: "Cannot read the saved invitation. Check storage and reopen the invitation in People."
         }
     }
 
@@ -333,7 +333,7 @@ internal class ReaderLinks(
                 val issued = withOwner(owner, target) { admin, status, guard ->
                     if (!status.gated || status.revision % 2 != 0L ||
                         status.profileId != owner.profileId || status.rootId != owner.rootId)
-                        throw SetupFailure("Finish the pending library change, then reopen Enroll new device.")
+                        throw SetupFailure("Finish the pending library change, then open People → Invite.")
                     if (selected != null && selected !in admin.users(status))
                         throw SetupFailure("Access changed. Refresh users and choose the person again.")
                     guard()
@@ -368,7 +368,7 @@ internal class ReaderLinks(
 
     suspend fun forgetInvitation(expected: ReaderInvitation) {
         if (!ownerPanel || pending != expected) return
-        perform("Cannot forget the invitation. Check storage and reopen Enroll new device.") {
+        perform("Cannot forget the invitation. Check storage and open People → Invite.") {
             val owner = activeOwner()
             check(stored(owner) == expected)
             check(prefs.edit().remove(slot(owner.grantId)).commit())

@@ -174,7 +174,7 @@ internal class RemoteLibrarySetup(context: Context, scope: CoroutineScope, conne
                         changing && (!reader.matches(requireNotNull(old)) ||
                             reader.accessRevision <= (old.accessRevision ?: Long.MAX_VALUE)) ||
                         changing != (readerQueue != null))
-                        throw SetupFailure("The connected reader grant does not match the saved approval. Check the library and device in Link devices.")
+                        throw SetupFailure("The connected reader grant does not match the saved approval. Check the library and device in My profile.")
                     val pending = queue.snapshot()
                     if (old == null && pending.isNotEmpty())
                         throw SetupFailure("Finish pending transfers before connecting as a reader.")
@@ -258,9 +258,9 @@ internal class RemoteLibrarySetup(context: Context, scope: CoroutineScope, conne
         }
         val existing = link.device
         if (existing != null && (existing.binding != expected.binding || existing.profileId != expected.profileId))
-            throw SetupFailure("This phone already has a device key for another library. Check Link devices before changing servers.")
+            throw SetupFailure("This phone already has a device key for another library. Check Keys on this phone before changing servers.")
         if (link.claimLabel != null || link.invitationId != null || link.offer != null)
-            throw SetupFailure("Finish or cancel the invitation in Link devices before setting up access.")
+            throw SetupFailure("Finish or cancel the invitation in People before setting up access.")
         authorize()
         checkNotNull(session).administer(expected, approved = true).use { admin ->
             authorize()
@@ -277,7 +277,7 @@ internal class RemoteLibrarySetup(context: Context, scope: CoroutineScope, conne
                 return@withContext null
             }
             if (existing == null && status.gated)
-                throw SetupFailure("Use Link devices or recover this owner profile with your saved Owner key.")
+                throw SetupFailure("Choose Scan invitation or recover this owner profile with your saved Owner key.")
             if (existing == null) link.prepare(status.binding, status.profileId, status.rootId, approved = true)
             val device = link.device ?: throw SetupFailure(link.message ?: "Could not create the device key. Check Android Keystore.")
             if (device.rootId != status.rootId)

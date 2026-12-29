@@ -133,6 +133,9 @@ internal fun CloudAccount(sftp: LibrarySftp, page: CloudPage, go: (CloudPage) ->
                     "Keep this phone’s sign-in and downloads", ImageVector.vectorResource(R.drawable.cloud_off), ready) {
                     sftp.disconnect()
                 }
+            } else if (state?.needsUpgradeLink(sftp.enrollment.device != null) == true) {
+                CloudRow("Finish linking", "Verify the reading key to complete the Cloud Librarian upgrade",
+                    Icons.Default.PhoneAndroid, ready) { sftp.linking = true }
             } else if (state?.isOwnerFallback == true) {
                 CloudRow("Personal SFTP", "Review access before starting a session", Icons.Default.Folder,
                     ready && sftp.handoff.available) { go(CloudPage.SHARING) }
@@ -184,8 +187,9 @@ internal fun CloudAccount(sftp: LibrarySftp, page: CloudPage, go: (CloudPage) ->
                 if (incompatible) CloudHint("This key belongs to a previous setup. Remove its old server entry before forgetting it.")
                 else {
                     if (!vault.verified) CloudHint("Install the complete public line in authorized_keys for this account before verifying. Use a dedicated account confined to this library.")
-                    if (!sftp.connected) CloudRow(if (vault.verified) "Reconnect" else "Verify device access",
-                        icon = Icons.Default.Refresh, enabled = ready) { sftp.reconnect() }
+                    if (!sftp.connected && sftp.enrollment.device == null)
+                        CloudRow(if (vault.verified) "Reconnect" else "Verify device access",
+                            icon = Icons.Default.Refresh, enabled = ready) { sftp.reconnect() }
                 }
             } else if (!vault.saved && state?.mode == Mode.SFTP && !state.isOwnerFallback) {
                 CloudRow("Generate device key", "The private key stays in Android Keystore. Install the public line on your server.",

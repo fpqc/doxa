@@ -1,5 +1,13 @@
 package io.github.fpqc.doxa
 
+import io.github.fpqc.doxa.cloudlibrary.v3.ConnectionState
+import io.github.fpqc.doxa.cloudlibrary.v3.Mode
+
+// A newly issued reading key can survive a failed first login while the saved
+// transport is still plain SFTP. Voluntary personal SFTP retains its old key too.
+internal fun ConnectionState.needsUpgradeLink(hasReadingKey: Boolean) =
+    hasReadingKey && mode == Mode.SFTP && !isOwnerFallback
+
 internal enum class CloudPage(val title: String) {
     ACTIVITY("Activity"), PEOPLE("People"), SERVER("Server"),
     TRANSFER("Transfer details"), PREFERENCES("Transfer preferences"),
@@ -28,10 +36,15 @@ internal data class CloudNavigation(
         CloudPage.ACTIVITY, CloudPage.TRANSFER, CloudPage.CONNECTION, CloudPage.KEYS -> page
     }
 
-    fun parent(page: CloudPage): CloudPage? = when (page) {
+    fun parent(page: CloudPage, openedFrom: CloudPage? = null): CloudPage? = when (page) {
         CloudPage.ACTIVITY, CloudPage.PEOPLE, CloudPage.SERVER -> null
         CloudPage.VERIFY, CloudPage.ISSUES -> visible(CloudPage.HEALTH)
-        CloudPage.CONNECTION, CloudPage.KEYS -> if (server) CloudPage.SERVER else visible(CloudPage.PEOPLE)
+        CloudPage.CONNECTION, CloudPage.KEYS -> when {
+            openedFrom == CloudPage.ACTIVITY -> CloudPage.ACTIVITY
+            openedFrom == CloudPage.SHARING -> visible(CloudPage.SHARING)
+            server -> CloudPage.SERVER
+            else -> visible(CloudPage.PEOPLE)
+        }
         CloudPage.HEALTH, CloudPage.STATUS, CloudPage.SHARING -> visible(CloudPage.SERVER)
         CloudPage.PREFERENCES, CloudPage.TRANSFER -> CloudPage.ACTIVITY
     }

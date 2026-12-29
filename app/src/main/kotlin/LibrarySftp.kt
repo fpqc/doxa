@@ -140,7 +140,7 @@ internal class LibrarySftp(
     private var attemptedResume = false
     internal fun canResume(): Boolean {
         val profile = remote.state ?: return false
-        if (profile.isOwnerFallback) return false
+        if (profile.isOwnerFallback || profile.needsUpgradeLink(enrollment.device != null)) return false
         if (profile.readerRole != null) return readers.resumes(profile)
         if (profile.mode == Mode.RESTRICTED) return enrollment.verified &&
             enrollment.device?.binding == profile.binding && enrollment.device?.rootId == profile.rootId

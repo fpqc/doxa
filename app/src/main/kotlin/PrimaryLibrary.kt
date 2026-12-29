@@ -374,7 +374,7 @@ internal class PrimaryLibrary(
         if (data.incomplete) {
             index?.let(::display)
             if(force && !inspect && data.problems.values.any { it.startsWith("Unavailable metadata") }) checkDamage=true
-            throw SetupFailure("Catalog rebuild incomplete. Previous catalog kept. Review Library details.")
+            throw SetupFailure("Catalog rebuild incomplete. Previous catalog kept. Open Library health → Review issues.")
         }
         val books=data.books.toMutableMap()
         for((h,r) in data.books) {
@@ -1208,7 +1208,7 @@ internal class PrimaryLibrary(
                 val record=record(row.bookId)
                     ?: throw SetupFailure("This book is no longer in the cloud catalog. Refresh the library and select it again.")
                 if(record.damage!=null || diagnostics?.problems?.containsKey(record.scope.bookHash)==true)
-                    throw SetupFailure("Original kept. Review the damaged book in Library details.")
+                    throw SetupFailure("Original kept. Review the damaged book in Library health → Review issues.")
                 if(permanent) {
                     if(remote.readOnly) throw SecurityException()
                     removal=RemovalPrompt(row,remote.prepareRemoval(record,AnnotationIds.device,row.bookId,System.currentTimeMillis()))
