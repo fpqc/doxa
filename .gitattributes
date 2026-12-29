@@ -14,3 +14,5 @@ app/src/main/cpp/**/Makefile text eol=lf
 *.gradle.kts text eol=lf
 gradlew text eol=lf
 scripts/ci_android.sh text eol=lf
+scripts/enroll_ssh_key.sh text eol=lf
+scripts/test_enroll_ssh_key.sh text eol=lf

@@ -10,11 +10,17 @@ These steps use Doxa Libre, a v4 library and OpenSSH. The first phone needs a se
 | Full-access key | Sets up the folder and installs or verifies Cloud Librarian. It can run commands as the SSH account. | Only on a phone you trust to administer the account |
 | Device key | Signs in for everyday reading, uploads and downloads | One new key for each phone, with its own line on the server |
 
-A device key can change library data, including deleting books. Use this guide for your own devices. Keep a separate backup and an independent way to sign in to the server.
+**Why two keys?** Your **owner devices** share your books and reading history. An owner device can delete books and link your other phones. Guest, Friend and Manager are the [three roles for other readers](#add-a-reader).
+
+**Add an administrator** gives one of your owner devices a separate Full-access SSH key for the Linux account. Linking a phone alone never grants that access. The server stores the Full-access public line outside Doxa’s managed section.
+
+Keep a separate backup and an independent way to sign in to the server.
 
 ## First time using SSH? Set up the first phone by hand
 
 This walkthrough assumes SSH already works and you can open a terminal on the Linux computer that will hold your books. Use **Doxa Libre** on the phone. Leave the terminal open until you finish. You can do this on your home network without exposing SSH to the internet.
+
+**No Python needed for manual setup.** Save [enroll_ssh_key.sh](../scripts/enroll_ssh_key.sh) from this repository in the Linux account’s home directory. On GitHub use **Download raw file**. The script uses POSIX `sh` and standard utilities. The separate fingerprint checks use OpenSSH’s `ssh-keygen`. You can check the public files on another trusted computer if necessary.
 
 You’ll add **two public keys** to the same Linux account, one at a time. The first lets Doxa set up Cloud Librarian. The second limits everyday reading to Cloud Librarian commands. Each `.pub` file contains one complete line. The private part stays on the phone.
 
@@ -23,18 +29,17 @@ You’ll add **two public keys** to the same Linux account, one at a time. The f
 Sign in as the account that should hold the books. Run the following commands in its terminal, one line at a time. You do not need `sudo`.
 
 ```sh
-whoami
+id -un
 printf '%s\n' "$HOME"
-hostname -I
 ```
 
-Here is how to fill in the phone if you see `reader`, `/home/reader` and `192.168.1.20`. **Use your own results.**
+Find the computer’s local IP address in its network settings or your router’s device list. The example uses the account `reader`, home `/home/reader` and address `192.168.1.20`. **Use your own results.**
 
 | Doxa field | Example | How to find it |
 | --- | --- | --- |
 | Host | `192.168.1.20` | The computer’s address reachable from the phone. With several addresses, use the one on your home network. For a VM or WSL, use the address and port forwarded to the guest. |
 | Port | `22` | The SSH port. Use the forwarded port if you set one up. |
-| Username | `reader` | Output of `whoami` |
+| Username | `reader` | Output of `id -un` |
 | Absolute folder path | `/home/reader/Books` | Your home directory followed by `/Books`. Enter the full path without `~`. |
 | SSH home directory | `/home/reader` | Output of the second command. You’ll need this later for the device key. |
 
@@ -51,51 +56,38 @@ Run `mkdir -m 700 "$HOME/Books"` once. If that folder already exists, leave it a
 
 The file `~/.ssh/authorized_keys` is the account’s list of allowed public keys. `~` means your home directory. These instructions assume the usual OpenSSH key file on a personal account. If another program manages that file, ask the server administrator to [install the public line](#install-a-public-line) instead.
 
-First check the file you transferred. Run these two lines in the same Linux terminal.
+Check the file you transferred.
 
 ```sh
-key="$HOME/setup.pub"
-ssh-keygen -E sha256 -lf "$key"
+ssh-keygen -E sha256 -lf "$HOME/setup.pub"
 ```
 
-You should see one fingerprint matching **Full-access key** on the phone and a label starting with `doxa-full-`. Stop if you see an error, more than one key or a different fingerprint. A phone key has its **own** fingerprint, different from the computer’s.
+Look for one fingerprint matching **Full-access key** on the phone and a label starting with `doxa-full-`. This fingerprint identifies the phone key. It differs from the server fingerprint in step 2. Stop on any error or mismatch.
 
-Run this block once per checked public file. Keep other key editors closed. The double arrow `>>` adds to the end. A single `>` would erase the existing list. The initial blank line protects an existing entry that has no line break at the end.
+Keep Doxa idle and close any other key editors. Run this as the library account.
 
 ```sh
-(
-    set -eu
-    umask 077
-    [ "$(wc -l < "$key")" -eq 1 ] || { echo "Save a fresh public key file in Doxa."; exit 1; }
-    [ ! -L "$HOME/.ssh" ] && [ ! -L "$HOME/.ssh/authorized_keys" ] || { echo "Ask your server administrator about this link."; exit 1; }
-    mkdir -p "$HOME/.ssh"
-    file="$HOME/.ssh/authorized_keys"
-    touch "$file"
-    chmod 700 "$HOME/.ssh"
-    chmod 600 "$file"
-    if grep -Fqx -f "$key" "$file"; then
-        echo "That key is already listed."
-    else
-        { printf '\n'; cat "$key"; } >> "$file"
-    fi
-    ssh-keygen -E sha256 -lf "$file"
-)
+sh "$HOME/enroll_ssh_key.sh" setup "$HOME/setup.pub"
 ```
 
-Check that the fingerprint appears in the list. If you see “Permission denied”, check `whoami` and the file location before continuing. Do not switch to root to get past the error.
+Check the destination and the entire displayed line against the phone, including the opening `restrict`. The fingerprint only identifies the key. Type `yes` to add it. Any other answer cancels. The script creates the directory and file if missing, preserves existing logins and skips an exact repeat. If it reports a conflict or a permission problem, [check the account and key file](#enable-qr-invitations-on-the-server). Never use `sudo` to get past an error.
 
 ### 4. Install Cloud Librarian and add the reading key
 
 1. Back on the phone keep **Use saved Full-access key** selected. Tap **Trust and connect** or **Connect**. Follow [activation](#activate-cloud-librarian-and-verify-the-first-device). If you want to link more phones by QR later, read [Enable QR invitations](#enable-qr-invitations-on-the-server) before approving.
 2. On the **Set up this device** screen, check the **SSH home directory**. Use `/home/reader` in the example. Tap **Save public key (.pub)** again. Transfer this *second* file to the same home directory and name it `reading.pub`. Keep both SSH entries.
-3. Back in the Linux terminal run the two lines below. Look for the fingerprint shown under **This device** and a label starting with `doxa-device-`.
+3. Check the second fingerprint against **This device**. Look for a `doxa-device-` label. Stop on any error or mismatch.
 
 ```sh
-key="$HOME/reading.pub"
-ssh-keygen -E sha256 -lf "$key"
+ssh-keygen -E sha256 -lf "$HOME/reading.pub"
 ```
 
-4. Repeat **only the parenthesized block** in step 3. Leave the `key` variable pointing at `reading.pub`. Never remove the `command=` part of this line. If there are Doxa markers, the two manual lines belong outside them.
+4. Run the same script in `reading` mode. Check the entire line, especially `command=`, the home directory and the library folder, before typing `yes`. The forced command limits this key to Cloud Librarian.
+
+```sh
+sh "$HOME/enroll_ssh_key.sh" reading "$HOME/reading.pub"
+```
+
 5. Tap **Verify access and connect**. An empty library is expected. Close and reopen Doxa, reconnect and check that the library refreshes before you close the terminal. Use [Another phone](#another-phone) for the next device.
 
 ## First phone
@@ -149,7 +141,7 @@ Install your Full-access public line and the first owner device line manually **
 If you already sign in with an SSH password, you can use it once to install the first Full-access public key. Skip this section if you installed that key manually.
 
 1. Tap **Check server** and check the server fingerprint. Choose **Password**. Type your SSH password in **Setup password** or tap **Fill with Android**. To ask your Android password manager to save a password after sign-in, select **Offer to save with Android after sign-in**. Doxa does not store the password. A different host name, port, account or server key needs a separate entry. This option never saves a private key passphrase.
-2. On a personal Linux shell account using the usual OpenSSH key file and `/usr/bin/python3`, tap **Add a Full-access key…**. Check the login, stop any other key edits and tap **Add and verify**. Confirm with Android. This step may create `~/.ssh` and `authorized_keys` if missing. It preserves existing logins. For SFTP-only servers, a central key manager or a server without Python, use the manual instructions instead.
+2. On a personal Linux shell account using the usual OpenSSH key file and `/usr/bin/python3`, tap **Add a Full-access key…**. Check the login, stop any other key edits and tap **Add and verify**. Confirm with Android. This step may create `~/.ssh` and `authorized_keys` if missing. It preserves existing logins. For a server without Python, [set up the first phone by hand](#first-time-using-ssh-set-up-the-first-phone-by-hand). For a central key manager, ask the administrator to add the public line. For file-only accounts use [personal SFTP](#sftp-only).
 3. Wait for **Full-access key verified**. Doxa opens a separate connection using the key alone and checks command access. If verification fails, leave password access enabled, check the public line and retry with the same key. Select **Use saved Full-access key** and tap **Connect** to continue with activation. You still need to install the separate reading key.
 
 **If the server is reachable from the internet, we strongly recommend disabling SSH password sign-in after testing key access and a separate recovery login.** Doxa never changes `sshd`. Ask the server administrator to review [PasswordAuthentication](https://man.openbsd.org/sshd_config#PasswordAuthentication) and any keyboard-interactive login that also accepts a password. Keep a working terminal open throughout. Check with the administrator before changing a server that uses two-factor authentication.
@@ -174,7 +166,11 @@ The server owner does this once per key. **Save public key (.pub)** writes the e
 | `doxa-device-…` with Cloud Librarian | `restrict,command="…/.local/lib/doxa-remote/gate --root … --profile … --role owner --grant … --fingerprint …"` with the exact home, folder, profile, grant and device fingerprint |
 | `doxa-device-…` with SFTP only | `restrict,command="internal-sftp"` on a server-confined account |
 
-For a typical OpenSSH account using the default file, run these commands **as the library account**. Check the file and directory first. If the server manages keys centrally, use its normal key management tool and leave QR invitations off.
+OpenSSH’s [`restrict`](https://man.openbsd.org/sshd.8#restrict) disables terminal allocation, port, agent and X11 forwarding and `~/.ssh/rc`. A Full-access key can still run arbitrary commands as the account because its line has no forced `command=`. Keep `restrict` on both keys.
+
+For a Doxa export, follow the [script instructions](#3-add-that-public-key-on-linux). Use `setup` for either Full-access label, `reading` for the first owner device or `sftp` for a [confined SFTP account](#sftp-only) with access to a trusted server terminal. Leave Doxa and other key writers idle throughout. The script appends outside the managed section. It cannot coordinate with concurrent writers or verify the section digest.
+
+**Editor alternative.** For a typical OpenSSH account using the default file, run these commands **as the library account**. Check the file and directory first. If the server manages keys centrally, use its normal key management tool and leave QR invitations off.
 
 ```sh
 mkdir -p "$HOME/.ssh"
@@ -217,7 +213,7 @@ Open **Cloud Library → Manage access → Add an administrator** on both phones
 
 **Already have a saved Full-access key?** Choose **Test full access** on that phone. A normal library refresh only checks the reading connection. There is no need to reinstall Cloud Librarian.
 
-**If the code expires or the connection drops**, try **Verify full access** first if you already granted access. Reopen **Add an administrator** on the new phone to display a fresh code for the same key. Retry the same request on the approving phone. An exact match leaves the existing line alone. If the server lacks Python or disallows the second channel, use **Manage access → Full-access key → Copy public key line**, [install that public line manually](#install-a-public-line) and verify on the new phone.
+**If the code expires or the connection drops**, try **Verify full access** first if you already granted access. Reopen **Add an administrator** on the new phone to display a fresh code for the same key. Retry the same request on the approving phone. An exact match leaves the existing line alone. If the server lacks Python or disallows the second channel, use **Manage access → Full-access key → Save public key (.pub)**, [install that public line manually](#install-a-public-line) and verify on the new phone.
 
 **To retire an administrator**, first verify another administrator or recovery login. Remove only the matching Full-access public line from the server and end any existing SSH sessions for that key. Keep the separate owner line for reading. On the retired phone, **Manage access → Forget Full-access key** deletes the local key permanently. Forgetting a key or unlinking a phone in Doxa does not revoke shell access on the server.
 
@@ -249,7 +245,7 @@ Both QR codes carry public data. The request shows the device name and public ke
 
 ## SFTP only
 
-For a personal SFTP account without a helper, check the host fingerprint and sign in through **SSH** on each phone. Choose **Continue with SFTP** when offered. Confirm **I will use one writing device at a time.** In **Manage access** select **Generate device key**, then **Copy public key line**. Have the server owner [install it](#install-a-public-line) and tap **Verify device access**. Repeat for another phone using the exact same library folder. QR invitations need Cloud Librarian.
+For a personal SFTP account without a helper, check the host fingerprint and sign in through **SSH** on each phone. Choose **Continue with SFTP** when offered. Confirm **I will use one writing device at a time.** In **Manage access** select **Generate device key**, then **Save public key (.pub)** or **Copy public key line**. Have the server owner [install it](#install-a-public-line) and tap **Verify device access**. Repeat for another phone using the exact same library folder. QR invitations need Cloud Librarian.
 
 The server must confine file access to the intended library and keep SSH authorization files outside the writable area. The forced SFTP command alone does not enforce folder boundaries. For an upgrade in Libre, finish all transfers, stop all other writers, choose **Disconnect and keep profile** and review **Install Cloud Librarian**. Follow [activation](#activate-cloud-librarian-and-verify-the-first-device) and retire the old SFTP device lines on the server.
 
