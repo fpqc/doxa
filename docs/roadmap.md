@@ -2,7 +2,7 @@
 
 **Confirmed for 1.0 · [Cloud Library v4](specs/doxa-remote-v4.md).** Share a collection without sharing a reading position. An owner can keep using a personal library. A second reader can open the same book and see a different page, different notes and different shelves.
 
-Android now uses schema 4 for personal SFTP and Cloud Librarian owner connections. [Linking a second phone](ssh-access.md#another-phone) grants access to the same owner profile. Separate reader roles still need Android integration and release validation. Keep v3 as a private test baseline.
+Android now uses schema 4 for personal SFTP and Cloud Librarian owner connections. [Linking a second phone](ssh-access.md#another-phone) grants access to the same owner profile. Guest, Friend and Manager enrollment and the [three Owner setup paths](ssh-access.md) still need two-phone release validation. Keep v3 as a private test baseline.
 
 ## Before 1.0
 
@@ -47,7 +47,6 @@ See [roles](specs/doxa-remote-v4.md#roles-and-storage), [personal files](specs/d
 ### Decisions still open
 
 - When someone adds a previously deleted book again, should Doxa offer to restore surviving shelf memberships? Old notes and positions must stay retired.
-- Can a Friend approve a second device for the same profile, or must the library administrator approve every device? What limits apply?
 
 ## 1.1 candidates
 
