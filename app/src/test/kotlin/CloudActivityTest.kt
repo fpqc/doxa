@@ -7,7 +7,7 @@ import org.junit.Assert.*
 import org.junit.Test
 
 @OptIn(ExperimentalCoroutinesApi::class)
-class CloudActivityTest {
+class CloudActivityTest : CloudTextFixture() {
     @Test fun aCompletedBookCanStillBeInspectedWhenItsAnimationHasFinished() = runTest {
         val display = TransferDisplay(this)
         display.rows["book"] = TransferView("book", "Novel", false, TransferStep.ACTIVE)

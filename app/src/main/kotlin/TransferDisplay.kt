@@ -25,7 +25,7 @@ internal data class TransferView(
     val title: String,
     val upload: Boolean,
     val step: TransferStep = TransferStep.QUEUED,
-    val phase: String = if (upload) "Waiting to upload" else "Waiting to download",
+    val phase: String = if (upload) cloudText(R.string.cl_lib_waiting_to_upload) else cloudText(R.string.cl_lib_waiting_to_download),
     val fraction: Float = 0f,
     val bytes: Long = 0,
     val total: Long = 0,
@@ -34,7 +34,7 @@ internal data class TransferView(
 ) {
     fun advance(s: TransferStatus, now: Long): TransferView {
         val f = if (s.total > 0) (s.done.toFloat() / s.total).coerceIn(0f, 1f) else 0f
-        val moving = s.phase == "Uploading" || s.phase == "Downloading"
+        val moving = s.payload
         val target = if (moving) f else fraction
         val start = if (phase != s.phase || s.done < bytes) now else phaseStart
         val speed = if (now - start >= 250 && moving)
@@ -76,7 +76,7 @@ internal class TransferDisplay(private val scope: CoroutineScope) {
         val now = SystemClock.elapsedRealtime()
         active = id
         rows[id] = TransferView(id, title, work == Work.UPLOAD, TransferStep.ACTIVE,
-            "Checking library", phaseStart = now)
+            cloudText(R.string.cl_lib_checking_library), phaseStart = now)
     }
     fun report(s: TransferStatus) {
         val id = active ?: return
@@ -95,7 +95,7 @@ internal class TransferDisplay(private val scope: CoroutineScope) {
     fun complete(id: String) {
         active = null
         val row = rows[id] ?: return
-        val completed = row.copy(step = TransferStep.COMPLETE, phase = "Verified", fraction = 1f)
+        val completed = row.copy(step = TransferStep.COMPLETE, phase = cloudText(R.string.cl_lib_verified), fraction = 1f)
         rows[id] = completed
         recent = listOf(completed) + recent.filterNot { it.id == id }.take(19)
         scope.launch {

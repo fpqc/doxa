@@ -41,7 +41,7 @@ private fun CheckLine(text:String,value:Boolean,change:(Boolean)->Unit) {
 
 
 @Composable
-private fun SftpSizeDialog(atLimit: Boolean, heed: () -> Unit, proceed: () -> Unit) {
+internal fun SftpSizeDialog(atLimit: Boolean, heed: () -> Unit, proceed: () -> Unit) {
     val colors = MaterialTheme.colorScheme
     val orange = if (colors.surface.luminance() < .2f) Color(0xFFEF710C) else Color(0xFFA83E00)
     val border = BorderStroke(1.dp, colors.outlineVariant)
@@ -66,30 +66,30 @@ private fun SftpSizeDialog(atLimit: Boolean, heed: () -> Unit, proceed: () -> Un
                         drawLine(orange, Offset(12 * u, 10 * u), Offset(12 * u, 13 * u), 2 * u, StrokeCap.Round)
                         drawCircle(orange, u, Offset(12 * u, 16.5f * u))
                     }
-                    Text("One Thousand and One Books", style = MaterialTheme.typography.titleLarge,
+                    Text(cloudText(R.string.cl_lib_one_thousand_and_one_books), style = MaterialTheme.typography.titleLarge,
                         fontWeight = FontWeight.Bold)
                 }
                 Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                    Text("Unlike Scheherazade, Doxa-tan has her limits.", Modifier.weight(1f))
+                    Text(cloudText(R.string.cl_lib_unlike_scheherazade_doxa_tan_has_her_limits), Modifier.weight(1f))
                     Image(painterResource(R.drawable.doxa_tan_nights), contentDescription = null, modifier = Modifier.size(120.dp))
                 }
-                Text(if (atLimit) "Your SFTP-only library has reached the recommended maximum of 1,000 books."
-                    else "These uploads would take your SFTP-only library past the recommended maximum of 1,000 books.")
-                Text("Beyond this limit, performance and data consistency are not guaranteed. " +
-                    "Doxa-tan strongly recommends installing the Cloud Librarian helper.")
+                Text(if (atLimit) cloudText(R.string.cl_lib_your_personal_sftp_library_has_reached_the_recommended)
+                    else cloudText(R.string.cl_lib_these_uploads_would_take_your_personal_sftp_library))
+                Text(cloudText(R.string.cl_lib_beyond_this_limit_performance_and_data_consistency_are))
+
                 HorizontalDivider(Modifier.padding(vertical = 4.dp))
                 val padding = PaddingValues(horizontal = 12.dp, vertical = 12.dp)
                 OutlinedButton(heed, Modifier.fillMaxWidth(), shape = RoundedCornerShape(12.dp),
                     border = border, contentPadding = padding) {
-                    Text("Heed the librarian", color = colors.onSurface, style = MaterialTheme.typography.titleMedium,
+                    Text(cloudText(R.string.cl_lib_heed_the_librarian), color = colors.onSurface, style = MaterialTheme.typography.titleMedium,
                         fontWeight = FontWeight.Bold, textAlign = TextAlign.Center)
                 }
                 OutlinedButton(proceed, Modifier.fillMaxWidth(), shape = RoundedCornerShape(12.dp),
                     border = border, contentPadding = padding) {
                     Column(horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.spacedBy(4.dp)) {
-                        Text("Press on like the King of Thieves", color = orange,
+                        Text(cloudText(R.string.cl_lib_press_on_like_the_king_of_thieves), color = orange,
                             style = MaterialTheme.typography.titleMedium, textAlign = TextAlign.Center)
-                        Text("Continue at your own risk", color = colors.onSurfaceVariant,
+                        Text(cloudText(R.string.cl_lib_continue_at_your_own_risk), color = colors.onSurfaceVariant,
                             style = MaterialTheme.typography.bodyMedium, textAlign = TextAlign.Center)
                     }
                 }
@@ -109,57 +109,57 @@ internal fun CloudDialogs(client:PrimaryLibrary) {
     val batch=client.batch
     if(client.canManageLibrary && batch.isNotEmpty()) {
         var save by remember(batch) { mutableStateOf(false) }
-        AlertDialog(onDismissRequest={ client.answer(false,false) },title={ Text("Add to your cloud library?") },
-            text={ Column { Text("Choose where to keep "+batch.size+" book(s).")
-                CheckLine("Remember this answer for this library",save) { save=it } } },
-            dismissButton={ TextButton({ client.answer(false,save) }) { Text("Only on this device") } },
-            confirmButton={ TextButton({ client.answer(true,save) }) { Text("Upload to cloud") } })
+        AlertDialog(onDismissRequest={ client.answer(false,false) },title={ Text(cloudText(R.string.cl_lib_add_to_cloud_library)) },
+            text={ Column { Text(cloudText(R.string.cl_lib_choose_where_to_keep_these_books_selected, batch.size))
+                CheckLine(cloudText(R.string.cl_lib_remember_this_answer_for_this_library),save) { save=it } } },
+            dismissButton={ TextButton({ client.answer(false,save) }) { Text(cloudText(R.string.cl_lib_only_on_this_device)) } },
+            confirmButton={ TextButton({ client.answer(true,save) }) { Text(cloudText(R.string.cl_lib_upload_to_cloud)) } })
         return
     }
     client.extractionPrompt?.takeIf { client.canManageLibrary }?.let { row ->
         val dismiss={ client.extractionPrompt=null }
-        AlertDialog(onDismissRequest=dismiss,title={ Text("Re-extract metadata?") },
-            text={ Text("Doxa can recover metadata from this device’s copy. The original file and record will stay unchanged. Covers stay on this device.") },
-            dismissButton={ TextButton(dismiss) { Text("Cancel") } },
-            confirmButton={ TextButton({ dismiss();client.recoverMetadata(row) }) { Text("Re-extract metadata") } })
+        AlertDialog(onDismissRequest=dismiss,title={ Text(cloudText(R.string.cl_lib_re_extract_metadata)) },
+            text={ Text(cloudText(R.string.cl_lib_doxa_can_recover_metadata_from_this_device_s)) },
+            dismissButton={ TextButton(dismiss) { Text(cloudText(R.string.cl_lib_cancel)) } },
+            confirmButton={ TextButton({ dismiss();client.recoverMetadata(row) }) { Text(cloudText(R.string.cl_lib_re_extract_metadata_16486)) } })
         return
     }
     client.verifyPrompt?.takeIf { client.canManageLibrary }?.let { row ->
         val dismiss={ client.verifyPrompt=null }
-        AlertDialog(onDismissRequest=dismiss,title={ Text("Verify upload?") },
+        AlertDialog(onDismissRequest=dismiss,title={ Text(cloudText(R.string.cl_lib_verify_upload)) },
             text={ Text(if (state?.mode == Mode.SFTP)
-                "SFTP verification reads the entire file over your connection. Data charges may apply."
-                else "Doxa will check this device’s copy against the file held by the Cloud Librarian.") },
-            dismissButton={ TextButton(dismiss) { Text("Cancel") } },
-            confirmButton={ TextButton({ dismiss();client.request(listOf(row),manual=true) }) { Text("Verify") } })
+                cloudText(R.string.cl_lib_sftp_verification_reads_the_entire_file_over_your)
+                else cloudText(R.string.cl_lib_doxa_will_check_this_device_s_copy_against)) },
+            dismissButton={ TextButton(dismiss) { Text(cloudText(R.string.cl_lib_cancel)) } },
+            confirmButton={ TextButton({ dismiss();client.request(listOf(row),manual=true) }) { Text(cloudText(R.string.cl_lib_verify)) } })
         return
     }
     client.removal?.takeIf { client.canManageLibrary }?.let { prompt ->
         var checked by remember(prompt) { mutableStateOf(false) }
         val dismiss={ client.removal=null }
-        AlertDialog(onDismissRequest=dismiss,title={ Text("Permanently delete?") },
+        AlertDialog(onDismissRequest=dismiss,title={ Text(cloudText(R.string.cl_lib_permanently_delete)) },
             text={ Column(Modifier.verticalScroll(rememberScrollState())) {
-                Text(prompt.row.displayName+" on "+client.manager.state?.binding?.host)
+                Text(cloudText(R.string.cl_lib_on, prompt.row.displayName, client.manager.state?.binding?.host))
                 if (state?.mode == Mode.RESTRICTED && state.profileKey != null)
-                    Text("Delete this book for everyone and remove this device’s copy. Saved profile history stays on the server and cannot be used with a new copy of the book.")
-                else Text("Remove "+prompt.plan.files+" cloud files, the device copy and all bookmarks and annotations. A deletion record remains. An older fallback catalog can retain metadata until its slot is reused.")
-                Text("Confirmation "+prompt.plan.digest.take(16))
-                if(client.manager.state?.mode==Mode.SFTP) Text("Use only one writing device. SFTP cannot exclude other writers.")
-                CheckLine("I understand this cannot be undone",checked) { checked=it }
+                    Text(cloudText(R.string.cl_lib_delete_this_book_for_everyone_and_remove_this))
+                else Text(cloudText(R.string.cl_lib_remove_cloud_files_the_device_copy_and_all, prompt.plan.files))
+                Text(cloudText(R.string.cl_lib_confirmation, prompt.plan.digest.take(16)))
+                if(client.manager.state?.mode==Mode.SFTP) Text(cloudText(R.string.cl_lib_use_only_one_writing_device_sftp_cannot_exclude))
+                CheckLine(cloudText(R.string.cl_lib_i_understand_this_cannot_be_undone),checked) { checked=it }
             } },
-            dismissButton={ TextButton(dismiss) { Text("Cancel") } },
-            confirmButton={ TextButton({ client.confirm(prompt) },enabled=checked) { Text("Permanently delete") } })
+            dismissButton={ TextButton(dismiss) { Text(cloudText(R.string.cl_lib_cancel)) } },
+            confirmButton={ TextButton({ client.confirm(prompt) },enabled=checked) { Text(cloudText(R.string.cl_lib_permanently_delete_2eea1)) } })
         return
     }
     if(client.hidePrompt.isNotEmpty()) {
         val rows=client.hidePrompt
         val dismiss={ client.hidePrompt=emptyList() }
-        AlertDialog(onDismissRequest=dismiss,title={ Text("Delete on this device and hide?") },
+        AlertDialog(onDismissRequest=dismiss,title={ Text(cloudText(R.string.cl_lib_remove_download_and_hide)) },
             text={ Text(if (client.canSyncReading)
-                "Remove verified downloads here and hide these books on devices using this profile. The shared books stay in the library."
-                else "Remove verified downloads and hide these books on this device. The shared books stay in the library.") },
-            dismissButton={ TextButton(dismiss) { Text("Cancel") } },
-            confirmButton={ TextButton({ client.hideLocal(rows) }) { Text("Delete on this device and hide") } })
+                cloudText(R.string.cl_lib_remove_verified_downloads_here_and_hide_these_books)
+                else cloudText(R.string.cl_lib_remove_verified_downloads_and_hide_these_books_on)) },
+            dismissButton={ TextButton(dismiss) { Text(cloudText(R.string.cl_lib_cancel)) } },
+            confirmButton={ TextButton({ client.hideLocal(rows) }) { Text(cloudText(R.string.cl_lib_remove_download_and_hide_9cf13)) } })
     }
 }
 
@@ -168,12 +168,12 @@ internal fun ReadingDialogs(client:PrimaryLibrary) {
     val reading=client.reading
     reading.offer?.let { offer ->
         val loc=offer.remote.getValue("locator").jsonObject
-        val page=loc["page"]?.jsonPrimitive?.intOrNull?.let { "page "+(it+1) }
-            ?: loc["chapter"]?.jsonPrimitive?.intOrNull?.let { "chapter "+(it+1) } ?: "the saved position"
+        val page=loc["page"]?.jsonPrimitive?.intOrNull?.let { cloudText(R.string.cl_lib_page, it+1) }
+            ?: loc["chapter"]?.jsonPrimitive?.intOrNull?.let { cloudText(R.string.cl_lib_chapter, it+1) } ?: cloudText(R.string.cl_lib_the_saved_position)
         val dismiss={ reading.respond(offer,false) }
-        AlertDialog(onDismissRequest=dismiss,title={ Text("Continue from $page on your other device?") },
-            dismissButton={ TextButton(dismiss) { Text("Stay here") } },
-            confirmButton={ TextButton({ reading.respond(offer,true) }) { Text("Continue") } })
+        AlertDialog(onDismissRequest=dismiss,title={ Text(cloudText(R.string.cl_lib_continue_from_on_your_other_device, page)) },
+            dismissButton={ TextButton(dismiss) { Text(cloudText(R.string.cl_lib_stay_here)) } },
+            confirmButton={ TextButton({ reading.respond(offer,true) }) { Text(cloudText(R.string.cl_lib_continue)) } })
         return
     }
     reading.reviewing?.let { note ->
@@ -183,7 +183,7 @@ internal fun ReadingDialogs(client:PrimaryLibrary) {
         var edit by remember(version) { mutableStateOf(version.noteText.orEmpty()) }
         val dismiss={ reading.reviewing=null }
         val enabled=client.manager.provider!=null && client.canSyncReading
-        AlertDialog(onDismissRequest=dismiss,title={ Text("Note conflict") },text={
+        AlertDialog(onDismissRequest=dismiss,title={ Text(cloudText(R.string.cl_lib_note_conflict)) },text={
             Column(Modifier.verticalScroll(rememberScrollState())) {
                 @Suppress("DEPRECATION")
                 ScrollableTabRow(selected,edgePadding=0.dp) {
@@ -191,11 +191,11 @@ internal fun ReadingDialogs(client:PrimaryLibrary) {
                         Tab(i==selected,{ selected=i },text={ Text(v.device.take(8)+" · "+date(v.updated)) })
                     }
                 }
-                OutlinedTextField(edit,{ edit=it },readOnly=!enabled,label={ Text("Note") })
-                TextButton({ edit=note.heads.combined() },enabled=enabled) { Text("Combine") }
-                TextButton({ reading.resolve(note,version.noteText) },enabled=enabled) { Text("Keep this one") }
+                OutlinedTextField(edit,{ edit=it },readOnly=!enabled,label={ Text(cloudText(R.string.cl_lib_note)) })
+                TextButton({ edit=note.heads.combined() },enabled=enabled) { Text(cloudText(R.string.cl_lib_combine)) }
+                TextButton({ reading.resolve(note,version.noteText) },enabled=enabled) { Text(cloudText(R.string.cl_lib_keep_this_one)) }
             }
-        },dismissButton={ TextButton(dismiss) { Text("Close") } },
-            confirmButton={ TextButton({ reading.resolve(note,edit) },enabled=enabled) { Text("Save") } })
+        },dismissButton={ TextButton(dismiss) { Text(cloudText(R.string.cl_lib_close)) } },
+            confirmButton={ TextButton({ reading.resolve(note,edit) },enabled=enabled) { Text(cloudText(R.string.cl_lib_save)) } })
     }
 }

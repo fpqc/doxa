@@ -45,13 +45,13 @@ internal class OwnerInvite(private val sftp: LibrarySftp, private val scope: Cor
         if (busy) return
         clear()
         if (!ready()) {
-            message = "Reconnect the owner phone and finish any transfers before inviting another owner."
+            message = cloudText(R.string.cl_enroll_reconnect_inviting)
             return
         }
         try {
             offer = OwnerKeyInvitation.create(requireNotNull(sftp.enrollment.device))
         } catch (_: Exception) {
-            message = "Check the library connection and device clock before creating another invitation."
+            message = cloudText(R.string.cl_enroll_check_clock)
         }
     }
 
@@ -62,7 +62,7 @@ internal class OwnerInvite(private val sftp: LibrarySftp, private val scope: Cor
             reply = OwnerKeyReply.parse(frame, requireNotNull(offer))
             message = null
         } catch (_: Exception) {
-            message = "Scan the key request from the phone that received this invitation. If it expired, create a new invitation."
+            message = cloudText(R.string.cl_enroll_wrong_request)
         } finally { frame.fill(0) }
     }
 
@@ -85,8 +85,8 @@ internal class OwnerInvite(private val sftp: LibrarySftp, private val scope: Cor
                 } catch (e: CancellationException) {
                     throw e
                 } catch (e: Exception) {
-                    message = (e as? SetupFailure)?.reason?.takeUnless { it.matches(Regex("[A-Z_]+")) }
-                        ?: "Couldn’t confirm the Owner key. Try connecting on the new phone first. If needed, retry with that same key."
+                    message = (e as? SetupFailure)?.reason?.takeUnless { it.matches(Regex("[A-Z_]+")) }?.let(::cloudDiagnostic)
+                        ?: cloudText(R.string.cl_enroll_unknown_update)
                 } finally {
                     sftp.authorization.lock()
                     busy = false
@@ -99,13 +99,13 @@ internal class OwnerInvite(private val sftp: LibrarySftp, private val scope: Cor
 @Composable
 internal fun EnrollmentRecipient(myself: Boolean, enabled: Boolean, switch: () -> Unit) {
     Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-        FilterChip(myself, { if (!myself) switch() }, label = { Text("For myself") },
+        FilterChip(myself, { if (!myself) switch() }, label = { Text(safeStringResource(R.string.cl_enroll_invite_device)) },
             modifier = Modifier.weight(1f), enabled = enabled)
-        FilterChip(!myself, { if (myself) switch() }, label = { Text("For someone else") },
+        FilterChip(!myself, { if (myself) switch() }, label = { Text(safeStringResource(R.string.cl_enroll_invite_person)) },
             modifier = Modifier.weight(1f), enabled = enabled)
     }
-    Text(if (myself) "Existing owner ID · Share my reading history and shelves."
-        else "Separate profile · No access to your personal reading history.", style = MaterialTheme.typography.bodySmall)
+    Text(if (myself) safeStringResource(R.string.cl_enroll_own_profile)
+        else safeStringResource(R.string.cl_enroll_separate_profile), style = MaterialTheme.typography.bodySmall)
 }
 
 @Composable
@@ -117,26 +117,26 @@ internal fun ColumnScope.OwnerEnrollmentForm(sftp: LibrarySftp, viewport: Dp, re
     var scanning by remember(offer) { mutableStateOf(false) }
     val enabled = ready && !flow.busy
     if (flow.submitted) {
-        Text("Owner key authorized", style = MaterialTheme.typography.titleMedium)
-        Text("On the new phone, tap Verify access and connect. Doxa will set up its reading key automatically.")
+        Text(safeStringResource(R.string.cl_enroll_authorized), style = MaterialTheme.typography.titleMedium)
+        Text(safeStringResource(R.string.cl_enroll_verify_next))
         return
     }
     EnrollmentRecipient(true, enabled) { flow.clear(); sftp.readers.openOwner() }
-    Text("Choose permissions", style = MaterialTheme.typography.titleSmall)
+    Text(safeStringResource(R.string.cl_enroll_permission), style = MaterialTheme.typography.titleSmall)
     Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-        FilterChip(offer != null, { if (offer == null) flow.start() }, label = { Text("Full access") },
+        FilterChip(offer != null, { if (offer == null) flow.start() }, label = { Text(safeStringResource(R.string.cl_enroll_full_ssh)) },
             modifier = Modifier.weight(1f), enabled = enabled)
-        FilterChip(offer == null, { flow.clear() }, label = { Text("Reduced access") },
+        FilterChip(offer == null, { flow.clear() }, label = { Text(safeStringResource(R.string.cl_enroll_reduced)) },
             modifier = Modifier.weight(1f), enabled = enabled)
     }
     flow.message?.let { Text(it, color = MaterialTheme.colorScheme.error) }
     if (offer == null) {
-        Text("Manage books, including permanent deletion. No SSH access or user administration.")
-        Text("Anyone who scans this code first can read and manage your books as you. Show it only to your own phone.")
-        Button(reduced, Modifier.fillMaxWidth(), enabled = enabled) { Text("Show invitation QR") }
+        Text(safeStringResource(R.string.cl_enroll_reduced_detail))
+        Text(safeStringResource(R.string.cl_enroll_reduced_warning))
+        Button(reduced, Modifier.fillMaxWidth(), enabled = enabled) { Text(safeStringResource(R.string.cl_enroll_show_invite)) }
         return
     }
-    Text("Anyone who can unlock the new phone and use its Owner key controls the entire library and SSH account. Removing the device from Doxa won’t revoke SSH access.",
+    Text(safeStringResource(R.string.cl_enroll_full_risk),
         color = MaterialTheme.colorScheme.error)
     var expired by remember(offer) { mutableStateOf(false) }
     LaunchedEffect(offer) {
@@ -144,8 +144,8 @@ internal fun ColumnScope.OwnerEnrollmentForm(sftp: LibrarySftp, viewport: Dp, re
         expired = true
     }
     if (expired) {
-        Text("Invitation expired. Invite the same phone again with its saved key.")
-        Button(flow::start, enabled = enabled) { Text("New invitation") }
+        Text(safeStringResource(R.string.cl_enroll_expired_again))
+        Button(flow::start, enabled = enabled) { Text(safeStringResource(R.string.cl_enroll_show_invite)) }
     } else if (reply == null) {
         val qr = remember(offer) {
             runCatching {
@@ -154,28 +154,28 @@ internal fun ColumnScope.OwnerEnrollmentForm(sftp: LibrarySftp, viewport: Dp, re
                 requireNotNull(code)
             }.getOrNull()
         }
-        if (qr == null) Text("Couldn’t display this invitation. Check the server address and folder length.")
+        if (qr == null) Text(safeStringResource(R.string.cl_enroll_show_failed))
         else {
             DisposableEffect(qr) { onDispose { qr.close() } }
-            Text("On the new phone, open Cloud Library → Scan invitation. Then scan its request here.")
+            Text(safeStringResource(R.string.cl_enroll_scan_invitation_first))
             with(offer.issuer.binding) {
                 Text("$account@$host:$port$root", style = MaterialTheme.typography.bodySmall)
             }
-            CloudInviteQr(qr, Modifier.align(Alignment.CenterHorizontally).widthIn(max = viewport), "Full access invitation")
-            Button({ scanning = true }, Modifier.fillMaxWidth(), enabled = enabled) { Text("Scan key request") }
+            CloudInviteQr(qr, Modifier.align(Alignment.CenterHorizontally).widthIn(max = viewport), safeStringResource(R.string.cl_enroll_full_invite_desc))
+            Button({ scanning = true }, Modifier.fillMaxWidth(), enabled = enabled) { Text(safeStringResource(R.string.cl_enroll_scan_request)) }
         }
     } else {
         Text(reply.label, style = MaterialTheme.typography.titleMedium)
         with(offer.issuer.binding) { Text("$account@$host:$port$root") }
         KeyHelperConsent()
-        Text("Only authorize a request scanned directly from the new phone. Make sure nobody else is editing this account’s SSH keys.")
+        Text(safeStringResource(R.string.cl_enroll_direct))
         if (flow.busy) LinearProgressIndicator(Modifier.fillMaxWidth())
         Button({ if (activity != null) flow.approve(activity, reply) }, Modifier.fillMaxWidth(),
-            enabled = enabled && activity != null) { Text("Authorize device") }
-        TextButton({ scanning = true }, enabled = enabled) { Text("Scan another request") }
+            enabled = enabled && activity != null) { Text(safeStringResource(R.string.cl_enroll_authorize_ssh)) }
+        TextButton({ scanning = true }, enabled = enabled) { Text(safeStringResource(R.string.cl_enroll_scan_request)) }
     }
     if (scanning && !expired) CloudJoinScanner(
         onScan = { frame -> scanning = false; flow.scan(frame) },
-        onDismiss = { scanning = false }, title = "Scan key request", source = "the request on the new phone",
+        onDismiss = { scanning = false }, title = safeStringResource(R.string.cl_enroll_scan_request), cameraHint = safeStringResource(R.string.cl_enroll_camera_request),
     )
 }

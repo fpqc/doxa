@@ -21,7 +21,7 @@ internal fun AdministratorDialog(links: AdministratorLinks) {
     AdministratorPanel(
         approving = links.approving, request = links.request, submitted = links.submitted,
         verified = links.verified, busy = links.busy,
-        message = if (activity == null) "Reopen Cloud Library to authorize access." else links.message,
+        message = if (activity == null) safeStringResource(R.string.cl_enroll_reopen_auth) else links.message,
         canAuthenticate = activity != null,
         onGenerate = { activity?.let(links::create) },
         onScan = { scanning = true },
@@ -39,8 +39,8 @@ internal fun AdministratorDialog(links: AdministratorLinks) {
             links.scan(frame)
         },
         onDismiss = { scanning = false },
-        title = if (links.approving) "Scan Owner key request" else "Scan Owner invitation",
-        source = if (links.approving) "the Owner key request on the new phone" else "Add an Owner key on the approving phone",
+        title = if (links.approving) safeStringResource(R.string.cl_enroll_scan_request) else safeStringResource(R.string.cl_enroll_scan_invite),
+        cameraHint = if (links.approving) safeStringResource(R.string.cl_enroll_camera_request) else safeStringResource(R.string.cl_enroll_camera_invite),
     )
 }
 
@@ -53,9 +53,10 @@ internal fun AdministratorPanel(
     invitation: OwnerKeyInvitation?, pending: Boolean,
 ) {
     val title = when {
-        approving && submitted -> "Verify on the new phone"
-        !approving && verified -> "Owner key verified"
-        else -> "Add an Owner key"
+        approving && submitted -> safeStringResource(R.string.cl_enroll_verify_new)
+        !approving && verified -> safeStringResource(R.string.cl_enroll_verified)
+        approving -> safeStringResource(R.string.cl_enroll_authorize_ssh)
+        else -> safeStringResource(R.string.cl_enroll_request_ssh)
     }
     val ready = !busy && canAuthenticate
     CloudWindow(title, { if (!busy) onDismiss() }) {
@@ -68,53 +69,53 @@ internal fun AdministratorPanel(
                 message?.let { Text(it, color = MaterialTheme.colorScheme.error) }
                 when {
                     approving && submitted -> {
-                        Text("On the new phone, tap Verify Owner key. Keep this phone’s screen lock and key until the new phone confirms it can sign in.")
+                        Text(safeStringResource(R.string.cl_enroll_verify_other_hint))
                         request?.let { AdministratorDestination(it) }
                     }
                     !approving && verified -> {
-                        Text("This phone signed in with its own Owner key. Everyday reading still uses its device key.")
-                        Text("Keep a secure screen lock on this phone. Removing it invalidates the Owner key.")
+                        Text(safeStringResource(R.string.cl_enroll_verified_hint))
+                        Text(safeStringResource(R.string.cl_enroll_lock_warning))
                     }
                     approving && request == null -> {
-                        Text("On the linked phone, open Keys on this phone → Add an Owner key → Scan Owner invitation. Then scan its reply here.")
+                        Text(safeStringResource(R.string.cl_enroll_request_steps))
                         if (invitation != null) {
                             AdministratorCode(invitation, viewport)
-                            Button(onScan, enabled = ready) { Text("Scan Owner key request") }
+                            Button(onScan, enabled = ready) { Text(safeStringResource(R.string.cl_enroll_scan_request)) }
                         }
-                        if (verified) Text("This phone signed in with its Owner key.")
-                        TextButton(onVerify, enabled = ready) { Text("Test Owner key") }
+                        if (verified) Text(safeStringResource(R.string.cl_enroll_signed_in))
+                        TextButton(onVerify, enabled = ready) { Text(safeStringResource(R.string.cl_enroll_verify_key)) }
                     }
                     approving -> {
                         val candidate = requireNotNull(request)
                         AdministratorDestination(candidate)
-                        Text("Full shell access lets the other phone run commands, read private data and change SSH keys.",
+                        Text(safeStringResource(R.string.cl_enroll_full_warning),
                             color = MaterialTheme.colorScheme.error)
-                        Text("Removing a device from Doxa won’t revoke SSH access. To revoke it, remove its public key on the server and end existing sessions.")
+                        Text(safeStringResource(R.string.cl_enroll_ssh_warning))
                         KeyHelperConsent()
-                        Text("Only proceed if nobody else is editing this account’s SSH keys. Android will ask you to confirm your identity.")
-                        Button({ onApprove(candidate.fingerprint) }, enabled = ready) { Text("Grant full SSH access") }
-                        TextButton(onReset, enabled = !busy) { Text("Scan a different request") }
+                        Text(safeStringResource(R.string.cl_enroll_identity_warning))
+                        Button({ onApprove(candidate.fingerprint) }, enabled = ready) { Text(safeStringResource(R.string.cl_enroll_authorize_ssh)) }
+                        TextButton(onReset, enabled = !busy) { Text(safeStringResource(R.string.cl_enroll_scan_request)) }
                     }
                     request == null -> {
-                        Text("On the phone with full access, open Keys on this phone → Add an Owner key. Scan its invitation directly from that screen.")
-                        Text("This phone will get its own key for full SSH access. The private key stays in Android Keystore. Removing the screen lock invalidates this phone’s key.")
+                        Text(safeStringResource(R.string.cl_enroll_authorize_steps))
+                        Text(safeStringResource(R.string.cl_enroll_hardware_hint))
                         if (invitation == null) {
-                            Button(onScan, enabled = ready) { Text("Scan Owner invitation") }
+                            Button(onScan, enabled = ready) { Text(safeStringResource(R.string.cl_enroll_scan_invite)) }
                         } else {
-                            Button(onGenerate, enabled = ready) { Text("Generate request") }
-                            TextButton(onScan, enabled = ready) { Text("Scan a new invitation") }
+                            Button(onGenerate, enabled = ready) { Text(safeStringResource(R.string.cl_enroll_generate_request)) }
+                            TextButton(onScan, enabled = ready) { Text(safeStringResource(R.string.cl_enroll_scan_invite)) }
                         }
                         if (pending) {
-                            Text("Already approved? Verify the saved key to finish.")
-                            Button(onVerify, enabled = ready) { Text("Verify Owner key") }
+                            Text(safeStringResource(R.string.cl_enroll_approved_hint))
+                            Button(onVerify, enabled = ready) { Text(safeStringResource(R.string.cl_enroll_verify_key)) }
                         }
                     }
                     else -> {
-                        Text("On the phone with an Owner key, open Keys on this phone → Add an Owner key → Scan Owner key request.")
+                        Text(safeStringResource(R.string.cl_enroll_scan_request_steps))
                         AdministratorCode(requireNotNull(invitation), viewport, request)
                         AdministratorDestination(request)
-                        Text("After approval, sign in here to verify the new key. Keep the other phone’s screen lock until verification succeeds.")
-                        Button(onVerify, enabled = ready) { Text("Verify Owner key") }
+                        Text(safeStringResource(R.string.cl_enroll_after_approval))
+                        Button(onVerify, enabled = ready) { Text(safeStringResource(R.string.cl_enroll_verify_key)) }
                     }
                 }
             }
@@ -127,7 +128,7 @@ private fun AdministratorDestination(request: AdministratorRequest) {
     val device = request.device
     with(device.binding) {
         Text("$account@$host:$port", style = MaterialTheme.typography.titleSmall)
-        Text("Library folder\n$root\nLibrary ID\n$libraryId\nLinked device ID\n${device.grantId}",
+        Text(safeStringResource(R.string.cl_enroll_destination, root, libraryId, device.grantId),
             style = MaterialTheme.typography.bodySmall)
     }
 }
@@ -150,7 +151,7 @@ private fun ColumnScope.AdministratorCode(
     }
     var expired by remember(invitation, request) { mutableStateOf(false) }
     if (symbol == null) {
-        Text("Can’t display this code. Reopen Add an Owner key on both phones and check the server address and folder length.")
+        Text(safeStringResource(R.string.cl_enroll_cant_show_code))
         return
     }
     if (!expired) {
@@ -161,11 +162,11 @@ private fun ColumnScope.AdministratorCode(
             expired = true
         }
         CloudInviteQr(symbol, Modifier.align(Alignment.CenterHorizontally).widthIn(max = viewport),
-            if (request == null) "Owner invitation. Scan on the linked phone."
-            else "Owner key request. Scan on the phone with an Owner key.")
-        Text("The two scans expire 10 minutes after the first code was created.",
+            if (request == null) safeStringResource(R.string.cl_enroll_owner_invite_desc)
+            else safeStringResource(R.string.cl_enroll_owner_request_desc))
+        Text(safeStringResource(R.string.cl_enroll_expiry_interval),
             style = MaterialTheme.typography.bodySmall)
     } else {
-        Text("Code expired. Reopen Add an Owner key on both phones to restart. If already approved, verify on the linked phone.")
+        Text(safeStringResource(R.string.cl_enroll_request_expired))
     }
 }

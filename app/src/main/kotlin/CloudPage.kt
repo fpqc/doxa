@@ -8,11 +8,13 @@ import io.github.fpqc.doxa.cloudlibrary.v3.Mode
 internal fun ConnectionState.needsUpgradeLink(hasReadingKey: Boolean) =
     hasReadingKey && mode == Mode.SFTP && !isOwnerFallback
 
-internal enum class CloudPage(val title: String) {
-    ACTIVITY("Activity"), PEOPLE("People"), SERVER("Server"),
-    TRANSFER("Transfer details"), PREFERENCES("Transfer preferences"),
-    HEALTH("Library health"), VERIFY("Verify library"), ISSUES("Library issues"),
-    CONNECTION("Connection"), KEYS("Keys on this phone"), STATUS("Security status"), SHARING("Sharing"),
+internal enum class CloudPage(private val titleId: Int) {
+    ACTIVITY(R.string.cl_lib_activity), PEOPLE(R.string.cl_lib_people), SERVER(R.string.cl_lib_server),
+    TRANSFER(R.string.cl_lib_transfer_details), PREFERENCES(R.string.cl_lib_transfer_preferences),
+    HEALTH(R.string.cl_lib_library_health), VERIFY(R.string.cl_lib_verify_library), ISSUES(R.string.cl_lib_library_issues),
+    CONNECTION(R.string.cl_lib_connection), KEYS(R.string.cl_lib_keys_on_this_phone), STATUS(R.string.cl_lib_security_status), SHARING(R.string.cl_lib_sharing);
+
+    val title: String get() = cloudText(titleId)
 }
 
 // Page visibility follows live access. The operation itself still checks the current grant.

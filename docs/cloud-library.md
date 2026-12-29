@@ -6,9 +6,11 @@ For a folder of existing books, import them or link the folder locally. Add book
 
 ## Connect a library
 
+Owner and reading keys require hardware-backed Android Keystore, including for Guest access. Personal SFTP keys are exempt. Only the Owner key also requires a secure screen lock.
+
 Android uses **v4** for both personal SFTP and Cloud Librarian. Use a new, empty directory or reconnect a compatible v4 library. Gated stores created before user-based permissions need offline recovery. Leave older test stores intact and choose a different folder. Keep an independent backup.
 
-**Cloud Librarian** checks books and maintains your catalog over SSH. Libre bundles the program and offers to install it on Linux. It runs when needed. For a file-only account without Cloud Librarian use [personal SFTP](ssh-access.md#sftp-only). That path requires one writing device at a time and a separate public key line for each device.
+**Cloud Librarian** checks books and maintains your catalog over SSH. Libre bundles the program and offers to install it on Linux. It runs when needed. For a file-only account without Cloud Librarian use [personal SFTP](ssh-access.md#sftp-only). Use one writing device at a time. Separate keys let you revoke access to one phone independently.
 
 1. On the first phone tap the cloud icon and choose **Set up with SSH**. Enter the host, port, SSH username and **Absolute folder path**, for example `/home/reader/Books`. Choose **Check server** and compare the entire fingerprint with a trusted copy.
 2. Follow [How to enroll an owner](ssh-access.md) to set up a hardware-backed Owner key using a keyfile, password or another owner phone. For Cloud Librarian, review the folder and requested installation or activation. Stop other writers before confirming. Check **Enable QR invitations** only if you can [prevent overlapping key updates](ssh-access.md#enable-qr-invitations-on-the-server). Doxa manages a marked section of the existing `~/.ssh/authorized_keys`.

@@ -8,7 +8,7 @@ import kotlinx.coroutines.test.runTest
 import org.junit.Assert.*
 import org.junit.Test
 
-class OwnerKeyRetirementTest {
+class OwnerKeyRetirementTest : CloudTextFixture() {
     private val target = SftpDestination("books.example", 22, "reader", "/books", "SHA256:" + "B".repeat(43))
     private val imported = CloudKey(target.adminBinding(), UUID.randomUUID().toString(), Mode.SHELL, "fixture", "fixture")
     private val generated = imported.copy(generatedHere = true)

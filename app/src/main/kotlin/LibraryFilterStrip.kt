@@ -19,9 +19,11 @@ import io.github.fpqc.doxa.data.RecentFileItem
 import io.github.fpqc.doxa.shared.IN_APP_STORAGE_SOURCE
 import io.github.fpqc.doxa.shared.matchesSourceFolders
 
-internal enum class LibraryGroup(val title: String) {
-    ALL("Filters"), SORT("Sort"), STORAGE("Storage"), FORMAT("Format"), STATUS("Progress"),
-    TAG("Genre / tags"), AUTHOR("Author name"), FOLDER("Folder"), VIEW("View")
+internal enum class LibraryGroup(private val label: String) {
+    ALL("Filters"), SORT("Sort"), STORAGE(""), FORMAT("Format"), STATUS("Progress"),
+    TAG("Genre / tags"), AUTHOR("Author name"), FOLDER("Folder"), VIEW("View");
+
+    val title get() = if (this == STORAGE) cloudText(R.string.settings_hub_section_storage) else label
 }
 
 internal data class CollectionOptions(
@@ -77,7 +79,7 @@ internal fun LibraryFilterStrip(
                 else -> true
             }
             val label = when (group) {
-                LibraryGroup.STORAGE -> if (LocalCloudLibraryDemo.current?.enabled == true) "Storage · Demo" else options.storage?.storageLabel ?: group.title
+                LibraryGroup.STORAGE -> if (LocalCloudLibraryDemo.current?.enabled == true) cloudText(R.string.cl_lib_storage_demo) else options.storage?.storageLabel ?: group.title
                 LibraryGroup.SORT -> stringResource(options.sort.labelRes)
                 LibraryGroup.VIEW -> stringResource(options.layout.labelRes)
                 LibraryGroup.STATUS -> if (selected) stringResource(f.readStatus.toUnifiedLibraryFilter().labelRes) else group.title
@@ -146,7 +148,7 @@ private fun LibraryOptionsSheet(
                 }
                 when (part) {
                     LibraryGroup.STORAGE -> items(listOf(null) + LibraryTransfer.entries) { state ->
-                        Option(Choice(state?.storageLabel ?: "All", draft.storage == state) {
+                        Option(Choice(state?.storageLabel ?: cloudText(R.string.cl_lib_all), draft.storage == state) {
                             draft = draft.copy(storage = state)
                         }, true)
                     }

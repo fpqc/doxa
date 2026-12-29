@@ -42,6 +42,10 @@ The [remote helper runner](tools/doxa-remote/Check-Remote.ps1) selects a monitor
 
 Explain what went wrong or give a concrete recovery step whenever showing an error. Name the affected action. Reserve conflict messages for verified conflicts. Keep secrets, raw exception details and private file paths out of the UI.
 
+## Localization
+
+Use AI for translation and language quality checks. Run the [automated localization checks](CONTRIBUTING.md#localization) and report concrete issues. Do not request human translation review, list it as pending work, or make it a condition of merging or releasing.
+
 ## Reader development
 
 Follow Doxa’s own interaction design and architecture. Keep useful upstream HTML, CSS, layout, pagination and renderer improvements practical to adapt. Review related tests when bringing over a fix. Preserve attribution, licensing and Git ancestry.

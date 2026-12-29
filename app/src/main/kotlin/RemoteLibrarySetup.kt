@@ -35,7 +35,7 @@ internal class RemoteLibrarySetup(context: Context, scope: CoroutineScope, conne
             require((state.accessRevision ?: 0L) > 0 && state.grantId != null && state.grantFingerprint != null)
             if (transfers.any { it.libraryId != state.binding.libraryId || it.profileKey != state.profileKey ||
                     (it.work != Work.DOWNLOAD && (it.work != Work.UPLOAD || state.readerRole != "manager")) })
-                throw SetupFailure("This transfer needs the original library grant. Reconnect with that device key.")
+                throw SetupFailure(cloudText(R.string.cl_setup_transfer_original))
         }
     }
 
@@ -85,7 +85,7 @@ internal class RemoteLibrarySetup(context: Context, scope: CoroutineScope, conne
     private fun requireOwnerSetup() {
         requireReady()
         if (readerRole != null)
-            throw SetupFailure("This library uses a reader key. Reconnect as a reader or forget this library before setting up owner access.")
+            throw SetupFailure(cloudText(R.string.cl_setup_reading_exists))
     }
     private fun save(key: String, value: String?) {
         requireReady()
@@ -108,9 +108,7 @@ internal class RemoteLibrarySetup(context: Context, scope: CoroutineScope, conne
             null
         }
         restoreError = if (saved == null)
-            "Cloud Library paused. Doxa couldn’t read the saved connection or transfer queue. " +
-                "Your local books are available and the saved data is unchanged. " +
-                "Update Doxa and restart. If this continues, report the issue without clearing app data."
+            cloudText(R.string.cl_setup_restore_failed)
         else null
         state = saved?.state
         usedKey = saved?.usedKey ?: false
@@ -174,10 +172,10 @@ internal class RemoteLibrarySetup(context: Context, scope: CoroutineScope, conne
                         changing && (!reader.matches(requireNotNull(old)) ||
                             reader.accessRevision <= (old.accessRevision ?: Long.MAX_VALUE)) ||
                         changing != (readerQueue != null))
-                        throw SetupFailure("The connected reader grant does not match the saved approval. Check the library and device in My profile.")
+                        throw SetupFailure(cloudText(R.string.cl_setup_approval_mismatch))
                     val pending = queue.snapshot()
                     if (old == null && pending.isNotEmpty())
-                        throw SetupFailure("Finish pending transfers before connecting as a reader.")
+                        throw SetupFailure(cloudText(R.string.cl_setup_transfer_reader))
                     // Keep the old grant ledger, including uncertain operations, separate from all
                     // fresh requests. A later promotion never re-authorizes a fenced publication.
                     val edit = prefs.edit()
@@ -194,7 +192,7 @@ internal class RemoteLibrarySetup(context: Context, scope: CoroutineScope, conne
                     require(updated.readerRole == null)
                     if (old != null && old != updated) {
                         if (!old.canSwitchOwnerTransport(updated, handoff) || queue.snapshot().isNotEmpty())
-                            throw SetupFailure("A different device or profile owns this library. Finish pending transfers and forget the old connection before linking again.")
+                            throw SetupFailure(cloudText(R.string.cl_setup_different_profile))
                         requireNotNull(upgrade).invoke(updated)
                     }
                     save("binding", Json.encodeToString(updated))
@@ -216,9 +214,9 @@ internal class RemoteLibrarySetup(context: Context, scope: CoroutineScope, conne
         requireReady()
         val prior = state
         if (prior != null && !login.device.matches(prior))
-            throw SetupFailure("This reader key belongs to a different library or grant. Finish pending work and forget the saved connection first.")
+            throw SetupFailure(cloudText(R.string.cl_setup_different_reading))
         if (prior == null && queue.snapshot().isNotEmpty())
-            throw SetupFailure("Finish pending transfers before connecting as a reader.")
+            throw SetupFailure(cloudText(R.string.cl_setup_transfer_reader))
         cancelProposal()
         val fresh = if (prior != null && login.device.accessRevision != prior.accessRevision)
             transferQueue(emptyList()) else null
@@ -231,7 +229,7 @@ internal class RemoteLibrarySetup(context: Context, scope: CoroutineScope, conne
         state?.let { prior ->
             if (prior.binding != device.binding || prior.profileId != device.profileId ||
                 (prior.mode == Mode.RESTRICTED && prior.rootId != device.rootId))
-                throw SetupFailure("Check the saved library and owner identity before reconnecting.")
+                throw SetupFailure(cloudText(R.string.cl_setup_check_identity))
         }
         attach(owner.openProvider(queue), upgrade = upgrade)
     }
@@ -250,17 +248,17 @@ internal class RemoteLibrarySetup(context: Context, scope: CoroutineScope, conne
         check(expected === proposal && expected.artifact != null)
         if (recoveryLabel != null) {
             if (!expected.gated || expected.createsLibrary || expected.action != Approval.EXECUTE)
-                throw SetupFailure("Recovery needs an existing active Cloud Librarian. Check the server and library folder.")
+                throw SetupFailure(cloudText(R.string.cl_setup_recovery_requires))
             if (state != null)
-                throw SetupFailure("A previous connection is saved. Finish outstanding transfers and forget that connection before enrolling a replacement.")
+                throw SetupFailure(cloudText(R.string.cl_setup_previous_connection))
         } else if (link.recoveryLabel != null) {
-            throw SetupFailure("Resume the saved recovery in SSH setup before changing the connection.")
+            throw SetupFailure(cloudText(R.string.cl_setup_resume_recovery))
         }
         val existing = link.device
         if (existing != null && (existing.binding != expected.binding || existing.profileId != expected.profileId))
-            throw SetupFailure("This phone already has a device key for another library. Check Keys on this phone before changing servers.")
+            throw SetupFailure(cloudText(R.string.cl_setup_different_key))
         if (link.claimLabel != null || link.invitationId != null || link.offer != null)
-            throw SetupFailure("Finish or cancel the invitation in People before setting up access.")
+            throw SetupFailure(cloudText(R.string.cl_setup_finish_invitation))
         authorize()
         checkNotNull(session).administer(expected, approved = true).use { admin ->
             authorize()
@@ -269,7 +267,7 @@ internal class RemoteLibrarySetup(context: Context, scope: CoroutineScope, conne
             require(status.binding == expected.binding && status.profileId == expected.profileId &&
                 status.gated == expected.gated && status.revision % 2L == 0L)
             if (state?.rootId?.let { it != status.rootId } == true)
-                throw SetupFailure("The library folder identity changed. Check the original server before reconnecting.")
+                throw SetupFailure(cloudText(R.string.cl_setup_folder_changed))
             save("ownerHome", expected.home)
             ownerHome = expected.home
             if (recoveryLabel != null) {
@@ -277,11 +275,11 @@ internal class RemoteLibrarySetup(context: Context, scope: CoroutineScope, conne
                 return@withContext null
             }
             if (existing == null && status.gated)
-                throw SetupFailure("Choose Scan invitation or recover this owner profile with your saved Owner key.")
+                throw SetupFailure(cloudText(R.string.cl_setup_recover_owner))
             if (existing == null) link.prepare(status.binding, status.profileId, status.rootId, approved = true)
-            val device = link.device ?: throw SetupFailure(link.message ?: "Could not create the device key. Check Android Keystore.")
+            val device = link.device ?: throw SetupFailure(link.message ?: cloudText(R.string.cl_setup_create_reading))
             if (device.rootId != status.rootId)
-                throw SetupFailure("This key belongs to a different library folder. Check the server before resuming setup.")
+                throw SetupFailure(cloudText(R.string.cl_setup_other_folder))
             authorize()
             if (!link.verified) pair(device)
             val active = admin.activate(status, device, approved = true, exclusive = true)
@@ -292,8 +290,8 @@ internal class RemoteLibrarySetup(context: Context, scope: CoroutineScope, conne
                     throw e
                 } catch (e: Exception) {
                     // A lost reply can mean the write succeeded. Attempt restricted verification first.
-                    return@withContext (e as? SetupFailure)?.reason
-                        ?: "Could not confirm the device key. Check ~/.ssh/authorized_keys before retrying."
+                    return@withContext (e as? SetupFailure)?.reason?.let(::cloudDiagnostic)
+                        ?: cloudText(R.string.cl_setup_confirm_reading)
                 }
             }
             if (enableLinks) {
@@ -303,7 +301,7 @@ internal class RemoteLibrarySetup(context: Context, scope: CoroutineScope, conne
                 } catch (e: CancellationException) {
                     throw e
                 } catch (_: Exception) {
-                    return@withContext "QR invitations were not confirmed. Check ~/.ssh/authorized_keys for duplicate keys or damaged Doxa markers, then retry Enable QR invitations in SSH setup."
+                    return@withContext cloudText(R.string.cl_setup_invitations_failed)
                 }
             }
             null
@@ -322,7 +320,7 @@ internal class RemoteLibrarySetup(context: Context, scope: CoroutineScope, conne
         val prior = requireNotNull(state)
         require(prior.matchesHandoffOwner(review.device) && provider == null)
         if (queue.snapshot().any { it.profileKey != review.profileKey || it.libraryId != prior.binding.libraryId })
-            throw SetupFailure("Finish the transfers on the previous connection before changing writers.")
+            throw SetupFailure(cloudText(R.string.cl_setup_changes_pending))
         val next = session.openHandoff(review, prior, recovery, fullAccessApproved = true, exclusive = true)
         attach(next, upgrade = upgrade, handoff = review)
     }
@@ -370,50 +368,50 @@ internal fun RemoteApproval(sftp: LibrarySftp, request: OwnerPlan) {
     var acknowledged by remember(request) { mutableStateOf(false) }
     var links by remember(request) { mutableStateOf(false) }
     val label = when (request.action) {
-        Approval.INSTALL -> "Install Cloud Librarian"
-        Approval.EXECUTE -> "Manage Cloud Librarian"
-        else -> "Continue with SFTP"
+        Approval.INSTALL -> safeStringResource(R.string.cl_setup_install)
+        Approval.EXECUTE -> safeStringResource(R.string.cl_setup_manage)
+        else -> safeStringResource(R.string.cl_setup_continue_sftp)
     }
     val cancel = { if (!sftp.busy) sftp.cancelRequest() }
     AlertDialog(onDismissRequest = cancel, title = { Text(label) }, text = {
         Column(Modifier.verticalScroll(rememberScrollState())) {
             with(request.binding) {
                 Text("$account@$host:$port$root")
-                Text("Library $libraryId")
+                Text(safeStringResource(R.string.cl_setup_library_id, libraryId))
             }
-            if (request.createsLibrary) Text("Create a new Doxa library in this empty directory.")
+            if (request.createsLibrary) Text(safeStringResource(R.string.cl_setup_create_library))
             request.artifact?.let {
                 if (request.action == Approval.INSTALL) {
-                    Text("Install the verified helper in ${request.home}/.local/lib/doxa-remote/gate.")
+                    Text(safeStringResource(R.string.cl_setup_install_path, "${request.home}/.local/lib/doxa-remote/gate"))
                     Text(it.architecture.target)
                     Text("SHA-256 " + it.digest, style = MaterialTheme.typography.bodySmall)
                 }
-                if (!request.gated) Text("Activate restricted access. This ends direct SFTP access.")
+                if (!request.gated) Text(safeStringResource(R.string.cl_setup_restricted))
                 if (!sftp.enrollment.verified)
-                    Text("Doxa will set up a separate reading key for this phone and add its restricted line to ~/.ssh/authorized_keys outside the managed section. Stop other key editors before continuing.")
-                Text("Full access can change unrelated files on this account. We recommend a separate account in an isolated container or VM.", style = MaterialTheme.typography.bodySmall)
+                    Text(safeStringResource(R.string.cl_setup_separate_reading))
+                Text(safeStringResource(R.string.cl_setup_full_files), style = MaterialTheme.typography.bodySmall)
                 Row {
                     Checkbox(acknowledged, { acknowledged = it }, enabled = !sftp.busy)
-                    Text("I control this account and have stopped other writers.")
+                    Text(safeStringResource(R.string.cl_setup_stopped_others))
                 }
                 Row {
                     Checkbox(links, { links = it }, enabled = !sftp.busy)
-                    Text("Enable QR invitations. Allow Doxa to manage a marked section of ~/.ssh/authorized_keys. Keep other tools from editing this file during Doxa key updates.")
+                    Text(safeStringResource(R.string.cl_setup_enable_qr))
                 }
             }
-            request.fallbackReason?.let { Text(it) }
+            request.fallbackReason?.let { Text(cloudDiagnostic(it)) }
             if (request.mayDeclineInstall)
-                TextButton({ sftp.declineInstall(request) }, enabled = !sftp.busy) { Text("Continue with SFTP") }
+                TextButton({ sftp.declineInstall(request) }, enabled = !sftp.busy) { Text(safeStringResource(R.string.cl_setup_continue_sftp)) }
             if (request.warning) {
-                Text(SINGLE_WRITER_WARNING)
+                Text(safeStringResource(R.string.cl_setup_one_writer))
                 Row {
                     Checkbox(acknowledged, { acknowledged = it }, enabled = !sftp.busy)
-                    Text("I will use one writing device at a time.")
+                    Text(safeStringResource(R.string.cl_setup_only_device))
                 }
             }
         }
     }, confirmButton = {
         TextButton({ sftp.approveRemote(request, acknowledged, links) },
             enabled = !sftp.busy && (acknowledged || (!request.warning && request.artifact == null))) { Text(label) }
-    }, dismissButton = { TextButton(cancel, enabled = !sftp.busy) { Text("Cancel") } })
+    }, dismissButton = { TextButton(cancel, enabled = !sftp.busy) { Text(safeStringResource(R.string.cl_setup_cancel)) } })
 }

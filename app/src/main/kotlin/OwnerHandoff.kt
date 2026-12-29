@@ -71,7 +71,7 @@ internal class OwnerHandoff(private val sftp: LibrarySftp, private val scope: Co
     }
 
     fun perform(activity: Activity, step: WriterStep, exclusive: Boolean) {
-        val owner = device ?: return authenticationError("Reconnect the paired Owner key before switching writers.")
+        val owner = device ?: return authenticationError(cloudText(R.string.cl_setup_reconnect_owner))
         if (!showing || busy || sftp.connected || sftp.client.working || sftp.busy) return
         val before = review
         if (step != WriterStep.REVIEW && (before == null || !exclusive)) return
@@ -127,13 +127,13 @@ internal class OwnerHandoff(private val sftp: LibrarySftp, private val scope: Co
                 } catch (e: CancellationException) {
                     throw e
                 } catch (_: UntrustedServer) {
-                    message = "The SSH host key changed. Verify the server fingerprint before trying again."
+                    message = cloudText(R.string.cl_setup_changed_server)
                 } catch (e: Exception) {
                     val reason = (e as? SetupFailure)?.reason
                     message = when (reason) {
-                        "BUSY", "STALE", "CONFLICT" -> "The library is busy or changed. Close other writers, finish outstanding work and review again."
-                        else -> reason?.takeUnless { it.matches(Regex("[A-Z_]+")) }
-                            ?: "Couldn’t confirm this handoff. Check the SSH connection, owner identity and unfinished transfers, then review again."
+                        "BUSY", "STALE", "CONFLICT" -> cloudText(R.string.cl_setup_library_busy)
+                        else -> reason?.takeUnless { it.matches(Regex("[A-Z_]+")) }?.let(::cloudDiagnostic)
+                            ?: cloudText(R.string.cl_setup_handoff_failed)
                     }
                 } finally {
                     busy = false
@@ -143,9 +143,9 @@ internal class OwnerHandoff(private val sftp: LibrarySftp, private val scope: Co
                     WriterStep.REVIEW -> Unit
                     WriterStep.OPEN -> { close(); sftp.handoffConnected() }
                     WriterStep.REACTIVATE -> { close(); sftp.useOwner() }
-                    WriterStep.WITHDRAW -> message = "Sharing is paused. Review again to remove Cloud Librarian or resume sharing."
-                    WriterStep.UNINSTALL -> message = "Cloud Librarian removed. Review again to start a personal SFTP session."
-                    WriterStep.REINSTALL -> message = "Cloud Librarian installed. Review users and devices before resuming sharing."
+                    WriterStep.WITHDRAW -> message = cloudText(R.string.cl_setup_paused_hint)
+                    WriterStep.UNINSTALL -> message = cloudText(R.string.cl_setup_removed_hint)
+                    WriterStep.REINSTALL -> message = cloudText(R.string.cl_setup_installed_hint)
                 }
             }
         }

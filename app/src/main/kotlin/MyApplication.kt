@@ -75,6 +75,7 @@ class MyApplication : Application(), SingletonImageLoader.Factory, Configuration
 
     override fun onCreate() {
         super.onCreate()
+        CloudStrings.install(this)
         kotlinx.coroutines.CoroutineScope(kotlinx.coroutines.Dispatchers.IO).launch {
             try {
                 io.github.fpqc.doxa.opds.OpdsRepository(this@MyApplication).catalogStore.migrateIfPresent()

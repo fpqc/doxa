@@ -23,9 +23,9 @@ internal fun LibraryProgress(client: PrimaryLibrary) {
                 modifier = Modifier.fillMaxWidth(),
             )
         } else LinearProgressIndicator(Modifier.fillMaxWidth())
-        CloudRow("Cancel", icon = Icons.Default.Close) { client.cancel() }
+        CloudRow(cloudText(R.string.cl_lib_cancel), icon = Icons.Default.Close) { client.cancel() }
     } else if (client.manager.provider != null) {
-        CloudRow("Refresh library", icon = Icons.Default.Refresh) { client.refresh() }
+        CloudRow(cloudText(R.string.cl_lib_refresh_library), icon = Icons.Default.Refresh) { client.refresh() }
     }
 }
 
@@ -39,74 +39,74 @@ internal fun CloudHealthContent(client: PrimaryLibrary, page: CloudPage, go: (Cl
     when (page) {
         CloudPage.HEALTH -> {
             if (client.ui.transfers.active == null) LibraryProgress(client)
-            if (review?.incomplete == true) CloudHint("Rebuild incomplete. The previous catalog was kept. Review the issues before continuing.")
-            CloudRow("Rebuild catalog", "Read the library records again", Icons.Default.Refresh, enabled = ready) {
+            if (review?.incomplete == true) CloudHint(cloudText(R.string.cl_lib_rebuild_incomplete_the_previous_catalog_was_kept_review))
+            CloudRow(cloudText(R.string.cl_lib_rebuild_catalog), cloudText(R.string.cl_lib_read_the_library_records_again), Icons.Default.Refresh, enabled = ready) {
                 client.refresh(true)
             }
-            CloudRow("Verify library", "Read and check every book", Icons.Default.Check, enabled = ready) {
+            CloudRow(cloudText(R.string.cl_lib_verify_library), cloudText(R.string.cl_lib_read_and_check_every_book), Icons.Default.Check, enabled = ready) {
                 go(CloudPage.VERIFY)
             }
             val summary = when (issues.size) {
-                0 -> "No recorded issues"
-                1 -> "1 recorded issue"
-                else -> "${issues.size} recorded issues"
+                0 -> cloudText(R.string.cl_lib_no_recorded_issues)
+                1 -> cloudText(R.string.cl_lib_1_recorded_issue)
+                else -> cloudText(R.string.cl_lib_recorded_issues, issues.size)
             }
-            CloudRow("Review issues", summary, Icons.Default.Info) { go(CloudPage.ISSUES) }
+            CloudRow(cloudText(R.string.cl_lib_library_issues), summary, Icons.Default.Info) { go(CloudPage.ISSUES) }
         }
         CloudPage.VERIFY -> {
             if (data != null) {
                 val bytes = remember(data) { data.books.values.sumOf { it.length } }
                 val count = data.books.size
-                CloudRow(if (count == 1) "1 book" else "$count books",
-                    Formatter.formatFileSize(LocalContext.current, bytes) + " in the last catalog", Icons.Default.Cloud)
+                CloudRow(if (count == 1) cloudText(R.string.cl_lib_1_book) else cloudText(R.string.cl_lib_books, count),
+                    cloudText(R.string.cl_lib_in_the_last_catalog, Formatter.formatFileSize(LocalContext.current, bytes)), Icons.Default.Cloud)
             }
-            CloudHint("Check every file against its record. No files will change. Large libraries can take a long time.")
+            CloudHint(cloudText(R.string.cl_lib_check_every_file_against_its_record_no_files))
             if (client.manager.state?.mode == Mode.SFTP)
-                CloudHint("Personal SFTP reads all bytes over your connection. Data charges may apply.")
+                CloudHint(cloudText(R.string.cl_lib_personal_sftp_reads_all_bytes_over_your_connection))
             Button({
                 client.audit()
                 go(CloudPage.HEALTH)
-            }, Modifier.fillMaxWidth(), enabled = ready) { Text("Start verification") }
+            }, Modifier.fillMaxWidth(), enabled = ready) { Text(cloudText(R.string.cl_lib_start_verification)) }
         }
         CloudPage.ISSUES -> {
             if (client.ui.transfers.active == null) LibraryProgress(client)
-            if (issues.isEmpty()) CloudHint("No recorded issues. Verify the library to check every file.")
-            else CloudHint("Keep the original until recovery is confirmed. Doxa does not delete leftover files automatically.")
+            if (issues.isEmpty()) CloudHint(cloudText(R.string.cl_lib_no_recorded_issues_verify_the_library_to_check))
+            else CloudHint(cloudText(R.string.cl_lib_keep_the_original_until_recovery_is_confirmed_doxa))
             var limit by remember(issues) { mutableIntStateOf(30) }
             for ((key, problem) in issues.entries.take(limit)) {
                 val damaged = review?.recoverable?.get(key)
-                CloudRow(problem, key.take(12), Icons.Default.Info)
+                CloudRow(cloudDiagnostic(problem), key.take(12), Icons.Default.Info)
                 when {
                     damaged != null && client.manager.provider?.profileReader != null ->
-                        CloudHint("Keep the original. Review the damaged generation on the server before replacing it.")
+                        CloudHint(cloudText(R.string.cl_lib_keep_the_original_review_the_damaged_generation_on))
                     damaged != null && client.manager.provider?.readOnly == false ->
-                        CloudRow("Recover as a new book", "Check for a matching local copy", Icons.Default.Refresh,
+                        CloudRow(cloudText(R.string.cl_lib_recover_as_a_new_book), cloudText(R.string.cl_lib_check_for_a_matching_local_copy), Icons.Default.Refresh,
                             enabled = ready) { client.reviewRecovery(damaged) }
                     review != null && key !in review.books && !key.startsWith("leftover-") ->
-                        CloudHint("Recovery blocked. The library could not verify this generation and its history.")
+                        CloudHint(cloudText(R.string.cl_lib_recovery_blocked_the_library_could_not_verify_this))
                 }
             }
             if (issues.size > limit)
-                CloudRow("Show more issues", "${issues.size - limit} remaining", Icons.Default.ExpandMore) { limit += 30 }
+                CloudRow(cloudText(R.string.cl_lib_show_more_issues), cloudText(R.string.cl_lib_remaining, issues.size - limit), Icons.Default.ExpandMore) { limit += 30 }
         }
         else -> return
     }
     if (client.checkDamage) {
         AlertDialog(onDismissRequest = { client.checkDamage = false },
-            title = { Text("Check damaged books?") },
-            text = { Text("Doxa will read affected books and covers over SFTP to verify library membership. Data charges may apply. Cancel to keep the previous catalog.") },
-            confirmButton = { TextButton({ client.checkDamage = false; client.refresh(true, true) }, enabled = ready) { Text("Check books") } },
-            dismissButton = { TextButton({ client.checkDamage = false }) { Text("Cancel") } })
+            title = { Text(cloudText(R.string.cl_lib_check_damaged_books)) },
+            text = { Text(cloudText(R.string.cl_lib_doxa_will_read_affected_books_and_covers_over)) },
+            confirmButton = { TextButton({ client.checkDamage = false; client.refresh(true, true) }, enabled = ready) { Text(cloudText(R.string.cl_lib_check_books)) } },
+            dismissButton = { TextButton({ client.checkDamage = false }) { Text(cloudText(R.string.cl_lib_cancel)) } })
     } else client.recovery?.let { (plan, row) ->
-        AlertDialog(onDismissRequest = { client.recovery = null }, title = { Text("Recover as a new book?") },
+        AlertDialog(onDismissRequest = { client.recovery = null }, title = { Text(cloudText(R.string.cl_lib_recover_as_a_new_book_7252c)) },
             text = {
                 Text(row.displayName + " · " + plan.damaged.key.bookHash.take(12) +
-                    "\nDoxa will upload a verified copy with empty history. Positions, annotations and pending changes stay with the old generation. Its files remain under Leftover files.",
+                    cloudText(R.string.cl_lib_doxa_will_upload_a_verified_copy_with_empty),
                     Modifier.verticalScroll(rememberScrollState()))
             },
             confirmButton = {
-                TextButton({ client.startFresh(); go(CloudPage.HEALTH) }, enabled = ready) { Text("Recover as a new book") }
+                TextButton({ client.startFresh(); go(CloudPage.HEALTH) }, enabled = ready) { Text(cloudText(R.string.cl_lib_recover_as_a_new_book)) }
             },
-            dismissButton = { TextButton({ client.recovery = null }) { Text("Cancel") } })
+            dismissButton = { TextButton({ client.recovery = null }) { Text(cloudText(R.string.cl_lib_cancel)) } })
     }
 }

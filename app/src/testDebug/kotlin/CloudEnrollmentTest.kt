@@ -25,7 +25,7 @@ import kotlinx.serialization.json.Json
 import org.junit.Assert.*
 import org.junit.Test
 
-class CloudEnrollmentTest {
+class CloudEnrollmentTest : CloudTextFixture() {
     private fun id() = UUID.randomUUID().toString()
     private val binding = Binding("example.org", 22, "reader", "SHA256:" + "A".repeat(43), "/books", id())
     private val profile = id()
@@ -83,7 +83,7 @@ class CloudEnrollmentTest {
             admin.recoverPhone(state, CloudEnrollment(keys), "New phone", true, false, {}) { pairs.add(it) }
         }.exceptionOrNull()
         assertTrue(failure is SetupFailure)
-        assertTrue((failure as SetupFailure).reason.contains("Retry SSH setup"))
+        assertTrue((failure as SetupFailure).reason.contains("Set up with SSH"))
         val pending = requireNotNull(keys.record)
         assertEquals("New phone", pending.recoveryLabel)
         assertFalse(pending.verified)
@@ -420,7 +420,7 @@ class CloudEnrollmentTest {
         flow.redeem(true, "Phone")
         assertNull(flow.offer)
         assertNull(flow.device)
-        assertTrue(requireNotNull(flow.message).contains("SSH server key"))
+        assertTrue(requireNotNull(flow.message).contains("server fingerprint", ignoreCase = true))
         assertEquals(0, keys.creations)
         verify(exactly = 1) { ticket.close() }
     }

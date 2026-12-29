@@ -99,7 +99,7 @@ internal suspend fun PrimaryLibrary.acquire(source:AdditionalSource,book:OpdsEnt
         withContext(NonCancellable) {
             keep=id in store.insertDownloads(listOf(row))
             if(keep && hash !in index?.books.orEmpty()) added(listOf(id),true)
-            else ui.message=if(hash in index?.books.orEmpty()) "Already in your cloud library." else "Already on this device."
+            else ui.message=if(hash in index?.books.orEmpty()) cloudText(R.string.cl_lib_already_in_cloud_library) else "Already on this device."
         }
     } finally { if(!keep) file.delete() }
 }

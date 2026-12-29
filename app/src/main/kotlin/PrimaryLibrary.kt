@@ -72,26 +72,26 @@ internal fun JsonObject.editable()=BookMetadataEdit(
 )
 
 internal data class RemovalPrompt(val row:RecentFileItem,val plan:Removal)
-internal data class TransferStatus(val title:String,val phase:String,val done:Long=0,val total:Long=0)
+internal data class TransferStatus(val title:String,val phase:String,val done:Long=0,val total:Long=0, val payload: Boolean = false)
 
 internal fun libraryFailure(operation: String, error: Exception): String = when (error) {
-    is CloudConnectionLost -> if (operation == "Remove download")
-        "SSH disconnected before the cloud copy could be verified. Download kept. Reconnect and try Remove download again."
-        else "SSH disconnected during $operation. Check the network and reconnect in Cloud Library."
+    is CloudConnectionLost -> if (operation == cloudText(R.string.cl_lib_remove_download))
+        cloudText(R.string.cl_lib_ssh_disconnected_before_the_cloud_copy_could_be)
+        else cloudText(R.string.cl_lib_ssh_disconnected_during_check_the_network_and_reconnect, operation)
     is SetupFailure -> when (error.reason) {
-        "Library conflict" -> "Conflicting versions of this book were found. Open Cloud Library and choose Verify library."
-        "BUSY" -> "Another device is writing to this library. Wait for it to finish and refresh."
-        "READ_ONLY", "ACCESS_DENIED" -> "The server denied this operation. Check write permission for your SSH account."
-        "Remote command did not complete" -> "The helper didn’t finish. Reconnect and refresh before retrying."
+        "Library conflict" -> cloudText(R.string.cl_lib_conflicting_versions_of_this_book_were_found_open)
+        "BUSY" -> cloudText(R.string.cl_lib_another_device_is_writing_to_this_library_wait)
+        "READ_ONLY", "ACCESS_DENIED" -> cloudText(R.string.cl_lib_the_server_denied_this_operation_check_write_permission)
+        "Remote command did not complete" -> cloudText(R.string.cl_lib_the_helper_didn_t_finish_reconnect_and_refresh)
         else -> if (error.reason.matches(Regex("[A-Z_]{1,32}")))
-            "$operation failed on the server (${error.reason}). Reconnect and verify the library before retrying."
-            else error.reason
+            cloudText(R.string.cl_lib_failed_on_the_server_reconnect_and_verify_the, operation, cloudDiagnostic(error.reason))
+            else cloudDiagnostic(error.reason)
     }
-    is IntegrityFailure -> "${error.reason}. Open Cloud Library and choose Verify library before removing any copy."
-    is SecurityException -> "Access denied during $operation. Check file access and your SSH account permissions."
-    is FileNotFoundException -> "File unavailable during $operation. Check that the file still exists and Doxa can open it."
-    is IOException -> "$operation stopped while reading or writing data. Check the connection and available storage."
-    else -> "$operation couldn’t finish. Pull down to refresh. If it fails again, reconnect in Cloud Library."
+    is IntegrityFailure -> cloudText(R.string.cl_lib_open_cloud_library_and_choose_verify_library_before, cloudDiagnostic(error.reason))
+    is SecurityException -> cloudText(R.string.cl_lib_access_denied_during_check_file_access_and_your, operation)
+    is FileNotFoundException -> cloudText(R.string.cl_lib_file_unavailable_during_check_that_the_file_still, operation)
+    is IOException -> cloudText(R.string.cl_lib_stopped_while_reading_or_writing_data_check_the, operation)
+    else -> cloudText(R.string.cl_lib_couldn_t_finish_pull_down_to_refresh_if, operation)
 }
 
 // Friend has a read-only library but a writable reading profile. Keep those decisions
@@ -115,7 +115,7 @@ internal class TransferRequestScope(private val manager: RemoteLibrarySetup) {
     private val original = manager.queue
     fun current() = binding == manager.state && manager.queue === original
     fun queue(): TransferQueue {
-        if (!current()) throw SetupFailure("Library access changed. Review the current permission and request the transfer again.")
+        if (!current()) throw SetupFailure(cloudText(R.string.cl_lib_library_access_changed_review_the_current_permission_and))
         return original
     }
 }
@@ -144,7 +144,7 @@ internal class PrimaryLibrary(
     var refreshing by mutableStateOf(false)
         private set
     val library get()=manager.state?.binding?.libraryId
-    val remote get()=manager.provider ?: throw SetupFailure("Sign in to resume.")
+    val remote get()=manager.provider ?: throw SetupFailure(cloudText(R.string.cl_lib_sign_in_to_resume_a06ac))
     private var confirmedProvider by mutableStateOf<RemoteProvider?>(null)
     val liveCatalog get() = confirmedProvider != null && confirmedProvider === manager.provider && index?.library == library
     private val permissions get() = libraryPermissions(manager.readerRole, manager.provider)
@@ -152,7 +152,7 @@ internal class PrimaryLibrary(
     val canSyncReading get() = permissions.syncReading
     private fun allowManagement(): Boolean {
         if (canManageLibrary) return true
-        ui.message = "Only a manager or owner can change or verify the shared library. Your local files are unchanged."
+        ui.message = cloudText(R.string.cl_lib_only_a_manager_or_owner_can_change_or)
         return false
     }
     val reading=CloudReading(this)
@@ -216,7 +216,7 @@ internal class PrimaryLibrary(
         for (pending in manager.queue.snapshot().filter { it.libraryId == library }) {
             val row = store.getFileByBookId(pending.localId)
             transfers.rows.putIfAbsent(pending.localId, TransferView(pending.localId,
-                row?.cardTitle() ?: "Book", pending.work == Work.UPLOAD, TransferStep.WAITING, "Sign in to resume"))
+                row?.cardTitle() ?: cloudText(R.string.cl_lib_book), pending.work == Work.UPLOAD, TransferStep.WAITING, cloudText(R.string.cl_lib_sign_in_to_resume)))
         }
         if (library == null) return@async
         try {
@@ -240,7 +240,7 @@ internal class PrimaryLibrary(
         } catch (cancel: CancellationException) {
             throw cancel
         } catch (_: Exception) {
-            ui.message="Cached library unavailable. Reconnect and refresh to reload it."
+            ui.message=cloudText(R.string.cl_lib_cached_library_unavailable_reconnect_and_refresh_to_reload)
         } finally {
             status=null
         }
@@ -248,7 +248,7 @@ internal class PrimaryLibrary(
     init { reading.watchShelves() }
 
     fun shelvesChanged() {
-        if (canSyncReading && manager.provider?.profileReader != null) launch("Bookshelves", LibraryAction.READING) { reading.syncShelves() }
+        if (canSyncReading && manager.provider?.profileReader != null) launch(cloudText(R.string.cl_lib_bookshelves), LibraryAction.READING) { reading.syncShelves() }
     }
 
     internal fun display(data:Inventory) {
@@ -288,7 +288,7 @@ internal class PrimaryLibrary(
             old.scope.bookHash in data.retired && old.scope.generationId != data.books[old.scope.bookHash]?.scope?.generationId
         }
         if (retired.any { prefs.contains(pref("dirty/" + localId(it))) })
-            ui.message = "Deleted on another device. Unsent edits remain here for review."
+            ui.message = cloudText(R.string.cl_lib_deleted_on_another_device_unsent_edits_remain_here)
         check(edit.putString(pref("index"),Json.encodeToString(data)).commit())
         restored.forEach { validLocal.add(verifiedKey(it)) }
         retired.forEach { transfers.forget(localId(it)) }
@@ -317,10 +317,10 @@ internal class PrimaryLibrary(
         return null
     }
 
-    fun reviewRecovery(d:DamagedGeneration)=launch("Check local copy") {
+    fun reviewRecovery(d:DamagedGeneration)=launch(cloudText(R.string.cl_lib_check_local_copy)) {
         if (!allowManagement()) return@launch
         check(d.key.libraryId==library && !remote.readOnly)
-        val row=matchingLocal(d) ?: throw SetupFailure("Keep a matching local copy on this device before recovery.")
+        val row=matchingLocal(d) ?: throw SetupFailure(cloudText(R.string.cl_lib_keep_a_matching_local_copy_on_this_device))
         val source=EntryRecord.create(d.key,d.length,row.displayName,row.type.name,buildJsonObject {},0)
         recovery=remote.prepareRecovery(d,source,AnnotationIds.device,System.currentTimeMillis()) to row
     }
@@ -329,15 +329,15 @@ internal class PrimaryLibrary(
         if (!allowManagement()) return
         val (plan,row)=recovery ?: return
         recovery=null
-        launch("Recover as a new book") {
+        launch(cloudText(R.string.cl_lib_recover_as_a_new_book)) {
             val d=plan.damaged
             check(d.key.libraryId==library && !remote.readOnly)
-            if(enabled("wifi") && !wifi()) throw SetupFailure("Waiting for Wi-Fi")
-            if(hash(row)!=(d.key.bookHash to d.length)) throw IntegrityFailure("Local copy changed")
+            if(enabled("wifi") && !wifi()) throw SetupFailure(cloudText(R.string.cl_lib_waiting_for_wi_fi))
+            if(hash(row)!=(d.key.bookHash to d.length)) throw IntegrityFailure(cloudText(R.string.cl_lib_local_copy_changed))
             remote.recoverAsNew(plan,plan.fence.digest) { input(row) }
             diagnostics=null
             refreshNow(true,true)
-            ui.message="Recovered as a new book with empty history. Previous files remain under Leftover files."
+            ui.message=cloudText(R.string.cl_lib_recovered_as_a_new_book_with_empty_history)
         }
     }
 
@@ -372,13 +372,13 @@ internal class PrimaryLibrary(
         val data=result.inventory
         rejectedRevision?.let { (id, revision) ->
             if (id == data.library && data.revision < revision)
-                throw SetupFailure("Library revision decreased. Review the remote store.")
+                throw SetupFailure(cloudText(R.string.cl_lib_library_revision_decreased_review_the_remote_store))
         }
         diagnostics=data.takeIf { it.incomplete }
         if (data.incomplete) {
             index?.let(::display)
             if(force && !inspect && data.problems.values.any { it.startsWith("Unavailable metadata") }) checkDamage=true
-            throw SetupFailure("Catalog rebuild incomplete. Previous catalog kept. Open Library health → Review issues.")
+            throw SetupFailure(cloudText(R.string.cl_lib_catalog_rebuild_incomplete_previous_catalog_kept_open_library))
         }
         val books=data.books.toMutableMap()
         for((h,r) in data.books) {
@@ -404,9 +404,9 @@ internal class PrimaryLibrary(
         val job = currentCoroutineContext().job
         val result = remote.publishCatalog(snapshot) { job.ensureActive() }
         catalogMessage = when (result) {
-            Publication.PUBLISHED -> "Shared catalog updated"
-            Publication.LOCAL_ONLY -> "Shared catalog not updated. Local catalog kept."
-            Publication.UNCONFIRMED -> "Shared catalog update unconfirmed. Local catalog kept."
+            Publication.PUBLISHED -> cloudText(R.string.cl_lib_shared_catalog_updated)
+            Publication.LOCAL_ONLY -> cloudText(R.string.cl_lib_shared_catalog_not_updated_local_catalog_kept)
+            Publication.UNCONFIRMED -> cloudText(R.string.cl_lib_shared_catalog_update_unconfirmed_local_catalog_kept)
         }
     }
 
@@ -451,15 +451,15 @@ internal class PrimaryLibrary(
                 if (requestedBinding != manager.state || !trigger.acceptsSession(requestedSession, session)) return@withLock
                 task=currentCoroutineContext().job
                 working=true
-                status=TransferStatus(title,"Checking library")
+                status=TransferStatus(title,cloudText(R.string.cl_lib_checking_library))
                 try {
                     if (session?.state?.readerRole != null) session.checkUserAccess()
                     action()
                     publishPending()
                     status=null
                 } catch(e:CancellationException) {
-                    transfers.stop("Cancelled · ready to resume")
-                    status=TransferStatus(title,"Cancelled")
+                    transfers.stop(cloudText(R.string.cl_lib_cancelled_ready_to_resume))
+                    status=TransferStatus(title,cloudText(R.string.cl_lib_cancelled))
                     throw e
                 } catch(e:Exception) {
                     if (e is IOException && e !is SetupFailure && e !is IntegrityFailure) confirmedProvider = null
@@ -470,13 +470,13 @@ internal class PrimaryLibrary(
                         val recovery = if (changed && session?.state?.readerRole != null)
                             trigger.onAccessChange() else LibraryAction.OTHER
                         if (ui.lostConnection(session, recovery)) {
-                            transfers.stop("Access changed · start a new transfer after reconnecting")
+                            transfers.stop(cloudText(R.string.cl_lib_access_changed_start_a_new_transfer_after_reconnecting))
                             status = null
                             return@withLock
                         }
                         val explanation = if (changed)
-                            "Your library permission changed. Transfers and edits are paused. Reconnect in Reader access to review it."
-                        else "Access denied. Check this device with the library owner before reconnecting. Local files and edits are kept."
+                            cloudText(R.string.cl_lib_your_permission_changed_transfers_and_edits_are_paused)
+                        else cloudText(R.string.cl_lib_access_denied_check_this_device_with_the_library)
                         status = TransferStatus(title, explanation)
                         transfers.stop(explanation, failed = true)
                         ui.message = explanation
@@ -487,12 +487,12 @@ internal class PrimaryLibrary(
                         return@withLock
                     }
                     val reason = if (!canManageLibrary && e is IntegrityFailure)
-                        "The downloaded file could not be verified. Refresh and retry, or ask the library owner to verify the book."
+                        cloudText(R.string.cl_lib_the_downloaded_file_could_not_be_verified_refresh)
                     else libraryFailure(title, e)
                     status=(status ?: TransferStatus(title,"")).copy(phase=reason)
                     if (transfers.active == null) ui.message = reason
-                    else if (reason == "Uploaded · verification pending") {
-                        transfers.stop("Verification pending")
+                    else if (reason == cloudText(R.string.cl_lib_uploaded_verification_pending)) {
+                        transfers.stop(cloudText(R.string.cl_lib_verification_pending))
                         ui.message = reason
                     } else transfers.stop(reason, failed = true)
                 } finally {
@@ -500,7 +500,7 @@ internal class PrimaryLibrary(
                     toPublish=null
                     working=false
                     task=null
-                    transfers.stop("Waiting to resume")
+                    transfers.stop(cloudText(R.string.cl_lib_waiting_to_resume))
                 }
             }
         }
@@ -509,7 +509,7 @@ internal class PrimaryLibrary(
     var hidePrompt by mutableStateOf<List<RecentFileItem>>(emptyList())
     fun hideLocal(rows:List<RecentFileItem>) {
         hidePrompt=emptyList()
-        launch("Delete on this device and hide") {
+        launch(cloudText(R.string.cl_lib_remove_download_and_hide_9cf13)) {
             check(remote.readOnly)
             for(row in rows) {
                 refreshNow()
@@ -531,7 +531,7 @@ internal class PrimaryLibrary(
         }
     }
 
-    fun refreshBook(row:RecentFileItem)=launch("Refresh reading data") {
+    fun refreshBook(row:RecentFileItem)=launch(cloudText(R.string.cl_lib_refresh_reading_data)) {
         if (!canSyncReading) return@launch
         refreshNow()
         reading.sync(row.bookId,true)
@@ -556,32 +556,32 @@ internal class PrimaryLibrary(
         return BookMetadataEdit(embedded.title,embedded.author,embedded.seriesName,embedded.seriesIndex,embedded.description)
     }
 
-    fun recoverMetadata(row:RecentFileItem)=launch("Re-extract metadata") {
+    fun recoverMetadata(row:RecentFileItem)=launch(cloudText(R.string.cl_lib_re_extract_metadata_16486)) {
         if (!allowManagement()) return@launch
         val r=requireNotNull(record(row.bookId))
         require(!remote.readOnly && hash(row)==(r.scope.bookHash to r.length))
         remote.confirmRecord(r)
         restoreLocalCover(row,r)
         val extracted=JsonObject(extract(row).fields().filterValues { it!=JsonNull })
-        if(extracted.isEmpty()) throw SetupFailure("No metadata found. Original kept.")
+        if(extracted.isEmpty()) throw SetupFailure(cloudText(R.string.cl_lib_no_metadata_found_original_kept))
         check(hash(row)==(r.scope.bookHash to r.length))
         reading.recover(r,extracted)
         reading.sync(row.bookId,false)
         display(index!!)
-        ui.message="Checked "+extracted.keys.joinToString()+". User edits take priority. The original record and cover are unchanged."
+        ui.message=cloudText(R.string.cl_lib_checked_user_edits_take_priority_the_original_record, extracted.keys.joinToString())
     }
 
     fun downloadSource(source:OpdsCatalog,entry:OpdsEntry,link:OpdsAcquisition)=launch(entry.title) {
         acquire(AdditionalSource(source),entry,link)
     }
 
-    fun export(row:RecentFileItem,destination:android.net.Uri)=launch("Export original") {
+    fun export(row:RecentFileItem,destination:android.net.Uri)=launch(cloudText(R.string.cl_lib_export_original)) {
         val r=requireNotNull(record(row.bookId))
         val file=File.createTempFile("original",".part",context.cacheDir)
         try {
             val job=currentCoroutineContext().job
             file.outputStream().use { out ->
-                remote.verify(r,out) { job.ensureActive();progress(row.displayName,"Reading",it,r.length) }
+                remote.verify(r,out) { job.ensureActive();progress(row.displayName,cloudText(R.string.cl_lib_reading),it,r.length) }
             }
             job.ensureActive()
             requireNotNull(context.contentResolver.openOutputStream(destination,"wt")).use { output ->
@@ -620,11 +620,11 @@ internal class PrimaryLibrary(
     suspend fun beforeActivation() = withContext(Dispatchers.IO) {
         loaded.await()
         lock.withLock {
-            val data = index ?: throw SetupFailure("Reconnect and refresh your personal library before activating Cloud Librarian.")
+            val data = index ?: throw SetupFailure(cloudText(R.string.cl_lib_reconnect_and_refresh_your_personal_library_before_activating))
             if (manager.queue.snapshot().isNotEmpty() ||
                 data.books.values.any { prefs.contains(pref("dirty/" + localId(it))) } ||
                 prefs.getBoolean(pref("shelfPending"), false))
-                throw SetupFailure("Reconnect and refresh personal SFTP to finish pending transfers, reading data and shelf changes first.")
+                throw SetupFailure(cloudText(R.string.cl_lib_reconnect_and_refresh_personal_sftp_to_finish_pending))
         }
     }
 
@@ -633,7 +633,7 @@ internal class PrimaryLibrary(
         if (manager.queue.snapshot().isNotEmpty() || prefs.contains(pref("approvedDeletion")) ||
             prefs.getBoolean(pref("shelfPending"), false) ||
             index?.books?.values?.any { prefs.contains(pref("dirty/" + localId(it))) } == true)
-            throw SetupFailure("Reconnect the previous writer and finish transfers, reading changes and shelf updates first.")
+            throw SetupFailure(cloudText(R.string.cl_lib_reconnect_the_previous_writer_and_finish_transfers_reading))
     }
 
     /** Serialize the change with queued refreshes and capture recovery only under the old binding. */
@@ -719,7 +719,7 @@ internal class PrimaryLibrary(
             afterLogin -> LibraryAction.AFTER_LOGIN
             else -> LibraryAction.REFRESH
         }
-        launch("Cloud Library", trigger) {
+        launch(cloudText(R.string.cl_lib_cloud_library), trigger) {
             val approval = pref("approvedDeletion")
             if (canManageLibrary) prefs.getString(approval, null)?.let { saved ->
                 val scope = Json.parseToJsonElement(saved).jsonObject
@@ -733,23 +733,23 @@ internal class PrimaryLibrary(
                     val operation = scope.getValue("operationId").jsonPrimitive.content
                     check(prefs.edit().putString(pref("unresolvedDeletion/$operation"), saved)
                         .remove(approval).commit())
-                    ui.message = "Deletion could not be confirmed. Local files kept. Verify the library before making more changes."
+                    ui.message = cloudText(R.string.cl_lib_deletion_could_not_be_confirmed_local_files_kept)
                     refreshNow()
                     return@launch
                 }
                 check(prefs.edit().remove(approval).commit())
                 ui.message = when (outcome) {
-                    "aborted", "absent" -> "Deletion did not complete. Your local copy was kept. Review the book before trying again."
-                    "removalPending" -> "Book retired. Review leftover files on the server. Local files were kept."
-                    else -> "Remote deletion confirmed. Review any local copy separately."
+                    "aborted", "absent" -> cloudText(R.string.cl_lib_deletion_did_not_complete_your_local_copy_was)
+                    "removalPending" -> cloudText(R.string.cl_lib_book_retired_review_leftover_files_on_the_server)
+                    else -> cloudText(R.string.cl_lib_remote_deletion_confirmed_review_any_local_copy_separately)
                 }
             }
             if(force) {
                 refreshNow(true,inspectDamage)
                 publishPending()
                 val data=requireNotNull(index)
-                ui.message="Catalog rebuilt on this device · "+data.books.size+" books · "+data.problems.size+
-                    " issues. "+(catalogMessage ?: "Read-only. No remote files changed.")
+                ui.message=cloudText(R.string.cl_lib_catalog_rebuilt_on_this_phone_books_issues, data.books.size, data.problems.size, catalogMessage ?: cloudText(R.string.cl_lib_read_only_no_remote_files_changed))
+
                 return@launch
             }
             drain()
@@ -765,10 +765,10 @@ internal class PrimaryLibrary(
         // Include time queued behind a transfer. Session changes and cancellation can
         // end the job before its action runs, so clear the indicator on completion.
         refreshing = true
-        launch("Refresh library", LibraryAction.REFRESH, onComplete = { refreshing = false }) { refreshNow() }
+        launch(cloudText(R.string.cl_lib_refresh_library), LibraryAction.REFRESH, onComplete = { refreshing = false }) { refreshNow() }
     }
 
-    fun audit()=launch("Verify library") {
+    fun audit()=launch(cloudText(R.string.cl_lib_verify_library)) {
         if (!allowManagement()) return@launch
         val data=remote.inventory(inspectDamage=true,hints=index)
         diagnostics=data.takeIf { it.problems.isNotEmpty() }
@@ -777,27 +777,27 @@ internal class PrimaryLibrary(
         var completed=0
         for((i,r) in data.books.values.withIndex()) {
             val job=currentCoroutineContext().job
-            status=TransferStatus(r.name,"Verifying "+(i+1)+" of "+data.books.size,0,r.length)
+            status=TransferStatus(r.name,cloudText(R.string.cl_lib_verifying_of, i+1, data.books.size),0,r.length)
             try {
                 job.ensureActive()
                 // Membership inspection already hashed the complete object on this revision.
-                if(r.damage==null) remote.verify(r) { job.ensureActive();progress(r.name,"Verifying",it,r.length) }
+                if(r.damage==null) remote.verify(r) { job.ensureActive();progress(r.name,cloudText(R.string.cl_lib_verifying),it,r.length) }
             } catch (cancel:CancellationException) {
-                ui.message="Verification cancelled. Checked $completed of "+data.books.size+" books. "+problems.size+
-                    " issues so far.\n"+problems.take(12).joinToString("\n")
+                ui.message=cloudText(R.string.cl_lib_verification_cancelled_checked_of_books_issues_so_far, completed, data.books.size, problems.size, problems.take(12).joinToString("\n", transform = ::cloudDiagnostic))
+
                 throw cancel
-            } catch(e:IntegrityFailure) { problems.add(r.name+" · "+e.reason) }
+            } catch(e:IntegrityFailure) { problems.add(r.name+" · "+cloudDiagnostic(e.reason)) }
             completed++
         }
         check(remote.cleanRevision()==data.revision)
-        ui.message="Verified "+data.books.size+(if(data.books.size==1) " book. " else " books. ")+problems.size+" issues.\n"+problems.take(12).joinToString("\n")
+        ui.message=cloudText(R.string.cl_lib_books_verified_issues, data.books.size, problems.size, problems.take(12).joinToString("\n", transform = ::cloudDiagnostic))
     }
     private var last=0L
-    private fun progress(title:String,phase:String,count:Long,total:Long) {
+    private fun progress(title:String,phase:String,count:Long,total:Long, payload: Boolean = false) {
         val now=android.os.SystemClock.elapsedRealtime()
         if(count==total || now-last>=100) {
-            status=TransferStatus(title,phase,count,total)
-            transfers.report(TransferStatus(title,phase,count,total))
+            status=TransferStatus(title,phase,count,total,payload)
+            transfers.report(TransferStatus(title,phase,count,total,payload))
             last=now
         }
     }
@@ -809,7 +809,7 @@ internal class PrimaryLibrary(
             loaded.await()
             if (binding != manager.state || !canManageLibrary) return@launch
             val fresh=ids.distinct().filterNot { it in index?.books.orEmpty() }
-            if(fresh.size!=ids.distinct().size) ui.message="Already in your cloud library."
+            if(fresh.size!=ids.distinct().size) ui.message=cloudText(R.string.cl_lib_already_in_cloud_library)
             if(fresh.isEmpty()) return@launch
             when(if(explicit) null else prefs.getString(pref("import"),null)) {
                 "device" -> Unit
@@ -845,7 +845,7 @@ internal class PrimaryLibrary(
             for(row in items) {
                 transfers.start(row.bookId, row.cardTitle(), if(row.isAvailable) Work.UPLOAD else Work.DOWNLOAD)
                 require(!row.isOpdsStream() && row.sourceFolderUri==null)
-                if(record(row.bookId)?.format=="UNKNOWN") throw SetupFailure("Unavailable metadata. Add a matching local copy and rebuild the catalog to identify its format.")
+                if(record(row.bookId)?.format=="UNKNOWN") throw SetupFailure(cloudText(R.string.cl_lib_unavailable_metadata_add_a_matching_local_copy_and))
                 val k=record(row.bookId)?.scope
                 if(!row.isAvailable) require(k!=null)
                 if(!original.queue().snapshot().any { it.libraryId==id && it.localId==row.bookId }) {
@@ -853,7 +853,7 @@ internal class PrimaryLibrary(
                     original.queue().enqueue(Pending(id,hash,k?.generationId ?: AnnotationIds.next(),row.bookId,
                         if(row.isAvailable) Work.UPLOAD else Work.DOWNLOAD, profileKey = connection.profileKey))
                 }
-                if (manager.provider == null) transfers.stop("Sign in to resume")
+                if (manager.provider == null) transfers.stop(cloudText(R.string.cl_lib_sign_in_to_resume))
                 else transfers.queued(row)
             }
             if(manager.provider==null) { ui.requireSignIn();return@launch }
@@ -876,14 +876,14 @@ internal class PrimaryLibrary(
                 val n=source.read(buf)
                 if(n<0) break
                 md.update(buf,0,n);total+=n
-                progress(row.displayName,"Hashing",total,row.fileSize.coerceAtLeast(1))
+                progress(row.displayName,cloudText(R.string.cl_lib_hashing),total,row.fileSize.coerceAtLeast(1))
             }
         }
         return md.digest().joinToString("") { "%02x".format(it) } to total
     }
 
     fun answerSizeWarning(prompt: SftpUploadWarning, proceed: Boolean) {
-        launch("Cloud uploads") {
+        launch(cloudText(R.string.cl_lib_cloud_uploads)) {
             if (uploadWarning !== prompt || manager.state?.binding != prompt.binding) return@launch
             if (!proceed) {
                 manager.queue.cancelUploads(prompt.binding.libraryId, prompt.uploads.mapTo(hashSetOf()) { it.operationId })
@@ -931,7 +931,7 @@ internal class PrimaryLibrary(
             if (proof["state"] == JsonPrimitive("verified") && provider.state.mode == Mode.RESTRICTED) {
                 val revision = provider.cleanRevision()
                 val expected = scope.getValue("expectedRevision").jsonPrimitive.long
-                if (revision < expected) throw SetupFailure("Library revision decreased. Check the server before retrying.")
+                if (revision < expected) throw SetupFailure(cloudText(R.string.cl_lib_library_revision_decreased_check_the_server_before_retrying))
                 if (revision == expected || remote.discover().inventory.books.containsKey(work.bookHash))
                     proof = provider.request(Command.COMMIT, args, op)
                 else proof = buildJsonObject { put("state", "staging") } // Never reuse a stale operation.
@@ -944,7 +944,7 @@ internal class PrimaryLibrary(
                 "complete" -> restage = false
                 "duplicate" -> { provider.confirmDuplicate(args, proof); restage = false }
                 "absent", "staging", "aborted" -> Unit
-                else -> throw SetupFailure("The server could not confirm the interrupted upload. Check the library and reconnect before retrying.")
+                else -> throw SetupFailure(cloudText(R.string.cl_lib_the_server_could_not_confirm_the_interrupted_upload))
             }
             prefs.edit().remove(receipt).apply()
         }
@@ -966,9 +966,9 @@ internal class PrimaryLibrary(
         check(provider.state == manager.state)
         val pending = q.snapshot().filter { it.libraryId == id }
         if ((provider.state.mode == Mode.RESTRICTED || provider.state.isOwnerFallback) && pending.any { it.profileKey != provider.state.profileKey })
-            throw SetupFailure("A transfer was queued with different permissions. Reconnect with the original grant before retrying.")
+            throw SetupFailure(cloudText(R.string.cl_lib_a_transfer_was_queued_with_different_permissions_reconnect))
         if (!canManageLibrary && pending.any { it.work != Work.DOWNLOAD })
-            throw SetupFailure("A pending transfer needs the original library grant. Reconnect with that device key.")
+            throw SetupFailure(cloudText(R.string.cl_lib_a_pending_transfer_needs_the_original_library_grant))
         val checkSize = provider.state.mode == Mode.SFTP && pending.any { it.work == Work.UPLOAD }
         val batch = pending.map {
             currentCoroutineContext().ensureActive()
@@ -985,7 +985,7 @@ internal class PrimaryLibrary(
             val waiting = prompt?.uploads.orEmpty()
             for (item in waiting) {
                 val row = transfers.rows[item.localId] ?: continue
-                transfers.rows[item.localId] = row.copy(step = TransferStep.WAITING, phase = "Confirm SFTP upload")
+                transfers.rows[item.localId] = row.copy(step = TransferStep.WAITING, phase = cloudText(R.string.cl_lib_confirm_sftp_upload))
             }
             return waiting
         }
@@ -1003,23 +1003,23 @@ internal class PrimaryLibrary(
             val op = work.operationId
             val receipt = pref("receipt/$op")
             val local = store.getFileByBookId(work.localId)
-            transfers.start(work.localId, local?.cardTitle() ?: ui.catalog.value.books[work.localId]?.name ?: "Book", work.work)
+            transfers.start(work.localId, local?.cardTitle() ?: ui.catalog.value.books[work.localId]?.name ?: cloudText(R.string.cl_lib_book), work.work)
             if (!checkSize || i > 0) refreshNow()
             val book=index!!.books[work.bookHash]
             if(work.bookHash in index!!.retired && book?.scope?.generationId!=work.generationId) {
                 // Do not silently attach an old retry to another generation.
                 q.start(id,op) ?: return
                 q.finish(op,true)
-                transfers.stop("Deleted remotely")
+                transfers.stop(cloudText(R.string.cl_lib_deleted_remotely))
                 transfers.rows.remove(work.localId)
-                ui.message="Deleted on another device. Local copy and reading data kept for review."
+                ui.message=cloudText(R.string.cl_lib_deleted_on_another_device_local_copy_and_reading)
                 continue
             }
-            val title=local?.displayName ?: book?.name ?: "Book"
+            val title=local?.displayName ?: book?.name ?: cloudText(R.string.cl_lib_book)
             val uploading=work.work==Work.UPLOAD
             if(uploading && book==null && enabled("wifi") && !wifi()) {
-                status=TransferStatus(title,"Waiting for Wi-Fi")
-                transfers.stop("Waiting for Wi-Fi")
+                status=TransferStatus(title,cloudText(R.string.cl_lib_waiting_for_wi_fi))
+                transfers.stop(cloudText(R.string.cl_lib_waiting_for_wi_fi))
                 continue
             }
             val active=q.start(id,op) ?: return
@@ -1032,11 +1032,11 @@ internal class PrimaryLibrary(
                 if(uploading) {
                     val row=requireNotNull(local)
                     val (digest,len)=hash(row)
-                    if(digest!=work.bookHash) throw IntegrityFailure("Local file changed")
+                    if(digest!=work.bookHash) throw IntegrityFailure(cloudText(R.string.cl_lib_local_file_changed))
                     if (book != null && book.length == len && localId(book) != row.bookId &&
                         store.getFileByBookId(localId(book))?.isAvailable == true) {
                         // A matching upload must never divert an existing download’s history to this row.
-                        ui.message = "Already downloaded under this profile. Your separate local copy and reading history are unchanged."
+                        ui.message = cloudText(R.string.cl_lib_already_downloaded_under_this_profile_your_separate_local)
                         done = true
                         continue
                     }
@@ -1054,27 +1054,27 @@ internal class PrimaryLibrary(
                                 var sent=0L
                                 override fun read(b:ByteArray,off:Int,len:Int):Int {
                                     job.ensureActive()
-                                    if(enabled("wifi") && !wifi()) throw SetupFailure("Waiting for Wi-Fi")
+                                    if(enabled("wifi") && !wifi()) throw SetupFailure(cloudText(R.string.cl_lib_waiting_for_wi_fi))
                                     val n=super.read(b,off,len)
-                                    if(n>0) { sent+=n;progress(title,"Uploading",sent,rec.length) }
+                                    if(n>0) { sent+=n;progress(title,cloudText(R.string.cl_lib_uploading),sent,rec.length, payload = true) }
                                     return n
                                 }
                             }
                         }, previous = index, allowLargeSftp = approved?.covers(provider.state, work) == true) { args->check(prefs.edit().putString(receipt,args.toString()).commit()) }
                         accept(updated,true)
-                    } else if(!pending[i].uncertain) ui.message="Already in your cloud library."
+                    } else if(!pending[i].uncertain) ui.message=cloudText(R.string.cl_lib_already_in_cloud_library)
                     val actual=index!!.books.getValue(digest)
-                    if(actual.length!=len) throw IntegrityFailure("Length mismatch")
+                    if(actual.length!=len) throw IntegrityFailure(cloudText(R.string.cl_lib_length_mismatch))
                     check(prefs.edit().putString(pref("id/"+key(actual)),row.bookId).remove(receipt).commit())
                     display(index!!)
                     if(provider.state.mode==Mode.SFTP && manual!=work.localId && (!enabled("verify") || !wifi()))
-                        { transfers.stop("Verification pending"); ui.message="Uploaded · verification pending";continue }
-                    status=TransferStatus(title,"Verifying",0,len)
-                    transfers.report(TransferStatus(title,"Verifying",0,len))
+                        { transfers.stop(cloudText(R.string.cl_lib_verification_pending)); ui.message=cloudText(R.string.cl_lib_uploaded_verification_pending);continue }
+                    status=TransferStatus(title,cloudText(R.string.cl_lib_verifying),0,len)
+                    transfers.report(TransferStatus(title,cloudText(R.string.cl_lib_verifying),0,len))
                     provider.verify(actual) {
                         job.ensureActive()
-                        if(provider.state.mode==Mode.SFTP && manual!=work.localId && !wifi()) throw SetupFailure("Uploaded · verification pending")
-                        progress(title,"Verifying",it,len)
+                        if(provider.state.mode==Mode.SFTP && manual!=work.localId && !wifi()) throw SetupFailure(cloudText(R.string.cl_lib_uploaded_verification_pending))
+                        progress(title,cloudText(R.string.cl_lib_verifying),it,len)
                     }
                     job.ensureActive()
                     check(hash(requireNotNull(store.getFileByBookId(row.bookId)))==(digest to len))
@@ -1092,20 +1092,20 @@ internal class PrimaryLibrary(
                     val id=work.localId
                     if (record.scope != BookGeneration(work.libraryId, work.bookHash, work.generationId) ||
                         localId(record) != id || this.record(id) != record)
-                        throw SetupFailure("This download no longer matches the selected cloud book. Refresh the library and check the local copy.")
+                        throw SetupFailure(cloudText(R.string.cl_lib_this_download_no_longer_matches_the_selected_cloud))
                     val row=requireNotNull(ui.catalog.value.books[id]?.row(id))
                     // Room can commit the file before the queue acknowledgement survives a restart.
                     // Check live generation evidence and hash the private copy before completing it.
                     if (local?.isAvailable == true) {
                         if (local.type != row.type || local.isOpdsStream() || local.getUri()?.scheme != "file" ||
                             localCopy(local, record)?.managed == null)
-                            throw SetupFailure("A different local file occupies this download. File kept. Check the local copy before retrying.")
+                            throw SetupFailure(cloudText(R.string.cl_lib_a_different_local_file_occupies_this_download_file))
                         provider.confirmRecord(record)
                         refreshNow()
                         val current = store.getFileByBookId(id)
                         if (this.record(id) != record || localId(record) != id || current?.isAvailable != true ||
                             current.uriString != local.uriString || current.sourceFolderUri != null || current.type != row.type)
-                            throw SetupFailure("The book changed during verification. Download kept. Refresh and select it again.")
+                            throw SetupFailure(cloudText(R.string.cl_lib_the_book_changed_during_verification_download_kept_refresh))
                         job.ensureActive()
                         stamp(record)
                         done=true
@@ -1116,7 +1116,7 @@ internal class PrimaryLibrary(
                     var installed=false
                     try {
                         file.outputStream().use { out ->
-                            provider.verify(record,out) { job.ensureActive();progress(title,"Downloading",it,record.length) }
+                            provider.verify(record,out) { job.ensureActive();progress(title,cloudText(R.string.cl_lib_downloading),it,record.length, payload = true) }
                             out.fd.sync()
                         }
                         job.ensureActive()
@@ -1136,7 +1136,7 @@ internal class PrimaryLibrary(
                                 local.uriString == null -> store.restoreDownload(id, requireNotNull(newRow.uriString))
                                 else -> store.restoreMissingOriginal(local, file.toUri())
                             }
-                            if (!installed) throw SetupFailure("The local entry changed or belongs to a linked folder. Refresh the library and check the local copy.")
+                            if (!installed) throw SetupFailure(cloudText(R.string.cl_lib_the_local_entry_changed_or_belongs_to_a))
                             stamp(record)
                         }
                         if (requestedOpen.remove(id)) {
@@ -1151,7 +1151,7 @@ internal class PrimaryLibrary(
             } catch (_: SftpSizeWarning) {
                 // The publisher saw a larger library at its last check, before staging any bytes.
                 needsApproval = true
-                transfers.stop("Confirm SFTP upload")
+                transfers.stop(cloudText(R.string.cl_lib_confirm_sftp_upload))
             } catch(e:Exception) {
                 if(e is IntegrityFailure && book!=null) {
                     prefs.edit().remove(verifiedKey(book)).apply()
@@ -1178,7 +1178,7 @@ internal class PrimaryLibrary(
         if(library==null || !canSyncReading) return
         if(reading.current!=id) leave()
         reading.current=id
-        if(manager.provider!=null) launch("Reading data", LibraryAction.READING) {
+        if(manager.provider!=null) launch(cloudText(R.string.cl_lib_reading_data), LibraryAction.READING) {
             refreshNow()
             reading.sync(id,true)
             display(index!!)
@@ -1191,7 +1191,7 @@ internal class PrimaryLibrary(
         if(id==null || library==null || !canSyncReading) return
         if(reading.current==id) { reading.current=null;reading.offer=null }
         dirty(id)
-        if(manager.provider!=null) launch("Saving reading data", LibraryAction.READING) {
+        if(manager.provider!=null) launch(cloudText(R.string.cl_lib_saving_reading_data), LibraryAction.READING) {
             refreshNow()
             reading.sync(id,false)
             display(index!!)
@@ -1205,24 +1205,24 @@ internal class PrimaryLibrary(
 
     fun remove(rows:List<RecentFileItem>,permanent:Boolean) {
         if (permanent && !allowManagement()) return
-        if(permanent && rows.size!=1) { ui.message="Review one cloud book at a time.";return }
-        launch(if (permanent) "Prepare deletion" else "Remove download") {
+        if(permanent && rows.size!=1) { ui.message=cloudText(R.string.cl_lib_review_one_cloud_book_at_a_time);return }
+        launch(if (permanent) cloudText(R.string.cl_lib_prepare_deletion) else cloudText(R.string.cl_lib_remove_download)) {
             refreshNow()
             for(row in rows) {
                 val record=record(row.bookId)
-                    ?: throw SetupFailure("This book is no longer in the cloud catalog. Refresh the library and select it again.")
+                    ?: throw SetupFailure(cloudText(R.string.cl_lib_this_book_is_no_longer_in_the_cloud))
                 if(record.damage!=null || diagnostics?.problems?.containsKey(record.scope.bookHash)==true)
-                    throw SetupFailure("Original kept. Review the damaged book in Library health → Review issues.")
+                    throw SetupFailure(cloudText(R.string.cl_lib_original_kept_review_the_damaged_book_in_library))
                 if(permanent) {
                     if(remote.readOnly) throw SecurityException()
                     removal=RemovalPrompt(row,remote.prepareRemoval(record,AnnotationIds.device,row.bookId,System.currentTimeMillis()))
                 } else {
                     val file=localCopy(row,record)
-                        ?: throw SetupFailure("This download is already gone. Refresh the library.")
+                        ?: throw SetupFailure(cloudText(R.string.cl_lib_this_download_is_already_gone_refresh_the_library))
                     remote.verify(record,readBack=true)
                     refreshNow()
                     if (this@PrimaryLibrary.record(row.bookId)!=record || localCopy(row,record)!=file)
-                        throw SetupFailure("The book changed during verification. Download kept. Refresh and select it again.")
+                        throw SetupFailure(cloudText(R.string.cl_lib_the_book_changed_during_verification_download_kept_refresh))
                     detach(row,file)
                 }
             }
@@ -1235,8 +1235,8 @@ internal class PrimaryLibrary(
         val db = store.getFileByBookId(row.bookId)
         if (!row.isAvailable) { check(db?.isAvailable != true); return null }
         if (db == null || !db.isAvailable || db.uriString != row.uriString)
-            throw SetupFailure("The local copy moved or is no longer available. Refresh and select the book again.")
-        if (db.sourceFolderUri != null) throw SetupFailure("This file belongs to a linked folder. Manage it in that folder.")
+            throw SetupFailure(cloudText(R.string.cl_lib_the_local_copy_moved_or_is_no_longer))
+        if (db.sourceFolderUri != null) throw SetupFailure(cloudText(R.string.cl_lib_this_file_belongs_to_a_linked_folder_manage))
         val uri = requireNotNull(row.getUri())
         val managed = when (uri.scheme) {
             "content" -> null
@@ -1244,30 +1244,30 @@ internal class PrimaryLibrary(
                 val path = File(requireNotNull(uri.path))
                 val dir = File(context.filesDir, "books")
                 if (!path.isAbsolute || !path.isFile || !uri.authority.isNullOrEmpty())
-                    throw SetupFailure("Doxa can’t locate the local file. Restore it or select the file again.")
+                    throw SetupFailure(cloudText(R.string.cl_lib_doxa_can_t_locate_the_local_file_restore))
                 when {
                     path.parentFile?.canonicalFile != dir.canonicalFile -> null
                     dir.canonicalFile != File(context.filesDir.canonicalFile,"books") ||
                         path.canonicalFile != File(dir.canonicalFile,path.name) ->
-                        throw SetupFailure("Original kept. Check the local file path.")
+                        throw SetupFailure(cloudText(R.string.cl_lib_original_kept_check_the_local_file_path))
                     else -> path.canonicalFile
                 }
             }
-            else -> throw SetupFailure("Original kept. Unsupported local source.")
+            else -> throw SetupFailure(cloudText(R.string.cl_lib_original_kept_unsupported_local_source))
         }
         if (hash(row) != (r.scope.bookHash to r.length))
-            throw IntegrityFailure("Local file changed")
+            throw IntegrityFailure(cloudText(R.string.cl_lib_local_file_changed))
         return LocalCopy(managed)
     }
 
     private suspend fun detach(row: RecentFileItem, copy: LocalCopy) = withContext(NonCancellable) {
         val uri = requireNotNull(row.uriString)
         if (!store.detachDownload(row.bookId, uri))
-            throw SetupFailure("The local library entry changed. File kept. Refresh and select it again.")
+            throw SetupFailure(cloudText(R.string.cl_lib_the_local_library_entry_changed_file_kept_refresh))
         if (copy.managed != null && !copy.managed.delete()) {
             if (!store.restoreDownload(row.bookId, uri))
-                throw SetupFailure("Doxa couldn’t delete the file or restore its library entry. Reopen the local file.")
-            throw SetupFailure("Android couldn’t delete the file. Download kept. Close other apps using it and try again.")
+                throw SetupFailure(cloudText(R.string.cl_lib_doxa_couldn_t_delete_the_file_or_restore))
+            throw SetupFailure(cloudText(R.string.cl_lib_android_couldn_t_delete_the_file_download_kept))
         }
         transfers.forget(row.bookId)
         record(row.bookId)?.let {
@@ -1285,11 +1285,11 @@ internal class PrimaryLibrary(
             require(r.scope.generationId==prompt.plan.scope["generationId"]?.jsonPrimitive?.content)
             val file=localCopy(row,r)
             if (file != null && file.managed == null)
-                throw SetupFailure("Remove download first. The original outside Doxa will be kept.")
+                throw SetupFailure(cloudText(R.string.cl_lib_remove_download_first_the_original_outside_doxa_will))
             val gated = remote.profileReader != null && remote.state.mode == Mode.RESTRICTED
             if (gated) {
                 if (prefs.contains(pref("approvedDeletion")))
-                    throw SetupFailure("A previous deletion is awaiting confirmation from the server. Refresh before deleting another book.")
+                    throw SetupFailure(cloudText(R.string.cl_lib_a_previous_deletion_is_awaiting_confirmation_from_the))
                 check(prefs.edit().putString(pref("approvedDeletion"),prompt.plan.scope.toString()).commit())
             }
             val result=remote.removeConfirmed(prompt.plan,prompt.plan.digest)
@@ -1306,7 +1306,7 @@ internal class PrimaryLibrary(
                     retired=before.retired+hash,withoutSidecars=before.withoutSidecars-hash,
                     revision=revision,checked=System.currentTimeMillis()),true)
             else refreshNow(true)
-            ui.message=if(result=="complete") "Permanently deleted." else "Book retired · Leftover files need review."
+            ui.message=if(result=="complete") cloudText(R.string.cl_lib_permanently_deleted) else cloudText(R.string.cl_lib_book_retired_leftover_files_need_review)
         }
     }
 }

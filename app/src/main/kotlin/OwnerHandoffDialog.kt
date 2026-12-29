@@ -14,70 +14,81 @@ import io.github.fpqc.doxa.cloudlibrary.v4.HandoffPhase
 internal fun OwnerHandoffDialog(flow: OwnerHandoff, activity: Activity) {
     val review = flow.review
     var exclusive by remember(review) { mutableStateOf(false) }
-    CloudWindow("Library sharing", flow::close) {
+    CloudWindow(safeStringResource(R.string.cl_setup_sharing), flow::close) {
         Column(Modifier.weight(1f).fillMaxWidth().verticalScroll(rememberScrollState()).padding(horizontal = 20.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
             flow.message?.let { Text(it) }
             if (flow.busy) {
                 LinearProgressIndicator(Modifier.fillMaxWidth())
-                Text("Checking the library…")
+                Text(safeStringResource(R.string.cl_setup_checking_library))
             } else if (review == null) {
-                Text("Review the server with your Owner key. Switching to personal SFTP pauses all shared access. Other users keep their data.")
-                Text("Only one owner device can write at a time in personal SFTP. If a transfer was interrupted, reconnect the last writer first.")
+                Text(safeStringResource(R.string.cl_setup_review_server_hint))
+                Text(safeStringResource(R.string.cl_setup_one_owner))
             } else {
                 with(review.device.binding) {
                     Text("$account@$host:$port$root")
-                    Text("Server key · $fingerprint", style = MaterialTheme.typography.bodySmall)
+                    Text(safeStringResource(R.string.cl_setup_server_fingerprint, fingerprint), style = MaterialTheme.typography.bodySmall)
                 }
-                Text("Revision " + review.revision + " · " + when (review.phase) {
-                    HandoffPhase.SHARING -> "Sharing active"
-                    HandoffPhase.WITHDRAWN -> "Sharing paused"
-                    HandoffPhase.PERSONAL -> "Personal SFTP"
-                })
+                val phase = when (review.phase) {
+                    HandoffPhase.SHARING -> safeStringResource(R.string.cl_setup_active)
+                    HandoffPhase.WITHDRAWN -> safeStringResource(R.string.cl_setup_paused)
+                    HandoffPhase.PERSONAL -> safeStringResource(R.string.cl_setup_personal)
+                }
+                Text(safeStringResource(R.string.cl_setup_revision, review.revision.toString(), phase))
                 if (review.phase != HandoffPhase.PERSONAL) {
                     val devices = review.devices.groupBy { it.profileId }
                     for (user in review.users) {
-                        Text(user.displayName + " · " + (if (user.isOwner) "Owner" else user.role) + " · " + user.status,
+                        val permission = if (user.isOwner) safeStringResource(R.string.cl_setup_owner)
+                            else ReaderRole.from(user.role).title
+                        val status = when (user.status) {
+                            "active" -> safeStringResource(R.string.cl_setup_status_active)
+                            "pending" -> safeStringResource(R.string.cl_setup_status_pending)
+                            "revoked" -> safeStringResource(R.string.cl_setup_status_revoked)
+                            else -> user.status
+                        }
+                        Text(safeStringResource(R.string.cl_setup_person, user.displayName, permission, status),
                             style = MaterialTheme.typography.titleSmall)
                         for (grant in devices[user.profileId].orEmpty()) {
-                            Text(grant.label + (if (grant.revoked) " · Revoked" else "") + "\n" + grant.fingerprint,
+                            val label = if (grant.revoked) safeStringResource(R.string.cl_setup_revoked_device, grant.label)
+                                else grant.label
+                            Text(label + "\n" + grant.fingerprint,
                                 style = MaterialTheme.typography.bodySmall)
                         }
                     }
                 }
                 if (review.phase == HandoffPhase.SHARING && flow.personal) {
-                    Text("Sharing has resumed. Verify this phone’s reading key to reconnect.")
-                    Button(flow::reconnect, Modifier.fillMaxWidth()) { Text("Reconnect reading key") }
+                    Text(safeStringResource(R.string.cl_setup_resumed))
+                    Button(flow::reconnect, Modifier.fillMaxWidth()) { Text(safeStringResource(R.string.cl_setup_reconnect)) }
                 } else {
                     when (review.phase) {
-                        HandoffPhase.SHARING -> Text("Pause access for all linked devices. Cloud Librarian stays installed until you approve its removal separately.")
+                        HandoffPhase.SHARING -> Text(safeStringResource(R.string.cl_setup_pause_hint))
                         HandoffPhase.WITHDRAWN -> {
-                            Text("Removing Cloud Librarian affects the whole SSH account, including other libraries using this executable. The library and SSH keys stay in place.")
+                            Text(safeStringResource(R.string.cl_setup_uninstall_hint))
                             Text(review.gatePath, style = MaterialTheme.typography.bodySmall)
-                            Text("Or resume sharing with the users and devices reviewed above. Revoked devices stay revoked.")
+                            Text(safeStringResource(R.string.cl_setup_resume_hint))
                         }
                         HandoffPhase.PERSONAL -> {
-                            Text("Start a personal session on this phone, or reinstall Cloud Librarian to prepare for sharing. Reinstallation alone keeps sharing paused.")
+                            Text(safeStringResource(R.string.cl_setup_restart_hint))
                             Text(review.gatePath, style = MaterialTheme.typography.bodySmall)
                         }
                     }
                     Row {
                         Checkbox(exclusive, { exclusive = it })
-                        Text("I’ve stopped all other writers. No other device will write until I finish.")
+                        Text(safeStringResource(R.string.cl_setup_stopped_writers))
                     }
                     @Composable fun action(step: WriterStep, title: String) {
                         OutlinedButton({ flow.perform(activity, step, exclusive) }, Modifier.fillMaxWidth(),
                             enabled = exclusive) { Text(title) }
                     }
                     when (review.phase) {
-                        HandoffPhase.SHARING -> action(WriterStep.WITHDRAW, "Pause sharing")
+                        HandoffPhase.SHARING -> action(WriterStep.WITHDRAW, safeStringResource(R.string.cl_setup_pause))
                         HandoffPhase.WITHDRAWN -> {
-                            action(WriterStep.UNINSTALL, "Remove Cloud Librarian")
-                            action(WriterStep.REACTIVATE, "Resume sharing")
+                            action(WriterStep.UNINSTALL, safeStringResource(R.string.cl_setup_uninstall))
+                            action(WriterStep.REACTIVATE, safeStringResource(R.string.cl_setup_resume))
                         }
                         HandoffPhase.PERSONAL -> {
-                            action(WriterStep.OPEN, "Start personal SFTP session")
-                            if (review.revision % 2L == 0L) action(WriterStep.REINSTALL, "Reinstall Cloud Librarian")
-                            else Text("An unfinished upload must be reconciled on the last writing phone.")
+                            action(WriterStep.OPEN, safeStringResource(R.string.cl_setup_start))
+                            if (review.revision % 2L == 0L) action(WriterStep.REINSTALL, safeStringResource(R.string.cl_setup_reinstall))
+                            else Text(safeStringResource(R.string.cl_setup_incomplete))
                         }
                     }
                 }
@@ -86,7 +97,7 @@ internal fun OwnerHandoffDialog(flow: OwnerHandoff, activity: Activity) {
         Button({ flow.perform(activity, WriterStep.REVIEW, exclusive = false) },
             modifier = Modifier.fillMaxWidth().padding(horizontal = 20.dp, vertical = 12.dp),
             enabled = !flow.busy) {
-            Text(if (review == null) "Review server" else "Refresh")
+            Text(safeStringResource(if (review == null) R.string.cl_setup_review else R.string.cl_setup_refresh))
         }
     }
 }

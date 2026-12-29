@@ -70,7 +70,7 @@ internal class ReaderLinks(
         if (busy || !canLink) return
         issuer.reload()
         if (issuer.device == null) {
-            sftp.message = "Reconnect to verify your permission before linking a device."
+            sftp.message = cloudText(R.string.cl_enroll_verify_permission)
             return
         }
         showing = false
@@ -81,7 +81,7 @@ internal class ReaderLinks(
     fun claim(ticket: OwnerJoin, label: String): OwnerDevice {
         if (ticket.ownerProfile || saved || attached || prefs.contains("owner") || prefs.contains("creating") ||
             sftp.vault.hasAdmin || sftp.vault.saved)
-            throw SetupFailure("Finish or forget the existing connection before linking another reading profile.")
+            throw SetupFailure(cloudText(R.string.cl_enroll_other_profile))
         return requireNotNull(credentials.create(label, ticket).device).linkIdentity()
     }
 
@@ -128,13 +128,13 @@ internal class ReaderLinks(
         val owner = try { activeOwner() } catch (e: SetupFailure) { message = e.reason; return }
         val target = owner.binding.destination()
         if (!sftp.users.canManage || sftp.vault.admin?.binding != target.adminBinding()) {
-            message = "Reconnect with this library’s Owner key to load existing users."
+            message = cloudText(R.string.cl_enroll_load_owner)
             return
         }
         sftp.authenticate(activity, target, forReader = true) {
             if (!showing || !ownerPanel || !existingMode || pending != null) return@authenticate
             scope.launch(start = CoroutineStart.UNDISPATCHED) {
-                perform("Couldn’t load users. Check the connection and refresh the list.") {
+                perform(cloudText(R.string.cl_enroll_load_failed)) {
                     val users = withOwner(owner, target) { admin, status, guard ->
                         val rows = admin.users(status)
                         guard()
@@ -218,7 +218,7 @@ internal class ReaderLinks(
         if (owner == null || !link.verified || link.invitationId != null || state?.mode != Mode.RESTRICTED ||
             state.readerRole != null || owner.binding != state.binding || owner.rootId != state.rootId ||
             owner.profileId != state.profileId || saved)
-            throw SetupFailure("Connect this owner device and finish any open invitation before adding a reader.")
+            throw SetupFailure(cloudText(R.string.cl_enroll_connect_owner))
         return owner
     }
 
@@ -230,7 +230,7 @@ internal class ReaderLinks(
             if (recover != null) {
                 require(!recover.isOwner && recover.status == "active" && recover.profileId != owner.profileId)
                 if (previous != null && previous.existing?.profileId != recover.profileId)
-                    throw SetupFailure("Open People → Review reader invitation to check or cancel the previous invitation before recovering this device.")
+                    throw SetupFailure(cloudText(R.string.cl_enroll_previous))
             }
             resetRecipient(previous?.existing ?: recover)
             pending = previous
@@ -239,7 +239,7 @@ internal class ReaderLinks(
             message = null
             showing = true
         } catch (e: Exception) {
-            sftp.message = (e as? SetupFailure)?.reason ?: "Cannot read the saved invitation. Check storage and reopen the invitation in People."
+            sftp.message = (e as? SetupFailure)?.reason?.let(::cloudDiagnostic) ?: cloudText(R.string.cl_enroll_unreadable_invitation)
         }
     }
 
@@ -248,8 +248,8 @@ internal class ReaderLinks(
         reload()
         if (unreadable || (attached && sftp.remote.readerRole == null) || sftp.enrollment.device != null ||
             prefs.contains("owner") || prefs.contains("creating") || sftp.vault.hasAdmin || sftp.vault.saved) {
-            sftp.message = if (unreadable) "Cannot read the saved reader key. Check local storage before linking again."
-                else "Finish or forget the existing connection in Cloud Library → Connection before joining as a reader."
+            sftp.message = if (unreadable) cloudText(R.string.cl_enroll_unreadable_key)
+                else cloudText(R.string.cl_enroll_existing_connection)
             return
         }
         pending = null
@@ -283,13 +283,13 @@ internal class ReaderLinks(
         } catch (e: CancellationException) {
             throw e
         } catch (_: UntrustedServer) {
-            message = "The SSH server key changed. Ask the library owner to check the server before reconnecting."
+            message = cloudText(R.string.cl_enroll_fingerprint_changed)
         } catch (e: SetupFailure) {
             message = operation?.feedback(e.reason) ?: when {
                 e.reason == "UNSUPPORTED_SCHEMA" ->
-                    "This library or helper uses an incompatible access model. Check the version with the library owner."
+                    cloudText(R.string.cl_enroll_incompatible)
                 e.reason.matches(Regex("[A-Z_]+")) -> failure
-                else -> e.reason
+                else -> cloudDiagnostic(e.reason)
             }
         } catch (_: Exception) {
             message = failure
@@ -309,12 +309,12 @@ internal class ReaderLinks(
         val owner = try { activeOwner() } catch (e: SetupFailure) { message = e.reason; return }
         val target = owner.binding.destination()
         if (!sftp.users.canManage || sftp.vault.admin?.binding != target.adminBinding()) {
-            message = "Reconnect with this library’s Owner key to manage invitations."
+            message = cloudText(R.string.cl_enroll_manage_invites)
             return
         }
         sftp.authenticate(activity, target, forReader = true) {
             if (ownerPanel && showing && pending == expected) scope.launch(start = CoroutineStart.UNDISPATCHED) {
-                perform("Couldn’t confirm the invitation. Check your connection and refresh the invitation status.", operation) {
+                perform(cloudText(R.string.cl_enroll_check_connection), operation) {
                     // An interrupted refresh or cancellation must not leave an old ISSUED receipt on screen.
                     receipt = null
                     try {
@@ -340,9 +340,9 @@ internal class ReaderLinks(
                 val issued = withOwner(owner, target) { admin, status, guard ->
                     if (!status.gated || status.revision % 2 != 0L ||
                         status.profileId != owner.profileId || status.rootId != owner.rootId)
-                        throw SetupFailure("Finish the pending library change, then open People → Invite.")
+                        throw SetupFailure(cloudText(R.string.cl_enroll_pending_library))
                     if (selected != null && selected !in admin.users(status))
-                        throw SetupFailure("Access changed. Refresh users and choose the person again.")
+                        throw SetupFailure(cloudText(R.string.cl_enroll_changed))
                     guard()
                     check(stored(owner) == null)
                     check(prefs.edit().putString(slot(owner.grantId), Json.encodeToString(invitation)).commit())
@@ -376,7 +376,7 @@ internal class ReaderLinks(
 
     suspend fun forgetInvitation(expected: ReaderInvitation) {
         if (!ownerPanel || pending != expected) return
-        perform("Cannot forget the invitation. Check storage and open People → Invite.") {
+        perform(cloudText(R.string.cl_enroll_cannot_remove)) {
             val owner = activeOwner()
             check(stored(owner) == expected)
             check(prefs.edit().remove(slot(owner.grantId)).commit())
@@ -392,8 +392,8 @@ internal class ReaderLinks(
     }
 
     suspend fun login(interactive: Boolean): ReaderRole? {
-        val before = local ?: throw SetupFailure("This phone has no saved reader key. Request a new reader link.")
-        if (!interactive && !verified) throw SetupFailure("Open Reader access to finish connecting this device.")
+        val before = local ?: throw SetupFailure(cloudText(R.string.cl_enroll_no_saved_key))
+        if (!interactive && !verified) throw SetupFailure(cloudText(R.string.cl_enroll_finish_hint))
         val prior = sftp.remote.state
         val access = withContext(Dispatchers.IO) { credentials.enrollment(before) }
         // A previous attempt may have saved the new revision before attaching it.
@@ -403,27 +403,26 @@ internal class ReaderLinks(
             before
         } catch (error: SetupFailure) {
             if (error.reason == "UNSUPPORTED_SCHEMA")
-                throw SetupFailure("This helper or library uses an incompatible access model. Ask the owner to verify the installed version.")
+                throw SetupFailure(cloudText(R.string.cl_enroll_incompatible))
             throw error
         } catch (_: UserAccessChanged) {
             sftp.remote.provider?.let { sftp.lostConnection(it, LibraryAction.OTHER) }
             val live = withContext(Dispatchers.IO) { access.verify() }
             if (prior != null && !live.matches(prior))
-                throw SetupFailure("Verify the original reader profile and device before reconnecting.")
+                throw SetupFailure(cloudText(R.string.cl_enroll_original_profile))
             if (prior != null && live.accessRevision <= (prior.accessRevision ?: Long.MAX_VALUE))
-                throw SetupFailure("The server returned older permissions. Check the library with the owner.")
+                throw SetupFailure(cloudText(R.string.cl_enroll_older_permission))
             val refreshed = withContext(Dispatchers.IO) { credentials.refreshAccess(before, live) }
             local = refreshed
             issuer.reload()
             if (!before.verified || prior == null)
-                throw SetupFailure("This invitation now grants " + ReaderRole.from(live.role).title +
-                    " access. Review Reader access, then connect.")
+                throw SetupFailure(cloudText(R.string.cl_enroll_new_role, ReaderRole.from(live.role).title))
             // Retry the login once. attach() archives the old ledger and starts an empty queue.
             val retry = withContext(Dispatchers.IO) { credentials.enrollment(refreshed) }
             try {
                 sftp.client.connectReader(retry)
             } catch (_: UserAccessChanged) {
-                throw SetupFailure("Your permissions changed again during sign-in. Refresh the library to reconnect.")
+                throw SetupFailure(cloudText(R.string.cl_enroll_changed_again))
             }
             refreshed
         }
@@ -439,7 +438,7 @@ internal class ReaderLinks(
         return if (prior != null && prior.accessRevision != device.accessRevision) ReaderRole.from(device.role) else null
     }
 
-    suspend fun clear() = perform("Couldn’t clear the reader key. Check storage and retry.") {
+    suspend fun clear() = perform(cloudText(R.string.cl_enroll_remove_failed)) {
         check(!ownerPanel && !attached)
         forgetLocal()
     }

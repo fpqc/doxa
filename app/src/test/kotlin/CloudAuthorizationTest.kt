@@ -7,7 +7,7 @@ import java.security.KeyPairGenerator
 import java.util.Base64
 import java.util.UUID
 
-class CloudAuthorizationTest {
+class CloudAuthorizationTest : CloudTextFixture() {
     private val endpoint = SftpDestination("host", 22, "reader", "/books", "SHA256:fixture")
 
     @Test fun fullAccessCannotLeakAcrossActivitiesEndpointsOrSessions() {

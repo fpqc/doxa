@@ -28,7 +28,7 @@ import org.robolectric.RobolectricTestRunner
 import org.robolectric.RuntimeEnvironment
 
 @RunWith(RobolectricTestRunner::class)
-class RemoteLibraryRecoveryTest {
+class RemoteLibraryRecoveryTest : CloudTextFixture() {
     private val context get() = RuntimeEnvironment.getApplication()
     private val prefs get() = context.getSharedPreferences("cloud_library_v4", Context.MODE_PRIVATE)
     private fun id() = UUID.randomUUID().toString()

@@ -39,33 +39,33 @@ internal data class ServerCheck(
 // Only a verified session can supply current observations. Neither an account name
 // nor the presence of a key proves the server's isolation or backup arrangements.
 internal fun cloudServerChecks(saved: ConnectionState?, connected: ConnectionState?): List<ServerCheck> {
-    val helper = "Cloud Librarian"
+    val helper = cloudText(R.string.cl_lib_cloud_librarian)
     val current = connected?.takeIf { it == saved && it.readerRole == null }
     val librarian = when {
-        current == null -> ServerCheck(helper, "Offline", ServerLight.NEUTRAL,
-            "Reconnect to this library to check the current session.")
-        current.mode == Mode.SFTP -> ServerCheck(helper, "Personal SFTP", ServerLight.NEUTRAL,
-            "This phone is using SFTP directly. Use only one writing device at a time.")
+        current == null -> ServerCheck(helper, cloudText(R.string.cl_lib_offline_e01fa), ServerLight.NEUTRAL,
+            cloudText(R.string.cl_lib_reconnect_to_this_library_to_check_the_current))
+        current.mode == Mode.SFTP -> ServerCheck(helper, cloudText(R.string.cl_lib_personal_sftp), ServerLight.NEUTRAL,
+            cloudText(R.string.cl_lib_this_phone_is_using_sftp_directly_use_only))
         current.mode == Mode.RESTRICTED && current.rootId != null && current.profileKey != null &&
             current.grantId != null && current.grantFingerprint != null ->
-            ServerCheck(helper, "Active", ServerLight.CONFIRMED,
-                "Cloud Librarian answered for this library and folder when this phone connected.")
-        else -> ServerCheck(helper, "Unverified", ServerLight.UNKNOWN,
-            "Reconnect to confirm the helper and the library folder.")
+            ServerCheck(helper, cloudText(R.string.cl_lib_active), ServerLight.CONFIRMED,
+                cloudText(R.string.cl_lib_cloud_librarian_answered_for_this_library_and_folder))
+        else -> ServerCheck(helper, cloudText(R.string.cl_lib_unverified), ServerLight.UNKNOWN,
+            cloudText(R.string.cl_lib_reconnect_to_confirm_the_helper_and_the_library))
     }
     val keys = if (librarian.light == ServerLight.CONFIRMED)
-        ServerCheck("SSH key management", "Doxa key file", ServerLight.NEUTRAL,
-            "Doxa uses authorized_keys. With QR invitations enabled, Doxa manages a marked section. Owner keys stay outside it.")
-    else ServerCheck("SSH key management", "Unavailable", ServerLight.NEUTRAL,
-        "Key management for invitations requires an active Cloud Librarian connection.")
+        ServerCheck(cloudText(R.string.cl_lib_ssh_key_management), cloudText(R.string.cl_lib_doxa_key_file), ServerLight.NEUTRAL,
+            cloudText(R.string.cl_lib_doxa_uses_authorized_keys_with_qr_invitations_enabled))
+    else ServerCheck(cloudText(R.string.cl_lib_ssh_key_management), cloudText(R.string.cl_lib_unavailable), ServerLight.NEUTRAL,
+        cloudText(R.string.cl_lib_key_management_for_invitations_requires_an_active_cloud))
     return listOf(
         librarian, keys,
-        ServerCheck("Virtual environment", "Unverified", ServerLight.UNKNOWN,
-            "Doxa cannot tell if this server runs in a VM or container. Check which host files and services the library account can reach."),
-        ServerCheck("Dedicated account", "Unverified", ServerLight.UNKNOWN,
-            "Doxa cannot tell who else uses this login. A separate Linux account limits access to personal files."),
-        ServerCheck("Independent backup", "Unverified", ServerLight.UNKNOWN,
-            "Keep a separate backup the library account cannot change. Check its schedule and try restoring a copy elsewhere."),
+        ServerCheck(cloudText(R.string.cl_lib_virtual_environment), cloudText(R.string.cl_lib_unverified), ServerLight.UNKNOWN,
+            cloudText(R.string.cl_lib_doxa_cannot_tell_if_this_server_runs_in)),
+        ServerCheck(cloudText(R.string.cl_lib_dedicated_account), cloudText(R.string.cl_lib_unverified), ServerLight.UNKNOWN,
+            cloudText(R.string.cl_lib_doxa_cannot_tell_who_else_uses_this_login)),
+        ServerCheck(cloudText(R.string.cl_lib_independent_backup), cloudText(R.string.cl_lib_unverified), ServerLight.UNKNOWN,
+            cloudText(R.string.cl_lib_keep_a_separate_backup_the_library_account_cannot)),
     )
 }
 
@@ -76,7 +76,7 @@ internal fun CloudServerContent(sftp: LibrarySftp, page: CloudPage, go: (CloudPa
     val session = sftp.remote.provider?.state?.takeIf { sftp.connected }
     val checks = cloudServerChecks(state, session)
     val details = page == CloudPage.STATUS
-    if (!details) CloudSection("Security status")
+    if (!details) CloudSection(cloudText(R.string.cl_lib_security_status))
     Surface(
         modifier = Modifier.fillMaxWidth(),
         shape = RoundedCornerShape(20.dp),
@@ -87,22 +87,22 @@ internal fun CloudServerContent(sftp: LibrarySftp, page: CloudPage, go: (CloudPa
         }
     }
     if (details) {
-        CloudHint("These checks describe the current configuration. They cannot guarantee server security.")
+        CloudHint(cloudText(R.string.cl_lib_these_checks_describe_the_current_configuration_they_cannot))
         return
     }
-    CloudSection("Manage")
+    CloudSection(cloudText(R.string.cl_lib_manage))
     if (sftp.client.canManageLibrary)
-        CloudRow("Library health", "Rebuild or verify", Icons.Default.Favorite) { go(CloudPage.HEALTH) }
-    CloudRow("Sharing", if (state?.mode == Mode.SFTP) "Personal SFTP" else "Cloud Librarian",
+        CloudRow(cloudText(R.string.cl_lib_library_health), cloudText(R.string.cl_lib_rebuild_or_verify), Icons.Default.Favorite) { go(CloudPage.HEALTH) }
+    CloudRow(cloudText(R.string.cl_lib_sharing), if (state?.mode == Mode.SFTP) cloudText(R.string.cl_lib_personal_sftp) else cloudText(R.string.cl_lib_cloud_librarian),
         Icons.Default.Share) { go(CloudPage.SHARING) }
-    CloudRow("Connection", state?.binding?.host, Icons.Default.Cloud) { go(CloudPage.CONNECTION) }
-    CloudRow("Keys on this phone", icon = Icons.Default.Lock) { go(CloudPage.KEYS) }
+    CloudRow(cloudText(R.string.cl_lib_connection), state?.binding?.host, Icons.Default.Cloud) { go(CloudPage.CONNECTION) }
+    CloudRow(cloudText(R.string.cl_lib_keys_on_this_phone), icon = Icons.Default.Lock) { go(CloudPage.KEYS) }
 }
 
 @Composable
 private fun ServerCheckRow(check: ServerCheck, details: Boolean, open: () -> Unit) {
     val action = if (details) Modifier.semantics(mergeDescendants = true) {}
-        else Modifier.clickable(role = Role.Button, onClickLabel = "View security status", onClick = open)
+        else Modifier.clickable(role = Role.Button, onClickLabel = cloudText(R.string.cl_lib_view_security_status), onClick = open)
     Column(Modifier.fillMaxWidth().then(action).padding(horizontal = 12.dp, vertical = 4.dp)) {
         Row(Modifier.heightIn(min = 42.dp), verticalAlignment = Alignment.CenterVertically) {
             ServerPinhole(check.light)

@@ -53,7 +53,7 @@ internal fun ExportPublicKeyButton(line: String, modifier: Modifier = Modifier, 
         pending = null
         if (destination == null) return@rememberLauncherForActivityResult
         if (file == null || file.tag != expected) {
-            notifyUser("The public key line changed. Check the current line and save it again.")
+            notifyUser(cloudText(R.string.cl_setup_public_changed))
             return@rememberLauncherForActivityResult
         }
         writing = true
@@ -63,11 +63,11 @@ internal fun ExportPublicKeyButton(line: String, modifier: Modifier = Modifier, 
                     require(destination.scheme == ContentResolver.SCHEME_CONTENT)
                     checkNotNull(context.contentResolver.openOutputStream(destination, "wt")).use { it.write(file.bytes) }
                 }
-                notifyUser("Public key saved.")
+                notifyUser(cloudText(R.string.cl_setup_public_saved))
             } catch (cancelled: CancellationException) {
                 throw cancelled
             } catch (_: Exception) {
-                notifyUser("Couldn’t save the public key. Check available space or choose another folder.")
+                notifyUser(cloudText(R.string.cl_setup_public_failed))
             } finally {
                 writing = false
             }
@@ -75,15 +75,15 @@ internal fun ExportPublicKeyButton(line: String, modifier: Modifier = Modifier, 
     }
     TextButton({
         if (file == null) {
-            notifyUser("Invalid public key line. Reopen Keys on this phone and check the key.")
+            notifyUser(cloudText(R.string.cl_setup_public_invalid))
         } else {
             pending = file.tag
             try {
                 create.launch(file.name)
             } catch (_: Exception) {
                 pending = null
-                notifyUser("Couldn’t open Android’s file picker. Use Copy public key line instead.")
+                notifyUser(cloudText(R.string.cl_setup_picker_failed))
             }
         }
-    }, modifier, enabled = enabled && pending == null && !writing) { Text("Save public key (.pub)") }
+    }, modifier, enabled = enabled && pending == null && !writing) { Text(safeStringResource(R.string.cl_setup_public_save)) }
 }

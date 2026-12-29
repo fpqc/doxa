@@ -21,7 +21,7 @@ import org.robolectric.RobolectricTestRunner
 import org.robolectric.RuntimeEnvironment
 
 @RunWith(RobolectricTestRunner::class)
-class InvitedOwnerTest {
+class InvitedOwnerTest : CloudTextFixture() {
     private fun id() = UUID.randomUUID().toString()
     private fun key() = KeyPairGenerator.getInstance("EC").run {
         initialize(256)

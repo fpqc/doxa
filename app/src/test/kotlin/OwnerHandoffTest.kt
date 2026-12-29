@@ -8,7 +8,7 @@ import java.util.UUID
 import org.junit.Assert.*
 import org.junit.Test
 
-class OwnerHandoffTest {
+class OwnerHandoffTest : CloudTextFixture() {
     private fun id() = UUID.randomUUID().toString()
     private val key = KeyPairGenerator.getInstance("EC").run {
         initialize(256)

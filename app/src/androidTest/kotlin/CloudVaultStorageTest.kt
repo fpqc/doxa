@@ -78,13 +78,13 @@ class CloudVaultStorageTest {
             }
             val result = runCatching { reopened.generate(binding, Mode.SHELL) }
             val failure = result.exceptionOrNull()
-            if (secure && failure is SetupFailure && failure.reason.contains("hardware protection")) {
+            if (secure && failure is SetupFailure && failure.reason == cloudText(R.string.cl_setup_hardware_required)) {
                 // A software-only Keystore must leave no Owner key behind, even with a PIN.
                 check(!reopened.hasAdmin && prefs.all.isEmpty())
                 val invitation = runCatching {
                     reopened.generate(binding, Mode.SHELL, invitedKeyId = UUID.randomUUID().toString())
                 }.exceptionOrNull()
-                check(invitation is SetupFailure && invitation.reason.contains("hardware protection"))
+                check(invitation is SetupFailure && invitation.reason == cloudText(R.string.cl_setup_hardware_required))
                 check(!CloudVault(directory("after")).hasAdmin && prefs.all.isEmpty())
             } else if (secure) {
                 val admin = result.getOrThrow()
@@ -107,7 +107,7 @@ class CloudVaultStorageTest {
                 keys.deleteEntry(admin.alias)
                 assertTrue(runCatching { reopened.checkOwnerHardware(admin) }.exceptionOrNull() is SetupFailure)
                 val unavailable = runCatching { reopened.fullLogin(binding) {} }.exceptionOrNull()
-                check(unavailable is SetupFailure && unavailable.message.orEmpty().contains("Forget"))
+                check(unavailable is SetupFailure && unavailable.message.orEmpty().contains("Remove"))
                 reopened.clear(full = true)
                 check(!reopened.hasAdmin && prefs.all.isEmpty())
             } else {
@@ -230,7 +230,7 @@ class CloudVaultStorageTest {
                 withContext(Dispatchers.Main) { ui.onLibraryShown() }
                 settled()
                 check(!ui.connected && ui.remote.provider == null)
-                check(ui.reconnectError.orEmpty().contains("Forget"))
+                check(ui.reconnectError.orEmpty().contains("Remove"))
                 withContext(Dispatchers.Main) { ui.clearSignIn() }
                 settled()
                 check(!ui.vault.saved && !ui.vault.verified && ui.remote.state?.binding == binding)

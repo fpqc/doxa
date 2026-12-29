@@ -5,7 +5,7 @@ import io.github.fpqc.doxa.cloudlibrary.v3.RemoteProvider
 import org.junit.Assert.*
 import org.junit.Test
 
-class LibrarySftpTest {
+class LibrarySftpTest : CloudTextFixture() {
     @Test fun interruptedReadingGetsOneRefreshWithoutReplayingWrites() {
         for (trigger in listOf(LibraryAction.READING, LibraryAction.REFRESH)) {
             assertTrue(trigger.canReconnect(savedKey = true, busy = false))

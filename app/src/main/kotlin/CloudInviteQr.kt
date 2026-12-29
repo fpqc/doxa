@@ -42,7 +42,7 @@ import androidx.lifecycle.compose.LifecycleResumeEffect
 internal fun CloudInviteQr(
     code: CloudInviteCode,
     modifier: Modifier = Modifier,
-    description: String = "One-time device invitation. Scan in Doxa on your other device.",
+    description: String = safeStringResource(R.string.cl_enroll_invitation_desc),
 ) {
     Canvas(modifier.fillMaxWidth().aspectRatio(1f).semantics {
         contentDescription = description
@@ -71,8 +71,8 @@ internal fun CloudInviteQr(
 internal fun CloudJoinScanner(
     onScan: (ByteArray) -> Unit,
     onDismiss: () -> Unit,
-    title: String = "Scan invitation",
-    source: String = "the invitation on your other device",
+    title: String = safeStringResource(R.string.cl_enroll_scan_invite),
+    cameraHint: String = safeStringResource(R.string.cl_enroll_camera_invite),
 ) {
     val context = LocalContext.current
     var allowed by remember {
@@ -95,13 +95,13 @@ internal fun CloudJoinScanner(
                 Column(Modifier.verticalScroll(rememberScrollState()), verticalArrangement = Arrangement.spacedBy(12.dp)) {
                     when {
                         !allowed -> Text(if (denied) {
-                            "Camera permission was denied. Allow camera access in Android app settings and try again."
+                            safeStringResource(R.string.cl_enroll_camera_denied)
                         } else {
-                            "Doxa needs camera access to scan $source. Frames stay on this device."
+                            cameraHint
                         })
-                        error -> Text("Doxa couldn’t open the camera. Check camera access, close other camera apps and try again.")
+                        error -> Text(safeStringResource(R.string.cl_enroll_camera_failed))
                         else -> {
-                            Text("Center the entire Doxa code in the square. Keep both devices steady.")
+                            Text(safeStringResource(R.string.cl_enroll_camera_center))
                             val preview = remember(context) { TextureView(context) }
                             AndroidView({ preview }, Modifier.align(Alignment.CenterHorizontally)
                                 .widthIn(max = viewport).fillMaxWidth().aspectRatio(1f))
@@ -117,11 +117,11 @@ internal fun CloudJoinScanner(
         },
         confirmButton = {
             when {
-                !allowed -> TextButton({ permission.launch(Manifest.permission.CAMERA) }) { Text("Allow camera") }
-                error -> TextButton({ error = false }) { Text("Try again") }
+                !allowed -> TextButton({ permission.launch(Manifest.permission.CAMERA) }) { Text(safeStringResource(R.string.cl_enroll_camera_allow)) }
+                error -> TextButton({ error = false }) { Text(safeStringResource(R.string.cl_enroll_retry)) }
                 else -> Unit
             }
         },
-        dismissButton = { TextButton(onDismiss) { Text("Cancel") } },
+        dismissButton = { TextButton(onDismiss) { Text(safeStringResource(R.string.cl_enroll_close)) } },
     )
 }

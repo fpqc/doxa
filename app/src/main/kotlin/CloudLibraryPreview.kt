@@ -31,19 +31,18 @@ import io.github.fpqc.doxa.shared.ui.rememberReaderMotionPolicy
 import kotlinx.coroutines.delay
 
 // Visual contracts only. Availability never proves that two copies match.
-internal enum class LibraryTransfer(val action: String, val icon: ImageVector, val location: String) {
-    UPLOAD("Upload to cloud", Icons.Default.Upload, "Local only"),
-    DOWNLOAD("Download", Icons.Default.Download, "Cloud only"),
-    DOWNLOADED("Remove download", Icons.Default.RemoveCircleOutline, "Downloaded"),
+internal enum class LibraryTransfer(private val actionId: Int, val icon: ImageVector, private val locationId: Int) {
+    UPLOAD(R.string.cl_lib_upload_to_cloud, Icons.Default.Upload, R.string.cl_lib_local_only),
+    DOWNLOAD(R.string.cl_lib_download, Icons.Default.Download, R.string.cl_lib_cloud_only),
+    DOWNLOADED(R.string.cl_lib_remove_download, Icons.Default.RemoveCircleOutline, R.string.cl_lib_downloaded);
+
+    val action get() = cloudText(actionId)
+    val location get() = cloudText(locationId)
 }
 
 internal val LocalDownloadedIds = staticCompositionLocalOf<Set<String>> { emptySet() }
 
-internal val LibraryTransfer.storageLabel: String get() = when (this) {
-    LibraryTransfer.UPLOAD -> "Local only"
-    LibraryTransfer.DOWNLOAD -> "Cloud only"
-    LibraryTransfer.DOWNLOADED -> "Downloaded"
-}
+internal val LibraryTransfer.storageLabel: String get() = location
 
 internal fun RecentFileItem.libraryTransfer(downloadedBookIds: Set<String> = emptySet()) = when {
     !isAvailable || isOpdsStream() -> LibraryTransfer.DOWNLOAD
@@ -128,7 +127,7 @@ internal fun LibraryTransferControl(
         if (animate) LaunchedEffect(scale) { scale.animateTo(1f, spring(dampingRatio = .62f)) }
         val description = when {
             retained -> null
-            demo != null -> "Demo: downloaded, " + book.cardTitle()
+            demo != null -> cloudText(R.string.cl_lib_demo_download, book.cardTitle())
             else -> shown.location
         }
         StaticTransferIcon(shown, modifier, plate, description, Modifier.graphicsLayer {
@@ -168,7 +167,7 @@ internal fun LibraryTransferControl(
                 }
             }
             val action = if (downloading) stringResource(R.string.status_downloading) else shown.action
-            Icon(shown.icon, "$action, ${book.cardTitle()}", tint = transferArrowColor())
+            Icon(shown.icon, cloudText(R.string.cl_lib_label_and_value, action, book.cardTitle()), tint = transferArrowColor())
         }
     }
 }
@@ -230,10 +229,10 @@ internal fun transferShortcuts(
     val counts = transfers.groupingBy { it }.eachCount()
     return counts.map { (transfer, count) ->
         val label = when {
-            transfer == LibraryTransfer.DOWNLOADED && count > 1 -> "Remove downloads"
+            transfer == LibraryTransfer.DOWNLOADED && count > 1 -> cloudText(R.string.cl_lib_remove_downloads)
             else -> transfer.action
         }
-        LibraryShortcut(if (counts.size > 1) "$label ($count)" else label, transfer.icon) { request(transfer) }
+        LibraryShortcut(if (counts.size > 1) cloudText(R.string.cl_lib_label_and_value_2cd91, label, count) else label, transfer.icon) { request(transfer) }
     }
 }
 
@@ -241,8 +240,8 @@ internal fun transferShortcuts(
 internal fun StoragePreview() {
     val notice = rememberCloudLibraryNotice()
     Column(Modifier.padding(horizontal = 20.dp)) {
-        for (label in listOf("All", "Local only", "Cloud only", "Downloaded")) {
-            FilterChip(label == "All", notice, { Text(label) })
+        for (label in listOf(cloudText(R.string.cl_lib_all), cloudText(R.string.cl_lib_local_only), cloudText(R.string.cl_lib_cloud_only), cloudText(R.string.cl_lib_downloaded))) {
+            FilterChip(label == cloudText(R.string.cl_lib_all), notice, { Text(label) })
         }
         Text(stringResource(R.string.cloud_library_pending), style = MaterialTheme.typography.bodySmall)
     }
@@ -255,13 +254,13 @@ internal fun CloudLibrarySettings() {
         Text(stringResource(R.string.cloud_library_pending), color = MaterialTheme.colorScheme.primary)
         val demo = LocalCloudLibraryDemo.current
         CloudProviderOptions(notice)
-        Text("Storage policy", style = MaterialTheme.typography.titleMedium)
-        for (mode in listOf("On demand", "Keep offline", "Mirror")) {
+        Text(cloudText(R.string.cl_lib_storage_policy), style = MaterialTheme.typography.titleMedium)
+        for (mode in listOf(cloudText(R.string.cl_lib_on_demand), cloudText(R.string.cl_lib_keep_offline), cloudText(R.string.cl_lib_mirror))) {
             Row(
                 Modifier.fillMaxWidth().clickable(role = Role.RadioButton, onClick = notice).heightIn(min = 48.dp),
                 verticalAlignment = Alignment.CenterVertically,
             ) {
-                RadioButton(mode == "On demand", null)
+                RadioButton(mode == cloudText(R.string.cl_lib_on_demand), null)
                 Spacer(Modifier.width(12.dp))
                 Text(mode)
             }
@@ -272,35 +271,35 @@ internal fun CloudLibrarySettings() {
             verticalAlignment = Alignment.CenterVertically,
         ) {
             Column(Modifier.weight(1f).padding(end = 12.dp)) {
-                Text("Automatically upload new books", style = MaterialTheme.typography.titleSmall)
-                Text("Upload local files to the selected remote folder when you add them to your library.",
+                Text(cloudText(R.string.cl_lib_automatically_upload_new_books), style = MaterialTheme.typography.titleSmall)
+                Text(cloudText(R.string.cl_lib_upload_local_files_to_the_selected_remote_folder),
                     style = MaterialTheme.typography.bodySmall)
             }
             Switch(false, null)
         }
         HorizontalDivider()
-        Text("File controls preview", style = MaterialTheme.typography.titleMedium)
+        Text(cloudText(R.string.cl_lib_file_controls_preview), style = MaterialTheme.typography.titleMedium)
         for (state in LibraryTransfer.entries) {
             Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
                 Text(if (state == LibraryTransfer.DOWNLOADED) state.location else state.action, Modifier.weight(1f))
                 LibraryTransferControl(
-                    RecentFileItem("preview-$state", null, FileType.EPUB, "Preview", 0L),
+                    RecentFileItem("preview-$state", null, FileType.EPUB, cloudText(R.string.cl_lib_preview), 0L),
                     downloading = false, transfer = state,
                 )
             }
         }
         TextButton({
             if (demo?.enabled == true) demo.play("preview-DOWNLOADED", LibraryTransfer.DOWNLOADED, false) else notice()
-        }) { Text("Remove download") }
+        }) { Text(cloudText(R.string.cl_lib_remove_download)) }
         HorizontalDivider()
-        Text("Recovery controls preview", style = MaterialTheme.typography.titleMedium)
-        Text("Missing file or lost access", style = MaterialTheme.typography.bodyMedium)
+        Text(cloudText(R.string.cl_lib_recovery_controls_preview), style = MaterialTheme.typography.titleMedium)
+        Text(cloudText(R.string.cl_lib_missing_file_or_lost_access), style = MaterialTheme.typography.bodyMedium)
         Row(Modifier.fillMaxWidth().horizontalScroll(rememberScrollState())) {
-            for (action in listOf("Locate", "Retry", "Reconnect")) {
+            for (action in listOf(cloudText(R.string.cl_lib_locate), cloudText(R.string.cl_lib_retry), cloudText(R.string.cl_lib_reconnect))) {
                 TextButton(notice) { Text(action) }
             }
         }
-        OutlinedButton(notice, Modifier.fillMaxWidth()) { Text("Review conflict") }
-        OutlinedButton(notice, Modifier.fillMaxWidth()) { Text("Retry blocked deletion") }
+        OutlinedButton(notice, Modifier.fillMaxWidth()) { Text(cloudText(R.string.cl_lib_review_conflict)) }
+        OutlinedButton(notice, Modifier.fillMaxWidth()) { Text(cloudText(R.string.cl_lib_retry_blocked_deletion)) }
     }
 }

@@ -7,7 +7,7 @@ import java.util.UUID
 import org.junit.Assert.*
 import org.junit.Test
 
-class CloudServerTest {
+class CloudServerTest : CloudTextFixture() {
     private fun id() = UUID.randomUUID().toString()
     private val endpoint = Binding("books.example", 22, "reader", "SHA256:test", "/books", id())
     private val gate = ConnectionState(endpoint, Mode.RESTRICTED, rootId = "1-2", profileKey = "a".repeat(64),

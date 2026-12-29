@@ -71,7 +71,7 @@ internal fun TransferBadge(row: TransferView, modifier: Modifier, onDetails: () 
                 failed -> Icons.Default.Refresh
                 row.upload -> Icons.Default.Upload
                 else -> Icons.Default.Download
-            }, "Transfers, " + row.title + ", " + row.phase,
+            }, cloudText(R.string.cl_lib_transfers, row.title, row.phase),
                 Modifier.graphicsLayer { scaleX = scale.value; scaleY = scale.value }, tint = tint)
         }
     }

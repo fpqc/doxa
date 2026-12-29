@@ -14,7 +14,7 @@ import kotlinx.serialization.json.*
 import org.junit.Assert.*
 import org.junit.Test
 
-class ReaderRecordTest {
+class ReaderRecordTest : CloudTextFixture() {
     private fun id() = UUID.randomUUID().toString()
     private fun request(): ReaderRequest {
         val pair = KeyPairGenerator.getInstance("EC").apply {

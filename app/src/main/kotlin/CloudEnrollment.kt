@@ -34,21 +34,19 @@ internal enum class InvitationAction {
 
     fun feedback(reason: String): String? = when (reason) {
         "LIMIT" -> if (this == CANCEL) null else {
-            val rate = if (this == LINK_DEVICE)
-                " If you started 5 invitations in the last hour across your devices, wait until the oldest is an hour old." else ""
-            "Check the limit of 5 active reading devices per user. An Owner can revoke an unused device.$rate " +
-                "If the limit hasn’t been reached, ask the server owner to check the 64 KiB authorized_keys limit."
+            if (this == LINK_DEVICE) cloudText(R.string.cl_enroll_device_limit)
+            else cloudText(R.string.cl_enroll_people_limit)
         }
         "BUSY" -> when (this) {
-            LINK_DEVICE -> "Check for an open invitation from this device. Finish it, cancel it or wait up to 10 minutes for it to expire."
-            INVITE_READER -> "Check for an open invitation for this user on another Owner device or a pending library change. Finish it before inviting again."
-            else -> "The library is busy. Finish any pending change, then refresh the invitation status."
+            LINK_DEVICE -> cloudText(R.string.cl_enroll_open_invite)
+            INVITE_READER -> cloudText(R.string.cl_enroll_open_person)
+            else -> cloudText(R.string.cl_enroll_busy)
         }
-        "STALE" -> "Access changed. Refresh the invitation status and check the user’s current permission before inviting again."
+        "STALE" -> cloudText(R.string.cl_enroll_stale)
         "CONFLICT" -> if (this == CANCEL)
-            "The device may already have joined. Refresh status and check the device list before trying to cancel again." else null
+            cloudText(R.string.cl_enroll_cancel_conflict) else null
         "DENIED", "ACCESS_DENIED" ->
-            "The server couldn’t confirm this invitation. Check your access and refresh status. Only forget local tracking if you have verified there is no open invitation."
+            cloudText(R.string.cl_enroll_denied_check)
         else -> null
     }
 }
@@ -86,7 +84,7 @@ internal class CloudEnrollment(
             keys.read().also { unreadable = false }
         } catch (_: Exception) {
             unreadable = true
-            message = "Cannot read this device’s enrollment. Check local storage before creating another key."
+            message = cloudText(R.string.cl_enroll_cannot_read)
             null
         }
         if (saved == null) {
@@ -112,19 +110,19 @@ internal class CloudEnrollment(
         } catch (e: CancellationException) {
             throw e
         } catch (_: UntrustedServer) {
-            message = "The SSH server key changed. Ask the library owner to check the server before retrying."
+            message = cloudText(R.string.cl_enroll_fingerprint_changed)
         } catch (_: io.github.fpqc.doxa.cloudlibrary.v4.UserAccessChanged) {
-            message = "Your permission changed. Reconnect in Reader access before linking a device."
+            message = cloudText(R.string.cl_enroll_new_permission)
         } catch (e: SetupFailure) {
             message = action?.feedback(e.reason) ?: when (e.reason) {
-                "UNSUPPORTED_SCHEMA" -> "This helper or library uses an incompatible access model. Ask the owner to verify the installed version."
-                "LIMIT" -> "Ask the Owner to check the device count and the 64 KiB limit for ~/.ssh/authorized_keys."
-                "UNSAFE_PATH" -> "Check that the SSH account owns ~/.ssh (0700) and its regular authorized_keys file (0600). Use regular paths without symbolic or hard links."
-                "BUSY" -> "There may be an outstanding invitation. Check or cancel it on the issuing device before trying again."
+                "UNSUPPORTED_SCHEMA" -> cloudText(R.string.cl_enroll_incompatible)
+                "LIMIT" -> cloudText(R.string.cl_enroll_count_limit)
+                "UNSAFE_PATH" -> cloudText(R.string.cl_enroll_unsafe_path)
+                "BUSY" -> cloudText(R.string.cl_enroll_busy_check)
                 "DENIED", "ACCESS_DENIED" -> if (invitationId != null)
-                    "The server could not confirm this invitation. Check the Doxa section in ~/.ssh/authorized_keys and this device’s permissions. If no invitation exists, forget the local invitation."
-                    else "Access denied. Ask the owner to check device access and issue a new invitation if needed."
-                else -> if (e.reason.matches(Regex("[A-Z_]+"))) failure else e.reason
+                    cloudText(R.string.cl_enroll_unconfirmed_invite)
+                    else cloudText(R.string.cl_enroll_denied)
+                else -> if (e.reason.matches(Regex("[A-Z_]+"))) failure else cloudDiagnostic(e.reason)
             }
         } catch (_: Exception) {
             message = failure
@@ -136,7 +134,7 @@ internal class CloudEnrollment(
 
     suspend fun prepare(binding: Binding, profileId: String, rootId: String, approved: Boolean) {
         if (!approved || device != null || offer != null) return
-        perform("Could not prepare the device key. Check the library, profile and root IDs and Android Keystore.") {
+        perform(cloudText(R.string.cl_enroll_prepare_failed)) {
             keys.create(binding, profileId, rootId, null, null)
             null
         }
@@ -146,25 +144,25 @@ internal class CloudEnrollment(
     internal suspend fun recoveryDevice(status: io.github.fpqc.doxa.cloudlibrary.v4.OwnerStatus, label: String): OwnerDevice {
         if (busy || closed || unreadable || offer != null || joining != null || !status.gated ||
             status.revision % 2L != 0L || !validRecoveryLabel(label))
-            throw SetupFailure("Check the device enrollment and finish pending changes before recovery.")
+            throw SetupFailure(cloudText(R.string.cl_enroll_recovery_blocked))
         if (saved == null) {
-            perform("Could not create a replacement reading key. Check Android Keystore and reopen SSH setup.") {
+            perform(cloudText(R.string.cl_enroll_recovery_failed)) {
                 keys.createRecovery(status.binding, status.profileId, status.rootId, label)
                 null
             }
         }
-        val record = saved ?: throw SetupFailure(message ?: "No replacement key was saved. Reopen SSH setup.")
+        val record = saved ?: throw SetupFailure(message ?: cloudText(R.string.cl_enroll_no_replacement))
         val device = record.device
         if (keys.read() != record || record.verified || record.recoveryLabel != label ||
             record.invitationId != null || record.claimId != null || record.claimLabel != null ||
             device.binding != status.binding || device.profileId != status.profileId || device.rootId != status.rootId)
-            throw SetupFailure("This recovery does not match the saved device. Check the server, library and original device name.")
+            throw SetupFailure(cloudText(R.string.cl_enroll_wrong_recovery))
         return device
     }
 
     suspend fun verify() {
         val before = saved ?: return
-        perform("Could not verify this device. Check the network and retry. If access was revoked, ask for a new invitation.") {
+        perform(cloudText(R.string.cl_enroll_verify_failed)) {
             check(keys.read() == before)
             keys.owner(before.device).verify()
             keys.save(before, before.copy(verified = true, claimId = null, claimLabel = null, recoveryLabel = null))
@@ -186,7 +184,7 @@ internal class CloudEnrollment(
     suspend fun issue(approved: Boolean, draw: (ByteArray) -> Unit) {
         val before = saved ?: return
         if (!approved || !before.verified || before.invitationId != null) return
-        perform("Could not display an invitation. Check the connection and refresh its status before trying again.",
+        perform(cloudText(R.string.cl_enroll_issue_failed),
             InvitationAction.LINK_DEVICE) {
             val id = UUID.randomUUID().toString()
             val recorded = before.copy(invitationId = id)
@@ -200,7 +198,7 @@ internal class CloudEnrollment(
     suspend fun refresh() {
         val before = saved ?: return
         val id = before.invitationId ?: return
-        perform("Cannot check this invitation. Check the connection and refresh again.",
+        perform(cloudText(R.string.cl_enroll_check_failed),
             InvitationAction.REFRESH) {
             remember(before, keys.owner(before.device).status(id))
         }
@@ -209,7 +207,7 @@ internal class CloudEnrollment(
     suspend fun cancel() {
         val before = saved ?: return
         val id = before.invitationId ?: return
-        perform("Cancellation was not confirmed. Refresh to check the invitation before retrying.",
+        perform(cloudText(R.string.cl_enroll_cancel_failed),
             InvitationAction.CANCEL) {
             remember(before, keys.owner(before.device).cancel(id))
         }
@@ -219,7 +217,7 @@ internal class CloudEnrollment(
     suspend fun forgetInvitation(expectedId: String, confirmed: Boolean) {
         val before = saved ?: return
         if (!confirmed || before.invitationId != expectedId) return
-        perform("Could not forget this invitation. Check local storage and reopen device linking.") {
+        perform(cloudText(R.string.cl_enroll_remove_invite_failed)) {
             keys.save(before, before.copy(invitationId = null))
             null
         }
@@ -233,12 +231,12 @@ internal class CloudEnrollment(
             joining = ticket
             if (!ticket.singleScan) {
                 dismissOffer()
-                message = "This code needs a second approval. Update Doxa on both devices and request a new invitation."
+                message = cloudText(R.string.cl_enroll_second_approval)
                 return
             }
             if (ticket.expiresAtMillis <= now()) {
                 dismissOffer()
-                message = "This invitation appears expired. Check the device clock or request a new code."
+                message = cloudText(R.string.cl_enroll_clock)
                 return
             }
             offer = EnrollmentOffer(ticket.binding, ticket.profileId, ticket.rootId,
@@ -246,7 +244,7 @@ internal class CloudEnrollment(
             message = null
         } catch (_: Exception) {
             dismissOffer()
-            message = "This is not a valid Doxa invitation. Scan a fresh code from your other device."
+            message = cloudText(R.string.cl_enroll_scan_failed)
         } finally {
             frame.fill(0)
         }
@@ -267,23 +265,34 @@ internal class CloudEnrollment(
         val ticket = joining ?: return
         if (label.isBlank() || label.any(Char::isISOControl) ||
             runCatching { label.encodeToByteArray(throwOnInvalidSequence = true).size }.getOrDefault(65) > 64) {
-            message = "Enter a device name of up to 64 UTF-8 bytes without control characters."
+            message = cloudText(R.string.cl_enroll_name_limit)
             return
         }
         joining = null
         offer = null
         ticket.use {
-            perform("Couldn’t confirm enrollment. Retry with the saved device key or ask for a new invitation if no key was created.") {
-                if (ticket.expiresAtMillis <= now()) throw SetupFailure("The invitation expired. Request a fresh code.")
+            perform(cloudText(R.string.cl_enroll_unknown_claim)) {
+                if (ticket.expiresAtMillis <= now()) throw SetupFailure(cloudText(R.string.cl_enroll_expired))
                 check(keys.read() == null)
-                val submitted = ticket.redeem(approved, label) { link ->
-                    check(link === ticket)
-                    // Only reached after pinned authentication. Persist the new identity before submission.
-                    if (ticket.ownerProfile) {
-                        keys.create(link.binding, link.profileId, link.rootId, link.invitationId, label)
-                    } else {
-                        requireNotNull(readerKey)(link, label)
+                var keyPrepared = false
+                val submitted = try {
+                    ticket.redeem(approved, label) { link ->
+                        check(link === ticket)
+                        // Only reached after pinned authentication. Persist the new identity before submission.
+                        val device = if (ticket.ownerProfile) {
+                            keys.create(link.binding, link.profileId, link.rootId, link.invitationId, label)
+                        } else {
+                            requireNotNull(readerKey)(link, label)
+                        }
+                        keyPrepared = true
+                        device
                     }
+                } catch (failure: SetupFailure) {
+                    if (!keyPrepared) throw failure
+                    // Only an explicit rejection consumes the invitation for certain.
+                    val hint = if (failure.reason.matches(Regex("[A-Z_]+"))) R.string.cl_enroll_rejected
+                        else R.string.cl_enroll_unknown_claim
+                    throw SetupFailure(cloudText(hint))
                 }
                 if (ticket.ownerProfile) {
                     check(keys.read() == EnrollmentRecord(submitted, claimId = ticket.invitationId, claimLabel = label))
@@ -302,7 +311,7 @@ internal class CloudEnrollment(
         if (!confirmed) return
         // Explicit local deletion also works after a lost reply or when the server is offline.
         // The warning must distinguish this from cancelling an invitation or revoking a grant.
-        perform("Android could not forget this device key. Check local storage and try again.") {
+        perform(cloudText(R.string.cl_enroll_remove_failed)) {
             keys.forget(before)
             null
         }

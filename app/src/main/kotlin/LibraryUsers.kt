@@ -146,17 +146,17 @@ internal class LibraryUsers(private val sftp: LibrarySftp, private val scope: Co
             } catch (e: CancellationException) {
                 throw e
             } catch (_: UntrustedServer) {
-                message = "The SSH host key changed. Check the server fingerprint before retrying."
+                message = cloudText(R.string.cl_enroll_host_changed)
             } catch (_: UserAccessChanged) {
-                message = "Your permission changed. Reconnect in Reader access to review it."
+                message = cloudText(R.string.cl_enroll_permission_changed)
             } catch (e: Exception) {
                 val reason = (e as? SetupFailure)?.reason
                 message = when (reason) {
-                    "BUSY" -> "Another access change is in progress. Wait for it to finish, then refresh."
-                    "DENIED", "ACCESS_DENIED" -> "Access denied. Check your device and permissions with the library owner."
-                    "STALE", "CONFLICT" -> "Access changed on another device. Refresh the list and review the current permissions."
-                    else -> reason?.takeUnless { it.matches(Regex("[A-Z_]+")) }
-                        ?: "Couldn’t confirm the device list or access change. Check the connection and refresh before retrying."
+                    "BUSY" -> cloudText(R.string.cl_enroll_change_busy)
+                    "DENIED", "ACCESS_DENIED" -> cloudText(R.string.cl_enroll_management_denied)
+                    "STALE", "CONFLICT" -> cloudText(R.string.cl_enroll_change_stale)
+                    else -> reason?.takeUnless { it.matches(Regex("[A-Z_]+")) }?.let(::cloudDiagnostic)
+                        ?: cloudText(R.string.cl_enroll_unknown_change)
                 }
             } finally {
                 busy = false
@@ -168,7 +168,7 @@ internal class LibraryUsers(private val sftp: LibrarySftp, private val scope: Co
 
     private fun administer(activity: Activity, change: UserChange? = null, remove: OwnerGrant? = null,
                            discard: UserChange? = null) {
-        val device = owner ?: return authenticationError("Reconnect the linked owner device before managing users.")
+        val device = owner ?: return authenticationError(cloudText(R.string.cl_enroll_reconnect_owner))
         if (!showing || !admin || busy || !canManage) return
         val target = device.binding.destination()
         val before = roster
@@ -224,7 +224,7 @@ internal class LibraryUsers(private val sftp: LibrarySftp, private val scope: Co
         if (!showing || admin || !canListOwn) return
         val link = local
         link.reload()
-        val device = link.device ?: return authenticationError("Reconnect with your device key, then try again.")
+        val device = link.device ?: return authenticationError(cloudText(R.string.cl_enroll_reconnect_reading))
         run {
             val api = link.owner()
             if (remove != null) {

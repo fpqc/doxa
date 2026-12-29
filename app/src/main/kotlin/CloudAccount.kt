@@ -21,13 +21,15 @@ import kotlinx.coroutines.withContext
 @Composable
 internal fun PublicLine(title: String, key: CloudKey, reviewing: Boolean = false) {
     var expanded by remember(key) { mutableStateOf(false) }
-    if (!reviewing) CloudRow(title, if (expanded) "Hide public details" else key.hardware + " · View public details",
+    val protection = keyProtectionLabel(key.hardware)
+    if (!reviewing) CloudRow(title, if (expanded) safeStringResource(R.string.cl_setup_hide_details)
+        else safeStringResource(R.string.cl_setup_view_details, protection),
         Icons.Default.Lock) { expanded = !expanded }
     if (!reviewing && !expanded) return
-    if (key.full) Text("Keep this login outside the Doxa section in ~/.ssh/authorized_keys so device changes leave your shell access intact.")
+    if (key.full) Text(safeStringResource(R.string.cl_setup_public_line_hint))
     SelectionContainer {
         Column {
-            Text(key.hardware + " · " + key.fingerprint)
+            Text(protection + " · " + key.fingerprint)
             Text(key.line(), style = MaterialTheme.typography.bodySmall)
         }
     }
@@ -35,12 +37,13 @@ internal fun PublicLine(title: String, key: CloudKey, reviewing: Boolean = false
     TextButton({
         context.getSystemService(android.content.ClipboardManager::class.java)
             .setPrimaryClip(android.content.ClipData.newPlainText(title, key.line()))
-    }) { Text("Copy public key line") }
+    }) { Text(safeStringResource(R.string.cl_setup_copy_public)) }
     ExportPublicKeyButton(key.line())
 }
 
 @Composable
 internal fun CloudAccount(sftp: LibrarySftp, page: CloudPage, go: (CloudPage) -> Unit) {
+    val reconnectActivity = LocalActivity.current
     val vault = sftp.vault
     val state = sftp.remote.state
     val ready = !sftp.busy && !sftp.client.working
@@ -53,40 +56,45 @@ internal fun CloudAccount(sftp: LibrarySftp, page: CloudPage, go: (CloudPage) ->
         var absent by remember(item, owner) { mutableStateOf(false) }
         var exclusive by remember(item, owner) { mutableStateOf(false) }
         val remoteRemoval = generated && !absent
-        AlertDialog(onDismissRequest = { forget = null }, title = { Text("Forget $item?") },
+        val question = when (item) {
+            "device key" -> R.string.cl_setup_remove_sftp_question
+            "Owner key" -> R.string.cl_setup_remove_owner_question
+            else -> R.string.cl_setup_remove_connection_question
+        }
+        AlertDialog(onDismissRequest = { forget = null }, title = { Text(safeStringResource(question)) },
             text = {
                 Column(Modifier.verticalScroll(rememberScrollState()), verticalArrangement = Arrangement.spacedBy(8.dp)) {
                     if (item != "device key" && vault.hasAdmin) {
-                        Text("If this is your last working Owner key, you may have to repeat manual setup. Test another Owner login before continuing.",
+                        Text(safeStringResource(R.string.cl_setup_last_owner),
                             color = MaterialTheme.colorScheme.error)
                         if (generated && owner != null) {
                             with(owner.binding) { Text("$account@$host:$port") }
-                            Text("Doxa will remove this generated public key from authorized_keys, then permanently delete its private key from this phone. Existing SSH sessions stay open.")
+                            Text(safeStringResource(R.string.cl_setup_retire_owner))
                         } else if (unknown) {
-                            Text("This phone can’t identify the old key. Check the server manually before clearing this entry.")
+                            Text(safeStringResource(R.string.cl_setup_unknown_key))
                         } else {
-                            Text("This key was supplied separately. Forgetting the local copy leaves the original file and server entry untouched.")
+                            Text(safeStringResource(R.string.cl_setup_supplied_key))
                         }
-                    } else Text("Deleting a key on this device is permanent. Keep another way to sign in.")
+                    } else Text(safeStringResource(R.string.cl_setup_permanent_key))
                     if (item != "Owner key" && vault.device != null)
-                        Text("Remove the matching SFTP device line from authorized_keys separately.")
+                        Text(safeStringResource(R.string.cl_setup_remove_sftp_line))
                     if (item != "device key" && vault.pairedGrant != null)
-                        Text("This also deletes the paired reading key and ends everyday access on this phone. Revoke its device grant separately. Other phones keep their access.")
-                    if (item != "Owner key") vault.device?.let { PublicLine("Device key", it, reviewing = true) }
-                    owner?.let { PublicLine("Owner key", it, reviewing = true) }
-                    Text(if (item == "connection") "All saved keys and the profile will be forgotten. Downloaded books stay."
-                        else "Your connection profile and downloaded books stay.")
+                        Text(safeStringResource(R.string.cl_setup_remove_reading))
+                    if (item != "Owner key") vault.device?.let { PublicLine(safeStringResource(R.string.cl_setup_sftp_key), it, reviewing = true) }
+                    owner?.let { PublicLine(safeStringResource(R.string.cl_setup_owner_key), it, reviewing = true) }
+                    Text(if (item == "connection") safeStringResource(R.string.cl_setup_remove_all)
+                        else safeStringResource(R.string.cl_setup_keep_profile))
                     if (remoteRemoval) KeyHelperConsent()
                     if (remoteRemoval) Row {
                         Checkbox(exclusive, { exclusive = it })
-                        Text("No one else is editing SSH keys. Remove the exact public line shown above.")
+                        Text(safeStringResource(R.string.cl_setup_exclusive_remove))
                     }
                     if (generated || unknown) Row {
                         Checkbox(absent, { absent = it; exclusive = false })
-                        Text("I checked the server. This key was never installed or has already been removed.")
+                        Text(safeStringResource(R.string.cl_setup_checked_absent))
                     }
                 }
-            }, dismissButton = { TextButton({ forget = null }) { Text("Cancel") } },
+            }, dismissButton = { TextButton({ forget = null }) { Text(safeStringResource(R.string.cl_setup_cancel)) } },
             confirmButton = {
                 val allow = ready && (!unknown || absent) && (!remoteRemoval || (exclusive && activity != null))
                 TextButton({
@@ -107,19 +115,25 @@ internal fun CloudAccount(sftp: LibrarySftp, page: CloudPage, go: (CloudPage) ->
                         }
                     }
                 }, enabled = allow) {
-                    Text(if (remoteRemoval) "Remove and forget" else "Forget locally", color = MaterialTheme.colorScheme.error)
+                    Text(safeStringResource(when {
+                        remoteRemoval -> R.string.cl_setup_remove_remote
+                        item == "connection" -> R.string.cl_setup_remove_connection
+                        else -> R.string.cl_setup_remove_local
+                    }), color = MaterialTheme.colorScheme.error)
                 }
             })
     }
     when (page) {
         CloudPage.CONNECTION -> {
             val binding = state?.binding
-            CloudSection("Server")
+            CloudSection(safeStringResource(R.string.cl_setup_server))
             if (binding != null) {
-                CloudRow(binding.host, binding.account + " · Port " + binding.port, Icons.Default.Lock)
-                CloudRow("Folder", binding.root, Icons.Default.Folder)
+                CloudRow(binding.host, safeStringResource(R.string.cl_setup_account_port,
+                    binding.account, binding.port.toString()), Icons.Default.Lock)
+                CloudRow(safeStringResource(R.string.cl_setup_folder), binding.root, Icons.Default.Folder)
                 var details by remember(binding) { mutableStateOf(false) }
-                CloudRow("Details", "Server fingerprint and library ID", Icons.Default.Info) { details = !details }
+                CloudRow(safeStringResource(R.string.cl_setup_details),
+                    safeStringResource(R.string.cl_setup_details_hint), Icons.Default.Info) { details = !details }
                 if (details) SelectionContainer {
                     Column {
                         CloudHint(binding.fingerprint)
@@ -127,104 +141,113 @@ internal fun CloudAccount(sftp: LibrarySftp, page: CloudPage, go: (CloudPage) ->
                     }
                 }
             }
-            CloudSection("Session")
+            CloudSection(safeStringResource(R.string.cl_setup_session))
             if (sftp.connected) {
-                CloudRow(if (state?.isOwnerFallback == true) "Finish personal SFTP session" else "Disconnect",
-                    "Keep this phone’s sign-in and downloads", ImageVector.vectorResource(R.drawable.cloud_off), ready) {
+                CloudRow(safeStringResource(if (state?.isOwnerFallback == true) R.string.cl_setup_finish_sftp else R.string.cl_setup_disconnect),
+                    safeStringResource(R.string.cl_setup_keep_sign_in), ImageVector.vectorResource(R.drawable.cloud_off), ready) {
                     sftp.disconnect()
                 }
             } else if (state?.needsUpgradeLink(sftp.enrollment.device != null) == true) {
-                CloudRow("Finish linking", "Verify the reading key to complete the Cloud Librarian upgrade",
+                CloudRow(safeStringResource(R.string.cl_setup_finish_setup), safeStringResource(R.string.cl_setup_verify_upgrade),
                     Icons.Default.PhoneAndroid, ready) { sftp.linking = true }
             } else if (state?.isOwnerFallback == true) {
-                CloudRow("Personal SFTP", "Review access before starting a session", Icons.Default.Folder,
+                CloudRow(safeStringResource(R.string.cl_setup_personal), safeStringResource(R.string.cl_setup_review_session), Icons.Default.Folder,
                     ready && sftp.handoff.available) { go(CloudPage.SHARING) }
             } else {
-                if (sftp.canResume()) CloudRow("Reconnect", "Use this phone’s saved key", Icons.Default.Refresh, ready) {
-                    sftp.reconnect()
+                if (sftp.canResume()) CloudRow(safeStringResource(R.string.cl_setup_reconnect),
+                    safeStringResource(R.string.cl_setup_use_saved), Icons.Default.Refresh, ready) {
+                    sftp.reconnect(activity = reconnectActivity)
                 }
                 sftp.reconnectError?.let { Text(it, color = MaterialTheme.colorScheme.error) }
                 if (!sftp.readers.saved && state?.readerRole == null)
-                    CloudRow("Set up with SSH", "Check the server or recover Owner access", Icons.Default.Lock, ready) {
+                    CloudRow(safeStringResource(R.string.cl_setup_set_up), safeStringResource(R.string.cl_setup_check_owner), Icons.Default.Lock, ready) {
                         sftp.setup = true
                     }
             }
             if (state != null) {
-                CloudSection("Remove from this phone")
-                CloudRow("Forget connection…", "Review which keys will be removed. Downloaded books stay.",
+                CloudSection(safeStringResource(R.string.cl_setup_remove_section))
+                CloudRow(safeStringResource(R.string.cl_setup_remove_connection), safeStringResource(R.string.cl_setup_review_removal),
                     Icons.Default.Delete, ready, danger = true) { forget = "connection" }
             }
         }
         CloudPage.SHARING -> {
             val personal = state?.mode == Mode.SFTP
-            CloudSection(if (personal) "Personal SFTP" else "Cloud Librarian")
-            if (personal) CloudHint("Only one device should write at a time. Invitations are unavailable in this mode.")
-            else CloudHint("Disconnecting this phone leaves sharing active for everyone else.")
+            CloudSection(safeStringResource(if (personal) R.string.cl_setup_personal else R.string.cl_setup_librarian))
+            if (personal) CloudHint(safeStringResource(R.string.cl_setup_personal_hint))
+            else CloudHint(safeStringResource(R.string.cl_setup_disconnect_hint))
             if (sftp.connected) {
-                CloudRow("Connection", "Disconnect this phone before changing how the library is shared",
+                CloudRow(safeStringResource(R.string.cl_setup_connection), safeStringResource(R.string.cl_setup_disconnect_first),
                     Icons.Default.Cloud) { go(CloudPage.CONNECTION) }
             } else if (sftp.handoff.available) {
-                CloudRow("Review sharing", "Check the server and active devices before changing access",
+                CloudRow(safeStringResource(R.string.cl_setup_sharing), safeStringResource(R.string.cl_setup_sharing_hint),
                     Icons.Default.Share, ready, onClick = sftp.handoff::open)
             } else if (personal && state?.isOwnerFallback == false && BuildConfig.FLAVOR == "libre") {
-                CloudRow("Install Cloud Librarian", "Review the installation and sharing options",
+                CloudRow(safeStringResource(R.string.cl_setup_install), safeStringResource(R.string.cl_setup_install_hint),
                     Icons.Default.Cloud, ready, onClick = sftp::upgrade)
-            } else CloudHint("Use a phone with the paired Owner key to review or resume sharing.")
+            } else CloudHint(safeStringResource(R.string.cl_setup_use_owner))
         }
         CloudPage.KEYS -> {
             UserAccessEntry(sftp)
             if (state?.readerRole != null || sftp.readers.saved) {
-                CloudRow("Reader access", "Review this phone’s reader key", Icons.Default.PhoneAndroid, ready,
+                CloudRow(safeStringResource(R.string.cl_setup_keys), safeStringResource(R.string.cl_setup_keys_hint), Icons.Default.PhoneAndroid, ready,
                     onClick = sftp.readers::openReader)
-                CloudHint("Ask the library owner to change your permissions.")
+                CloudHint(safeStringResource(R.string.cl_setup_ask_owner))
                 return
             }
             val device = vault.device
-            if (vault.legacy) CloudHint("Remove the old imported key and link a device key. Downloads stay here.")
+            if (vault.legacy) CloudHint(safeStringResource(R.string.cl_setup_legacy))
             if (device != null) {
                 val incompatible = state?.binding != device.binding || state.mode != Mode.SFTP || device.purpose != Mode.SFTP
-                PublicLine("Device key", device)
-                if (incompatible) CloudHint("This key belongs to a previous setup. Remove its old server entry before forgetting it.")
+                PublicLine(safeStringResource(R.string.cl_setup_sftp_key), device)
+                if (incompatible) CloudHint(safeStringResource(R.string.cl_setup_previous_key))
                 else {
-                    if (!vault.verified) CloudHint("Install the complete public line in authorized_keys for this account before verifying. Use a dedicated account confined to this library.")
+                    if (!vault.verified) CloudHint(safeStringResource(R.string.cl_setup_install_sftp))
                     if (!sftp.connected && sftp.enrollment.device == null)
-                        CloudRow(if (vault.verified) "Reconnect" else "Verify device access",
-                            icon = Icons.Default.Refresh, enabled = ready) { sftp.reconnect() }
+                        CloudRow(safeStringResource(if (vault.verified) R.string.cl_setup_reconnect else R.string.cl_setup_verify_connect),
+                            icon = Icons.Default.Refresh, enabled = ready) { sftp.reconnect(activity = reconnectActivity) }
                 }
+            } else if (sftp.files.saved != null) {
+                CloudRow(safeStringResource(R.string.cl_setup_forget_file), safeStringResource(R.string.cl_setup_forget_file_hint),
+                    enabled = ready) { sftp.forgetPersonalFile() }
             } else if (!vault.saved && state?.mode == Mode.SFTP && !state.isOwnerFallback) {
-                CloudRow("Generate device key", "The private key stays in Android Keystore. Install the public line on your server.",
+                CloudRow(safeStringResource(R.string.cl_setup_generate_sftp), safeStringResource(R.string.cl_setup_generate_sftp_hint),
                     Icons.Default.Lock, ready) { sftp.createDevice(state.binding) }
             }
             if (vault.saved && device == null && !vault.legacy)
-                CloudHint("Device key unavailable. Forget this key and enroll again.")
-            vault.admin?.let { PublicLine("Owner key", it) }
+                CloudHint(safeStringResource(R.string.cl_setup_unavailable_sftp))
+            vault.admin?.let { PublicLine(safeStringResource(R.string.cl_setup_owner_key), it) }
             sftp.enrollment.device?.takeIf(vault::pairedWith)?.let { companion ->
-                val security by produceState("Checking Android Keystore…", companion) {
+                val security by produceState(safeStringResource(R.string.cl_setup_checking_keystore), companion) {
                     value = withContext(Dispatchers.IO) {
                         try {
-                            vault.companionSecurity(companion)
+                            keyProtectionLabel(vault.companionSecurity(companion))
                         } catch (e: kotlinx.coroutines.CancellationException) {
                             throw e
                         } catch (_: Exception) {
-                            "Can’t read the security level. Check Android Keystore."
+                            cloudText(R.string.cl_setup_security_failed)
                         }
                     }
                 }
-                Text("Paired reading key", style = MaterialTheme.typography.titleMedium)
+                Text(safeStringResource(R.string.cl_setup_reading_key), style = MaterialTheme.typography.titleMedium)
                 SelectionContainer { Text(security + " · " + companion.fingerprint) }
                 if (!vault.pairVerified)
-                    CloudRow("Finish linking", "Verify this phone’s reading key", Icons.Default.PhoneAndroid, ready) {
+                    CloudRow(safeStringResource(R.string.cl_setup_finish_setup),
+                        safeStringResource(R.string.cl_setup_verify_reading), Icons.Default.PhoneAndroid, ready) {
                         sftp.linking = true
                     }
             }
             if (sftp.administrators.available) {
-                CloudRow(if (vault.pendingAdministrator != null) "Finish Owner key verification" else "Add an Owner key",
-                    if (sftp.connected) "Review full SSH access" else "Reconnect to continue",
+                CloudRow(safeStringResource(when {
+                    vault.pendingAdministrator != null -> R.string.cl_setup_verify_owner
+                    vault.hasAdmin -> R.string.cl_enroll_authorize_ssh
+                    else -> R.string.cl_setup_request_full
+                }),
+                    safeStringResource(if (sftp.connected) R.string.cl_setup_review_full else R.string.cl_setup_reconnect_first),
                     Icons.Default.Add, ready && sftp.connected, onClick = sftp.administrators::open)
             }
-            if (vault.saved || vault.hasAdmin) CloudSection("Remove from this phone")
-            if (vault.saved) CloudRow("Forget device key…", enabled = ready, danger = true) { forget = "device key" }
-            if (vault.hasAdmin) CloudRow("Forget Owner key…", "Review the server entry and paired reading key",
+            if (vault.saved || vault.hasAdmin) CloudSection(safeStringResource(R.string.cl_setup_remove_section))
+            if (vault.saved) CloudRow(safeStringResource(R.string.cl_setup_remove_sftp), enabled = ready, danger = true) { forget = "device key" }
+            if (vault.hasAdmin) CloudRow(safeStringResource(R.string.cl_setup_remove_owner), safeStringResource(R.string.cl_setup_remove_owner_hint),
                 enabled = ready, danger = true) { forget = "Owner key" }
         }
         else -> error("Expected a connection, sharing or key screen")

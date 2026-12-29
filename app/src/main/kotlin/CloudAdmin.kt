@@ -50,17 +50,17 @@ internal fun CloudWindow(title: String, back: () -> Unit, content: @Composable C
 @Composable
 private fun CloudHeader(sftp: LibrarySftp) {
     val state = sftp.remote.state
-    val name = state?.binding?.root?.substringAfterLast('/') ?: "Connect a library"
+    val name = state?.binding?.root?.substringAfterLast('/') ?: cloudText(R.string.cl_lib_connect_a_library)
     val role = when {
         state?.readerRole != null -> ReaderRole.from(state.readerRole!!).title
-        state?.mode == Mode.SFTP -> "Personal SFTP"
-        sftp.users.canManage -> "Owner"
-        else -> "Reduced access"
+        state?.mode == Mode.SFTP -> cloudText(R.string.cl_lib_personal_sftp)
+        sftp.users.canManage -> cloudText(R.string.cl_lib_owner)
+        else -> cloudText(R.string.cl_lib_library_access_only)
     }
     val detail = when {
-        state == null -> "Keep your books on a server you control."
-        !sftp.connected -> "Offline · " + state.binding.host
-        else -> "Connected · " + role
+        state == null -> cloudText(R.string.cl_lib_keep_your_books_on_a_server_you_control)
+        !sftp.connected -> cloudText(R.string.cl_lib_offline, state.binding.host)
+        else -> cloudText(R.string.cl_lib_connected, role)
     }
     Row(Modifier.fillMaxWidth().padding(horizontal = 20.dp, vertical = 12.dp),
         verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(14.dp)) {
@@ -116,7 +116,7 @@ internal fun CloudAdmin(sftp: LibrarySftp, requested: CloudPage, navigate: (Clou
         if (root && permissions.tabs.size > 1) {
             PrimaryTabRow(selectedTabIndex = permissions.tabs.indexOf(page)) {
                 for (tab in permissions.tabs) Tab(page == tab, { go(tab) },
-                    text = { Text(if (tab == CloudPage.PEOPLE && !users.canManage) "My profile" else tab.title) })
+                    text = { Text(if (tab == CloudPage.PEOPLE && !users.canManage) cloudText(R.string.cl_lib_my_profile) else tab.title) })
             }
         }
         if (sftp.busy) LinearProgressIndicator(Modifier.fillMaxWidth())
@@ -155,15 +155,16 @@ internal fun CloudAdmin(sftp: LibrarySftp, requested: CloudPage, navigate: (Clou
 
 @Composable
 private fun PhoneLinks(sftp: LibrarySftp, go: (CloudPage) -> Unit) {
-    CloudSection("This phone")
-    CloudRow("Connection", sftp.remote.state?.binding?.host, Icons.Default.Cloud) { go(CloudPage.CONNECTION) }
-    CloudRow("Keys on this phone", icon = Icons.Default.Lock) { go(CloudPage.KEYS) }
+    CloudSection(cloudText(R.string.cl_lib_this_phone))
+    CloudRow(cloudText(R.string.cl_lib_connection), sftp.remote.state?.binding?.host, Icons.Default.Cloud) { go(CloudPage.CONNECTION) }
+    CloudRow(cloudText(R.string.cl_lib_keys_on_this_phone), icon = Icons.Default.Lock) { go(CloudPage.KEYS) }
 }
 
 @Composable
 private fun CloudLanding(sftp: LibrarySftp, go: (CloudPage) -> Unit) {
     val state = sftp.remote.state
     val ready = !sftp.busy && !sftp.client.working
+    val activity = androidx.activity.compose.LocalActivity.current
     val hasKeys = sftp.enrollment.device != null || sftp.vault.saved || sftp.vault.hasAdmin
     val reader = sftp.readers.saved || sftp.remote.readerRole != null
     sftp.remote.restoreError?.let {
@@ -171,53 +172,53 @@ private fun CloudLanding(sftp: LibrarySftp, go: (CloudPage) -> Unit) {
         return
     }
     when {
-        sftp.invitedOwner.pending -> CloudRow("Finish Owner setup", "Verify the new key and connect",
+        sftp.invitedOwner.pending -> CloudRow(cloudText(R.string.cl_lib_finish_setup), cloudText(R.string.cl_lib_verify_the_new_key_and_connect),
             Icons.Default.Lock, ready) { sftp.linking = true }
-        state == null && reader -> CloudRow("Finish joining", "Review this phone’s reader access",
+        state == null && reader -> CloudRow(cloudText(R.string.cl_lib_finish_setup), cloudText(R.string.cl_lib_review_this_phone_s_library_access),
             Icons.Default.PhoneAndroid, ready, onClick = sftp.readers::openReader)
         state == null && !hasKeys -> {
             var scanning by remember { mutableStateOf(false) }
-            CloudSection("I have an invitation")
-            CloudRow("Scan invitation", "Use the code on the other phone", Icons.Default.PhoneAndroid, ready) { scanning = true }
+            CloudSection(cloudText(R.string.cl_lib_i_have_an_invitation))
+            CloudRow(cloudText(R.string.cl_lib_scan_invitation), cloudText(R.string.cl_lib_use_the_code_on_the_other_phone), Icons.Default.PhoneAndroid, ready) { scanning = true }
             if (scanning) CloudJoinScanner(onScan = { frame ->
                 scanning = false
                 sftp.linking = true
                 if (OwnerKeyInvitation.recognizes(frame)) sftp.invitedOwner.scan(frame)
                 else sftp.enrollment.scan(frame)
             }, onDismiss = { scanning = false })
-            CloudSection("I manage the server")
-            CloudRow("Set up with SSH", "Use an existing account or recover access", Icons.Default.Lock, ready) {
+            CloudSection(cloudText(R.string.cl_lib_i_manage_the_server))
+            CloudRow(cloudText(R.string.cl_lib_set_up_with_ssh), cloudText(R.string.cl_lib_use_an_existing_account_or_recover_access), Icons.Default.Lock, ready) {
                 sftp.requireSignIn()
             }
-            CloudHint("Doxa does not provide a hosting account.")
+            CloudHint(cloudText(R.string.cl_lib_doxa_does_not_provide_a_hosting_account))
         }
         state == null -> {
             if (sftp.enrollment.device != null)
-                CloudRow("Finish linking", "Review this device’s reading key", Icons.Default.PhoneAndroid, ready) { sftp.linking = true }
-            CloudRow("Set up with SSH", "Continue with this phone’s key", Icons.Default.Lock, ready) { sftp.setup = true }
-            CloudRow("Keys on this phone", icon = Icons.Default.Lock) { go(CloudPage.KEYS) }
+                CloudRow(cloudText(R.string.cl_lib_finish_setup), cloudText(R.string.cl_lib_review_this_phone_s_reading_key), Icons.Default.PhoneAndroid, ready) { sftp.linking = true }
+            CloudRow(cloudText(R.string.cl_lib_set_up_with_ssh), cloudText(R.string.cl_lib_continue_with_this_phone_s_key), Icons.Default.Lock, ready) { sftp.setup = true }
+            CloudRow(cloudText(R.string.cl_lib_keys_on_this_phone), icon = Icons.Default.Lock) { go(CloudPage.KEYS) }
         }
         !sftp.connected -> {
-            CloudHint("Downloaded books are available. Transfers are paused.")
+            CloudHint(cloudText(R.string.cl_lib_downloaded_books_are_available_transfers_are_paused))
             sftp.reconnectError?.let { Text(it, color = MaterialTheme.colorScheme.error) }
             when {
                 state.needsUpgradeLink(sftp.enrollment.device != null) ->
-                    CloudRow("Finish linking", "Verify the reading key to complete the Cloud Librarian upgrade",
+                    CloudRow(cloudText(R.string.cl_lib_finish_setup), cloudText(R.string.cl_lib_verify_the_reading_key_to_complete_the_cloud),
                         Icons.Default.PhoneAndroid, ready) { sftp.linking = true }
-                state.isOwnerFallback -> CloudRow("Personal SFTP", "Review the writing device before connecting",
+                state.isOwnerFallback -> CloudRow(cloudText(R.string.cl_lib_personal_sftp), cloudText(R.string.cl_lib_review_the_writing_device_before_connecting),
                     Icons.Default.Folder, ready) { go(CloudPage.SHARING) }
-                sftp.canResume() -> Button({ sftp.reconnect() }, Modifier.fillMaxWidth(), enabled = ready) { Text("Reconnect") }
-                reader -> CloudRow("Reader access", "Finish linking this phone", Icons.Default.PhoneAndroid, ready,
+                sftp.canResume() -> Button({ sftp.reconnect(activity = activity) }, Modifier.fillMaxWidth(), enabled = ready) { Text(cloudText(R.string.cl_lib_reconnect)) }
+                reader -> CloudRow(cloudText(R.string.cl_lib_my_profile), cloudText(R.string.cl_lib_finish_setup_on_this_phone), Icons.Default.PhoneAndroid, ready,
                     onClick = sftp.readers::openReader)
                 state.mode == Mode.RESTRICTED && sftp.enrollment.device != null ->
-                    CloudRow("Finish linking", "Review the reading key", Icons.Default.PhoneAndroid, ready) { sftp.linking = true }
-                state.mode == Mode.SFTP && !sftp.vault.verified -> CloudRow("Set up a device key",
-                    "Verify this phone for everyday reading", Icons.Default.Lock, ready) { go(CloudPage.KEYS) }
-                else -> CloudRow("Sign in with SSH", icon = Icons.Default.Lock, enabled = ready) { sftp.setup = true }
+                    CloudRow(cloudText(R.string.cl_lib_finish_setup), cloudText(R.string.cl_lib_review_the_reading_key), Icons.Default.PhoneAndroid, ready) { sftp.linking = true }
+                state.mode == Mode.SFTP && !sftp.vault.verified -> CloudRow(cloudText(R.string.cl_lib_set_up_an_sftp_key),
+                    cloudText(R.string.cl_lib_verify_this_phone_for_everyday_reading), Icons.Default.Lock, ready) { go(CloudPage.KEYS) }
+                else -> CloudRow(cloudText(R.string.cl_lib_set_up_with_ssh), icon = Icons.Default.Lock, enabled = ready) { sftp.setup = true }
             }
             if (sftp.hasCloudServer || sftp.users.canListOwn || state.readerRole != null)
-                CloudRow("Review connection", state.binding.host, Icons.Default.Cloud) { go(CloudPage.CONNECTION) }
+                CloudRow(cloudText(R.string.cl_lib_review_connection), state.binding.host, Icons.Default.Cloud) { go(CloudPage.CONNECTION) }
         }
-        state.mode == Mode.SFTP -> CloudHint("Use only one writing device at a time.")
+        state.mode == Mode.SFTP -> CloudHint(cloudText(R.string.cl_lib_use_only_one_writing_device_at_a_time))
     }
 }

@@ -18,7 +18,7 @@ import java.security.MessageDigest
 import java.util.UUID
 
 @RunWith(RobolectricTestRunner::class)
-class CloudOriginalTest {
+class CloudOriginalTest : CloudTextFixture() {
     private fun sha(bytes:ByteArray)=MessageDigest.getInstance("SHA-256").digest(bytes).joinToString("") { "%02x".format(it) }
     private inner class Peer(mode:Mode,override val readOnly:Boolean):RemoteProvider {
         override val state=ConnectionState(Binding("host",22,"test","SHA256:test","/root",UUID.randomUUID().toString()),mode)

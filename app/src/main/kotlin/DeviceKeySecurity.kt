@@ -34,17 +34,17 @@ internal fun DeviceKeySecurity(device: OwnerDevice?, ownerProfile: Boolean) {
     val context = LocalContext.current.applicationContext
     // Reset the displayed level immediately when a different key takes this row.
     key(device, ownerProfile) {
-        val protection by produceState("Checking Android Keystore…") {
+        val protection by produceState(safeStringResource(R.string.cl_setup_checking_keystore)) {
             value = withContext(Dispatchers.IO) {
                 try {
                     val local = requireNotNull(device)
                     val level = if (ownerProfile) AndroidEnrollmentKeys(context).security(local)
                         else ReaderCredentials(context).security(local)
-                    "Android Keystore · $level"
+                    cloudText(R.string.cl_setup_protection, keyProtectionLabel(level))
                 } catch (e: CancellationException) {
                     throw e
                 } catch (_: Exception) {
-                    "Key protection unavailable. Reopen Cloud Library and check this device’s key."
+                    cloudText(R.string.cl_setup_protection_failed)
                 }
             }
         }

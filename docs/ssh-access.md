@@ -33,7 +33,7 @@ If approval may have succeeded, try **Verify access and connect** before startin
 
 ## Setup details and alternatives
 
-**Connect** by itself can use a keyfile or password for one session. Choose **Add an Owner key…** to keep access. Android must confirm hardware protection before Doxa enrolls a new Owner key. Removing your secure screen lock invalidates that key.
+**Connect** by itself can use a keyfile or password for one session. Choose **Add an Owner key…** to keep access. Android must confirm hardware protection for Owner and reading keys, including Guest access. Removing your secure screen lock invalidates the Owner key.
 
 Automatic installation uses a Linux shell, SFTP and the account’s usual `~/.ssh/authorized_keys`. Doxa reuses a matching Cloud Librarian. If the installed version lacks the new key commands or the library has no helper yet, Doxa asks to use a verified copy under `~/.local/lib/doxa-key-setup/`. This leaves any existing library helper in place and does not turn on sharing. Pause other key edits during setup. Full access by QR also needs [QR invitations enabled](#enable-qr-invitations-on-the-server) and a working Owner key on the current phone. If you have no setup keyfile or password, or the server cannot run the key utility, [install this phone’s public key by hand](#first-time-using-ssh-set-up-the-first-phone-by-hand). If you lost all your phones, [recover the owner profile](#recover-the-owner-profile).
 
@@ -320,6 +320,10 @@ If a step loses its reply, use **Review server** to check what finished. A conne
 
 ## SFTP only
 
+If you already have an authorized SSH key file, select it with Android’s file picker and enable **Remember this file for personal SFTP** before connecting. Choose personal SFTP and confirm the single-writer warning. Doxa remembers permission to read the original file. Leave it in place. Android Password Manager can save the file’s passphrase and may ask you to select it on reconnect. Removing the preference leaves the file, the password manager entry and server access intact. If you replace the file, select it again.
+
+Personal SFTP does not require hardware protection or edit `authorized_keys`. A separate key per phone lets you revoke just one device. With a shared file, revocation affects every copy. Switching a shared library into temporary Owner fallback still requires its Owner key.
+
 For a personal SFTP account without a helper, check the host fingerprint and sign in through **Set up with SSH** on each phone. Choose **Continue with SFTP** when offered. Confirm **I will use one writing device at a time.** In **Server → Keys on this phone** select **Generate device key**, then **Save public key (.pub)** or **Copy public key line**. Have the server owner [install it](#install-a-public-line) and tap **Verify device access**. Repeat for another phone using the exact same library folder. QR invitations need Cloud Librarian.
 
 The server must confine file access to the intended library and keep SSH authorization files outside the writable area. The forced SFTP command alone does not enforce folder boundaries. For an upgrade in Libre, finish all transfers, stop all other writers, choose **Server → Connection → Disconnect** and open **Server → Sharing → Install Cloud Librarian**. If the first connection is interrupted after registration, use **Finish linking** to verify the new reading key. Follow [activation](#activate-cloud-librarian-and-verify-the-first-device) and retire the old SFTP device lines on the server.
@@ -336,3 +340,5 @@ The server must confine file access to the intended library and keep SSH authori
 - **Forgetting a key is permanent on the phone.** A generated private key cannot be exported. See [removing the Owner key and revoking device access](#forgetting-a-key-and-revoking-access).
 
 [Back to Cloud Library](cloud-library.md)
+
+**Audit references** · [Owner enrollment](owner-enrollment-audit.md) · [Guest, Friend and Manager enrollment](reader-enrollment-audit.md)

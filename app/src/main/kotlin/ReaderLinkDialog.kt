@@ -37,9 +37,9 @@ internal fun ReaderLinkDialog(link: ReaderLinks, owner: Boolean, onDismiss: () -
     var forget by remember(link, owner, request, device) { mutableStateOf(false) }
     val dismiss = { if (!link.busy) onDismiss() }
     val title = when {
-        forget -> "Forget this reader key?"
-        owner -> "Invite"
-        else -> "Reader access"
+        forget -> safeStringResource(R.string.cl_enroll_remove_key_title)
+        owner -> safeStringResource(R.string.cl_enroll_invite_person)
+        else -> safeStringResource(R.string.cl_enroll_keys)
     }
     CloudWindow(title, { if (forget) forget = false else dismiss() }) {
         BoxWithConstraints(Modifier.fillMaxSize().padding(horizontal = 20.dp)) {
@@ -51,14 +51,14 @@ internal fun ReaderLinkDialog(link: ReaderLinks, owner: Boolean, onDismiss: () -
                 link.message?.let { Text(it, color = MaterialTheme.colorScheme.error) }
                 when {
                     forget -> {
-                        Text("This permanently deletes the reader key on this phone. You’ll need a new invitation to reconnect. To revoke access on the server, use My devices on another linked phone or ask the library owner.")
+                        Text(safeStringResource(R.string.cl_enroll_remove_reading))
                         Button({
                             scope.launch {
                                 link.clear()
                                 if (!link.saved) onDismiss()
                             }
                         }, enabled = !link.busy, colors = ButtonDefaults.buttonColors(containerColor = MaterialTheme.colorScheme.error)) {
-                            Text("Delete local key")
+                            Text(safeStringResource(R.string.cl_enroll_remove_key))
                         }
                     }
                     owner && pending != null -> {
@@ -76,33 +76,33 @@ internal fun ReaderLinkDialog(link: ReaderLinks, owner: Boolean, onDismiss: () -
                         if (!link.existingMode || link.recovery != null) {
                             val review = link.review
                             if (link.existingMode && review.role != ReaderRole.GUEST)
-                                Text("This device shares the user’s reading history, notes and shelves. Other devices keep access until revoked.")
-                            Text("Anyone who scans this code can join as " + review.role.title + ". Show it only to the intended person.")
-                            if (activity == null) Text("Reopen Cloud Library to use your Owner key.")
+                                Text(safeStringResource(R.string.cl_enroll_share_data))
+                            Text(safeStringResource(R.string.cl_enroll_show_private, review.role.title))
+                            if (activity == null) Text(safeStringResource(R.string.cl_enroll_reopen_owner))
                             Button({
                                 if (activity != null) link.issue(activity, review, display)
                             }, Modifier.fillMaxWidth(), enabled = !link.busy && activity != null && link.canIssue) {
-                                Text("Show one-time QR code")
+                                Text(safeStringResource(R.string.cl_enroll_show_invite))
                             }
                         }
                     }
                     else -> {
                         if (device != null) {
-                            if (!link.verified) Text("This phone saved its key. Retry the connection to finish linking.")
-                            if (device.role != "guest") Text("Your library owner can access personal reading data on the server.")
-                            request?.let { Text("This device · " + it.label, style = MaterialTheme.typography.titleSmall) }
+                            if (!link.verified) Text(safeStringResource(R.string.cl_enroll_saved_key))
+                            if (device.role != "guest") Text(safeStringResource(R.string.cl_enroll_privacy))
+                            request?.let { Text(safeStringResource(R.string.cl_enroll_current_phone, it.label), style = MaterialTheme.typography.titleSmall) }
                             ReaderDetails(device)
                             DeviceKeySecurity(device.linkIdentity(), ownerProfile = false)
                             Button({ scope.launch { link.connect() } }, enabled = !link.busy) {
-                                Text(if (link.verified) "Connect to library" else "Verify access and connect")
+                                Text(safeStringResource(R.string.cl_enroll_verify_access))
                             }
                         } else {
-                            Text("This reader key has no invitation. Forget it and choose Scan invitation in Cloud Library.")
+                            Text(safeStringResource(R.string.cl_enroll_orphan_key))
                         }
                         if (link.attached) {
-                            Text("To remove this key, use Connection → Forget connection.")
+                            Text(safeStringResource(R.string.cl_enroll_remove_connection))
                         } else if (request != null) {
-                            TextButton({ forget = true }, enabled = !link.busy) { Text("Forget reader key") }
+                            TextButton({ forget = true }, enabled = !link.busy) { Text(safeStringResource(R.string.cl_enroll_remove_key)) }
                         }
                     }
                 }
@@ -111,10 +111,12 @@ internal fun ReaderLinkDialog(link: ReaderLinks, owner: Boolean, onDismiss: () -
     }
 }
 
-internal enum class ReaderRole(val wire: String, val title: String, val detail: String) {
-    GUEST("guest", "Guest", "Browse and download books. Reading data stays on the reader’s phone."),
-    FRIEND("friend", "Friend", "Browse and download books. Link your own devices and sync progress, annotations, bookmarks and shelves."),
-    MANAGER("manager", "Manager", "All Friend permissions, plus uploading, verifying and repairing the library, editing shared metadata and permanently deleting books for everyone.");
+internal enum class ReaderRole(val wire: String, private val titleId: Int, private val detailId: Int) {
+    GUEST("guest", R.string.cl_enroll_guest, R.string.cl_enroll_guest_detail),
+    FRIEND("friend", R.string.cl_enroll_friend, R.string.cl_enroll_friend_detail),
+    MANAGER("manager", R.string.cl_enroll_manager, R.string.cl_enroll_manager_detail);
+    val title get() = cloudText(titleId)
+    val detail get() = cloudText(detailId)
 
     companion object {
         fun from(wire: String) = requireNotNull(entries.singleOrNull { it.wire == wire }) { "Invalid reader role" }
@@ -127,10 +129,10 @@ private fun ChooseReader(link: ReaderLinks) {
     val existing = link.existingMode
     val ready = !link.busy
     Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-        FilterChip(!existing, { if (existing) link.changeRecipient() }, label = { Text("New user") },
+        FilterChip(!existing, { if (existing) link.changeRecipient() }, label = { Text(safeStringResource(R.string.cl_enroll_new_person)) },
             enabled = ready, modifier = Modifier.weight(1f))
         FilterChip(existing, { if (!existing && activity != null) link.loadReaders(activity) },
-            label = { Text("Existing user") }, enabled = ready && activity != null, modifier = Modifier.weight(1f))
+            label = { Text(safeStringResource(R.string.cl_enroll_existing_person)) }, enabled = ready && activity != null, modifier = Modifier.weight(1f))
     }
     if (!existing) {
         ReaderForm(link)
@@ -142,7 +144,7 @@ private fun ChooseReader(link: ReaderLinks) {
         var choosing by remember(users) { mutableStateOf(false) }
         Box(Modifier.fillMaxWidth()) {
             OutlinedButton({ choosing = true }, enabled = ready, modifier = Modifier.fillMaxWidth()) {
-                Text(selected?.displayName ?: "Choose a user", Modifier.weight(1f))
+                Text(selected?.displayName ?: safeStringResource(R.string.cl_enroll_choose_person), Modifier.weight(1f))
                 Icon(Icons.Default.ArrowDropDown, contentDescription = null)
             }
             DropdownMenu(expanded = choosing, onDismissRequest = { choosing = false }) {
@@ -150,7 +152,7 @@ private fun ChooseReader(link: ReaderLinks) {
                     DropdownMenuItem(text = {
                         Column {
                             Text(user.displayName)
-                            Text(ReaderRole.from(user.role).title + " · ID " + user.profileId.take(8),
+                            Text(safeStringResource(R.string.cl_enroll_permission_id, ReaderRole.from(user.role).title, user.profileId.take(8)),
                                 style = MaterialTheme.typography.bodySmall)
                         }
                     }, onClick = { choosing = false; link.selectReader(user) }, enabled = ready)
@@ -158,26 +160,26 @@ private fun ChooseReader(link: ReaderLinks) {
             }
         }
     } else if (users != null) {
-        Text("No active readers yet. Choose New user to add someone.")
+        Text(safeStringResource(R.string.cl_enroll_no_people))
     }
     if (selected != null) {
         val role = ReaderRole.from(selected.role)
         Text(selected.displayName + " · " + role.title, style = MaterialTheme.typography.titleMedium)
         Text(role.detail, style = MaterialTheme.typography.bodySmall)
-        Text("User ID\n" + selected.profileId, style = MaterialTheme.typography.bodySmall)
+        Text(safeStringResource(R.string.cl_enroll_profile_value, selected.profileId), style = MaterialTheme.typography.bodySmall)
     }
     if (ready && activity != null) TextButton({ link.loadReaders(activity) }) {
-        Text(if (users == null && selected == null) "Load users" else "Refresh users")
+        Text(if (users == null && selected == null) safeStringResource(R.string.cl_enroll_load_people) else safeStringResource(R.string.cl_enroll_refresh_people))
     }
 }
 
 @Composable
 private fun ReaderForm(link: ReaderLinks) {
     val draft = link.draft
-    OutlinedTextField(draft.name, { link.editDraft(draft.copy(name = it)) }, Modifier.fillMaxWidth(), label = { Text("Person’s name") },
+    OutlinedTextField(draft.name, { link.editDraft(draft.copy(name = it)) }, Modifier.fillMaxWidth(), label = { Text(safeStringResource(R.string.cl_enroll_person_name)) },
         enabled = !link.busy, singleLine = true, isError = draft.invalid,
-        supportingText = if (draft.invalid) ({ Text("Use a shorter name without control characters.") }) else null)
-    Text("Choose role", style = MaterialTheme.typography.titleSmall)
+        supportingText = if (draft.invalid) ({ Text(safeStringResource(R.string.cl_enroll_shorter_name)) }) else null)
+    Text(safeStringResource(R.string.cl_enroll_permission), style = MaterialTheme.typography.titleSmall)
     Column(Modifier.selectableGroup()) {
         for (option in listOf(ReaderRole.MANAGER, ReaderRole.FRIEND, ReaderRole.GUEST)) {
             Row(Modifier.fillMaxWidth().selectable(draft.role == option, enabled = !link.busy, role = Role.RadioButton,
@@ -198,8 +200,8 @@ private fun ReaderDetails(device: ReaderDevice) {
     Text(role.title, style = MaterialTheme.typography.titleMedium)
     Text(role.detail)
     with(device.binding) {
-        Text("SSH server\n$account@$host:$port\n$root")
-        Text("Server key\n$fingerprint\nLibrary\n$libraryId\nReader profile\n${device.profileId}\nDevice fingerprint\n${device.fingerprint}",
+        Text(safeStringResource(R.string.cl_enroll_ssh_server, "$account@$host:$port", root))
+        Text(safeStringResource(R.string.cl_enroll_reader_details, fingerprint, libraryId, device.profileId, device.fingerprint),
             style = MaterialTheme.typography.bodySmall)
     }
 }

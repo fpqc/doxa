@@ -50,6 +50,7 @@ private const val EC = "ecdsa-sha2-nistp256"
 private const val RSA = "ssh-rsa"
 private const val AUTH = AUTH_BIOMETRIC_STRONG or AUTH_DEVICE_CREDENTIAL
 
+// These values are persisted in CloudKey. Translate only when displaying them.
 internal fun sshKeySecurity(info: KeyInfo) = when (info.securityLevel) {
     SECURITY_LEVEL_STRONGBOX -> "StrongBox"
     SECURITY_LEVEL_TRUSTED_ENVIRONMENT -> "Hardware-backed"
@@ -57,10 +58,29 @@ internal fun sshKeySecurity(info: KeyInfo) = when (info.securityLevel) {
     else -> "Security level unknown"
 }
 
-/** Every new Owner key must be generated and protected by Android hardware. */
-internal fun requireOwnerHardware(level: Int) {
+internal fun keyProtectionLabel(level: String) = cloudText(when (level) {
+    "StrongBox" -> R.string.cl_setup_security_strongbox
+    "Hardware-backed" -> R.string.cl_setup_security_hardware
+    "Software" -> R.string.cl_setup_security_software
+    else -> R.string.cl_setup_security_unknown
+})
+
+/** Local Android Keystore policy for Owner and reading keys, independent of the profile role. */
+internal fun requireCloudHardware(level: Int, purpose: Mode = Mode.RESTRICTED) {
+    if (purpose == Mode.SFTP) return
     if (level != SECURITY_LEVEL_STRONGBOX && level != SECURITY_LEVEL_TRUSTED_ENVIRONMENT)
-        throw SetupFailure("Android couldn’t confirm hardware protection for this Owner key. Use your SSH key to connect once, or set up an Owner key on a device with hardware-backed Android Keystore.")
+        throw SetupFailure(cloudText(R.string.cl_setup_hardware_required))
+}
+
+// Validate the live handle both before publishing a key and when reopening it.
+// An Android-reported level is a local check, not remote attestation.
+internal fun checkedCloudKeyInfo(handle: PrivateKey, alias: String, purpose: Mode = Mode.RESTRICTED): KeyInfo {
+    check(handle.encoded == null)
+    val info = KeyFactory.getInstance(handle.algorithm, "AndroidKeyStore").getKeySpec(handle, KeyInfo::class.java)
+    requireCloudHardware(info.securityLevel, purpose)
+    check(info.keystoreAlias == alias && info.origin == ORIGIN_GENERATED && info.purposes == PURPOSE_SIGN)
+    check(info.isUserAuthenticationRequired == (purpose == Mode.SHELL))
+    return info
 }
 
 internal fun publicBlob(key: PublicKey): ByteArray {
@@ -88,7 +108,7 @@ internal fun publicBlob(key: PublicKey): ByteArray {
                 field(key.publicExponent.toByteArray())
                 field(key.modulus.toByteArray())
             }
-            else -> throw SetupFailure("Choose an RSA or P-256 SSH key.")
+            else -> throw SetupFailure(cloudText(R.string.cl_setup_choose_rsa))
         }
     }
     return data.toByteArray()
@@ -97,7 +117,7 @@ internal fun publicBlob(key: PublicKey): ByteArray {
 private fun validateCommandPath(value: String) {
     if (value.length !in 2..4096 || !value.startsWith('/') ||
         value.drop(1).split('/').any { it == "." || it == ".." || !it.matches(Regex("[a-zA-Z0-9._-]+")) })
-        throw SetupFailure("Use an absolute Cloud Librarian path and folder with letters, digits, dots, underscores or hyphens.")
+        throw SetupFailure(cloudText(R.string.cl_setup_path))
 }
 
 @Serializable
@@ -120,7 +140,7 @@ internal data class CloudKey(
         require(Base64.getEncoder().encodeToString(blob) == publicData)
         val algo = if (blob.size == 104 && blob.copyOfRange(4, 4 + EC.length).decodeToString() == EC) EC
             else if (full && blob.size in 64..4096 && blob.copyOfRange(4, 11).decodeToString() == RSA) RSA
-            else throw SetupFailure("Invalid public key. Forget this key and generate a new one.")
+            else throw SetupFailure(cloudText(R.string.cl_setup_invalid_public))
         val suffix = when (purpose) {
             Mode.SHELL -> ""
             Mode.SFTP -> ",command=\"internal-sftp\""
@@ -141,7 +161,7 @@ internal data class CloudKey(
             else -> "device-$id"
         }
         val line = "restrict$suffix $algo $publicData doxa-$label"
-        if (line.length >= 8192) throw SetupFailure("SSH entry too long. Use a shorter library path.")
+        if (line.length >= 8192) throw SetupFailure(cloudText(R.string.cl_setup_long_entry))
         return line
     }
 }
@@ -164,7 +184,7 @@ internal data class OwnerKeyPair(
             require(owner.requestedBy == null || verified)
             val pair = previous ?: OwnerKeyPair(owner.id, owner.fingerprint, device, false)
             if (!pair.matches(owner, device))
-                throw SetupFailure("The saved Owner key belongs to another device or library. Check Keys on this phone.")
+                throw SetupFailure(cloudText(R.string.cl_setup_other_owner))
             return pair.copy(verified = verified || pair.verified)
         }
     }
@@ -230,10 +250,10 @@ internal class CloudVault(context: Context) {
             require(UUID.fromString(invitedKeyId).run { version() == 4 && toString() == invitedKeyId })
         }
         require(requestedBy == null || (full && launcher == null))
-        if (forgettingOwner) throw SetupFailure("Finish forgetting the old Owner key before creating a replacement.")
-        if (prefs.contains(slot(full))) throw SetupFailure("Forget the previous key before generating a replacement.")
+        if (forgettingOwner) throw SetupFailure(cloudText(R.string.cl_setup_remove_previous_owner))
+        if (prefs.contains(slot(full))) throw SetupFailure(cloudText(R.string.cl_setup_remove_previous))
         if (full && !secureLock.isDeviceSecure)
-            throw SetupFailure("Set a secure screen lock before saving an Owner key.")
+            throw SetupFailure(cloudText(R.string.cl_setup_secure_lock))
         val id = invitedKeyId ?: UUID.randomUUID().toString()
         val name = cloudSshAlias(binding, "$purpose:$id")
         val keys = store()
@@ -257,14 +277,7 @@ internal class CloudVault(context: Context) {
                 }.generateKeyPair()
             }
             val handle = keys.getKey(name, null) as PrivateKey
-            check(handle.encoded == null)
-            val info = KeyFactory.getInstance(handle.algorithm, "AndroidKeyStore").getKeySpec(handle, KeyInfo::class.java)
-            check(info.isUserAuthenticationRequired == full)
-            if (full) {
-                check(info.origin == ORIGIN_GENERATED && info.keystoreAlias == name)
-                requireOwnerHardware(info.securityLevel)
-            }
-            val level = sshKeySecurity(info)
+            val level = sshKeySecurity(checkedCloudKeyInfo(handle, name, purpose))
             val blob = publicBlob(keys.getCertificate(name).publicKey)
             val record = CloudKey(binding, id, purpose, Base64.getEncoder().encodeToString(blob), level, launcher, requestedBy,
                 generatedHere = full && requestedBy == null)
@@ -285,7 +298,7 @@ internal class CloudVault(context: Context) {
                 if (prefs.getString(pending, null) == name) prefs.edit().remove(pending).commit()
             }
             if (error is SetupFailure || error is CancellationException) throw error
-            throw SetupFailure("Android couldn’t save the key. Check your screen lock and try generating a new key.")
+            throw SetupFailure(cloudText(R.string.cl_setup_save_failed))
         }
     }
 
@@ -297,7 +310,7 @@ internal class CloudVault(context: Context) {
 
     suspend fun read(binding: Binding): SftpLibrary {
         val key = device?.takeIf { it.binding == binding && !it.full }
-            ?: throw SetupFailure("No matching device key. Set up device access in Cloud Library.")
+            ?: throw SetupFailure(cloudText(R.string.cl_setup_no_sftp))
         return login(key) { check(device == key) }
     }
 
@@ -311,11 +324,11 @@ internal class CloudVault(context: Context) {
     }
 
     suspend fun fullLogin(binding: Binding, authorize: () -> Unit): SftpLibrary {
-        if (forgettingOwner) throw SetupFailure("Finish forgetting this Owner key in Keys on this phone before signing in.")
+        if (forgettingOwner) throw SetupFailure(cloudText(R.string.cl_setup_finish_removing))
         if (pendingAdministrator != null)
-            throw SetupFailure("Open Keys on this phone → Add an Owner key and verify this phone’s Owner key first.")
+            throw SetupFailure(cloudText(R.string.cl_setup_verify_owner_first))
         val key = admin?.takeIf { it.full && it.binding == binding }
-            ?: throw SetupFailure("This Owner key belongs to a different connection. Check the server and folder.")
+            ?: throw SetupFailure(cloudText(R.string.cl_setup_other_connection))
         authorize()
         return login(key) {
             authorize()
@@ -327,18 +340,13 @@ internal class CloudVault(context: Context) {
     suspend fun checkOwnerHardware(key: CloudKey) = withContext(Dispatchers.IO) {
         check(!forgettingOwner && key == admin && key == restore(true) && key.full &&
             (key.generatedHere || key.requestedBy != null))
-        val info = try {
-            val keys = store()
-            val handle = keys.getKey(key.alias, null) as PrivateKey
-            check(handle.encoded == null)
-            check(Base64.getEncoder().encodeToString(publicBlob(keys.getCertificate(key.alias).publicKey)) == key.publicData)
-            KeyFactory.getInstance(handle.algorithm, "AndroidKeyStore").getKeySpec(handle, KeyInfo::class.java).also {
-                check(it.keystoreAlias == key.alias && it.origin == ORIGIN_GENERATED && it.isUserAuthenticationRequired)
-            }
+        try {
+            checkedHandle(key)
+        } catch (error: SetupFailure) {
+            throw error
         } catch (_: Exception) {
-            throw SetupFailure("Android couldn’t verify the saved Owner key. Check your screen lock or use the setup key for a one-time connection.")
+            throw SetupFailure(cloudText(R.string.cl_setup_verify_failed))
         }
-        requireOwnerHardware(info.securityLevel)
     }
 
     /** Sign only the typed invitation response. The private handle stays in the vault. */
@@ -358,15 +366,23 @@ internal class CloudVault(context: Context) {
         }
     }
 
+    private fun checkedHandle(key: CloudKey): Pair<PrivateKey, ByteArray> {
+        val keys = store()
+        val handle = keys.getKey(key.alias, null) as PrivateKey
+        checkedCloudKeyInfo(handle, key.alias, key.purpose)
+        val actual = publicBlob(keys.getCertificate(key.alias).publicKey)
+        check(Base64.getEncoder().encodeToString(actual) == key.publicData)
+        return handle to actual
+    }
+
     private fun signer(key: CloudKey, authorize: () -> Unit) =
         try {
-            val keys = store()
-            val handle = keys.getKey(key.alias, null) as PrivateKey
-            val actual = publicBlob(keys.getCertificate(key.alias).publicKey)
-            check(Base64.getEncoder().encodeToString(actual) == key.publicData)
+            val (handle, actual) = checkedHandle(key)
             SshSigner(handle, actual, authorize)
+        } catch (error: SetupFailure) {
+            throw error
         } catch (_: Exception) {
-            throw SetupFailure("Android can’t open this key. Forget it in Cloud Library and enroll a replacement.")
+            throw SetupFailure(cloudText(R.string.cl_setup_open_failed))
         }
 
     private suspend fun login(key: CloudKey, authorize: () -> Unit) = withContext(Dispatchers.IO) {

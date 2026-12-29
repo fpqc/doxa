@@ -7,17 +7,19 @@ import org.junit.Assert.*
 import org.junit.Test
 import java.util.UUID
 
-class PasswordKeyPolicyTest {
+class PasswordKeyPolicyTest : CloudTextFixture() {
     private val target = SftpDestination("server.example", 2222, "reader", "/library", "SHA256:" + "A".repeat(43))
     private val generated = CloudKey(target.adminBinding(), UUID.randomUUID().toString(), Mode.SHELL,
         "fixture", "fixture", generatedHere = true)
 
-    @Test fun ownerProvisioningRequiresConfirmedHardwareProtection() {
-        requireOwnerHardware(KeyProperties.SECURITY_LEVEL_TRUSTED_ENVIRONMENT)
-        requireOwnerHardware(KeyProperties.SECURITY_LEVEL_STRONGBOX)
+    @Test fun ownerAndReaderKeysRequireHardwareButPersonalSftpDoesNot() {
+        requireCloudHardware(KeyProperties.SECURITY_LEVEL_TRUSTED_ENVIRONMENT)
+        requireCloudHardware(KeyProperties.SECURITY_LEVEL_STRONGBOX)
         for (level in listOf(KeyProperties.SECURITY_LEVEL_SOFTWARE, KeyProperties.SECURITY_LEVEL_UNKNOWN, 99)) {
-            val failure = assertThrows(SetupFailure::class.java) { requireOwnerHardware(level) }
-            assertTrue(failure.reason.contains("connect once"))
+            requireCloudHardware(level, Mode.SFTP)
+            assertThrows(SetupFailure::class.java) { requireCloudHardware(level, Mode.SHELL) }
+            val failure = assertThrows(SetupFailure::class.java) { requireCloudHardware(level, Mode.RESTRICTED) }
+            assertEquals(cloudText(R.string.cl_setup_hardware_required), failure.reason)
         }
     }
 

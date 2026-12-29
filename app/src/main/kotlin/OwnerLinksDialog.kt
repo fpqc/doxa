@@ -55,14 +55,15 @@ internal fun OwnerLinksDialog(sftp: LibrarySftp) {
         }
     }
     val title = when {
-        joiningOwner -> "Join with full access"
-        forget -> "Forget this key?"
-        enrolling -> "Add my device"
-        offer != null -> "Link this device?"
-        link.claimLabel != null -> "Finish linking"
-        link.invitationId != null -> "Link your other device"
-        device != null && !link.verified -> "Set up this device"
-        else -> "Link devices"
+        joiningOwner -> safeStringResource(R.string.cl_enroll_request_ssh)
+        forget -> safeStringResource(R.string.cl_enroll_remove_key_title)
+        enrolling -> safeStringResource(R.string.cl_enroll_invite_device)
+        offer != null -> safeStringResource(R.string.cl_enroll_join)
+        link.claimLabel != null -> safeStringResource(R.string.cl_enroll_finish)
+        link.invitationId != null -> safeStringResource(R.string.cl_enroll_invite_device)
+        device != null && !link.verified -> safeStringResource(R.string.cl_enroll_finish)
+        device == null -> safeStringResource(R.string.cl_enroll_join)
+        else -> safeStringResource(R.string.cl_enroll_invite_device)
     }
     CloudWindow(title, { if (forget) forget = false else dismiss() }) {
         BoxWithConstraints(Modifier.fillMaxSize().padding(horizontal = 20.dp)) {
@@ -75,8 +76,8 @@ internal fun OwnerLinksDialog(sftp: LibrarySftp) {
                 when {
                     joiningOwner -> InvitedOwnerPanel(sftp, viewport)
                     forget && device != null -> {
-                        Text("This permanently deletes this phone’s device key. You’ll need a new invitation or manual setup to reconnect.")
-                        Text("Server access and any outstanding invitation will remain. Cancel invitations and revoke the device on the server first.")
+                        Text(safeStringResource(R.string.cl_enroll_delete_reading))
+                        Text(safeStringResource(R.string.cl_enroll_keep_server))
                         Button({
                             scope.launch {
                                 link.forget(confirmed = true)
@@ -86,20 +87,20 @@ internal fun OwnerLinksDialog(sftp: LibrarySftp) {
                                 }
                             }
                         }, enabled = !link.busy, colors = ButtonDefaults.buttonColors(containerColor = MaterialTheme.colorScheme.error)) {
-                            Text("Delete local key")
+                            Text(safeStringResource(R.string.cl_enroll_remove_key))
                         }
                     }
                     device != null -> {
                         OwnerPanel(link, device, display, viewport, sftp) { forget = true }
                     }
                     offer != null -> JoinPanel(sftp, link, offer, scope)
-                    link.busy -> Text("Connecting with this device’s new key…")
+                    link.busy -> Text(safeStringResource(R.string.cl_enroll_connecting))
                     else -> {
-                        Text("Scan the one-time invitation shown on a linked phone to join a library or add this device to your profile.")
+                        Text(safeStringResource(R.string.cl_enroll_scan_hint))
                         Button({ scanning = true }, Modifier.fillMaxWidth(), enabled = !sftp.busy) {
-                            Text("Scan invitation")
+                            Text(safeStringResource(R.string.cl_enroll_scan_invite))
                         }
-                        Text("Starting a new library? Go back and choose Set up with SSH.",
+                        Text(safeStringResource(R.string.cl_enroll_new_library),
                             style = MaterialTheme.typography.bodySmall)
                     }
                 }
@@ -119,13 +120,13 @@ internal fun OwnerLinksDialog(sftp: LibrarySftp) {
 @Composable
 private fun Endpoint(binding: Binding, profile: String, rootId: String) {
     Text("${binding.account}@${binding.host}:${binding.port}\n${binding.root}", style = MaterialTheme.typography.bodyMedium)
-    DeviceFingerprint("Server key", binding.fingerprint)
+    DeviceFingerprint(safeStringResource(R.string.cl_enroll_fingerprint), binding.fingerprint)
     LibraryIds(binding.libraryId, profile, rootId)
 }
 
 @Composable
 private fun LibraryIds(library: String, profile: String, rootId: String) {
-    Text("Library\n$library\nUser ID\n$profile\nRoot ID\n$rootId", style = MaterialTheme.typography.bodySmall)
+    Text(safeStringResource(R.string.cl_enroll_ids, library, profile, rootId), style = MaterialTheme.typography.bodySmall)
 }
 
 @Composable
@@ -145,20 +146,20 @@ private fun DeviceFingerprint(name: String, fingerprint: String) {
 @Composable
 private fun JoinPanel(sftp: LibrarySftp, link: CloudEnrollment, offer: EnrollmentOffer, scope: CoroutineScope) {
     var label by remember(offer) { mutableStateOf("") }
-    Text("Give this device a name you’ll recognize in the library.")
-    OutlinedTextField(label, { label = it }, Modifier.fillMaxWidth(), label = { Text("Device name") }, singleLine = true)
+    Text(safeStringResource(R.string.cl_enroll_name_hint))
+    OutlinedTextField(label, { label = it }, Modifier.fillMaxWidth(), label = { Text(safeStringResource(R.string.cl_enroll_name)) }, singleLine = true)
     Text("${offer.binding.account}@${offer.binding.host}:${offer.binding.port}\n${offer.binding.root}")
-    Text(if (offer.ownerProfile) "Owner profile · Manager" else ReaderRole.from(offer.role).title,
+    Text(if (offer.ownerProfile) safeStringResource(R.string.cl_enroll_library_only) else ReaderRole.from(offer.role).title,
         style = MaterialTheme.typography.titleMedium)
     Text(ReaderRole.from(offer.role).detail)
-    Text("This phone will register its name and public key with the library.")
-    if (offer.role != "guest") Text("The library owner can access reading data on the server.")
+    Text(safeStringResource(R.string.cl_enroll_register))
+    if (offer.role != "guest") Text(safeStringResource(R.string.cl_enroll_privacy))
     Button({ scope.launch {
         link.redeem(approved = true, label = label.trim(), readerKey = sftp.readers::claim)
         if (!offer.ownerProfile) sftp.readers.finishClaim(link.message)
         else if (link.verified && link.message == null) sftp.useOwner()
-    } }, modifier = Modifier.fillMaxWidth(), enabled = !link.busy && label.isNotBlank()) { Text("Link this device") }
-    Text("Invitation expires at " + DateFormat.getTimeInstance(DateFormat.SHORT).format(Date(offer.expiresAtMillis)),
+    } }, modifier = Modifier.fillMaxWidth(), enabled = !link.busy && label.isNotBlank()) { Text(safeStringResource(R.string.cl_enroll_join)) }
+    Text(safeStringResource(R.string.cl_enroll_expires, DateFormat.getTimeInstance(DateFormat.SHORT).format(Date(offer.expiresAtMillis))),
         style = MaterialTheme.typography.bodySmall)
 }
 
@@ -173,26 +174,27 @@ private fun ColumnScope.OwnerPanel(
     val claim = link.claimLabel
     val readerRole = sftp.remote.readerRole
     val permission = ReaderRole.from(readerRole ?: "manager")
+    val permissionTitle = if (readerRole == null) safeStringResource(R.string.cl_lib_library_access_only) else permission.title
     val ready = !link.busy && !sftp.busy && (readerRole == null || sftp.readers.canLink)
     when {
         link.recoveryLabel != null -> {
-            Text("Recovery for ${link.recoveryLabel} is pending. Use the saved Owner key to retry with this same device.")
-            DeviceFingerprint("This device", device.fingerprint)
+            Text(safeStringResource(R.string.cl_enroll_pending_recovery, link.recoveryLabel.orEmpty()))
+            DeviceFingerprint(safeStringResource(R.string.cl_enroll_this_phone), device.fingerprint)
             TextButton({
                 sftp.linking = false
                 sftp.setup = true
-            }, enabled = ready) { Text("Resume owner recovery") }
+            }, enabled = ready) { Text(safeStringResource(R.string.cl_enroll_recover)) }
             return
         }
         pending -> {
             val id = requireNotNull(link.invitationId)
-            Text("Your profile · " + permission.title, style = MaterialTheme.typography.titleMedium)
+            Text(safeStringResource(R.string.cl_enroll_permission_summary, permissionTitle), style = MaterialTheme.typography.titleMedium)
             SingleScanInvitation(id, invitation, display, maxHeight, link.busy, link.message != null,
                 refresh = { scope.launch { link.refresh() } },
                 cancel = { scope.launch { link.cancel() } },
                 forget = { scope.launch { link.forgetInvitation(id, confirmed = true) } })
         }
-        claim != null -> Text("This phone saved its key for $claim. Retry the connection to finish linking.")
+        claim != null -> Text(safeStringResource(R.string.cl_enroll_saved_for, claim))
         !link.verified -> FirstOwnerSetup(sftp, device, ready)
         else -> {
             InvitationResult(invitation?.state)
@@ -200,11 +202,11 @@ private fun ColumnScope.OwnerPanel(
                 readerRole == null && sftp.users.canManage ->
                     OwnerEnrollmentForm(sftp, maxHeight, ready) { scope.launch { display.issue(link) } }
                 else -> {
-                    Text("Add my other device", style = MaterialTheme.typography.titleMedium)
-                    Text("Share your reading history and " + permission.title + " permission. Anyone with this code can join. Only show it to a device you control.")
+                    Text(safeStringResource(R.string.cl_enroll_invite_device), style = MaterialTheme.typography.titleMedium)
+                    Text(safeStringResource(R.string.cl_enroll_share_permission, permissionTitle))
                     Text(permission.detail, style = MaterialTheme.typography.bodySmall)
                     Button({ scope.launch { display.issue(link) } }, Modifier.fillMaxWidth(), enabled = ready) {
-                        Text("Show one-time QR code")
+                        Text(safeStringResource(R.string.cl_enroll_show_invite))
                     }
                 }
             }
@@ -216,48 +218,48 @@ private fun ColumnScope.OwnerPanel(
             if (link.verified && link.message == null) sftp.useOwner()
         }
     }, modifier = Modifier.fillMaxWidth(), enabled = ready) {
-        Text(if (link.verified) "Connect to library" else "Verify access and connect")
+        Text(safeStringResource(R.string.cl_enroll_verify_access))
     }
     var details by remember(device, pending, link.verified) { mutableStateOf(false) }
-    TextButton({ details = !details }) { Text(if (details) "Hide connection details" else "Connection details") }
+    TextButton({ details = !details }) { Text(if (details) safeStringResource(R.string.cl_enroll_hide) else safeStringResource(R.string.cl_enroll_connection)) }
     if (details) {
         Endpoint(device.binding, device.profileId, device.rootId)
         Text(permission.title, style = MaterialTheme.typography.titleSmall)
-        if (claim == null) DeviceFingerprint("This device", device.fingerprint)
+        if (claim == null) DeviceFingerprint(safeStringResource(R.string.cl_enroll_this_phone), device.fingerprint)
         DeviceKeySecurity(device, ownerProfile = readerRole == null)
-        Text("Grant ID\n${device.grantId}", style = MaterialTheme.typography.bodySmall)
+        Text(safeStringResource(R.string.cl_enroll_grant, device.grantId), style = MaterialTheme.typography.bodySmall)
         if (sftp.vault.pairedWith(device))
-            Text("This device key is paired with the Owner key. To remove both, choose Keys on this phone → Forget Owner key.",
+            Text(safeStringResource(R.string.cl_enroll_paired),
                 style = MaterialTheme.typography.bodySmall)
         else if (sftp.remote.state?.mode == Mode.RESTRICTED)
-            Text("To remove this device key, use Connection → Forget connection.",
+            Text(safeStringResource(R.string.cl_enroll_remove_connection),
                 style = MaterialTheme.typography.bodySmall)
-        else TextButton(onForget, enabled = ready) { Text("Forget device key") }
+        else TextButton(onForget, enabled = ready) { Text(safeStringResource(R.string.cl_enroll_remove_key)) }
     }
 }
 
 @Composable
 private fun FirstOwnerSetup(sftp: LibrarySftp, device: OwnerDevice, ready: Boolean) {
-    Text("Check the SSH home directory, then append the entire public line to ~/.ssh/authorized_keys outside the Doxa section. Keep the Owner key in place.")
+    Text(safeStringResource(R.string.cl_enroll_manual))
     var home by remember(device) { mutableStateOf(sftp.remote.ownerHome.orEmpty()) }
-    OutlinedTextField(home, { home = it }, Modifier.fillMaxWidth(), label = { Text("SSH home directory") }, singleLine = true)
+    OutlinedTextField(home, { home = it }, Modifier.fillMaxWidth(), label = { Text(safeStringResource(R.string.cl_enroll_home)) }, singleLine = true)
     if (home.isNotBlank()) {
         val line = runCatching { device.line(home.trim()) }.getOrNull()
-        if (line == null) Text("Enter an absolute home path without spaces or shell characters.")
+        if (line == null) Text(safeStringResource(R.string.cl_enroll_invalid_home))
         else {
             val context = LocalContext.current
             OutlinedButton({
                 context.getSystemService(android.content.ClipboardManager::class.java)
-                    .setPrimaryClip(android.content.ClipData.newPlainText("Device public key", line))
-            }, Modifier.fillMaxWidth()) { Text("Copy public key line") }
+                    .setPrimaryClip(android.content.ClipData.newPlainText(context.safeGetString(R.string.cl_enroll_public_key), line))
+            }, Modifier.fillMaxWidth()) { Text(safeStringResource(R.string.cl_enroll_copy)) }
             ExportPublicKeyButton(line, Modifier.fillMaxWidth(), enabled = ready)
-            DeviceFingerprint("This device", device.fingerprint)
+            DeviceFingerprint(safeStringResource(R.string.cl_enroll_this_phone), device.fingerprint)
             var showLine by remember(line) { mutableStateOf(false) }
-            TextButton({ showLine = !showLine }) { Text(if (showLine) "Hide public key line" else "Show public key line") }
+            TextButton({ showLine = !showLine }) { Text(if (showLine) safeStringResource(R.string.cl_enroll_hide_line) else safeStringResource(R.string.cl_enroll_show_line)) }
             if (showLine) SelectionContainer { Text(line, style = MaterialTheme.typography.bodySmall) }
         }
     }
-    TextButton({ sftp.linking = false; sftp.upgrade() }, enabled = ready) { Text("Resume SSH setup with this key") }
+    TextButton({ sftp.linking = false; sftp.upgrade() }, enabled = ready) { Text(safeStringResource(R.string.cl_enroll_resume_setup)) }
 }
 
 /** No saved-state entry or disk cache for a scannable invitation. */
@@ -315,33 +317,33 @@ internal fun ColumnScope.SingleScanInvitation(
     }
     val issued = invitation?.takeIf { it.state == LinkState.ISSUED }
     if (issued != null && issued.expiresAtMillis <= System.currentTimeMillis()) {
-        Text("This code appears to have expired. Refresh status to check whether the device joined before it expired.")
+        Text(safeStringResource(R.string.cl_enroll_maybe_expired))
     } else if (issued != null && code != null) {
-        Text("Keep this code private. The first person to use it gets access without another approval.")
+        Text(safeStringResource(R.string.cl_enroll_private_code))
         CloudInviteQr(code, Modifier.align(Alignment.CenterHorizontally).widthIn(max = viewport))
-        Text("On the new phone, open Cloud Library → Scan invitation. Once connected, you can close this screen.")
-        Text("Expires at " + DateFormat.getTimeInstance(DateFormat.SHORT).format(Date(issued.expiresAtMillis)),
+        Text(safeStringResource(R.string.cl_enroll_scan_join))
+        Text(safeStringResource(R.string.cl_enroll_expires, DateFormat.getTimeInstance(DateFormat.SHORT).format(Date(issued.expiresAtMillis))),
             style = MaterialTheme.typography.bodySmall)
     } else if (!busy) {
-        Text("Refresh the status to see if the device joined. If it hasn’t joined, cancel this invitation before showing a new code.")
+        Text(safeStringResource(R.string.cl_enroll_check_hint_long))
     }
-    OutlinedButton(refresh, Modifier.fillMaxWidth(), enabled = !busy) { Text("Refresh status") }
-    TextButton({ display.clear(); cancel() }, enabled = !busy) { Text("Cancel invitation") }
+    OutlinedButton(refresh, Modifier.fillMaxWidth(), enabled = !busy) { Text(safeStringResource(R.string.cl_enroll_check_invite)) }
+    TextButton({ display.clear(); cancel() }, enabled = !busy) { Text(safeStringResource(R.string.cl_enroll_cancel_invite)) }
     if (!busy && failed) {
         var confirming by remember(id) { mutableStateOf(false) }
-        TextButton({ confirming = true }) { Text("Forget invitation on this device") }
+        TextButton({ confirming = true }) { Text(safeStringResource(R.string.cl_enroll_remove_invite)) }
         if (confirming) AlertDialog(
             onDismissRequest = { confirming = false },
-            title = { Text("Stop tracking this invitation?") },
-            text = { Text("This cannot cancel an invitation on the server. Anyone with the code can still join until it expires, up to ten minutes.") },
+            title = { Text(safeStringResource(R.string.cl_enroll_remove_invite_confirm)) },
+            text = { Text(safeStringResource(R.string.cl_enroll_remove_invite_warning)) },
             confirmButton = {
                 TextButton({
                     confirming = false
                     display.clear()
                     forget()
-                }) { Text("Forget invitation") }
+                }) { Text(safeStringResource(R.string.cl_enroll_remove_invite)) }
             },
-            dismissButton = { TextButton({ confirming = false }) { Text("Keep tracking") } },
+            dismissButton = { TextButton({ confirming = false }) { Text(safeStringResource(R.string.cl_enroll_keep_tracking)) } },
         )
     }
 }
@@ -350,14 +352,14 @@ internal fun ColumnScope.SingleScanInvitation(
 internal fun InvitationResult(state: LinkState?) {
     when (state) {
         LinkState.CONFIRMED -> {
-            Text("Device linked", style = MaterialTheme.typography.titleMedium,
+            Text(safeStringResource(R.string.cl_enroll_linked), style = MaterialTheme.typography.titleMedium,
                 color = MaterialTheme.colorScheme.primary)
-            Text("If you don’t recognize this device, revoke it from the device list.")
+            Text(safeStringResource(R.string.cl_enroll_unrecognized))
             HorizontalDivider()
         }
-        LinkState.CANCELLED -> Text("Invitation cancelled.")
-        LinkState.DISPUTED -> Text("This invitation was disputed. Check both devices before inviting again.")
-        LinkState.EXPIRED -> Text("Invitation expired. Create a fresh invitation to try again.")
+        LinkState.CANCELLED -> Text(safeStringResource(R.string.cl_enroll_cancelled))
+        LinkState.DISPUTED -> Text(safeStringResource(R.string.cl_enroll_disputed))
+        LinkState.EXPIRED -> Text(safeStringResource(R.string.cl_enroll_expired_create))
         else -> Unit
     }
 }

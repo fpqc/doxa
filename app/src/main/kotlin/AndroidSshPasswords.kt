@@ -26,7 +26,7 @@ internal object AndroidSshPasswords {
         }
         if (!safe(user) || !safe(host) || '/' in host || '@' in host || port !in 1..65535 ||
             fingerprint == null || !pin.matches(fingerprint))
-            throw SetupFailure("Check the SSH server, username and host fingerprint before using Android passwords.")
+            throw SetupFailure(cloudText(R.string.cl_setup_password_account))
         val address = if (':' in host) "[$host]" else host
         "Doxa SSH $user@$address:$port $fingerprint"
     }
@@ -43,15 +43,15 @@ internal object AndroidSshPasswords {
         } catch (e: CancellationException) {
             throw e
         } catch (_: GetCredentialCancellationException) {
-            throw SetupFailure("Password selection canceled. Your entry is unchanged.")
+            throw SetupFailure(cloudText(R.string.cl_setup_password_canceled))
         } catch (_: NoCredentialException) {
-            throw SetupFailure("No saved password found for this SSH account and host key. Enter it manually.")
+            throw SetupFailure(cloudText(R.string.cl_setup_password_missing))
         } catch (_: Exception) {
-            throw SetupFailure("Android couldn’t fill the password. Check your password manager or enter it manually.")
+            throw SetupFailure(cloudText(R.string.cl_setup_password_fill_failed))
         }
         // A provider can ignore the requested ID filter. Never substitute a different account.
         if (result !is PasswordCredential || result.id != id || result.password.isEmpty())
-            throw SetupFailure("The selected login doesn’t match this SSH account and host key. Enter the password manually.")
+            throw SetupFailure(cloudText(R.string.cl_setup_password_mismatch))
         return result.password
     }
 
@@ -65,15 +65,15 @@ internal object AndroidSshPasswords {
         target: SftpDestination, password: String, create: suspend (CreatePasswordRequest) -> Unit,
     ) {
         val id = accountId(target)
-        if (password.isEmpty()) throw SetupFailure("There’s no SSH password to save.")
+        if (password.isEmpty()) throw SetupFailure(cloudText(R.string.cl_setup_password_empty))
         try {
             create(CreatePasswordRequest(id = id, password = password, isAutoSelectAllowed = false))
         } catch (e: CancellationException) {
             throw e
         } catch (_: CreateCredentialCancellationException) {
-            throw SetupFailure("Signed in. Saving the password was canceled.")
+            throw SetupFailure(cloudText(R.string.cl_setup_password_save_canceled))
         } catch (_: Exception) {
-            throw SetupFailure("Signed in, but Android couldn’t save the password. Check your password manager settings.")
+            throw SetupFailure(cloudText(R.string.cl_setup_password_save_failed))
         }
     }
 }

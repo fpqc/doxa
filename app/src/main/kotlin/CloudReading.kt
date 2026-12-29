@@ -48,7 +48,7 @@ internal suspend fun refreshReadingFiles(
         count++
     }
     shelves()
-    return if (count <= 1) first else "$count books need attention. $first"
+    return if (count <= 1) first else cloudText(R.string.cl_lib_books_need_attention, count, first)
 }
 
 internal class CloudReading(private val desk:PrimaryLibrary) {
@@ -268,7 +268,7 @@ internal class CloudReading(private val desk:PrimaryLibrary) {
         fun draft(kind:String,payload:JsonObject,item:String=AnnotationIds.next(),created:Long?=null,
                   event:String=AnnotationIds.next(),time:EventClock=clock) {
             val row=writer.draft(time,++sequence,kind,item,created,payload,event)
-                ?: throw SetupFailure("Device time looks wrong. Changes are saved here.")
+                ?: throw SetupFailure(cloudText(R.string.cl_lib_device_time_looks_wrong_changes_are_saved_here))
             pending.add(row)
         }
         store.mirrorReadingProgressToRecentFiles(id)
@@ -279,11 +279,11 @@ internal class CloudReading(private val desk:PrimaryLibrary) {
         val previous by lazy(LazyThreadSafetyMode.NONE) {
             try { (reader?.book(record.scope,saved.profile)?.history() ?: saved.journal.history()).project() }
             catch (_: Exception) {
-                throw SetupFailure("Saved annotation history is damaged. Local edits were kept. Restore the reading data before retrying.")
+                throw SetupFailure(cloudText(R.string.cl_lib_saved_annotation_history_is_damaged_local_edits_were))
             }
         }
         if(writable) {
-            if(clock.accepted()==null) throw SetupFailure("Device time looks wrong. Changes are saved here.")
+            if(clock.accepted()==null) throw SetupFailure(cloudText(R.string.cl_lib_device_time_looks_wrong_changes_are_saved_here))
             prefs.edit().putLong("clock",clock.deviceTime).apply()
             for((name,value) in intents) {
                 // A process can die between the atomic checkpoint and clearing an intent.
@@ -305,7 +305,7 @@ internal class CloudReading(private val desk:PrimaryLibrary) {
                     action.startsWith("delete/") -> {
                         val known=prior.items[action.substringAfter('/')] ?: continue
                         val accepted=EventClock(value as Long,0)
-                        pending.add(writer.delete(accepted,++sequence,known) ?: throw SetupFailure("Check device time."))
+                        pending.add(writer.delete(accepted,++sequence,known) ?: throw SetupFailure(cloudText(R.string.cl_lib_check_device_time)))
                     }
                     action.startsWith("resolve/") -> {
                         val item=action.substringAfter('/')

@@ -23,7 +23,7 @@ internal suspend fun OwnerBootstrap.recoverPhone(
     authorize: () -> Unit, pair: (OwnerDevice) -> Unit,
 ) {
     if (!confirmed || !status.gated || status.revision % 2L != 0L || !validRecoveryLabel(label))
-        throw SetupFailure("Review the active library and device name before confirming recovery.")
+        throw SetupFailure(cloudText(R.string.cl_enroll_check_recovery))
     authorize()
     val device = link.recoveryDevice(status, label)
     // Check that the restricted alias still exists before publishing its public key.
@@ -39,13 +39,13 @@ internal suspend fun OwnerBootstrap.recoverPhone(
     } catch (e: Exception) {
         val hint = when {
             e is SetupFailure && e.reason == "DENIED" && !enableLinks ->
-                "If QR invitations were never enabled, enable them during recovery to create the managed key section."
+                cloudText(R.string.cl_enroll_enable_qr)
             e is SetupFailure && e.reason == "CONFLICT" ->
-                "Check the Doxa section of authorized_keys and the saved device grant before retrying."
-            e is SetupFailure && !e.reason.matches(Regex("[A-Z_]+")) -> e.reason
-            else -> "Check the connection and the managed section of authorized_keys."
+                cloudText(R.string.cl_enroll_check_grant)
+            e is SetupFailure && !e.reason.matches(Regex("[A-Z_]+")) -> cloudDiagnostic(e.reason)
+            else -> cloudText(R.string.cl_enroll_check_section)
         }
-        throw SetupFailure("Recovery is unconfirmed. $hint Retry SSH setup with the saved Owner key and the same device.")
+        throw SetupFailure(cloudText(R.string.cl_enroll_unknown_recovery, hint))
     }
 }
 
@@ -60,36 +60,36 @@ internal fun OwnerRecoveryDialog(sftp: LibrarySftp, request: OwnerPlan) {
     val dismiss = { if (!sftp.busy) sftp.cancelRequest() }
     AlertDialog(
         onDismissRequest = dismiss,
-        title = { Text(if (pending == null) "Recover owner access" else "Resume owner recovery") },
+        title = { Text(safeStringResource(R.string.cl_enroll_recover)) },
         text = {
             Column(Modifier.verticalScroll(rememberScrollState()), verticalArrangement = Arrangement.spacedBy(8.dp)) {
                 with(request.binding) {
                     Text("$account@$host:$port$root")
-                    Text("Library $libraryId", style = MaterialTheme.typography.bodySmall)
+                    Text(safeStringResource(R.string.cl_enroll_library, libraryId), style = MaterialTheme.typography.bodySmall)
                 }
-                Text("Owner profile ${request.profileId}", style = MaterialTheme.typography.bodySmall)
+                Text(safeStringResource(R.string.cl_enroll_owner_id, request.profileId), style = MaterialTheme.typography.bodySmall)
                 if (pending == null) {
-                    Text("Still have a linked phone? Choose Scan invitation in Cloud Library.")
+                    Text(safeStringResource(R.string.cl_enroll_linked_hint))
                 }
                 if (!available) {
-                    Text("Recovery requires a saved Owner key. Return to SSH setup and sign in with an Owner key installed on this account.")
+                    Text(safeStringResource(R.string.cl_enroll_recovery_key))
                 } else {
-                    Text("Recover this profile with a restricted reading key for this phone. Books and reading history stay in place. Lost devices keep access until you revoke them.")
+                    Text(safeStringResource(R.string.cl_enroll_recover_hint))
                     if (pending == null) {
                         OutlinedTextField(name, { name = it }, enabled = !sftp.busy, singleLine = true,
-                            label = { Text("Device name") }, isError = name.isNotEmpty() && !valid,
-                            supportingText = { if (name.isNotEmpty() && !valid) Text("Use 1–64 UTF-8 bytes without control characters.") })
+                            label = { Text(safeStringResource(R.string.cl_enroll_name)) }, isError = name.isNotEmpty() && !valid,
+                            supportingText = { if (name.isNotEmpty() && !valid) Text(safeStringResource(R.string.cl_enroll_name_bytes)) })
                     } else {
-                        Text("Device $pending")
+                        Text(safeStringResource(R.string.cl_enroll_device, pending))
                         Text(sftp.enrollment.device?.fingerprint.orEmpty(), style = MaterialTheme.typography.bodySmall)
                     }
                     Row {
                         Checkbox(enableLinks, { enableLinks = it }, enabled = !sftp.busy)
-                        Text("Enable QR invitations if needed. Select this if the account has never had a Doxa key section.")
+                        Text(safeStringResource(R.string.cl_enroll_enable_hint))
                     }
                     Row {
                         Checkbox(confirmed, { confirmed = it }, enabled = !sftp.busy)
-                        Text("I control this account, have stopped other key editors and approve adding this device to the Doxa section of ~/.ssh/authorized_keys.")
+                        Text(safeStringResource(R.string.cl_enroll_consent))
                     }
                 }
             }
@@ -98,9 +98,9 @@ internal fun OwnerRecoveryDialog(sftp: LibrarySftp, request: OwnerPlan) {
             if (available) TextButton({
                 sftp.approveRemote(request, confirmed, enableLinks, name.trim())
             }, enabled = confirmed && valid && !sftp.busy) {
-                Text(if (pending == null) "Recover access" else "Resume recovery")
+                Text(safeStringResource(R.string.cl_enroll_recover))
             }
         },
-        dismissButton = { TextButton(dismiss, enabled = !sftp.busy) { Text("Cancel") } },
+        dismissButton = { TextButton(dismiss, enabled = !sftp.busy) { Text(safeStringResource(R.string.cl_enroll_close)) } },
     )
 }

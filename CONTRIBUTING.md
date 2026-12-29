@@ -13,3 +13,14 @@ If your submission includes work by others, identify its source and license and 
 Use the `Doxa` branch for the downstream reader. Include the platform, build version and steps to reproduce when reporting a problem. For a rendering issue, a small document that demonstrates the problem helps distinguish a reader bug from book-specific formatting.
 
 The [patch stack guide](AGENTS.md) describes the topic branches, integration order and Android validation. The original project's [contribution guide](https://github.com/Aryan-Raj3112/episteme/blob/main/CONTRIBUTING.md) covers submissions to Episteme.
+
+## Localization
+
+Doxa uses AI to translate interface text and check meaning across languages. Keep terminology consistent with the [Cloud Library glossary](docs/glossary.md) where applicable. Preserve format arguments, filenames and paths exactly. Run the same checks as CI from the repository root.
+
+```sh
+python3 scripts/i18n_check.py --self-test
+python3 scripts/i18n_check.py --baseline scripts/i18n_ci_baseline.json
+```
+
+Report a mistranslation as a bug with the language, screen and affected text.

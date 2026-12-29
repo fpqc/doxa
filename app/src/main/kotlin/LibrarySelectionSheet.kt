@@ -151,7 +151,7 @@ internal fun LibrarySelectionSheet(
     val actions = buildList {
         val offline = demo == null && primary?.liveCatalog != true
         if (offline && primary?.library != null) {
-            add(LibraryShortcut("Reconnect", Icons.Default.Cloud) { sftp?.requireSignIn() })
+            add(LibraryShortcut(cloudText(R.string.cl_lib_reconnect), Icons.Default.Cloud) { sftp?.requireSignIn() })
         } else if (!offline) addAll(transferShortcuts(eligible.map(::transfer).filter {
             (it != LibraryTransfer.UPLOAD || !restricted) &&
                 (demo != null || it != LibraryTransfer.DOWNLOADED || onRemoveDownloads != null)
@@ -167,49 +167,49 @@ internal fun LibrarySelectionSheet(
                 else -> notice()
             }
         })
-        add(LibraryShortcut("Add to shelf", Icons.Default.Folder, onAddToShelf))
+        add(LibraryShortcut(cloudText(R.string.cl_lib_add_to_shelf), Icons.Default.Folder, onAddToShelf))
         if (unfinished.isNotEmpty()) {
-            val title = if (mixed) "Mark as finished (${unfinished.size})" else "Mark as finished"
+            val title = if (mixed) cloudText(R.string.cl_lib_mark_as_finished, unfinished.size) else cloudText(R.string.cl_lib_mark_as_finished_a2305)
             add(LibraryShortcut(title, Icons.Default.Check) { onFinish(unfinished, true) })
         }
         if (finished.isNotEmpty()) {
-            val title = if (mixed) "Mark not finished (${finished.size})" else "Mark not finished"
+            val title = if (mixed) cloudText(R.string.cl_lib_mark_not_finished, finished.size) else cloudText(R.string.cl_lib_mark_not_finished_99041)
             add(LibraryShortcut(title, Icons.Default.Close) { onFinish(finished, false) })
         }
         if (selected.size == 1 && onCopy != null) {
-            add(LibraryShortcut("Copy properties to…", Icons.Default.ContentCopy, onCopy))
+            add(LibraryShortcut(cloudText(R.string.cl_lib_copy_properties_to), Icons.Default.ContentCopy, onCopy))
         }
-        add(LibraryShortcut("More", Icons.Default.MoreVert) { showMore = true })
+        add(LibraryShortcut(cloudText(R.string.cl_lib_more), Icons.Default.MoreVert) { showMore = true })
     }
     if (showMore) {
         val secondary = buildList {
-            add(LibraryShortcut("Pin / unpin", Icons.Default.PushPin, onPin))
-            add(LibraryShortcut("Tags", Icons.Default.Tag, onTag))
-            add(LibraryShortcut("Select all", Icons.Default.SelectAll, onSelectAll))
-            onInfo?.let { add(LibraryShortcut("Book info", Icons.Default.Info, it)) }
-            onSave?.let { add(LibraryShortcut("Export original", Icons.Default.Save, it)) }
+            add(LibraryShortcut(cloudText(R.string.cl_lib_pin_unpin), Icons.Default.PushPin, onPin))
+            add(LibraryShortcut(cloudText(R.string.cl_lib_tags), Icons.Default.Tag, onTag))
+            add(LibraryShortcut(cloudText(R.string.cl_lib_select_all), Icons.Default.SelectAll, onSelectAll))
+            onInfo?.let { add(LibraryShortcut(cloudText(R.string.cl_lib_book_info), Icons.Default.Info, it)) }
+            onSave?.let { add(LibraryShortcut(cloudText(R.string.cl_lib_export_original), Icons.Default.Save, it)) }
             if (primary != null && primary.liveCatalog && selected.size == 1) {
                 val row = selected.single()
                 if (primary.record(row.bookId) != null) {
                     if (primary.canSyncReading)
-                        add(LibraryShortcut("Refresh reading data", Icons.Default.Check) { primary.refreshBook(row) })
+                        add(LibraryShortcut(cloudText(R.string.cl_lib_refresh_reading_data), Icons.Default.Check) { primary.refreshBook(row) })
                     if (row.isAvailable && primary.canManageLibrary &&
                         (EmbeddedEbookMetadataExtractor.canExtractEmbeddedCover(row.type) || row.type == FileType.PDF))
-                        add(LibraryShortcut("Re-extract metadata", Icons.Default.Info) { primary.extractionPrompt=row })
-                    add(LibraryShortcut("Hide", Icons.Default.Close) { primary.hide(row.bookId, true); onTransferred() })
+                        add(LibraryShortcut(cloudText(R.string.cl_lib_re_extract_metadata_16486), Icons.Default.Info) { primary.extractionPrompt=row })
+                    add(LibraryShortcut(cloudText(R.string.cl_lib_hide), Icons.Default.Close) { primary.hide(row.bookId, true); onTransferred() })
                     if (row.isAvailable && row.bookId !in downloadedBookIds && !readOnly)
-                        add(LibraryShortcut("Verify upload", Icons.Default.Check) { primary.verifyPrompt = row })
+                        add(LibraryShortcut(cloudText(R.string.cl_lib_verify_upload_801ce), Icons.Default.Check) { primary.verifyPrompt = row })
                     primary.reading.conflicts.filter { it.id == row.bookId }.forEach { conflict ->
-                        add(LibraryShortcut("Note conflict", Icons.Default.Info) { primary.reading.reviewing = conflict })
+                        add(LibraryShortcut(cloudText(R.string.cl_lib_note_conflict), Icons.Default.Info) { primary.reading.reviewing = conflict })
                     }
                 }
             }
-            onShare?.let { add(LibraryShortcut("Share", Icons.Default.Share, it)) }
-            onExportAnnotations?.let { add(LibraryShortcut("Export annotations", Icons.Default.Share, it)) }
+            onShare?.let { add(LibraryShortcut(cloudText(R.string.cl_lib_share), Icons.Default.Share, it)) }
+            onExportAnnotations?.let { add(LibraryShortcut(cloudText(R.string.cl_lib_export_annotations), Icons.Default.Share, it)) }
         }
         AlertDialog(
             onDismissRequest = { showMore = false },
-            title = { Text("More actions") },
+            title = { Text(cloudText(R.string.cl_lib_more_actions)) },
             text = {
                 Column(Modifier.verticalScroll(rememberScrollState())) {
                     for (action in secondary) {
@@ -227,7 +227,7 @@ internal fun LibrarySelectionSheet(
                     }
                 }
             },
-            confirmButton = { TextButton({ showMore = false }) { Text("Done") } },
+            confirmButton = { TextButton({ showMore = false }) { Text(cloudText(R.string.cl_lib_done)) } },
         )
     }
     val context = LocalContext.current
@@ -283,7 +283,7 @@ internal fun LibrarySelectionSheet(
                 }
                 .navigationBarsPadding()
         ) {
-            val handle = if (expanded) "Collapse actions" else "Expand actions"
+            val handle = if (expanded) cloudText(R.string.cl_lib_collapse_actions) else cloudText(R.string.cl_lib_expand_actions)
             Box(
                 Modifier.fillMaxWidth().height(40.dp).semantics {
                     contentDescription = handle
@@ -314,14 +314,14 @@ internal fun LibrarySelectionSheet(
                     }
                     HorizontalDivider(Modifier.padding(horizontal = 16.dp, vertical = 8.dp))
                     Row(Modifier.fillMaxWidth().padding(horizontal = 16.dp), verticalAlignment = Alignment.CenterVertically) {
-                        Text("Add to shelf", Modifier.weight(1f), style = MaterialTheme.typography.titleMedium)
-                        TextButton(onAddToShelf) { Text("View all") }
+                        Text(cloudText(R.string.cl_lib_add_to_shelf), Modifier.weight(1f), style = MaterialTheme.typography.titleMedium)
+                        TextButton(onAddToShelf) { Text(cloudText(R.string.cl_lib_view_all)) }
                     }
                     if (recent.isEmpty() && onCreateShelf != null) {
                         TextButton(onCreateShelf, Modifier.padding(horizontal = 12.dp)) {
                             Icon(Icons.Default.Add, null)
                             Spacer(Modifier.width(8.dp))
-                            Text("New shelf")
+                            Text(cloudText(R.string.cl_lib_new_shelf))
                         }
                     }
                     LazyRow(contentPadding = PaddingValues(horizontal = 16.dp), horizontalArrangement = Arrangement.spacedBy(12.dp)) {
@@ -341,10 +341,10 @@ internal fun LibrarySelectionSheet(
                     }
                 }
                 if (!inShelf && mixedAccess) {
-                    if (expanded) Text("Select only cloud books to remove downloads and hide them, or only local books to delete them.",
+                    if (expanded) Text(cloudText(R.string.cl_lib_select_only_cloud_books_to_remove_downloads_and),
                         modifier = Modifier.padding(16.dp), style = MaterialTheme.typography.bodyMedium)
                 } else if (!inShelf && personalOnly && demo == null) {
-                    if (expanded) Text("Permanent cloud deletion requires Cloud Librarian. You can remove downloads or hide books.",
+                    if (expanded) Text(cloudText(R.string.cl_lib_permanent_cloud_deletion_requires_cloud_librarian_you_can),
                         modifier = Modifier.padding(16.dp), style = MaterialTheme.typography.bodyMedium)
                 } else Column(if (expanded) Modifier else Modifier.clearAndSetSemantics { }) {
                     HorizontalDivider(Modifier.padding(16.dp))
@@ -354,7 +354,7 @@ internal fun LibrarySelectionSheet(
                     ) {
                         Icon(Icons.Default.Delete, null)
                         Spacer(Modifier.width(8.dp))
-                        Text(if (inShelf) "Remove from shelf" else if (readOnly) "Delete on this device and hide" else "Permanently delete")
+                        Text(if (inShelf) cloudText(R.string.cl_lib_remove_from_shelf) else if (readOnly) cloudText(R.string.cl_lib_remove_download_and_hide_9cf13) else cloudText(R.string.cl_lib_permanently_delete_2eea1))
                     }
                 }
             }
@@ -376,43 +376,43 @@ internal fun LibraryDeletionWarning(
     val blocked = cloudHost == null && (hasCloudCopies || remote.isNotEmpty())
     val notice = rememberCloudLibraryNotice()
     var acknowledged by remember(books) { mutableStateOf(false) }
-    val subject = books.singleOrNull()?.cardTitle() ?: "${books.size} books"
+    val subject = books.singleOrNull()?.cardTitle() ?: cloudText(R.string.cl_lib_books, books.size)
     AlertDialog(
         onDismissRequest = dismiss,
-        title = { Text("Permanently delete $subject?") },
+        title = { Text(cloudText(R.string.cl_lib_permanently_delete_ceb33, subject)) },
         text = {
             Column(Modifier.verticalScroll(rememberScrollState())) {
                 val copies = when {
-                    cloudHost != null && remote.size == books.size -> "cloud copies on $cloudHost"
-                    cloudHost != null -> "device copies and cloud copies on $cloudHost"
-                    remote.size == books.size -> "remote copies"
-                    blocked -> "local and remote copies"
-                    else -> "local copies"
+                    cloudHost != null && remote.size == books.size -> cloudText(R.string.cl_lib_cloud_copies_on, cloudHost)
+                    cloudHost != null -> cloudText(R.string.cl_lib_device_copies_and_cloud_copies_on, cloudHost)
+                    remote.size == books.size -> cloudText(R.string.cl_lib_remote_copies)
+                    blocked -> cloudText(R.string.cl_lib_local_and_remote_copies)
+                    else -> cloudText(R.string.cl_lib_local_copies)
                 }
                 if (blocked) {
                     Text(stringResource(R.string.cloud_library_pending), color = MaterialTheme.colorScheme.primary)
-                    Text("Deletion would affect the $copies and all bookmarks and annotations. No files will be deleted.")
+                    Text(cloudText(R.string.cl_lib_deletion_would_affect_the_and_all_bookmarks_and, copies))
                     for (item in remote.ifEmpty { books }) Text(item.cardTitle(), style = MaterialTheme.typography.bodySmall)
-                    TextButton(notice) { Text("Retry") }
+                    TextButton(notice) { Text(cloudText(R.string.cl_lib_retry)) }
                 } else {
-                    Text("This will delete the $copies, along with all bookmarks and annotations. This cannot be undone.")
+                    Text(cloudText(R.string.cl_lib_this_will_delete_the_along_with_all_bookmarks, copies))
                 }
                 if (!blocked && cloudHost == null) {
                     Row {
                         Checkbox(acknowledged, { acknowledged = it })
-                        Text("I understand this cannot be undone")
+                        Text(cloudText(R.string.cl_lib_i_understand_this_cannot_be_undone))
                     }
                 }
                 if (!blocked && originals.isNotEmpty()) {
-                    Text("Original files in linked folders will also be deleted:", Modifier.padding(top = 12.dp))
+                    Text(cloudText(R.string.cl_lib_original_files_in_linked_folders_will_also_be), Modifier.padding(top = 12.dp))
                     originals.forEach { Text(it.displayName) }
                 }
             }
         },
-        dismissButton = { TextButton(dismiss) { Text("Cancel") } },
+        dismissButton = { TextButton(dismiss) { Text(cloudText(R.string.cl_lib_cancel)) } },
         confirmButton = {
             TextButton(if (blocked) notice else confirm, enabled = blocked || cloudHost != null || acknowledged, colors = ButtonDefaults.textButtonColors(contentColor = MaterialTheme.colorScheme.error)) {
-                Text("Permanently delete")
+                Text(cloudText(R.string.cl_lib_permanently_delete_2eea1))
             }
         },
     )
@@ -428,21 +428,21 @@ internal fun CloseDownloadsDialog(
 ) {
     val open = downloads.filter { it.bookId in openIds }.distinctBy { it.bookId }
     val subject = when (open.size) {
-        0 -> "The selected books are now closed."
-        1 -> "“${open.single().cardTitle()}” is open. Doxa will close it before removing the download."
-        else -> "Doxa will close ${open.size} open books before removing the selected downloads."
+        0 -> cloudText(R.string.cl_lib_the_selected_books_are_now_closed)
+        1 -> cloudText(R.string.cl_lib_is_open_doxa_will_close_it_before_removing, open.single().cardTitle())
+        else -> cloudText(R.string.cl_lib_doxa_will_close_open_books_before_removing_the, open.size)
     }
     AlertDialog(
         onDismissRequest = dismiss,
-        title = { Text(if (downloads.size == 1) "Remove download?" else "Remove ${downloads.size} downloads?") },
-        text = { Text("$subject Cloud Library will keep your reading progress, annotations, and a copy of each book.") },
-        dismissButton = { TextButton(dismiss) { Text("Cancel") } },
+        title = { Text(if (downloads.size == 1) cloudText(R.string.cl_lib_remove_download_d46d7) else cloudText(R.string.cl_lib_remove_downloads_dbc7d, downloads.size)) },
+        text = { Text(cloudText(R.string.cl_lib_cloud_library_will_keep_your_reading_progress_annotations, subject)) },
+        dismissButton = { TextButton(dismiss) { Text(cloudText(R.string.cl_lib_cancel)) } },
         confirmButton = {
             TextButton({
                 dismiss()
                 open.forEach { close(it.bookId) }
                 remove(downloads)
-            }) { Text(if (open.isEmpty()) "Remove" else "Close and remove") }
+            }) { Text(if (open.isEmpty()) cloudText(R.string.cl_lib_remove_download) else cloudText(R.string.cl_lib_close_and_remove)) }
         },
     )
 }

@@ -260,6 +260,44 @@ def check_base_comment_coverage(path: Path, rep: Report, min_words: int = 12) ->
         )
 
 
+def check_cloud_strings(rep: Report, folders: list[str] | None) -> None:
+    """Android-only screens, including the partial Persian and Malayalam locales."""
+    targets = folders or [folder for folder in FOLDER_TO_TAG if folder != "values"] + ["values-fa", "values-ml"]
+    # Linux filenames are case-sensitive. These strings also show literal file modes.
+    literals = ("~/.local/lib/doxa-key-setup/", "~/.ssh/authorized_keys", "~/.ssh",
+                "authorized_keys", ".pub", "0700", "0600", "SHA-256", "P-256")
+    seen: set[str] = set()
+    for group in ("setup", "enrollment", "diagnostics", "library"):
+        name = f"cloud_{group}.xml"
+        path = ANDROID_RES / "values" / name
+        base = parse_strings_xml(path, rep)
+        if not base:
+            rep.error(f"{path}: missing or empty Cloud Library resources")
+            continue
+        check_raw_xml(path, rep)
+        for key, value in base.items():
+            if key in seen or not value.strip():
+                rep.error(f"{name}: duplicate or empty '{key}'")
+            seen.add(key)
+            check_value(rep, key, value, name)
+        for folder in targets:
+            target = ANDROID_RES / folder / name
+            strings = parse_strings_xml(target, rep)
+            check_raw_xml(target, rep)
+            if strings.keys() != base.keys():
+                missing = base.keys() - strings.keys()
+                extra = strings.keys() - base.keys()
+                rep.error(f"{target}: missing {len(missing)}, extra {len(extra)} "
+                          f"(first differences: {sorted(missing | extra)[:5]})")
+            for key in sorted(base.keys() & strings.keys()):
+                if not strings[key].strip():
+                    rep.error(f"{target}: empty '{key}'")
+                for literal in literals:
+                    if literal in base[key] and literal not in strings[key]:
+                        rep.error(f"{target}: '{key}' must preserve '{literal}'")
+                check_value(rep, key, strings[key], f"{folder}/{name}", placeholder_signature(base[key]))
+
+
 def check_xml_file(
     rep: Report,
     strings: dict[str, str],
@@ -670,6 +708,7 @@ def main(argv: list[str] | None = None) -> int:
         return _self_test()
 
     rep_base = Report(lang="en")
+    check_cloud_strings(rep_base, args.lang)
     base_root = ET.parse(ANDROID_RES / "values/strings.xml").getroot()
     base_translatable_false = {
         element.attrib["name"] for element in base_root.findall("string")

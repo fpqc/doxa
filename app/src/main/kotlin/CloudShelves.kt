@@ -222,7 +222,7 @@ internal class CloudShelves(private val desk: PrimaryLibrary) {
         }
         val removed = queued.keys - incoming.keys
         db.withTransaction {
-            if (input(books) != local) throw SetupFailure("Shelves changed during refresh. Refresh again to merge the edits.")
+            if (input(books) != local) throw SetupFailure(cloudText(R.string.cl_lib_shelves_changed_during_refresh_refresh_again_to_merge))
             val now = System.currentTimeMillis()
             for ((id, shelf) in incoming) {
                 val row = local.rows[id]

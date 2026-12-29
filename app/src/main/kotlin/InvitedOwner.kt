@@ -81,7 +81,7 @@ internal class InvitedOwner(context: Context, private val sftp: LibrarySftp, pri
     private fun persist(value: InvitedOwnerCheckpoint?) {
         val edit = prefs.edit()
         if (value == null) edit.remove(slot) else edit.putString(slot, Json.encodeToString(value))
-        if (!edit.commit()) throw SetupFailure("Couldn’t save enrollment. Check storage and retry on this phone.")
+        if (!edit.commit()) throw SetupFailure(cloudText(R.string.cl_enroll_save_failed))
         checkpoint = value
         pending = value != null
     }
@@ -91,16 +91,16 @@ internal class InvitedOwner(context: Context, private val sftp: LibrarySftp, pri
         val key = vault.admin
         val here = link.device
         return when {
-            pending && saved == null -> "The saved invitation is unreadable. Cancel setup and scan a new invitation."
-            vault.forgettingOwner -> "Finish forgetting the previous Owner key in Keys on this phone."
+            pending && saved == null -> cloudText(R.string.cl_enroll_unreadable)
+            vault.forgettingOwner -> cloudText(R.string.cl_enroll_finish_removing)
             vault.hasAdmin && (key == null || saved?.matches(key) != true) || (key == null && saved?.fingerprint != null) ->
-                "The saved Owner key has changed or is missing. Cancel setup and check Keys on this phone before starting again."
+                cloudText(R.string.cl_enroll_owner_key_changed)
             here != null && (saved == null || !canVerify || !saved.sameLibrary(here) ||
                 (link.recoveryLabel != saved.label && !vault.pairedWith(here))) ->
-                "This phone already has a reading key. Check its library in Keys on this phone before enrolling."
+                cloudText(R.string.cl_enroll_has_key)
             sftp.readers.saved || vault.saved || sftp.remote.state != null || sftp.remote.provider != null ||
                 sftp.remote.restoreError != null || sftp.remote.proposal != null || sftp.remote.queue.snapshot().isNotEmpty() ->
-                "Finish the current library connection or pending transfers before enrolling this phone."
+                cloudText(R.string.cl_enroll_finish_transfers)
             else -> null
         }
     }
@@ -113,15 +113,15 @@ internal class InvitedOwner(context: Context, private val sftp: LibrarySftp, pri
             problem?.let { throw SetupFailure(it) }
             val incoming = OwnerKeyInvitation.parse(frame)
             if (incoming.linkedUpgrade)
-                throw SetupFailure("This code is for a linked phone. Open Keys on this phone → Add an Owner key to scan it.")
+                throw SetupFailure(cloudText(R.string.cl_enroll_linked_code))
             if (checkpoint?.sameLibrary(incoming.issuer) == false)
-                throw SetupFailure("This invitation is for a different account, library or profile. Scan a fresh code for the original library.")
+                throw SetupFailure(cloudText(R.string.cl_enroll_other_invitation))
             incoming.checkFresh()
             offer = incoming
             reply = null
             message = null
         } catch (e: Exception) {
-            message = (e as? SetupFailure)?.reason ?: "Couldn’t read this invitation. Scan a fresh Full access invitation."
+            message = (e as? SetupFailure)?.reason?.let(::cloudDiagnostic) ?: cloudText(R.string.cl_enroll_unreadable_code)
         } finally { frame.fill(0) }
     }
 
@@ -189,9 +189,9 @@ internal class InvitedOwner(context: Context, private val sftp: LibrarySftp, pri
                 } catch (e: CancellationException) {
                     throw e
                 } catch (e: Exception) {
-                    message = (e as? SetupFailure)?.reason?.takeUnless { it.matches(Regex("[A-Z_]+")) }
-                        ?: if (verify) "Check approval and the server connection, then retry Verify access and connect."
-                           else "Couldn’t sign the request. Check the screen lock and Android Keystore, then retry."
+                    message = (e as? SetupFailure)?.reason?.takeUnless { it.matches(Regex("[A-Z_]+")) }?.let(::cloudDiagnostic)
+                        ?: if (verify) cloudText(R.string.cl_enroll_approval_check)
+                           else cloudText(R.string.cl_enroll_signing_failed)
                 } finally {
                     sftp.authorization.lock()
                     busy = false
@@ -214,10 +214,10 @@ internal fun InvitedOwnerPanel(sftp: LibrarySftp, maxHeight: Dp) {
     if (flow.busy) LinearProgressIndicator(Modifier.fillMaxWidth())
     (problem ?: flow.message)?.let { Text(it, color = MaterialTheme.colorScheme.error) }
     if (cancelling) {
-        Text("Cancel setup on this phone?", style = MaterialTheme.typography.titleMedium)
-        Text("Canceling leaves any saved keys and server access in place. To remove this phone’s Owner key from the server and phone, choose Forget Owner key in Keys on this phone.")
-        Button(flow::cancel, enabled = ready) { Text("Cancel setup") }
-        TextButton({ cancelling = false }, enabled = ready) { Text("Keep setting up") }
+        Text(safeStringResource(R.string.cl_enroll_cancel_confirm), style = MaterialTheme.typography.titleMedium)
+        Text(safeStringResource(R.string.cl_enroll_cancel_warning))
+        Button(flow::cancel, enabled = ready) { Text(safeStringResource(R.string.cl_enroll_cancel_setup)) }
+        TextButton({ cancelling = false }, enabled = ready) { Text(safeStringResource(R.string.cl_enroll_keep_setup)) }
         return
     }
     if (ticket != null && problem == null) {
@@ -229,20 +229,20 @@ internal fun InvitedOwnerPanel(sftp: LibrarySftp, maxHeight: Dp) {
             delay(ticket.expiresAtMillis - System.currentTimeMillis())
             expired = true
         }
-        Text("Full SSH access", style = MaterialTheme.typography.titleMedium)
+        Text(safeStringResource(R.string.cl_enroll_full_ssh), style = MaterialTheme.typography.titleMedium)
         with(ticket.issuer.binding) {
             Text("$account@$host:$port\n$root")
         }
-        if (activity == null) Text("Reopen Cloud Library to authenticate on this phone.")
+        if (activity == null) Text(safeStringResource(R.string.cl_enroll_reopen_authentication))
         if (flow.savedName == null) {
-            Text("Continue only if you scanned the invitation directly from your other phone and control this account. Full access lets this phone run commands and change SSH keys.")
-            Text("Android keeps a separate hardware-backed Owner key on this phone. Removing the screen lock invalidates it.")
+            Text(safeStringResource(R.string.cl_enroll_account_warning))
+            Text(safeStringResource(R.string.cl_enroll_hardware))
             OutlinedTextField(name, { name = it }, Modifier.fillMaxWidth(), enabled = ready, singleLine = true,
-                label = { Text("Device name") }, isError = name.isNotEmpty() && !valid,
-                supportingText = { if (name.isNotEmpty() && !valid) Text("Use 1–64 UTF-8 bytes without control characters.") })
-        } else Text("Device · " + flow.savedName)
+                label = { Text(safeStringResource(R.string.cl_enroll_name)) }, isError = name.isNotEmpty() && !valid,
+                supportingText = { if (name.isNotEmpty() && !valid) Text(safeStringResource(R.string.cl_enroll_name_bytes)) })
+        } else Text(safeStringResource(R.string.cl_enroll_device, flow.savedName.orEmpty()))
         if (response != null && !expired) {
-            Text("On the inviting phone, tap Scan key request and scan this code directly from this screen.")
+            Text(safeStringResource(R.string.cl_enroll_scan_direct))
             val qr = remember(response) {
                 var result: CloudInviteCode? = null
                 try {
@@ -252,26 +252,26 @@ internal fun InvitedOwnerPanel(sftp: LibrarySftp, maxHeight: Dp) {
             }
             if (qr != null) {
                 DisposableEffect(qr) { onDispose { qr.close() } }
-                CloudInviteQr(qr, Modifier.widthIn(max = maxHeight), "Full access request. Scan on the inviting phone.")
-            } else Text("Couldn’t display the request. Scan a fresh invitation to retry.")
+                CloudInviteQr(qr, Modifier.widthIn(max = maxHeight), safeStringResource(R.string.cl_enroll_full_request_desc))
+            } else Text(safeStringResource(R.string.cl_enroll_display_failed))
         }
         if (flow.canVerify) {
-            Text("After approval, verify SSH access. Doxa will add a separate reading key to this account for everyday use.")
+            Text(safeStringResource(R.string.cl_enroll_approval))
             Button({ activity?.let { flow.confirm(it, name, verify = true) } }, enabled = canConfirm) {
-                Text("Verify access and connect")
+                Text(safeStringResource(R.string.cl_enroll_verify_access))
             }
         }
-        if (expired) Text("Invitation expired. If the other phone hasn’t approved the request, scan a fresh invitation for the same library.")
+        if (expired) Text(safeStringResource(R.string.cl_enroll_full_expired))
         if (!expired && response == null) {
             Button({ activity?.let { flow.confirm(it, name, verify = false) } }, enabled = canConfirm) {
-                Text(if (flow.canVerify) "Show request with saved key" else "Confirm account and generate Owner key")
+                Text(if (flow.canVerify) safeStringResource(R.string.cl_enroll_saved_request) else safeStringResource(R.string.cl_enroll_confirm_generate))
             }
         }
     }
-    if (problem == null) TextButton({ scanning = true }, enabled = ready) { Text("Scan a fresh invitation") }
-    TextButton({ if (flow.pending) cancelling = true else flow.cancel() }, enabled = ready) { Text("Cancel setup") }
+    if (problem == null) TextButton({ scanning = true }, enabled = ready) { Text(safeStringResource(R.string.cl_enroll_scan_invite)) }
+    TextButton({ if (flow.pending) cancelling = true else flow.cancel() }, enabled = ready) { Text(safeStringResource(R.string.cl_enroll_cancel_setup)) }
     if (scanning) CloudJoinScanner(
         onScan = { scanning = false; flow.scan(it) }, onDismiss = { scanning = false },
-        title = "Scan Full access invitation", source = "the Full access invitation on the other owner phone",
+        title = safeStringResource(R.string.cl_enroll_scan_invite), cameraHint = safeStringResource(R.string.cl_enroll_camera_invite),
     )
 }

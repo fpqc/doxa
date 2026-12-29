@@ -3,7 +3,7 @@ package io.github.fpqc.doxa
 import org.junit.Assert.*
 import org.junit.Test
 
-class TransferDisplayTest {
+class TransferDisplayTest : CloudTextFixture() {
     @Test fun failureMessagesGiveANextStepWithoutInventingAConflict() {
         val lost = libraryFailure("Remove download", io.github.fpqc.doxa.cloudlibrary.v3.CloudConnectionLost())
         assertTrue(lost.contains("Reconnect") && lost.contains("Download kept"))
@@ -17,16 +17,16 @@ class TransferDisplayTest {
     @Test fun onlyPayloadAdvancesTheRing() {
         for (upload in listOf(true, false)) {
             var row = TransferView("1", "A", upload)
-            fun sample(phase: String, bytes: Long): Float {
-                row = row.advance(TransferStatus("A", phase, bytes, 100), bytes * 10)
+            fun sample(phase: String, bytes: Long, payload: Boolean = false): Float {
+                row = row.advance(TransferStatus("A", phase, bytes, 100, payload), bytes * 10)
                 return row.fraction
             }
-            val phase = if (upload) "Uploading" else "Downloading"
+            val phase = if (upload) "Envoi" else "Téléchargement"
             assertEquals(0f, sample("Hashing", 100))
-            assertEquals(.4f, sample(phase, 40))
-            assertEquals(.4f, sample(phase, 20))
+            assertEquals(.4f, sample(phase, 40, payload = true))
+            assertEquals(.4f, sample(phase, 20, payload = true))
             assertEquals(.4f, sample("Verifying", 90))
-            assertEquals(1f, sample(phase, 100))
+            assertEquals(1f, sample(phase, 100, payload = true))
             assertEquals(1f, sample("Verifying", 1))
             assertNotEquals(TransferStep.COMPLETE, row.step)
         }
@@ -42,8 +42,8 @@ class TransferDisplayTest {
     }
 
     @Test fun downloadCountsBytesAndWaitsForInstallation() {
-        val start = TransferView("1","B",false).advance(TransferStatus("B","Downloading",0,1024),100)
-        val end = start.advance(TransferStatus("B","Downloading",1024,1024),1100)
+        val start = TransferView("1","B",false).advance(TransferStatus("B","Downloading",0,1024, payload = true),100)
+        val end = start.advance(TransferStatus("B","Downloading",1024,1024, payload = true),1100)
         assertEquals(1024L,end.rate)
         assertEquals(1f,end.fraction)
         assertNotEquals(TransferStep.COMPLETE,end.step)

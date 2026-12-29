@@ -26,7 +26,7 @@ import java.security.MessageDigest
 import java.util.UUID
 
 @RunWith(RobolectricTestRunner::class)
-class ReaderLibraryAccessTest {
+class ReaderLibraryAccessTest : CloudTextFixture() {
     private fun id() = UUID.randomUUID().toString()
     private fun hash(bytes: ByteArray) = MessageDigest.getInstance("SHA-256")
         .digest(bytes).joinToString("") { "%02x".format(it) }

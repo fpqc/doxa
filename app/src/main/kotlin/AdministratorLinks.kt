@@ -20,7 +20,7 @@ internal fun OwnerDevice.requireLiveAdministrator(status: OwnerStatus, roster: L
         status.rootId != rootId || status.profileId != profileId ||
         row == null || !row.isOwner || row.role != "manager" || row.revoked || row.profileId != profileId ||
         row.grantId != grantId || row.fingerprint != fingerprint)
-        throw SetupFailure("This phone no longer matches the active owner list. Check the library and link the owner device again.")
+        throw SetupFailure(cloudText(R.string.cl_enroll_no_match))
 }
 
 internal class AdministratorLinks(
@@ -52,12 +52,12 @@ internal class AdministratorLinks(
     private fun active(): OwnerDevice {
         val owner = sftp.enrollment.device
         if (!available || owner == null || sftp.enrollment.invitationId != null)
-            throw SetupFailure("Finish linking the owner devices before adding an Owner key.")
-        if (!sftp.connected) throw SetupFailure("Reconnect to this Cloud Library before adding an Owner key.")
+            throw SetupFailure(cloudText(R.string.cl_enroll_finish_join))
+        if (!sftp.connected) throw SetupFailure(cloudText(R.string.cl_enroll_reconnect_ssh))
         if (vault.hasAdmin && vault.admin?.binding != owner.destination().adminBinding())
-            throw SetupFailure("The saved Owner key doesn’t match this account and folder. Check the server under Connection.")
+            throw SetupFailure(cloudText(R.string.cl_enroll_key_mismatch))
         if (vault.pendingAdministrator?.requestedBy?.let { it != owner.grantId } == true)
-            throw SetupFailure("This request belongs to a different owner link. Verify the original link or forget the pending Owner key.")
+            throw SetupFailure(cloudText(R.string.cl_enroll_wrong_link))
         return owner
     }
 
@@ -67,8 +67,8 @@ internal class AdministratorLinks(
         if (busy || showing || !sftp.accessPanel) return
         if (!keyguard.isDeviceSecure) {
             sftp.message = if (vault.hasAdmin)
-                "Removing the screen lock invalidates the Owner key. Keep another working login. Forgetting an Owner key also removes its paired reading key."
-            else "Set a PIN, pattern or password in Android Settings before requesting an Owner key. Everyday reading needs no screen lock."
+                cloudText(R.string.cl_enroll_keep_login)
+            else cloudText(R.string.cl_enroll_set_lock)
             return
         }
         val owner = try { active() } catch (e: SetupFailure) { sftp.message = e.reason; return }
@@ -117,7 +117,7 @@ internal class AdministratorLinks(
             request = candidate
             message = null
         } catch (e: Exception) {
-            message = (e as? SetupFailure)?.reason ?: "Scan a fresh Owner key request from another linked owner phone."
+            message = (e as? SetupFailure)?.reason?.let(::cloudDiagnostic) ?: cloudText(R.string.cl_enroll_rescan_request)
         } finally { frame.fill(0) }
     }
 
@@ -133,9 +133,9 @@ internal class AdministratorLinks(
             } catch (e: CancellationException) {
                 throw e
             } catch (_: UntrustedServer) {
-                message = "The SSH server key changed. Confirm the saved server with its administrator before retrying."
+                message = cloudText(R.string.cl_enroll_changed_server)
             } catch (e: SetupFailure) {
-                message = if (e.reason.matches(Regex("[A-Z_]+"))) "$failure (${e.reason})" else e.reason
+                message = if (e.reason.matches(Regex("[A-Z_]+"))) failure else cloudDiagnostic(e.reason)
             } catch (_: Exception) {
                 message = failure
             } finally {
@@ -173,7 +173,7 @@ internal class AdministratorLinks(
     fun create(activity: Activity) {
         if (approving || request != null) return
         val challenge = invitation ?: return
-        authenticate(activity, "Check the secure screen lock and reopen Add an Owner key to resume.") { owner, target, guard ->
+        authenticate(activity, cloudText(R.string.cl_enroll_resume_ssh)) { owner, target, guard ->
             challenge.checkLinkedRecipient(owner)
             val key = vault.pendingAdministrator ?: vault.generate(target.adminBinding(), Mode.SHELL, requestedBy = owner.grantId)
             guard()
@@ -214,7 +214,7 @@ internal class AdministratorLinks(
         val candidate = request ?: return
         val challenge = invitation ?: return
         if (!approving || approvedFingerprint != candidate.fingerprint) return
-        authenticate(activity, "Couldn’t confirm the key update. Verify on the new phone first. If sign-in fails, retry this same request.") { owner, _, guard ->
+        authenticate(activity, cloudText(R.string.cl_enroll_unknown_update)) { owner, _, guard ->
             check(vault.pendingAdministrator == null && request === candidate)
             candidate.checkInvitation(challenge)
             check(challenge.issuer == owner)
@@ -227,7 +227,7 @@ internal class AdministratorLinks(
 
     fun verify(activity: Activity) {
         if (verified || (approving && request != null)) return
-        authenticate(activity, "This Owner key couldn’t sign in. Check the connection and confirm approval on the other phone, then retry.") { owner, _, guard ->
+        authenticate(activity, cloudText(R.string.cl_enroll_signin_failed)) { owner, _, guard ->
             val key = requireNotNull(vault.admin)
             if (!approving) check(key == vault.pendingAdministrator && (request == null || request?.publicData == key.publicData))
             vault.checkOwnerHardware(key)

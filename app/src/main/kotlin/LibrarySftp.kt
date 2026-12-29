@@ -1,6 +1,8 @@
 package io.github.fpqc.doxa
 
 import android.content.Context
+import android.app.Activity
+import android.net.Uri
 import androidx.compose.runtime.*
 import io.github.fpqc.doxa.data.AndroidBookStore
 import io.github.fpqc.doxa.data.RecentFileItem
@@ -130,6 +132,8 @@ internal class LibrarySftp(
     private var generation by mutableStateOf(0)
     val formId get() = generation
     private val prefs = context.getSharedPreferences("cloud_library_v4", Context.MODE_PRIVATE)
+    val files = PersonalSftpFiles(appContext)
+    private var rememberPersonal: (suspend (ConnectionState) -> Unit)? = null
     private var keyLogin = false
     // Only an actual login with this saved key may pair the reading credential.
     private var signedOwner: CloudKey? = null
@@ -144,6 +148,7 @@ internal class LibrarySftp(
         if (profile.readerRole != null) return readers.resumes(profile)
         if (profile.mode == Mode.RESTRICTED) return enrollment.verified &&
             enrollment.device?.binding == profile.binding && enrollment.device?.rootId == profile.rootId
+        if (!vault.saved && files.saved?.matches(profile) == true) return true
         val key = vault.device ?: return false
         return vault.verified && key.binding == profile.binding && key.purpose == profile.mode
     }
@@ -154,10 +159,10 @@ internal class LibrarySftp(
         if (vault.forgettingOwner) runTask(cleanup = true) { forgetOwner() }
     }
 
-    fun onLibraryShown() {
+    fun onLibraryShown(activity: Activity? = null) {
         if (attemptedResume || connected || !canResume() || busy || setup) return
         attemptedResume = true
-        reconnect(quiet = true)
+        reconnect(quiet = true, activity = activity)
     }
 
     private fun recoveryRequired(): Boolean {
@@ -190,8 +195,9 @@ internal class LibrarySftp(
                 throw e
             } catch (e: Exception) {
                 val reason = if (e is SetupFailure && e.reason.matches(Regex("[A-Z_]+")))
-                    "Cloud Librarian refused the request (${e.reason}). Check the device grant and SSH authorization, then reconnect."
-                else cloudLoginFailure(e, keyLogin, deviceLogin)
+                    cloudText(R.string.cl_setup_refused, e.reason)
+                else cloudDiagnostic(cloudLoginFailure(e, keyLogin, deviceLogin))
+                rememberPersonal = null
                 if (guard != null) {
                     signedOwner = null
                     guard = null
@@ -206,6 +212,7 @@ internal class LibrarySftp(
     }
 
     fun cancelRequest() {
+        rememberPersonal = null
         setupRemoval = null
         signedOwner = null
         guard = null
@@ -228,15 +235,15 @@ internal class LibrarySftp(
     private suspend fun finishLogin(proposal: OwnerPlan, acknowledged: Boolean, links: Boolean = false,
                                     recoveryLabel: String? = null) {
         try {
-            if (client.working) throw SetupFailure("Finish the current transfer before changing access.")
+            if (client.working) throw SetupFailure(cloudText(R.string.cl_setup_transfer_change))
             if (!deviceLogin) requireNotNull(guard).invoke()
             if (proposal.artifact != null) {
                 check(!deviceLogin && acknowledged)
-                if (connected) throw SetupFailure("Disconnect before changing Cloud Librarian access.")
+                if (connected) throw SetupFailure(cloudText(R.string.cl_setup_disconnect_change))
                 if (remote.state?.mode == Mode.SFTP && !proposal.gated) client.beforeActivation()
                 val signer = signedOwner
                 if (recoveryLabel != null && (!signedInWithOwnerKey || readers.saved))
-                    throw SetupFailure("Sign in with the saved Owner key on a phone without an existing reader connection.")
+                    throw SetupFailure(cloudText(R.string.cl_setup_owner_sign_in))
                 val warning = remote.bootstrap(proposal, enrollment, links, requireNotNull(guard), recoveryLabel) { device ->
                     if (signer != null) vault.bindCompanion(signer, device, verified = false)
                 }
@@ -246,28 +253,39 @@ internal class LibrarySftp(
                 enrollment.verify()
                 if (!enrollment.verified || enrollment.message != null) {
                     if (recoveryLabel != null) {
-                        message = "The reading key was registered but sign-in failed. Check the server and retry SSH setup with the same Owner key."
+                        message = cloudText(R.string.cl_setup_reading_sign_in)
                         return
                     }
                     linking = true
                     message = listOfNotNull(warning, enrollment.message,
-                        "Setup is pending. Check the reading key in Finish linking. If missing, install its exact public line, then verify again.").joinToString(" ")
+                        cloudText(R.string.cl_setup_pending)).joinToString("\n")
                     return
                 }
                 if (signer != null) withContext(Dispatchers.IO) {
                     vault.bindCompanion(signer, requireNotNull(enrollment.device), verified = true)
                 }
                 connectOwner()
+                files.clear()
                 if (recoveryLabel != null)
-                    message = "Owner profile recovered. Revoke lost devices in People → My devices and remove any lost Owner keys from authorized_keys."
+                    message = cloudText(R.string.cl_setup_recovered)
                 else if (warning != null) message = warning
                 return
             }
-            remote.approvePersonal(proposal, acknowledged, setupOnly = !deviceLogin, client.uploadCheckpoints())
+            val remember = rememberPersonal
+            remote.approvePersonal(proposal, acknowledged, setupOnly = !deviceLogin && remember == null, client.uploadCheckpoints())
             connected = remote.provider != null
             reconnectError = null
-            if (deviceLogin) {
-                if (!vault.verified) vault.markVerified(requireNotNull(vault.device))
+            if (deviceLogin || remember != null) {
+                if (remember != null) {
+                    rememberPersonal = null
+                    try {
+                        remember(requireNotNull(remote.state))
+                    } catch (e: Exception) {
+                        withContext(NonCancellable + Dispatchers.IO) { remote.disconnect() }
+                        connected = false
+                        throw e
+                    }
+                } else if (vault.saved && !vault.verified) vault.markVerified(requireNotNull(vault.device))
                 client.refresh(afterLogin = true)
             } else {
                 lastKey = keyLogin
@@ -282,12 +300,12 @@ internal class LibrarySftp(
     fun useOwner(quiet: Boolean = false) = runTask(quiet) { connectOwner() }
 
     internal suspend fun connectOwner() {
-        if (!enrollment.verified) throw SetupFailure("Verify the reading key in Finish linking before reconnecting.")
+        if (!enrollment.verified) throw SetupFailure(cloudText(R.string.cl_setup_verify_before_reconnect))
         // Completing a manual first-device install may finish only the already paired grant.
         if (vault.pairedWith(enrollment.device) && !vault.pairVerified) withContext(Dispatchers.IO) {
             vault.bindCompanion(requireNotNull(vault.admin), requireNotNull(enrollment.device), verified = true)
         }
-        if (client.working && remote.provider != null) throw SetupFailure("Finish the current transfer before connecting.")
+        if (client.working && remote.provider != null) throw SetupFailure(cloudText(R.string.cl_setup_transfer_connect))
         keyLogin = true
         deviceLogin = true
         try {
@@ -302,7 +320,7 @@ internal class LibrarySftp(
     }
 
     fun useReader(quiet: Boolean = false) = runTask(quiet) {
-        if (client.working && remote.provider != null) throw SetupFailure("Finish the current transfer before connecting.")
+        if (client.working && remote.provider != null) throw SetupFailure(cloudText(R.string.cl_setup_transfer_connect))
         keyLogin = true
         deviceLogin = true
         try {
@@ -311,7 +329,7 @@ internal class LibrarySftp(
             reconnectError = null
             client.refresh(afterLogin = true)
             if (changed != null) android.widget.Toast.makeText(appContext,
-                "Access updated · " + changed.title + ". Previous transfers and edits remain paused.",
+                cloudText(R.string.cl_setup_permission_changed, changed.title),
                 android.widget.Toast.LENGTH_LONG).show()
         } finally { deviceLogin = false }
     }
@@ -340,7 +358,7 @@ internal class LibrarySftp(
     }
 
     fun disconnect() = runTask {
-        if (client.working) throw SetupFailure("Wait for the current library operation to finish.")
+        if (client.working) throw SetupFailure(cloudText(R.string.cl_setup_wait))
         cancelRequest()
         attemptedResume = true
         reconnectError = null
@@ -355,29 +373,30 @@ internal class LibrarySftp(
     }
 
     fun clearSignIn() = runTask {
-        if (client.working) throw SetupFailure("Wait for the current library operation to finish.")
+        if (client.working) throw SetupFailure(cloudText(R.string.cl_setup_wait))
         cancelRequest()
         reconnectError = null
         withContext(Dispatchers.IO) { remote.disconnect() }
         connected = false
         vault.clear()
-        message = "Device key forgotten. Profile and downloads kept. Revoke the old public key on the server."
+        message = cloudText(R.string.cl_setup_removed_sftp)
     }
 
     private suspend fun forgetConnection() {
-        if (remote.queue.snapshot().isNotEmpty()) throw SetupFailure("Finish or cancel pending transfers before forgetting this library.")
+        if (remote.queue.snapshot().isNotEmpty()) throw SetupFailure(cloudText(R.string.cl_setup_pending_transfer))
         reconnectError = null
         cancelRequest()
-        if (client.working) throw SetupFailure("Wait for the current library operation to finish.")
+        if (client.working) throw SetupFailure(cloudText(R.string.cl_setup_wait))
         forgetOwner()
         val ownerId = enrollment.device?.grantId
         if (readers.saved) readers.forgetLocal()
         if (ownerId != null) {
             enrollment.forget(confirmed = true)
-            if (enrollment.device != null) throw SetupFailure("The owner key could not be removed. Check Android Keystore and retry.")
+            if (enrollment.device != null) throw SetupFailure(cloudText(R.string.cl_setup_owner_failed))
             readers.forgetApproval(ownerId)
         }
         vault.clear()
+        files.clear()
         client.forget()
         connected = false
     }
@@ -394,27 +413,44 @@ internal class LibrarySftp(
         continueSignIn()
     }
 
-    fun reconnect(quiet: Boolean = false) {
+    fun forgetPersonalFile() = runTask {
+        if (client.working) throw SetupFailure(cloudText(R.string.cl_setup_wait))
+        if (files.saved?.matches(remote.state) == true) {
+            withContext(Dispatchers.IO) { remote.disconnect() }
+            connected = false
+            reconnectError = null
+        }
+        files.clear()
+    }
+
+    fun reconnect(quiet: Boolean = false, activity: Activity? = null) {
         when {
             remote.state?.isOwnerFallback == true -> if (!quiet) accessPanel = true
             remote.readerRole != null -> useReader(quiet)
             remote.state?.mode == Mode.RESTRICTED -> useOwner(quiet)
-            else -> reconnectPersonal(quiet)
+            else -> reconnectPersonal(quiet, activity)
         }
     }
 
-    private fun reconnectPersonal(quiet: Boolean) = runTask(quiet) {
-        val device = vault.device ?: throw SetupFailure("Link a device key to reconnect.")
+    private fun reconnectPersonal(quiet: Boolean, activity: Activity?) = runTask(quiet) {
         if (quiet && !canResume()) return@runTask
-        val binding = device.binding
+        val profile = remote.state ?: throw SetupFailure(cloudText(R.string.cl_setup_need_sftp))
+        val file = files.saved?.takeIf { !vault.saved && it.matches(profile) }
+        val device = vault.device
+        val binding = file?.binding ?: device?.binding ?: throw SetupFailure(cloudText(R.string.cl_setup_need_sftp))
         if (remote.state?.binding?.let { it != binding } == true)
-            throw SetupFailure("This key belongs to a different library. Forget the device key and link this library.")
+            throw SetupFailure(cloudText(R.string.cl_setup_different_sftp))
         // A stale provider is cleared before the refresh task releases the work lock.
-        if (client.working && remote.provider != null) throw SetupFailure("Wait for the current transfer to finish.")
+        if (client.working && remote.provider != null) throw SetupFailure(cloudText(R.string.cl_setup_wait_transfer))
         keyLogin = true
         deviceLogin = true
-        check(device.purpose == Mode.SFTP && remote.state?.mode == Mode.SFTP)
-        remote.prepare(vault.read(binding), offerHelper = false, requireCredential = true)
+        check(profile.mode == Mode.SFTP && !profile.isOwnerFallback)
+        val login = if (file != null) files.login(activity, profile) else {
+            check(device?.purpose == Mode.SFTP)
+            vault.read(binding)
+        }
+        check(remote.state == profile)
+        remote.prepare(login, offerHelper = false, requireCredential = true)
         continueSignIn()
     }
 
@@ -425,14 +461,14 @@ internal class LibrarySftp(
     }
 
     fun createDevice(binding: Binding) = runTask {
-        require(remote.state?.mode == Mode.SFTP && remote.state?.binding == binding)
+        require(files.saved == null && remote.state?.mode == Mode.SFTP && remote.state?.binding == binding)
         vault.generate(binding, Mode.SFTP)
         cancelRequest()
         accessPanel = true
     }
 
     private suspend fun forgetOwner() {
-        if (client.working) throw SetupFailure("Wait for the current library operation to finish.")
+        if (client.working) throw SetupFailure(cloudText(R.string.cl_setup_wait))
         val grant = vault.pairedGrant
         try {
             withContext(Dispatchers.IO) { vault.beginOwnerForget() }
@@ -448,7 +484,7 @@ internal class LibrarySftp(
         } catch (e: CancellationException) {
             throw e
         } catch (_: Exception) {
-            throw SetupFailure("Owner key cleanup is incomplete. Check Android storage and retry Forget Owner key.")
+            throw SetupFailure(cloudText(R.string.cl_setup_owner_cleanup))
         } finally {
             enrollment.reload()
             enrollment.clearMessage()
@@ -459,11 +495,11 @@ internal class LibrarySftp(
                      authorize: (() -> Unit)? = null) = runTask(cleanup = !connection) {
         try {
             if (client.working || remote.provider?.state?.isOwnerFallback == true)
-                throw SetupFailure("Finish all transfers and any personal SFTP session before forgetting access.")
+                throw SetupFailure(cloudText(R.string.cl_setup_finish_session))
             if (connection && remote.queue.snapshot().isNotEmpty())
-                throw SetupFailure("Finish or cancel pending transfers before forgetting this library.")
+                throw SetupFailure(cloudText(R.string.cl_setup_pending_transfer))
             if (vault.hasAdmin && expected == null && !confirmedAbsent)
-                throw SetupFailure("The saved key is unreadable. Check authorized_keys on the server before removing the local entry.")
+                throw SetupFailure(cloudText(R.string.cl_setup_unreadable))
             retireOwnerEntry(expected, { vault.admin }, confirmedAbsent, remove = { key ->
                 vault.retireGenerated(key, remote.bundle, requireNotNull(authorize))
             }, local = {
@@ -473,11 +509,12 @@ internal class LibrarySftp(
                 } else {
                     val paired = vault.pairedGrant != null
                     forgetOwner()
-                    message = when {
+                    val result = when {
                         expected?.ownsServerEntry == true && !confirmedAbsent ->
-                            "Owner key removed from the server and this phone."
-                        else -> "Owner key forgotten on this phone. Server entries were left unchanged."
-                    } + if (paired) " Revoke the reading grant separately from another device." else ""
+                            cloudText(R.string.cl_setup_removed_both)
+                        else -> cloudText(R.string.cl_setup_removed_local)
+                    }
+                    message = if (paired) result + "\n" + cloudText(R.string.cl_setup_revoke_reading) else result
                 }
             })
         } finally { authorization.lock() }
@@ -508,11 +545,12 @@ internal class LibrarySftp(
                 guard()
                 check(setup && !connected && expected.approved(setupRemoval, vault.admin, exclusive))
             }
-            message = "Setup public key deauthorized on ${target.user}@${target.host}:${target.port}. Connect with this phone’s saved Owner key."
+            message = cloudText(R.string.cl_setup_revoked, "${target.user}@${target.host}:${target.port}")
         } catch (e: CancellationException) {
             throw e
         } catch (_: Exception) {
-            message = "Couldn’t confirm deauthorization. Check ~/.ssh/authorized_keys for ${expected.setup.fingerprint} on ${target.user}@${target.host}:${target.port}. The new Owner key is still saved."
+            message = cloudText(R.string.cl_setup_unconfirmed, expected.setup.fingerprint,
+                "${target.user}@${target.host}:${target.port}")
         } finally {
             setupRemoval = null
             authorization.lock()
@@ -522,7 +560,7 @@ internal class LibrarySftp(
     fun installOwnerKey(target: SftpDestination, secret: String, setupKey: ByteArray? = null,
                         onSaved: (suspend (String) -> Unit)? = null) = runTask {
         if (!setup || connected || setupRemoval != null || readers.saved || invitedOwner.pending || remote.readerRole != null || remote.proposal != null)
-            throw SetupFailure("Open SSH setup for this account and finish any pending connection before adding a key.")
+            throw SetupFailure(cloudText(R.string.cl_setup_open_setup))
         // runTask starts undispatched. Take ownership of a copy before the picker clears its buffer.
         val bytes = setupKey?.copyOf()
         val checkAccess = authorization.guard(target)
@@ -535,14 +573,14 @@ internal class LibrarySftp(
             lastKey = true
             generation++
             if (source == null) {
-                message = "Owner key verified. Use the saved key to connect. Password login is still enabled on the server."
+                message = cloudText(R.string.cl_setup_verified_password)
             } else {
                 try {
                     setupRemoval = vault.inspectSetupKey(source, remote.bundle, checkAccess)
                 } catch (e: CancellationException) {
                     throw e
                 } catch (_: Exception) {
-                    message = "Owner key verified. Doxa couldn’t confirm a single unrestricted entry for the setup key. Nothing was removed. Connect with the saved Owner key and check ~/.ssh/authorized_keys manually if you want to revoke the setup key."
+                    message = cloudText(R.string.cl_setup_verified_no_match)
                 }
             }
         } finally {
@@ -553,19 +591,29 @@ internal class LibrarySftp(
 
     fun connect(target: SftpDestination, secret: String, key: ByteArray? = null,
                 mode: Mode = Mode.SFTP, reuse: Boolean = false,
+                personalFile: Pair<Activity, Uri>? = null,
                 onPasswordAccepted: (suspend (String) -> Unit)? = null, challenge: (String) -> Unit) {
         runTask {
+            rememberPersonal = null
             val bytes = key?.copyOf()
             deviceLogin = false
             keyLogin = reuse || bytes != null
             try {
                 if (target.fingerprint == null) {
                     remote.prepare(target.client("", null), offerHelper = false)
-                    throw SetupFailure("Check the server fingerprint before signing in.")
+                    throw SetupFailure(cloudText(R.string.cl_setup_fingerprint_first))
                 }
                 val checkAccess = authorization.guard(target)
                 guard = checkAccess
                 checkAccess()
+                if (personalFile != null) {
+                    require(mode == Mode.SFTP && !reuse && !upgradeRequested && !vault.saved && bytes != null &&
+                        remote.state?.isOwnerFallback != true && remote.state?.mode != Mode.RESTRICTED)
+                    val digest = sftpFileDigest(bytes)
+                    rememberPersonal = { profile ->
+                        files.remember(personalFile.first, profile, personalFile.second, digest, secret)
+                    }
+                }
                 val login = when {
                     reuse -> vault.fullLogin(target.adminBinding(), checkAccess)
                     bytes == null -> target.client(secret, null)
@@ -573,7 +621,7 @@ internal class LibrarySftp(
                 }
                 checkAccess()
                 signedOwner = if (reuse) requireNotNull(vault.admin) else null
-                if (!keyLogin && secret.isEmpty()) throw SetupFailure("Enter the SSH password or choose an Owner key.")
+                if (!keyLogin && secret.isEmpty()) throw SetupFailure(cloudText(R.string.cl_setup_password_or_owner))
                 remote.prepare(login, offerHelper = mode == Mode.SHELL, requireCredential = true)
                 if (!keyLogin && onPasswordAccepted != null) {
                     checkAccess()

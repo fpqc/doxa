@@ -13,7 +13,7 @@ import kotlinx.serialization.json.*
 import org.junit.Assert.*
 import org.junit.Test
 
-class LibraryUsersTest {
+class LibraryUsersTest : CloudTextFixture() {
     private fun id() = UUID.randomUUID().toString()
     private val status = OwnerStatus(
         Binding("books.example", 22, "reader", "SHA256:" + "A".repeat(43), "/books", id()),
@@ -56,6 +56,8 @@ class LibraryUsersTest {
         assertEquals(CloudPeoplePage.List, profile.parent())
         assertEquals(CloudPeoplePage.List, CloudPeoplePage.Device(null, phone).parent())
         assertEquals("My devices", CloudPeoplePage.List.title(admin = false))
+        assertEquals("Revoke device access?", CloudPeoplePage.RemoveDevice(detail).title(admin = true))
+        assertEquals("Revoke person’s access?", CloudPeoplePage.RemoveReader(UserChange(status, friend, null)).title(admin = true))
         assertNull(CloudPeoplePage.List.parent())
         assertThrows(IllegalArgumentException::class.java) { CloudPeoplePage.Device(user("manager"), phone) }
     }

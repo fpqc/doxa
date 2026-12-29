@@ -860,7 +860,7 @@ fun UnifiedLibraryScreen(
                                             // Automatic login can replace an idle SSH connection mid-pull.
                                             // Do not insert a row above the filters until that attempt fails.
                                             if (!sftp.connected && !(sftp.busy && sftp.deviceLogin)) {
-                                                client.index?.let { Text("Offline · Last updated " + java.text.DateFormat.getDateTimeInstance().format(java.util.Date(it.checked))) }
+                                                client.index?.let { Text(cloudText(R.string.cl_lib_offline_last_updated, java.text.DateFormat.getDateTimeInstance().format(java.util.Date(it.checked)))) }
                                             }
                                         }
                                         LibraryFilterStrip(

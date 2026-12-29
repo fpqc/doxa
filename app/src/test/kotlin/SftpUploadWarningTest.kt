@@ -19,7 +19,7 @@ import java.util.UUID
 import kotlin.uuid.Uuid
 
 @RunWith(RobolectricTestRunner::class)
-class SftpUploadWarningTest {
+class SftpUploadWarningTest : CloudTextFixture() {
     private fun id() = UUID.randomUUID().toString()
     private val binding = Binding("host", 22, "test", "SHA256:pin", "/books", id())
     private val state = ConnectionState(binding, Mode.SFTP, sftpWarningAccepted = true)

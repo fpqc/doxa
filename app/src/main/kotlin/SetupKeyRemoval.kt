@@ -80,7 +80,7 @@ internal suspend fun CloudVault.removeSetupKey(
 
 @Composable
 internal fun KeyHelperConsent() {
-    Text("To edit SSH keys, allow Doxa to run its verified helper and install a copy under ~/.local/lib/doxa-key-setup/ if needed.",
+    Text(safeStringResource(R.string.cl_setup_utility),
         style = MaterialTheme.typography.bodySmall)
 }
 
@@ -92,31 +92,32 @@ internal fun SetupKeyDialog(sftp: LibrarySftp, activity: Activity, expected: Set
     AlertDialog(
         onDismissRequest = keep,
         properties = DialogProperties(securePolicy = SecureFlagPolicy.SecureOn),
-        title = { Text("Owner key verified") },
+        title = { Text(safeStringResource(R.string.cl_setup_verified)) },
         text = {
             Column(Modifier.verticalScroll(rememberScrollState()), verticalArrangement = Arrangement.spacedBy(10.dp)) {
-                Text("This phone signed in with its new Owner key. Doxa no longer needs the setup key or passphrase.")
-                Text("Keep the setup key authorized?", style = MaterialTheme.typography.titleMedium)
+                Text(safeStringResource(R.string.cl_setup_signed_in))
+                Text(safeStringResource(R.string.cl_setup_keep_question), style = MaterialTheme.typography.titleMedium)
                 Text("${target.user}@${target.host}:${target.port}")
                 Text(expected.review.setupFingerprint, style = MaterialTheme.typography.bodySmall)
-                Text("Comment from server", style = MaterialTheme.typography.labelMedium)
-                Text(expected.review.comment.ifBlank { "(none)" }, style = MaterialTheme.typography.bodySmall,
+                Text(safeStringResource(R.string.cl_setup_comment), style = MaterialTheme.typography.labelMedium)
+                Text(if (expected.review.comment.isBlank()) safeStringResource(R.string.cl_setup_none)
+                    else expected.review.comment, style = MaterialTheme.typography.bodySmall,
                     maxLines = 3, overflow = TextOverflow.Ellipsis)
-                Text("Doxa matched the public key from your setup keyfile to one entry in ~/.ssh/authorized_keys on this server. Deauthorizing removes only that entry. Your private key file and this phone’s new Owner key stay unchanged.")
-                Text("Every device relying on that entry will lose access on the next login. Existing sessions stay open. Keep a separate way to sign in.",
+                Text(safeStringResource(R.string.cl_setup_matched))
+                Text(safeStringResource(R.string.cl_setup_other_devices),
                     color = MaterialTheme.colorScheme.error)
                 KeyHelperConsent()
                 Row(Modifier.fillMaxWidth().toggleable(exclusive, enabled = !sftp.busy, role = Role.Checkbox,
                     onValueChange = { exclusive = it }), verticalAlignment = Alignment.CenterVertically) {
                     Checkbox(exclusive, null, enabled = !sftp.busy)
-                    Text("I have another way to sign in and no one else is editing this account’s SSH keys.",
+                    Text(safeStringResource(R.string.cl_setup_another_login),
                         Modifier.padding(start = 8.dp))
                 }
                 if (sftp.busy) LinearProgressIndicator(Modifier.fillMaxWidth())
             }
         },
         confirmButton = {
-            TextButton(keep, enabled = !sftp.busy) { Text("Keep authorized") }
+            TextButton(keep, enabled = !sftp.busy) { Text(safeStringResource(R.string.cl_setup_keep_ssh)) }
         },
         dismissButton = {
             TextButton({
@@ -127,7 +128,7 @@ internal fun SetupKeyDialog(sftp: LibrarySftp, activity: Activity, expected: Set
                 }
             }, enabled = !sftp.busy && exclusive, colors = ButtonDefaults.textButtonColors(
                 contentColor = MaterialTheme.colorScheme.error)) {
-                Text("Deauthorize on server")
+                Text(safeStringResource(R.string.cl_setup_revoke_ssh))
             }
         },
     )

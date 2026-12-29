@@ -77,32 +77,33 @@ class AdministratorDialogTest {
     @Test fun scanRequiresExplicitGrantAndEndsWithVerificationOnOtherPhone() {
         show(approving = true)
         compose.onNodeWithContentDescription("Owner invitation. Scan on the linked phone.").assertExists()
-        tap("Test Owner key")
+        tap("Verify Owner key")
         compose.onNodeWithText("This phone signed in with its Owner key.").assertExists()
-        tap("Scan Owner key request")
+        tap("Scan key request")
         compose.onNodeWithText("reader@books.example:2222").assertExists()
         compose.onNodeWithText(candidate.device.grantId, substring = true).assertExists()
-        compose.onNodeWithText("full shell access", substring = true, ignoreCase = true).assertExists()
+        compose.onNodeWithText("full SSH access", substring = true, ignoreCase = true).assertExists()
+        compose.onNodeWithText("does not remove SSH access", substring = true).assertExists()
         compose.onNodeWithText("nobody else is editing", substring = true).assertExists()
         compose.runOnIdle { assertNull(approved); busy = true }
-        compose.onNodeWithText("Grant full SSH access").assertIsNotEnabled()
+        compose.onNodeWithText("Authorize full SSH access").assertIsNotEnabled()
         compose.runOnIdle { busy = false }
-        tap("Grant full SSH access")
+        tap("Authorize full SSH access")
         compose.onNodeWithText("Verify on the new phone").assertIsDisplayed()
         compose.onNodeWithText("Owner key verified").assertDoesNotExist()
-        compose.onNodeWithText("Grant full SSH access").assertDoesNotExist()
+        compose.onNodeWithText("Authorize full SSH access").assertDoesNotExist()
         compose.runOnIdle { assertEquals(candidate.fingerprint, approved) }
     }
 
     @Test fun newPhoneShowsItsOwnCodeAndWaitsForSignIn() {
         show(approving = false)
         compose.onNodeWithText("Generate request").assertDoesNotExist()
-        tap("Scan Owner invitation")
+        tap("Scan invitation")
         tap("Generate request")
         compose.onNodeWithContentDescription("Owner key request. Scan on the phone with an Owner key.")
             .performScrollTo().assertIsDisplayed()
         compose.onNodeWithText("10 minutes", substring = true).assertExists()
-        compose.onNodeWithText("Grant full SSH access").assertDoesNotExist()
+        compose.onNodeWithText("Authorize full SSH access").assertDoesNotExist()
         compose.onNodeWithText("Owner key verified").assertDoesNotExist()
         tap("Verify Owner key")
         compose.onNodeWithText("Owner key verified").assertIsDisplayed()

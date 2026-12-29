@@ -2,7 +2,6 @@ package io.github.fpqc.doxa
 
 import android.content.Context
 import android.security.keystore.KeyGenParameterSpec
-import android.security.keystore.KeyInfo
 import android.security.keystore.KeyProperties.DIGEST_SHA256
 import android.security.keystore.KeyProperties.KEY_ALGORITHM_EC
 import android.security.keystore.KeyProperties.PURPOSE_SIGN
@@ -11,7 +10,6 @@ import io.github.fpqc.doxa.cloudlibrary.v3.Binding
 import io.github.fpqc.doxa.cloudlibrary.v3.SetupFailure
 import io.github.fpqc.doxa.cloudlibrary.v4.OwnerDevice
 import io.github.fpqc.doxa.cloudlibrary.v4.OwnerEnrollment
-import java.security.KeyFactory
 import java.security.KeyPairGenerator
 import java.security.KeyStore
 import java.security.PrivateKey
@@ -58,10 +56,14 @@ internal fun generateEnrollmentKey(store: KeyStore, alias: String): String {
         .build()
     val pair = KeyPairGenerator.getInstance(KEY_ALGORITHM_EC, "AndroidKeyStore")
         .apply { initialize(spec) }.generateKeyPair()
-    val info = KeyFactory.getInstance(KEY_ALGORITHM_EC, "AndroidKeyStore")
-        .getKeySpec(pair.private, KeyInfo::class.java)
-    check(pair.private.encoded == null && !info.isUserAuthenticationRequired)
-    return Base64.getEncoder().encodeToString(publicBlob(pair.public))
+    try {
+        checkedCloudKeyInfo(pair.private, alias)
+        return Base64.getEncoder().encodeToString(publicBlob(pair.public))
+    } catch (error: Exception) {
+        // Only this newly generated, unpublished alias belongs to this attempt.
+        store.deleteEntry(alias)
+        throw error
+    }
 }
 
 /** This slot can never import an administrator key or replace the phone's personal SFTP identity. */
@@ -99,7 +101,7 @@ internal class AndroidEnrollmentKeys(context: Context) : EnrollmentKeys {
     private fun createKey(binding: Binding, profileId: String, rootId: String, claimId: String?,
                           claimLabel: String?, recoveryLabel: String?) =
         synchronized(lock) {
-            if (read() != null) throw SetupFailure("A device key already exists. Verify it before linking again.")
+            if (read() != null) throw SetupFailure(cloudText(R.string.cl_enroll_already_saved))
             val grantId = UUID.randomUUID().toString()
             val alias = ownerAlias(binding, profileId, rootId, grantId)
             val store = keys()
@@ -127,7 +129,8 @@ internal class AndroidEnrollmentKeys(context: Context) : EnrollmentKeys {
         val store = keys()
         val alias = device.alias
         val key = store.getKey(alias, null) as? PrivateKey
-            ?: throw SetupFailure("Android cannot open this device key. Link this device again with a new key.")
+            ?: throw SetupFailure(cloudText(R.string.cl_enroll_no_reading_key))
+        checkedCloudKeyInfo(key, alias)
         val publicKey = publicBlob(store.getCertificate(alias).publicKey)
         check(Base64.getEncoder().encodeToString(publicKey) == device.publicData)
         return OwnerEnrollment(device, SshSigner(key, publicKey) { check(read()?.device == device) })
@@ -142,7 +145,7 @@ internal class AndroidEnrollmentKeys(context: Context) : EnrollmentKeys {
         check(read() == record)
         val pair = vault.getString(OWNER_PAIR, null)?.let { Json.decodeFromString<OwnerKeyPair>(it) }
         if (pair?.companion == record.device)
-            throw SetupFailure("This reading key belongs to the Owner key. Use Forget Owner key in Keys on this phone.")
+            throw SetupFailure(cloudText(R.string.cl_enroll_paired))
         keys().deleteEntry(record.device.alias)
         check(prefs.edit().remove("owner").commit())
     }

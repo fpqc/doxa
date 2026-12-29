@@ -22,7 +22,7 @@ import java.util.Base64
 internal fun CloudKey.canInstallFromSetup(target: SftpDestination) =
     full && generatedHere && requestedBy == null && target.fingerprint != null && binding == target.adminBinding()
 
-/** A selected or pasted key authorizes this session only. Never put it in Android Keystore. */
+/** Parse for one session. Personal SFTP may separately reopen a selected document. Never import its bytes into Keystore. */
 internal suspend fun SftpDestination.setupKeyLogin(
     bytes: ByteArray, passphrase: String, guard: () -> Unit,
 ): SftpLibrary = parseSetupLogin(bytes, passphrase, guard).login
@@ -33,9 +33,9 @@ private suspend fun SftpDestination.parseSetupLogin(
     bytes: ByteArray, passphrase: String, guard: () -> Unit,
 ): SetupLogin = withContext(Dispatchers.IO) {
     require(fingerprint != null)
-    if (bytes.size !in 1..128 * 1024) throw SetupFailure("Choose a readable SSH private key up to 128 KiB.")
+    if (bytes.size !in 1..128 * 1024) throw SetupFailure(cloudText(R.string.cl_setup_readable_key))
     guard()
-    val identity = importSshIdentity(bytes, passphrase) ?: throw SetupFailure("Choose an RSA or P-256 setup key.")
+    val identity = importSshIdentity(bytes, passphrase) ?: throw SetupFailure(cloudText(R.string.cl_setup_choose_rsa))
     guard()
     val login = SftpLibrary(host, port, user, folder, fingerprint, "", signer = SshSigner(identity.key, identity.blob, guard))
     SetupLogin(login, Base64.getEncoder().encodeToString(identity.blob))
@@ -52,11 +52,11 @@ internal suspend fun CloudVault.provisionAdministrator(
     val binding = target.adminBinding()
     val key = admin ?: generate(binding, Mode.SHELL)
     if (!key.canInstallFromSetup(target))
-        throw SetupFailure("Use the original SSH account and an Owner key generated on this phone.")
+        throw SetupFailure(cloudText(R.string.cl_setup_original_account))
     checkOwnerHardware(key)
     val checked = {
         guard()
-        if (admin != key) throw SetupFailure("The saved key changed. Reopen SSH setup before trying again.")
+        if (admin != key) throw SetupFailure(cloudText(R.string.cl_setup_key_changed))
     }
     return withContext(Dispatchers.IO) {
         checked()
@@ -70,7 +70,7 @@ internal suspend fun CloudVault.provisionAdministrator(
             } catch (e: CancellationException) {
                 throw e
             } catch (_: Exception) {
-                throw SetupFailure("The public line was added, but this key couldn’t sign in and run a command. Keep the original login and check authorized_keys. Retry with the same key.")
+                throw SetupFailure(cloudText(R.string.cl_setup_test_login_failed))
             }
         }
     }
@@ -96,7 +96,7 @@ internal fun SshPasswordOptions(
     var reading by remember { mutableStateOf(false) }
     var error by remember { mutableStateOf<String?>(null) }
     val enabled = ready && !reading
-    Text("Your Android password manager can save this login. Doxa doesn’t store the password.",
+    Text(safeStringResource(R.string.cl_setup_password_manager),
         style = MaterialTheme.typography.bodySmall)
     TextButton({
         reading = true
@@ -110,14 +110,14 @@ internal fun SshPasswordOptions(
                 error = e.reason
             } finally { reading = false }
         }
-    }, enabled = enabled) { Text("Fill with Android") }
+    }, enabled = enabled) { Text(safeStringResource(R.string.cl_setup_fill)) }
     error?.let { Text(it, color = MaterialTheme.colorScheme.error) }
     Row(Modifier.fillMaxWidth().toggleable(value = save, enabled = enabled, role = Role.Checkbox, onValueChange = setSave),
         verticalAlignment = Alignment.CenterVertically) {
         Checkbox(save, null, enabled = enabled)
-        Text("Offer to save with Android after sign-in", Modifier.padding(start = 8.dp))
+        Text(safeStringResource(R.string.cl_setup_offer_save), Modifier.padding(start = 8.dp))
     }
-    Text("For internet-facing servers, we strongly recommend disabling password login in sshd after you verify key access and a backup login.",
+    Text(safeStringResource(R.string.cl_setup_disable_password),
         color = MaterialTheme.colorScheme.error, style = MaterialTheme.typography.bodySmall)
     if (allowInstall) AddOwnerKey(target, enabled && hasPassword, usingKey = false, onInstall = onInstall)
 }
@@ -126,22 +126,22 @@ internal fun SshPasswordOptions(
 internal fun AddOwnerKey(target: SftpDestination, enabled: Boolean, usingKey: Boolean, onInstall: () -> Unit) {
     var confirm by remember(target, usingKey) { mutableStateOf(false) }
     OutlinedButton({ confirm = true }, enabled = enabled) {
-        Text("Add an Owner key…")
+        Text(safeStringResource(R.string.cl_setup_set_up_owner))
     }
     if (confirm) AlertDialog(
         onDismissRequest = { confirm = false },
-        title = { Text("Add an Owner key?") },
+        title = { Text(safeStringResource(R.string.cl_setup_set_up_owner)) },
         text = {
             Column(Modifier.verticalScroll(rememberScrollState()), verticalArrangement = Arrangement.spacedBy(8.dp)) {
                 Text("${target.user}@${target.host}:${target.port}")
-                if (usingKey) Text("Android generates a new hardware-backed Owner key. Doxa uses your setup key once to register the public key on the server. After verification, you can keep the setup key authorized or remove its public entry from this account.")
-                else Text("Use this password once to add this phone’s hardware-backed Owner key. Password login stays enabled.")
+                if (usingKey) Text(safeStringResource(R.string.cl_setup_setup_file))
+                else Text(safeStringResource(R.string.cl_setup_setup_password))
                 KeyHelperConsent()
-                Text("Doxa will add the public key to ~/.ssh/authorized_keys, creating the folder and file if needed, then test a separate login with the new key.")
-                Text("This grants shell access to private data and other keys. Only continue if you control this account, it uses this file and nobody else is editing SSH keys.")
+                Text(safeStringResource(R.string.cl_setup_add_public))
+                Text(safeStringResource(R.string.cl_setup_shell_access))
             }
         },
-        confirmButton = { TextButton({ confirm = false; onInstall() }, enabled = enabled) { Text("Add and verify") } },
-        dismissButton = { TextButton({ confirm = false }) { Text("Cancel") } },
+        confirmButton = { TextButton({ confirm = false; onInstall() }, enabled = enabled) { Text(safeStringResource(R.string.cl_setup_set_up_owner)) } },
+        dismissButton = { TextButton({ confirm = false }) { Text(safeStringResource(R.string.cl_setup_cancel)) } },
     )
 }

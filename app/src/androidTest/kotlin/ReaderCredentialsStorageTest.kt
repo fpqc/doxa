@@ -45,7 +45,7 @@ class ReaderCredentialsStorageTest {
             assertFalse(bound.verified)
             assertEquals(approval, reader.enrollment(bound).device)
             val protection = reader.security(approval.linkIdentity())
-            assertTrue(protection.isNotBlank())
+            assertTrue(protection in setOf("Hardware-backed", "StrongBox"))
             assertThrows(IllegalStateException::class.java) {
                 reader.security(approval.copy(grantId = id()).linkIdentity())
             }

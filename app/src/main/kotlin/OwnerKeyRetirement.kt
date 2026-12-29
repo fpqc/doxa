@@ -16,7 +16,7 @@ internal suspend fun retireOwnerEntry(
     remove: suspend (CloudKey) -> Unit, local: suspend () -> Unit,
 ) {
     fun checkKey() {
-        if (expected != current()) throw SetupFailure("The Owner key changed. Review the current key before deleting it.")
+        if (expected != current()) throw SetupFailure(cloudText(R.string.cl_setup_owner_changed))
     }
     checkKey()
     if (expected != null && expected.ownsServerEntry && !confirmedAbsent) {
@@ -43,7 +43,7 @@ internal suspend fun CloudVault.retireGenerated(key: CloudKey, bundle: HelperBun
         throw e
     } catch (e: Exception) {
         val reason = (e as? SetupFailure)?.reason?.takeUnless { it.matches(Regex("[A-Z_]+")) }
-        throw SetupFailure(listOfNotNull(reason, "Server removal unconfirmed. This phone kept the Owner key. " +
-            "Check the connection and retry. If the key is no longer installed, verify its absence in authorized_keys before finishing locally.").joinToString(" "))
+        throw SetupFailure(listOfNotNull(reason?.let(::cloudDiagnostic),
+            cloudText(R.string.cl_setup_retire_failed)).joinToString("\n"))
     }
 }

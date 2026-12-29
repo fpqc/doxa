@@ -27,7 +27,7 @@ class AdministratorStorageTest {
         val device = owner.create(binding.copy(libraryId = id()), id(), "1-2", null, null)
         try {
             val protection = owner.security(device)
-            assertTrue(protection.isNotBlank())
+            assertTrue(protection in setOf("Hardware-backed", "StrongBox"))
             assertEquals(protection, AndroidEnrollmentKeys(fixture).security(device))
             assertThrows(IllegalStateException::class.java) { owner.security(device.copy(grantId = id())) }
             if (!app.getSystemService(KeyguardManager::class.java).isDeviceSecure) {
@@ -37,7 +37,7 @@ class AdministratorStorageTest {
             } else {
                 val result = runCatching { vault.generate(binding, Mode.SHELL, requestedBy = device.grantId) }
                 val failure = result.exceptionOrNull()
-                if (failure is SetupFailure && failure.reason.contains("hardware protection")) {
+                if (failure is SetupFailure && failure.reason == cloudText(R.string.cl_setup_hardware_required)) {
                     assertFalse(CloudVault(fixture).hasAdmin)
                     assertEquals(device, owner.owner(device).device)
                 } else {

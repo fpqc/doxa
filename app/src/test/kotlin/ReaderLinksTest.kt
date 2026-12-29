@@ -26,7 +26,7 @@ import org.robolectric.RobolectricTestRunner
 import org.robolectric.RuntimeEnvironment
 
 @RunWith(RobolectricTestRunner::class)
-class ReaderLinksTest {
+class ReaderLinksTest : CloudTextFixture() {
     private fun id() = UUID.randomUUID().toString()
     private fun key(): String {
         val keys = KeyPairGenerator.getInstance("EC").apply { initialize(ECGenParameterSpec("secp256r1")) }
@@ -56,11 +56,53 @@ class ReaderLinksTest {
         assertTrue(delegated.contains("hour"))
         assertTrue(admin.contains("5 active reading devices"))
         assertFalse(admin.contains("hour"))
-        assertTrue(requireNotNull(InvitationAction.CANCEL.feedback("CONFLICT")).contains("Refresh status"))
+        assertTrue(requireNotNull(InvitationAction.CANCEL.feedback("CONFLICT")).contains("Check invitation"))
         assertNull(InvitationAction.INVITE_READER.feedback("CONFLICT"))
         assertTrue(requireNotNull(InvitationAction.INVITE_READER.feedback("STALE")).contains("permission"))
-        assertTrue(requireNotNull(InvitationAction.REFRESH.feedback("DENIED")).contains("local tracking"))
+        assertTrue(requireNotNull(InvitationAction.REFRESH.feedback("DENIED")).contains("no invitation is open"))
         assertNull(InvitationAction.REFRESH.feedback("UNKNOWN"))
+    }
+
+    @Test fun rejectionAfterSubmissionAndLostReplyRequireDifferentAdvice() = runBlocking {
+        val keys = mockk<EnrollmentKeys>()
+        every { keys.read() } returns null
+        val ticket = mockk<OwnerJoin>(relaxUnitFun = true)
+        every { ticket.binding } returns Binding("books.example", 22, "reader", "SHA256:" + "A".repeat(43), "/books", id())
+        every { ticket.profileId } returns id()
+        every { ticket.rootId } returns "1-2"
+        every { ticket.invitationId } returns id()
+        every { ticket.expiresAtMillis } returns Long.MAX_VALUE
+        every { ticket.role } returns "friend"
+        every { ticket.ownerProfile } returns false
+        every { ticket.singleScan } returns true
+        val device = mockk<OwnerDevice>()
+        suspend fun attempt(reason: String, prepared: Boolean): String {
+            every { ticket.redeem(true, "Tablet", any()) } answers {
+                if (prepared) thirdArg<(OwnerJoin) -> OwnerDevice>()(ticket)
+                throw SetupFailure(reason)
+            }
+            val flow = CloudEnrollment(keys, parse = { ticket })
+            flow.scan(byteArrayOf(1))
+            flow.redeem(true, "Tablet") { _, _ -> device }
+            return requireNotNull(flow.message)
+        }
+        val rejected = attempt("DENIED", true)
+        assertTrue(rejected.contains("invitation has been used"))
+        assertTrue(rejected.contains("create a new invitation"))
+        assertTrue(attempt("Remote command did not complete", true).contains("Verify access"))
+        assertFalse(attempt("DENIED", false).contains("invitation has been used"))
+
+        // Local key creation can fail before the invitation reaches the helper.
+        val flow = CloudEnrollment(keys, parse = { ticket })
+        flow.scan(byteArrayOf(1))
+        every { ticket.redeem(true, "Tablet", any()) } answers {
+            thirdArg<(OwnerJoin) -> OwnerDevice>()(ticket)
+        }
+        flow.redeem(true, "Tablet") { _, _ ->
+            requireCloudHardware(android.security.keystore.KeyProperties.SECURITY_LEVEL_SOFTWARE)
+            device
+        }
+        assertEquals(cloudText(R.string.cl_setup_hardware_required), flow.message)
     }
 
     @Test fun cancellationConflictKeepsTrackingUntilRefreshConfirmsTheDeviceJoined() = runBlocking {
@@ -82,7 +124,7 @@ class ReaderLinksTest {
         val flow = CloudEnrollment(keys)
         flow.cancel()
         assertEquals(invite, flow.invitationId)
-        assertTrue(requireNotNull(flow.message).contains("Refresh status"))
+        assertTrue(requireNotNull(flow.message).contains("Check invitation"))
         flow.refresh()
         assertNull(flow.invitationId)
         assertNull(flow.message)

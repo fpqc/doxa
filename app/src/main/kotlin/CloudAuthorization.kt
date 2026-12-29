@@ -61,7 +61,7 @@ internal class CloudAuthorization(private val now: () -> Long = SystemClock::ela
         return {
             synchronized(this) {
                 if (expected != epoch || !authorized(endpoint))
-                    throw SetupFailure("Owner key authorization expired. Authenticate again in Cloud Library.")
+                    throw SetupFailure(cloudText(R.string.cl_setup_expired))
             }
         }
     }
@@ -95,13 +95,13 @@ internal fun LibrarySftp.authenticate(activity: Activity, endpoint: SftpDestinat
     val fresh = forAdministrator || forHandoff || forInvitedOwner || forOwnerInvite || forRetirement
     if (!fresh && authorization.authorized(endpoint)) return proceed()
     if (!activity.getSystemService(KeyguardManager::class.java).isDeviceSecure) {
-        failure("An Owner key requires a secure screen lock. Set a PIN, pattern or password in Android Settings, or link an existing library with a device key.")
+        failure(cloudText(R.string.cl_setup_screen_lock))
         return
     }
     val ticket = authorization.begin()
     val prompt = BiometricPrompt.Builder(activity)
-        .setTitle("Use the Owner key for full SSH access?")
-        .setSubtitle(if (fresh) "Confirm this Owner key action" else "For this library screen only, up to 15 minutes")
+        .setTitle(cloudText(R.string.cl_setup_owner_prompt))
+        .setSubtitle(if (fresh) cloudText(R.string.cl_setup_owner_action) else cloudText(R.string.cl_setup_owner_duration))
         .setAllowedAuthenticators(Authenticators.BIOMETRIC_STRONG or Authenticators.DEVICE_CREDENTIAL)
         .build()
     prompt.authenticate(CancellationSignal(), activity.mainExecutor, object : BiometricPrompt.AuthenticationCallback() {
@@ -111,7 +111,7 @@ internal fun LibrarySftp.authenticate(activity: Activity, endpoint: SftpDestinat
         }
         override fun onAuthenticationError(code: Int, text: CharSequence) {
             if (activeScreen() && code !in listOf(BiometricPrompt.BIOMETRIC_ERROR_CANCELED, BiometricPrompt.BIOMETRIC_ERROR_USER_CANCELED))
-                failure("Android couldn’t confirm your identity. Check the screen lock and try again.")
+                failure(cloudText(R.string.cl_setup_identity_failed))
         }
     })
 }

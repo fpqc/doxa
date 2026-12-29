@@ -1,14 +1,9 @@
 package io.github.fpqc.doxa
 
 import android.content.Context
-import android.security.keystore.KeyInfo
-import android.security.keystore.KeyProperties.KEY_ALGORITHM_EC
-import android.security.keystore.KeyProperties.ORIGIN_GENERATED
-import android.security.keystore.KeyProperties.PURPOSE_SIGN
 import io.github.fpqc.doxa.cloudlibrary.SshSigner
 import io.github.fpqc.doxa.cloudlibrary.v3.SetupFailure
 import io.github.fpqc.doxa.cloudlibrary.v4.*
-import java.security.KeyFactory
 import java.security.KeyStore
 import java.security.PrivateKey
 import java.util.Base64
@@ -44,13 +39,13 @@ internal data class ReaderRecord(
         if (live == old) return this
         if (live.accessRevision <= old.accessRevision ||
             old.copy(role = live.role, accessRevision = live.accessRevision) != live)
-            throw SetupFailure("The reader grant or permission history changed unexpectedly. Check the library and device with the owner.")
+            throw SetupFailure(cloudText(R.string.cl_enroll_unexpected_change))
         return copy(device = live)
     }
 
     fun bind(approval: ReaderDevice): ReaderRecord {
         if (request.publicData != approval.publicData || device != null && device != approval)
-            throw SetupFailure("This device key does not match the invitation. Ask for a fresh code.")
+            throw SetupFailure(cloudText(R.string.cl_enroll_mismatch))
         return copy(device = approval)
     }
 }
@@ -69,10 +64,10 @@ internal class ReaderCredentials(context: Context) {
     }
 
     fun create(label: String, link: OwnerJoin? = null): ReaderRecord = synchronized(lock) {
-        if (read() != null) throw SetupFailure("A reader key already exists. Finish linking or forget it before starting again.")
+        if (read() != null) throw SetupFailure(cloudText(R.string.cl_enroll_existing_key))
         if (label.isBlank() || label.any(Char::isISOControl) ||
             runCatching { label.encodeToByteArray(throwOnInvalidSequence = true).size }.getOrDefault(65) > 64)
-            throw SetupFailure("Enter a device name of up to 64 UTF-8 bytes without control characters.")
+            throw SetupFailure(cloudText(R.string.cl_enroll_name_limit))
         val keys = store()
         // Persist the record before submitting the key. Resume the same
         // unpublished key after process death without overwriting an existing alias.
@@ -81,10 +76,11 @@ internal class ReaderCredentials(context: Context) {
             check(prefs.edit().putString(CREATING, it).commit())
         }
         val alias = readerAlias(id)
-        if (!keys.containsAlias(alias)) generateEnrollmentKey(keys, alias)
-        val publicData = Base64.getEncoder().encodeToString(blob(keys, alias))
+        val publicData = if (keys.containsAlias(alias)) {
+            privateHandle(keys, alias)
+            Base64.getEncoder().encodeToString(blob(keys, alias))
+        } else generateEnrollmentKey(keys, alias)
         val record = ReaderRecord(ReaderRequest(publicData, label), keyId = id)
-        privateHandle(keys, alias)
         if (link == null) persist(record)
         else {
             check(link.singleScan && !link.ownerProfile && link.role in setOf("guest", "friend", "manager"))
@@ -112,7 +108,7 @@ internal class ReaderCredentials(context: Context) {
     }
 
     fun enrollment(record: ReaderRecord): ReaderEnrollment = synchronized(lock) {
-        val device = record.device ?: throw SetupFailure("Forget the unfinished reader key and scan a fresh invitation.")
+        val device = record.device ?: throw SetupFailure(cloudText(R.string.cl_enroll_unfinished))
         val keys = store()
         requireCurrent(record)
         val publicKey = checkedBlob(keys, record)
@@ -147,27 +143,25 @@ internal class ReaderCredentials(context: Context) {
     private fun requireCurrent(before: ReaderRecord): ReaderRecord {
         val current = read()
         if (current == null || current != before && !(current.verified && current.copy(verified = false) == before))
-            throw SetupFailure("The saved reader key or approval changed. Reopen Cloud Library before retrying.")
+            throw SetupFailure(cloudText(R.string.cl_enroll_key_changed))
         return current
     }
 
     private fun blob(keys: KeyStore, alias: String): ByteArray {
         val certificate = keys.getCertificate(alias) ?: throw SetupFailure(
-            "Android cannot find this reader key. Forget it and ask the owner to send a fresh invitation.")
+            cloudText(R.string.cl_enroll_missing_key))
         return publicBlob(certificate.publicKey)
     }
 
     private fun checkedBlob(keys: KeyStore, record: ReaderRecord) = blob(keys, record.alias).also {
         if (Base64.getEncoder().encodeToString(it) != record.request.publicData)
-            throw SetupFailure("This phone’s key changed. Ask the owner for a new invitation.")
+            throw SetupFailure(cloudText(R.string.cl_enroll_phone_key_changed))
     }
 
     private fun privateHandle(keys: KeyStore, alias: String): PrivateKey {
         val key = keys.getKey(alias, null) as? PrivateKey ?: throw SetupFailure(
-            "Android cannot open this reader key. Forget it and ask the owner to send a fresh invitation.")
-        val info = KeyFactory.getInstance(KEY_ALGORITHM_EC, "AndroidKeyStore").getKeySpec(key, KeyInfo::class.java)
-        check(key.encoded == null && !info.isUserAuthenticationRequired && info.keystoreAlias == alias &&
-            info.origin == ORIGIN_GENERATED && info.purposes == PURPOSE_SIGN)
+            cloudText(R.string.cl_enroll_key_unavailable))
+        checkedCloudKeyInfo(key, alias)
         return key
     }
 

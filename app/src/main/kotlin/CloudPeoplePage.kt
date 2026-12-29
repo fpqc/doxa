@@ -26,14 +26,14 @@ internal sealed interface CloudPeoplePage {
     }
 
     fun title(admin: Boolean) = when (this) {
-        List -> if (admin) "People" else "My devices"
-        is Profile -> if (user.isOwner) "My profile" else user.displayName
+        List -> if (admin) cloudText(R.string.cl_enroll_people) else cloudText(R.string.cl_enroll_my_devices)
+        is Profile -> if (user.isOwner) cloudText(R.string.cl_enroll_my_profile) else user.displayName
         is Device -> grant.label
-        is Permission -> "Change permission"
-        is RemoveDevice -> "Revoke this device?"
-        is RemoveReader -> "Revoke access?"
-        Retry -> "Review pending change"
-        Discard -> "Forget the local retry?"
+        is Permission -> cloudText(R.string.cl_enroll_change_permission)
+        is RemoveDevice -> cloudText(R.string.cl_enroll_confirm_revoke_device)
+        is RemoveReader -> cloudText(R.string.cl_enroll_confirm_revoke_person)
+        Retry -> cloudText(R.string.cl_enroll_pending_change)
+        Discard -> cloudText(R.string.cl_enroll_confirm_discard)
     }
 }
 

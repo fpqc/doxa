@@ -114,12 +114,12 @@ class CloudStageFourTest {
             compose.onNodeWithContentDescription(app.getString(R.string.cloud_library_disconnected)).performClick()
             compose.onNodeWithText("Scan invitation").assertExists()
             compose.onNodeWithText("Disconnect").assertDoesNotExist()
-            compose.onNodeWithText("Forget connection…").assertDoesNotExist()
+            compose.onNodeWithText(cloudText(R.string.cl_setup_remove_connection)).assertDoesNotExist()
             compose.onNodeWithText("Set up with SSH").performScrollTo().performClick()
             compose.onNodeWithText("Host").assertExists()
             compose.onNodeWithText("Check server").assertIsNotEnabled()
-            compose.onNodeWithText("SSH key").assertDoesNotExist()
-            compose.onNodeWithText("Choose private key").assertDoesNotExist()
+            compose.onNodeWithText(cloudText(R.string.cl_setup_key_file)).assertDoesNotExist()
+            compose.onNodeWithText(cloudText(R.string.cl_setup_choose_key_file)).assertDoesNotExist()
             back()
             compose.onNodeWithText("Scan invitation").assertExists()
 
@@ -130,9 +130,9 @@ class CloudStageFourTest {
                 ))
             }
             compose.onNodeWithText("Set up with SSH").performScrollTo().performClick()
-            compose.onNodeWithText("SSH key").performScrollTo().performClick()
+            compose.onNodeWithText(cloudText(R.string.cl_setup_key_file)).performScrollTo().performClick()
             compose.onNodeWithText("Passphrase (optional)").assertExists()
-            compose.onNodeWithText("Choose private key").assertExists()
+            compose.onNodeWithText(cloudText(R.string.cl_setup_choose_key_file)).assertExists()
             compose.onNodeWithText("Connect").assertIsNotEnabled()
             back()
             compose.onNodeWithText("Scan invitation").assertExists()
@@ -146,7 +146,7 @@ class CloudStageFourTest {
             compose.runOnIdle {
                 check(!ui.setup && !ui.accessPanel)
                 transfers.start("upload", "Novel", Work.UPLOAD)
-                transfers.report(TransferStatus("Novel", "Uploading", 51, 100))
+                transfers.report(TransferStatus("Novel", cloudText(R.string.cl_lib_uploading), 51, 100, payload = true))
                 transfers.rows["queued"] = TransferView("queued", "Waiting book", false)
             }
             compose.onNodeWithTag("TransferRing_upload", useUnmergedTree = true).assertExists()
@@ -254,14 +254,20 @@ class CloudStageFourTest {
                     ui.message = null
                 }
             }
+            fun rebuilt() {
+                compose.waitUntil(60_000) { ui.message != null && !client.working }
+                val data = requireNotNull(client.index)
+                completed(cloudText(R.string.cl_lib_catalog_rebuilt_on_this_phone_books_issues,
+                    data.books.size, data.problems.size, "").trimEnd())
+            }
             if(args.getString("cancel")=="true") {
                 val revision=client.remote.cleanRevision()
                 click("Verify library")
                 compose.onNodeWithText("Data charges may apply",substring=true).assertExists()
                 click("Start verification")
-                compose.waitUntil(45_000) { client.status?.phase=="Verifying" }
+                compose.waitUntil(45_000) { client.status?.phase==cloudText(R.string.cl_lib_verifying) }
                 compose.onNodeWithText("Cancel").performClick()
-                completed("Verification cancelled. Checked 0 of 1")
+                completed(cloudText(R.string.cl_lib_verification_cancelled_checked_of_books_issues_so_far, 0, 1, 0, "").trimEnd())
                 check(client.remote.cleanRevision()==revision)
                 runBlocking { manager.forget() }
                 return
@@ -274,15 +280,15 @@ class CloudStageFourTest {
                     src.name,1,title="Verified copy",fileSize=src.length())
                 runBlocking { check(h in store.insertDownloads(listOf(row))) }
                 click("Rebuild catalog")
-                completed("Catalog rebuild incomplete")
+                completed(cloudText(R.string.cl_lib_catalog_rebuild_incomplete_previous_catalog_kept_open_library))
                 if(sftp) {
                     compose.onNodeWithText("Check books").performClick()
-                    completed("Catalog rebuild incomplete")
+                    completed(cloudText(R.string.cl_lib_catalog_rebuild_incomplete_previous_catalog_kept_open_library))
                 }
                 check(client.index==null)
                 val damaged=requireNotNull(client.diagnostics).recoverable.getValue(h)
                 val before=client.remote.cleanRevision()
-                click("Review issues")
+                click(cloudText(R.string.cl_lib_library_issues))
                 repeat(2) { attempt ->
                     click("Recover as a new book")
                     compose.waitUntil(45_000) { client.recovery!=null && !client.working }
@@ -291,11 +297,11 @@ class CloudStageFourTest {
                         check(client.remote.cleanRevision()==before)
                     } else {
                         compose.onNode(hasText("Recover as a new book") and hasAnyAncestor(isDialog()) and hasClickAction()).performClick()
-                        completed("Recovered as a new book")
+                        completed(cloudText(R.string.cl_lib_recovered_as_a_new_book_with_empty_history))
                     }
                 }
                 click("Rebuild catalog")
-                completed("Catalog rebuilt on this device")
+                rebuilt()
                 val after=requireNotNull(client.index)
                 val fresh=after.books.getValue(h)
                 check(h in after.retired && fresh.scope!=damaged.key && client.localId(fresh)!=h)
@@ -308,7 +314,7 @@ class CloudStageFourTest {
             repeat(2) {
                 if (writable) {
                     click("Rebuild catalog")
-                    completed("Catalog rebuilt on this device")
+                    rebuilt()
                 } else {
                     compose.onNodeWithText("Rebuild catalog").assertDoesNotExist()
                     compose.onNodeWithText("Verify library").assertDoesNotExist()
@@ -328,7 +334,7 @@ class CloudStageFourTest {
                 click("Verify library")
                 if(sftp) compose.onNodeWithText("Data charges may apply",substring=true).assertExists()
                 click("Start verification")
-                completed("Verified 1 book. 0 issues.")
+                completed(cloudText(R.string.cl_lib_books_verified_issues, 1, 0, "").trimEnd())
             }
             fun awaitAction(done: () -> Boolean) {
                 compose.waitUntil(45_000) { !client.working && (ui.message != null || done()) }
@@ -385,7 +391,7 @@ class CloudStageFourTest {
                 } else if(sftp && !auto) client.remember("verify",false)
                 client.request(listOf(local))
                 if(sftp && !auto) {
-                    completed("Uploaded · verification pending")
+                    completed(cloudText(R.string.cl_lib_uploaded_verification_pending))
                     check(id !in ui.catalog.value.downloadedIds())
                     if(lostWifi) {
                         check(context.networkChecksLeft<0 && manager.queue.snapshot().single().localId==id)
@@ -424,13 +430,13 @@ class CloudStageFourTest {
                         compose.onNode(isToggleable() and hasAnySibling(hasText("I understand this cannot be undone")))
                             .performScrollTo().performClick()
                         compose.onNodeWithText("Permanently delete").assertIsEnabled().performClick()
-                        completed("Permanently deleted.")
+                        completed(cloudText(R.string.cl_lib_permanently_deleted))
                         check(digest in client.index!!.retired && digest !in ui.catalog.value.books)
                     }
                 }
             } else {
                 compose.runOnIdle { client.hidePrompt = listOf(second) }
-                compose.onNodeWithText("Delete on this device and hide").performClick()
+                compose.onNodeWithText(cloudText(R.string.cl_lib_remove_download_and_hide_9cf13)).performClick()
                 awaitAction { digest in client.hidden }
                 check(digest !in ui.catalog.value.downloadedIds())
             }

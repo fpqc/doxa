@@ -11,7 +11,7 @@ import kotlinx.serialization.json.Json
 import org.junit.Assert.*
 import org.junit.Test
 
-class OwnerKeyPairTest {
+class OwnerKeyPairTest : CloudTextFixture() {
     private fun id() = UUID.randomUUID().toString()
     private fun key() = KeyPairGenerator.getInstance("EC").run {
         initialize(256)
