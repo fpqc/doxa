@@ -16,19 +16,29 @@ Android uses **v4** for both personal SFTP and Cloud Librarian. Use a new, empty
 
 ### Link another phone
 
-Use **Link devices → Show one-time QR code** on the verified phone. On the new phone choose **Link devices · Scan invitation → Scan invitation**, check the library details, name the device and choose **Request owner access**. On the first phone tap **Check request**, compare the complete new key fingerprint on both phones and approve only an exact match. Choose **Verify access and connect** on the new phone.
+Use **Link devices → Show one-time QR code** on the verified phone. On the new phone choose **Link devices → Scan invitation**, check the library details, name the device and choose **Request owner access**. On the first phone tap **Check request**, compare the complete new key fingerprint on both phones and approve only an exact match. Choose **Verify access and connect** on the new phone.
 
 **Only link a device you control.** Both phones use your owner profile and can see your reading history, delete books and invite more owner devices. See [another phone](ssh-access.md#another-phone) for permissions, expiry and cancellation.
+
+### Share with another reader
+
+For a separate reading history, use [Add a reader](ssh-access.md#add-a-reader). The library needs Cloud Librarian with linking enabled. The owner needs a saved Full-access key. On the new phone, **Link devices → Join as a reader** displays a public request. On the owner phone, **Link devices → Add a reader** scans it. Compare both device fingerprints, select a role and authenticate to grant access. The reader scans the approval and verifies the connection. Neither QR contains a secret.
+
+- **Guest** can browse and download. Reading data stays on the phone.
+- **Friend** also syncs personal reading data and shelves.
+- **Manager** can also upload, edit shared metadata and permanently delete shared books.
+
+Each approval starts a new profile. Reader grants cannot link more devices. To continue your own reading history on another phone, use [owner linking](#link-another-phone).
 
 ### Manage access
 
 - A **device key** in Android Keystore signs in for everyday use. The gate limits a linked key to the configured library and profile. A plain SFTP key relies on the server to restrict file access.
 - A **Full-access key** can control everything the SSH account can access, including other keys. We recommend a separate account in an isolated container or VM to limit risk to unrelated files. Keep an independent administrator login. Passwords and passphrases are temporary.
-- **Revocation** requires action on the server. For a lost owner device disable its grant first. Withdraw the corresponding SSH access and close existing sessions. See [credentials and backups](../PRIVACY.md#credentials-and-backups-on-android).
+- **Revocation** requires action on the server. For a lost device disable its grant first. Withdraw the corresponding SSH access and close existing sessions. See [credentials and backups](../PRIVACY.md#credentials-and-backups-on-android).
 
 ## Read on two devices
 
-Upload a book from the first device. On the second, connect to the same library, refresh and tap the down arrow. Read a few pages and leave the book while connected. Open it on the first device. Doxa starts at the local position and can offer to continue from the newer one.
+Use two devices on the same owner profile. Upload a book from the first device. On the second, connect to the same library, refresh and tap the down arrow. Read a few pages and leave the book while connected. Open it on the first device. Doxa starts at the local position and can offer to continue from the newer one.
 
 Doxa saves reading data locally first. Opening pulls updates, leaving sends pending changes, and a manual refresh does both. If the app stops before sending, reconnect and refresh. There is no need to leave the library open for periodic polling. A cached listing can be out of date. Check **Last updated** before assuming a missing title has been deleted.
 

@@ -1,6 +1,6 @@
 # Set up SSH access for Cloud Library
 
-**First library?** Start with [the first phone](#first-phone). **Already reading from this library?** Skip to [another phone](#another-phone). You can add a phone without copying a private key, installing Cloud Librarian again or giving that phone administrator access.
+**First library?** Start with [the first phone](#first-phone). **Your own second phone?** [Link it to the same owner profile](#another-phone). **Sharing with someone else?** [Add a reader](#add-a-reader) with a new profile.
 
 These steps use Doxa Libre, a v4 library and OpenSSH. The first device needs an administrator to install a public key line. [Optional QR setup](#enable-qr-invitations-on-the-server) lets that device authorize your other phones later. You need someone who already has trusted access to the server. If that’s you, keep that connection open until you have tested the new sign-in.
 
@@ -97,12 +97,36 @@ OpenSSH’s [authorized_keys format](https://man.openbsd.org/sshd.8#AUTHORIZED_K
 Use this for **another device you control**. It gets owner access, including your reading history, the ability to delete books and the ability to link more devices. For a personal SFTP library, follow [SFTP only](#sftp-only).
 
 1. On the verified phone, choose **Link devices → Show one-time QR code**. Keep the screen private. The code contains a temporary SSH credential and expires after ten minutes.
-2. On the new phone, open the cloud button, choose **Link devices · Scan invitation → Scan invitation** and allow camera access. Scan directly inside Doxa. Compare the host, port, username, server fingerprint, folder, library, owner profile and root ID with the first phone.
+2. On the new phone, open the cloud button, choose **Link devices → Scan invitation** and allow camera access. Scan directly inside Doxa. Compare the host, port, username, server fingerprint, folder, library, owner profile and root ID with the first phone.
 3. If everything matches, enter a device name and choose **Request owner access**. This phone creates its own key. A pending request cannot open the library.
 4. On the first phone choose **Check request**. Compare the device name and the **entire new key fingerprint** against **This device** on the new phone. If anything is unexpected, choose **Cancel invitation**. Only for an exact match, tick **The full fingerprints match** and choose **Approve owner device**.
 5. On the new phone choose **Verify access and connect**. Check that the library refreshes. This time Cloud Librarian installs the new line in the marked section. No administrator key or manual edit is needed on the new phone.
 
 Closing the dialog discards the displayed code. It can leave the invitation active on the server. Use **Check request** after a lost reply or **Cancel invitation** before starting over. **Forget invitation on this device** only clears local tracking. The server allows one open invitation per issuing device, five starts per owner profile in a rolling hour and up to five active owner devices through linking.
+
+## Add a reader
+
+Use **Add a reader** to share the collection with another person. Each approval creates a fresh profile. The new phone starts with its own history even if the same person already has access on a different phone. Keep the one-time owner invitation for your own devices.
+
+Before you start, the library needs Cloud Librarian with [QR invitations enabled](#enable-qr-invitations-on-the-server). The verified owner phone needs a [saved Full-access key](#create-the-full-access-key) for the account. Keep the key on that phone. There is no public sign-up.
+
+| Role | Books | Reading data |
+| --- | --- | --- |
+| Guest (default) | Browse and download | Stays on this device |
+| Friend | Browse and download | Syncs to the new reader profile |
+| Manager | Also upload, edit shared metadata and permanently delete books | Syncs to the new reader profile |
+
+None of these roles can issue owner invitations, add readers or administer the server. A Manager can delete a book for everyone. An administrator with direct access to the server files can read synced data, including notes and shelves.
+
+1. On the new phone open the cloud button and choose **Link devices → Join as a reader**. Enter a **Device name** and select **Create reader request**. This phone creates its own key. Leave its request QR and device fingerprint on screen.
+2. On the owner phone open **Link devices → Add a reader → Scan reader request**. Scan the new phone’s code. Check the device name and compare the **entire device fingerprint** on both screens. Stop if anything differs.
+3. On the owner phone choose the role, confirm the fingerprints match and tap **Grant Guest access**, **Grant Friend access** or **Grant Manager access**. Authenticate for Full access when prompted. Wait for **Reader approved**.
+4. On the new phone choose **Scan approval** and scan the owner phone’s response. Under **Reader access**, compare the role, SSH server, host fingerprint, library, profile and device fingerprint against the owner phone. If everything matches, choose **Verify access and connect**.
+5. Once the new phone opens the intended library, the owner can choose **Done · Add another reader**.
+
+Both QR codes carry public data. The request shows the device name and public key. The approval includes the connection details and exact grant for that key. Neither contains a password or private key. Only the phone holding the matching private key can use the grant.
+
+**If the connection drops**, keep the original reader key. On the owner phone use **Retry Guest approval** or the equivalent for the chosen role. Retrying the saved approval reuses its profile and grant. Scan the resulting approval again if needed. If you need to approve another person first, choose **Set request aside**. Scanning the same request on this owner phone restores the same role and grant IDs. Setting a request aside, closing the screen or choosing **Forget reader key → Delete local key** does not revoke a grant. Deleting the local key is permanent.
 
 ## SFTP only
 
@@ -115,9 +139,10 @@ The server must confine file access to the intended library and keep SSH authori
 - **Check server is disabled.** Fill in all connection fields. The port must be 1–65535. The folder must start with `/` and cannot be the root directory itself.
 - **Authorization expired or cancelled.** Open SSH setup again and authenticate. Full access lasts at most 15 minutes and expires after more than 90 seconds in the background.
 - **Cloud Librarian is missing or differs from this build.** Check that you reached the original server, account and folder. Leave any existing gate in place. An active library is bound to the original installation. Copying a fresh binary to the same path cannot restore that identity. Contact the administrator for recovery before reconnecting.
+- **First activation interrupted.** Keep the original key and folder. On the first phone try **Link devices → Resume SSH setup with this key**. If activation succeeded but enabling QR failed, finish the manual public line and verify access before retrying QR setup.
 - **Owner verification failed.** Check the account home, gate path, grant and fingerprint in the installed line. For a linked phone, check approval and the effective OpenSSH key sources. Keep the phone’s existing key while diagnosing a lost response.
 - **SFTP device key missing or rejected.** Check the server account and installed line first. If the key was lost, remove the old line on the server. Use **Forget device key** and **Generate device key** in **Manage access**. Install the replacement line and verify again. Keep the connection profile.
-- **Lost phone.** Have the administrator revoke the matching owner grant first. Withdraw the corresponding SSH access, including any Full-access line, and close active sessions. Leave the marked section to Cloud Librarian. Review the account if the phone had administrator access. Removing a server line alone does not terminate existing sessions.
+- **Lost phone.** Have the administrator revoke the matching device grant first. Withdraw the corresponding SSH access, including any Full-access line, and close active sessions. Leave the marked section to Cloud Librarian. Review the account if the phone had administrator access. Removing a server line alone does not terminate existing sessions.
 - **Forgetting a key is permanent on the phone.** It does not remove the server entry. A generated private key cannot be exported to another phone.
 
 [Back to Cloud Library](cloud-library.md)
