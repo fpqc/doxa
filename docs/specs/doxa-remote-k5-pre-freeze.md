@@ -4,7 +4,7 @@ Follow-up to the [3.7 baseline](doxa-remote-k5-37.md). At measurement time the A
 
 ## Cold SFTP
 
-[Full counters](doxa-remote-k5-pre-freeze.csv) from [K5SftpTest](../../cloud-library/src/test/kotlin/io/github/fpqc/doxa/cloudlibrary/v4/K5SftpTest.kt). Each row below uses one run against a disposable Apache SSHD loopback server in WSL. Alternate v3 and v4 first. Warm up at 33 books. Every generated book has one live generation and a small record. No personal profile history or pending work enters the shared catalog. Check every record digest, title and generation.
+[Full counters](doxa-remote-k5-pre-freeze.csv) from [K5SftpTest](../../modules/cloud-library/src/test/kotlin/io/github/fpqc/doxa/cloudlibrary/v4/K5SftpTest.kt). Each row below uses one run against a disposable Apache SSHD loopback server in WSL. Alternate v3 and v4 first. Warm up at 33 books. Every generated book has one live generation and a small record. No personal profile history or pending work enters the shared catalog. Check every record digest, title and generation.
 
 The two cold columns both start with a new owner session. Scan starts without a snapshot. Reconnect reads a verified, matching snapshot generated outside the timed interval. The warm column uses the first session again. Edited includes one shared title override on the original connection. All times exclude SSH setup, fixture creation and snapshot publication.
 
@@ -19,11 +19,11 @@ All snapshot hits opened zero individual records. The snapshot still transfers a
 
 The CSV counts SFTP requests, replies and payloads. `us` measures elapsed microseconds. As in 3.7, `waves` models five dependent steps per 32-record group and charges everything else serially. `virtualMs` assumes 100 ms per step. This is a cost model. Pipelined snapshot reads in particular may overlap. These are not WAN timings.
 
-The [owner isolation fixture](../../cloud-library/src/test/kotlin/io/github/fpqc/doxa/cloudlibrary/v4/OwnerSftpScaleTest.kt) suppresses snapshot creation to exercise a real cold rebuild. A three-book personal store took 774 requests including owner history. The same store under withdrawal took 1,173. Within each mode the request trace was unchanged with zero, one and 101 other profiles, including a damaged shelf and an inaccessible foreign book directory. The snapshot path also checks the absence of personal reads.
+The [owner isolation fixture](../../modules/cloud-library/src/test/kotlin/io/github/fpqc/doxa/cloudlibrary/v4/OwnerSftpScaleTest.kt) suppresses snapshot creation to exercise a real cold rebuild. A three-book personal store took 774 requests including owner history. The same store under withdrawal took 1,173. Within each mode the request trace was unchanged with zero, one and 101 other profiles, including a damaged shelf and an inaccessible foreign book directory. The snapshot path also checks the absence of personal reads.
 
 ## Annotation upload bodies
 
-[Replay](../../cloud-library/src/test/kotlin/io/github/fpqc/doxa/cloudlibrary/v4/K5HistoryTest.kt) 5,000 highlight creations on one book. Every writer observes the preceding commit. Multiple devices on SFTP model serialized handoff. Compare complete projected histories with v3 and reconstruct the final head and sealed arrays. Report serialized bytes, excluding reads, SSH headers, retries, filesystem allocation and interrupted staging. The whole-history control uses exact envelope and event lengths. The delta and owner columns use the actual encoders with a fixed-width digest for sizing the head. Retained counts only the final head and referenced chunks.
+[Replay](../../modules/cloud-library/src/test/kotlin/io/github/fpqc/doxa/cloudlibrary/v4/K5HistoryTest.kt) 5,000 highlight creations on one book. Every writer observes the preceding commit. Multiple devices on SFTP model serialized handoff. Compare complete projected histories with v3 and reconstruct the final head and sealed arrays. Report serialized bytes, excluding reads, SSH headers, retries, filesystem allocation and interrupted staging. The whole-history control uses exact envelope and event lengths. The delta and owner columns use the actual encoders with a fixed-width digest for sizing the head. Retained counts only the final head and referenced chunks.
 
 | Devices | Batch | Whole history | Gate delta | Owner SFTP | Sealed chunks | Retained |
 |---:|---:|---:|---:|---:|---:|---:|
@@ -34,7 +34,7 @@ The [owner isolation fixture](../../cloud-library/src/test/kotlin/io/github/fpqc
 | 8 | 1 | 6,457,569,945 | 4,442,149 | 70,502,664 | 156 | 2,594,247 |
 | 8 | 64 | 106,826,659 | 2,612,847 | 3,094,339 | 156 | 2,594,245 |
 
-[GateTest](../../cloud-library/src/test/kotlin/io/github/fpqc/doxa/cloudlibrary/v4/GateTest.kt) captures the request bodies from Kotlin into the optimized helper for 64 actual edits. It checks the resulting length and digest, stored head and every chunk against Kotlin.
+[GateTest](../../modules/cloud-library/src/test/kotlin/io/github/fpqc/doxa/cloudlibrary/v4/GateTest.kt) captures the request bodies from Kotlin into the optimized helper for 64 actual edits. It checks the resulting length and digest, stored head and every chunk against Kotlin.
 
 | Batch | Writes | Whole-history control | Observed gate upload | Retained |
 |---:|---:|---:|---:|---:|
@@ -45,4 +45,4 @@ Keep batching edits. With one complete submission there is no prior history to a
 
 ## Reproduction
 
-Run the helper checks and build the frozen optimized x86-64 musl binary. Set `DOXA_GATE_BINARY` to the absolute path of that binary and `DOXA_K5_37=1` for `:cloud-library:test`. Use the [WSL build guide](../../BUILDING-WSL.md) on the shared host. All fixtures are disposable.
+Run the helper checks and build the frozen optimized x86-64 musl binary. Set `DOXA_GATE_BINARY` to the absolute path of that binary and `DOXA_K5_37=1` for `:cloud-library:test`. Use the [WSL build guide](../BUILDING-WSL.md) on the shared host. All fixtures are disposable.

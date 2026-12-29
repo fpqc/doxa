@@ -57,7 +57,7 @@ doxa-bin/
 doxa-oss-bin/
 opencode.json
 AGENTS.md
-iosApp/Reader/GoogleService-Info.plist
+modules/iosApp/Reader/GoogleService-Info.plist
 DerivedData/
 .swiftpm/
 *.xcresult

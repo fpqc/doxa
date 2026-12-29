@@ -300,7 +300,7 @@ fun String.toAndroidResourceConfiguration(): String {
 }
 
 // ===================================================================
-// office_oxide_bridge (Rust) — see rust/office-oxide-bridge
+// office_oxide_bridge (Rust) — see modules/office-oxide-bridge
 // ===================================================================
 // Cargo target triple per Android ABI this app ships. x86_64 is included so
 // debug builds on an x86_64 emulator keep working; the release packaging step
@@ -314,7 +314,7 @@ val officeOxideAbis = mapOf(
     "x86" to "i686-linux-android",
 )
 
-val officeOxideCrateDir = rootProject.layout.projectDirectory.dir("rust/office-oxide-bridge")
+val officeOxideCrateDir = rootProject.layout.projectDirectory.dir("modules/office-oxide-bridge")
 val officeOxideJniLibsDir = layout.buildDirectory.dir("generated/officeOxideJni")
 fun resolveCargoExecutable(): String? {
     val executable = if (File.separatorChar == '\\') "cargo.exe" else "cargo"
@@ -667,11 +667,11 @@ dependencies {
 spotless {
     kotlin {
         target("src/main/kotlin/**/*.kt")
-        licenseHeaderFile(rootProject.file("spotless/copyright.kt"))
+        licenseHeaderFile(rootProject.file("gradle/spotless/copyright.kt"))
     }
     cpp {
         target("src/main/cpp/mobi_jni_bridge.c", "src/main/cpp/Woff2Converter.cpp")
-        licenseHeaderFile(rootProject.file("spotless/copyright.kt"))
+        licenseHeaderFile(rootProject.file("gradle/spotless/copyright.kt"))
     }
 }
 

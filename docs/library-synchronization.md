@@ -55,7 +55,7 @@ Start with the built-in Content server. Select a library, list books and availab
 
 ##### Android format selection
 
-Show one row per book. Keep the full server format inventory even when only one file is saved locally. Count only existing formats the Android reader supports through [FileCapabilities](../shared/src/commonMain/kotlin/shared/FileCapabilities.kt). Never request Calibre conversion. Retrieve the stored bytes through raw export where available. Treat an exposed backup such as `ORIGINAL_EPUB` as an explicit recovery choice outside automatic selection.
+Show one row per book. Keep the full server format inventory even when only one file is saved locally. Count only existing formats the Android reader supports through [FileCapabilities](../modules/shared/src/commonMain/kotlin/shared/FileCapabilities.kt). Never request Calibre conversion. Retrieve the stored bytes through raw export where available. Treat an exposed backup such as `ORIGINAL_EPUB` as an explicit recovery choice outside automatic selection.
 
 | Available choices for a new download | Single tap |
 | --- | --- |

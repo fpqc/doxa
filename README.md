@@ -1,5 +1,5 @@
 <div align="center">
-  <h1><img src="branding/app-icon/png/branding/icon-128.png" width="48" height="48" align="absmiddle" alt=""/> Doxa</h1>
+  <h1><img src="tools/app-icon/png/branding/icon-128.png" width="48" height="48" align="absmiddle" alt=""/> Doxa</h1>
   <p>An opinionated reader.</p>
   <img src="docs/doxa-concept.png" alt="Doxa concept sheet with the open-book delta emblem and Doxa-tan reading in a library."/>
 </div>
@@ -9,7 +9,7 @@ A configurable Android ebook reader for people who like to keep reading on the t
 
 Current builds require Android 15 (API 35) or later.
 
-[Doxa website](https://fpqc.github.io/) · [Reader guides](docs/README.md) · [Cloud Library](docs/cloud-library.md) · [Roadmap to 1.0 and 1.1](docs/roadmap.md) · [Privacy policy](PRIVACY.md)
+[Doxa website](https://fpqc.github.io/) · [Reader guides](docs/README.md) · [Cloud Library](docs/cloud-library.md) · [Roadmap to 1.0 and 1.1](docs/roadmap.md) · [Privacy policy](docs/PRIVACY.md)
 
 ## A Fork? How bold.
 [Aryan Raj](https://github.com/Aryan-Raj3112) created [Episteme Reader](https://github.com/Aryan-Raj3112/episteme), the app Doxa is built on. The reading engine, library, and most of the features below are his and the upstream contributors’ work.
@@ -27,7 +27,7 @@ Both demos were recorded on a Pixel 8 Pro running [Doxa 0.9.1 Alpha](https://git
 | ![Page overview with neighboring previews](docs/demos/page-overview.webp) | ![A page curling under the reader’s finger](docs/demos/play-books-page-turn.webp) |
 | Tap the middle of the page, swipe through the previews, then tap a preview to read there. | Choose **Rolling Curl** in **Visual Options → Page turn style**, then drag from the side to roll the page over. |
 
-See the [Pixel 8 Pro benchmarks](benchmarks.md) for opening large books, Read Aloud startup, page turns, scrolling and overview flings.
+See the [Pixel 8 Pro benchmarks](docs/benchmarks.md) for opening large books, Read Aloud startup, page turns, scrolling and overview flings.
 
 ## Like what you hear? It can match what you see!
 
@@ -77,15 +77,17 @@ git clone https://github.com/fpqc/doxa.git
 cd doxa
 ```
 
+Android lives in [app](app/). The [modules](modules/) directory contains shared code, Cloud Library, HeuriSplit, the Office bridge and the archived desktop and iOS targets. See [tools](tools/) for Cloud Librarian, scripts, artwork and TurnLab. The [root build script](gradle/root.gradle.kts) defines the project checks.
+
 ### Compose Content renderer
 
 Doxa develops its Android renderer in the Apache-2.0 [Compose Content repository](https://github.com/fpqc/compose-content). Check it out at `../compose-content` (tested revision `cd50619`). Local Android builds use this sibling module directly. CI uses the same tested revision under `third_party/compose-content`, which takes precedence if present. Desktop-only builds do not require it.
 
-Fast and Libre Release use retained pages for full-size paginated EPUB reading by default, with your saved curl style. Overview uses the standard pager with momentum between quick swipes in these builds. Other builds start with the standard pager. Tap the Home logo ten times to open Agent δ. Toggle **Compose Content** or choose Slide, Classic curl or Rolling curl for this session. Continuous reading and PDF keep their usual paths. See the [integration record](docs/compose-content.md).
+Fast and Libre Release use retained pages for full-size paginated EPUB reading by default, with your saved curl style. Overview uses the standard pager with momentum between quick swipes in these builds. Other builds start with the standard pager. Quickly tap the Home profile picture ten times to open Agent δ. Under **Preview**, try **One Thousand and One Books** or watch **Bookbinder Doxa-tan** for three seconds. Toggle **Compose Content** or choose Slide, Classic curl or Rolling curl for this session. Continuous reading and PDF keep their usual paths. See the [integration record](docs/compose-content.md).
 
 ### Android release
 
-For a clean build on Linux, use a JDK 21 toolchain, the Android SDK with platforms 36 and 37.2, Build Tools `37.0.0`, NDK `30.0.16248370` and CMake `4.4.5`. Set `ANDROID_HOME` to the SDK directory. Install a host C compiler and Rust through `rustup`, with `cargo` on your path. Gradle builds the native Office bridge using the [pinned Rust toolchain and targets](rust/office-oxide-bridge/rust-toolchain.toml).
+For a clean build on Linux, use a JDK 21 toolchain, the Android SDK with platforms 36 and 37.2, Build Tools `37.0.0`, NDK `30.0.16248370` and CMake `4.4.5`. Set `ANDROID_HOME` to the SDK directory. Install a host C compiler and Rust through `rustup`, with `cargo` on your path. Gradle builds the native Office bridge using the [pinned Rust toolchain and targets](modules/office-oxide-bridge/rust-toolchain.toml).
 
 For Libre on x86-64 Linux, also install Python 3.11 or later and binutils (`readelf`). The [bundled SSH helper](tools/doxa-remote/README.md) builds with a frozen Cargo cache. From the repository root, prepare the compiler, targets and locked crates before starting Gradle.
 
@@ -97,7 +99,7 @@ rustup toolchain install "$RUSTUP_TOOLCHAIN" --profile minimal \
   --target x86_64-unknown-linux-musl,aarch64-unknown-linux-musl,armv7-unknown-linux-musleabihf \
   --target aarch64-linux-android,armv7-linux-androideabi,i686-linux-android,x86_64-linux-android
 cargo fetch --locked --manifest-path tools/doxa-remote/Cargo.toml
-cargo fetch --locked --manifest-path rust/office-oxide-bridge/Cargo.toml
+cargo fetch --locked --manifest-path modules/office-oxide-bridge/Cargo.toml
 ```
 
 Build either optimized release from the repository root. Both use R8 and resource shrinking and package the ARM64 and ARMv7 native libraries.
@@ -115,15 +117,15 @@ Doxa Debug (`io.github.fpqc.doxa.debug`) uses a red DEBUG launcher badge and a s
 
 Use Debug for functional checks and debugger sessions. Use **Doxa Fast** (`io.github.fpqc.doxa.fast`, blue FAST badge) for interactive checks of page turns, overview and other gestures. Fast has its own library, uses the local debug signing key and supports shell profiling. It keeps the release ARM libraries and disables debugging, R8 and resource shrinking. The command above skips only Fast's release lint. Never publish either development APK. Verify performance, optimized code and release checks on signed production before shipping.
 
-On the shared Windows host, follow the [WSL build guide](BUILDING-WSL.md) for the shared development checkout, Android builds, live monitoring and Windows handoff. For a standalone Windows Fast build with enough free memory, the following PowerShell example uses two workers and in-process Kotlin for this invocation.
+On the shared Windows host, follow the [WSL build guide](docs/BUILDING-WSL.md) for the shared development checkout, Android builds, live monitoring and Windows handoff. For a standalone Windows Fast build with enough free memory, the following PowerShell example uses two workers and in-process Kotlin for this invocation.
 
 ```powershell
 .\gradlew.bat :app:assembleOssFastRelease --max-workers=2 '-Pkotlin.compiler.execution.strategy=in-process' -x :app:lintVitalOssFastRelease
 ```
 
-On the shared Pixel, use the queued Test installation procedure in [AGENTS.md](AGENTS.md). Check the package before each interaction. See the [Fast comparison](benchmarks.md#fast-development-build) for the measured limits.
+On the shared Pixel, use the queued Test installation procedure in [AGENTS.md](AGENTS.md). Check the package before each interaction. See the [Fast comparison](docs/benchmarks.md#fast-development-build) for the measured limits.
 
-The [Rolling Curl spline model](shared/src/buildTools/java/GenerateRollingPageSamples.java) is the source of truth for its geometry. Gradle samples the model into `shared/build/generated/rollingPageSamples/` for the reader and shader. Edit the model when changing the curl.
+The [Rolling Curl spline model](modules/shared/src/buildTools/java/GenerateRollingPageSamples.java) is the source of truth for its geometry. Gradle samples the model into `shared/build/generated/rollingPageSamples/` for the reader and shader. Edit the model when changing the curl.
 
 **Signing.** By default the release APK is unsigned. To produce an installable release, put the following entries in the root `local.properties`, substitute your own values, and run the release command above. Keep this file and your keystore private. Use the same signing key for future updates to that installation.
 
@@ -169,11 +171,11 @@ Doxa uses these open source libraries.
 
 ## License
 
-Licensed under the GNU Affero General Public License v3.0 only (AGPL-3.0-only). See the [LICENSE](LICENSE) file.
+Licensed under the GNU Affero General Public License v3.0 only (AGPL-3.0-only). See the [LICENSE](docs/licensing/LICENSE) file.
 
 ### Doxa-specific contributions
 
-To the extent that I (fpqc) hold any copyright or related rights in my original contributions to Doxa, I dedicate those contributions to the public domain under [CC0 1.0 Universal](LICENSE-CC0).
+To the extent that I (fpqc) hold any copyright or related rights in my original contributions to Doxa, I dedicate those contributions to the public domain under [CC0 1.0 Universal](docs/licensing/LICENSE-CC0).
 
 No attribution, acknowledgment, or permission is requested.
 
@@ -181,4 +183,4 @@ That said, if you find anything here worth stealing, I’d be chuffed to hear ab
 
 This dedication does not affect the rights of upstream authors or third parties. Doxa as a combined work remains licensed under AGPL-3.0-only.
 
-We require the same CC0 dedication for new contributors’ original work. See the [contribution terms](CONTRIBUTING.md#contribution-terms) before submitting a patch or pull request. There’s no separate CLA to sign.
+We require the same CC0 dedication for new contributors’ original work. See the [contribution terms](.github/CONTRIBUTING.md#contribution-terms) before submitting a patch or pull request. There’s no separate CLA to sign.

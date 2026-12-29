@@ -12,7 +12,7 @@ The app and shared module previously declared API 26 and the app overrode the re
 
 ## Counted sites
 
-Static source review of app/src/main and shared/src/androidMain. Count SDK_INT comparisons, including separate UI expressions for the same feature. Exclude two diagnostic reads, test code, tools, turnlab and external modules. Count RequiresApi declarations separately. These are source simplifications, not a measure of speed, APK size or proven device compatibility.
+Static source review of app/src/main and modules/shared/src/androidMain. Count SDK_INT comparisons, including separate UI expressions for the same feature. Exclude two diagnostic reads, test code, tools, turnlab and external modules. Count RequiresApi declarations separately. These are source simplifications, not a measure of speed, APK size or proven device compatibility.
 
 | Floor | Newly constant comparisons | Newly redundant API annotations |
 |---|---:|---:|

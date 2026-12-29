@@ -181,8 +181,8 @@ class CssParserThemeModeTest {
 
     private fun readCssParserSource(): String {
         return listOf(
-            java.io.File("shared/src/commonMain/kotlin/paginatedreader/CssParser.kt"),
-            java.io.File("../shared/src/commonMain/kotlin/paginatedreader/CssParser.kt")
+            java.io.File("modules/shared/src/commonMain/kotlin/paginatedreader/CssParser.kt"),
+            java.io.File("../modules/shared/src/commonMain/kotlin/paginatedreader/CssParser.kt")
         ).first { it.isFile }.readText()
     }
 }

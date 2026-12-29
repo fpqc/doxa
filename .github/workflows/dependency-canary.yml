@@ -37,11 +37,11 @@ jobs:
           GROUP: ${{ inputs.group || 'all' }}
           PREVIEW: ${{ matrix.channel == 'preview' }}
         run: |
-          python3 -m unittest discover -s scripts -p test_dependency_canary.py
+          python3 -m unittest discover -s tools/scripts -p test_dependency_canary.py
           args=(--group "$GROUP")
           if [[ "$PREVIEW" == true ]]; then args+=(--preview); fi
           patch="$RUNNER_TEMP/candidate.diff"
-          python3 scripts/dependency_canary.py "${args[@]}" > "$patch"
+          python3 tools/scripts/dependency_canary.py "${args[@]}" > "$patch"
           if [[ ! -s "$patch" ]]; then
             echo "No newer pins found for $GROUP." >> "$GITHUB_STEP_SUMMARY"
             exit 0
@@ -71,13 +71,13 @@ jobs:
       - name: Prepare Android SDK
         if: steps.plan.outputs.changed == 'true'
         run: |
-          bash scripts/ci_android.sh
-          bash scripts/ci_libre.sh
+          bash tools/scripts/ci_android.sh
+          bash tools/scripts/ci_libre.sh
       - name: Compile and test the candidate in this disposable checkout
         if: steps.plan.outputs.changed == 'true'
         env:
           JAVA_TOOL_OPTIONS: -Drobolectric.dependency.repo.url=https://maven-central.storage-download.googleapis.com/maven2
         run: |
-          ./gradlew -I scripts/ci_repositories.gradle --continue --max-workers=2 \
+          ./gradlew -I tools/scripts/ci_repositories.gradle --continue --max-workers=2 \
             :cloud-library:test :compose-content:testDebugUnitTest :shared:testAndroidHostTest \
             :app:testLibreDebugUnitTest :app:assembleLibreDebug :app:assembleLibreDebugAndroidTest

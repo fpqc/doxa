@@ -6,14 +6,14 @@ Fast and Libre Release start with Compose Content on and follow the saved curl s
 
 The Apache-2.0 renderer lives in the sibling Compose Content checkout. Develop it alongside Doxa and keep buffer management, composition hosting, input routing and surface motion there. Android validation, release and dependency canary workflows check out the tested renderer revision `cd50619` for reproducibility. Publish the renderer commit before pushing a Doxa workflow that references it.
 
-See [the real-book Fast comparison](../benchmarks.md) for the rolling curl and frame scheduling measurements.
+See [the real-book Fast comparison](benchmarks.md) for the rolling curl and frame scheduling measurements.
 
 ## Ownership
 
 - Doxa supplies the existing spread composable, including the typography, tables, artwork, highlights and bookmark corner. Doxa resolves gestures, navigation requests, reading direction, spread membership, zoom and speech synchronization.
 - ResidentViewport keeps the current spread and adjacent spreads in the same Compose tree. Slides invalidate drawing on fixed layers. Both curls use Transition.Stack. Doxa reuses realisticBookPage with no pager counter-translation. Classic reads the offset while drawing. Rolling reads it in androidRollingPageCurl’s graphicsLayer. Neither needs a SurfaceControl hand-off, hardware-buffer readback or an explicit GPU fence. The bitmap adapter remains available for experimental compositor comparison.
 - The empty HorizontalPager supplies first layout and the existing PagerState contract for direct restore, search and speech calls. It cannot accept gestures or draw book pages. Animated Compose Content turns hold the pager mutation and commit once. In full-size reading, nonresident jumps change the logical cursor immediately.
-- When overview opens, the preview HorizontalPager takes over the same PagerState and handles both placement and scrolling through the exit zoom. Doxa measures spreads at reading size, then scales the previews. Doxa supplies the trajectory and the animated route for discrete jumps. After zooming back in, the retained viewport resumes on the selected spread. The standalone renderer still supports its own overview. See the [Pixel 8 Pro comparisons](../benchmarks.md).
+- When overview opens, the preview HorizontalPager takes over the same PagerState and handles both placement and scrolling through the exit zoom. Doxa measures spreads at reading size, then scales the previews. Doxa supplies the trajectory and the animated route for discrete jumps. After zooming back in, the retained viewport resumes on the selected spread. The standalone renderer still supports its own overview. See the [Pixel 8 Pro comparisons](benchmarks.md).
 
 ## Overview geometry · Pixel 8 Pro Test · 2026-12-28
 
@@ -118,7 +118,7 @@ The timestamps measure commands and logical completion only. The process CPU clo
 
 Doxa 5ab8f3d2, renderer 3ded4eb, Fast 76, SHA-256 `552ae42ac1d955ecc8c0f87f4c03007e54b79193be48d364c58da651034e77bc`. Test profile, Pixel 8 Pro at 120 Hz, saver off, thermal status 0, battery at least 80%. War and Peace cover, pagination ready and warm-up complete. Sessions 2343 and 2344 completed 240 injected center-tap round trips in 12 batches. No physical finger or vsync phase control. The strip and three page layer IDs survived every batch within each session. The final page was the cover.
 
-Run `python scripts/render/overview.py TRACE_PROCESSOR build/seek/2343 build/seek/2344` from Doxa. Exclude clipped boundary pairs. All 220 complete pairs had both commit markers and linked window frames. Times in ms from request, median / p95 / max.
+Run `python tools/scripts/render/overview.py TRACE_PROCESSOR build/seek/2343 build/seek/2344` from Doxa. Exclude clipped boundary pairs. All 220 complete pairs had both commit markers and linked window frames. Times in ms from request, median / p95 / max.
 
 | Direction | Window commit | First linked window display | Full or partial jank in 300 ms |
 | --- | --- | --- | --- |
@@ -131,7 +131,7 @@ FrameTimeline joins presented window frames to the corresponding display token. 
 
 Queue 2363, Doxa 48785480, renderer da18fdb, Fast SHA-256 `2c5a390ad7db26543b960e576e3d06147cd22d79dcbd437c95cfcc8b43d9576a`. Pixel 8 Pro Test at 120 Hz, thermal status 0, battery at least 80%, saver off. War and Peace, Chapter IV pages 1 and 2. Same process, one warm-up pair and gfxinfo reset per path after pagination ready. Twelve injected forward and twelve backward taps per condition in table order. No physical touch or vsync phase control. No fallback logged. The starting page, default switch and minimum refresh setting were restored.
 
-Analyze using `python scripts/render/retained.py TRACE_PROCESSOR build/seek/2363`. The latency proxy measures dispatch of injected UP on the app thread to the first linked window display whose app frame started afterward. It does not detect changed pixels. Intervals use distinct linked presentations within 600 ms of each UP. Times in ms. Jank uses gfxinfo across each batch. The historical 24/1180 workload is a reference only.
+Analyze using `python tools/scripts/render/retained.py TRACE_PROCESSOR build/seek/2363`. The latency proxy measures dispatch of injected UP on the app thread to the first linked window display whose app frame started afterward. It does not detect changed pixels. Intervals use distinct linked presentations within 600 ms of each UP. Times in ms. Jank uses gfxinfo across each batch. The historical 24/1180 workload is a reference only.
 
 | Path | UP to window median / p95 / max | Interval median / p95 / p99 | Janky frames | postAndWait median / p95 |
 | --- | --- | --- | --- | --- |

@@ -1,7 +1,7 @@
 # Performance Wins — Measured Audit
 
 Investigation and implementation record for the reader pipeline, persistence and release builds.
-See [Pixel benchmarks](../benchmarks.md) for Android startup, rendering and gesture measurements.
+See [Pixel benchmarks](benchmarks.md) for Android startup, rendering and gesture measurements.
 
 Numbers are desktop-JVM measurements unless stated otherwise. The benchmark host had no physical
 Android device; the Android results below come from the arm64 emulator and are labelled as such. See
@@ -10,8 +10,8 @@ Android device; the Android results below come from the arm64 emulator and are l
 ## Future optimization agenda
 
 - [ ] **RetainedPager CPU hints on Android.** Test whether hints save another
-  1-2 ms on a prepared turn. [Previous hint results](../turnlab/animated-hints.md)
-  cover the stock pager. Compare [RetainedPager](../turnlab/retained.md) with
+  1-2 ms on a prepared turn. [Previous hint results](../tools/turnlab/animated-hints.md)
+  cover the stock pager. Compare [RetainedPager](../tools/turnlab/retained.md) with
   hints off and with DOWN + UP hints in alternating optimized TurnLab runs.
   Match injected tap duration and vsync phase on the Pixel 8 Pro at 120 Hz.
   Separate instant and animated turns. Report release to first changed display

@@ -15,7 +15,7 @@ import java.util.zip.ZipOutputStream
 /**
  * The Rust `office_oxide` bridge, end to end on a real device: JNI in
  * `app/src/main/cpp/office_oxide_bridge_jni.cpp`, the cdylib built from
- * `rust/office-oxide-bridge`, and the shared expect/actual surface.
+ * `modules/office-oxide-bridge`, and the shared expect/actual surface.
  *
  * Instrumented rather than a JVM unit test because the `.so` only exists on
  * device — and a native bridge whose failure modes are link/load/ABI problems

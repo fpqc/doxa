@@ -9,16 +9,21 @@
 | Browse pages without moving the narrator | [Read Aloud and Sync](voice-and-speech.md#browsing-while-listening) |
 | Keep books on my own server or remove a download safely | [Cloud Library](cloud-library.md) |
 | Set up my server login or add another phone | [SSH keys and device enrollment](ssh-access.md) |
-| See where my books, voice requests and credentials go | [Privacy and backups](../PRIVACY.md) |
+| See where my books, voice requests and credentials go | [Privacy and backups](PRIVACY.md) |
 
 A local import works offline. A linked folder can keep reading data beside your files. Cloud Library connects Doxa to a dedicated SSH folder. An OPDS catalog is a separate place to find and download books.
 
+## Cloud Library reference
+
+[Glossary](glossary.md) · [Owner enrollment trace](owner-enrollment-audit.md) · [Reader enrollment trace](reader-enrollment-audit.md)
+
 ## Building and checking Doxa
 
-- [Android builds and signing](../README.md#building-from-source) · [Shared WSL build guide](../BUILDING-WSL.md) · [Contributing](../CONTRIBUTING.md)
+- [Android builds and signing](../README.md#building-from-source) · [Shared WSL build guide](BUILDING-WSL.md) · [Contributing](../.github/CONTRIBUTING.md)
 - [Reader host and validation record](epub-reader-refactor.md) · [Compose Content integration](compose-content.md) · [In-book search specification](in-book-search.md)
-- [Pixel measurements](../benchmarks.md) · [Performance investigations](performance-wins.md) · [Native dependencies](native-dependency-audit.md) · [Android minimum SDK audit](android-min-sdk-audit.md)
+- [Pixel measurements](benchmarks.md) · [Performance investigations](performance-wins.md) · [Native dependencies](native-dependency-audit.md) · [Android minimum SDK audit](android-min-sdk-audit.md)
 - [Cloud Library v3 contract](specs/doxa-remote.md) · [Catalog measurements and adopted layout](specs/doxa-remote-flat-k5.md#adopted-k5-implementation) · [Helper build](../tools/doxa-remote/README.md) · [Recovery tests](../tools/doxa-remote/STAGE-4.md)
+- [Leviathan sample book and sources](examples/Leviathan/README.md) · [TurnLab experiments](../tools/turnlab/)
 
 ## Release plans
 
@@ -30,3 +35,9 @@ These records preserve experiments and earlier designs. Follow the guides above 
 
 - [Library mockups and implementation stages](library-compact-rows.md#implementation-stages) · [Settings proposals](settings-unification.md) · [Quick settings design](quick-settings/README.md) · [Pixel editor study](quick-settings/Pixel-editor-study.md)
 - [Retired v1/v2 formats, provider trials and transfer measurements](library-synchronization.md) · [Doxa Server proposal](doxa-server.md)
+
+## Licenses and notices
+
+[Doxa license](licensing/LICENSE) · [CC0 dedication](licensing/LICENSE-CC0) · [Unicode license](licensing/LICENSE-UNICODE)
+
+The [original Episteme contributor agreement](licensing/episteme-cla.md) is archived here for reference. For Doxa submissions, see the [contribution terms](../.github/CONTRIBUTING.md#contribution-terms).

@@ -9,7 +9,7 @@ class AndroidLegalLinksTest {
         val links = legalLinksForAndroidFlavor("oss")
         org.junit.Assert.assertEquals(links, legalLinksForAndroidFlavor("libre"))
 
-        assertTrue(links.privacyPolicyUrl == "https://github.com/fpqc/doxa/blob/Doxa/PRIVACY.md")
+        assertTrue(links.privacyPolicyUrl == "https://github.com/fpqc/doxa/blob/Doxa/docs/PRIVACY.md")
         assertTrue(links.termsUrl.endsWith("/oss-terms-of-service.html"))
     }
 
@@ -17,7 +17,7 @@ class AndroidLegalLinksTest {
     fun `android pro flavor maps to standard legal pages`() {
         val links = legalLinksForAndroidFlavor("pro")
 
-        assertTrue(links.privacyPolicyUrl == "https://github.com/fpqc/doxa/blob/Doxa/PRIVACY.md")
+        assertTrue(links.privacyPolicyUrl == "https://github.com/fpqc/doxa/blob/Doxa/docs/PRIVACY.md")
         assertTrue(links.termsUrl.endsWith("/terms-and-conditions.html"))
     }
 }

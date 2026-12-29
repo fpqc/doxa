@@ -38,8 +38,8 @@ echo "$before"
 git status -sb
 git -C "$renderer" status -sb
 java -version
-(cd rust/office-oxide-bridge && cargo --version)
-source scripts/android_tool_versions.sh
+(cd modules/office-oxide-bridge && cargo --version)
+source tools/scripts/android_tool_versions.sh
 for f in platforms/android-37.2/android.jar "build-tools/$build_tools_version/aapt2" "cmake/$cmake_version/bin/cmake" "ndk/$ndk_version/toolchains/llvm/prebuilt/linux-x86_64/bin/clang"; do
     test -f "$ANDROID_HOME/$f" || { echo "Missing $f"; exit 1; }
 done

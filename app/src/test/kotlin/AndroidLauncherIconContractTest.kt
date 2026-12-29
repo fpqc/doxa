@@ -37,8 +37,8 @@ class AndroidLauncherIconContractTest {
 
     @Test
     fun inAppAndThemedIconsUseTheDoxaSourcePaths() {
-        val source = readGeneratedFile("branding/app-icon/source/doxa.svg")
-        val artwork = readGeneratedFile("shared/src/commonMain/kotlin/shared/ui/AppIconArtwork.kt")
+        val source = readGeneratedFile("tools/app-icon/source/doxa.svg")
+        val artwork = readGeneratedFile("modules/shared/src/commonMain/kotlin/shared/ui/AppIconArtwork.kt")
         val monochrome = readText("drawable/ic_launcher_monochrome.xml")
         val paths = Regex(""" d="([^"]+)"""").findAll(source).map { it.groupValues[1] }.toList()
         assertEquals(3, paths.size)
@@ -173,18 +173,18 @@ class AndroidLauncherIconContractTest {
         // kept serving the old mark while the app itself had moved on. The README now
         // points at the generated branding ladder by reference, and the listing is
         // deployed from the generated store asset.
-        val referenced = Regex("""<img src="(branding/app-icon/png/branding/icon-\d+\.png)"""")
+        val referenced = Regex("""<img src="(tools/app-icon/png/branding/icon-\d+\.png)"""")
             .find(readGeneratedFile("README.md"))?.groupValues?.get(1)
-            ?: error("the README header icon must be referenced from branding/app-icon/png/branding/")
+            ?: error("the README header icon must be referenced from tools/app-icon/png/branding/")
         assertTrue("the README references $referenced, which is not in the repo", projectFile(referenced).isFile)
 
         val listing = projectFile("fastlane/metadata/android/en-US/images/icon.png")
         assertTrue("the Play listing icon is missing", listing.isFile)
         assertTrue(
             "the Play listing icon is not the generated store asset — re-run " +
-                "scripts/generate_app_icons.py --deploy",
+                "tools/scripts/generate_app_icons.py --deploy",
             listing.readBytes().contentEquals(
-                projectFile("branding/app-icon/png/store/play-store-512.png").readBytes(),
+                projectFile("tools/app-icon/png/store/play-store-512.png").readBytes(),
             ),
         )
     }

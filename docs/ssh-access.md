@@ -51,7 +51,7 @@ Automatic installation uses a Linux shell, SFTP and the account’s usual `~/.ss
 
 This walkthrough assumes SSH already works and you can open a terminal on the Linux computer that will hold your books. Use **Doxa Libre** on the phone. Leave the terminal open until you finish. You can do this on your home network without exposing SSH to the internet.
 
-**Manual setup uses a POSIX shell.** Save [enroll_ssh_key.sh](../scripts/enroll_ssh_key.sh) from this repository in the Linux account’s home directory. On GitHub use **Download raw file**. The script uses POSIX `sh` and standard utilities. The separate fingerprint checks use OpenSSH’s `ssh-keygen`. You can check the public files on another trusted computer if necessary.
+**Manual setup uses a POSIX shell.** Save [enroll_ssh_key.sh](../tools/scripts/enroll_ssh_key.sh) from this repository in the Linux account’s home directory. On GitHub use **Download raw file**. The script uses POSIX `sh` and standard utilities. The separate fingerprint checks use OpenSSH’s `ssh-keygen`. You can check the public files on another trusted computer if necessary.
 
 There are two public lines for the Linux account. The Owner key lets Doxa set up Cloud Librarian. The second key limits everyday reading to Cloud Librarian commands. You install the first line here. You only need to install the second by hand if the automatic step fails. Each `.pub` file contains one complete line. The private part stays on the phone.
 

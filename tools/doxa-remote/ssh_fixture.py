@@ -89,7 +89,7 @@ LogLevel ERROR
 @contextlib.contextmanager
 def sftp_server(base):
     sp.run(["ssh-keygen","-q","-t","rsa","-b","2048","-m","PEM","-f",base/"client","-N",""],check=True)
-    classpath = Path("cloud-library/build/stage4-classpath").read_text()
+    classpath = Path("modules/cloud-library/build/stage4-classpath").read_text()
     java = "/usr/lib/jvm/java-21-openjdk-amd64/bin/java"
     with sp.Popen([java,"-Xmx192m","-Djava.net.preferIPv4Stack=true","-cp",classpath,"io.github.fpqc.doxa.cloudlibrary.v3.PixelSftpKt"],
                   cwd=base,stdin=sp.PIPE,stdout=sp.PIPE) as server:

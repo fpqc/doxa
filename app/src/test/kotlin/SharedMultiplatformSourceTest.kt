@@ -115,21 +115,21 @@ class SharedMultiplatformSourceTest {
     }
 
     private fun sharedKotlinFiles(sourceSet: String): List<File> {
-        val root = File("shared/src/$sourceSet")
+        val root = File("modules/shared/src/$sourceSet")
         if (root.isDirectory) return root.walkTopDown().filter { it.isFile && it.extension == "kt" }.toList()
         // Gradle runs unit tests with the module dir as the working directory, and the
         // iOS-only source sets only exist relative to the repo root.
-        val fromModuleRoot = File("../shared/src/$sourceSet")
+        val fromModuleRoot = File("../modules/shared/src/$sourceSet")
         if (fromModuleRoot.isDirectory) {
             return fromModuleRoot.walkTopDown().filter { it.isFile && it.extension == "kt" }.toList()
         }
-        error("Cannot locate shared/src/$sourceSet from ${File(".").absolutePath}")
+        error("Cannot locate modules/shared/src/$sourceSet from ${File(".").absolutePath}")
     }
 
     private fun readShared(sourceSet: String, relativePath: String): String {
-        val direct = File("shared/src/$sourceSet/kotlin/shared/$relativePath")
+        val direct = File("modules/shared/src/$sourceSet/kotlin/shared/$relativePath")
         if (direct.isFile) return direct.readText()
-        val fromModuleRoot = File("../shared/src/$sourceSet/kotlin/shared/$relativePath")
+        val fromModuleRoot = File("../modules/shared/src/$sourceSet/kotlin/shared/$relativePath")
         return fromModuleRoot.readText()
     }
 }

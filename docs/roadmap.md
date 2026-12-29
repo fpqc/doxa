@@ -12,8 +12,8 @@ Release a dependable reader on Android 15 and later. Local reading must work wit
 | --- | --- | --- |
 | 1 | Finish the reader and library polish pass on optimized Libre. Check rapid overview jumps, pagination under the slider, bookmark targets, large text, RTL, transfers, reconnects and switching libraries. | Reproduce reported failures on real books and repeat the gestures after fixes. Check that each jump ends on a complete, readable page. |
 | 2 | Repeat the [credential provisioning tests](../tools/doxa-remote/STAGE-4.md#pixel-8-pro-test-evidence) on v4. The v3 secure-lock PIN and key replacement drills passed on Pixel 8 Pro. | Repeat the drills if authentication changes. Expiry uses a test clock and key loss uses a disposable alias. Never promote an existing test import automatically. |
-| 3 | Rehearse an in-place update and backup restore. Check books, positions, speech resume after process death, bookmarks, notes, shelves and preferences. Verify pending edits survive a disconnect. | Compare the restored library with a known fixture. Account for the [backup exclusions](../PRIVACY.md#credentials-and-backups-on-android). Confirm the original files still hash identically. |
-| 4 | Freeze dependencies and repeat the [performance comparison](../benchmarks.md) on the signed optimized candidate. Include one large single-file book and a book with hundreds of small files. | Record cold import, pagination completion, warm reopen, peak memory and repeated overview swipes against the same reference. Repeat the held-scrub memory comparison with matched gestures. |
+| 3 | Rehearse an in-place update and backup restore. Check books, positions, speech resume after process death, bookmarks, notes, shelves and preferences. Verify pending edits survive a disconnect. | Compare the restored library with a known fixture. Account for the [backup exclusions](PRIVACY.md#credentials-and-backups-on-android). Confirm the original files still hash identically. |
+| 4 | Freeze dependencies and repeat the [performance comparison](benchmarks.md) on the signed optimized candidate. Include one large single-file book and a book with hundreds of small files. | Record cold import, pagination completion, warm reopen, peak memory and repeated overview swipes against the same reference. Repeat the held-scrub memory comparison with matched gestures. |
 | 5 | Finish [F-Droid preparation](#f-droid-preparation) and freeze the candidate. | Retain the exact source revisions, signing choice, APK and helper digests, build log and test record. |
 | 6 | **Last before submission**, run [I7 on a Raspberry Pi 4](specs/doxa-remote.md#one-time-acceptance-before-100) once on each OS width. | Record target detection, install, hash, stage, commit, byte-identical read and kill-during-commit recovery on 64-bit and 32-bit systems. Use disposable libraries. |
 
@@ -60,7 +60,7 @@ Systemd-backed grants remain an [open investigation](specs/doxa-remote-v4.md#unr
 
 ## Deferred Kotlin refactoring
 
-Once Cloud Library is working reliably, revisit these temporary [CI line limits](../build.gradle.kts).
+Once Cloud Library is working reliably, revisit these temporary [CI line limits](../gradle/root.gradle.kts).
 Each new limit matches the file at `6b1d1526`. Keep the 1,500-line default for new files.
 Move one responsibility at a time, cover it with tests and lower the limit after each extraction.
 Consider the largest reader screens and `MainViewModel` first.

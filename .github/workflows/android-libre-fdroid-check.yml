@@ -16,7 +16,7 @@ jobs:
           persist-credentials: false
 
       - name: Test Libre APK and helper manifest checks
-        run: python3 -B -m unittest discover -s scripts -p test_check_libre_apk.py
+        run: python3 -B -m unittest discover -s tools/scripts -p test_check_libre_apk.py
 
       - name: Check out Compose Content
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
@@ -49,9 +49,9 @@ jobs:
           # Rehearse with a disposable unprivileged tree, including only the renderer srclib inputs.
           cd "$root"
           tar -C /checkout --exclude=.git --exclude=./third_party/compose-content \
-            --exclude=./Leviathan/Leviathan-provenance.zip --exclude=gradlew --exclude=gradlew.bat \
+            --exclude=./docs/examples/Leviathan/Leviathan-provenance.zip --exclude=gradlew --exclude=gradlew.bat \
             -cf - . | sudo -Hu vagrant tar -xf -
           sudo -Hu vagrant mkdir -p third_party/compose-content
           sudo -Hu vagrant cp -R /checkout/third_party/compose-content/{renderer,LICENSE} third_party/compose-content/
-          sudo -Hu vagrant bash -ec 'source /etc/profile.d/bsenv.sh; bash scripts/build_fdroid.sh'
+          sudo -Hu vagrant bash -ec 'source /etc/profile.d/bsenv.sh; bash tools/scripts/build_fdroid.sh'
           BUILD

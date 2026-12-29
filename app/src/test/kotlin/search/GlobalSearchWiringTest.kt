@@ -83,7 +83,7 @@ class GlobalSearchWiringTest {
         listOf(
             File("src/main/kotlin/$relativePath"),
             File("app/src/main/kotlin/$relativePath"),
-            File("shared/src/commonMain/kotlin/shared/ui/$relativePath"),
-            File("../shared/src/commonMain/kotlin/shared/ui/$relativePath"),
+            File("modules/shared/src/commonMain/kotlin/shared/ui/$relativePath"),
+            File("../modules/shared/src/commonMain/kotlin/shared/ui/$relativePath"),
         ).firstOrNull { it.isFile }?.readText().orEmpty()
 }

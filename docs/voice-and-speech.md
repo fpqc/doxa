@@ -57,6 +57,6 @@ The original reader lock protected already queued audio. Device speech applied t
 
 - [Android host and paragraph preference](../app/src/main/kotlin/AndroidTtsSettings.kt)
 - [Voice enumeration and samples](../app/src/main/kotlin/tts/SharedMobileEpubTtsAdapter.kt)
-- [Shared picker and cache actions](../shared/src/mobileMain/kotlin/shared/ui/SharedMobileReaderTtsSettings.kt)
+- [Shared picker and cache actions](../modules/shared/src/mobileMain/kotlin/shared/ui/SharedMobileReaderTtsSettings.kt)
 - [Playback and queued audio](../app/src/main/kotlin/tts/TtsPlaybackManager.kt)
 - [EPUB speech grouping](../app/src/main/kotlin/epubreader/ReaderSpeechBook.kt)

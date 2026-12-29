@@ -84,8 +84,8 @@ class RecompositionPolicyTest {
         // The app-theme sheet renders in shared (`SharedAppThemeBottomSheet`),
         // so the keyed-lazy-row and hit-target guarantees are asserted there.
         val source = listOf(
-            File("shared/src/commonMain/kotlin/shared/ui/SharedAppThemeSettings.kt"),
-            File("../shared/src/commonMain/kotlin/shared/ui/SharedAppThemeSettings.kt")
+            File("modules/shared/src/commonMain/kotlin/shared/ui/SharedAppThemeSettings.kt"),
+            File("../modules/shared/src/commonMain/kotlin/shared/ui/SharedAppThemeSettings.kt")
         ).first { it.isFile }.readText()
         assertTrue(source.contains("items(AppThemePresets.size, key = { it })"))
         assertTrue(source.contains("items(customAppThemes.size, key = { customAppThemes[it].id })"))
@@ -112,8 +112,8 @@ class RecompositionPolicyTest {
 
     private fun readShared(relativePath: String): String {
         return listOf(
-            File("../shared/$relativePath"),
-            File("shared/$relativePath")
+            File("../modules/shared/$relativePath"),
+            File("modules/shared/$relativePath")
         ).first { it.isFile }.readText()
     }
 }

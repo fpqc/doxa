@@ -1,6 +1,6 @@
 <p align="center">
-  <img src="https://github.com/google/brotli/actions/workflows/build_test.yml/badge.svg" alt="GitHub Actions Build Status" href="https://github.com/google/brotli/actions?query=branch%3Amaster">
-  <img src="https://oss-fuzz-build-logs.storage.googleapis.com/badges/brotli.svg" alt="Fuzzing Status" href="https://oss-fuzz-build-logs.storage.googleapis.com/index.html#brotli">
+  <a href="https://github.com/google/brotli/actions?query=branch%3Amaster"><img src="https://github.com/google/brotli/actions/workflows/build_test.yml/badge.svg" alt="GitHub Actions Build Status"></a>
+  <a href="https://oss-fuzz-build-logs.storage.googleapis.com/index.html#brotli"><img src="https://oss-fuzz-build-logs.storage.googleapis.com/badges/brotli.svg" alt="Fuzzing Status"></a>
 </p>
 <p align="center"><img src="https://brotli.org/brotli.svg" alt="Brotli" width="64"></p>
 
@@ -52,7 +52,7 @@ or pull request](https://github.com/Microsoft/vcpkg) on the vcpkg repository.
 
 #### Bazel
 
-See [Bazel](https://www.bazel.build/)
+See [Bazel](https://bazel.build/)
 
 #### CMake
 
@@ -74,7 +74,7 @@ To install the tip-of-the-tree version, run:
 
     $ pip install --upgrade git+https://github.com/google/brotli
 
-See the [Python readme](python/README.md) for more details on installing
+See the [Python readme](https://github.com/google/brotli/blob/v1.2.1/python/README.md) for more details on installing
 from source, development, and testing.
 
 ### Contributing
@@ -87,7 +87,7 @@ Regular issues / feature requests should be reported in
 
 For reporting vulnerability please read [SECURITY](SECURITY.md).
 
-For contributing changes please read [CONTRIBUTING](CONTRIBUTING.md).
+For contributing changes please read [CONTRIBUTING](https://github.com/google/brotli/blob/v1.2.1/CONTRIBUTING.md).
 
 ### Benchmarks
 * [Squash Compression Benchmark](https://quixdb.github.io/squash-benchmark/) / [Unstable Squash Compression Benchmark](https://quixdb.github.io/squash-benchmark/unstable/)
