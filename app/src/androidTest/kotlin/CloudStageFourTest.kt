@@ -2,6 +2,8 @@ package io.github.fpqc.doxa
 
 import android.content.Context
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.Row
+import androidx.compose.ui.platform.testTag
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.runtime.CompositionLocalProvider
@@ -92,8 +94,14 @@ class CloudStageFourTest {
                         SftpDialogs(ui)
                         Column {
                             CloudLibraryButton()
-                            LibraryTransferControl(item, false)
-                            LibraryTransferControl(item.copy(bookId = "cached"), false, transfer = LibraryTransfer.DOWNLOADED)
+                            Row {
+                                Box(Modifier.weight(1f).testTag("titleWidth")) { androidx.compose.material3.Text("Novel") }
+                                LibraryTransferControl(item, false)
+                            }
+                            Row {
+                                Box(Modifier.weight(1f).testTag("cachedWidth")) { androidx.compose.material3.Text("Cached") }
+                                LibraryTransferControl(item.copy(bookId = "cached"), false, transfer = LibraryTransfer.DOWNLOADED)
+                            }
                             LibraryTransferControl(item.copy(bookId = "remote", isAvailable = false), false)
                         }
                     }
@@ -129,14 +137,21 @@ class CloudStageFourTest {
             back()
             compose.onNodeWithText("Scan invitation").assertExists()
             back()
+            // A hidden control must reserve exactly the space of a real transfer.
+            fun width(tag: String) = compose.onNodeWithTag(tag).fetchSemanticsNode().size.width
+            val hidden = width("titleWidth")
+            check(width("cachedWidth") == hidden)
+            compose.onNodeWithTag("Transfer_upload").assertDoesNotExist()
+            compose.onNodeWithContentDescription("Downloaded").assertDoesNotExist()
             compose.runOnIdle {
                 check(!ui.setup && !ui.accessPanel)
-                ui.catalog.value = SftpCatalog()
                 transfers.start("upload", "Novel", Work.UPLOAD)
                 transfers.report(TransferStatus("Novel", "Uploading", 51, 100))
                 transfers.rows["queued"] = TransferView("queued", "Waiting book", false)
             }
             compose.onNodeWithTag("TransferRing_upload", useUnmergedTree = true).assertExists()
+            check(width("titleWidth") == hidden)
+            compose.runOnIdle { ui.catalog.value = SftpCatalog() }
             compose.onNodeWithTag("Transfer_upload").performClick()
             compose.onNodeWithText("Transfer details").assertExists()
             compose.onNodeWithText("Cancel upload").assertExists()

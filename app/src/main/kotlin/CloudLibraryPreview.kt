@@ -98,16 +98,22 @@ internal fun LibraryTransferControl(
     }
     val plate = if (overlay) Modifier.background(colors.surfaceContainer.copy(alpha = .94f), CircleShape) else Modifier
     val entry = sftp?.transfers?.rows?.get(book.bookId)
+    val catalog = sftp?.catalog?.collectAsState()?.value
     // Cached membership is useful offline, but cannot attest to a live upload.
-    if (demo == null && !downloading && !book.bookId.startsWith("preview-") &&
+    val unconfirmed = demo == null && !downloading && !book.bookId.startsWith("preview-") &&
         sftp?.client?.liveCatalog != true && shown != LibraryTransfer.DOWNLOAD &&
-        (entry == null || entry.step == TransferStep.COMPLETE)) return
-    if (entry != null && (entry.step != TransferStep.COMPLETE || shown == LibraryTransfer.DOWNLOADED)) {
+        (entry == null || entry.step == TransferStep.COMPLETE)
+    if (!unconfirmed && entry != null && (entry.step != TransferStep.COMPLETE || shown == LibraryTransfer.DOWNLOADED)) {
         TransferBadge(entry, modifier.then(plate)) { sftp?.transfers?.focus = book.bookId }
         return
     }
-    if (shown == LibraryTransfer.UPLOAD && (client?.canManageLibrary == false ||
-        sftp?.catalog?.collectAsState()?.value?.separateImport(book) == true)) return
+    if (unconfirmed || (shown == LibraryTransfer.UPLOAD &&
+            (client?.canManageLibrary == false || catalog?.separateImport(book) == true))) {
+        // Revalidation briefly hides checks and upload arrows. Keep the title column
+        // at its measured width without leaving an invisible action or semantics node.
+        if (!overlay && catalog?.destination != null) Spacer(modifier.size(48.dp))
+        return
+    }
     if (shown == LibraryTransfer.DOWNLOADED) {
         val animate = demo != null && transfer != shown && !reduceMotion
         val scale = remember(book.bookId, animate) { Animatable(if (animate) .55f else 1f) }

@@ -857,7 +857,11 @@ fun UnifiedLibraryScreen(
                                     books = collectionBooks,
                                     filterStrip = {
                                         sftp?.client?.let { client ->
-                                            if (!sftp.connected) client.index?.let { Text("Offline · Last updated " + java.text.DateFormat.getDateTimeInstance().format(java.util.Date(it.checked))) }
+                                            // Automatic login can replace an idle SSH connection mid-pull.
+                                            // Do not insert a row above the filters until that attempt fails.
+                                            if (!sftp.connected && !(sftp.busy && sftp.deviceLogin)) {
+                                                client.index?.let { Text("Offline · Last updated " + java.text.DateFormat.getDateTimeInstance().format(java.util.Date(it.checked))) }
+                                            }
                                         }
                                         LibraryFilterStrip(
                                             options, uiState.rawLibraryFiles, searchedBooks, uiState.syncedFolders,
