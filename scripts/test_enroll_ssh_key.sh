@@ -32,7 +32,7 @@ printf 'restrict %s doxa-full-%s\n' "$(pub full)" "$grant" >setup.pub
 printf 'restrict %s doxa-admin-%s\n' "$(pub admin)" "$grant" >second.pub
 printf 'restrict %s doxa-full-%s\n' "$(pub rsa)" "$profile" >imported.pub
 printf 'restrict,command="internal-sftp" %s doxa-device-%s\n' "$(pub sftp)" "$profile" >files.pub
-printf 'restrict,command="%s/.local/lib/doxa-remote/gate --root %s/Books --profile %s --role owner --grant %s --fingerprint %s" %s doxa-device-%s\n' \
+printf 'restrict,command="%s/.local/lib/doxa-remote/gate --root %s/Books --profile %s --grant %s --fingerprint %s" %s doxa-device-%s\n' \
     "$HOME" "$HOME" "$profile" "$grant" "$fingerprint" "$(pub owner)" "$grant" >reading.pub
 for key in setup reading files imported second; do ssh-keygen -E sha256 -lf "$key.pub" >/dev/null; done
 
@@ -43,7 +43,7 @@ reject reading setup.pub 'Wrong key'
 reject setup reading.pub 'Wrong key'
 reject sftp reading.pub 'Wrong key'
 reject reading files.pub 'Wrong key'
-sed 's/--role owner/--role manager/' reading.pub >wrong.pub
+sed 's/--grant/--role manager --grant/' reading.pub >wrong.pub
 reject reading wrong.pub 'Wrong key'
 sed 's|/Books|/../Books|' reading.pub >wrong.pub
 reject reading wrong.pub 'Wrong key'

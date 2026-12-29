@@ -41,10 +41,10 @@ printf '%s\n' "$line" | awk -v role="$role" '
         if (!ec || !sub(/^doxa-device-/,"",label) || !uuid(label)) exit 1
         if (role=="sftp") exit !(NF==4 && $1=="restrict,command=\"internal-sftp\"")
         home=ENVIRON["HOME"]
-        exit !(NF==14 && path(home) && $1=="restrict,command=\"" home "/.local/lib/doxa-remote/gate" &&
-            $2=="--root" && path($3) && $4=="--profile" && uuid($5) && $6=="--role" &&
-            $7=="owner" && $8=="--grant" && $9==label && $10=="--fingerprint" &&
-            length($11)==51 && $11 ~ /^SHA256:[A-Za-z0-9+\/]+"$/)
+        exit !(NF==12 && path(home) && $1=="restrict,command=\"" home "/.local/lib/doxa-remote/gate" &&
+            $2=="--root" && path($3) && $4=="--profile" && uuid($5) && $6=="--grant" &&
+            $7==label && $8=="--fingerprint" &&
+            length($9)==51 && $9 ~ /^SHA256:[A-Za-z0-9+\/]+"$/)
     }
 ' || fail 'Wrong key or restrictions. Check the role, SSH home directory and original Doxa export.'
 
