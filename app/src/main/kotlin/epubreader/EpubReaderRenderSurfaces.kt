@@ -20,6 +20,7 @@ import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.pager.PagerState
 import androidx.compose.material3.LinearProgressIndicator
 import androidx.compose.material3.Text
+import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.layout.onSizeChanged
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.MutableState
@@ -479,6 +480,7 @@ internal fun EpubRenderState.EpubReaderRenderSurfaces(
                         ) {
                             PaginatedReaderScreen(
                                 landing = landing,
+                                isPagerInitialized = isPagerInitialized,
                                 paginatedJump = paginatedJump,
                                 captureOverviewPage = captureOverviewPage,
                                 bookmarkCorner = bookmarkCorner,
@@ -692,8 +694,13 @@ internal fun EpubRenderState.EpubReaderRenderSurfaces(
                                     foreground = effectiveText
                                 )
                             } else {
+                                // Alpha alone leaves the hidden pager draggable.
                                 Box(
-                                    modifier = Modifier.fillMaxSize(),
+                                    modifier = Modifier.fillMaxSize().pointerInput(Unit) {
+                                        awaitPointerEventScope {
+                                            while (true) awaitPointerEvent().changes.forEach { it.consume() }
+                                        }
+                                    },
                                     contentAlignment = Alignment.Center
                                 ) {
                                     androidx.compose.foundation.layout.Column(

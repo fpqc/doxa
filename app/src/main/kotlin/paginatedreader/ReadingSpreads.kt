@@ -125,13 +125,19 @@ internal fun IntArray.spineAtPage(page: Int): Int {
 
 // A cache hit and mixed writing modes use the completed document. In a normal
 // horizontal source the page callback can win while the worker continues.
-internal suspend fun BookPaginator.readablePage(target: Locator, paired: Boolean): Int? {
-    val file = target.chapterIndex
+internal suspend fun BookPaginator.readablePage(target: Locator, paired: Boolean): Int? =
+    readablePage(target.chapterIndex, paired, target)
+
+internal suspend fun BookPaginator.readableStart(file: Int, paired: Boolean): Int? =
+    readablePage(file, paired, null)
+
+private suspend fun BookPaginator.readablePage(file: Int, paired: Boolean, target: Locator?): Int? {
+    if (file !in 0 until sourceCount) return null
     val pending = opening?.takeIf { it.target == target }
     val page = spreads.awaitOpening(
         file, sourceCount, paired, pending, layoutAsync(file),
         start = { chapterStartPageIndices[file] },
-        locate = { resolveChapterPage(target) },
+        locate = { if (target == null) 0 else resolveChapterPage(target) },
         load = ::ensureSpineItemPaginated,
     ) ?: return null
     if (pending != null) reserveOpening(file, pending.size())

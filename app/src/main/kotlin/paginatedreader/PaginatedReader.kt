@@ -152,6 +152,7 @@ private suspend fun PagerState.scrollToPageWhenReady(targetPage: Int, waitMs: Lo
 @Composable
 internal fun PaginatedReaderScreen(
     landing: SourceLanding,
+    isPagerInitialized: Boolean,
     modifier: Modifier = Modifier,
     book: EpubBook,
     bookId: String? = null,
@@ -261,6 +262,7 @@ internal fun PaginatedReaderScreen(
         var debouncedHideImages by remember { mutableStateOf(hideImages) }
         var debouncedHorizontalMarginMult by remember { mutableFloatStateOf(horizontalMarginMultiplier) }
         var debouncedVerticalMarginMult by remember { mutableFloatStateOf(verticalMarginMultiplier) }
+        var debouncedGutterDp by remember { mutableFloatStateOf(pageSpreadGutterDp) }
         var debouncedFontFamily by remember { mutableStateOf(fontFamily) }
         var debouncedFontWeight by remember { mutableIntStateOf(fontWeight) }
         var debouncedLetterSpacing by remember { mutableFloatStateOf(letterSpacing) }
@@ -370,7 +372,7 @@ internal fun PaginatedReaderScreen(
             }
         }
 
-        LaunchedEffect(fontSizeMultiplier, lineHeightMultiplier, paragraphGapMultiplier, imageSizeMultiplier, hideImages, horizontalMarginMultiplier, verticalMarginMultiplier, fontFamily, fontWeight, letterSpacing, textAlign, bookReplacementSignature, bookReplacementFileId) {
+        LaunchedEffect(fontSizeMultiplier, lineHeightMultiplier, paragraphGapMultiplier, imageSizeMultiplier, hideImages, horizontalMarginMultiplier, verticalMarginMultiplier, pageSpreadGutterDp, fontFamily, fontWeight, letterSpacing, textAlign, bookReplacementSignature, bookReplacementFileId) {
             if (fontSizeMultiplier != debouncedFontSizeMult ||
                 lineHeightMultiplier != debouncedLineHeightMult ||
                 paragraphGapMultiplier != debouncedParagraphGapMult ||
@@ -378,6 +380,7 @@ internal fun PaginatedReaderScreen(
                 hideImages != debouncedHideImages ||
                 horizontalMarginMultiplier != debouncedHorizontalMarginMult ||
                 verticalMarginMultiplier != debouncedVerticalMarginMult ||
+                pageSpreadGutterDp != debouncedGutterDp ||
                 fontFamily != debouncedFontFamily ||
                 fontWeight != debouncedFontWeight ||
                 letterSpacing != debouncedLetterSpacing ||
@@ -407,6 +410,7 @@ internal fun PaginatedReaderScreen(
                 debouncedHideImages = hideImages
                 debouncedHorizontalMarginMult = horizontalMarginMultiplier
                 debouncedVerticalMarginMult = verticalMarginMultiplier
+                debouncedGutterDp = pageSpreadGutterDp
                 debouncedFontFamily = fontFamily
                 debouncedFontWeight = fontWeight
                 debouncedLetterSpacing = letterSpacing
@@ -432,7 +436,7 @@ internal fun PaginatedReaderScreen(
         // Two-page split view: each book page is laid out in half the viewport
         // (minus the inter-page gutter), matching the shared measured paginator
         // geometry. This repaginates (more, narrower pages) via textConstraints.
-        val spreadGutterPx = with(density) { pageSpreadGutterDp.dp.roundToPx() }
+        val spreadGutterPx = with(density) { debouncedGutterDp.dp.roundToPx() }
         val pageSlotMaxWidthPx = if (isTwoPageSpread) {
             ((this.constraints.maxWidth - spreadGutterPx) / 2).coerceAtLeast(1)
         } else {
@@ -500,7 +504,7 @@ internal fun PaginatedReaderScreen(
             bookId,
             textConstraints,
             isTwoPageSpread,
-            pageSpreadGutterDp,
+            debouncedGutterDp,
             layoutTextStyle,
             typography,
             debouncedLineHeightMult,
@@ -645,13 +649,14 @@ internal fun PaginatedReaderScreen(
         // The retained viewport owns the drag. PagerState only starts scrolling
         // on release. Keep low-priority layout and prefix renumbering off both.
         val dragging = paginatedJump.contentDrags.collectIsDraggedAsState()
+        val restoringPage by rememberUpdatedState(!isPagerInitialized || anchorLocatorForReconfig != null)
         LaunchedEffect(paginator, pagerState, dragging) {
             snapshotFlow { pagerState.isScrollInProgress || dragging.value }
                 .collect { paginator.browsing.value = it }
         }
         LaunchedEffect(paginator, pagerState, dragging) {
             snapshotFlow {
-                if (anchorLocatorForReconfig == null && canRenumberSpreads(
+                if (!restoringPage && canRenumberSpreads(
                         dragging.value, pagerState.isScrollInProgress, pagerState.currentPageOffsetFraction,
                         paginator.preparingPageCounts, pagerState.currentPage
                     )
@@ -667,7 +672,7 @@ internal fun PaginatedReaderScreen(
         LaunchedEffect(pagerState, paginator) {
             snapshotFlow { pagerState.currentPage }.debounce(500)
                 .collectLatest { spread ->
-                    if (anchorLocatorForReconfig == null) {
+                    if (!restoringPage) {
                         val totalBookPages = (paginator as? BookPaginator)?.totalPageCount ?: 0
                         paginator.onUserScrolledTo(
                             paginator.spreads.spreadToBookPage(spread, totalBookPages, isTwoPageSpread)
@@ -678,7 +683,7 @@ internal fun PaginatedReaderScreen(
 
         LaunchedEffect(paginator, pagerState) {
             paginator.pageShiftRequest.collect { shiftAmount ->
-                if (anchorLocatorForReconfig != null || paginator.spreads.active) return@collect
+                if (restoringPage || paginator.spreads.active) return@collect
                 if (pagerState.pageCount <= 0) {
                     Timber.tag(READER_UI_STABLE_PAGE_NAV_TAG)
                         .w("shift_drop reason=emptyPager shift=$shiftAmount")
@@ -817,7 +822,7 @@ internal fun PaginatedReaderScreen(
             isRightToLeftPagination = isRightToLeftPagination,
             isTwoPageSpread = isTwoPageSpread,
             totalBookPageCount = uiState.totalPageCount,
-            spreadGutterDp = pageSpreadGutterDp,
+            spreadGutterDp = debouncedGutterDp,
             effectiveBg = effectiveBg,
             selectedMark = searchMark,
             playbackFragment = ttsHighlightInfo,

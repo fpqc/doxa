@@ -4,10 +4,15 @@ import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.snapshots.Snapshot
 import io.github.fpqc.doxa.paginatedreader.BookPaginator
 import io.github.fpqc.doxa.paginatedreader.Locator
+import io.github.fpqc.doxa.paginatedreader.Page
+import io.github.fpqc.doxa.paginatedreader.ReadingSpreads
 import io.mockk.coEvery
 import io.mockk.coVerify
 import io.mockk.every
 import io.mockk.mockk
+import io.mockk.verify
+import java.util.concurrent.ConcurrentHashMap
+import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.CoroutineStart
 import kotlinx.coroutines.async
 import kotlinx.coroutines.awaitCancellation
@@ -68,9 +73,58 @@ class EpubRestoreTest {
         assertEquals(5_000L, testScheduler.currentTime)
     }
 
+    private val starts = ConcurrentHashMap<Int, Int>()
+    private val pages = listOf(Page(emptyList()))
+    private val viewport = ReadingSpreads()
+
     private fun paginator(total: Int = 2098) = mockk<BookPaginator> {
         every { isLoading } answers { loading.value }
         every { totalPageCount } returns total
+        every { chapterStartPageIndices } returns starts
+        every { sourceCount } returns 500
+        every { spreads } returns viewport
+        every { opening } returns null
+        every { layoutAsync(any()) } returns CompletableDeferred<List<Page>?>(pages)
+        coEvery { ensureSpineItemPaginated(any()) } returns pages
+    }
+
+    @Test
+    fun coldOpenWaitsForPreviousAndKeepsTheSamePairAcrossAnOddCorrection() = runTest {
+        publishLayout()
+        val book = paginator()
+        val saved = Locator(325, 4, 2)
+        starts[325] = 1500
+        val previous = CompletableDeferred<List<Page>?>()
+        val facing = CompletableDeferred<List<Page>?>()
+        coEvery { book.resolveChapterPage(saved) } returns 0
+        coEvery { book.ensureSpineItemPaginated(324) } coAnswers { previous.await() }
+        coEvery { book.ensureSpineItemPaginated(326) } coAnswers { facing.await() }
+        val result = async { book.resolveRestoreDestination({ saved }, { null }, 1, true) { 1049 } }
+        testScheduler.runCurrent()
+        assertFalse(result.isCompleted)
+        previous.complete(pages)
+        testScheduler.runCurrent()
+        assertFalse(result.isCompleted)
+        starts[325] = 1503
+        viewport.correct(3, 3)
+        facing.complete(pages)
+        assertEquals(RestoreDestination(1503, 750), result.await())
+        assertEquals(listOf(1503, 1504), viewport.visibleBookPages(750, 2098, true))
+    }
+
+    @Test
+    fun switchToChapterStartAlsoWaitsAcrossEmptyPredecessors() = runTest {
+        publishLayout()
+        val book = paginator()
+        starts[325] = 1500
+        val previous = CompletableDeferred<List<Page>?>()
+        coEvery { book.ensureSpineItemPaginated(324) } returns emptyList()
+        coEvery { book.ensureSpineItemPaginated(323) } coAnswers { previous.await() }
+        val result = async { book.resolveRestoreDestination({ null }, { 325 }, 2, false) { 2098 } }
+        testScheduler.runCurrent()
+        assertFalse(result.isCompleted)
+        previous.complete(pages)
+        assertEquals(RestoreDestination(1500, 1500), result.await())
     }
 
     @Test
@@ -78,7 +132,8 @@ class EpubRestoreTest {
         val book = paginator()
         val saved = Locator(12, 4, 2)
         var current: Locator? = null
-        coEvery { book.findStablePageForLocator(saved) } returns 1063
+        starts[12] = 1063
+        coEvery { book.resolveChapterPage(saved) } returns 0
         val result = async(start = CoroutineStart.UNDISPATCHED) {
             book.resolveRestoreDestination({ current }, { error("unexpected fallback") }, 2, true) { 1049 }
         }
@@ -92,8 +147,8 @@ class EpubRestoreTest {
         publishLayout()
         val book = paginator()
         val saved = Locator(12, 4, 2)
-        coEvery { book.findStablePageForLocator(saved) } returns null
-        coEvery { book.findStableSpineStartPage(8) } returns 51
+        coEvery { book.resolveChapterPage(saved) } returns null
+        starts[8] = 51
         assertEquals(RestoreDestination(51, 51),
             book.resolveRestoreDestination({ saved }, { 8 }, 2, false) { 100 })
     }
@@ -102,7 +157,7 @@ class EpubRestoreTest {
     fun waitForTheRequestedIndexBeforeClamping() = runTest {
         publishLayout()
         val book = paginator()
-        coEvery { book.findStableSpineStartPage(3) } returns 42
+        starts[3] = 42
         val count = mutableStateOf(42)
         val result = async(start = CoroutineStart.UNDISPATCHED) {
             book.resolveRestoreDestination({ null }, { null }, 3, false) { count.value }
@@ -118,7 +173,7 @@ class EpubRestoreTest {
     fun stalledPagerClampsOnlyTheScrollTarget() = runTest {
         publishLayout()
         val book = paginator()
-        coEvery { book.findStableSpineStartPage(0) } returns 42
+        starts[0] = 42
         assertEquals(RestoreDestination(42, 6),
             book.resolveRestoreDestination({ null }, { null }, null, false) { 7 })
         assertEquals(2_000L, testScheduler.currentTime)
@@ -128,7 +183,6 @@ class EpubRestoreTest {
     fun missingChapterAndEmptyPagerKeepCoverFallback() = runTest {
         publishLayout()
         val book = paginator(0)
-        coEvery { book.findStableSpineStartPage(2) } returns null
         assertEquals(RestoreDestination(0, 0),
             book.resolveRestoreDestination({ null }, { null }, 2, true) { 0 })
     }
@@ -138,13 +192,14 @@ class EpubRestoreTest {
         publishLayout()
         val book = paginator()
         val saved = Locator(12, 4, 2)
-        coEvery { book.findStablePageForLocator(saved) } coAnswers { awaitCancellation() }
+        coEvery { book.resolveChapterPage(saved) } coAnswers { awaitCancellation() }
         val result = async(start = CoroutineStart.UNDISPATCHED) {
             book.resolveRestoreDestination({ saved }, { null }, 2, false) { 100 }
         }
+        testScheduler.runCurrent()
         result.cancelAndJoin()
-        coVerify(exactly = 1) { book.findStablePageForLocator(saved) }
-        coVerify(exactly = 0) { book.findStableSpineStartPage(any()) }
+        coVerify(exactly = 1) { book.resolveChapterPage(saved) }
+        verify(exactly = 1) { book.layoutAsync(any()) }
     }
 
     @Test
@@ -152,11 +207,11 @@ class EpubRestoreTest {
         publishLayout()
         val book = paginator()
         val current = Locator(325, 7, 9)
-        coEvery { book.findStablePageForLocator(current) } returns null
-        coEvery { book.findStableSpineStartPage(325) } returns 1500
+        coEvery { book.resolveChapterPage(current) } returns null
+        starts[325] = 1500
         assertEquals(RestoreDestination(1500, 1500),
             book.resolveRestoreDestination({ current }, { null }, 1, false) { 2098 })
-        coVerify(exactly = 0) { book.findStableSpineStartPage(1) }
+        verify(exactly = 0) { book.layoutAsync(1) }
     }
 
     @Test

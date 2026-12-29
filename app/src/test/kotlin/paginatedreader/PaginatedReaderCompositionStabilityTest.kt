@@ -61,6 +61,18 @@ class PaginatedReaderCompositionStabilityTest {
         )
     }
 
+    @Test
+    fun spreadGapWaitsForAnchorCaptureBeforeChangingBothLayoutAndDrawing() {
+        val source = sourceFile("paginatedreader/PaginatedReader.kt").readText()
+        val format = source.substringAfter("LaunchedEffect(fontSizeMultiplier").substringBefore("val typography =")
+        assertTrue("pageSpreadGutterDp" in format.substringBefore(") {"))
+        assertTrue("pageSpreadGutterDp != debouncedGutterDp" in format)
+        assertTrue("debouncedGutterDp = pageSpreadGutterDp" in format.substringAfter("anchorLocatorForReconfig = locator"))
+        assertTrue("debouncedGutterDp.dp.roundToPx()" in source)
+        assertTrue("spreadGutterDp = debouncedGutterDp" in source)
+        assertFalse("pageSpreadGutterDp" in source.substringAfter("val typography ="))
+    }
+
     private fun sourceFile(relativePath: String): File {
         val candidates = listOf(
             File("src/main/kotlin/$relativePath"),
