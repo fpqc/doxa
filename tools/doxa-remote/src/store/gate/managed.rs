@@ -1,6 +1,7 @@
 //! One opt-in section of the account's regular authorized_keys. Keep the first
 //! owner and setup keys outside it. Only the helper writes inside the section.
 //! No caller supplies a path, SSH options or comments.
+pub(super) mod transaction;
 use super::*;
 use base64ct::{Base64, Base64Unpadded, Encoding};
 use sha2::{Digest, Sha256};

@@ -3,6 +3,7 @@ use super::*;
 mod enroll;
 mod handoff;
 mod managed;
+pub(crate) use managed::transaction::run as key_transaction;
 mod users;
 use users::{page, revoke, roster_page, user};
 const MODEL: &str = "users-v1";

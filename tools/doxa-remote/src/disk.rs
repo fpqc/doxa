@@ -203,7 +203,46 @@ impl Dir {
         Ok(self.0.metadata()?)
     }
     pub fn replace_managed_keys(&self, b: &[u8], check: impl FnOnce() -> Result<()>) -> Result<()> {
-        self.atomic_checked(self, "authorized_keys", b, true, check)
+        ensure(b.len() <= MAX, "LIMIT")?;
+        let mut random = [0; 16];
+        File::open("/dev/urandom")?.read_exact(&mut random)?;
+        let tmp = format!(".pending-{:032x}", u128::from_le_bytes(random));
+        let mut f = self.create(&tmp)?;
+        let inode = f.metadata()?.ino();
+        // Check the staged inode and its bytes before the final account CAS.
+        // Never clean up a name which was replaced by another editor.
+        let result = (|| {
+            write(&mut f, b)?;
+            sync(&f)?;
+            let staged = self.file(&tmp)?;
+            let m = staged.metadata()?;
+            let mut data = Vec::new();
+            staged.take(MAX as u64 + 1).read_to_end(&mut data)?;
+            ensure(
+                m.ino() == inode
+                    && m.mode() & 0o7777 == 0o600
+                    && m.uid() == unsafe { libc::geteuid() }
+                    && data == b,
+                "CONFLICT",
+            )?;
+            let from = name(&tmp)?;
+            let to = name("authorized_keys")?;
+            point("position-replace")?;
+            check()?;
+            checked(unsafe { libc::renameat(self.fd(), from.as_ptr(), self.fd(), to.as_ptr()) })?;
+            point("position-replaced")?;
+            self.sync()
+        })();
+        if result.is_err()
+            && self
+                .file(&tmp)
+                .and_then(|file| Ok(file.metadata()?.ino()))
+                .ok()
+                == Some(inode)
+        {
+            self.unlink_confirmed(&tmp)?;
+        }
+        result
     }
     pub fn replace_user(&self, id: &str, b: &[u8]) -> Result<()> {
         self.atomic(&format!("{id}.json"), b, true)
@@ -236,16 +275,6 @@ impl Dir {
         self.atomic_from(self, s, b, replace)
     }
     fn atomic_from(&self, source: &Dir, s: &str, b: &[u8], replace: bool) -> Result<()> {
-        self.atomic_checked(source, s, b, replace, || Ok(()))
-    }
-    fn atomic_checked(
-        &self,
-        source: &Dir,
-        s: &str,
-        b: &[u8],
-        replace: bool,
-        check: impl FnOnce() -> Result<()>,
-    ) -> Result<()> {
         ensure(b.len() <= MAX, "LIMIT")?;
         let mut random = [0; 16];
         File::open("/dev/urandom")?.read_exact(&mut random)?;
@@ -259,7 +288,6 @@ impl Dir {
         let from = name(&tmp)?;
         let to = name(s)?;
         point("position-replace")?;
-        check()?;
         checked(unsafe { libc::renameat(source.fd(), from.as_ptr(), self.fd(), to.as_ptr()) })?;
         point("position-replaced")?;
         self.sync()?;

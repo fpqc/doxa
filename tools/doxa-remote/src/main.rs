@@ -10,6 +10,12 @@ fn serve() -> Result<bool> {
     let mut input = io::stdin().lock();
     let mut rid = V::Null;
     let cli = std::env::args().skip(1).collect::<Vec<_>>();
+    if let [flag, mode] = cli.as_slice()
+        && flag == "--key-transaction"
+    {
+        store::gate::key_transaction(mode, &mut input, &mut io::stdout().lock())?;
+        return Ok(true);
+    }
     let result = (|| {
         if cli == ["--version"] {
             return Ok((

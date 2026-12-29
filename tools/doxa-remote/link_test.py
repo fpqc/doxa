@@ -1,4 +1,6 @@
 """Cloud 3.4 regression checks. Only disposable libraries and generated test identities."""
+import base64
+import hashlib
 import json
 import os
 from pathlib import Path
@@ -367,6 +369,95 @@ def superseded(f, stop):
     assert len(f.admin("roster")["entries"]) == 2
 
 
+def account_transactions(f):
+    # Every command runs with both HOME and cwd set to this disposable account.
+    owner = [uid(), f.keys[0]]
+    original = f.managed.read_bytes()
+    generated = f"restrict ecdsa-sha2-nistp256 {owner[1]} doxa-full-{owner[0]}\n".encode()
+    home = f.base
+
+    def tx(mode, fields, answer=b"", expected=b"RK", forced=False):
+        env = dict(os.environ, HOME=str(home))
+        if forced:
+            env["SSH_ORIGINAL_COMMAND"] = "false"
+        else:
+            env.pop("SSH_ORIGINAL_COMMAND", None)
+        frame = ("\n".join(fields) + "\n").encode()
+        with sp.Popen([f.gate, "--key-transaction", mode], env=env, cwd=home, stdin=sp.PIPE,
+                      stdout=sp.PIPE, stderr=sp.PIPE) as child:
+            if callable(answer):
+                child.stdin.write(frame)
+                child.stdin.flush()
+                assert child.stdout.read(1) == b"R"
+                answer()
+                frame, answer = b"", b"Y"
+                expected = expected[1:]
+            out, err = child.communicate(input=frame + answer, timeout=10)
+            assert child.returncode == 0 and out == expected and not err, (mode, out[:16], err[:96])
+
+    tx("bootstrap", owner, expected=b"U", forced=True)
+    tx("bootstrap", owner, expected=b"RC")
+    tx("bootstrap", owner, b"Y\n", b"RC")
+    assert f.managed.read_bytes() == original
+    # First login creates .ssh only after approval in an account with no keys.
+    home = f.base / "fresh-home"
+    home.mkdir(mode=0o700)
+    tx("bootstrap", owner, expected=b"RC")
+    assert not (home / ".ssh").exists()
+    tx("bootstrap", owner, b"Y")
+    created = home / ".ssh/authorized_keys"
+    assert created.read_bytes() == generated and created.stat().st_mode & 0o777 == 0o600
+    home = f.base
+    tx("bootstrap", owner, b"Y")
+    tx("bootstrap", owner, b"Y")
+    assert f.managed.read_bytes() == generated + original
+    root = f.root.stat()
+    binding = [str(f.root), f"{root.st_dev}-{root.st_ino}", original.split()[6].decode()]
+    for mode, retire, prefix in (("admin", "remove-promoted", "admin"), ("owner", "remove-owner", "full")):
+        other = [uid(), f.keys[1]]
+        tx(mode, binding + other, b"Y")
+        assert f.managed.read_bytes().startswith(
+            f"restrict ecdsa-sha2-nistp256 {other[1]} doxa-{prefix}-{other[0]}\n".encode())
+        tx(retire, other, b"Y")
+        assert f.managed.read_bytes() == generated + original
+    companion = [uid(), f.keys[2], str(home), f.profile]
+    tx("companion", binding + companion, b"Y")
+    assert f.managed.read_bytes().startswith(b'restrict,command="')
+    assert f" doxa-device-{companion[0]}\n".encode() in f.managed.read_bytes()
+    kept = f.managed.read_bytes() + b"# unrelated \xff\n"
+    rsa = f.base / "temporary-rsa"
+    sp.run(["ssh-keygen", "-q", "-t", "rsa", "-b", "2048", "-N", "", "-f", rsa], check=True)
+    for kind, blob in (("ssh-rsa", rsa.with_suffix(".pub").read_text().split()[1]),
+                       ("ecdsa-sha2-nistp256", f.keys[3])):
+        fields = owner + [blob]
+        plain = f"{kind} {blob}".encode()
+        for row in (b"", plain + b"\n" + plain, b"restrict " + plain, b"# " + plain,
+                    plain + b" doxa-full-sample", plain + b" DOXA-device-test", plain + b" \xff"):
+            f.managed.write_bytes(kept + row)
+            tx("inspect-setup", fields, expected=b"C")
+            assert f.managed.read_bytes() == kept + row
+        for comment, ending in (("", b""), ("Setup • laptop", b"\n"), ("doxa-setup@example", b"\n")):
+            row = plain + (b" " if comment else b"") + comment.encode() + ending
+            digest = hashlib.sha256(row).hexdigest()
+            f.managed.write_bytes(kept + row)
+            tx("inspect-setup", fields, expected=b"I" + digest.encode() + b"\n" +
+               base64.b64encode(comment.encode()) + b"\n")
+            tx("remove-setup", fields + ["0" * 64], expected=b"C")
+            assert f.managed.read_bytes() == kept + row
+            tx("remove-setup", fields + [digest], b"Y")
+            assert f.managed.read_bytes() == kept
+        f.managed.write_bytes(kept + row)
+        edited = kept + b"# edited during approval\n" + row
+        tx("remove-setup", fields + [digest], lambda: f.managed.write_bytes(edited), b"RC")
+        assert f.managed.read_bytes() == edited and not list(f.managed.parent.glob(".pending-*"))
+        f.managed.write_bytes(original + row)
+        tx("inspect-setup", fields, expected=b"C")
+    f.managed.write_bytes(kept)
+    tx("inspect-setup", owner + [owner[1]], expected=b"C")
+    tx("inspect-setup", owner + [f.keys[2]], expected=b"C")
+    assert f.managed.read_bytes() == kept
+
+
 if __name__ == "__main__":
     assert len(sys.argv) == 2 and __debug__
     with tempfile.TemporaryDirectory() as tmp:
@@ -376,6 +467,8 @@ if __name__ == "__main__":
         def fresh():
             return Fixture(Path(tempfile.mkdtemp(dir=base)), sys.argv[1], keys)
 
+        account_transactions(fresh())
+        print("Standalone owner transactions, approval, setup review and exact-line removal OK")
         unclaimed(fresh(), expire=True)
         unclaimed(fresh(), expire=False)
         single_scan(fresh(), role="guest")
