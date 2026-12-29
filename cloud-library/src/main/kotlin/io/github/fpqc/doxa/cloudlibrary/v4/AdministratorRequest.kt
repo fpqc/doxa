@@ -4,6 +4,7 @@ import io.github.fpqc.doxa.cloudlibrary.SshSigner
 import io.github.fpqc.doxa.cloudlibrary.v3.SetupFailure
 import io.github.fpqc.doxa.cloudlibrary.v3.canonical
 import io.github.fpqc.doxa.cloudlibrary.v3.decode
+import io.github.fpqc.doxa.cloudlibrary.v3.hashName
 import java.nio.ByteBuffer
 import java.security.KeyFactory
 import java.security.Signature
@@ -31,11 +32,13 @@ class AdministratorRequest private constructor(private val claim: Claim, private
     internal class Claim(
         val schema: Int, val kind: String, val device: OwnerDevice,
         val publicData: String, val issuedAtMillis: Long,
+        val invitationDigest: String? = null,
     ) {
         @kotlinx.serialization.Transient val fingerprint = deviceFingerprint(publicData)
 
         init {
             require(schema == 4 && kind == KIND && issuedAtMillis in 1..(Long.MAX_VALUE - LIFETIME))
+            require(invitationDigest == null || hashName.matches(invitationDigest))
             require(fingerprint != device.fingerprint)
         }
 
@@ -58,6 +61,13 @@ class AdministratorRequest private constructor(private val claim: Claim, private
             throw SetupFailure("The request is dated in the future. Check automatic time on both phones and reopen the code.")
         if (now >= expiresAtMillis)
             throw SetupFailure("This administrator code expired. Reopen it on the requesting phone and scan the new code.")
+    }
+
+    fun checkInvitation(invitation: OwnerKeyInvitation) {
+        invitation.checkLinkedRecipient(device)
+        if (claim.invitationDigest != invitation.digest())
+            throw SetupFailure("This reply belongs to a different invitation. Scan the current invitation on the linked phone first.")
+        checkApprover(invitation.issuer)
     }
 
     fun checkApprover(approver: OwnerDevice) {
@@ -102,8 +112,10 @@ class AdministratorRequest private constructor(private val claim: Claim, private
         private const val CLOCK_SKEW = 60_000L
         private val SIGNATURE_BYTES = 8..72
 
-        internal fun issue(device: OwnerDevice, signer: SshSigner, publicData: String): AdministratorRequest {
-            val claim = Claim(4, KIND, device, publicData, System.currentTimeMillis())
+        internal fun issue(device: OwnerDevice, signer: SshSigner, publicData: String,
+                           invitation: OwnerKeyInvitation?): AdministratorRequest {
+            invitation?.checkLinkedRecipient(device)
+            val claim = Claim(4, KIND, device, publicData, System.currentTimeMillis(), invitation?.digest())
             return AdministratorRequest(claim, signer.signAdministratorRequest(claim))
         }
 

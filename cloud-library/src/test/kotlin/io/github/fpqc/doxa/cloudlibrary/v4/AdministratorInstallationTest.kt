@@ -39,6 +39,7 @@ class AdministratorInstallationTest {
         val issuer: OwnerDevice
         val recipient: OwnerEnrollment
         val candidate = Key()
+        val invitation: OwnerKeyInvitation
         val request: AdministratorRequest
         val status: OwnerStatus
         val line get() = "restrict ecdsa-sha2-nistp256 ${candidate.blob} doxa-admin-${recipient.device.grantId}\n"
@@ -50,7 +51,8 @@ class AdministratorInstallationTest {
             val initial = admin.initialize(id(), true)
             issuer = administratorPhone(binding, initial.profileId, initial.rootId).device
             recipient = administratorPhone(binding, initial.profileId, initial.rootId)
-            request = recipient.requestAdministrator(candidate.blob)
+            invitation = OwnerKeyInvitation.create(issuer, linkedUpgrade = true)
+            request = recipient.requestAdministrator(candidate.blob, invitation)
             files.managed.writeText("restrict ecdsa-sha2-nistp256 ${adminKey.blob} doxa-full-${id()}\n" +
                 (if (managedLinks) issuer.line(files.account.path) + "\n" else "") +
                 "# independent recovery login without trailing newline")
@@ -69,7 +71,7 @@ class AdministratorInstallationTest {
 
         fun add(admin: OwnerBootstrap, confirmed: Boolean = true, exclusive: Boolean = true,
                 fingerprint: String = request.fingerprint) {
-            admin.addAdministrator(status, request, issuer, fingerprint, confirmed, exclusive)
+            admin.addAdministrator(status, request, issuer, fingerprint, confirmed, exclusive, invitation)
         }
 
         // Mirror an SSH exec duplex channel. Every process runs in the disposable account.
@@ -266,13 +268,17 @@ class AdministratorInstallationTest {
     @Test fun confirmsExactKeyAndReconcilesLostReplyWithoutRepeatingTheEdit() = with(fixture()) {
         val refused = local(before = { error("Unexpected command") })
         admin(refused).use { admin ->
+            assertThrows(SetupFailure::class.java) {
+                admin.addAdministrator(status, request, issuer, request.fingerprint, true, true,
+                    OwnerKeyInvitation.create(issuer, linkedUpgrade = true))
+            }
             assertThrows(IllegalArgumentException::class.java) { add(admin, confirmed = false) }
             assertThrows(IllegalArgumentException::class.java) { add(admin, exclusive = false) }
             assertThrows(IllegalArgumentException::class.java) { add(admin, fingerprint = issuer.fingerprint) }
         }
         admin(local()).use { admin ->
             val failure = assertThrows(SetupFailure::class.java) {
-                admin.addAdministrator(status, request, issuer, request.fingerprint, true, true) {
+                admin.addAdministrator(status, request, issuer, request.fingerprint, true, true, invitation) {
                     throw SetupFailure("Approval expired")
                 }
             }

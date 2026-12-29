@@ -66,13 +66,13 @@ class OwnerEnrollment private constructor(
         return device.session(signer, queue).use { setup -> setup.openGate(credential) }
     }
 
-    /** Run again with the new device key after the issuer confirms the fingerprint. */
+    /** Prove the new device key works on a fresh pinned connection after enrollment. */
     fun verify() = restricted { Unit }
 
     /** Sign a public request locally. Only a separate Full-access login can approve it. */
-    fun requestAdministrator(publicData: String): AdministratorRequest {
+    fun requestAdministrator(publicData: String, invitation: OwnerKeyInvitation? = null): AdministratorRequest {
         require(reader == null)
-        return AdministratorRequest.issue(device, signer, publicData)
+        return AdministratorRequest.issue(device, signer, publicData, invitation)
     }
 
     fun devices(): List<OwnerGrant> = restricted { it.devices().map(::OwnerGrant) }

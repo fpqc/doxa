@@ -4,6 +4,7 @@ import io.github.fpqc.doxa.cloudlibrary.SshSigner
 import io.github.fpqc.doxa.cloudlibrary.v3.SetupFailure
 import io.github.fpqc.doxa.cloudlibrary.v3.canonical
 import io.github.fpqc.doxa.cloudlibrary.v3.decode
+import io.github.fpqc.doxa.cloudlibrary.v3.sha
 import io.github.fpqc.doxa.cloudlibrary.v3.uuidName
 import java.nio.ByteBuffer
 import java.util.Base64
@@ -19,6 +20,7 @@ data class OwnerKeyInvitation private constructor(
     val issuer: OwnerDevice,
     val invitationId: String,
     val expiresAtMillis: Long,
+    val linkedUpgrade: Boolean = false,
 ) {
     init {
         require(schema == 4 && kind == "ownerKeyInvitation")
@@ -27,6 +29,16 @@ data class OwnerKeyInvitation private constructor(
     }
 
     private fun header() = Json.encodeToJsonElement(serializer(), this).canonical()
+
+    internal fun digest() = header().sha()
+
+    fun checkLinkedRecipient(recipient: OwnerDevice) {
+        checkFresh()
+        if (!linkedUpgrade || issuer.binding != recipient.binding || issuer.rootId != recipient.rootId ||
+            issuer.profileId != recipient.profileId || issuer.grantId == recipient.grantId ||
+            issuer.fingerprint == recipient.fingerprint)
+            throw SetupFailure("Scan Add an Owner key on another Owner phone linked to this library.")
+    }
 
     fun checkFresh() = checkTime(System.currentTimeMillis())
 
@@ -44,6 +56,7 @@ data class OwnerKeyInvitation private constructor(
 
     fun request(signer: SshSigner, keyId: String, label: String): OwnerKeyReply {
         checkFresh()
+        require(!linkedUpgrade)
         return OwnerKeyReply.issue(this, signer, keyId, label)
     }
 
@@ -52,8 +65,8 @@ data class OwnerKeyInvitation private constructor(
         // The scanner expects a length-prefixed header and a nonempty binary payload.
         private val MARKER = "Doxa/owner-key-invitation/v4".encodeToByteArray()
 
-        fun create(issuer: OwnerDevice) = OwnerKeyInvitation(4, "ownerKeyInvitation", issuer,
-            UUID.randomUUID().toString(), System.currentTimeMillis() + LIFETIME)
+        fun create(issuer: OwnerDevice, linkedUpgrade: Boolean = false) = OwnerKeyInvitation(4, "ownerKeyInvitation", issuer,
+            UUID.randomUUID().toString(), System.currentTimeMillis() + LIFETIME, linkedUpgrade)
 
         /** Dispatch only. parse() still checks the complete header and consumes the input. */
         fun recognizes(frame: ByteArray): Boolean {
@@ -89,7 +102,7 @@ class OwnerKeyReply private constructor(private val claim: Claim, private val si
         @kotlinx.serialization.Transient val fingerprint = deviceFingerprint(publicData)
 
         init {
-            require(schema == 4 && kind == "ownerKeyReply")
+            require(schema == 4 && kind == "ownerKeyReply" && !invitation.linkedUpgrade)
             require(uuidName.matches(keyId) && keyId[14] == '4')
             require(fingerprint != invitation.issuer.fingerprint)
             checkDeviceLabel(label)

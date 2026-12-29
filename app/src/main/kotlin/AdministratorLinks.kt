@@ -35,6 +35,9 @@ internal class AdministratorLinks(
         private set
     var message by mutableStateOf<String?>(null)
         private set
+    var invitation by mutableStateOf<OwnerKeyInvitation?>(null)
+        private set
+    val pending get() = !approving && vault.pendingAdministrator != null
     var request by mutableStateOf<AdministratorRequest?>(null)
         private set
     var submitted by mutableStateOf(false)
@@ -76,18 +79,14 @@ internal class AdministratorLinks(
         submitted = false
         message = null
         request = null
-        // A lost acknowledgement must never cause generation of a replacement key.
-        vault.pendingAdministrator?.let { pending ->
-            perform("Cannot reopen this request. Check the owner link and reopen Add an Owner key.") {
-                request = sign(owner, pending)
-            }
-        }
+        invitation = if (approving) OwnerKeyInvitation.create(owner, linkedUpgrade = true) else null
     }
 
     fun dismiss() {
         if (working) return
         sftp.authorization.lock()
         request = null
+        invitation = null
         showing = false
     }
 
@@ -101,10 +100,20 @@ internal class AdministratorLinks(
 
     fun scan(frame: ByteArray) {
         try {
-            if (!showing || !approving || busy || submitted || request != null) return
+            if (!showing || busy || submitted || request != null) return
             verified = false
+            val owner = active()
+            if (!approving) {
+                val challenge = OwnerKeyInvitation.parse(frame)
+                challenge.checkLinkedRecipient(owner)
+                invitation = challenge
+                message = null
+                return
+            }
             val candidate = AdministratorRequest.parse(frame)
-            candidate.checkApprover(active())
+            val challenge = requireNotNull(invitation)
+            candidate.checkInvitation(challenge)
+            check(challenge.issuer == owner)
             request = candidate
             message = null
         } catch (e: Exception) {
@@ -141,11 +150,12 @@ internal class AdministratorLinks(
         if (busy || !showing || submitted) return
         val owner = try { active() } catch (e: SetupFailure) { message = e.reason; return }
         val target = owner.destination()
+        val challenge = invitation
         val scanned = request
         verified = false
         message = null
         sftp.authenticate(activity, target, forAdministrator = true) {
-            if (showing && scanned === request && !submitted) perform(failure) {
+            if (showing && challenge === invitation && scanned === request && !submitted) perform(failure) {
                 check(active() == owner)
                 val guard = sftp.authorization.guard(target)
                 guard()
@@ -154,18 +164,20 @@ internal class AdministratorLinks(
         }
     }
 
-    private suspend fun sign(owner: OwnerDevice, key: CloudKey) = withContext(Dispatchers.IO) {
+    private suspend fun sign(owner: OwnerDevice, key: CloudKey, challenge: OwnerKeyInvitation) = withContext(Dispatchers.IO) {
         check(key.requestedBy == owner.grantId && key.binding == owner.destination().adminBinding())
         vault.checkOwnerHardware(key)
-        keys.owner(owner).requestAdministrator(key.publicData)
+        keys.owner(owner).requestAdministrator(key.publicData, challenge)
     }
 
     fun create(activity: Activity) {
         if (approving || request != null) return
+        val challenge = invitation ?: return
         authenticate(activity, "Check the secure screen lock and reopen Add an Owner key to resume.") { owner, target, guard ->
+            challenge.checkLinkedRecipient(owner)
             val key = vault.pendingAdministrator ?: vault.generate(target.adminBinding(), Mode.SHELL, requestedBy = owner.grantId)
             guard()
-            request = sign(owner, key)
+            request = sign(owner, key, challenge)
         }
     }
 
@@ -199,12 +211,14 @@ internal class AdministratorLinks(
 
     fun approve(activity: Activity, approvedFingerprint: String) {
         val candidate = request ?: return
+        val challenge = invitation ?: return
         if (!approving || approvedFingerprint != candidate.fingerprint) return
         authenticate(activity, "Couldn’t confirm the key update. Verify on the new phone first. If sign-in fails, retry this same request.") { owner, _, guard ->
             check(vault.pendingAdministrator == null && request === candidate)
-            candidate.checkApprover(owner)
+            candidate.checkInvitation(challenge)
+            check(challenge.issuer == owner)
             session(owner, requireNotNull(vault.admin), guard) { admin, status ->
-                admin.addAdministrator(status, candidate, owner, approvedFingerprint, true, true, guard)
+                admin.addAdministrator(status, candidate, owner, approvedFingerprint, true, true, challenge, guard)
             }
             submitted = true
         }
@@ -214,7 +228,7 @@ internal class AdministratorLinks(
         if (verified || (approving && request != null)) return
         authenticate(activity, "This Owner key couldn’t sign in. Check the connection and confirm approval on the other phone, then retry.") { owner, _, guard ->
             val key = requireNotNull(vault.admin)
-            if (!approving) check(key == vault.pendingAdministrator && request?.publicData == key.publicData)
+            if (!approving) check(key == vault.pendingAdministrator && (request == null || request?.publicData == key.publicData))
             vault.checkOwnerHardware(key)
             session(owner, key, guard) { _, _ -> }
             guard()

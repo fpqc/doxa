@@ -112,6 +112,8 @@ internal class InvitedOwner(context: Context, private val sftp: LibrarySftp, pri
             if (!active()) return
             problem?.let { throw SetupFailure(it) }
             val incoming = OwnerKeyInvitation.parse(frame)
+            if (incoming.linkedUpgrade)
+                throw SetupFailure("This code is for a linked phone. Open Manage access → Add an Owner key to scan it.")
             if (checkpoint?.sameLibrary(incoming.issuer) == false)
                 throw SetupFailure("This invitation is for a different account, library or profile. Scan a fresh code for the original library.")
             incoming.checkFresh()
@@ -230,18 +232,17 @@ internal fun InvitedOwnerPanel(sftp: LibrarySftp, maxHeight: Dp) {
         Text("Full SSH access", style = MaterialTheme.typography.titleMedium)
         with(ticket.issuer.binding) {
             Text("$account@$host:$port\n$root")
-            Text("Server fingerprint\n$fingerprint\nLibrary ID\n$libraryId", style = MaterialTheme.typography.bodySmall)
         }
         if (activity == null) Text("Reopen Cloud Library to authenticate on this phone.")
         if (flow.savedName == null) {
-            Text("Compare the account and server fingerprint with the inviting phone. Only continue for an account you control. Full access lets this phone run commands and change SSH keys.")
+            Text("Continue only if you scanned the invitation directly from your other phone and control this account. Full access lets this phone run commands and change SSH keys.")
             Text("Android keeps a separate hardware-backed Owner key on this phone. Removing the screen lock invalidates it.")
             OutlinedTextField(name, { name = it }, Modifier.fillMaxWidth(), enabled = ready, singleLine = true,
                 label = { Text("Device name") }, isError = name.isNotEmpty() && !valid,
                 supportingText = { if (name.isNotEmpty() && !valid) Text("Use 1–64 UTF-8 bytes without control characters.") })
         } else Text("Device · " + flow.savedName)
         if (response != null && !expired) {
-            Text("Scan this code with the inviting phone. Compare the Owner key fingerprint before approving.")
+            Text("On the inviting phone, tap Scan key request and scan this code directly from this screen.")
             val qr = remember(response) {
                 var result: CloudInviteCode? = null
                 try {
@@ -255,7 +256,6 @@ internal fun InvitedOwnerPanel(sftp: LibrarySftp, maxHeight: Dp) {
             } else Text("Couldn’t display the request. Scan a fresh invitation to retry.")
         }
         if (flow.canVerify) {
-            Text("Owner key fingerprint\n" + sftp.vault.admin?.fingerprint.orEmpty(), style = MaterialTheme.typography.bodySmall)
             Text("After approval, verify SSH access. Doxa will add a separate reading key to this account for everyday use.")
             Button({ activity?.let { flow.confirm(it, name, verify = true) } }, enabled = canConfirm) {
                 Text("Verify access and connect")

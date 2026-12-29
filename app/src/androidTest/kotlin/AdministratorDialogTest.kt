@@ -19,7 +19,7 @@ import org.junit.Test
 /** Public QR and UI callbacks only. No device keys, camera, sign-in or SSH connection. */
 class AdministratorDialogTest {
     @get:Rule val compose = createComposeRule()
-    private val candidate = run {
+    private val exchange = run {
         fun id() = UUID.randomUUID().toString()
         val binding = Binding("books.example", 2222, "reader", "SHA256:" + "A".repeat(43), "/library", id())
         val keys = KeyPairGenerator.getInstance("EC").apply { initialize(ECGenParameterSpec("secp256r1")) }
@@ -27,9 +27,14 @@ class AdministratorDialogTest {
         val blob = publicBlob(pair.public)
         val owner = OwnerDevice(binding, id(), "1-2", id(), Base64.getEncoder().encodeToString(blob))
         val enrollment = OwnerEnrollment(owner, SshSigner(pair.private, blob))
-        enrollment.requestAdministrator(Base64.getEncoder().encodeToString(publicBlob(keys.generateKeyPair().public)))
+        fun newKey() = Base64.getEncoder().encodeToString(publicBlob(keys.generateKeyPair().public))
+        val issuer = OwnerDevice(binding, owner.profileId, owner.rootId, id(), newKey())
+        val challenge = OwnerKeyInvitation.create(issuer, linkedUpgrade = true)
+        challenge to enrollment.requestAdministrator(newKey(), challenge)
     }
 
+    private val candidate = exchange.second
+    private var invitation by mutableStateOf<OwnerKeyInvitation?>(null)
     private var request by mutableStateOf<AdministratorRequest?>(null)
     private var verified by mutableStateOf(false)
     private var submitted by mutableStateOf(false)
@@ -37,16 +42,17 @@ class AdministratorDialogTest {
     private var approved: String? = null
 
     private fun show(approving: Boolean) {
+        if (approving) invitation = exchange.first
         compose.setContent {
             MaterialTheme {
                 AdministratorPanel(
                     approving, request, submitted, verified, busy, message = null, canAuthenticate = true,
                     onGenerate = { request = candidate },
-                    onScan = { request = candidate },
+                    onScan = { if (approving) request = candidate else invitation = exchange.first },
                     onReset = { request = null },
                     onApprove = { approved = it; submitted = true },
                     onVerify = { verified = true },
-                    onDismiss = {},
+                    onDismiss = {}, invitation = invitation, pending = false,
                 )
             }
         }
@@ -60,6 +66,7 @@ class AdministratorDialogTest {
                 val side = 6 * code.size
                 val pixels = ByteArray(side * side) { i -> if (code[i % side / 6, i / side / 6]) 0 else -1 }
                 val scanned = AdministratorRequest.parse(requireNotNull(CloudInviteCode.scan(pixels, side)))
+                scanned.checkInvitation(exchange.first)
                 assertEquals(candidate.device, scanned.device)
                 assertEquals(candidate.publicData, scanned.publicData)
                 assertEquals(candidate.fingerprint, scanned.fingerprint)
@@ -69,6 +76,7 @@ class AdministratorDialogTest {
 
     @Test fun scanRequiresExplicitGrantAndEndsWithVerificationOnOtherPhone() {
         show(approving = true)
+        compose.onNodeWithContentDescription("Owner invitation. Scan on the linked phone.").assertExists()
         tap("Test Owner key")
         compose.onNodeWithText("This phone signed in with its Owner key.").assertExists()
         tap("Scan Owner key request")
@@ -88,6 +96,8 @@ class AdministratorDialogTest {
 
     @Test fun newPhoneShowsItsOwnCodeAndWaitsForSignIn() {
         show(approving = false)
+        compose.onNodeWithText("Generate request").assertDoesNotExist()
+        tap("Scan Owner invitation")
         tap("Generate request")
         compose.onNodeWithContentDescription("Owner key request. Scan on the phone with an Owner key.")
             .performScrollTo().assertIsDisplayed()

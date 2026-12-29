@@ -258,7 +258,7 @@ class OwnerBootstrap internal constructor(
     @Synchronized fun addAdministrator(
         expected: OwnerStatus, request: AdministratorRequest, approver: OwnerDevice,
         approvedFingerprint: String, confirmed: Boolean, exclusive: Boolean,
-        guard: () -> Unit = {},
+        invitation: OwnerKeyInvitation, guard: () -> Unit = {},
     ) {
         require(confirmed && exclusive && expected.gated && approvedFingerprint == request.fingerprint)
         checkDevice(expected, approver)
@@ -267,6 +267,8 @@ class OwnerBootstrap internal constructor(
         fun validate() {
             val live = current(expected, allowNewer = true).snapshot()
             requireClean(live)
+            request.checkInvitation(invitation)
+            require(invitation.issuer == approver)
             request.validate(approver, live, roster(live))
         }
         validate()

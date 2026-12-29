@@ -12,8 +12,8 @@ import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.window.DialogProperties
 import androidx.compose.ui.window.SecureFlagPolicy
-import io.github.fpqc.doxa.cloudlibrary.v3.SetupFailure
 import io.github.fpqc.doxa.cloudlibrary.v4.AdministratorRequest
+import io.github.fpqc.doxa.cloudlibrary.v4.OwnerKeyInvitation
 import kotlinx.coroutines.delay
 
 @Composable
@@ -33,16 +33,16 @@ internal fun AdministratorDialog(links: AdministratorLinks) {
         },
         onApprove = { fingerprint -> if (activity != null) links.approve(activity, fingerprint) },
         onVerify = { activity?.let(links::verify) },
-        onDismiss = links::dismiss,
+        onDismiss = links::dismiss, invitation = links.invitation, pending = links.pending,
     )
-    if (scanning && links.approving && links.request == null) CloudJoinScanner(
+    if (scanning && links.request == null) CloudJoinScanner(
         onScan = { frame ->
             scanning = false
             links.scan(frame)
         },
         onDismiss = { scanning = false },
-        title = "Scan Owner key request",
-        source = "the Owner key request on the new phone",
+        title = if (links.approving) "Scan Owner key request" else "Scan Owner invitation",
+        source = if (links.approving) "the Owner key request on the new phone" else "Add an Owner key on the approving phone",
     )
 }
 
@@ -52,6 +52,7 @@ internal fun AdministratorPanel(
     busy: Boolean, message: String?, canAuthenticate: Boolean,
     onGenerate: () -> Unit, onScan: () -> Unit, onReset: () -> Unit,
     onApprove: (String) -> Unit, onVerify: () -> Unit, onDismiss: () -> Unit,
+    invitation: OwnerKeyInvitation?, pending: Boolean,
 ) {
     val title = when {
         approving && submitted -> "Verify on the new phone"
@@ -67,7 +68,7 @@ internal fun AdministratorPanel(
             BoxWithConstraints {
                 val viewport = maxHeight
                 val scroll = rememberScrollState()
-                LaunchedEffect(request, submitted, verified, message) { scroll.scrollTo(0) }
+                LaunchedEffect(request, invitation, submitted, verified, message) { scroll.scrollTo(0) }
                 Column(Modifier.fillMaxWidth().verticalScroll(scroll), verticalArrangement = Arrangement.spacedBy(12.dp)) {
                     if (busy) LinearProgressIndicator(Modifier.fillMaxWidth())
                     message?.let { Text(it, color = MaterialTheme.colorScheme.error) }
@@ -81,8 +82,11 @@ internal fun AdministratorPanel(
                             Text("Keep a secure screen lock on this phone. Removing it invalidates the Owner key.")
                         }
                         approving && request == null -> {
-                            Text("On the other owner phone, open Manage access → Add an Owner key → Generate request. Scan that phone’s code here.")
-                            Button(onScan, enabled = ready) { Text("Scan Owner key request") }
+                            Text("On the linked phone, open Manage access → Add an Owner key → Scan Owner invitation. Then scan its reply here.")
+                            if (invitation != null) {
+                                AdministratorCode(invitation, viewport)
+                                Button(onScan, enabled = ready) { Text("Scan Owner key request") }
+                            }
                             if (verified) Text("This phone signed in with its Owner key.")
                             TextButton(onVerify, enabled = ready) { Text("Test Owner key") }
                         }
@@ -97,13 +101,22 @@ internal fun AdministratorPanel(
                             TextButton(onReset, enabled = !busy) { Text("Scan a different request") }
                         }
                         request == null -> {
-                            Text("Give this phone an Owner key. Scan the request with a phone that already has an Owner key.")
+                            Text("On the phone with full access, open Manage access → Add an Owner key. Scan its invitation directly from that screen.")
                             Text("This phone will get its own key for full SSH access. The private key stays in Android Keystore. Removing the screen lock invalidates this phone’s key.")
-                            Button(onGenerate, enabled = ready) { Text("Generate request") }
+                            if (invitation == null) {
+                                Button(onScan, enabled = ready) { Text("Scan Owner invitation") }
+                            } else {
+                                Button(onGenerate, enabled = ready) { Text("Generate request") }
+                                TextButton(onScan, enabled = ready) { Text("Scan a new invitation") }
+                            }
+                            if (pending) {
+                                Text("Already approved? Verify the saved key to finish.")
+                                Button(onVerify, enabled = ready) { Text("Verify Owner key") }
+                            }
                         }
                         else -> {
                             Text("On the phone with an Owner key, open Manage access → Add an Owner key → Scan Owner key request.")
-                            AdministratorCode(request, viewport)
+                            AdministratorCode(requireNotNull(invitation), viewport, request)
                             AdministratorDestination(request)
                             Text("After approval, sign in here to verify the new key. Keep the other phone’s screen lock until verification succeeds.")
                             Button(onVerify, enabled = ready) { Text("Verify Owner key") }
@@ -127,29 +140,39 @@ private fun AdministratorDestination(request: AdministratorRequest) {
 }
 
 @Composable
-private fun ColumnScope.AdministratorCode(request: AdministratorRequest, viewport: Dp) {
-    val symbol = remember(request) {
+private fun ColumnScope.AdministratorCode(
+    invitation: OwnerKeyInvitation, viewport: Dp, request: AdministratorRequest? = null,
+) {
+    val symbol = remember(invitation, request) {
         var result: CloudInviteCode? = null
         try {
-            request.render { result = CloudInviteCode.encode(it) }
+            invitation.checkFresh()
+            if (request == null) invitation.render { result = CloudInviteCode.encode(it) }
+            else request.render { result = CloudInviteCode.encode(it) }
             result
-        } catch (_: SetupFailure) {
+        } catch (_: Exception) {
             // A rotation can recreate the dialog after the signed request expires.
             null
         }
     }
-    var expired by remember(request) { mutableStateOf(symbol == null) }
-    if (symbol != null && !expired) {
+    var expired by remember(invitation, request) { mutableStateOf(false) }
+    if (symbol == null) {
+        Text("Can’t display this code. Reopen Add an Owner key on both phones and check the server address and folder length.")
+        return
+    }
+    if (!expired) {
         DisposableEffect(symbol) { onDispose { symbol.close() } }
-        LaunchedEffect(request) {
-            delay(request.expiresAtMillis - System.currentTimeMillis())
+        LaunchedEffect(invitation, request) {
+            val deadline = minOf(invitation.expiresAtMillis, request?.expiresAtMillis ?: Long.MAX_VALUE)
+            delay(deadline - System.currentTimeMillis())
             expired = true
         }
         CloudInviteQr(symbol, Modifier.align(Alignment.CenterHorizontally).widthIn(max = viewport),
-            "Owner key request. Scan on the phone with an Owner key.")
-        Text("This code expires in 10 minutes. Reopen Add an Owner key for a fresh code using the same key.",
+            if (request == null) "Owner invitation. Scan on the linked phone."
+            else "Owner key request. Scan on the phone with an Owner key.")
+        Text("The two scans expire 10 minutes after the first code was created.",
             style = MaterialTheme.typography.bodySmall)
     } else {
-        Text("Code expired. Reopen Add an Owner key for a fresh code using the same key. If you already approved it, verify access below.")
+        Text("Code expired. Reopen Add an Owner key on both phones to restart. If already approved, verify on the linked phone.")
     }
 }

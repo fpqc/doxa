@@ -3,12 +3,10 @@ package io.github.fpqc.doxa
 import android.app.Activity
 import androidx.activity.compose.LocalActivity
 import androidx.compose.foundation.layout.*
-import androidx.compose.foundation.selection.toggleable
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import io.github.fpqc.doxa.cloudlibrary.v3.SetupFailure
@@ -117,7 +115,6 @@ internal fun ColumnScope.OwnerEnrollmentForm(sftp: LibrarySftp, viewport: Dp, re
     val reply = flow.reply
     val activity = LocalActivity.current
     var scanning by remember(offer) { mutableStateOf(false) }
-    var compared by remember(reply) { mutableStateOf(false) }
     val enabled = ready && !flow.busy
     if (flow.submitted) {
         Text("Owner key authorized", style = MaterialTheme.typography.titleMedium)
@@ -135,6 +132,7 @@ internal fun ColumnScope.OwnerEnrollmentForm(sftp: LibrarySftp, viewport: Dp, re
     flow.message?.let { Text(it, color = MaterialTheme.colorScheme.error) }
     if (offer == null) {
         Text("Manage books, including permanent deletion. No SSH access or user administration.")
+        Text("Anyone who scans this code first can read and manage your books as you. Show it only to your own phone.")
         Button(reduced, Modifier.fillMaxWidth(), enabled = enabled) { Text("Show invitation QR") }
         return
     }
@@ -161,7 +159,7 @@ internal fun ColumnScope.OwnerEnrollmentForm(sftp: LibrarySftp, viewport: Dp, re
             DisposableEffect(qr) { onDispose { qr.close() } }
             Text("On the new phone, open Link devices → Scan invitation. Then scan its request here.")
             with(offer.issuer.binding) {
-                Text("$account@$host:$port$root\nServer fingerprint\n$fingerprint", style = MaterialTheme.typography.bodySmall)
+                Text("$account@$host:$port$root", style = MaterialTheme.typography.bodySmall)
             }
             CloudInviteQr(qr, Modifier.align(Alignment.CenterHorizontally).widthIn(max = viewport), "Full access invitation")
             Button({ scanning = true }, Modifier.fillMaxWidth(), enabled = enabled) { Text("Scan key request") }
@@ -169,16 +167,11 @@ internal fun ColumnScope.OwnerEnrollmentForm(sftp: LibrarySftp, viewport: Dp, re
     } else {
         Text(reply.label, style = MaterialTheme.typography.titleMedium)
         with(offer.issuer.binding) { Text("$account@$host:$port$root") }
-        Text("Owner key fingerprint\n" + reply.fingerprint)
-        Row(Modifier.fillMaxWidth().heightIn(min = 48.dp).toggleable(compared, enabled = enabled,
-            role = Role.Checkbox, onValueChange = { compared = it }), verticalAlignment = Alignment.CenterVertically) {
-            Checkbox(compared, null, enabled = enabled)
-            Text("The fingerprints match and no one else is editing SSH keys.", Modifier.padding(start = 12.dp))
-        }
+        Text("Only authorize a request scanned directly from the new phone. Make sure nobody else is editing this account’s SSH keys.")
         if (flow.busy) LinearProgressIndicator(Modifier.fillMaxWidth())
         Button({ if (activity != null) flow.approve(activity, reply) }, Modifier.fillMaxWidth(),
-            enabled = enabled && compared && activity != null) { Text("Authorize device") }
-        TextButton({ compared = false; scanning = true }, enabled = enabled) { Text("Scan another request") }
+            enabled = enabled && activity != null) { Text("Authorize device") }
+        TextButton({ scanning = true }, enabled = enabled) { Text("Scan another request") }
     }
     if (scanning && !expired) CloudJoinScanner(
         onScan = { frame -> scanning = false; flow.scan(frame) },

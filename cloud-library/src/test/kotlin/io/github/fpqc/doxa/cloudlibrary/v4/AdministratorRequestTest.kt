@@ -39,6 +39,28 @@ class AdministratorRequestTest {
     private fun row(d: OwnerDevice) = RosterEntry(d.grant.owner, d.rootId, d.grantId, d.fingerprint, false)
     private val roster = listOf(row(device), row(approver)).map(::OwnerGrant)
 
+    @Test fun linkedKeyRequiresBothScansForThisInvitationAndLibrary() {
+        val invitation = OwnerKeyInvitation.create(approver, linkedUpgrade = true)
+        invitation.render { first ->
+            val scanned = OwnerKeyInvitation.parse(first.copyOf())
+            phone.requestAdministrator(candidate, scanned).render { second ->
+                val reply = AdministratorRequest.parse(second.copyOf())
+                reply.checkInvitation(invitation)
+                reply.validate(approver, status, roster)
+                assertThrows(SetupFailure::class.java) {
+                    reply.checkInvitation(OwnerKeyInvitation.create(approver, linkedUpgrade = true))
+                }
+            }
+        }
+        assertThrows(SetupFailure::class.java) { request.checkInvitation(invitation) }
+        assertThrows(SetupFailure::class.java) { invitation.checkLinkedRecipient(approver) }
+        assertThrows(SetupFailure::class.java) {
+            phone.requestAdministrator(candidate, OwnerKeyInvitation.create(approver))
+        }
+        val unrelated = administratorPhone(binding, id(), status.rootId).device
+        assertThrows(SetupFailure::class.java) { invitation.checkLinkedRecipient(unrelated) }
+    }
+
     private fun render(): ByteArray {
         lateinit var original: ByteArray
         lateinit var copy: ByteArray
