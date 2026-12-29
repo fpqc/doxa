@@ -107,23 +107,34 @@ internal fun LibraryTransferControl(
         TransferBadge(entry, modifier.then(plate)) { sftp?.transfers?.focus = book.bookId }
         return
     }
-    if (unconfirmed || (shown == LibraryTransfer.UPLOAD &&
-            (client?.canManageLibrary == false || catalog?.separateImport(book) == true))) {
-        // Revalidation briefly hides checks and upload arrows. Keep the title column
-        // at its measured width without leaving an invisible action or semantics node.
-        if (!overlay && catalog?.destination != null) Spacer(modifier.size(48.dp))
+    val hidden = shown == LibraryTransfer.UPLOAD &&
+        (client?.canManageLibrary == false || catalog?.separateImport(book) == true)
+    if (hidden) {
+        if (!overlay && catalog != null) Spacer(modifier.size(48.dp))
         return
     }
-    if (shown == LibraryTransfer.DOWNLOADED) {
-        val animate = demo != null && transfer != shown && !reduceMotion
+    val checking = unconfirmed && sftp != null && (sftp.client.refreshing || (sftp.busy && sftp.deviceLogin) ||
+        (sftp.connected && sftp.client.working))
+    val retained = rememberRetainedTransferIcon(book.bookId, catalog, shown, !unconfirmed, checking)
+    if (unconfirmed && !retained) {
+        if (!overlay && catalog != null) Spacer(modifier.size(48.dp))
+        return
+    }
+    // A refresh may replace the SSH session. Paint the previous glyph, but never
+    // carry over an action or announce a verified download until revalidation.
+    if (retained || shown == LibraryTransfer.DOWNLOADED) {
+        val animate = !retained && demo != null && transfer != shown && !reduceMotion
         val scale = remember(book.bookId, animate) { Animatable(if (animate) .55f else 1f) }
         if (animate) LaunchedEffect(scale) { scale.animateTo(1f, spring(dampingRatio = .62f)) }
-        Box(modifier.size(48.dp), contentAlignment = Alignment.Center) {
-            Box(Modifier.size(34.dp).then(plate), contentAlignment = Alignment.Center) {
-                Icon(Icons.Default.DownloadDone, if (demo != null) "Demo: downloaded, " + book.cardTitle() else shown.location,
-                    Modifier.graphicsLayer { scaleX = scale.value; scaleY = scale.value }, tint = colors.primary)
-            }
+        val description = when {
+            retained -> null
+            demo != null -> "Demo: downloaded, " + book.cardTitle()
+            else -> shown.location
         }
+        StaticTransferIcon(shown, modifier, plate, description, Modifier.graphicsLayer {
+            scaleX = scale.value
+            scaleY = scale.value
+        })
         return
     }
     var pulse by remember(book.bookId, transfer) { mutableStateOf(false) }
@@ -157,7 +168,36 @@ internal fun LibraryTransferControl(
                 }
             }
             val action = if (downloading) stringResource(R.string.status_downloading) else shown.action
-            Icon(shown.icon, "$action, ${book.cardTitle()}", tint = if (colors.surface.luminance() < .45f) Color(0xFFA8ABB2) else Color(0xFF60636A))
+            Icon(shown.icon, "$action, ${book.cardTitle()}", tint = transferArrowColor())
+        }
+    }
+}
+
+@Composable
+private fun transferArrowColor() = if (MaterialTheme.colorScheme.surface.luminance() < .45f)
+    Color(0xFFA8ABB2) else Color(0xFF60636A)
+
+// Only retain an icon that was on screen for this book in this library. A cold
+// start, failed login, changed destination or different row has nothing to retain.
+@Composable
+internal fun rememberRetainedTransferIcon(
+    bookId: String, catalog: SftpCatalog?, shown: LibraryTransfer, confirmed: Boolean, checking: Boolean,
+): Boolean {
+    var visible by remember(bookId, catalog?.destination, catalog?.libraryId, shown) { mutableStateOf(false) }
+    val retain = !confirmed && checking && visible
+    SideEffect { visible = confirmed || retain }
+    return retain
+}
+
+@Composable
+internal fun StaticTransferIcon(
+    shown: LibraryTransfer, modifier: Modifier, plate: Modifier, description: String?, icon: Modifier = Modifier,
+) {
+    val check = shown == LibraryTransfer.DOWNLOADED
+    Box(modifier.size(48.dp), contentAlignment = Alignment.Center) {
+        Box(Modifier.size(34.dp).then(plate), contentAlignment = Alignment.Center) {
+            Icon(if (check) Icons.Default.DownloadDone else shown.icon, contentDescription = description, modifier = icon,
+                tint = if (check) MaterialTheme.colorScheme.primary else transferArrowColor())
         }
     }
 }

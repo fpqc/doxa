@@ -53,7 +53,7 @@ run_tests() {
     grep -Fxq "OK ($count tests)" "$logs/$name.log"
 }
 # The navigation and transfer check uses a private fixture without a real SSH account.
-run_tests enrollment 8 "$pkg.AdministratorDialogTest,$pkg.AdministratorStorageTest,$pkg.ReaderCredentialsStorageTest,$vault,$pkg.CloudVaultStorageTest#oneTimeKeyLoginDoesNotSaveOrModifyTheSetupKey,$pkg.CloudStageFourTest#transferSheet" false
+run_tests enrollment 9 "$pkg.AdministratorDialogTest,$pkg.AdministratorStorageTest,$pkg.ReaderCredentialsStorageTest,$vault,$pkg.CloudVaultStorageTest#oneTimeKeyLoginDoesNotSaveOrModifyTheSetupKey,$pkg.CloudStageFourTest#transferSheet,$pkg.CloudLibraryPreviewTest#refreshKeepsOnlyPreviouslyVisibleIcons" false
 # Configure a screen lock only on this throwaway AVD. Never capture its value in reports.
 pin=$(shuf -i 10000000-99999999 -n 1)
 device shell locksettings set-pin --user 0 "$pin" | grep -iq 'set to'

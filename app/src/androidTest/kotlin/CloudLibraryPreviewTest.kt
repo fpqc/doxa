@@ -9,6 +9,7 @@ import org.junit.Assert.*
 import org.junit.Rule
 import org.junit.Test
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.Row
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.testTag
 
@@ -16,6 +17,53 @@ class CloudLibraryPreviewTest {
     @get:Rule val compose = createComposeRule()
     private val book = RecentFileItem("one", null, FileType.EPUB, "First", 1L)
     private val remote = book.copy(bookId = "remote", isAvailable = false)
+
+    @Test fun refreshKeepsOnlyPreviouslyVisibleIcons() {
+        val live = mutableStateOf(false)
+        val checking = mutableStateOf(true)
+        val catalog = mutableStateOf(SftpCatalog(libraryId = "one"))
+        val book = mutableStateOf("first")
+        val icons = listOf(LibraryTransfer.UPLOAD, LibraryTransfer.DOWNLOADED)
+        compose.setContent {
+            MaterialTheme {
+                Row {
+                    for (icon in icons) {
+                        if (rememberRetainedTransferIcon(book.value, catalog.value, icon, live.value, checking.value)) {
+                            StaticTransferIcon(icon, Modifier.testTag(icon.name), Modifier, null)
+                        }
+                    }
+                }
+            }
+        }
+        fun expectHeld(held: Boolean) {
+            for (icon in icons) {
+                val node = compose.onNodeWithTag(icon.name)
+                if (held) node.assertIsDisplayed().assertHasNoClickAction()
+                else node.assertDoesNotExist()
+            }
+            compose.onNodeWithContentDescription("Downloaded").assertDoesNotExist()
+        }
+        fun recheck() {
+            compose.runOnIdle { live.value = true }
+            compose.runOnIdle { live.value = false }
+            expectHeld(true)
+        }
+        expectHeld(false) // A saved catalog on cold start grants no checkmark.
+        recheck()
+        compose.runOnIdle { checking.value = false }
+        expectHeld(false)
+        compose.runOnIdle { checking.value = true }
+        expectHeld(false)
+        recheck()
+        compose.runOnIdle { book.value = "second" }
+        expectHeld(false)
+        recheck()
+        compose.runOnIdle { catalog.value = SftpCatalog(libraryId = "two") }
+        expectHeld(false)
+        recheck()
+        compose.runOnIdle { catalog.value = catalog.value.copy(destination = SftpDestination(host = "other")) }
+        expectHeld(false)
+    }
 
     @Test fun actionsAreSeparateFromOpeningAndSelecting() {
         var opened = 0
