@@ -11,18 +11,18 @@ Android uses **v4** for both personal SFTP and Cloud Librarian. Use a new, empty
 **Cloud Librarian** checks books and maintains your catalog over SSH. Libre bundles the program and offers to install it on Linux. It runs when needed. For a file-only account without Cloud Librarian use [personal SFTP](ssh-access.md#sftp-only). That path requires one writing device at a time and a separate public key line for each device.
 
 1. On the first phone tap the cloud icon and choose **SSH**. Enter the host, port, SSH username and **Absolute folder path**, for example `/home/reader/Books`. Choose **Check server** and compare the entire fingerprint with a trusted copy.
-2. Follow [first phone setup](ssh-access.md#first-phone) to sign in with a setup password or Full-access key. For Cloud Librarian, review the folder and requested installation or activation. Stop other writers before confirming. Check **Enable QR invitations** only if you can [prevent overlapping key updates](ssh-access.md#enable-qr-invitations-on-the-server). Doxa manages a marked section of the existing `~/.ssh/authorized_keys`.
-3. Under **Owner device** check the SSH home directory. Tap **Copy public key line**. Have the server owner [append the entire line](ssh-access.md#install-a-public-line) outside the managed section of `~/.ssh/authorized_keys`. Install the first owner line and any Full-access line manually, even with QR enabled. Choose **Verify access and connect**.
+2. Follow [first phone setup](ssh-access.md#first-phone) to sign in with a setup password or an Owner key (shown as **Full-access key**). For Cloud Librarian, review the folder and requested installation or activation. Stop other writers before confirming. Check **Enable QR invitations** only if you can [prevent overlapping key updates](ssh-access.md#enable-qr-invitations-on-the-server). Doxa manages a marked section of the existing `~/.ssh/authorized_keys`.
+3. Under **Owner device** check the SSH home directory. Tap **Copy public key line**. Have the server owner [append the entire line](ssh-access.md#install-a-public-line) outside the managed section of `~/.ssh/authorized_keys`. The first device line always needs a manual edit. Keep the separate Owner key outside the managed section too. Choose **Verify access and connect**.
 
 ### Link another phone
 
 Use **Link devices → Show one-time QR code** on the verified phone. On the new phone choose **Link devices → Scan invitation**, check the library details, name the device and choose **Request owner access**. On the first phone tap **Check request**, compare the complete new key fingerprint on both phones and approve only an exact match. Choose **Verify access and connect** on the new phone.
 
-**Only link a device you control.** Both phones use your owner profile and can see your reading history, delete books and invite more owner devices. See [another phone](ssh-access.md#another-phone) for permissions, expiry and cancellation.
+**Only link a device you control.** Both phones use your owner profile and can see your reading history, delete books and invite more devices. Linking alone gives the new phone a device key. [Add an administrator](ssh-access.md#add-an-administrator) authorizes a separate Owner key on a trusted phone. See [another phone](ssh-access.md#another-phone) for permissions, expiry and cancellation.
 
 ### Share with another reader
 
-For a separate reading history, use [Add a reader](ssh-access.md#add-a-reader). The library needs Cloud Librarian with linking enabled. The owner needs a saved Full-access key. On the new phone, **Link devices → Join as a reader** displays a public request. On the owner phone, **Link devices → Add a reader** scans it. Compare both device fingerprints, select a role and authenticate to grant access. The reader scans the approval and verifies the connection. Neither QR contains a secret.
+For a separate reading history, use [Add a reader](ssh-access.md#add-a-reader). The library needs Cloud Librarian with linking enabled. The owner needs a saved Owner key. On the new phone, **Link devices → Join as a reader** displays a public request. On the owner phone, **Link devices → Add a reader** scans it. Compare both device fingerprints, select a role and authenticate to grant access. The reader scans the approval and verifies the connection. Neither QR contains a secret.
 
 - **Guest** can browse and download. Reading data stays on the phone.
 - **Friend** also syncs personal reading data and shelves.
@@ -32,8 +32,10 @@ Each approval starts a new profile. Reader grants cannot link more devices. To c
 
 ### Manage access
 
+Your **owner profile** keeps your reading history together. Personal SFTP uses it by default. Switching to Cloud Librarian or completing an authorized handoff back to SFTP keeps that same profile. If Cloud Librarian stops responding, Doxa pauses the connection until you restore access or complete the handoff.
+
 - A **device key** in Android Keystore signs in for everyday use. The gate limits a linked key to the configured library and profile. A plain SFTP key relies on the server to restrict file access.
-- A **Full-access key** can control everything the SSH account can access, including other keys. We recommend a separate account in an isolated container or VM to limit risk to unrelated files. Keep an independent administrator login. Passwords and passphrases are temporary.
+- An **Owner key** (shown as **Full-access key**) can control everything the SSH account can access, including other keys. We recommend a separate account in an isolated container or VM to limit risk to unrelated files. Keep an independent administrator login. Passwords and passphrases are temporary.
 - **Revocation** requires action on the server. For a lost device disable its grant first. Withdraw the corresponding SSH access and close existing sessions. See [credentials and backups](../PRIVACY.md#credentials-and-backups-on-android).
 
 ## Read on two devices
