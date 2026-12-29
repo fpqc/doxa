@@ -131,7 +131,7 @@ class OwnerFallbackTest {
         assertTrue(server.gate.isFile)
     }
 
-    @Test fun anotherPhoneCanDiscoverTheOwnerIntervalButAReceiptAloneCannotAuthorizeIt() = with(Library()) {
+    @Test fun anotherPhoneCanDiscoverTheOwnerIntervalButAReceiptAloneCannotAuthorizeIt(): Unit = with(Library()) {
         val other = OwnerDevice(endpoint, owner.profileId, grant.rootId, id(), newDevicePublicKey())
         admin.enableLinks(admin.inspect(), exclusive = true)
         admin.recover(other.grant, "Second phone", confirmed = true)
